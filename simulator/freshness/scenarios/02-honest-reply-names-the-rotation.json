@@ -48,7 +48,17 @@
     }
    },
    "who": "controller",
-   "say": "Alice: rotate to key 12, witnesses 1, 2, 3, threshold 2, receipted by 1, 2, 3"
+   "say": "Alice: rotate to key 12, witnesses 1, 2, 3, threshold 2, receipted by 1, 2, 3",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "joint_rotation_lag_bounded",
+    "public_witnesses_answer_a_hunter",
+    "rotate_ok_iff",
+    "rotationAcceptedBy_ok_iff",
+    "rotationAcceptedBy_refusals",
+    "unwilling_controller_queries_nothing"
+   ]
   },
   {
    "action": {
@@ -57,7 +67,17 @@
     }
    },
    "who": "clock",
-   "say": "time: time +5"
+   "say": "time: time +5",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "joint_rotation_lag_bounded",
+    "public_witnesses_answer_a_hunter",
+    "public_witnesses_let_a_hunter_advance",
+    "tick_never_refused",
+    "tick_ok_iff",
+    "unwilling_controller_queries_nothing"
+   ]
   },
   {
    "action": {
@@ -66,7 +86,16 @@
     }
    },
    "who": "attacker",
-   "say": "Mallory: key 10 leaks"
+   "say": "Mallory: key 10 leaks",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "joint_rotation_lag_bounded",
+    "leak_ok_iff",
+    "public_witnesses_answer_a_hunter",
+    "public_witnesses_let_a_hunter_advance",
+    "unwilling_controller_queries_nothing"
+   ]
   },
   {
    "action": {
@@ -76,15 +105,25 @@
     }
    },
    "who": "attacker",
-   "say": "Mallory: ask witness 1 for its key state"
+   "say": "Mallory: ask witness 1 for its key state",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "held_reply_honest_or_forged",
+    "joint_rotation_lag_bounded",
+    "public_witnesses_answer_a_hunter",
+    "public_witnesses_let_a_hunter_advance",
+    "query_ok_iff",
+    "unwilling_controller_queries_nothing"
+   ]
   }
  ],
  "forks": [
   {
-   "id": "refused-notCheckpointState",
+   "id": "mint-refused-notCheckpointState",
    "after": 4,
    "lean": true,
-   "title": "the facts do not match the checkpoint's state: its establishment event, keys, roster and threshold",
+   "title": "Mint an attestation from 1 reply (valid until 100): refused. The facts do not match the checkpoint's state: its establishment event, keys, roster and threshold.",
    "steps": [
     {
      "action": {
@@ -114,7 +153,16 @@
      },
      "who": "attacker",
      "say": "Mallory: mint an attestation from 1 reply (valid until 100)",
-     "expect": "notCheckpointState"
+     "expect": "notCheckpointState",
+     "exhibits": [
+      "current_roster_has_enough_up_to_date",
+      "joint_rotation_lag_bounded",
+      "mint_ok_iff",
+      "mint_refusals",
+      "public_witnesses_answer_a_hunter",
+      "public_witnesses_let_a_hunter_advance",
+      "unwilling_controller_queries_nothing"
+     ]
     }
    ]
   },
@@ -150,7 +198,51 @@
      },
      "who": "attacker",
      "say": "Mallory: spend with key 10 for a consumer requiring 2 witnesses at most 3 old, presenting an attestation dated 6",
-     "expect": "notMinted"
+     "expect": "notMinted",
+     "exhibits": [
+      "current_roster_has_enough_up_to_date",
+      "fresh_ok_iff",
+      "fresh_refusals",
+      "joint_rotation_lag_bounded",
+      "public_witnesses_answer_a_hunter",
+      "public_witnesses_let_a_hunter_advance",
+      "spend_ok_iff",
+      "spend_refusals",
+      "unwilling_controller_queries_nothing"
+     ]
+    }
+   ]
+  }
+ ],
+ "bullets": [
+  {
+   "label": "The chain checks",
+   "clauses": [
+    {
+     "id": "honest-reply-names-the-rotation.the-chain-checks-1.held_reply_honest_or_forged",
+     "text": "an honest witness reports what it receipted: its reply names the rotation",
+     "tie": {
+      "theorem": "held_reply_honest_or_forged"
+     }
+    }
+   ]
+  },
+  {
+   "label": "Fails closed",
+   "clauses": [
+    {
+     "id": "honest-reply-names-the-rotation.fails-closed-1.notCheckpointState",
+     "text": "the mint compares the reply with the checkpoint and refuses the new keys",
+     "tie": {
+      "refusal": "notCheckpointState"
+     }
+    },
+    {
+     "id": "honest-reply-names-the-rotation.fails-closed-2.notMinted",
+     "text": "an attestation that was never minted is refused",
+     "tie": {
+      "refusal": "notMinted"
+     }
     }
    ]
   }

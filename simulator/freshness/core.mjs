@@ -108,8 +108,8 @@ function check(schema, v, path) {
   if (schema.obj) {
     if (!v || typeof v !== 'object' || Array.isArray(v)) return { kind: 'shape', path };
     const ks = Object.keys(schema.obj);
-    for (const k of Object.keys(v)) if (!ks.includes(k)) return { kind: 'shape', path: path || k };
-    for (const k of ks) { if (!(k in v)) return { kind: 'shape', path: path || k }; const e = check(schema.obj[k], v[k], path || k); if (e) return e; }
+    for (const k of Object.keys(v)) if (!ks.includes(k)) return { kind: 'shape', path: k };
+    for (const k of ks) { if (!(k in v)) return { kind: 'shape', path: k }; const e = check(schema.obj[k], v[k], k); if (e) return e; }
     return null;
   }
   if (schema.sum) {
@@ -440,6 +440,8 @@ function register(r) {
 }
 // `replay`: the actions from a state, stopping at the first refusal
 function replay(s, actions) {
+  const bad = validateState(s);
+  if (bad) return { ok: false, reason: bad, at: -1, state: s };
   let cur = s;
   for (let i = 0; i < actions.length; i++) {
     const r = step(cur, actions[i]);

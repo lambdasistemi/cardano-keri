@@ -48,7 +48,16 @@
     }
    },
    "who": "controller",
-   "say": "Alice: anchor issues credential 7, receipted by 1, 2, 3"
+   "say": "Alice: anchor issues credential 7, receipted by 1, 2, 3",
+   "expect": "ok",
+   "exhibits": [
+    "acceptedBy_ok_iff",
+    "acceptedBy_refusals",
+    "current_roster_has_enough_up_to_date",
+    "interact_ok_iff",
+    "private_witnesses_answer_no_third_party",
+    "unwilling_controller_queries_nothing"
+   ]
   },
   {
    "action": {
@@ -57,7 +66,14 @@
     }
    },
    "who": "controller",
-   "say": "Alice: serve the first 2 events to outsiders"
+   "say": "Alice: serve the first 2 events to outsiders",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "private_witnesses_answer_no_third_party",
+    "serve_ok_iff",
+    "unwilling_controller_queries_nothing"
+   ]
   },
   {
    "action": {
@@ -78,7 +94,16 @@
     }
    },
    "who": "controller",
-   "say": "Alice: anchor revokes credential 7, receipted by 1, 2, 3"
+   "say": "Alice: anchor revokes credential 7, receipted by 1, 2, 3",
+   "expect": "ok",
+   "exhibits": [
+    "acceptedBy_ok_iff",
+    "acceptedBy_refusals",
+    "current_roster_has_enough_up_to_date",
+    "interact_ok_iff",
+    "private_witnesses_answer_no_third_party",
+    "unwilling_controller_queries_nothing"
+   ]
   },
   {
    "action": {
@@ -87,7 +112,15 @@
     }
    },
    "who": "clock",
-   "say": "time: time +100"
+   "say": "time: time +100",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "private_witnesses_answer_no_third_party",
+    "tick_never_refused",
+    "tick_ok_iff",
+    "unwilling_controller_queries_nothing"
+   ]
   },
   {
    "action": {
@@ -96,7 +129,15 @@
     }
    },
    "who": "controller",
-   "say": "Alice: witnesses become public"
+   "say": "Alice: witnesses become public",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "private_witnesses_answer_no_third_party",
+    "setPublic_never_refused",
+    "setPublic_ok_iff",
+    "unwilling_controller_queries_nothing"
+   ]
   },
   {
    "action": {
@@ -106,7 +147,15 @@
     }
    },
    "who": "hunter",
-   "say": "Hal: ask witness 1 for its key state"
+   "say": "Hal: ask witness 1 for its key state",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "held_reply_honest_or_forged",
+    "public_witnesses_answer_a_hunter",
+    "query_ok_iff",
+    "unwilling_controller_queries_nothing"
+   ]
   },
   {
    "action": {
@@ -116,7 +165,15 @@
     }
    },
    "who": "hunter",
-   "say": "Hal: ask witness 2 for its key state"
+   "say": "Hal: ask witness 2 for its key state",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "held_reply_honest_or_forged",
+    "public_witnesses_answer_a_hunter",
+    "query_ok_iff",
+    "unwilling_controller_queries_nothing"
+   ]
   },
   {
    "action": {
@@ -162,15 +219,24 @@
     }
    },
    "who": "hunter",
-   "say": "Hal: mint an attestation from 2 replies (valid until 106)"
+   "say": "Hal: mint an attestation from 2 replies (valid until 106)",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "mint_dates_bounded",
+    "mint_ok_iff",
+    "minted_attestation_witnessed",
+    "public_witnesses_answer_a_hunter",
+    "unwilling_controller_queries_nothing"
+   ]
   }
  ],
  "forks": [
   {
-   "id": "refused-notAnchored",
+   "id": "consume-refused-notAnchored",
    "after": 8,
    "lean": true,
-   "title": "the log up to that event does not anchor that content",
+   "title": "Show the log up to event 2: credential 7 is valid, to a consumer requiring 2 witnesses at most 5 old, comparing the latest event, presenting an attestation dated 104: refused. The log up to that event does not anchor that content.",
    "steps": [
     {
      "action": {
@@ -204,15 +270,25 @@
      },
      "who": "hunter",
      "say": "Hal: show the log up to event 2: credential 7 is valid, to a consumer requiring 2 witnesses at most 5 old, comparing the latest event, presenting an attestation dated 104",
-     "expect": "notAnchored"
+     "expect": "notAnchored",
+     "exhibits": [
+      "consume_ignores_holder",
+      "consume_ok_iff",
+      "consume_refusals",
+      "current_roster_has_enough_up_to_date",
+      "fresh_ok_iff",
+      "fresh_refusals",
+      "public_witnesses_answer_a_hunter",
+      "unwilling_controller_queries_nothing"
+     ]
     }
    ]
   },
   {
-   "id": "refused-notLatestEvent",
+   "id": "consume-refused-notLatestEvent",
    "after": 8,
    "lean": true,
-   "title": "the attestation names an older latest event than the log shown",
+   "title": "Show the log up to event 1: credential 7 is valid, to a consumer requiring 2 witnesses at most 5 old, comparing the latest event, presenting an attestation dated 104: refused. The attestation names an older latest event than the log shown.",
    "steps": [
     {
      "action": {
@@ -246,7 +322,50 @@
      },
      "who": "hunter",
      "say": "Hal: show the log up to event 1: credential 7 is valid, to a consumer requiring 2 witnesses at most 5 old, comparing the latest event, presenting an attestation dated 104",
-     "expect": "notLatestEvent"
+     "expect": "notLatestEvent",
+     "exhibits": [
+      "consume_ignores_holder",
+      "consume_ok_iff",
+      "consume_refusals",
+      "current_roster_has_enough_up_to_date",
+      "fresh_ok_iff",
+      "fresh_refusals",
+      "public_witnesses_answer_a_hunter",
+      "unwilling_controller_queries_nothing"
+     ]
+    }
+   ]
+  }
+ ],
+ "bullets": [
+  {
+   "label": "The chain checks",
+   "clauses": [
+    {
+     "id": "public-witnesses-bound-the-drag.the-chain-checks-1.public_witnesses_answer_a_hunter",
+     "text": "with public witnesses a hunter obtains honest replies",
+     "tie": {
+      "theorem": "public_witnesses_answer_a_hunter"
+     }
+    }
+   ]
+  },
+  {
+   "label": "Fails closed",
+   "clauses": [
+    {
+     "id": "public-witnesses-bound-the-drag.fails-closed-1.notAnchored",
+     "text": "the revoked credential is not anchored as valid",
+     "tie": {
+      "refusal": "notAnchored"
+     }
+    },
+    {
+     "id": "public-witnesses-bound-the-drag.fails-closed-2.notLatestEvent",
+     "text": "an attestation of an older latest event is refused",
+     "tie": {
+      "refusal": "notLatestEvent"
+     }
     }
    ]
   }

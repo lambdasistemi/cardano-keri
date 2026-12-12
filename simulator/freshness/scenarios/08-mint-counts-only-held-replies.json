@@ -36,7 +36,15 @@
     }
    },
    "who": "controller",
-   "say": "Alice: ask witness 1 for its key state"
+   "say": "Alice: ask witness 1 for its key state",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "held_reply_honest_or_forged",
+    "private_witnesses_answer_no_third_party",
+    "query_ok_iff",
+    "willing_controller_attests_privately"
+   ]
   },
   {
    "action": {
@@ -48,7 +56,14 @@
     }
    },
    "who": "witnesses",
-   "say": "the witnesses: witnesses 3 receipt event 0 late"
+   "say": "the witnesses: witnesses 3 receipt event 0 late",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "private_witnesses_answer_no_third_party",
+    "receipt_ok_iff",
+    "willing_controller_attests_privately"
+   ]
   },
   {
    "action": {
@@ -58,7 +73,15 @@
     }
    },
    "who": "controller",
-   "say": "Alice: ask witness 3 for its key state"
+   "say": "Alice: ask witness 3 for its key state",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "held_reply_honest_or_forged",
+    "private_witnesses_answer_no_third_party",
+    "query_ok_iff",
+    "willing_controller_attests_privately"
+   ]
   },
   {
    "action": {
@@ -104,15 +127,25 @@
     }
    },
    "who": "controller",
-   "say": "Alice: mint an attestation from 2 replies (valid until 4)"
+   "say": "Alice: mint an attestation from 2 replies (valid until 4)",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "mint_dates_bounded",
+    "mint_ok_iff",
+    "minted_attestation_witnessed",
+    "one_attestation_two_maximum_ages",
+    "private_witnesses_answer_no_third_party",
+    "willing_controller_attests_privately"
+   ]
   }
  ],
  "forks": [
   {
-   "id": "refused-replyNotHeld",
+   "id": "mint-refused-replyNotHeld",
    "after": 4,
    "lean": true,
-   "title": "the minter does not hold one of the replies it lists",
+   "title": "Mint an attestation from 2 replies (valid until 5): refused. The minter does not hold one of the replies it lists.",
    "steps": [
     {
      "action": {
@@ -159,7 +192,144 @@
      },
      "who": "controller",
      "say": "Alice: mint an attestation from 2 replies (valid until 5)",
-     "expect": "replyNotHeld"
+     "expect": "replyNotHeld",
+     "exhibits": [
+      "current_roster_has_enough_up_to_date",
+      "mint_ok_iff",
+      "mint_refusals",
+      "one_attestation_two_maximum_ages",
+      "private_witnesses_answer_no_third_party",
+      "willing_controller_attests_privately"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "nothing-to-mint-from",
+   "after": 4,
+   "title": "A mint needs at least one reply",
+   "steps": [
+    {
+     "action": {
+      "mint": {
+       "party": "controller",
+       "upper": 40,
+       "replies": []
+      }
+     },
+     "who": "controller",
+     "say": "Alice: mint an attestation from 0 replies (valid until 40)",
+     "expect": "noReplies",
+     "exhibits": [
+      "current_roster_has_enough_up_to_date",
+      "mint_ok_iff",
+      "mint_refusals",
+      "one_attestation_two_maximum_ages",
+      "private_witnesses_answer_no_third_party",
+      "willing_controller_attests_privately"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "one-witness-twice",
+   "after": 4,
+   "title": "The same witness cannot be counted twice",
+   "steps": [
+    {
+     "action": {
+      "mint": {
+       "party": "controller",
+       "upper": 40,
+       "replies": [
+        {
+         "witness": 1,
+         "dt": 1,
+         "facts": {
+          "s": 0,
+          "d": 100,
+          "ee": 0,
+          "k": 10,
+          "n": 11,
+          "b": [
+           1,
+           2,
+           3
+          ],
+          "bt": 2
+         }
+        },
+        {
+         "witness": 1,
+         "dt": 1,
+         "facts": {
+          "s": 0,
+          "d": 100,
+          "ee": 0,
+          "k": 10,
+          "n": 11,
+          "b": [
+           1,
+           2,
+           3
+          ],
+          "bt": 2
+         }
+        }
+       ]
+      }
+     },
+     "who": "controller",
+     "say": "Alice: mint an attestation from 2 replies (valid until 40)",
+     "expect": "duplicateWitness",
+     "exhibits": [
+      "current_roster_has_enough_up_to_date",
+      "mint_ok_iff",
+      "mint_refusals",
+      "one_attestation_two_maximum_ages",
+      "private_witnesses_answer_no_third_party",
+      "willing_controller_attests_privately"
+     ]
+    }
+   ]
+  }
+ ],
+ "bullets": [
+  {
+   "label": "The chain checks",
+   "clauses": [
+    {
+     "id": "mint-counts-only-held-replies.the-chain-checks-1.willing_controller_attests_privately",
+     "text": "a willing controller attests with witnesses that answer nobody else",
+     "tie": {
+      "theorem": "willing_controller_attests_privately"
+     }
+    }
+   ]
+  },
+  {
+   "label": "Fails closed",
+   "clauses": [
+    {
+     "id": "mint-counts-only-held-replies.fails-closed-1.replyNotHeld",
+     "text": "a list naming a reply the minter does not hold is refused",
+     "tie": {
+      "refusal": "replyNotHeld"
+     }
+    },
+    {
+     "id": "mint-counts-only-held-replies.fails-closed-2.noReplies",
+     "text": "a mint needs at least one reply",
+     "tie": {
+      "refusal": "noReplies"
+     }
+    },
+    {
+     "id": "mint-counts-only-held-replies.fails-closed-3.duplicateWitness",
+     "text": "one witness cannot be counted twice",
+     "tie": {
+      "refusal": "duplicateWitness"
+     }
     }
    ]
   }

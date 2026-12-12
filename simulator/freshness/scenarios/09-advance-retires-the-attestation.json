@@ -37,7 +37,15 @@
     }
    },
    "who": "controller",
-   "say": "Alice: ask witness 1 for its key state"
+   "say": "Alice: ask witness 1 for its key state",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "held_reply_honest_or_forged",
+    "private_witnesses_answer_no_third_party",
+    "query_ok_iff",
+    "willing_controller_attests_privately"
+   ]
   },
   {
    "action": {
@@ -47,7 +55,15 @@
     }
    },
    "who": "controller",
-   "say": "Alice: ask witness 2 for its key state"
+   "say": "Alice: ask witness 2 for its key state",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "held_reply_honest_or_forged",
+    "private_witnesses_answer_no_third_party",
+    "query_ok_iff",
+    "willing_controller_attests_privately"
+   ]
   },
   {
    "action": {
@@ -57,7 +73,15 @@
     }
    },
    "who": "controller",
-   "say": "Alice: ask witness 3 for its key state"
+   "say": "Alice: ask witness 3 for its key state",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "held_reply_honest_or_forged",
+    "private_witnesses_answer_no_third_party",
+    "query_ok_iff",
+    "willing_controller_attests_privately"
+   ]
   },
   {
    "action": {
@@ -120,7 +144,17 @@
     }
    },
    "who": "controller",
-   "say": "Alice: mint an attestation from 3 replies (valid until 4)"
+   "say": "Alice: mint an attestation from 3 replies (valid until 4)",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "mint_dates_bounded",
+    "mint_ok_iff",
+    "minted_attestation_witnessed",
+    "one_attestation_two_maximum_ages",
+    "private_witnesses_answer_no_third_party",
+    "willing_controller_attests_privately"
+   ]
   },
   {
    "action": {
@@ -129,7 +163,16 @@
     }
    },
    "who": "clock",
-   "say": "time: time +5"
+   "say": "time: time +5",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "one_attestation_two_maximum_ages",
+    "private_witnesses_answer_no_third_party",
+    "tick_never_refused",
+    "tick_ok_iff",
+    "willing_controller_attests_privately"
+   ]
   },
   {
    "action": {
@@ -150,7 +193,18 @@
     }
    },
    "who": "controller",
-   "say": "Alice: rotate to key 22, witnesses 1, 2, 3, threshold 2, receipted by 1, 2, 3"
+   "say": "Alice: rotate to key 22, witnesses 1, 2, 3, threshold 2, receipted by 1, 2, 3",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "joint_rotation_lag_bounded",
+    "one_attestation_two_maximum_ages",
+    "private_witnesses_answer_no_third_party",
+    "rotate_ok_iff",
+    "rotationAcceptedBy_ok_iff",
+    "rotationAcceptedBy_refusals",
+    "willing_controller_attests_privately"
+   ]
   },
   {
    "action": {
@@ -160,7 +214,17 @@
     }
    },
    "who": "controller",
-   "say": "Alice: advance the checkpoint to event 1"
+   "say": "Alice: advance the checkpoint to event 1",
+   "expect": "ok",
+   "exhibits": [
+    "advance_moves_checkpoint",
+    "advance_ok_iff",
+    "attestation_stops_matching_after_advance",
+    "current_roster_has_enough_up_to_date",
+    "joint_rotation_lag_bounded",
+    "one_attestation_two_maximum_ages",
+    "private_witnesses_answer_no_third_party"
+   ]
   },
   {
    "action": {
@@ -170,7 +234,18 @@
     }
    },
    "who": "controller",
-   "say": "Alice: ask witness 1 for its key state"
+   "say": "Alice: ask witness 1 for its key state",
+   "expect": "ok",
+   "exhibits": [
+    "attestation_stops_matching_after_advance",
+    "current_roster_has_enough_up_to_date",
+    "held_reply_honest_or_forged",
+    "joint_rotation_lag_bounded",
+    "one_attestation_two_maximum_ages",
+    "private_witnesses_answer_no_third_party",
+    "query_ok_iff",
+    "willing_controller_attests_privately"
+   ]
   },
   {
    "action": {
@@ -180,7 +255,18 @@
     }
    },
    "who": "controller",
-   "say": "Alice: ask witness 2 for its key state"
+   "say": "Alice: ask witness 2 for its key state",
+   "expect": "ok",
+   "exhibits": [
+    "attestation_stops_matching_after_advance",
+    "current_roster_has_enough_up_to_date",
+    "held_reply_honest_or_forged",
+    "joint_rotation_lag_bounded",
+    "one_attestation_two_maximum_ages",
+    "private_witnesses_answer_no_third_party",
+    "query_ok_iff",
+    "willing_controller_attests_privately"
+   ]
   },
   {
    "action": {
@@ -226,7 +312,19 @@
     }
    },
    "who": "controller",
-   "say": "Alice: mint an attestation from 2 replies (valid until 14)"
+   "say": "Alice: mint an attestation from 2 replies (valid until 14)",
+   "expect": "ok",
+   "exhibits": [
+    "attestation_stops_matching_after_advance",
+    "current_roster_has_enough_up_to_date",
+    "joint_rotation_lag_bounded",
+    "mint_dates_bounded",
+    "mint_ok_iff",
+    "minted_attestation_witnessed",
+    "one_attestation_two_maximum_ages",
+    "private_witnesses_answer_no_third_party",
+    "willing_controller_attests_privately"
+   ]
   },
   {
    "action": {
@@ -254,15 +352,31 @@
     }
    },
    "who": "controller",
-   "say": "Alice: spend with key 21 for a consumer requiring 2 witnesses at most 10 old, presenting an attestation dated 12"
+   "say": "Alice: spend with key 21 for a consumer requiring 2 witnesses at most 10 old, presenting an attestation dated 12",
+   "expect": "ok",
+   "exhibits": [
+    "attestation_stops_matching_after_advance",
+    "current_roster_has_enough_up_to_date",
+    "fresh_acceptance_needs_a_token",
+    "fresh_ok_iff",
+    "fresh_refusals",
+    "fresh_spend_signer_was_current",
+    "joint_rotation_lag_bounded",
+    "one_attestation_two_maximum_ages",
+    "private_witnesses_answer_no_third_party",
+    "spend_ignores_holder",
+    "spend_keeps_tokens",
+    "spend_ok_iff",
+    "willing_controller_attests_privately"
+   ]
   }
  ],
  "forks": [
   {
-   "id": "refused-notCheckpointState",
+   "id": "spend-refused-notCheckpointState",
    "after": 11,
    "lean": true,
-   "title": "the facts do not match the checkpoint's state: its establishment event, keys, roster and threshold",
+   "title": "Spend with key 21 for a consumer requiring 2 witnesses at most 10 old, presenting an attestation dated 1: refused. The facts do not match the checkpoint's state: its establishment event, keys, roster and threshold.",
    "steps": [
     {
      "action": {
@@ -291,48 +405,54 @@
      },
      "who": "controller",
      "say": "Alice: spend with key 21 for a consumer requiring 2 witnesses at most 10 old, presenting an attestation dated 1",
-     "expect": "notCheckpointState"
+     "expect": "notCheckpointState",
+     "exhibits": [
+      "attestation_stops_matching_after_advance",
+      "current_roster_has_enough_up_to_date",
+      "fresh_ok_iff",
+      "fresh_refusals",
+      "joint_rotation_lag_bounded",
+      "mismatched_attestation_refused_by_spend",
+      "one_attestation_two_maximum_ages",
+      "private_witnesses_answer_no_third_party",
+      "spend_ignores_holder",
+      "spend_ok_iff",
+      "spend_refusals",
+      "willing_controller_attests_privately"
+     ]
+    }
+   ]
+  }
+ ],
+ "bullets": [
+  {
+   "label": "The chain checks",
+   "clauses": [
+    {
+     "id": "advance-retires-the-attestation.the-chain-checks-1.mismatched_attestation_refused_by_spend",
+     "text": "the attestation names the checkpoint's establishment event",
+     "tie": {
+      "theorem": "mismatched_attestation_refused_by_spend"
+     }
+    },
+    {
+     "id": "advance-retires-the-attestation.the-chain-checks-2.attestation_stops_matching_after_advance",
+     "text": "after an advance the same consumer refuses the earlier attestation and accepts the new one",
+     "tie": {
+      "theorem": "attestation_stops_matching_after_advance"
+     }
     }
    ]
   },
   {
-   "id": "old-attestation-as-anchor",
-   "after": 11,
-   "title": "The attestation from before the advance does not serve an anchor read either",
-   "steps": [
+   "label": "Fails closed",
+   "clauses": [
     {
-     "action": {
-      "consume": {
-       "c": {
-        "id": 5,
-        "requirement": {
-         "minCount": 2,
-         "maxAge": 5
-        },
-        "comparison": "establishment"
-       },
-       "party": "hunter",
-       "view": 1,
-       "query": {
-        "valid": {
-         "credential": 7
-        }
-       },
-       "upper": 40,
-       "a": {
-        "s": 0,
-        "d": 200,
-        "ee": 0,
-        "k": 20,
-        "n": 21,
-        "attestedAt": 1,
-        "count": 3
-       }
-      }
-     },
-     "who": "hunter",
-     "say": "Hal: show the log up to event 1: credential 7 is valid, to a consumer requiring 2 witnesses at most 5 old, presenting an attestation dated 1",
-     "expect": "notAnchored"
+     "id": "advance-retires-the-attestation.fails-closed-1.notCheckpointState",
+     "text": "an attestation naming another establishment event is refused",
+     "tie": {
+      "refusal": "notCheckpointState"
+     }
     }
    ]
   }

@@ -55,7 +55,16 @@
     }
    },
    "who": "controller",
-   "say": "Alice: rotate to key 62, witnesses 6, 7, 8, 9, 10, threshold 4, receipted by 6, 7, 8, 9"
+   "say": "Alice: rotate to key 62, witnesses 6, 7, 8, 9, 10, threshold 4, receipted by 6, 7, 8, 9",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "public_witnesses_answer_a_hunter",
+    "rotate_ok_iff",
+    "rotationAcceptedBy_ok_iff",
+    "rotationAcceptedBy_refusals",
+    "unwilling_controller_queries_nothing"
+   ]
   },
   {
    "action": {
@@ -64,7 +73,16 @@
     }
    },
    "who": "clock",
-   "say": "time: time +5"
+   "say": "time: time +5",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "public_witnesses_answer_a_hunter",
+    "tick_never_refused",
+    "tick_ok_iff",
+    "unfollowable_rotation_is_suspendable",
+    "unwilling_controller_queries_nothing"
+   ]
   },
   {
    "action": {
@@ -73,7 +91,15 @@
     }
    },
    "who": "attacker",
-   "say": "Mallory: key 60 leaks"
+   "say": "Mallory: key 60 leaks",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "leak_ok_iff",
+    "public_witnesses_answer_a_hunter",
+    "unfollowable_rotation_is_suspendable",
+    "unwilling_controller_queries_nothing"
+   ]
   },
   {
    "action": {
@@ -83,7 +109,16 @@
     }
    },
    "who": "attacker",
-   "say": "Mallory: ask witness 1 for its key state"
+   "say": "Mallory: ask witness 1 for its key state",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "held_reply_honest_or_forged",
+    "public_witnesses_answer_a_hunter",
+    "query_ok_iff",
+    "unfollowable_rotation_is_suspendable",
+    "unwilling_controller_queries_nothing"
+   ]
   },
   {
    "action": {
@@ -93,7 +128,16 @@
     }
    },
    "who": "attacker",
-   "say": "Mallory: ask witness 2 for its key state"
+   "say": "Mallory: ask witness 2 for its key state",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "held_reply_honest_or_forged",
+    "public_witnesses_answer_a_hunter",
+    "query_ok_iff",
+    "unfollowable_rotation_is_suspendable",
+    "unwilling_controller_queries_nothing"
+   ]
   },
   {
    "action": {
@@ -103,7 +147,16 @@
     }
    },
    "who": "attacker",
-   "say": "Mallory: ask witness 3 for its key state"
+   "say": "Mallory: ask witness 3 for its key state",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "held_reply_honest_or_forged",
+    "public_witnesses_answer_a_hunter",
+    "query_ok_iff",
+    "unfollowable_rotation_is_suspendable",
+    "unwilling_controller_queries_nothing"
+   ]
   },
   {
    "action": {
@@ -113,7 +166,16 @@
     }
    },
    "who": "attacker",
-   "say": "Mallory: ask witness 4 for its key state"
+   "say": "Mallory: ask witness 4 for its key state",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "held_reply_honest_or_forged",
+    "public_witnesses_answer_a_hunter",
+    "query_ok_iff",
+    "unfollowable_rotation_is_suspendable",
+    "unwilling_controller_queries_nothing"
+   ]
   },
   {
    "action": {
@@ -123,7 +185,16 @@
     }
    },
    "who": "attacker",
-   "say": "Mallory: ask witness 5 for its key state"
+   "say": "Mallory: ask witness 5 for its key state",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "held_reply_honest_or_forged",
+    "public_witnesses_answer_a_hunter",
+    "query_ok_iff",
+    "unfollowable_rotation_is_suspendable",
+    "unwilling_controller_queries_nothing"
+   ]
   },
   {
    "action": {
@@ -230,7 +301,18 @@
     }
    },
    "who": "attacker",
-   "say": "Mallory: mint an attestation from 5 replies (valid until 100)"
+   "say": "Mallory: mint an attestation from 5 replies (valid until 100)",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "mint_dates_bounded",
+    "mint_ok_iff",
+    "minted_attestation_witnessed",
+    "one_attestation_two_maximum_ages",
+    "public_witnesses_answer_a_hunter",
+    "unfollowable_rotation_is_suspendable",
+    "unwilling_controller_queries_nothing"
+   ]
   },
   {
    "action": {
@@ -258,7 +340,24 @@
     }
    },
    "who": "attacker",
-   "say": "Mallory: spend with key 60 for a consumer requiring 5 witnesses at most 10 old, presenting an attestation dated 7"
+   "say": "Mallory: spend with key 60 for a consumer requiring 5 witnesses at most 10 old, presenting an attestation dated 7",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "fresh_acceptance_needs_a_token",
+    "fresh_ok_iff",
+    "fresh_refusals",
+    "fresh_spend_signer_was_current",
+    "one_attestation_two_maximum_ages",
+    "public_witnesses_answer_a_hunter",
+    "replaced_roster_satisfies_any_minimum",
+    "spend_ignores_holder",
+    "spend_keeps_tokens",
+    "spend_ok_iff",
+    "unfollowable_rotation_is_suspendable",
+    "unwilling_controller_never_spends",
+    "unwilling_controller_queries_nothing"
+   ]
   },
   {
    "action": {
@@ -268,15 +367,28 @@
     }
    },
    "who": "hunter",
-   "say": "Hal: claim a suspension on rotation 1"
+   "say": "Hal: claim a suspension on rotation 1",
+   "expect": "ok",
+   "exhibits": [
+    "claim_needs_the_committed_rotation",
+    "current_roster_has_enough_up_to_date",
+    "one_attestation_two_maximum_ages",
+    "open_claim_names_the_committed_rotation",
+    "public_witnesses_answer_a_hunter",
+    "replaced_roster_satisfies_any_minimum",
+    "stake_held_while_claimed",
+    "suspend_ok_iff",
+    "unfollowable_rotation_is_suspendable",
+    "unwilling_controller_queries_nothing"
+   ]
   }
  ],
  "forks": [
   {
-   "id": "refused-keysRetired",
+   "id": "spend-refused-keysRetired",
    "after": 11,
    "lean": true,
-   "title": "a suspension claim is open: the checkpoint's keys are refused from the moment it was shown",
+   "title": "Spend with key 60 for a consumer requiring 5 witnesses at most 10 old, presenting an attestation dated 7: refused. A suspension claim is open: the checkpoint's keys are refused from the moment it was shown.",
    "steps": [
     {
      "action": {
@@ -305,15 +417,31 @@
      },
      "who": "attacker",
      "say": "Mallory: spend with key 60 for a consumer requiring 5 witnesses at most 10 old, presenting an attestation dated 7",
-     "expect": "keysRetired"
+     "expect": "keysRetired",
+     "exhibits": [
+      "claim_ends_past_the_rotation_or_suspended",
+      "committed_unfollowable_claim_settles",
+      "current_roster_has_enough_up_to_date",
+      "fresh_ok_iff",
+      "fresh_refusals",
+      "no_spend_while_claimed",
+      "one_attestation_two_maximum_ages",
+      "public_witnesses_answer_a_hunter",
+      "replaced_roster_satisfies_any_minimum",
+      "spend_ignores_holder",
+      "spend_ok_iff",
+      "spend_refusals",
+      "stake_held_while_claimed",
+      "unwilling_controller_queries_nothing"
+     ]
     }
    ]
   },
   {
-   "id": "refused-notJointlyConfirmed",
+   "id": "refute-refused-notJointlyConfirmed",
    "after": 11,
    "lean": true,
-   "title": "the rotation lacks the outgoing roster's quorum of receipts",
+   "title": "Refute the claim on rotation 1: refused. The rotation lacks the outgoing roster's quorum of receipts.",
    "steps": [
     {
      "action": {
@@ -324,15 +452,28 @@
      },
      "who": "hunter",
      "say": "Hal: refute the claim on rotation 1",
-     "expect": "notJointlyConfirmed"
+     "expect": "notJointlyConfirmed",
+     "exhibits": [
+      "claim_ends_past_the_rotation_or_suspended",
+      "committed_unfollowable_claim_settles",
+      "current_roster_has_enough_up_to_date",
+      "no_spend_while_claimed",
+      "one_attestation_two_maximum_ages",
+      "public_witnesses_answer_a_hunter",
+      "refute_ok_iff",
+      "refute_refusals",
+      "replaced_roster_satisfies_any_minimum",
+      "stake_held_while_claimed",
+      "unwilling_controller_queries_nothing"
+     ]
     }
    ]
   },
   {
-   "id": "refused-notJointlyConfirmed",
+   "id": "advance-refused-notJointlyConfirmed",
    "after": 11,
    "lean": true,
-   "title": "the rotation lacks the outgoing roster's quorum of receipts",
+   "title": "Advance the checkpoint to event 1: refused. The rotation lacks the outgoing roster's quorum of receipts.",
    "steps": [
     {
      "action": {
@@ -343,15 +484,28 @@
      },
      "who": "hunter",
      "say": "Hal: advance the checkpoint to event 1",
-     "expect": "notJointlyConfirmed"
+     "expect": "notJointlyConfirmed",
+     "exhibits": [
+      "advance_ok_iff",
+      "advance_refusals",
+      "claim_ends_past_the_rotation_or_suspended",
+      "committed_unfollowable_claim_settles",
+      "current_roster_has_enough_up_to_date",
+      "no_spend_while_claimed",
+      "one_attestation_two_maximum_ages",
+      "public_witnesses_answer_a_hunter",
+      "replaced_roster_satisfies_any_minimum",
+      "stake_held_while_claimed",
+      "unwilling_controller_queries_nothing"
+     ]
     }
    ]
   },
   {
-   "id": "refused-windowOpen",
+   "id": "settle-refused-windowOpen",
    "after": 11,
    "lean": true,
-   "title": "the claim's window has not elapsed",
+   "title": "Settle the unrefuted claim: refused. The claim's window has not elapsed.",
    "steps": [
     {
      "action": {
@@ -361,7 +515,148 @@
      },
      "who": "hunter",
      "say": "Hal: settle the unrefuted claim",
-     "expect": "windowOpen"
+     "expect": "windowOpen",
+     "exhibits": [
+      "claim_ends_past_the_rotation_or_suspended",
+      "committed_unfollowable_claim_settles",
+      "current_roster_has_enough_up_to_date",
+      "no_spend_while_claimed",
+      "one_attestation_two_maximum_ages",
+      "public_witnesses_answer_a_hunter",
+      "replaced_roster_satisfies_any_minimum",
+      "settle_ok_iff",
+      "settle_refusals",
+      "stake_held_while_claimed",
+      "unwilling_controller_queries_nothing"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "a-second-claim",
+   "after": 11,
+   "title": "A claim is already open: a second one is refused",
+   "steps": [
+    {
+     "action": {
+      "suspend": {
+       "party": "attacker",
+       "rotation": 1
+      }
+     },
+     "who": "attacker",
+     "say": "Mallory: claim a suspension on rotation 1",
+     "expect": "claimOpen",
+     "exhibits": [
+      "claim_ends_past_the_rotation_or_suspended",
+      "committed_unfollowable_claim_settles",
+      "current_roster_has_enough_up_to_date",
+      "no_spend_while_claimed",
+      "one_attestation_two_maximum_ages",
+      "public_witnesses_answer_a_hunter",
+      "replaced_roster_satisfies_any_minimum",
+      "stake_held_while_claimed",
+      "suspend_ok_iff",
+      "suspend_refusals",
+      "unwilling_controller_queries_nothing"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "refute-another-rotation",
+   "after": 11,
+   "title": "A refutation must name the claimed rotation",
+   "steps": [
+    {
+     "action": {
+      "refute": {
+       "party": "hunter",
+       "rotation": 0
+      }
+     },
+     "who": "hunter",
+     "say": "Hal: refute the claim on rotation 0",
+     "expect": "notClaimedRotation",
+     "exhibits": [
+      "claim_ends_past_the_rotation_or_suspended",
+      "committed_unfollowable_claim_settles",
+      "current_roster_has_enough_up_to_date",
+      "no_spend_while_claimed",
+      "one_attestation_two_maximum_ages",
+      "public_witnesses_answer_a_hunter",
+      "refute_ok_iff",
+      "refute_refusals",
+      "replaced_roster_satisfies_any_minimum",
+      "stake_held_while_claimed",
+      "unwilling_controller_queries_nothing"
+     ]
+    }
+   ]
+  }
+ ],
+ "bullets": [
+  {
+   "label": "The chain checks",
+   "clauses": [
+    {
+     "id": "rotation-replaces-the-roster-claimed.the-chain-checks-1.claim_needs_the_committed_rotation",
+     "text": "the claim names the first rotation after the checkpoint, signed by the keys the checkpoint committed as next",
+     "tie": {
+      "theorem": "claim_needs_the_committed_rotation"
+     }
+    }
+   ]
+  },
+  {
+   "label": "Money",
+   "clauses": [
+    {
+     "id": "rotation-replaces-the-roster-claimed.money-1.stake_held_while_claimed",
+     "text": "the suspender's stake is held in the checkpoint while the claim is open",
+     "tie": {
+      "theorem": "stake_held_while_claimed"
+     }
+    }
+   ]
+  },
+  {
+   "label": "Fails closed",
+   "clauses": [
+    {
+     "id": "rotation-replaces-the-roster-claimed.fails-closed-1.keysRetired",
+     "text": "from the moment the claim is open the retired keys sign for nobody",
+     "tie": {
+      "refusal": "keysRetired"
+     }
+    },
+    {
+     "id": "rotation-replaces-the-roster-claimed.fails-closed-2.notJointlyConfirmed",
+     "text": "a rotation without the outgoing quorum cannot be refuted or followed",
+     "tie": {
+      "refusal": "notJointlyConfirmed"
+     }
+    },
+    {
+     "id": "rotation-replaces-the-roster-claimed.fails-closed-3.windowOpen",
+     "text": "the claim's window has not elapsed",
+     "tie": {
+      "refusal": "windowOpen"
+     }
+    },
+    {
+     "id": "rotation-replaces-the-roster-claimed.fails-closed-4.claimOpen",
+     "text": "a second claim is refused while one is open",
+     "tie": {
+      "refusal": "claimOpen"
+     }
+    },
+    {
+     "id": "rotation-replaces-the-roster-claimed.fails-closed-5.notClaimedRotation",
+     "text": "a refutation names the claimed rotation",
+     "tie": {
+      "refusal": "notClaimedRotation"
+     }
     }
    ]
   }

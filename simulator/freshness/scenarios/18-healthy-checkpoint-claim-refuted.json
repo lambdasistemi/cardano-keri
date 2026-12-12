@@ -48,7 +48,17 @@
     }
    },
    "who": "controller",
-   "say": "Alice: rotate to key 12, witnesses 1, 2, 3, threshold 2, receipted by 1, 2, 3"
+   "say": "Alice: rotate to key 12, witnesses 1, 2, 3, threshold 2, receipted by 1, 2, 3",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "joint_rotation_lag_bounded",
+    "public_witnesses_answer_a_hunter",
+    "rotate_ok_iff",
+    "rotationAcceptedBy_ok_iff",
+    "rotationAcceptedBy_refusals",
+    "unwilling_controller_queries_nothing"
+   ]
   },
   {
    "action": {
@@ -57,7 +67,17 @@
     }
    },
    "who": "clock",
-   "say": "time: time +5"
+   "say": "time: time +5",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "joint_rotation_lag_bounded",
+    "public_witnesses_answer_a_hunter",
+    "public_witnesses_let_a_hunter_advance",
+    "tick_never_refused",
+    "tick_ok_iff",
+    "unwilling_controller_queries_nothing"
+   ]
   },
   {
    "action": {
@@ -66,7 +86,16 @@
     }
    },
    "who": "attacker",
-   "say": "Mallory: key 10 leaks"
+   "say": "Mallory: key 10 leaks",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "joint_rotation_lag_bounded",
+    "leak_ok_iff",
+    "public_witnesses_answer_a_hunter",
+    "public_witnesses_let_a_hunter_advance",
+    "unwilling_controller_queries_nothing"
+   ]
   },
   {
    "action": {
@@ -76,7 +105,19 @@
     }
    },
    "who": "attacker",
-   "say": "Mallory: claim a suspension on rotation 1"
+   "say": "Mallory: claim a suspension on rotation 1",
+   "expect": "ok",
+   "exhibits": [
+    "claim_needs_the_committed_rotation",
+    "current_roster_has_enough_up_to_date",
+    "joint_rotation_lag_bounded",
+    "open_claim_names_the_committed_rotation",
+    "public_witnesses_answer_a_hunter",
+    "public_witnesses_let_a_hunter_advance",
+    "stake_held_while_claimed",
+    "suspend_ok_iff",
+    "unwilling_controller_queries_nothing"
+   ]
   },
   {
    "action": {
@@ -86,15 +127,32 @@
     }
    },
    "who": "hunter",
-   "say": "Hal: refute the claim on rotation 1"
+   "say": "Hal: refute the claim on rotation 1",
+   "expect": "ok",
+   "exhibits": [
+    "claim_ends_past_the_rotation_or_suspended",
+    "current_roster_has_enough_up_to_date",
+    "healthy_claim_refuted_and_slashed",
+    "joint_rotation_lag_bounded",
+    "no_spend_while_claimed",
+    "public_witnesses_answer_a_hunter",
+    "public_witnesses_let_a_hunter_advance",
+    "refutation_names_the_claim",
+    "refute_ok_iff",
+    "refuted_claim_never_settles",
+    "refuted_claimant_loses_its_stake",
+    "refuted_suspender_loses_the_bond",
+    "refuter_saves_a_followable_checkpoint",
+    "unwilling_controller_queries_nothing"
+   ]
   }
  ],
  "forks": [
   {
-   "id": "refused-noClaim",
+   "id": "settle-refused-noClaim",
    "after": 5,
    "lean": true,
-   "title": "no suspension claim is open",
+   "title": "Settle the unrefuted claim: refused. No suspension claim is open.",
    "steps": [
     {
      "action": {
@@ -104,15 +162,25 @@
      },
      "who": "hunter",
      "say": "Hal: settle the unrefuted claim",
-     "expect": "noClaim"
+     "expect": "noClaim",
+     "exhibits": [
+      "claim_ends_past_the_rotation_or_suspended",
+      "current_roster_has_enough_up_to_date",
+      "joint_rotation_lag_bounded",
+      "public_witnesses_answer_a_hunter",
+      "refuted_claim_never_settles",
+      "settle_ok_iff",
+      "settle_refusals",
+      "unwilling_controller_queries_nothing"
+     ]
     }
    ]
   },
   {
-   "id": "refused-notCheckpointKey",
+   "id": "spend-refused-notCheckpointKey",
    "after": 5,
    "lean": true,
-   "title": "that is not the checkpoint's current key",
+   "title": "Spend with key 10 for a consumer that requires no freshness: refused. That is not the checkpoint's current key.",
    "steps": [
     {
      "action": {
@@ -130,7 +198,63 @@
      },
      "who": "attacker",
      "say": "Mallory: spend with key 10 for a consumer that requires no freshness",
-     "expect": "notCheckpointKey"
+     "expect": "notCheckpointKey",
+     "exhibits": [
+      "claim_ends_past_the_rotation_or_suspended",
+      "current_roster_has_enough_up_to_date",
+      "fresh_ok_iff",
+      "joint_rotation_lag_bounded",
+      "public_witnesses_answer_a_hunter",
+      "refuted_claim_never_settles",
+      "spend_ok_iff",
+      "spend_refusals",
+      "unwilling_controller_queries_nothing"
+     ]
+    }
+   ]
+  }
+ ],
+ "bullets": [
+  {
+   "label": "The chain checks",
+   "clauses": [
+    {
+     "id": "healthy-checkpoint-claim-refuted.the-chain-checks-1.refutation_names_the_claim",
+     "text": "a refutation names the claimed rotation",
+     "tie": {
+      "theorem": "refutation_names_the_claim"
+     }
+    },
+    {
+     "id": "healthy-checkpoint-claim-refuted.the-chain-checks-2.refuter_saves_a_followable_checkpoint",
+     "text": "a party that can obtain the receipts refutes a claim on a followable rotation",
+     "tie": {
+      "theorem": "refuter_saves_a_followable_checkpoint"
+     }
+    }
+   ]
+  },
+  {
+   "label": "Money",
+   "clauses": [
+    {
+     "id": "healthy-checkpoint-claim-refuted.money-1.refuted_claimant_loses_its_stake",
+     "text": "the claimant's stake is paid to the refuter",
+     "tie": {
+      "theorem": "refuted_claimant_loses_its_stake"
+     }
+    }
+   ]
+  },
+  {
+   "label": "Fails closed",
+   "clauses": [
+    {
+     "id": "healthy-checkpoint-claim-refuted.fails-closed-1.noClaim",
+     "text": "once refuted there is no claim to settle",
+     "tie": {
+      "refusal": "noClaim"
+     }
     }
    ]
   }

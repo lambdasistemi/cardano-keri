@@ -48,7 +48,17 @@
     }
    },
    "who": "controller",
-   "say": "Alice: rotate to key 12, witnesses 1, 2, 3, threshold 2, receipted by 1, 2, 3"
+   "say": "Alice: rotate to key 12, witnesses 1, 2, 3, threshold 2, receipted by 1, 2, 3",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "joint_rotation_lag_bounded",
+    "public_witnesses_answer_a_hunter",
+    "rotate_ok_iff",
+    "rotationAcceptedBy_ok_iff",
+    "rotationAcceptedBy_refusals",
+    "unwilling_controller_queries_nothing"
+   ]
   },
   {
    "action": {
@@ -57,7 +67,17 @@
     }
    },
    "who": "clock",
-   "say": "time: time +5"
+   "say": "time: time +5",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "joint_rotation_lag_bounded",
+    "public_witnesses_answer_a_hunter",
+    "public_witnesses_let_a_hunter_advance",
+    "tick_never_refused",
+    "tick_ok_iff",
+    "unwilling_controller_queries_nothing"
+   ]
   },
   {
    "action": {
@@ -66,7 +86,16 @@
     }
    },
    "who": "attacker",
-   "say": "Mallory: key 10 leaks"
+   "say": "Mallory: key 10 leaks",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "joint_rotation_lag_bounded",
+    "leak_ok_iff",
+    "public_witnesses_answer_a_hunter",
+    "public_witnesses_let_a_hunter_advance",
+    "unwilling_controller_queries_nothing"
+   ]
   },
   {
    "action": {
@@ -76,15 +105,25 @@
     }
    },
    "who": "hunter",
-   "say": "Hal: advance the checkpoint to event 1"
+   "say": "Hal: advance the checkpoint to event 1",
+   "expect": "ok",
+   "exhibits": [
+    "advance_moves_checkpoint",
+    "advance_ok_iff",
+    "current_roster_has_enough_up_to_date",
+    "joint_rotation_lag_bounded",
+    "public_witnesses_answer_a_hunter",
+    "public_witnesses_let_a_hunter_advance",
+    "unwilling_controller_queries_nothing"
+   ]
   }
  ],
  "forks": [
   {
-   "id": "refused-notCheckpointKey",
+   "id": "spend-refused-notCheckpointKey",
    "after": 4,
    "lean": true,
-   "title": "that is not the checkpoint's current key",
+   "title": "Spend with key 10 for a consumer that requires no freshness: refused. That is not the checkpoint's current key.",
    "steps": [
     {
      "action": {
@@ -102,7 +141,42 @@
      },
      "who": "attacker",
      "say": "Mallory: spend with key 10 for a consumer that requires no freshness",
-     "expect": "notCheckpointKey"
+     "expect": "notCheckpointKey",
+     "exhibits": [
+      "current_roster_has_enough_up_to_date",
+      "fresh_ok_iff",
+      "joint_rotation_lag_bounded",
+      "public_witnesses_answer_a_hunter",
+      "spend_ok_iff",
+      "spend_refusals",
+      "unwilling_controller_queries_nothing"
+     ]
+    }
+   ]
+  }
+ ],
+ "bullets": [
+  {
+   "label": "The chain checks",
+   "clauses": [
+    {
+     "id": "hunter-advances-past-the-rotation.the-chain-checks-1.advance_moves_checkpoint",
+     "text": "the advance installs the next establishment event and leaves the tokens as they were",
+     "tie": {
+      "theorem": "advance_moves_checkpoint"
+     }
+    }
+   ]
+  },
+  {
+   "label": "Fails closed",
+   "clauses": [
+    {
+     "id": "hunter-advances-past-the-rotation.fails-closed-1.notCheckpointKey",
+     "text": "after the advance the retired key is not the checkpoint's key",
+     "tie": {
+      "refusal": "notCheckpointKey"
+     }
     }
    ]
   }

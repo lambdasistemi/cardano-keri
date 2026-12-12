@@ -48,7 +48,17 @@
     }
    },
    "who": "controller",
-   "say": "Alice: rotate to key 12, witnesses 1, 2, 3, threshold 2, receipted by 1, 2, 3"
+   "say": "Alice: rotate to key 12, witnesses 1, 2, 3, threshold 2, receipted by 1, 2, 3",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "joint_rotation_lag_bounded",
+    "public_witnesses_answer_a_hunter",
+    "rotate_ok_iff",
+    "rotationAcceptedBy_ok_iff",
+    "rotationAcceptedBy_refusals",
+    "unwilling_controller_queries_nothing"
+   ]
   },
   {
    "action": {
@@ -57,7 +67,17 @@
     }
    },
    "who": "clock",
-   "say": "time: time +5"
+   "say": "time: time +5",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "joint_rotation_lag_bounded",
+    "public_witnesses_answer_a_hunter",
+    "public_witnesses_let_a_hunter_advance",
+    "tick_never_refused",
+    "tick_ok_iff",
+    "unwilling_controller_queries_nothing"
+   ]
   },
   {
    "action": {
@@ -66,7 +86,16 @@
     }
    },
    "who": "attacker",
-   "say": "Mallory: key 10 leaks"
+   "say": "Mallory: key 10 leaks",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "joint_rotation_lag_bounded",
+    "leak_ok_iff",
+    "public_witnesses_answer_a_hunter",
+    "public_witnesses_let_a_hunter_advance",
+    "unwilling_controller_queries_nothing"
+   ]
   },
   {
    "action": {
@@ -76,15 +105,27 @@
     }
    },
    "who": "attacker",
-   "say": "Mallory: claim a suspension on rotation 1"
+   "say": "Mallory: claim a suspension on rotation 1",
+   "expect": "ok",
+   "exhibits": [
+    "claim_needs_the_committed_rotation",
+    "current_roster_has_enough_up_to_date",
+    "joint_rotation_lag_bounded",
+    "open_claim_names_the_committed_rotation",
+    "public_witnesses_answer_a_hunter",
+    "public_witnesses_let_a_hunter_advance",
+    "stake_held_while_claimed",
+    "suspend_ok_iff",
+    "unwilling_controller_queries_nothing"
+   ]
   }
  ],
  "forks": [
   {
-   "id": "refused-keysRetired",
+   "id": "spend-refused-keysRetired",
    "after": 4,
    "lean": true,
-   "title": "a suspension claim is open: the checkpoint's keys are refused from the moment it was shown",
+   "title": "Spend with key 10 for a consumer that requires no freshness: refused. A suspension claim is open: the checkpoint's keys are refused from the moment it was shown.",
    "steps": [
     {
      "action": {
@@ -102,7 +143,48 @@
      },
      "who": "attacker",
      "say": "Mallory: spend with key 10 for a consumer that requires no freshness",
-     "expect": "keysRetired"
+     "expect": "keysRetired",
+     "exhibits": [
+      "claim_ends_past_the_rotation_or_suspended",
+      "current_roster_has_enough_up_to_date",
+      "fresh_ok_iff",
+      "healthy_claim_refuted_and_slashed",
+      "joint_rotation_lag_bounded",
+      "no_spend_while_claimed",
+      "public_witnesses_answer_a_hunter",
+      "public_witnesses_let_a_hunter_advance",
+      "refuter_saves_a_followable_checkpoint",
+      "spend_ok_iff",
+      "spend_refusals",
+      "stake_held_while_claimed",
+      "unwilling_controller_queries_nothing"
+     ]
+    }
+   ]
+  }
+ ],
+ "bullets": [
+  {
+   "label": "The chain checks",
+   "clauses": [
+    {
+     "id": "claim-open-keys-refused.the-chain-checks-1.no_spend_while_claimed",
+     "text": "while a claim is open every spend is refused",
+     "tie": {
+      "theorem": "no_spend_while_claimed"
+     }
+    }
+   ]
+  },
+  {
+   "label": "Fails closed",
+   "clauses": [
+    {
+     "id": "claim-open-keys-refused.fails-closed-1.keysRetired",
+     "text": "the retired key is refused from the moment the rotation is shown",
+     "tie": {
+      "refusal": "keysRetired"
+     }
     }
    ]
   }

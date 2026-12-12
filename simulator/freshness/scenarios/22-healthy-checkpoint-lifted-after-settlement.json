@@ -48,7 +48,17 @@
     }
    },
    "who": "controller",
-   "say": "Alice: rotate to key 12, witnesses 1, 2, 3, threshold 2, receipted by 1, 2, 3"
+   "say": "Alice: rotate to key 12, witnesses 1, 2, 3, threshold 2, receipted by 1, 2, 3",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "joint_rotation_lag_bounded",
+    "public_witnesses_answer_a_hunter",
+    "rotate_ok_iff",
+    "rotationAcceptedBy_ok_iff",
+    "rotationAcceptedBy_refusals",
+    "unwilling_controller_queries_nothing"
+   ]
   },
   {
    "action": {
@@ -57,7 +67,17 @@
     }
    },
    "who": "clock",
-   "say": "time: time +5"
+   "say": "time: time +5",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "joint_rotation_lag_bounded",
+    "public_witnesses_answer_a_hunter",
+    "public_witnesses_let_a_hunter_advance",
+    "tick_never_refused",
+    "tick_ok_iff",
+    "unwilling_controller_queries_nothing"
+   ]
   },
   {
    "action": {
@@ -66,7 +86,16 @@
     }
    },
    "who": "attacker",
-   "say": "Mallory: key 10 leaks"
+   "say": "Mallory: key 10 leaks",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "joint_rotation_lag_bounded",
+    "leak_ok_iff",
+    "public_witnesses_answer_a_hunter",
+    "public_witnesses_let_a_hunter_advance",
+    "unwilling_controller_queries_nothing"
+   ]
   },
   {
    "action": {
@@ -76,7 +105,19 @@
     }
    },
    "who": "attacker",
-   "say": "Mallory: claim a suspension on rotation 1"
+   "say": "Mallory: claim a suspension on rotation 1",
+   "expect": "ok",
+   "exhibits": [
+    "claim_needs_the_committed_rotation",
+    "current_roster_has_enough_up_to_date",
+    "joint_rotation_lag_bounded",
+    "open_claim_names_the_committed_rotation",
+    "public_witnesses_answer_a_hunter",
+    "public_witnesses_let_a_hunter_advance",
+    "stake_held_while_claimed",
+    "suspend_ok_iff",
+    "unwilling_controller_queries_nothing"
+   ]
   },
   {
    "action": {
@@ -85,7 +126,22 @@
     }
    },
    "who": "clock",
-   "say": "time: time +10"
+   "say": "time: time +10",
+   "expect": "ok",
+   "exhibits": [
+    "claim_ends_past_the_rotation_or_suspended",
+    "current_roster_has_enough_up_to_date",
+    "healthy_claim_refuted_and_slashed",
+    "joint_rotation_lag_bounded",
+    "no_spend_while_claimed",
+    "public_witnesses_answer_a_hunter",
+    "public_witnesses_let_a_hunter_advance",
+    "refuter_saves_a_followable_checkpoint",
+    "stake_held_while_claimed",
+    "tick_never_refused",
+    "tick_ok_iff",
+    "unwilling_controller_queries_nothing"
+   ]
   },
   {
    "action": {
@@ -94,7 +150,24 @@
     }
    },
    "who": "hunter",
-   "say": "Hal: settle the unrefuted claim"
+   "say": "Hal: settle the unrefuted claim",
+   "expect": "ok",
+   "exhibits": [
+    "claim_ends_past_the_rotation_or_suspended",
+    "current_roster_has_enough_up_to_date",
+    "followable_checkpoint_suspended_without_a_refuter",
+    "healthy_claim_refuted_and_slashed",
+    "joint_rotation_lag_bounded",
+    "no_spend_while_claimed",
+    "public_witnesses_answer_a_hunter",
+    "public_witnesses_let_a_hunter_advance",
+    "refuter_saves_a_followable_checkpoint",
+    "settle_ok_iff",
+    "settlement_enabled",
+    "settlement_pays_the_freeze_bond",
+    "suspension_only_by_settlement",
+    "unwilling_controller_queries_nothing"
+   ]
   },
   {
    "action": {
@@ -103,15 +176,30 @@
     }
    },
    "who": "hunter",
-   "say": "Hal: lift the suspension"
+   "say": "Hal: lift the suspension",
+   "expect": "ok",
+   "exhibits": [
+    "claim_ends_past_the_rotation_or_suspended",
+    "current_roster_has_enough_up_to_date",
+    "followable_checkpoint_suspended_without_a_refuter",
+    "joint_rotation_lag_bounded",
+    "lift_ok_iff",
+    "lifting_follows_the_rotation",
+    "no_advance_while_suspended",
+    "no_anchor_while_suspended",
+    "no_spend_while_suspended",
+    "public_witnesses_answer_a_hunter",
+    "suspension_lifted_only_by_quorum_receipts",
+    "unwilling_controller_queries_nothing"
+   ]
   }
  ],
  "forks": [
   {
-   "id": "refused-notCheckpointKey",
+   "id": "spend-refused-notCheckpointKey",
    "after": 7,
    "lean": true,
-   "title": "that is not the checkpoint's current key",
+   "title": "Spend with key 10 for a consumer that requires no freshness: refused. That is not the checkpoint's current key.",
    "steps": [
     {
      "action": {
@@ -129,15 +217,26 @@
      },
      "who": "attacker",
      "say": "Mallory: spend with key 10 for a consumer that requires no freshness",
-     "expect": "notCheckpointKey"
+     "expect": "notCheckpointKey",
+     "exhibits": [
+      "claim_ends_past_the_rotation_or_suspended",
+      "current_roster_has_enough_up_to_date",
+      "followable_checkpoint_suspended_without_a_refuter",
+      "fresh_ok_iff",
+      "joint_rotation_lag_bounded",
+      "public_witnesses_answer_a_hunter",
+      "spend_ok_iff",
+      "spend_refusals",
+      "unwilling_controller_queries_nothing"
+     ]
     }
    ]
   },
   {
-   "id": "refused-notSuspended",
+   "id": "lift-refused-notSuspended",
    "after": 7,
    "lean": true,
-   "title": "the checkpoint is not suspended",
+   "title": "Lift the suspension: refused. The checkpoint is not suspended.",
    "steps": [
     {
      "action": {
@@ -147,7 +246,62 @@
      },
      "who": "hunter",
      "say": "Hal: lift the suspension",
-     "expect": "notSuspended"
+     "expect": "notSuspended",
+     "exhibits": [
+      "claim_ends_past_the_rotation_or_suspended",
+      "current_roster_has_enough_up_to_date",
+      "followable_checkpoint_suspended_without_a_refuter",
+      "joint_rotation_lag_bounded",
+      "lift_ok_iff",
+      "lift_refusals",
+      "public_witnesses_answer_a_hunter",
+      "unwilling_controller_queries_nothing"
+     ]
+    }
+   ]
+  }
+ ],
+ "bullets": [
+  {
+   "label": "The chain checks",
+   "clauses": [
+    {
+     "id": "healthy-checkpoint-lifted-after-settlement.the-chain-checks-1.lifting_follows_the_rotation",
+     "text": "lifting follows the rotation and ends the suspension",
+     "tie": {
+      "theorem": "lifting_follows_the_rotation"
+     }
+    }
+   ]
+  },
+  {
+   "label": "Money",
+   "clauses": [
+    {
+     "id": "healthy-checkpoint-lifted-after-settlement.money-1.lifting_follows_the_rotation",
+     "text": "the lifter re-posts the freeze bond; the suspender keeps the payout",
+     "tie": {
+      "theorem": "lifting_follows_the_rotation"
+     }
+    }
+   ]
+  },
+  {
+   "label": "Fails closed",
+   "clauses": [
+    {
+     "id": "healthy-checkpoint-lifted-after-settlement.fails-closed-1.notCheckpointKey",
+     "text": "the retired key still signs for nobody",
+     "tie": {
+      "refusal": "notCheckpointKey"
+     }
+    },
+    {
+     "id": "healthy-checkpoint-lifted-after-settlement.fails-closed-2.notSuspended",
+     "text": "a checkpoint that is not suspended cannot be lifted",
+     "tie": {
+      "refusal": "notSuspended"
+     }
     }
    ]
   }

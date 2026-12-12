@@ -837,4 +837,337 @@ theorem step_quiet {s s' : State} {a : Action} (h : step s a = .ok s') (q : a.cl
     (repeat' split at h) <;>
     (first | (simp at h; done) | (injection h with h; subst h; constructor <;> rfl) | skip)
 
+/-- `omega` after unfolding the model's `Nat` abbreviations, which it does not see through. -/
+macro "nomega" : tactic => `(tactic| ((try simp only [Seq, Time, Key, Witness, Digest] at *) <;> omega))
+
+/-! ## Reading a log that grows -/
+
+theorem stateAt_append_lt {k l : List Event} {i : Seq} (h : i < k.length) :
+    stateAt (k ++ l) i = stateAt k i := by
+  simp [stateAt, List.getElem?_append_left h]
+
+theorem stateAt_ge {k : List Event} {i : Seq} (h : k.length ≤ i) : stateAt k i = none := by
+  simp [stateAt, List.getElem?_eq_none h]
+
+theorem lt_of_stateAt_isSome {k : List Event} {i : Seq} (h : (stateAt k i).isSome) : i < k.length :=
+  Nat.lt_of_not_le fun hle => by simp [stateAt_ge hle] at h
+
+theorem stateAt_set {k : List Event} {i : Seq} {e : Event} (he : k[i]? = some e)
+    (r : List (Witness × Time)) (j : Seq) :
+    stateAt (k.set i { e with receipts := r }) j = stateAt k j := by
+  by_cases hij : i = j
+  · subst hij
+    have hi : i < k.length := by
+      rcases Nat.lt_or_ge i k.length with h | h
+      · exact h
+      · simp [List.getElem?_eq_none h] at he
+    have hk : k[i] = e := by simpa [List.getElem?_eq_getElem hi] using he
+    simp [stateAt, hi, hk]; rfl
+  · simp [stateAt, List.getElem?_set_ne hij]
+
+theorem nextEstablishment_eq_some {k : List Event} {cp i : Seq} :
+    nextEstablishment k cp = some i ↔
+      cp < i ∧ (stateAt k i).isSome ∧ ∀ j, cp < j → j < i → stateAt k j = none := by
+  unfold nextEstablishment
+  rw [List.find?_eq_some_iff_getElem]
+  simp
+  constructor
+  · rintro ⟨⟨h1, h2⟩, -, h3⟩
+    exact ⟨h1, h2, fun j hj hji => (h3 j hji).resolve_left (Nat.not_le.mpr hj)⟩
+  · rintro ⟨h1, h2, h3⟩
+    exact ⟨⟨h1, h2⟩, lt_of_stateAt_isSome h2, fun j hji =>
+      (Nat.lt_or_ge cp j).elim (fun h => Or.inr (h3 j h hji)) Or.inl⟩
+
+theorem snoc_induction {motive : List Event → Prop} (nil : motive [])
+    (snoc : ∀ k e, motive k → motive (k ++ [e])) (k : List Event) : motive k := by
+  have : ∀ l : List Event, motive l.reverse := by
+    intro l; induction l with
+    | nil => exact nil
+    | cons e l ih => rw [List.reverse_cons]; exact snoc _ _ ih
+  simpa using this k.reverse
+
+theorem latestEstablishment_snoc (k : List Event) (e : Event) :
+    latestEstablishment (k ++ [e]) =
+      match e.keyState? with
+      | some ks => some (k.length, ks)
+      | none => latestEstablishment k := by
+  unfold latestEstablishment
+  rw [List.zipIdx_append, List.foldl_append]
+  simp only [List.zipIdx_cons, List.zipIdx_nil, List.foldl_cons, List.foldl_nil, Nat.zero_add]
+  cases e.keyState? <;> rfl
+
+theorem stateAt_snoc_last (k : List Event) (e : Event) : stateAt (k ++ [e]) k.length = e.keyState? := by
+  simp [stateAt]
+
+theorem latestEstablishment_eq_some {k : List Event} {i : Seq} {ks : KeyState} :
+    latestEstablishment k = some (i, ks) ↔
+      stateAt k i = some ks ∧ ∀ j, i < j → j < k.length → stateAt k j = none := by
+  induction k using snoc_induction generalizing i ks with
+  | nil => simp [latestEstablishment, stateAt]
+  | snoc k e ih =>
+    rw [latestEstablishment_snoc]
+    cases he : e.keyState? with
+    | some ks0 =>
+      simp only [Option.some.injEq, Prod.mk.injEq, List.length_append, List.length_singleton]
+      constructor
+      · rintro ⟨rfl, rfl⟩
+        refine ⟨by rw [stateAt_snoc_last, he], fun j hj hj' => absurd hj' (by nomega)⟩
+      · rintro ⟨h1, h2⟩
+        rcases Nat.lt_trichotomy i k.length with hlt | heq | hgt
+        · have := h2 k.length hlt (by nomega); rw [stateAt_snoc_last, he] at this; cases this
+        · subst heq; rw [stateAt_snoc_last, he] at h1; cases h1; exact ⟨rfl, rfl⟩
+        · rw [stateAt_ge (by simp; omega)] at h1; cases h1
+    | none =>
+      rw [ih]
+      simp only [List.length_append, List.length_singleton]
+      constructor
+      · rintro ⟨h1, h2⟩
+        have hi : i < k.length := lt_of_stateAt_isSome (by rw [h1]; rfl)
+        refine ⟨by rw [stateAt_append_lt hi, h1], fun j hj hj' => ?_⟩
+        rcases Nat.lt_or_ge j k.length with h | h
+        · rw [stateAt_append_lt h]; exact h2 j hj h
+        · have : j = k.length := by nomega
+          subst this; rw [stateAt_snoc_last, he]
+      · rintro ⟨h1, h2⟩
+        have hi : i < k.length := by
+          rcases Nat.lt_or_ge i k.length with h | h
+          · exact h
+          · rcases Nat.lt_or_ge i (k.length + 1) with h' | h'
+            · have : i = k.length := by nomega
+              subst this; rw [stateAt_snoc_last, he] at h1; cases h1
+            · rw [stateAt_ge (by simp; omega)] at h1; cases h1
+        rw [stateAt_append_lt hi] at h1
+        exact ⟨h1, fun j hj hj' => by rw [← stateAt_append_lt hj' (l := [e])]; exact h2 j hj (by nomega)⟩
+
+theorem latestEstablishment_eq_none {k : List Event} :
+    latestEstablishment k = none ↔ ∀ j, j < k.length → stateAt k j = none := by
+  induction k using snoc_induction with
+  | nil => simp [latestEstablishment]
+  | snoc k e ih =>
+    rw [latestEstablishment_snoc]
+    cases he : e.keyState? with
+    | some ks0 =>
+      simp only [reduceCtorEq, false_iff, List.length_append, List.length_singleton]
+      intro h; have := h k.length (by nomega); rw [stateAt_snoc_last, he] at this; cases this
+    | none =>
+      rw [ih]; simp only [List.length_append, List.length_singleton]
+      constructor
+      · intro h j hj
+        rcases Nat.lt_or_ge j k.length with h' | h'
+        · rw [stateAt_append_lt h']; exact h j h'
+        · have : j = k.length := by nomega
+          subst this; rw [stateAt_snoc_last, he]
+      · intro h j hj; rw [← stateAt_append_lt hj (l := [e])]; exact h j (by nomega)
+
+/-- A later log keeps every event of an earlier one, with the same digest, instant and body,
+and at least its receipts. -/
+def Grows (k k' : List Event) : Prop :=
+  k.length ≤ k'.length ∧ ∀ (j : Nat) (e : Event), k[j]? = some e → ∃ e' : Event, k'[j]? = some e' ∧ e'.said = e.said ∧
+    e'.madeAt = e.madeAt ∧ e'.body = e.body ∧ ∀ x ∈ e.receipts, x ∈ e'.receipts
+
+theorem Grows.refl (k : List Event) : Grows k k :=
+  ⟨Nat.le_refl _, fun _ e h => ⟨e, h, rfl, rfl, rfl, fun _ hx => hx⟩⟩
+
+theorem Grows.trans {k k' k'' : List Event} (g1 : Grows k k') (g2 : Grows k' k'') : Grows k k'' := by
+  refine ⟨Nat.le_trans g1.1 g2.1, fun j e h => ?_⟩
+  obtain ⟨e', h', s1, m1, b1, r1⟩ := g1.2 j e h
+  obtain ⟨e'', h'', s2, m2, b2, r2⟩ := g2.2 j e' h'
+  exact ⟨e'', h'', s2.trans s1, m2.trans m1, b2.trans b1, fun x hx => r2 x (r1 x hx)⟩
+
+theorem Grows.snoc (k : List Event) (e : Event) : Grows k (k ++ [e]) := by
+  refine ⟨by simp, fun j e' h => ⟨e', ?_, rfl, rfl, rfl, fun _ hx => hx⟩⟩
+  have hj : j < k.length := by
+    rcases Nat.lt_or_ge j k.length with h' | h'
+    · exact h'
+    · simp [List.getElem?_eq_none h'] at h
+  rw [List.getElem?_append_left hj, h]
+
+theorem Grows.set {k : List Event} {i : Seq} {e : Event} (he : k[i]? = some e)
+    (r : List (Witness × Time)) : Grows k (k.set i { e with receipts := e.receipts ++ r }) := by
+  refine ⟨by simp, fun j e' h => ?_⟩
+  by_cases hij : i = j
+  · subst hij
+    have hi : i < k.length := by
+      rcases Nat.lt_or_ge i k.length with h' | h'
+      · exact h'
+      · simp [List.getElem?_eq_none h'] at he
+    rw [he] at h; cases h
+    exact ⟨{ e with receipts := e.receipts ++ r }, by simp [hi], rfl, rfl, rfl,
+      fun x hx => List.mem_append_left _ hx⟩
+  · exact ⟨e', by rw [List.getElem?_set_ne hij, h], rfl, rfl, rfl, fun _ hx => hx⟩
+
+theorem Grows.stateAt {k k' : List Event} (g : Grows k k') {i : Seq} {ks : KeyState}
+    (h : stateAt k i = some ks) : stateAt k' i = some ks := by
+  unfold CardanoKeri.Freshness.stateAt at h ⊢
+  cases he : k[i]? with
+  | none => rw [he] at h; cases h
+  | some e =>
+    obtain ⟨e', h', -, -, b, -⟩ := g.2 i e he
+    rw [he] at h; rw [h']; simpa [Event.keyState?, b] using h
+
+theorem Grows.isSome {k k' : List Event} (g : Grows k k') {i : Seq}
+    (h : (CardanoKeri.Freshness.stateAt k i).isSome) : (CardanoKeri.Freshness.stateAt k' i).isSome := by
+  cases hs : CardanoKeri.Freshness.stateAt k i with
+  | none => rw [hs] at h; cases h
+  | some ks => rw [g.stateAt hs]; rfl
+
+theorem Grows.stateAt_lt {k k' : List Event} (g : Grows k k') {i : Seq} (hi : i < k.length) :
+    CardanoKeri.Freshness.stateAt k' i = CardanoKeri.Freshness.stateAt k i := by
+  obtain ⟨e', h', -, -, b, -⟩ := g.2 i _ (List.getElem?_eq_getElem hi)
+  simp [CardanoKeri.Freshness.stateAt, h', Event.keyState?, b, List.getElem?_eq_getElem hi]
+
+theorem Grows.nextEst {k k' : List Event} (g : Grows k k') {cp i : Seq}
+    (h : nextEstablishment k cp = some i) : nextEstablishment k' cp = some i := by
+  rw [nextEstablishment_eq_some] at h ⊢
+  obtain ⟨h1, h2, h3⟩ := h
+  have hi := lt_of_stateAt_isSome h2
+  exact ⟨h1, g.isSome h2, fun j hj hji => by rw [g.stateAt_lt (Nat.lt_trans hji hi)]; exact h3 j hj hji⟩
+
+theorem step_grows {s s' : State} {a : Action} (h : step s a = .ok s') : Grows s.kel s'.kel := by
+  cases a <;> simp only [step, append, bind, Except.bind, pure, Except.pure] at h <;>
+    (repeat' split at h) <;>
+    (first | (simp at h; done) | (injection h with h; subst h; first | exact Grows.refl _ | exact Grows.snoc _ _ | exact Grows.set ‹_› _) | skip)
+
+theorem steps_grows {s s' : State} (h : Steps s s') : Grows s.kel s'.kel := by
+  induction h with
+  | refl => exact Grows.refl _
+  | tail a _ hb ih => exact ih.trans (step_grows hb)
+
+/-! ## The claim invariant -/
+
+structure ClaimInv (s : State) : Prop where
+  stake : s.stakeHeld = (s.claim.map (·.bond)).getD 0
+  alive : ∀ c, s.claim = some c → s.suspended = false
+  settledIff : s.suspended = s.settled.isSome
+  next : ∀ c, s.claim = some c → nextEstablishment s.kel s.checkpoint = some c.rotation ∧
+    ∃ ks ks', s.checkpointState = some ks ∧ stateAt s.kel c.rotation = some ks' ∧ ks'.key = ks.next
+  after : ∀ j, s.settled = some j → s.checkpoint < j ∧ (stateAt s.kel j).isSome
+  cpEst : (stateAt s.kel s.checkpoint).isSome
+
+theorem claimInv_step {s s' : State} {a : Action} (I : ClaimInv s) (h : step s a = .ok s') :
+    ClaimInv s' := by
+  have g := step_grows h
+  by_cases hq : a.claimy = false
+  · have q := step_quiet h hq
+    refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
+    · rw [q.stakeHeld, q.claim]; exact I.stake
+    · intro c hc; rw [q.suspended]; exact I.alive c (q.claim ▸ hc)
+    · rw [q.suspended, q.settled]; exact I.settledIff
+    · intro c hc
+      obtain ⟨h1, ks, ks', h2, h3, h4⟩ := I.next c (q.claim ▸ hc)
+      unfold State.checkpointState at h2 ⊢
+      rw [q.checkpoint]; exact ⟨g.nextEst h1, ks, ks', g.stateAt h2, g.stateAt h3, h4⟩
+    · intro j hj; obtain ⟨h1, h2⟩ := I.after j (q.settled ▸ hj)
+      rw [q.checkpoint]; exact ⟨h1, g.isSome h2⟩
+    · rw [q.checkpoint]; exact g.isSome I.cpEst
+  · cases a with
+    | advance p to =>
+      obtain ⟨-, hs, -, hto, -, -, rfl⟩ := Inv.advance_ok_iff.mp h
+      have hn : s.settled = none := by
+        have h0 := I.settledIff; rw [hs] at h0
+        cases hset : s.settled with
+        | none => rfl
+        | some j => rw [hset] at h0; simp at h0
+      exact ⟨rfl, (fun c hc => by simp at hc), I.settledIff, (fun c hc => by simp at hc),
+        (fun j hj => by simp [hn] at hj), hto⟩
+    | suspend p i =>
+      obtain ⟨-, hs, -, hn, hk, -, rfl⟩ := Inv.suspend_ok_iff.mp h
+      exact ⟨rfl, fun _ _ => hs, I.settledIff, (fun c hc => by cases hc; exact ⟨hn, hk⟩), I.after,
+        I.cpEst⟩
+    | refute p i =>
+      obtain ⟨-, c, hc, rfl, -, -, rfl⟩ := Inv.refute_ok_iff.mp h
+      have hs := I.alive c hc
+      have hn : s.settled = none := by
+        have h0 := I.settledIff; rw [hs] at h0
+        cases hset : s.settled with
+        | none => rfl
+        | some j => rw [hset] at h0; simp at h0
+      obtain ⟨h1, ks, ks', -, h3, -⟩ := I.next c hc
+      exact ⟨rfl, (fun c hc => by simp at hc), I.settledIff, (fun c hc => by simp at hc),
+        (fun j hj => by simp [hn] at hj), by simp [h3]⟩
+    | settle p =>
+      obtain ⟨-, c, hc, -, rfl⟩ := Inv.settle_ok_iff.mp h
+      obtain ⟨h1, -⟩ := I.next c hc
+      obtain ⟨h1, h2, -⟩ := nextEstablishment_eq_some.mp h1
+      exact ⟨rfl, (fun c hc => by simp at hc), rfl, (fun c hc => by simp at hc),
+        (fun j hj => by cases hj; exact ⟨h1, h2⟩), I.cpEst⟩
+    | lift p =>
+      obtain ⟨-, hs, i, hi, -, -, rfl⟩ := Inv.lift_ok_iff.mp h
+      have hc : s.claim = none := by
+        cases hcl : s.claim with
+        | none => rfl
+        | some c => have := I.alive c hcl; simp_all
+      obtain ⟨-, h2⟩ := I.after i hi
+      exact ⟨by simp [I.stake, hc], (fun c h' => by simp [hc] at h'), rfl,
+        (fun c h' => by simp [hc] at h'), (fun j hj => by simp at hj), h2⟩
+    | _ => simp [Action.claimy] at hq
+
+theorem claimInv_initial (said : Digest) (inception : KeyState) (receipts : List Witness)
+    (faultBound window bond freezeBond : Nat) (willing witnessesPublic : Bool) :
+    ClaimInv (initial said inception receipts faultBound window bond freezeBond willing
+      witnessesPublic) :=
+  ⟨rfl, (fun c hc => by simp [initial] at hc), rfl, (fun c hc => by simp [initial] at hc),
+    (fun j hj => by simp [initial] at hj), rfl⟩
+
+theorem reach_claimInv {s : State} (reach : Reach s) : ClaimInv s := by
+  induction reach with
+  | initial => exact claimInv_initial ..
+  | step a _ h ih => exact claimInv_step ih h
+
+
+theorem nextEst_le {k : List Event} {cp i to : Seq} (h : nextEstablishment k cp = some i)
+    (hlt : cp < to) (hto : (stateAt k to).isSome) : i ≤ to := by
+  obtain ⟨-, -, hbet⟩ := nextEstablishment_eq_some.mp h
+  exact Nat.not_lt.mp fun h' => by simp [hbet to hlt h'] at hto
+
+theorem jointAt_of_confirmed {k : List Event} {fb cp to j : Seq}
+    (hj : jointlyConfirmed k fb cp to = true) (hcp : cp < j) (hjt : j ≤ to)
+    (hs : (stateAt k j).isSome) : jointAt k fb j = true := by
+  unfold jointlyConfirmed at hj
+  have := List.all_eq_true.mp hj j (List.mem_range.mpr (Nat.lt_succ_of_le hjt))
+  simpa [hcp, hs] using this
+
+theorem checkpoint_mono {t u : State} {a : Action} (I : ClaimInv t) (h : step t a = .ok u) :
+    t.checkpoint ≤ u.checkpoint := by
+  by_cases hq : a.claimy = false
+  · exact Nat.le_of_eq (step_quiet h hq).checkpoint.symm
+  · cases a with
+    | advance p to => obtain ⟨-, -, hlt, -, -, -, rfl⟩ := Inv.advance_ok_iff.mp h; exact Nat.le_of_lt hlt
+    | suspend p i => obtain ⟨-, -, -, -, -, -, rfl⟩ := Inv.suspend_ok_iff.mp h; exact Nat.le_refl _
+    | refute p i =>
+      obtain ⟨-, c, hc, rfl, -, -, rfl⟩ := Inv.refute_ok_iff.mp h
+      exact Nat.le_of_lt (nextEstablishment_eq_some.mp (I.next c hc).1).1
+    | settle p => obtain ⟨-, c, -, -, rfl⟩ := Inv.settle_ok_iff.mp h; exact Nat.le_refl _
+    | lift p =>
+      obtain ⟨-, -, i, hi, -, -, rfl⟩ := Inv.lift_ok_iff.mp h; exact Nat.le_of_lt (I.after i hi).1
+    | _ => simp [Action.claimy] at hq
+
+theorem settled_step {t u : State} {a : Action} (I : ClaimInv t) (h : step t a = .ok u) {j : Seq}
+    (hj : u.settled = some j) : t.settled = some j ∨ t.checkpoint < j := by
+  by_cases hq : a.claimy = false
+  · exact Or.inl ((step_quiet h hq).settled ▸ hj)
+  · cases a with
+    | advance p to => obtain ⟨-, -, -, -, -, -, rfl⟩ := Inv.advance_ok_iff.mp h; exact Or.inl hj
+    | suspend p i => obtain ⟨-, -, -, -, -, -, rfl⟩ := Inv.suspend_ok_iff.mp h; exact Or.inl hj
+    | refute p i => obtain ⟨-, c, -, -, -, -, rfl⟩ := Inv.refute_ok_iff.mp h; exact Or.inl hj
+    | settle p =>
+      obtain ⟨-, c, hc, -, rfl⟩ := Inv.settle_ok_iff.mp h
+      cases hj; exact Or.inr (nextEstablishment_eq_some.mp (I.next c hc).1).1
+    | lift p => obtain ⟨-, -, i, -, -, -, rfl⟩ := Inv.lift_ok_iff.mp h; simp at hj
+    | _ => simp [Action.claimy] at hq
+
+/-- Past `i`, the checkpoint stays at or past `i` and no suspension names `i` or earlier. -/
+theorem past_stays_past {s s' : State} (reach : Reach s) (h : Steps s s') {i : Seq}
+    (hcp : i ≤ s.checkpoint) (hset : ∀ j, s.settled = some j → i < j) :
+    i ≤ s'.checkpoint ∧ ∀ j, s'.settled = some j → i < j := by
+  induction h with
+  | refl => exact ⟨hcp, hset⟩
+  | tail a hst hb ih =>
+    have I := reach_claimInv (Reach.of_steps reach hst)
+    obtain ⟨ih1, ih2⟩ := ih
+    refine ⟨Nat.le_trans ih1 (checkpoint_mono I hb), fun j hj => ?_⟩
+    rcases settled_step I hb hj with h' | h'
+    · exact ih2 j h'
+    · exact Nat.lt_of_le_of_lt ih1 h'
+
 end CardanoKeri.Freshness

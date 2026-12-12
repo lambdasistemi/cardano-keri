@@ -554,7 +554,7 @@ theorem late_receipts_lift_a_suspension :
 claim's stake, and nothing when no claim is open. -/
 theorem stake_held_while_claimed {s : State} (reach : Reach s) :
     s.stakeHeld = ((s.claim.map (·.bond)).getD 0) := by
-  sorry
+  exact (reach_claimInv reach).stake
 
 /-- **An unrefuted claim pays the freeze bond and returns the stake to its
 suspender** (R16, R17, R18; story `healthy-checkpoint-suspended-without-a-refuter`).
@@ -610,7 +610,44 @@ theorem claim_ends_past_the_rotation_or_suspended {s s' : State} (reach : Reach 
     (open_ : s.claim = some c) (later : Steps s s') :
     s'.claim = some c ∨ (s'.suspended = true ∧ s'.settled = some c.rotation) ∨
       c.rotation ≤ s'.checkpoint := by
-  sorry
+  induction later with
+  | refl => exact Or.inl open_
+  | tail a hst hb ih =>
+    rename_i t u
+    have I := reach_claimInv (Reach.of_steps reach hst)
+    rcases ih with hc | ⟨hs, hset⟩ | hle
+    · by_cases hq : a.claimy = false
+      · exact Or.inl ((step_quiet hb hq).claim.trans hc)
+      · cases a with
+        | advance p to =>
+          obtain ⟨-, -, hlt, hto, -, -, rfl⟩ := Inv.advance_ok_iff.mp hb
+          exact Or.inr (Or.inr (nextEst_le (I.next c hc).1 hlt hto))
+        | suspend p i => exact absurd (Inv.suspend_ok_iff.mp hb).2.2.1 (by simp [hc])
+        | refute p i =>
+          obtain ⟨-, c', hc', rfl, -, -, rfl⟩ := Inv.refute_ok_iff.mp hb
+          rw [hc] at hc'; cases hc'; exact Or.inr (Or.inr (Nat.le_refl _))
+        | settle p =>
+          obtain ⟨-, c', hc', -, rfl⟩ := Inv.settle_ok_iff.mp hb
+          rw [hc] at hc'; cases hc'; exact Or.inr (Or.inl ⟨rfl, rfl⟩)
+        | lift p => exact absurd (Inv.lift_ok_iff.mp hb).2.1 (by simp [I.alive c hc])
+        | _ => simp [Action.claimy] at hq
+    · have hcl : t.claim = none := by
+        cases hcl : t.claim with
+        | none => rfl
+        | some c' => have := I.alive c' hcl; simp_all
+      by_cases hq : a.claimy = false
+      · have q := step_quiet hb hq
+        exact Or.inr (Or.inl ⟨q.suspended.trans hs, q.settled.trans hset⟩)
+      · cases a with
+        | advance p to => exact absurd (Inv.advance_ok_iff.mp hb).2.1 (by simp [hs])
+        | suspend p i => exact absurd (Inv.suspend_ok_iff.mp hb).2.1 (by simp [hs])
+        | refute p i => obtain ⟨-, c', hc', -⟩ := Inv.refute_ok_iff.mp hb; simp [hcl] at hc'
+        | settle p => obtain ⟨-, c', hc', -⟩ := Inv.settle_ok_iff.mp hb; simp [hcl] at hc'
+        | lift p =>
+          obtain ⟨-, -, i, hi, -, -, rfl⟩ := Inv.lift_ok_iff.mp hb
+          rw [hset] at hi; cases hi; exact Or.inr (Or.inr (Nat.le_refl _))
+        | _ => simp [Action.claimy] at hq
+    · exact Or.inr (Or.inr (Nat.le_trans hle (checkpoint_mono I hb)))
 
 /-- **Only the committed rotation backs a claim** (R11, R12, R18). Given an
 accepted claim, then it names the first establishment event after the
@@ -636,7 +673,7 @@ theorem open_claim_names_the_committed_rotation {s : State} (reach : Reach s) {c
     nextEstablishment s.kel s.checkpoint = some c.rotation ∧
       ∃ ks ks', s.checkpointState = some ks ∧ stateAt s.kel c.rotation = some ks' ∧
         ks'.key = ks.next := by
-  sorry
+  exact (reach_claimInv reach).next c open_
 
 /-- **A refuted claim never settles** (R19 (3); story
 `forged-suspension-never-settles`). Given a reachable state, when a refutation
@@ -645,7 +682,17 @@ checkpoint suspended at `i`. -/
 theorem refuted_claim_never_settles {s s' s'' : State} (reach : Reach s) {p : Party} {i : Seq}
     (refuted : step s (.refute p i) = .ok s') (later : Steps s' s'') :
     s''.settled ≠ some i := by
-  sorry
+  have I := reach_claimInv reach
+  obtain ⟨-, c, hc, rfl, -, -, rfl⟩ := Inv.refute_ok_iff.mp refuted
+  have hn : s.settled = none := by
+    have h0 := I.settledIff; rw [I.alive c hc] at h0
+    cases hset : s.settled with
+    | none => rfl
+    | some j => rw [hset] at h0; simp at h0
+  have reach' := Reach.step _ reach refuted
+  obtain ⟨-, h2⟩ := past_stays_past reach' later (i := c.rotation) (Nat.le_refl _)
+    (fun j hj => by simp [hn] at hj)
+  intro h'; exact Nat.lt_irrefl _ (h2 _ h')
 
 /-- **A claim refuted by an advance never settles** (R19 (3), A-003: an
 advance past the claimed rotation is a refutation). Given a reachable state
@@ -655,7 +702,17 @@ theorem advanced_claim_never_settles {s s' s'' : State} (reach : Reach s) {c : C
     (open_ : s.claim = some c) {p : Party} {to : Seq}
     (advanced : step s (.advance p to) = .ok s') (later : Steps s' s'') :
     s''.settled ≠ some c.rotation := by
-  sorry
+  have I := reach_claimInv reach
+  obtain ⟨-, -, hlt, hto, -, -, rfl⟩ := Inv.advance_ok_iff.mp advanced
+  have hn : s.settled = none := by
+    have h0 := I.settledIff; rw [I.alive c open_] at h0
+    cases hset : s.settled with
+    | none => rfl
+    | some j => rw [hset] at h0; simp at h0
+  have reach' := Reach.step _ reach advanced
+  obtain ⟨-, h2⟩ := past_stays_past reach' later (i := c.rotation)
+    (nextEst_le (I.next c open_).1 hlt hto) (fun j hj => by simp [hn] at hj)
+  intro h'; exact Nat.lt_irrefl _ (h2 _ h')
 
 /-- **A checkpoint is suspended only by a claim that matured unrefuted** (R12).
 Given a step that suspends the checkpoint, then it is a settlement of an open
@@ -714,7 +771,25 @@ theorem unfollowable_claim_stands {s s' : State} (reach : Reach s) {c : Claim}
     (open_ : s.claim = some c) (unjoint : jointAt s.kel s.faultBound c.rotation = false)
     {a : Action} (h : step s a = .ok s') :
     s'.claim = some c ∨ (s'.claim = none ∧ s'.suspended = true ∧ s'.settled = some c.rotation) := by
-  sorry
+  have I := reach_claimInv reach
+  by_cases hq : a.claimy = false
+  · exact Or.inl ((step_quiet h hq).claim.trans open_)
+  · cases a with
+    | advance p to =>
+      obtain ⟨-, -, hlt, hto, hj, -, -⟩ := Inv.advance_ok_iff.mp h
+      obtain ⟨h1, -⟩ := I.next c open_
+      obtain ⟨hcr, hrs, -⟩ := nextEstablishment_eq_some.mp h1
+      have := jointAt_of_confirmed hj hcr (nextEst_le h1 hlt hto) hrs
+      simp [this] at unjoint
+    | suspend p i => exact absurd (Inv.suspend_ok_iff.mp h).2.2.1 (by simp [open_])
+    | refute p i =>
+      obtain ⟨-, c', hc', rfl, hj, -, -⟩ := Inv.refute_ok_iff.mp h
+      rw [open_] at hc'; cases hc'; simp [hj] at unjoint
+    | settle p =>
+      obtain ⟨-, c', hc', -, rfl⟩ := Inv.settle_ok_iff.mp h
+      rw [open_] at hc'; cases hc'; exact Or.inr ⟨rfl, rfl, rfl⟩
+    | lift p => exact absurd (Inv.lift_ok_iff.mp h).2.1 (by simp [I.alive c open_])
+    | _ => simp [Action.claimy] at hq
 
 /-- **A refuter saves a checkpoint whose rotation is jointly confirmed, at any
 time before settlement** (R12, R15; stories `healthy-checkpoint-claim-refuted`,
@@ -732,7 +807,8 @@ theorem refuter_saves_a_followable_checkpoint {s : State} (reach : Reach s) {c :
       .ok { s with now := s.now + 1, checkpoint := c.rotation, claim := none, stakeHeld := 0,
                    slashed := s.slashed ++ [⟨c.suspender, p, c.bond⟩] } ∧
       s.suspended = false := by
-  sorry
+  exact ⟨Inv.refute_ok_iff.mpr ⟨acting, c, open_, rfl, joint, obtain, rfl⟩,
+    (reach_claimInv reach).alive c open_⟩
 
 /-- **A refutation names the claimed rotation** (R12, R15). Given an accepted
 refutation naming `i`, then an open claim names `i`. -/
@@ -791,7 +867,8 @@ theorem willing_controller_refutes {s : State} (reach : Reach s) (willing : s.wi
     {c : Claim} (open_ : s.claim = some c) (joint : jointAt s.kel s.faultBound c.rotation = true) :
     ∃ s', step s (.refute .controller c.rotation) = .ok s' ∧ s'.suspended = false ∧
       s'.slashed = s.slashed ++ [⟨c.suspender, .controller, c.bond⟩] := by
-  sorry
+  exact ⟨_, Inv.refute_ok_iff.mpr ⟨fun _ => willing, c, open_, rfl, joint, by simp [obtains, willing],
+    rfl⟩, (reach_claimInv reach).alive c open_, rfl⟩
 
 /-- **Taking down the only endpoint does not silence the controller** (R14;
 stories `endpoint-down-no-hunter-refutes`, `endpoint-down-controller-refutes`).

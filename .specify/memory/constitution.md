@@ -437,13 +437,13 @@ the checkpoint commits as next. Only the controller can produce that rotation,
 and it proves the checkpoint's keys retired. Presenting it opens a suspension
 claim that the rotation lacks the outgoing quorum, which the chain cannot check
 because the claimant chooses the receipts it shows; so the claim locks the
-claimant's own bond. From the moment the claim is open, every consumer refuses
+claimant's own bond, held in the checkpoint output for the window. From the moment the claim is open, every consumer refuses
 the checkpoint's keys: the rotation proves them retired, and the claim decides
 only the ending. During the maturation window anyone refutes the claim by
 showing the outgoing-quorum receipts over the same rotation, which advances the
 checkpoint past it; the claim then fails and its bond is paid to the refuter.
 An unrefuted claim settles: the checkpoint is suspended, its freeze bond is
-paid to the claimant, and every consumer refuses it, whether it reads the
+paid to the claimant with the claimant's bond returned, and every consumer refuses it, whether it reads the
 checkpoint's keys or content anchored in its log. The reason is that the
 rotation proves the old keys retired, nothing proves that they were not stolen,
 and a rotation without the outgoing quorum is one the registry cannot follow.

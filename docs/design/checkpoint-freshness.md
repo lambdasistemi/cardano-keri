@@ -209,6 +209,16 @@ stakes its own bond, and `B` is paid only when the window closes unrefuted. It
 is its own state of the checkpoint, sharing only `B` with the freeze. The
 checkpoint deposit `D` is not touched by a suspension.
 
+**R18. The suspension is part of the checkpoint, in Lean and on chain.**
+> "we need to fix the on-chain code again, because this is part of the economic system and it has to be described on the lean level and reflected on-chain. Even if there is a risk for the hunter to lose money when they declare some falsity, it has to be stored in the checkpoint, and that's it."
+
+The suspension is a state of the checkpoint machine and of the checkpoint
+validator. The suspender's stake is held in the checkpoint output for the length
+of the window, next to the deposit and the freeze bond; refutation pays it to
+the refuter, settlement returns it to the suspender with `B`. This slice states
+the freshness model and its correspondence; the checkpoint machine follows,
+then the validators and builders.
+
 ## The machine
 
 One identifier in one registry. The state holds the controller's log (each
@@ -227,9 +237,9 @@ the minted tokens and every consumer's acceptances.
 | `query` | any party | a witness that has receipted some event; a willing controller always, a third party only while public | a reply dated now, reporting the log up to the last event that witness receipted |
 | `forge` | attacker | a compromised witness | any reply |
 | `advance` | any party | a later establishment event the party can obtain, every establishment event on the way carrying the outgoing quorum of the roster before it (principle XIV) | the checkpoint moves; an open claim is refuted and its bond paid to the advancing party |
-| `suspend` | any party | no claim open; the first establishment event after the checkpoint, whose key is the checkpoint's committed next key, obtainable by the party | a claim, with the registry's bond, opened now |
+| `suspend` | any party | no claim open; the first establishment event after the checkpoint, whose key is the checkpoint's committed next key, obtainable by the party | a claim, with the registry's bond, opened now; the stake is held in the checkpoint |
 | `refute` | any party | an open claim, within the window; the claimed rotation carries the outgoing quorum; obtainable | the checkpoint advances to the rotation; the claim is gone; its bond is paid to the refuter |
-| `settle` | any party | an open claim whose window has elapsed | the checkpoint is suspended; the freeze bond `B` is paid to the suspender |
+| `settle` | any party | an open claim whose window has elapsed | the checkpoint is suspended; the freeze bond `B` and the stake are paid to the suspender |
 | `lift` | any party | suspended; the settled rotation carries the outgoing quorum; obtainable | the checkpoint follows the rotation and is no longer suspended; the party re-posts `B` |
 | `mint` | any party | reads the checkpoint; held replies from distinct witnesses of the checkpoint's list, agreeing, naming the checkpoint's establishment event, none dated after the upper bound | a token: `s`, `d`, `ee`, `k`, `n`, oldest date, count |
 | `burn` | the holder | holds it | the token is gone |
@@ -349,8 +359,8 @@ its advance is the joint-profile rotation step; its held freeze bond is
 `Live.bHeld = B`. The following slice adds to `Live`, as its own state beside
 `frozen`, the open claim and the suspension: the evidence variant (the rotation
 following the checkpoint signed by the committed next keys), the suspender's
-stake, the window, the refutation, the settlement (pays `B` at window close,
-with no pool condition) and the lifting (re-posts `B` and installs the
+stake held in the checkpoint output, the window, the refutation, the settlement
+(pays `B` with the returned stake at window close, with no pool condition) and the lifting (re-posts `B` and installs the
 rotation); `consumableState` refuses a suspended checkpoint and an open claim
 for keys. The deposit `D` is untouched. The duplicity conviction is unrelated:
 it retires the checkpoint from the registry, and a suspension never does.

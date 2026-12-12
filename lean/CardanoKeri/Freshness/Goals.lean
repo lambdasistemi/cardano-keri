@@ -56,7 +56,9 @@ theorem held_reply_honest_or_forged {s : State} (reach : Reach s) {h : Held}
         i < n) ∧
       h.reply.dt ≤ s.now) ∨
       h.reply.witness ∈ s.compromised := by
-  sorry
+  rcases reach_held reach h mem with ⟨n, hn, hf, hlast, hall, hdt⟩ | hc
+  · exact Or.inl ⟨n, hn, hf, hlast, fun i e t h1 h2 h3 => hall i e t h1 h2 (Nat.le_of_lt h3), hdt⟩
+  · exact Or.inr hc
 
 /-- **A minted attestation is backed by distinct listed witnesses** (R3).
 Given a reachable state and a token, then its holder holds `count` replies, at

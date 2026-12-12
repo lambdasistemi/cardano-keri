@@ -1438,4 +1438,341 @@ theorem reach_anchors {s : State} (reach : Reach s) :
           exact ⟨h1, h2, h3⟩
       | _ => simp [Action.consumes] at hc
 
+
+theorem find_map_pair (ws : List Witness) (g : Witness → Nat) (rest : List (Witness × Nat)) (w : Witness) :
+    (ws.map (fun x => (x, g x)) ++ rest).find? (·.1 == w) =
+      if ws.contains w then some (w, g w) else rest.find? (·.1 == w) := by
+  induction ws with
+  | nil => simp
+  | cons x xs ih =>
+    simp only [List.map_cons, List.cons_append, List.find?_cons, List.contains_cons]
+    cases hxw : (x == w)
+    · have hwx : (w == x) = false := by
+        cases h : (w == x)
+        · rfl
+        · have : w = x := by simpa using h
+          subst this; simp at hxw
+      simp only [hwx, Bool.false_or]; exact ih
+    · have : x = w := by simpa using hxw
+      subst this; simp
+
+theorem find_filter_not (seen : List (Witness × Nat)) (ws : List Witness) (w : Witness)
+    (hw : ws.contains w = false) :
+    (seen.filter (fun p => !ws.contains p.1)).find? (·.1 == w) = seen.find? (·.1 == w) := by
+  induction seen with
+  | nil => rfl
+  | cons p ps ih =>
+    rw [List.filter_cons]
+    cases hcont : ws.contains p.1
+    · simp only [Bool.not_false, ↓reduceIte, List.find?_cons, ih]
+    · have hne : (p.1 == w) = false := by
+        cases h : (p.1 == w)
+        · rfl
+        · have : p.1 = w := by simpa using h
+          rw [this] at hcont; rw [hcont] at hw; cases hw
+      simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte, List.find?_cons, hne]; exact ih
+
+theorem seenBy_receive (seen : List (Witness × Nat)) (ws : List Witness) (n : Nat) (w : Witness) :
+    seenBy (receive seen ws n) w = if ws.contains w then max n (seenBy seen w) else seenBy seen w := by
+  unfold receive
+  show (((ws.map (fun x => (x, max n (seenBy seen x))) ++ seen.filter (fun p => !ws.contains p.1)).find?
+    (·.1 == w)).map (·.2)).getD 0 = _
+  rw [find_map_pair]
+  split
+  · rfl
+  · rename_i h; rw [find_filter_not seen ws w (by simpa using h)]; rfl
+
+/-- A step leaves the log and the witness views alone, appends one event, or adds late receipts. -/
+theorem step_kel_cases {s s' : State} {a : Action} (h : step s a = .ok s') :
+    (s'.kel = s.kel ∧ s'.seen = s.seen ∧ s.now ≤ s'.now) ∨
+    (∃ said body rs, s'.kel = s.kel ++ [⟨said, s.now + 1, body, rs.map (·, s.now + 1)⟩] ∧
+      s'.seen = receive s.seen rs (s.kel.length + 1) ∧ s'.now = s.now + 1) ∨
+    (∃ i e ws, s.kel[i]? = some e ∧
+      s'.kel = s.kel.set i { e with receipts := e.receipts ++ ws.map (·, s.now + 1) } ∧
+      s'.seen = receive s.seen ws (i + 1) ∧ s'.now = s.now + 1) := by
+  cases a with
+  | rotate said next ws bt rs =>
+    obtain ⟨i, L, -, -, -, rfl⟩ := Inv.rotate_ok_iff.mp h
+    exact Or.inr (Or.inl ⟨_, _, _, rfl, rfl, rfl⟩)
+  | interact said seals rs =>
+    obtain ⟨i, L, -, -, -, rfl⟩ := Inv.interact_ok_iff.mp h
+    exact Or.inr (Or.inl ⟨_, _, _, rfl, rfl, rfl⟩)
+  | receipt i ws =>
+    obtain ⟨e, he, -, -, -, rfl⟩ := Inv.receipt_ok_iff.mp h
+    exact Or.inr (Or.inr ⟨i, e, ws, he, rfl, rfl, rfl⟩)
+  | _ =>
+    simp only [step, bind, Except.bind, pure, Except.pure] at h
+    repeat' split at h
+    all_goals (first | (simp at h; done) | (injection h with h; subst h; exact Or.inl ⟨rfl, rfl, by simp⟩) | skip)
+
+theorem seenBy_receive_ge (seen : List (Witness × Nat)) (ws : List Witness) (n : Nat) (w : Witness) :
+    seenBy seen w ≤ seenBy (receive seen ws n) w := by
+  rw [seenBy_receive]; split <;> first | exact Nat.le_max_right _ _ | exact Nat.le_refl _
+
+theorem seenBy_receive_mem {seen : List (Witness × Nat)} {ws : List Witness} {n : Nat} {w : Witness}
+    (hw : w ∈ ws) : n ≤ seenBy (receive seen ws n) w := by
+  rw [seenBy_receive, if_pos (List.contains_iff_mem.mpr hw)]; exact Nat.le_max_left _ _
+
+structure SeenInv (s : State) : Prop where
+  le : ∀ w, seenBy s.seen w ≤ s.kel.length
+  last : ∀ w, 0 < seenBy s.seen w → ∃ e t, s.kel[seenBy s.seen w - 1]? = some e ∧ (w, t) ∈ e.receipts ∧
+    t ≤ s.now
+  below : ∀ i e w t, s.kel[i]? = some e → (w, t) ∈ e.receipts → i < seenBy s.seen w ∧ t ≤ s.now
+
+theorem lt_of_getElem?_some {α : Type} {l : List α} {i : Nat} {x : α} (h : l[i]? = some x) : i < l.length :=
+  (List.getElem?_eq_some_iff.mp h).1
+
+theorem seenInv_step {s s' : State} {a : Action} (I : SeenInv s) (h : step s a = .ok s') : SeenInv s' := by
+  rcases step_kel_cases h with ⟨hk, hs, hn⟩ | ⟨said, body, rs, hk, hs, hn⟩ | ⟨i, e, ws, he, hk, hs, hn⟩
+  · refine ⟨fun w => by rw [hk, hs]; exact I.le w, fun w hw => ?_, fun i e w t h1 h2 => ?_⟩
+    · rw [hs] at hw ⊢
+      obtain ⟨e, t, h1, h2, h3⟩ := I.last w hw
+      exact ⟨e, t, by rw [hk]; exact h1, h2, Nat.le_trans h3 hn⟩
+    · rw [hk] at h1
+      obtain ⟨a1, a2⟩ := I.below i e w t h1 h2
+      exact ⟨by rw [hs]; exact a1, Nat.le_trans a2 hn⟩
+  · refine ⟨fun w => ?_, fun w hw => ?_, fun j e' w t h1 h2 => ?_⟩
+    · rw [hk, hs, seenBy_receive]; simp only [List.length_append, List.length_singleton]
+      split
+      · exact Nat.max_le.mpr ⟨Nat.le_refl _, Nat.le_succ_of_le (I.le w)⟩
+      · exact Nat.le_succ_of_le (I.le w)
+    · rw [hs, seenBy_receive] at hw ⊢
+      by_cases hc : rs.contains w = true
+      · rw [if_pos hc] at hw ⊢
+        rw [Nat.max_eq_left (Nat.le_succ_of_le (I.le w)), hk, hn]
+        refine ⟨⟨said, s.now + 1, body, rs.map (·, s.now + 1)⟩, s.now + 1, by simp, ?_, Nat.le_refl _⟩
+        simpa using List.contains_iff_mem.mp hc
+      · rw [if_neg hc] at hw ⊢
+        obtain ⟨e, t, h1, h2, h3⟩ := I.last w hw
+        refine ⟨e, t, ?_, h2, by rw [hn]; exact Nat.le_succ_of_le h3⟩
+        rw [hk, List.getElem?_append_left (by have := I.le w; nomega)]; exact h1
+    · rw [hk] at h1
+      rcases Nat.lt_or_ge j s.kel.length with hj | hj
+      · rw [List.getElem?_append_left hj] at h1
+        obtain ⟨a1, a2⟩ := I.below j e' w t h1 h2
+        exact ⟨by rw [hs]; exact Nat.lt_of_lt_of_le a1 (seenBy_receive_ge ..),
+          by rw [hn]; exact Nat.le_succ_of_le a2⟩
+      · have hl := lt_of_getElem?_some h1
+        simp only [List.length_append, List.length_singleton] at hl
+        have hjL : j = s.kel.length := by nomega
+        subst hjL
+        simp only [List.getElem?_append_right (Nat.le_refl _), Nat.sub_self, List.getElem?_cons_zero,
+          Option.some.injEq] at h1
+        subst h1
+        simp only [List.mem_map, Prod.mk.injEq] at h2
+        obtain ⟨w', hw', rfl, rfl⟩ := h2
+        exact ⟨by rw [hs]; exact Nat.lt_of_lt_of_le (Nat.lt_succ_self _) (seenBy_receive_mem hw'),
+          by rw [hn]; exact Nat.le_refl _⟩
+  · have hi := lt_of_getElem?_some he
+    have g : Grows s.kel s'.kel := hk ▸ Grows.set he _
+    refine ⟨fun w => ?_, fun w hw => ?_, fun j e' w t h1 h2 => ?_⟩
+    · rw [hs, hk, List.length_set, seenBy_receive]
+      split
+      · exact Nat.max_le.mpr ⟨hi, I.le w⟩
+      · exact I.le w
+    · rw [hs] at hw ⊢
+      by_cases hc : w ∈ ws ∧ seenBy s.seen w ≤ i + 1
+      · have : seenBy (receive s.seen ws (i + 1)) w = i + 1 := by
+          rw [seenBy_receive, if_pos (List.contains_iff_mem.mpr hc.1)]; exact Nat.max_eq_left hc.2
+        rw [this, hk, hn]
+        refine ⟨{ e with receipts := e.receipts ++ ws.map (·, s.now + 1) }, s.now + 1, by simp [hi], ?_,
+          Nat.le_refl _⟩
+        simp [hc.1]
+      · have : seenBy (receive s.seen ws (i + 1)) w = seenBy s.seen w := by
+          rw [seenBy_receive]
+          split
+          · rename_i hm
+            exact Nat.max_eq_right (Nat.le_of_lt (Nat.lt_of_not_le (not_and.mp hc (List.contains_iff_mem.mp hm))))
+          · rfl
+        rw [this] at hw ⊢
+        obtain ⟨e0, t, h1, h2, h3⟩ := I.last w hw
+        obtain ⟨e', h', -, -, -, hr⟩ := g.2 _ e0 h1
+        exact ⟨e', t, h', hr _ h2, by rw [hn]; exact Nat.le_succ_of_le h3⟩
+    · rw [hk] at h1
+      by_cases hij : i = j
+      · subst hij
+        simp only [List.getElem?_set_self hi, Option.some.injEq] at h1
+        subst h1
+        simp only [List.mem_append, List.mem_map, Prod.mk.injEq] at h2
+        rcases h2 with h2 | ⟨w', hw', rfl, rfl⟩
+        · obtain ⟨a1, a2⟩ := I.below i e w t he h2
+          exact ⟨by rw [hs]; exact Nat.lt_of_lt_of_le a1 (seenBy_receive_ge ..),
+            by rw [hn]; exact Nat.le_succ_of_le a2⟩
+        · exact ⟨by rw [hs]; exact Nat.lt_of_lt_of_le (Nat.lt_succ_self _) (seenBy_receive_mem hw'),
+            by rw [hn]; exact Nat.le_refl _⟩
+      · rw [List.getElem?_set_ne hij] at h1
+        obtain ⟨a1, a2⟩ := I.below j e' w t h1 h2
+        exact ⟨by rw [hs]; exact Nat.lt_of_lt_of_le a1 (seenBy_receive_ge ..),
+          by rw [hn]; exact Nat.le_succ_of_le a2⟩
+
+theorem seenBy_initial (receipts : List Witness) (w : Witness) :
+    seenBy (receipts.map (·, 1)) w = if receipts.contains w then 1 else 0 := by
+  unfold seenBy
+  have := find_map_pair receipts (fun _ => 1) [] w
+  simp only [List.append_nil] at this
+  rw [this]; split <;> rfl
+
+theorem seenInv_initial (said : Digest) (inception : KeyState) (receipts : List Witness)
+    (faultBound window bond freezeBond : Nat) (willing witnessesPublic : Bool) :
+    SeenInv (initial said inception receipts faultBound window bond freezeBond willing witnessesPublic) := by
+  refine ⟨fun w => ?_, fun w hw => ?_, fun i e w t h1 h2 => ?_⟩
+  · simp only [initial, seenBy_initial]; split <;> simp
+  · have hc : receipts.contains w = true := by
+      cases hc : receipts.contains w
+      · have hn : w ∉ receipts := by simpa using hc
+        simp [initial, seenBy_initial, hn] at hw
+      · rfl
+    have hsb : seenBy (receipts.map (·, 1)) w = 1 := by simp [seenBy_initial, List.contains_iff_mem.mp hc]
+    show ∃ e t, [Event.mk said 0 (.establishment inception) (receipts.map (·, 0))][seenBy (receipts.map (·, 1)) w - 1]? = some e ∧ (w, t) ∈ e.receipts ∧ t ≤ 0
+    rw [hsb]
+    exact ⟨_, 0, rfl, List.mem_map_of_mem (f := (·, (0 : Time))) (List.contains_iff_mem.mp hc), Nat.le_refl _⟩
+  · have hi := lt_of_getElem?_some h1
+    simp only [initial, List.length_singleton] at hi h1 ⊢
+    have : i = 0 := by nomega
+    subst this
+    simp only [List.getElem?_cons_zero, Option.some.injEq] at h1
+    subst h1
+    simp only [List.mem_map, Prod.mk.injEq] at h2
+    obtain ⟨w', hw', rfl, rfl⟩ := h2
+    simp [seenBy_initial, hw']
+
+theorem reach_seenInv {s : State} (reach : Reach s) : SeenInv s := by
+  induction reach with
+  | initial => exact seenInv_initial ..
+  | step a _ h ih => exact seenInv_step ih h
+
+theorem latest_congr {l l' : List Event} (hl : l'.length = l.length) (h : ∀ j, stateAt l' j = stateAt l j) :
+    latestEstablishment l' = latestEstablishment l := by
+  cases hx : latestEstablishment l with
+  | some x =>
+    obtain ⟨i, ks⟩ := x
+    obtain ⟨h1, h2⟩ := latestEstablishment_eq_some.mp hx
+    exact latestEstablishment_eq_some.mpr ⟨by rw [h]; exact h1, fun j hj hj' => by
+      rw [h]; exact h2 j hj (hl ▸ hj')⟩
+  | none =>
+    have := latestEstablishment_eq_none.mp hx
+    exact latestEstablishment_eq_none.mpr fun j hj => by rw [h]; exact this j (hl ▸ hj)
+
+theorem factsOf_grows {k k' : List Event} (g : Grows k k') {n : Nat} (hn : n ≤ k.length) :
+    factsOf (k'.take n) = factsOf (k.take n) := by
+  have hlen : (k'.take n).length = (k.take n).length := by have := g.1; simp; nomega
+  have hst : ∀ j, stateAt (k'.take n) j = stateAt (k.take n) j := by
+    intro j
+    rcases Nat.lt_or_ge j n with hj | hj
+    · rw [stateAt_take_lt hj, stateAt_take_lt hj]
+      exact g.stateAt_lt (Nat.lt_of_lt_of_le hj hn)
+    · rw [stateAt_ge (by simp; nomega), stateAt_ge (by simp; nomega)]
+  cases n with
+  | zero => simp
+  | succ m =>
+    have hm : m < k.length := by nomega
+    obtain ⟨e', h', hsaid, -, -, -⟩ := g.2 m _ (List.getElem?_eq_getElem hm)
+    have hm' : m < k'.length := lt_of_getElem?_some h'
+    have l1 : (k.take (m + 1)).getLast? = some k[m] := by
+      rw [List.getLast?_eq_getElem?, List.length_take, Nat.min_eq_left hn]; simp [hm]
+    have l2 : (k'.take (m + 1)).getLast? = some e' := by
+      rw [List.getLast?_eq_getElem?, List.length_take, Nat.min_eq_left (Nat.succ_le_of_lt hm')]
+      simp; exact h'
+    unfold factsOf
+    rw [l1, l2, latest_congr hlen hst, hlen]
+    simp [hsaid]
+
+/-- A receipt in the next state was already there, or was given at the next instant. -/
+theorem receipts_step {s s' : State} {a : Action} (h : step s a = .ok s') {i : Nat} {e' : Event}
+    (h1 : s'.kel[i]? = some e') {x : Witness × Time} (hx : x ∈ e'.receipts) :
+    (∃ e, s.kel[i]? = some e ∧ x ∈ e.receipts) ∨ x.2 = s.now + 1 := by
+  rcases step_kel_cases h with ⟨hk, -, -⟩ | ⟨said, body, rs, hk, -, -⟩ | ⟨j, e, ws, he, hk, -, -⟩
+  · rw [hk] at h1; exact Or.inl ⟨e', h1, hx⟩
+  · rw [hk] at h1
+    rcases Nat.lt_or_ge i s.kel.length with hi | hi
+    · rw [List.getElem?_append_left hi] at h1; exact Or.inl ⟨e', h1, hx⟩
+    · have hl := lt_of_getElem?_some h1
+      simp only [List.length_append, List.length_singleton] at hl
+      have : i = s.kel.length := by nomega
+      subst this
+      simp only [List.getElem?_append_right (Nat.le_refl _), Nat.sub_self, List.getElem?_cons_zero,
+        Option.some.injEq] at h1
+      subst h1
+      simp only [List.mem_map] at hx
+      obtain ⟨w, -, rfl⟩ := hx
+      exact Or.inr rfl
+  · rw [hk] at h1
+    by_cases hij : j = i
+    · subst hij
+      simp only [List.getElem?_set_self (lt_of_getElem?_some he), Option.some.injEq] at h1
+      subst h1
+      simp only [List.mem_append, List.mem_map] at hx
+      rcases hx with hx | ⟨w, -, rfl⟩
+      · exact Or.inl ⟨e, he, hx⟩
+      · exact Or.inr rfl
+    · rw [List.getElem?_set_ne hij] at h1; exact Or.inl ⟨e', h1, hx⟩
+
+
+/-- What an honest reply of `w` dated `dt` reporting `f` means in a state: `w` had the log up
+to an event it receipted before `dt`, and no later event by `dt`. -/
+def HonestAt (s : State) (w : Witness) (dt : Time) (f : Facts) : Prop :=
+  ∃ n, 0 < n ∧ factsOf (s.kel.take n) = some f ∧
+    (∃ e t, s.kel[n - 1]? = some e ∧ (w, t) ∈ e.receipts ∧ t < dt) ∧
+    (∀ i e t, s.kel[i]? = some e → (w, t) ∈ e.receipts → t ≤ dt → i < n) ∧ dt ≤ s.now
+
+theorem honestAt_step {s s' : State} {a : Action} (h : step s a = .ok s') {w : Witness} {dt : Time}
+    {f : Facts} (H : HonestAt s w dt f) : HonestAt s' w dt f := by
+  obtain ⟨n, hn, hf, ⟨e, t, he, hr, ht⟩, hall, hdt⟩ := H
+  have g := step_grows h
+  have hnl : n ≤ s.kel.length := by have := lt_of_getElem?_some he; nomega
+  refine ⟨n, hn, by rw [factsOf_grows g hnl]; exact hf, ?_, ?_, Nat.le_trans hdt (step_mono h).now⟩
+  · obtain ⟨e', h', -, -, -, hr'⟩ := g.2 _ e he
+    exact ⟨e', t, h', hr' _ hr, ht⟩
+  · intro i e' t' h1 h2 h3
+    rcases receipts_step h h1 h2 with ⟨e0, h0, hx⟩ | hx
+    · exact hall i e0 t' h0 hx h3
+    · simp only at hx; nomega
+
+theorem step_replies {s s' : State} {a : Action} (h : step s a = .ok s')
+    (hq : ∀ p w, a ≠ .query p w) (hf : ∀ w dt f, a ≠ .forge w dt f) : s'.replies = s.replies := by
+  cases a with
+  | query p w => exact absurd rfl (hq p w)
+  | forge w dt f => exact absurd rfl (hf w dt f)
+  | _ =>
+    simp only [step, append, bind, Except.bind, pure, Except.pure] at h
+    repeat' split at h
+    all_goals (first | (simp at h; done) | (injection h with h; subst h; rfl) | skip)
+
+theorem reach_held {s : State} (reach : Reach s) : ∀ h ∈ s.replies,
+    HonestAt s h.reply.witness h.reply.dt h.reply.facts ∨ h.reply.witness ∈ s.compromised := by
+  induction reach with
+  | initial => intro h hh; simp [initial] at hh
+  | @step t u a rt hs ih =>
+    have S := reach_seenInv rt
+    have old : ∀ h ∈ t.replies,
+        HonestAt u h.reply.witness h.reply.dt h.reply.facts ∨ h.reply.witness ∈ u.compromised := by
+      intro h hh
+      rcases ih h hh with H | H
+      · exact Or.inl (honestAt_step hs H)
+      · exact Or.inr ((step_mono hs).compromised _ H)
+    intro h hh
+    cases a with
+    | query p w =>
+      obtain ⟨-, -, f, hf, rfl⟩ := Inv.query_ok_iff.mp hs
+      simp only [List.mem_append, List.mem_singleton] at hh
+      rcases hh with hh | rfl
+      · exact old h hh
+      · left
+        have hn : 0 < seenBy t.seen w := by
+          cases hz : seenBy t.seen w
+          · rw [hz] at hf; simp [factsOf] at hf
+          · exact Nat.succ_pos _
+        obtain ⟨e, t0, he, hr, ht⟩ := S.last w hn
+        exact ⟨seenBy t.seen w, hn, hf, ⟨e, t0, he, hr, Nat.lt_succ_of_le ht⟩,
+          fun i e t' h1 h2 _ => (S.below i e w t' h1 h2).1, Nat.le_refl _⟩
+    | forge w dt f =>
+      obtain ⟨hc, rfl⟩ := Inv.forge_ok_iff.mp hs
+      simp only [List.mem_append, List.mem_singleton] at hh
+      rcases hh with hh | rfl
+      · exact old h hh
+      · exact Or.inr hc
+    | _ =>
+      rw [step_replies hs (fun _ _ => by simp) (fun _ _ _ => by simp)] at hh
+      exact old h hh
+
 end CardanoKeri.Freshness

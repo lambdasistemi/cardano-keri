@@ -25,3 +25,7 @@
 .needs.log { background: var(--ok-bg); color: var(--ok); }
 .needs.held { background: var(--chip); color: var(--muted); border: 1px solid var(--line, currentColor); }
 .needs.open { background: var(--ok-bg); color: var(--ok); }
+/* numbers as long as the exact domain allows (9007199254740991) stay inside their boxes */
+.slotbar b { overflow-wrap: anywhere; max-width: 17ch; font-size: .95rem; }
+.slotbar input { width: 19ch; min-width: 8ch; }
+#datum .v { overflow-wrap: anywhere; font-size: .95rem; }

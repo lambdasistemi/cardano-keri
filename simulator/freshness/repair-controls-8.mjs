@@ -156,6 +156,9 @@ finding('F5', 'a label says what the guards of the Lean do not', () => {
   // a spend by a consumer that requires no freshness must not be labelled as presenting an attestation
   const none = M.presents({ spend: { ...sample('spend') } });
   if (/attestation minted|read by reference/i.test(none)) found.push('a spend for a consumer that requires no freshness is labelled "' + none + '"');
+  // the words of the built page itself: no sentence may say a move needs only public data (it does for some moves and not for others)
+  const pageText = readFileSync(join(ROOT, 'docs', 'simulator', 'freshness', 'index.html'), 'utf8');
+  if (/only public KERI data/i.test(pageText)) found.push('the page says that moves need "only public KERI data"');
   return { defect: found.length > 0, detail: found.join('; ') || 'every label agrees with the guards of its branch of step' };
 });
 

@@ -374,6 +374,10 @@
 .needs.log { background: var(--ok-bg); color: var(--ok); }
 .needs.held { background: var(--chip); color: var(--muted); border: 1px solid var(--line, currentColor); }
 .needs.open { background: var(--ok-bg); color: var(--ok); }
+/* numbers as long as the exact domain allows (9007199254740991) stay inside their boxes */
+.slotbar b { overflow-wrap: anywhere; max-width: 17ch; font-size: .95rem; }
+.slotbar input { width: 19ch; min-width: 8ch; }
+#datum .v { overflow-wrap: anywhere; font-size: .95rem; }
 </style>
 </head>
 <body>
@@ -420,7 +424,7 @@
   </section>
 
   <section class="card" id="next-card">
-    <h2>What can happen next <small>the story's continuations, and every move the machine would accept from here · everyone here is <em>anyone</em> with an interest; every move is a public transaction, and the tag says what it must carry: only public KERI data, or a signature by the key holders · a move from a visited step opens a branch</small></h2>
+    <h2>What can happen next <small>the story's continuations, and every move the machine would accept from here · everyone here is <em>anyone</em> with an interest; every move is a transaction or an off-chain act, and the tag says what the Lean's guard for it requires: a signature, the party's own act, a public witness, the log it can obtain, a held reply or token, or nothing more · a move from a visited step opens a branch</small></h2>
     <div id="branches"></div>
     <div id="next-moves"></div>
     <div id="act-form" hidden>
@@ -2396,7 +2400,7 @@ function renderTree() {
     const cls = ['node', n.kind, n.id === app.cur ? 'here' : '', n.id === pn && app.story.story !== FREE ? 'punch' : ''].filter(Boolean).join(' ');
     const g = sv('g', { class: cls, dataset: { id: n.id, kind: n.kind }, transform: `translate(${p.x},${p.y})`, tabindex: 0, role: 'button', 'aria-label': (n.record ? shortWho(n.who) + ' ' + shortVerb(n.record.action) : 'the start') + (n.kind === 'no' ? ', refused' : '') });
     // the whole node, label included, is the target of a click: a transparent rectangle under the drawing
-    g.append(sv('rect', { class: 'hit', x: -30, y: -20, width: 60, height: 66, fill: 'transparent' }), sv('circle', { r: 11 }), sv('text', { y: 4 }, n.kind === 'ok' ? '✓' : n.kind === 'no' ? '✗' : n.kind === 'time' ? '⏱' : '●'));
+    g.append(sv('rect', { class: 'hit', x: -30, y: -20, width: 60, height: 66, fill: 'transparent' }), sv('circle', { r: 11 }), sv('text', { y: 4 }, n.kind === 'ok' ? '✓' : n.kind === 'no' ? '✗' : n.kind === 'time' ? 't' : '●'));
     if (n.id === pn && app.story.story !== FREE) g.append(sv('text', { class: 'star', x: 0, y: -15 }, '★'));
     if (n.children.length > 1) g.append(sv('text', { class: 'fork', x: 15, y: -8 }, '⋔'));
     g.append(sv('text', { class: 'who', y: 26 }, n.record ? shortWho(n.who) : 'start'));

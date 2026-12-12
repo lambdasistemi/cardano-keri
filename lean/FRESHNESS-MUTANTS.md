@@ -2,7 +2,7 @@
 
 The model is `lean/CardanoKeri/Freshness/Machine.lean`, the theorems are in
 `Goals.lean`, the stories in `Scenarios.lean` (library `CardanoKeriFreshness`,
-`lake build CardanoKeriFreshness`). Rulings R1–R14 are quoted in
+`lake build CardanoKeriFreshness`). Rulings R1–R15 are quoted in
 [the design page](../docs/design/checkpoint-freshness.md).
 
 Status of every theorem: **STATED** (proof `sorry`). The mutant column names
@@ -47,11 +47,13 @@ witness).
 | `private_witnesses_drag_without_bound` | R7 | existential | `private-witnesses-unbounded-drag` | `obtains` for a third party ignoring `served` |
 | `willing_controller_attests_privately` | R4 | progress | `one-attestation-two-maximum-ages` | `query` by the controller requiring public witnesses |
 | `current_roster_has_enough_up_to_date` | R4, R10 | invariant | `one-attestation-two-maximum-ages` | `receive` not updating the receipting witnesses |
-| `no_spend_after_conviction` | R11 | universal | `rotation-replaces-the-roster-convicted` | `spend` without the `convictedCheckpoint` guard |
-| `no_anchor_after_conviction` | R11 | universal | `rotation-replaces-the-roster-convicted` | `consume` without the `convictedCheckpoint` guard |
-| `no_advance_after_conviction` | R11, R12 | universal | `healthy-checkpoint-dies-without-a-refuter` | `advance` without the `convictedCheckpoint` guard |
+| `no_spend_while_convicted` | R11 | universal | `rotation-replaces-the-roster-convicted` | `spend` without the `convictedCheckpoint` guard |
+| `no_anchor_while_convicted` | R11 | universal | `rotation-replaces-the-roster-convicted` | `consume` without the `convictedCheckpoint` guard |
+| `no_advance_while_convicted` | R11, R15 | universal | `healthy-checkpoint-convicted-without-a-refuter` | `advance` without the `convictedCheckpoint` guard |
+| `unfollowable_conviction_is_final` | R11, R15 | invariant | `rotation-replaces-the-roster-convicted` | `revive` without the `notJointlyConfirmed` guard |
+| `revival_follows_the_rotation` | R15 | universal | `healthy-checkpoint-revived-after-settlement` | `revive` leaving the checkpoint where it was, or posting no deposit |
 | `no_spend_while_claimed` | R13 | universal | `claim-open-keys-refused` | `spend` without the `keysRetired` guard |
-| `claim_ends_past_the_rotation_or_dead` | R13 | invariant | `healthy-checkpoint-claim-refuted`, `healthy-checkpoint-dies-without-a-refuter` | `refute` leaving the checkpoint where it was |
+| `claim_ends_past_the_rotation_or_convicted` | R13 | invariant | `healthy-checkpoint-claim-refuted`, `healthy-checkpoint-convicted-without-a-refuter` | `refute` leaving the checkpoint where it was |
 | `claim_needs_the_committed_rotation` | R11, R12 | step | `rotation-replaces-the-roster-claimed` | `claimSuperseded` without the `notCommittedKeys` guard |
 | `conviction_only_by_settlement` | R12 | step | `rotation-replaces-the-roster-convicted` | `settle` without the `windowOpen` guard |
 | `unfollowable_rotation_is_convictable` | R12 | progress | `rotation-replaces-the-roster-convicted` | `settle` refusing every claim |
@@ -62,8 +64,8 @@ witness).
 | `willing_controller_refutes` | R14, R4 | universal | `endpoint-down-controller-refutes` | `obtains` for the controller requiring public witnesses |
 | `controller_refutes_when_the_endpoint_is_down` | R14 | existential | `endpoint-down-no-hunter-refutes`, `endpoint-down-controller-refutes` | `refute` refusing the controller |
 | `unfollowable_rotation_ends_in_conviction` | R11, R12, XIV | existential | `rotation-replaces-the-roster`, `rotation-replaces-the-roster-convicted` | `advance` without the `notJointlyConfirmed` guard |
-| `followable_checkpoint_dies_without_a_refuter` | R12 | existential | `healthy-checkpoint-dies-without-a-refuter` | `claimSuperseded` refusing a jointly confirmed rotation |
-| `fresh_ok_iff`, `acceptedBy_ok_iff` and the seventeen action `*_ok_iff` | all | inversion | every story | removing any one guard of the action |
+| `followable_checkpoint_convicted_without_a_refuter` | R12 | existential | `healthy-checkpoint-convicted-without-a-refuter` | `claimSuperseded` refusing a jointly confirmed rotation |
+| `fresh_ok_iff`, `acceptedBy_ok_iff` and the eighteen action `*_ok_iff` | all | inversion | every story | removing any one guard of the action |
 
 ## Semantic atoms
 
@@ -86,9 +88,10 @@ witness).
 | third parties need public witnesses or served events | authorization | `query`, `obtains` | `public_witnesses_*`, `private_witnesses_*` |
 | an unwilling controller does nothing on Cardano | authorization | `acts`, `canSign` | `unwilling_controller_*` |
 | advance only through jointly confirmed rotations | composition | `advance`, `jointAt` | `unfollowable_rotation_ends_in_conviction`, `joint_rotation_lag_bounded` |
-| the committed next key's rotation backs a bonded claim; an unrefuted claim convicts; a convicted checkpoint is refused | terminality | `claimSuperseded`, `settle`, `spend`, `consume`, `advance` | `no_*_after_conviction`, `claim_needs_the_committed_rotation`, `conviction_only_by_settlement` |
+| the committed next key's rotation backs a bonded claim; an unrefuted claim convicts; a convicted checkpoint is refused | terminality | `claimSuperseded`, `settle`, `spend`, `consume`, `advance` | `no_*_while_convicted`, `claim_needs_the_committed_rotation`, `conviction_only_by_settlement` |
 | an open claim retires the checkpoint's keys | authorization | `spend` | `no_spend_while_claimed` |
 | a refutation needs the outgoing quorum within the window, advances to the rotation and pays the bond to the refuter | value | `refute`, `advance`, `slashOf` | `live_refuter_saves_a_followable_checkpoint`, `refuted_convictor_loses_the_bond`, `unfollowable_claim_stands` |
+| a settled conviction is revived by the quorum receipts at the cost of a new deposit | value | `revive` | `revival_follows_the_rotation`, `unfollowable_conviction_is_final` |
 
 ## Open
 

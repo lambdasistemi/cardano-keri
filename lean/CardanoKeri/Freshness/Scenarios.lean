@@ -40,6 +40,8 @@ structure Story where
   /-- The superseded claims' window and bond (R12). -/
   window : Time := 10
   bond : Nat := 5
+  /-- The checkpoint's deposit, posted again at a revival (R15). -/
+  deposit : Nat := 50
   willing : Bool
   witnessesPublic : Bool
   trunk : List Action
@@ -47,8 +49,8 @@ structure Story where
   forks : List (Action × Refusal)
 
 def Story.start (st : Story) : State :=
-  initial st.said st.inception st.receipts st.faultBound st.window st.bond st.willing
-    st.witnessesPublic
+  initial st.said st.inception st.receipts st.faultBound st.window st.bond st.deposit
+    st.willing st.witnessesPublic
 
 /-- The registration is one `Reach.initial` admits. -/
 def Story.registered (st : Story) : Bool :=
@@ -176,14 +178,24 @@ def healthyClaimAdvanced : Story := { staleKeyBase with
     (.settle .hunter, .noClaim),
     (.spend lenient .attacker 10 7 none, .notCheckpointKey)] }
 
-/-- Nobody refutes within the window: the healthy checkpoint dies (R12, the
-ground as worded). -/
+/-- Nobody refutes within the window: the healthy checkpoint is convicted (R12,
+the ground as worded). -/
 def healthyClaimUnrefuted : Story := { staleKeyBase with
-  name := "healthy-checkpoint-dies-without-a-refuter"
+  name := "healthy-checkpoint-convicted-without-a-refuter"
   trunk := staleKeyPrefix ++ [.claimSuperseded .attacker 1, .tick 10, .settle .hunter]
   forks := [
     (.refute .hunter, .noClaim),
     (.advance .hunter 1, .convictedCheckpoint)] }
+
+/-- Later the hunter shows the outgoing-quorum receipts: the checkpoint is
+revived at the rotation and the hunter posts its deposit again; the
+convictor keeps the settlement and the old key still signs for nobody (R15). -/
+def healthyRevived : Story := { staleKeyBase with
+  name := "healthy-checkpoint-revived-after-settlement"
+  trunk := healthyClaimUnrefuted.trunk ++ [.revive .hunter]
+  forks := [
+    (.spend lenient .attacker 10 20 none, .notCheckpointKey),
+    (.revive .hunter, .notConvicted)] }
 
 /-! ## 2. Witnesses that lag (R10)
 
@@ -247,6 +259,7 @@ def replacedRosterConvicted : Story := { replacedRoster with
   name := "rotation-replaces-the-roster-convicted"
   trunk := replacedRoster.trunk ++ [.claimSuperseded .hunter 1, .tick 10, .settle .hunter]
   forks := [
+    (.revive .hunter, .notJointlyConfirmed),
     (.spend fiveWitnesses .attacker 60 7 (some replacedAttestation), .convictedCheckpoint),
     (.spend lenient .attacker 60 7 none, .convictedCheckpoint),
     (.consume lenient .hunter 0 (.valid 7) 7 none, .convictedCheckpoint),
@@ -391,7 +404,7 @@ def privateTurnsPublic : Story := { privateBase with
 def all : List Story :=
   [staleKey, staleKeyHonestReply, staleKeyOneForgery, staleKeyAdvanced, lagging, replacedRoster,
    replacedRosterClaimed, replacedRosterConvicted, healthyClaimOpen, healthyClaimRefuted,
-   healthyClaimAdvanced, endpointDown, endpointDownControllerRefutes,
+   healthyClaimAdvanced, endpointDown, endpointDownControllerRefutes, healthyRevived,
    healthyClaimUnrefuted,
    reuse, advanced, missedRevocation, starvedDelegation, starvedBeforeAdvance, privateAuthority,
    privateTurnsPublic]
@@ -399,7 +412,7 @@ def all : List Story :=
 #guard all.all Story.registered
 #guard all.all Story.trunkAccepted
 #guard all.all Story.forksHold
-#guard all.length = 21
+#guard all.length = 22
 
 /-! Controls: the checks return `false` on a wrong expectation. -/
 #guard !({ staleKey with forks := [(Action.spend strict .attacker 10 7 none, .tooOld)] }).forksHold

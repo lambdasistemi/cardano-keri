@@ -8,7 +8,7 @@ STATEMENTS mode: the theorems about this machine live in
 statement audit. This library builds as `CardanoKeriFreshness`, outside the
 default target, so the zero-`sorry` gate of `lake build` is unaffected.
 
-The operator's rulings R1 to R13 of 2026-12-12 on #725 are the authority
+The operator's rulings R1 to R15 of 2026-12-12 on #725 are the authority
 (`docs/design/checkpoint-freshness.md` quotes them). Each constructor below
 names the ruling that licenses it.
 
@@ -65,9 +65,12 @@ names the ruling that licenses it.
   paid to the refuter: the claim is a bet the other hunters can win. From the
   moment the claim is open the checkpoint is refused as keys, since the
   rotation proves them retired (R13); the bet decides only the ending, an
-  advance past the rotation or death. An
-  unrefuted claim settles: the checkpoint is convicted and every consumer
-  refuses it, as keys and as anchors.
+  advance past the rotation or a conviction. An unrefuted claim settles: the
+  checkpoint is convicted and every consumer refuses it, as keys and as
+  anchors. The conviction is not terminal (R15): whoever later shows the
+  outgoing-quorum receipts over the rotation revives the checkpoint, which
+  follows the rotation, and posts its deposit again; the settlement stays
+  paid.
 
 What this model does not represent, by decision or as a declared premise
 (`lean/EXTERNAL-PREMISES.md`, section "Checkpoint freshness"):
@@ -86,8 +89,8 @@ What this model does not represent, by decision or as a declared premise
 * The checkpoint's bonds, poison, freeze and duplicity conviction belong to
   `CardanoKeri.Checkpoint`; here an advance is what an accepted rotation does
   to the checkpoint's position. The superseded claim's bond and window are
-  creation parameters; the return of an unrefuted bond and the checkpoint deposit's settlement are
-  not ruled and not modeled.
+  creation parameters; the return of an unrefuted bond and the settlement's payout are not ruled
+  and not modeled; the deposit a reviver posts is a creation parameter.
 -/
 
 namespace CardanoKeri.Freshness
@@ -276,8 +279,14 @@ structure State where
   bond : Nat
   /-- The open superseded claim, if any (R12). -/
   claim : Option Claim
+  /-- The checkpoint's deposit, posted again by whoever revives it (R15). -/
+  deposit : Nat
   /-- The checkpoint is convicted as superseded (R11, R12): every consumer refuses it. -/
   convicted : Bool
+  /-- The rotation a settled claim named, while the checkpoint stays convicted (R15). -/
+  settled : Option Seq
+  /-- Deposits posted by revivers (R15). -/
+  deposits : List (Party × Nat)
   /-- Bonds slashed from refuted convictors and paid to their refuters (R12). -/
   slashed : List Slash
   /-- The controller acts for Cardano (R4) or never does (R7). -/
@@ -316,6 +325,7 @@ inductive Refusal where
   | notCommittedKeys
   | claimOpen
   | keysRetired
+  | notConvicted
   | noClaim
   | windowClosed
   | windowOpen
@@ -380,6 +390,10 @@ inductive Action where
   /-- After the window, an unrefuted claim settles: the checkpoint is
   convicted as superseded (R12). -/
   | settle (party : Party)
+  /-- `party` shows the outgoing-quorum receipts over the rotation a settled
+  claim named and posts the checkpoint's deposit again: the checkpoint follows
+  the rotation and is no longer convicted; the settlement stays paid (R15). -/
+  | revive (party : Party)
   /-- `party` mints an attestation from replies it holds, in a transaction
   whose upper validity bound is `upper` (R3, R9). -/
   | mint (party : Party) (upper : Time) (replies : List Reply)
@@ -619,7 +633,15 @@ def step (s : State) : Action → Except Refusal State
     acts s p
     let some c := s.claim | throw .noClaim
     unless c.openedAt + s.window ≤ s.now do throw .windowOpen
-    pure { s with claim := none, convicted := true }
+    pure { s with claim := none, convicted := true, settled := some c.rotation }
+  | .revive p => do
+    acts s p
+    unless s.convicted do throw .notConvicted
+    let some i := s.settled | throw .notConvicted
+    unless jointAt s.kel s.faultBound i do throw .notJointlyConfirmed
+    unless obtains s p (i + 1) do throw .withheld
+    pure { s with checkpoint := i, convicted := false, settled := none,
+                  deposits := s.deposits ++ [(p, s.deposit)] }
   | .mint p upper rs => do
     acts s p
     unless s.now ≤ upper do throw .expiredValidity
@@ -665,17 +687,21 @@ def step (s : State) : Action → Except Refusal State
 
 /-- A registered checkpoint at the controller's inception (made at time 0 and
 receipted by `receipts`), published to outsiders, in a registry created with
-`faultBound`, the superseded claims' `window` and `bond`. -/
+`faultBound`, the superseded claims' `window` and `bond`, and the checkpoint's
+`deposit`. -/
 def initial (said : Digest) (inception : KeyState) (receipts : List Witness)
-    (faultBound window bond : Nat) (willing witnessesPublic : Bool) : State where
+    (faultBound window bond deposit : Nat) (willing witnessesPublic : Bool) : State where
   now := 0
   kel := [⟨said, 0, .establishment inception, receipts⟩]
   checkpoint := 0
   faultBound
   window
   bond
+  deposit
   claim := none
   convicted := false
+  settled := none
+  deposits := []
   slashed := []
   willing
   witnessesPublic
@@ -691,9 +717,10 @@ def initial (said : Digest) (inception : KeyState) (receipts : List Witness)
 accepted, through accepted steps. -/
 inductive Reach : State → Prop
   | initial (said : Digest) (inception : KeyState) (receipts : List Witness)
-      (faultBound window bond : Nat) (willing witnessesPublic : Bool)
+      (faultBound window bond deposit : Nat) (willing witnessesPublic : Bool)
       (accepted : acceptedBy inception receipts = .ok ()) :
-      Reach (initial said inception receipts faultBound window bond willing witnessesPublic)
+      Reach (initial said inception receipts faultBound window bond deposit willing
+        witnessesPublic)
   | step {s s' : State} (a : Action) : Reach s → step s a = .ok s' → Reach s'
 
 /-- Accepted steps from one state to another. -/

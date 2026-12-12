@@ -1,16 +1,8 @@
 # Veridian bridge
 
-!!! note "What ships, and the accepted design"
-    Unless a paragraph below is marked as the accepted design, it describes the version 1 programs published on preprod, whose validators are no longer in the source tree. In the accepted design (D-036 to D-040) an
-    identity is **active** until it is convicted: there is no owner exit, no
-    parking and no revival. A duplicity proof, revealed under a commitment opened beforehand, enters pending custody; its
-    associated Registry fold makes it **convicted** (terminal); there is no
-    withdraw; a `deposit` rotation is the
-    unfreeze; and the **poison**, the owner's own lock on the checkpoint,
-    lasts one epoch and is cleared by rotation. Play the
-    [checkpoint simulation](../simulator/index.html).
-    What was deployed is the V1 checkpoint with role addresses.
-
+!!! info "Plan"
+    This page describes work that cardano-keri 0.7.0 does not do. It is a plan,
+    not a description of the released system: see [What 0.7.0 does](../what-it-does.md).
 
 ## What Veridian is
 

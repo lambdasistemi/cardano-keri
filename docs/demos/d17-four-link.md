@@ -1,14 +1,18 @@
 # Four-link chain and budget — 2027-06-20 target
 
-**D-17 story.** As a verifier of an organizational role, I want the full four-link synthetic credential chain checked by Cardano scripts, so that a forged, broken or recorded-revoked link cannot authorize the final action.
+!!! info "Plan"
+    This page describes work that cardano-keri 0.7.0 does not do. It is a plan,
+    not a description of the released system: see [What 0.7.0 does](../what-it-does.md).
 
-**Planned release tag:** Cardano KERI `v2.0.0` (credential-gate M2). This names the milestone target; intermediate plays use release candidates, and the tag waits for the D-19 release gate and its preprod evidence.
+**Story.** As a verifier of an organizational role, I want the full four-link synthetic credential chain checked by Cardano scripts, so that a forged, broken or recorded-revoked link cannot authorize the final action.
+
+**Planned release tag:** Cardano KERI `v2.0.0` (credential gate). This names the milestone target; intermediate plays use release candidates, and the tag waits for the gated transaction target release gate and its preprod evidence.
 
 This is a dated review target from the [live project card](https://github.com/orgs/lambdasistemi/projects/4/views/5). **Not yet playable as the connected target.** No confirmed ledger outcome or release acceptance is claimed by this page.
 
 ## Planned play and evidence
 
-Given a connected identity and TEL substrate, D-16 proof package, and the chosen transaction or attestation layout from measured issuer shapes; when the full chain is checked under the historical issuer state and every hop’s non-revocation proof; then valid evidence reaches the gate verdict and each deliberate bad link refuses; every transaction in the chosen layout stays within its measured execution budget.
+Given a connected identity and TEL substrate, the proof package play proof package, and the chosen transaction or attestation layout from measured issuer shapes; when the full chain is checked under the historical issuer state and every hop’s non-revocation proof; then valid evidence reaches the gate verdict and each deliberate bad link refuses; every transaction in the chosen layout stays within its measured execution budget.
 
 ```mermaid
 sequenceDiagram
@@ -39,7 +43,7 @@ Generate and export the four linked credentials with keripy `kli`. Use the relea
 
 ## Missing interface or receipt
 
-A connected TEL and identity substrate, D-16 package, measured QVI-like and GLEIF-like CPU/memory, chosen split/attestation layout and accepted/refused script executions.
+A connected TEL and identity substrate, the proof package play package, measured QVI-like and GLEIF-like CPU/memory, chosen split/attestation layout and accepted/refused script executions.
 
 The model base visible in this checkout is Cardano KERI commit `0e638fadc987f0cd98f839edd3e3ecd5a09a1b91`. It is a source identity for planning, **not a claim that the later card is already modeled or accepted**. Each claim must bind the accepted model revision for that behavior before promotion. The [Lean correspondence register](https://github.com/lambdasistemi/cardano-keri/issues/435) holds affected conflicts. A simulator or source fact cannot replace a confirmed transaction, and no cast of an accepted connected result is available here.
 

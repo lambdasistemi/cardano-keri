@@ -1,20 +1,20 @@
 # Roadmap
 
+!!! info "Plan"
+    This page describes work that cardano-keri 0.7.0 does not do. It is a plan,
+    not a description of the released system: see [What 0.7.0 does](what-it-does.md).
+
 The current plan delivers the **accepted design**: one milestone across two
 repositories, fourteen epics, ordered so every epic shrinks the next one's
 risk. Preprod is redeployed once, at the end. Issues and the wiki from
-September 2026 call this plan *the M1 return*: the return, inside the first
-milestone, from an abandoned enforcement economy to a checkpoint that only
-projects key state.
-
-!!! abstract "Where this page stands"
-    Everything below is **planned**. What has settled is on the
-    [story ladder](story-ladder.md); what is designed and proved is the Lean
-    machine described on the [home page](index.md#the-accepted-design).
+September 2026 name this plan after the first milestone's code followed by the
+word *return*: the return, inside the first milestone, from an abandoned
+enforcement economy to a checkpoint that only projects key state. Part of it is
+released: [What 0.7.0 does](what-it-does.md) says which part.
 
 ## The milestone
 
-**M1 — Identity core: witnessed checkpoints on Cardano, with poison, bonds and
+**First milestone — Identity core: witnessed checkpoints on Cardano, with poison, bonds and
 a unique registry.**
 
 The [dated demo plan](demos/index.md#planned-major-release-tags) now names
@@ -39,7 +39,7 @@ The [checkpoint model and registry stories](architecture/follow-one-identity.md)
 
 ## The epics
 
-The registry is upstream work that M1 implies, built in
+The registry is upstream work that the first milestone implies, built in
 [singular](https://github.com/lambdasistemi/singular) rather than in the MPFS
 repositories the three upstream rows were first filed against; the same
 milestone governs it. What singular already delivers and what remains is on
@@ -53,7 +53,7 @@ milestone governs it. What singular already delivers and what remains is on
 | #318 | [The record](https://github.com/lambdasistemi/cardano-keri/issues/318) — the design note written from the plan; both Lean slices merged; the clarity record folded into the Lean's doc comments | cardano-keri | — | the note, the Lean and the simulator name the same rulings |
 | #319 | [Slim `main`](https://github.com/lambdasistemi/cardano-keri/issues/319) — delete the enforcement economy and the M1.2 skeleton in one presented pull request; `convict_predicate` and its decoder lifted before the file goes; the docs survey executed; a size table of the surviving scripts | cardano-keri | #318 | `just ci`, `mkdocs --strict` and lychee green; the size table published |
 | #320 | [INV-BIND on the slimmed tree](https://github.com/lambdasistemi/cardano-keri/issues/320) — rebase and merge the proven repair; add the advance-versus-`keripy` parity oracle for which witness set a rotation with cuts and adds tallies | cardano-keri | #319 | 16/16 adversarial cases green; the parity oracle red under a mutant that flips the set |
-| #321 | [Receipts budget spike](https://github.com/lambdasistemi/cardano-keri/issues/321) — measure advance verification cost against witness count (3, 7, 11) and signer count on the slimmed scripts | cardano-keri | #319 | a measured table; a ruling on whether the premint proofs extend to Ed25519 signatures and receipts inside M1 |
+| #321 | [Receipts budget spike](https://github.com/lambdasistemi/cardano-keri/issues/321) — measure advance verification cost against witness count (3, 7, 11) and signer count on the slimmed scripts | cardano-keri | #319 | a measured table; a ruling on whether the premint proofs extend to Ed25519 signatures and receipts inside the first milestone |
 | #322 | [Datum V2 and the owner's edges](https://github.com/lambdasistemi/cardano-keri/issues/322) — three value components; `poisoned`, `born_at`, `refund_to`, `alive_at`, `valid_until`; rotate with bond options and the signed intent; poison at the current threshold; close as a rotation with a burn; the consumer predicate in Aiken | cardano-keri | #320, #321 | each edge of the Lean has an Aiken vector generated from the Lean corpus, applied and refused cells alike; the Lean's mutant table reproduced as Aiken mutants, each red |
 | #323 | [The hunter's edges](https://github.com/lambdasistemi/cardano-keri/issues/323) — advance paid `P` from the pool, unpaid advance, freeze when the pool is short, top-up, convict on a duplicity proof | cardano-keri | #322, #321 | the story steps for the hunter, the rival and the convictor replayed on a devnet; two hunters racing produce one winner and one refusal |
 | #324 | [Registry integration](https://github.com/lambdasistemi/cardano-keri/issues/324) — registration as a request carrying the inception and the bonds, minted at application; the convict leaf update; absence and presence proofs | cardano-keri | U2, #322 | one AID, one incarnation on a devnet; the stranger's stale registration plays out as the Lean says |
@@ -102,7 +102,7 @@ measurement:
 | Measure | Taken in | Decides |
 |---|---|---|
 | script sizes after the deletion | #319 | whether the poison lives in the datum, and the budget for the signed intent |
-| advance verification cost by witness and signer count | #321 | whether M1 serves GLEIF-scale receipt counts or is scoped to what the limit admits |
+| advance verification cost by witness and signer count | #321 | whether the first milestone serves GLEIF-scale receipt counts or is scoped to what the limit admits |
 | requests per batch under the plugin | U2 | the onboarding burst the registry can absorb |
 | relayer latency from receipt to landed rotation on a devnet | #325 | `W`, the juvenility window: the age a checkpoint must reach before a consumer trusts it |
 | transaction cost of an advance and of a freeze | #323 | floors for `P`, the premium, and `B`, the freeze bond a hunter takes when the pool cannot pay |

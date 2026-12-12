@@ -1,8 +1,12 @@
 # Historical issuer keys — 2027-04-06 target
 
-**D-12 story.** As a credential verifier, I want to check the issuer keys that were valid when a credential was issued, so that a later key rotation does not invalidate an authentic older credential.
+!!! info "Plan"
+    This page describes work that cardano-keri 0.7.0 does not do. It is a plan,
+    not a description of the released system: see [What 0.7.0 does](../what-it-does.md).
 
-**Planned release tag:** Cardano KERI `v2.0.0` (credential-gate M2). This names the milestone target; intermediate plays use release candidates, and the tag waits for the D-19 release gate and its preprod evidence.
+**Story.** As a credential verifier, I want to check the issuer keys that were valid when a credential was issued, so that a later key rotation does not invalidate an authentic older credential.
+
+**Planned release tag:** Cardano KERI `v2.0.0` (credential gate). This names the milestone target; intermediate plays use release candidates, and the tag waits for the gated transaction target release gate and its preprod evidence.
 
 This is a dated review target from the [live project card](https://github.com/orgs/lambdasistemi/projects/4/views/5). **Not yet playable as the connected target.** No confirmed ledger outcome or release acceptance is claimed by this page.
 

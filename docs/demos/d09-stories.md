@@ -1,10 +1,14 @@
 # Fifteen identity stories — 2027-02-20 preprod target
 
-**D-09 story.** As a preprod integrator, I want the identity lifecycle and its forks to run through released keripy and `ckeri` commands, so that I can inspect the real chain effects and refusals before relying on the interface.
+!!! info "Plan"
+    This page describes work that cardano-keri 0.7.0 does not do. It is a plan,
+    not a description of the released system: see [What 0.7.0 does](../what-it-does.md).
 
-**Planned release tag:** Cardano KERI `v1.0.0` (identity-core M1). This names the milestone target; intermediate plays use release candidates, and the tag waits for the D-11 release gate and its preprod evidence.
+**Story.** As a preprod integrator, I want the identity lifecycle and its forks to run through released keripy and `ckeri` commands, so that I can inspect the real chain effects and refusals before relying on the interface.
 
-This is a dated review target from the [project card](https://github.com/orgs/lambdasistemi/projects/4/views/5). The existing checkpoint simulator contains fifteen scenario fixtures, but running them through Node does not submit a Cardano transaction. A model-only recording is not the D-09 demo.
+**Planned release tag:** Cardano KERI `v1.0.0` (identity core). This names the milestone target; intermediate plays use release candidates, and the tag waits for the release gate of the preprod release journey and its preprod evidence.
+
+This is a dated review target from the [project card](https://github.com/orgs/lambdasistemi/projects/4/views/5). The existing checkpoint simulator contains fifteen scenario fixtures, but running them through Node does not submit a Cardano transaction. A model-only recording is not the fifteen stories play demo.
 
 ## Planned preprod play
 
@@ -37,4 +41,4 @@ The local fixture replay does not establish this journey. The full checkpoint sc
 
 ## Missing interface and evidence
 
-A released connected D-04 through D-08 command path, preprod funding and manifests, a fifteen-story runner, transaction receipts, negative controls and an uncovered-row report remain required. The [Lean correspondence register #435](https://github.com/lambdasistemi/cardano-keri/issues/435) controls affected semantics. No preprod suite acceptance is claimed.
+A released, connected command path from the registration play through the role commands play, preprod funding and manifests, a fifteen-story runner, transaction receipts, negative controls and an uncovered-row report remain required. The [Lean correspondence register #435](https://github.com/lambdasistemi/cardano-keri/issues/435) controls affected semantics. No preprod suite acceptance is claimed.

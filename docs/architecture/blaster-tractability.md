@@ -1,5 +1,9 @@
 # Blaster tractability boundary
 
+!!! note "History"
+    This page is a record of an earlier design or deployment, kept as it was written.
+    It does not describe what cardano-keri 0.7.0 does: see [What 0.7.0 does](../what-it-does.md).
+
 This slice establishes a reproducible input boundary for later Blaster
 properties. It does not add a solver theorem or a kernel proof.
 
@@ -10,6 +14,14 @@ search the current directory, environment variables, or ambient files. It
 selects exactly one validator titled `checkpoint.checkpoint.spend`, requires a
 non-empty string `compiledCode`, and rejects missing, renamed, malformed, or
 duplicate matches.
+
+```mermaid
+flowchart LR
+    B[Committed baseline blueprint] -->|exactly one checkpoint.checkpoint.spend| S[Selected program]
+    S --> A[blaster app]
+    L[Pinned Lean and Blaster trust base] --> A
+    A --> R[Audited identities]
+```
 
 The audited identities of the committed baseline are:
 

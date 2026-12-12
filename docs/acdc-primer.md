@@ -241,8 +241,8 @@ not_after}` — so later actions gate on a cheap lookup with a freshness bound
 
 ## Where this lives in the milestones
 
-ACDC is the whole of **M2 — Verification + authorization core**, on top of the
-M1 identity registry, per the [Roadmap](roadmap.md):
+ACDC is the whole of the **second milestone, the verification and authorization core**, on top of the
+identity registry of the first milestone, per the [Roadmap](roadmap.md):
 
 - **Key-state history in the checkpoint** — the trie of past establishment
   states that lets a validator check a seal against the keys in force when it
@@ -254,14 +254,14 @@ M1 identity registry, per the [Roadmap](roadmap.md):
   superseding the earlier issued/revoked cage of [#30](https://github.com/lambdasistemi/cardano-keri/issues/30)).
 - **ACDC chain verifier** — hop bound 4, parameterized, with all-TELs cascade
   non-revocation and a stated freshness floor
-  (M2, [#31](https://github.com/lambdasistemi/cardano-keri/issues/31)).
+  (the second milestone, [#31](https://github.com/lambdasistemi/cardano-keri/issues/31)).
 - **ACDC proof builder** — CESR decode + redeemer generation, the off-chain
   half that assembles the evidence the verifier consumes
-  (M2, [#32](https://github.com/lambdasistemi/cardano-keri/issues/32)).
+  (the second milestone, [#32](https://github.com/lambdasistemi/cardano-keri/issues/32)).
 - **Admission cage** — verify once, gate on a cheap lookup thereafter
-  (M2, [#38](https://github.com/lambdasistemi/cardano-keri/issues/38)).
+  (the second milestone, [#38](https://github.com/lambdasistemi/cardano-keri/issues/38)).
 
-M2's vertical demo (see the [Roadmap](roadmap.md)) is the acceptance test: a
+The second milestone's vertical demo (see the [Roadmap](roadmap.md)) is the acceptance test: a
 synthetic 4-hop vLEI chain verified on-chain on a devnet, one action through
 full verification and one through the admission cache, and a mid-chain
 revocation blocking both.

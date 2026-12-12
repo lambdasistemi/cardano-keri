@@ -1,5 +1,9 @@
 # Blake2b-256 AID Requirement
 
+!!! note "History"
+    This page is a record of an earlier design or deployment, kept as it was written.
+    It does not describe what cardano-keri 0.7.0 does: see [What 0.7.0 does](../what-it-does.md).
+
 !!! warning "Retired — superseded by the E-native contract (2026-07-16)"
     cardano-keri is now **E-native**: standard Blake3 (`E`-prefix) AIDs are
     supported as-is, with in-script blake3 (spike #88 lane-packed core) on the
@@ -8,6 +12,11 @@
     F-prefix decision and as the cost record that motivated it.
 
 cardano-keri **required** Blake2b-256 (CESR `F` prefix) AID derivation; Blake3 AIDs were not supported.
+
+```mermaid
+flowchart LR
+    Old[Retired proposal: F-prefix AIDs, BLAKE2b-256 builtin] -->|replaced on 2026-07-16| New[E-prefix AIDs, BLAKE3 computed in the scripts]
+```
 
 ## Why Blake2b-256
 

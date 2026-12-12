@@ -1,22 +1,19 @@
 # No owner exit
 
-The [V1 preprod recording](../demos/preprod-v1-baseline.md) shows the older close operation.
-
-!!! note "What ships, and the accepted design"
-    `ckeri` no longer offers `close`; the close the M1 V1 release made by
-    the **current** keys is recorded on
-    [Close your identity checkpoint](close.md). The accepted design has
-    no owner exit: no close, no parking and no revival. There is no
-    withdraw. Conviction is the only way a checkpoint ends. Play
+!!! note "In 0.7.0"
+    There is no owner exit: no close, no parking and no revival, and no
+    withdraw. Conviction is the only way a checkpoint ends. `ckeri` 0.7.0 has
+    no `close`; the close of the version 1 release, made by the **current**
+    keys, is recorded on [Version 1 close on preprod](close.md). Play
     [the checkpoint simulator](../simulator/index.html) and
-    [the registry simulation](../simulator/registry/index.html).
+    [the registry simulation](../simulator/registry/index.html) for the model.
 
 As an identity owner, Alice keeps her checkpoint alive — bonds, rotations,
 unfreezing, top-ups — until it is convicted. There is no step that takes her
 checkpoint off chain, parks it or brings it back.
 
 As a relying party, the treasury sees a checkpoint that is either alive
-(consumable only when bonded, not poisoned and past the juvenility window `W`)
+(consumable only when bonded, not poisoned in the model, and past the juvenility window `W`)
 or convicted. A conviction needs a
 [duplicity](https://trustoverip.github.io/kswg-keri-specification/#duplicity)
 proof against the checkpoint's key state. It moves the conviction bond to the
@@ -32,5 +29,5 @@ conviction. Parking was removed because it left unsettled who holds the
 deposit while parked and how a sponsor is tracked; it may return only with an
 economic model that settles both.
 
-The [close page](close.md) is the V1 command that ships on preprod. Do
-not read it as the accepted design.
+The [close page](close.md) records the version 1 command on preprod. It is
+history, not what 0.7.0 does.

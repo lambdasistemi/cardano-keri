@@ -1,18 +1,14 @@
 # Hunters
 
-For the ordinary funded rotation, see [Rotate and read again](registry-journey.md#rotate-and-read-again).
+!!! info "Partly a plan"
+    The checkpoint validator of cardano-keri 0.7.0 accepts a hunter's freeze, the
+    controller's deposit rotation that unfreezes and a top-up of the pool, each as
+    one transaction, and they run on a local test chain. `ckeri` 0.7.0 has no
+    command that builds them, no hunter service exists, and none of it is deployed
+    on preprod. The rest of this page is the plan for that role: see
+    [What 0.7.0 does](../what-it-does.md) for the released system.
 
-!!! note "What ships, and the accepted design"
-    The hunter's freeze and the controller's deposit rotation, which unfreezes,
-    are one transaction each in this generation of the checkpoint program, and
-    the top-up transaction runs through the production scripts on a local test
-    chain. The historical V1 commands that submitted them (`ckeri freeze`,
-    `ckeri advance --deposit`, `ckeri top-up`) were removed in #622; a rotation
-    of a registry's checkpoint is `ckeri registry advance`. These transactions
-    run on a local test chain and are not deployed to preprod; this code is not
-    for mainnet. Play
-    [The pool runs dry, so Hal freezes her instead](../simulator/index.html)
-    and [Two hunters race](../simulator/index.html).
+For the ordinary funded rotation, see [Rotate and read again](registry-journey.md#rotate-and-read-again).
 
 Hal is a hunter: anyone paid to land an owner's rotation on chain, or to
 freeze a checkpoint whose pool cannot pay for one. He watches Alice's witnesses. When they [receipt](https://trustoverip.github.io/kswg-keri-specification/#receipt-messages) a

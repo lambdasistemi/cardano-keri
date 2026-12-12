@@ -1,5 +1,9 @@
 # Verifying credentials against the checkpoint
 
+!!! info "Plan"
+    This page describes work that cardano-keri 0.7.0 does not do. It is a plan,
+    not a description of the released system: see [What 0.7.0 does](../what-it-does.md).
+
 A company, Acme, holds a vLEI credential issued three years ago by a qualified
 issuer, a QVI. The QVI has rotated its keys twice since. Acme wants to use the
 credential to unlock a gated action on Cardano today. The validator must

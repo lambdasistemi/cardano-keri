@@ -106,11 +106,11 @@ This is the model's rule, and the merged code follows it: the application mint
 verifies the inception at the booking, through an attestation minted in the
 same transaction, which is what the constitution requires of the controller's
 booking mint; the fold consumes the admitted request and reads no inception
-evidence. The evidence is local: no deployed registry runs it yet. The model's
+evidence. It runs on local test chains. The model's
 statement that Singular's client can fold a KERI request is for one request
 per fold.
 
-The [architecture diagram](overview.md#m1-registration-flow) shows the booking,
+The [architecture diagram](overview.md#registration-in-070) shows the booking,
 the booked request, the fold and the consumer boundaries together.
 
 | Stage | Guarantee | What it does not establish |
@@ -237,8 +237,8 @@ be reused against epoch 1.
 
 `rotationTo: [0, 0, 1]` is an assumed verified fact in this model. In the
 implementation, parsing, signatures, next-key commitments and witness thresholds
-need their real checks. This is the boundary explained by
-[reference observers](observer-architecture.md). The simulation demonstrates the
+need their real checks. In 0.7.0 those checks run in the minting policies whose attestations the
+checkpoint validator requires ([Architecture overview](overview.md#transaction-architecture)). The simulation demonstrates the
 state transition and payment, not cryptographic verification.
 
 ## 3. The treasury reads: current keys can become unusable
@@ -326,7 +326,7 @@ Use these references when crossing those boundaries:
 | Question | Next page |
 |---|---|
 | Which behavior is deployed V1, and which belongs to the current model? | [Architecture overview](overview.md) |
-| Which validator or observer owns each transaction check? | [Identity Operations](identity-ops.md) and [Observer Architecture](observer-architecture.md) |
+| Which validator owns each transaction check? | [Identity Operations](identity-ops.md) and [The identities of this generation](registry-identities.md) |
 | What must the consuming application verify? | [Consumer checklist](../user/consumer-checklist.md) |
 | How do requests become unique registry entries? | [The Registry as an MPFS Instance](../design/registry-as-mpfs.md) |
 

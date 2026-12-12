@@ -1,12 +1,13 @@
 # System architecture
 
+!!! info "Plan"
+    This page describes work that cardano-keri 0.7.0 does not do. It is a plan,
+    not a description of the released system: see [What 0.7.0 does](../what-it-does.md).
+
 cardano-keri is being built in layers. The only layer with settled vertical
 transactions today is the KERI identity checkpoint. Everything above it —
 credential verification, value authorization, wallet integration — remains
 later work.
-
-!!! abstract "Where this page stands"
-    The layer table below is the honest status of each layer. The flows marked **shipped** are those of the earlier deployed design (version 1): register, advance and close settled on preprod, the freeze and response story on a development network. The flows marked **designed** are the Lean machine of the accepted design, proved and playable; the source tree implements part of it (there is no poison spend yet), and this page makes no claim about what is deployed.
 
 ## Layer status
 

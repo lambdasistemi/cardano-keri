@@ -17,13 +17,13 @@ economic model; importing it does not establish a production implementation.
 
 ```mermaid
 flowchart TD
-  S["Seed and release<br/>state policy"] -->|derive State asset| R["Registry asset"]
+  S["Seed, application and release<br/>state policy"] -->|derive State asset| R["Registry asset"]
   R -->|add encoded AID key| A["Active preimage"]
   A -->|selected codec and hash| H["Representative asset"]
 ```
 
 `stateAsset` returns the release's state policy and the hash of the encoded
-State preimage containing the creation seed. `activeAsset` uses that full
+State preimage containing the creation seed and the application's policy. `activeAsset` uses that full
 registry asset and the encoded AID key in its Active preimage. The active
 asset's policy is the registry's policy. These are the imported functions,
 not a second naming algorithm copied into KERI.
@@ -482,12 +482,12 @@ predicate through the existing function arguments; the predicate is unchanged.
 | Lean (`CardanoKeri.ConsumerIdentity.Bytes`) | Aiken (`consumer_identity_bytes`) |
 |---|---|
 | `hash` | `hash`: BLAKE2b-256 |
-| `code` of a State preimage | `code`: constructor 0 holding the seed's output reference, serialised as Plutus Data |
+| `code` of a State preimage | `code`: constructor 0 holding the seed's output reference and the application's policy, serialised as Plutus Data |
 | `code` of an Active preimage | `code`: constructor 1 holding the registry (state policy, registry name) and the key, serialised as Plutus Data |
 | `keyOf` of an AID, through the carrier `unpack` | `key_of`: the bytes the AID's number carries, which are its qualified CESR text |
 | `aidOfCesr`, `pack` | `aid_of_cesr`, `pack` |
 
-The relying contract fixes the state policy, the seed and the AID. The AID is
+The relying contract fixes the state policy, the seed, the application and the AID. The AID is
 the Lean `aidOfCesr` of its CESR text: the bijective base-256 number of the
 text's UTF-8 bytes. Only the State and Active preimages are computed, because
 the predicate uses only those two roles.

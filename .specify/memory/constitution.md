@@ -5,15 +5,20 @@ operator's ruling of 2026-12-12 on #725: "The question would be, can we
 convict it for this? If we can convict it, we are fine." … "And the reason we
 convict is that we cannot prove that the old keys has not been stolen." …
 "Yeah, I like it. Push it." The ruling amends the sentence "Conviction requires
-separate evidence under principle VI".
-Amended, principle XIV: a checkpoint superseded by the authentic rotation
-following its establishment event, signed by the committed next keys, is
-convicted and refused by every consumer, as keys and as anchors.
+separate evidence under principle VI". Its refinement of the same day: "if
+it's proven false, the hunter has to be slashed alive"; "the other hunters
+will try to get that bet by proving him wrong".
+Amended, principle XIV: a bonded claim that the authentic rotation following
+the checkpoint's establishment event, signed by the committed next keys, lacks
+the outgoing quorum convicts the checkpoint unless refuted within the window;
+a refuted claim pays its bond to the refuter; a convicted checkpoint is refused
+by every consumer, as keys and as anchors.
 Amended, Governance: the list of recorded instructions adds 2026-12-12.
 Dependent guidance synchronized: AGENTS.md (CLAUDE.md links to it).
 Dependent guidance not synchronized: the validators, the builders and `ckeri`,
 which do not implement the new ground; the commitment, settlement and
-termination of this conviction are open on #725.
+termination details of this conviction (bond, window, deposit) are open on
+#725.
 -->
 <!--
 Sync impact report, 2026-12-08: 2.2.0 -> 2.3.0. Minor: the benefactor role
@@ -421,15 +426,20 @@ prefix establishes only the history through its tip.
 evidence under principle VI). Anyone may present the rotation event that
 follows the checkpoint's establishment event, signed by the keys whose digest
 the checkpoint commits as next. Only the controller can produce that rotation,
-and it proves the checkpoint's keys retired, whether or not it carries the
-outgoing quorum. The checkpoint is convicted as superseded, and every consumer
-refuses it, whether it reads the checkpoint's keys or content anchored in its
-log. The reason is that the rotation proves the old keys retired, nothing
+and it proves the checkpoint's keys retired. Presenting it claims that the
+rotation lacks the outgoing quorum, which the chain cannot check because the
+claimant chooses the receipts it shows; so the claim locks a bond. During the
+maturation window anyone refutes it by showing the outgoing-quorum receipts
+over the same rotation, or by advancing the checkpoint past it; the claim then
+fails and its bond is paid to the refuter. An unrefuted claim settles: the
+checkpoint is convicted as superseded and every consumer refuses it, whether it
+reads the checkpoint's keys or content anchored in its log. The reason is that the rotation proves the old keys retired, nothing
 proves that they were not stolen, and a rotation without the outgoing quorum is
 one the registry cannot follow: an identity whose rotation is ineligible goes
 from stale to dead in that registry. Witnesses that such a rotation cuts stay
-honest and stale and would otherwise keep confirming the retired keys. The
-commitment, settlement and termination of this conviction are open
+honest and stale and would otherwise keep confirming the retired keys. The size
+of the bond, the length of the window and the settlement of the checkpoint's
+deposit are open
 ([#725](https://github.com/lambdasistemi/cardano-keri/issues/725)); the
 model is `lean/CardanoKeri/Freshness/`. Conviction for duplicity remains
 under principle VI.

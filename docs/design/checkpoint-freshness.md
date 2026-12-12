@@ -140,6 +140,23 @@ checkpoint's keys are retired, joint or not. The checkpoint is convicted as
 superseded and every consumer refuses it, as keys and as anchors. An identity
 whose rotation is ineligible goes from stale to dead in that registry.
 
+**R12. The superseded conviction is a bonded claim that can be refuted.**
+> "The goal is discovering a valid conviction, so that a [KEL] that cannot proceed on Cardano is always convictable." … "providing less witnesses. So, proving that the rotation is not joint. That's always possible, which means that this is adversarial, and so if it's proven false, the hunter has to be slashed alive."
+
+> "So the hunter will bet that this is a valid conviction, and the other hunters will try to get that bet by proving him wrong."
+
+The ground is any rotation following the checkpoint's establishment event,
+signed by the committed next keys, so every KEL that cannot proceed is
+convictable. Presenting it claims the rotation is not jointly confirmed; the
+chain cannot check that claim, because the convictor chooses which receipts to
+show. So the claim is bonded and refutable: the convictor commits the evidence
+with a bond; during the maturation window anyone refutes it by showing the
+outgoing-quorum receipts over that same rotation (equivalently, by advancing
+the checkpoint past it). A refuted conviction fails and the convictor's bond is
+slashed and paid to the refuter. An unrefuted one settles and the checkpoint is
+dead. Not ruled yet: the size of the bond, the window length, and the
+settlement of the checkpoint's own deposit.
+
 ## The machine
 
 One identifier in one registry. The state holds the controller's log (each
@@ -157,8 +174,10 @@ the minted tokens and every consumer's acceptances.
 | `leak`, `compromise` | attacker | a key of the log | the attacker holds it |
 | `query` | any party | a witness that has receipted some event; a willing controller always, a third party only while public | a reply dated now, reporting the log up to the last event that witness receipted |
 | `forge` | attacker | a compromised witness | any reply |
-| `advance` | any party | a later establishment event the party can obtain, every establishment event on the way carrying the outgoing quorum of the roster before it (principle XIV) | the checkpoint moves |
-| `supersede` | any party | the first establishment event after the checkpoint, whose key is the checkpoint's committed next key, obtainable by the party | the checkpoint is convicted as superseded |
+| `advance` | any party | a later establishment event the party can obtain, every establishment event on the way carrying the outgoing quorum of the roster before it (principle XIV) | the checkpoint moves; an open claim is refuted and its bond paid to the advancing party |
+| `claimSuperseded` | any party | no claim open; the first establishment event after the checkpoint, whose key is the checkpoint's committed next key, obtainable by the party | a claim, with the registry's bond, opened now |
+| `refute` | any party | an open claim, within the window; the claimed rotation carries the outgoing quorum; obtainable | the claim is gone; its bond is paid to the refuter |
+| `settle` | any party | an open claim whose window has elapsed | the checkpoint is convicted as superseded |
 | `mint` | any party | reads the checkpoint; held replies from distinct witnesses of the checkpoint's list, agreeing, naming the checkpoint's establishment event, none dated after the upper bound | a token: `s`, `d`, `ee`, `k`, `n`, oldest date, count |
 | `burn` | the holder | holds it | the token is gone |
 | `spend` | a signer | not convicted; can sign; the checkpoint's key; the consumer's freshness | an acceptance |
@@ -203,8 +222,15 @@ Stated as theorems in `lean/CardanoKeri/Freshness/Goals.lean`:
 - Once convicted as superseded, a checkpoint is refused by every consumer, as
   keys and as anchors, and never advances again, whatever attestation exists
   (`no_spend_after_conviction`, `no_anchor_after_conviction`,
-  `no_advance_after_conviction`). A rotation the registry cannot follow ends
-  in that conviction (`unfollowable_rotation_ends_in_conviction`).
+  `no_advance_after_conviction`), and only a claim that matured unrefuted
+  convicts (`conviction_only_by_settlement`). A rotation the registry cannot
+  follow can always be convicted and its claim cannot be refuted
+  (`unfollowable_rotation_is_convictable`, `unfollowable_claim_stands`). A
+  claim on a jointly confirmed rotation fails if anyone refutes it within the
+  window, and a refuted convictor always pays its bond to the refuter
+  (`live_refuter_saves_a_followable_checkpoint`,
+  `refuted_convictor_loses_the_bond`); without a refuter the healthy
+  checkpoint dies (`followable_checkpoint_dies_without_a_refuter`).
 - With public witnesses a hunter advances the checkpoint and obtains replies;
   with private witnesses no third party obtains a reply, and the drag has no
   bound (`private_witnesses_drag_without_bound`). A willing controller attests
@@ -221,8 +247,9 @@ Stated as theorems in `lean/CardanoKeri/Freshness/Goals.lean`:
 | `hunter-advances-past-the-rotation` | after an advance the old key signs for nobody |
 | `four-lagging-witnesses` | twelve witnesses, threshold eight; four never see the rotation and answer with the old state; a consumer requiring four accepts the leaked key, one requiring five refuses |
 | `rotation-replaces-the-roster` | the rotation cuts all five listed witnesses; their stale replies satisfy a consumer requiring all five |
-| `rotation-replaces-the-roster-convicted` | the registry cannot follow that rotation; the hunter presents it and the checkpoint is convicted; the old key signs for nobody |
-| `hunter-convicts-a-followable-checkpoint` | a rotation the registry could follow, presented as superseding evidence instead |
+| `rotation-replaces-the-roster-claimed`, `rotation-replaces-the-roster-convicted` | the registry cannot follow that rotation; the hunter claims it, nobody can refute, the claim settles; the old key signs for nobody |
+| `healthy-checkpoint-claim-refuted`, `healthy-checkpoint-claim-refuted-by-advance` | a competitor claims a healthy checkpoint superseded; the hunter refutes (or advances) and takes the competitor's bond |
+| `healthy-checkpoint-dies-without-a-refuter` | the same claim, unrefuted, kills the healthy checkpoint |
 | `one-attestation-two-maximum-ages` | one mint, two consumers, one too strict |
 | `advance-retires-the-attestation` | the attestation stops matching after the advance |
 | `establishment-only-misses-the-revocation` | a GLEIF-like authority revokes in an interaction event; the establishment-only comparison misses it, the latest-event comparison does not |
@@ -242,8 +269,9 @@ keys it assumes compromised is protected within its maximum age.
 
 When a rotation replaces the witnesses without the outgoing quorum, the cut
 witnesses stay honest and stale and no minimum bounds them; the registry
-cannot follow that rotation, and presenting it convicts the checkpoint.
+cannot follow that rotation, and a claim with it convicts the checkpoint.
 
-Open: whether the superseded conviction also applies to a rotation the
-registry could follow (the model allows it as the ruling is worded), and its
-commitment, settlement and termination relative to the duplicity conviction.
+Open: the bond's size and the window's length (parameters of the registry's
+creation in the model), the return of an unrefuted bond, and the settlement of
+the checkpoint's deposit at a superseded conviction relative to the duplicity
+conviction.

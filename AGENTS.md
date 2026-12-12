@@ -32,9 +32,11 @@ for time and settlement. What Singular lacks is built in Singular.
 Registry rotations require joint witness confirmation under principle XIV. Apply
 the creation-time fault bound on every rotation from a witnessed inception.
 Only new registries provide this protection. Old registries are abandoned.
-A checkpoint superseded by the authentic rotation that follows its
-establishment event, signed by its committed next keys, is convicted, and every
-consumer refuses it (principle XIV, amended 2026-12-12).
+A bonded claim that the authentic rotation following a checkpoint's
+establishment event, signed by its committed next keys, lacks the outgoing
+quorum convicts the checkpoint unless refuted within the window; a refuter
+takes the bond; every consumer refuses a convicted checkpoint (principle XIV,
+amended 2026-12-12).
 
 Open escalations are kept in the
 [Lean correspondence register](https://github.com/lambdasistemi/cardano-keri/issues/435).

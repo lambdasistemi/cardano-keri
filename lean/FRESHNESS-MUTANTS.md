@@ -54,7 +54,7 @@ build time (`#guard`).
 | `unwilling_controller_queries_nothing` | R7 | universal | `delegation-refused-before-the-advance` | `acts-ignores-willing` |
 | `fresh_acceptance_needs_a_token` | R3, R7 | step | `private-witnesses-unbounded-drag` | `fresh-not-minted` |
 | `private_witnesses_drag_without_bound` | R7 | existential | `private-witnesses-unbounded-drag` | `obtains-ignores-served` (with private witnesses a third party then reads nothing) |
-| `willing_controller_attests_privately` | R4 | progress | `one-attestation-two-maximum-ages`, `mint-counts-only-held-replies` | `query-controller-needs-public`, `mint-ignores-held` |
+| `willing_controller_attests_privately` | R4 | progress | `one-attestation-two-maximum-ages`, `mint-counts-only-held-replies` | `query-controller-needs-public` |
 | `current_roster_has_enough_up_to_date` | R4, R10 | invariant | `one-attestation-two-maximum-ages` | `append-no-seen` |
 
 ## The suspension

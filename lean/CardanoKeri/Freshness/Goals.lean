@@ -1,5 +1,6 @@
 import CardanoKeri.Freshness.Machine
 import CardanoKeri.Freshness.Scenarios
+import CardanoKeri.Freshness.Lemmas
 
 /-!
 # Freshness guarantees
@@ -1015,7 +1016,10 @@ theorem refute_ok_iff {s s' : State} {p : Party} {i : Seq} :
         obtains s p (i + 1) = true ∧
         s' = { s with now := s.now + 1, checkpoint := i, claim := none, stakeHeld := 0,
                       slashed := s.slashed ++ [⟨c.suspender, p, c.bond⟩] } := by
-  sorry
+  cases p <;> cases hw : s.willing <;> cases hc : s.claim <;>
+    simp [step, acts, Acts, hw, hc, pure, Except.pure, bind, Except.bind, slashOf] <;>
+    (try split) <;> (try split) <;> (try split) <;> simp_all <;> (try constructor) <;> (try intro h) <;>
+    (try (subst h; rfl)) <;> (try (cases h; rfl)) <;> (try simp_all)
 
 theorem refute_refusals {s : State} {p : Party} {i : Seq} :
     (¬ Acts s p → step s (.refute p i) = .error .unwillingController) ∧
@@ -1026,7 +1030,9 @@ theorem refute_refusals {s : State} {p : Party} {i : Seq} :
       step s (.refute p i) = .error .notJointlyConfirmed) ∧
     (∀ c, Acts s p → s.claim = some c → c.rotation = i → jointAt s.kel s.faultBound i = true →
       obtains s p (i + 1) = false → step s (.refute p i) = .error .withheld) := by
-  sorry
+  refine ⟨fun h => ?_, fun h1 h2 => ?_, fun c h1 h2 h3 => ?_, fun c h1 h2 h3 h4 => ?_,
+      fun c h1 h2 h3 h4 h5 => ?_⟩ <;> cases p <;>
+    simp_all [Acts, step, acts, pure, Except.pure, bind, Except.bind, @eq_comm _ i] <;> rfl
 
 theorem settle_ok_iff {s s' : State} {p : Party} :
     step s (.settle p) = .ok s' ↔
@@ -1055,7 +1061,10 @@ theorem lift_ok_iff {s s' : State} {p : Party} :
         obtains s p (i + 1) = true ∧
         s' = { s with now := s.now + 1, checkpoint := i, suspended := false, settled := none, bondHeld := true,
                       reposts := s.reposts ++ [(p, s.freezeBond)] } := by
-  sorry
+  cases p <;> cases hw : s.willing <;> cases hs : s.suspended <;> cases hi : s.settled <;>
+    simp [step, acts, Acts, hw, hs, hi, pure, Except.pure, bind, Except.bind] <;>
+    (try split) <;> (try split) <;> simp_all <;> (try constructor) <;> (try intro h) <;>
+    (try (subst h; rfl)) <;> (try (cases h; rfl)) <;> (try simp_all)
 
 theorem lift_refusals {s : State} {p : Party} :
     (¬ Acts s p → step s (.lift p) = .error .unwillingController) ∧
@@ -1066,7 +1075,9 @@ theorem lift_refusals {s : State} {p : Party} :
     (∀ i, Acts s p → s.suspended = true → s.settled = some i →
       jointAt s.kel s.faultBound i = true → obtains s p (i + 1) = false →
       step s (.lift p) = .error .withheld) := by
-  sorry
+  refine ⟨fun h => ?_, fun h1 h2 => ?_, fun h1 h2 h3 => ?_, fun i h1 h2 h3 h4 => ?_,
+      fun i h1 h2 h3 h4 h5 => ?_⟩ <;> cases p <;>
+    simp_all [Acts, step, acts, pure, Except.pure, bind, Except.bind] <;> rfl
 
 theorem mint_ok_iff {s s' : State} {p : Party} {u : Time} {rs : List Reply} :
     step s (.mint p u rs) = .ok s' ↔

@@ -189,6 +189,26 @@ checkpoint requires posting its deposit again. This keeps principle XIV's
 refutes inside the window is therefore profitable for the convictor; R14's
 window and bond are what bound that.
 
+**R16. It is a suspension, not a conviction.**
+> "in some sense, it's not a conviction. We have to call it another way, because the end point, the checkpoint … doesn't get burnt into the registry. So it's a different, it's a suspension really."
+
+The R11–R15 mechanism is named suspension; "conviction" stays reserved for
+proven duplicity (final, the checkpoint retired from the registry). A suspended
+checkpoint is not burnt and stays in the registry: it is refused as keys from
+the commitment of the evidence (R13); after the window unrefuted, the suspender
+is paid and the checkpoint stays suspended without its bond; presenting the
+outgoing-quorum receipts lifts the suspension at any time (R15).
+
+**R17. The suspension uses the freeze bond.**
+> "So it will use the freeze bond." … "or it simply is another state."
+
+The suspension's payout to the suspender is the freeze bond `B`, and lifting it
+re-posts `B`, as a rotation clears a freeze today. It differs from the freeze:
+its evidence is the rotation signed by the committed next keys, the suspender
+stakes its own bond, and `B` is paid only when the window closes unrefuted. It
+is its own state of the checkpoint, sharing only `B` with the freeze. The
+checkpoint deposit `D` is not touched by a suspension.
+
 ## The machine
 
 One identifier in one registry. The state holds the controller's log (each
@@ -207,14 +227,14 @@ the minted tokens and every consumer's acceptances.
 | `query` | any party | a witness that has receipted some event; a willing controller always, a third party only while public | a reply dated now, reporting the log up to the last event that witness receipted |
 | `forge` | attacker | a compromised witness | any reply |
 | `advance` | any party | a later establishment event the party can obtain, every establishment event on the way carrying the outgoing quorum of the roster before it (principle XIV) | the checkpoint moves; an open claim is refuted and its bond paid to the advancing party |
-| `claimSuperseded` | any party | no claim open; the first establishment event after the checkpoint, whose key is the checkpoint's committed next key, obtainable by the party | a claim, with the registry's bond, opened now |
+| `suspend` | any party | no claim open; the first establishment event after the checkpoint, whose key is the checkpoint's committed next key, obtainable by the party | a claim, with the registry's bond, opened now |
 | `refute` | any party | an open claim, within the window; the claimed rotation carries the outgoing quorum; obtainable | the checkpoint advances to the rotation; the claim is gone; its bond is paid to the refuter |
-| `settle` | any party | an open claim whose window has elapsed | the checkpoint is convicted as superseded |
-| `revive` | any party | convicted; the settled rotation carries the outgoing quorum; obtainable | the checkpoint follows the rotation and is no longer convicted; the party posts the deposit again |
+| `settle` | any party | an open claim whose window has elapsed | the checkpoint is suspended; the freeze bond `B` is paid to the suspender |
+| `lift` | any party | suspended; the settled rotation carries the outgoing quorum; obtainable | the checkpoint follows the rotation and is no longer suspended; the party re-posts `B` |
 | `mint` | any party | reads the checkpoint; held replies from distinct witnesses of the checkpoint's list, agreeing, naming the checkpoint's establishment event, none dated after the upper bound | a token: `s`, `d`, `ee`, `k`, `n`, oldest date, count |
 | `burn` | the holder | holds it | the token is gone |
-| `spend` | a signer | not convicted; no claim open; can sign; the checkpoint's key; the consumer's freshness | an acceptance |
-| `consume` | a presenter | not convicted; the events up to `view`, none signed by later keys, obtainable; the query holds; the consumer's freshness, comparing the latest event when the consumer asks for it | an acceptance |
+| `spend` | a signer | not suspended; no claim open; can sign; the checkpoint's key; the consumer's freshness | an acceptance |
+| `consume` | a presenter | not suspended; the events up to `view`, none signed by later keys, obtainable; the query holds; the consumer's freshness, comparing the latest event when the consumer asks for it | an acceptance |
 
 A consumer's freshness check, when it requires any: the presented attestation
 is a minted token, names the checkpoint's establishment event (and, for an
@@ -252,28 +272,29 @@ Stated as theorems in `lean/CardanoKeri/Freshness/Goals.lean`:
   (`establishment_comparison_misses_a_revocation`). A stale checkpoint starves
   a delegation made under newer keys
   (`stale_checkpoint_starves_a_later_delegation`).
-- From the moment a superseded claim is open the checkpoint's keys sign for
+- From the moment a suspension claim is open the checkpoint's keys sign for
   nobody (`no_spend_while_claimed`); the claim ends past the rotation or in a
-  conviction (`claim_ends_past_the_rotation_or_convicted`).
+  suspension (`claim_ends_past_the_rotation_or_suspended`).
 - A willing controller can always refute a false claim within the window,
   whatever its witnesses' publicity (`willing_controller_refutes`,
   `controller_refutes_when_the_endpoint_is_down`).
-- While convicted as superseded, a checkpoint is refused by every consumer, as
+- While suspended, a checkpoint is refused by every consumer, as
   keys and as anchors, and does not advance, whatever attestation exists
-  (`no_spend_while_convicted`, `no_anchor_while_convicted`,
-  `no_advance_while_convicted`), and only a claim that matured unrefuted
-  convicts (`conviction_only_by_settlement`). A rotation the registry cannot
-  follow can always be convicted and its claim cannot be refuted
-  (`unfollowable_rotation_is_convictable`, `unfollowable_claim_stands`). A
+  (`no_spend_while_suspended`, `no_anchor_while_suspended`,
+  `no_advance_while_suspended`), and only a claim that matured unrefuted
+  suspends (`suspension_only_by_settlement`). A rotation the registry cannot
+  follow can always be suspended and its claim cannot be refuted
+  (`unfollowable_rotation_is_suspendable`, `unfollowable_claim_stands`). A
   claim on a jointly confirmed rotation fails if anyone refutes it within the
-  window, and a refuted convictor always pays its bond to the refuter
+  window, and a refuted suspender always pays its bond to the refuter
   (`live_refuter_saves_a_followable_checkpoint`,
-  `refuted_convictor_loses_the_bond`); without a refuter the healthy
-  checkpoint is convicted (`followable_checkpoint_convicted_without_a_refuter`).
-  The conviction is final only when the rotation lacks the quorum
-  (`unfollowable_conviction_is_final`); otherwise anyone who shows the quorum
-  receipts later revives the checkpoint at the rotation and posts its deposit
-  again, while the settlement stays paid (`revival_follows_the_rotation`).
+  `refuted_suspender_loses_the_bond`); without a refuter the healthy
+  checkpoint is suspended (`followable_checkpoint_suspended_without_a_refuter`).
+  The suspension stays only when the rotation lacks the quorum
+  (`unfollowable_suspension_stays`); otherwise anyone who shows the quorum
+  receipts later lifts the suspension: the checkpoint follows the rotation and
+  the lifter re-posts the freeze bond `B`, while the payout stays paid
+  (`settlement_pays_the_freeze_bond`, `lifting_follows_the_rotation`).
 - With public witnesses a hunter advances the checkpoint and obtains replies;
   with private witnesses no third party obtains a reply, and the drag has no
   bound (`private_witnesses_drag_without_bound`). A willing controller attests
@@ -290,11 +311,11 @@ Stated as theorems in `lean/CardanoKeri/Freshness/Goals.lean`:
 | `hunter-advances-past-the-rotation` | after an advance the old key signs for nobody |
 | `four-lagging-witnesses` | twelve witnesses, threshold eight; four never see the rotation and answer with the old state; a consumer requiring four accepts the leaked key, one requiring five refuses |
 | `rotation-replaces-the-roster` | the rotation cuts all five listed witnesses; their stale replies satisfy a consumer requiring all five |
-| `rotation-replaces-the-roster-claimed`, `rotation-replaces-the-roster-convicted` | the registry cannot follow that rotation; the hunter claims it, nobody can refute, the claim settles; the old key signs for nobody |
+| `rotation-replaces-the-roster-claimed`, `rotation-replaces-the-roster-suspended` | the registry cannot follow that rotation; the hunter claims it, nobody can refute, the claim settles; the old key signs for nobody |
 | `claim-open-keys-refused` | from the moment the rotation is shown, the old key is refused |
 | `endpoint-down-no-hunter-refutes`, `endpoint-down-controller-refutes` | a competitor withholds the receipts and takes down the only public endpoint; no hunter can refute, the controller refutes on chain and takes the bond |
-| `healthy-checkpoint-claim-refuted`, `healthy-checkpoint-claim-refuted-by-advance` | a competitor claims a healthy checkpoint superseded; the hunter refutes (or advances) and takes the competitor's bond |
-| `healthy-checkpoint-convicted-without-a-refuter`, `healthy-checkpoint-revived-after-settlement` | the same claim, unrefuted, convicts the healthy checkpoint; later the hunter shows the receipts, revives it and posts the deposit again |
+| `healthy-checkpoint-claim-refuted`, `healthy-checkpoint-claim-refuted-by-advance` | a competitor opens a suspension claim on a healthy checkpoint; the hunter refutes (or advances) and takes the competitor's bond |
+| `healthy-checkpoint-suspended-without-a-refuter`, `healthy-checkpoint-lifted-after-settlement` | the same claim, unrefuted, suspends the healthy checkpoint and pays `B` to the suspender; later the hunter shows the receipts, lifts it and re-posts `B` |
 | `one-attestation-two-maximum-ages` | one mint, two consumers, one too strict |
 | `advance-retires-the-attestation` | the attestation stops matching after the advance |
 | `establishment-only-misses-the-revocation` | a GLEIF-like authority revokes in an interaction event; the establishment-only comparison misses it, the latest-event comparison does not |
@@ -314,9 +335,22 @@ keys it assumes compromised is protected within its maximum age.
 
 When a rotation replaces the witnesses without the outgoing quorum, the cut
 witnesses stay honest and stale and no minimum bounds them; the registry
-cannot follow that rotation, and a claim with it convicts the checkpoint.
+cannot follow that rotation, and a claim with it suspends the checkpoint.
 
 Open: the values of the bond and the window (security parameters of the
-registry's creation, R14), the return of an unrefuted bond, and the settlement of
-the checkpoint's deposit at a superseded conviction relative to the duplicity
-conviction.
+registry's creation, R14) and the return of an unrefuted claim's own bond.
+
+## Composition with the checkpoint machine
+
+The suspension is not yet part of `CardanoKeri.Checkpoint`; it is the
+following slice of #725 and lands before any validator or builder work on it.
+The correspondence: the freshness model's checkpoint position is `Live.sn`;
+its advance is the joint-profile rotation step; its held freeze bond is
+`Live.bHeld = B`. The following slice adds to `Live`, as its own state beside
+`frozen`, the open claim and the suspension: the evidence variant (the rotation
+following the checkpoint signed by the committed next keys), the suspender's
+stake, the window, the refutation, the settlement (pays `B` at window close,
+with no pool condition) and the lifting (re-posts `B` and installs the
+rotation); `consumableState` refuses a suspended checkpoint and an open claim
+for keys. The deposit `D` is untouched. The duplicity conviction is unrelated:
+it retires the checkpoint from the registry, and a suspension never does.

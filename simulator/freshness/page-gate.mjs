@@ -111,6 +111,11 @@ export function smoke(html) {
   check('the numbers', d.querySelectorAll('#datum > div').length >= 15 && $('state-name').textContent !== '');
   check('the hub', d.querySelectorAll('#hub .room').length === 3);
   const c = d.querySelector('#scene [data-obj="actor"][data-key="hunter"]'); c.dispatchEvent(new w.Event('click')); check('an actor of the scene', F.app().actor === 'hunter');
+  // a move past the exact domain: said in words, nothing played, no lamp turned, and the words go when the play moves on
+  F.startStory('__free'); $('slot-input').value = String(Number.MAX_SAFE_INTEGER); ev($('slot-input'), 'change');
+  const nFree = F.app().nodes.size; $('slot-plus1').click();
+  check('a move past the exact domain is refused in words', /exact/.test($('slot-msg').textContent) && F.app().nodes.size === nFree && !d.querySelectorAll('.thm-row.broken').length);
+  $('hist-first').click(); check('the words about the exact domain go with the next move of the play', $('slot-msg').textContent === '');
   deadButtons('after every move');
   if (w.__errors.length) bad('an exception was raised: ' + errs()[0]);
   return out;

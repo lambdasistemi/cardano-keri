@@ -34,8 +34,8 @@ the creation-time fault bound on every rotation from a witnessed inception.
 Only new registries provide this protection. Old registries are abandoned.
 A bonded claim that the authentic rotation following a checkpoint's
 establishment event, signed by its committed next keys, lacks the outgoing
-quorum convicts the checkpoint unless refuted within the window; a refuter
-takes the bond; every consumer refuses a convicted checkpoint (principle XIV,
+quorum convicts the checkpoint unless refuted within the window; its keys are
+refused from the moment the claim is open; a refuter takes the bond; every consumer refuses a convicted checkpoint (principle XIV,
 amended 2026-12-12).
 
 Open escalations are kept in the

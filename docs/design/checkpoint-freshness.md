@@ -157,6 +157,15 @@ slashed and paid to the refuter. An unrefuted one settles and the checkpoint is
 dead. Not ruled yet: the size of the bond, the window length, and the
 settlement of the checkpoint's own deposit.
 
+**R13. Consumers refuse the checkpoint's keys from the moment the rotation is shown.**
+> "Should consumers refuse the checkpoint's keys from the moment the rotation is shown, instead of waiting for the bet to settle?" — "Yes, I think that's correct."
+
+The rotation signed by the committed next keys proves the checkpoint's keys are
+retired, joint or not; only the claim "not joint" is a bet. From the commitment
+of that evidence on chain, the checkpoint is refused as keys. The bet decides
+only the ending: an advance past the rotation (joint, refuted, convictor
+slashed) or death (unrefuted).
+
 ## The machine
 
 One identifier in one registry. The state holds the controller's log (each
@@ -176,11 +185,11 @@ the minted tokens and every consumer's acceptances.
 | `forge` | attacker | a compromised witness | any reply |
 | `advance` | any party | a later establishment event the party can obtain, every establishment event on the way carrying the outgoing quorum of the roster before it (principle XIV) | the checkpoint moves; an open claim is refuted and its bond paid to the advancing party |
 | `claimSuperseded` | any party | no claim open; the first establishment event after the checkpoint, whose key is the checkpoint's committed next key, obtainable by the party | a claim, with the registry's bond, opened now |
-| `refute` | any party | an open claim, within the window; the claimed rotation carries the outgoing quorum; obtainable | the claim is gone; its bond is paid to the refuter |
+| `refute` | any party | an open claim, within the window; the claimed rotation carries the outgoing quorum; obtainable | the checkpoint advances to the rotation; the claim is gone; its bond is paid to the refuter |
 | `settle` | any party | an open claim whose window has elapsed | the checkpoint is convicted as superseded |
 | `mint` | any party | reads the checkpoint; held replies from distinct witnesses of the checkpoint's list, agreeing, naming the checkpoint's establishment event, none dated after the upper bound | a token: `s`, `d`, `ee`, `k`, `n`, oldest date, count |
 | `burn` | the holder | holds it | the token is gone |
-| `spend` | a signer | not convicted; can sign; the checkpoint's key; the consumer's freshness | an acceptance |
+| `spend` | a signer | not convicted; no claim open; can sign; the checkpoint's key; the consumer's freshness | an acceptance |
 | `consume` | a presenter | not convicted; the events up to `view`, none signed by later keys, obtainable; the query holds; the consumer's freshness, comparing the latest event when the consumer asks for it | an acceptance |
 
 A consumer's freshness check, when it requires any: the presented attestation
@@ -219,6 +228,9 @@ Stated as theorems in `lean/CardanoKeri/Freshness/Goals.lean`:
   (`establishment_comparison_misses_a_revocation`). A stale checkpoint starves
   a delegation made under newer keys
   (`stale_checkpoint_starves_a_later_delegation`).
+- From the moment a superseded claim is open the checkpoint's keys sign for
+  nobody (`no_spend_while_claimed`); the claim ends past the rotation or in
+  death (`claim_ends_past_the_rotation_or_dead`).
 - Once convicted as superseded, a checkpoint is refused by every consumer, as
   keys and as anchors, and never advances again, whatever attestation exists
   (`no_spend_after_conviction`, `no_anchor_after_conviction`,
@@ -248,6 +260,7 @@ Stated as theorems in `lean/CardanoKeri/Freshness/Goals.lean`:
 | `four-lagging-witnesses` | twelve witnesses, threshold eight; four never see the rotation and answer with the old state; a consumer requiring four accepts the leaked key, one requiring five refuses |
 | `rotation-replaces-the-roster` | the rotation cuts all five listed witnesses; their stale replies satisfy a consumer requiring all five |
 | `rotation-replaces-the-roster-claimed`, `rotation-replaces-the-roster-convicted` | the registry cannot follow that rotation; the hunter claims it, nobody can refute, the claim settles; the old key signs for nobody |
+| `claim-open-keys-refused` | from the moment the rotation is shown, the old key is refused |
 | `healthy-checkpoint-claim-refuted`, `healthy-checkpoint-claim-refuted-by-advance` | a competitor claims a healthy checkpoint superseded; the hunter refutes (or advances) and takes the competitor's bond |
 | `healthy-checkpoint-dies-without-a-refuter` | the same claim, unrefuted, kills the healthy checkpoint |
 | `one-attestation-two-maximum-ages` | one mint, two consumers, one too strict |

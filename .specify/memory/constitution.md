@@ -7,11 +7,13 @@ convict is that we cannot prove that the old keys has not been stolen." …
 "Yeah, I like it. Push it." The ruling amends the sentence "Conviction requires
 separate evidence under principle VI". Its refinement of the same day: "if
 it's proven false, the hunter has to be slashed alive"; "the other hunters
-will try to get that bet by proving him wrong".
+will try to get that bet by proving him wrong"; and, on refusing the keys at
+once: "Yes, I think that's correct."
 Amended, principle XIV: a bonded claim that the authentic rotation following
 the checkpoint's establishment event, signed by the committed next keys, lacks
 the outgoing quorum convicts the checkpoint unless refuted within the window;
-a refuted claim pays its bond to the refuter; a convicted checkpoint is refused
+the checkpoint's keys are refused from the moment the claim is open; a refuted
+claim advances the checkpoint and pays its bond to the refuter; a convicted checkpoint is refused
 by every consumer, as keys and as anchors.
 Amended, Governance: the list of recorded instructions adds 2026-12-12.
 Dependent guidance synchronized: AGENTS.md (CLAUDE.md links to it).
@@ -428,10 +430,12 @@ follows the checkpoint's establishment event, signed by the keys whose digest
 the checkpoint commits as next. Only the controller can produce that rotation,
 and it proves the checkpoint's keys retired. Presenting it claims that the
 rotation lacks the outgoing quorum, which the chain cannot check because the
-claimant chooses the receipts it shows; so the claim locks a bond. During the
-maturation window anyone refutes it by showing the outgoing-quorum receipts
-over the same rotation, or by advancing the checkpoint past it; the claim then
-fails and its bond is paid to the refuter. An unrefuted claim settles: the
+claimant chooses the receipts it shows; so the claim locks a bond. From the
+moment the claim is open, every consumer refuses the checkpoint's keys: the
+rotation proves them retired, and the bet decides only the ending. During the
+maturation window anyone refutes the claim by showing the outgoing-quorum
+receipts over the same rotation, which advances the checkpoint past it; the
+claim then fails and its bond is paid to the refuter. An unrefuted claim settles: the
 checkpoint is convicted as superseded and every consumer refuses it, whether it
 reads the checkpoint's keys or content anchored in its log. The reason is that the rotation proves the old keys retired, nothing
 proves that they were not stolen, and a rotation without the outgoing quorum is

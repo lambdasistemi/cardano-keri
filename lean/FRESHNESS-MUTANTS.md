@@ -108,7 +108,7 @@ of the equivalence share) falsifies the `*_ok_iff`.
 | `rotationAcceptedBy` | `rotationAcceptedBy_ok_iff` | `rotationAcceptedBy_refusals`: `unlistedReceipt`, `duplicateReceipt`, `underReceipted` | `under-swapped`, `rotation-ignores-threshold` |
 | `tick` | `tick_ok_iff` | `tick_never_refused` (effect mutant: time not advancing) | `tick-refuses`, `tick-stuck` |
 | `rotate` | `rotate_ok_iff` | `rotate_refusals`: `notPreRotated`, `saidReused`, then `rotationAcceptedBy` | `said-swapped`, `under-swapped`, `append-ignores-said`, `rotation-ignores-threshold` |
-| `interact` | `interact_ok_iff` | `interact_refusals`: `notPreRotated`, `saidReused`, then `acceptedBy` | `unlisted-swapped`, `append-ignores-said`, `accepted-ignores-threshold` |
+| `interact` | `interact_ok_iff` | `interact_refusals`: `notPreRotated`, `saidReused`, then `acceptedBy` | `append-ignores-said`, `accepted-ignores-threshold` |
 | `receipt` | `receipt_ok_iff` | `receipt_refusals`: `eventNotInLog`, `unlistedReceipt`, `duplicateReceipt` | `dup-receipt-swapped`, `receipt-new-roster-only`, `receipt-ignores-duplicate` |
 | `serve` | `serve_ok_iff` | `serve_refusals`: `servedBeyondLog` | `serve-swapped`, `serve-ignores-bound` |
 | `setPublic` | `setPublic_ok_iff` | `setPublic_never_refused` (effect mutant: the change not logged) | `set-public-refuses`, `set-public-stuck`, `publicity-unlogged` |

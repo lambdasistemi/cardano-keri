@@ -55,7 +55,7 @@ function renderPlaybar() {
   const total = p.length - 1 + fp.length - 1, here = p.length - 1;
   $('hist-first').disabled = here === 0; $('hist-prev').disabled = here === 0;
   $('hist-next').disabled = here >= total; $('hist-last').disabled = here >= total;
-  const sc = $('scrub'); sc.max = String(total); sc.value = String(here);
+  const sc = $('scrub'); sc.setAttribute('max', String(total)); sc.value = String(here);
   $('pos').textContent = here + ' / ' + total;
   $('btn-play').textContent = app.playing ? '❚❚' : '▶';
   $('btn-play').classList.toggle('on', app.playing);
@@ -202,9 +202,10 @@ function wirePlaybar() {
   $('btn-play').addEventListener('click', togglePlay);
   $('btn-coda').addEventListener('click', () => { app.past = true; togglePlay(); });
   $('scrub').addEventListener('input', () => {
+    const want = Number($('scrub').value);
     stopPlay();
     const full = [...currentPath(), ...forwardPath(app.cur).slice(1)];
-    const i = Math.max(0, Math.min(full.length - 1, Number($('scrub').value)));
+    const i = Math.max(0, Math.min(full.length - 1, want));
     goTo(full[i].id, { quiet: true });
   });
 }

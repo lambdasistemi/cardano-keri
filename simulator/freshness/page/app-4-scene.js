@@ -14,7 +14,7 @@ function drawScene() {
   svg.append(sv('rect', { class: 'region', x: 0, y: 0, width: 330, height: 560 }), sv('rect', { class: 'region chain', x: 330, y: 0, width: 340, height: 560 }), sv('rect', { class: 'region readers', x: 670, y: 0, width: 330, height: 560 }));
   svg.append(sv('text', { class: 'rlbl', x: 14, y: 20 }, 'KERI · off chain'), sv('text', { class: 'rlbl', x: 344, y: 20 }, 'Cardano · the checkpoint'), sv('text', { class: 'rlbl', x: 684, y: 20 }, 'consumers and wallets'));
   // Alice, her witnesses and her log
-  drawActor(svg, 'controller', 62, 78, s.willing ? 'acts for Cardano' : 'does not know Cardano exists', lat ? `current key ${lat[1].key}` : '');
+  drawActor(svg, 'controller', 62, 78, s.willing ? 'willing' : 'unwilling', lat ? `current key ${lat[1].key}` : '');
   const ws = eraseDups([...(lat ? lat[1].witnesses : []), ...listedAt(s, s.checkpoint), ...s.compromised]).slice(0, 12);
   ws.forEach((w, i) => {
     const frac = s.kel.length ? Math.min(1, seenBy(s.seen, w) / s.kel.length) : 0;
@@ -23,7 +23,7 @@ function drawScene() {
       sv('circle', { class: 'wit' + (s.compromised.includes(w) ? ' taken' : '') + (frac >= 1 ? ' full' : frac === 0 ? ' none' : ' part'), r: 12 }),
       sv('text', { class: 'witlbl', y: 3 }, String(w)), sv('text', { class: 'witlbl', y: 24 }, `${seenBy(s.seen, w)}/${s.kel.length}`)));
   });
-  svg.append(sv('text', { class: 'hint', x: 130, y: 54 }, 'witnesses · events seen / log length'));
+  svg.append(sv('text', { class: 'hint', x: 130, y: 44 }, 'witnesses · seen / log'));
   svg.append(sv('text', { class: 'hint', x: 14, y: 168 }, `witnesses ${s.witnessesPublic ? 'answer outsiders' : 'answer only the controller'} · served ${s.served} of ${s.kel.length}`));
   svg.append(sv('text', { class: 'rlbl', x: 14, y: 196 }, 'the controller\'s log'));
   const logG = sv('g', { dataset: { obj: 'log', key: 'log' } });
@@ -50,7 +50,7 @@ function drawScene() {
   cp.append(coin(400, 238, 'b', s.bondHeld ? 6 : 0), sv('text', { class: 'pile-amt b', x: 400, y: 254 }, s.bondHeld ? String(s.freezeBond) : '0'), sv('text', { class: 'pile-lbl', x: 400, y: 268 }, 'freeze bond'),
     coin(560, 238, 'pool', s.stakeHeld ? 6 : 0), sv('text', { class: 'pile-amt pool', x: 560, y: 254 }, String(s.stakeHeld)), sv('text', { class: 'pile-lbl', x: 560, y: 268 }, 'stake held'));
   svg.append(cp);
-  svg.append(sv('g', { dataset: { obj: 'validator', key: 'validator' } }, sv('rect', { class: 'validator', x: 440, y: 300, width: 120, height: 56, rx: 8 }), sv('text', { class: 'nm', x: 500, y: 325 }, 'validator'), sv('text', { class: 'hint', x: 500, y: 342, 'text-anchor': 'middle' }, 'admits exactly these moves')));
+  svg.append(sv('g', { dataset: { obj: 'validator', key: 'validator' } }, sv('rect', { class: 'validator', x: 440, y: 300, width: 120, height: 56, rx: 8 }), sv('text', { class: 'nm', x: 500, y: 325 }, 'validator'), sv('text', { class: 'hint', x: 500, y: 342, 'text-anchor': 'middle' }, 'admits only these moves')));
   svg.append(sv('rect', { class: 'tray', x: 350, y: 380, width: 300, height: 150, rx: 8 }), sv('text', { class: 'rlbl', x: 360, y: 396 }, 'attestations on chain, read by reference'));
   s.tokens.slice(0, 4).forEach((t, i) => {
     const a = t.attestation, x = 360 + i * 72, y = 404;

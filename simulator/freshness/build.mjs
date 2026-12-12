@@ -40,7 +40,7 @@ export function titlesOf(goalsText) {
     const [, doc, name] = m;
     let title = null;
     const b = doc && doc.match(/\*\*([\s\S]+?)\*\*/);
-    if (b) title = b[1].replace(/\s+/g, ' ').replace(/\.$/, '').trim();
+    if (b) title = b[1].replace(/\s+/g, ' ').replace(/\.$/, '').replace(/`/g, '').trim();
     if (!title) {
       const base = name.replace(/_(ok_iff|refusals|never_refused)$/, '').replace(/([A-Z])/g, c => ' ' + c.toLowerCase()).replace(/_/g, ' ');
       title = /_ok_iff$/.test(name) ? `${base}: accepted exactly when its guards hold, with exactly its effect`

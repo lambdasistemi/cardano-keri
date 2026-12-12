@@ -129,12 +129,20 @@ def staleKeyAdvanced : Story := { staleKeyBase with
 
 /-- A competitor claims the healthy checkpoint superseded by a rotation the
 registry can follow. Within the window the hunter shows the outgoing-quorum
-receipts: the claim fails and the competitor's bond is slashed (R12). -/
+receipts: the checkpoint advances to the rotation, the claim fails and the
+competitor's bond is paid to the hunter (R12, R13). -/
 def healthyClaimRefuted : Story := { staleKeyBase with
   name := "healthy-checkpoint-claim-refuted"
-  trunk := staleKeyPrefix ++ [.claimSuperseded .attacker 1, .refute .hunter,
-    .spend lenient .attacker 10 7 none]
-  forks := [(.settle .hunter, .noClaim)] }
+  trunk := staleKeyPrefix ++ [.claimSuperseded .attacker 1, .refute .hunter]
+  forks := [
+    (.settle .hunter, .noClaim),
+    (.spend lenient .attacker 10 7 none, .notCheckpointKey)] }
+
+/-- While the claim is open the old key is refused, before the bet ends (R13). -/
+def healthyClaimOpen : Story := { staleKeyBase with
+  name := "claim-open-keys-refused"
+  trunk := staleKeyPrefix ++ [.claimSuperseded .attacker 1]
+  forks := [(.spend lenient .attacker 10 7 none, .keysRetired)] }
 
 /-- The same claim, refuted by advancing past the rotation (R12). -/
 def healthyClaimAdvanced : Story := { staleKeyBase with
@@ -204,6 +212,7 @@ def replacedRosterClaimed : Story := { replacedRoster with
   name := "rotation-replaces-the-roster-claimed"
   trunk := replacedRoster.trunk ++ [.claimSuperseded .hunter 1]
   forks := [
+    (.spend fiveWitnesses .attacker 60 7 (some replacedAttestation), .keysRetired),
     (.refute .hunter, .notJointlyConfirmed),
     (.advance .hunter 1, .notJointlyConfirmed),
     (.settle .hunter, .windowOpen)] }
@@ -357,7 +366,8 @@ def privateTurnsPublic : Story := { privateBase with
 
 def all : List Story :=
   [staleKey, staleKeyHonestReply, staleKeyOneForgery, staleKeyAdvanced, lagging, replacedRoster,
-   replacedRosterClaimed, replacedRosterConvicted, healthyClaimRefuted, healthyClaimAdvanced,
+   replacedRosterClaimed, replacedRosterConvicted, healthyClaimOpen, healthyClaimRefuted,
+   healthyClaimAdvanced,
    healthyClaimUnrefuted,
    reuse, advanced, missedRevocation, starvedDelegation, starvedBeforeAdvance, privateAuthority,
    privateTurnsPublic]
@@ -365,7 +375,7 @@ def all : List Story :=
 #guard all.all Story.registered
 #guard all.all Story.trunkAccepted
 #guard all.all Story.forksHold
-#guard all.length = 18
+#guard all.length = 19
 
 /-! Controls: the checks return `false` on a wrong expectation. -/
 #guard !({ staleKey with forks := [(Action.spend strict .attacker 10 7 none, .tooOld)] }).forksHold

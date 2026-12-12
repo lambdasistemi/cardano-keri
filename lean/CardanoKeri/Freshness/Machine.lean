@@ -8,7 +8,7 @@ STATEMENTS mode: the theorems about this machine live in
 statement audit. This library builds as `CardanoKeriFreshness`, outside the
 default target, so the zero-`sorry` gate of `lake build` is unaffected.
 
-The operator's rulings R1 to R12 of 2026-12-12 on #725 are the authority
+The operator's rulings R1 to R13 of 2026-12-12 on #725 are the authority
 (`docs/design/checkpoint-freshness.md` quotes them). Each constructor below
 names the ruling that licenses it.
 
@@ -62,7 +62,10 @@ names the ruling that licenses it.
   convictor chooses the receipts it shows, so the claim locks a bond (R12).
   Within the window anyone refutes it with the outgoing-quorum receipts over
   the same rotation, or by advancing past it; the bond is then slashed and
-  paid to the refuter: the claim is a bet the other hunters can win. An
+  paid to the refuter: the claim is a bet the other hunters can win. From the
+  moment the claim is open the checkpoint is refused as keys, since the
+  rotation proves them retired (R13); the bet decides only the ending, an
+  advance past the rotation or death. An
   unrefuted claim settles: the checkpoint is convicted and every consumer
   refuses it, as keys and as anchors.
 
@@ -312,6 +315,7 @@ inductive Refusal where
   | notFollowingRotation
   | notCommittedKeys
   | claimOpen
+  | keysRetired
   | noClaim
   | windowClosed
   | windowOpen
@@ -370,7 +374,8 @@ inductive Action where
   claim that the rotation is not jointly confirmed (R11, R12). -/
   | claimSuperseded (party : Party) (rotation : Seq)
   /-- Within the window, `party` shows the outgoing-quorum receipts over the
-  claimed rotation: the claim fails and its bond is slashed (R12). -/
+  claimed rotation: the checkpoint advances to it, the claim fails and its bond
+  is paid to the refuter (R12, R13). -/
   | refute (party : Party)
   /-- After the window, an unrefuted claim settles: the checkpoint is
   convicted as superseded (R12). -/
@@ -608,7 +613,8 @@ def step (s : State) : Action → Except Refusal State
     unless s.now < c.openedAt + s.window do throw .windowClosed
     unless jointAt s.kel s.faultBound c.rotation do throw .notJointlyConfirmed
     unless obtains s p (c.rotation + 1) do throw .withheld
-    pure { s with claim := none, slashed := s.slashed ++ slashOf p s.claim }
+    pure { s with checkpoint := c.rotation, claim := none,
+                  slashed := s.slashed ++ slashOf p s.claim }
   | .settle p => do
     acts s p
     let some c := s.claim | throw .noClaim
@@ -634,6 +640,7 @@ def step (s : State) : Action → Except Refusal State
     pure { s with tokens := s.tokens.erase ⟨a, p⟩ }
   | .spend c p signer upper a => do
     if s.convicted then throw .convictedCheckpoint
+    if s.claim.isSome then throw .keysRetired
     unless s.now ≤ upper do throw .expiredValidity
     unless canSign s p signer do throw .cannotSign
     let some ks := s.checkpointState | throw .notCheckpointKey

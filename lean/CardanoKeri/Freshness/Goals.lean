@@ -442,6 +442,23 @@ theorem no_advance_after_conviction {s s' : State} (convicted : s.convicted = tr
     (later : Steps s s') (p : Party) (to : Seq) : Refused s' (.advance p to) := by
   sorry
 
+/-- **From the moment the rotation is shown, the checkpoint's keys sign for
+nobody** (R13; stories `claim-open-keys-refused`,
+`rotation-replaces-the-roster-claimed`). Given a state with an open claim,
+then every spend is refused, whatever attestation exists. -/
+theorem no_spend_while_claimed {s : State} (open_ : s.claim.isSome = true) (c : Consumer)
+    (p : Party) (k : Key) (u : Time) (a : Option Attestation) :
+    Refused s (.spend c p k u a) := by
+  sorry
+
+/-- **The bet decides only the ending** (R13). Given a reachable state with an
+open claim, then in every state reached from it the claim is still open, or
+the checkpoint is convicted, or it stands at or past the claimed rotation. -/
+theorem claim_ends_past_the_rotation_or_dead {s s' : State} (reach : Reach s) {c : Claim}
+    (open_ : s.claim = some c) (later : Steps s s') :
+    s'.claim = some c ∨ s'.convicted = true ∨ c.rotation ≤ s'.checkpoint := by
+  sorry
+
 /-- **Only the committed rotation backs a claim** (R11, R12). Given an accepted
 claim, then it names the first establishment event after the checkpoint, whose
 key is the one the checkpoint committed as next, the claimant could obtain it,
@@ -488,14 +505,16 @@ theorem unfollowable_claim_stands {s s' : State} (reach : Reach s) {c : Claim}
 (R12, soundness under a live refuter; story `healthy-checkpoint-claim-refuted`).
 Given a reachable state with an open claim on a rotation that carries the
 outgoing quorum, when a party able to act and to obtain the rotation refutes
-within the window, then the refutation is accepted, the claim is gone, the
-checkpoint is not convicted, and the claimant's bond is paid to the refuter. -/
+within the window, then the refutation is accepted, the checkpoint advances to
+the rotation, the claim is gone, the checkpoint is not convicted, and the
+claimant's bond is paid to the refuter (R12, R13). -/
 theorem live_refuter_saves_a_followable_checkpoint {s : State} (reach : Reach s) {c : Claim}
     (open_ : s.claim = some c) (joint : jointAt s.kel s.faultBound c.rotation = true)
     (inWindow : s.now < c.openedAt + s.window) {p : Party}
     (acting : p = .controller → s.willing = true) (obtain : obtains s p (c.rotation + 1) = true) :
     step s (.refute p) =
-      .ok { s with claim := none, slashed := s.slashed ++ [⟨c.convictor, p, c.bond⟩] } ∧
+      .ok { s with checkpoint := c.rotation, claim := none,
+                   slashed := s.slashed ++ [⟨c.convictor, p, c.bond⟩] } ∧
       s.convicted = false := by
   sorry
 
@@ -637,7 +656,8 @@ theorem refute_ok_iff {s s' : State} {p : Party} :
       (p = .controller → s.willing = true) ∧
       ∃ c, s.claim = some c ∧ s.now < c.openedAt + s.window ∧
         jointAt s.kel s.faultBound c.rotation = true ∧ obtains s p (c.rotation + 1) = true ∧
-        s' = { s with claim := none, slashed := s.slashed ++ [⟨c.convictor, p, c.bond⟩] } := by
+        s' = { s with checkpoint := c.rotation, claim := none,
+                      slashed := s.slashed ++ [⟨c.convictor, p, c.bond⟩] } := by
   sorry
 
 theorem settle_ok_iff {s s' : State} {p : Party} :
@@ -668,7 +688,7 @@ theorem burn_ok_iff {s s' : State} {p : Party} {a : Attestation} :
 theorem spend_ok_iff {s s' : State} {c : Consumer} {p : Party} {k : Key} {u : Time}
     {a : Option Attestation} :
     step s (.spend c p k u a) = .ok s' ↔
-      s.convicted = false ∧ s.now ≤ u ∧ canSign s p k = true ∧
+      s.convicted = false ∧ s.claim = none ∧ s.now ≤ u ∧ canSign s p k = true ∧
       (∃ ks, s.checkpointState = some ks ∧ ks.key = k) ∧
       fresh s c u a (fun _ => true) = .ok () ∧
       s' = { s with accepted := s.accepted ++ [⟨c, .keys p k, s.now, u, s.checkpoint, a⟩] } := by

@@ -2,7 +2,7 @@
 
 The model is `lean/CardanoKeri/Freshness/Machine.lean`, the theorems are in
 `Goals.lean`, the stories in `Scenarios.lean` (library `CardanoKeriFreshness`,
-`lake build CardanoKeriFreshness`). Rulings R1–R12 are quoted in
+`lake build CardanoKeriFreshness`). Rulings R1–R13 are quoted in
 [the design page](../docs/design/checkpoint-freshness.md).
 
 Status of every theorem: **STATED** (proof `sorry`). The mutant column names
@@ -50,6 +50,8 @@ witness).
 | `no_spend_after_conviction` | R11 | universal | `rotation-replaces-the-roster-convicted` | `spend` without the `convictedCheckpoint` guard |
 | `no_anchor_after_conviction` | R11 | universal | `rotation-replaces-the-roster-convicted` | `consume` without the `convictedCheckpoint` guard |
 | `no_advance_after_conviction` | R11, R12 | universal | `healthy-checkpoint-dies-without-a-refuter` | `advance` without the `convictedCheckpoint` guard |
+| `no_spend_while_claimed` | R13 | universal | `claim-open-keys-refused` | `spend` without the `keysRetired` guard |
+| `claim_ends_past_the_rotation_or_dead` | R13 | invariant | `healthy-checkpoint-claim-refuted`, `healthy-checkpoint-dies-without-a-refuter` | `refute` leaving the checkpoint where it was |
 | `claim_needs_the_committed_rotation` | R11, R12 | step | `rotation-replaces-the-roster-claimed` | `claimSuperseded` without the `notCommittedKeys` guard |
 | `conviction_only_by_settlement` | R12 | step | `rotation-replaces-the-roster-convicted` | `settle` without the `windowOpen` guard |
 | `unfollowable_rotation_is_convictable` | R12 | progress | `rotation-replaces-the-roster-convicted` | `settle` refusing every claim |
@@ -83,7 +85,8 @@ witness).
 | an unwilling controller does nothing on Cardano | authorization | `acts`, `canSign` | `unwilling_controller_*` |
 | advance only through jointly confirmed rotations | composition | `advance`, `jointAt` | `unfollowable_rotation_ends_in_conviction`, `joint_rotation_lag_bounded` |
 | the committed next key's rotation backs a bonded claim; an unrefuted claim convicts; a convicted checkpoint is refused | terminality | `claimSuperseded`, `settle`, `spend`, `consume`, `advance` | `no_*_after_conviction`, `claim_needs_the_committed_rotation`, `conviction_only_by_settlement` |
-| a refutation needs the outgoing quorum within the window and pays the bond to the refuter | value | `refute`, `advance`, `slashOf` | `live_refuter_saves_a_followable_checkpoint`, `refuted_convictor_loses_the_bond`, `unfollowable_claim_stands` |
+| an open claim retires the checkpoint's keys | authorization | `spend` | `no_spend_while_claimed` |
+| a refutation needs the outgoing quorum within the window, advances to the rotation and pays the bond to the refuter | value | `refute`, `advance`, `slashOf` | `live_refuter_saves_a_followable_checkpoint`, `refuted_convictor_loses_the_bond`, `unfollowable_claim_stands` |
 
 ## Open
 

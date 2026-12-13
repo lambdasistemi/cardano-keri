@@ -1,8 +1,10 @@
 //// The consumer check library of checkpoint freshness (#731).
 ////
-//// STUB for the RED commit: the types and signatures of the library with the
-//// behaviour absent. Every verdict is a refusal and every name is empty.
+//// The consumer check library of checkpoint freshness (#731). Token name only so far:
+//// every verdict is still a refusal.
 
+use aiken/builtin
+use aiken/collection/list
 use cardano/assets.{PolicyId}
 use cardano/transaction.{Output}
 
@@ -57,12 +59,48 @@ pub type Verdict {
   Refused(Refusal)
 }
 
-pub fn serialise_attestation(_p: PresentedAttestation) -> ByteArray {
-  #""
+/// The domain tag of the token name (D1).
+pub const attestation_domain: ByteArray =
+  "cardano-keri/freshness-attestation/v1"
+
+/// The wallet's window is given in minutes (R20).
+pub const milliseconds_per_minute: Int = 60_000
+
+fn keys_data(k: Keys) -> Data {
+  builtin.constr_data(
+    0,
+    [builtin.list_data(list.map(k.digests, builtin.b_data)), k.threshold],
+  )
 }
 
-pub fn attestation_name(_p: PresentedAttestation) -> ByteArray {
-  #""
+/// The D1 record of the facts, as Plutus Data.
+pub fn attestation_data(p: PresentedAttestation) -> Data {
+  let a = p.attestation
+  builtin.constr_data(
+    0,
+    [
+      builtin.b_data(attestation_domain),
+      builtin.b_data(p.registry),
+      builtin.b_data(p.aid),
+      builtin.i_data(a.s),
+      builtin.b_data(a.d),
+      builtin.i_data(a.ee),
+      keys_data(a.k),
+      keys_data(a.n),
+      builtin.i_data(a.attested_at),
+      builtin.i_data(a.count),
+    ],
+  )
+}
+
+/// The canonical serialisation the token name hashes.
+pub fn serialise_attestation(p: PresentedAttestation) -> ByteArray {
+  builtin.serialise_data(attestation_data(p))
+}
+
+/// The name of the token that carries the attestation (D1).
+pub fn attestation_name(p: PresentedAttestation) -> ByteArray {
+  builtin.blake2b_256(serialise_attestation(p))
 }
 
 pub fn fresh(

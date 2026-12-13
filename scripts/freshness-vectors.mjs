@@ -365,30 +365,34 @@ const hsStr = (h) => JSON.stringify(h);
 const hsMaybe = (x, f) => (x === null ? 'Nothing' : `Just (${f(x)})`);
 const hsKeys = (k) => `RowKeys{rkDigests = [${k.keys.map(hsStr).join(', ')}], rkThreshold = ${hsStr(hex(ser(k.threshold)))}}`;
 const hsFacts = (f) => `RowFacts
-            { rfRegistry = ${hsStr(f.registry)}
-            , rfAid = ${hsStr(f.aid)}
-            , rfS = ${f.s}
-            , rfD = ${hsStr(f.d)}
-            , rfEe = ${f.ee}
-            , rfK = ${hsKeys(f.k)}
-            , rfN = ${hsKeys(f.n)}
-            , rfAttestedAt = ${f.attestedAt}
-            , rfCount = ${f.count}
-            }`;
-const hsRow = (r) => `    VerdictRow
+                    { rfRegistry = ${hsStr(f.registry)}
+                    , rfAid = ${hsStr(f.aid)}
+                    , rfS = ${f.s}
+                    , rfD = ${hsStr(f.d)}
+                    , rfEe = ${f.ee}
+                    , rfK = ${hsKeys(f.k)}
+                    , rfN = ${hsKeys(f.n)}
+                    , rfAttestedAt = ${f.attestedAt}
+                    , rfCount = ${f.count}
+                    }`;
+const hsRow = (r) => `VerdictRow
         { vrId = ${hsStr(r.id)}
         , vrKind = ${hsStr(r.kind)}
         , vrRequirement = ${hsMaybe(r.requirement, (q) => `${q.minCount}, ${q.maxAge}`)}
         , vrComparison = ${hsMaybe(r.comparison, (c) => `${c.view}, ${hsMaybe(c.said, hsStr)}`)}
         , vrUpper = ${r.upper}
-        , vrPresented = ${hsMaybe(r.presented, hsFacts)}
+        , vrPresented =${r.presented === null ? ' Nothing' : `
+            Just
+                ( ${hsFacts(r.presented)}
+                )`}
         , vrCheckpoint = ${hsStr(r.checkpoint)}
         , vrHeld = [${r.held.map((h) => `(${h.holder}, ${h.withDatum ? 'True' : 'False'}, ${hsStr(h.name)})`).join(', ')}]
         , vrExpected = ${hsStr(r.expected)}
         }`;
-const hsName = (r) => `    NameRow
+const hsName = (r) => `NameRow
         { nrId = ${hsStr(r.id)}
-        , nrFacts = ${hsFacts(r.facts)}
+        , nrFacts =
+            ${hsFacts(r.facts).replaceAll('\n                ', '\n            ')}
         , nrSerialised = ${hsStr(r.serialised)}
         , nrName = ${hsStr(r.name)}
         }`;
@@ -472,13 +476,13 @@ data NameRow = NameRow
 -- | Every verdict row, in corpus order.
 verdictRows :: [VerdictRow]
 verdictRows =
-${verdicts.length ? '    [ ' + verdicts.map(hsRow).join('\n    , ').replace(/^ {4}/, '') : '    []'}
+${verdicts.length ? '    [ ' + verdicts.map(hsRow).join('\n    , ') : '    []'}
     ]
 
 -- | Every name row.
 nameRows :: [NameRow]
 nameRows =
-${names.length ? '    [ ' + names.map(hsName).join('\n    , ').replace(/^ {4}/, '') : '    []'}
+${names.length ? '    [ ' + names.map(hsName).join('\n    , ') : '    []'}
     ]
 `;
 };

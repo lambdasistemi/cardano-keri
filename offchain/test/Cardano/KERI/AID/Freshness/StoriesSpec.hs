@@ -83,8 +83,9 @@ checkpoint sn cur next =
 pendingCheckpoint :: Data
 pendingCheckpoint = checkpointDatumToData . V2 $ TerminationPending{tpAid = aid, tpSn = 3, tpEpoch = 0}
 
--- | The attestation of the stories: latest event 4, establishment event @ee@, keys 11 and 12, oldest reply at
--- 1_000_000, three witnesses.
+{- | The attestation of the stories: latest event 4, establishment event @ee@, keys 11 and 12, oldest reply at
+1_000_000, three witnesses.
+-}
 facts :: Integer -> PresentedAttestation
 facts ee =
     PresentedAttestation
@@ -122,8 +123,9 @@ judge = fresh consumer
 -- fresh_ok_iff and fresh_refusals: the clause table
 -- ---------------------------------------------------------------------
 
--- | The eight flags of Lean @fresh@: requirement present (otherwise accepted outright), attestation presented,
--- minted, checkpoint decodes as Live, names the checkpoint, is the latest event, count suffices, not too old.
+{- | The eight flags of Lean @fresh@: requirement present (otherwise accepted outright), attestation presented,
+minted, checkpoint decodes as Live, names the checkpoint, is the latest event, count suffices, not too old.
+-}
 data Clauses = Clauses
     { required, presented, minted, decodes, names, latest, enough, young :: Bool
     }
@@ -145,9 +147,10 @@ allClauses =
   where
     bools = [True, False]
 
--- | The inputs realising a flag combination. Establishment 3, keys 11/12; the oldest reply is at 1_000_000 and the
--- window is 60_000 ms, so an upper bound of 1_060_000 is young and 1_060_001 is too old. For the latest-event
--- comparison the log entry at view 4 has said 404; an unnamed latest event is a different said.
+{- | The inputs realising a flag combination. Establishment 3, keys 11/12; the oldest reply is at 1_000_000 and the
+window is 60_000 ms, so an upper bound of 1_060_000 is young and 1_060_001 is too old. For the latest-event
+comparison the log entry at view 4 has said 404; an unnamed latest event is a different said.
+-}
 realise :: Clauses -> Either Refusal ()
 realise c =
     judge
@@ -173,8 +176,9 @@ okIff c =
                 && young c
            )
 
--- | Lean @fresh_refusals@ read as a chain: the clause that fails is the refusal when every clause before it
--- holds; the order is the Lean's.
+{- | Lean @fresh_refusals@ read as a chain: the clause that fails is the refusal when every clause before it
+holds; the order is the Lean's.
+-}
 expectedRefusal :: Clauses -> Either Refusal ()
 expectedRefusal c
     | not (required c) = Right ()
@@ -257,10 +261,10 @@ spec = describe "Freshness theorem stories (Lean CardanoKeri.Freshness.Goals)" $
                 cp = checkpoint 3 11 12
             walletRequirement 5 `shouldBe` Requirement 0 300_000
             [ (w, upper)
-                | w <- [0, 1, 5, 60, 1_440]
-                , upper <- [999_999, 1_000_000, 1_000_000 + w * 60_000, 1_000_001 + w * 60_000]
-                , walletFresh consumer w upper (Just p) cp held /= judge (require 0 (w * 60_000)) Establishment upper (Just p) cp held
-                ]
+              | w <- [0, 1, 5, 60, 1_440]
+              , upper <- [999_999, 1_000_000, 1_000_000 + w * 60_000, 1_000_001 + w * 60_000]
+              , walletFresh consumer w upper (Just p) cp held /= judge (require 0 (w * 60_000)) Establishment upper (Just p) cp held
+              ]
                 `shouldBe` []
             walletFresh consumer 5 1_300_000 (Just p) cp held `shouldBe` Right ()
             walletFresh consumer 5 1_300_001 (Just p) cp held `shouldBe` Left TooOld

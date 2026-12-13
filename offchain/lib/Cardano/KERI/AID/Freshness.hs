@@ -2,8 +2,8 @@
 Module      : Cardano.KERI.AID.Freshness
 Description : The consumer check library of checkpoint freshness (#731)
 
-STUB for the RED commit: the types and signatures of the library with the
-behaviour absent. Every verdict is a refusal and every name is empty.
+The consumer check library of checkpoint freshness (#731). Token name only so far:
+every verdict is still a refusal.
 -}
 module Cardano.KERI.AID.Freshness (
     Keys (..),
@@ -14,6 +14,8 @@ module Cardano.KERI.AID.Freshness (
     Refusal (..),
     leanName,
     Consumer (..),
+    attestationDomain,
+    attestationData,
     serialiseAttestation,
     attestationName,
     fresh,
@@ -21,9 +23,11 @@ module Cardano.KERI.AID.Freshness (
     walletFresh,
 ) where
 
+import Cardano.KERI.AID.Checkpoint.Datum (blake2b_256)
 import Cardano.KERI.AID.Consumer (ObservedOutput)
+import Cardano.KERI.AID.Migration.Types (canonicalCborData)
 import Data.ByteString (ByteString)
-import PlutusCore.Data (Data)
+import PlutusCore.Data (Data (..))
 
 -- | Key digests with their threshold, as the version 2 datum's key material holds them.
 data Keys = Keys
@@ -92,13 +96,37 @@ data Consumer = Consumer
     }
     deriving stock (Eq, Show)
 
--- | The serialised record the token name hashes.
-serialiseAttestation :: PresentedAttestation -> ByteString
-serialiseAttestation _ = mempty
+-- | The domain tag of the token name (D1).
+attestationDomain :: ByteString
+attestationDomain = "cardano-keri/freshness-attestation/v1"
 
--- | The token name of an attestation.
+keysData :: Keys -> Data
+keysData Keys{..} = Constr 0 [List (map B keyDigests), keyThreshold]
+
+-- | The D1 record of the facts, as Plutus Data.
+attestationData :: PresentedAttestation -> Data
+attestationData PresentedAttestation{paAttestation = Attestation{..}, ..} =
+    Constr
+        0
+        [ B attestationDomain
+        , B paRegistry
+        , B paAid
+        , I atS
+        , B atD
+        , I atEe
+        , keysData atK
+        , keysData atN
+        , I atAttestedAt
+        , I atCount
+        ]
+
+-- | The canonical serialisation the token name hashes.
+serialiseAttestation :: PresentedAttestation -> ByteString
+serialiseAttestation = canonicalCborData . attestationData
+
+-- | The name of the token that carries the attestation (D1).
 attestationName :: PresentedAttestation -> ByteString
-attestationName _ = mempty
+attestationName = blake2b_256 . serialiseAttestation
 
 -- | Lean @fresh@.
 fresh ::

@@ -1,0 +1,335 @@
+{
+ "story": "forged-roster-refused",
+ "chapter": 6,
+ "order": 27,
+ "title": "A forged reply naming another roster is refused",
+ "goal": "A reply forged with a compromised witness key reports another roster; the mint compares it with the checkpoint and refuses.",
+ "registration": {
+  "bond": 5,
+  "faultBound": 0,
+  "freezeBond": 50,
+  "inception": {
+   "key": 10,
+   "next": 11,
+   "threshold": 2,
+   "witnesses": [
+    1,
+    2,
+    3
+   ]
+  },
+  "receipts": [
+   1,
+   2,
+   3
+  ],
+  "said": 100,
+  "willing": false,
+  "window": 10,
+  "witnessesPublic": true
+ },
+ "steps": [
+  {
+   "action": {
+    "rotate": {
+     "next": 12,
+     "receipts": [
+      1,
+      2,
+      3
+     ],
+     "said": 101,
+     "threshold": 2,
+     "witnesses": [
+      1,
+      2,
+      3
+     ]
+    }
+   },
+   "who": "controller",
+   "say": "Alice: rotate: key 11 takes over, committing key 12 as the next; witnesses 1, 2, 3, threshold 2, receipted by 1, 2, 3",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "joint_rotation_lag_bounded",
+    "public_witnesses_answer_a_hunter",
+    "rotate_ok_iff",
+    "rotationAcceptedBy_ok_iff",
+    "rotationAcceptedBy_refusals",
+    "unwilling_controller_queries_nothing"
+   ]
+  },
+  {
+   "action": {
+    "tick": {
+     "by_": 5
+    }
+   },
+   "who": "clock",
+   "say": "time: time +5",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "joint_rotation_lag_bounded",
+    "public_witnesses_answer_a_hunter",
+    "public_witnesses_let_a_hunter_advance",
+    "tick_never_refused",
+    "tick_ok_iff",
+    "unwilling_controller_queries_nothing"
+   ]
+  },
+  {
+   "action": {
+    "leak": {
+     "key": 10
+    }
+   },
+   "who": "attacker",
+   "say": "Mallory: key 10 leaks",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "joint_rotation_lag_bounded",
+    "leak_ok_iff",
+    "public_witnesses_answer_a_hunter",
+    "public_witnesses_let_a_hunter_advance",
+    "unwilling_controller_queries_nothing"
+   ]
+  },
+  {
+   "action": {
+    "compromise": {
+     "w": 1
+    }
+   },
+   "who": "attacker",
+   "say": "Mallory: witness 1's key is taken",
+   "expect": "ok",
+   "exhibits": [
+    "compromise_never_refused",
+    "compromise_ok_iff",
+    "current_roster_has_enough_up_to_date",
+    "joint_rotation_lag_bounded",
+    "public_witnesses_answer_a_hunter",
+    "public_witnesses_let_a_hunter_advance",
+    "unwilling_controller_queries_nothing"
+   ]
+  },
+  {
+   "action": {
+    "forge": {
+     "dt": 6,
+     "facts": {
+      "b": [
+       88
+      ],
+      "bt": 2,
+      "d": 100,
+      "ee": 0,
+      "k": 10,
+      "n": 11,
+      "s": 0
+     },
+     "w": 1
+    }
+   },
+   "who": "attacker",
+   "say": "Mallory: forge witness 1's reply dated 6: log up to event 0, keys 10/11",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "forge_ok_iff",
+    "held_reply_honest_or_forged",
+    "joint_rotation_lag_bounded",
+    "public_witnesses_answer_a_hunter",
+    "public_witnesses_let_a_hunter_advance",
+    "unwilling_controller_queries_nothing"
+   ]
+  }
+ ],
+ "forks": [
+  {
+   "id": "mint-refused-notCheckpointState",
+   "after": 5,
+   "lean": true,
+   "title": "Mint an attestation from 1 reply (valid until 7): refused. The facts do not match the checkpoint's state: its establishment event, keys, roster and threshold.",
+   "steps": [
+    {
+     "action": {
+      "mint": {
+       "party": "attacker",
+       "replies": [
+        {
+         "dt": 6,
+         "facts": {
+          "b": [
+           88
+          ],
+          "bt": 2,
+          "d": 100,
+          "ee": 0,
+          "k": 10,
+          "n": 11,
+          "s": 0
+         },
+         "witness": 1
+        }
+       ],
+       "upper": 7
+      }
+     },
+     "who": "attacker",
+     "say": "Mallory: mint an attestation from 1 reply (valid until 7)",
+     "expect": "notCheckpointState",
+     "exhibits": [
+      "current_roster_has_enough_up_to_date",
+      "joint_rotation_lag_bounded",
+      "mint_ok_iff",
+      "mint_refusals",
+      "public_witnesses_answer_a_hunter",
+      "public_witnesses_let_a_hunter_advance",
+      "unwilling_controller_queries_nothing"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "witness-outside-the-roster",
+   "after": 5,
+   "title": "A reply signed by a witness the checkpoint does not list is refused",
+   "steps": [
+    {
+     "action": {
+      "compromise": {
+       "w": 88
+      }
+     },
+     "who": "attacker",
+     "say": "Mallory: witness 88's key is taken",
+     "expect": "ok",
+     "exhibits": [
+      "compromise_never_refused",
+      "compromise_ok_iff",
+      "current_roster_has_enough_up_to_date",
+      "joint_rotation_lag_bounded",
+      "public_witnesses_answer_a_hunter",
+      "public_witnesses_let_a_hunter_advance",
+      "unwilling_controller_queries_nothing"
+     ]
+    },
+    {
+     "action": {
+      "forge": {
+       "w": 88,
+       "dt": 6,
+       "facts": {
+        "s": 0,
+        "d": 100,
+        "ee": 0,
+        "k": 10,
+        "n": 11,
+        "b": [
+         1,
+         2,
+         3
+        ],
+        "bt": 2
+       }
+      }
+     },
+     "who": "attacker",
+     "say": "Mallory: forge witness 88's reply dated 6: log up to event 0, keys 10/11",
+     "expect": "ok",
+     "exhibits": [
+      "current_roster_has_enough_up_to_date",
+      "forge_ok_iff",
+      "held_reply_honest_or_forged",
+      "joint_rotation_lag_bounded",
+      "public_witnesses_answer_a_hunter",
+      "public_witnesses_let_a_hunter_advance",
+      "unwilling_controller_queries_nothing"
+     ]
+    },
+    {
+     "action": {
+      "mint": {
+       "party": "attacker",
+       "upper": 100,
+       "replies": [
+        {
+         "witness": 88,
+         "dt": 6,
+         "facts": {
+          "s": 0,
+          "d": 100,
+          "ee": 0,
+          "k": 10,
+          "n": 11,
+          "b": [
+           1,
+           2,
+           3
+          ],
+          "bt": 2
+         }
+        }
+       ]
+      }
+     },
+     "who": "attacker",
+     "say": "Mallory: mint an attestation from 1 reply (valid until 100)",
+     "expect": "unlistedWitness",
+     "exhibits": [
+      "current_roster_has_enough_up_to_date",
+      "joint_rotation_lag_bounded",
+      "mint_ok_iff",
+      "mint_refusals",
+      "public_witnesses_answer_a_hunter",
+      "public_witnesses_let_a_hunter_advance",
+      "unwilling_controller_queries_nothing"
+     ]
+    }
+   ]
+  }
+ ],
+ "bullets": [
+  {
+   "label": "The chain checks",
+   "clauses": [
+    {
+     "id": "forged-roster-refused.the-chain-checks-1.held_reply_honest_or_forged",
+     "text": "A held reply is honest or forged",
+     "tie": {
+      "theorem": "held_reply_honest_or_forged",
+      "step": 4
+     },
+     "note": "a forged reply needs the key of a witness the attacker holds"
+    }
+   ]
+  },
+  {
+   "label": "Fails closed",
+   "clauses": [
+    {
+     "id": "forged-roster-refused.fails-closed-1.notCheckpointState",
+     "text": "a reply reporting another roster does not match the checkpoint",
+     "tie": {
+      "refusal": "notCheckpointState",
+      "fork": "mint-refused-notCheckpointState",
+      "step": 0
+     }
+    },
+    {
+     "id": "forged-roster-refused.fails-closed-2.unlistedWitness",
+     "text": "a reply signed by a witness the checkpoint does not list is refused",
+     "tie": {
+      "refusal": "unlistedWitness",
+      "fork": "witness-outside-the-roster",
+      "step": 2
+     }
+    }
+   ]
+  }
+ ]
+}

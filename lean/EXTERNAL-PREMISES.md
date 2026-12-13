@@ -318,3 +318,52 @@ rule of the model; `docs/architecture/chunk-certificate-costs.md` gives the numb
 After the fold, the reader decodes the kind from the AID of the delivered datum.
 [keripy 1.3.5 prefix classes](https://github.com/WebOfTrust/keripy/blob/95c1ba6ccb7abe07428494a7843224daddb1af6a/src/keri/core/coring.py#L610-L683)
 and [inception checks](https://github.com/WebOfTrust/keripy/blob/95c1ba6ccb7abe07428494a7843224daddb1af6a/src/keri/core/serdering.py#L1564-L1610).
+
+## Checkpoint freshness
+
+The freshness model (`CardanoKeri/Freshness/`, design page
+`docs/design/checkpoint-freshness.md`) takes four facts from outside the chain.
+
+| Premise | Who discharges it, and where |
+| --- | --- |
+| A witness whose key the attacker does not hold reports, when queried, the log up to the last event it receipted, dated with the current time (`Action.query`). It may be behind the log: an event is accepted once `bt` of its roster receipt it, and a witness cut by a rotation need never see it. The model represents that lag (`State.seen`, `Event.receipts`). | The witness operator, by running an honest witness and keeping its non-transferable key secret, including after the witness is retired from the log. The mint transaction verifies only the signatures, against the witness list the checkpoint holds. |
+| Witness publicity (`State.witnessesPublic`). | The witnesses' operators, off chain; it can change after registration. A third party (hunter, benefactor, consumer) that obtains replies and events relies on it in its own query, mint and advance transactions. A benefactor checks it before paying for an unwilling identifier's checkpoint. No transaction can check it. |
+| What the controller's agent serves while the witnesses are private (`Action.serve`). | The controller's agent. A third party advancing the checkpoint or presenting anchors uses what it was served, and nothing proves that it was the whole log. |
+| The token name is the digest of the attested facts. | The attestation policy computes `blake2b_256` of the facts at mint; the consumer recomputes it from the facts in its redeemer. The model identifies the token with its facts, which assumes collision freedom for the pair of facts compared. |
+
+The controller's agent obtains the replies of a willing controller's own
+witnesses whatever their publicity (#725, step 1). The consumer never contacts
+a witness: the mint verifies signatures against the witness keys the
+checkpoint already holds, and the consumer reads the token by reference.
+
+A suspension claim (`Action.suspend`) is presented by any party that
+obtains the rotation following the checkpoint's establishment event: from the
+public witnesses, from what the controller's agent serves, or as the willing
+controller. The claim transaction checks that the rotation is signed by the
+keys whose digest the checkpoint commits as next and locks the bond. It cannot
+check that the rotation lacks the outgoing quorum, since the claimant chooses
+the receipts it shows. A refuter (`Action.refute`) obtains the outgoing-quorum
+receipts over the same rotation from the witnesses that issued them, at any
+time before the claim settles; the refutation transaction checks them against the checkpoint's roster
+and the registry's fault bound. A lifter (`Action.lift`) obtains the same
+receipts at any later time and re-posts the freeze bond. A settlement pays the
+freeze bond to the claimant and returns the claimant's own stake with it.
+
+Receipts carry the instant they were given (`Event.receipts`). A witness may
+receipt an event after it was made (`Action.receipt`), from the roster that
+accepts it or, for a rotation, from the outgoing roster: later evidence may
+complete a missing quorum (principle XIV). The relayer, refuter or lifter
+obtains those receipts from the witnesses that issued them.
+
+The progress of a suspension claim is an external premise: once its window has
+elapsed, some party submits the settlement transaction. The model states only
+that the settlement is then enabled (`settlement_enabled`); until a settlement
+is submitted, a refutation remains possible and the two race.
+
+Witness publicity is logged with its instant (`State.publicity`), so a promise
+about publicity covers the interval it relies on, not only the final state.
+
+Every observation of the model takes its own instant: a reply, a receipt, a
+publicity change and every transaction happen strictly after what precedes
+them, so time is the total order of the model (the chain orders transactions;
+KERI orders events by first-seen). Ages and windows are measured on that time.

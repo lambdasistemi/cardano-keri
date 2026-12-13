@@ -15,6 +15,12 @@ Not a default target; `lake build CardanoKeriStatements` builds it. -/
 lean_lib CardanoKeriStatements where
   roots := #[`CardanoKeri.Statements]
 
+/-- Checkpoint freshness (#725): the attestation policy, the two ways of
+consuming a checkpoint and the witnesses' publicity. Not a default target;
+`lake build CardanoKeriFreshness` builds it. -/
+lean_lib CardanoKeriFreshness where
+  roots := #[`CardanoKeri.Freshness]
+
 /-- Identity declarations and the registry-history guarantees from the same
 pinned public Singular tree. This library owns the nested source path without
 introducing a second revision. -/

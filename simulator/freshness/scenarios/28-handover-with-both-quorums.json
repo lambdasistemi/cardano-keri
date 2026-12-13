@@ -1,0 +1,144 @@
+{
+ "story": "handover-with-both-quorums",
+ "chapter": 6,
+ "order": 28,
+ "title": "A complete handover is followed",
+ "goal": "A rotation receipted by both rosters: the registry follows it and no suspension can be claimed.",
+ "registration": {
+  "bond": 5,
+  "faultBound": 0,
+  "freezeBond": 50,
+  "inception": {
+   "key": 10,
+   "next": 11,
+   "threshold": 2,
+   "witnesses": [
+    1,
+    2,
+    3
+   ]
+  },
+  "receipts": [
+   1,
+   2,
+   3
+  ],
+  "said": 100,
+  "willing": false,
+  "window": 10,
+  "witnessesPublic": true
+ },
+ "steps": [
+  {
+   "action": {
+    "rotate": {
+     "next": 12,
+     "receipts": [
+      1,
+      2,
+      4,
+      5
+     ],
+     "said": 101,
+     "threshold": 2,
+     "witnesses": [
+      4,
+      5,
+      6
+     ]
+    }
+   },
+   "who": "controller",
+   "say": "Alice: rotate: key 11 takes over, committing key 12 as the next; witnesses 4, 5, 6, threshold 2, receipted by 1, 2, 4, 5",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "joint_rotation_lag_bounded",
+    "public_witnesses_answer_a_hunter",
+    "rotate_ok_iff",
+    "rotationAcceptedBy_ok_iff",
+    "rotationAcceptedBy_refusals",
+    "unwilling_controller_queries_nothing"
+   ]
+  },
+  {
+   "action": {
+    "advance": {
+     "party": "hunter",
+     "to": 1
+    }
+   },
+   "who": "hunter",
+   "say": "Hal: advance the checkpoint to event 1",
+   "expect": "ok",
+   "exhibits": [
+    "advance_moves_checkpoint",
+    "advance_ok_iff",
+    "current_roster_has_enough_up_to_date",
+    "joint_rotation_lag_bounded",
+    "public_witnesses_answer_a_hunter",
+    "public_witnesses_let_a_hunter_advance",
+    "unwilling_controller_queries_nothing"
+   ]
+  }
+ ],
+ "forks": [
+  {
+   "id": "suspend-refused-notFollowingRotation",
+   "after": 2,
+   "lean": true,
+   "title": "Claim a suspension on rotation 1: refused. That is not the first establishment event after the checkpoint.",
+   "steps": [
+    {
+     "action": {
+      "suspend": {
+       "party": "hunter",
+       "rotation": 1
+      }
+     },
+     "who": "hunter",
+     "say": "Hal: claim a suspension on rotation 1",
+     "expect": "notFollowingRotation",
+     "exhibits": [
+      "current_roster_has_enough_up_to_date",
+      "joint_rotation_lag_bounded",
+      "public_witnesses_answer_a_hunter",
+      "suspend_ok_iff",
+      "suspend_refusals",
+      "unwilling_controller_queries_nothing"
+     ]
+    }
+   ]
+  }
+ ],
+ "bullets": [
+  {
+   "label": "The chain checks",
+   "clauses": [
+    {
+     "id": "handover-with-both-quorums.the-chain-checks-1.public_witnesses_let_a_hunter_advance",
+     "text": "With public witnesses a hunter advances the checkpoint",
+     "tie": {
+      "theorem": "public_witnesses_let_a_hunter_advance",
+      "step": 1
+     },
+     "note": "a handover receipted by both rosters is followed by a hunter with public witnesses"
+    }
+   ]
+  },
+  {
+   "label": "Fails closed",
+   "clauses": [
+    {
+     "id": "handover-with-both-quorums.fails-closed-1.notFollowingRotation",
+     "text": "there is no rotation left to claim",
+     "tie": {
+      "refusal": "notFollowingRotation",
+      "fork": "suspend-refused-notFollowingRotation",
+      "step": 0
+     }
+    }
+   ]
+  }
+ ]
+}

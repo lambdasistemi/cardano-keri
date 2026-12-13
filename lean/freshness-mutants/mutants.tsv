@@ -1,0 +1,91 @@
+# id	find (\n = newline)	replace (EMPTY = delete)	probes that must turn false
+forge-any	    unless s.compromised.contains w do throw .witnessNotCompromised\n	EMPTY	pForge
+query-whole-log	factsOf (s.kel.take (seenBy s.seen w))	factsOf s.kel	pQueryLag
+mint-unlisted	    unless rs.all (fun x => ks.witnesses.contains x.witness) do throw .unlistedWitness\n	EMPTY	pMintUnlisted
+mint-roster	f.n == ks.next && f.b == ks.witnesses &&	f.n == ks.next &&	pMintRoster
+mint-threshold	f.bt == ks.threshold do throw	true do throw	pMintThreshold
+mint-future	    unless rs.all (fun x => x.dt ≤ upper) do throw .futureDated\n	EMPTY	pMintFuture
+mint-dup	    unless (rs.map (·.witness)).Nodup do throw .duplicateWitness\n	EMPTY	pMintDup
+fresh-too-old	    unless upper ≤ att.attestedAt + r.maxAge do throw .tooOld\n	EMPTY	pTooOld
+fresh-not-minted	    unless s.tokens.any (·.attestation == att) do throw .notMinted\n	EMPTY	pNotMinted
+fresh-lenient-refuses	  | none => pure ()\n  | some r => do	  | none => throw .noAttestation\n  | some r => do	pLenient
+sign-unwilling	  | .controller => s.willing && currentKey s.kel == some k	  | .controller => currentKey s.kel == some k	pUnwillingSign
+spend-erases	    fresh s c upper a (fun _ => true)\n    pure { s with accepted	    fresh s c upper a (fun _ => true)\n    pure { s with tokens := [], accepted	pSpendKeeps
+consume-erases	      | .latestEvent => att.namesLatest s.kel view)\n    pure { s with accepted	      | .latestEvent => att.namesLatest s.kel view)\n    pure { s with tokens := [], accepted	pConsumeKeeps
+fresh-holder	s.tokens.any (·.attestation == att)	s.tokens.any (fun t => t.attestation == att && t.holder == .attacker)	pHolder
+advance-order	    unless s.checkpoint < to && (stateAt s.kel to).isSome do	    unless (stateAt s.kel to).isSome do	pAdvanceOrder
+names-ee	  a.ee == cp && a.k == ks.key	  a.k == ks.key	pNamesEe
+latest-true	  a.s == view && (log[view]?.map (·.said)) == some a.d	  true	pLatest
+establishment-checks-latest	      | .establishment => true	      | .establishment => att.namesLatest s.kel view	pEstMisses
+holds-ignores-revoke	(anchors log).contains (.issue cr) && !(anchors log).contains (.revoke cr)	(anchors log).contains (.issue cr)	pRevoked
+consume-not-anchored	    unless q.holds (s.kel.take (view + 1)) do throw .notAnchored\n	EMPTY	pUnissued,pRevoked
+consume-later-keys	    if laterEstablishment s.kel s.checkpoint view then throw .signedByLaterKeys\n	EMPTY	pStarve
+obtains-ignores-public	  | _ => s.witnessesPublic || upTo ≤ s.served	  | _ => upTo ≤ s.served	pPublicAdvance
+obtains-ignores-served	  | _ => s.witnessesPublic || upTo ≤ s.served	  | _ => s.witnessesPublic	pServed
+query-ignores-privacy	    unless p == .controller || s.witnessesPublic do throw .privateWitnesses\n	EMPTY	pPrivateQuery
+query-refuses-third	unless p == .controller || s.witnessesPublic do	unless p == .controller do	pPublicQuery
+acts-ignores-willing	  if p == .controller && !s.willing then throw .unwillingController else pure ()	  pure ()	pUnwillingQuery
+query-controller-needs-public	unless p == .controller || s.witnessesPublic do	unless s.witnessesPublic do	pOwnWitnesses
+obtains-controller-needs-public	  | .controller => s.willing\n	  | .controller => s.willing && s.witnessesPublic\n	pControllerRefutes
+publicity-unlogged	publicity := s.publicity ++ [(s.now, pub)]	publicity := s.publicity	pLogged
+append-no-seen	                seen := receive s.seen receipts (s.kel.length + 1) }	                seen := s.seen }	pReceive
+joint-by-untimed	(prev.witnesses.eraseDups.filter (e.receiptorsBy t).contains).length	(prev.witnesses.eraseDups.filter e.receiptors.contains).length	pJointByTime
+spend-ignores-claim	    if s.claim.isSome then throw .keysRetired\n	EMPTY	pKeysRetired
+spend-ignores-suspension	  | .spend c p signer upper a => let s := s.next\n    do\n    if s.suspended then throw .suspendedCheckpoint\n	  | .spend c p signer upper a => let s := s.next\n    do\n	pSpendSuspended
+consume-ignores-suspension	    if s.suspended then throw .suspendedCheckpoint\n    unless s.now ≤ upper do throw .expiredValidity\n    unless view	    unless s.now ≤ upper do throw .expiredValidity\n    unless view	pConsumeSuspended
+advance-ignores-suspension	    if s.suspended then throw .suspendedCheckpoint\n    unless s.checkpoint < to	    unless s.checkpoint < to	pAdvanceSuspended
+advance-ignores-joint	    unless jointlyConfirmed s.kel s.faultBound s.checkpoint to do throw .notJointlyConfirmed\n	EMPTY	pAdvanceJoint
+suspend-ignores-committed	    unless (stateAt s.kel i).map (·.key) == some ks.next do throw .notCommittedKeys\n	EMPTY	pCommitted
+settle-ignores-window	    unless c.openedAt + s.window ≤ s.now do throw .windowOpen\n	EMPTY	pWindow
+settle-refuses	    unless c.openedAt + s.window ≤ s.now do throw .windowOpen\n	    throw .windowOpen\n	pSettle
+refute-ignores-joint	    unless jointAt s.kel s.faultBound c.rotation do throw .notJointlyConfirmed\n	EMPTY	pRefuteJoint
+refute-deadline	    unless i == c.rotation do throw .notClaimedRotation\n	    unless i == c.rotation do throw .notClaimedRotation\n    unless s.now < c.openedAt + s.window do throw .windowOpen\n	pLateRefute
+refute-ignores-name	    unless i == c.rotation do throw .notClaimedRotation\n	EMPTY	pRefuteName
+slash-to-claimant	  | some c => [⟨c.suspender, refuter, c.bond⟩]	  | some c => [⟨c.suspender, c.suspender, c.bond⟩]	pSlashTo,pAdvanceSlash
+advance-no-slash	claim := none, stakeHeld := 0, slashed := s.slashed ++ slashOf p s.claim }	claim := none, stakeHeld := 0 }	pAdvanceSlash
+refute-stays	    pure { s with checkpoint := c.rotation, claim := none, stakeHeld := 0,	    pure { s with claim := none, stakeHeld := 0,	pRefuteAdvances
+lift-ignores-joint	    unless jointAt s.kel s.faultBound i do throw .notJointlyConfirmed\n	EMPTY	pLiftJoint
+lift-no-repost	reposts := s.reposts ++ [(p, s.freezeBond)] }	reposts := s.reposts }	pLift
+receipt-new-roster-only	  | some new, some (_, prev) => prev.witnesses ++ new.witnesses	  | some new, some (_, prev) => new.witnesses	pLateReceipts
+settle-stake-only	[(c.suspender, s.freezeBond + c.bond)]	[(c.suspender, c.bond)]	pPayout
+suspend-no-stake	stakeHeld := s.bond }	stakeHeld := 0 }	pStake
+suspend-refuses-joint	    unless obtains s p (i + 1) do throw .withheld\n    pure { s with claim := some	    if jointAt s.kel s.faultBound i then throw .notFollowingRotation\n    unless obtains s p (i + 1) do throw .withheld\n    pure { s with claim := some	pFollowableClaim
+tick-refuses	  | .tick by_ => pure { s with now := s.now + by_ }	  | .tick by_ => if by_ == 0 then throw .noClaim else pure { s with now := s.now + by_ }	pTick
+tick-stuck	  | .tick by_ => pure { s with now := s.now + by_ }	  | .tick by_ => pure s	pTick
+set-public-refuses	  | .setPublic pub => let s := s.next\n    pure	  | .setPublic pub => let s := s.next\n    if !pub && !s.witnessesPublic then throw .noClaim else pure	pSetPublic
+set-public-stuck	pure { s with witnessesPublic := pub, publicity	pure { s with witnessesPublic := true, publicity	pSetPublic
+compromise-refuses	  | .compromise w => pure { s with compromised := s.compromised ++ [w] }	  | .compromise w => if s.compromised.contains w then throw .noClaim else pure { s with compromised := s.compromised ++ [w] }	pCompromise
+compromise-unrecorded	  | .compromise w => pure { s with compromised := s.compromised ++ [w] }	  | .compromise w => pure s	pCompromise
+said-swapped	if s.kel.any (·.said == said) then throw .saidReused	if s.kel.any (·.said == said) then throw .notPreRotated	pSaid
+under-swapped	(receipts.filter new.witnesses.contains).length do throw .underReceipted	(receipts.filter new.witnesses.contains).length do throw .duplicateReceipt	pUnder
+unlisted-swapped	  unless receipts.all ks.witnesses.contains do throw .unlistedReceipt	  unless receipts.all ks.witnesses.contains do throw .duplicateReceipt	pUnlisted
+dup-receipt-swapped	!e.receiptors.contains w) do throw .duplicateReceipt	!e.receiptors.contains w) do throw .unlistedReceipt	pDupReceipt
+serve-swapped	throw .servedBeyondLog	throw .beyondLog	pServe
+leak-swapped	throw .keyNotInLog	throw .cannotSign	pLeak
+burn-swapped	throw .noToken	throw .notMinted	pBurn
+lift-swapped	    unless s.suspended do throw .notSuspended	    unless s.suspended do throw .noClaim	pNotSuspended
+no-attestation-swapped	let some att := a | throw .noAttestation	let some att := a | throw .notMinted	pNoAttestation
+refute-keeps-claim	checkpoint := c.rotation, claim := none, stakeHeld := 0,	checkpoint := c.rotation, stakeHeld := 0,	pRefutedNeverSettles
+suspend-ignores-next	    unless nextEstablishment s.kel s.checkpoint == some i do throw .notFollowingRotation\n	EMPTY	pFollowing
+spend-requires-current	    unless ks.key == signer do throw .notCheckpointKey	    unless ks.key == signer && currentKey s.kel == some signer do throw .notCheckpointKey	pReplacedAccept,pLenient
+spend-refuses-tokens	    fresh s c upper a (fun _ => true)\n    pure { s with accepted	    if a.isSome then throw .notMinted\n    fresh s c upper a (fun _ => true)\n    pure { s with accepted	pSpendKeeps
+lift-refuses	    unless s.suspended do throw .notSuspended	    throw .notSuspended	pLift,pLateReceipts
+settle-refuses-joint	    unless c.openedAt + s.window ≤ s.now do throw .windowOpen\n	    unless c.openedAt + s.window ≤ s.now do throw .windowOpen\n    if jointAt s.kel s.faultBound c.rotation then throw .notJointlyConfirmed\n	pSettleHealthy
+advance-keeps-claim	pure { s with checkpoint := to, claim := none, stakeHeld := 0,	pure { s with checkpoint := to, stakeHeld := 0,	pAdvancedNeverSettles
+query-private-swapped	do throw .privateWitnesses	do throw .unwillingController	pPrivateQuery
+forge-swapped	do throw .witnessNotCompromised	do throw .noReplies	pForge
+advance-joint-swapped	to do throw .notJointlyConfirmed	to do throw .withheld	pAdvanceJoint
+suspend-claim-swapped	if s.claim.isSome then throw .claimOpen	if s.claim.isSome then throw .suspendedCheckpoint	pClaimOpen
+refute-name-swapped	do throw .notClaimedRotation	do throw .noClaim	pRefuteName
+settle-window-swapped	do throw .windowOpen	do throw .noClaim	pWindow
+mint-future-swapped	do throw .futureDated	do throw .expiredValidity	pMintFuture
+spend-claim-swapped	then throw .keysRetired	then throw .suspendedCheckpoint	pKeysRetired
+consume-later-swapped	then throw .signedByLaterKeys	then throw .beforeCheckpoint	pStarve
+accepted-ignores-threshold	  unless ks.threshold ≤ receipts.length do throw .underReceipted\n	EMPTY	pUnderInteract
+rotation-ignores-threshold	  unless new.threshold ≤ (receipts.filter new.witnesses.contains).length do throw .underReceipted\n	EMPTY	pUnder
+append-ignores-said	  if s.kel.any (·.said == said) then throw .saidReused\n	EMPTY	pSaid,pSaidInteract
+receipt-ignores-duplicate	    unless ws.Nodup && ws.all (fun w => !e.receiptors.contains w) do throw .duplicateReceipt\n	EMPTY	pDupReceipt
+serve-ignores-bound	    unless upTo ≤ s.kel.length do throw .servedBeyondLog\n	EMPTY	pServe
+leak-any	    unless s.kel.any (fun e => (e.keyState?.map (·.key)) == some key) do throw .keyNotInLog\n	EMPTY	pLeak
+burn-any	    unless s.tokens.contains ⟨a, p⟩ do throw .noToken\n	EMPTY	pBurn
+mint-ignores-held	    unless rs.all (fun x => s.replies.contains ⟨p, x⟩) do throw .replyNotHeld\n	EMPTY	pMintHeld

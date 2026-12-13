@@ -1,0 +1,209 @@
+{
+ "story": "endpoint-down-controller-refutes",
+ "chapter": 6,
+ "order": 26,
+ "title": "The willing controller refutes with her own witnesses",
+ "goal": "Alice refutes on chain with her own receipts and takes Mallory's stake.",
+ "registration": {
+  "bond": 5,
+  "faultBound": 0,
+  "freezeBond": 50,
+  "inception": {
+   "key": 20,
+   "next": 21,
+   "threshold": 2,
+   "witnesses": [
+    1,
+    2,
+    3
+   ]
+  },
+  "receipts": [
+   1,
+   2,
+   3
+  ],
+  "said": 200,
+  "willing": true,
+  "window": 10,
+  "witnessesPublic": true
+ },
+ "steps": [
+  {
+   "action": {
+    "rotate": {
+     "next": 22,
+     "receipts": [
+      1,
+      2,
+      3
+     ],
+     "said": 201,
+     "threshold": 2,
+     "witnesses": [
+      1,
+      2,
+      3
+     ]
+    }
+   },
+   "who": "controller",
+   "say": "Alice: rotate: key 21 takes over, committing key 22 as the next; witnesses 1, 2, 3, threshold 2, receipted by 1, 2, 3",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "joint_rotation_lag_bounded",
+    "public_witnesses_answer_a_hunter",
+    "rotate_ok_iff",
+    "rotationAcceptedBy_ok_iff",
+    "rotationAcceptedBy_refusals",
+    "willing_controller_attests_privately"
+   ]
+  },
+  {
+   "action": {
+    "suspend": {
+     "party": "attacker",
+     "rotation": 1
+    }
+   },
+   "who": "attacker",
+   "say": "Mallory: claim a suspension on rotation 1",
+   "expect": "ok",
+   "exhibits": [
+    "claim_needs_the_committed_rotation",
+    "current_roster_has_enough_up_to_date",
+    "joint_rotation_lag_bounded",
+    "open_claim_names_the_committed_rotation",
+    "public_witnesses_answer_a_hunter",
+    "public_witnesses_let_a_hunter_advance",
+    "stake_held_while_claimed",
+    "suspend_ok_iff"
+   ]
+  },
+  {
+   "action": {
+    "setPublic": {
+     "pub": false
+    }
+   },
+   "who": "controller",
+   "say": "Alice: witnesses become private",
+   "expect": "ok",
+   "exhibits": [
+    "claim_ends_past_the_rotation_or_suspended",
+    "current_roster_has_enough_up_to_date",
+    "healthy_claim_refuted_and_slashed",
+    "joint_rotation_lag_bounded",
+    "no_spend_while_claimed",
+    "public_witnesses_answer_a_hunter",
+    "public_witnesses_let_a_hunter_advance",
+    "refuter_saves_a_followable_checkpoint",
+    "setPublic_never_refused",
+    "setPublic_ok_iff",
+    "stake_held_while_claimed",
+    "willing_controller_refutes"
+   ]
+  },
+  {
+   "action": {
+    "refute": {
+     "party": "controller",
+     "rotation": 1
+    }
+   },
+   "who": "controller",
+   "say": "Alice: refute the claim on rotation 1",
+   "expect": "ok",
+   "exhibits": [
+    "claim_ends_past_the_rotation_or_suspended",
+    "controller_refutes_when_the_endpoint_is_down",
+    "current_roster_has_enough_up_to_date",
+    "joint_rotation_lag_bounded",
+    "no_spend_while_claimed",
+    "private_witnesses_answer_no_third_party",
+    "refutation_names_the_claim",
+    "refute_ok_iff",
+    "refuted_claim_never_settles",
+    "refuted_claimant_loses_its_stake",
+    "refuted_suspender_loses_the_bond",
+    "refuter_saves_a_followable_checkpoint",
+    "willing_controller_refutes"
+   ]
+  }
+ ],
+ "forks": [
+  {
+   "id": "settle-refused-noClaim",
+   "after": 4,
+   "lean": true,
+   "title": "Settle the unrefuted claim: refused. No suspension claim is open.",
+   "steps": [
+    {
+     "action": {
+      "settle": {
+       "party": "hunter"
+      }
+     },
+     "who": "hunter",
+     "say": "Hal: settle the unrefuted claim",
+     "expect": "noClaim",
+     "exhibits": [
+      "claim_ends_past_the_rotation_or_suspended",
+      "current_roster_has_enough_up_to_date",
+      "joint_rotation_lag_bounded",
+      "private_witnesses_answer_no_third_party",
+      "refuted_claim_never_settles",
+      "settle_ok_iff",
+      "settle_refusals",
+      "willing_controller_attests_privately"
+     ]
+    }
+   ]
+  }
+ ],
+ "bullets": [
+  {
+   "label": "The chain checks",
+   "clauses": [
+    {
+     "id": "endpoint-down-controller-refutes.the-chain-checks-1.willing_controller_refutes",
+     "text": "A willing controller can always refute a false claim",
+     "tie": {
+      "theorem": "willing_controller_refutes",
+      "step": 2
+     },
+     "note": "a willing controller refutes with its own witnesses, whatever their publicity"
+    }
+   ]
+  },
+  {
+   "label": "Money",
+   "clauses": [
+    {
+     "id": "endpoint-down-controller-refutes.money-1.refuted_claimant_loses_its_stake",
+     "text": "A refuted claimant loses its stake to a distinct refuter",
+     "tie": {
+      "theorem": "refuted_claimant_loses_its_stake",
+      "step": 3
+     },
+     "note": "the controller takes the attacker's stake"
+    }
+   ]
+  },
+  {
+   "label": "Fails closed",
+   "clauses": [
+    {
+     "id": "endpoint-down-controller-refutes.fails-closed-1.noClaim",
+     "text": "once refuted there is no claim to settle",
+     "tie": {
+      "refusal": "noClaim",
+      "fork": "settle-refused-noClaim",
+      "step": 0
+     }
+    }
+   ]
+  }
+ ]
+}

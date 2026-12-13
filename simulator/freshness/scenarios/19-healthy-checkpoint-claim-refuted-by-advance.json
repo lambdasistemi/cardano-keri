@@ -1,0 +1,308 @@
+{
+ "story": "healthy-checkpoint-claim-refuted-by-advance",
+ "chapter": 6,
+ "order": 19,
+ "title": "The same claim, refuted by advancing",
+ "goal": "Hal refutes the claim by advancing past the rotation.",
+ "registration": {
+  "bond": 5,
+  "faultBound": 0,
+  "freezeBond": 50,
+  "inception": {
+   "key": 10,
+   "next": 11,
+   "threshold": 2,
+   "witnesses": [
+    1,
+    2,
+    3
+   ]
+  },
+  "receipts": [
+   1,
+   2,
+   3
+  ],
+  "said": 100,
+  "willing": false,
+  "window": 10,
+  "witnessesPublic": true
+ },
+ "steps": [
+  {
+   "action": {
+    "rotate": {
+     "next": 12,
+     "receipts": [
+      1,
+      2,
+      3
+     ],
+     "said": 101,
+     "threshold": 2,
+     "witnesses": [
+      1,
+      2,
+      3
+     ]
+    }
+   },
+   "who": "controller",
+   "say": "Alice: rotate: key 11 takes over, committing key 12 as the next; witnesses 1, 2, 3, threshold 2, receipted by 1, 2, 3",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "joint_rotation_lag_bounded",
+    "public_witnesses_answer_a_hunter",
+    "rotate_ok_iff",
+    "rotationAcceptedBy_ok_iff",
+    "rotationAcceptedBy_refusals",
+    "unwilling_controller_queries_nothing"
+   ]
+  },
+  {
+   "action": {
+    "tick": {
+     "by_": 5
+    }
+   },
+   "who": "clock",
+   "say": "time: time +5",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "joint_rotation_lag_bounded",
+    "public_witnesses_answer_a_hunter",
+    "public_witnesses_let_a_hunter_advance",
+    "tick_never_refused",
+    "tick_ok_iff",
+    "unwilling_controller_queries_nothing"
+   ]
+  },
+  {
+   "action": {
+    "leak": {
+     "key": 10
+    }
+   },
+   "who": "attacker",
+   "say": "Mallory: key 10 leaks",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "joint_rotation_lag_bounded",
+    "leak_ok_iff",
+    "public_witnesses_answer_a_hunter",
+    "public_witnesses_let_a_hunter_advance",
+    "unwilling_controller_queries_nothing"
+   ]
+  },
+  {
+   "action": {
+    "suspend": {
+     "party": "attacker",
+     "rotation": 1
+    }
+   },
+   "who": "attacker",
+   "say": "Mallory: claim a suspension on rotation 1",
+   "expect": "ok",
+   "exhibits": [
+    "claim_needs_the_committed_rotation",
+    "current_roster_has_enough_up_to_date",
+    "joint_rotation_lag_bounded",
+    "open_claim_names_the_committed_rotation",
+    "public_witnesses_answer_a_hunter",
+    "public_witnesses_let_a_hunter_advance",
+    "stake_held_while_claimed",
+    "suspend_ok_iff",
+    "unwilling_controller_queries_nothing"
+   ]
+  },
+  {
+   "action": {
+    "advance": {
+     "party": "hunter",
+     "to": 1
+    }
+   },
+   "who": "hunter",
+   "say": "Hal: advance the checkpoint to event 1",
+   "expect": "ok",
+   "exhibits": [
+    "advance_moves_checkpoint",
+    "advance_ok_iff",
+    "advanced_claim_never_settles",
+    "claim_ends_past_the_rotation_or_suspended",
+    "current_roster_has_enough_up_to_date",
+    "healthy_claim_refuted_and_slashed",
+    "joint_rotation_lag_bounded",
+    "no_spend_while_claimed",
+    "public_witnesses_answer_a_hunter",
+    "public_witnesses_let_a_hunter_advance",
+    "refuted_claimant_loses_its_stake",
+    "refuted_suspender_loses_the_bond",
+    "refuter_saves_a_followable_checkpoint",
+    "unwilling_controller_queries_nothing"
+   ]
+  }
+ ],
+ "forks": [
+  {
+   "id": "settle-refused-noClaim",
+   "after": 5,
+   "lean": true,
+   "title": "Settle the unrefuted claim: refused. No suspension claim is open.",
+   "steps": [
+    {
+     "action": {
+      "settle": {
+       "party": "hunter"
+      }
+     },
+     "who": "hunter",
+     "say": "Hal: settle the unrefuted claim",
+     "expect": "noClaim",
+     "exhibits": [
+      "advanced_claim_never_settles",
+      "claim_ends_past_the_rotation_or_suspended",
+      "current_roster_has_enough_up_to_date",
+      "joint_rotation_lag_bounded",
+      "public_witnesses_answer_a_hunter",
+      "settle_ok_iff",
+      "settle_refusals",
+      "unwilling_controller_queries_nothing"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "spend-refused-notCheckpointKey",
+   "after": 5,
+   "lean": true,
+   "title": "Spend with key 10 for a consumer that requires no freshness: refused. That is not the checkpoint's current key.",
+   "steps": [
+    {
+     "action": {
+      "spend": {
+       "a": null,
+       "c": {
+        "comparison": "latestEvent",
+        "id": 1,
+        "requirement": null
+       },
+       "party": "attacker",
+       "signer": 10,
+       "upper": 100
+      }
+     },
+     "who": "attacker",
+     "say": "Mallory: spend with key 10 for a consumer that requires no freshness",
+     "expect": "notCheckpointKey",
+     "exhibits": [
+      "advanced_claim_never_settles",
+      "claim_ends_past_the_rotation_or_suspended",
+      "current_roster_has_enough_up_to_date",
+      "fresh_ok_iff",
+      "joint_rotation_lag_bounded",
+      "public_witnesses_answer_a_hunter",
+      "spend_ok_iff",
+      "spend_refusals",
+      "unwilling_controller_queries_nothing"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "waiting-out-the-window",
+   "after": 5,
+   "title": "Waiting out the window changes nothing: the advance already closed the claim",
+   "steps": [
+    {
+     "action": {
+      "tick": {
+       "by_": 10
+      }
+     },
+     "who": "clock",
+     "say": "time: time +10",
+     "expect": "ok",
+     "exhibits": [
+      "advanced_claim_never_settles",
+      "claim_ends_past_the_rotation_or_suspended",
+      "current_roster_has_enough_up_to_date",
+      "joint_rotation_lag_bounded",
+      "public_witnesses_answer_a_hunter",
+      "tick_never_refused",
+      "tick_ok_iff",
+      "unwilling_controller_queries_nothing"
+     ]
+    },
+    {
+     "action": {
+      "settle": {
+       "party": "hunter"
+      }
+     },
+     "who": "hunter",
+     "say": "Hal: settle the unrefuted claim",
+     "expect": "noClaim",
+     "exhibits": [
+      "advanced_claim_never_settles",
+      "claim_ends_past_the_rotation_or_suspended",
+      "current_roster_has_enough_up_to_date",
+      "joint_rotation_lag_bounded",
+      "public_witnesses_answer_a_hunter",
+      "settle_ok_iff",
+      "settle_refusals",
+      "unwilling_controller_queries_nothing"
+     ]
+    }
+   ]
+  }
+ ],
+ "bullets": [
+  {
+   "label": "The chain checks",
+   "clauses": [
+    {
+     "id": "healthy-checkpoint-claim-refuted-by-advance.the-chain-checks-1.advanced_claim_never_settles",
+     "text": "A claim refuted by an advance never settles",
+     "tie": {
+      "theorem": "advanced_claim_never_settles",
+      "step": 4
+     },
+     "note": "advancing past the rotation refutes the claim"
+    }
+   ]
+  },
+  {
+   "label": "Money",
+   "clauses": [
+    {
+     "id": "healthy-checkpoint-claim-refuted-by-advance.money-1.refuted_suspender_loses_the_bond",
+     "text": "Every closing of a claim without a suspension slashes it",
+     "tie": {
+      "theorem": "refuted_suspender_loses_the_bond",
+      "step": 4
+     },
+     "note": "every closing of a claim without a suspension slashes its stake"
+    }
+   ]
+  },
+  {
+   "label": "Fails closed",
+   "clauses": [
+    {
+     "id": "healthy-checkpoint-claim-refuted-by-advance.fails-closed-1.noClaim",
+     "text": "once refuted there is no claim to settle",
+     "tie": {
+      "refusal": "noClaim",
+      "fork": "settle-refused-noClaim",
+      "step": 0
+     }
+    }
+   ]
+  }
+ ]
+}

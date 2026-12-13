@@ -117,6 +117,30 @@ All 71 statements are proved: `#print axioms` reports at most `propext`,
 `Quot.sound` and `Classical.choice`, never `sorryAx`. Proof-side lemmas
 live in `Statements/*Helpers.lean`.
 
+## Checkpoint freshness (#725)
+
+`CardanoKeri/Freshness/` is a separate Lake library, `CardanoKeriFreshness`,
+not a default target. It models freshness of a checkpoint as ruled
+(R1–R19, quoted in `docs/design/checkpoint-freshness.md`): the attestation
+policy, consuming as keys and as anchors, willing and unwilling controllers,
+public and private witnesses, and the refutable suspension claim.
+
+| Module | Content |
+|---|---|
+| `Freshness/Machine.lean` | state, actions, `step`, `Reach` |
+| `Freshness/Scenarios.lean` | the stories as replayed traces, checked by `#guard` |
+| `Freshness/Goals.lean` | 103 theorems: guarantees, stories, inversions (all proved) |
+| `Freshness/Lemmas.lean` | proof-side lemmas and invariants; states no guarantee |
+
+```
+cd lean
+lake build CardanoKeriFreshness   # zero sorry; CI audits its axioms
+```
+
+`FRESHNESS-MUTANTS.md` is the theorem, witness and mutant ledger;
+`freshness-mutants/run.sh` reruns the mutation campaign. The playable
+simulation is `simulator/freshness/`.
+
 ## Pinned Singular dependency (#381; successor to #478)
 
 KERI pins public Singular main commit

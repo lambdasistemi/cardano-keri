@@ -1,0 +1,188 @@
+{
+ "story": "hunter-advances-past-the-rotation",
+ "chapter": 1,
+ "order": 4,
+ "title": "A hunter advances the checkpoint",
+ "goal": "Hal advances the checkpoint past the rotation: the leaked key no longer signs for anyone.",
+ "registration": {
+  "bond": 5,
+  "faultBound": 0,
+  "freezeBond": 50,
+  "inception": {
+   "key": 10,
+   "next": 11,
+   "threshold": 2,
+   "witnesses": [
+    1,
+    2,
+    3
+   ]
+  },
+  "receipts": [
+   1,
+   2,
+   3
+  ],
+  "said": 100,
+  "willing": false,
+  "window": 10,
+  "witnessesPublic": true
+ },
+ "steps": [
+  {
+   "action": {
+    "rotate": {
+     "next": 12,
+     "receipts": [
+      1,
+      2,
+      3
+     ],
+     "said": 101,
+     "threshold": 2,
+     "witnesses": [
+      1,
+      2,
+      3
+     ]
+    }
+   },
+   "who": "controller",
+   "say": "Alice: rotate: key 11 takes over, committing key 12 as the next; witnesses 1, 2, 3, threshold 2, receipted by 1, 2, 3",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "joint_rotation_lag_bounded",
+    "public_witnesses_answer_a_hunter",
+    "rotate_ok_iff",
+    "rotationAcceptedBy_ok_iff",
+    "rotationAcceptedBy_refusals",
+    "unwilling_controller_queries_nothing"
+   ]
+  },
+  {
+   "action": {
+    "tick": {
+     "by_": 5
+    }
+   },
+   "who": "clock",
+   "say": "time: time +5",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "joint_rotation_lag_bounded",
+    "public_witnesses_answer_a_hunter",
+    "public_witnesses_let_a_hunter_advance",
+    "tick_never_refused",
+    "tick_ok_iff",
+    "unwilling_controller_queries_nothing"
+   ]
+  },
+  {
+   "action": {
+    "leak": {
+     "key": 10
+    }
+   },
+   "who": "attacker",
+   "say": "Mallory: key 10 leaks",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "joint_rotation_lag_bounded",
+    "leak_ok_iff",
+    "public_witnesses_answer_a_hunter",
+    "public_witnesses_let_a_hunter_advance",
+    "unwilling_controller_queries_nothing"
+   ]
+  },
+  {
+   "action": {
+    "advance": {
+     "party": "hunter",
+     "to": 1
+    }
+   },
+   "who": "hunter",
+   "say": "Hal: advance the checkpoint to event 1",
+   "expect": "ok",
+   "exhibits": [
+    "advance_moves_checkpoint",
+    "advance_ok_iff",
+    "current_roster_has_enough_up_to_date",
+    "joint_rotation_lag_bounded",
+    "public_witnesses_answer_a_hunter",
+    "public_witnesses_let_a_hunter_advance",
+    "unwilling_controller_queries_nothing"
+   ]
+  }
+ ],
+ "forks": [
+  {
+   "id": "spend-refused-notCheckpointKey",
+   "after": 4,
+   "lean": true,
+   "title": "Spend with key 10 for a consumer that requires no freshness: refused. That is not the checkpoint's current key.",
+   "steps": [
+    {
+     "action": {
+      "spend": {
+       "a": null,
+       "c": {
+        "comparison": "latestEvent",
+        "id": 1,
+        "requirement": null
+       },
+       "party": "attacker",
+       "signer": 10,
+       "upper": 100
+      }
+     },
+     "who": "attacker",
+     "say": "Mallory: spend with key 10 for a consumer that requires no freshness",
+     "expect": "notCheckpointKey",
+     "exhibits": [
+      "current_roster_has_enough_up_to_date",
+      "fresh_ok_iff",
+      "joint_rotation_lag_bounded",
+      "public_witnesses_answer_a_hunter",
+      "spend_ok_iff",
+      "spend_refusals",
+      "unwilling_controller_queries_nothing"
+     ]
+    }
+   ]
+  }
+ ],
+ "bullets": [
+  {
+   "label": "The chain checks",
+   "clauses": [
+    {
+     "id": "hunter-advances-past-the-rotation.the-chain-checks-1.advance_moves_checkpoint",
+     "text": "An advance moves the checkpoint forward and leaves the tokens",
+     "tie": {
+      "theorem": "advance_moves_checkpoint",
+      "step": 3
+     },
+     "note": "the advance installs the next establishment event and leaves the tokens as they were"
+    }
+   ]
+  },
+  {
+   "label": "Fails closed",
+   "clauses": [
+    {
+     "id": "hunter-advances-past-the-rotation.fails-closed-1.notCheckpointKey",
+     "text": "after the advance the retired key is not the checkpoint's key",
+     "tie": {
+      "refusal": "notCheckpointKey",
+      "fork": "spend-refused-notCheckpointKey",
+      "step": 0
+     }
+    }
+   ]
+  }
+ ]
+}

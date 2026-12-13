@@ -1,0 +1,106 @@
+<header>
+  <h1>Checkpoint freshness <small>cardano-keri · a consumer decides how fresh the checkpoint must be · witnesses attest it, a hunter advances it, a staked claim suspends it · Alice, Hal and Mallory</small></h1>
+  <div class="slotbar">
+    <span class="lbl">time</span> <b id="slot-now">0</b>
+    <input id="slot-input" type="number" min="0" step="1" value="0" aria-label="move time to">
+    <button type="button" class="ghost" id="slot-plus1" title="let one instant pass">+1</button>
+    <button type="button" class="ghost" id="slot-plusw" title="let the suspension claim's window pass">+window</button>
+    <span class="tiny" id="slot-msg"></span>
+  </div>
+  <div class="hbtns">
+    <button type="button" class="ghost" id="btn-theme" title="light / dark">☾ theme</button>
+    <button type="button" class="ghost danger" id="btn-reset" title="start this story again: forget every branch you tried">Reset</button>
+  </div>
+</header>
+<div id="hud" aria-live="polite"></div>
+<div id="toast" role="status"></div>
+<main>
+  <section class="card" id="stage">
+    <div class="stagebar">
+      <select id="story-picker" aria-label="pick a story"></select>
+      <span class="goal" id="story-goal"></span>
+    </div>
+    <div id="tree-wrap"><svg id="tree" role="group" aria-label="the tree of this play: every step a node, every branch a line; the ring is where we are"></svg></div>
+    <div id="playbar">
+      <button type="button" class="nav" id="hist-first" title="the start">⇤</button>
+      <button type="button" class="nav" id="hist-prev" title="one step back">‹</button>
+      <button type="button" class="nav" id="btn-play" title="play the story to its point">▶</button>
+      <button type="button" class="nav" id="hist-next" title="one step forward along the branch last taken">›</button>
+      <button type="button" class="nav" id="hist-last" title="the end of this branch">⇥</button>
+      <button type="button" class="nav" id="btn-coda" title="play on past the point of the story: what the machine refuses after it">what fails after ›</button>
+      <input type="range" id="scrub" min="0" max="0" value="0" aria-label="scrub the play">
+      <span id="pos">0 / 0</span>
+    </div>
+    <div id="where"></div>
+    <div id="challenge" hidden></div>
+    <details id="pots"><summary>What the words mean: the checkpoint, its witnesses, an attestation, a consumer, the suspension</summary>
+      <svg id="hub" role="img" aria-label="the checkpoint's three rooms: following the log, a claim open, and suspended, with the moves between them"></svg>
+      <dl id="pots-dl"></dl>
+    </details>
+    <div id="narration"></div>
+  </section>
+
+  <section class="card" id="next-card">
+    <h2>What can happen next <small>the story's continuations, and every move the machine would accept from here · everyone here is <em>anyone</em> with an interest; every move is a transaction or an off-chain act, and the tag says what the Lean's guard for it requires: a signature, the party's own act, a public witness, the log it can obtain, a held reply or token, or nothing more · a move from a visited step opens a branch</small></h2>
+    <div id="branches"></div>
+    <div id="next-moves"></div>
+    <div id="act-form" hidden>
+      <div class="fields" id="act-fields"></div>
+      <div id="act-why"></div>
+      <div class="row" style="margin-top:6px"><button type="button" class="primary" id="act-submit">Submit at this time</button>
+        <button type="button" class="ghost" id="act-cancel">Cancel</button></div>
+    </div>
+    <details id="refused-moves"><summary class="tiny" id="refused-summary">what the machine refuses now</summary><div id="refused-list"></div></details>
+  </section>
+
+  <details class="card" id="scene-drawer" open>
+    <summary>The scene <small>KERI, the Cardano checkpoint, the readers and payees · every step plays on it; click an actor to act as them</small></summary>
+    <svg id="scene" viewBox="0 0 1000 560" role="group" aria-label="the scene: the controller's log and witnesses, the Cardano checkpoint and its attestations, the consumers and the wallets"></svg>
+  </details>
+
+  <section class="card" id="lamps">
+    <h2>The guarantees <small><span id="found"></span> · one checker row for every theorem of the Lean goals, folded into eight lamps · a lamp lights when this step shows one of its guarantees; every row is checked on every step, except where a number of the step is above 2^50: there every row abstains ("not evaluated", no verdict) · click to read</small></h2>
+    <div id="ledger"></div>
+  </section>
+
+  <section class="drawers">
+    <details class="card" id="act-drawer">
+      <summary>Moves by hand <small>any move of the machine, with every field yours to set</small></summary>
+      <div class="actors" id="actors"></div>
+      <div class="blurb" id="actor-blurb"></div>
+      <div class="ev-form">
+        <label>move <select id="manual-kind"></select></label>
+        <div id="manual-fields" class="ev-form"></div>
+        <button type="button" class="ghost" id="manual-submit">Try this move</button>
+      </div>
+      <div id="manual-why" class="tiny"></div>
+    </details>
+
+    <details class="card" id="numbers-drawer">
+      <summary>The checkpoint in numbers <small>the log, the checkpoint's keys, the bonds, and the last consumer's verdict with its conjuncts</small></summary>
+      <div id="state-name">Following the log</div>
+      <div class="datum" id="datum"></div>
+      <div class="bars" id="bars"></div>
+      <div id="verdict"></div>
+      <div class="conj" id="conjuncts"></div>
+    </details>
+
+    <details class="card wide" id="chart-drawer">
+      <summary>Value over the play <small><span class="sw b"></span>freeze bond held <span class="sw pool"></span>stake held <span class="sw dreg"></span>paid out so far · the current branch</small></summary>
+      <canvas id="value-chart" width="640" height="240" role="img" aria-label="the freeze bond and the stake held by the checkpoint, and the value paid out, step by step"></canvas>
+    </details>
+
+    <details class="card" id="money-drawer">
+      <summary>Who holds what <small>value, by party; every payment named</small></summary>
+      <div id="balances"></div>
+      <div class="flows" id="flows"></div>
+    </details>
+
+    <details class="card about" id="about-drawer">
+      <summary>What this is <small>and is not</small></summary>
+      <p>A transcription of the freshness machine of the Lean model: the log of one identifier, the checkpoint that follows it, the witnesses that report it, the attestations that read it, the consumers that require freshness, and the suspension a staked claim can force. The guarantees of the Lean goals run as properties on every step. Each story is a tree: the trunk and the branches the story implies; ‹ and › walk it as an editor walks its history; click any node of the tree to jump there.</p>
+      <p>Not here: cryptography (a key, a digest and a witness are numbers; a signature is the reply's witness field), forks of the log, several identifiers or registries, signing thresholds finer than one key per establishment event, and any promise that someone submits a settlement once its window elapses: the machine only states that it is enabled. A Lean <code>Nat</code> is unbounded; this page represents it exactly up to 2^53 − 1 and refuses anything else by name.</p>
+    </details>
+  </section>
+</main>
+<pre id="selftest-out" hidden></pre>

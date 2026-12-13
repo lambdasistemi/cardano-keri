@@ -1,0 +1,213 @@
+{
+ "story": "a-claim-names-the-first-rotation",
+ "chapter": 6,
+ "order": 33,
+ "title": "A claim names the first rotation after the checkpoint",
+ "goal": "Two rotations install the same keys. A claim must name the first rotation after the checkpoint, the one the checkpoint committed to; the second is refused though its keys are the same.",
+ "registration": {
+  "said": 970,
+  "inception": {
+   "key": 97,
+   "next": 98,
+   "witnesses": [
+    1,
+    2,
+    3
+   ],
+   "threshold": 2
+  },
+  "receipts": [
+   1,
+   2,
+   3
+  ],
+  "faultBound": 0,
+  "window": 10,
+  "bond": 5,
+  "freezeBond": 50,
+  "willing": true,
+  "witnessesPublic": true
+ },
+ "steps": [
+  {
+   "action": {
+    "rotate": {
+     "said": 971,
+     "next": 98,
+     "witnesses": [
+      1,
+      2,
+      3
+     ],
+     "threshold": 2,
+     "receipts": [
+      1,
+      2,
+      3
+     ]
+    }
+   },
+   "who": "controller",
+   "say": "Alice: rotate: key 98 takes over, committing key 98 as the next; witnesses 1, 2, 3, threshold 2, receipted by 1, 2, 3",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "joint_rotation_lag_bounded",
+    "public_witnesses_answer_a_hunter",
+    "rotate_ok_iff",
+    "rotationAcceptedBy_ok_iff",
+    "rotationAcceptedBy_refusals",
+    "willing_controller_attests_privately"
+   ]
+  },
+  {
+   "action": {
+    "rotate": {
+     "said": 972,
+     "next": 98,
+     "witnesses": [
+      1,
+      2,
+      3
+     ],
+     "threshold": 2,
+     "receipts": [
+      1,
+      2,
+      3
+     ]
+    }
+   },
+   "who": "controller",
+   "say": "Alice: rotate: key 98 takes over, committing key 98 as the next; witnesses 1, 2, 3, threshold 2, receipted by 1, 2, 3",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "joint_rotation_lag_bounded",
+    "public_witnesses_answer_a_hunter",
+    "public_witnesses_let_a_hunter_advance",
+    "rotate_ok_iff",
+    "rotationAcceptedBy_ok_iff",
+    "rotationAcceptedBy_refusals"
+   ]
+  },
+  {
+   "action": {
+    "suspend": {
+     "party": "hunter",
+     "rotation": 1
+    }
+   },
+   "who": "hunter",
+   "say": "Hal: claim a suspension on rotation 1",
+   "expect": "ok",
+   "exhibits": [
+    "claim_needs_the_committed_rotation",
+    "current_roster_has_enough_up_to_date",
+    "joint_rotation_lag_bounded",
+    "open_claim_names_the_committed_rotation",
+    "public_witnesses_answer_a_hunter",
+    "public_witnesses_let_a_hunter_advance",
+    "stake_held_while_claimed",
+    "suspend_ok_iff"
+   ]
+  },
+  {
+   "action": {
+    "refute": {
+     "party": "hunter",
+     "rotation": 1
+    }
+   },
+   "who": "hunter",
+   "say": "Hal: refute the claim on rotation 1",
+   "expect": "ok",
+   "exhibits": [
+    "claim_ends_past_the_rotation_or_suspended",
+    "current_roster_has_enough_up_to_date",
+    "joint_rotation_lag_bounded",
+    "no_spend_while_claimed",
+    "public_witnesses_answer_a_hunter",
+    "public_witnesses_let_a_hunter_advance",
+    "refutation_names_the_claim",
+    "refute_ok_iff",
+    "refuted_claim_never_settles",
+    "refuted_suspender_loses_the_bond",
+    "refuter_saves_a_followable_checkpoint",
+    "willing_controller_refutes"
+   ]
+  }
+ ],
+ "forks": [
+  {
+   "id": "claim-on-the-second-rotation",
+   "after": 2,
+   "title": "A claim on the second rotation is refused: it is not the first after the checkpoint",
+   "steps": [
+    {
+     "action": {
+      "suspend": {
+       "party": "hunter",
+       "rotation": 2
+      }
+     },
+     "who": "hunter",
+     "say": "Hal: claim a suspension on rotation 2",
+     "expect": "notFollowingRotation",
+     "exhibits": [
+      "current_roster_has_enough_up_to_date",
+      "joint_rotation_lag_bounded",
+      "public_witnesses_answer_a_hunter",
+      "public_witnesses_let_a_hunter_advance",
+      "suspend_ok_iff",
+      "suspend_refusals"
+     ]
+    }
+   ]
+  }
+ ],
+ "bullets": [
+  {
+   "label": "The chain checks",
+   "clauses": [
+    {
+     "id": "a-claim-names-the-first-rotation.the-chain-checks-1.open_claim_names_the_committed_rotation",
+     "text": "An open claim always names the committed rotation",
+     "tie": {
+      "theorem": "open_claim_names_the_committed_rotation",
+      "step": 2
+     },
+     "note": "an open claim names the first establishment event after the checkpoint, signed by the keys it committed as next"
+    }
+   ]
+  },
+  {
+   "label": "Money",
+   "clauses": [
+    {
+     "id": "a-claim-names-the-first-rotation.money-1.refuted_suspender_loses_the_bond",
+     "text": "Every closing of a claim without a suspension slashes it",
+     "tie": {
+      "theorem": "refuted_suspender_loses_the_bond",
+      "step": 3
+     },
+     "note": "the claimant's stake is slashed: it goes to the refuter"
+    }
+   ]
+  },
+  {
+   "label": "Fails closed",
+   "clauses": [
+    {
+     "id": "a-claim-names-the-first-rotation.fails-closed-1.notFollowingRotation",
+     "text": "a claim on any later rotation is refused",
+     "tie": {
+      "refusal": "notFollowingRotation",
+      "fork": "claim-on-the-second-rotation",
+      "step": 0
+     }
+    }
+   ]
+  }
+ ]
+}

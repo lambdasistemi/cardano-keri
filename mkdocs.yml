@@ -79,6 +79,7 @@ nav:
           - Implementation gaps: offered-api/gaps.md
       - Simulation of the checkpoint: simulator/index.html
       - Simulation of the registry: simulator/registry/index.html
+      - Simulation of checkpoint freshness: simulator/freshness/index.html
   - Background:
       - KERI primer: keri-primer.md
       - ACDC primer: acdc-primer.md
@@ -112,6 +113,7 @@ nav:
       - Value authorization: architecture/value-auth.md
       - User experience: design/user-experience.md
       - Verifying credentials against the checkpoint: design/credential-verification.md
+      - Freshness of a checkpoint: design/checkpoint-freshness.md
       - vLEI bridge: design/vlei.md
       - Regulated DeFi gate: design/defi-gate.md
       - Veridian bridge: architecture/veridian-bridge.md

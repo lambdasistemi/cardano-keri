@@ -1,0 +1,662 @@
+{
+ "story": "one-compromised-witness",
+ "chapter": 1,
+ "order": 3,
+ "title": "One compromised witness is not enough",
+ "goal": "Mallory holds one witness key and mints a one-witness attestation of the stale state. A consumer requiring two witnesses refuses.",
+ "registration": {
+  "bond": 5,
+  "faultBound": 0,
+  "freezeBond": 50,
+  "inception": {
+   "key": 10,
+   "next": 11,
+   "threshold": 2,
+   "witnesses": [
+    1,
+    2,
+    3
+   ]
+  },
+  "receipts": [
+   1,
+   2,
+   3
+  ],
+  "said": 100,
+  "willing": false,
+  "window": 10,
+  "witnessesPublic": true
+ },
+ "steps": [
+  {
+   "action": {
+    "rotate": {
+     "next": 12,
+     "receipts": [
+      1,
+      2,
+      3
+     ],
+     "said": 101,
+     "threshold": 2,
+     "witnesses": [
+      1,
+      2,
+      3
+     ]
+    }
+   },
+   "who": "controller",
+   "say": "Alice: rotate: key 11 takes over, committing key 12 as the next; witnesses 1, 2, 3, threshold 2, receipted by 1, 2, 3",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "joint_rotation_lag_bounded",
+    "public_witnesses_answer_a_hunter",
+    "rotate_ok_iff",
+    "rotationAcceptedBy_ok_iff",
+    "rotationAcceptedBy_refusals",
+    "unwilling_controller_queries_nothing"
+   ]
+  },
+  {
+   "action": {
+    "tick": {
+     "by_": 5
+    }
+   },
+   "who": "clock",
+   "say": "time: time +5",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "joint_rotation_lag_bounded",
+    "public_witnesses_answer_a_hunter",
+    "public_witnesses_let_a_hunter_advance",
+    "tick_never_refused",
+    "tick_ok_iff",
+    "unwilling_controller_queries_nothing"
+   ]
+  },
+  {
+   "action": {
+    "leak": {
+     "key": 10
+    }
+   },
+   "who": "attacker",
+   "say": "Mallory: key 10 leaks",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "joint_rotation_lag_bounded",
+    "leak_ok_iff",
+    "public_witnesses_answer_a_hunter",
+    "public_witnesses_let_a_hunter_advance",
+    "unwilling_controller_queries_nothing"
+   ]
+  },
+  {
+   "action": {
+    "compromise": {
+     "w": 1
+    }
+   },
+   "who": "attacker",
+   "say": "Mallory: witness 1's key is taken",
+   "expect": "ok",
+   "exhibits": [
+    "compromise_never_refused",
+    "compromise_ok_iff",
+    "current_roster_has_enough_up_to_date",
+    "joint_rotation_lag_bounded",
+    "public_witnesses_answer_a_hunter",
+    "public_witnesses_let_a_hunter_advance",
+    "unwilling_controller_queries_nothing"
+   ]
+  },
+  {
+   "action": {
+    "forge": {
+     "dt": 6,
+     "facts": {
+      "b": [
+       1,
+       2,
+       3
+      ],
+      "bt": 2,
+      "d": 100,
+      "ee": 0,
+      "k": 10,
+      "n": 11,
+      "s": 0
+     },
+     "w": 1
+    }
+   },
+   "who": "attacker",
+   "say": "Mallory: forge witness 1's reply dated 6: log up to event 0, keys 10/11",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "forge_ok_iff",
+    "held_reply_honest_or_forged",
+    "joint_rotation_lag_bounded",
+    "public_witnesses_answer_a_hunter",
+    "public_witnesses_let_a_hunter_advance",
+    "unwilling_controller_queries_nothing"
+   ]
+  },
+  {
+   "action": {
+    "mint": {
+     "party": "attacker",
+     "replies": [
+      {
+       "dt": 6,
+       "facts": {
+        "b": [
+         1,
+         2,
+         3
+        ],
+        "bt": 2,
+        "d": 100,
+        "ee": 0,
+        "k": 10,
+        "n": 11,
+        "s": 0
+       },
+       "witness": 1
+      }
+     ],
+     "upper": 100
+    }
+   },
+   "who": "attacker",
+   "say": "Mallory: mint an attestation from 1 reply (valid until 100)",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "joint_rotation_lag_bounded",
+    "mint_dates_bounded",
+    "mint_ok_iff",
+    "minted_attestation_witnessed",
+    "public_witnesses_answer_a_hunter",
+    "public_witnesses_let_a_hunter_advance",
+    "unwilling_controller_queries_nothing"
+   ]
+  }
+ ],
+ "forks": [
+  {
+   "id": "spend-refused-tooFewWitnesses",
+   "after": 6,
+   "lean": true,
+   "title": "Spend with key 10 for a consumer requiring 2 witnesses at most 3 old, presenting an attestation dated 6: refused. The attestation counts fewer witnesses than the consumer requires.",
+   "steps": [
+    {
+     "action": {
+      "spend": {
+       "a": {
+        "attestedAt": 6,
+        "count": 1,
+        "d": 100,
+        "ee": 0,
+        "k": 10,
+        "n": 11,
+        "s": 0
+       },
+       "c": {
+        "comparison": "establishment",
+        "id": 2,
+        "requirement": {
+         "maxAge": 3,
+         "minCount": 2
+        }
+       },
+       "party": "attacker",
+       "signer": 10,
+       "upper": 100
+      }
+     },
+     "who": "attacker",
+     "say": "Mallory: spend with key 10 for a consumer requiring 2 witnesses at most 3 old, presenting an attestation dated 6",
+     "expect": "tooFewWitnesses",
+     "exhibits": [
+      "current_roster_has_enough_up_to_date",
+      "fresh_ok_iff",
+      "fresh_refusals",
+      "joint_rotation_lag_bounded",
+      "public_witnesses_answer_a_hunter",
+      "public_witnesses_let_a_hunter_advance",
+      "spend_ignores_holder",
+      "spend_ok_iff",
+      "spend_refusals",
+      "unwilling_controller_queries_nothing"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "forged-reply-dated-after-the-bound",
+   "after": 5,
+   "title": "A reply dated after the mint's upper bound is refused",
+   "steps": [
+    {
+     "action": {
+      "forge": {
+       "w": 1,
+       "dt": 50,
+       "facts": {
+        "s": 0,
+        "d": 100,
+        "ee": 0,
+        "k": 10,
+        "n": 11,
+        "b": [
+         1,
+         2,
+         3
+        ],
+        "bt": 2
+       }
+      }
+     },
+     "who": "attacker",
+     "say": "Mallory: forge witness 1's reply dated 50: log up to event 0, keys 10/11",
+     "expect": "ok",
+     "exhibits": [
+      "current_roster_has_enough_up_to_date",
+      "forge_ok_iff",
+      "held_reply_honest_or_forged",
+      "joint_rotation_lag_bounded",
+      "public_witnesses_answer_a_hunter",
+      "public_witnesses_let_a_hunter_advance",
+      "unwilling_controller_queries_nothing"
+     ]
+    },
+    {
+     "action": {
+      "mint": {
+       "party": "attacker",
+       "upper": 20,
+       "replies": [
+        {
+         "witness": 1,
+         "dt": 50,
+         "facts": {
+          "s": 0,
+          "d": 100,
+          "ee": 0,
+          "k": 10,
+          "n": 11,
+          "b": [
+           1,
+           2,
+           3
+          ],
+          "bt": 2
+         }
+        }
+       ]
+      }
+     },
+     "who": "attacker",
+     "say": "Mallory: mint an attestation from 1 reply (valid until 20)",
+     "expect": "futureDated",
+     "exhibits": [
+      "current_roster_has_enough_up_to_date",
+      "joint_rotation_lag_bounded",
+      "mint_ok_iff",
+      "mint_refusals",
+      "public_witnesses_answer_a_hunter",
+      "public_witnesses_let_a_hunter_advance",
+      "unwilling_controller_queries_nothing"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "replies-that-disagree",
+   "after": 5,
+   "title": "An honest reply and a forged one disagree: nothing is minted",
+   "steps": [
+    {
+     "action": {
+      "query": {
+       "party": "attacker",
+       "w": 2
+      }
+     },
+     "who": "attacker",
+     "say": "Mallory: ask witness 2 for its key state",
+     "expect": "ok",
+     "exhibits": [
+      "current_roster_has_enough_up_to_date",
+      "held_reply_honest_or_forged",
+      "joint_rotation_lag_bounded",
+      "public_witnesses_answer_a_hunter",
+      "public_witnesses_let_a_hunter_advance",
+      "query_ok_iff",
+      "unwilling_controller_queries_nothing"
+     ]
+    },
+    {
+     "action": {
+      "mint": {
+       "party": "attacker",
+       "upper": 100,
+       "replies": [
+        {
+         "witness": 1,
+         "dt": 6,
+         "facts": {
+          "s": 0,
+          "d": 100,
+          "ee": 0,
+          "k": 10,
+          "n": 11,
+          "b": [
+           1,
+           2,
+           3
+          ],
+          "bt": 2
+         }
+        },
+        {
+         "witness": 2,
+         "dt": 7,
+         "facts": {
+          "s": 1,
+          "d": 101,
+          "ee": 1,
+          "k": 11,
+          "n": 12,
+          "b": [
+           1,
+           2,
+           3
+          ],
+          "bt": 2
+         }
+        }
+       ]
+      }
+     },
+     "who": "attacker",
+     "say": "Mallory: mint an attestation from 2 replies (valid until 100)",
+     "expect": "disagreeingReplies",
+     "exhibits": [
+      "current_roster_has_enough_up_to_date",
+      "joint_rotation_lag_bounded",
+      "mint_ok_iff",
+      "mint_refusals",
+      "public_witnesses_answer_a_hunter",
+      "public_witnesses_let_a_hunter_advance",
+      "unwilling_controller_queries_nothing"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "forged-reply-with-another-threshold",
+   "after": 4,
+   "title": "A forged reply reporting another threshold does not match the checkpoint",
+   "steps": [
+    {
+     "action": {
+      "forge": {
+       "w": 1,
+       "dt": 6,
+       "facts": {
+        "s": 0,
+        "d": 100,
+        "ee": 0,
+        "k": 10,
+        "n": 11,
+        "b": [
+         1,
+         2,
+         3
+        ],
+        "bt": 3
+       }
+      }
+     },
+     "who": "attacker",
+     "say": "Mallory: forge witness 1's reply dated 6: log up to event 0, keys 10/11",
+     "expect": "ok",
+     "exhibits": [
+      "current_roster_has_enough_up_to_date",
+      "forge_ok_iff",
+      "held_reply_honest_or_forged",
+      "joint_rotation_lag_bounded",
+      "public_witnesses_answer_a_hunter",
+      "public_witnesses_let_a_hunter_advance",
+      "unwilling_controller_queries_nothing"
+     ]
+    },
+    {
+     "action": {
+      "mint": {
+       "party": "attacker",
+       "upper": 100,
+       "replies": [
+        {
+         "witness": 1,
+         "dt": 6,
+         "facts": {
+          "s": 0,
+          "d": 100,
+          "ee": 0,
+          "k": 10,
+          "n": 11,
+          "b": [
+           1,
+           2,
+           3
+          ],
+          "bt": 3
+         }
+        }
+       ]
+      }
+     },
+     "who": "attacker",
+     "say": "Mallory: mint an attestation from 1 reply (valid until 100)",
+     "expect": "notCheckpointState",
+     "exhibits": [
+      "current_roster_has_enough_up_to_date",
+      "joint_rotation_lag_bounded",
+      "mint_ok_iff",
+      "mint_refusals",
+      "public_witnesses_answer_a_hunter",
+      "public_witnesses_let_a_hunter_advance",
+      "unwilling_controller_queries_nothing"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "one-witness-counted-thrice",
+   "after": 5,
+   "title": "One forged reply listed three times is not three witnesses",
+   "steps": [
+    {
+     "action": {
+      "mint": {
+       "party": "attacker",
+       "upper": 100,
+       "replies": [
+        {
+         "witness": 1,
+         "dt": 6,
+         "facts": {
+          "s": 0,
+          "d": 100,
+          "ee": 0,
+          "k": 10,
+          "n": 11,
+          "b": [
+           1,
+           2,
+           3
+          ],
+          "bt": 2
+         }
+        },
+        {
+         "witness": 1,
+         "dt": 6,
+         "facts": {
+          "s": 0,
+          "d": 100,
+          "ee": 0,
+          "k": 10,
+          "n": 11,
+          "b": [
+           1,
+           2,
+           3
+          ],
+          "bt": 2
+         }
+        },
+        {
+         "witness": 1,
+         "dt": 6,
+         "facts": {
+          "s": 0,
+          "d": 100,
+          "ee": 0,
+          "k": 10,
+          "n": 11,
+          "b": [
+           1,
+           2,
+           3
+          ],
+          "bt": 2
+         }
+        }
+       ]
+      }
+     },
+     "who": "attacker",
+     "say": "Mallory: mint an attestation from 3 replies (valid until 100)",
+     "expect": "duplicateWitness",
+     "exhibits": [
+      "current_roster_has_enough_up_to_date",
+      "joint_rotation_lag_bounded",
+      "mint_ok_iff",
+      "mint_refusals",
+      "public_witnesses_answer_a_hunter",
+      "public_witnesses_let_a_hunter_advance",
+      "unwilling_controller_queries_nothing"
+     ]
+    },
+    {
+     "action": {
+      "spend": {
+       "c": {
+        "id": 10,
+        "requirement": {
+         "minCount": 3,
+         "maxAge": 100
+        },
+        "comparison": "establishment"
+       },
+       "party": "attacker",
+       "signer": 10,
+       "upper": 104,
+       "a": {
+        "s": 0,
+        "d": 100,
+        "ee": 0,
+        "k": 10,
+        "n": 11,
+        "attestedAt": 6,
+        "count": 3
+       }
+      }
+     },
+     "who": "attacker",
+     "say": "Mallory: spend with key 10 for a consumer requiring 3 witnesses at most 100 old, presenting an attestation dated 6",
+     "expect": "notMinted",
+     "exhibits": [
+      "current_roster_has_enough_up_to_date",
+      "fresh_ok_iff",
+      "fresh_refusals",
+      "joint_rotation_lag_bounded",
+      "public_witnesses_answer_a_hunter",
+      "public_witnesses_let_a_hunter_advance",
+      "spend_ok_iff",
+      "spend_refusals",
+      "unwilling_controller_queries_nothing"
+     ]
+    }
+   ]
+  }
+ ],
+ "bullets": [
+  {
+   "label": "The chain checks",
+   "clauses": [
+    {
+     "id": "one-compromised-witness.the-chain-checks-1.held_reply_honest_or_forged",
+     "text": "A held reply is honest or forged",
+     "tie": {
+      "theorem": "held_reply_honest_or_forged",
+      "step": 4
+     },
+     "note": "a forged reply needs a witness key the attacker holds"
+    },
+    {
+     "id": "one-compromised-witness.the-chain-checks-2.minted_attestation_witnessed",
+     "text": "A minted attestation is backed by distinct listed witnesses",
+     "tie": {
+      "theorem": "minted_attestation_witnessed",
+      "step": 5
+     },
+     "note": "a minted attestation counts the distinct witnesses whose replies it received"
+    }
+   ]
+  },
+  {
+   "label": "Fails closed",
+   "clauses": [
+    {
+     "id": "one-compromised-witness.fails-closed-1.tooFewWitnesses",
+     "text": "a consumer requiring two witnesses refuses a one-witness attestation",
+     "tie": {
+      "refusal": "tooFewWitnesses",
+      "fork": "spend-refused-tooFewWitnesses",
+      "step": 0
+     }
+    },
+    {
+     "id": "one-compromised-witness.fails-closed-2.futureDated",
+     "text": "a reply dated after the mint's upper bound is refused",
+     "tie": {
+      "refusal": "futureDated",
+      "fork": "forged-reply-dated-after-the-bound",
+      "step": 1
+     }
+    },
+    {
+     "id": "one-compromised-witness.fails-closed-3.disagreeingReplies",
+     "text": "replies that report different facts are refused",
+     "tie": {
+      "refusal": "disagreeingReplies",
+      "fork": "replies-that-disagree",
+      "step": 1
+     }
+    }
+   ]
+  }
+ ]
+}

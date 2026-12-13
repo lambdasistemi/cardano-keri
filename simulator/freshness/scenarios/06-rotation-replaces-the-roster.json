@@ -1,0 +1,437 @@
+{
+ "story": "rotation-replaces-the-roster",
+ "chapter": 1,
+ "order": 6,
+ "title": "A rotation that replaces the whole roster",
+ "goal": "The rotation cuts every listed witness. Their five honest stale replies satisfy a consumer requiring all five, and the registry cannot follow the rotation.",
+ "registration": {
+  "bond": 5,
+  "faultBound": 0,
+  "freezeBond": 50,
+  "inception": {
+   "key": 60,
+   "next": 61,
+   "threshold": 4,
+   "witnesses": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  "receipts": [
+   1,
+   2,
+   3,
+   4,
+   5
+  ],
+  "said": 600,
+  "willing": false,
+  "window": 10,
+  "witnessesPublic": true
+ },
+ "steps": [
+  {
+   "action": {
+    "rotate": {
+     "next": 62,
+     "receipts": [
+      6,
+      7,
+      8,
+      9
+     ],
+     "said": 601,
+     "threshold": 4,
+     "witnesses": [
+      6,
+      7,
+      8,
+      9,
+      10
+     ]
+    }
+   },
+   "who": "controller",
+   "say": "Alice: rotate: key 61 takes over, committing key 62 as the next; witnesses 6, 7, 8, 9, 10, threshold 4, receipted by 6, 7, 8, 9",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "public_witnesses_answer_a_hunter",
+    "rotate_ok_iff",
+    "rotationAcceptedBy_ok_iff",
+    "rotationAcceptedBy_refusals",
+    "unwilling_controller_queries_nothing"
+   ]
+  },
+  {
+   "action": {
+    "tick": {
+     "by_": 5
+    }
+   },
+   "who": "clock",
+   "say": "time: time +5",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "public_witnesses_answer_a_hunter",
+    "tick_never_refused",
+    "tick_ok_iff",
+    "unfollowable_rotation_is_suspendable",
+    "unwilling_controller_queries_nothing"
+   ]
+  },
+  {
+   "action": {
+    "leak": {
+     "key": 60
+    }
+   },
+   "who": "attacker",
+   "say": "Mallory: key 60 leaks",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "leak_ok_iff",
+    "public_witnesses_answer_a_hunter",
+    "unfollowable_rotation_is_suspendable",
+    "unwilling_controller_queries_nothing"
+   ]
+  },
+  {
+   "action": {
+    "query": {
+     "party": "attacker",
+     "w": 1
+    }
+   },
+   "who": "attacker",
+   "say": "Mallory: ask witness 1 for its key state",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "held_reply_honest_or_forged",
+    "public_witnesses_answer_a_hunter",
+    "query_ok_iff",
+    "unfollowable_rotation_is_suspendable",
+    "unwilling_controller_queries_nothing"
+   ]
+  },
+  {
+   "action": {
+    "query": {
+     "party": "attacker",
+     "w": 2
+    }
+   },
+   "who": "attacker",
+   "say": "Mallory: ask witness 2 for its key state",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "held_reply_honest_or_forged",
+    "public_witnesses_answer_a_hunter",
+    "query_ok_iff",
+    "unfollowable_rotation_is_suspendable",
+    "unwilling_controller_queries_nothing"
+   ]
+  },
+  {
+   "action": {
+    "query": {
+     "party": "attacker",
+     "w": 3
+    }
+   },
+   "who": "attacker",
+   "say": "Mallory: ask witness 3 for its key state",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "held_reply_honest_or_forged",
+    "public_witnesses_answer_a_hunter",
+    "query_ok_iff",
+    "unfollowable_rotation_is_suspendable",
+    "unwilling_controller_queries_nothing"
+   ]
+  },
+  {
+   "action": {
+    "query": {
+     "party": "attacker",
+     "w": 4
+    }
+   },
+   "who": "attacker",
+   "say": "Mallory: ask witness 4 for its key state",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "held_reply_honest_or_forged",
+    "public_witnesses_answer_a_hunter",
+    "query_ok_iff",
+    "unfollowable_rotation_is_suspendable",
+    "unwilling_controller_queries_nothing"
+   ]
+  },
+  {
+   "action": {
+    "query": {
+     "party": "attacker",
+     "w": 5
+    }
+   },
+   "who": "attacker",
+   "say": "Mallory: ask witness 5 for its key state",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "held_reply_honest_or_forged",
+    "public_witnesses_answer_a_hunter",
+    "query_ok_iff",
+    "unfollowable_rotation_is_suspendable",
+    "unwilling_controller_queries_nothing"
+   ]
+  },
+  {
+   "action": {
+    "mint": {
+     "party": "attacker",
+     "replies": [
+      {
+       "dt": 7,
+       "facts": {
+        "b": [
+         1,
+         2,
+         3,
+         4,
+         5
+        ],
+        "bt": 4,
+        "d": 600,
+        "ee": 0,
+        "k": 60,
+        "n": 61,
+        "s": 0
+       },
+       "witness": 1
+      },
+      {
+       "dt": 8,
+       "facts": {
+        "b": [
+         1,
+         2,
+         3,
+         4,
+         5
+        ],
+        "bt": 4,
+        "d": 600,
+        "ee": 0,
+        "k": 60,
+        "n": 61,
+        "s": 0
+       },
+       "witness": 2
+      },
+      {
+       "dt": 9,
+       "facts": {
+        "b": [
+         1,
+         2,
+         3,
+         4,
+         5
+        ],
+        "bt": 4,
+        "d": 600,
+        "ee": 0,
+        "k": 60,
+        "n": 61,
+        "s": 0
+       },
+       "witness": 3
+      },
+      {
+       "dt": 10,
+       "facts": {
+        "b": [
+         1,
+         2,
+         3,
+         4,
+         5
+        ],
+        "bt": 4,
+        "d": 600,
+        "ee": 0,
+        "k": 60,
+        "n": 61,
+        "s": 0
+       },
+       "witness": 4
+      },
+      {
+       "dt": 11,
+       "facts": {
+        "b": [
+         1,
+         2,
+         3,
+         4,
+         5
+        ],
+        "bt": 4,
+        "d": 600,
+        "ee": 0,
+        "k": 60,
+        "n": 61,
+        "s": 0
+       },
+       "witness": 5
+      }
+     ],
+     "upper": 100
+    }
+   },
+   "who": "attacker",
+   "say": "Mallory: mint an attestation from 5 replies (valid until 100)",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "mint_dates_bounded",
+    "mint_ok_iff",
+    "minted_attestation_witnessed",
+    "one_attestation_two_maximum_ages",
+    "public_witnesses_answer_a_hunter",
+    "unfollowable_rotation_is_suspendable",
+    "unwilling_controller_queries_nothing"
+   ]
+  },
+  {
+   "action": {
+    "spend": {
+     "a": {
+      "attestedAt": 7,
+      "count": 5,
+      "d": 600,
+      "ee": 0,
+      "k": 60,
+      "n": 61,
+      "s": 0
+     },
+     "c": {
+      "comparison": "establishment",
+      "id": 7,
+      "requirement": {
+       "maxAge": 10,
+       "minCount": 5
+      }
+     },
+     "party": "attacker",
+     "signer": 60,
+     "upper": 17
+    }
+   },
+   "who": "attacker",
+   "say": "Mallory: spend with key 60 for a consumer requiring 5 witnesses at most 10 old, presenting an attestation dated 7",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "fresh_acceptance_needs_a_token",
+    "fresh_ok_iff",
+    "fresh_refusals",
+    "fresh_spend_signer_was_current",
+    "one_attestation_two_maximum_ages",
+    "public_witnesses_answer_a_hunter",
+    "replaced_roster_satisfies_any_minimum",
+    "spend_ignores_holder",
+    "spend_keeps_tokens",
+    "spend_ok_iff",
+    "unfollowable_rotation_is_suspendable",
+    "unwilling_controller_never_spends",
+    "unwilling_controller_queries_nothing"
+   ]
+  }
+ ],
+ "forks": [
+  {
+   "id": "advance-refused-notJointlyConfirmed",
+   "after": 10,
+   "lean": true,
+   "title": "Advance the checkpoint to event 1: refused. The rotation lacks the outgoing roster's quorum of receipts.",
+   "steps": [
+    {
+     "action": {
+      "advance": {
+       "party": "hunter",
+       "to": 1
+      }
+     },
+     "who": "hunter",
+     "say": "Hal: advance the checkpoint to event 1",
+     "expect": "notJointlyConfirmed",
+     "exhibits": [
+      "advance_ok_iff",
+      "advance_refusals",
+      "current_roster_has_enough_up_to_date",
+      "one_attestation_two_maximum_ages",
+      "public_witnesses_answer_a_hunter",
+      "replaced_roster_satisfies_any_minimum",
+      "unfollowable_rotation_is_suspendable",
+      "unwilling_controller_queries_nothing"
+     ]
+    }
+   ]
+  }
+ ],
+ "bullets": [
+  {
+   "label": "The chain checks",
+   "clauses": [
+    {
+     "id": "rotation-replaces-the-roster.the-chain-checks-1.replaced_roster_satisfies_any_minimum",
+     "text": "A rotation that replaces the roster leaves every listed witness behind",
+     "tie": {
+      "theorem": "replaced_roster_satisfies_any_minimum",
+      "step": 9
+     },
+     "note": "the rotation's roster shares no witness with the checkpoint's, so every listed witness is behind"
+    }
+   ]
+  },
+  {
+   "label": "Fails closed",
+   "clauses": [
+    {
+     "id": "rotation-replaces-the-roster.fails-closed-1.notJointlyConfirmed",
+     "text": "the registry cannot follow a rotation that lacks the outgoing quorum",
+     "tie": {
+      "refusal": "notJointlyConfirmed",
+      "fork": "advance-refused-notJointlyConfirmed",
+      "step": 0
+     }
+    }
+   ]
+  },
+  {
+   "label": "What limits it",
+   "clauses": [
+    {
+     "id": "rotation-replaces-the-roster.what-limits-it-1.step-9",
+     "text": "no minimum protects a consumer against a rotation that replaces the whole roster",
+     "tie": {
+      "step": 9,
+      "verdict": "ok"
+     }
+    }
+   ]
+  }
+ ]
+}

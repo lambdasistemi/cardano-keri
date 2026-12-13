@@ -1,0 +1,488 @@
+{
+ "story": "stale-authority-starves-a-delegation",
+ "chapter": 4,
+ "order": 11,
+ "title": "A stale authority starves a delegation",
+ "goal": "The stale checkpoint cannot read a delegation made under newer keys until a hunter advances it.",
+ "registration": {
+  "bond": 5,
+  "faultBound": 0,
+  "freezeBond": 50,
+  "inception": {
+   "key": 30,
+   "next": 31,
+   "threshold": 4,
+   "witnesses": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  "receipts": [
+   1,
+   2,
+   3,
+   4,
+   5
+  ],
+  "said": 300,
+  "willing": false,
+  "window": 10,
+  "witnessesPublic": true
+ },
+ "steps": [
+  {
+   "action": {
+    "interact": {
+     "receipts": [
+      1,
+      2,
+      3,
+      4,
+      5
+     ],
+     "said": 301,
+     "seals": [
+      {
+       "issue": {
+        "credential": 7
+       }
+      }
+     ]
+    }
+   },
+   "who": "controller",
+   "say": "Alice: anchor issues credential 7, receipted by 1, 2, 3, 4, 5",
+   "expect": "ok",
+   "exhibits": [
+    "acceptedBy_ok_iff",
+    "acceptedBy_refusals",
+    "current_roster_has_enough_up_to_date",
+    "interact_ok_iff",
+    "public_witnesses_answer_a_hunter",
+    "unwilling_controller_queries_nothing"
+   ]
+  },
+  {
+   "action": {
+    "tick": {
+     "by_": 3
+    }
+   },
+   "who": "clock",
+   "say": "time: time +3",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "public_witnesses_answer_a_hunter",
+    "tick_never_refused",
+    "tick_ok_iff",
+    "unwilling_controller_queries_nothing"
+   ]
+  },
+  {
+   "action": {
+    "interact": {
+     "receipts": [
+      1,
+      2,
+      3,
+      4,
+      5
+     ],
+     "said": 302,
+     "seals": [
+      {
+       "revoke": {
+        "credential": 7
+       }
+      }
+     ]
+    }
+   },
+   "who": "controller",
+   "say": "Alice: anchor revokes credential 7, receipted by 1, 2, 3, 4, 5",
+   "expect": "ok",
+   "exhibits": [
+    "acceptedBy_ok_iff",
+    "acceptedBy_refusals",
+    "current_roster_has_enough_up_to_date",
+    "interact_ok_iff",
+    "public_witnesses_answer_a_hunter",
+    "unwilling_controller_queries_nothing"
+   ]
+  },
+  {
+   "action": {
+    "tick": {
+     "by_": 10
+    }
+   },
+   "who": "clock",
+   "say": "time: time +10",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "public_witnesses_answer_a_hunter",
+    "tick_never_refused",
+    "tick_ok_iff",
+    "unwilling_controller_queries_nothing"
+   ]
+  },
+  {
+   "action": {
+    "query": {
+     "party": "hunter",
+     "w": 1
+    }
+   },
+   "who": "hunter",
+   "say": "Hal: ask witness 1 for its key state",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "held_reply_honest_or_forged",
+    "public_witnesses_answer_a_hunter",
+    "query_ok_iff",
+    "unwilling_controller_queries_nothing"
+   ]
+  },
+  {
+   "action": {
+    "query": {
+     "party": "hunter",
+     "w": 2
+    }
+   },
+   "who": "hunter",
+   "say": "Hal: ask witness 2 for its key state",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "held_reply_honest_or_forged",
+    "public_witnesses_answer_a_hunter",
+    "query_ok_iff",
+    "unwilling_controller_queries_nothing"
+   ]
+  },
+  {
+   "action": {
+    "mint": {
+     "party": "hunter",
+     "replies": [
+      {
+       "dt": 16,
+       "facts": {
+        "b": [
+         1,
+         2,
+         3,
+         4,
+         5
+        ],
+        "bt": 4,
+        "d": 302,
+        "ee": 0,
+        "k": 30,
+        "n": 31,
+        "s": 2
+       },
+       "witness": 1
+      },
+      {
+       "dt": 17,
+       "facts": {
+        "b": [
+         1,
+         2,
+         3,
+         4,
+         5
+        ],
+        "bt": 4,
+        "d": 302,
+        "ee": 0,
+        "k": 30,
+        "n": 31,
+        "s": 2
+       },
+       "witness": 2
+      }
+     ],
+     "upper": 18
+    }
+   },
+   "who": "hunter",
+   "say": "Hal: mint an attestation from 2 replies (valid until 18)",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "mint_dates_bounded",
+    "mint_ok_iff",
+    "minted_attestation_witnessed",
+    "public_witnesses_answer_a_hunter",
+    "unwilling_controller_queries_nothing"
+   ]
+  },
+  {
+   "action": {
+    "rotate": {
+     "next": 32,
+     "receipts": [
+      1,
+      2,
+      3,
+      4,
+      5
+     ],
+     "said": 303,
+     "threshold": 4,
+     "witnesses": [
+      1,
+      2,
+      3,
+      4,
+      5
+     ]
+    }
+   },
+   "who": "controller",
+   "say": "Alice: rotate: key 31 takes over, committing key 32 as the next; witnesses 1, 2, 3, 4, 5, threshold 4, receipted by 1, 2, 3, 4, 5",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "joint_rotation_lag_bounded",
+    "public_witnesses_answer_a_hunter",
+    "rotate_ok_iff",
+    "rotationAcceptedBy_ok_iff",
+    "rotationAcceptedBy_refusals",
+    "unwilling_controller_queries_nothing"
+   ]
+  },
+  {
+   "action": {
+    "interact": {
+     "receipts": [
+      1,
+      2,
+      3,
+      4,
+      5
+     ],
+     "said": 304,
+     "seals": [
+      {
+       "delegate": {
+        "child": 9
+       }
+      }
+     ]
+    }
+   },
+   "who": "controller",
+   "say": "Alice: anchor approves delegate 9, receipted by 1, 2, 3, 4, 5",
+   "expect": "ok",
+   "exhibits": [
+    "acceptedBy_ok_iff",
+    "acceptedBy_refusals",
+    "current_roster_has_enough_up_to_date",
+    "interact_ok_iff",
+    "joint_rotation_lag_bounded",
+    "public_witnesses_answer_a_hunter",
+    "public_witnesses_let_a_hunter_advance",
+    "stale_checkpoint_starves_a_later_delegation",
+    "unwilling_controller_queries_nothing"
+   ]
+  },
+  {
+   "action": {
+    "advance": {
+     "party": "hunter",
+     "to": 3
+    }
+   },
+   "who": "hunter",
+   "say": "Hal: advance the checkpoint to event 3",
+   "expect": "ok",
+   "exhibits": [
+    "advance_moves_checkpoint",
+    "advance_ok_iff",
+    "current_roster_has_enough_up_to_date",
+    "joint_rotation_lag_bounded",
+    "public_witnesses_answer_a_hunter",
+    "public_witnesses_let_a_hunter_advance",
+    "unwilling_controller_queries_nothing"
+   ]
+  },
+  {
+   "action": {
+    "consume": {
+     "a": null,
+     "c": {
+      "comparison": "latestEvent",
+      "id": 1,
+      "requirement": null
+     },
+     "party": "hunter",
+     "query": {
+      "delegated": {
+       "child": 9
+      }
+     },
+     "upper": 22,
+     "view": 4
+    }
+   },
+   "who": "hunter",
+   "say": "Hal: show the log up to event 4: delegate 9 is approved, to a consumer that requires no freshness",
+   "expect": "ok",
+   "exhibits": [
+    "accepted_anchor_holds_on_a_prefix",
+    "consume_ignores_holder",
+    "consume_keeps_tokens",
+    "consume_ok_iff",
+    "current_roster_has_enough_up_to_date",
+    "fresh_ok_iff",
+    "joint_rotation_lag_bounded",
+    "public_witnesses_answer_a_hunter",
+    "unwilling_controller_queries_nothing"
+   ]
+  }
+ ],
+ "forks": [
+  {
+   "id": "attestation-from-before-the-advance",
+   "after": 11,
+   "title": "The attestation from before the advance names an older checkpoint event: refused even though the delegation is anchored",
+   "steps": [
+    {
+     "action": {
+      "consume": {
+       "c": {
+        "id": 4,
+        "requirement": {
+         "minCount": 2,
+         "maxAge": 5
+        },
+        "comparison": "latestEvent"
+       },
+       "party": "hunter",
+       "view": 4,
+       "query": {
+        "delegated": {
+         "child": 9
+        }
+       },
+       "upper": 32,
+       "a": {
+        "s": 2,
+        "d": 302,
+        "ee": 0,
+        "k": 30,
+        "n": 31,
+        "attestedAt": 16,
+        "count": 2
+       }
+      }
+     },
+     "who": "hunter",
+     "say": "Hal: show the log up to event 4: delegate 9 is approved, to a consumer requiring 2 witnesses at most 5 old, comparing the latest event, presenting an attestation dated 16",
+     "expect": "notCheckpointState",
+     "exhibits": [
+      "consume_ignores_holder",
+      "consume_ok_iff",
+      "consume_refusals",
+      "current_roster_has_enough_up_to_date",
+      "fresh_ok_iff",
+      "fresh_refusals",
+      "joint_rotation_lag_bounded",
+      "mismatched_attestation_refused_by_consume",
+      "public_witnesses_answer_a_hunter",
+      "unwilling_controller_queries_nothing"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "view-before-the-checkpoint",
+   "after": 11,
+   "title": "The checkpoint cannot be asked about events before it",
+   "steps": [
+    {
+     "action": {
+      "consume": {
+       "c": {
+        "id": 1,
+        "requirement": null,
+        "comparison": "latestEvent"
+       },
+       "party": "hunter",
+       "view": 1,
+       "query": {
+        "valid": {
+         "credential": 7
+        }
+       },
+       "upper": 60,
+       "a": null
+      }
+     },
+     "who": "hunter",
+     "say": "Hal: show the log up to event 1: credential 7 is valid, to a consumer that requires no freshness",
+     "expect": "beforeCheckpoint",
+     "exhibits": [
+      "consume_ignores_holder",
+      "consume_ok_iff",
+      "consume_refusals",
+      "current_roster_has_enough_up_to_date",
+      "fresh_ok_iff",
+      "joint_rotation_lag_bounded",
+      "public_witnesses_answer_a_hunter",
+      "unwilling_controller_queries_nothing"
+     ]
+    }
+   ]
+  }
+ ],
+ "bullets": [
+  {
+   "label": "The chain checks",
+   "clauses": [
+    {
+     "id": "stale-authority-starves-a-delegation.the-chain-checks-1.public_witnesses_let_a_hunter_advance",
+     "text": "With public witnesses a hunter advances the checkpoint",
+     "tie": {
+      "theorem": "public_witnesses_let_a_hunter_advance",
+      "step": 8
+     },
+     "note": "with public witnesses a hunter advances the checkpoint"
+    }
+   ]
+  },
+  {
+   "label": "Fails closed",
+   "clauses": [
+    {
+     "id": "stale-authority-starves-a-delegation.fails-closed-1.notCheckpointState",
+     "text": "an attestation from before the advance names an older establishment event",
+     "tie": {
+      "refusal": "notCheckpointState",
+      "fork": "attestation-from-before-the-advance",
+      "step": 0
+     }
+    },
+    {
+     "id": "stale-authority-starves-a-delegation.fails-closed-2.beforeCheckpoint",
+     "text": "the checkpoint cannot be asked about events before it",
+     "tie": {
+      "refusal": "beforeCheckpoint",
+      "fork": "view-before-the-checkpoint",
+      "step": 0
+     }
+    }
+   ]
+  }
+ ]
+}

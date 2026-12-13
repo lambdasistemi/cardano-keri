@@ -1,0 +1,467 @@
+{
+ "story": "advance-retires-the-attestation",
+ "chapter": 3,
+ "order": 9,
+ "title": "An attestation stops matching after an advance",
+ "goal": "The checkpoint advances; the attestation minted before no longer matches and a new one is needed.",
+ "registration": {
+  "bond": 5,
+  "faultBound": 0,
+  "freezeBond": 50,
+  "inception": {
+   "key": 20,
+   "next": 21,
+   "threshold": 2,
+   "witnesses": [
+    1,
+    2,
+    3
+   ]
+  },
+  "receipts": [
+   1,
+   2,
+   3
+  ],
+  "said": 200,
+  "willing": true,
+  "window": 10,
+  "witnessesPublic": false
+ },
+ "steps": [
+  {
+   "action": {
+    "query": {
+     "party": "controller",
+     "w": 1
+    }
+   },
+   "who": "controller",
+   "say": "Alice: ask witness 1 for its key state",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "held_reply_honest_or_forged",
+    "private_witnesses_answer_no_third_party",
+    "query_ok_iff",
+    "willing_controller_attests_privately"
+   ]
+  },
+  {
+   "action": {
+    "query": {
+     "party": "controller",
+     "w": 2
+    }
+   },
+   "who": "controller",
+   "say": "Alice: ask witness 2 for its key state",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "held_reply_honest_or_forged",
+    "private_witnesses_answer_no_third_party",
+    "query_ok_iff",
+    "willing_controller_attests_privately"
+   ]
+  },
+  {
+   "action": {
+    "query": {
+     "party": "controller",
+     "w": 3
+    }
+   },
+   "who": "controller",
+   "say": "Alice: ask witness 3 for its key state",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "held_reply_honest_or_forged",
+    "private_witnesses_answer_no_third_party",
+    "query_ok_iff",
+    "willing_controller_attests_privately"
+   ]
+  },
+  {
+   "action": {
+    "mint": {
+     "party": "controller",
+     "replies": [
+      {
+       "dt": 1,
+       "facts": {
+        "b": [
+         1,
+         2,
+         3
+        ],
+        "bt": 2,
+        "d": 200,
+        "ee": 0,
+        "k": 20,
+        "n": 21,
+        "s": 0
+       },
+       "witness": 1
+      },
+      {
+       "dt": 2,
+       "facts": {
+        "b": [
+         1,
+         2,
+         3
+        ],
+        "bt": 2,
+        "d": 200,
+        "ee": 0,
+        "k": 20,
+        "n": 21,
+        "s": 0
+       },
+       "witness": 2
+      },
+      {
+       "dt": 3,
+       "facts": {
+        "b": [
+         1,
+         2,
+         3
+        ],
+        "bt": 2,
+        "d": 200,
+        "ee": 0,
+        "k": 20,
+        "n": 21,
+        "s": 0
+       },
+       "witness": 3
+      }
+     ],
+     "upper": 4
+    }
+   },
+   "who": "controller",
+   "say": "Alice: mint an attestation from 3 replies (valid until 4)",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "mint_dates_bounded",
+    "mint_ok_iff",
+    "minted_attestation_witnessed",
+    "one_attestation_two_maximum_ages",
+    "private_witnesses_answer_no_third_party",
+    "willing_controller_attests_privately"
+   ]
+  },
+  {
+   "action": {
+    "tick": {
+     "by_": 5
+    }
+   },
+   "who": "clock",
+   "say": "time: time +5",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "one_attestation_two_maximum_ages",
+    "private_witnesses_answer_no_third_party",
+    "tick_never_refused",
+    "tick_ok_iff",
+    "willing_controller_attests_privately"
+   ]
+  },
+  {
+   "action": {
+    "rotate": {
+     "next": 22,
+     "receipts": [
+      1,
+      2,
+      3
+     ],
+     "said": 201,
+     "threshold": 2,
+     "witnesses": [
+      1,
+      2,
+      3
+     ]
+    }
+   },
+   "who": "controller",
+   "say": "Alice: rotate: key 21 takes over, committing key 22 as the next; witnesses 1, 2, 3, threshold 2, receipted by 1, 2, 3",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "joint_rotation_lag_bounded",
+    "one_attestation_two_maximum_ages",
+    "private_witnesses_answer_no_third_party",
+    "rotate_ok_iff",
+    "rotationAcceptedBy_ok_iff",
+    "rotationAcceptedBy_refusals",
+    "willing_controller_attests_privately"
+   ]
+  },
+  {
+   "action": {
+    "advance": {
+     "party": "controller",
+     "to": 1
+    }
+   },
+   "who": "controller",
+   "say": "Alice: advance the checkpoint to event 1",
+   "expect": "ok",
+   "exhibits": [
+    "advance_moves_checkpoint",
+    "advance_ok_iff",
+    "attestation_stops_matching_after_advance",
+    "current_roster_has_enough_up_to_date",
+    "joint_rotation_lag_bounded",
+    "one_attestation_two_maximum_ages",
+    "private_witnesses_answer_no_third_party"
+   ]
+  },
+  {
+   "action": {
+    "query": {
+     "party": "controller",
+     "w": 1
+    }
+   },
+   "who": "controller",
+   "say": "Alice: ask witness 1 for its key state",
+   "expect": "ok",
+   "exhibits": [
+    "attestation_stops_matching_after_advance",
+    "current_roster_has_enough_up_to_date",
+    "held_reply_honest_or_forged",
+    "joint_rotation_lag_bounded",
+    "one_attestation_two_maximum_ages",
+    "private_witnesses_answer_no_third_party",
+    "query_ok_iff",
+    "willing_controller_attests_privately"
+   ]
+  },
+  {
+   "action": {
+    "query": {
+     "party": "controller",
+     "w": 2
+    }
+   },
+   "who": "controller",
+   "say": "Alice: ask witness 2 for its key state",
+   "expect": "ok",
+   "exhibits": [
+    "attestation_stops_matching_after_advance",
+    "current_roster_has_enough_up_to_date",
+    "held_reply_honest_or_forged",
+    "joint_rotation_lag_bounded",
+    "one_attestation_two_maximum_ages",
+    "private_witnesses_answer_no_third_party",
+    "query_ok_iff",
+    "willing_controller_attests_privately"
+   ]
+  },
+  {
+   "action": {
+    "mint": {
+     "party": "controller",
+     "replies": [
+      {
+       "dt": 12,
+       "facts": {
+        "b": [
+         1,
+         2,
+         3
+        ],
+        "bt": 2,
+        "d": 201,
+        "ee": 1,
+        "k": 21,
+        "n": 22,
+        "s": 1
+       },
+       "witness": 1
+      },
+      {
+       "dt": 13,
+       "facts": {
+        "b": [
+         1,
+         2,
+         3
+        ],
+        "bt": 2,
+        "d": 201,
+        "ee": 1,
+        "k": 21,
+        "n": 22,
+        "s": 1
+       },
+       "witness": 2
+      }
+     ],
+     "upper": 14
+    }
+   },
+   "who": "controller",
+   "say": "Alice: mint an attestation from 2 replies (valid until 14)",
+   "expect": "ok",
+   "exhibits": [
+    "attestation_stops_matching_after_advance",
+    "current_roster_has_enough_up_to_date",
+    "joint_rotation_lag_bounded",
+    "mint_dates_bounded",
+    "mint_ok_iff",
+    "minted_attestation_witnessed",
+    "one_attestation_two_maximum_ages",
+    "private_witnesses_answer_no_third_party",
+    "willing_controller_attests_privately"
+   ]
+  },
+  {
+   "action": {
+    "spend": {
+     "a": {
+      "attestedAt": 12,
+      "count": 2,
+      "d": 201,
+      "ee": 1,
+      "k": 21,
+      "n": 22,
+      "s": 1
+     },
+     "c": {
+      "comparison": "establishment",
+      "id": 3,
+      "requirement": {
+       "maxAge": 10,
+       "minCount": 2
+      }
+     },
+     "party": "controller",
+     "signer": 21,
+     "upper": 22
+    }
+   },
+   "who": "controller",
+   "say": "Alice: spend with key 21 for a consumer requiring 2 witnesses at most 10 old, presenting an attestation dated 12",
+   "expect": "ok",
+   "exhibits": [
+    "attestation_stops_matching_after_advance",
+    "current_roster_has_enough_up_to_date",
+    "fresh_acceptance_needs_a_token",
+    "fresh_ok_iff",
+    "fresh_refusals",
+    "fresh_spend_signer_was_current",
+    "joint_rotation_lag_bounded",
+    "one_attestation_two_maximum_ages",
+    "private_witnesses_answer_no_third_party",
+    "spend_ignores_holder",
+    "spend_keeps_tokens",
+    "spend_ok_iff",
+    "willing_controller_attests_privately"
+   ]
+  }
+ ],
+ "forks": [
+  {
+   "id": "spend-refused-notCheckpointState",
+   "after": 11,
+   "lean": true,
+   "title": "Spend with key 21 for a consumer requiring 2 witnesses at most 10 old, presenting an attestation dated 1: refused. The facts do not match the checkpoint's state: its establishment event, keys, roster and threshold.",
+   "steps": [
+    {
+     "action": {
+      "spend": {
+       "a": {
+        "attestedAt": 1,
+        "count": 3,
+        "d": 200,
+        "ee": 0,
+        "k": 20,
+        "n": 21,
+        "s": 0
+       },
+       "c": {
+        "comparison": "establishment",
+        "id": 3,
+        "requirement": {
+         "maxAge": 10,
+         "minCount": 2
+        }
+       },
+       "party": "controller",
+       "signer": 21,
+       "upper": 22
+      }
+     },
+     "who": "controller",
+     "say": "Alice: spend with key 21 for a consumer requiring 2 witnesses at most 10 old, presenting an attestation dated 1",
+     "expect": "notCheckpointState",
+     "exhibits": [
+      "attestation_stops_matching_after_advance",
+      "current_roster_has_enough_up_to_date",
+      "fresh_ok_iff",
+      "fresh_refusals",
+      "joint_rotation_lag_bounded",
+      "mismatched_attestation_refused_by_spend",
+      "one_attestation_two_maximum_ages",
+      "private_witnesses_answer_no_third_party",
+      "spend_ignores_holder",
+      "spend_ok_iff",
+      "spend_refusals",
+      "willing_controller_attests_privately"
+     ]
+    }
+   ]
+  }
+ ],
+ "bullets": [
+  {
+   "label": "The chain checks",
+   "clauses": [
+    {
+     "id": "advance-retires-the-attestation.the-chain-checks-1.mismatched_attestation_refused_by_spend",
+     "text": "An attestation naming another establishment event is refused by every consumer that requires freshness, as keys",
+     "tie": {
+      "theorem": "mismatched_attestation_refused_by_spend",
+      "fork": "spend-refused-notCheckpointState",
+      "step": 0
+     },
+     "note": "the attestation names the checkpoint's establishment event"
+    },
+    {
+     "id": "advance-retires-the-attestation.the-chain-checks-2.attestation_stops_matching_after_advance",
+     "text": "After an advance an attestation that was accepted no longer matches",
+     "tie": {
+      "theorem": "attestation_stops_matching_after_advance",
+      "step": 6
+     },
+     "note": "after an advance the same consumer refuses the earlier attestation and accepts the new one"
+    }
+   ]
+  },
+  {
+   "label": "Fails closed",
+   "clauses": [
+    {
+     "id": "advance-retires-the-attestation.fails-closed-1.notCheckpointState",
+     "text": "an attestation naming another establishment event is refused",
+     "tie": {
+      "refusal": "notCheckpointState",
+      "fork": "spend-refused-notCheckpointState",
+      "step": 0
+     }
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,173 @@
+{
+ "story": "endpoint-down-no-hunter-refutes",
+ "chapter": 6,
+ "order": 25,
+ "title": "The endpoint is taken down: no hunter can refute",
+ "goal": "Mallory claims a healthy checkpoint and the witnesses stop answering outsiders: Hal's refutation is withheld.",
+ "registration": {
+  "bond": 5,
+  "faultBound": 0,
+  "freezeBond": 50,
+  "inception": {
+   "key": 20,
+   "next": 21,
+   "threshold": 2,
+   "witnesses": [
+    1,
+    2,
+    3
+   ]
+  },
+  "receipts": [
+   1,
+   2,
+   3
+  ],
+  "said": 200,
+  "willing": true,
+  "window": 10,
+  "witnessesPublic": true
+ },
+ "steps": [
+  {
+   "action": {
+    "rotate": {
+     "next": 22,
+     "receipts": [
+      1,
+      2,
+      3
+     ],
+     "said": 201,
+     "threshold": 2,
+     "witnesses": [
+      1,
+      2,
+      3
+     ]
+    }
+   },
+   "who": "controller",
+   "say": "Alice: rotate: key 21 takes over, committing key 22 as the next; witnesses 1, 2, 3, threshold 2, receipted by 1, 2, 3",
+   "expect": "ok",
+   "exhibits": [
+    "current_roster_has_enough_up_to_date",
+    "joint_rotation_lag_bounded",
+    "public_witnesses_answer_a_hunter",
+    "rotate_ok_iff",
+    "rotationAcceptedBy_ok_iff",
+    "rotationAcceptedBy_refusals",
+    "willing_controller_attests_privately"
+   ]
+  },
+  {
+   "action": {
+    "suspend": {
+     "party": "attacker",
+     "rotation": 1
+    }
+   },
+   "who": "attacker",
+   "say": "Mallory: claim a suspension on rotation 1",
+   "expect": "ok",
+   "exhibits": [
+    "claim_needs_the_committed_rotation",
+    "current_roster_has_enough_up_to_date",
+    "joint_rotation_lag_bounded",
+    "open_claim_names_the_committed_rotation",
+    "public_witnesses_answer_a_hunter",
+    "public_witnesses_let_a_hunter_advance",
+    "stake_held_while_claimed",
+    "suspend_ok_iff"
+   ]
+  },
+  {
+   "action": {
+    "setPublic": {
+     "pub": false
+    }
+   },
+   "who": "controller",
+   "say": "Alice: witnesses become private",
+   "expect": "ok",
+   "exhibits": [
+    "claim_ends_past_the_rotation_or_suspended",
+    "current_roster_has_enough_up_to_date",
+    "healthy_claim_refuted_and_slashed",
+    "joint_rotation_lag_bounded",
+    "no_spend_while_claimed",
+    "public_witnesses_answer_a_hunter",
+    "public_witnesses_let_a_hunter_advance",
+    "refuter_saves_a_followable_checkpoint",
+    "setPublic_never_refused",
+    "setPublic_ok_iff",
+    "stake_held_while_claimed",
+    "willing_controller_refutes"
+   ]
+  }
+ ],
+ "forks": [
+  {
+   "id": "refute-refused-withheld",
+   "after": 3,
+   "lean": true,
+   "title": "Refute the claim on rotation 1: refused. The party cannot obtain that part of the log: the witnesses are private and the agent has not served it.",
+   "steps": [
+    {
+     "action": {
+      "refute": {
+       "party": "hunter",
+       "rotation": 1
+      }
+     },
+     "who": "hunter",
+     "say": "Hal: refute the claim on rotation 1",
+     "expect": "withheld",
+     "exhibits": [
+      "claim_ends_past_the_rotation_or_suspended",
+      "controller_refutes_when_the_endpoint_is_down",
+      "current_roster_has_enough_up_to_date",
+      "joint_rotation_lag_bounded",
+      "no_spend_while_claimed",
+      "private_witnesses_answer_no_third_party",
+      "refute_ok_iff",
+      "refute_refusals",
+      "refuter_saves_a_followable_checkpoint",
+      "stake_held_while_claimed",
+      "willing_controller_refutes"
+     ]
+    }
+   ]
+  }
+ ],
+ "bullets": [
+  {
+   "label": "Fails closed",
+   "clauses": [
+    {
+     "id": "endpoint-down-no-hunter-refutes.fails-closed-1.withheld",
+     "text": "with the endpoint down a hunter cannot obtain the receipts",
+     "tie": {
+      "refusal": "withheld",
+      "fork": "refute-refused-withheld",
+      "step": 0
+     }
+    }
+   ]
+  },
+  {
+   "label": "What limits it",
+   "clauses": [
+    {
+     "id": "endpoint-down-no-hunter-refutes.what-limits-it-1.controller_refutes_when_the_endpoint_is_down",
+     "text": "Taking down the only endpoint does not silence the controller",
+     "tie": {
+      "theorem": "controller_refutes_when_the_endpoint_is_down",
+      "step": 2
+     },
+     "note": "from this step the witnesses are private and one event is served: a hunter's refutation of this claim is refused (withheld, in the fork that follows) while the controller, with its own witnesses, refutes; the statement is about this controller's refutation, not about every third party"
+    }
+   ]
+  }
+ ]
+}

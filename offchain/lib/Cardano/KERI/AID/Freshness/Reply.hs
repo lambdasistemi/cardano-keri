@@ -37,10 +37,10 @@ import Data.ByteArray.Encoding (Base (Base64URLUnpadded), convertFromBase)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as BC
-import Data.Char (isHexDigit)
 import Data.List (elemIndex, nub, sortOn)
+import Numeric (readHex)
 
--- | What every reply of one transaction states, carried once, as the texts keripy writes.
+-- | What every reply of one transaction states, carried once, as the texts keripy writes (@kt@ and @nt@ as their JSON value: a quoted count or an array).
 data Carried = Carried
     { cdS :: !ByteString
     , cdP :: !ByteString
@@ -114,9 +114,9 @@ versionSize bytes
     | BS.take 16 bytes == versionPrefix
     , size <- BC.unpack (BS.take 6 (BS.drop 16 bytes))
     , length size == 6
-    , all isHexDigit size
+    , [(n, "")] <- readHex size
     , BS.take 2 (BS.drop 22 bytes) == "_\"" =
-        Right (read ("0x" <> size))
+        Right n
     | otherwise = Left BadVersionString
 
 -- | The signed replies of a CESR stream of key-state replies, each followed by one @-CAB@ receipt couple.
@@ -173,10 +173,10 @@ separators =
     , "\",\"f\":\""
     , "\",\"dt\":\""
     , "\",\"et\":\""
-    , "\",\"kt\":\""
-    , "\",\"k\":["
-    , "],\"nt\":\""
-    , "\",\"n\":["
+    , "\",\"kt\":"
+    , ",\"k\":["
+    , "],\"nt\":"
+    , ",\"n\":["
     , "],\"bt\":\""
     , "\",\"b\":["
     , "],\"c\":["
@@ -205,7 +205,7 @@ valuesOf = go separators
 unquotedList :: ByteString -> Maybe [ByteString]
 unquotedList inner
     | BS.null inner = Just []
-    | BS.take 1 inner == "\"" && BS.takeEnd 1 inner == "\"" = Just (splitOnSeparator (BS.init (BS.tail inner)))
+    | Just quoted <- BS.stripPrefix "\"" inner >>= BS.stripSuffix "\"" = Just (splitOnSeparator quoted)
     | otherwise = Nothing
   where
     splitOnSeparator t =
@@ -258,13 +258,13 @@ rebuildBody aid Carried{..} ReplyParts{..} = versionPrefix <> hex6 (BS.length re
             , rpAdt
             , "\",\"et\":\""
             , cdEt
-            , "\",\"kt\":\""
+            , "\",\"kt\":"
             , cdKt
-            , "\",\"k\":["
+            , ",\"k\":["
             , quotedList cdK
-            , "],\"nt\":\""
+            , "],\"nt\":"
             , cdNt
-            , "\",\"n\":["
+            , ",\"n\":["
             , quotedList cdN
             , "],\"bt\":\""
             , cdBt

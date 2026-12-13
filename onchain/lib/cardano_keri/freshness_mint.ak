@@ -45,7 +45,11 @@ use aiken/primitive/bytearray
 use cardano/assets.{PolicyId, quantity_of}
 use cardano/transaction.{InlineDatum, Input, OutputReference, ValidityRange}
 use cardano_keri/checkpoint/qualified
+use cardano_keri/checkpoint/registration.{threshold_json}
+use cardano_keri/checkpoint/threshold as spelled
 use cardano_keri/consumer.{ActivePreimage, StatePreimage, Token}
+use cardano_keri/consumer_checkpoint_datum as decoder
+use cardano_keri/consumer_checkpoint_datum.{Unweighted, Weighted}
 use cardano_keri/consumer_identity_bytes as concrete
 use cardano_keri/freshness.{
   Attestation, Position, PresentedAttestation, live_position,
@@ -159,26 +163,31 @@ fn hex_from(text: ByteArray, at: Int, n: Int, acc: Int) -> Option<Int> {
   }
 }
 
-/// A threshold as keripy spells it, for the unweighted form only.
+/// A threshold as keripy writes it in a reply, a JSON value: the quoted hexadecimal count of an unweighted threshold
+/// (`"0"` for the empty next keys of an abandoned checkpoint), the array of fraction strings of a weighted one, an array of
+/// arrays when it has several clauses (`checkpoint/registration.respell_threshold`, the spelling the registration rebuilds
+/// signed inception events with). Group weights are not read by the consumer decoder of the checkpoint (Lean `threshold?`):
+/// such a datum is not a Live checkpoint and nothing is rendered.
 fn threshold_text(t: Data) -> Option<ByteArray> {
-  if builtin.choose_data(t, True, False, False, False, False) {
-    let Pair(i, fields) = builtin.un_constr_data(t)
-    when (i, fields) is {
-      (0, [m]) ->
-        if builtin.choose_data(m, False, False, False, True, False) {
-          let v = builtin.un_i_data(m)
-          if v >= 1 {
-            Some(hex(v))
-          } else {
-            None
-          }
-        } else {
-          None
-        }
-      _ -> None
-    }
-  } else {
-    None
+  when decoder.threshold(t) is {
+    Some(Unweighted(m)) -> Some(threshold_json(spelled.Unweighted(m)))
+    Some(Weighted(clauses)) ->
+      Some(
+        threshold_json(
+          spelled.Weighted(
+            list.map(
+              clauses,
+              fn(clause) {
+                list.map(
+                  clause,
+                  fn(w) { spelled.Weight { num: w.1st, den: w.2nd } },
+                )
+              },
+            ),
+          ),
+        ),
+      )
+    None -> None
   }
 }
 
@@ -366,16 +375,16 @@ fn shared_tail(c: Carried) -> ByteArray {
     bytearray.concat(
       bytearray.concat(
         bytearray.concat("\",\"et\":\"", c.et),
-        bytearray.concat("\",\"kt\":\"", c.kt),
+        bytearray.concat("\",\"kt\":", c.kt),
       ),
       bytearray.concat(
-        bytearray.concat("\",\"k\":[", quoted_list(c.k)),
-        bytearray.concat("],\"nt\":\"", c.nt),
+        bytearray.concat(",\"k\":[", quoted_list(c.k)),
+        bytearray.concat("],\"nt\":", c.nt),
       ),
     ),
     bytearray.concat(
       bytearray.concat(
-        bytearray.concat("\",\"n\":[", quoted_list(c.n)),
+        bytearray.concat(",\"n\":[", quoted_list(c.n)),
         bytearray.concat("],\"bt\":\"", c.bt),
       ),
       bytearray.concat(

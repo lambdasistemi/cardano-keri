@@ -19,7 +19,7 @@ use cardano/assets.{PolicyId, tokens}
 use cardano/transaction.{Transaction}
 use cardano_keri/burns.{all_burns}
 use cardano_keri/freshness.{attestation_name}
-use cardano_keri/freshness_mint.{MintRedeemer, Minted, mint_verdict}
+use cardano_keri/freshness_mint.{MintRedeemer, Minted, Refused, mint_verdict}
 
 validator freshness_attestation(
   state_policy: PolicyId,
@@ -31,17 +31,23 @@ validator freshness_attestation(
       True
     } else {
       expect request: MintRedeemer = redeemer
-      expect Minted(attested) = mint_verdict(
-        state_policy,
-        application_policy,
-        request,
-        tx.reference_inputs,
-        tx.validity_range,
-      )
-      // exactly one entry under this policy, at quantity one, named by the attested facts
-      expect [Pair(name, quantity)] = entries
-      expect quantity == 1
-      name == attestation_name(attested)
+      when
+        mint_verdict(
+          state_policy,
+          application_policy,
+          request,
+          tx.reference_inputs,
+          tx.validity_range,
+        )
+      is {
+        // exactly one entry under this policy, at quantity one, named by the attested facts
+        Minted(attested) ->
+          when entries is {
+            [Pair(name, 1)] -> name == attestation_name(attested)
+            _ -> False
+          }
+        Refused(_) -> False
+      }
     }
   }
 

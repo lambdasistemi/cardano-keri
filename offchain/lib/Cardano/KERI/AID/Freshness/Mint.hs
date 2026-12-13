@@ -28,6 +28,8 @@ module Cardano.KERI.AID.Freshness.Mint (
     MintRefusal (..),
     chainName,
     mintVerdict,
+    UpperBound (..),
+    lastInstant,
     Decision (..),
     PolicyRefusal (..),
     transactionVerdict,
@@ -43,7 +45,8 @@ import Cardano.KERI.AID.Application (
     activeTokenName,
     stateTokenName,
  )
-import Cardano.KERI.AID.Checkpoint.Registration (qb64WitnessVerkey, respellHex)
+import Cardano.KERI.AID.Checkpoint.Registration (qb64WitnessVerkey, respellHex, thresholdJson)
+import Cardano.KERI.AID.Checkpoint.Threshold (Threshold)
 import Cardano.KERI.AID.Consumer (ObservedOutput (..), inlineDatumBytes)
 import Cardano.KERI.AID.Ed25519 (verifyEd25519)
 import Cardano.KERI.AID.Freshness (
@@ -66,6 +69,8 @@ import Data.List (find)
 import Data.Maybe (isJust)
 import KERI.CESR (qb64Aid)
 import PlutusCore.Data (Data (..))
+import PlutusTx.Builtins.Internal (BuiltinData (..))
+import PlutusTx.IsData.Class (fromBuiltinData)
 
 -- | The redeemer of a mint: the registry's seed, the identifier, the facts and the replies.
 data MintRedeemer = MintRedeemer
@@ -112,7 +117,7 @@ hexText = respellHex
 hexValue :: ByteString -> Maybe Integer
 hexValue t
     | BS.null t || BS.length t > 16 = Nothing
-    | BS.length t > 1 && BS.head t == 48 = Nothing
+    | BS.length t > 1 && BS.isPrefixOf "0" t = Nothing
     | otherwise = BS.foldl' step (Just 0) t
   where
     step acc c = do
@@ -124,19 +129,20 @@ hexValue t
         | c >= 97 && c <= 102 = Just (fromIntegral c - 87)
         | otherwise = Nothing
 
--- | The unweighted threshold as keripy spells it.
+{- | A threshold as keripy writes it in a reply, a JSON value: the quoted hexadecimal count of an unweighted threshold
+(@"0"@ for the empty next keys of an abandoned checkpoint), the array of fraction strings of a weighted one, an array of
+arrays when it has several clauses (the spelling the registration rebuilds signed inception events with). The datum has
+already been read by the consumer decoder, which does not read group weights.
+-}
 thresholdText :: Data -> Maybe ByteString
-thresholdText = \case
-    Constr 0 [I m] | m >= 1 -> Just (hexText m)
-    _ -> Nothing
+thresholdText d = thresholdJson <$> (fromBuiltinData (BuiltinData d) :: Maybe Threshold)
 
 -- | @YYYY-MM-DDTHH:MM:SS.ffffff+00:00@: thirty-two bytes, digits where a date has them, UTC only.
 fixedForm :: ByteString -> Bool
-fixedForm dt =
-    BS.length dt == 32
-        && BS.drop 26 dt == "+00:00"
-        && and [BC.index dt i == c | (i, c) <- [(4, '-'), (7, '-'), (10, 'T'), (13, ':'), (16, ':'), (19, '.')]]
-        && and [isDigit (BC.index dt i) | i <- [0 .. 25], i `notElem` [4, 7, 10, 13, 16, 19]]
+fixedForm dt = BS.length dt == 32 && and (zipWith matches "dddd-dd-ddTdd:dd:dd.dddddd+00:00" (BC.unpack dt))
+  where
+    matches 'd' c = isDigit c
+    matches m c = m == c
 
 -- | Days from 1970-01-01 of a proleptic Gregorian date.
 daysFromCivil :: Integer -> Integer -> Integer -> Integer
@@ -156,7 +162,7 @@ dateMillis :: ByteString -> Integer
 dateMillis dt =
     ((days * 24 + field 11 2) * 60 + field 14 2) * 60_000 + field 17 2 * 1000 + field 20 3
   where
-    field from n = read (BC.unpack (BS.take n (BS.drop from dt)))
+    field from n = BS.foldl' (\acc c -> acc * 10 + fromIntegral c - 48) 0 (BS.take n (BS.drop from dt))
     days = daysFromCivil (field 0 4) (field 5 2) (field 8 2)
 
 -- | The fixed-form text of POSIX milliseconds, microseconds zero; nothing outside the years 0000 to 9999.
@@ -226,18 +232,31 @@ dataOfInline bytes = case deserialiseFromBytes decode (BL.fromStrict bytes) of
     Right (rest, d) | BL.null rest -> Just d
     _ -> Nothing
 
-{- | Lean @Action.mint@ over a redeemer, the reference inputs and the upper bound of the validity range in POSIX
-milliseconds (none: no finite upper bound). The state policy and the application policy are the policy's parameters.
+{- | The finite upper bound of a transaction's validity range in POSIX milliseconds, inclusive or exclusive. The model's
+@upper@ for a mint is the transaction's last valid instant ('lastInstant').
+-}
+data UpperBound = UpperBound
+    { ubValue :: !Integer
+    , ubInclusive :: !Bool
+    }
+    deriving stock (Eq, Show)
+
+-- | The last instant the transaction is valid at: an inclusive bound U is U, an exclusive one U - 1 ms.
+lastInstant :: UpperBound -> Integer
+lastInstant (UpperBound u inclusive) = if inclusive then u else u - 1
+
+{- | Lean @Action.mint@ over a redeemer, the reference inputs and the upper bound of the validity range (none: no finite
+upper bound). The state policy and the application policy are the policy's parameters.
 -}
 mintVerdict ::
     ByteString ->
     ByteString ->
     MintRedeemer ->
     [ObservedOutput] ->
-    Maybe Integer ->
+    Maybe UpperBound ->
     Either MintRefusal PresentedAttestation
 mintVerdict statePolicy applicationPolicy MintRedeemer{..} outputs upperBound = do
-    upper <- maybe (Left ExpiredValidity) Right (upperBound >>= \u -> u <$ dateText u)
+    upper <- maybe (Left ExpiredValidity) Right (upperBound >>= \bound -> let u = lastInstant bound in u <$ dateText u)
     case rdReplies of
         [] -> Left NoReplies
         _ -> pure ()
@@ -270,7 +289,9 @@ mintVerdict statePolicy applicationPolicy MintRedeemer{..} outputs upperBound = 
         check NotCheckpointState (namesState c texts)
         bound <- maybe (Left FutureDated) Right (dateText upper)
         check FutureDated (all (\ReplyParts{rpDt} -> rpDt <= bound) rdReplies)
-        let oldest = minimum (map rpDt rdReplies)
+        oldest <- case map rpDt rdReplies of
+            [] -> Left NoReplies
+            d : ds -> Right (foldr min d ds)
         s <- maybe (Left MalformedReply) Right (hexValue (cdS rdCarried))
         pure
             PresentedAttestation
@@ -329,7 +350,7 @@ transactionVerdict ::
     [(ByteString, Integer)] ->
     Maybe MintRedeemer ->
     [ObservedOutput] ->
-    Maybe Integer ->
+    Maybe UpperBound ->
     Either PolicyRefusal Decision
 transactionVerdict statePolicy applicationPolicy quantities redeemer outputs upperBound
     | not (null quantities) && all ((< 0) . snd) quantities = Right Burned

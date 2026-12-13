@@ -614,29 +614,37 @@ unchanged).
 
 ### Measured cost of one mint
 
-Twelve listed witnesses and twelve replies, the comparison of the witness list
-included (`budget_twelve_witnesses_twelve_replies`, `aiken check`, the real
+Measured at commit `8a1d8777`, in one run of `aiken check -m
+'freshness_attestation_tests.{..}'` from `onchain/` (the pinned compiler,
+Aiken v1.1.23). The later commits of this branch change this page and nothing
+the run reads. Twelve listed witnesses and twelve replies, the comparison of
+the witness list included (`budget_twelve_witnesses_twelve_replies`, the real
 handler on a full test transaction, the fixture's plumbing included):
 
 | | measured | limit | share |
 |---|---|---|---|
-| memory | 10,284,375 | 14,000,000 | 73.5% |
-| CPU | 3,986,808,121 | 10,000,000,000 | 39.9% |
+| memory | 10,319,081 | 14,000,000 | 73.7% |
+| CPU | 3,998,872,501 | 10,000,000,000 | 40.0% |
 | redeemer | 3,701 bytes | | |
 
-The unapplied script is 9,810 bytes, to be carried as a reference script. The
-six real replies cost 6,010,708 memory and 2,273,801,163 CPU with a 2,027-byte
-redeemer. The execution units fit the transaction limits; whether the whole
-transaction fits 16,384 bytes is not measured here: the transaction bytes need
-the transaction builder, and are measured against the limit on a devnet in the
-next slice. The cost model is the one of the pinned compiler (Aiken v1.1.23),
-not compared with the parameters on chain today.
+The six real replies (`mints_one_unit_of_the_name_of_the_facts`) cost
+6,030,388 memory and 2,280,416,909 CPU with a 2,027-byte redeemer. The two
+redeemer sizes are asserted by tests of the same module
+(`the_redeemer_of_twelve_witnesses_and_twelve_replies_is_3701_bytes`,
+`the_redeemer_of_the_six_real_replies_is_2027_bytes`), so a drift fails
+instead of going stale. The unapplied script is 9,810 bytes (`aiken build`, the
+`freshness_attestation.freshness_attestation.mint` validator), to be carried
+as a reference script. The execution units fit the transaction limits; whether
+the whole transaction fits 16,384 bytes is not measured here: the transaction
+bytes need the transaction builder, and are measured against the limit on a
+devnet in the next slice. The cost model is the pinned compiler's, not
+compared with the parameters on chain today.
 
 ### How it is checked
 
 | Invariant | Where it is exercised, in both languages |
 |---|---|
-| mint follows the model | every distinct projected mint cell of the Lean trace corpus the chain decides (268 rows of the 313) through the policy, and through the transaction with one unit of the claimed token; each refusal of the chain has rows (`scripts/freshness-mint-vectors.mjs`) |
+| mint follows the model | every distinct projected mint cell of the Lean trace corpus the chain decides (268 of the 317 rows, counted at the same commit in `onchain/lib/cardano_keri/freshness_mint_vectors.ak`: 268 `row_mint_` functions, 317 rows in all) through the policy, and through the transaction with one unit of the claimed token; each refusal of the chain has rows (`scripts/freshness-mint-vectors.mjs`) |
 | the minted name is the facts | the name of each accepted row from an independent encoder; a tampered name, two units and a second name are refused |
 | real replies | the six real replies of a public preprod test identifier at sequence number 1 mint against a datum of their state; the replies of sequence number 0 are refused against the later datum; one flipped signature byte is refused; file order is refused |
 | the checkpoint is authenticated | no reference input holds the asset; another identifier's asset; two units; the unit with no inline datum, with only a datum hash, with a pending-termination datum, with an inline datum of another shape, with the datum of another identifier; the unit at the application's address with no datum beside the termination approval (with and without a datum hash) |

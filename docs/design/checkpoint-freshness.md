@@ -413,16 +413,26 @@ is, a refutation remains possible and the two race.
 
 ## Composition with the checkpoint machine
 
-The suspension is not yet part of `CardanoKeri.Checkpoint`; it is the
-following slice of #725 and lands before any validator or builder work on it.
-The correspondence: the freshness model's checkpoint position is `Live.sn`;
-its advance is the joint-profile rotation step; its held freeze bond is
-`Live.bHeld = B`. The following slice adds to `Live`, as its own state beside
-`frozen`, the open claim and the suspension: the evidence variant (the rotation
-following the checkpoint signed by the committed next keys), the suspender's
-stake held in the checkpoint output, the window, the refutation, the settlement
-(pays `B` with the returned stake once the window has elapsed and nobody has
-refuted, with no pool condition) and the lifting (re-posts `B` and installs the
-rotation); `consumableState` refuses a suspended checkpoint and an open claim
-for keys. The deposit `D` is untouched. The duplicity conviction is unrelated:
-it retires the checkpoint from the registry, and a suspension never does.
+[The proposed checkpoint extension](https://github.com/lambdasistemi/cardano-keri/issues/734)
+lives in `lean/CardanoKeri/CheckpointSuspension.lean`. Its statements and
+examples build separately with `lake build CardanoKeriCheckpointSuspension`.
+The current validator and builders still use the original checkpoint.
+
+The position here corresponds to `Live.sn`. Each checkpoint rotation installs
+one establishment event. If an advance covers several rotations, the first
+must refute the claim with receipts for the exact event, including its digest.
+The model records when those receipts become available. Someone must still
+present them before settlement to win the stake.
+
+A claim reserves the freeze bond `B` and adds the claimant's stake to the
+checkpoint. A checkpoint that already paid `B` for an ordinary freeze cannot
+reserve it again. The relay pool can be empty. While the claim is open,
+`consumableKeys` refuses the keys and `consumableAnchors` keeps the usual
+age, freeze and poison checks. Settlement pays the claimant both bonds,
+leaves the deposit `D` in place and blocks both uses. Anyone who brings the
+receipts and posts a new `B` can lift the suspension. The ordinary rotation
+premium still depends on the pool.
+
+A separate conviction for duplicity can retire a checkpoint after settlement.
+Its refund excludes the bond already paid. Conviction during an open claim
+remains outside these statements pending a decision on the stake.

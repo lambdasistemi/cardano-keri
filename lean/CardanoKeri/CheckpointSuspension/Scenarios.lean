@@ -1,0 +1,182 @@
+import CardanoKeri.CheckpointSuspension
+import CardanoKeri.CheckpointTraceWire
+
+/-! # Checkpoint suspension stories
+
+One synthetic registry. Address 6 funds registration, 4 claims, 2 refutes
+and 3 lifts. Interaction events separate the rotations at 2 and 4.
+Each observation below starts with replay from absence. Probe inputs use
+the same finite transaction fixtures as CheckpointTraceWire.
+-/
+namespace CardanoKeri.CheckpointSuspension.Scenarios
+open Checkpoint
+
+def p : SParams :=
+  ⟨⟨100, 5, 2, 1, Nat.succ_pos _, Nat.succ_pos _⟩, 3, 11, Nat.succ_pos _, Nat.succ_pos _⟩
+
+def first : Rotation := ⟨2, 20⟩
+def second : Rotation := ⟨4, 40⟩
+def rival : Rotation := ⟨2, 21⟩
+
+structure EvidenceTable where
+  receipts : Option Slot := some 1
+  digest : Nat := 20
+  mint : Bool := true
+  following : Bool := true
+  commitment : Bool := true
+  signature : Bool := true
+  deposit : Bool := false
+  -- Isolate the explicit sequence guard from the three opaque checks.
+  permissive : Bool := false
+  deriving Lean.ToJson, Lean.FromJson
+
+def EvidenceTable.read (table : EvidenceTable) : SEnv :=
+  let tx : TraceWire.EnvTable := {
+    rotationTo := if table.mint then [(0, 0, 2), (0, 0, 3), (1, 2, 4)] else []
+    depositAuthorized := if table.deposit then [1, 2] else []
+    quorum := [0, 1]
+    duplicityAt := [(1, 2)] }
+  { env := tx.toEnv
+    follows := fun epoch sn r => table.permissive || table.following &&
+      ((epoch == 0 && sn == 0 && r.sn == 2) || (epoch == 1 && sn == 2 && r.sn == 4))
+    opensNext := fun epoch sn r => table.permissive || table.commitment &&
+      ((epoch == 0 && sn == 0 && (r == first || r == rival)) ||
+       (epoch == 1 && sn == 2 && r == second))
+    signed := fun r => table.permissive || table.signature && [first, rival, second].contains r
+    confirmation := fun epoch sn target => match epoch, sn, target with
+      | 0, 0, 2 => table.receipts.map (table.digest, ·)
+      | 0, 0, 3 => some (30, 1)
+      | 1, 2, 4 => some (40, 1)
+      | _, _, _ => none }
+
+def healthy : EvidenceTable := {}
+def late : EvidenceTable := { receipts := some 9 }
+def missing : EvidenceTable := { receipts := none }
+def booked : History := [(0, .base (.register 6 2))]
+def claimed : History := booked ++ [(2, .suspend first 4)]
+def settled : History := claimed ++ [(5, .settle)]
+def advanced : History := booked ++ [(1, .base (.rotate 2 .keep 2))]
+def emptyClaim : History := advanced ++ [(2, .suspend second 4)]
+def emptySettled : History := emptyClaim ++ [(5, .settle)]
+def frozen : History := advanced ++ [(2, .base (.freeze 4 2))]
+def tip : Live := ⟨0, 0, false, false, 0, 6, 2, false⟩
+def moved : Live := ⟨2, 1, false, false, 0, 6, 0, false⟩
+def lastTip : Live := ⟨4, 2, false, false, 0, 6, 0, false⟩
+def bet : Claim := ⟨4, first, 2, 11⟩
+def premium : Flow := { hunter := some { addr := 2, pool := 2 } }
+def payout : SFlow :=
+  { base := { hunter := some { addr := 4, b := 5 } }, stakeOut := some (4, 11) }
+
+def conviction : Commitment :=
+  { aid := 0, deployment := 0, keyState := ⟨1, 2⟩,
+    evidence := (CheckpointConviction.Fixtures.comparison 0 1 2).rival, payee := 7,
+    openedAt := 4, eligibleAfter := 5, expiresAt := 12, marker := 1 }
+
+def run (table : EvidenceTable) (h : History) : Option SState :=
+  replay p table.read 0 (.ordinary .absent) h
+
+/-- A refused prefix is a failed example, never a successful refusal. -/
+def checkStep (table : EvidenceTable) (h : History) (t : Slot) (a : SAction)
+    (expected : Option (SFlow × SState)) : Bool :=
+  match run table h with
+  | none => false
+  | some s => inScope a s && stepFn p table.read a t s == expected
+
+def balances (table : EvidenceTable) (h : History) (t : Slot) (a : SAction) : Bool :=
+  match run table h with
+  | none => false
+  | some s => match stepFn p table.read a t s with
+    | none => false
+    | some (f, out) => s.held p + f.funded == out.held p + f.paid
+
+def reads (h : History) (t : Slot) (keys anchors : Bool) : Bool :=
+  (run healthy h).any fun s =>
+    consumableKeys p t s == keys && consumableAnchors p t s == anchors
+
+def refuted (a : SAction) (t : Slot) : Bool :=
+  let h := claimed ++ [(t, a)]
+  checkStep healthy claimed t a
+      (some (⟨premium, 0, some (2, 11)⟩, .ordinary (.present moved))) &&
+    checkStep healthy h 10 .settle none &&
+    run healthy (h ++ [(11, .suspend second 4), (14, .settle)]) == some (.suspended moved second)
+
+def checks : List (String × Bool) := [
+  ("ordinary", checkStep healthy [] 0 (.base (.register 6 2))
+    (some ({ base := { dregIn := 100, bIn := 5, poolIn := 2 } }, .ordinary (.present tip))) &&
+    checkStep healthy booked 1 (.base (.rotate 2 .keep 2))
+      (some ({ base := premium }, .ordinary (.present moved))) &&
+    checkStep late booked 8 (.base (.rotate 2 .keep 2)) none),
+  ("open", checkStep missing booked 2 (.suspend first 4)
+      (some ({ stakeIn := 11 }, .claimed tip bet)) &&
+    checkStep healthy claimed 3 (.suspend first 2) none &&
+    checkStep healthy booked 2 (.suspend first 4) (some ({ stakeIn := 11 }, .claimed tip bet)) &&
+    checkStep healthy settled 7 (.suspend first 2) none &&
+    checkStep healthy frozen 4 (.suspend second 4) none),
+  ("oldPosition", checkStep { permissive := true } booked 2 (.suspend ⟨0, 0⟩ 4) none),
+  ("unsigned", checkStep { signature := false } booked 2 (.suspend first 4) none),
+  ("uncommitted", checkStep { commitment := false } booked 2 (.suspend first 4) none),
+  ("notFollowing", checkStep { following := false } booked 2 (.suspend first 4) none),
+  ("stake", (run healthy claimed).any fun s =>
+    s.stakeHeld == 11 && s.bHeld p == 5 && s.held p == 118),
+  ("keys", reads booked 0 false false && reads booked 1 true true &&
+    reads claimed 2 false true && reads settled 5 false false &&
+    reads frozen 4 false false && reads (claimed ++ [(3, .base .poison)]) 3 false false),
+  ("forgedSuspensionNeverSettles", refuted (.refute first 2) 3),
+  ("lateRefutation", refuted (.refute first 2) 8),
+  ("advanceRefutes", refuted (.base (.rotate 2 .keep 2)) 5 &&
+    checkStep healthy claimed 3 (.base (.rotate 2 .deposit 2)) none &&
+    checkStep { deposit := true } claimed 3 (.base (.rotate 2 .deposit 2))
+      (some (⟨premium, 0, some (2, 11)⟩, .ordinary (.present moved)))),
+  ("wrongAdvance", checkStep healthy claimed 3 (.base (.rotate 3 .keep 2)) none &&
+    checkStep { digest := 21 } claimed 3 (.base (.rotate 2 .keep 2)) none),
+  ("wrongRefutation", checkStep healthy claimed 3 (.refute rival 2) none &&
+    checkStep { digest := 21 } claimed 3 (.refute first 2) none &&
+    checkStep missing claimed 9 (.refute first 2) none &&
+    checkStep { mint := false } claimed 9 (.refute first 2) none),
+  ("maturity", checkStep missing claimed 4 .settle none &&
+    checkStep missing claimed 5 .settle (some (payout, .suspended tip first)) &&
+    checkStep healthy claimed 8 .settle (some (payout, .suspended tip first)) &&
+    checkStep healthy settled 8 .settle none),
+  ("settledValue", (run missing settled).any fun s =>
+    s.stakeHeld == 0 && s.bHeld p == 0 && s.held p == 102 && s.checkpoint == .present tip),
+  ("confirmed", !(late.read.jointBy 8 tip first) && late.read.jointBy 9 tip first &&
+    late.read.jointBy 10 tip first && !(late.read.jointBy 10 tip rival) &&
+    !(({ mint := false } : EvidenceTable).read.jointBy 10 tip first)),
+  ("lateLift", checkStep late settled 8 (.lift first 3) none &&
+    checkStep late settled 9 (.lift first 3)
+      (some ({ base := { bIn := 5, hunter := some { addr := 3, pool := 2 } } },
+        .ordinary (.present moved))) &&
+    reads (settled ++ [(9, .lift first 3)]) 9 true true),
+  ("wrongPhase", checkStep healthy booked 6 .settle none &&
+    checkStep healthy claimed 3 (.lift first 2) none &&
+    checkStep healthy settled 7 (.refute first 3) none),
+  ("wrongLift", checkStep { digest := 21 } settled 8 (.lift rival 3) none &&
+    checkStep healthy settled 8 (.lift rival 3) none &&
+    checkStep { digest := 21 } settled 8 (.lift first 3) none &&
+    checkStep missing settled 9 (.lift first 3) none),
+  ("emptyPool", checkStep healthy emptyClaim 3 (.refute second 2)
+      (some ({ stakeOut := some (2, 11) }, .ordinary (.present lastTip))) &&
+    checkStep healthy emptyClaim 5 .settle (some (payout, .suspended moved second)) &&
+    checkStep healthy emptySettled 8 (.lift second 3)
+      (some ({ base := { bIn := 5 } }, .ordinary (.present lastTip)))),
+  ("reserved", checkStep healthy emptyClaim 3 (.base (.freeze 4 2)) none &&
+    checkStep healthy emptySettled 7 (.base (.freeze 4 2)) none &&
+    checkStep healthy emptySettled 7 (.base (.rotate 4 .keep 2)) none),
+  ("noReopen", checkStep healthy (claimed ++ [(3, .refute first 2)]) 5 .settle none &&
+    checkStep healthy (claimed ++ [(3, .base (.rotate 2 .keep 2))]) 5 .settle none),
+  ("maintenance", run healthy (claimed ++ [(3, .base (.topUp 3)), (4, .base .poison)]) ==
+      some (.claimed { tip with pool := 5, toppedUp := true, poisoned := true } bet) &&
+    run healthy (settled ++ [(6, .base .poison), (7, .base (.topUp 3))]) ==
+      some (.suspended { tip with pool := 5, toppedUp := true, poisoned := true } first)),
+  ("duplicity", checkStep healthy emptySettled 6 (.base (.convict 7 conviction))
+    (some ({ base := { refund := some { addr := 6 }, convictor := some { addr := 7, dreg := 100 } } },
+      .ordinary (.terminationPending moved.hash)))),
+  ("ordered", (run healthy (claimed ++ [(1, .refute first 2)])).isNone &&
+    (run healthy (claimed ++ [(2, .refute first 2)])).isSome),
+  ("balance", balances healthy booked 2 (.suspend first 4) &&
+    balances healthy claimed 3 (.refute first 2) && balances missing claimed 5 .settle &&
+    balances late settled 9 (.lift first 3) &&
+    balances healthy emptySettled 6 (.base (.convict 7 conviction)))]
+
+#guard checks.all Prod.snd
+end CardanoKeri.CheckpointSuspension.Scenarios

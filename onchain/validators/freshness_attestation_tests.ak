@@ -189,3 +189,18 @@ test every_burn_cell_of_the_oracle_is_accepted_by_the_script() {
     },
   )
 }
+
+// --- the redeemer bytes the design page publishes (budget rows): measured here, so a drift fails ----------------------
+
+fn redeemer_bytes(r: MintRow) -> Int {
+  let data: Data = r.redeemer
+  builtin.length_of_bytearray(builtin.serialise_data(data))
+}
+
+test the_redeemer_of_twelve_witnesses_and_twelve_replies_is_3701_bytes() {
+  redeemer_bytes(row_budget_twelve_of_twelve()) == 3701
+}
+
+test the_redeemer_of_the_six_real_replies_is_2027_bytes() {
+  redeemer_bytes(row_real_sn1_all_six()) == 2027
+}

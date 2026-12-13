@@ -78,7 +78,7 @@ lake_run() {
   fi
 }
 lake_run clean
-lake_run build CardanoKeri CardanoKeriStatements CardanoKeriFreshness CardanoKeri.RegistryTraceWire \
+lake_run build CardanoKeri CardanoKeriStatements CardanoKeriFreshness CardanoKeriCheckpointSuspension CardanoKeri.RegistryTraceWire \
   >"$tmp_root/build.log" 2>&1 || { cat "$tmp_root/build.log"; exit 1; }
 cat "$tmp_root/build.log"
 if rg -n "uses 'sorry'" "$tmp_root/build.log"; then

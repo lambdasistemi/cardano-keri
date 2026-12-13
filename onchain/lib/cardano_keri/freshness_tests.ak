@@ -649,22 +649,36 @@ test checkpoint_that_does_not_decode_is_not_checkpoint_state() {
 
 // Given a termination-pending checkpoint at the attestation's own position and facts that name empty key sets, as a
 // reader that invented key material for it would produce; when judged with the token held; then refused as not naming
-// the checkpoint state: a pending checkpoint is no checkpoint state whatever the facts say.
+// the checkpoint state: a pending checkpoint is no checkpoint state whatever the facts say, whatever form the
+// empty key sets take.
 test a_pending_checkpoint_names_no_facts() {
   let p = facts(3)
-  let empty = Keys { digests: [], threshold: threshold_data(0) }
-  let degenerate = PresentedAttestation {
-    ..p,
-    attestation: Attestation { ..p.attestation, k: empty, n: empty },
-  }
-  run(
-    require(0, 1_000_000_000),
-    Establishment,
-    1_000_000,
-    Some(degenerate),
-    write_pending(),
-    [held_token(degenerate, 0, False)],
-  ) == Refused(NotCheckpointState)
+  let thresholds = [
+    builtin.i_data(0),
+    builtin.i_data(1),
+    threshold_data(0),
+    threshold_data(1),
+    builtin.list_data([]),
+    builtin.b_data(#""),
+  ]
+  list.all(
+    thresholds,
+    fn(threshold) {
+      let empty = Keys { digests: [], threshold }
+      let degenerate = PresentedAttestation {
+        ..p,
+        attestation: Attestation { ..p.attestation, k: empty, n: empty },
+      }
+      run(
+        require(0, 1_000_000_000),
+        Establishment,
+        1_000_000,
+        Some(degenerate),
+        write_pending(),
+        [held_token(degenerate, 0, False)],
+      ) == Refused(NotCheckpointState)
+    },
+  )
 }
 
 // Given an attestation that is otherwise accepted; when its establishment position, its current keys, its next-key

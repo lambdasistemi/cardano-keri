@@ -18,15 +18,18 @@ module Cardano.KERI.AID.Freshness.MintVectorsSpec (
     inputOf,
 ) where
 
-import Cardano.KERI.AID.Application (Credential (..))
+import Cardano.KERI.AID.Application (Credential (..), OutputReference (..))
 import Cardano.KERI.AID.Checkpoint.Registration (qb64WitnessVerkey)
 import Cardano.KERI.AID.Consumer (ObservedOutput (..), OutputDatum (..))
 import Cardano.KERI.AID.Freshness (attestationName)
 import Cardano.KERI.AID.Freshness.Mint (
+    Decision (..),
     MintRedeemer (..),
     MintRefusal (..),
+    PolicyRefusal (..),
     chainName,
     mintVerdict,
+    transactionVerdict,
  )
 import Cardano.KERI.AID.Freshness.MintVectors
 import Cardano.KERI.AID.Freshness.Reply (
@@ -41,6 +44,7 @@ import Data.Bifunctor (first)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as BC
+import Data.Either (isLeft)
 import Data.List (nub)
 import Test.Hspec (Spec, describe, it, shouldBe, shouldSatisfy)
 
@@ -84,7 +88,7 @@ partsOf RowReply{..} =
 redeemerOf :: MintRow -> MintRedeemer
 redeemerOf MintRow{..} =
     MintRedeemer
-        { rdSeed = (hex (fst mrSeed), snd mrSeed)
+        { rdSeed = OutputReference (hex (fst mrSeed)) (snd mrSeed)
         , rdAid = text mrAid
         , rdCarried = carriedOf mrCarried
         , rdReplies = map partsOf mrReplies
@@ -134,6 +138,31 @@ assembleName = \case
     RepliesDisagree -> "disagreeingReplies"
     UnreadableReply e -> "malformed " <> show e
 
+realRow :: MintRow
+realRow = case [r | r <- mintRows, mrId r == "real_sn1_all_six"] of
+    (r : _) -> r
+    [] -> error "no row real_sn1_all_six"
+
+policyVerdictOf :: MintRow -> Either PolicyRefusal Decision
+policyVerdictOf r@MintRow{..} =
+    transactionVerdict
+        (hex stateRegistryPolicy)
+        (hex applicationPolicy)
+        [(hex n, 1) | ExpectMinted _ n <- [mrExpected]]
+        (Just (redeemerOf r))
+        (map inputOf mrInputs)
+        mrUpper
+
+policyName :: PolicyRefusal -> String
+policyName = \case
+    Facts r -> chainName r
+    NotOneUnitOfOneName -> "notOneUnitOfOneName"
+    NameIsNotTheFacts -> "nameIsNotTheFacts"
+
+policyExpectation :: MintRow -> Either String Decision
+policyExpectation MintRow{mrExpected = ExpectMinted facts _} = Right (Minted (factsOfRow facts))
+policyExpectation MintRow{mrExpected = ExpectRefused n} = Left n
+
 spec :: Spec
 spec = describe "Attestation mint against the Lean oracle and the real replies" $ do
     describe "the policy over each row" $
@@ -142,6 +171,43 @@ spec = describe "Attestation mint against the Lean oracle and the real replies" 
                 verdictOf r `shouldBe` expectedOf r
             )
             mintRows
+    describe "the policy over a transaction (one unit of one name, burns)" $ do
+        let row = realRow
+            name = case mrExpected row of
+                ExpectMinted _ n -> hex n
+                ExpectRefused _ -> error "the real row mints"
+            policyOf r q = transactionVerdict (hex stateRegistryPolicy) (hex applicationPolicy) q (Just (redeemerOf r)) (map inputOf (mrInputs r)) (mrUpper r)
+            other = BS.cons 0 (BS.drop 1 name)
+        it "mints one unit of the name of the facts" $
+            fmap (const ()) (policyOf row [(name, 1)]) `shouldBe` Right ()
+        it "refuses a name that is not the facts" $
+            policyOf row [(other, 1)] `shouldBe` Left NameIsNotTheFacts
+        it "refuses two units of the name" $
+            policyOf row [(name, 2)] `shouldBe` Left NotOneUnitOfOneName
+        it "refuses a second name beside the right one" $
+            policyOf row [(name, 1), (other, 1)] `shouldBe` Left NotOneUnitOfOneName
+        it "refuses the right name beside a burn of another" $
+            policyOf row [(name, 1), (other, -1)] `shouldBe` Left NotOneUnitOfOneName
+        it "burns with no redeemer, no reference input and no upper bound" $
+            transactionVerdict (hex stateRegistryPolicy) (hex applicationPolicy) [(name, -1)] Nothing [] Nothing `shouldBe` Right Burned
+        it "burns several names at once" $
+            transactionVerdict (hex stateRegistryPolicy) (hex applicationPolicy) [(name, -3), (other, -1)] Nothing [] Nothing `shouldBe` Right Burned
+        it "refuses a burn with a positive quantity riding along" $
+            transactionVerdict (hex stateRegistryPolicy) (hex applicationPolicy) [(name, -1), (other, 1)] Nothing [] Nothing `shouldSatisfy` isLeft
+        it "refuses a mint with no redeemer" $
+            transactionVerdict (hex stateRegistryPolicy) (hex applicationPolicy) [(name, 1)] Nothing [] Nothing `shouldSatisfy` isLeft
+    describe "every mint cell of the oracle through the policy, quantities included" $
+        mapM_
+            ( \r -> it (mrId r <> " is " <> mrChain r) $
+                first policyName (policyVerdictOf r) `shouldBe` policyExpectation r
+            )
+            mintRows
+    describe "every burn cell of the oracle (the script accepts what the ledger will judge)" $
+        mapM_
+            ( \BurnRow{..} -> it (brId <> " is burned" <> (if null brNote then "" else ": " <> brNote)) $
+                transactionVerdict (hex stateRegistryPolicy) (hex applicationPolicy) [(hex brName, -1)] Nothing [] Nothing `shouldBe` Right Burned
+            )
+            burnRows
     describe "the builder's codec over the signed replies of each row" $
         mapM_
             ( \r -> it (mrId r <> " is " <> mrCodec r) $

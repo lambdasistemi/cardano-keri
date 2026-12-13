@@ -35,6 +35,8 @@
 //                              script: the ledger refuses the transaction)
 //   disagreeingReplies         holds by construction on chain: replies are rebuilt from one carried record, so a reply
 //                              signed over other facts is not held; the chain verdict is replyNotHeld
+//   replyNotHeld, no unheld reply listed   unlistedWitness: a reply at a position outside the list has no key to be
+//                              judged against, so the chain reaches the position clause first
 //   unwillingController        off chain: no row
 import { execFileSync } from 'node:child_process';
 import { createPrivateKey, createPublicKey, sign, verify } from 'node:crypto';
@@ -172,9 +174,18 @@ const oracleRows = (corpus) => {
     // the redeemer carries the first reply's facts; each body is signed over its own
     const bodies = replies.map((r) => ({ body: r.body, signature: r.parts.signature, witnessKey: r.witnessKey }));
     const sorted = [...replies].sort((a, b) => a.parts.position - b.parts.position).map((r) => r.parts);
-    const verdict = MAPPED[lean] ?? lean;
+    let verdict = MAPPED[lean] ?? lean;
+    let note;
+    if (lean === 'disagreeingReplies') note = 'replies are rebuilt from one carried record, so a reply signed over other facts is not held (D11)';
+    if (lean === 'expiredValidity') note = 'the time half is the ledger\'s; the policy refuses a transaction without a finite upper bound (D12)';
+    // A reply at a position outside the list has no key to be judged against: when no unheld reply is listed, the chain
+    // reaches the position clause first (the Lean judges `replyNotHeld` first).
+    if (lean === 'replyNotHeld' && !act.replies.some((r) => listed.includes(r.witness) && !before.replies.some((h) => h.holder === act.party && M.eq(h.reply, r)))) {
+      verdict = 'unlistedWitness';
+      note = 'an unheld reply of a witness the checkpoint does not list: the chain reaches the position clause first';
+    }
     const row = {
-      lean, redeemer: { seed: SEED, aid: AID, carried, replies: sorted },
+      lean, chain: lean === 'ok' ? 'minted' : verdict, note, redeemer: { seed: SEED, aid: AID, carried, replies: sorted },
       inputs: [{ asset: null, quantity: 0, datum: null }, checkpointInput(ks ? liveDatum(datumOfState(ks, sn)) : pendingDatum(sn))],
       upper: lean === 'expiredValidity' ? null : timeMs(act.upper), bodies,
       listed: (ks ? ks.witnesses : []).map((w) => hex(witness(w).raw)),
@@ -189,6 +200,29 @@ const oracleRows = (corpus) => {
     out.push(row);
   });
   return { rows: out, held };
+};
+
+// burn rows: every burn cell of the oracle the chain decides. A burn carries negative quantities under the policy and
+// nothing else is checked (D14): who holds the token, and whether it exists, is the ledger's (a `noToken` cell is a burn
+// of a token nobody holds, which the ledger refuses for want of the input; the script accepts it).
+const burnRows = (corpus) => {
+  const checked = M.checkCorpus(corpus);
+  const held = {};
+  const rows = [];
+  const seen = new Set();
+  checked.stepsOf.forEach(({ cell }) => {
+    if (Object.keys(cell.action)[0] !== 'burn') return;
+    const lean = cell.result.err ?? 'ok';
+    if (lean === 'unwillingController') return;
+    held[lean] = (held[lean] || 0) + 1;
+    const a = cell.action.burn.a;
+    const facts = presented({ s: a.s, d: qualify('E', be32(a.d)), ee: a.ee, k: [qualify('D', be32(a.k))], n: [hex(be32(a.n))], attestedAt: timeMs(a.attestedAt), count: a.count });
+    const name = nameOf(facts);
+    if (seen.has(`${lean} ${name}`)) return;
+    seen.add(`${lean} ${name}`);
+    rows.push({ lean, chain: 'burned', note: lean === 'noToken' ? 'the script accepts: the ledger refuses a burn of a token no input holds (D14)' : undefined, name, id: `burn_${lean}_${String(rows.filter((r) => r.lean === lean).length + 1).padStart(3, '0')}` });
+  });
+  return { rows, held };
 };
 
 // --- real rows ------------------------------------------------------------------------------------
@@ -243,13 +277,15 @@ const realRows = () => {
       const rebuilt = bodyOf(carriedOfKed(r.ked.a), { said: r.ked.d, dt: r.ked.dt, witness: r.verfer, aid: r.ked.a.i, f: r.ked.a.f, adt: r.ked.a.dt });
       if (hex(rebuilt) !== hex(r.body)) throw new Error(`${id}: reply ${i} does not rebuild from its parts`);
     });
+    // a flipped signature is part of the signed reply the codec reads, not only of the expected redeemer
+    if (over.flip) parts[0] = { ...parts[0], signature: flipHex(parts[0].signature) };
     const sorted = over.keepOrder ? parts : [...parts].sort((x, y) => x.position - y.position);
     const upper = floorMs(rs.map((r) => r.ked.dt).sort().at(-1)) + 60_000;
     const oldest = rs.map((r) => r.ked.dt).sort()[0];
     const row = {
-      id, lean: over.lean ?? 'ok', real: true, upper: over.upper ?? upper, bodies: over.keepOrder ? [] : bodiesOf(rs), codec: 'ok',
+      id, lean: over.lean ?? 'ok', real: true, upper: over.upper ?? upper, bodies: over.keepOrder ? [] : bodiesOf(rs).map((b, i) => (over.flip && i === 0 ? { ...b, signature: flipHex(b.signature) } : b)), codec: 'ok',
       listed: datum.witnesses.map(hex),
-      redeemer: { seed: SEED, aid: a.i, carried, replies: over.flip ? sorted.map((p, i) => (i === 0 ? { ...p, signature: flipHex(p.signature) } : p)) : sorted },
+      redeemer: { seed: SEED, aid: a.i, carried, replies: sorted },
       inputs: aidInputs(a.i, liveDatum(datum)),
     };
     if (over.expected) row.expected = over.expected;
@@ -331,25 +367,20 @@ const buildAll = (corpus) => {
   const unique = [];
   const seen = new Set();
   oracle.forEach((r) => { const key = JSON.stringify(r, (_k, v) => (typeof v === 'bigint' ? v.toString() : v)); if (!seen.has(key)) { seen.add(key); unique.push(r); } });
-  // Refusals the oracle holds in hundreds of near-identical cells are kept as an evenly spread sample: the verdict of
-  // those clauses does not depend on what differs between the cells.
-  const CAP = { noReplies: 4, expiredValidity: 4, duplicateWitness: 10 };
-  const kept = unique.filter((r) => {
-    const cap = CAP[r.lean];
-    if (!cap) return true;
-    const same = unique.filter((x) => x.lean === r.lean);
-    const stride = same.length / cap;
-    const at = same.indexOf(r);
-    return Array.from({ length: cap }, (_, i) => Math.floor(i * stride)).includes(at);
-  });
-  unique.length = 0;
-  unique.push(...kept);
   const counters = {};
   unique.forEach((r) => { counters[r.lean] = (counters[r.lean] || 0) + 1; r.id = `mint_${r.lean}_${String(counters[r.lean]).padStart(3, '0')}`; });
-  // the signed bodies stay with the first two rows of each oracle result and with every real row (the codec's rows)
-  const seenLean = {};
-  unique.forEach((r) => { seenLean[r.lean] = (seenLean[r.lean] || 0) + 1; if (seenLean[r.lean] > 2) r.bodies = []; });
   const all = [...unique];
+  // accept-refuse-partition: the chain accepts exactly the cells the Lean accepts and refuses exactly those it refuses;
+  // the attribution of a refusal differs only in the three declared classes, each labelled with its reason.
+  const ATTRIBUTION = { disagreeingReplies: 'replyNotHeld', replyNotHeld: 'unlistedWitness' };
+  oracle.forEach((r) => {
+    if ((r.lean === 'ok') !== (r.chain === 'minted')) throw new Error(`the chain and the Lean disagree on accepting a ${r.lean} cell`);
+    if (r.lean !== 'ok' && r.chain !== r.lean && (ATTRIBUTION[r.lean] !== r.chain || !r.note)) throw new Error(`a ${r.lean} cell is attributed ${r.chain} without a declared reason`);
+  });
+  // Every distinct projected cell of the oracle is a row: a cell whose projection is not among the rows fails the generator.
+  const keyOfRow = (r) => JSON.stringify({ ...r, id: undefined }, (_k, v) => (typeof v === 'bigint' ? v.toString() : v));
+  const present = new Set(all.map(keyOfRow));
+  oracle.forEach((r) => { if (!present.has(keyOfRow(r))) throw new Error(`a mint cell of the oracle projects to a row that is not in the table (${r.lean})`); });
 
   // real replies
   const sn1 = parseCesr('ksn-sn1.cesr');
@@ -367,7 +398,8 @@ const buildAll = (corpus) => {
   all.push(rr.make('real_sn1_roster_differs', sn1, { lean: 'notCheckpointState', datum: datumOfKed(a1, { witnesses: [...a1.b].reverse().map(rawOf) }), list: [...a1.b].reverse(), expected: { kind: 'Refused', name: 'notCheckpointState' } }));
   all.push(rr.make('real_sn1_threshold_differs', sn1, { lean: 'notCheckpointState', datum: datumOfKed(a1, { toad: 3 }), expected: { kind: 'Refused', name: 'notCheckpointState' } }));
   all.push(...handRows());
-  return { all, held };
+  const burns = burnRows(corpus);
+  return { all, held, burns: burns.rows, burnHeld: burns.held };
 };
 
 // --- rendering ------------------------------------------------------------------------------------
@@ -390,7 +422,7 @@ const aikenFacts = (f) => `PresentedAttestation {
     }`;
 const aikenRefusal = (n) => n[0].toUpperCase() + n.slice(1);
 const aikenExpected = (e) => (e.kind === 'Minted' ? `Minted(${aikenFacts(e.facts)})` : `Refused(${aikenRefusal(e.name)})`);
-const aikenRow = (r) => `/// ${r.id}: Lean ${r.lean}${r.note ? `, ${r.note}` : ''}
+const aikenRow = (r) => `/// ${r.id}: Lean ${r.lean}${r.chain && r.chain !== r.lean ? `, chain ${r.chain}` : ''}${r.note ? `: ${r.note}` : ''}
 pub fn row_${r.id}() -> MintRow {
   MintRow {
     redeemer: MintRedeemer {
@@ -417,7 +449,7 @@ const tally = (rows) => {
   return Object.entries(counts).sort().map(([k, n]) => `${k.padEnd(22)} ${n}`);
 };
 
-const renderAiken = ({ all, held }) => `//// GENERATED by scripts/freshness-mint-vectors.mjs from simulator/freshness/corpus.json (the Lean \`step\`, run by
+const renderAiken = ({ all, held, burns, burnHeld }) => `//// GENERATED by scripts/freshness-mint-vectors.mjs from simulator/freshness/corpus.json (the Lean \`step\`, run by
 //// FreshnessTraceDriver.lean), the real keripy replies of offchain/test/keri-fixtures/fixtures and hand-written date and
 //// shape rows. DO NOT EDIT. \`node scripts/freshness-mint-vectors.mjs --check\` regenerates and rejects drift.
 ////
@@ -425,6 +457,10 @@ const renderAiken = ({ all, held }) => `//// GENERATED by scripts/freshness-mint
 ${Object.entries(held).sort().map(([k, n]) => `//// ${k.padEnd(22)} ${n}`).join('\n')}
 //// rows of this module):
 ${tally(all).map((l) => `//// ${l}`).join('\n')}
+////
+//// Burn cells by Lean result (cells before duplicates fold into one row, then rows):
+${Object.entries(burnHeld).sort().map(([k, n]) => `//// ${k.padEnd(22)} ${n}`).join('\n')}
+${tally(burns).map((l) => `//// ${l}`).join('\n')}
 ////
 //// Projection of the Lean model onto bytes: see the header of the generator. The Lean \`disagreeingReplies\` is a
 //// \`ReplyNotHeld\` on chain (replies are rebuilt from one carried record) and \`expiredValidity\` is a transaction
@@ -519,6 +555,19 @@ pub fn check_row(r: MintRow) -> Bool {
 }
 
 ${all.map(aikenRow).join('\n')}
+/// A burn: the name of the attestation whose token is burned, one unit.
+pub type BurnRow {
+  name: ByteArray,
+}
+
+${burns.map((r) => `/// ${r.id}: Lean ${r.lean}, chain burned${r.note ? `: ${r.note}` : ''}\npub fn ${r.id}() -> BurnRow {\n  BurnRow { name: ${aikenBytes(r.name)} }\n}\n`).join('\n')}
+/// Every burn row.
+pub fn burn_rows() -> List<BurnRow> {
+  [
+${burns.map((r) => `    ${r.id}(),`).join('\n')}
+  ]
+}
+
 /// Every row.
 pub fn rows() -> List<MintRow> {
   [
@@ -546,6 +595,8 @@ const hsExpected = (e) => (e.kind === 'Minted' ? `ExpectMinted (${hsFacts(e.fact
 const hsRow = (r) => `MintRow
         { mrId = ${hsStr(r.id)}
         , mrLean = ${hsStr(r.lean)}
+        , mrChain = ${hsStr(r.chain ?? (r.expected.kind === 'Minted' ? 'minted' : r.expected.name))}
+        , mrNote = ${hsStr(r.note ?? '')}
         , mrSeed = (${hsStr(r.redeemer.seed.transactionId)}, ${r.redeemer.seed.outputIndex})
         , mrAid = ${hsStr(r.redeemer.aid)}
         , mrCarried =
@@ -559,7 +610,7 @@ const hsRow = (r) => `MintRow
         , mrExpected = ${hsExpected(r.expected)}
         }`;
 
-const renderHaskell = ({ all, held }) => `-- GENERATED by scripts/freshness-mint-vectors.mjs from simulator/freshness/corpus.json, the real keripy replies of
+const renderHaskell = ({ all, held, burns }) => `-- GENERATED by scripts/freshness-mint-vectors.mjs from simulator/freshness/corpus.json, the real keripy replies of
 -- test/keri-fixtures/fixtures and hand-written date and shape rows. DO NOT EDIT.
 -- \`node scripts/freshness-mint-vectors.mjs --check\` regenerates and rejects drift.
 --
@@ -572,6 +623,7 @@ ${Object.entries(held).sort().map(([k, n]) => `-- ${k.padEnd(22)} ${n}`).join('\
 ${tally(all).map((l) => `-- ${l}`).join('\n')}
 module Cardano.KERI.AID.Freshness.MintVectors (
     MintRow (..),
+    BurnRow (..),
     RowCarried (..),
     RowReply (..),
     RowBody (..),
@@ -581,6 +633,7 @@ module Cardano.KERI.AID.Freshness.MintVectors (
     applicationPolicy,
     attestationPolicy,
     mintRows,
+    burnRows,
 ) where
 
 import Cardano.KERI.AID.Freshness.Vectors (RowFacts (..), RowKeys (..))
@@ -652,6 +705,10 @@ data MintRow = MintRow
     { mrId :: String
     , mrLean :: String
     -- ^ the result the Lean recorded for the cell this row projects
+    , mrChain :: String
+    -- ^ the verdict of the chain: @minted@ or the refusal; it differs from the Lean's name only in the declared classes
+    , mrNote :: String
+    -- ^ the reason of such a difference, empty otherwise
     , mrSeed :: (String, Integer)
     , mrAid :: String
     , mrCarried :: RowCarried
@@ -668,12 +725,39 @@ data MintRow = MintRow
     , mrExpected :: RowExpected
     }
 
+-- | A burn: the name of the attestation whose token is burned, one unit, as hex.
+data BurnRow = BurnRow
+    { brId :: String
+    , brLean :: String
+    , brNote :: String
+    -- ^ why the chain accepts a burn the Lean refuses, empty otherwise
+    , brName :: String
+    }
+
+-- | Every burn cell of the oracle the chain decides, once.
+burnRows :: [BurnRow]
+burnRows =
+${burns.length ? '    [ ' + burns.map((r) => `BurnRow{brId = ${hsStr(r.id)}, brLean = ${hsStr(r.lean)}, brNote = ${hsStr(r.note ?? '')}, brName = ${hsStr(r.name)}}`).join('\n    , ') : '    []'}
+    ]
+
 -- | Every row.
 mintRows :: [MintRow]
 mintRows =
 ${all.length ? '    [ ' + all.map(hsRow).join('\n    , ') : '    []'}
     ]
 `;
+
+// Long literals that repeat are bound once and named: the same bytes, a smaller module to compile.
+const hoist = (text, aiken) => {
+  const re = aiken ? /#"[0-9a-f]{40,}"|"[^"\n]{40,}"/g : /"[^"\n]{40,}"/g;
+  const count = new Map();
+  for (const m of text.matchAll(re)) count.set(m[0], (count.get(m[0]) || 0) + 1);
+  const repeated = [...count].filter(([, n]) => n >= 3).map(([lit]) => lit);
+  const names = new Map(repeated.map((lit, i) => [lit, `shared_${String(i + 1).padStart(3, '0')}`]));
+  const body = text.replace(re, (lit) => names.get(lit) ?? lit);
+  const defs = repeated.map((lit) => (aiken ? `const ${names.get(lit)}: ByteArray = ${lit}\n` : `${names.get(lit)} :: String\n${names.get(lit)} = ${lit}\n`)).join('\n');
+  return { body, defs };
+};
 
 // --- main -----------------------------------------------------------------------------------------
 const corpus = loadCorpus();
@@ -685,13 +769,28 @@ const formatAiken = (text) => {
     throw new Error(`the Aiken formatter is needed (aiken fmt --stdin): ${e.message}`);
   }
 };
-const outputs = [[AIKEN_OUT, formatAiken(renderAiken(built))], [HASKELL_OUT, renderHaskell(built)]];
+const withDefs = (text, aiken, marker) => {
+  const { body, defs } = hoist(text, aiken);
+  const at = body.indexOf(marker);
+  if (at < 0) throw new Error('no place for the shared literals');
+  return body.slice(0, at) + defs + '\n' + body.slice(at);
+};
+const outputs = [
+  [AIKEN_OUT, formatAiken(withDefs(renderAiken(built), true, '/// One reference input of a row'))],
+  [HASKELL_OUT, withDefs(renderHaskell(built), false, '-- | The Singular state policy of the projection, as hex.')],
+];
 
 // the mandate's counts of mint cells at the model revision the oracle was run at
 const expectedHeld = { ok: 103, noReplies: 740, expiredValidity: 422, replyNotHeld: 14, duplicateWitness: 49, unlistedWitness: 5, notCheckpointState: 16, disagreeingReplies: 1, futureDated: 1 };
 for (const [lean, n] of Object.entries(expectedHeld)) {
   if ((built.held[lean] || 0) !== n) throw new Error(`the oracle holds ${built.held[lean] || 0} mint cells for ${lean}; counted ${n}`);
   if (!built.all.some((r) => r.lean === lean && !r.real)) throw new Error(`no row for ${lean}`);
+}
+
+const expectedBurns = { ok: 15, noToken: 83 };
+for (const [lean, n] of Object.entries(expectedBurns)) {
+  if ((built.burnHeld[lean] || 0) !== n) throw new Error(`the oracle holds ${built.burnHeld[lean] || 0} burn cells for ${lean}; counted ${n}`);
+  if (!built.burns.some((r) => r.lean === lean)) throw new Error(`no burn row for ${lean}`);
 }
 
 if (process.argv.includes('--check')) {

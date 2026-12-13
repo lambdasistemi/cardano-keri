@@ -9,8 +9,12 @@ module Cardano.KERI.AID.Freshness.Mint (
     MintRefusal (..),
     chainName,
     mintVerdict,
+    Decision (..),
+    PolicyRefusal (..),
+    transactionVerdict,
 ) where
 
+import Cardano.KERI.AID.Application (OutputReference)
 import Cardano.KERI.AID.Consumer (ObservedOutput)
 import Cardano.KERI.AID.Freshness (PresentedAttestation)
 import Cardano.KERI.AID.Freshness.Reply (Carried, ReplyParts)
@@ -18,7 +22,7 @@ import Data.ByteString (ByteString)
 
 -- | The redeemer of a mint: the registry's seed, the identifier, the facts and the replies.
 data MintRedeemer = MintRedeemer
-    { rdSeed :: !(ByteString, Integer)
+    { rdSeed :: !OutputReference
     , rdAid :: !ByteString
     , rdCarried :: !Carried
     , rdReplies :: ![ReplyParts]
@@ -60,3 +64,30 @@ mintVerdict ::
     Maybe Integer ->
     Either MintRefusal PresentedAttestation
 mintVerdict _ _ _ _ _ = Left MalformedReply
+
+-- | What the policy decided: a burn, or the attestation a mint certifies.
+data Decision
+    = Burned
+    | Minted !PresentedAttestation
+    deriving stock (Eq, Show)
+
+-- | Why the policy refuses a transaction: the facts, or the token it mints (D14).
+data PolicyRefusal
+    = Facts !MintRefusal
+    | NotOneUnitOfOneName
+    | NameIsNotTheFacts
+    deriving stock (Eq, Show)
+
+{- | The policy over a transaction: the quantities it mints or burns under the policy by token name, the redeemer when it
+decodes as a mint redeemer, the reference inputs and the upper bound. A burn is negative quantities only; a mint is exactly
+one unit of one name, the name of the facts the replies verify (D14).
+-}
+transactionVerdict ::
+    ByteString ->
+    ByteString ->
+    [(ByteString, Integer)] ->
+    Maybe MintRedeemer ->
+    [ObservedOutput] ->
+    Maybe Integer ->
+    Either PolicyRefusal Decision
+transactionVerdict _ _ _ _ _ _ = Left NotOneUnitOfOneName

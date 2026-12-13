@@ -452,7 +452,7 @@ mintJourney :: CheckpointEnv -> IO ()
 mintJourney env = do
     story <- registerStory env
     fresh' <- requestAged story 4_000
-    _ <- mintSettled story "attestation mint" fresh'
+    firstMint <- mintSettled story "attestation mint" fresh'
     -- the replies are dated after the last instant of the transaction: the policy refuses the mint of their name
     plan <- tipValidity env "future-dated mint"
     now <- nowMs
@@ -479,6 +479,10 @@ mintJourney env = do
     now' <- nowMs
     mintVerdict (acStatePolicy (contextOf env)) (acApplicationPolicy (contextOf env)) staleRequest [observedOutputOf (snd (checkpointUtxo advanced))] (Just (UpperBound (now' + 60_000) False))
         `shouldBe` Left Mint.NotCheckpointState
+    -- the control that shows the isolation matters: the replies of all the witnesses, with the positions they had before the advance, fail at
+    -- their witness position against the successor (a reply not held), before the state is reached
+    mintVerdict (acStatePolicy (contextOf env)) (acApplicationPolicy (contextOf env)) (mdRequest firstMint) [observedOutputOf (snd (checkpointUtxo advanced))] (Just (UpperBound (now' + 60_000) False))
+        `shouldBe` Left Mint.ReplyNotHeld
     refusedMint story "stale-state mint" (checkpointUtxo advanced) staleRequest (mdFacts survivorsMint)
 
 {- | The example consumer reads the attestation beside the checkpoint, twice with the one token, and refuses a spend with no

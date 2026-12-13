@@ -40,11 +40,12 @@ import Cardano.KERI.AID.Freshness.Reply (
     assemble,
  )
 import Cardano.KERI.AID.Freshness.VectorsSpec (factsOfRow, hex)
+import Control.Monad (void)
 import Data.Bifunctor (first)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as BC
-import Data.Either (isLeft)
+import Data.Either (fromLeft, isLeft)
 import Data.List (nub)
 import Test.Hspec (Spec, describe, it, shouldBe, shouldSatisfy)
 
@@ -167,8 +168,9 @@ spec :: Spec
 spec = describe "Attestation mint against the Lean oracle and the real replies" $ do
     describe "the policy over each row" $
         mapM_
-            ( \r -> it (mrId r <> " is " <> either id (const "minted") (expectedOf r)) $
-                verdictOf r `shouldBe` expectedOf r
+            ( \r ->
+                it (mrId r <> " is " <> fromLeft "minted" (expectedOf r)) $
+                    verdictOf r `shouldBe` expectedOf r
             )
             mintRows
     describe "the policy over a transaction (one unit of one name, burns)" $ do
@@ -179,7 +181,7 @@ spec = describe "Attestation mint against the Lean oracle and the real replies" 
             policyOf r q = transactionVerdict (hex stateRegistryPolicy) (hex applicationPolicy) q (Just (redeemerOf r)) (map inputOf (mrInputs r)) (mrUpper r)
             other = BS.cons 0 (BS.drop 1 name)
         it "mints one unit of the name of the facts" $
-            fmap (const ()) (policyOf row [(name, 1)]) `shouldBe` Right ()
+            void (policyOf row [(name, 1)]) `shouldBe` Right ()
         it "refuses a name that is not the facts" $
             policyOf row [(other, 1)] `shouldBe` Left NameIsNotTheFacts
         it "refuses two units of the name" $
@@ -198,28 +200,29 @@ spec = describe "Attestation mint against the Lean oracle and the real replies" 
             transactionVerdict (hex stateRegistryPolicy) (hex applicationPolicy) [(name, 1)] Nothing [] Nothing `shouldSatisfy` isLeft
     describe "every mint cell of the oracle through the policy, quantities included" $
         mapM_
-            ( \r -> it (mrId r <> " is " <> mrChain r) $
-                first policyName (policyVerdictOf r) `shouldBe` policyExpectation r
+            ( \r ->
+                it (mrId r <> " is " <> mrChain r) $
+                    first policyName (policyVerdictOf r) `shouldBe` policyExpectation r
             )
             mintRows
     describe "every burn cell of the oracle (the script accepts what the ledger will judge)" $
         mapM_
-            ( \BurnRow{..} -> it (brId <> " is burned" <> (if null brNote then "" else ": " <> brNote)) $
-                transactionVerdict (hex stateRegistryPolicy) (hex applicationPolicy) [(hex brName, -1)] Nothing [] Nothing `shouldBe` Right Burned
+            ( \BurnRow{..} ->
+                it (brId <> " is burned" <> (if null brNote then "" else ": " <> brNote)) $
+                    transactionVerdict (hex stateRegistryPolicy) (hex applicationPolicy) [(hex brName, -1)] Nothing [] Nothing `shouldBe` Right Burned
             )
             burnRows
     describe "the builder's codec over the signed replies of each row" $
         mapM_
-            ( \r -> it (mrId r <> " is " <> mrCodec r) $
-                first assembleName (assemble (map hex (mrListed r)) (signedOf r)) `shouldBe` first id (codecExpectation r)
+            ( \r ->
+                it (mrId r <> " is " <> mrCodec r) $
+                    first assembleName (assemble (map hex (mrListed r)) (signedOf r)) `shouldBe` codecExpectation r
             )
             [r | r <- mintRows, not (null (mrBodies r)) || mrLean r == "noReplies"]
     describe "the rows" $ do
         it "carry the accepted verdict and every refusal of the chain at least once" $ do
             let seen = nub [n | r <- mintRows, ExpectRefused n <- [mrExpected r]]
-            mapM_
-                (\n -> seen `shouldSatisfy` elem n)
-                (map chainName [minBound .. maxBound :: MintRefusal])
+            mapM_ ((\n -> seen `shouldSatisfy` elem n) . chainName) [minBound .. maxBound :: MintRefusal]
             length [() | r <- mintRows, ExpectMinted _ _ <- [mrExpected r]] `shouldSatisfy` (> 0)
         it "have no id twice" $
             length (nub (map mrId mintRows)) `shouldBe` length mintRows

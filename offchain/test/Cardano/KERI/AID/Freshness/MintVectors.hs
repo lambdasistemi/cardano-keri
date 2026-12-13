@@ -858,18 +858,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "1", rcP = shared_011, rcD = shared_012, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_013], rcNt = "1", rcN = [shared_014], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "1", rcEeD = shared_018
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "1", rcP = shared_011, rcD = shared_012, rcEt = "rot", rcKt = "1", rcK = [shared_013], rcNt = "1", rcN = [shared_014], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "1", rcEeD = shared_018, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_019, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = "745f6dc46cc4dcc7d8bc87f5fca55b567f18ca33f111f95b9f8650fc1a9f1506815adc356351cc975f5adc3a003821028759257acc154a9edf6cec8c6cc44e0f"}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_023, rbSignature = "745f6dc46cc4dcc7d8bc87f5fca55b567f18ca33f111f95b9f8650fc1a9f1506815adc356351cc975f5adc3a003821028759257acc154a9edf6cec8c6cc44e0f", rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_025)}]
-        , mrUpper = Just (1767225700000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_025}]
+        , mrUpper = Just 1767225700000
         , mrExpected = ExpectRefused "replyNotHeld"
         }
     , MintRow
@@ -880,18 +875,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "1", rcP = shared_011, rcD = shared_012, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_013], rcNt = "1", rcN = [shared_014], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "1", rcEeD = shared_018
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "1", rcP = shared_011, rcD = shared_012, rcEt = "rot", rcKt = "1", rcK = [shared_013], rcNt = "1", rcN = [shared_014], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "1", rcEeD = shared_018, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_019, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_026}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_023, rbSignature = shared_026, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_025)}]
-        , mrUpper = Just (1767225700000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_025}]
+        , mrUpper = Just 1767225700000
         , mrExpected = ExpectRefused "notCheckpointState"
         }
     , MintRow
@@ -902,22 +892,14 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_027, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_027, rcEt = "rot", rcKt = "1", rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_031, rpDt = "2026-01-01T00:00:06.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_032}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_033, rbSignature = shared_032, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_025)}]
-        , mrUpper = Just (1767225700000)
-        , mrExpected = ExpectMinted (RowFacts
-                { rfRegistry = shared_034, rfAid = shared_035, rfS = 0, rfD = shared_036, rfEe = 0
-                , rfK = RowKeys{rkDigests = [shared_037], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_038], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225606000, rfCount = 1
-                }) shared_003
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_025}]
+        , mrUpper = Just 1767225700000
+        , mrExpected = ExpectMinted RowFacts{rfRegistry = shared_034, rfAid = shared_035, rfS = 0, rfD = shared_036, rfEe = 0, rfK = RowKeys{rkDigests = [shared_037], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_038], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225606000, rfCount = 1} shared_003
         }
     , MintRow
         { mrId = "mint_ok_002"
@@ -927,22 +909,14 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_039, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_040], rcNt = "1", rcN = [shared_041], rcBt = "8"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043, shared_044, shared_045, shared_046, shared_047, shared_048, shared_049, shared_050], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_039, rcEt = "rot", rcKt = "1", rcK = [shared_040], rcNt = "1", rcN = [shared_041], rcBt = "8", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043, shared_044, shared_045, shared_046, shared_047, shared_048, shared_049, shared_050], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 8, rpWitness = shared_047, rpSaid = shared_051, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_052}, RowReply{rpPosition = 9, rpWitness = shared_048, rpSaid = shared_053, rpDt = "2026-01-01T00:00:08.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_054}, RowReply{rpPosition = 10, rpWitness = shared_049, rpSaid = shared_055, rpDt = "2026-01-01T00:00:09.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_056}, RowReply{rpPosition = 11, rpWitness = shared_050, rpSaid = shared_057, rpDt = "2026-01-01T00:00:10.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_058}]
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060, shared_061, shared_062, shared_063, shared_064, shared_065, shared_066, shared_067]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_068, rbSignature = shared_052, rbWitnessKey = shared_064}, RowBody{rbBody = shared_069, rbSignature = shared_054, rbWitnessKey = shared_065}, RowBody{rbBody = shared_070, rbSignature = shared_056, rbWitnessKey = shared_066}, RowBody{rbBody = shared_071, rbSignature = shared_058, rbWitnessKey = shared_067}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_072)}]
-        , mrUpper = Just (1767225700000)
-        , mrExpected = ExpectMinted (RowFacts
-                { rfRegistry = shared_034, rfAid = shared_035, rfS = 0, rfD = shared_073, rfEe = 0
-                , rfK = RowKeys{rkDigests = [shared_074], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_075], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225607000, rfCount = 4
-                }) shared_006
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_072}]
+        , mrUpper = Just 1767225700000
+        , mrExpected = ExpectMinted RowFacts{rfRegistry = shared_034, rfAid = shared_035, rfS = 0, rfD = shared_073, rfEe = 0, rfK = RowKeys{rkDigests = [shared_074], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_075], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225607000, rfCount = 4} shared_006
         }
     , MintRow
         { mrId = "mint_ok_003"
@@ -952,22 +926,14 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1", rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_019, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_079}, RowReply{rpPosition = 1, rpWitness = shared_016, rpSaid = shared_080, rpDt = "2026-01-01T00:00:08.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_081}, RowReply{rpPosition = 2, rpWitness = shared_017, rpSaid = shared_082, rpDt = "2026-01-01T00:00:09.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_083}, RowReply{rpPosition = 3, rpWitness = shared_042, rpSaid = shared_084, rpDt = "2026-01-01T00:00:10.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_085}, RowReply{rpPosition = 4, rpWitness = shared_043, rpSaid = shared_086, rpDt = "2026-01-01T00:00:11.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_087}]
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_088, rbSignature = shared_079, rbWitnessKey = shared_020}, RowBody{rbBody = shared_089, rbSignature = shared_081, rbWitnessKey = shared_021}, RowBody{rbBody = shared_090, rbSignature = shared_083, rbWitnessKey = shared_022}, RowBody{rbBody = shared_091, rbSignature = shared_085, rbWitnessKey = shared_059}, RowBody{rbBody = shared_092, rbSignature = shared_087, rbWitnessKey = shared_060}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_093)}]
-        , mrUpper = Just (1767225700000)
-        , mrExpected = ExpectMinted (RowFacts
-                { rfRegistry = shared_034, rfAid = shared_035, rfS = 0, rfD = shared_094, rfEe = 0
-                , rfK = RowKeys{rkDigests = [shared_095], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_096], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225607000, rfCount = 5
-                }) shared_004
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_093}]
+        , mrUpper = Just 1767225700000
+        , mrExpected = ExpectMinted RowFacts{rfRegistry = shared_034, rfAid = shared_035, rfS = 0, rfD = shared_094, rfEe = 0, rfK = RowKeys{rkDigests = [shared_095], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_096], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225607000, rfCount = 5} shared_004
         }
     , MintRow
         { mrId = "mint_notCheckpointState_002"
@@ -977,18 +943,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_027, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2"
-            , rcB = [shared_097], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_027, rcEt = "rot", rcKt = "1", rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2", rcB = [shared_097], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_031, rpDt = "2026-01-01T00:00:06.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_098}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_099, rbSignature = shared_098, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_025)}]
-        , mrUpper = Just (1767225607000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_025}]
+        , mrUpper = Just 1767225607000
         , mrExpected = ExpectRefused "notCheckpointState"
         }
     , MintRow
@@ -999,22 +960,14 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_027, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_027, rcEt = "rot", rcKt = "1", rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_100, rpDt = "2026-01-01T00:00:01.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_101}, RowReply{rpPosition = 2, rpWitness = shared_017, rpSaid = shared_102, rpDt = "2026-01-01T00:00:03.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_103}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_104, rbSignature = shared_101, rbWitnessKey = shared_020}, RowBody{rbBody = shared_105, rbSignature = shared_103, rbWitnessKey = shared_022}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_025)}]
-        , mrUpper = Just (1767225604000)
-        , mrExpected = ExpectMinted (RowFacts
-                { rfRegistry = shared_034, rfAid = shared_035, rfS = 0, rfD = shared_036, rfEe = 0
-                , rfK = RowKeys{rkDigests = [shared_037], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_038], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225601000, rfCount = 2
-                }) shared_007
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_025}]
+        , mrUpper = Just 1767225604000
+        , mrExpected = ExpectMinted RowFacts{rfRegistry = shared_034, rfAid = shared_035, rfS = 0, rfD = shared_036, rfEe = 0, rfK = RowKeys{rkDigests = [shared_037], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_038], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225601000, rfCount = 2} shared_007
         }
     , MintRow
         { mrId = "mint_replyNotHeld_002"
@@ -1024,18 +977,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_027, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_027, rcEt = "rot", rcKt = "1", rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_100, rpDt = "2026-01-01T00:00:01.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_101}, RowReply{rpPosition = 1, rpWitness = shared_016, rpSaid = "EGkQ9lQFot6CUGcljozvlkVkhBfSwVHXsBSc7LkeXuT2", rpDt = "2026-01-01T00:00:05.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = "559fd2ceabb5bd290bee33a82111ab0ea9f9e8d6f3f64690a7b9c209bfe5c2392ac7d21ad52e5ad37c871dfaea0526c7ba910ab7359b465fd47aab0f3345a70e"}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_104, rbSignature = shared_101, rbWitnessKey = shared_020}, RowBody{rbBody = "7b2276223a224b45524931304a534f4e3030303331635f222c2274223a22727079222c2264223a2245476b51396c51466f7436435547636c6a6f7a766c6b566b684266537756485873425363374c6b6558755432222c226474223a22323032362d30312d30315430303a30303a30352e3030303030302b30303a3030222c2272223a222f6b736e2f42476c454956366a305038775f554f31414549544b3062624864457355455271527470357936587330417a74222c2261223a7b22766e223a5b312c305d2c2269223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414141222c2273223a2230222c2270223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506e222c2264223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141426b222c2266223a2231222c226474223a22323032362d30312d30315430303a30303a30302e3030303030302b30303a3030222c226574223a22726f74222c226b74223a2231222c226b223a5b22444141414141414141414141414141414141414141414141414141414141414141414141414141414141414b225d2c226e74223a2231222c226e223a5b22454141414141414141414141414141414141414141414141414141414141414141414141414141414141414c225d2c226274223a2232222c2262223a5b22424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2242476c454956366a305038775f554f31414549544b3062624864457355455271527470357936587330417a74222c2242433371786e4e4d78343564364a4f32373836374256637270674b534d5f653457745835744b6a7239425847225d2c2263223a5b5d2c226565223a7b2273223a2230222c2264223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506f222c226272223a5b5d2c226261223a5b5d7d2c226469223a22227d7d", rbSignature = "559fd2ceabb5bd290bee33a82111ab0ea9f9e8d6f3f64690a7b9c209bfe5c2392ac7d21ad52e5ad37c871dfaea0526c7ba910ab7359b465fd47aab0f3345a70e", rbWitnessKey = shared_021}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_025)}]
-        , mrUpper = Just (1767225605000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_025}]
+        , mrUpper = Just 1767225605000
         , mrExpected = ExpectRefused "replyNotHeld"
         }
     , MintRow
@@ -1046,22 +994,14 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_106, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_107], rcNt = "1", rcN = [shared_108], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_106, rcEt = "rot", rcKt = "1", rcK = [shared_107], rcNt = "1", rcN = [shared_108], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_100, rpDt = "2026-01-01T00:00:01.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_109}, RowReply{rpPosition = 1, rpWitness = shared_016, rpSaid = shared_110, rpDt = "2026-01-01T00:00:02.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_111}, RowReply{rpPosition = 2, rpWitness = shared_017, rpSaid = shared_102, rpDt = "2026-01-01T00:00:03.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_112}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_113, rbSignature = shared_109, rbWitnessKey = shared_020}, RowBody{rbBody = shared_114, rbSignature = shared_111, rbWitnessKey = shared_021}, RowBody{rbBody = shared_115, rbSignature = shared_112, rbWitnessKey = shared_022}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_116)}]
-        , mrUpper = Just (1767225604000)
-        , mrExpected = ExpectMinted (RowFacts
-                { rfRegistry = shared_034, rfAid = shared_035, rfS = 0, rfD = shared_117, rfEe = 0
-                , rfK = RowKeys{rkDigests = [shared_118], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_119], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225601000, rfCount = 3
-                }) shared_001
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_116}]
+        , mrUpper = Just 1767225604000
+        , mrExpected = ExpectMinted RowFacts{rfRegistry = shared_034, rfAid = shared_035, rfS = 0, rfD = shared_117, rfEe = 0, rfK = RowKeys{rkDigests = [shared_118], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_119], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225601000, rfCount = 3} shared_001
         }
     , MintRow
         { mrId = "mint_ok_006"
@@ -1071,22 +1011,14 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "1", rcP = shared_011, rcD = "EAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADJ", rcEt = "rot", rcKt = "1"
-            , rcK = [shared_120], rcNt = "1", rcN = [shared_121], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "1", rcEeD = shared_018
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "1", rcP = shared_011, rcD = "EAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADJ", rcEt = "rot", rcKt = "1", rcK = [shared_120], rcNt = "1", rcN = [shared_121], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "1", rcEeD = shared_018, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_122, rpDt = "2026-01-01T00:00:12.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_123}, RowReply{rpPosition = 1, rpWitness = shared_016, rpSaid = shared_124, rpDt = "2026-01-01T00:00:13.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_125}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_126, rbSignature = shared_123, rbWitnessKey = shared_020}, RowBody{rbBody = shared_127, rbSignature = shared_125, rbWitnessKey = shared_021}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_128)}]
-        , mrUpper = Just (1767225614000)
-        , mrExpected = ExpectMinted (RowFacts
-                { rfRegistry = shared_034, rfAid = shared_035, rfS = 1, rfD = "454141414141414141414141414141414141414141414141414141414141414141414141414141414141444a", rfEe = 1
-                , rfK = RowKeys{rkDigests = ["4441414141414141414141414141414141414141414141414141414141414141414141414141414141414156"], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = ["0000000000000000000000000000000000000000000000000000000000000016"], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225612000, rfCount = 2
-                }) "59a600b7af9ba0947a0381bf1e85a767841352a4859ef781ee4fc0aa19b12dee"
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_128}]
+        , mrUpper = Just 1767225614000
+        , mrExpected = ExpectMinted RowFacts{rfRegistry = shared_034, rfAid = shared_035, rfS = 1, rfD = "454141414141414141414141414141414141414141414141414141414141414141414141414141414141444a", rfEe = 1, rfK = RowKeys{rkDigests = ["4441414141414141414141414141414141414141414141414141414141414141414141414141414141414156"], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = ["0000000000000000000000000000000000000000000000000000000000000016"], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225612000, rfCount = 2} "59a600b7af9ba0947a0381bf1e85a767841352a4859ef781ee4fc0aa19b12dee"
         }
     , MintRow
         { mrId = "mint_ok_007"
@@ -1096,22 +1028,14 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "2", rcP = shared_011, rcD = shared_129, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_130], rcNt = "1", rcN = [shared_131], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "2", rcP = shared_011, rcD = shared_129, rcEt = "rot", rcKt = "1", rcK = [shared_130], rcNt = "1", rcN = [shared_131], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_132, rpDt = "2026-01-01T00:00:16.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_133}, RowReply{rpPosition = 1, rpWitness = shared_016, rpSaid = shared_134, rpDt = "2026-01-01T00:00:17.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_135}]
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_136, rbSignature = shared_133, rbWitnessKey = shared_020}, RowBody{rbBody = shared_137, rbSignature = shared_135, rbWitnessKey = shared_021}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_138)}]
-        , mrUpper = Just (1767225618000)
-        , mrExpected = ExpectMinted (RowFacts
-                { rfRegistry = shared_034, rfAid = shared_035, rfS = 2, rfD = shared_139, rfEe = 0
-                , rfK = RowKeys{rkDigests = [shared_140], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_141], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225616000, rfCount = 2
-                }) shared_005
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_138}]
+        , mrUpper = Just 1767225618000
+        , mrExpected = ExpectMinted RowFacts{rfRegistry = shared_034, rfAid = shared_035, rfS = 2, rfD = shared_139, rfEe = 0, rfK = RowKeys{rkDigests = [shared_140], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_141], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225616000, rfCount = 2} shared_005
         }
     , MintRow
         { mrId = "mint_ok_008"
@@ -1121,22 +1045,14 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "2", rcP = shared_011, rcD = shared_142, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_143], rcNt = "1", rcN = [shared_144], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "2", rcP = shared_011, rcD = shared_142, rcEt = "rot", rcKt = "1", rcK = [shared_143], rcNt = "1", rcN = [shared_144], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_145, rpDt = "2026-01-01T00:01:44.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_146}, RowReply{rpPosition = 1, rpWitness = shared_016, rpSaid = shared_147, rpDt = "2026-01-01T00:01:45.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_148}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_149, rbSignature = shared_146, rbWitnessKey = shared_020}, RowBody{rbBody = shared_150, rbSignature = shared_148, rbWitnessKey = shared_021}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_151)}]
-        , mrUpper = Just (1767225706000)
-        , mrExpected = ExpectMinted (RowFacts
-                { rfRegistry = shared_034, rfAid = shared_035, rfS = 2, rfD = shared_152, rfEe = 0
-                , rfK = RowKeys{rkDigests = [shared_153], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_154], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225704000, rfCount = 2
-                }) shared_008
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_151}]
+        , mrUpper = Just 1767225706000
+        , mrExpected = ExpectMinted RowFacts{rfRegistry = shared_034, rfAid = shared_035, rfS = 2, rfD = shared_152, rfEe = 0, rfK = RowKeys{rkDigests = [shared_153], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_154], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225704000, rfCount = 2} shared_008
         }
     , MintRow
         { mrId = "mint_futureDated_001"
@@ -1146,18 +1062,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_027, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_027, rcEt = "rot", rcKt = "1", rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = "EIvf2Rot0FAjhXDB6SS2TtYvAu9x6foDNJaFep2BGceC", rpDt = "2026-01-01T00:00:50.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = "cfe8912555d629eba4f6c01dbe629d6124ccc8b165cb981133f143f087c61de37e8de90f203e0f8e41e38aa551415289f7fe7b244ee0377fbfcd7c60c7390301"}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = "7b2276223a224b45524931304a534f4e3030303331635f222c2274223a22727079222c2264223a224549766632526f743046416a6858444236535332547459764175397836666f444e4a61466570324247636543222c226474223a22323032362d30312d30315430303a30303a35302e3030303030302b30303a3030222c2272223a222f6b736e2f424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2261223a7b22766e223a5b312c305d2c2269223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414141222c2273223a2230222c2270223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506e222c2264223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141426b222c2266223a2231222c226474223a22323032362d30312d30315430303a30303a30302e3030303030302b30303a3030222c226574223a22726f74222c226b74223a2231222c226b223a5b22444141414141414141414141414141414141414141414141414141414141414141414141414141414141414b225d2c226e74223a2231222c226e223a5b22454141414141414141414141414141414141414141414141414141414141414141414141414141414141414c225d2c226274223a2232222c2262223a5b22424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2242476c454956366a305038775f554f31414549544b3062624864457355455271527470357936587330417a74222c2242433371786e4e4d78343564364a4f32373836374256637270674b534d5f653457745835744b6a7239425847225d2c2263223a5b5d2c226565223a7b2273223a2230222c2264223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506f222c226272223a5b5d2c226261223a5b5d7d2c226469223a22227d7d", rbSignature = "cfe8912555d629eba4f6c01dbe629d6124ccc8b165cb981133f143f087c61de37e8de90f203e0f8e41e38aa551415289f7fe7b244ee0377fbfcd7c60c7390301", rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_025)}]
-        , mrUpper = Just (1767225620000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_025}]
+        , mrUpper = Just 1767225620000
         , mrExpected = ExpectRefused "futureDated"
         }
     , MintRow
@@ -1168,18 +1079,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_027, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_027, rcEt = "rot", rcKt = "1", rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_031, rpDt = "2026-01-01T00:00:06.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_032}, RowReply{rpPosition = 1, rpWitness = shared_016, rpSaid = "EOWruW6GK-lduU3YjrtDV1b6jpmus-JBKSD-LhYaJHKu", rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = "e2297fb359f89dad4cccb5be906a372dd9fa04ef7ee7162eb3d3d37c36f12f8f2b9cdad06f62f5a0ef307dedad6d4fd698532c75be77b77ee4cf49c179e49f07"}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "disagreeingReplies"
         , mrBodies = [RowBody{rbBody = shared_033, rbSignature = shared_032, rbWitnessKey = shared_020}, RowBody{rbBody = "7b2276223a224b45524931304a534f4e3030303331635f222c2274223a22727079222c2264223a22454f5772755736474b2d6c64755533596a727444563162366a706d75732d4a424b53442d4c6859614a484b75222c226474223a22323032362d30312d30315430303a30303a30372e3030303030302b30303a3030222c2272223a222f6b736e2f42476c454956366a305038775f554f31414549544b3062624864457355455271527470357936587330417a74222c2261223a7b22766e223a5b312c305d2c2269223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414141222c2273223a2231222c2270223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506e222c2264223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141426c222c2266223a2231222c226474223a22323032362d30312d30315430303a30303a30302e3030303030302b30303a3030222c226574223a22726f74222c226b74223a2231222c226b223a5b22444141414141414141414141414141414141414141414141414141414141414141414141414141414141414c225d2c226e74223a2231222c226e223a5b22454141414141414141414141414141414141414141414141414141414141414141414141414141414141414d225d2c226274223a2232222c2262223a5b22424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2242476c454956366a305038775f554f31414549544b3062624864457355455271527470357936587330417a74222c2242433371786e4e4d78343564364a4f32373836374256637270674b534d5f653457745835744b6a7239425847225d2c2263223a5b5d2c226565223a7b2273223a2231222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141415070222c226272223a5b5d2c226261223a5b5d7d2c226469223a22227d7d", rbSignature = "e2297fb359f89dad4cccb5be906a372dd9fa04ef7ee7162eb3d3d37c36f12f8f2b9cdad06f62f5a0ef307dedad6d4fd698532c75be77b77ee4cf49c179e49f07", rbWitnessKey = shared_021}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_025)}]
-        , mrUpper = Just (1767225700000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_025}]
+        , mrUpper = Just 1767225700000
         , mrExpected = ExpectRefused "replyNotHeld"
         }
     , MintRow
@@ -1190,18 +1096,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_027, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "3"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_027, rcEt = "rot", rcKt = "1", rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "3", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_031, rpDt = "2026-01-01T00:00:06.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = "2973088fcaed464faaa5ed9c128f791918597687518c20fa84a6b27104d30fad175baab117915bdf762d117dc5b51804373e09456f4487a2c4e1d9440cb18c08"}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = "7b2276223a224b45524931304a534f4e3030303331635f222c2274223a22727079222c2264223a22454a467a486a376a7736507767346f756c7174473862573766373730793667734c535464592d79376146474d222c226474223a22323032362d30312d30315430303a30303a30362e3030303030302b30303a3030222c2272223a222f6b736e2f424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2261223a7b22766e223a5b312c305d2c2269223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414141222c2273223a2230222c2270223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506e222c2264223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141426b222c2266223a2231222c226474223a22323032362d30312d30315430303a30303a30302e3030303030302b30303a3030222c226574223a22726f74222c226b74223a2231222c226b223a5b22444141414141414141414141414141414141414141414141414141414141414141414141414141414141414b225d2c226e74223a2231222c226e223a5b22454141414141414141414141414141414141414141414141414141414141414141414141414141414141414c225d2c226274223a2233222c2262223a5b22424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2242476c454956366a305038775f554f31414549544b3062624864457355455271527470357936587330417a74222c2242433371786e4e4d78343564364a4f32373836374256637270674b534d5f653457745835744b6a7239425847225d2c2263223a5b5d2c226565223a7b2273223a2230222c2264223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506f222c226272223a5b5d2c226261223a5b5d7d2c226469223a22227d7d", rbSignature = "2973088fcaed464faaa5ed9c128f791918597687518c20fa84a6b27104d30fad175baab117915bdf762d117dc5b51804373e09456f4487a2c4e1d9440cb18c08", rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_025)}]
-        , mrUpper = Just (1767225700000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_025}]
+        , mrUpper = Just 1767225700000
         , mrExpected = ExpectRefused "notCheckpointState"
         }
     , MintRow
@@ -1212,18 +1113,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_027, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_027, rcEt = "rot", rcKt = "1", rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_031, rpDt = "2026-01-01T00:00:06.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_032}, RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_031, rpDt = "2026-01-01T00:00:06.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_032}, RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_031, rpDt = "2026-01-01T00:00:06.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_032}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "duplicateWitness"
         , mrBodies = [RowBody{rbBody = shared_033, rbSignature = shared_032, rbWitnessKey = shared_020}, RowBody{rbBody = shared_033, rbSignature = shared_032, rbWitnessKey = shared_020}, RowBody{rbBody = shared_033, rbSignature = shared_032, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_025)}]
-        , mrUpper = Just (1767225700000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_025}]
+        , mrUpper = Just 1767225700000
         , mrExpected = ExpectRefused "duplicateWitness"
         }
     , MintRow
@@ -1234,18 +1130,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_025)}]
-        , mrUpper = Just (1767225640000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_025}]
+        , mrUpper = Just 1767225640000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -1256,18 +1147,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_027, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_027, rcEt = "rot", rcKt = "1", rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_100, rpDt = "2026-01-01T00:00:01.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_101}, RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_100, rpDt = "2026-01-01T00:00:01.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_101}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "duplicateWitness"
         , mrBodies = [RowBody{rbBody = shared_104, rbSignature = shared_101, rbWitnessKey = shared_020}, RowBody{rbBody = shared_104, rbSignature = shared_101, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_025)}]
-        , mrUpper = Just (1767225640000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_025}]
+        , mrUpper = Just 1767225640000
         , mrExpected = ExpectRefused "duplicateWitness"
         }
     , MintRow
@@ -1278,22 +1164,14 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "3", rcP = shared_011, rcD = "EAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEv", rcEt = "rot", rcKt = "1"
-            , rcK = [shared_130], rcNt = "1", rcN = [shared_131], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "3", rcP = shared_011, rcD = "EAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEv", rcEt = "rot", rcKt = "1", rcK = [shared_130], rcNt = "1", rcN = [shared_131], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = "EC8EH9GtVDrHIbY2owURBJOVwgQLCOlttxwRyXBJinD2", rpDt = "2026-01-01T00:00:21.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = "79b75784c792541691638e9aec1cfce31f1d98bb0333e8008d9a42d9e3793b06883192093cede51bf07c9ab204693aa7a40dd2d7f1760fc139922b74b4a0530a"}, RowReply{rpPosition = 1, rpWitness = shared_016, rpSaid = "EHz7VB_GJt7tAkui7ediQQFBDJKQ28Ih_NVhkHhjwvWD", rpDt = "2026-01-01T00:00:22.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = "05b8b6bd12a1012365a91138fff040c37d0802d9e6a554ccf06ec45934eac8368427d44300c943f31a3b8e8fb4463eeb1d340022e5807e57af3e5d74bbe05a01"}]
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = "7b2276223a224b45524931304a534f4e3030303337615f222c2274223a22727079222c2264223a22454338454839477456447248496259326f775552424a4f567767514c434f6c74747877527958424a696e4432222c226474223a22323032362d30312d30315430303a30303a32312e3030303030302b30303a3030222c2272223a222f6b736e2f424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2261223a7b22766e223a5b312c305d2c2269223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414141222c2273223a2233222c2270223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506e222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414576222c2266223a2231222c226474223a22323032362d30312d30315430303a30303a30302e3030303030302b30303a3030222c226574223a22726f74222c226b74223a2231222c226b223a5b224441414141414141414141414141414141414141414141414141414141414141414141414141414141414165225d2c226e74223a2231222c226e223a5b224541414141414141414141414141414141414141414141414141414141414141414141414141414141414166225d2c226274223a2234222c2262223a5b22424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2242476c454956366a305038775f554f31414549544b3062624864457355455271527470357936587330417a74222c2242433371786e4e4d78343564364a4f32373836374256637270674b534d5f653457745835744b6a7239425847222c22424f595656765845537372736c525245336b4844515569784d537756654d477042466667795f354d73635975222c22424739616d474d546166377968655a34475274535144334b545663784d4870535a505767303031634e786f38225d2c2263223a5b5d2c226565223a7b2273223a2230222c2264223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506f222c226272223a5b5d2c226261223a5b5d7d2c226469223a22227d7d", rbSignature = "79b75784c792541691638e9aec1cfce31f1d98bb0333e8008d9a42d9e3793b06883192093cede51bf07c9ab204693aa7a40dd2d7f1760fc139922b74b4a0530a", rbWitnessKey = shared_020}, RowBody{rbBody = "7b2276223a224b45524931304a534f4e3030303337615f222c2274223a22727079222c2264223a2245487a3756425f474a743774416b75693765646951514642444a4b51323849685f4e56686b48686a77765744222c226474223a22323032362d30312d30315430303a30303a32322e3030303030302b30303a3030222c2272223a222f6b736e2f42476c454956366a305038775f554f31414549544b3062624864457355455271527470357936587330417a74222c2261223a7b22766e223a5b312c305d2c2269223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414141222c2273223a2233222c2270223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506e222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414576222c2266223a2231222c226474223a22323032362d30312d30315430303a30303a30302e3030303030302b30303a3030222c226574223a22726f74222c226b74223a2231222c226b223a5b224441414141414141414141414141414141414141414141414141414141414141414141414141414141414165225d2c226e74223a2231222c226e223a5b224541414141414141414141414141414141414141414141414141414141414141414141414141414141414166225d2c226274223a2234222c2262223a5b22424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2242476c454956366a305038775f554f31414549544b3062624864457355455271527470357936587330417a74222c2242433371786e4e4d78343564364a4f32373836374256637270674b534d5f653457745835744b6a7239425847222c22424f595656765845537372736c525245336b4844515569784d537756654d477042466667795f354d73635975222c22424739616d474d546166377968655a34475274535144334b545663784d4870535a505767303031634e786f38225d2c2263223a5b5d2c226565223a7b2273223a2230222c2264223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506f222c226272223a5b5d2c226261223a5b5d7d2c226469223a22227d7d", rbSignature = "05b8b6bd12a1012365a91138fff040c37d0802d9e6a554ccf06ec45934eac8368427d44300c943f31a3b8e8fb4463eeb1d340022e5807e57af3e5d74bbe05a01", rbWitnessKey = shared_021}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_138)}]
-        , mrUpper = Just (1767225627000)
-        , mrExpected = ExpectMinted (RowFacts
-                { rfRegistry = shared_034, rfAid = shared_035, rfS = 3, rfD = "4541414141414141414141414141414141414141414141414141414141414141414141414141414141414576", rfEe = 0
-                , rfK = RowKeys{rkDigests = [shared_140], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_141], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225621000, rfCount = 2
-                }) "ca34b58fcee826e8387415dd4397fabb3d1db6eafda34a4fc4f5a718ecfc8345"
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_138}]
+        , mrUpper = Just 1767225627000
+        , mrExpected = ExpectMinted RowFacts{rfRegistry = shared_034, rfAid = shared_035, rfS = 3, rfD = "4541414141414141414141414141414141414141414141414141414141414141414141414141414141414576", rfEe = 0, rfK = RowKeys{rkDigests = [shared_140], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_141], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225621000, rfCount = 2} "ca34b58fcee826e8387415dd4397fabb3d1db6eafda34a4fc4f5a718ecfc8345"
         }
     , MintRow
         { mrId = "mint_unlistedWitness_001"
@@ -1303,18 +1181,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_027, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_027, rcEt = "rot", rcKt = "1", rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 188, rpWitness = shared_097, rpSaid = "EJGxCLvVcPQ8xrEZwiiG1jerp-pU25_7Amda4NKQztFe", rpDt = "2026-01-01T00:00:06.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = "b7278246ec0d4ea84453f9c89f16f0cf14f5d23140e5e8fa1b10932bdfa83f976bef0d09e623688ba7fca9fb79a2fad7b008700b0f963962fb0fdffa365fb500"}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "unlistedWitness"
         , mrBodies = [RowBody{rbBody = "7b2276223a224b45524931304a534f4e3030303331635f222c2274223a22727079222c2264223a22454a4778434c7656635051387872455a77696947316a6572702d705532355f37416d6461344e4b517a744665222c226474223a22323032362d30312d30315430303a30303a30362e3030303030302b30303a3030222c2272223a222f6b736e2f424b326f797338774c38776c6666337a53512d716434396a7776534f655472626b6f586f4a417675692d644e222c2261223a7b22766e223a5b312c305d2c2269223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414141222c2273223a2230222c2270223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506e222c2264223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141426b222c2266223a2231222c226474223a22323032362d30312d30315430303a30303a30302e3030303030302b30303a3030222c226574223a22726f74222c226b74223a2231222c226b223a5b22444141414141414141414141414141414141414141414141414141414141414141414141414141414141414b225d2c226e74223a2231222c226e223a5b22454141414141414141414141414141414141414141414141414141414141414141414141414141414141414c225d2c226274223a2232222c2262223a5b22424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2242476c454956366a305038775f554f31414549544b3062624864457355455271527470357936587330417a74222c2242433371786e4e4d78343564364a4f32373836374256637270674b534d5f653457745835744b6a7239425847225d2c2263223a5b5d2c226565223a7b2273223a2230222c2264223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506f222c226272223a5b5d2c226261223a5b5d7d2c226469223a22227d7d", rbSignature = "b7278246ec0d4ea84453f9c89f16f0cf14f5d23140e5e8fa1b10932bdfa83f976bef0d09e623688ba7fca9fb79a2fad7b008700b0f963962fb0fdffa365fb500", rbWitnessKey = "ada8cacf302fcc257dfdf3490faa778f63c2f48e793adb9285e8240bee8be74d"}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_025)}]
-        , mrUpper = Just (1767225700000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_025}]
+        , mrUpper = Just 1767225700000
         , mrExpected = ExpectRefused "unlistedWitness"
         }
     , MintRow
@@ -1325,22 +1198,14 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "2", rcP = shared_011, rcD = "EAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMi", rcEt = "rot", rcKt = "1"
-            , rcK = ["DAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABR"], rcNt = "1", rcN = ["EAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABR"], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "2", rcEeD = "EAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPq"
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "2", rcP = shared_011, rcD = "EAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMi", rcEt = "rot", rcKt = "1", rcK = ["DAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABR"], rcNt = "1", rcN = ["EAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABR"], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "2", rcEeD = "EAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPq", rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = "EN1VxJpS-5G8C6JOQ7IsnDiClfiN02sc-uYkl6Xu6HCz", rpDt = "2026-01-01T00:00:04.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = "17302dd572e5ed6d06c77de86deebd8e288bff14bdc492f2865b5fed420b792cb863bcb2bba06a89f2d49a5961ba3df22549aefb3e10e2dcae50f7b48836eb02"}, RowReply{rpPosition = 1, rpWitness = shared_016, rpSaid = "EGkQ9lQFot6CUGcljozvlkVkhBfSwVHXsBSc7LkeXuT2", rpDt = "2026-01-01T00:00:05.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = "bb06fed9d3f17fd85b292f6383039dd4bf1c21a6017dc002d196d6e67ba2de99b41e1044146e517bd3dace1bdefd73e61e35966d8170af7d5c58ce262b864a02"}, RowReply{rpPosition = 2, rpWitness = shared_017, rpSaid = "EEX-p3OLD0TpC12Ml-DRCEh3wGIwLkqEC2R49hrWZSjO", rpDt = "2026-01-01T00:00:06.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = "8c979827453286b3d73191b36f18c666b1fac8de189ef0c9e24c4da73b85207f10dee42399894829bbc549af672dd1faa36ebd57a1605610e171f2b31a92970c"}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = "7b2276223a224b45524931304a534f4e3030303331635f222c2274223a22727079222c2264223a22454e3156784a70532d35473843364a4f513749736e4469436c66694e303273632d75596b6c3658753648437a222c226474223a22323032362d30312d30315430303a30303a30342e3030303030302b30303a3030222c2272223a222f6b736e2f424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2261223a7b22766e223a5b312c305d2c2269223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414141222c2273223a2232222c2270223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506e222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414d69222c2266223a2231222c226474223a22323032362d30312d30315430303a30303a30302e3030303030302b30303a3030222c226574223a22726f74222c226b74223a2231222c226b223a5b224441414141414141414141414141414141414141414141414141414141414141414141414141414141414252225d2c226e74223a2231222c226e223a5b224541414141414141414141414141414141414141414141414141414141414141414141414141414141414252225d2c226274223a2232222c2262223a5b22424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2242476c454956366a305038775f554f31414549544b3062624864457355455271527470357936587330417a74222c2242433371786e4e4d78343564364a4f32373836374256637270674b534d5f653457745835744b6a7239425847225d2c2263223a5b5d2c226565223a7b2273223a2232222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141415071222c226272223a5b5d2c226261223a5b5d7d2c226469223a22227d7d", rbSignature = "17302dd572e5ed6d06c77de86deebd8e288bff14bdc492f2865b5fed420b792cb863bcb2bba06a89f2d49a5961ba3df22549aefb3e10e2dcae50f7b48836eb02", rbWitnessKey = shared_020}, RowBody{rbBody = "7b2276223a224b45524931304a534f4e3030303331635f222c2274223a22727079222c2264223a2245476b51396c51466f7436435547636c6a6f7a766c6b566b684266537756485873425363374c6b6558755432222c226474223a22323032362d30312d30315430303a30303a30352e3030303030302b30303a3030222c2272223a222f6b736e2f42476c454956366a305038775f554f31414549544b3062624864457355455271527470357936587330417a74222c2261223a7b22766e223a5b312c305d2c2269223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414141222c2273223a2232222c2270223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506e222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414d69222c2266223a2231222c226474223a22323032362d30312d30315430303a30303a30302e3030303030302b30303a3030222c226574223a22726f74222c226b74223a2231222c226b223a5b224441414141414141414141414141414141414141414141414141414141414141414141414141414141414252225d2c226e74223a2231222c226e223a5b224541414141414141414141414141414141414141414141414141414141414141414141414141414141414252225d2c226274223a2232222c2262223a5b22424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2242476c454956366a305038775f554f31414549544b3062624864457355455271527470357936587330417a74222c2242433371786e4e4d78343564364a4f32373836374256637270674b534d5f653457745835744b6a7239425847225d2c2263223a5b5d2c226565223a7b2273223a2232222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141415071222c226272223a5b5d2c226261223a5b5d7d2c226469223a22227d7d", rbSignature = "bb06fed9d3f17fd85b292f6383039dd4bf1c21a6017dc002d196d6e67ba2de99b41e1044146e517bd3dace1bdefd73e61e35966d8170af7d5c58ce262b864a02", rbWitnessKey = shared_021}, RowBody{rbBody = "7b2276223a224b45524931304a534f4e3030303331635f222c2274223a22727079222c2264223a224545582d70334f4c443054704331324d6c2d445243456833774749774c6b714543325234396872575a536a4f222c226474223a22323032362d30312d30315430303a30303a30362e3030303030302b30303a3030222c2272223a222f6b736e2f42433371786e4e4d78343564364a4f32373836374256637270674b534d5f653457745835744b6a7239425847222c2261223a7b22766e223a5b312c305d2c2269223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414141222c2273223a2232222c2270223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506e222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414d69222c2266223a2231222c226474223a22323032362d30312d30315430303a30303a30302e3030303030302b30303a3030222c226574223a22726f74222c226b74223a2231222c226b223a5b224441414141414141414141414141414141414141414141414141414141414141414141414141414141414252225d2c226e74223a2231222c226e223a5b224541414141414141414141414141414141414141414141414141414141414141414141414141414141414252225d2c226274223a2232222c2262223a5b22424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2242476c454956366a305038775f554f31414549544b3062624864457355455271527470357936587330417a74222c2242433371786e4e4d78343564364a4f32373836374256637270674b534d5f653457745835744b6a7239425847225d2c2263223a5b5d2c226565223a7b2273223a2232222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141415071222c226272223a5b5d2c226261223a5b5d7d2c226469223a22227d7d", rbSignature = "8c979827453286b3d73191b36f18c666b1fac8de189ef0c9e24c4da73b85207f10dee42399894829bbc549af672dd1faa36ebd57a1605610e171f2b31a92970c", rbWitnessKey = shared_022}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just ("d87a9fd8799f582c45414141414141414141414141414141414141414141414141414141414141414141414141414141414141410200d87980d8798000581d0000000000000000000000000000000000000000000000000000000000d87980d8799f9f582c4441414141414141414141414141414141414141414141414141414141414141414141414141414141414252ffd8799f01ff9f58200000000000000000000000000000000000000000000000000000000000000051ffd8799f01ff9f5820d10fe2175750e4effad54a229c39b225c17ab4214b05ba4eec52c2bd3e29f86858206944215ea3d0ff30fd43b50042132b46db1dd12c50446a46da79cba5ecd00ced58202deac6734cc78e5de893b6efcebb05572ba6029233f7b85ad5f9b4a8ebf415c6ff02ffffff")}]
-        , mrUpper = Just (1767225611000)
-        , mrExpected = ExpectMinted (RowFacts
-                { rfRegistry = shared_034, rfAid = shared_035, rfS = 2, rfD = "4541414141414141414141414141414141414141414141414141414141414141414141414141414141414d69", rfEe = 2
-                , rfK = RowKeys{rkDigests = ["4441414141414141414141414141414141414141414141414141414141414141414141414141414141414252"], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = ["0000000000000000000000000000000000000000000000000000000000000051"], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225604000, rfCount = 3
-                }) "e574534244416074f3ae75a556dd47c24d121fd7eaae36e2da171fa2eaed154b"
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just "d87a9fd8799f582c45414141414141414141414141414141414141414141414141414141414141414141414141414141414141410200d87980d8798000581d0000000000000000000000000000000000000000000000000000000000d87980d8799f9f582c4441414141414141414141414141414141414141414141414141414141414141414141414141414141414252ffd8799f01ff9f58200000000000000000000000000000000000000000000000000000000000000051ffd8799f01ff9f5820d10fe2175750e4effad54a229c39b225c17ab4214b05ba4eec52c2bd3e29f86858206944215ea3d0ff30fd43b50042132b46db1dd12c50446a46da79cba5ecd00ced58202deac6734cc78e5de893b6efcebb05572ba6029233f7b85ad5f9b4a8ebf415c6ff02ffffff"}]
+        , mrUpper = Just 1767225611000
+        , mrExpected = ExpectMinted RowFacts{rfRegistry = shared_034, rfAid = shared_035, rfS = 2, rfD = "4541414141414141414141414141414141414141414141414141414141414141414141414141414141414d69", rfEe = 2, rfK = RowKeys{rkDigests = ["4441414141414141414141414141414141414141414141414141414141414141414141414141414141414252"], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = ["0000000000000000000000000000000000000000000000000000000000000051"], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225604000, rfCount = 3} "e574534244416074f3ae75a556dd47c24d121fd7eaae36e2da171fa2eaed154b"
         }
     , MintRow
         { mrId = "mint_ok_011"
@@ -1350,22 +1215,14 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = "EAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOE", rcEt = "rot", rcKt = "1"
-            , rcK = ["DAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABa"], rcNt = "1", rcN = ["EAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABb"], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = "EAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOE", rcEt = "rot", rcKt = "1", rcK = ["DAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABa"], rcNt = "1", rcN = ["EAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABb"], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_100, rpDt = "2026-01-01T00:00:01.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = "40e0ba97282895bb14aae2bbb031f078e9035eae6c3c1f74b18f7e5aa23d82e9f486c8d6919179a697b52a39145122fe22ae8bc1f67e216566fbf344d68a2705"}, RowReply{rpPosition = 1, rpWitness = shared_016, rpSaid = shared_110, rpDt = "2026-01-01T00:00:02.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = "89c218795abb6c6a8163133324f64163b80cc5765179c6a8723ef32758c11765613d9cc7821d7406010fd01b388ef85944267adb188b26074a0dcb6593c4a20f"}, RowReply{rpPosition = 2, rpWitness = shared_017, rpSaid = shared_102, rpDt = "2026-01-01T00:00:03.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = "69a42a5e942765db110f1ed5033e95b39d673a675a323263c01e2264f2ec3380b7b54ba12bd5d548a897066153140294cb4b656fa40cd65eb49a752336f29306"}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = "7b2276223a224b45524931304a534f4e3030303331635f222c2274223a22727079222c2264223a22454c49795871363931703047394b4450453567566c7577442d7632474e334b466261476c4f4d5976464e3275222c226474223a22323032362d30312d30315430303a30303a30312e3030303030302b30303a3030222c2272223a222f6b736e2f424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2261223a7b22766e223a5b312c305d2c2269223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414141222c2273223a2230222c2270223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506e222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414f45222c2266223a2231222c226474223a22323032362d30312d30315430303a30303a30302e3030303030302b30303a3030222c226574223a22726f74222c226b74223a2231222c226b223a5b224441414141414141414141414141414141414141414141414141414141414141414141414141414141414261225d2c226e74223a2231222c226e223a5b224541414141414141414141414141414141414141414141414141414141414141414141414141414141414262225d2c226274223a2232222c2262223a5b22424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2242476c454956366a305038775f554f31414549544b3062624864457355455271527470357936587330417a74222c2242433371786e4e4d78343564364a4f32373836374256637270674b534d5f653457745835744b6a7239425847225d2c2263223a5b5d2c226565223a7b2273223a2230222c2264223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506f222c226272223a5b5d2c226261223a5b5d7d2c226469223a22227d7d", rbSignature = "40e0ba97282895bb14aae2bbb031f078e9035eae6c3c1f74b18f7e5aa23d82e9f486c8d6919179a697b52a39145122fe22ae8bc1f67e216566fbf344d68a2705", rbWitnessKey = shared_020}, RowBody{rbBody = "7b2276223a224b45524931304a534f4e3030303331635f222c2274223a22727079222c2264223a224546325543354f75336136654c5f574d4e4759326267617554774c4a4b43567273745974365639784e555767222c226474223a22323032362d30312d30315430303a30303a30322e3030303030302b30303a3030222c2272223a222f6b736e2f42476c454956366a305038775f554f31414549544b3062624864457355455271527470357936587330417a74222c2261223a7b22766e223a5b312c305d2c2269223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414141222c2273223a2230222c2270223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506e222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414f45222c2266223a2231222c226474223a22323032362d30312d30315430303a30303a30302e3030303030302b30303a3030222c226574223a22726f74222c226b74223a2231222c226b223a5b224441414141414141414141414141414141414141414141414141414141414141414141414141414141414261225d2c226e74223a2231222c226e223a5b224541414141414141414141414141414141414141414141414141414141414141414141414141414141414262225d2c226274223a2232222c2262223a5b22424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2242476c454956366a305038775f554f31414549544b3062624864457355455271527470357936587330417a74222c2242433371786e4e4d78343564364a4f32373836374256637270674b534d5f653457745835744b6a7239425847225d2c2263223a5b5d2c226565223a7b2273223a2230222c2264223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506f222c226272223a5b5d2c226261223a5b5d7d2c226469223a22227d7d", rbSignature = "89c218795abb6c6a8163133324f64163b80cc5765179c6a8723ef32758c11765613d9cc7821d7406010fd01b388ef85944267adb188b26074a0dcb6593c4a20f", rbWitnessKey = shared_021}, RowBody{rbBody = "7b2276223a224b45524931304a534f4e3030303331635f222c2274223a22727079222c2264223a22454a536a6661744163745941534352686571523750304650455f7171656573574d686570334a7a516d333870222c226474223a22323032362d30312d30315430303a30303a30332e3030303030302b30303a3030222c2272223a222f6b736e2f42433371786e4e4d78343564364a4f32373836374256637270674b534d5f653457745835744b6a7239425847222c2261223a7b22766e223a5b312c305d2c2269223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414141222c2273223a2230222c2270223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506e222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414f45222c2266223a2231222c226474223a22323032362d30312d30315430303a30303a30302e3030303030302b30303a3030222c226574223a22726f74222c226b74223a2231222c226b223a5b224441414141414141414141414141414141414141414141414141414141414141414141414141414141414261225d2c226e74223a2231222c226e223a5b224541414141414141414141414141414141414141414141414141414141414141414141414141414141414262225d2c226274223a2232222c2262223a5b22424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2242476c454956366a305038775f554f31414549544b3062624864457355455271527470357936587330417a74222c2242433371786e4e4d78343564364a4f32373836374256637270674b534d5f653457745835744b6a7239425847225d2c2263223a5b5d2c226565223a7b2273223a2230222c2264223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506f222c226272223a5b5d2c226261223a5b5d7d2c226469223a22227d7d", rbSignature = "69a42a5e942765db110f1ed5033e95b39d673a675a323263c01e2264f2ec3380b7b54ba12bd5d548a897066153140294cb4b656fa40cd65eb49a752336f29306", rbWitnessKey = shared_022}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just ("d87a9fd8799f582c45414141414141414141414141414141414141414141414141414141414141414141414141414141414141410000d87980d8798000581d0000000000000000000000000000000000000000000000000000000000d87980d8799f9f582c4441414141414141414141414141414141414141414141414141414141414141414141414141414141414261ffd8799f01ff9f5820000000000000000000000000000000000000000000000000000000000000005bffd8799f01ff9f5820d10fe2175750e4effad54a229c39b225c17ab4214b05ba4eec52c2bd3e29f86858206944215ea3d0ff30fd43b50042132b46db1dd12c50446a46da79cba5ecd00ced58202deac6734cc78e5de893b6efcebb05572ba6029233f7b85ad5f9b4a8ebf415c6ff02ffffff")}]
-        , mrUpper = Just (1767225610000)
-        , mrExpected = ExpectMinted (RowFacts
-                { rfRegistry = shared_034, rfAid = shared_035, rfS = 0, rfD = "4541414141414141414141414141414141414141414141414141414141414141414141414141414141414f45", rfEe = 0
-                , rfK = RowKeys{rkDigests = ["4441414141414141414141414141414141414141414141414141414141414141414141414141414141414261"], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = ["000000000000000000000000000000000000000000000000000000000000005b"], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225601000, rfCount = 3
-                }) "aa041b1e445eee4d67a83010559df5a461e63f36c78d791accb638d2986895de"
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just "d87a9fd8799f582c45414141414141414141414141414141414141414141414141414141414141414141414141414141414141410000d87980d8798000581d0000000000000000000000000000000000000000000000000000000000d87980d8799f9f582c4441414141414141414141414141414141414141414141414141414141414141414141414141414141414261ffd8799f01ff9f5820000000000000000000000000000000000000000000000000000000000000005bffd8799f01ff9f5820d10fe2175750e4effad54a229c39b225c17ab4214b05ba4eec52c2bd3e29f86858206944215ea3d0ff30fd43b50042132b46db1dd12c50446a46da79cba5ecd00ced58202deac6734cc78e5de893b6efcebb05572ba6029233f7b85ad5f9b4a8ebf415c6ff02ffffff"}]
+        , mrUpper = Just 1767225610000
+        , mrExpected = ExpectMinted RowFacts{rfRegistry = shared_034, rfAid = shared_035, rfS = 0, rfD = "4541414141414141414141414141414141414141414141414141414141414141414141414141414141414f45", rfEe = 0, rfK = RowKeys{rkDigests = ["4441414141414141414141414141414141414141414141414141414141414141414141414141414141414261"], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = ["000000000000000000000000000000000000000000000000000000000000005b"], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225601000, rfCount = 3} "aa041b1e445eee4d67a83010559df5a461e63f36c78d791accb638d2986895de"
         }
     , MintRow
         { mrId = "mint_noReplies_002"
@@ -1375,18 +1232,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_025)}]
-        , mrUpper = Just (1767225637000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_025}]
+        , mrUpper = Just 1767225637000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -1397,18 +1249,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_025)}]
-        , mrUpper = Just (1767225638000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_025}]
+        , mrUpper = Just 1767225638000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -1419,18 +1266,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_025)}]
-        , mrUpper = Just (1767225610000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_025}]
+        , mrUpper = Just 1767225610000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -1441,18 +1283,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_025)}]
-        , mrUpper = Just (1767225609000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_025}]
+        , mrUpper = Just 1767225609000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -1463,18 +1300,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "1", rcP = shared_011, rcD = shared_012, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_013], rcNt = "1", rcN = [shared_014], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "1", rcEeD = shared_018
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "1", rcP = shared_011, rcD = shared_012, rcEt = "rot", rcKt = "1", rcK = [shared_013], rcNt = "1", rcN = [shared_014], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "1", rcEeD = shared_018, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_155, rpDt = "2026-01-01T00:01:47.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_156}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_157, rbSignature = shared_156, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_025)}]
-        , mrUpper = Just (1767225608000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_025}]
+        , mrUpper = Just 1767225608000
         , mrExpected = ExpectRefused "replyNotHeld"
         }
     , MintRow
@@ -1485,18 +1317,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "1", rcP = shared_011, rcD = shared_012, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_013], rcNt = "1", rcN = [shared_014], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "1", rcEeD = shared_018
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "1", rcP = shared_011, rcD = shared_012, rcEt = "rot", rcKt = "1", rcK = [shared_013], rcNt = "1", rcN = [shared_014], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "1", rcEeD = shared_018, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_155, rpDt = "2026-01-01T00:01:47.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_156}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_157, rbSignature = shared_156, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_025)}]
-        , mrUpper = Just (1767225637000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_025}]
+        , mrUpper = Just 1767225637000
         , mrExpected = ExpectRefused "replyNotHeld"
         }
     , MintRow
@@ -1507,18 +1334,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_013], rcNt = "1", rcN = [shared_014], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "1", rcEeD = shared_018
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_013], rcNt = "1", rcN = [shared_014], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "1", rcEeD = shared_018, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_158)}]
-        , mrUpper = Just (1767225638000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_158}]
+        , mrUpper = Just 1767225638000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -1529,18 +1351,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_013], rcNt = "1", rcN = [shared_014], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "1", rcEeD = shared_018
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_013], rcNt = "1", rcN = [shared_014], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "1", rcEeD = shared_018, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_158)}]
-        , mrUpper = Just (1767225609000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_158}]
+        , mrUpper = Just 1767225609000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -1551,18 +1368,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "1", rcP = shared_011, rcD = shared_012, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_013], rcNt = "1", rcN = [shared_014], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "1", rcEeD = shared_018
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "1", rcP = shared_011, rcD = shared_012, rcEt = "rot", rcKt = "1", rcK = [shared_013], rcNt = "1", rcN = [shared_014], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "1", rcEeD = shared_018, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_155, rpDt = "2026-01-01T00:01:47.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_156}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_157, rbSignature = shared_156, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_158)}]
-        , mrUpper = Just (1767225638000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_158}]
+        , mrUpper = Just 1767225638000
         , mrExpected = ExpectRefused "replyNotHeld"
         }
     , MintRow
@@ -1573,17 +1385,12 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_027, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_027, rcEt = "rot", rcKt = "1", rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_031, rpDt = "2026-01-01T00:00:06.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_032}, RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_031, rpDt = "2026-01-01T00:00:06.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_032}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "duplicateWitness"
         , mrBodies = [RowBody{rbBody = shared_033, rbSignature = shared_032, rbWitnessKey = shared_020}, RowBody{rbBody = shared_033, rbSignature = shared_032, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_025)}]
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_025}]
         , mrUpper = Nothing
         , mrExpected = ExpectRefused "expiredValidity"
         }
@@ -1595,17 +1402,12 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_025)}]
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_025}]
         , mrUpper = Nothing
         , mrExpected = ExpectRefused "expiredValidity"
         }
@@ -1617,18 +1419,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_013], rcNt = "1", rcN = [shared_014], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "1", rcEeD = shared_018
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_013], rcNt = "1", rcN = [shared_014], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "1", rcEeD = shared_018, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_158)}]
-        , mrUpper = Just (1767225639000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_158}]
+        , mrUpper = Just 1767225639000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -1639,18 +1436,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_013], rcNt = "1", rcN = [shared_014], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "1", rcEeD = shared_018
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_013], rcNt = "1", rcN = [shared_014], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "1", rcEeD = shared_018, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_158)}]
-        , mrUpper = Just (1767225637000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_158}]
+        , mrUpper = Just 1767225637000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -1661,17 +1453,12 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_013], rcNt = "1", rcN = [shared_014], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "1", rcEeD = shared_018
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_013], rcNt = "1", rcN = [shared_014], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "1", rcEeD = shared_018, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_158)}]
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_158}]
         , mrUpper = Nothing
         , mrExpected = ExpectRefused "expiredValidity"
         }
@@ -1683,18 +1470,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_013], rcNt = "1", rcN = [shared_014], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "1", rcEeD = shared_018
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_013], rcNt = "1", rcN = [shared_014], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "1", rcEeD = shared_018, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_158)}]
-        , mrUpper = Just (1767225608000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_158}]
+        , mrUpper = Just 1767225608000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -1705,18 +1487,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_039, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_040], rcNt = "1", rcN = [shared_041], rcBt = "8"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043, shared_044, shared_045, shared_046, shared_047, shared_048, shared_049, shared_050], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_039, rcEt = "rot", rcKt = "1", rcK = [shared_040], rcNt = "1", rcN = [shared_041], rcBt = "8", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043, shared_044, shared_045, shared_046, shared_047, shared_048, shared_049, shared_050], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 8, rpWitness = shared_047, rpSaid = "EJ_iwBclrLFzowH4RowgPInV7R6IODbqHOnuufgZDxON", rpDt = "2026-01-01T00:01:47.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = "f5657087f72c6dfebd890d3c91ed4fbaa655f09c4424e8b1dfdb2b3a862a263566976f0a41ab046bbfa9f1f7d8b6f4673e0376b1f06ceb11afd9145a1eca9602"}, RowReply{rpPosition = 9, rpWitness = shared_048, rpSaid = "EKPWup-QKC4cxRwI7OKb8oF_xL6_s1kxhUGbHQ90cj3b", rpDt = "2026-01-01T00:01:48.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = "2404a83b89deac4e48cb31e98228053417b92b709e9c349ebde88f4b27acd530cbc22d8729fe50684cf0f3153ca67c787a532742b1cbc1c784bd884c576e210d"}, RowReply{rpPosition = 10, rpWitness = shared_049, rpSaid = "EMXSXSwQFsT_88UleSBLoIqs2VzABD815Hx2nNm2LKOB", rpDt = "2026-01-01T00:01:49.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = "593564680723945fa3e8bf4e638d977792326c99a1a93d1cb417050a6594958a015be58f5833a28870f7dffa0c26db33e49de7f7c0f4cc010219ada906d27f06"}, RowReply{rpPosition = 11, rpWitness = shared_050, rpSaid = "EOJ55aTHhx0IwXDhJ2_CPVZcqnPI_8-2wPDR7fRbk0nj", rpDt = "2026-01-01T00:01:50.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = "4510b9756c6c4a8408729dea45e55173836036540f366eda2c41502cffc4c2b556f7d65e18ca0de79836ae43f1b8313da39372967fad4d5babac4122dcb4b706"}]
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060, shared_061, shared_062, shared_063, shared_064, shared_065, shared_066, shared_067]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = "7b2276223a224b45524931304a534f4e3030303463335f222c2274223a22727079222c2264223a22454a5f697742636c724c467a6f774834526f776750496e56375236494f446271484f6e757566675a44784f4e222c226474223a22323032362d30312d30315430303a30313a34372e3030303030302b30303a3030222c2272223a222f6b736e2f42466456394b743241643057627a59573570654d575753514e356f663879676e694b4535534c574d67735134222c2261223a7b22766e223a5b312c305d2c2269223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414141222c2273223a2230222c2270223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506e222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414830222c2266223a2231222c226474223a22323032362d30312d30315430303a30303a30302e3030303030302b30303a3030222c226574223a22726f74222c226b74223a2231222c226b223a5b224441414141414141414141414141414141414141414141414141414141414141414141414141414141414179225d2c226e74223a2231222c226e223a5b22454141414141414141414141414141414141414141414141414141414141414141414141414141414141417a225d2c226274223a2238222c2262223a5b22424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2242476c454956366a305038775f554f31414549544b3062624864457355455271527470357936587330417a74222c2242433371786e4e4d78343564364a4f32373836374256637270674b534d5f653457745835744b6a7239425847222c22424f595656765845537372736c525245336b4844515569784d537756654d477042466667795f354d73635975222c22424739616d474d546166377968655a34475274535144334b545663784d4870535a505767303031634e786f38222c22424b624f61326d4974466d6856524f744e33686d424249466b76664f57747a58746d4678524d335f35426859222c2242457953784a4f664f507374716b7434737a7758724e4d553744345538647265573861383352413752526e30222c22424a38643356536b65686141734a51544b724e315675375367363169416c5536512d474e2d5f6b6455597172222c2242466456394b743241643057627a59573570654d575753514e356f663879676e694b4535534c574d67735134222c22424b38747052667a72345a564237414e643479555264504b6e764e4633637362323332336745482d346a5945222c22424a4964755862577035624477586f54304d4e2d4a4c6777572d597762736b436b34774d2d6a4b6a61455543222c2242446f654967386859493266594f357970484863316655795f7a5669537365755735785542797359676b6f37225d2c2263223a5b5d2c226565223a7b2273223a2230222c2264223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506f222c226272223a5b5d2c226261223a5b5d7d2c226469223a22227d7d", rbSignature = "f5657087f72c6dfebd890d3c91ed4fbaa655f09c4424e8b1dfdb2b3a862a263566976f0a41ab046bbfa9f1f7d8b6f4673e0376b1f06ceb11afd9145a1eca9602", rbWitnessKey = shared_064}, RowBody{rbBody = "7b2276223a224b45524931304a534f4e3030303463335f222c2274223a22727079222c2264223a22454b505775702d514b43346378527749374f4b62386f465f784c365f73316b786855476248513930636a3362222c226474223a22323032362d30312d30315430303a30313a34382e3030303030302b30303a3030222c2272223a222f6b736e2f424b38747052667a72345a564237414e643479555264504b6e764e4633637362323332336745482d346a5945222c2261223a7b22766e223a5b312c305d2c2269223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414141222c2273223a2230222c2270223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506e222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414830222c2266223a2231222c226474223a22323032362d30312d30315430303a30303a30302e3030303030302b30303a3030222c226574223a22726f74222c226b74223a2231222c226b223a5b224441414141414141414141414141414141414141414141414141414141414141414141414141414141414179225d2c226e74223a2231222c226e223a5b22454141414141414141414141414141414141414141414141414141414141414141414141414141414141417a225d2c226274223a2238222c2262223a5b22424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2242476c454956366a305038775f554f31414549544b3062624864457355455271527470357936587330417a74222c2242433371786e4e4d78343564364a4f32373836374256637270674b534d5f653457745835744b6a7239425847222c22424f595656765845537372736c525245336b4844515569784d537756654d477042466667795f354d73635975222c22424739616d474d546166377968655a34475274535144334b545663784d4870535a505767303031634e786f38222c22424b624f61326d4974466d6856524f744e33686d424249466b76664f57747a58746d4678524d335f35426859222c2242457953784a4f664f507374716b7434737a7758724e4d553744345538647265573861383352413752526e30222c22424a38643356536b65686141734a51544b724e315675375367363169416c5536512d474e2d5f6b6455597172222c2242466456394b743241643057627a59573570654d575753514e356f663879676e694b4535534c574d67735134222c22424b38747052667a72345a564237414e643479555264504b6e764e4633637362323332336745482d346a5945222c22424a4964755862577035624477586f54304d4e2d4a4c6777572d597762736b436b34774d2d6a4b6a61455543222c2242446f654967386859493266594f357970484863316655795f7a5669537365755735785542797359676b6f37225d2c2263223a5b5d2c226565223a7b2273223a2230222c2264223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506f222c226272223a5b5d2c226261223a5b5d7d2c226469223a22227d7d", rbSignature = "2404a83b89deac4e48cb31e98228053417b92b709e9c349ebde88f4b27acd530cbc22d8729fe50684cf0f3153ca67c787a532742b1cbc1c784bd884c576e210d", rbWitnessKey = shared_065}, RowBody{rbBody = "7b2276223a224b45524931304a534f4e3030303463335f222c2274223a22727079222c2264223a22454d5853585377514673545f3838556c6553424c6f49717332567a4142443831354878326e4e6d324c4b4f42222c226474223a22323032362d30312d30315430303a30313a34392e3030303030302b30303a3030222c2272223a222f6b736e2f424a4964755862577035624477586f54304d4e2d4a4c6777572d597762736b436b34774d2d6a4b6a61455543222c2261223a7b22766e223a5b312c305d2c2269223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414141222c2273223a2230222c2270223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506e222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414830222c2266223a2231222c226474223a22323032362d30312d30315430303a30303a30302e3030303030302b30303a3030222c226574223a22726f74222c226b74223a2231222c226b223a5b224441414141414141414141414141414141414141414141414141414141414141414141414141414141414179225d2c226e74223a2231222c226e223a5b22454141414141414141414141414141414141414141414141414141414141414141414141414141414141417a225d2c226274223a2238222c2262223a5b22424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2242476c454956366a305038775f554f31414549544b3062624864457355455271527470357936587330417a74222c2242433371786e4e4d78343564364a4f32373836374256637270674b534d5f653457745835744b6a7239425847222c22424f595656765845537372736c525245336b4844515569784d537756654d477042466667795f354d73635975222c22424739616d474d546166377968655a34475274535144334b545663784d4870535a505767303031634e786f38222c22424b624f61326d4974466d6856524f744e33686d424249466b76664f57747a58746d4678524d335f35426859222c2242457953784a4f664f507374716b7434737a7758724e4d553744345538647265573861383352413752526e30222c22424a38643356536b65686141734a51544b724e315675375367363169416c5536512d474e2d5f6b6455597172222c2242466456394b743241643057627a59573570654d575753514e356f663879676e694b4535534c574d67735134222c22424b38747052667a72345a564237414e643479555264504b6e764e4633637362323332336745482d346a5945222c22424a4964755862577035624477586f54304d4e2d4a4c6777572d597762736b436b34774d2d6a4b6a61455543222c2242446f654967386859493266594f357970484863316655795f7a5669537365755735785542797359676b6f37225d2c2263223a5b5d2c226565223a7b2273223a2230222c2264223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506f222c226272223a5b5d2c226261223a5b5d7d2c226469223a22227d7d", rbSignature = "593564680723945fa3e8bf4e638d977792326c99a1a93d1cb417050a6594958a015be58f5833a28870f7dffa0c26db33e49de7f7c0f4cc010219ada906d27f06", rbWitnessKey = shared_066}, RowBody{rbBody = "7b2276223a224b45524931304a534f4e3030303463335f222c2274223a22727079222c2264223a22454f4a353561544868783049775844684a325f4350565a63716e50495f382d3277504452376652626b306e6a222c226474223a22323032362d30312d30315430303a30313a35302e3030303030302b30303a3030222c2272223a222f6b736e2f42446f654967386859493266594f357970484863316655795f7a5669537365755735785542797359676b6f37222c2261223a7b22766e223a5b312c305d2c2269223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414141222c2273223a2230222c2270223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506e222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414830222c2266223a2231222c226474223a22323032362d30312d30315430303a30303a30302e3030303030302b30303a3030222c226574223a22726f74222c226b74223a2231222c226b223a5b224441414141414141414141414141414141414141414141414141414141414141414141414141414141414179225d2c226e74223a2231222c226e223a5b22454141414141414141414141414141414141414141414141414141414141414141414141414141414141417a225d2c226274223a2238222c2262223a5b22424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2242476c454956366a305038775f554f31414549544b3062624864457355455271527470357936587330417a74222c2242433371786e4e4d78343564364a4f32373836374256637270674b534d5f653457745835744b6a7239425847222c22424f595656765845537372736c525245336b4844515569784d537756654d477042466667795f354d73635975222c22424739616d474d546166377968655a34475274535144334b545663784d4870535a505767303031634e786f38222c22424b624f61326d4974466d6856524f744e33686d424249466b76664f57747a58746d4678524d335f35426859222c2242457953784a4f664f507374716b7434737a7758724e4d553744345538647265573861383352413752526e30222c22424a38643356536b65686141734a51544b724e315675375367363169416c5536512d474e2d5f6b6455597172222c2242466456394b743241643057627a59573570654d575753514e356f663879676e694b4535534c574d67735134222c22424b38747052667a72345a564237414e643479555264504b6e764e4633637362323332336745482d346a5945222c22424a4964755862577035624477586f54304d4e2d4a4c6777572d597762736b436b34774d2d6a4b6a61455543222c2242446f654967386859493266594f357970484863316655795f7a5669537365755735785542797359676b6f37225d2c2263223a5b5d2c226565223a7b2273223a2230222c2264223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506f222c226272223a5b5d2c226261223a5b5d7d2c226469223a22227d7d", rbSignature = "4510b9756c6c4a8408729dea45e55173836036540f366eda2c41502cffc4c2b556f7d65e18ca0de79836ae43f1b8313da39372967fad4d5babac4122dcb4b706", rbWitnessKey = shared_067}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_072)}]
-        , mrUpper = Just (1767225615000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_072}]
+        , mrUpper = Just 1767225615000
         , mrExpected = ExpectRefused "replyNotHeld"
         }
     , MintRow
@@ -1727,18 +1504,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_040], rcNt = "1", rcN = [shared_041], rcBt = "8"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043, shared_044, shared_045, shared_046, shared_047, shared_048, shared_049, shared_050], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_040], rcNt = "1", rcN = [shared_041], rcBt = "8", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043, shared_044, shared_045, shared_046, shared_047, shared_048, shared_049, shared_050], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060, shared_061, shared_062, shared_063, shared_064, shared_065, shared_066, shared_067]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_072)}]
-        , mrUpper = Just (1767225645000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_072}]
+        , mrUpper = Just 1767225645000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -1749,22 +1521,14 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1", rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_019, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_079}, RowReply{rpPosition = 1, rpWitness = shared_016, rpSaid = shared_080, rpDt = "2026-01-01T00:00:08.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_081}]
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_088, rbSignature = shared_079, rbWitnessKey = shared_020}, RowBody{rbBody = shared_089, rbSignature = shared_081, rbWitnessKey = shared_021}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_093)}]
-        , mrUpper = Just (1767225614000)
-        , mrExpected = ExpectMinted (RowFacts
-                { rfRegistry = shared_034, rfAid = shared_035, rfS = 0, rfD = shared_094, rfEe = 0
-                , rfK = RowKeys{rkDigests = [shared_095], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_096], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225607000, rfCount = 2
-                }) "9b387fb038f4726c17c894b705105ddf25e8bbd2e07253f361966107c309ef7b"
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_093}]
+        , mrUpper = Just 1767225614000
+        , mrExpected = ExpectMinted RowFacts{rfRegistry = shared_034, rfAid = shared_035, rfS = 0, rfD = shared_094, rfEe = 0, rfK = RowKeys{rkDigests = [shared_095], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_096], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225607000, rfCount = 2} "9b387fb038f4726c17c894b705105ddf25e8bbd2e07253f361966107c309ef7b"
         }
     , MintRow
         { mrId = "mint_duplicateWitness_003"
@@ -1774,18 +1538,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1", rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_019, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_079}, RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_019, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_079}, RowReply{rpPosition = 1, rpWitness = shared_016, rpSaid = shared_080, rpDt = "2026-01-01T00:00:08.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_081}, RowReply{rpPosition = 2, rpWitness = shared_017, rpSaid = shared_082, rpDt = "2026-01-01T00:00:09.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_083}, RowReply{rpPosition = 3, rpWitness = shared_042, rpSaid = shared_084, rpDt = "2026-01-01T00:00:10.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_085}, RowReply{rpPosition = 4, rpWitness = shared_043, rpSaid = shared_086, rpDt = "2026-01-01T00:00:11.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_087}]
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "duplicateWitness"
         , mrBodies = [RowBody{rbBody = shared_088, rbSignature = shared_079, rbWitnessKey = shared_020}, RowBody{rbBody = shared_089, rbSignature = shared_081, rbWitnessKey = shared_021}, RowBody{rbBody = shared_090, rbSignature = shared_083, rbWitnessKey = shared_022}, RowBody{rbBody = shared_091, rbSignature = shared_085, rbWitnessKey = shared_059}, RowBody{rbBody = shared_092, rbSignature = shared_087, rbWitnessKey = shared_060}, RowBody{rbBody = shared_088, rbSignature = shared_079, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_093)}]
-        , mrUpper = Just (1767225644000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_093}]
+        , mrUpper = Just 1767225644000
         , mrExpected = ExpectRefused "duplicateWitness"
         }
     , MintRow
@@ -1796,22 +1555,14 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1", rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_019, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_079}, RowReply{rpPosition = 1, rpWitness = shared_016, rpSaid = shared_080, rpDt = "2026-01-01T00:00:08.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_081}, RowReply{rpPosition = 2, rpWitness = shared_017, rpSaid = shared_082, rpDt = "2026-01-01T00:00:09.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_083}, RowReply{rpPosition = 3, rpWitness = shared_042, rpSaid = shared_084, rpDt = "2026-01-01T00:00:10.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_085}, RowReply{rpPosition = 4, rpWitness = shared_043, rpSaid = shared_086, rpDt = "2026-01-01T00:00:11.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_087}]
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_088, rbSignature = shared_079, rbWitnessKey = shared_020}, RowBody{rbBody = shared_089, rbSignature = shared_081, rbWitnessKey = shared_021}, RowBody{rbBody = shared_090, rbSignature = shared_083, rbWitnessKey = shared_022}, RowBody{rbBody = shared_091, rbSignature = shared_085, rbWitnessKey = shared_059}, RowBody{rbBody = shared_092, rbSignature = shared_087, rbWitnessKey = shared_060}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_093)}]
-        , mrUpper = Just (1767225644000)
-        , mrExpected = ExpectMinted (RowFacts
-                { rfRegistry = shared_034, rfAid = shared_035, rfS = 0, rfD = shared_094, rfEe = 0
-                , rfK = RowKeys{rkDigests = [shared_095], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_096], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225607000, rfCount = 5
-                }) shared_004
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_093}]
+        , mrUpper = Just 1767225644000
+        , mrExpected = ExpectMinted RowFacts{rfRegistry = shared_034, rfAid = shared_035, rfS = 0, rfD = shared_094, rfEe = 0, rfK = RowKeys{rkDigests = [shared_095], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_096], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225607000, rfCount = 5} shared_004
         }
     , MintRow
         { mrId = "mint_noReplies_012"
@@ -1821,18 +1572,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_093)}]
-        , mrUpper = Just (1767225628000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_093}]
+        , mrUpper = Just 1767225628000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -1843,17 +1589,12 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1", rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 2, rpWitness = shared_017, rpSaid = "ECPW6G6qez2lsFvghFzD8B3hteyQVKQEfBR-roiTr9SQ", rpDt = "2026-01-01T00:00:26.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = "9ea107384629084db91900e875b85e17bcd5458699b53a23e900e5c67bd6322bcd6b3a6610370f5a42895a6cb1cf4a76d3a22330be2325215001e2054ba8140a"}]
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = "7b2276223a224b45524931304a534f4e3030303337615f222c2274223a22727079222c2264223a224543505736473671657a326c7346766768467a443842336874657951564b51456642522d726f695472395351222c226474223a22323032362d30312d30315430303a30303a32362e3030303030302b30303a3030222c2272223a222f6b736e2f42433371786e4e4d78343564364a4f32373836374256637270674b534d5f653457745835744b6a7239425847222c2261223a7b22766e223a5b312c305d2c2269223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414141222c2273223a2230222c2270223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506e222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414a59222c2266223a2231222c226474223a22323032362d30312d30315430303a30303a30302e3030303030302b30303a3030222c226574223a22726f74222c226b74223a2231222c226b223a5b224441414141414141414141414141414141414141414141414141414141414141414141414141414141414138225d2c226e74223a2231222c226e223a5b224541414141414141414141414141414141414141414141414141414141414141414141414141414141414139225d2c226274223a2234222c2262223a5b22424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2242476c454956366a305038775f554f31414549544b3062624864457355455271527470357936587330417a74222c2242433371786e4e4d78343564364a4f32373836374256637270674b534d5f653457745835744b6a7239425847222c22424f595656765845537372736c525245336b4844515569784d537756654d477042466667795f354d73635975222c22424739616d474d546166377968655a34475274535144334b545663784d4870535a505767303031634e786f38225d2c2263223a5b5d2c226565223a7b2273223a2230222c2264223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506f222c226272223a5b5d2c226261223a5b5d7d2c226469223a22227d7d", rbSignature = "9ea107384629084db91900e875b85e17bcd5458699b53a23e900e5c67bd6322bcd6b3a6610370f5a42895a6cb1cf4a76d3a22330be2325215001e2054ba8140a", rbWitnessKey = shared_022}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_093)}]
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_093}]
         , mrUpper = Nothing
         , mrExpected = ExpectRefused "expiredValidity"
         }
@@ -1865,18 +1606,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_093)}]
-        , mrUpper = Just (1767225626000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_093}]
+        , mrUpper = Just 1767225626000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -1887,22 +1623,14 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1", rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_019, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_079}, RowReply{rpPosition = 1, rpWitness = shared_016, rpSaid = shared_080, rpDt = "2026-01-01T00:00:08.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_081}]
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_088, rbSignature = shared_079, rbWitnessKey = shared_020}, RowBody{rbBody = shared_089, rbSignature = shared_081, rbWitnessKey = shared_021}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_093)}]
-        , mrUpper = Just (1767225626000)
-        , mrExpected = ExpectMinted (RowFacts
-                { rfRegistry = shared_034, rfAid = shared_035, rfS = 0, rfD = shared_094, rfEe = 0
-                , rfK = RowKeys{rkDigests = [shared_095], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_096], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225607000, rfCount = 2
-                }) "9b387fb038f4726c17c894b705105ddf25e8bbd2e07253f361966107c309ef7b"
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_093}]
+        , mrUpper = Just 1767225626000
+        , mrExpected = ExpectMinted RowFacts{rfRegistry = shared_034, rfAid = shared_035, rfS = 0, rfD = shared_094, rfEe = 0, rfK = RowKeys{rkDigests = [shared_095], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_096], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225607000, rfCount = 2} "9b387fb038f4726c17c894b705105ddf25e8bbd2e07253f361966107c309ef7b"
         }
     , MintRow
         { mrId = "mint_duplicateWitness_004"
@@ -1912,18 +1640,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1", rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_019, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_079}, RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_019, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_079}, RowReply{rpPosition = 1, rpWitness = shared_016, rpSaid = shared_080, rpDt = "2026-01-01T00:00:08.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_081}, RowReply{rpPosition = 2, rpWitness = shared_017, rpSaid = shared_082, rpDt = "2026-01-01T00:00:09.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_083}, RowReply{rpPosition = 3, rpWitness = shared_042, rpSaid = shared_084, rpDt = "2026-01-01T00:00:10.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_085}, RowReply{rpPosition = 4, rpWitness = shared_043, rpSaid = shared_086, rpDt = "2026-01-01T00:00:11.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_087}]
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "duplicateWitness"
         , mrBodies = [RowBody{rbBody = shared_088, rbSignature = shared_079, rbWitnessKey = shared_020}, RowBody{rbBody = shared_089, rbSignature = shared_081, rbWitnessKey = shared_021}, RowBody{rbBody = shared_090, rbSignature = shared_083, rbWitnessKey = shared_022}, RowBody{rbBody = shared_091, rbSignature = shared_085, rbWitnessKey = shared_059}, RowBody{rbBody = shared_092, rbSignature = shared_087, rbWitnessKey = shared_060}, RowBody{rbBody = shared_088, rbSignature = shared_079, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_093)}]
-        , mrUpper = Just (1767225655000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_093}]
+        , mrUpper = Just 1767225655000
         , mrExpected = ExpectRefused "duplicateWitness"
         }
     , MintRow
@@ -1934,18 +1657,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_025)}]
-        , mrUpper = Just (1767225608000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_025}]
+        , mrUpper = Just 1767225608000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -1956,18 +1674,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_013], rcNt = "1", rcN = [shared_014], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "1", rcEeD = shared_018
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_013], rcNt = "1", rcN = [shared_014], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "1", rcEeD = shared_018, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_158)}]
-        , mrUpper = Just (1767225610000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_158}]
+        , mrUpper = Just 1767225610000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -1978,17 +1691,12 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_107], rcNt = "1", rcN = [shared_108], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_107], rcNt = "1", rcN = [shared_108], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_116)}]
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_116}]
         , mrUpper = Nothing
         , mrExpected = ExpectRefused "expiredValidity"
         }
@@ -2000,18 +1708,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_107], rcNt = "1", rcN = [shared_108], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_107], rcNt = "1", rcN = [shared_108], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_116)}]
-        , mrUpper = Just (1767225604000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_116}]
+        , mrUpper = Just 1767225604000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -2022,18 +1725,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_107], rcNt = "1", rcN = [shared_108], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_107], rcNt = "1", rcN = [shared_108], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_116)}]
-        , mrUpper = Just (1767225633000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_116}]
+        , mrUpper = Just 1767225633000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -2044,18 +1742,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_107], rcNt = "1", rcN = [shared_108], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_107], rcNt = "1", rcN = [shared_108], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_116)}]
-        , mrUpper = Just (1767225605000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_116}]
+        , mrUpper = Just 1767225605000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -2066,18 +1759,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_107], rcNt = "1", rcN = [shared_108], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_107], rcNt = "1", rcN = [shared_108], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_116)}]
-        , mrUpper = Just (1767225634000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_116}]
+        , mrUpper = Just 1767225634000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -2088,18 +1776,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_107], rcNt = "1", rcN = [shared_108], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_107], rcNt = "1", rcN = [shared_108], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_116)}]
-        , mrUpper = Just (1767225606000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_116}]
+        , mrUpper = Just 1767225606000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -2110,18 +1793,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_120], rcNt = "1", rcN = [shared_121], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "1", rcEeD = shared_018
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_120], rcNt = "1", rcN = [shared_121], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "1", rcEeD = shared_018, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_128)}]
-        , mrUpper = Just (1767225638000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_128}]
+        , mrUpper = Just 1767225638000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -2132,18 +1810,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_120], rcNt = "1", rcN = [shared_121], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "1", rcEeD = shared_018
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_120], rcNt = "1", rcN = [shared_121], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "1", rcEeD = shared_018, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_128)}]
-        , mrUpper = Just (1767225609000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_128}]
+        , mrUpper = Just 1767225609000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -2154,18 +1827,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_120], rcNt = "1", rcN = [shared_121], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "1", rcEeD = shared_018
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_120], rcNt = "1", rcN = [shared_121], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "1", rcEeD = shared_018, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_128)}]
-        , mrUpper = Just (1767225605000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_128}]
+        , mrUpper = Just 1767225605000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -2176,17 +1844,12 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_120], rcNt = "1", rcN = [shared_121], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "1", rcEeD = shared_018
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_120], rcNt = "1", rcN = [shared_121], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "1", rcEeD = shared_018, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_128)}]
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_128}]
         , mrUpper = Nothing
         , mrExpected = ExpectRefused "expiredValidity"
         }
@@ -2198,18 +1861,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_120], rcNt = "1", rcN = [shared_121], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "1", rcEeD = shared_018
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_120], rcNt = "1", rcN = [shared_121], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "1", rcEeD = shared_018, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_128)}]
-        , mrUpper = Just (1767225634000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_128}]
+        , mrUpper = Just 1767225634000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -2220,18 +1878,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_013], rcNt = "1", rcN = [shared_014], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "1", rcEeD = shared_018
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_013], rcNt = "1", rcN = [shared_014], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "1", rcEeD = shared_018, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_158)}]
-        , mrUpper = Just (1767225621000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_158}]
+        , mrUpper = Just 1767225621000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -2242,18 +1895,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_013], rcNt = "1", rcN = [shared_014], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "1", rcEeD = shared_018
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_013], rcNt = "1", rcN = [shared_014], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "1", rcEeD = shared_018, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_158)}]
-        , mrUpper = Just (1767225650000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_158}]
+        , mrUpper = Just 1767225650000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -2264,18 +1912,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_025)}]
-        , mrUpper = Just (1767225619000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_025}]
+        , mrUpper = Just 1767225619000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -2286,18 +1929,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_025)}]
-        , mrUpper = Just (1767225620000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_025}]
+        , mrUpper = Just 1767225620000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -2308,18 +1946,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_025)}]
-        , mrUpper = Just (1767225649000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_025}]
+        , mrUpper = Just 1767225649000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -2330,18 +1963,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_027, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2"
-            , rcB = [shared_097], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_027, rcEt = "rot", rcKt = "1", rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2", rcB = [shared_097], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = "EPB7bGD7i7yJdQib5B7iRgjwY2dO2zW9deu3tUktXW0_", rpDt = "2026-01-01T00:01:46.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = "b9ab16b0c6cf849ca92d426489f2674cf971a30d1b6842518f67d7d8996552848aa62f98bf597f1fefef294cf06f60b2b4c1458ec5c1bdd12c54d65f988bc20f"}, RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = "EPB7bGD7i7yJdQib5B7iRgjwY2dO2zW9deu3tUktXW0_", rpDt = "2026-01-01T00:01:46.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = "885c7bf6c468a23d68d19582a469b73e83dcb36e1e51db1a977ad7bc38e7ebb65db8c8d83b364df04aba69d0a672c544b01237cad227c2dda5def8f50b71f204"}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "duplicateWitness"
         , mrBodies = [RowBody{rbBody = "7b2276223a224b45524931304a534f4e3030303262655f222c2274223a22727079222c2264223a2245504237624744376937794a645169623542376952676a775932644f327a57396465753374556b745857305f222c226474223a22323032362d30312d30315430303a30313a34362e3030303030302b30303a3030222c2272223a222f6b736e2f424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2261223a7b22766e223a5b312c305d2c2269223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414141222c2273223a2230222c2270223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506e222c2264223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141426b222c2266223a2231222c226474223a22323032362d30312d30315430303a30303a30302e3030303030302b30303a3030222c226574223a22726f74222c226b74223a2231222c226b223a5b22444141414141414141414141414141414141414141414141414141414141414141414141414141414141414b225d2c226e74223a2231222c226e223a5b22454141414141414141414141414141414141414141414141414141414141414141414141414141414141414c225d2c226274223a2232222c2262223a5b22424b326f797338774c38776c6666337a53512d716434396a7776534f655472626b6f586f4a417675692d644e225d2c2263223a5b5d2c226565223a7b2273223a2230222c2264223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506f222c226272223a5b5d2c226261223a5b5d7d2c226469223a22227d7d", rbSignature = "b9ab16b0c6cf849ca92d426489f2674cf971a30d1b6842518f67d7d8996552848aa62f98bf597f1fefef294cf06f60b2b4c1458ec5c1bdd12c54d65f988bc20f", rbWitnessKey = shared_020}, RowBody{rbBody = "7b2276223a224b45524931304a534f4e3030303331635f222c2274223a22727079222c2264223a2245504237624744376937794a645169623542376952676a775932644f327a57396465753374556b745857305f222c226474223a22323032362d30312d30315430303a30313a34362e3030303030302b30303a3030222c2272223a222f6b736e2f424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2261223a7b22766e223a5b312c305d2c2269223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414141222c2273223a2231222c2270223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506e222c2264223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141426c222c2266223a2231222c226474223a22323032362d30312d30315430303a30303a30302e3030303030302b30303a3030222c226574223a22726f74222c226b74223a2231222c226b223a5b22444141414141414141414141414141414141414141414141414141414141414141414141414141414141414c225d2c226e74223a2231222c226e223a5b22454141414141414141414141414141414141414141414141414141414141414141414141414141414141414d225d2c226274223a2232222c2262223a5b22424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2242476c454956366a305038775f554f31414549544b3062624864457355455271527470357936587330417a74222c2242433371786e4e4d78343564364a4f32373836374256637270674b534d5f653457745835744b6a7239425847225d2c2263223a5b5d2c226565223a7b2273223a2231222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141415070222c226272223a5b5d2c226261223a5b5d7d2c226469223a22227d7d", rbSignature = "885c7bf6c468a23d68d19582a469b73e83dcb36e1e51db1a977ad7bc38e7ebb65db8c8d83b364df04aba69d0a672c544b01237cad227c2dda5def8f50b71f204", rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_158)}]
-        , mrUpper = Just (1767225608000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_158}]
+        , mrUpper = Just 1767225608000
         , mrExpected = ExpectRefused "replyNotHeld"
         }
     , MintRow
@@ -2352,18 +1980,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_027, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2"
-            , rcB = [shared_097], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_027, rcEt = "rot", rcKt = "1", rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2", rcB = [shared_097], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_031, rpDt = "2026-01-01T00:00:06.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_098}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_099, rbSignature = shared_098, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_025)}]
-        , mrUpper = Just (1767225637000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_025}]
+        , mrUpper = Just 1767225637000
         , mrExpected = ExpectRefused "notCheckpointState"
         }
     , MintRow
@@ -2374,18 +1997,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_013], rcNt = "1", rcN = [shared_014], rcBt = "2"
-            , rcB = [shared_042, shared_043, shared_044], rcC = "", rcEeS = "1", rcEeD = shared_018
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_013], rcNt = "1", rcN = [shared_014], rcBt = "2", rcB = [shared_042, shared_043, shared_044], rcC = "", rcEeS = "1", rcEeD = shared_018, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_059, shared_060, shared_061]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_160)}]
-        , mrUpper = Just (1767225632000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_160}]
+        , mrUpper = Just 1767225632000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -2396,18 +2014,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1", rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 101, rpWitness = shared_015, rpSaid = shared_019, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_079}]
         , mrListed = [shared_061, shared_062, shared_063, shared_064, shared_065]
         , mrCodec = "unlistedWitness"
         , mrBodies = [RowBody{rbBody = shared_088, rbSignature = shared_079, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_161)}]
-        , mrUpper = Just (1767225658000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_161}]
+        , mrUpper = Just 1767225658000
         , mrExpected = ExpectRefused "unlistedWitness"
         }
     , MintRow
@@ -2418,18 +2031,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1", rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 101, rpWitness = shared_015, rpSaid = shared_155, rpDt = "2026-01-01T00:01:47.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = "a3b689dc165bf18f3e9d046ffc93d55147ece9fae94fdadbf81c5dbffcd670638bcc0168cf10738effbc27606b6be6b64be0ed8cd5854857af168067d243aa0b"}, RowReply{rpPosition = 102, rpWitness = shared_016, rpSaid = "EN0f2pN_y3SFFh_igTVY_LILk2JkEGPLBhf--qe-5SWv", rpDt = "2026-01-01T00:01:48.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = "0da9a1d1ad21772e9ba5f47ee183fd2af8791c1ce4ea58597eac989aa82b308a4e4cea4b73be4d6fe07963d0b646a819ba5b6f45b0e02c67a4e921bfa5882d06"}, RowReply{rpPosition = 103, rpWitness = shared_017, rpSaid = "EDJ5iKh9Z06X_pbtqwtJw5GEAj2wRBrZ9ZwTut8dYeI2", rpDt = "2026-01-01T00:01:49.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = "3b8a8c4e1858c5ffa0f29038fd237120767da85c55b2e5959b43a154ae4dcb737041dc6826b4a3f84ec9e8c2f4ccd570f98b87894334b3d4cb91261e1e759c06"}, RowReply{rpPosition = 104, rpWitness = shared_042, rpSaid = "EJoLB7lSiCCyrwCuctLz0rxmQf1K5CMaDywbLvXge3wr", rpDt = "2026-01-01T00:01:50.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = "21bb07a1ed12000e6ecf81e10deb2d61457ded10e03542ed75c3a46ae01c6c7a306ff06ae38de1cbe6bb8684aefece3c1325902772aa62959740602245c50307"}, RowReply{rpPosition = 105, rpWitness = shared_043, rpSaid = "EDfYOu4eIXaL22Dy_4lZm7RBFftvs_MBLu4PZ6_ZgOVK", rpDt = "2026-01-01T00:01:51.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = "ee9de93bc088e8e0502b782e2651d0e321db96f4627585ab05c8559d26bfa1987449b7726561c19d597602c40d269265303a790beda4276cb08f6c98ce5b710b"}]
         , mrListed = [shared_061, shared_062, shared_063, shared_064, shared_065]
         , mrCodec = "unlistedWitness"
         , mrBodies = [RowBody{rbBody = "7b2276223a224b45524931304a534f4e3030303337615f222c2274223a22727079222c2264223a22454c526d6257664a705f7a534c2d72616e637356367934533359784d566574536a38336a333652326a4f6c50222c226474223a22323032362d30312d30315430303a30313a34372e3030303030302b30303a3030222c2272223a222f6b736e2f424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2261223a7b22766e223a5b312c305d2c2269223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414141222c2273223a2230222c2270223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506e222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414a59222c2266223a2231222c226474223a22323032362d30312d30315430303a30303a30302e3030303030302b30303a3030222c226574223a22726f74222c226b74223a2231222c226b223a5b224441414141414141414141414141414141414141414141414141414141414141414141414141414141414138225d2c226e74223a2231222c226e223a5b224541414141414141414141414141414141414141414141414141414141414141414141414141414141414139225d2c226274223a2234222c2262223a5b22424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2242476c454956366a305038775f554f31414549544b3062624864457355455271527470357936587330417a74222c2242433371786e4e4d78343564364a4f32373836374256637270674b534d5f653457745835744b6a7239425847222c22424f595656765845537372736c525245336b4844515569784d537756654d477042466667795f354d73635975222c22424739616d474d546166377968655a34475274535144334b545663784d4870535a505767303031634e786f38225d2c2263223a5b5d2c226565223a7b2273223a2230222c2264223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506f222c226272223a5b5d2c226261223a5b5d7d2c226469223a22227d7d", rbSignature = "a3b689dc165bf18f3e9d046ffc93d55147ece9fae94fdadbf81c5dbffcd670638bcc0168cf10738effbc27606b6be6b64be0ed8cd5854857af168067d243aa0b", rbWitnessKey = shared_020}, RowBody{rbBody = "7b2276223a224b45524931304a534f4e3030303337615f222c2274223a22727079222c2264223a22454e306632704e5f7933534646685f69675456595f4c494c6b324a6b4547504c4268662d2d71652d35535776222c226474223a22323032362d30312d30315430303a30313a34382e3030303030302b30303a3030222c2272223a222f6b736e2f42476c454956366a305038775f554f31414549544b3062624864457355455271527470357936587330417a74222c2261223a7b22766e223a5b312c305d2c2269223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414141222c2273223a2230222c2270223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506e222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414a59222c2266223a2231222c226474223a22323032362d30312d30315430303a30303a30302e3030303030302b30303a3030222c226574223a22726f74222c226b74223a2231222c226b223a5b224441414141414141414141414141414141414141414141414141414141414141414141414141414141414138225d2c226e74223a2231222c226e223a5b224541414141414141414141414141414141414141414141414141414141414141414141414141414141414139225d2c226274223a2234222c2262223a5b22424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2242476c454956366a305038775f554f31414549544b3062624864457355455271527470357936587330417a74222c2242433371786e4e4d78343564364a4f32373836374256637270674b534d5f653457745835744b6a7239425847222c22424f595656765845537372736c525245336b4844515569784d537756654d477042466667795f354d73635975222c22424739616d474d546166377968655a34475274535144334b545663784d4870535a505767303031634e786f38225d2c2263223a5b5d2c226565223a7b2273223a2230222c2264223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506f222c226272223a5b5d2c226261223a5b5d7d2c226469223a22227d7d", rbSignature = "0da9a1d1ad21772e9ba5f47ee183fd2af8791c1ce4ea58597eac989aa82b308a4e4cea4b73be4d6fe07963d0b646a819ba5b6f45b0e02c67a4e921bfa5882d06", rbWitnessKey = shared_021}, RowBody{rbBody = "7b2276223a224b45524931304a534f4e3030303337615f222c2274223a22727079222c2264223a2245444a35694b68395a3036585f7062747177744a77354745416a32775242725a395a77547574386459654932222c226474223a22323032362d30312d30315430303a30313a34392e3030303030302b30303a3030222c2272223a222f6b736e2f42433371786e4e4d78343564364a4f32373836374256637270674b534d5f653457745835744b6a7239425847222c2261223a7b22766e223a5b312c305d2c2269223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414141222c2273223a2230222c2270223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506e222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414a59222c2266223a2231222c226474223a22323032362d30312d30315430303a30303a30302e3030303030302b30303a3030222c226574223a22726f74222c226b74223a2231222c226b223a5b224441414141414141414141414141414141414141414141414141414141414141414141414141414141414138225d2c226e74223a2231222c226e223a5b224541414141414141414141414141414141414141414141414141414141414141414141414141414141414139225d2c226274223a2234222c2262223a5b22424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2242476c454956366a305038775f554f31414549544b3062624864457355455271527470357936587330417a74222c2242433371786e4e4d78343564364a4f32373836374256637270674b534d5f653457745835744b6a7239425847222c22424f595656765845537372736c525245336b4844515569784d537756654d477042466667795f354d73635975222c22424739616d474d546166377968655a34475274535144334b545663784d4870535a505767303031634e786f38225d2c2263223a5b5d2c226565223a7b2273223a2230222c2264223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506f222c226272223a5b5d2c226261223a5b5d7d2c226469223a22227d7d", rbSignature = "3b8a8c4e1858c5ffa0f29038fd237120767da85c55b2e5959b43a154ae4dcb737041dc6826b4a3f84ec9e8c2f4ccd570f98b87894334b3d4cb91261e1e759c06", rbWitnessKey = shared_022}, RowBody{rbBody = "7b2276223a224b45524931304a534f4e3030303337615f222c2274223a22727079222c2264223a22454a6f4c42376c53694343797277437563744c7a3072786d5166314b35434d61447977624c76586765337772222c226474223a22323032362d30312d30315430303a30313a35302e3030303030302b30303a3030222c2272223a222f6b736e2f424f595656765845537372736c525245336b4844515569784d537756654d477042466667795f354d73635975222c2261223a7b22766e223a5b312c305d2c2269223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414141222c2273223a2230222c2270223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506e222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414a59222c2266223a2231222c226474223a22323032362d30312d30315430303a30303a30302e3030303030302b30303a3030222c226574223a22726f74222c226b74223a2231222c226b223a5b224441414141414141414141414141414141414141414141414141414141414141414141414141414141414138225d2c226e74223a2231222c226e223a5b224541414141414141414141414141414141414141414141414141414141414141414141414141414141414139225d2c226274223a2234222c2262223a5b22424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2242476c454956366a305038775f554f31414549544b3062624864457355455271527470357936587330417a74222c2242433371786e4e4d78343564364a4f32373836374256637270674b534d5f653457745835744b6a7239425847222c22424f595656765845537372736c525245336b4844515569784d537756654d477042466667795f354d73635975222c22424739616d474d546166377968655a34475274535144334b545663784d4870535a505767303031634e786f38225d2c2263223a5b5d2c226565223a7b2273223a2230222c2264223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506f222c226272223a5b5d2c226261223a5b5d7d2c226469223a22227d7d", rbSignature = "21bb07a1ed12000e6ecf81e10deb2d61457ded10e03542ed75c3a46ae01c6c7a306ff06ae38de1cbe6bb8684aefece3c1325902772aa62959740602245c50307", rbWitnessKey = shared_059}, RowBody{rbBody = "7b2276223a224b45524931304a534f4e3030303337615f222c2274223a22727079222c2264223a22454466594f7534654958614c323244795f346c5a6d37524246667476735f4d424c7534505a365f5a674f564b222c226474223a22323032362d30312d30315430303a30313a35312e3030303030302b30303a3030222c2272223a222f6b736e2f424739616d474d546166377968655a34475274535144334b545663784d4870535a505767303031634e786f38222c2261223a7b22766e223a5b312c305d2c2269223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414141222c2273223a2230222c2270223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506e222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414a59222c2266223a2231222c226474223a22323032362d30312d30315430303a30303a30302e3030303030302b30303a3030222c226574223a22726f74222c226b74223a2231222c226b223a5b224441414141414141414141414141414141414141414141414141414141414141414141414141414141414138225d2c226e74223a2231222c226e223a5b224541414141414141414141414141414141414141414141414141414141414141414141414141414141414139225d2c226274223a2234222c2262223a5b22424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2242476c454956366a305038775f554f31414549544b3062624864457355455271527470357936587330417a74222c2242433371786e4e4d78343564364a4f32373836374256637270674b534d5f653457745835744b6a7239425847222c22424f595656765845537372736c525245336b4844515569784d537756654d477042466667795f354d73635975222c22424739616d474d546166377968655a34475274535144334b545663784d4870535a505767303031634e786f38225d2c2263223a5b5d2c226565223a7b2273223a2230222c2264223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506f222c226272223a5b5d2c226261223a5b5d7d2c226469223a22227d7d", rbSignature = "ee9de93bc088e8e0502b782e2651d0e321db96f4627585ab05c8559d26bfa1987449b7726561c19d597602c40d269265303a790beda4276cb08f6c98ce5b710b", rbWitnessKey = shared_060}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_161)}]
-        , mrUpper = Just (1767225629000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_161}]
+        , mrUpper = Just 1767225629000
         , mrExpected = ExpectRefused "unlistedWitness"
         }
     , MintRow
@@ -2440,18 +2048,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1", rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 101, rpWitness = shared_015, rpSaid = shared_019, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_079}, RowReply{rpPosition = 102, rpWitness = shared_016, rpSaid = shared_080, rpDt = "2026-01-01T00:00:08.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_081}]
         , mrListed = [shared_061, shared_062, shared_063, shared_064, shared_065]
         , mrCodec = "unlistedWitness"
         , mrBodies = [RowBody{rbBody = shared_088, rbSignature = shared_079, rbWitnessKey = shared_020}, RowBody{rbBody = shared_089, rbSignature = shared_081, rbWitnessKey = shared_021}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_161)}]
-        , mrUpper = Just (1767225628000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_161}]
+        , mrUpper = Just 1767225628000
         , mrExpected = ExpectRefused "unlistedWitness"
         }
     , MintRow
@@ -2462,18 +2065,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_013], rcNt = "1", rcN = [shared_014], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "1", rcEeD = shared_018
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_013], rcNt = "1", rcN = [shared_014], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "1", rcEeD = shared_018, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_158)}]
-        , mrUpper = Just (1767225629000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_158}]
+        , mrUpper = Just 1767225629000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -2484,18 +2082,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_013], rcNt = "1", rcN = [shared_014], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "1", rcEeD = shared_018
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_013], rcNt = "1", rcN = [shared_014], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "1", rcEeD = shared_018, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_158)}]
-        , mrUpper = Just (1767225630000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_158}]
+        , mrUpper = Just 1767225630000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -2506,18 +2099,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_025)}]
-        , mrUpper = Just (1767225634000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_025}]
+        , mrUpper = Just 1767225634000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -2528,18 +2116,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_025)}]
-        , mrUpper = Just (1767225606000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_025}]
+        , mrUpper = Just 1767225606000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -2550,18 +2133,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_107], rcNt = "1", rcN = [shared_108], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_107], rcNt = "1", rcN = [shared_108], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_116)}]
-        , mrUpper = Just (1767225611000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_116}]
+        , mrUpper = Just 1767225611000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -2572,18 +2150,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_107], rcNt = "1", rcN = [shared_108], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_107], rcNt = "1", rcN = [shared_108], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_116)}]
-        , mrUpper = Just (1767225640000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_116}]
+        , mrUpper = Just 1767225640000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -2594,18 +2167,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_107], rcNt = "1", rcN = [shared_108], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_107], rcNt = "1", rcN = [shared_108], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_116)}]
-        , mrUpper = Just (1767225641000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_116}]
+        , mrUpper = Just 1767225641000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -2616,18 +2184,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_120], rcNt = "1", rcN = [shared_121], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "1", rcEeD = shared_018
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_120], rcNt = "1", rcN = [shared_121], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "1", rcEeD = shared_018, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_128)}]
-        , mrUpper = Just (1767225616000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_128}]
+        , mrUpper = Just 1767225616000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -2638,17 +2201,12 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_106, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_107], rcNt = "1", rcN = [shared_108], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_106, rcEt = "rot", rcKt = "1", rcK = [shared_107], rcNt = "1", rcN = [shared_108], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = "EDX3As_IuXj36_FBgXun1Q9r_zNwFOktx2pHB8JgTKIp", rpDt = "2026-01-01T00:01:41.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = "5ab4f60426b49494878ff74d2a2935b51e6313d7be57302565bf160fca10b317f43715fecb6bdd7a2d444c6b42eff4685b60e51a7cc09f9d5663c2638c63ed0e"}, RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = "EJATsx2vin1Zd2mVG957hh_5WH58nNWq5BMAJi5VaPGH", rpDt = "2026-01-01T00:01:52.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = "ffcbd9b5da11c3ba5c9a4e61df74d18b3af5d8a6dffcfd601ea41c19d06068174a183c125f58ea4714389de1a8550cda8904b7bc34124e75dadb7ad5db766c00"}, RowReply{rpPosition = 1, rpWitness = shared_016, rpSaid = "EDQHeaujKovsLeppw2nHBwt-UDGMV-R3BKCRt9rjPpuO", rpDt = "2026-01-01T00:01:42.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = "4efd939e20a0327b236e8c74746ad7a997096e4b44e44a43b1b3fb0cc4e384858cdd4fda3647c1d3f303be1b6dd366853c62ff0f407970342f124ff9705a460f"}, RowReply{rpPosition = 1, rpWitness = shared_016, rpSaid = "EMhOFiwaMxGONJX_87GsNa9C18CwRL9cWkvQLMFsvmZq", rpDt = "2026-01-01T00:01:53.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = "5de1c7e09e9d25a38cdde2808ed8693f72188ec3b8d6523814fb4914c099054c94c7f8a9c16d3b2477272147745041778d11ea9cac0962ac8790cc114292270d"}, RowReply{rpPosition = 2, rpWitness = shared_017, rpSaid = "EBhkyz6iWnFm-g1G2esP3ht2eHMQmDFI2SeaHgWjMl5t", rpDt = "2026-01-01T00:01:43.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = "c67ad6c84df0dcb1c60730a1288b5a227da79fd54cc46e123572a02451772354bdfcf71f61f9f0d9086cacf0729b1690032a528e2acab4b878bc81f7fe17f400"}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "duplicateWitness"
         , mrBodies = [RowBody{rbBody = "7b2276223a224b45524931304a534f4e3030303331635f222c2274223a22727079222c2264223a224544583341735f4975586a33365f46426758756e315139725f7a4e77464f6b747832704842384a67544b4970222c226474223a22323032362d30312d30315430303a30313a34312e3030303030302b30303a3030222c2272223a222f6b736e2f424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2261223a7b22766e223a5b312c305d2c2269223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414141222c2273223a2230222c2270223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506e222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414449222c2266223a2231222c226474223a22323032362d30312d30315430303a30303a30302e3030303030302b30303a3030222c226574223a22726f74222c226b74223a2231222c226b223a5b224441414141414141414141414141414141414141414141414141414141414141414141414141414141414155225d2c226e74223a2231222c226e223a5b224541414141414141414141414141414141414141414141414141414141414141414141414141414141414156225d2c226274223a2232222c2262223a5b22424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2242476c454956366a305038775f554f31414549544b3062624864457355455271527470357936587330417a74222c2242433371786e4e4d78343564364a4f32373836374256637270674b534d5f653457745835744b6a7239425847225d2c2263223a5b5d2c226565223a7b2273223a2230222c2264223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506f222c226272223a5b5d2c226261223a5b5d7d2c226469223a22227d7d", rbSignature = "5ab4f60426b49494878ff74d2a2935b51e6313d7be57302565bf160fca10b317f43715fecb6bdd7a2d444c6b42eff4685b60e51a7cc09f9d5663c2638c63ed0e", rbWitnessKey = shared_020}, RowBody{rbBody = "7b2276223a224b45524931304a534f4e3030303331635f222c2274223a22727079222c2264223a22454451486561756a4b6f76734c65707077326e484277742d5544474d562d5233424b43527439726a5070754f222c226474223a22323032362d30312d30315430303a30313a34322e3030303030302b30303a3030222c2272223a222f6b736e2f42476c454956366a305038775f554f31414549544b3062624864457355455271527470357936587330417a74222c2261223a7b22766e223a5b312c305d2c2269223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414141222c2273223a2230222c2270223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506e222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414449222c2266223a2231222c226474223a22323032362d30312d30315430303a30303a30302e3030303030302b30303a3030222c226574223a22726f74222c226b74223a2231222c226b223a5b224441414141414141414141414141414141414141414141414141414141414141414141414141414141414155225d2c226e74223a2231222c226e223a5b224541414141414141414141414141414141414141414141414141414141414141414141414141414141414156225d2c226274223a2232222c2262223a5b22424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2242476c454956366a305038775f554f31414549544b3062624864457355455271527470357936587330417a74222c2242433371786e4e4d78343564364a4f32373836374256637270674b534d5f653457745835744b6a7239425847225d2c2263223a5b5d2c226565223a7b2273223a2230222c2264223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506f222c226272223a5b5d2c226261223a5b5d7d2c226469223a22227d7d", rbSignature = "4efd939e20a0327b236e8c74746ad7a997096e4b44e44a43b1b3fb0cc4e384858cdd4fda3647c1d3f303be1b6dd366853c62ff0f407970342f124ff9705a460f", rbWitnessKey = shared_021}, RowBody{rbBody = "7b2276223a224b45524931304a534f4e3030303331635f222c2274223a22727079222c2264223a224542686b797a3669576e466d2d673147326573503368743265484d516d444649325365614867576a4d6c3574222c226474223a22323032362d30312d30315430303a30313a34332e3030303030302b30303a3030222c2272223a222f6b736e2f42433371786e4e4d78343564364a4f32373836374256637270674b534d5f653457745835744b6a7239425847222c2261223a7b22766e223a5b312c305d2c2269223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414141222c2273223a2230222c2270223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506e222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414449222c2266223a2231222c226474223a22323032362d30312d30315430303a30303a30302e3030303030302b30303a3030222c226574223a22726f74222c226b74223a2231222c226b223a5b224441414141414141414141414141414141414141414141414141414141414141414141414141414141414155225d2c226e74223a2231222c226e223a5b224541414141414141414141414141414141414141414141414141414141414141414141414141414141414156225d2c226274223a2232222c2262223a5b22424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2242476c454956366a305038775f554f31414549544b3062624864457355455271527470357936587330417a74222c2242433371786e4e4d78343564364a4f32373836374256637270674b534d5f653457745835744b6a7239425847225d2c2263223a5b5d2c226565223a7b2273223a2230222c2264223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506f222c226272223a5b5d2c226261223a5b5d7d2c226469223a22227d7d", rbSignature = "c67ad6c84df0dcb1c60730a1288b5a227da79fd54cc46e123572a02451772354bdfcf71f61f9f0d9086cacf0729b1690032a528e2acab4b878bc81f7fe17f400", rbWitnessKey = shared_022}, RowBody{rbBody = "7b2276223a224b45524931304a534f4e3030303331635f222c2274223a22727079222c2264223a22454a415473783276696e315a64326d564739353768685f35574835386e4e577135424d414a69355661504748222c226474223a22323032362d30312d30315430303a30313a35322e3030303030302b30303a3030222c2272223a222f6b736e2f424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2261223a7b22766e223a5b312c305d2c2269223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414141222c2273223a2231222c2270223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506e222c2264223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141444a222c2266223a2231222c226474223a22323032362d30312d30315430303a30303a30302e3030303030302b30303a3030222c226574223a22726f74222c226b74223a2231222c226b223a5b224441414141414141414141414141414141414141414141414141414141414141414141414141414141414156225d2c226e74223a2231222c226e223a5b224541414141414141414141414141414141414141414141414141414141414141414141414141414141414157225d2c226274223a2232222c2262223a5b22424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2242476c454956366a305038775f554f31414549544b3062624864457355455271527470357936587330417a74222c2242433371786e4e4d78343564364a4f32373836374256637270674b534d5f653457745835744b6a7239425847225d2c2263223a5b5d2c226565223a7b2273223a2231222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141415070222c226272223a5b5d2c226261223a5b5d7d2c226469223a22227d7d", rbSignature = "ffcbd9b5da11c3ba5c9a4e61df74d18b3af5d8a6dffcfd601ea41c19d06068174a183c125f58ea4714389de1a8550cda8904b7bc34124e75dadb7ad5db766c00", rbWitnessKey = shared_020}, RowBody{rbBody = "7b2276223a224b45524931304a534f4e3030303331635f222c2274223a22727079222c2264223a22454d684f466977614d78474f4e4a585f383747734e61394331384377524c3963576b76514c4d4673766d5a71222c226474223a22323032362d30312d30315430303a30313a35332e3030303030302b30303a3030222c2272223a222f6b736e2f42476c454956366a305038775f554f31414549544b3062624864457355455271527470357936587330417a74222c2261223a7b22766e223a5b312c305d2c2269223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414141222c2273223a2231222c2270223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506e222c2264223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141444a222c2266223a2231222c226474223a22323032362d30312d30315430303a30303a30302e3030303030302b30303a3030222c226574223a22726f74222c226b74223a2231222c226b223a5b224441414141414141414141414141414141414141414141414141414141414141414141414141414141414156225d2c226e74223a2231222c226e223a5b224541414141414141414141414141414141414141414141414141414141414141414141414141414141414157225d2c226274223a2232222c2262223a5b22424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2242476c454956366a305038775f554f31414549544b3062624864457355455271527470357936587330417a74222c2242433371786e4e4d78343564364a4f32373836374256637270674b534d5f653457745835744b6a7239425847225d2c2263223a5b5d2c226565223a7b2273223a2231222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141415070222c226272223a5b5d2c226261223a5b5d7d2c226469223a22227d7d", rbSignature = "5de1c7e09e9d25a38cdde2808ed8693f72188ec3b8d6523814fb4914c099054c94c7f8a9c16d3b2477272147745041778d11ea9cac0962ac8790cc114292270d", rbWitnessKey = shared_021}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_128)}]
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_128}]
         , mrUpper = Nothing
         , mrExpected = ExpectRefused "expiredValidity"
         }
@@ -2660,17 +2218,12 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_106, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_107], rcNt = "1", rcN = [shared_108], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_106, rcEt = "rot", rcKt = "1", rcK = [shared_107], rcNt = "1", rcN = [shared_108], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_100, rpDt = "2026-01-01T00:00:01.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_109}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_113, rbSignature = shared_109, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_128)}]
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_128}]
         , mrUpper = Nothing
         , mrExpected = ExpectRefused "expiredValidity"
         }
@@ -2682,17 +2235,12 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "2", rcP = shared_011, rcD = shared_129, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_130], rcNt = "1", rcN = [shared_131], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "2", rcP = shared_011, rcD = shared_129, rcEt = "rot", rcKt = "1", rcK = [shared_130], rcNt = "1", rcN = [shared_131], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_132, rpDt = "2026-01-01T00:00:16.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_133}, RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_132, rpDt = "2026-01-01T00:00:16.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_133}, RowReply{rpPosition = 1, rpWitness = shared_016, rpSaid = shared_134, rpDt = "2026-01-01T00:00:17.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_135}]
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "duplicateWitness"
         , mrBodies = [RowBody{rbBody = shared_136, rbSignature = shared_133, rbWitnessKey = shared_020}, RowBody{rbBody = shared_137, rbSignature = shared_135, rbWitnessKey = shared_021}, RowBody{rbBody = shared_136, rbSignature = shared_133, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_138)}]
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_138}]
         , mrUpper = Nothing
         , mrExpected = ExpectRefused "expiredValidity"
         }
@@ -2704,17 +2252,12 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_162], rcNt = "1", rcN = [shared_163], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "3", rcEeD = shared_164
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_162], rcNt = "1", rcN = [shared_163], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "3", rcEeD = shared_164, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_165)}]
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_165}]
         , mrUpper = Nothing
         , mrExpected = ExpectRefused "expiredValidity"
         }
@@ -2726,22 +2269,14 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "2", rcP = shared_011, rcD = shared_129, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_130], rcNt = "1", rcN = [shared_131], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "2", rcP = shared_011, rcD = shared_129, rcEt = "rot", rcKt = "1", rcK = [shared_130], rcNt = "1", rcN = [shared_131], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_132, rpDt = "2026-01-01T00:00:16.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_133}]
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_136, rbSignature = shared_133, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_138)}]
-        , mrUpper = Just (1767225650000)
-        , mrExpected = ExpectMinted (RowFacts
-                { rfRegistry = shared_034, rfAid = shared_035, rfS = 2, rfD = shared_139, rfEe = 0
-                , rfK = RowKeys{rkDigests = [shared_140], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_141], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225616000, rfCount = 1
-                }) shared_166
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_138}]
+        , mrUpper = Just 1767225650000
+        , mrExpected = ExpectMinted RowFacts{rfRegistry = shared_034, rfAid = shared_035, rfS = 2, rfD = shared_139, rfEe = 0, rfK = RowKeys{rkDigests = [shared_140], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_141], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225616000, rfCount = 1} shared_166
         }
     , MintRow
         { mrId = "mint_expiredValidity_011"
@@ -2751,17 +2286,12 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_130], rcNt = "1", rcN = [shared_131], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_130], rcNt = "1", rcN = [shared_131], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_138)}]
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_138}]
         , mrUpper = Nothing
         , mrExpected = ExpectRefused "expiredValidity"
         }
@@ -2773,18 +2303,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_130], rcNt = "1", rcN = [shared_131], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_130], rcNt = "1", rcN = [shared_131], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_138)}]
-        , mrUpper = Just (1767225652000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_138}]
+        , mrUpper = Just 1767225652000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -2795,17 +2320,12 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_143], rcNt = "1", rcN = [shared_144], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_143], rcNt = "1", rcN = [shared_144], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_151)}]
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_151}]
         , mrUpper = Nothing
         , mrExpected = ExpectRefused "expiredValidity"
         }
@@ -2817,18 +2337,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_143], rcNt = "1", rcN = [shared_144], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_143], rcNt = "1", rcN = [shared_144], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_151)}]
-        , mrUpper = Just (1767225733000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_151}]
+        , mrUpper = Just 1767225733000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -2839,18 +2354,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "2", rcP = shared_011, rcD = shared_142, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_143], rcNt = "1", rcN = [shared_144], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "2", rcP = shared_011, rcD = shared_142, rcEt = "rot", rcKt = "1", rcK = [shared_143], rcNt = "1", rcN = [shared_144], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_145, rpDt = "2026-01-01T00:01:44.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_146}, RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_145, rpDt = "2026-01-01T00:01:44.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_146}, RowReply{rpPosition = 1, rpWitness = shared_016, rpSaid = shared_147, rpDt = "2026-01-01T00:01:45.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_148}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "duplicateWitness"
         , mrBodies = [RowBody{rbBody = shared_149, rbSignature = shared_146, rbWitnessKey = shared_020}, RowBody{rbBody = shared_150, rbSignature = shared_148, rbWitnessKey = shared_021}, RowBody{rbBody = shared_149, rbSignature = shared_146, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_151)}]
-        , mrUpper = Just (1767225707000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_151}]
+        , mrUpper = Just 1767225707000
         , mrExpected = ExpectRefused "duplicateWitness"
         }
     , MintRow
@@ -2861,17 +2371,12 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "2", rcP = shared_011, rcD = shared_142, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_143], rcNt = "1", rcN = [shared_144], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "2", rcP = shared_011, rcD = shared_142, rcEt = "rot", rcKt = "1", rcK = [shared_143], rcNt = "1", rcN = [shared_144], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_145, rpDt = "2026-01-01T00:01:44.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_146}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_149, rbSignature = shared_146, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_151)}]
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_151}]
         , mrUpper = Nothing
         , mrExpected = ExpectRefused "expiredValidity"
         }
@@ -2883,18 +2388,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_025)}]
-        , mrUpper = Just (1767225607000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_025}]
+        , mrUpper = Just 1767225607000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -2905,18 +2405,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_025)}]
-        , mrUpper = Just (1767225636000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_025}]
+        , mrUpper = Just 1767225636000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -2927,17 +2422,12 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "1", rcP = shared_011, rcD = shared_012, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_013], rcNt = "1", rcN = [shared_014], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "1", rcEeD = shared_018
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "1", rcP = shared_011, rcD = shared_012, rcEt = "rot", rcKt = "1", rcK = [shared_013], rcNt = "1", rcN = [shared_014], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "1", rcEeD = shared_018, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_019, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_026}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_023, rbSignature = shared_026, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_025)}]
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_025}]
         , mrUpper = Nothing
         , mrExpected = ExpectRefused "expiredValidity"
         }
@@ -2949,17 +2439,12 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "1", rcP = shared_011, rcD = shared_012, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_013], rcNt = "1", rcN = [shared_014], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "1", rcEeD = shared_018
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "1", rcP = shared_011, rcD = shared_012, rcEt = "rot", rcKt = "1", rcK = [shared_013], rcNt = "1", rcN = [shared_014], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "1", rcEeD = shared_018, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_019, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_026}, RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_019, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_026}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "duplicateWitness"
         , mrBodies = [RowBody{rbBody = shared_023, rbSignature = shared_026, rbWitnessKey = shared_020}, RowBody{rbBody = shared_023, rbSignature = shared_026, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_025)}]
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_025}]
         , mrUpper = Nothing
         , mrExpected = ExpectRefused "expiredValidity"
         }
@@ -2971,18 +2456,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "1", rcP = shared_011, rcD = shared_012, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_013], rcNt = "1", rcN = [shared_014], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "1", rcEeD = shared_018
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "1", rcP = shared_011, rcD = shared_012, rcEt = "rot", rcKt = "1", rcK = [shared_013], rcNt = "1", rcN = [shared_014], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "1", rcEeD = shared_018, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_019, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_026}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_023, rbSignature = shared_026, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_025)}]
-        , mrUpper = Just (1767225608000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_025}]
+        , mrUpper = Just 1767225608000
         , mrExpected = ExpectRefused "notCheckpointState"
         }
     , MintRow
@@ -2993,18 +2473,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "1", rcP = shared_011, rcD = shared_012, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_013], rcNt = "1", rcN = [shared_014], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "1", rcEeD = shared_018
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "1", rcP = shared_011, rcD = shared_012, rcEt = "rot", rcKt = "1", rcK = [shared_013], rcNt = "1", rcN = [shared_014], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "1", rcEeD = shared_018, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_019, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_026}, RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_019, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_026}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "duplicateWitness"
         , mrBodies = [RowBody{rbBody = shared_023, rbSignature = shared_026, rbWitnessKey = shared_020}, RowBody{rbBody = shared_023, rbSignature = shared_026, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_025)}]
-        , mrUpper = Just (1767225608000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_025}]
+        , mrUpper = Just 1767225608000
         , mrExpected = ExpectRefused "duplicateWitness"
         }
     , MintRow
@@ -3015,18 +2490,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "1", rcP = shared_011, rcD = shared_012, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_013], rcNt = "1", rcN = [shared_014], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "1", rcEeD = shared_018
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "1", rcP = shared_011, rcD = shared_012, rcEt = "rot", rcKt = "1", rcK = [shared_013], rcNt = "1", rcN = [shared_014], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "1", rcEeD = shared_018, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_019, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_026}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_023, rbSignature = shared_026, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_025)}]
-        , mrUpper = Just (1767225637000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_025}]
+        , mrUpper = Just 1767225637000
         , mrExpected = ExpectRefused "notCheckpointState"
         }
     , MintRow
@@ -3037,18 +2507,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "1", rcP = shared_011, rcD = shared_012, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_013], rcNt = "1", rcN = [shared_014], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "1", rcEeD = shared_018
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "1", rcP = shared_011, rcD = shared_012, rcEt = "rot", rcKt = "1", rcK = [shared_013], rcNt = "1", rcN = [shared_014], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "1", rcEeD = shared_018, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_019, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_026}, RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_019, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_026}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "duplicateWitness"
         , mrBodies = [RowBody{rbBody = shared_023, rbSignature = shared_026, rbWitnessKey = shared_020}, RowBody{rbBody = shared_023, rbSignature = shared_026, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_025)}]
-        , mrUpper = Just (1767225637000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_025}]
+        , mrUpper = Just 1767225637000
         , mrExpected = ExpectRefused "duplicateWitness"
         }
     , MintRow
@@ -3059,17 +2524,12 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_027, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_027, rcEt = "rot", rcKt = "1", rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_031, rpDt = "2026-01-01T00:00:06.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_032}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_033, rbSignature = shared_032, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_025)}]
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_025}]
         , mrUpper = Nothing
         , mrExpected = ExpectRefused "expiredValidity"
         }
@@ -3081,22 +2541,14 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_027, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_027, rcEt = "rot", rcKt = "1", rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_031, rpDt = "2026-01-01T00:00:06.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_032}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_033, rbSignature = shared_032, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_025)}]
-        , mrUpper = Just (1767225608000)
-        , mrExpected = ExpectMinted (RowFacts
-                { rfRegistry = shared_034, rfAid = shared_035, rfS = 0, rfD = shared_036, rfEe = 0
-                , rfK = RowKeys{rkDigests = [shared_037], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_038], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225606000, rfCount = 1
-                }) shared_003
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_025}]
+        , mrUpper = Just 1767225608000
+        , mrExpected = ExpectMinted RowFacts{rfRegistry = shared_034, rfAid = shared_035, rfS = 0, rfD = shared_036, rfEe = 0, rfK = RowKeys{rkDigests = [shared_037], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_038], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225606000, rfCount = 1} shared_003
         }
     , MintRow
         { mrId = "mint_duplicateWitness_008"
@@ -3106,18 +2558,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_027, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_027, rcEt = "rot", rcKt = "1", rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_031, rpDt = "2026-01-01T00:00:06.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_032}, RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_031, rpDt = "2026-01-01T00:00:06.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_032}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "duplicateWitness"
         , mrBodies = [RowBody{rbBody = shared_033, rbSignature = shared_032, rbWitnessKey = shared_020}, RowBody{rbBody = shared_033, rbSignature = shared_032, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_025)}]
-        , mrUpper = Just (1767225608000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_025}]
+        , mrUpper = Just 1767225608000
         , mrExpected = ExpectRefused "duplicateWitness"
         }
     , MintRow
@@ -3128,22 +2575,14 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_027, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_027, rcEt = "rot", rcKt = "1", rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_031, rpDt = "2026-01-01T00:00:06.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_032}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_033, rbSignature = shared_032, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_025)}]
-        , mrUpper = Just (1767225637000)
-        , mrExpected = ExpectMinted (RowFacts
-                { rfRegistry = shared_034, rfAid = shared_035, rfS = 0, rfD = shared_036, rfEe = 0
-                , rfK = RowKeys{rkDigests = [shared_037], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_038], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225606000, rfCount = 1
-                }) shared_003
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_025}]
+        , mrUpper = Just 1767225637000
+        , mrExpected = ExpectMinted RowFacts{rfRegistry = shared_034, rfAid = shared_035, rfS = 0, rfD = shared_036, rfEe = 0, rfK = RowKeys{rkDigests = [shared_037], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_038], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225606000, rfCount = 1} shared_003
         }
     , MintRow
         { mrId = "mint_duplicateWitness_009"
@@ -3153,18 +2592,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_027, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_027, rcEt = "rot", rcKt = "1", rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_031, rpDt = "2026-01-01T00:00:06.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_032}, RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_031, rpDt = "2026-01-01T00:00:06.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_032}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "duplicateWitness"
         , mrBodies = [RowBody{rbBody = shared_033, rbSignature = shared_032, rbWitnessKey = shared_020}, RowBody{rbBody = shared_033, rbSignature = shared_032, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_025)}]
-        , mrUpper = Just (1767225637000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_025}]
+        , mrUpper = Just 1767225637000
         , mrExpected = ExpectRefused "duplicateWitness"
         }
     , MintRow
@@ -3175,17 +2609,12 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_040], rcNt = "1", rcN = [shared_041], rcBt = "8"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043, shared_044, shared_045, shared_046, shared_047, shared_048, shared_049, shared_050], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_040], rcNt = "1", rcN = [shared_041], rcBt = "8", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043, shared_044, shared_045, shared_046, shared_047, shared_048, shared_049, shared_050], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060, shared_061, shared_062, shared_063, shared_064, shared_065, shared_066, shared_067]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_072)}]
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_072}]
         , mrUpper = Nothing
         , mrExpected = ExpectRefused "expiredValidity"
         }
@@ -3197,18 +2626,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_040], rcNt = "1", rcN = [shared_041], rcBt = "8"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043, shared_044, shared_045, shared_046, shared_047, shared_048, shared_049, shared_050], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_040], rcNt = "1", rcN = [shared_041], rcBt = "8", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043, shared_044, shared_045, shared_046, shared_047, shared_048, shared_049, shared_050], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060, shared_061, shared_062, shared_063, shared_064, shared_065, shared_066, shared_067]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_072)}]
-        , mrUpper = Just (1767225608000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_072}]
+        , mrUpper = Just 1767225608000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -3219,18 +2643,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_040], rcNt = "1", rcN = [shared_041], rcBt = "8"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043, shared_044, shared_045, shared_046, shared_047, shared_048, shared_049, shared_050], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_040], rcNt = "1", rcN = [shared_041], rcBt = "8", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043, shared_044, shared_045, shared_046, shared_047, shared_048, shared_049, shared_050], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060, shared_061, shared_062, shared_063, shared_064, shared_065, shared_066, shared_067]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_072)}]
-        , mrUpper = Just (1767225637000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_072}]
+        , mrUpper = Just 1767225637000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -3241,17 +2660,12 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_039, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_040], rcNt = "1", rcN = [shared_041], rcBt = "8"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043, shared_044, shared_045, shared_046, shared_047, shared_048, shared_049, shared_050], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_039, rcEt = "rot", rcKt = "1", rcK = [shared_040], rcNt = "1", rcN = [shared_041], rcBt = "8", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043, shared_044, shared_045, shared_046, shared_047, shared_048, shared_049, shared_050], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 8, rpWitness = shared_047, rpSaid = shared_051, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_052}]
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060, shared_061, shared_062, shared_063, shared_064, shared_065, shared_066, shared_067]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_068, rbSignature = shared_052, rbWitnessKey = shared_064}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_072)}]
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_072}]
         , mrUpper = Nothing
         , mrExpected = ExpectRefused "expiredValidity"
         }
@@ -3263,17 +2677,12 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_039, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_040], rcNt = "1", rcN = [shared_041], rcBt = "8"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043, shared_044, shared_045, shared_046, shared_047, shared_048, shared_049, shared_050], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_039, rcEt = "rot", rcKt = "1", rcK = [shared_040], rcNt = "1", rcN = [shared_041], rcBt = "8", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043, shared_044, shared_045, shared_046, shared_047, shared_048, shared_049, shared_050], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 8, rpWitness = shared_047, rpSaid = shared_051, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_052}, RowReply{rpPosition = 8, rpWitness = shared_047, rpSaid = shared_051, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_052}]
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060, shared_061, shared_062, shared_063, shared_064, shared_065, shared_066, shared_067]
         , mrCodec = "duplicateWitness"
         , mrBodies = [RowBody{rbBody = shared_068, rbSignature = shared_052, rbWitnessKey = shared_064}, RowBody{rbBody = shared_068, rbSignature = shared_052, rbWitnessKey = shared_064}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_072)}]
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_072}]
         , mrUpper = Nothing
         , mrExpected = ExpectRefused "expiredValidity"
         }
@@ -3285,22 +2694,14 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_039, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_040], rcNt = "1", rcN = [shared_041], rcBt = "8"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043, shared_044, shared_045, shared_046, shared_047, shared_048, shared_049, shared_050], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_039, rcEt = "rot", rcKt = "1", rcK = [shared_040], rcNt = "1", rcN = [shared_041], rcBt = "8", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043, shared_044, shared_045, shared_046, shared_047, shared_048, shared_049, shared_050], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 8, rpWitness = shared_047, rpSaid = shared_051, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_052}]
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060, shared_061, shared_062, shared_063, shared_064, shared_065, shared_066, shared_067]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_068, rbSignature = shared_052, rbWitnessKey = shared_064}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_072)}]
-        , mrUpper = Just (1767225608000)
-        , mrExpected = ExpectMinted (RowFacts
-                { rfRegistry = shared_034, rfAid = shared_035, rfS = 0, rfD = shared_073, rfEe = 0
-                , rfK = RowKeys{rkDigests = [shared_074], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_075], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225607000, rfCount = 1
-                }) shared_167
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_072}]
+        , mrUpper = Just 1767225608000
+        , mrExpected = ExpectMinted RowFacts{rfRegistry = shared_034, rfAid = shared_035, rfS = 0, rfD = shared_073, rfEe = 0, rfK = RowKeys{rkDigests = [shared_074], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_075], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225607000, rfCount = 1} shared_167
         }
     , MintRow
         { mrId = "mint_duplicateWitness_010"
@@ -3310,18 +2711,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_039, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_040], rcNt = "1", rcN = [shared_041], rcBt = "8"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043, shared_044, shared_045, shared_046, shared_047, shared_048, shared_049, shared_050], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_039, rcEt = "rot", rcKt = "1", rcK = [shared_040], rcNt = "1", rcN = [shared_041], rcBt = "8", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043, shared_044, shared_045, shared_046, shared_047, shared_048, shared_049, shared_050], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 8, rpWitness = shared_047, rpSaid = shared_051, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_052}, RowReply{rpPosition = 8, rpWitness = shared_047, rpSaid = shared_051, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_052}]
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060, shared_061, shared_062, shared_063, shared_064, shared_065, shared_066, shared_067]
         , mrCodec = "duplicateWitness"
         , mrBodies = [RowBody{rbBody = shared_068, rbSignature = shared_052, rbWitnessKey = shared_064}, RowBody{rbBody = shared_068, rbSignature = shared_052, rbWitnessKey = shared_064}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_072)}]
-        , mrUpper = Just (1767225608000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_072}]
+        , mrUpper = Just 1767225608000
         , mrExpected = ExpectRefused "duplicateWitness"
         }
     , MintRow
@@ -3332,22 +2728,14 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_039, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_040], rcNt = "1", rcN = [shared_041], rcBt = "8"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043, shared_044, shared_045, shared_046, shared_047, shared_048, shared_049, shared_050], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_039, rcEt = "rot", rcKt = "1", rcK = [shared_040], rcNt = "1", rcN = [shared_041], rcBt = "8", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043, shared_044, shared_045, shared_046, shared_047, shared_048, shared_049, shared_050], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 8, rpWitness = shared_047, rpSaid = shared_051, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_052}]
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060, shared_061, shared_062, shared_063, shared_064, shared_065, shared_066, shared_067]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_068, rbSignature = shared_052, rbWitnessKey = shared_064}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_072)}]
-        , mrUpper = Just (1767225637000)
-        , mrExpected = ExpectMinted (RowFacts
-                { rfRegistry = shared_034, rfAid = shared_035, rfS = 0, rfD = shared_073, rfEe = 0
-                , rfK = RowKeys{rkDigests = [shared_074], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_075], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225607000, rfCount = 1
-                }) shared_167
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_072}]
+        , mrUpper = Just 1767225637000
+        , mrExpected = ExpectMinted RowFacts{rfRegistry = shared_034, rfAid = shared_035, rfS = 0, rfD = shared_073, rfEe = 0, rfK = RowKeys{rkDigests = [shared_074], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_075], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225607000, rfCount = 1} shared_167
         }
     , MintRow
         { mrId = "mint_duplicateWitness_011"
@@ -3357,18 +2745,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_039, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_040], rcNt = "1", rcN = [shared_041], rcBt = "8"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043, shared_044, shared_045, shared_046, shared_047, shared_048, shared_049, shared_050], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_039, rcEt = "rot", rcKt = "1", rcK = [shared_040], rcNt = "1", rcN = [shared_041], rcBt = "8", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043, shared_044, shared_045, shared_046, shared_047, shared_048, shared_049, shared_050], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 8, rpWitness = shared_047, rpSaid = shared_051, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_052}, RowReply{rpPosition = 8, rpWitness = shared_047, rpSaid = shared_051, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_052}]
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060, shared_061, shared_062, shared_063, shared_064, shared_065, shared_066, shared_067]
         , mrCodec = "duplicateWitness"
         , mrBodies = [RowBody{rbBody = shared_068, rbSignature = shared_052, rbWitnessKey = shared_064}, RowBody{rbBody = shared_068, rbSignature = shared_052, rbWitnessKey = shared_064}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_072)}]
-        , mrUpper = Just (1767225637000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_072}]
+        , mrUpper = Just 1767225637000
         , mrExpected = ExpectRefused "duplicateWitness"
         }
     , MintRow
@@ -3379,18 +2762,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_040], rcNt = "1", rcN = [shared_041], rcBt = "8"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043, shared_044, shared_045, shared_046, shared_047, shared_048, shared_049, shared_050], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_040], rcNt = "1", rcN = [shared_041], rcBt = "8", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043, shared_044, shared_045, shared_046, shared_047, shared_048, shared_049, shared_050], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060, shared_061, shared_062, shared_063, shared_064, shared_065, shared_066, shared_067]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_072)}]
-        , mrUpper = Just (1767225613000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_072}]
+        , mrUpper = Just 1767225613000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -3401,18 +2779,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_040], rcNt = "1", rcN = [shared_041], rcBt = "8"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043, shared_044, shared_045, shared_046, shared_047, shared_048, shared_049, shared_050], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_040], rcNt = "1", rcN = [shared_041], rcBt = "8", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043, shared_044, shared_045, shared_046, shared_047, shared_048, shared_049, shared_050], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060, shared_061, shared_062, shared_063, shared_064, shared_065, shared_066, shared_067]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_072)}]
-        , mrUpper = Just (1767225642000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_072}]
+        , mrUpper = Just 1767225642000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -3423,17 +2796,12 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_039, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_040], rcNt = "1", rcN = [shared_041], rcBt = "8"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043, shared_044, shared_045, shared_046, shared_047, shared_048, shared_049, shared_050], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_039, rcEt = "rot", rcKt = "1", rcK = [shared_040], rcNt = "1", rcN = [shared_041], rcBt = "8", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043, shared_044, shared_045, shared_046, shared_047, shared_048, shared_049, shared_050], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 8, rpWitness = shared_047, rpSaid = shared_051, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_052}, RowReply{rpPosition = 8, rpWitness = shared_047, rpSaid = shared_051, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_052}, RowReply{rpPosition = 9, rpWitness = shared_048, rpSaid = shared_053, rpDt = "2026-01-01T00:00:08.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_054}, RowReply{rpPosition = 10, rpWitness = shared_049, rpSaid = shared_055, rpDt = "2026-01-01T00:00:09.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_056}, RowReply{rpPosition = 11, rpWitness = shared_050, rpSaid = shared_057, rpDt = "2026-01-01T00:00:10.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_058}]
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060, shared_061, shared_062, shared_063, shared_064, shared_065, shared_066, shared_067]
         , mrCodec = "duplicateWitness"
         , mrBodies = [RowBody{rbBody = shared_068, rbSignature = shared_052, rbWitnessKey = shared_064}, RowBody{rbBody = shared_069, rbSignature = shared_054, rbWitnessKey = shared_065}, RowBody{rbBody = shared_070, rbSignature = shared_056, rbWitnessKey = shared_066}, RowBody{rbBody = shared_071, rbSignature = shared_058, rbWitnessKey = shared_067}, RowBody{rbBody = shared_068, rbSignature = shared_052, rbWitnessKey = shared_064}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_072)}]
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_072}]
         , mrUpper = Nothing
         , mrExpected = ExpectRefused "expiredValidity"
         }
@@ -3445,22 +2813,14 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_039, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_040], rcNt = "1", rcN = [shared_041], rcBt = "8"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043, shared_044, shared_045, shared_046, shared_047, shared_048, shared_049, shared_050], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_039, rcEt = "rot", rcKt = "1", rcK = [shared_040], rcNt = "1", rcN = [shared_041], rcBt = "8", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043, shared_044, shared_045, shared_046, shared_047, shared_048, shared_049, shared_050], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 8, rpWitness = shared_047, rpSaid = shared_051, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_052}]
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060, shared_061, shared_062, shared_063, shared_064, shared_065, shared_066, shared_067]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_068, rbSignature = shared_052, rbWitnessKey = shared_064}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_072)}]
-        , mrUpper = Just (1767225613000)
-        , mrExpected = ExpectMinted (RowFacts
-                { rfRegistry = shared_034, rfAid = shared_035, rfS = 0, rfD = shared_073, rfEe = 0
-                , rfK = RowKeys{rkDigests = [shared_074], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_075], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225607000, rfCount = 1
-                }) shared_167
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_072}]
+        , mrUpper = Just 1767225613000
+        , mrExpected = ExpectMinted RowFacts{rfRegistry = shared_034, rfAid = shared_035, rfS = 0, rfD = shared_073, rfEe = 0, rfK = RowKeys{rkDigests = [shared_074], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_075], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225607000, rfCount = 1} shared_167
         }
     , MintRow
         { mrId = "mint_duplicateWitness_012"
@@ -3470,18 +2830,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_039, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_040], rcNt = "1", rcN = [shared_041], rcBt = "8"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043, shared_044, shared_045, shared_046, shared_047, shared_048, shared_049, shared_050], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_039, rcEt = "rot", rcKt = "1", rcK = [shared_040], rcNt = "1", rcN = [shared_041], rcBt = "8", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043, shared_044, shared_045, shared_046, shared_047, shared_048, shared_049, shared_050], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 8, rpWitness = shared_047, rpSaid = shared_051, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_052}, RowReply{rpPosition = 8, rpWitness = shared_047, rpSaid = shared_051, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_052}, RowReply{rpPosition = 9, rpWitness = shared_048, rpSaid = shared_053, rpDt = "2026-01-01T00:00:08.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_054}, RowReply{rpPosition = 10, rpWitness = shared_049, rpSaid = shared_055, rpDt = "2026-01-01T00:00:09.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_056}, RowReply{rpPosition = 11, rpWitness = shared_050, rpSaid = shared_057, rpDt = "2026-01-01T00:00:10.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_058}]
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060, shared_061, shared_062, shared_063, shared_064, shared_065, shared_066, shared_067]
         , mrCodec = "duplicateWitness"
         , mrBodies = [RowBody{rbBody = shared_068, rbSignature = shared_052, rbWitnessKey = shared_064}, RowBody{rbBody = shared_069, rbSignature = shared_054, rbWitnessKey = shared_065}, RowBody{rbBody = shared_070, rbSignature = shared_056, rbWitnessKey = shared_066}, RowBody{rbBody = shared_071, rbSignature = shared_058, rbWitnessKey = shared_067}, RowBody{rbBody = shared_068, rbSignature = shared_052, rbWitnessKey = shared_064}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_072)}]
-        , mrUpper = Just (1767225613000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_072}]
+        , mrUpper = Just 1767225613000
         , mrExpected = ExpectRefused "duplicateWitness"
         }
     , MintRow
@@ -3492,22 +2847,14 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_039, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_040], rcNt = "1", rcN = [shared_041], rcBt = "8"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043, shared_044, shared_045, shared_046, shared_047, shared_048, shared_049, shared_050], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_039, rcEt = "rot", rcKt = "1", rcK = [shared_040], rcNt = "1", rcN = [shared_041], rcBt = "8", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043, shared_044, shared_045, shared_046, shared_047, shared_048, shared_049, shared_050], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 8, rpWitness = shared_047, rpSaid = shared_051, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_052}]
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060, shared_061, shared_062, shared_063, shared_064, shared_065, shared_066, shared_067]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_068, rbSignature = shared_052, rbWitnessKey = shared_064}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_072)}]
-        , mrUpper = Just (1767225642000)
-        , mrExpected = ExpectMinted (RowFacts
-                { rfRegistry = shared_034, rfAid = shared_035, rfS = 0, rfD = shared_073, rfEe = 0
-                , rfK = RowKeys{rkDigests = [shared_074], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_075], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225607000, rfCount = 1
-                }) shared_167
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_072}]
+        , mrUpper = Just 1767225642000
+        , mrExpected = ExpectMinted RowFacts{rfRegistry = shared_034, rfAid = shared_035, rfS = 0, rfD = shared_073, rfEe = 0, rfK = RowKeys{rkDigests = [shared_074], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_075], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225607000, rfCount = 1} shared_167
         }
     , MintRow
         { mrId = "mint_duplicateWitness_013"
@@ -3517,18 +2864,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_039, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_040], rcNt = "1", rcN = [shared_041], rcBt = "8"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043, shared_044, shared_045, shared_046, shared_047, shared_048, shared_049, shared_050], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_039, rcEt = "rot", rcKt = "1", rcK = [shared_040], rcNt = "1", rcN = [shared_041], rcBt = "8", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043, shared_044, shared_045, shared_046, shared_047, shared_048, shared_049, shared_050], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 8, rpWitness = shared_047, rpSaid = shared_051, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_052}, RowReply{rpPosition = 8, rpWitness = shared_047, rpSaid = shared_051, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_052}, RowReply{rpPosition = 9, rpWitness = shared_048, rpSaid = shared_053, rpDt = "2026-01-01T00:00:08.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_054}, RowReply{rpPosition = 10, rpWitness = shared_049, rpSaid = shared_055, rpDt = "2026-01-01T00:00:09.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_056}, RowReply{rpPosition = 11, rpWitness = shared_050, rpSaid = shared_057, rpDt = "2026-01-01T00:00:10.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_058}]
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060, shared_061, shared_062, shared_063, shared_064, shared_065, shared_066, shared_067]
         , mrCodec = "duplicateWitness"
         , mrBodies = [RowBody{rbBody = shared_068, rbSignature = shared_052, rbWitnessKey = shared_064}, RowBody{rbBody = shared_069, rbSignature = shared_054, rbWitnessKey = shared_065}, RowBody{rbBody = shared_070, rbSignature = shared_056, rbWitnessKey = shared_066}, RowBody{rbBody = shared_071, rbSignature = shared_058, rbWitnessKey = shared_067}, RowBody{rbBody = shared_068, rbSignature = shared_052, rbWitnessKey = shared_064}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_072)}]
-        , mrUpper = Just (1767225642000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_072}]
+        , mrUpper = Just 1767225642000
         , mrExpected = ExpectRefused "duplicateWitness"
         }
     , MintRow
@@ -3539,17 +2881,12 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_093)}]
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_093}]
         , mrUpper = Nothing
         , mrExpected = ExpectRefused "expiredValidity"
         }
@@ -3561,18 +2898,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_093)}]
-        , mrUpper = Just (1767225609000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_093}]
+        , mrUpper = Just 1767225609000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -3583,18 +2915,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_093)}]
-        , mrUpper = Just (1767225638000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_093}]
+        , mrUpper = Just 1767225638000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -3605,17 +2932,12 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1", rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_019, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_079}]
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_088, rbSignature = shared_079, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_093)}]
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_093}]
         , mrUpper = Nothing
         , mrExpected = ExpectRefused "expiredValidity"
         }
@@ -3627,17 +2949,12 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1", rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_019, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_079}, RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_019, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_079}, RowReply{rpPosition = 1, rpWitness = shared_016, rpSaid = shared_080, rpDt = "2026-01-01T00:00:08.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_081}]
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "duplicateWitness"
         , mrBodies = [RowBody{rbBody = shared_088, rbSignature = shared_079, rbWitnessKey = shared_020}, RowBody{rbBody = shared_089, rbSignature = shared_081, rbWitnessKey = shared_021}, RowBody{rbBody = shared_088, rbSignature = shared_079, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_093)}]
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_093}]
         , mrUpper = Nothing
         , mrExpected = ExpectRefused "expiredValidity"
         }
@@ -3649,22 +2966,14 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1", rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_019, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_079}]
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_088, rbSignature = shared_079, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_093)}]
-        , mrUpper = Just (1767225609000)
-        , mrExpected = ExpectMinted (RowFacts
-                { rfRegistry = shared_034, rfAid = shared_035, rfS = 0, rfD = shared_094, rfEe = 0
-                , rfK = RowKeys{rkDigests = [shared_095], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_096], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225607000, rfCount = 1
-                }) shared_168
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_093}]
+        , mrUpper = Just 1767225609000
+        , mrExpected = ExpectMinted RowFacts{rfRegistry = shared_034, rfAid = shared_035, rfS = 0, rfD = shared_094, rfEe = 0, rfK = RowKeys{rkDigests = [shared_095], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_096], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225607000, rfCount = 1} shared_168
         }
     , MintRow
         { mrId = "mint_duplicateWitness_014"
@@ -3674,18 +2983,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1", rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_019, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_079}, RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_019, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_079}, RowReply{rpPosition = 1, rpWitness = shared_016, rpSaid = shared_080, rpDt = "2026-01-01T00:00:08.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_081}]
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "duplicateWitness"
         , mrBodies = [RowBody{rbBody = shared_088, rbSignature = shared_079, rbWitnessKey = shared_020}, RowBody{rbBody = shared_089, rbSignature = shared_081, rbWitnessKey = shared_021}, RowBody{rbBody = shared_088, rbSignature = shared_079, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_093)}]
-        , mrUpper = Just (1767225609000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_093}]
+        , mrUpper = Just 1767225609000
         , mrExpected = ExpectRefused "duplicateWitness"
         }
     , MintRow
@@ -3696,22 +3000,14 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1", rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_019, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_079}]
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_088, rbSignature = shared_079, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_093)}]
-        , mrUpper = Just (1767225638000)
-        , mrExpected = ExpectMinted (RowFacts
-                { rfRegistry = shared_034, rfAid = shared_035, rfS = 0, rfD = shared_094, rfEe = 0
-                , rfK = RowKeys{rkDigests = [shared_095], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_096], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225607000, rfCount = 1
-                }) shared_168
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_093}]
+        , mrUpper = Just 1767225638000
+        , mrExpected = ExpectMinted RowFacts{rfRegistry = shared_034, rfAid = shared_035, rfS = 0, rfD = shared_094, rfEe = 0, rfK = RowKeys{rkDigests = [shared_095], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_096], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225607000, rfCount = 1} shared_168
         }
     , MintRow
         { mrId = "mint_duplicateWitness_015"
@@ -3721,18 +3017,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1", rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_019, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_079}, RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_019, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_079}, RowReply{rpPosition = 1, rpWitness = shared_016, rpSaid = shared_080, rpDt = "2026-01-01T00:00:08.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_081}]
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "duplicateWitness"
         , mrBodies = [RowBody{rbBody = shared_088, rbSignature = shared_079, rbWitnessKey = shared_020}, RowBody{rbBody = shared_089, rbSignature = shared_081, rbWitnessKey = shared_021}, RowBody{rbBody = shared_088, rbSignature = shared_079, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_093)}]
-        , mrUpper = Just (1767225638000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_093}]
+        , mrUpper = Just 1767225638000
         , mrExpected = ExpectRefused "duplicateWitness"
         }
     , MintRow
@@ -3743,18 +3034,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_093)}]
-        , mrUpper = Just (1767225614000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_093}]
+        , mrUpper = Just 1767225614000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -3765,18 +3051,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_093)}]
-        , mrUpper = Just (1767225643000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_093}]
+        , mrUpper = Just 1767225643000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -3787,17 +3068,12 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1", rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_019, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_079}, RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_019, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_079}, RowReply{rpPosition = 1, rpWitness = shared_016, rpSaid = shared_080, rpDt = "2026-01-01T00:00:08.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_081}, RowReply{rpPosition = 2, rpWitness = shared_017, rpSaid = shared_082, rpDt = "2026-01-01T00:00:09.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_083}, RowReply{rpPosition = 3, rpWitness = shared_042, rpSaid = shared_084, rpDt = "2026-01-01T00:00:10.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_085}, RowReply{rpPosition = 4, rpWitness = shared_043, rpSaid = shared_086, rpDt = "2026-01-01T00:00:11.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_087}]
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "duplicateWitness"
         , mrBodies = [RowBody{rbBody = shared_088, rbSignature = shared_079, rbWitnessKey = shared_020}, RowBody{rbBody = shared_089, rbSignature = shared_081, rbWitnessKey = shared_021}, RowBody{rbBody = shared_090, rbSignature = shared_083, rbWitnessKey = shared_022}, RowBody{rbBody = shared_091, rbSignature = shared_085, rbWitnessKey = shared_059}, RowBody{rbBody = shared_092, rbSignature = shared_087, rbWitnessKey = shared_060}, RowBody{rbBody = shared_088, rbSignature = shared_079, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_093)}]
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_093}]
         , mrUpper = Nothing
         , mrExpected = ExpectRefused "expiredValidity"
         }
@@ -3809,22 +3085,14 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1", rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_019, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_079}]
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_088, rbSignature = shared_079, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_093)}]
-        , mrUpper = Just (1767225614000)
-        , mrExpected = ExpectMinted (RowFacts
-                { rfRegistry = shared_034, rfAid = shared_035, rfS = 0, rfD = shared_094, rfEe = 0
-                , rfK = RowKeys{rkDigests = [shared_095], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_096], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225607000, rfCount = 1
-                }) shared_168
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_093}]
+        , mrUpper = Just 1767225614000
+        , mrExpected = ExpectMinted RowFacts{rfRegistry = shared_034, rfAid = shared_035, rfS = 0, rfD = shared_094, rfEe = 0, rfK = RowKeys{rkDigests = [shared_095], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_096], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225607000, rfCount = 1} shared_168
         }
     , MintRow
         { mrId = "mint_duplicateWitness_016"
@@ -3834,18 +3102,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1", rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_019, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_079}, RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_019, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_079}, RowReply{rpPosition = 1, rpWitness = shared_016, rpSaid = shared_080, rpDt = "2026-01-01T00:00:08.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_081}, RowReply{rpPosition = 2, rpWitness = shared_017, rpSaid = shared_082, rpDt = "2026-01-01T00:00:09.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_083}, RowReply{rpPosition = 3, rpWitness = shared_042, rpSaid = shared_084, rpDt = "2026-01-01T00:00:10.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_085}, RowReply{rpPosition = 4, rpWitness = shared_043, rpSaid = shared_086, rpDt = "2026-01-01T00:00:11.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_087}]
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "duplicateWitness"
         , mrBodies = [RowBody{rbBody = shared_088, rbSignature = shared_079, rbWitnessKey = shared_020}, RowBody{rbBody = shared_089, rbSignature = shared_081, rbWitnessKey = shared_021}, RowBody{rbBody = shared_090, rbSignature = shared_083, rbWitnessKey = shared_022}, RowBody{rbBody = shared_091, rbSignature = shared_085, rbWitnessKey = shared_059}, RowBody{rbBody = shared_092, rbSignature = shared_087, rbWitnessKey = shared_060}, RowBody{rbBody = shared_088, rbSignature = shared_079, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_093)}]
-        , mrUpper = Just (1767225614000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_093}]
+        , mrUpper = Just 1767225614000
         , mrExpected = ExpectRefused "duplicateWitness"
         }
     , MintRow
@@ -3856,22 +3119,14 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1", rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_019, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_079}]
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_088, rbSignature = shared_079, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_093)}]
-        , mrUpper = Just (1767225643000)
-        , mrExpected = ExpectMinted (RowFacts
-                { rfRegistry = shared_034, rfAid = shared_035, rfS = 0, rfD = shared_094, rfEe = 0
-                , rfK = RowKeys{rkDigests = [shared_095], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_096], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225607000, rfCount = 1
-                }) shared_168
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_093}]
+        , mrUpper = Just 1767225643000
+        , mrExpected = ExpectMinted RowFacts{rfRegistry = shared_034, rfAid = shared_035, rfS = 0, rfD = shared_094, rfEe = 0, rfK = RowKeys{rkDigests = [shared_095], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_096], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225607000, rfCount = 1} shared_168
         }
     , MintRow
         { mrId = "mint_duplicateWitness_017"
@@ -3881,18 +3136,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1", rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_019, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_079}, RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_019, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_079}, RowReply{rpPosition = 1, rpWitness = shared_016, rpSaid = shared_080, rpDt = "2026-01-01T00:00:08.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_081}, RowReply{rpPosition = 2, rpWitness = shared_017, rpSaid = shared_082, rpDt = "2026-01-01T00:00:09.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_083}, RowReply{rpPosition = 3, rpWitness = shared_042, rpSaid = shared_084, rpDt = "2026-01-01T00:00:10.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_085}, RowReply{rpPosition = 4, rpWitness = shared_043, rpSaid = shared_086, rpDt = "2026-01-01T00:00:11.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_087}]
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "duplicateWitness"
         , mrBodies = [RowBody{rbBody = shared_088, rbSignature = shared_079, rbWitnessKey = shared_020}, RowBody{rbBody = shared_089, rbSignature = shared_081, rbWitnessKey = shared_021}, RowBody{rbBody = shared_090, rbSignature = shared_083, rbWitnessKey = shared_022}, RowBody{rbBody = shared_091, rbSignature = shared_085, rbWitnessKey = shared_059}, RowBody{rbBody = shared_092, rbSignature = shared_087, rbWitnessKey = shared_060}, RowBody{rbBody = shared_088, rbSignature = shared_079, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_093)}]
-        , mrUpper = Just (1767225643000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_093}]
+        , mrUpper = Just 1767225643000
         , mrExpected = ExpectRefused "duplicateWitness"
         }
     , MintRow
@@ -3903,18 +3153,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_093)}]
-        , mrUpper = Just (1767225615000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_093}]
+        , mrUpper = Just 1767225615000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -3925,18 +3170,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_093)}]
-        , mrUpper = Just (1767225644000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_093}]
+        , mrUpper = Just 1767225644000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -3947,22 +3187,14 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1", rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_019, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_079}]
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_088, rbSignature = shared_079, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_093)}]
-        , mrUpper = Just (1767225615000)
-        , mrExpected = ExpectMinted (RowFacts
-                { rfRegistry = shared_034, rfAid = shared_035, rfS = 0, rfD = shared_094, rfEe = 0
-                , rfK = RowKeys{rkDigests = [shared_095], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_096], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225607000, rfCount = 1
-                }) shared_168
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_093}]
+        , mrUpper = Just 1767225615000
+        , mrExpected = ExpectMinted RowFacts{rfRegistry = shared_034, rfAid = shared_035, rfS = 0, rfD = shared_094, rfEe = 0, rfK = RowKeys{rkDigests = [shared_095], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_096], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225607000, rfCount = 1} shared_168
         }
     , MintRow
         { mrId = "mint_duplicateWitness_018"
@@ -3972,18 +3204,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1", rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_019, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_079}, RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_019, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_079}, RowReply{rpPosition = 1, rpWitness = shared_016, rpSaid = shared_080, rpDt = "2026-01-01T00:00:08.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_081}, RowReply{rpPosition = 2, rpWitness = shared_017, rpSaid = shared_082, rpDt = "2026-01-01T00:00:09.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_083}, RowReply{rpPosition = 3, rpWitness = shared_042, rpSaid = shared_084, rpDt = "2026-01-01T00:00:10.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_085}, RowReply{rpPosition = 4, rpWitness = shared_043, rpSaid = shared_086, rpDt = "2026-01-01T00:00:11.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_087}]
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "duplicateWitness"
         , mrBodies = [RowBody{rbBody = shared_088, rbSignature = shared_079, rbWitnessKey = shared_020}, RowBody{rbBody = shared_089, rbSignature = shared_081, rbWitnessKey = shared_021}, RowBody{rbBody = shared_090, rbSignature = shared_083, rbWitnessKey = shared_022}, RowBody{rbBody = shared_091, rbSignature = shared_085, rbWitnessKey = shared_059}, RowBody{rbBody = shared_092, rbSignature = shared_087, rbWitnessKey = shared_060}, RowBody{rbBody = shared_088, rbSignature = shared_079, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_093)}]
-        , mrUpper = Just (1767225615000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_093}]
+        , mrUpper = Just 1767225615000
         , mrExpected = ExpectRefused "duplicateWitness"
         }
     , MintRow
@@ -3994,22 +3221,14 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1", rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_019, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_079}]
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_088, rbSignature = shared_079, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_093)}]
-        , mrUpper = Just (1767225644000)
-        , mrExpected = ExpectMinted (RowFacts
-                { rfRegistry = shared_034, rfAid = shared_035, rfS = 0, rfD = shared_094, rfEe = 0
-                , rfK = RowKeys{rkDigests = [shared_095], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_096], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225607000, rfCount = 1
-                }) shared_168
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_093}]
+        , mrUpper = Just 1767225644000
+        , mrExpected = ExpectMinted RowFacts{rfRegistry = shared_034, rfAid = shared_035, rfS = 0, rfD = shared_094, rfEe = 0, rfK = RowKeys{rkDigests = [shared_095], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_096], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225607000, rfCount = 1} shared_168
         }
     , MintRow
         { mrId = "mint_noReplies_053"
@@ -4019,18 +3238,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_093)}]
-        , mrUpper = Just (1767225610000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_093}]
+        , mrUpper = Just 1767225610000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -4041,18 +3255,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_093)}]
-        , mrUpper = Just (1767225639000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_093}]
+        , mrUpper = Just 1767225639000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -4063,17 +3272,12 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1", rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_019, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_079}, RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_019, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_079}, RowReply{rpPosition = 1, rpWitness = shared_016, rpSaid = shared_080, rpDt = "2026-01-01T00:00:08.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_081}, RowReply{rpPosition = 2, rpWitness = shared_017, rpSaid = shared_082, rpDt = "2026-01-01T00:00:09.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_083}]
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "duplicateWitness"
         , mrBodies = [RowBody{rbBody = shared_088, rbSignature = shared_079, rbWitnessKey = shared_020}, RowBody{rbBody = shared_089, rbSignature = shared_081, rbWitnessKey = shared_021}, RowBody{rbBody = shared_090, rbSignature = shared_083, rbWitnessKey = shared_022}, RowBody{rbBody = shared_088, rbSignature = shared_079, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_093)}]
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_093}]
         , mrUpper = Nothing
         , mrExpected = ExpectRefused "expiredValidity"
         }
@@ -4085,22 +3289,14 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1", rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_019, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_079}]
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_088, rbSignature = shared_079, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_093)}]
-        , mrUpper = Just (1767225610000)
-        , mrExpected = ExpectMinted (RowFacts
-                { rfRegistry = shared_034, rfAid = shared_035, rfS = 0, rfD = shared_094, rfEe = 0
-                , rfK = RowKeys{rkDigests = [shared_095], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_096], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225607000, rfCount = 1
-                }) shared_168
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_093}]
+        , mrUpper = Just 1767225610000
+        , mrExpected = ExpectMinted RowFacts{rfRegistry = shared_034, rfAid = shared_035, rfS = 0, rfD = shared_094, rfEe = 0, rfK = RowKeys{rkDigests = [shared_095], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_096], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225607000, rfCount = 1} shared_168
         }
     , MintRow
         { mrId = "mint_duplicateWitness_019"
@@ -4110,18 +3306,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1", rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_019, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_079}, RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_019, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_079}, RowReply{rpPosition = 1, rpWitness = shared_016, rpSaid = shared_080, rpDt = "2026-01-01T00:00:08.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_081}, RowReply{rpPosition = 2, rpWitness = shared_017, rpSaid = shared_082, rpDt = "2026-01-01T00:00:09.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_083}]
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "duplicateWitness"
         , mrBodies = [RowBody{rbBody = shared_088, rbSignature = shared_079, rbWitnessKey = shared_020}, RowBody{rbBody = shared_089, rbSignature = shared_081, rbWitnessKey = shared_021}, RowBody{rbBody = shared_090, rbSignature = shared_083, rbWitnessKey = shared_022}, RowBody{rbBody = shared_088, rbSignature = shared_079, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_093)}]
-        , mrUpper = Just (1767225610000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_093}]
+        , mrUpper = Just 1767225610000
         , mrExpected = ExpectRefused "duplicateWitness"
         }
     , MintRow
@@ -4132,22 +3323,14 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1", rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_019, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_079}]
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_088, rbSignature = shared_079, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_093)}]
-        , mrUpper = Just (1767225639000)
-        , mrExpected = ExpectMinted (RowFacts
-                { rfRegistry = shared_034, rfAid = shared_035, rfS = 0, rfD = shared_094, rfEe = 0
-                , rfK = RowKeys{rkDigests = [shared_095], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_096], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225607000, rfCount = 1
-                }) shared_168
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_093}]
+        , mrUpper = Just 1767225639000
+        , mrExpected = ExpectMinted RowFacts{rfRegistry = shared_034, rfAid = shared_035, rfS = 0, rfD = shared_094, rfEe = 0, rfK = RowKeys{rkDigests = [shared_095], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_096], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225607000, rfCount = 1} shared_168
         }
     , MintRow
         { mrId = "mint_duplicateWitness_020"
@@ -4157,18 +3340,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1", rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_019, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_079}, RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_019, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_079}, RowReply{rpPosition = 1, rpWitness = shared_016, rpSaid = shared_080, rpDt = "2026-01-01T00:00:08.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_081}, RowReply{rpPosition = 2, rpWitness = shared_017, rpSaid = shared_082, rpDt = "2026-01-01T00:00:09.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_083}]
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "duplicateWitness"
         , mrBodies = [RowBody{rbBody = shared_088, rbSignature = shared_079, rbWitnessKey = shared_020}, RowBody{rbBody = shared_089, rbSignature = shared_081, rbWitnessKey = shared_021}, RowBody{rbBody = shared_090, rbSignature = shared_083, rbWitnessKey = shared_022}, RowBody{rbBody = shared_088, rbSignature = shared_079, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_093)}]
-        , mrUpper = Just (1767225639000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_093}]
+        , mrUpper = Just 1767225639000
         , mrExpected = ExpectRefused "duplicateWitness"
         }
     , MintRow
@@ -4179,18 +3357,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_093)}]
-        , mrUpper = Just (1767225655000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_093}]
+        , mrUpper = Just 1767225655000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -4201,22 +3374,14 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1", rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_019, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_079}]
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_088, rbSignature = shared_079, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_093)}]
-        , mrUpper = Just (1767225626000)
-        , mrExpected = ExpectMinted (RowFacts
-                { rfRegistry = shared_034, rfAid = shared_035, rfS = 0, rfD = shared_094, rfEe = 0
-                , rfK = RowKeys{rkDigests = [shared_095], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_096], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225607000, rfCount = 1
-                }) shared_168
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_093}]
+        , mrUpper = Just 1767225626000
+        , mrExpected = ExpectMinted RowFacts{rfRegistry = shared_034, rfAid = shared_035, rfS = 0, rfD = shared_094, rfEe = 0, rfK = RowKeys{rkDigests = [shared_095], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_096], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225607000, rfCount = 1} shared_168
         }
     , MintRow
         { mrId = "mint_duplicateWitness_021"
@@ -4226,18 +3391,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1", rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_019, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_079}, RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_019, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_079}, RowReply{rpPosition = 1, rpWitness = shared_016, rpSaid = shared_080, rpDt = "2026-01-01T00:00:08.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_081}, RowReply{rpPosition = 2, rpWitness = shared_017, rpSaid = shared_082, rpDt = "2026-01-01T00:00:09.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_083}, RowReply{rpPosition = 3, rpWitness = shared_042, rpSaid = shared_084, rpDt = "2026-01-01T00:00:10.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_085}, RowReply{rpPosition = 4, rpWitness = shared_043, rpSaid = shared_086, rpDt = "2026-01-01T00:00:11.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_087}]
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "duplicateWitness"
         , mrBodies = [RowBody{rbBody = shared_088, rbSignature = shared_079, rbWitnessKey = shared_020}, RowBody{rbBody = shared_089, rbSignature = shared_081, rbWitnessKey = shared_021}, RowBody{rbBody = shared_090, rbSignature = shared_083, rbWitnessKey = shared_022}, RowBody{rbBody = shared_091, rbSignature = shared_085, rbWitnessKey = shared_059}, RowBody{rbBody = shared_092, rbSignature = shared_087, rbWitnessKey = shared_060}, RowBody{rbBody = shared_088, rbSignature = shared_079, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_093)}]
-        , mrUpper = Just (1767225626000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_093}]
+        , mrUpper = Just 1767225626000
         , mrExpected = ExpectRefused "duplicateWitness"
         }
     , MintRow
@@ -4248,22 +3408,14 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1", rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_019, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_079}]
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_088, rbSignature = shared_079, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_093)}]
-        , mrUpper = Just (1767225655000)
-        , mrExpected = ExpectMinted (RowFacts
-                { rfRegistry = shared_034, rfAid = shared_035, rfS = 0, rfD = shared_094, rfEe = 0
-                , rfK = RowKeys{rkDigests = [shared_095], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_096], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225607000, rfCount = 1
-                }) shared_168
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_093}]
+        , mrUpper = Just 1767225655000
+        , mrExpected = ExpectMinted RowFacts{rfRegistry = shared_034, rfAid = shared_035, rfS = 0, rfD = shared_094, rfEe = 0, rfK = RowKeys{rkDigests = [shared_095], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_096], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225607000, rfCount = 1} shared_168
         }
     , MintRow
         { mrId = "mint_noReplies_056"
@@ -4273,18 +3425,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_107], rcNt = "1", rcN = [shared_108], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_107], rcNt = "1", rcN = [shared_108], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_116)}]
-        , mrUpper = Just (1767225602000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_116}]
+        , mrUpper = Just 1767225602000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -4295,18 +3442,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_107], rcNt = "1", rcN = [shared_108], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_107], rcNt = "1", rcN = [shared_108], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_116)}]
-        , mrUpper = Just (1767225631000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_116}]
+        , mrUpper = Just 1767225631000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -4317,18 +3459,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_107], rcNt = "1", rcN = [shared_108], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_107], rcNt = "1", rcN = [shared_108], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_116)}]
-        , mrUpper = Just (1767225603000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_116}]
+        , mrUpper = Just 1767225603000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -4339,18 +3476,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_107], rcNt = "1", rcN = [shared_108], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_107], rcNt = "1", rcN = [shared_108], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_116)}]
-        , mrUpper = Just (1767225632000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_116}]
+        , mrUpper = Just 1767225632000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -4361,18 +3493,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_013], rcNt = "1", rcN = [shared_014], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "1", rcEeD = shared_018
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_013], rcNt = "1", rcN = [shared_014], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "1", rcEeD = shared_018, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_158)}]
-        , mrUpper = Just (1767225620000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_158}]
+        , mrUpper = Just 1767225620000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -4383,18 +3510,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_013], rcNt = "1", rcN = [shared_014], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "1", rcEeD = shared_018
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_013], rcNt = "1", rcN = [shared_014], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "1", rcEeD = shared_018, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_158)}]
-        , mrUpper = Just (1767225649000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_158}]
+        , mrUpper = Just 1767225649000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -4405,18 +3527,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_025)}]
-        , mrUpper = Just (1767225648000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_025}]
+        , mrUpper = Just 1767225648000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -4427,18 +3544,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_013], rcNt = "1", rcN = [shared_014], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "1", rcEeD = shared_018
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_013], rcNt = "1", rcN = [shared_014], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "1", rcEeD = shared_018, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_158)}]
-        , mrUpper = Just (1767225619000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_158}]
+        , mrUpper = Just 1767225619000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -4449,18 +3561,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_013], rcNt = "1", rcN = [shared_014], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "1", rcEeD = shared_018
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_013], rcNt = "1", rcN = [shared_014], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "1", rcEeD = shared_018, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_158)}]
-        , mrUpper = Just (1767225648000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_158}]
+        , mrUpper = Just 1767225648000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -4471,17 +3578,12 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_027, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2"
-            , rcB = [shared_097], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_027, rcEt = "rot", rcKt = "1", rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2", rcB = [shared_097], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_031, rpDt = "2026-01-01T00:00:06.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_098}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_099, rbSignature = shared_098, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_025)}]
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_025}]
         , mrUpper = Nothing
         , mrExpected = ExpectRefused "expiredValidity"
         }
@@ -4493,17 +3595,12 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_027, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2"
-            , rcB = [shared_097], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_027, rcEt = "rot", rcKt = "1", rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2", rcB = [shared_097], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_031, rpDt = "2026-01-01T00:00:06.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_098}, RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_031, rpDt = "2026-01-01T00:00:06.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_098}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "duplicateWitness"
         , mrBodies = [RowBody{rbBody = shared_099, rbSignature = shared_098, rbWitnessKey = shared_020}, RowBody{rbBody = shared_099, rbSignature = shared_098, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_025)}]
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_025}]
         , mrUpper = Nothing
         , mrExpected = ExpectRefused "expiredValidity"
         }
@@ -4515,18 +3612,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_027, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2"
-            , rcB = [shared_097], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_027, rcEt = "rot", rcKt = "1", rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2", rcB = [shared_097], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_031, rpDt = "2026-01-01T00:00:06.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_098}, RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_031, rpDt = "2026-01-01T00:00:06.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_098}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "duplicateWitness"
         , mrBodies = [RowBody{rbBody = shared_099, rbSignature = shared_098, rbWitnessKey = shared_020}, RowBody{rbBody = shared_099, rbSignature = shared_098, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_025)}]
-        , mrUpper = Just (1767225607000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_025}]
+        , mrUpper = Just 1767225607000
         , mrExpected = ExpectRefused "duplicateWitness"
         }
     , MintRow
@@ -4537,18 +3629,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_027, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2"
-            , rcB = [shared_097], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_027, rcEt = "rot", rcKt = "1", rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2", rcB = [shared_097], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_031, rpDt = "2026-01-01T00:00:06.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_098}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_099, rbSignature = shared_098, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_025)}]
-        , mrUpper = Just (1767225636000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_025}]
+        , mrUpper = Just 1767225636000
         , mrExpected = ExpectRefused "notCheckpointState"
         }
     , MintRow
@@ -4559,18 +3646,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_027, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2"
-            , rcB = [shared_097], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_027, rcEt = "rot", rcKt = "1", rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2", rcB = [shared_097], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_031, rpDt = "2026-01-01T00:00:06.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_098}, RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_031, rpDt = "2026-01-01T00:00:06.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_098}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "duplicateWitness"
         , mrBodies = [RowBody{rbBody = shared_099, rbSignature = shared_098, rbWitnessKey = shared_020}, RowBody{rbBody = shared_099, rbSignature = shared_098, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_025)}]
-        , mrUpper = Just (1767225636000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_025}]
+        , mrUpper = Just 1767225636000
         , mrExpected = ExpectRefused "duplicateWitness"
         }
     , MintRow
@@ -4581,18 +3663,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_025)}]
-        , mrUpper = Just (1767225602000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_025}]
+        , mrUpper = Just 1767225602000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -4603,18 +3680,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_025)}]
-        , mrUpper = Just (1767225631000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_025}]
+        , mrUpper = Just 1767225631000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -4625,17 +3697,12 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_013], rcNt = "1", rcN = [shared_014], rcBt = "2"
-            , rcB = [shared_042, shared_043, shared_044], rcC = "", rcEeS = "1", rcEeD = shared_018
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_013], rcNt = "1", rcN = [shared_014], rcBt = "2", rcB = [shared_042, shared_043, shared_044], rcC = "", rcEeS = "1", rcEeD = shared_018, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_059, shared_060, shared_061]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_160)}]
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_160}]
         , mrUpper = Nothing
         , mrExpected = ExpectRefused "expiredValidity"
         }
@@ -4647,18 +3714,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_013], rcNt = "1", rcN = [shared_014], rcBt = "2"
-            , rcB = [shared_042, shared_043, shared_044], rcC = "", rcEeS = "1", rcEeD = shared_018
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_013], rcNt = "1", rcN = [shared_014], rcBt = "2", rcB = [shared_042, shared_043, shared_044], rcC = "", rcEeS = "1", rcEeD = shared_018, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_059, shared_060, shared_061]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_160)}]
-        , mrUpper = Just (1767225603000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_160}]
+        , mrUpper = Just 1767225603000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -4669,18 +3731,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_093)}]
-        , mrUpper = Just (1767225611000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_093}]
+        , mrUpper = Just 1767225611000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -4691,18 +3748,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_093)}]
-        , mrUpper = Just (1767225640000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_093}]
+        , mrUpper = Just 1767225640000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -4713,17 +3765,12 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1", rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_019, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_079}, RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_019, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_079}, RowReply{rpPosition = 1, rpWitness = shared_016, rpSaid = shared_080, rpDt = "2026-01-01T00:00:08.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_081}, RowReply{rpPosition = 2, rpWitness = shared_017, rpSaid = shared_082, rpDt = "2026-01-01T00:00:09.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_083}, RowReply{rpPosition = 3, rpWitness = shared_042, rpSaid = shared_084, rpDt = "2026-01-01T00:00:10.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_085}]
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "duplicateWitness"
         , mrBodies = [RowBody{rbBody = shared_088, rbSignature = shared_079, rbWitnessKey = shared_020}, RowBody{rbBody = shared_089, rbSignature = shared_081, rbWitnessKey = shared_021}, RowBody{rbBody = shared_090, rbSignature = shared_083, rbWitnessKey = shared_022}, RowBody{rbBody = shared_091, rbSignature = shared_085, rbWitnessKey = shared_059}, RowBody{rbBody = shared_088, rbSignature = shared_079, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_093)}]
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_093}]
         , mrUpper = Nothing
         , mrExpected = ExpectRefused "expiredValidity"
         }
@@ -4735,22 +3782,14 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1", rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_019, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_079}]
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_088, rbSignature = shared_079, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_093)}]
-        , mrUpper = Just (1767225611000)
-        , mrExpected = ExpectMinted (RowFacts
-                { rfRegistry = shared_034, rfAid = shared_035, rfS = 0, rfD = shared_094, rfEe = 0
-                , rfK = RowKeys{rkDigests = [shared_095], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_096], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225607000, rfCount = 1
-                }) shared_168
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_093}]
+        , mrUpper = Just 1767225611000
+        , mrExpected = ExpectMinted RowFacts{rfRegistry = shared_034, rfAid = shared_035, rfS = 0, rfD = shared_094, rfEe = 0, rfK = RowKeys{rkDigests = [shared_095], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_096], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225607000, rfCount = 1} shared_168
         }
     , MintRow
         { mrId = "mint_duplicateWitness_024"
@@ -4760,18 +3799,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1", rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_019, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_079}, RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_019, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_079}, RowReply{rpPosition = 1, rpWitness = shared_016, rpSaid = shared_080, rpDt = "2026-01-01T00:00:08.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_081}, RowReply{rpPosition = 2, rpWitness = shared_017, rpSaid = shared_082, rpDt = "2026-01-01T00:00:09.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_083}, RowReply{rpPosition = 3, rpWitness = shared_042, rpSaid = shared_084, rpDt = "2026-01-01T00:00:10.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_085}]
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "duplicateWitness"
         , mrBodies = [RowBody{rbBody = shared_088, rbSignature = shared_079, rbWitnessKey = shared_020}, RowBody{rbBody = shared_089, rbSignature = shared_081, rbWitnessKey = shared_021}, RowBody{rbBody = shared_090, rbSignature = shared_083, rbWitnessKey = shared_022}, RowBody{rbBody = shared_091, rbSignature = shared_085, rbWitnessKey = shared_059}, RowBody{rbBody = shared_088, rbSignature = shared_079, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_093)}]
-        , mrUpper = Just (1767225611000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_093}]
+        , mrUpper = Just 1767225611000
         , mrExpected = ExpectRefused "duplicateWitness"
         }
     , MintRow
@@ -4782,22 +3816,14 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1", rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_019, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_079}]
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_088, rbSignature = shared_079, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_093)}]
-        , mrUpper = Just (1767225640000)
-        , mrExpected = ExpectMinted (RowFacts
-                { rfRegistry = shared_034, rfAid = shared_035, rfS = 0, rfD = shared_094, rfEe = 0
-                , rfK = RowKeys{rkDigests = [shared_095], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_096], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225607000, rfCount = 1
-                }) shared_168
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_093}]
+        , mrUpper = Just 1767225640000
+        , mrExpected = ExpectMinted RowFacts{rfRegistry = shared_034, rfAid = shared_035, rfS = 0, rfD = shared_094, rfEe = 0, rfK = RowKeys{rkDigests = [shared_095], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_096], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225607000, rfCount = 1} shared_168
         }
     , MintRow
         { mrId = "mint_duplicateWitness_025"
@@ -4807,18 +3833,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1", rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_019, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_079}, RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_019, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_079}, RowReply{rpPosition = 1, rpWitness = shared_016, rpSaid = shared_080, rpDt = "2026-01-01T00:00:08.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_081}, RowReply{rpPosition = 2, rpWitness = shared_017, rpSaid = shared_082, rpDt = "2026-01-01T00:00:09.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_083}, RowReply{rpPosition = 3, rpWitness = shared_042, rpSaid = shared_084, rpDt = "2026-01-01T00:00:10.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_085}]
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "duplicateWitness"
         , mrBodies = [RowBody{rbBody = shared_088, rbSignature = shared_079, rbWitnessKey = shared_020}, RowBody{rbBody = shared_089, rbSignature = shared_081, rbWitnessKey = shared_021}, RowBody{rbBody = shared_090, rbSignature = shared_083, rbWitnessKey = shared_022}, RowBody{rbBody = shared_091, rbSignature = shared_085, rbWitnessKey = shared_059}, RowBody{rbBody = shared_088, rbSignature = shared_079, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_093)}]
-        , mrUpper = Just (1767225640000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_093}]
+        , mrUpper = Just 1767225640000
         , mrExpected = ExpectRefused "duplicateWitness"
         }
     , MintRow
@@ -4829,17 +3850,12 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_169], rcNt = "1", rcN = [shared_170], rcBt = "4"
-            , rcB = [shared_044, shared_045, shared_046, shared_047, shared_048], rcC = "", rcEeS = "1", rcEeD = shared_018
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_169], rcNt = "1", rcN = [shared_170], rcBt = "4", rcB = [shared_044, shared_045, shared_046, shared_047, shared_048], rcC = "", rcEeS = "1", rcEeD = shared_018, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_061, shared_062, shared_063, shared_064, shared_065]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_161)}]
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_161}]
         , mrUpper = Nothing
         , mrExpected = ExpectRefused "expiredValidity"
         }
@@ -4851,18 +3867,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_169], rcNt = "1", rcN = [shared_170], rcBt = "4"
-            , rcB = [shared_044, shared_045, shared_046, shared_047, shared_048], rcC = "", rcEeS = "1", rcEeD = shared_018
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_169], rcNt = "1", rcN = [shared_170], rcBt = "4", rcB = [shared_044, shared_045, shared_046, shared_047, shared_048], rcC = "", rcEeS = "1", rcEeD = shared_018, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_061, shared_062, shared_063, shared_064, shared_065]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_161)}]
-        , mrUpper = Just (1767225628000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_161}]
+        , mrUpper = Just 1767225628000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -4873,18 +3884,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_169], rcNt = "1", rcN = [shared_170], rcBt = "4"
-            , rcB = [shared_044, shared_045, shared_046, shared_047, shared_048], rcC = "", rcEeS = "1", rcEeD = shared_018
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_169], rcNt = "1", rcN = [shared_170], rcBt = "4", rcB = [shared_044, shared_045, shared_046, shared_047, shared_048], rcC = "", rcEeS = "1", rcEeD = shared_018, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_061, shared_062, shared_063, shared_064, shared_065]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_161)}]
-        , mrUpper = Just (1767225657000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_161}]
+        , mrUpper = Just 1767225657000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -4895,17 +3901,12 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1", rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 101, rpWitness = shared_015, rpSaid = shared_019, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_079}]
         , mrListed = [shared_061, shared_062, shared_063, shared_064, shared_065]
         , mrCodec = "unlistedWitness"
         , mrBodies = [RowBody{rbBody = shared_088, rbSignature = shared_079, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_161)}]
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_161}]
         , mrUpper = Nothing
         , mrExpected = ExpectRefused "expiredValidity"
         }
@@ -4917,17 +3918,12 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1", rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 101, rpWitness = shared_015, rpSaid = shared_019, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_079}, RowReply{rpPosition = 101, rpWitness = shared_015, rpSaid = shared_019, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_079}, RowReply{rpPosition = 102, rpWitness = shared_016, rpSaid = shared_080, rpDt = "2026-01-01T00:00:08.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_081}, RowReply{rpPosition = 103, rpWitness = shared_017, rpSaid = shared_082, rpDt = "2026-01-01T00:00:09.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_083}, RowReply{rpPosition = 104, rpWitness = shared_042, rpSaid = shared_084, rpDt = "2026-01-01T00:00:10.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_085}, RowReply{rpPosition = 105, rpWitness = shared_043, rpSaid = shared_086, rpDt = "2026-01-01T00:00:11.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_087}]
         , mrListed = [shared_061, shared_062, shared_063, shared_064, shared_065]
         , mrCodec = "duplicateWitness"
         , mrBodies = [RowBody{rbBody = shared_088, rbSignature = shared_079, rbWitnessKey = shared_020}, RowBody{rbBody = shared_089, rbSignature = shared_081, rbWitnessKey = shared_021}, RowBody{rbBody = shared_090, rbSignature = shared_083, rbWitnessKey = shared_022}, RowBody{rbBody = shared_091, rbSignature = shared_085, rbWitnessKey = shared_059}, RowBody{rbBody = shared_092, rbSignature = shared_087, rbWitnessKey = shared_060}, RowBody{rbBody = shared_088, rbSignature = shared_079, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_161)}]
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_161}]
         , mrUpper = Nothing
         , mrExpected = ExpectRefused "expiredValidity"
         }
@@ -4939,18 +3935,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1", rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 101, rpWitness = shared_015, rpSaid = shared_019, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_079}]
         , mrListed = [shared_061, shared_062, shared_063, shared_064, shared_065]
         , mrCodec = "unlistedWitness"
         , mrBodies = [RowBody{rbBody = shared_088, rbSignature = shared_079, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_161)}]
-        , mrUpper = Just (1767225628000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_161}]
+        , mrUpper = Just 1767225628000
         , mrExpected = ExpectRefused "unlistedWitness"
         }
     , MintRow
@@ -4961,18 +3952,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1", rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 101, rpWitness = shared_015, rpSaid = shared_019, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_079}, RowReply{rpPosition = 101, rpWitness = shared_015, rpSaid = shared_019, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_079}, RowReply{rpPosition = 102, rpWitness = shared_016, rpSaid = shared_080, rpDt = "2026-01-01T00:00:08.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_081}, RowReply{rpPosition = 103, rpWitness = shared_017, rpSaid = shared_082, rpDt = "2026-01-01T00:00:09.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_083}, RowReply{rpPosition = 104, rpWitness = shared_042, rpSaid = shared_084, rpDt = "2026-01-01T00:00:10.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_085}, RowReply{rpPosition = 105, rpWitness = shared_043, rpSaid = shared_086, rpDt = "2026-01-01T00:00:11.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_087}]
         , mrListed = [shared_061, shared_062, shared_063, shared_064, shared_065]
         , mrCodec = "duplicateWitness"
         , mrBodies = [RowBody{rbBody = shared_088, rbSignature = shared_079, rbWitnessKey = shared_020}, RowBody{rbBody = shared_089, rbSignature = shared_081, rbWitnessKey = shared_021}, RowBody{rbBody = shared_090, rbSignature = shared_083, rbWitnessKey = shared_022}, RowBody{rbBody = shared_091, rbSignature = shared_085, rbWitnessKey = shared_059}, RowBody{rbBody = shared_092, rbSignature = shared_087, rbWitnessKey = shared_060}, RowBody{rbBody = shared_088, rbSignature = shared_079, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_161)}]
-        , mrUpper = Just (1767225628000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_161}]
+        , mrUpper = Just 1767225628000
         , mrExpected = ExpectRefused "duplicateWitness"
         }
     , MintRow
@@ -4983,18 +3969,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1", rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 101, rpWitness = shared_015, rpSaid = shared_019, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_079}]
         , mrListed = [shared_061, shared_062, shared_063, shared_064, shared_065]
         , mrCodec = "unlistedWitness"
         , mrBodies = [RowBody{rbBody = shared_088, rbSignature = shared_079, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_161)}]
-        , mrUpper = Just (1767225657000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_161}]
+        , mrUpper = Just 1767225657000
         , mrExpected = ExpectRefused "unlistedWitness"
         }
     , MintRow
@@ -5005,18 +3986,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_076, rcEt = "rot", rcKt = "1", rcK = [shared_077], rcNt = "1", rcN = [shared_078], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 101, rpWitness = shared_015, rpSaid = shared_019, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_079}, RowReply{rpPosition = 101, rpWitness = shared_015, rpSaid = shared_019, rpDt = "2026-01-01T00:00:07.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_079}, RowReply{rpPosition = 102, rpWitness = shared_016, rpSaid = shared_080, rpDt = "2026-01-01T00:00:08.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_081}, RowReply{rpPosition = 103, rpWitness = shared_017, rpSaid = shared_082, rpDt = "2026-01-01T00:00:09.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_083}, RowReply{rpPosition = 104, rpWitness = shared_042, rpSaid = shared_084, rpDt = "2026-01-01T00:00:10.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_085}, RowReply{rpPosition = 105, rpWitness = shared_043, rpSaid = shared_086, rpDt = "2026-01-01T00:00:11.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_087}]
         , mrListed = [shared_061, shared_062, shared_063, shared_064, shared_065]
         , mrCodec = "duplicateWitness"
         , mrBodies = [RowBody{rbBody = shared_088, rbSignature = shared_079, rbWitnessKey = shared_020}, RowBody{rbBody = shared_089, rbSignature = shared_081, rbWitnessKey = shared_021}, RowBody{rbBody = shared_090, rbSignature = shared_083, rbWitnessKey = shared_022}, RowBody{rbBody = shared_091, rbSignature = shared_085, rbWitnessKey = shared_059}, RowBody{rbBody = shared_092, rbSignature = shared_087, rbWitnessKey = shared_060}, RowBody{rbBody = shared_088, rbSignature = shared_079, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_161)}]
-        , mrUpper = Just (1767225657000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_161}]
+        , mrUpper = Just 1767225657000
         , mrExpected = ExpectRefused "duplicateWitness"
         }
     , MintRow
@@ -5027,18 +4003,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_013], rcNt = "1", rcN = [shared_014], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "1", rcEeD = shared_018
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_013], rcNt = "1", rcN = [shared_014], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "1", rcEeD = shared_018, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_158)}]
-        , mrUpper = Just (1767225658000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_158}]
+        , mrUpper = Just 1767225658000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -5049,17 +4020,12 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_027, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_027, rcEt = "rot", rcKt = "1", rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_100, rpDt = "2026-01-01T00:00:01.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_101}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_104, rbSignature = shared_101, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_025)}]
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_025}]
         , mrUpper = Nothing
         , mrExpected = ExpectRefused "expiredValidity"
         }
@@ -5071,17 +4037,12 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_027, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_027, rcEt = "rot", rcKt = "1", rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_100, rpDt = "2026-01-01T00:00:01.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_101}, RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_100, rpDt = "2026-01-01T00:00:01.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_101}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "duplicateWitness"
         , mrBodies = [RowBody{rbBody = shared_104, rbSignature = shared_101, rbWitnessKey = shared_020}, RowBody{rbBody = shared_104, rbSignature = shared_101, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_025)}]
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_025}]
         , mrUpper = Nothing
         , mrExpected = ExpectRefused "expiredValidity"
         }
@@ -5093,18 +4054,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_025)}]
-        , mrUpper = Just (1767225603000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_025}]
+        , mrUpper = Just 1767225603000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -5115,22 +4071,14 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_027, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_027, rcEt = "rot", rcKt = "1", rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_100, rpDt = "2026-01-01T00:00:01.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_101}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_104, rbSignature = shared_101, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_025)}]
-        , mrUpper = Just (1767225603000)
-        , mrExpected = ExpectMinted (RowFacts
-                { rfRegistry = shared_034, rfAid = shared_035, rfS = 0, rfD = shared_036, rfEe = 0
-                , rfK = RowKeys{rkDigests = [shared_037], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_038], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225601000, rfCount = 1
-                }) shared_171
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_025}]
+        , mrUpper = Just 1767225603000
+        , mrExpected = ExpectMinted RowFacts{rfRegistry = shared_034, rfAid = shared_035, rfS = 0, rfD = shared_036, rfEe = 0, rfK = RowKeys{rkDigests = [shared_037], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_038], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225601000, rfCount = 1} shared_171
         }
     , MintRow
         { mrId = "mint_duplicateWitness_028"
@@ -5140,18 +4088,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_027, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_027, rcEt = "rot", rcKt = "1", rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_100, rpDt = "2026-01-01T00:00:01.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_101}, RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_100, rpDt = "2026-01-01T00:00:01.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_101}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "duplicateWitness"
         , mrBodies = [RowBody{rbBody = shared_104, rbSignature = shared_101, rbWitnessKey = shared_020}, RowBody{rbBody = shared_104, rbSignature = shared_101, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_025)}]
-        , mrUpper = Just (1767225603000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_025}]
+        , mrUpper = Just 1767225603000
         , mrExpected = ExpectRefused "duplicateWitness"
         }
     , MintRow
@@ -5162,18 +4105,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_025)}]
-        , mrUpper = Just (1767225632000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_025}]
+        , mrUpper = Just 1767225632000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -5184,22 +4122,14 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_027, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_027, rcEt = "rot", rcKt = "1", rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_100, rpDt = "2026-01-01T00:00:01.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_101}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_104, rbSignature = shared_101, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_025)}]
-        , mrUpper = Just (1767225632000)
-        , mrExpected = ExpectMinted (RowFacts
-                { rfRegistry = shared_034, rfAid = shared_035, rfS = 0, rfD = shared_036, rfEe = 0
-                , rfK = RowKeys{rkDigests = [shared_037], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_038], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225601000, rfCount = 1
-                }) shared_171
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_025}]
+        , mrUpper = Just 1767225632000
+        , mrExpected = ExpectMinted RowFacts{rfRegistry = shared_034, rfAid = shared_035, rfS = 0, rfD = shared_036, rfEe = 0, rfK = RowKeys{rkDigests = [shared_037], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_038], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225601000, rfCount = 1} shared_171
         }
     , MintRow
         { mrId = "mint_duplicateWitness_029"
@@ -5209,18 +4139,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_027, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_027, rcEt = "rot", rcKt = "1", rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_100, rpDt = "2026-01-01T00:00:01.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_101}, RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_100, rpDt = "2026-01-01T00:00:01.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_101}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "duplicateWitness"
         , mrBodies = [RowBody{rbBody = shared_104, rbSignature = shared_101, rbWitnessKey = shared_020}, RowBody{rbBody = shared_104, rbSignature = shared_101, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_025)}]
-        , mrUpper = Just (1767225632000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_025}]
+        , mrUpper = Just 1767225632000
         , mrExpected = ExpectRefused "duplicateWitness"
         }
     , MintRow
@@ -5231,17 +4156,12 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_027, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_027, rcEt = "rot", rcKt = "1", rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_100, rpDt = "2026-01-01T00:00:01.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_101}, RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_100, rpDt = "2026-01-01T00:00:01.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_101}, RowReply{rpPosition = 2, rpWitness = shared_017, rpSaid = shared_102, rpDt = "2026-01-01T00:00:03.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_103}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "duplicateWitness"
         , mrBodies = [RowBody{rbBody = shared_104, rbSignature = shared_101, rbWitnessKey = shared_020}, RowBody{rbBody = shared_105, rbSignature = shared_103, rbWitnessKey = shared_022}, RowBody{rbBody = shared_104, rbSignature = shared_101, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_025)}]
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_025}]
         , mrUpper = Nothing
         , mrExpected = ExpectRefused "expiredValidity"
         }
@@ -5253,18 +4173,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_025)}]
-        , mrUpper = Just (1767225605000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_025}]
+        , mrUpper = Just 1767225605000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -5275,22 +4190,14 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_027, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_027, rcEt = "rot", rcKt = "1", rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_100, rpDt = "2026-01-01T00:00:01.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_101}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_104, rbSignature = shared_101, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_025)}]
-        , mrUpper = Just (1767225605000)
-        , mrExpected = ExpectMinted (RowFacts
-                { rfRegistry = shared_034, rfAid = shared_035, rfS = 0, rfD = shared_036, rfEe = 0
-                , rfK = RowKeys{rkDigests = [shared_037], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_038], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225601000, rfCount = 1
-                }) shared_171
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_025}]
+        , mrUpper = Just 1767225605000
+        , mrExpected = ExpectMinted RowFacts{rfRegistry = shared_034, rfAid = shared_035, rfS = 0, rfD = shared_036, rfEe = 0, rfK = RowKeys{rkDigests = [shared_037], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_038], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225601000, rfCount = 1} shared_171
         }
     , MintRow
         { mrId = "mint_duplicateWitness_030"
@@ -5300,18 +4207,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_027, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_027, rcEt = "rot", rcKt = "1", rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_100, rpDt = "2026-01-01T00:00:01.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_101}, RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_100, rpDt = "2026-01-01T00:00:01.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_101}, RowReply{rpPosition = 2, rpWitness = shared_017, rpSaid = shared_102, rpDt = "2026-01-01T00:00:03.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_103}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "duplicateWitness"
         , mrBodies = [RowBody{rbBody = shared_104, rbSignature = shared_101, rbWitnessKey = shared_020}, RowBody{rbBody = shared_105, rbSignature = shared_103, rbWitnessKey = shared_022}, RowBody{rbBody = shared_104, rbSignature = shared_101, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_025)}]
-        , mrUpper = Just (1767225605000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_025}]
+        , mrUpper = Just 1767225605000
         , mrExpected = ExpectRefused "duplicateWitness"
         }
     , MintRow
@@ -5322,22 +4224,14 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_027, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_027, rcEt = "rot", rcKt = "1", rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_100, rpDt = "2026-01-01T00:00:01.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_101}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_104, rbSignature = shared_101, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_025)}]
-        , mrUpper = Just (1767225634000)
-        , mrExpected = ExpectMinted (RowFacts
-                { rfRegistry = shared_034, rfAid = shared_035, rfS = 0, rfD = shared_036, rfEe = 0
-                , rfK = RowKeys{rkDigests = [shared_037], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_038], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225601000, rfCount = 1
-                }) shared_171
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_025}]
+        , mrUpper = Just 1767225634000
+        , mrExpected = ExpectMinted RowFacts{rfRegistry = shared_034, rfAid = shared_035, rfS = 0, rfD = shared_036, rfEe = 0, rfK = RowKeys{rkDigests = [shared_037], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_038], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225601000, rfCount = 1} shared_171
         }
     , MintRow
         { mrId = "mint_duplicateWitness_031"
@@ -5347,18 +4241,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_027, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_027, rcEt = "rot", rcKt = "1", rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_100, rpDt = "2026-01-01T00:00:01.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_101}, RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_100, rpDt = "2026-01-01T00:00:01.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_101}, RowReply{rpPosition = 2, rpWitness = shared_017, rpSaid = shared_102, rpDt = "2026-01-01T00:00:03.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_103}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "duplicateWitness"
         , mrBodies = [RowBody{rbBody = shared_104, rbSignature = shared_101, rbWitnessKey = shared_020}, RowBody{rbBody = shared_105, rbSignature = shared_103, rbWitnessKey = shared_022}, RowBody{rbBody = shared_104, rbSignature = shared_101, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_025)}]
-        , mrUpper = Just (1767225634000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_025}]
+        , mrUpper = Just 1767225634000
         , mrExpected = ExpectRefused "duplicateWitness"
         }
     , MintRow
@@ -5369,17 +4258,12 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_106, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_107], rcNt = "1", rcN = [shared_108], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_106, rcEt = "rot", rcKt = "1", rcK = [shared_107], rcNt = "1", rcN = [shared_108], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_100, rpDt = "2026-01-01T00:00:01.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_109}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_113, rbSignature = shared_109, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_116)}]
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_116}]
         , mrUpper = Nothing
         , mrExpected = ExpectRefused "expiredValidity"
         }
@@ -5391,17 +4275,12 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_106, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_107], rcNt = "1", rcN = [shared_108], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_106, rcEt = "rot", rcKt = "1", rcK = [shared_107], rcNt = "1", rcN = [shared_108], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_100, rpDt = "2026-01-01T00:00:01.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_109}, RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_100, rpDt = "2026-01-01T00:00:01.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_109}, RowReply{rpPosition = 1, rpWitness = shared_016, rpSaid = shared_110, rpDt = "2026-01-01T00:00:02.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_111}, RowReply{rpPosition = 2, rpWitness = shared_017, rpSaid = shared_102, rpDt = "2026-01-01T00:00:03.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_112}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "duplicateWitness"
         , mrBodies = [RowBody{rbBody = shared_113, rbSignature = shared_109, rbWitnessKey = shared_020}, RowBody{rbBody = shared_114, rbSignature = shared_111, rbWitnessKey = shared_021}, RowBody{rbBody = shared_115, rbSignature = shared_112, rbWitnessKey = shared_022}, RowBody{rbBody = shared_113, rbSignature = shared_109, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_116)}]
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_116}]
         , mrUpper = Nothing
         , mrExpected = ExpectRefused "expiredValidity"
         }
@@ -5413,22 +4292,14 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_106, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_107], rcNt = "1", rcN = [shared_108], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_106, rcEt = "rot", rcKt = "1", rcK = [shared_107], rcNt = "1", rcN = [shared_108], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_100, rpDt = "2026-01-01T00:00:01.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_109}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_113, rbSignature = shared_109, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_116)}]
-        , mrUpper = Just (1767225604000)
-        , mrExpected = ExpectMinted (RowFacts
-                { rfRegistry = shared_034, rfAid = shared_035, rfS = 0, rfD = shared_117, rfEe = 0
-                , rfK = RowKeys{rkDigests = [shared_118], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_119], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225601000, rfCount = 1
-                }) shared_172
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_116}]
+        , mrUpper = Just 1767225604000
+        , mrExpected = ExpectMinted RowFacts{rfRegistry = shared_034, rfAid = shared_035, rfS = 0, rfD = shared_117, rfEe = 0, rfK = RowKeys{rkDigests = [shared_118], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_119], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225601000, rfCount = 1} shared_172
         }
     , MintRow
         { mrId = "mint_duplicateWitness_032"
@@ -5438,18 +4309,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_106, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_107], rcNt = "1", rcN = [shared_108], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_106, rcEt = "rot", rcKt = "1", rcK = [shared_107], rcNt = "1", rcN = [shared_108], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_100, rpDt = "2026-01-01T00:00:01.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_109}, RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_100, rpDt = "2026-01-01T00:00:01.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_109}, RowReply{rpPosition = 1, rpWitness = shared_016, rpSaid = shared_110, rpDt = "2026-01-01T00:00:02.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_111}, RowReply{rpPosition = 2, rpWitness = shared_017, rpSaid = shared_102, rpDt = "2026-01-01T00:00:03.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_112}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "duplicateWitness"
         , mrBodies = [RowBody{rbBody = shared_113, rbSignature = shared_109, rbWitnessKey = shared_020}, RowBody{rbBody = shared_114, rbSignature = shared_111, rbWitnessKey = shared_021}, RowBody{rbBody = shared_115, rbSignature = shared_112, rbWitnessKey = shared_022}, RowBody{rbBody = shared_113, rbSignature = shared_109, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_116)}]
-        , mrUpper = Just (1767225604000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_116}]
+        , mrUpper = Just 1767225604000
         , mrExpected = ExpectRefused "duplicateWitness"
         }
     , MintRow
@@ -5460,22 +4326,14 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_106, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_107], rcNt = "1", rcN = [shared_108], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_106, rcEt = "rot", rcKt = "1", rcK = [shared_107], rcNt = "1", rcN = [shared_108], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_100, rpDt = "2026-01-01T00:00:01.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_109}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_113, rbSignature = shared_109, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_116)}]
-        , mrUpper = Just (1767225633000)
-        , mrExpected = ExpectMinted (RowFacts
-                { rfRegistry = shared_034, rfAid = shared_035, rfS = 0, rfD = shared_117, rfEe = 0
-                , rfK = RowKeys{rkDigests = [shared_118], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_119], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225601000, rfCount = 1
-                }) shared_172
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_116}]
+        , mrUpper = Just 1767225633000
+        , mrExpected = ExpectMinted RowFacts{rfRegistry = shared_034, rfAid = shared_035, rfS = 0, rfD = shared_117, rfEe = 0, rfK = RowKeys{rkDigests = [shared_118], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_119], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225601000, rfCount = 1} shared_172
         }
     , MintRow
         { mrId = "mint_duplicateWitness_033"
@@ -5485,18 +4343,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_106, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_107], rcNt = "1", rcN = [shared_108], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_106, rcEt = "rot", rcKt = "1", rcK = [shared_107], rcNt = "1", rcN = [shared_108], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_100, rpDt = "2026-01-01T00:00:01.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_109}, RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_100, rpDt = "2026-01-01T00:00:01.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_109}, RowReply{rpPosition = 1, rpWitness = shared_016, rpSaid = shared_110, rpDt = "2026-01-01T00:00:02.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_111}, RowReply{rpPosition = 2, rpWitness = shared_017, rpSaid = shared_102, rpDt = "2026-01-01T00:00:03.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_112}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "duplicateWitness"
         , mrBodies = [RowBody{rbBody = shared_113, rbSignature = shared_109, rbWitnessKey = shared_020}, RowBody{rbBody = shared_114, rbSignature = shared_111, rbWitnessKey = shared_021}, RowBody{rbBody = shared_115, rbSignature = shared_112, rbWitnessKey = shared_022}, RowBody{rbBody = shared_113, rbSignature = shared_109, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_116)}]
-        , mrUpper = Just (1767225633000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_116}]
+        , mrUpper = Just 1767225633000
         , mrExpected = ExpectRefused "duplicateWitness"
         }
     , MintRow
@@ -5507,22 +4360,14 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_106, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_107], rcNt = "1", rcN = [shared_108], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_106, rcEt = "rot", rcKt = "1", rcK = [shared_107], rcNt = "1", rcN = [shared_108], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_100, rpDt = "2026-01-01T00:00:01.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_109}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_113, rbSignature = shared_109, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_116)}]
-        , mrUpper = Just (1767225611000)
-        , mrExpected = ExpectMinted (RowFacts
-                { rfRegistry = shared_034, rfAid = shared_035, rfS = 0, rfD = shared_117, rfEe = 0
-                , rfK = RowKeys{rkDigests = [shared_118], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_119], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225601000, rfCount = 1
-                }) shared_172
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_116}]
+        , mrUpper = Just 1767225611000
+        , mrExpected = ExpectMinted RowFacts{rfRegistry = shared_034, rfAid = shared_035, rfS = 0, rfD = shared_117, rfEe = 0, rfK = RowKeys{rkDigests = [shared_118], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_119], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225601000, rfCount = 1} shared_172
         }
     , MintRow
         { mrId = "mint_duplicateWitness_034"
@@ -5532,18 +4377,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_106, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_107], rcNt = "1", rcN = [shared_108], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_106, rcEt = "rot", rcKt = "1", rcK = [shared_107], rcNt = "1", rcN = [shared_108], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_100, rpDt = "2026-01-01T00:00:01.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_109}, RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_100, rpDt = "2026-01-01T00:00:01.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_109}, RowReply{rpPosition = 1, rpWitness = shared_016, rpSaid = shared_110, rpDt = "2026-01-01T00:00:02.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_111}, RowReply{rpPosition = 2, rpWitness = shared_017, rpSaid = shared_102, rpDt = "2026-01-01T00:00:03.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_112}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "duplicateWitness"
         , mrBodies = [RowBody{rbBody = shared_113, rbSignature = shared_109, rbWitnessKey = shared_020}, RowBody{rbBody = shared_114, rbSignature = shared_111, rbWitnessKey = shared_021}, RowBody{rbBody = shared_115, rbSignature = shared_112, rbWitnessKey = shared_022}, RowBody{rbBody = shared_113, rbSignature = shared_109, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_116)}]
-        , mrUpper = Just (1767225611000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_116}]
+        , mrUpper = Just 1767225611000
         , mrExpected = ExpectRefused "duplicateWitness"
         }
     , MintRow
@@ -5554,22 +4394,14 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_106, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_107], rcNt = "1", rcN = [shared_108], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_106, rcEt = "rot", rcKt = "1", rcK = [shared_107], rcNt = "1", rcN = [shared_108], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_100, rpDt = "2026-01-01T00:00:01.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_109}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_113, rbSignature = shared_109, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_116)}]
-        , mrUpper = Just (1767225640000)
-        , mrExpected = ExpectMinted (RowFacts
-                { rfRegistry = shared_034, rfAid = shared_035, rfS = 0, rfD = shared_117, rfEe = 0
-                , rfK = RowKeys{rkDigests = [shared_118], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_119], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225601000, rfCount = 1
-                }) shared_172
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_116}]
+        , mrUpper = Just 1767225640000
+        , mrExpected = ExpectMinted RowFacts{rfRegistry = shared_034, rfAid = shared_035, rfS = 0, rfD = shared_117, rfEe = 0, rfK = RowKeys{rkDigests = [shared_118], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_119], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225601000, rfCount = 1} shared_172
         }
     , MintRow
         { mrId = "mint_duplicateWitness_035"
@@ -5579,18 +4411,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_106, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_107], rcNt = "1", rcN = [shared_108], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_106, rcEt = "rot", rcKt = "1", rcK = [shared_107], rcNt = "1", rcN = [shared_108], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_100, rpDt = "2026-01-01T00:00:01.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_109}, RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_100, rpDt = "2026-01-01T00:00:01.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_109}, RowReply{rpPosition = 1, rpWitness = shared_016, rpSaid = shared_110, rpDt = "2026-01-01T00:00:02.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_111}, RowReply{rpPosition = 2, rpWitness = shared_017, rpSaid = shared_102, rpDt = "2026-01-01T00:00:03.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_112}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "duplicateWitness"
         , mrBodies = [RowBody{rbBody = shared_113, rbSignature = shared_109, rbWitnessKey = shared_020}, RowBody{rbBody = shared_114, rbSignature = shared_111, rbWitnessKey = shared_021}, RowBody{rbBody = shared_115, rbSignature = shared_112, rbWitnessKey = shared_022}, RowBody{rbBody = shared_113, rbSignature = shared_109, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_116)}]
-        , mrUpper = Just (1767225640000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_116}]
+        , mrUpper = Just 1767225640000
         , mrExpected = ExpectRefused "duplicateWitness"
         }
     , MintRow
@@ -5601,18 +4428,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_107], rcNt = "1", rcN = [shared_108], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_107], rcNt = "1", rcN = [shared_108], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_116)}]
-        , mrUpper = Just (1767225610000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_116}]
+        , mrUpper = Just 1767225610000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -5623,22 +4445,14 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_106, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_107], rcNt = "1", rcN = [shared_108], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_106, rcEt = "rot", rcKt = "1", rcK = [shared_107], rcNt = "1", rcN = [shared_108], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_100, rpDt = "2026-01-01T00:00:01.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_109}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_113, rbSignature = shared_109, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_116)}]
-        , mrUpper = Just (1767225610000)
-        , mrExpected = ExpectMinted (RowFacts
-                { rfRegistry = shared_034, rfAid = shared_035, rfS = 0, rfD = shared_117, rfEe = 0
-                , rfK = RowKeys{rkDigests = [shared_118], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_119], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225601000, rfCount = 1
-                }) shared_172
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_116}]
+        , mrUpper = Just 1767225610000
+        , mrExpected = ExpectMinted RowFacts{rfRegistry = shared_034, rfAid = shared_035, rfS = 0, rfD = shared_117, rfEe = 0, rfK = RowKeys{rkDigests = [shared_118], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_119], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225601000, rfCount = 1} shared_172
         }
     , MintRow
         { mrId = "mint_duplicateWitness_036"
@@ -5648,18 +4462,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_106, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_107], rcNt = "1", rcN = [shared_108], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_106, rcEt = "rot", rcKt = "1", rcK = [shared_107], rcNt = "1", rcN = [shared_108], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_100, rpDt = "2026-01-01T00:00:01.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_109}, RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_100, rpDt = "2026-01-01T00:00:01.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_109}, RowReply{rpPosition = 1, rpWitness = shared_016, rpSaid = shared_110, rpDt = "2026-01-01T00:00:02.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_111}, RowReply{rpPosition = 2, rpWitness = shared_017, rpSaid = shared_102, rpDt = "2026-01-01T00:00:03.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_112}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "duplicateWitness"
         , mrBodies = [RowBody{rbBody = shared_113, rbSignature = shared_109, rbWitnessKey = shared_020}, RowBody{rbBody = shared_114, rbSignature = shared_111, rbWitnessKey = shared_021}, RowBody{rbBody = shared_115, rbSignature = shared_112, rbWitnessKey = shared_022}, RowBody{rbBody = shared_113, rbSignature = shared_109, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_116)}]
-        , mrUpper = Just (1767225610000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_116}]
+        , mrUpper = Just 1767225610000
         , mrExpected = ExpectRefused "duplicateWitness"
         }
     , MintRow
@@ -5670,18 +4479,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_107], rcNt = "1", rcN = [shared_108], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_107], rcNt = "1", rcN = [shared_108], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_116)}]
-        , mrUpper = Just (1767225639000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_116}]
+        , mrUpper = Just 1767225639000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -5692,22 +4496,14 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_106, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_107], rcNt = "1", rcN = [shared_108], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_106, rcEt = "rot", rcKt = "1", rcK = [shared_107], rcNt = "1", rcN = [shared_108], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_100, rpDt = "2026-01-01T00:00:01.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_109}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_113, rbSignature = shared_109, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_116)}]
-        , mrUpper = Just (1767225639000)
-        , mrExpected = ExpectMinted (RowFacts
-                { rfRegistry = shared_034, rfAid = shared_035, rfS = 0, rfD = shared_117, rfEe = 0
-                , rfK = RowKeys{rkDigests = [shared_118], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_119], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225601000, rfCount = 1
-                }) shared_172
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_116}]
+        , mrUpper = Just 1767225639000
+        , mrExpected = ExpectMinted RowFacts{rfRegistry = shared_034, rfAid = shared_035, rfS = 0, rfD = shared_117, rfEe = 0, rfK = RowKeys{rkDigests = [shared_118], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_119], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225601000, rfCount = 1} shared_172
         }
     , MintRow
         { mrId = "mint_duplicateWitness_037"
@@ -5717,18 +4513,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_106, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_107], rcNt = "1", rcN = [shared_108], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_106, rcEt = "rot", rcKt = "1", rcK = [shared_107], rcNt = "1", rcN = [shared_108], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_100, rpDt = "2026-01-01T00:00:01.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_109}, RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_100, rpDt = "2026-01-01T00:00:01.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_109}, RowReply{rpPosition = 1, rpWitness = shared_016, rpSaid = shared_110, rpDt = "2026-01-01T00:00:02.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_111}, RowReply{rpPosition = 2, rpWitness = shared_017, rpSaid = shared_102, rpDt = "2026-01-01T00:00:03.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_112}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "duplicateWitness"
         , mrBodies = [RowBody{rbBody = shared_113, rbSignature = shared_109, rbWitnessKey = shared_020}, RowBody{rbBody = shared_114, rbSignature = shared_111, rbWitnessKey = shared_021}, RowBody{rbBody = shared_115, rbSignature = shared_112, rbWitnessKey = shared_022}, RowBody{rbBody = shared_113, rbSignature = shared_109, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_116)}]
-        , mrUpper = Just (1767225639000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_116}]
+        , mrUpper = Just 1767225639000
         , mrExpected = ExpectRefused "duplicateWitness"
         }
     , MintRow
@@ -5739,17 +4530,12 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_106, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_107], rcNt = "1", rcN = [shared_108], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_106, rcEt = "rot", rcKt = "1", rcK = [shared_107], rcNt = "1", rcN = [shared_108], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_100, rpDt = "2026-01-01T00:00:01.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_109}, RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_122, rpDt = "2026-01-01T00:00:12.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_123}, RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_100, rpDt = "2026-01-01T00:00:01.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_109}, RowReply{rpPosition = 1, rpWitness = shared_016, rpSaid = shared_110, rpDt = "2026-01-01T00:00:02.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_111}, RowReply{rpPosition = 1, rpWitness = shared_016, rpSaid = shared_124, rpDt = "2026-01-01T00:00:13.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_125}, RowReply{rpPosition = 2, rpWitness = shared_017, rpSaid = shared_102, rpDt = "2026-01-01T00:00:03.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_112}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "duplicateWitness"
         , mrBodies = [RowBody{rbBody = shared_113, rbSignature = shared_109, rbWitnessKey = shared_020}, RowBody{rbBody = shared_114, rbSignature = shared_111, rbWitnessKey = shared_021}, RowBody{rbBody = shared_115, rbSignature = shared_112, rbWitnessKey = shared_022}, RowBody{rbBody = shared_126, rbSignature = shared_123, rbWitnessKey = shared_020}, RowBody{rbBody = shared_127, rbSignature = shared_125, rbWitnessKey = shared_021}, RowBody{rbBody = shared_113, rbSignature = shared_109, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_128)}]
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_128}]
         , mrUpper = Nothing
         , mrExpected = ExpectRefused "expiredValidity"
         }
@@ -5761,18 +4547,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_106, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_107], rcNt = "1", rcN = [shared_108], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_106, rcEt = "rot", rcKt = "1", rcK = [shared_107], rcNt = "1", rcN = [shared_108], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_100, rpDt = "2026-01-01T00:00:01.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_109}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_113, rbSignature = shared_109, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_128)}]
-        , mrUpper = Just (1767225616000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_128}]
+        , mrUpper = Just 1767225616000
         , mrExpected = ExpectRefused "notCheckpointState"
         }
     , MintRow
@@ -5783,18 +4564,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_106, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_107], rcNt = "1", rcN = [shared_108], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_106, rcEt = "rot", rcKt = "1", rcK = [shared_107], rcNt = "1", rcN = [shared_108], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_100, rpDt = "2026-01-01T00:00:01.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_109}, RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_122, rpDt = "2026-01-01T00:00:12.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_123}, RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_100, rpDt = "2026-01-01T00:00:01.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_109}, RowReply{rpPosition = 1, rpWitness = shared_016, rpSaid = shared_110, rpDt = "2026-01-01T00:00:02.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_111}, RowReply{rpPosition = 1, rpWitness = shared_016, rpSaid = shared_124, rpDt = "2026-01-01T00:00:13.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_125}, RowReply{rpPosition = 2, rpWitness = shared_017, rpSaid = shared_102, rpDt = "2026-01-01T00:00:03.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_112}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "duplicateWitness"
         , mrBodies = [RowBody{rbBody = shared_113, rbSignature = shared_109, rbWitnessKey = shared_020}, RowBody{rbBody = shared_114, rbSignature = shared_111, rbWitnessKey = shared_021}, RowBody{rbBody = shared_115, rbSignature = shared_112, rbWitnessKey = shared_022}, RowBody{rbBody = shared_126, rbSignature = shared_123, rbWitnessKey = shared_020}, RowBody{rbBody = shared_127, rbSignature = shared_125, rbWitnessKey = shared_021}, RowBody{rbBody = shared_113, rbSignature = shared_109, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_128)}]
-        , mrUpper = Just (1767225616000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_128}]
+        , mrUpper = Just 1767225616000
         , mrExpected = ExpectRefused "duplicateWitness"
         }
     , MintRow
@@ -5805,18 +4581,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_120], rcNt = "1", rcN = [shared_121], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "1", rcEeD = shared_018
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_120], rcNt = "1", rcN = [shared_121], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "1", rcEeD = shared_018, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_128)}]
-        , mrUpper = Just (1767225645000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_128}]
+        , mrUpper = Just 1767225645000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -5827,18 +4598,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_106, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_107], rcNt = "1", rcN = [shared_108], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_106, rcEt = "rot", rcKt = "1", rcK = [shared_107], rcNt = "1", rcN = [shared_108], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_100, rpDt = "2026-01-01T00:00:01.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_109}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_113, rbSignature = shared_109, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_128)}]
-        , mrUpper = Just (1767225645000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_128}]
+        , mrUpper = Just 1767225645000
         , mrExpected = ExpectRefused "notCheckpointState"
         }
     , MintRow
@@ -5849,18 +4615,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_106, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_107], rcNt = "1", rcN = [shared_108], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_106, rcEt = "rot", rcKt = "1", rcK = [shared_107], rcNt = "1", rcN = [shared_108], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_100, rpDt = "2026-01-01T00:00:01.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_109}, RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_122, rpDt = "2026-01-01T00:00:12.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_123}, RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_100, rpDt = "2026-01-01T00:00:01.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_109}, RowReply{rpPosition = 1, rpWitness = shared_016, rpSaid = shared_110, rpDt = "2026-01-01T00:00:02.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_111}, RowReply{rpPosition = 1, rpWitness = shared_016, rpSaid = shared_124, rpDt = "2026-01-01T00:00:13.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_125}, RowReply{rpPosition = 2, rpWitness = shared_017, rpSaid = shared_102, rpDt = "2026-01-01T00:00:03.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_112}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "duplicateWitness"
         , mrBodies = [RowBody{rbBody = shared_113, rbSignature = shared_109, rbWitnessKey = shared_020}, RowBody{rbBody = shared_114, rbSignature = shared_111, rbWitnessKey = shared_021}, RowBody{rbBody = shared_115, rbSignature = shared_112, rbWitnessKey = shared_022}, RowBody{rbBody = shared_126, rbSignature = shared_123, rbWitnessKey = shared_020}, RowBody{rbBody = shared_127, rbSignature = shared_125, rbWitnessKey = shared_021}, RowBody{rbBody = shared_113, rbSignature = shared_109, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_128)}]
-        , mrUpper = Just (1767225645000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_128}]
+        , mrUpper = Just 1767225645000
         , mrExpected = ExpectRefused "duplicateWitness"
         }
     , MintRow
@@ -5871,18 +4632,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_130], rcNt = "1", rcN = [shared_131], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_130], rcNt = "1", rcN = [shared_131], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_138)}]
-        , mrUpper = Just (1767225616000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_138}]
+        , mrUpper = Just 1767225616000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -5893,18 +4649,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_130], rcNt = "1", rcN = [shared_131], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_130], rcNt = "1", rcN = [shared_131], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_138)}]
-        , mrUpper = Just (1767225645000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_138}]
+        , mrUpper = Just 1767225645000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -5915,17 +4666,12 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "2", rcP = shared_011, rcD = shared_129, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_130], rcNt = "1", rcN = [shared_131], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "2", rcP = shared_011, rcD = shared_129, rcEt = "rot", rcKt = "1", rcK = [shared_130], rcNt = "1", rcN = [shared_131], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_132, rpDt = "2026-01-01T00:00:16.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_133}]
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_136, rbSignature = shared_133, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_138)}]
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_138}]
         , mrUpper = Nothing
         , mrExpected = ExpectRefused "expiredValidity"
         }
@@ -5937,18 +4683,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_130], rcNt = "1", rcN = [shared_131], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_130], rcNt = "1", rcN = [shared_131], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_138)}]
-        , mrUpper = Just (1767225620000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_138}]
+        , mrUpper = Just 1767225620000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -5959,22 +4700,14 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "2", rcP = shared_011, rcD = shared_129, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_130], rcNt = "1", rcN = [shared_131], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "2", rcP = shared_011, rcD = shared_129, rcEt = "rot", rcKt = "1", rcK = [shared_130], rcNt = "1", rcN = [shared_131], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_132, rpDt = "2026-01-01T00:00:16.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_133}]
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_136, rbSignature = shared_133, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_138)}]
-        , mrUpper = Just (1767225620000)
-        , mrExpected = ExpectMinted (RowFacts
-                { rfRegistry = shared_034, rfAid = shared_035, rfS = 2, rfD = shared_139, rfEe = 0
-                , rfK = RowKeys{rkDigests = [shared_140], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_141], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225616000, rfCount = 1
-                }) shared_166
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_138}]
+        , mrUpper = Just 1767225620000
+        , mrExpected = ExpectMinted RowFacts{rfRegistry = shared_034, rfAid = shared_035, rfS = 2, rfD = shared_139, rfEe = 0, rfK = RowKeys{rkDigests = [shared_140], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_141], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225616000, rfCount = 1} shared_166
         }
     , MintRow
         { mrId = "mint_duplicateWitness_040"
@@ -5984,18 +4717,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "2", rcP = shared_011, rcD = shared_129, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_130], rcNt = "1", rcN = [shared_131], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "2", rcP = shared_011, rcD = shared_129, rcEt = "rot", rcKt = "1", rcK = [shared_130], rcNt = "1", rcN = [shared_131], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_132, rpDt = "2026-01-01T00:00:16.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_133}, RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_132, rpDt = "2026-01-01T00:00:16.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_133}, RowReply{rpPosition = 1, rpWitness = shared_016, rpSaid = shared_134, rpDt = "2026-01-01T00:00:17.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_135}]
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "duplicateWitness"
         , mrBodies = [RowBody{rbBody = shared_136, rbSignature = shared_133, rbWitnessKey = shared_020}, RowBody{rbBody = shared_137, rbSignature = shared_135, rbWitnessKey = shared_021}, RowBody{rbBody = shared_136, rbSignature = shared_133, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_138)}]
-        , mrUpper = Just (1767225620000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_138}]
+        , mrUpper = Just 1767225620000
         , mrExpected = ExpectRefused "duplicateWitness"
         }
     , MintRow
@@ -6006,18 +4734,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_130], rcNt = "1", rcN = [shared_131], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_130], rcNt = "1", rcN = [shared_131], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_138)}]
-        , mrUpper = Just (1767225649000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_138}]
+        , mrUpper = Just 1767225649000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -6028,22 +4751,14 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "2", rcP = shared_011, rcD = shared_129, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_130], rcNt = "1", rcN = [shared_131], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "2", rcP = shared_011, rcD = shared_129, rcEt = "rot", rcKt = "1", rcK = [shared_130], rcNt = "1", rcN = [shared_131], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_132, rpDt = "2026-01-01T00:00:16.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_133}]
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_136, rbSignature = shared_133, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_138)}]
-        , mrUpper = Just (1767225649000)
-        , mrExpected = ExpectMinted (RowFacts
-                { rfRegistry = shared_034, rfAid = shared_035, rfS = 2, rfD = shared_139, rfEe = 0
-                , rfK = RowKeys{rkDigests = [shared_140], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_141], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225616000, rfCount = 1
-                }) shared_166
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_138}]
+        , mrUpper = Just 1767225649000
+        , mrExpected = ExpectMinted RowFacts{rfRegistry = shared_034, rfAid = shared_035, rfS = 2, rfD = shared_139, rfEe = 0, rfK = RowKeys{rkDigests = [shared_140], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_141], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225616000, rfCount = 1} shared_166
         }
     , MintRow
         { mrId = "mint_duplicateWitness_041"
@@ -6053,18 +4768,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "2", rcP = shared_011, rcD = shared_129, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_130], rcNt = "1", rcN = [shared_131], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "2", rcP = shared_011, rcD = shared_129, rcEt = "rot", rcKt = "1", rcK = [shared_130], rcNt = "1", rcN = [shared_131], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_132, rpDt = "2026-01-01T00:00:16.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_133}, RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_132, rpDt = "2026-01-01T00:00:16.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_133}, RowReply{rpPosition = 1, rpWitness = shared_016, rpSaid = shared_134, rpDt = "2026-01-01T00:00:17.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_135}]
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "duplicateWitness"
         , mrBodies = [RowBody{rbBody = shared_136, rbSignature = shared_133, rbWitnessKey = shared_020}, RowBody{rbBody = shared_137, rbSignature = shared_135, rbWitnessKey = shared_021}, RowBody{rbBody = shared_136, rbSignature = shared_133, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_138)}]
-        , mrUpper = Just (1767225649000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_138}]
+        , mrUpper = Just 1767225649000
         , mrExpected = ExpectRefused "duplicateWitness"
         }
     , MintRow
@@ -6075,17 +4785,12 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "2", rcP = shared_011, rcD = shared_129, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_130], rcNt = "1", rcN = [shared_131], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "2", rcP = shared_011, rcD = shared_129, rcEt = "rot", rcKt = "1", rcK = [shared_130], rcNt = "1", rcN = [shared_131], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_132, rpDt = "2026-01-01T00:00:16.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_133}, RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_132, rpDt = "2026-01-01T00:00:16.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_133}]
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "duplicateWitness"
         , mrBodies = [RowBody{rbBody = shared_136, rbSignature = shared_133, rbWitnessKey = shared_020}, RowBody{rbBody = shared_136, rbSignature = shared_133, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_138)}]
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_138}]
         , mrUpper = Nothing
         , mrExpected = ExpectRefused "expiredValidity"
         }
@@ -6097,18 +4802,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_130], rcNt = "1", rcN = [shared_131], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_130], rcNt = "1", rcN = [shared_131], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_138)}]
-        , mrUpper = Just (1767225617000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_138}]
+        , mrUpper = Just 1767225617000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -6119,22 +4819,14 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "2", rcP = shared_011, rcD = shared_129, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_130], rcNt = "1", rcN = [shared_131], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "2", rcP = shared_011, rcD = shared_129, rcEt = "rot", rcKt = "1", rcK = [shared_130], rcNt = "1", rcN = [shared_131], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_132, rpDt = "2026-01-01T00:00:16.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_133}]
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_136, rbSignature = shared_133, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_138)}]
-        , mrUpper = Just (1767225617000)
-        , mrExpected = ExpectMinted (RowFacts
-                { rfRegistry = shared_034, rfAid = shared_035, rfS = 2, rfD = shared_139, rfEe = 0
-                , rfK = RowKeys{rkDigests = [shared_140], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_141], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225616000, rfCount = 1
-                }) shared_166
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_138}]
+        , mrUpper = Just 1767225617000
+        , mrExpected = ExpectMinted RowFacts{rfRegistry = shared_034, rfAid = shared_035, rfS = 2, rfD = shared_139, rfEe = 0, rfK = RowKeys{rkDigests = [shared_140], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_141], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225616000, rfCount = 1} shared_166
         }
     , MintRow
         { mrId = "mint_duplicateWitness_042"
@@ -6144,18 +4836,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "2", rcP = shared_011, rcD = shared_129, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_130], rcNt = "1", rcN = [shared_131], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "2", rcP = shared_011, rcD = shared_129, rcEt = "rot", rcKt = "1", rcK = [shared_130], rcNt = "1", rcN = [shared_131], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_132, rpDt = "2026-01-01T00:00:16.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_133}, RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_132, rpDt = "2026-01-01T00:00:16.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_133}]
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "duplicateWitness"
         , mrBodies = [RowBody{rbBody = shared_136, rbSignature = shared_133, rbWitnessKey = shared_020}, RowBody{rbBody = shared_136, rbSignature = shared_133, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_138)}]
-        , mrUpper = Just (1767225617000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_138}]
+        , mrUpper = Just 1767225617000
         , mrExpected = ExpectRefused "duplicateWitness"
         }
     , MintRow
@@ -6166,18 +4853,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_130], rcNt = "1", rcN = [shared_131], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_130], rcNt = "1", rcN = [shared_131], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_138)}]
-        , mrUpper = Just (1767225646000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_138}]
+        , mrUpper = Just 1767225646000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -6188,22 +4870,14 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "2", rcP = shared_011, rcD = shared_129, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_130], rcNt = "1", rcN = [shared_131], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "2", rcP = shared_011, rcD = shared_129, rcEt = "rot", rcKt = "1", rcK = [shared_130], rcNt = "1", rcN = [shared_131], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_132, rpDt = "2026-01-01T00:00:16.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_133}]
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_136, rbSignature = shared_133, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_138)}]
-        , mrUpper = Just (1767225646000)
-        , mrExpected = ExpectMinted (RowFacts
-                { rfRegistry = shared_034, rfAid = shared_035, rfS = 2, rfD = shared_139, rfEe = 0
-                , rfK = RowKeys{rkDigests = [shared_140], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_141], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225616000, rfCount = 1
-                }) shared_166
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_138}]
+        , mrUpper = Just 1767225646000
+        , mrExpected = ExpectMinted RowFacts{rfRegistry = shared_034, rfAid = shared_035, rfS = 2, rfD = shared_139, rfEe = 0, rfK = RowKeys{rkDigests = [shared_140], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_141], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225616000, rfCount = 1} shared_166
         }
     , MintRow
         { mrId = "mint_duplicateWitness_043"
@@ -6213,18 +4887,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "2", rcP = shared_011, rcD = shared_129, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_130], rcNt = "1", rcN = [shared_131], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "2", rcP = shared_011, rcD = shared_129, rcEt = "rot", rcKt = "1", rcK = [shared_130], rcNt = "1", rcN = [shared_131], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_132, rpDt = "2026-01-01T00:00:16.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_133}, RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_132, rpDt = "2026-01-01T00:00:16.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_133}]
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "duplicateWitness"
         , mrBodies = [RowBody{rbBody = shared_136, rbSignature = shared_133, rbWitnessKey = shared_020}, RowBody{rbBody = shared_136, rbSignature = shared_133, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_138)}]
-        , mrUpper = Just (1767225646000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_138}]
+        , mrUpper = Just 1767225646000
         , mrExpected = ExpectRefused "duplicateWitness"
         }
     , MintRow
@@ -6235,17 +4904,12 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "2", rcP = shared_011, rcD = shared_129, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_130], rcNt = "1", rcN = [shared_131], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "2", rcP = shared_011, rcD = shared_129, rcEt = "rot", rcKt = "1", rcK = [shared_130], rcNt = "1", rcN = [shared_131], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_132, rpDt = "2026-01-01T00:00:16.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_133}, RowReply{rpPosition = 1, rpWitness = shared_016, rpSaid = shared_134, rpDt = "2026-01-01T00:00:17.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_135}]
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_136, rbSignature = shared_133, rbWitnessKey = shared_020}, RowBody{rbBody = shared_137, rbSignature = shared_135, rbWitnessKey = shared_021}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_165)}]
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_165}]
         , mrUpper = Nothing
         , mrExpected = ExpectRefused "expiredValidity"
         }
@@ -6257,17 +4921,12 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "2", rcP = shared_011, rcD = shared_129, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_130], rcNt = "1", rcN = [shared_131], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "2", rcP = shared_011, rcD = shared_129, rcEt = "rot", rcKt = "1", rcK = [shared_130], rcNt = "1", rcN = [shared_131], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_173, rpDt = "2026-01-01T00:01:56.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_174}, RowReply{rpPosition = 1, rpWitness = shared_016, rpSaid = shared_175, rpDt = "2026-01-01T00:01:57.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_176}]
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_177, rbSignature = shared_174, rbWitnessKey = shared_020}, RowBody{rbBody = shared_178, rbSignature = shared_176, rbWitnessKey = shared_021}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_165)}]
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_165}]
         , mrUpper = Nothing
         , mrExpected = ExpectRefused "expiredValidity"
         }
@@ -6279,18 +4938,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "2", rcP = shared_011, rcD = shared_129, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_130], rcNt = "1", rcN = [shared_131], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "2", rcP = shared_011, rcD = shared_129, rcEt = "rot", rcKt = "1", rcK = [shared_130], rcNt = "1", rcN = [shared_131], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_132, rpDt = "2026-01-01T00:00:16.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_133}, RowReply{rpPosition = 1, rpWitness = shared_016, rpSaid = shared_134, rpDt = "2026-01-01T00:00:17.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_135}]
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_136, rbSignature = shared_133, rbWitnessKey = shared_020}, RowBody{rbBody = shared_137, rbSignature = shared_135, rbWitnessKey = shared_021}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_165)}]
-        , mrUpper = Just (1767225623000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_165}]
+        , mrUpper = Just 1767225623000
         , mrExpected = ExpectRefused "notCheckpointState"
         }
     , MintRow
@@ -6301,18 +4955,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "2", rcP = shared_011, rcD = shared_129, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_130], rcNt = "1", rcN = [shared_131], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "2", rcP = shared_011, rcD = shared_129, rcEt = "rot", rcKt = "1", rcK = [shared_130], rcNt = "1", rcN = [shared_131], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_173, rpDt = "2026-01-01T00:01:56.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_174}, RowReply{rpPosition = 1, rpWitness = shared_016, rpSaid = shared_175, rpDt = "2026-01-01T00:01:57.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_176}]
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_177, rbSignature = shared_174, rbWitnessKey = shared_020}, RowBody{rbBody = shared_178, rbSignature = shared_176, rbWitnessKey = shared_021}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_165)}]
-        , mrUpper = Just (1767225623000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_165}]
+        , mrUpper = Just 1767225623000
         , mrExpected = ExpectRefused "replyNotHeld"
         }
     , MintRow
@@ -6323,18 +4972,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "2", rcP = shared_011, rcD = shared_129, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_130], rcNt = "1", rcN = [shared_131], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "2", rcP = shared_011, rcD = shared_129, rcEt = "rot", rcKt = "1", rcK = [shared_130], rcNt = "1", rcN = [shared_131], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_132, rpDt = "2026-01-01T00:00:16.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_133}, RowReply{rpPosition = 1, rpWitness = shared_016, rpSaid = shared_134, rpDt = "2026-01-01T00:00:17.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_135}]
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_136, rbSignature = shared_133, rbWitnessKey = shared_020}, RowBody{rbBody = shared_137, rbSignature = shared_135, rbWitnessKey = shared_021}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_165)}]
-        , mrUpper = Just (1767225652000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_165}]
+        , mrUpper = Just 1767225652000
         , mrExpected = ExpectRefused "notCheckpointState"
         }
     , MintRow
@@ -6345,18 +4989,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "2", rcP = shared_011, rcD = shared_129, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_130], rcNt = "1", rcN = [shared_131], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "2", rcP = shared_011, rcD = shared_129, rcEt = "rot", rcKt = "1", rcK = [shared_130], rcNt = "1", rcN = [shared_131], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_173, rpDt = "2026-01-01T00:01:56.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_174}, RowReply{rpPosition = 1, rpWitness = shared_016, rpSaid = shared_175, rpDt = "2026-01-01T00:01:57.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_176}]
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_177, rbSignature = shared_174, rbWitnessKey = shared_020}, RowBody{rbBody = shared_178, rbSignature = shared_176, rbWitnessKey = shared_021}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_165)}]
-        , mrUpper = Just (1767225652000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_165}]
+        , mrUpper = Just 1767225652000
         , mrExpected = ExpectRefused "replyNotHeld"
         }
     , MintRow
@@ -6367,18 +5006,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_162], rcNt = "1", rcN = [shared_163], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "3", rcEeD = shared_164
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_162], rcNt = "1", rcN = [shared_163], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "3", rcEeD = shared_164, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_165)}]
-        , mrUpper = Just (1767225623000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_165}]
+        , mrUpper = Just 1767225623000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -6389,18 +5023,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_162], rcNt = "1", rcN = [shared_163], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "3", rcEeD = shared_164
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_162], rcNt = "1", rcN = [shared_163], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "3", rcEeD = shared_164, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_165)}]
-        , mrUpper = Just (1767225652000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_165}]
+        , mrUpper = Just 1767225652000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -6411,17 +5040,12 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "2", rcP = shared_011, rcD = shared_129, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_130], rcNt = "1", rcN = [shared_131], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "2", rcP = shared_011, rcD = shared_129, rcEt = "rot", rcKt = "1", rcK = [shared_130], rcNt = "1", rcN = [shared_131], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_132, rpDt = "2026-01-01T00:00:16.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_133}, RowReply{rpPosition = 1, rpWitness = shared_016, rpSaid = shared_134, rpDt = "2026-01-01T00:00:17.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_135}]
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_136, rbSignature = shared_133, rbWitnessKey = shared_020}, RowBody{rbBody = shared_137, rbSignature = shared_135, rbWitnessKey = shared_021}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_138)}]
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_138}]
         , mrUpper = Nothing
         , mrExpected = ExpectRefused "expiredValidity"
         }
@@ -6433,17 +5057,12 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "2", rcP = shared_011, rcD = shared_129, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_130], rcNt = "1", rcN = [shared_131], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "2", rcP = shared_011, rcD = shared_129, rcEt = "rot", rcKt = "1", rcK = [shared_130], rcNt = "1", rcN = [shared_131], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_173, rpDt = "2026-01-01T00:01:56.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_174}, RowReply{rpPosition = 1, rpWitness = shared_016, rpSaid = shared_175, rpDt = "2026-01-01T00:01:57.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_176}]
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_177, rbSignature = shared_174, rbWitnessKey = shared_020}, RowBody{rbBody = shared_178, rbSignature = shared_176, rbWitnessKey = shared_021}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_138)}]
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_138}]
         , mrUpper = Nothing
         , mrExpected = ExpectRefused "expiredValidity"
         }
@@ -6455,22 +5074,14 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "2", rcP = shared_011, rcD = shared_129, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_130], rcNt = "1", rcN = [shared_131], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "2", rcP = shared_011, rcD = shared_129, rcEt = "rot", rcKt = "1", rcK = [shared_130], rcNt = "1", rcN = [shared_131], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_132, rpDt = "2026-01-01T00:00:16.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_133}, RowReply{rpPosition = 1, rpWitness = shared_016, rpSaid = shared_134, rpDt = "2026-01-01T00:00:17.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_135}]
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_136, rbSignature = shared_133, rbWitnessKey = shared_020}, RowBody{rbBody = shared_137, rbSignature = shared_135, rbWitnessKey = shared_021}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_138)}]
-        , mrUpper = Just (1767225621000)
-        , mrExpected = ExpectMinted (RowFacts
-                { rfRegistry = shared_034, rfAid = shared_035, rfS = 2, rfD = shared_139, rfEe = 0
-                , rfK = RowKeys{rkDigests = [shared_140], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_141], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225616000, rfCount = 2
-                }) shared_005
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_138}]
+        , mrUpper = Just 1767225621000
+        , mrExpected = ExpectMinted RowFacts{rfRegistry = shared_034, rfAid = shared_035, rfS = 2, rfD = shared_139, rfEe = 0, rfK = RowKeys{rkDigests = [shared_140], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_141], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225616000, rfCount = 2} shared_005
         }
     , MintRow
         { mrId = "mint_replyNotHeld_011"
@@ -6480,18 +5091,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "2", rcP = shared_011, rcD = shared_129, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_130], rcNt = "1", rcN = [shared_131], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "2", rcP = shared_011, rcD = shared_129, rcEt = "rot", rcKt = "1", rcK = [shared_130], rcNt = "1", rcN = [shared_131], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_173, rpDt = "2026-01-01T00:01:56.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_174}, RowReply{rpPosition = 1, rpWitness = shared_016, rpSaid = shared_175, rpDt = "2026-01-01T00:01:57.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_176}]
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_177, rbSignature = shared_174, rbWitnessKey = shared_020}, RowBody{rbBody = shared_178, rbSignature = shared_176, rbWitnessKey = shared_021}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_138)}]
-        , mrUpper = Just (1767225621000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_138}]
+        , mrUpper = Just 1767225621000
         , mrExpected = ExpectRefused "replyNotHeld"
         }
     , MintRow
@@ -6502,22 +5108,14 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "2", rcP = shared_011, rcD = shared_129, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_130], rcNt = "1", rcN = [shared_131], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "2", rcP = shared_011, rcD = shared_129, rcEt = "rot", rcKt = "1", rcK = [shared_130], rcNt = "1", rcN = [shared_131], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_132, rpDt = "2026-01-01T00:00:16.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_133}, RowReply{rpPosition = 1, rpWitness = shared_016, rpSaid = shared_134, rpDt = "2026-01-01T00:00:17.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_135}]
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_136, rbSignature = shared_133, rbWitnessKey = shared_020}, RowBody{rbBody = shared_137, rbSignature = shared_135, rbWitnessKey = shared_021}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_138)}]
-        , mrUpper = Just (1767225650000)
-        , mrExpected = ExpectMinted (RowFacts
-                { rfRegistry = shared_034, rfAid = shared_035, rfS = 2, rfD = shared_139, rfEe = 0
-                , rfK = RowKeys{rkDigests = [shared_140], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_141], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225616000, rfCount = 2
-                }) shared_005
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_138}]
+        , mrUpper = Just 1767225650000
+        , mrExpected = ExpectMinted RowFacts{rfRegistry = shared_034, rfAid = shared_035, rfS = 2, rfD = shared_139, rfEe = 0, rfK = RowKeys{rkDigests = [shared_140], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_141], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225616000, rfCount = 2} shared_005
         }
     , MintRow
         { mrId = "mint_replyNotHeld_012"
@@ -6527,18 +5125,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "2", rcP = shared_011, rcD = shared_129, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_130], rcNt = "1", rcN = [shared_131], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "2", rcP = shared_011, rcD = shared_129, rcEt = "rot", rcKt = "1", rcK = [shared_130], rcNt = "1", rcN = [shared_131], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_173, rpDt = "2026-01-01T00:01:56.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_174}, RowReply{rpPosition = 1, rpWitness = shared_016, rpSaid = shared_175, rpDt = "2026-01-01T00:01:57.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_176}]
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_177, rbSignature = shared_174, rbWitnessKey = shared_020}, RowBody{rbBody = shared_178, rbSignature = shared_176, rbWitnessKey = shared_021}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_138)}]
-        , mrUpper = Just (1767225650000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_138}]
+        , mrUpper = Just 1767225650000
         , mrExpected = ExpectRefused "replyNotHeld"
         }
     , MintRow
@@ -6549,18 +5142,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_130], rcNt = "1", rcN = [shared_131], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_130], rcNt = "1", rcN = [shared_131], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_138)}]
-        , mrUpper = Just (1767225621000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_138}]
+        , mrUpper = Just 1767225621000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -6571,18 +5159,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_130], rcNt = "1", rcN = [shared_131], rcBt = "4"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_130], rcNt = "1", rcN = [shared_131], rcBt = "4", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_138)}]
-        , mrUpper = Just (1767225650000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_138}]
+        , mrUpper = Just 1767225650000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -6593,18 +5176,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_143], rcNt = "1", rcN = [shared_144], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_143], rcNt = "1", rcN = [shared_144], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_151)}]
-        , mrUpper = Just (1767225602000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_151}]
+        , mrUpper = Just 1767225602000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -6615,18 +5193,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_143], rcNt = "1", rcN = [shared_144], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_143], rcNt = "1", rcN = [shared_144], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_151)}]
-        , mrUpper = Just (1767225631000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_151}]
+        , mrUpper = Just 1767225631000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -6637,18 +5210,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_143], rcNt = "1", rcN = [shared_144], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_143], rcNt = "1", rcN = [shared_144], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_151)}]
-        , mrUpper = Just (1767225704000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_151}]
+        , mrUpper = Just 1767225704000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -6659,18 +5227,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_143], rcNt = "1", rcN = [shared_144], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_143], rcNt = "1", rcN = [shared_144], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_151)}]
-        , mrUpper = Just (1767225703000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_151}]
+        , mrUpper = Just 1767225703000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -6681,18 +5244,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_143], rcNt = "1", rcN = [shared_144], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_143], rcNt = "1", rcN = [shared_144], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_151)}]
-        , mrUpper = Just (1767225732000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_151}]
+        , mrUpper = Just 1767225732000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -6703,17 +5261,12 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "2", rcP = shared_011, rcD = shared_142, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_143], rcNt = "1", rcN = [shared_144], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "2", rcP = shared_011, rcD = shared_142, rcEt = "rot", rcKt = "1", rcK = [shared_143], rcNt = "1", rcN = [shared_144], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_145, rpDt = "2026-01-01T00:01:44.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_146}, RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_145, rpDt = "2026-01-01T00:01:44.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_146}, RowReply{rpPosition = 1, rpWitness = shared_016, rpSaid = shared_147, rpDt = "2026-01-01T00:01:45.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_148}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "duplicateWitness"
         , mrBodies = [RowBody{rbBody = shared_149, rbSignature = shared_146, rbWitnessKey = shared_020}, RowBody{rbBody = shared_150, rbSignature = shared_148, rbWitnessKey = shared_021}, RowBody{rbBody = shared_149, rbSignature = shared_146, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_151)}]
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_151}]
         , mrUpper = Nothing
         , mrExpected = ExpectRefused "expiredValidity"
         }
@@ -6725,18 +5278,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_143], rcNt = "1", rcN = [shared_144], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_143], rcNt = "1", rcN = [shared_144], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_151)}]
-        , mrUpper = Just (1767225707000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_151}]
+        , mrUpper = Just 1767225707000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -6747,22 +5295,14 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "2", rcP = shared_011, rcD = shared_142, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_143], rcNt = "1", rcN = [shared_144], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "2", rcP = shared_011, rcD = shared_142, rcEt = "rot", rcKt = "1", rcK = [shared_143], rcNt = "1", rcN = [shared_144], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_145, rpDt = "2026-01-01T00:01:44.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_146}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_149, rbSignature = shared_146, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_151)}]
-        , mrUpper = Just (1767225707000)
-        , mrExpected = ExpectMinted (RowFacts
-                { rfRegistry = shared_034, rfAid = shared_035, rfS = 2, rfD = shared_152, rfEe = 0
-                , rfK = RowKeys{rkDigests = [shared_153], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_154], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225704000, rfCount = 1
-                }) "aaef71d5300e0d2f6236a404a521af86d05169e549dc934cf97fde358481b8ed"
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_151}]
+        , mrUpper = Just 1767225707000
+        , mrExpected = ExpectMinted RowFacts{rfRegistry = shared_034, rfAid = shared_035, rfS = 2, rfD = shared_152, rfEe = 0, rfK = RowKeys{rkDigests = [shared_153], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_154], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225704000, rfCount = 1} "aaef71d5300e0d2f6236a404a521af86d05169e549dc934cf97fde358481b8ed"
         }
     , MintRow
         { mrId = "mint_noReplies_095"
@@ -6772,18 +5312,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_143], rcNt = "1", rcN = [shared_144], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_143], rcNt = "1", rcN = [shared_144], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_151)}]
-        , mrUpper = Just (1767225736000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_151}]
+        , mrUpper = Just 1767225736000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -6794,22 +5329,14 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "2", rcP = shared_011, rcD = shared_142, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_143], rcNt = "1", rcN = [shared_144], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "2", rcP = shared_011, rcD = shared_142, rcEt = "rot", rcKt = "1", rcK = [shared_143], rcNt = "1", rcN = [shared_144], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_145, rpDt = "2026-01-01T00:01:44.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_146}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_149, rbSignature = shared_146, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_151)}]
-        , mrUpper = Just (1767225736000)
-        , mrExpected = ExpectMinted (RowFacts
-                { rfRegistry = shared_034, rfAid = shared_035, rfS = 2, rfD = shared_152, rfEe = 0
-                , rfK = RowKeys{rkDigests = [shared_153], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_154], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225704000, rfCount = 1
-                }) "aaef71d5300e0d2f6236a404a521af86d05169e549dc934cf97fde358481b8ed"
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_151}]
+        , mrUpper = Just 1767225736000
+        , mrExpected = ExpectMinted RowFacts{rfRegistry = shared_034, rfAid = shared_035, rfS = 2, rfD = shared_152, rfEe = 0, rfK = RowKeys{rkDigests = [shared_153], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_154], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225704000, rfCount = 1} "aaef71d5300e0d2f6236a404a521af86d05169e549dc934cf97fde358481b8ed"
         }
     , MintRow
         { mrId = "mint_duplicateWitness_044"
@@ -6819,18 +5346,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "2", rcP = shared_011, rcD = shared_142, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_143], rcNt = "1", rcN = [shared_144], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "2", rcP = shared_011, rcD = shared_142, rcEt = "rot", rcKt = "1", rcK = [shared_143], rcNt = "1", rcN = [shared_144], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_145, rpDt = "2026-01-01T00:01:44.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_146}, RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = shared_145, rpDt = "2026-01-01T00:01:44.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_146}, RowReply{rpPosition = 1, rpWitness = shared_016, rpSaid = shared_147, rpDt = "2026-01-01T00:01:45.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = shared_148}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "duplicateWitness"
         , mrBodies = [RowBody{rbBody = shared_149, rbSignature = shared_146, rbWitnessKey = shared_020}, RowBody{rbBody = shared_150, rbSignature = shared_148, rbWitnessKey = shared_021}, RowBody{rbBody = shared_149, rbSignature = shared_146, rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_151)}]
-        , mrUpper = Just (1767225736000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_151}]
+        , mrUpper = Just 1767225736000
         , mrExpected = ExpectRefused "duplicateWitness"
         }
     , MintRow
@@ -6841,17 +5363,12 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_179], rcNt = "1", rcN = [shared_010], rcBt = "0"
-            , rcB = [], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_179], rcNt = "1", rcN = [shared_010], rcBt = "0", rcB = [], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = []
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_180)}]
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_180}]
         , mrUpper = Nothing
         , mrExpected = ExpectRefused "expiredValidity"
         }
@@ -6863,18 +5380,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_179], rcNt = "1", rcN = [shared_010], rcBt = "0"
-            , rcB = [], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_179], rcNt = "1", rcN = [shared_010], rcBt = "0", rcB = [], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = []
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_180)}]
-        , mrUpper = Just (1767225601000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_180}]
+        , mrUpper = Just 1767225601000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -6885,18 +5397,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_179], rcNt = "1", rcN = [shared_010], rcBt = "0"
-            , rcB = [], rcC = "", rcEeS = "0", rcEeD = shared_030
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = shared_011, rcD = shared_010, rcEt = "rot", rcKt = "1", rcK = [shared_179], rcNt = "1", rcN = [shared_010], rcBt = "0", rcB = [], rcC = "", rcEeS = "0", rcEeD = shared_030, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = []
         , mrListed = []
         , mrCodec = "noReplies"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_180)}]
-        , mrUpper = Just (1767225630000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_180}]
+        , mrUpper = Just 1767225630000
         , mrExpected = ExpectRefused "noReplies"
         }
     , MintRow
@@ -6907,22 +5414,14 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_181
         , mrCarried =
-            RowCarried
-            { rcS = "1", rcP = shared_181, rcD = shared_182, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_183], rcNt = "1", rcN = [shared_184], rcBt = "4"
-            , rcB = [shared_185, shared_186, shared_187, shared_188, shared_189, shared_190], rcC = "", rcEeS = "1", rcEeD = shared_182
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "1", rcP = shared_181, rcD = shared_182, rcEt = "rot", rcKt = "1", rcK = [shared_183], rcNt = "1", rcN = [shared_184], rcBt = "4", rcB = [shared_185, shared_186, shared_187, shared_188, shared_189, shared_190], rcC = "", rcEeS = "1", rcEeD = shared_182, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_185, rpSaid = shared_191, rpDt = "2026-12-12T08:42:56.056946+00:00", rpF = "1", rpAdt = "2026-12-12T08:42:34.057124+00:00", rpSignature = shared_192}, RowReply{rpPosition = 1, rpWitness = shared_186, rpSaid = shared_193, rpDt = "2026-12-12T08:42:56.059307+00:00", rpF = "1", rpAdt = "2026-12-12T08:42:34.119662+00:00", rpSignature = shared_194}, RowReply{rpPosition = 2, rpWitness = shared_187, rpSaid = shared_195, rpDt = "2026-12-12T08:42:56.061635+00:00", rpF = "1", rpAdt = "2026-12-12T08:42:34.182680+00:00", rpSignature = shared_196}, RowReply{rpPosition = 3, rpWitness = shared_188, rpSaid = shared_197, rpDt = "2026-12-12T08:42:56.063832+00:00", rpF = "1", rpAdt = "2026-12-12T08:42:34.245298+00:00", rpSignature = shared_198}, RowReply{rpPosition = 4, rpWitness = shared_189, rpSaid = shared_199, rpDt = "2026-12-12T08:42:56.066098+00:00", rpF = "1", rpAdt = "2026-12-12T08:42:34.307786+00:00", rpSignature = shared_200}, RowReply{rpPosition = 5, rpWitness = shared_190, rpSaid = shared_201, rpDt = "2026-12-12T08:42:56.068323+00:00", rpF = "1", rpAdt = "2026-12-12T08:42:34.370782+00:00", rpSignature = shared_202}]
         , mrListed = [shared_203, shared_204, shared_205, shared_206, shared_207, shared_208]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_209, rbSignature = shared_196, rbWitnessKey = shared_205}, RowBody{rbBody = shared_210, rbSignature = shared_194, rbWitnessKey = shared_204}, RowBody{rbBody = shared_211, rbSignature = shared_202, rbWitnessKey = shared_208}, RowBody{rbBody = shared_212, rbSignature = shared_200, rbWitnessKey = shared_207}, RowBody{rbBody = shared_213, rbSignature = shared_192, rbWitnessKey = shared_203}, RowBody{rbBody = shared_214, rbSignature = shared_198, rbWitnessKey = shared_206}]
-        , mrInputs = [RowInput{riAsset = Just (shared_215), riQuantity = 1, riDatum = Just (shared_216)}]
-        , mrUpper = Just (1797065036068)
-        , mrExpected = ExpectMinted (RowFacts
-                { rfRegistry = shared_034, rfAid = shared_217, rfS = 1, rfD = shared_218, rfEe = 1
-                , rfK = RowKeys{rkDigests = [shared_219], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_220], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1797064976056, rfCount = 6
-                }) "fa14577135cc698d03e39469f815513ac118c0c8afbd11e93f7def1ad1f9085f"
+        , mrInputs = [RowInput{riAsset = Just shared_215, riQuantity = 1, riDatum = Just shared_216}]
+        , mrUpper = Just 1797065036068
+        , mrExpected = ExpectMinted RowFacts{rfRegistry = shared_034, rfAid = shared_217, rfS = 1, rfD = shared_218, rfEe = 1, rfK = RowKeys{rkDigests = [shared_219], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_220], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1797064976056, rfCount = 6} "fa14577135cc698d03e39469f815513ac118c0c8afbd11e93f7def1ad1f9085f"
         }
     , MintRow
         { mrId = "real_sn1_four"
@@ -6932,22 +5431,14 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_181
         , mrCarried =
-            RowCarried
-            { rcS = "1", rcP = shared_181, rcD = shared_182, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_183], rcNt = "1", rcN = [shared_184], rcBt = "4"
-            , rcB = [shared_185, shared_186, shared_187, shared_188, shared_189, shared_190], rcC = "", rcEeS = "1", rcEeD = shared_182
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "1", rcP = shared_181, rcD = shared_182, rcEt = "rot", rcKt = "1", rcK = [shared_183], rcNt = "1", rcN = [shared_184], rcBt = "4", rcB = [shared_185, shared_186, shared_187, shared_188, shared_189, shared_190], rcC = "", rcEeS = "1", rcEeD = shared_182, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_185, rpSaid = shared_191, rpDt = "2026-12-12T08:42:56.056946+00:00", rpF = "1", rpAdt = "2026-12-12T08:42:34.057124+00:00", rpSignature = shared_192}, RowReply{rpPosition = 1, rpWitness = shared_186, rpSaid = shared_193, rpDt = "2026-12-12T08:42:56.059307+00:00", rpF = "1", rpAdt = "2026-12-12T08:42:34.119662+00:00", rpSignature = shared_194}, RowReply{rpPosition = 2, rpWitness = shared_187, rpSaid = shared_195, rpDt = "2026-12-12T08:42:56.061635+00:00", rpF = "1", rpAdt = "2026-12-12T08:42:34.182680+00:00", rpSignature = shared_196}, RowReply{rpPosition = 3, rpWitness = shared_188, rpSaid = shared_197, rpDt = "2026-12-12T08:42:56.063832+00:00", rpF = "1", rpAdt = "2026-12-12T08:42:34.245298+00:00", rpSignature = shared_198}]
         , mrListed = [shared_203, shared_204, shared_205, shared_206, shared_207, shared_208]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_213, rbSignature = shared_192, rbWitnessKey = shared_203}, RowBody{rbBody = shared_210, rbSignature = shared_194, rbWitnessKey = shared_204}, RowBody{rbBody = shared_209, rbSignature = shared_196, rbWitnessKey = shared_205}, RowBody{rbBody = shared_214, rbSignature = shared_198, rbWitnessKey = shared_206}]
-        , mrInputs = [RowInput{riAsset = Just (shared_215), riQuantity = 1, riDatum = Just (shared_216)}]
-        , mrUpper = Just (1797065036063)
-        , mrExpected = ExpectMinted (RowFacts
-                { rfRegistry = shared_034, rfAid = shared_217, rfS = 1, rfD = shared_218, rfEe = 1
-                , rfK = RowKeys{rkDigests = [shared_219], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_220], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1797064976056, rfCount = 4
-                }) "0bfdc033c6e244362660d2512c0a302d14a857b23081159b3e06c7b933cf9dba"
+        , mrInputs = [RowInput{riAsset = Just shared_215, riQuantity = 1, riDatum = Just shared_216}]
+        , mrUpper = Just 1797065036063
+        , mrExpected = ExpectMinted RowFacts{rfRegistry = shared_034, rfAid = shared_217, rfS = 1, rfD = shared_218, rfEe = 1, rfK = RowKeys{rkDigests = [shared_219], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_220], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1797064976056, rfCount = 4} "0bfdc033c6e244362660d2512c0a302d14a857b23081159b3e06c7b933cf9dba"
         }
     , MintRow
         { mrId = "real_sn1_one"
@@ -6957,22 +5448,14 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_181
         , mrCarried =
-            RowCarried
-            { rcS = "1", rcP = shared_181, rcD = shared_182, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_183], rcNt = "1", rcN = [shared_184], rcBt = "4"
-            , rcB = [shared_185, shared_186, shared_187, shared_188, shared_189, shared_190], rcC = "", rcEeS = "1", rcEeD = shared_182
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "1", rcP = shared_181, rcD = shared_182, rcEt = "rot", rcKt = "1", rcK = [shared_183], rcNt = "1", rcN = [shared_184], rcBt = "4", rcB = [shared_185, shared_186, shared_187, shared_188, shared_189, shared_190], rcC = "", rcEeS = "1", rcEeD = shared_182, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 2, rpWitness = shared_187, rpSaid = shared_195, rpDt = "2026-12-12T08:42:56.061635+00:00", rpF = "1", rpAdt = "2026-12-12T08:42:34.182680+00:00", rpSignature = shared_196}]
         , mrListed = [shared_203, shared_204, shared_205, shared_206, shared_207, shared_208]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_209, rbSignature = shared_196, rbWitnessKey = shared_205}]
-        , mrInputs = [RowInput{riAsset = Just (shared_215), riQuantity = 1, riDatum = Just (shared_216)}]
-        , mrUpper = Just (1797065036061)
-        , mrExpected = ExpectMinted (RowFacts
-                { rfRegistry = shared_034, rfAid = shared_217, rfS = 1, rfD = shared_218, rfEe = 1
-                , rfK = RowKeys{rkDigests = [shared_219], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_220], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1797064976061, rfCount = 1
-                }) "8444cee11eab8c8fd32c4de039bb8a15545ebd5e6ff457b21fb1df9f5fa90100"
+        , mrInputs = [RowInput{riAsset = Just shared_215, riQuantity = 1, riDatum = Just shared_216}]
+        , mrUpper = Just 1797065036061
+        , mrExpected = ExpectMinted RowFacts{rfRegistry = shared_034, rfAid = shared_217, rfS = 1, rfD = shared_218, rfEe = 1, rfK = RowKeys{rkDigests = [shared_219], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_220], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1797064976061, rfCount = 1} "8444cee11eab8c8fd32c4de039bb8a15545ebd5e6ff457b21fb1df9f5fa90100"
         }
     , MintRow
         { mrId = "real_sn1_file_order"
@@ -6982,18 +5465,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_181
         , mrCarried =
-            RowCarried
-            { rcS = "1", rcP = shared_181, rcD = shared_182, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_183], rcNt = "1", rcN = [shared_184], rcBt = "4"
-            , rcB = [shared_185, shared_186, shared_187, shared_188, shared_189, shared_190], rcC = "", rcEeS = "1", rcEeD = shared_182
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "1", rcP = shared_181, rcD = shared_182, rcEt = "rot", rcKt = "1", rcK = [shared_183], rcNt = "1", rcN = [shared_184], rcBt = "4", rcB = [shared_185, shared_186, shared_187, shared_188, shared_189, shared_190], rcC = "", rcEeS = "1", rcEeD = shared_182, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 2, rpWitness = shared_187, rpSaid = shared_195, rpDt = "2026-12-12T08:42:56.061635+00:00", rpF = "1", rpAdt = "2026-12-12T08:42:34.182680+00:00", rpSignature = shared_196}, RowReply{rpPosition = 1, rpWitness = shared_186, rpSaid = shared_193, rpDt = "2026-12-12T08:42:56.059307+00:00", rpF = "1", rpAdt = "2026-12-12T08:42:34.119662+00:00", rpSignature = shared_194}, RowReply{rpPosition = 5, rpWitness = shared_190, rpSaid = shared_201, rpDt = "2026-12-12T08:42:56.068323+00:00", rpF = "1", rpAdt = "2026-12-12T08:42:34.370782+00:00", rpSignature = shared_202}, RowReply{rpPosition = 4, rpWitness = shared_189, rpSaid = shared_199, rpDt = "2026-12-12T08:42:56.066098+00:00", rpF = "1", rpAdt = "2026-12-12T08:42:34.307786+00:00", rpSignature = shared_200}, RowReply{rpPosition = 0, rpWitness = shared_185, rpSaid = shared_191, rpDt = "2026-12-12T08:42:56.056946+00:00", rpF = "1", rpAdt = "2026-12-12T08:42:34.057124+00:00", rpSignature = shared_192}, RowReply{rpPosition = 3, rpWitness = shared_188, rpSaid = shared_197, rpDt = "2026-12-12T08:42:56.063832+00:00", rpF = "1", rpAdt = "2026-12-12T08:42:34.245298+00:00", rpSignature = shared_198}]
         , mrListed = [shared_203, shared_204, shared_205, shared_206, shared_207, shared_208]
         , mrCodec = "ok"
         , mrBodies = []
-        , mrInputs = [RowInput{riAsset = Just (shared_215), riQuantity = 1, riDatum = Just (shared_216)}]
-        , mrUpper = Just (1797065036068)
+        , mrInputs = [RowInput{riAsset = Just shared_215, riQuantity = 1, riDatum = Just shared_216}]
+        , mrUpper = Just 1797065036068
         , mrExpected = ExpectRefused "duplicateWitness"
         }
     , MintRow
@@ -7004,18 +5482,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_181
         , mrCarried =
-            RowCarried
-            { rcS = "1", rcP = shared_181, rcD = shared_182, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_183], rcNt = "1", rcN = [shared_184], rcBt = "4"
-            , rcB = [shared_185, shared_186, shared_187, shared_188, shared_189, shared_190], rcC = "", rcEeS = "1", rcEeD = shared_182
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "1", rcP = shared_181, rcD = shared_182, rcEt = "rot", rcKt = "1", rcK = [shared_183], rcNt = "1", rcN = [shared_184], rcBt = "4", rcB = [shared_185, shared_186, shared_187, shared_188, shared_189, shared_190], rcC = "", rcEeS = "1", rcEeD = shared_182, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_185, rpSaid = shared_191, rpDt = "2026-12-12T08:42:56.056946+00:00", rpF = "1", rpAdt = "2026-12-12T08:42:34.057124+00:00", rpSignature = shared_192}, RowReply{rpPosition = 1, rpWitness = shared_186, rpSaid = shared_193, rpDt = "2026-12-12T08:42:56.059307+00:00", rpF = "1", rpAdt = "2026-12-12T08:42:34.119662+00:00", rpSignature = shared_194}, RowReply{rpPosition = 2, rpWitness = shared_187, rpSaid = shared_195, rpDt = "2026-12-12T08:42:56.061635+00:00", rpF = "1", rpAdt = "2026-12-12T08:42:34.182680+00:00", rpSignature = "b3d5007eedcd3ba1ebafe04d6880dcf08c699f90badfc590db4fade9f992c4531fa63c9f1d4bc1d4e807d415b898eca314fecddb33490781b1de48833534f100"}, RowReply{rpPosition = 3, rpWitness = shared_188, rpSaid = shared_197, rpDt = "2026-12-12T08:42:56.063832+00:00", rpF = "1", rpAdt = "2026-12-12T08:42:34.245298+00:00", rpSignature = shared_198}, RowReply{rpPosition = 4, rpWitness = shared_189, rpSaid = shared_199, rpDt = "2026-12-12T08:42:56.066098+00:00", rpF = "1", rpAdt = "2026-12-12T08:42:34.307786+00:00", rpSignature = shared_200}, RowReply{rpPosition = 5, rpWitness = shared_190, rpSaid = shared_201, rpDt = "2026-12-12T08:42:56.068323+00:00", rpF = "1", rpAdt = "2026-12-12T08:42:34.370782+00:00", rpSignature = shared_202}]
         , mrListed = [shared_203, shared_204, shared_205, shared_206, shared_207, shared_208]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_209, rbSignature = "b3d5007eedcd3ba1ebafe04d6880dcf08c699f90badfc590db4fade9f992c4531fa63c9f1d4bc1d4e807d415b898eca314fecddb33490781b1de48833534f100", rbWitnessKey = shared_205}, RowBody{rbBody = shared_210, rbSignature = shared_194, rbWitnessKey = shared_204}, RowBody{rbBody = shared_211, rbSignature = shared_202, rbWitnessKey = shared_208}, RowBody{rbBody = shared_212, rbSignature = shared_200, rbWitnessKey = shared_207}, RowBody{rbBody = shared_213, rbSignature = shared_192, rbWitnessKey = shared_203}, RowBody{rbBody = shared_214, rbSignature = shared_198, rbWitnessKey = shared_206}]
-        , mrInputs = [RowInput{riAsset = Just (shared_215), riQuantity = 1, riDatum = Just (shared_216)}]
-        , mrUpper = Just (1797065036068)
+        , mrInputs = [RowInput{riAsset = Just shared_215, riQuantity = 1, riDatum = Just shared_216}]
+        , mrUpper = Just 1797065036068
         , mrExpected = ExpectRefused "replyNotHeld"
         }
     , MintRow
@@ -7026,22 +5499,14 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_181
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = "", rcD = shared_181, rcEt = "icp", rcKt = "1"
-            , rcK = ["DBtP-JBYIi1FUgPFRDu_lC4DP1ACqmfg8cAmhbJG7hw1"], rcNt = "1", rcN = ["EGvQBKrYf5Vii0NkR7EDT0hg0_q02qLcaIHI8mpb1ccX"], rcBt = "4"
-            , rcB = [shared_185, shared_186, shared_187, shared_188, shared_189, shared_190], rcC = "", rcEeS = "0", rcEeD = shared_181
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = "", rcD = shared_181, rcEt = "icp", rcKt = "1", rcK = ["DBtP-JBYIi1FUgPFRDu_lC4DP1ACqmfg8cAmhbJG7hw1"], rcNt = "1", rcN = ["EGvQBKrYf5Vii0NkR7EDT0hg0_q02qLcaIHI8mpb1ccX"], rcBt = "4", rcB = [shared_185, shared_186, shared_187, shared_188, shared_189, shared_190], rcC = "", rcEeS = "0", rcEeD = shared_181, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_185, rpSaid = "EJguMCpk8Ky2906xWP-d8H3aIXSWxranq0Ma7ucqwfPS", rpDt = "2026-12-12T08:42:30.900591+00:00", rpF = "0", rpAdt = "2026-12-12T08:38:58.588644+00:00", rpSignature = shared_221}, RowReply{rpPosition = 1, rpWitness = shared_186, rpSaid = "EA6KyeHfkvVeSiXgC5N7YQ4eTq-xR4gJr7qadnX4ueaT", rpDt = "2026-12-12T08:42:30.902895+00:00", rpF = "0", rpAdt = "2026-12-12T08:38:58.651076+00:00", rpSignature = shared_222}, RowReply{rpPosition = 2, rpWitness = shared_187, rpSaid = "EEbjbyPL0upPkukc34skrVOq_Zv0Ej1cynO6joYY4l7F", rpDt = "2026-12-12T08:42:30.905194+00:00", rpF = "0", rpAdt = "2026-12-12T08:38:58.713943+00:00", rpSignature = shared_223}, RowReply{rpPosition = 3, rpWitness = shared_188, rpSaid = "EIJ__9E9LplTKXUbZeBAxqViK90doooF0aqu9vDzp5m9", rpDt = "2026-12-12T08:42:30.907473+00:00", rpF = "0", rpAdt = "2026-12-12T08:38:58.776596+00:00", rpSignature = shared_224}, RowReply{rpPosition = 4, rpWitness = shared_189, rpSaid = "EKPdxY_2_KZGHGiLLAPOMJc7-gJi0s7B30cbBufeu9r-", rpDt = "2026-12-12T08:42:30.909729+00:00", rpF = "0", rpAdt = "2026-12-12T08:38:58.839347+00:00", rpSignature = shared_225}, RowReply{rpPosition = 5, rpWitness = shared_190, rpSaid = "EF1HHqFnJ0B6AkI-BefA9WiqP13D0pxf6qqq18uJ6aPF", rpDt = "2026-12-12T08:42:30.911973+00:00", rpF = "0", rpAdt = "2026-12-12T08:38:58.901855+00:00", rpSignature = shared_226}]
         , mrListed = [shared_203, shared_204, shared_205, shared_206, shared_207, shared_208]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = "7b2276223a224b45524931304a534f4e3030303337645f222c2274223a22727079222c2264223a224545626a6279504c307570506b756b633334736b72564f715f5a7630456a3163796e4f366a6f5959346c3746222c226474223a22323032362d31322d31325430383a34323a33302e3930353139342b30303a3030222c2272223a222f6b736e2f4245765578685363577865797a6143465574716d7a33553339634b344d6f725851426b644d524f6248514343222c2261223a7b22766e223a5b312c305d2c2269223a2245482d686346456a354d737a447469365679455262597267476435484f34443963327532753979683077714a222c2273223a2230222c2270223a22222c2264223a2245482d686346456a354d737a447469365679455262597267476435484f34443963327532753979683077714a222c2266223a2230222c226474223a22323032362d31322d31325430383a33383a35382e3731333934332b30303a3030222c226574223a22696370222c226b74223a2231222c226b223a5b22444274502d4a425949693146556750465244755f6c43344450314143716d66673863416d68624a4737687731225d2c226e74223a2231222c226e223a5b2245477651424b72596635566969304e6b5237454454306867305f713032714c6361494849386d706231636358225d2c226274223a2234222c2262223a5b22424b333475635a6d68655a6f545f4948576a347637524933566c7442474c515873454d4c49553363302d3533222c224246422d4d6d7a3551464e3952415f6939325f6b50356f74434f6a4f687a50575363664763502d7642647375222c224245765578685363577865797a6143465574716d7a33553339634b344d6f725851426b644d524f6248514343222c22424b55395f7238515233574a3079326d5878696b4642572d6272654434504d506c467a474b33705139795662222c2242474641755f626f7967536346657667717565726a62565162706a79306d4f52687042627876584b5f475a55222c22424744746f4245585f414136504665633351696e667146394c753677353632422d4361723159427570663252225d2c2263223a5b5d2c226565223a7b2273223a2230222c2264223a2245482d686346456a354d737a447469365679455262597267476435484f34443963327532753979683077714a222c226272223a5b5d2c226261223a5b5d7d2c226469223a22227d7d", rbSignature = shared_223, rbWitnessKey = shared_205}, RowBody{rbBody = "7b2276223a224b45524931304a534f4e3030303337645f222c2274223a22727079222c2264223a224541364b796548666b7656655369586743354e375951346554712d785234674a72377161646e583475656154222c226474223a22323032362d31322d31325430383a34323a33302e3930323839352b30303a3030222c2272223a222f6b736e2f4246422d4d6d7a3551464e3952415f6939325f6b50356f74434f6a4f687a50575363664763502d7642647375222c2261223a7b22766e223a5b312c305d2c2269223a2245482d686346456a354d737a447469365679455262597267476435484f34443963327532753979683077714a222c2273223a2230222c2270223a22222c2264223a2245482d686346456a354d737a447469365679455262597267476435484f34443963327532753979683077714a222c2266223a2230222c226474223a22323032362d31322d31325430383a33383a35382e3635313037362b30303a3030222c226574223a22696370222c226b74223a2231222c226b223a5b22444274502d4a425949693146556750465244755f6c43344450314143716d66673863416d68624a4737687731225d2c226e74223a2231222c226e223a5b2245477651424b72596635566969304e6b5237454454306867305f713032714c6361494849386d706231636358225d2c226274223a2234222c2262223a5b22424b333475635a6d68655a6f545f4948576a347637524933566c7442474c515873454d4c49553363302d3533222c224246422d4d6d7a3551464e3952415f6939325f6b50356f74434f6a4f687a50575363664763502d7642647375222c224245765578685363577865797a6143465574716d7a33553339634b344d6f725851426b644d524f6248514343222c22424b55395f7238515233574a3079326d5878696b4642572d6272654434504d506c467a474b33705139795662222c2242474641755f626f7967536346657667717565726a62565162706a79306d4f52687042627876584b5f475a55222c22424744746f4245585f414136504665633351696e667146394c753677353632422d4361723159427570663252225d2c2263223a5b5d2c226565223a7b2273223a2230222c2264223a2245482d686346456a354d737a447469365679455262597267476435484f34443963327532753979683077714a222c226272223a5b5d2c226261223a5b5d7d2c226469223a22227d7d", rbSignature = shared_222, rbWitnessKey = shared_204}, RowBody{rbBody = "7b2276223a224b45524931304a534f4e3030303337645f222c2274223a22727079222c2264223a22454631484871466e4a304236416b492d42656641395769715031334430707866367171713138754a36615046222c226474223a22323032362d31322d31325430383a34323a33302e3931313937332b30303a3030222c2272223a222f6b736e2f424744746f4245585f414136504665633351696e667146394c753677353632422d4361723159427570663252222c2261223a7b22766e223a5b312c305d2c2269223a2245482d686346456a354d737a447469365679455262597267476435484f34443963327532753979683077714a222c2273223a2230222c2270223a22222c2264223a2245482d686346456a354d737a447469365679455262597267476435484f34443963327532753979683077714a222c2266223a2230222c226474223a22323032362d31322d31325430383a33383a35382e3930313835352b30303a3030222c226574223a22696370222c226b74223a2231222c226b223a5b22444274502d4a425949693146556750465244755f6c43344450314143716d66673863416d68624a4737687731225d2c226e74223a2231222c226e223a5b2245477651424b72596635566969304e6b5237454454306867305f713032714c6361494849386d706231636358225d2c226274223a2234222c2262223a5b22424b333475635a6d68655a6f545f4948576a347637524933566c7442474c515873454d4c49553363302d3533222c224246422d4d6d7a3551464e3952415f6939325f6b50356f74434f6a4f687a50575363664763502d7642647375222c224245765578685363577865797a6143465574716d7a33553339634b344d6f725851426b644d524f6248514343222c22424b55395f7238515233574a3079326d5878696b4642572d6272654434504d506c467a474b33705139795662222c2242474641755f626f7967536346657667717565726a62565162706a79306d4f52687042627876584b5f475a55222c22424744746f4245585f414136504665633351696e667146394c753677353632422d4361723159427570663252225d2c2263223a5b5d2c226565223a7b2273223a2230222c2264223a2245482d686346456a354d737a447469365679455262597267476435484f34443963327532753979683077714a222c226272223a5b5d2c226261223a5b5d7d2c226469223a22227d7d", rbSignature = shared_226, rbWitnessKey = shared_208}, RowBody{rbBody = "7b2276223a224b45524931304a534f4e3030303337645f222c2274223a22727079222c2264223a22454b506478595f325f4b5a474847694c4c41504f4d4a63372d674a693073374233306362427566657539722d222c226474223a22323032362d31322d31325430383a34323a33302e3930393732392b30303a3030222c2272223a222f6b736e2f42474641755f626f7967536346657667717565726a62565162706a79306d4f52687042627876584b5f475a55222c2261223a7b22766e223a5b312c305d2c2269223a2245482d686346456a354d737a447469365679455262597267476435484f34443963327532753979683077714a222c2273223a2230222c2270223a22222c2264223a2245482d686346456a354d737a447469365679455262597267476435484f34443963327532753979683077714a222c2266223a2230222c226474223a22323032362d31322d31325430383a33383a35382e3833393334372b30303a3030222c226574223a22696370222c226b74223a2231222c226b223a5b22444274502d4a425949693146556750465244755f6c43344450314143716d66673863416d68624a4737687731225d2c226e74223a2231222c226e223a5b2245477651424b72596635566969304e6b5237454454306867305f713032714c6361494849386d706231636358225d2c226274223a2234222c2262223a5b22424b333475635a6d68655a6f545f4948576a347637524933566c7442474c515873454d4c49553363302d3533222c224246422d4d6d7a3551464e3952415f6939325f6b50356f74434f6a4f687a50575363664763502d7642647375222c224245765578685363577865797a6143465574716d7a33553339634b344d6f725851426b644d524f6248514343222c22424b55395f7238515233574a3079326d5878696b4642572d6272654434504d506c467a474b33705139795662222c2242474641755f626f7967536346657667717565726a62565162706a79306d4f52687042627876584b5f475a55222c22424744746f4245585f414136504665633351696e667146394c753677353632422d4361723159427570663252225d2c2263223a5b5d2c226565223a7b2273223a2230222c2264223a2245482d686346456a354d737a447469365679455262597267476435484f34443963327532753979683077714a222c226272223a5b5d2c226261223a5b5d7d2c226469223a22227d7d", rbSignature = shared_225, rbWitnessKey = shared_207}, RowBody{rbBody = "7b2276223a224b45524931304a534f4e3030303337645f222c2274223a22727079222c2264223a22454a67754d43706b384b79323930367857502d6438483361495853577872616e71304d613775637177665053222c226474223a22323032362d31322d31325430383a34323a33302e3930303539312b30303a3030222c2272223a222f6b736e2f424b333475635a6d68655a6f545f4948576a347637524933566c7442474c515873454d4c49553363302d3533222c2261223a7b22766e223a5b312c305d2c2269223a2245482d686346456a354d737a447469365679455262597267476435484f34443963327532753979683077714a222c2273223a2230222c2270223a22222c2264223a2245482d686346456a354d737a447469365679455262597267476435484f34443963327532753979683077714a222c2266223a2230222c226474223a22323032362d31322d31325430383a33383a35382e3538383634342b30303a3030222c226574223a22696370222c226b74223a2231222c226b223a5b22444274502d4a425949693146556750465244755f6c43344450314143716d66673863416d68624a4737687731225d2c226e74223a2231222c226e223a5b2245477651424b72596635566969304e6b5237454454306867305f713032714c6361494849386d706231636358225d2c226274223a2234222c2262223a5b22424b333475635a6d68655a6f545f4948576a347637524933566c7442474c515873454d4c49553363302d3533222c224246422d4d6d7a3551464e3952415f6939325f6b50356f74434f6a4f687a50575363664763502d7642647375222c224245765578685363577865797a6143465574716d7a33553339634b344d6f725851426b644d524f6248514343222c22424b55395f7238515233574a3079326d5878696b4642572d6272654434504d506c467a474b33705139795662222c2242474641755f626f7967536346657667717565726a62565162706a79306d4f52687042627876584b5f475a55222c22424744746f4245585f414136504665633351696e667146394c753677353632422d4361723159427570663252225d2c2263223a5b5d2c226565223a7b2273223a2230222c2264223a2245482d686346456a354d737a447469365679455262597267476435484f34443963327532753979683077714a222c226272223a5b5d2c226261223a5b5d7d2c226469223a22227d7d", rbSignature = shared_221, rbWitnessKey = shared_203}, RowBody{rbBody = "7b2276223a224b45524931304a534f4e3030303337645f222c2274223a22727079222c2264223a2245494a5f5f3945394c706c544b5855625a654241787156694b3930646f6f6f46306171753976447a70356d39222c226474223a22323032362d31322d31325430383a34323a33302e3930373437332b30303a3030222c2272223a222f6b736e2f424b55395f7238515233574a3079326d5878696b4642572d6272654434504d506c467a474b33705139795662222c2261223a7b22766e223a5b312c305d2c2269223a2245482d686346456a354d737a447469365679455262597267476435484f34443963327532753979683077714a222c2273223a2230222c2270223a22222c2264223a2245482d686346456a354d737a447469365679455262597267476435484f34443963327532753979683077714a222c2266223a2230222c226474223a22323032362d31322d31325430383a33383a35382e3737363539362b30303a3030222c226574223a22696370222c226b74223a2231222c226b223a5b22444274502d4a425949693146556750465244755f6c43344450314143716d66673863416d68624a4737687731225d2c226e74223a2231222c226e223a5b2245477651424b72596635566969304e6b5237454454306867305f713032714c6361494849386d706231636358225d2c226274223a2234222c2262223a5b22424b333475635a6d68655a6f545f4948576a347637524933566c7442474c515873454d4c49553363302d3533222c224246422d4d6d7a3551464e3952415f6939325f6b50356f74434f6a4f687a50575363664763502d7642647375222c224245765578685363577865797a6143465574716d7a33553339634b344d6f725851426b644d524f6248514343222c22424b55395f7238515233574a3079326d5878696b4642572d6272654434504d506c467a474b33705139795662222c2242474641755f626f7967536346657667717565726a62565162706a79306d4f52687042627876584b5f475a55222c22424744746f4245585f414136504665633351696e667146394c753677353632422d4361723159427570663252225d2c2263223a5b5d2c226565223a7b2273223a2230222c2264223a2245482d686346456a354d737a447469365679455262597267476435484f34443963327532753979683077714a222c226272223a5b5d2c226261223a5b5d7d2c226469223a22227d7d", rbSignature = shared_224, rbWitnessKey = shared_206}]
-        , mrInputs = [RowInput{riAsset = Just (shared_215), riQuantity = 1, riDatum = Just ("d87a9fd8799f582c45482d686346456a354d737a447469365679455262597267476435484f34443963327532753979683077714a0000d87980d8798000581d0000000000000000000000000000000000000000000000000000000000d87980d8799f9f582c444274502d4a425949693146556750465244755f6c43344450314143716d66673863416d68624a4737687731ffd8799f01ff9f58206bd004aad87f95628b436447b1034f4860d3fab4daa2dc6881c8f26a5bd5c717ffd8799f01ff9f5820adf8b9c66685e6684ff2075a3e2fed1237565b4118b417b0430b214ddcd3ee775820507e326cf940537d440fe2f76fe43f9a2d08e8ce8733d649c7c670ffaf05db2e58204bd4c6149c5b17b2cda08552daa6cf7537f5c2b8328ad740191d31139b1d00825820a53dfebf10477589d32da65f18a41415be6eb783e0f30f945cc62b7a50f7255b58206140bbf6e8ca049c15ebe0aae7ab8db5506e98f2d2639186905bc6f5cafc6654582060eda01117fc003a3c579cdd08a77ea17d2eeeb0e7ad81f826abd5806ea5fd91ff04ffffff")}]
-        , mrUpper = Just (1797065010911)
-        , mrExpected = ExpectMinted (RowFacts
-                { rfRegistry = shared_034, rfAid = shared_217, rfS = 0, rfD = shared_217, rfEe = 0
-                , rfK = RowKeys{rkDigests = ["444274502d4a425949693146556750465244755f6c43344450314143716d66673863416d68624a4737687731"], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = ["6bd004aad87f95628b436447b1034f4860d3fab4daa2dc6881c8f26a5bd5c717"], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1797064950900, rfCount = 6
-                }) "768ac8a08d8562f52b1fdded4972390b9373078dcca46085ad4fabcd59956402"
+        , mrInputs = [RowInput{riAsset = Just shared_215, riQuantity = 1, riDatum = Just "d87a9fd8799f582c45482d686346456a354d737a447469365679455262597267476435484f34443963327532753979683077714a0000d87980d8798000581d0000000000000000000000000000000000000000000000000000000000d87980d8799f9f582c444274502d4a425949693146556750465244755f6c43344450314143716d66673863416d68624a4737687731ffd8799f01ff9f58206bd004aad87f95628b436447b1034f4860d3fab4daa2dc6881c8f26a5bd5c717ffd8799f01ff9f5820adf8b9c66685e6684ff2075a3e2fed1237565b4118b417b0430b214ddcd3ee775820507e326cf940537d440fe2f76fe43f9a2d08e8ce8733d649c7c670ffaf05db2e58204bd4c6149c5b17b2cda08552daa6cf7537f5c2b8328ad740191d31139b1d00825820a53dfebf10477589d32da65f18a41415be6eb783e0f30f945cc62b7a50f7255b58206140bbf6e8ca049c15ebe0aae7ab8db5506e98f2d2639186905bc6f5cafc6654582060eda01117fc003a3c579cdd08a77ea17d2eeeb0e7ad81f826abd5806ea5fd91ff04ffffff"}]
+        , mrUpper = Just 1797065010911
+        , mrExpected = ExpectMinted RowFacts{rfRegistry = shared_034, rfAid = shared_217, rfS = 0, rfD = shared_217, rfEe = 0, rfK = RowKeys{rkDigests = ["444274502d4a425949693146556750465244755f6c43344450314143716d66673863416d68624a4737687731"], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = ["6bd004aad87f95628b436447b1034f4860d3fab4daa2dc6881c8f26a5bd5c717"], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1797064950900, rfCount = 6} "768ac8a08d8562f52b1fdded4972390b9373078dcca46085ad4fabcd59956402"
         }
     , MintRow
         { mrId = "real_sn0_against_sn1"
@@ -7051,18 +5516,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_181
         , mrCarried =
-            RowCarried
-            { rcS = "0", rcP = "", rcD = shared_181, rcEt = "icp", rcKt = "1"
-            , rcK = ["DBtP-JBYIi1FUgPFRDu_lC4DP1ACqmfg8cAmhbJG7hw1"], rcNt = "1", rcN = ["EGvQBKrYf5Vii0NkR7EDT0hg0_q02qLcaIHI8mpb1ccX"], rcBt = "4"
-            , rcB = [shared_185, shared_186, shared_187, shared_188, shared_189, shared_190], rcC = "", rcEeS = "0", rcEeD = shared_181
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "0", rcP = "", rcD = shared_181, rcEt = "icp", rcKt = "1", rcK = ["DBtP-JBYIi1FUgPFRDu_lC4DP1ACqmfg8cAmhbJG7hw1"], rcNt = "1", rcN = ["EGvQBKrYf5Vii0NkR7EDT0hg0_q02qLcaIHI8mpb1ccX"], rcBt = "4", rcB = [shared_185, shared_186, shared_187, shared_188, shared_189, shared_190], rcC = "", rcEeS = "0", rcEeD = shared_181, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_185, rpSaid = "EJguMCpk8Ky2906xWP-d8H3aIXSWxranq0Ma7ucqwfPS", rpDt = "2026-12-12T08:42:30.900591+00:00", rpF = "0", rpAdt = "2026-12-12T08:38:58.588644+00:00", rpSignature = shared_221}, RowReply{rpPosition = 1, rpWitness = shared_186, rpSaid = "EA6KyeHfkvVeSiXgC5N7YQ4eTq-xR4gJr7qadnX4ueaT", rpDt = "2026-12-12T08:42:30.902895+00:00", rpF = "0", rpAdt = "2026-12-12T08:38:58.651076+00:00", rpSignature = shared_222}, RowReply{rpPosition = 2, rpWitness = shared_187, rpSaid = "EEbjbyPL0upPkukc34skrVOq_Zv0Ej1cynO6joYY4l7F", rpDt = "2026-12-12T08:42:30.905194+00:00", rpF = "0", rpAdt = "2026-12-12T08:38:58.713943+00:00", rpSignature = shared_223}, RowReply{rpPosition = 3, rpWitness = shared_188, rpSaid = "EIJ__9E9LplTKXUbZeBAxqViK90doooF0aqu9vDzp5m9", rpDt = "2026-12-12T08:42:30.907473+00:00", rpF = "0", rpAdt = "2026-12-12T08:38:58.776596+00:00", rpSignature = shared_224}, RowReply{rpPosition = 4, rpWitness = shared_189, rpSaid = "EKPdxY_2_KZGHGiLLAPOMJc7-gJi0s7B30cbBufeu9r-", rpDt = "2026-12-12T08:42:30.909729+00:00", rpF = "0", rpAdt = "2026-12-12T08:38:58.839347+00:00", rpSignature = shared_225}, RowReply{rpPosition = 5, rpWitness = shared_190, rpSaid = "EF1HHqFnJ0B6AkI-BefA9WiqP13D0pxf6qqq18uJ6aPF", rpDt = "2026-12-12T08:42:30.911973+00:00", rpF = "0", rpAdt = "2026-12-12T08:38:58.901855+00:00", rpSignature = shared_226}]
         , mrListed = [shared_203, shared_204, shared_205, shared_206, shared_207, shared_208]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = "7b2276223a224b45524931304a534f4e3030303337645f222c2274223a22727079222c2264223a224545626a6279504c307570506b756b633334736b72564f715f5a7630456a3163796e4f366a6f5959346c3746222c226474223a22323032362d31322d31325430383a34323a33302e3930353139342b30303a3030222c2272223a222f6b736e2f4245765578685363577865797a6143465574716d7a33553339634b344d6f725851426b644d524f6248514343222c2261223a7b22766e223a5b312c305d2c2269223a2245482d686346456a354d737a447469365679455262597267476435484f34443963327532753979683077714a222c2273223a2230222c2270223a22222c2264223a2245482d686346456a354d737a447469365679455262597267476435484f34443963327532753979683077714a222c2266223a2230222c226474223a22323032362d31322d31325430383a33383a35382e3731333934332b30303a3030222c226574223a22696370222c226b74223a2231222c226b223a5b22444274502d4a425949693146556750465244755f6c43344450314143716d66673863416d68624a4737687731225d2c226e74223a2231222c226e223a5b2245477651424b72596635566969304e6b5237454454306867305f713032714c6361494849386d706231636358225d2c226274223a2234222c2262223a5b22424b333475635a6d68655a6f545f4948576a347637524933566c7442474c515873454d4c49553363302d3533222c224246422d4d6d7a3551464e3952415f6939325f6b50356f74434f6a4f687a50575363664763502d7642647375222c224245765578685363577865797a6143465574716d7a33553339634b344d6f725851426b644d524f6248514343222c22424b55395f7238515233574a3079326d5878696b4642572d6272654434504d506c467a474b33705139795662222c2242474641755f626f7967536346657667717565726a62565162706a79306d4f52687042627876584b5f475a55222c22424744746f4245585f414136504665633351696e667146394c753677353632422d4361723159427570663252225d2c2263223a5b5d2c226565223a7b2273223a2230222c2264223a2245482d686346456a354d737a447469365679455262597267476435484f34443963327532753979683077714a222c226272223a5b5d2c226261223a5b5d7d2c226469223a22227d7d", rbSignature = shared_223, rbWitnessKey = shared_205}, RowBody{rbBody = "7b2276223a224b45524931304a534f4e3030303337645f222c2274223a22727079222c2264223a224541364b796548666b7656655369586743354e375951346554712d785234674a72377161646e583475656154222c226474223a22323032362d31322d31325430383a34323a33302e3930323839352b30303a3030222c2272223a222f6b736e2f4246422d4d6d7a3551464e3952415f6939325f6b50356f74434f6a4f687a50575363664763502d7642647375222c2261223a7b22766e223a5b312c305d2c2269223a2245482d686346456a354d737a447469365679455262597267476435484f34443963327532753979683077714a222c2273223a2230222c2270223a22222c2264223a2245482d686346456a354d737a447469365679455262597267476435484f34443963327532753979683077714a222c2266223a2230222c226474223a22323032362d31322d31325430383a33383a35382e3635313037362b30303a3030222c226574223a22696370222c226b74223a2231222c226b223a5b22444274502d4a425949693146556750465244755f6c43344450314143716d66673863416d68624a4737687731225d2c226e74223a2231222c226e223a5b2245477651424b72596635566969304e6b5237454454306867305f713032714c6361494849386d706231636358225d2c226274223a2234222c2262223a5b22424b333475635a6d68655a6f545f4948576a347637524933566c7442474c515873454d4c49553363302d3533222c224246422d4d6d7a3551464e3952415f6939325f6b50356f74434f6a4f687a50575363664763502d7642647375222c224245765578685363577865797a6143465574716d7a33553339634b344d6f725851426b644d524f6248514343222c22424b55395f7238515233574a3079326d5878696b4642572d6272654434504d506c467a474b33705139795662222c2242474641755f626f7967536346657667717565726a62565162706a79306d4f52687042627876584b5f475a55222c22424744746f4245585f414136504665633351696e667146394c753677353632422d4361723159427570663252225d2c2263223a5b5d2c226565223a7b2273223a2230222c2264223a2245482d686346456a354d737a447469365679455262597267476435484f34443963327532753979683077714a222c226272223a5b5d2c226261223a5b5d7d2c226469223a22227d7d", rbSignature = shared_222, rbWitnessKey = shared_204}, RowBody{rbBody = "7b2276223a224b45524931304a534f4e3030303337645f222c2274223a22727079222c2264223a22454631484871466e4a304236416b492d42656641395769715031334430707866367171713138754a36615046222c226474223a22323032362d31322d31325430383a34323a33302e3931313937332b30303a3030222c2272223a222f6b736e2f424744746f4245585f414136504665633351696e667146394c753677353632422d4361723159427570663252222c2261223a7b22766e223a5b312c305d2c2269223a2245482d686346456a354d737a447469365679455262597267476435484f34443963327532753979683077714a222c2273223a2230222c2270223a22222c2264223a2245482d686346456a354d737a447469365679455262597267476435484f34443963327532753979683077714a222c2266223a2230222c226474223a22323032362d31322d31325430383a33383a35382e3930313835352b30303a3030222c226574223a22696370222c226b74223a2231222c226b223a5b22444274502d4a425949693146556750465244755f6c43344450314143716d66673863416d68624a4737687731225d2c226e74223a2231222c226e223a5b2245477651424b72596635566969304e6b5237454454306867305f713032714c6361494849386d706231636358225d2c226274223a2234222c2262223a5b22424b333475635a6d68655a6f545f4948576a347637524933566c7442474c515873454d4c49553363302d3533222c224246422d4d6d7a3551464e3952415f6939325f6b50356f74434f6a4f687a50575363664763502d7642647375222c224245765578685363577865797a6143465574716d7a33553339634b344d6f725851426b644d524f6248514343222c22424b55395f7238515233574a3079326d5878696b4642572d6272654434504d506c467a474b33705139795662222c2242474641755f626f7967536346657667717565726a62565162706a79306d4f52687042627876584b5f475a55222c22424744746f4245585f414136504665633351696e667146394c753677353632422d4361723159427570663252225d2c2263223a5b5d2c226565223a7b2273223a2230222c2264223a2245482d686346456a354d737a447469365679455262597267476435484f34443963327532753979683077714a222c226272223a5b5d2c226261223a5b5d7d2c226469223a22227d7d", rbSignature = shared_226, rbWitnessKey = shared_208}, RowBody{rbBody = "7b2276223a224b45524931304a534f4e3030303337645f222c2274223a22727079222c2264223a22454b506478595f325f4b5a474847694c4c41504f4d4a63372d674a693073374233306362427566657539722d222c226474223a22323032362d31322d31325430383a34323a33302e3930393732392b30303a3030222c2272223a222f6b736e2f42474641755f626f7967536346657667717565726a62565162706a79306d4f52687042627876584b5f475a55222c2261223a7b22766e223a5b312c305d2c2269223a2245482d686346456a354d737a447469365679455262597267476435484f34443963327532753979683077714a222c2273223a2230222c2270223a22222c2264223a2245482d686346456a354d737a447469365679455262597267476435484f34443963327532753979683077714a222c2266223a2230222c226474223a22323032362d31322d31325430383a33383a35382e3833393334372b30303a3030222c226574223a22696370222c226b74223a2231222c226b223a5b22444274502d4a425949693146556750465244755f6c43344450314143716d66673863416d68624a4737687731225d2c226e74223a2231222c226e223a5b2245477651424b72596635566969304e6b5237454454306867305f713032714c6361494849386d706231636358225d2c226274223a2234222c2262223a5b22424b333475635a6d68655a6f545f4948576a347637524933566c7442474c515873454d4c49553363302d3533222c224246422d4d6d7a3551464e3952415f6939325f6b50356f74434f6a4f687a50575363664763502d7642647375222c224245765578685363577865797a6143465574716d7a33553339634b344d6f725851426b644d524f6248514343222c22424b55395f7238515233574a3079326d5878696b4642572d6272654434504d506c467a474b33705139795662222c2242474641755f626f7967536346657667717565726a62565162706a79306d4f52687042627876584b5f475a55222c22424744746f4245585f414136504665633351696e667146394c753677353632422d4361723159427570663252225d2c2263223a5b5d2c226565223a7b2273223a2230222c2264223a2245482d686346456a354d737a447469365679455262597267476435484f34443963327532753979683077714a222c226272223a5b5d2c226261223a5b5d7d2c226469223a22227d7d", rbSignature = shared_225, rbWitnessKey = shared_207}, RowBody{rbBody = "7b2276223a224b45524931304a534f4e3030303337645f222c2274223a22727079222c2264223a22454a67754d43706b384b79323930367857502d6438483361495853577872616e71304d613775637177665053222c226474223a22323032362d31322d31325430383a34323a33302e3930303539312b30303a3030222c2272223a222f6b736e2f424b333475635a6d68655a6f545f4948576a347637524933566c7442474c515873454d4c49553363302d3533222c2261223a7b22766e223a5b312c305d2c2269223a2245482d686346456a354d737a447469365679455262597267476435484f34443963327532753979683077714a222c2273223a2230222c2270223a22222c2264223a2245482d686346456a354d737a447469365679455262597267476435484f34443963327532753979683077714a222c2266223a2230222c226474223a22323032362d31322d31325430383a33383a35382e3538383634342b30303a3030222c226574223a22696370222c226b74223a2231222c226b223a5b22444274502d4a425949693146556750465244755f6c43344450314143716d66673863416d68624a4737687731225d2c226e74223a2231222c226e223a5b2245477651424b72596635566969304e6b5237454454306867305f713032714c6361494849386d706231636358225d2c226274223a2234222c2262223a5b22424b333475635a6d68655a6f545f4948576a347637524933566c7442474c515873454d4c49553363302d3533222c224246422d4d6d7a3551464e3952415f6939325f6b50356f74434f6a4f687a50575363664763502d7642647375222c224245765578685363577865797a6143465574716d7a33553339634b344d6f725851426b644d524f6248514343222c22424b55395f7238515233574a3079326d5878696b4642572d6272654434504d506c467a474b33705139795662222c2242474641755f626f7967536346657667717565726a62565162706a79306d4f52687042627876584b5f475a55222c22424744746f4245585f414136504665633351696e667146394c753677353632422d4361723159427570663252225d2c2263223a5b5d2c226565223a7b2273223a2230222c2264223a2245482d686346456a354d737a447469365679455262597267476435484f34443963327532753979683077714a222c226272223a5b5d2c226261223a5b5d7d2c226469223a22227d7d", rbSignature = shared_221, rbWitnessKey = shared_203}, RowBody{rbBody = "7b2276223a224b45524931304a534f4e3030303337645f222c2274223a22727079222c2264223a2245494a5f5f3945394c706c544b5855625a654241787156694b3930646f6f6f46306171753976447a70356d39222c226474223a22323032362d31322d31325430383a34323a33302e3930373437332b30303a3030222c2272223a222f6b736e2f424b55395f7238515233574a3079326d5878696b4642572d6272654434504d506c467a474b33705139795662222c2261223a7b22766e223a5b312c305d2c2269223a2245482d686346456a354d737a447469365679455262597267476435484f34443963327532753979683077714a222c2273223a2230222c2270223a22222c2264223a2245482d686346456a354d737a447469365679455262597267476435484f34443963327532753979683077714a222c2266223a2230222c226474223a22323032362d31322d31325430383a33383a35382e3737363539362b30303a3030222c226574223a22696370222c226b74223a2231222c226b223a5b22444274502d4a425949693146556750465244755f6c43344450314143716d66673863416d68624a4737687731225d2c226e74223a2231222c226e223a5b2245477651424b72596635566969304e6b5237454454306867305f713032714c6361494849386d706231636358225d2c226274223a2234222c2262223a5b22424b333475635a6d68655a6f545f4948576a347637524933566c7442474c515873454d4c49553363302d3533222c224246422d4d6d7a3551464e3952415f6939325f6b50356f74434f6a4f687a50575363664763502d7642647375222c224245765578685363577865797a6143465574716d7a33553339634b344d6f725851426b644d524f6248514343222c22424b55395f7238515233574a3079326d5878696b4642572d6272654434504d506c467a474b33705139795662222c2242474641755f626f7967536346657667717565726a62565162706a79306d4f52687042627876584b5f475a55222c22424744746f4245585f414136504665633351696e667146394c753677353632422d4361723159427570663252225d2c2263223a5b5d2c226565223a7b2273223a2230222c2264223a2245482d686346456a354d737a447469365679455262597267476435484f34443963327532753979683077714a222c226272223a5b5d2c226261223a5b5d7d2c226469223a22227d7d", rbSignature = shared_224, rbWitnessKey = shared_206}]
-        , mrInputs = [RowInput{riAsset = Just (shared_215), riQuantity = 1, riDatum = Just (shared_216)}]
-        , mrUpper = Just (1797065010911)
+        , mrInputs = [RowInput{riAsset = Just shared_215, riQuantity = 1, riDatum = Just shared_216}]
+        , mrUpper = Just 1797065010911
         , mrExpected = ExpectRefused "notCheckpointState"
         }
     , MintRow
@@ -7073,18 +5533,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_181
         , mrCarried =
-            RowCarried
-            { rcS = "1", rcP = shared_181, rcD = shared_182, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_183], rcNt = "1", rcN = [shared_184], rcBt = "4"
-            , rcB = [shared_185, shared_186, shared_187, shared_188, shared_189, shared_190], rcC = "", rcEeS = "1", rcEeD = shared_182
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "1", rcP = shared_181, rcD = shared_182, rcEt = "rot", rcKt = "1", rcK = [shared_183], rcNt = "1", rcN = [shared_184], rcBt = "4", rcB = [shared_185, shared_186, shared_187, shared_188, shared_189, shared_190], rcC = "", rcEeS = "1", rcEeD = shared_182, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_190, rpSaid = shared_201, rpDt = "2026-12-12T08:42:56.068323+00:00", rpF = "1", rpAdt = "2026-12-12T08:42:34.370782+00:00", rpSignature = shared_202}, RowReply{rpPosition = 1, rpWitness = shared_189, rpSaid = shared_199, rpDt = "2026-12-12T08:42:56.066098+00:00", rpF = "1", rpAdt = "2026-12-12T08:42:34.307786+00:00", rpSignature = shared_200}, RowReply{rpPosition = 2, rpWitness = shared_188, rpSaid = shared_197, rpDt = "2026-12-12T08:42:56.063832+00:00", rpF = "1", rpAdt = "2026-12-12T08:42:34.245298+00:00", rpSignature = shared_198}, RowReply{rpPosition = 3, rpWitness = shared_187, rpSaid = shared_195, rpDt = "2026-12-12T08:42:56.061635+00:00", rpF = "1", rpAdt = "2026-12-12T08:42:34.182680+00:00", rpSignature = shared_196}, RowReply{rpPosition = 4, rpWitness = shared_186, rpSaid = shared_193, rpDt = "2026-12-12T08:42:56.059307+00:00", rpF = "1", rpAdt = "2026-12-12T08:42:34.119662+00:00", rpSignature = shared_194}, RowReply{rpPosition = 5, rpWitness = shared_185, rpSaid = shared_191, rpDt = "2026-12-12T08:42:56.056946+00:00", rpF = "1", rpAdt = "2026-12-12T08:42:34.057124+00:00", rpSignature = shared_192}]
         , mrListed = [shared_208, shared_207, shared_206, shared_205, shared_204, shared_203]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_209, rbSignature = shared_196, rbWitnessKey = shared_205}, RowBody{rbBody = shared_210, rbSignature = shared_194, rbWitnessKey = shared_204}, RowBody{rbBody = shared_211, rbSignature = shared_202, rbWitnessKey = shared_208}, RowBody{rbBody = shared_212, rbSignature = shared_200, rbWitnessKey = shared_207}, RowBody{rbBody = shared_213, rbSignature = shared_192, rbWitnessKey = shared_203}, RowBody{rbBody = shared_214, rbSignature = shared_198, rbWitnessKey = shared_206}]
-        , mrInputs = [RowInput{riAsset = Just (shared_215), riQuantity = 1, riDatum = Just ("d87a9fd8799f582c45482d686346456a354d737a447469365679455262597267476435484f34443963327532753979683077714a0100d87980d8798000581d0000000000000000000000000000000000000000000000000000000000d87980d8799f9f582c444971716364677a463876743351714250564f374e61544966506d64704978714d6450395267612d6973384fffd8799f01ff9f58204eb3822c1b7be47d6d8199bb9ca644749e1a0f86cce3facb94e1bfc90cb7bc99ffd8799f01ff9f582060eda01117fc003a3c579cdd08a77ea17d2eeeb0e7ad81f826abd5806ea5fd9158206140bbf6e8ca049c15ebe0aae7ab8db5506e98f2d2639186905bc6f5cafc66545820a53dfebf10477589d32da65f18a41415be6eb783e0f30f945cc62b7a50f7255b58204bd4c6149c5b17b2cda08552daa6cf7537f5c2b8328ad740191d31139b1d00825820507e326cf940537d440fe2f76fe43f9a2d08e8ce8733d649c7c670ffaf05db2e5820adf8b9c66685e6684ff2075a3e2fed1237565b4118b417b0430b214ddcd3ee77ff04ffffff")}]
-        , mrUpper = Just (1797065036068)
+        , mrInputs = [RowInput{riAsset = Just shared_215, riQuantity = 1, riDatum = Just "d87a9fd8799f582c45482d686346456a354d737a447469365679455262597267476435484f34443963327532753979683077714a0100d87980d8798000581d0000000000000000000000000000000000000000000000000000000000d87980d8799f9f582c444971716364677a463876743351714250564f374e61544966506d64704978714d6450395267612d6973384fffd8799f01ff9f58204eb3822c1b7be47d6d8199bb9ca644749e1a0f86cce3facb94e1bfc90cb7bc99ffd8799f01ff9f582060eda01117fc003a3c579cdd08a77ea17d2eeeb0e7ad81f826abd5806ea5fd9158206140bbf6e8ca049c15ebe0aae7ab8db5506e98f2d2639186905bc6f5cafc66545820a53dfebf10477589d32da65f18a41415be6eb783e0f30f945cc62b7a50f7255b58204bd4c6149c5b17b2cda08552daa6cf7537f5c2b8328ad740191d31139b1d00825820507e326cf940537d440fe2f76fe43f9a2d08e8ce8733d649c7c670ffaf05db2e5820adf8b9c66685e6684ff2075a3e2fed1237565b4118b417b0430b214ddcd3ee77ff04ffffff"}]
+        , mrUpper = Just 1797065036068
         , mrExpected = ExpectRefused "notCheckpointState"
         }
     , MintRow
@@ -7095,18 +5550,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_181
         , mrCarried =
-            RowCarried
-            { rcS = "1", rcP = shared_181, rcD = shared_182, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_183], rcNt = "1", rcN = [shared_184], rcBt = "4"
-            , rcB = [shared_185, shared_186, shared_187, shared_188, shared_189, shared_190], rcC = "", rcEeS = "1", rcEeD = shared_182
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "1", rcP = shared_181, rcD = shared_182, rcEt = "rot", rcKt = "1", rcK = [shared_183], rcNt = "1", rcN = [shared_184], rcBt = "4", rcB = [shared_185, shared_186, shared_187, shared_188, shared_189, shared_190], rcC = "", rcEeS = "1", rcEeD = shared_182, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_185, rpSaid = shared_191, rpDt = "2026-12-12T08:42:56.056946+00:00", rpF = "1", rpAdt = "2026-12-12T08:42:34.057124+00:00", rpSignature = shared_192}, RowReply{rpPosition = 1, rpWitness = shared_186, rpSaid = shared_193, rpDt = "2026-12-12T08:42:56.059307+00:00", rpF = "1", rpAdt = "2026-12-12T08:42:34.119662+00:00", rpSignature = shared_194}, RowReply{rpPosition = 2, rpWitness = shared_187, rpSaid = shared_195, rpDt = "2026-12-12T08:42:56.061635+00:00", rpF = "1", rpAdt = "2026-12-12T08:42:34.182680+00:00", rpSignature = shared_196}, RowReply{rpPosition = 3, rpWitness = shared_188, rpSaid = shared_197, rpDt = "2026-12-12T08:42:56.063832+00:00", rpF = "1", rpAdt = "2026-12-12T08:42:34.245298+00:00", rpSignature = shared_198}, RowReply{rpPosition = 4, rpWitness = shared_189, rpSaid = shared_199, rpDt = "2026-12-12T08:42:56.066098+00:00", rpF = "1", rpAdt = "2026-12-12T08:42:34.307786+00:00", rpSignature = shared_200}, RowReply{rpPosition = 5, rpWitness = shared_190, rpSaid = shared_201, rpDt = "2026-12-12T08:42:56.068323+00:00", rpF = "1", rpAdt = "2026-12-12T08:42:34.370782+00:00", rpSignature = shared_202}]
         , mrListed = [shared_203, shared_204, shared_205, shared_206, shared_207, shared_208]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = shared_209, rbSignature = shared_196, rbWitnessKey = shared_205}, RowBody{rbBody = shared_210, rbSignature = shared_194, rbWitnessKey = shared_204}, RowBody{rbBody = shared_211, rbSignature = shared_202, rbWitnessKey = shared_208}, RowBody{rbBody = shared_212, rbSignature = shared_200, rbWitnessKey = shared_207}, RowBody{rbBody = shared_213, rbSignature = shared_192, rbWitnessKey = shared_203}, RowBody{rbBody = shared_214, rbSignature = shared_198, rbWitnessKey = shared_206}]
-        , mrInputs = [RowInput{riAsset = Just (shared_215), riQuantity = 1, riDatum = Just ("d87a9fd8799f582c45482d686346456a354d737a447469365679455262597267476435484f34443963327532753979683077714a0100d87980d8798000581d0000000000000000000000000000000000000000000000000000000000d87980d8799f9f582c444971716364677a463876743351714250564f374e61544966506d64704978714d6450395267612d6973384fffd8799f01ff9f58204eb3822c1b7be47d6d8199bb9ca644749e1a0f86cce3facb94e1bfc90cb7bc99ffd8799f01ff9f5820adf8b9c66685e6684ff2075a3e2fed1237565b4118b417b0430b214ddcd3ee775820507e326cf940537d440fe2f76fe43f9a2d08e8ce8733d649c7c670ffaf05db2e58204bd4c6149c5b17b2cda08552daa6cf7537f5c2b8328ad740191d31139b1d00825820a53dfebf10477589d32da65f18a41415be6eb783e0f30f945cc62b7a50f7255b58206140bbf6e8ca049c15ebe0aae7ab8db5506e98f2d2639186905bc6f5cafc6654582060eda01117fc003a3c579cdd08a77ea17d2eeeb0e7ad81f826abd5806ea5fd91ff03ffffff")}]
-        , mrUpper = Just (1797065036068)
+        , mrInputs = [RowInput{riAsset = Just shared_215, riQuantity = 1, riDatum = Just "d87a9fd8799f582c45482d686346456a354d737a447469365679455262597267476435484f34443963327532753979683077714a0100d87980d8798000581d0000000000000000000000000000000000000000000000000000000000d87980d8799f9f582c444971716364677a463876743351714250564f374e61544966506d64704978714d6450395267612d6973384fffd8799f01ff9f58204eb3822c1b7be47d6d8199bb9ca644749e1a0f86cce3facb94e1bfc90cb7bc99ffd8799f01ff9f5820adf8b9c66685e6684ff2075a3e2fed1237565b4118b417b0430b214ddcd3ee775820507e326cf940537d440fe2f76fe43f9a2d08e8ce8733d649c7c670ffaf05db2e58204bd4c6149c5b17b2cda08552daa6cf7537f5c2b8328ad740191d31139b1d00825820a53dfebf10477589d32da65f18a41415be6eb783e0f30f945cc62b7a50f7255b58206140bbf6e8ca049c15ebe0aae7ab8db5506e98f2d2639186905bc6f5cafc6654582060eda01117fc003a3c579cdd08a77ea17d2eeeb0e7ad81f826abd5806ea5fd91ff03ffffff"}]
+        , mrUpper = Just 1797065036068
         , mrExpected = ExpectRefused "notCheckpointState"
         }
     , MintRow
@@ -7117,22 +5567,14 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "4", rcP = shared_011, rcD = shared_227, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "3", rcEeD = shared_164
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "4", rcP = shared_011, rcD = shared_227, rcEt = "rot", rcKt = "1", rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "3", rcEeD = shared_164, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = "EAhFauUXfDAgJYYJ5aZ-eVLBmlIMXCh7QbqzI9gOs3kB", rpDt = "2026-01-01T00:00:05.999999+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = "7a7baf7c4488768b77f6cd61108552f66562323ded9ad691e9d37328b77552a0004455a6fb3642a82b6f986b0c23b650b0531046d1bb8cb2a0eca1c941d7bd0a"}, RowReply{rpPosition = 1, rpWitness = shared_016, rpSaid = "EJZz128Mmpbc0jXG8kOH8NrstN7tYY6uIUHFUOTJLDpT", rpDt = "2026-01-01T00:00:06.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = "2bcd32a39bc9466a272b8c99c12028f57cb6a8f21f313fce55de61b35749c9274419b2e413c455e0ebbcdb94c1f158979b84b002dcd54035dae238e104224b0e"}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = "7b2276223a224b45524931304a534f4e3030303331635f222c2274223a22727079222c2264223a224541684661755558664441674a59594a35615a2d65564c426d6c494d584368375162717a4939674f73336b42222c226474223a22323032362d30312d30315430303a30303a30352e3939393939392b30303a3030222c2272223a222f6b736e2f424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2261223a7b22766e223a5b312c305d2c2269223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414141222c2273223a2234222c2270223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506e222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414755222c2266223a2231222c226474223a22323032362d30312d30315430303a30303a30302e3030303030302b30303a3030222c226574223a22726f74222c226b74223a2231222c226b223a5b22444141414141414141414141414141414141414141414141414141414141414141414141414141414141414b225d2c226e74223a2231222c226e223a5b22454141414141414141414141414141414141414141414141414141414141414141414141414141414141414c225d2c226274223a2232222c2262223a5b22424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2242476c454956366a305038775f554f31414549544b3062624864457355455271527470357936587330417a74222c2242433371786e4e4d78343564364a4f32373836374256637270674b534d5f653457745835744b6a7239425847225d2c2263223a5b5d2c226565223a7b2273223a2233222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141415072222c226272223a5b5d2c226261223a5b5d7d2c226469223a22227d7d", rbSignature = "7a7baf7c4488768b77f6cd61108552f66562323ded9ad691e9d37328b77552a0004455a6fb3642a82b6f986b0c23b650b0531046d1bb8cb2a0eca1c941d7bd0a", rbWitnessKey = shared_020}, RowBody{rbBody = "7b2276223a224b45524931304a534f4e3030303331635f222c2274223a22727079222c2264223a22454a5a7a3132384d6d706263306a5847386b4f48384e7273744e37745959367549554846554f544a4c447054222c226474223a22323032362d30312d30315430303a30303a30362e3030303030302b30303a3030222c2272223a222f6b736e2f42476c454956366a305038775f554f31414549544b3062624864457355455271527470357936587330417a74222c2261223a7b22766e223a5b312c305d2c2269223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414141222c2273223a2234222c2270223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506e222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414755222c2266223a2231222c226474223a22323032362d30312d30315430303a30303a30302e3030303030302b30303a3030222c226574223a22726f74222c226b74223a2231222c226b223a5b22444141414141414141414141414141414141414141414141414141414141414141414141414141414141414b225d2c226e74223a2231222c226e223a5b22454141414141414141414141414141414141414141414141414141414141414141414141414141414141414c225d2c226274223a2232222c2262223a5b22424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2242476c454956366a305038775f554f31414549544b3062624864457355455271527470357936587330417a74222c2242433371786e4e4d78343564364a4f32373836374256637270674b534d5f653457745835744b6a7239425847225d2c2263223a5b5d2c226565223a7b2273223a2233222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141415072222c226272223a5b5d2c226261223a5b5d7d2c226469223a22227d7d", rbSignature = "2bcd32a39bc9466a272b8c99c12028f57cb6a8f21f313fce55de61b35749c9274419b2e413c455e0ebbcdb94c1f158979b84b002dcd54035dae238e104224b0e", rbWitnessKey = shared_021}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_228)}]
-        , mrUpper = Just (1767225700000)
-        , mrExpected = ExpectMinted (RowFacts
-                { rfRegistry = shared_034, rfAid = shared_035, rfS = 4, rfD = shared_229, rfEe = 3
-                , rfK = RowKeys{rkDigests = [shared_037], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_038], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225605999, rfCount = 2
-                }) "61a8f766c5a8120177752f6671b1c7ae414da1a1c038d2bc0d5a6b0031e68aef"
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_228}]
+        , mrUpper = Just 1767225700000
+        , mrExpected = ExpectMinted RowFacts{rfRegistry = shared_034, rfAid = shared_035, rfS = 4, rfD = shared_229, rfEe = 3, rfK = RowKeys{rkDigests = [shared_037], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_038], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225605999, rfCount = 2} "61a8f766c5a8120177752f6671b1c7ae414da1a1c038d2bc0d5a6b0031e68aef"
         }
     , MintRow
         { mrId = "date_floors_one_micro"
@@ -7142,22 +5584,14 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "4", rcP = shared_011, rcD = shared_227, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "3", rcEeD = shared_164
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "4", rcP = shared_011, rcD = shared_227, rcEt = "rot", rcKt = "1", rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "3", rcEeD = shared_164, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = "EJo6mPIT5Ry5subCpWianohdW1L_5_lWeeboZB8ENNkw", rpDt = "2026-01-01T00:00:07.000001+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = "7139fe6d9bc377f13d420fc4d70532243b32aa053c39612bd7ecdeca4bd4766cd452cf242bce61696ce0fd6fd4b505fb51697fe15d9d86fbeed95ab6f399f305"}, RowReply{rpPosition = 1, rpWitness = shared_016, rpSaid = "ELAZ2b-RJZ6xi_9HJpMYoCvpmHnQ0im3C76PPy7VQFYb", rpDt = "2026-01-01T00:00:09.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = "c0fe3712eab3a4bb99338211e14fc772c017b53d2309ee9f0d60b1766505972e8bb119f032356da80cdf9893fd8248de207b4df22a25745747dc7e2a05e11905"}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = "7b2276223a224b45524931304a534f4e3030303331635f222c2274223a22727079222c2264223a22454a6f366d5049543552793573756243705769616e6f686457314c5f355f6c576565626f5a4238454e4e6b77222c226474223a22323032362d30312d30315430303a30303a30372e3030303030312b30303a3030222c2272223a222f6b736e2f424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2261223a7b22766e223a5b312c305d2c2269223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414141222c2273223a2234222c2270223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506e222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414755222c2266223a2231222c226474223a22323032362d30312d30315430303a30303a30302e3030303030302b30303a3030222c226574223a22726f74222c226b74223a2231222c226b223a5b22444141414141414141414141414141414141414141414141414141414141414141414141414141414141414b225d2c226e74223a2231222c226e223a5b22454141414141414141414141414141414141414141414141414141414141414141414141414141414141414c225d2c226274223a2232222c2262223a5b22424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2242476c454956366a305038775f554f31414549544b3062624864457355455271527470357936587330417a74222c2242433371786e4e4d78343564364a4f32373836374256637270674b534d5f653457745835744b6a7239425847225d2c2263223a5b5d2c226565223a7b2273223a2233222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141415072222c226272223a5b5d2c226261223a5b5d7d2c226469223a22227d7d", rbSignature = "7139fe6d9bc377f13d420fc4d70532243b32aa053c39612bd7ecdeca4bd4766cd452cf242bce61696ce0fd6fd4b505fb51697fe15d9d86fbeed95ab6f399f305", rbWitnessKey = shared_020}, RowBody{rbBody = "7b2276223a224b45524931304a534f4e3030303331635f222c2274223a22727079222c2264223a22454c415a32622d524a5a3678695f39484a704d596f4376706d486e5130696d33433736505079375651465962222c226474223a22323032362d30312d30315430303a30303a30392e3030303030302b30303a3030222c2272223a222f6b736e2f42476c454956366a305038775f554f31414549544b3062624864457355455271527470357936587330417a74222c2261223a7b22766e223a5b312c305d2c2269223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414141222c2273223a2234222c2270223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506e222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414755222c2266223a2231222c226474223a22323032362d30312d30315430303a30303a30302e3030303030302b30303a3030222c226574223a22726f74222c226b74223a2231222c226b223a5b22444141414141414141414141414141414141414141414141414141414141414141414141414141414141414b225d2c226e74223a2231222c226e223a5b22454141414141414141414141414141414141414141414141414141414141414141414141414141414141414c225d2c226274223a2232222c2262223a5b22424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2242476c454956366a305038775f554f31414549544b3062624864457355455271527470357936587330417a74222c2242433371786e4e4d78343564364a4f32373836374256637270674b534d5f653457745835744b6a7239425847225d2c2263223a5b5d2c226565223a7b2273223a2233222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141415072222c226272223a5b5d2c226261223a5b5d7d2c226469223a22227d7d", rbSignature = "c0fe3712eab3a4bb99338211e14fc772c017b53d2309ee9f0d60b1766505972e8bb119f032356da80cdf9893fd8248de207b4df22a25745747dc7e2a05e11905", rbWitnessKey = shared_021}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_228)}]
-        , mrUpper = Just (1767225700000)
-        , mrExpected = ExpectMinted (RowFacts
-                { rfRegistry = shared_034, rfAid = shared_035, rfS = 4, rfD = shared_229, rfEe = 3
-                , rfK = RowKeys{rkDigests = [shared_037], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_038], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225607000, rfCount = 2
-                }) "dc267748d488e4a0a0dc0b08e66e6ca78928e856c80fbb580eb7cb7156d7f403"
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_228}]
+        , mrUpper = Just 1767225700000
+        , mrExpected = ExpectMinted RowFacts{rfRegistry = shared_034, rfAid = shared_035, rfS = 4, rfD = shared_229, rfEe = 3, rfK = RowKeys{rkDigests = [shared_037], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_038], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225607000, rfCount = 2} "dc267748d488e4a0a0dc0b08e66e6ca78928e856c80fbb580eb7cb7156d7f403"
         }
     , MintRow
         { mrId = "date_oldest_is_not_first"
@@ -7167,22 +5601,14 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "4", rcP = shared_011, rcD = shared_227, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "3", rcEeD = shared_164
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "4", rcP = shared_011, rcD = shared_227, rcEt = "rot", rcKt = "1", rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "3", rcEeD = shared_164, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = "ELxzrSaFv4DbT63KxhTqBcr3hWiYFCWrrUjKxS7O47l3", rpDt = "2026-01-01T00:00:09.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = "81f1adb2c61847d6c8d55162bd96793679521fcfe862f8a68f5f88762505c40caf436ef01c234f3e2f20bd13d108f8be5e44154126e9706729ca14311e13df0b"}, RowReply{rpPosition = 1, rpWitness = shared_016, rpSaid = "EIGN5bdJq40_4VoijJtqzl6XoVMlw-oHeZJnALXxUnJj", rpDt = "2026-01-01T00:00:08.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = "5752aab2764ca23c7bf9a628f7f91cdb2f47cf6b5aee2bd821d40ab223f21a51bf62a5918c6a4aff92b568004274aeb17448468ffbf9663f23f37f99ed366506"}, RowReply{rpPosition = 2, rpWitness = shared_017, rpSaid = "EEF97_wltWLLzY_BRw5zjIXk7402d6v3tjVbfXwehzNb", rpDt = "2026-01-01T00:00:03.000123+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = "0586a94bc3262ca1b0827735c00f5ab64bdcd5a062502098b3ec45eb69b487c3428e7a4788d0478db625d0dd0e4d7b2e8b2b0e299d0184c1d0de4818b578480b"}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = "7b2276223a224b45524931304a534f4e3030303331635f222c2274223a22727079222c2264223a22454c787a72536146763444625436334b7868547142637233685769594643577272556a4b7853374f34376c33222c226474223a22323032362d30312d30315430303a30303a30392e3030303030302b30303a3030222c2272223a222f6b736e2f424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2261223a7b22766e223a5b312c305d2c2269223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414141222c2273223a2234222c2270223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506e222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414755222c2266223a2231222c226474223a22323032362d30312d30315430303a30303a30302e3030303030302b30303a3030222c226574223a22726f74222c226b74223a2231222c226b223a5b22444141414141414141414141414141414141414141414141414141414141414141414141414141414141414b225d2c226e74223a2231222c226e223a5b22454141414141414141414141414141414141414141414141414141414141414141414141414141414141414c225d2c226274223a2232222c2262223a5b22424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2242476c454956366a305038775f554f31414549544b3062624864457355455271527470357936587330417a74222c2242433371786e4e4d78343564364a4f32373836374256637270674b534d5f653457745835744b6a7239425847225d2c2263223a5b5d2c226565223a7b2273223a2233222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141415072222c226272223a5b5d2c226261223a5b5d7d2c226469223a22227d7d", rbSignature = "81f1adb2c61847d6c8d55162bd96793679521fcfe862f8a68f5f88762505c40caf436ef01c234f3e2f20bd13d108f8be5e44154126e9706729ca14311e13df0b", rbWitnessKey = shared_020}, RowBody{rbBody = "7b2276223a224b45524931304a534f4e3030303331635f222c2274223a22727079222c2264223a224549474e3562644a7134305f34566f696a4a74717a6c36586f564d6c772d6f48655a4a6e414c5878556e4a6a222c226474223a22323032362d30312d30315430303a30303a30382e3030303030302b30303a3030222c2272223a222f6b736e2f42476c454956366a305038775f554f31414549544b3062624864457355455271527470357936587330417a74222c2261223a7b22766e223a5b312c305d2c2269223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414141222c2273223a2234222c2270223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506e222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414755222c2266223a2231222c226474223a22323032362d30312d30315430303a30303a30302e3030303030302b30303a3030222c226574223a22726f74222c226b74223a2231222c226b223a5b22444141414141414141414141414141414141414141414141414141414141414141414141414141414141414b225d2c226e74223a2231222c226e223a5b22454141414141414141414141414141414141414141414141414141414141414141414141414141414141414c225d2c226274223a2232222c2262223a5b22424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2242476c454956366a305038775f554f31414549544b3062624864457355455271527470357936587330417a74222c2242433371786e4e4d78343564364a4f32373836374256637270674b534d5f653457745835744b6a7239425847225d2c2263223a5b5d2c226565223a7b2273223a2233222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141415072222c226272223a5b5d2c226261223a5b5d7d2c226469223a22227d7d", rbSignature = "5752aab2764ca23c7bf9a628f7f91cdb2f47cf6b5aee2bd821d40ab223f21a51bf62a5918c6a4aff92b568004274aeb17448468ffbf9663f23f37f99ed366506", rbWitnessKey = shared_021}, RowBody{rbBody = "7b2276223a224b45524931304a534f4e3030303331635f222c2274223a22727079222c2264223a2245454639375f776c74574c4c7a595f425277357a6a49586b3734303264367633746a566266587765687a4e62222c226474223a22323032362d30312d30315430303a30303a30332e3030303132332b30303a3030222c2272223a222f6b736e2f42433371786e4e4d78343564364a4f32373836374256637270674b534d5f653457745835744b6a7239425847222c2261223a7b22766e223a5b312c305d2c2269223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414141222c2273223a2234222c2270223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506e222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414755222c2266223a2231222c226474223a22323032362d30312d30315430303a30303a30302e3030303030302b30303a3030222c226574223a22726f74222c226b74223a2231222c226b223a5b22444141414141414141414141414141414141414141414141414141414141414141414141414141414141414b225d2c226e74223a2231222c226e223a5b22454141414141414141414141414141414141414141414141414141414141414141414141414141414141414c225d2c226274223a2232222c2262223a5b22424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2242476c454956366a305038775f554f31414549544b3062624864457355455271527470357936587330417a74222c2242433371786e4e4d78343564364a4f32373836374256637270674b534d5f653457745835744b6a7239425847225d2c2263223a5b5d2c226565223a7b2273223a2233222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141415072222c226272223a5b5d2c226261223a5b5d7d2c226469223a22227d7d", rbSignature = "0586a94bc3262ca1b0827735c00f5ab64bdcd5a062502098b3ec45eb69b487c3428e7a4788d0478db625d0dd0e4d7b2e8b2b0e299d0184c1d0de4818b578480b", rbWitnessKey = shared_022}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_228)}]
-        , mrUpper = Just (1767225700000)
-        , mrExpected = ExpectMinted (RowFacts
-                { rfRegistry = shared_034, rfAid = shared_035, rfS = 4, rfD = shared_229, rfEe = 3
-                , rfK = RowKeys{rkDigests = [shared_037], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_038], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225603000, rfCount = 3
-                }) "83d3857897d0018534c51f442e62e584e168c8573a5da04bf2af3e9f283e324a"
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_228}]
+        , mrUpper = Just 1767225700000
+        , mrExpected = ExpectMinted RowFacts{rfRegistry = shared_034, rfAid = shared_035, rfS = 4, rfD = shared_229, rfEe = 3, rfK = RowKeys{rkDigests = [shared_037], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_038], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225603000, rfCount = 3} "83d3857897d0018534c51f442e62e584e168c8573a5da04bf2af3e9f283e324a"
         }
     , MintRow
         { mrId = "date_equal_to_upper"
@@ -7192,22 +5618,14 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "4", rcP = shared_011, rcD = shared_227, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "3", rcEeD = shared_164
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "4", rcP = shared_011, rcD = shared_227, rcEt = "rot", rcKt = "1", rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "3", rcEeD = shared_164, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = "EMGF-ewT-qSLK38151HXqrh1V7YUOQT7FCkTTeU8c9pT", rpDt = "2026-01-01T00:00:50.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = "d8c05cb8f7e4edbaadd9abc0e500d791e39ede3302fead0847fa6026332e2d67fbee9c41aac1bd6984a1b5b604c6e232a2eac5e46ffab7e76cedad5f30c04d04"}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = "7b2276223a224b45524931304a534f4e3030303331635f222c2274223a22727079222c2264223a22454d47462d6577542d71534c4b3338313531485871726831563759554f51543746436b545465553863397054222c226474223a22323032362d30312d30315430303a30303a35302e3030303030302b30303a3030222c2272223a222f6b736e2f424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2261223a7b22766e223a5b312c305d2c2269223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414141222c2273223a2234222c2270223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506e222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414755222c2266223a2231222c226474223a22323032362d30312d30315430303a30303a30302e3030303030302b30303a3030222c226574223a22726f74222c226b74223a2231222c226b223a5b22444141414141414141414141414141414141414141414141414141414141414141414141414141414141414b225d2c226e74223a2231222c226e223a5b22454141414141414141414141414141414141414141414141414141414141414141414141414141414141414c225d2c226274223a2232222c2262223a5b22424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2242476c454956366a305038775f554f31414549544b3062624864457355455271527470357936587330417a74222c2242433371786e4e4d78343564364a4f32373836374256637270674b534d5f653457745835744b6a7239425847225d2c2263223a5b5d2c226565223a7b2273223a2233222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141415072222c226272223a5b5d2c226261223a5b5d7d2c226469223a22227d7d", rbSignature = "d8c05cb8f7e4edbaadd9abc0e500d791e39ede3302fead0847fa6026332e2d67fbee9c41aac1bd6984a1b5b604c6e232a2eac5e46ffab7e76cedad5f30c04d04", rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_228)}]
-        , mrUpper = Just (1767225650000)
-        , mrExpected = ExpectMinted (RowFacts
-                { rfRegistry = shared_034, rfAid = shared_035, rfS = 4, rfD = shared_229, rfEe = 3
-                , rfK = RowKeys{rkDigests = [shared_037], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_038], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225650000, rfCount = 1
-                }) "a4269d31f8052e53e145083f6bf910a4cd14497781f0adf64af6a929d1fa7172"
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_228}]
+        , mrUpper = Just 1767225650000
+        , mrExpected = ExpectMinted RowFacts{rfRegistry = shared_034, rfAid = shared_035, rfS = 4, rfD = shared_229, rfEe = 3, rfK = RowKeys{rkDigests = [shared_037], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_038], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225650000, rfCount = 1} "a4269d31f8052e53e145083f6bf910a4cd14497781f0adf64af6a929d1fa7172"
         }
     , MintRow
         { mrId = "date_just_before_upper"
@@ -7217,22 +5635,14 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "4", rcP = shared_011, rcD = shared_227, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "3", rcEeD = shared_164
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "4", rcP = shared_011, rcD = shared_227, rcEt = "rot", rcKt = "1", rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "3", rcEeD = shared_164, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = "EBr5eZwI5UZ8N5VzNrA9tCTYkeZhzZjTz3daxgn8Mtu5", rpDt = "2026-01-01T00:00:49.999999+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = "8f9492ee0c26ae20e8c27915550703d89a93567aedb09c74184c18930e4b4a649fe0b29f928eaa094d1a4c6d7950c338e1877497c8bee53d66c165859dd3cd08"}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = "7b2276223a224b45524931304a534f4e3030303331635f222c2274223a22727079222c2264223a2245427235655a774935555a384e35567a4e724139744354596b655a687a5a6a547a33646178676e384d747535222c226474223a22323032362d30312d30315430303a30303a34392e3939393939392b30303a3030222c2272223a222f6b736e2f424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2261223a7b22766e223a5b312c305d2c2269223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414141222c2273223a2234222c2270223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506e222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414755222c2266223a2231222c226474223a22323032362d30312d30315430303a30303a30302e3030303030302b30303a3030222c226574223a22726f74222c226b74223a2231222c226b223a5b22444141414141414141414141414141414141414141414141414141414141414141414141414141414141414b225d2c226e74223a2231222c226e223a5b22454141414141414141414141414141414141414141414141414141414141414141414141414141414141414c225d2c226274223a2232222c2262223a5b22424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2242476c454956366a305038775f554f31414549544b3062624864457355455271527470357936587330417a74222c2242433371786e4e4d78343564364a4f32373836374256637270674b534d5f653457745835744b6a7239425847225d2c2263223a5b5d2c226565223a7b2273223a2233222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141415072222c226272223a5b5d2c226261223a5b5d7d2c226469223a22227d7d", rbSignature = "8f9492ee0c26ae20e8c27915550703d89a93567aedb09c74184c18930e4b4a649fe0b29f928eaa094d1a4c6d7950c338e1877497c8bee53d66c165859dd3cd08", rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_228)}]
-        , mrUpper = Just (1767225650000)
-        , mrExpected = ExpectMinted (RowFacts
-                { rfRegistry = shared_034, rfAid = shared_035, rfS = 4, rfD = shared_229, rfEe = 3
-                , rfK = RowKeys{rkDigests = [shared_037], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_038], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225649999, rfCount = 1
-                }) "30f8b86fb7082377a6892f575bc327882624b43d537b535e7d8bb877c20708a0"
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_228}]
+        , mrUpper = Just 1767225650000
+        , mrExpected = ExpectMinted RowFacts{rfRegistry = shared_034, rfAid = shared_035, rfS = 4, rfD = shared_229, rfEe = 3, rfK = RowKeys{rkDigests = [shared_037], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_038], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225649999, rfCount = 1} "30f8b86fb7082377a6892f575bc327882624b43d537b535e7d8bb877c20708a0"
         }
     , MintRow
         { mrId = "date_one_micro_after_upper"
@@ -7242,18 +5652,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "4", rcP = shared_011, rcD = shared_227, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "3", rcEeD = shared_164
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "4", rcP = shared_011, rcD = shared_227, rcEt = "rot", rcKt = "1", rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "3", rcEeD = shared_164, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = "EA0EvofTbH5r3oFB07Opw4mOv3HWEWj0eZ5tniBa8Gzl", rpDt = "2026-01-01T00:00:50.000001+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = "dd03724e92dea62b727fcaa93cc0725529babc39c3d28a67d5aa8d6e4a13d7c846d1ea56939d8e91448af9c34b9a38184ac664b9f359909eb93385012729520f"}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = "7b2276223a224b45524931304a534f4e3030303331635f222c2274223a22727079222c2264223a2245413045766f665462483572336f464230374f7077346d4f7633485745576a30655a35746e69426138477a6c222c226474223a22323032362d30312d30315430303a30303a35302e3030303030312b30303a3030222c2272223a222f6b736e2f424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2261223a7b22766e223a5b312c305d2c2269223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414141222c2273223a2234222c2270223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506e222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414755222c2266223a2231222c226474223a22323032362d30312d30315430303a30303a30302e3030303030302b30303a3030222c226574223a22726f74222c226b74223a2231222c226b223a5b22444141414141414141414141414141414141414141414141414141414141414141414141414141414141414b225d2c226e74223a2231222c226e223a5b22454141414141414141414141414141414141414141414141414141414141414141414141414141414141414c225d2c226274223a2232222c2262223a5b22424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2242476c454956366a305038775f554f31414549544b3062624864457355455271527470357936587330417a74222c2242433371786e4e4d78343564364a4f32373836374256637270674b534d5f653457745835744b6a7239425847225d2c2263223a5b5d2c226565223a7b2273223a2233222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141415072222c226272223a5b5d2c226261223a5b5d7d2c226469223a22227d7d", rbSignature = "dd03724e92dea62b727fcaa93cc0725529babc39c3d28a67d5aa8d6e4a13d7c846d1ea56939d8e91448af9c34b9a38184ac664b9f359909eb93385012729520f", rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_228)}]
-        , mrUpper = Just (1767225650000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_228}]
+        , mrUpper = Just 1767225650000
         , mrExpected = ExpectRefused "futureDated"
         }
     , MintRow
@@ -7264,18 +5669,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "4", rcP = shared_011, rcD = shared_227, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "3", rcEeD = shared_164
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "4", rcP = shared_011, rcD = shared_227, rcEt = "rot", rcKt = "1", rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "3", rcEeD = shared_164, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = "EM_RHnlWpJKBQvaYc8Q4sNY9Sz0jUvI2JVyj4Xa7hvgb", rpDt = "2026-01-01T00:00:50.001000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = "2262ada8f08e7ec37073924fb52de33297b0cdddf3d84f2d9ea047c7fae813e3282549c1e3a8a0ba238031275a4ab7f03c3b86fc0071c6a1a82f9b79b0e9f302"}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = "7b2276223a224b45524931304a534f4e3030303331635f222c2274223a22727079222c2264223a22454d5f52486e6c57704a4b425176615963385134734e5939537a306a557649324a56796a3458613768766762222c226474223a22323032362d30312d30315430303a30303a35302e3030313030302b30303a3030222c2272223a222f6b736e2f424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2261223a7b22766e223a5b312c305d2c2269223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414141222c2273223a2234222c2270223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506e222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414755222c2266223a2231222c226474223a22323032362d30312d30315430303a30303a30302e3030303030302b30303a3030222c226574223a22726f74222c226b74223a2231222c226b223a5b22444141414141414141414141414141414141414141414141414141414141414141414141414141414141414b225d2c226e74223a2231222c226e223a5b22454141414141414141414141414141414141414141414141414141414141414141414141414141414141414c225d2c226274223a2232222c2262223a5b22424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2242476c454956366a305038775f554f31414549544b3062624864457355455271527470357936587330417a74222c2242433371786e4e4d78343564364a4f32373836374256637270674b534d5f653457745835744b6a7239425847225d2c2263223a5b5d2c226565223a7b2273223a2233222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141415072222c226272223a5b5d2c226261223a5b5d7d2c226469223a22227d7d", rbSignature = "2262ada8f08e7ec37073924fb52de33297b0cdddf3d84f2d9ea047c7fae813e3282549c1e3a8a0ba238031275a4ab7f03c3b86fc0071c6a1a82f9b79b0e9f302", rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_228)}]
-        , mrUpper = Just (1767225650000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_228}]
+        , mrUpper = Just 1767225650000
         , mrExpected = ExpectRefused "futureDated"
         }
     , MintRow
@@ -7286,18 +5686,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "4", rcP = shared_011, rcD = shared_227, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "3", rcEeD = shared_164
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "4", rcP = shared_011, rcD = shared_227, rcEt = "rot", rcKt = "1", rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "3", rcEeD = shared_164, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = "EOSiKLVxbNpuHtebL2V7LoiN29sqpu5apmA7p0KzB3H0", rpDt = "2026-01-01T00:00:05.000000+01:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = "6be6f7ac871885d3f3b1137e0bb54c14798e07af7da8908cbcc3f3263a226c148e2d4376eb528c79e791ef2f7b13e19e527d6766951ce26c4ce5887bd3679807"}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = "7b2276223a224b45524931304a534f4e3030303331635f222c2274223a22727079222c2264223a22454f53694b4c5678624e7075487465624c3256374c6f694e3239737170753561706d413770304b7a42334830222c226474223a22323032362d30312d30315430303a30303a30352e3030303030302b30313a3030222c2272223a222f6b736e2f424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2261223a7b22766e223a5b312c305d2c2269223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414141222c2273223a2234222c2270223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506e222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414755222c2266223a2231222c226474223a22323032362d30312d30315430303a30303a30302e3030303030302b30303a3030222c226574223a22726f74222c226b74223a2231222c226b223a5b22444141414141414141414141414141414141414141414141414141414141414141414141414141414141414b225d2c226e74223a2231222c226e223a5b22454141414141414141414141414141414141414141414141414141414141414141414141414141414141414c225d2c226274223a2232222c2262223a5b22424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2242476c454956366a305038775f554f31414549544b3062624864457355455271527470357936587330417a74222c2242433371786e4e4d78343564364a4f32373836374256637270674b534d5f653457745835744b6a7239425847225d2c2263223a5b5d2c226565223a7b2273223a2233222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141415072222c226272223a5b5d2c226261223a5b5d7d2c226469223a22227d7d", rbSignature = "6be6f7ac871885d3f3b1137e0bb54c14798e07af7da8908cbcc3f3263a226c148e2d4376eb528c79e791ef2f7b13e19e527d6766951ce26c4ce5887bd3679807", rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_228)}]
-        , mrUpper = Just (1767225700000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_228}]
+        , mrUpper = Just 1767225700000
         , mrExpected = ExpectRefused "malformedReply"
         }
     , MintRow
@@ -7308,18 +5703,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "4", rcP = shared_011, rcD = shared_227, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "3", rcEeD = shared_164
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "4", rcP = shared_011, rcD = shared_227, rcEt = "rot", rcKt = "1", rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "3", rcEeD = shared_164, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = "EDm6DfLK4LLVAsbVB-h6ebII_QLkF-LQVIPnnxjmV84k", rpDt = "2026-01-01T00:00:05.00000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = "4f2376851314081687dbc68feb105cc51724e57b2ab62891180fe492a8a0e4d2a70ab873f3afb9445632aeae4ab3dab9434149a69024da80663150738ef00401"}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = "7b2276223a224b45524931304a534f4e3030303331625f222c2274223a22727079222c2264223a2245446d3644664c4b344c4c5641736256422d6836656249495f514c6b462d4c515649506e6e786a6d5638346b222c226474223a22323032362d30312d30315430303a30303a30352e30303030302b30303a3030222c2272223a222f6b736e2f424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2261223a7b22766e223a5b312c305d2c2269223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414141222c2273223a2234222c2270223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506e222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414755222c2266223a2231222c226474223a22323032362d30312d30315430303a30303a30302e3030303030302b30303a3030222c226574223a22726f74222c226b74223a2231222c226b223a5b22444141414141414141414141414141414141414141414141414141414141414141414141414141414141414b225d2c226e74223a2231222c226e223a5b22454141414141414141414141414141414141414141414141414141414141414141414141414141414141414c225d2c226274223a2232222c2262223a5b22424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2242476c454956366a305038775f554f31414549544b3062624864457355455271527470357936587330417a74222c2242433371786e4e4d78343564364a4f32373836374256637270674b534d5f653457745835744b6a7239425847225d2c2263223a5b5d2c226565223a7b2273223a2233222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141415072222c226272223a5b5d2c226261223a5b5d7d2c226469223a22227d7d", rbSignature = "4f2376851314081687dbc68feb105cc51724e57b2ab62891180fe492a8a0e4d2a70ab873f3afb9445632aeae4ab3dab9434149a69024da80663150738ef00401", rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_228)}]
-        , mrUpper = Just (1767225700000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_228}]
+        , mrUpper = Just 1767225700000
         , mrExpected = ExpectRefused "malformedReply"
         }
     , MintRow
@@ -7330,18 +5720,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "4", rcP = shared_011, rcD = shared_227, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "3", rcEeD = shared_164
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "4", rcP = shared_011, rcD = shared_227, rcEt = "rot", rcKt = "1", rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "3", rcEeD = shared_164, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = "EOGY5XJTe8y08V9-f8InZVi5O9jIf0-3bKfGUPg2Bdbo", rpDt = "20x6-01-01T00:00:05.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = "ef18f778ca6dd513b5e5dfd3ee5299e93e988fd1e88364c2c247e39316a53d81a27c8237b499b466b7638c5c4d6edcd3517022a1c621132938815beda7035500"}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = "7b2276223a224b45524931304a534f4e3030303331635f222c2274223a22727079222c2264223a22454f475935584a54653879303856392d6638496e5a5669354f396a4966302d33624b6647555067324264626f222c226474223a22323078362d30312d30315430303a30303a30352e3030303030302b30303a3030222c2272223a222f6b736e2f424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2261223a7b22766e223a5b312c305d2c2269223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414141222c2273223a2234222c2270223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506e222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414755222c2266223a2231222c226474223a22323032362d30312d30315430303a30303a30302e3030303030302b30303a3030222c226574223a22726f74222c226b74223a2231222c226b223a5b22444141414141414141414141414141414141414141414141414141414141414141414141414141414141414b225d2c226e74223a2231222c226e223a5b22454141414141414141414141414141414141414141414141414141414141414141414141414141414141414c225d2c226274223a2232222c2262223a5b22424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2242476c454956366a305038775f554f31414549544b3062624864457355455271527470357936587330417a74222c2242433371786e4e4d78343564364a4f32373836374256637270674b534d5f653457745835744b6a7239425847225d2c2263223a5b5d2c226565223a7b2273223a2233222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141415072222c226272223a5b5d2c226261223a5b5d7d2c226469223a22227d7d", rbSignature = "ef18f778ca6dd513b5e5dfd3ee5299e93e988fd1e88364c2c247e39316a53d81a27c8237b499b466b7638c5c4d6edcd3517022a1c621132938815beda7035500", rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_228)}]
-        , mrUpper = Just (1767225700000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_228}]
+        , mrUpper = Just 1767225700000
         , mrExpected = ExpectRefused "malformedReply"
         }
     , MintRow
@@ -7352,18 +5737,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "4", rcP = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPn", rcD = shared_227, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "3", rcEeD = shared_164
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "4", rcP = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPn", rcD = shared_227, rcEt = "rot", rcKt = "1", rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "3", rcEeD = shared_164, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = "EHaGBWUJMxJsLoJyrSXwGY792Q5NDJRzmeKNQ7h6wQ4C", rpDt = "2026-01-01T00:00:05.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = "a2d71dcca06cbd92cc24c2c9a2759d97777bb6ae9c9985440e90f4d0296a16c89734a15e30f93e5b7a2de513f42bf332bad2cf69c48f27f79c20ec86b7aa0b09"}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = "7b2276223a224b45524931304a534f4e3030303331625f222c2274223a22727079222c2264223a22454861474257554a4d784a734c6f4a7972535877475937393251354e444a527a6d654b4e5137683677513443222c226474223a22323032362d30312d30315430303a30303a30352e3030303030302b30303a3030222c2272223a222f6b736e2f424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2261223a7b22766e223a5b312c305d2c2269223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414141222c2273223a2234222c2270223a224141414141414141414141414141414141414141414141414141414141414141414141414141414141506e222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414755222c2266223a2231222c226474223a22323032362d30312d30315430303a30303a30302e3030303030302b30303a3030222c226574223a22726f74222c226b74223a2231222c226b223a5b22444141414141414141414141414141414141414141414141414141414141414141414141414141414141414b225d2c226e74223a2231222c226e223a5b22454141414141414141414141414141414141414141414141414141414141414141414141414141414141414c225d2c226274223a2232222c2262223a5b22424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2242476c454956366a305038775f554f31414549544b3062624864457355455271527470357936587330417a74222c2242433371786e4e4d78343564364a4f32373836374256637270674b534d5f653457745835744b6a7239425847225d2c2263223a5b5d2c226565223a7b2273223a2233222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141415072222c226272223a5b5d2c226261223a5b5d7d2c226469223a22227d7d", rbSignature = "a2d71dcca06cbd92cc24c2c9a2759d97777bb6ae9c9985440e90f4d0296a16c89734a15e30f93e5b7a2de513f42bf332bad2cf69c48f27f79c20ec86b7aa0b09", rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_228)}]
-        , mrUpper = Just (1767225700000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_228}]
+        , mrUpper = Just 1767225700000
         , mrExpected = ExpectRefused "malformedReply"
         }
     , MintRow
@@ -7374,18 +5754,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "g", rcP = shared_011, rcD = shared_227, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "3", rcEeD = shared_164
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "g", rcP = shared_011, rcD = shared_227, rcEt = "rot", rcKt = "1", rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "3", rcEeD = shared_164, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = "EImqYiUVTzv64wBAYIYxU1OZArGZaWvFtTTnCCvRA1ER", rpDt = "2026-01-01T00:00:05.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = "408549f947c03d7b11968ea4747d2267bb932c1253147262c38c930edaeb03a34136d46df998cbb9dea65cc85f3eab7861a0d8ad1da01fd899c9a267c8cd9b00"}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = "7b2276223a224b45524931304a534f4e3030303331635f222c2274223a22727079222c2264223a2245496d7159695556547a7636347742415949597855314f5a4172475a615776467454546e4343765241314552222c226474223a22323032362d30312d30315430303a30303a30352e3030303030302b30303a3030222c2272223a222f6b736e2f424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2261223a7b22766e223a5b312c305d2c2269223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414141222c2273223a2267222c2270223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506e222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414755222c2266223a2231222c226474223a22323032362d30312d30315430303a30303a30302e3030303030302b30303a3030222c226574223a22726f74222c226b74223a2231222c226b223a5b22444141414141414141414141414141414141414141414141414141414141414141414141414141414141414b225d2c226e74223a2231222c226e223a5b22454141414141414141414141414141414141414141414141414141414141414141414141414141414141414c225d2c226274223a2232222c2262223a5b22424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2242476c454956366a305038775f554f31414549544b3062624864457355455271527470357936587330417a74222c2242433371786e4e4d78343564364a4f32373836374256637270674b534d5f653457745835744b6a7239425847225d2c2263223a5b5d2c226565223a7b2273223a2233222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141415072222c226272223a5b5d2c226261223a5b5d7d2c226469223a22227d7d", rbSignature = "408549f947c03d7b11968ea4747d2267bb932c1253147262c38c930edaeb03a34136d46df998cbb9dea65cc85f3eab7861a0d8ad1da01fd899c9a267c8cd9b00", rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_228)}]
-        , mrUpper = Just (1767225700000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_228}]
+        , mrUpper = Just 1767225700000
         , mrExpected = ExpectRefused "malformedReply"
         }
     , MintRow
@@ -7396,18 +5771,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "4", rcP = shared_011, rcD = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGU", rcEt = "rot", rcKt = "1"
-            , rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "3", rcEeD = shared_164
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "4", rcP = shared_011, rcD = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGU", rcEt = "rot", rcKt = "1", rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "3", rcEeD = shared_164, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = "EOZPts8iEd6nJRk0MNMkSus77UUwnSf3Iv61_JeOxIrS", rpDt = "2026-01-01T00:00:05.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = "8dd767b6efef3210494b1dbc9731836a434013188b0af8ce9f1ed6db753008d6ab629f6d1d5785533af228d50e835d72b8cf492d4ad89a54c27656130720c20a"}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = "7b2276223a224b45524931304a534f4e3030303331625f222c2274223a22727079222c2264223a22454f5a50747338694564366e4a526b304d4e4d6b53757337375555776e536633497636315f4a654f78497253222c226474223a22323032362d30312d30315430303a30303a30352e3030303030302b30303a3030222c2272223a222f6b736e2f424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2261223a7b22766e223a5b312c305d2c2269223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414141222c2273223a2234222c2270223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506e222c2264223a2241414141414141414141414141414141414141414141414141414141414141414141414141414141414755222c2266223a2231222c226474223a22323032362d30312d30315430303a30303a30302e3030303030302b30303a3030222c226574223a22726f74222c226b74223a2231222c226b223a5b22444141414141414141414141414141414141414141414141414141414141414141414141414141414141414b225d2c226e74223a2231222c226e223a5b22454141414141414141414141414141414141414141414141414141414141414141414141414141414141414c225d2c226274223a2232222c2262223a5b22424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2242476c454956366a305038775f554f31414549544b3062624864457355455271527470357936587330417a74222c2242433371786e4e4d78343564364a4f32373836374256637270674b534d5f653457745835744b6a7239425847225d2c2263223a5b5d2c226565223a7b2273223a2233222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141415072222c226272223a5b5d2c226261223a5b5d7d2c226469223a22227d7d", rbSignature = "8dd767b6efef3210494b1dbc9731836a434013188b0af8ce9f1ed6db753008d6ab629f6d1d5785533af228d50e835d72b8cf492d4ad89a54c27656130720c20a", rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_228)}]
-        , mrUpper = Just (1767225700000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_228}]
+        , mrUpper = Just 1767225700000
         , mrExpected = ExpectRefused "malformedReply"
         }
     , MintRow
@@ -7418,18 +5788,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "4", rcP = shared_011, rcD = shared_227, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "3", rcEeD = shared_164
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "4", rcP = shared_011, rcD = shared_227, rcEt = "rot", rcKt = "1", rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "3", rcEeD = shared_164, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = "EBKRAjzSgwMbP_xfKIgunACrgpzYN4ohSvlZyVRG76Q2", rpDt = "2026-01-01T00:00:05.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = "390ad52720709cac6b7c8053c682af9990590d0cc7470f5b708976081ee5af2bed7149d33843b6ffd7f2b2826b562f564e79cb79a8704158a7c05c62eaecc402"}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = "7b2276223a224b45524931304a534f4e3030303331635f222c2274223a22727079222c2264223a2245424b52416a7a5367774d62505f78664b4967756e41437267707a594e346f6853766c5a7956524737365132222c226474223a22323032362d30312d30315430303a30303a30352e3030303030302b30303a3030222c2272223a222f6b736e2f424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2261223a7b22766e223a5b312c305d2c2269223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414141222c2273223a2234222c2270223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506e222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414755222c2266223a2231222c226474223a22323032362d30312d30315430303a30303a30302e3030303030302b30303a3030222c226574223a22726f74222c226b74223a2231222c226b223a5b22444141414141414141414141414141414141414141414141414141414141414141414141414141414141414b225d2c226e74223a2231222c226e223a5b22454141414141414141414141414141414141414141414141414141414141414141414141414141414141414c225d2c226274223a2232222c2262223a5b22424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2242476c454956366a305038775f554f31414549544b3062624864457355455271527470357936587330417a74222c2242433371786e4e4d78343564364a4f32373836374256637270674b534d5f653457745835744b6a7239425847225d2c2263223a5b5d2c226565223a7b2273223a2233222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141415072222c226272223a5b5d2c226261223a5b5d7d2c226469223a22227d7d", rbSignature = "390ad52720709cac6b7c8053c682af9990590d0cc7470f5b708976081ee5af2bed7149d33843b6ffd7f2b2826b562f564e79cb79a8704158a7c05c62eaecc402", rbWitnessKey = shared_020}]
         , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}]
-        , mrUpper = Just (1767225700000)
+        , mrUpper = Just 1767225700000
         , mrExpected = ExpectRefused "notCheckpointState"
         }
     , MintRow
@@ -7440,18 +5805,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "4", rcP = shared_011, rcD = shared_227, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "3", rcEeD = shared_164
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "4", rcP = shared_011, rcD = shared_227, rcEt = "rot", rcKt = "1", rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "3", rcEeD = shared_164, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = "EP55G8afNHCxwDelLRVFkXDpXBxSqbyHZsZLX8gS6jOL", rpDt = "2026-01-01T00:00:05.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = "9a1617f232803567d6dddbd0d4e23c55615be40a06289e93140e4c3264c1c70b3a3e06bc03ccff0b6b19b56603f316411114e05c2c96247a5bcfdbc04c2bef05"}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = "7b2276223a224b45524931304a534f4e3030303331635f222c2274223a22727079222c2264223a2245503535473861664e4843787744656c4c5256466b58447058427853716279485a735a4c58386753366a4f4c222c226474223a22323032362d30312d30315430303a30303a30352e3030303030302b30303a3030222c2272223a222f6b736e2f424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2261223a7b22766e223a5b312c305d2c2269223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414141222c2273223a2234222c2270223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506e222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414755222c2266223a2231222c226474223a22323032362d30312d30315430303a30303a30302e3030303030302b30303a3030222c226574223a22726f74222c226b74223a2231222c226b223a5b22444141414141414141414141414141414141414141414141414141414141414141414141414141414141414b225d2c226e74223a2231222c226e223a5b22454141414141414141414141414141414141414141414141414141414141414141414141414141414141414c225d2c226274223a2232222c2262223a5b22424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2242476c454956366a305038775f554f31414549544b3062624864457355455271527470357936587330417a74222c2242433371786e4e4d78343564364a4f32373836374256637270674b534d5f653457745835744b6a7239425847225d2c2263223a5b5d2c226565223a7b2273223a2233222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141415072222c226272223a5b5d2c226261223a5b5d7d2c226469223a22227d7d", rbSignature = "9a1617f232803567d6dddbd0d4e23c55615be40a06289e93140e4c3264c1c70b3a3e06bc03ccff0b6b19b56603f316411114e05c2c96247a5bcfdbc04c2bef05", rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Just ("d3c937984cc10addec3c7ba14c17a3ccdeb6219b8cef0605e6092580386daa35"), riQuantity = 1, riDatum = Just (shared_228)}]
-        , mrUpper = Just (1767225700000)
+        , mrInputs = [RowInput{riAsset = Just "d3c937984cc10addec3c7ba14c17a3ccdeb6219b8cef0605e6092580386daa35", riQuantity = 1, riDatum = Just shared_228}]
+        , mrUpper = Just 1767225700000
         , mrExpected = ExpectRefused "notCheckpointState"
         }
     , MintRow
@@ -7462,18 +5822,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "4", rcP = shared_011, rcD = shared_227, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "3", rcEeD = shared_164
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "4", rcP = shared_011, rcD = shared_227, rcEt = "rot", rcKt = "1", rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "3", rcEeD = shared_164, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = "EK7O-Q-MXPE0e0_rYLMoJwskefOGnrXt7XQ41hDBCye_", rpDt = "2026-01-01T00:00:05.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = "eb77be849be2b6e6400df8cf4c73adf68b5a9074b9e1a7d522f77b64cb96fc483841f8bf177815364c0851523de297013364c93e75c259c2f1cffd91103e8d01"}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = "7b2276223a224b45524931304a534f4e3030303331635f222c2274223a22727079222c2264223a22454b374f2d512d4d5850453065305f72594c4d6f4a77736b65664f476e72587437585134316844424379655f222c226474223a22323032362d30312d30315430303a30303a30352e3030303030302b30303a3030222c2272223a222f6b736e2f424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2261223a7b22766e223a5b312c305d2c2269223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414141222c2273223a2234222c2270223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506e222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414755222c2266223a2231222c226474223a22323032362d30312d30315430303a30303a30302e3030303030302b30303a3030222c226574223a22726f74222c226b74223a2231222c226b223a5b22444141414141414141414141414141414141414141414141414141414141414141414141414141414141414b225d2c226e74223a2231222c226e223a5b22454141414141414141414141414141414141414141414141414141414141414141414141414141414141414c225d2c226274223a2232222c2262223a5b22424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2242476c454956366a305038775f554f31414549544b3062624864457355455271527470357936587330417a74222c2242433371786e4e4d78343564364a4f32373836374256637270674b534d5f653457745835744b6a7239425847225d2c2263223a5b5d2c226565223a7b2273223a2233222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141415072222c226272223a5b5d2c226261223a5b5d7d2c226469223a22227d7d", rbSignature = "eb77be849be2b6e6400df8cf4c73adf68b5a9074b9e1a7d522f77b64cb96fc483841f8bf177815364c0851523de297013364c93e75c259c2f1cffd91103e8d01", rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Just (shared_024), riQuantity = 2, riDatum = Just (shared_228)}]
-        , mrUpper = Just (1767225700000)
+        , mrInputs = [RowInput{riAsset = Just shared_024, riQuantity = 2, riDatum = Just shared_228}]
+        , mrUpper = Just 1767225700000
         , mrExpected = ExpectRefused "notCheckpointState"
         }
     , MintRow
@@ -7484,18 +5839,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "4", rcP = shared_011, rcD = shared_227, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "3", rcEeD = shared_164
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "4", rcP = shared_011, rcD = shared_227, rcEt = "rot", rcKt = "1", rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "3", rcEeD = shared_164, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = "EHg-QMBN7IQ-jpIqV8aRCd7qiu20g3Z-mFRJnimDdDmI", rpDt = "2026-01-01T00:00:05.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = "6ecce1a5ab05e452b8d38438726b7c4052be45862352f77d1b4a2e35941b4f75ae39bef41699da0b7b73f9848864fc7eea5237915508614a84cd5e51f374d103"}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = "7b2276223a224b45524931304a534f4e3030303331635f222c2274223a22727079222c2264223a224548672d514d424e3749512d6a70497156386152436437716975323067335a2d6d46524a6e696d4464446d49222c226474223a22323032362d30312d30315430303a30303a30352e3030303030302b30303a3030222c2272223a222f6b736e2f424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2261223a7b22766e223a5b312c305d2c2269223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414141222c2273223a2234222c2270223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506e222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414755222c2266223a2231222c226474223a22323032362d30312d30315430303a30303a30302e3030303030302b30303a3030222c226574223a22726f74222c226b74223a2231222c226b223a5b22444141414141414141414141414141414141414141414141414141414141414141414141414141414141414b225d2c226e74223a2231222c226e223a5b22454141414141414141414141414141414141414141414141414141414141414141414141414141414141414c225d2c226274223a2232222c2262223a5b22424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2242476c454956366a305038775f554f31414549544b3062624864457355455271527470357936587330417a74222c2242433371786e4e4d78343564364a4f32373836374256637270674b534d5f653457745835744b6a7239425847225d2c2263223a5b5d2c226565223a7b2273223a2233222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141415072222c226272223a5b5d2c226261223a5b5d7d2c226469223a22227d7d", rbSignature = "6ecce1a5ab05e452b8d38438726b7c4052be45862352f77d1b4a2e35941b4f75ae39bef41699da0b7b73f9848864fc7eea5237915508614a84cd5e51f374d103", rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Nothing}]
-        , mrUpper = Just (1767225700000)
+        , mrInputs = [RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Nothing}]
+        , mrUpper = Just 1767225700000
         , mrExpected = ExpectRefused "notCheckpointState"
         }
     , MintRow
@@ -7506,18 +5856,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "4", rcP = shared_011, rcD = shared_227, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "3", rcEeD = shared_164
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "4", rcP = shared_011, rcD = shared_227, rcEt = "rot", rcKt = "1", rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "3", rcEeD = shared_164, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = "EG2mf6skyNt5QrgDkTiMaLsfy3zuNv36b1bXT7O26BkD", rpDt = "2026-01-01T00:00:05.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = "ec11d63d9f22a86f214eb64c55b8be8155608f1b7598d2967fabbeaa695cd5b837b142085354017efedcd74fbc379242d0c471ba1d8f62146fb92d379ea1e301"}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = "7b2276223a224b45524931304a534f4e3030303331635f222c2274223a22727079222c2264223a224547326d6636736b794e7435517267446b54694d614c736679337a754e7633366231625854374f3236426b44222c226474223a22323032362d30312d30315430303a30303a30352e3030303030302b30303a3030222c2272223a222f6b736e2f424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2261223a7b22766e223a5b312c305d2c2269223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414141222c2273223a2234222c2270223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506e222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414755222c2266223a2231222c226474223a22323032362d30312d30315430303a30303a30302e3030303030302b30303a3030222c226574223a22726f74222c226b74223a2231222c226b223a5b22444141414141414141414141414141414141414141414141414141414141414141414141414141414141414b225d2c226e74223a2231222c226e223a5b22454141414141414141414141414141414141414141414141414141414141414141414141414141414141414c225d2c226274223a2232222c2262223a5b22424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2242476c454956366a305038775f554f31414549544b3062624864457355455271527470357936587330417a74222c2242433371786e4e4d78343564364a4f32373836374256637270674b534d5f653457745835744b6a7239425847225d2c2263223a5b5d2c226565223a7b2273223a2233222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141415072222c226272223a5b5d2c226261223a5b5d7d2c226469223a22227d7d", rbSignature = "ec11d63d9f22a86f214eb64c55b8be8155608f1b7598d2967fabbeaa695cd5b837b142085354017efedcd74fbc379242d0c471ba1d8f62146fb92d379ea1e301", rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just ("d87a9fd87a9f582c45414141414141414141414141414141414141414141414141414141414141414141414141414141414141410300ffff")}]
-        , mrUpper = Just (1767225700000)
+        , mrInputs = [RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just "d87a9fd87a9f582c45414141414141414141414141414141414141414141414141414141414141414141414141414141414141410300ffff"}]
+        , mrUpper = Just 1767225700000
         , mrExpected = ExpectRefused "notCheckpointState"
         }
     , MintRow
@@ -7528,18 +5873,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "4", rcP = shared_011, rcD = shared_227, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "3", rcEeD = shared_164
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "4", rcP = shared_011, rcD = shared_227, rcEt = "rot", rcKt = "1", rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "3", rcEeD = shared_164, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = "EIXyzGWFkhAxVETNDAmqQqnhIJuokWOeSMvmmJJ-WrCA", rpDt = "2026-01-01T00:00:05.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = "9928fc2e522a81f109c18a13ee7e4ea36e55d11191cbe99fcb58f38b696f7f68d3579b0c4db685b8ea54c9667e422409e943e22ab8ce361473bca5da4d72d30e"}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = "7b2276223a224b45524931304a534f4e3030303331635f222c2274223a22727079222c2264223a22454958797a4757466b6841785645544e44416d7151716e68494a756f6b574f65534d766d6d4a4a2d57724341222c226474223a22323032362d30312d30315430303a30303a30352e3030303030302b30303a3030222c2272223a222f6b736e2f424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2261223a7b22766e223a5b312c305d2c2269223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414141222c2273223a2234222c2270223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506e222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414755222c2266223a2231222c226474223a22323032362d30312d30315430303a30303a30302e3030303030302b30303a3030222c226574223a22726f74222c226b74223a2231222c226b223a5b22444141414141414141414141414141414141414141414141414141414141414141414141414141414141414b225d2c226e74223a2231222c226e223a5b22454141414141414141414141414141414141414141414141414141414141414141414141414141414141414c225d2c226274223a2232222c2262223a5b22424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2242476c454956366a305038775f554f31414549544b3062624864457355455271527470357936587330417a74222c2242433371786e4e4d78343564364a4f32373836374256637270674b534d5f653457745835744b6a7239425847225d2c2263223a5b5d2c226565223a7b2273223a2233222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141415072222c226272223a5b5d2c226261223a5b5d7d2c226469223a22227d7d", rbSignature = "9928fc2e522a81f109c18a13ee7e4ea36e55d11191cbe99fcb58f38b696f7f68d3579b0c4db685b8ea54c9667e422409e943e22ab8ce361473bca5da4d72d30e", rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just ("d87a9fd8799f582c45424242424242424242424242424242424242424242424242424242424242424242424242424242424242420300d87980d8798000581d0000000000000000000000000000000000000000000000000000000000d87980d8799f9f582c444141414141414141414141414141414141414141414141414141414141414141414141414141414141414bffd8799f01ff9f5820000000000000000000000000000000000000000000000000000000000000000bffd8799f01ff9f5820d10fe2175750e4effad54a229c39b225c17ab4214b05ba4eec52c2bd3e29f86858206944215ea3d0ff30fd43b50042132b46db1dd12c50446a46da79cba5ecd00ced58202deac6734cc78e5de893b6efcebb05572ba6029233f7b85ad5f9b4a8ebf415c6ff02ffffff")}]
-        , mrUpper = Just (1767225700000)
+        , mrInputs = [RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just "d87a9fd8799f582c45424242424242424242424242424242424242424242424242424242424242424242424242424242424242420300d87980d8798000581d0000000000000000000000000000000000000000000000000000000000d87980d8799f9f582c444141414141414141414141414141414141414141414141414141414141414141414141414141414141414bffd8799f01ff9f5820000000000000000000000000000000000000000000000000000000000000000bffd8799f01ff9f5820d10fe2175750e4effad54a229c39b225c17ab4214b05ba4eec52c2bd3e29f86858206944215ea3d0ff30fd43b50042132b46db1dd12c50446a46da79cba5ecd00ced58202deac6734cc78e5de893b6efcebb05572ba6029233f7b85ad5f9b4a8ebf415c6ff02ffffff"}]
+        , mrUpper = Just 1767225700000
         , mrExpected = ExpectRefused "notCheckpointState"
         }
     , MintRow
@@ -7550,18 +5890,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "4", rcP = shared_011, rcD = shared_227, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "3", rcEeD = shared_164
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "4", rcP = shared_011, rcD = shared_227, rcEt = "rot", rcKt = "1", rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "3", rcEeD = shared_164, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = "ECCzpjWiwy6HR478y5DyDV4EhDYB3esMlFK8GCeqJL5Y", rpDt = "2026-01-01T00:00:05.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = "f0e61051b3fe294fd08bf8282e45a743919bf0837649b8a884bef5932f3510aeb83d445a5163d651d2c8f688e98c04c0879b60ff2cad1e2a43ae6d9c7175f50a"}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = "7b2276223a224b45524931304a534f4e3030303331635f222c2274223a22727079222c2264223a224543437a706a576977793648523437387935447944563445684459423365734d6c464b38474365714a4c3559222c226474223a22323032362d30312d30315430303a30303a30352e3030303030302b30303a3030222c2272223a222f6b736e2f424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2261223a7b22766e223a5b312c305d2c2269223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414141222c2273223a2234222c2270223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506e222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414755222c2266223a2231222c226474223a22323032362d30312d30315430303a30303a30302e3030303030302b30303a3030222c226574223a22726f74222c226b74223a2231222c226b223a5b22444141414141414141414141414141414141414141414141414141414141414141414141414141414141414b225d2c226e74223a2231222c226e223a5b22454141414141414141414141414141414141414141414141414141414141414141414141414141414141414c225d2c226274223a2232222c2262223a5b22424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2242476c454956366a305038775f554f31414549544b3062624864457355455271527470357936587330417a74222c2242433371786e4e4d78343564364a4f32373836374256637270674b534d5f653457745835744b6a7239425847225d2c2263223a5b5d2c226565223a7b2273223a2233222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141415072222c226272223a5b5d2c226261223a5b5d7d2c226469223a22227d7d", rbSignature = "f0e61051b3fe294fd08bf8282e45a743919bf0837649b8a884bef5932f3510aeb83d445a5163d651d2c8f688e98c04c0879b60ff2cad1e2a43ae6d9c7175f50a", rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just ("d87a9fd8799f582c45414141414141414141414141414141414141414141414141414141414141414141414141414141414141410300d87980d8798000581d0000000000000000000000000000000000000000000000000000000000d87980d8799f9f582c444141414141414141414141414141414141414141414141414141414141414141414141414141414141414bffd87a9f9f9fd8799f0101ffffffff9f5820000000000000000000000000000000000000000000000000000000000000000bffd8799f01ff9f5820d10fe2175750e4effad54a229c39b225c17ab4214b05ba4eec52c2bd3e29f86858206944215ea3d0ff30fd43b50042132b46db1dd12c50446a46da79cba5ecd00ced58202deac6734cc78e5de893b6efcebb05572ba6029233f7b85ad5f9b4a8ebf415c6ff02ffffff")}]
-        , mrUpper = Just (1767225700000)
+        , mrInputs = [RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just "d87a9fd8799f582c45414141414141414141414141414141414141414141414141414141414141414141414141414141414141410300d87980d8798000581d0000000000000000000000000000000000000000000000000000000000d87980d8799f9f582c444141414141414141414141414141414141414141414141414141414141414141414141414141414141414bffd87a9f9f9fd8799f0101ffffffff9f5820000000000000000000000000000000000000000000000000000000000000000bffd8799f01ff9f5820d10fe2175750e4effad54a229c39b225c17ab4214b05ba4eec52c2bd3e29f86858206944215ea3d0ff30fd43b50042132b46db1dd12c50446a46da79cba5ecd00ced58202deac6734cc78e5de893b6efcebb05572ba6029233f7b85ad5f9b4a8ebf415c6ff02ffffff"}]
+        , mrUpper = Just 1767225700000
         , mrExpected = ExpectRefused "notCheckpointState"
         }
     , MintRow
@@ -7572,18 +5907,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "4", rcP = shared_011, rcD = shared_227, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2"
-            , rcB = [shared_045, shared_046, shared_047], rcC = "", rcEeS = "3", rcEeD = shared_164
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "4", rcP = shared_011, rcD = shared_227, rcEt = "rot", rcKt = "1", rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "2", rcB = [shared_045, shared_046, shared_047], rcC = "", rcEeS = "3", rcEeD = shared_164, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = "EGYkZPc50MqvGRP01E7UwYE-gflBXqMizF1DhdVeapW1", rpDt = "2026-01-01T00:00:05.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = "8996c7108e9320705ea188c945afd3aa595efbf87b5f69cdc2fb02b8f02b8be68804cf33dade8823d4e6139d784e48a7cac6fde1d8fdac3adc55709a4723ec03"}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = "7b2276223a224b45524931304a534f4e3030303331635f222c2274223a22727079222c2264223a224547596b5a506335304d717647525030314537557759452d67666c4258714d697a4631446864566561705731222c226474223a22323032362d30312d30315430303a30303a30352e3030303030302b30303a3030222c2272223a222f6b736e2f424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2261223a7b22766e223a5b312c305d2c2269223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414141222c2273223a2234222c2270223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506e222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414755222c2266223a2231222c226474223a22323032362d30312d30315430303a30303a30302e3030303030302b30303a3030222c226574223a22726f74222c226b74223a2231222c226b223a5b22444141414141414141414141414141414141414141414141414141414141414141414141414141414141414b225d2c226e74223a2231222c226e223a5b22454141414141414141414141414141414141414141414141414141414141414141414141414141414141414c225d2c226274223a2232222c2262223a5b2242457953784a4f664f507374716b7434737a7758724e4d553744345538647265573861383352413752526e30222c22424a38643356536b65686141734a51544b724e315675375367363169416c5536512d474e2d5f6b6455597172222c2242466456394b743241643057627a59573570654d575753514e356f663879676e694b4535534c574d67735134225d2c2263223a5b5d2c226565223a7b2273223a2233222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141415072222c226272223a5b5d2c226261223a5b5d7d2c226469223a22227d7d", rbSignature = "8996c7108e9320705ea188c945afd3aa595efbf87b5f69cdc2fb02b8f02b8be68804cf33dade8823d4e6139d784e48a7cac6fde1d8fdac3adc55709a4723ec03", rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_228)}]
-        , mrUpper = Just (1767225700000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_228}]
+        , mrUpper = Just 1767225700000
         , mrExpected = ExpectRefused "notCheckpointState"
         }
     , MintRow
@@ -7594,18 +5924,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "4", rcP = shared_011, rcD = shared_227, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "3"
-            , rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "3", rcEeD = shared_164
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "4", rcP = shared_011, rcD = shared_227, rcEt = "rot", rcKt = "1", rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "3", rcB = [shared_015, shared_016, shared_017], rcC = "", rcEeS = "3", rcEeD = shared_164, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = "EPgdHXbbwdRTJsyUQWvawlAu4PUjFqS49NVoHKEBlfcP", rpDt = "2026-01-01T00:00:05.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = "09a0ad1a2f4ba80002f4f5163d57f0f6070bb726f35ff4f93cb931dbea6488654d1134f0d694ab88f336cf98503fb8710db62edf7df45c7346b6efed614ff60e"}]
         , mrListed = [shared_020, shared_021, shared_022]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = "7b2276223a224b45524931304a534f4e3030303331635f222c2274223a22727079222c2264223a224550676448586262776452544a73795551577661776c41753450556a46715334394e566f484b45426c666350222c226474223a22323032362d30312d30315430303a30303a30352e3030303030302b30303a3030222c2272223a222f6b736e2f424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2261223a7b22766e223a5b312c305d2c2269223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414141222c2273223a2234222c2270223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506e222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414755222c2266223a2231222c226474223a22323032362d30312d30315430303a30303a30302e3030303030302b30303a3030222c226574223a22726f74222c226b74223a2231222c226b223a5b22444141414141414141414141414141414141414141414141414141414141414141414141414141414141414b225d2c226e74223a2231222c226e223a5b22454141414141414141414141414141414141414141414141414141414141414141414141414141414141414c225d2c226274223a2233222c2262223a5b22424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2242476c454956366a305038775f554f31414549544b3062624864457355455271527470357936587330417a74222c2242433371786e4e4d78343564364a4f32373836374256637270674b534d5f653457745835744b6a7239425847225d2c2263223a5b5d2c226565223a7b2273223a2233222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141415072222c226272223a5b5d2c226261223a5b5d7d2c226469223a22227d7d", rbSignature = "09a0ad1a2f4ba80002f4f5163d57f0f6070bb726f35ff4f93cb931dbea6488654d1134f0d694ab88f336cf98503fb8710db62edf7df45c7346b6efed614ff60e", rbWitnessKey = shared_020}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just (shared_228)}]
-        , mrUpper = Just (1767225700000)
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just shared_228}]
+        , mrUpper = Just 1767225700000
         , mrExpected = ExpectRefused "notCheckpointState"
         }
     , MintRow
@@ -7616,21 +5941,13 @@ mintRows =
         , mrSeed = (shared_009, 1)
         , mrAid = shared_010
         , mrCarried =
-            RowCarried
-            { rcS = "4", rcP = shared_011, rcD = shared_227, rcEt = "rot", rcKt = "1"
-            , rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "8"
-            , rcB = [shared_015, shared_016, shared_017, shared_042, shared_043, shared_044, shared_045, shared_046, shared_047, shared_048, shared_049, shared_050], rcC = "", rcEeS = "3", rcEeD = shared_164
-            , rcBr = "", rcBa = "", rcDi = ""
-            }
+            RowCarried{rcS = "4", rcP = shared_011, rcD = shared_227, rcEt = "rot", rcKt = "1", rcK = [shared_028], rcNt = "1", rcN = [shared_029], rcBt = "8", rcB = [shared_015, shared_016, shared_017, shared_042, shared_043, shared_044, shared_045, shared_046, shared_047, shared_048, shared_049, shared_050], rcC = "", rcEeS = "3", rcEeD = shared_164, rcBr = "", rcBa = "", rcDi = ""}
         , mrReplies = [RowReply{rpPosition = 0, rpWitness = shared_015, rpSaid = "EM43q2LNLkZe3k_nv8GmP6KkbF6pJhzkgoCm_uoarAcY", rpDt = "2026-01-01T00:00:11.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = "b8339ed9470de8a16b5b3d8ab1a486b3016afe8653b55088fb6bafb448c9b2233b9efe584c539b53a540800b94b5a8f17ef1027080c06c27412a6d82611c1208"}, RowReply{rpPosition = 1, rpWitness = shared_016, rpSaid = "EFOxOquQ76VCMWe8R9gWTc5GykCW-rFO3oZWln6op8Xj", rpDt = "2026-01-01T00:00:12.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = "b559efef8c9dd606e31e5b52e00f7f583c0147cac816b36893831bc7f0cc5e993c8bb52a77036f4ef15a02ff2abd859497c57d920f5571abee8a0e42c4689600"}, RowReply{rpPosition = 2, rpWitness = shared_017, rpSaid = "EKj1e4HxXD_JCYGo2tuKUSQnUYbZYWhxpmRnNSg3pHEd", rpDt = "2026-01-01T00:00:13.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = "5a95f33f3f8d9789ee6178a29ac136d154b3f19a4b564b92c652ec080ff1436dca1fff1e953ab1398b3760a150316b6262147a5f24e9af205a9efe8204a50f0d"}, RowReply{rpPosition = 3, rpWitness = shared_042, rpSaid = "EGVoagrwXdkSYB-ySvA7RvEtAR4jsvEqlQG8GcwmCsdt", rpDt = "2026-01-01T00:00:14.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = "4a06a74d0a9266d1dc0bf50702df204d2110eb36bb6c2e307cdd418ffd7622316537762e3e852b8dfe94db095120df6432d07be767e871261d05ed4dd52d250a"}, RowReply{rpPosition = 4, rpWitness = shared_043, rpSaid = "EGPsXPqzB-ipfFETSxebXmLCUWtudGCf6muRUkaV8doP", rpDt = "2026-01-01T00:00:15.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = "c8a1b5594170bb05e029ccbef2833762cd583497d958e6958c9876e1cd4b17dcfb7cce4513b13ee4a222a5ffb1ef803637a833b434e3f7a263c95a2dbdc5fa00"}, RowReply{rpPosition = 5, rpWitness = shared_044, rpSaid = "EI_ZSrHhcWf8vXx8J3pk9lreBnROf3-lmuKwqIOUMEfz", rpDt = "2026-01-01T00:00:16.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = "a2278bc0daf357d63a44af35050791e99a3d7d8e245f3caf0d47b54c5800289c98b807457f46e5d0517791ada9ce607dbd859021855e4b0b44ec3c2a2b19dc07"}, RowReply{rpPosition = 6, rpWitness = shared_045, rpSaid = "ECSSPTKPPDgAAkctTqGT5gj5sPNV5n9b1yWg8jA6-AAW", rpDt = "2026-01-01T00:00:17.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = "3d69c3cd3fd3a9bfc493754734685360473d4264650b51066bb7c2b665de5a50c6d45973a77dad2eff3ea2699dcfdba9e8a113d7fbe224511b5e3147bf2d840e"}, RowReply{rpPosition = 7, rpWitness = shared_046, rpSaid = "EM50Gzlc2HwB27iARDs3EYR75WpEi86Y6I7W4AG5xBJV", rpDt = "2026-01-01T00:00:18.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = "8679d9b08ebfce4056c380c73331149af765e7b8e1c280de058c1ffdfa105806add66385cb868935acd955b352063e69674dbe961f794ec29a2d8b123d069008"}, RowReply{rpPosition = 8, rpWitness = shared_047, rpSaid = "EI_C6Pl1_-HpBETRyQrSCQ_JpvvcYBygwDl0HNofUj1h", rpDt = "2026-01-01T00:00:19.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = "d98895f0ff9f805fe9d6e8b65643dc9ddf532ebdbc7bb610ff4f20cc8631f5a357898bf1c356464adc8c0bd3354dcbdb112765cc7159e4dbf1e966176414bf08"}, RowReply{rpPosition = 9, rpWitness = shared_048, rpSaid = "EDT3C97aeM1z68SZDhSorATqdTcaSvDfBiRRUJVsJnAJ", rpDt = "2026-01-01T00:00:20.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = "4da9aaa735ac23b4532b4ce8bf82c7a59492be82ca8609a1bbb2853cdfcae367acdff233e83027aa62198a8d8a1499dca9affd2635b55edc6bb00515fe76ae05"}, RowReply{rpPosition = 10, rpWitness = shared_049, rpSaid = "ED39hBNziQWDtCQqmU9z21nUmrgipTGtT1E-6Hx0e-wB", rpDt = "2026-01-01T00:00:21.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = "bfc5d0eb26c3fddc15fe6e1290045bf98fcd6667fb94774c76f3c6c301b7193abbe3e5e461843cecd3abdfd75be5d87e3c3d699e23097747a07f3b8bbffb1f03"}, RowReply{rpPosition = 11, rpWitness = shared_050, rpSaid = "EG54u-d1SOAiq6QdH4FY1uNFj35MekvTNufLcT95qxe_", rpDt = "2026-01-01T00:00:22.000000+00:00", rpF = "1", rpAdt = "2026-01-01T00:00:00.000000+00:00", rpSignature = "207cd0cf5ddfb380241bf6a48fbfc972cf2fb172c3f5f23ab7b5096608a47a02732a2bce799544600c032f8db6101785937a6ff7d5a72dfea0a6c715af52be04"}]
         , mrListed = [shared_020, shared_021, shared_022, shared_059, shared_060, shared_061, shared_062, shared_063, shared_064, shared_065, shared_066, shared_067]
         , mrCodec = "ok"
         , mrBodies = [RowBody{rbBody = "7b2276223a224b45524931304a534f4e3030303463335f222c2274223a22727079222c2264223a22454d343371324c4e4c6b5a65336b5f6e7638476d50364b6b624636704a687a6b676f436d5f756f6172416359222c226474223a22323032362d30312d30315430303a30303a31312e3030303030302b30303a3030222c2272223a222f6b736e2f424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2261223a7b22766e223a5b312c305d2c2269223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414141222c2273223a2234222c2270223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506e222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414755222c2266223a2231222c226474223a22323032362d30312d30315430303a30303a30302e3030303030302b30303a3030222c226574223a22726f74222c226b74223a2231222c226b223a5b22444141414141414141414141414141414141414141414141414141414141414141414141414141414141414b225d2c226e74223a2231222c226e223a5b22454141414141414141414141414141414141414141414141414141414141414141414141414141414141414c225d2c226274223a2238222c2262223a5b22424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2242476c454956366a305038775f554f31414549544b3062624864457355455271527470357936587330417a74222c2242433371786e4e4d78343564364a4f32373836374256637270674b534d5f653457745835744b6a7239425847222c22424f595656765845537372736c525245336b4844515569784d537756654d477042466667795f354d73635975222c22424739616d474d546166377968655a34475274535144334b545663784d4870535a505767303031634e786f38222c22424b624f61326d4974466d6856524f744e33686d424249466b76664f57747a58746d4678524d335f35426859222c2242457953784a4f664f507374716b7434737a7758724e4d553744345538647265573861383352413752526e30222c22424a38643356536b65686141734a51544b724e315675375367363169416c5536512d474e2d5f6b6455597172222c2242466456394b743241643057627a59573570654d575753514e356f663879676e694b4535534c574d67735134222c22424b38747052667a72345a564237414e643479555264504b6e764e4633637362323332336745482d346a5945222c22424a4964755862577035624477586f54304d4e2d4a4c6777572d597762736b436b34774d2d6a4b6a61455543222c2242446f654967386859493266594f357970484863316655795f7a5669537365755735785542797359676b6f37225d2c2263223a5b5d2c226565223a7b2273223a2233222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141415072222c226272223a5b5d2c226261223a5b5d7d2c226469223a22227d7d", rbSignature = "b8339ed9470de8a16b5b3d8ab1a486b3016afe8653b55088fb6bafb448c9b2233b9efe584c539b53a540800b94b5a8f17ef1027080c06c27412a6d82611c1208", rbWitnessKey = shared_020}, RowBody{rbBody = "7b2276223a224b45524931304a534f4e3030303463335f222c2274223a22727079222c2264223a2245464f784f717551373656434d5765385239675754633547796b43572d72464f336f5a576c6e366f7038586a222c226474223a22323032362d30312d30315430303a30303a31322e3030303030302b30303a3030222c2272223a222f6b736e2f42476c454956366a305038775f554f31414549544b3062624864457355455271527470357936587330417a74222c2261223a7b22766e223a5b312c305d2c2269223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414141222c2273223a2234222c2270223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506e222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414755222c2266223a2231222c226474223a22323032362d30312d30315430303a30303a30302e3030303030302b30303a3030222c226574223a22726f74222c226b74223a2231222c226b223a5b22444141414141414141414141414141414141414141414141414141414141414141414141414141414141414b225d2c226e74223a2231222c226e223a5b22454141414141414141414141414141414141414141414141414141414141414141414141414141414141414c225d2c226274223a2238222c2262223a5b22424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2242476c454956366a305038775f554f31414549544b3062624864457355455271527470357936587330417a74222c2242433371786e4e4d78343564364a4f32373836374256637270674b534d5f653457745835744b6a7239425847222c22424f595656765845537372736c525245336b4844515569784d537756654d477042466667795f354d73635975222c22424739616d474d546166377968655a34475274535144334b545663784d4870535a505767303031634e786f38222c22424b624f61326d4974466d6856524f744e33686d424249466b76664f57747a58746d4678524d335f35426859222c2242457953784a4f664f507374716b7434737a7758724e4d553744345538647265573861383352413752526e30222c22424a38643356536b65686141734a51544b724e315675375367363169416c5536512d474e2d5f6b6455597172222c2242466456394b743241643057627a59573570654d575753514e356f663879676e694b4535534c574d67735134222c22424b38747052667a72345a564237414e643479555264504b6e764e4633637362323332336745482d346a5945222c22424a4964755862577035624477586f54304d4e2d4a4c6777572d597762736b436b34774d2d6a4b6a61455543222c2242446f654967386859493266594f357970484863316655795f7a5669537365755735785542797359676b6f37225d2c2263223a5b5d2c226565223a7b2273223a2233222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141415072222c226272223a5b5d2c226261223a5b5d7d2c226469223a22227d7d", rbSignature = "b559efef8c9dd606e31e5b52e00f7f583c0147cac816b36893831bc7f0cc5e993c8bb52a77036f4ef15a02ff2abd859497c57d920f5571abee8a0e42c4689600", rbWitnessKey = shared_021}, RowBody{rbBody = "7b2276223a224b45524931304a534f4e3030303463335f222c2274223a22727079222c2264223a22454b6a316534487858445f4a4359476f3274754b5553516e5559625a59576878706d526e4e53673370484564222c226474223a22323032362d30312d30315430303a30303a31332e3030303030302b30303a3030222c2272223a222f6b736e2f42433371786e4e4d78343564364a4f32373836374256637270674b534d5f653457745835744b6a7239425847222c2261223a7b22766e223a5b312c305d2c2269223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414141222c2273223a2234222c2270223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506e222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414755222c2266223a2231222c226474223a22323032362d30312d30315430303a30303a30302e3030303030302b30303a3030222c226574223a22726f74222c226b74223a2231222c226b223a5b22444141414141414141414141414141414141414141414141414141414141414141414141414141414141414b225d2c226e74223a2231222c226e223a5b22454141414141414141414141414141414141414141414141414141414141414141414141414141414141414c225d2c226274223a2238222c2262223a5b22424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2242476c454956366a305038775f554f31414549544b3062624864457355455271527470357936587330417a74222c2242433371786e4e4d78343564364a4f32373836374256637270674b534d5f653457745835744b6a7239425847222c22424f595656765845537372736c525245336b4844515569784d537756654d477042466667795f354d73635975222c22424739616d474d546166377968655a34475274535144334b545663784d4870535a505767303031634e786f38222c22424b624f61326d4974466d6856524f744e33686d424249466b76664f57747a58746d4678524d335f35426859222c2242457953784a4f664f507374716b7434737a7758724e4d553744345538647265573861383352413752526e30222c22424a38643356536b65686141734a51544b724e315675375367363169416c5536512d474e2d5f6b6455597172222c2242466456394b743241643057627a59573570654d575753514e356f663879676e694b4535534c574d67735134222c22424b38747052667a72345a564237414e643479555264504b6e764e4633637362323332336745482d346a5945222c22424a4964755862577035624477586f54304d4e2d4a4c6777572d597762736b436b34774d2d6a4b6a61455543222c2242446f654967386859493266594f357970484863316655795f7a5669537365755735785542797359676b6f37225d2c2263223a5b5d2c226565223a7b2273223a2233222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141415072222c226272223a5b5d2c226261223a5b5d7d2c226469223a22227d7d", rbSignature = "5a95f33f3f8d9789ee6178a29ac136d154b3f19a4b564b92c652ec080ff1436dca1fff1e953ab1398b3760a150316b6262147a5f24e9af205a9efe8204a50f0d", rbWitnessKey = shared_022}, RowBody{rbBody = "7b2276223a224b45524931304a534f4e3030303463335f222c2274223a22727079222c2264223a224547566f6167727758646b5359422d7953764137527645744152346a737645716c5147384763776d43736474222c226474223a22323032362d30312d30315430303a30303a31342e3030303030302b30303a3030222c2272223a222f6b736e2f424f595656765845537372736c525245336b4844515569784d537756654d477042466667795f354d73635975222c2261223a7b22766e223a5b312c305d2c2269223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414141222c2273223a2234222c2270223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506e222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414755222c2266223a2231222c226474223a22323032362d30312d30315430303a30303a30302e3030303030302b30303a3030222c226574223a22726f74222c226b74223a2231222c226b223a5b22444141414141414141414141414141414141414141414141414141414141414141414141414141414141414b225d2c226e74223a2231222c226e223a5b22454141414141414141414141414141414141414141414141414141414141414141414141414141414141414c225d2c226274223a2238222c2262223a5b22424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2242476c454956366a305038775f554f31414549544b3062624864457355455271527470357936587330417a74222c2242433371786e4e4d78343564364a4f32373836374256637270674b534d5f653457745835744b6a7239425847222c22424f595656765845537372736c525245336b4844515569784d537756654d477042466667795f354d73635975222c22424739616d474d546166377968655a34475274535144334b545663784d4870535a505767303031634e786f38222c22424b624f61326d4974466d6856524f744e33686d424249466b76664f57747a58746d4678524d335f35426859222c2242457953784a4f664f507374716b7434737a7758724e4d553744345538647265573861383352413752526e30222c22424a38643356536b65686141734a51544b724e315675375367363169416c5536512d474e2d5f6b6455597172222c2242466456394b743241643057627a59573570654d575753514e356f663879676e694b4535534c574d67735134222c22424b38747052667a72345a564237414e643479555264504b6e764e4633637362323332336745482d346a5945222c22424a4964755862577035624477586f54304d4e2d4a4c6777572d597762736b436b34774d2d6a4b6a61455543222c2242446f654967386859493266594f357970484863316655795f7a5669537365755735785542797359676b6f37225d2c2263223a5b5d2c226565223a7b2273223a2233222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141415072222c226272223a5b5d2c226261223a5b5d7d2c226469223a22227d7d", rbSignature = "4a06a74d0a9266d1dc0bf50702df204d2110eb36bb6c2e307cdd418ffd7622316537762e3e852b8dfe94db095120df6432d07be767e871261d05ed4dd52d250a", rbWitnessKey = shared_059}, RowBody{rbBody = "7b2276223a224b45524931304a534f4e3030303463335f222c2274223a22727079222c2264223a22454750735850717a422d69706646455453786562586d4c435557747564474366366d7552556b615638646f50222c226474223a22323032362d30312d30315430303a30303a31352e3030303030302b30303a3030222c2272223a222f6b736e2f424739616d474d546166377968655a34475274535144334b545663784d4870535a505767303031634e786f38222c2261223a7b22766e223a5b312c305d2c2269223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414141222c2273223a2234222c2270223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506e222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414755222c2266223a2231222c226474223a22323032362d30312d30315430303a30303a30302e3030303030302b30303a3030222c226574223a22726f74222c226b74223a2231222c226b223a5b22444141414141414141414141414141414141414141414141414141414141414141414141414141414141414b225d2c226e74223a2231222c226e223a5b22454141414141414141414141414141414141414141414141414141414141414141414141414141414141414c225d2c226274223a2238222c2262223a5b22424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2242476c454956366a305038775f554f31414549544b3062624864457355455271527470357936587330417a74222c2242433371786e4e4d78343564364a4f32373836374256637270674b534d5f653457745835744b6a7239425847222c22424f595656765845537372736c525245336b4844515569784d537756654d477042466667795f354d73635975222c22424739616d474d546166377968655a34475274535144334b545663784d4870535a505767303031634e786f38222c22424b624f61326d4974466d6856524f744e33686d424249466b76664f57747a58746d4678524d335f35426859222c2242457953784a4f664f507374716b7434737a7758724e4d553744345538647265573861383352413752526e30222c22424a38643356536b65686141734a51544b724e315675375367363169416c5536512d474e2d5f6b6455597172222c2242466456394b743241643057627a59573570654d575753514e356f663879676e694b4535534c574d67735134222c22424b38747052667a72345a564237414e643479555264504b6e764e4633637362323332336745482d346a5945222c22424a4964755862577035624477586f54304d4e2d4a4c6777572d597762736b436b34774d2d6a4b6a61455543222c2242446f654967386859493266594f357970484863316655795f7a5669537365755735785542797359676b6f37225d2c2263223a5b5d2c226565223a7b2273223a2233222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141415072222c226272223a5b5d2c226261223a5b5d7d2c226469223a22227d7d", rbSignature = "c8a1b5594170bb05e029ccbef2833762cd583497d958e6958c9876e1cd4b17dcfb7cce4513b13ee4a222a5ffb1ef803637a833b434e3f7a263c95a2dbdc5fa00", rbWitnessKey = shared_060}, RowBody{rbBody = "7b2276223a224b45524931304a534f4e3030303463335f222c2274223a22727079222c2264223a2245495f5a5372486863576638765878384a33706b396c7265426e524f66332d6c6d754b7771494f554d45667a222c226474223a22323032362d30312d30315430303a30303a31362e3030303030302b30303a3030222c2272223a222f6b736e2f424b624f61326d4974466d6856524f744e33686d424249466b76664f57747a58746d4678524d335f35426859222c2261223a7b22766e223a5b312c305d2c2269223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414141222c2273223a2234222c2270223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506e222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414755222c2266223a2231222c226474223a22323032362d30312d30315430303a30303a30302e3030303030302b30303a3030222c226574223a22726f74222c226b74223a2231222c226b223a5b22444141414141414141414141414141414141414141414141414141414141414141414141414141414141414b225d2c226e74223a2231222c226e223a5b22454141414141414141414141414141414141414141414141414141414141414141414141414141414141414c225d2c226274223a2238222c2262223a5b22424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2242476c454956366a305038775f554f31414549544b3062624864457355455271527470357936587330417a74222c2242433371786e4e4d78343564364a4f32373836374256637270674b534d5f653457745835744b6a7239425847222c22424f595656765845537372736c525245336b4844515569784d537756654d477042466667795f354d73635975222c22424739616d474d546166377968655a34475274535144334b545663784d4870535a505767303031634e786f38222c22424b624f61326d4974466d6856524f744e33686d424249466b76664f57747a58746d4678524d335f35426859222c2242457953784a4f664f507374716b7434737a7758724e4d553744345538647265573861383352413752526e30222c22424a38643356536b65686141734a51544b724e315675375367363169416c5536512d474e2d5f6b6455597172222c2242466456394b743241643057627a59573570654d575753514e356f663879676e694b4535534c574d67735134222c22424b38747052667a72345a564237414e643479555264504b6e764e4633637362323332336745482d346a5945222c22424a4964755862577035624477586f54304d4e2d4a4c6777572d597762736b436b34774d2d6a4b6a61455543222c2242446f654967386859493266594f357970484863316655795f7a5669537365755735785542797359676b6f37225d2c2263223a5b5d2c226565223a7b2273223a2233222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141415072222c226272223a5b5d2c226261223a5b5d7d2c226469223a22227d7d", rbSignature = "a2278bc0daf357d63a44af35050791e99a3d7d8e245f3caf0d47b54c5800289c98b807457f46e5d0517791ada9ce607dbd859021855e4b0b44ec3c2a2b19dc07", rbWitnessKey = shared_061}, RowBody{rbBody = "7b2276223a224b45524931304a534f4e3030303463335f222c2274223a22727079222c2264223a224543535350544b5050446741416b63745471475435676a3573504e56356e396231795767386a41362d414157222c226474223a22323032362d30312d30315430303a30303a31372e3030303030302b30303a3030222c2272223a222f6b736e2f42457953784a4f664f507374716b7434737a7758724e4d553744345538647265573861383352413752526e30222c2261223a7b22766e223a5b312c305d2c2269223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414141222c2273223a2234222c2270223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506e222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414755222c2266223a2231222c226474223a22323032362d30312d30315430303a30303a30302e3030303030302b30303a3030222c226574223a22726f74222c226b74223a2231222c226b223a5b22444141414141414141414141414141414141414141414141414141414141414141414141414141414141414b225d2c226e74223a2231222c226e223a5b22454141414141414141414141414141414141414141414141414141414141414141414141414141414141414c225d2c226274223a2238222c2262223a5b22424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2242476c454956366a305038775f554f31414549544b3062624864457355455271527470357936587330417a74222c2242433371786e4e4d78343564364a4f32373836374256637270674b534d5f653457745835744b6a7239425847222c22424f595656765845537372736c525245336b4844515569784d537756654d477042466667795f354d73635975222c22424739616d474d546166377968655a34475274535144334b545663784d4870535a505767303031634e786f38222c22424b624f61326d4974466d6856524f744e33686d424249466b76664f57747a58746d4678524d335f35426859222c2242457953784a4f664f507374716b7434737a7758724e4d553744345538647265573861383352413752526e30222c22424a38643356536b65686141734a51544b724e315675375367363169416c5536512d474e2d5f6b6455597172222c2242466456394b743241643057627a59573570654d575753514e356f663879676e694b4535534c574d67735134222c22424b38747052667a72345a564237414e643479555264504b6e764e4633637362323332336745482d346a5945222c22424a4964755862577035624477586f54304d4e2d4a4c6777572d597762736b436b34774d2d6a4b6a61455543222c2242446f654967386859493266594f357970484863316655795f7a5669537365755735785542797359676b6f37225d2c2263223a5b5d2c226565223a7b2273223a2233222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141415072222c226272223a5b5d2c226261223a5b5d7d2c226469223a22227d7d", rbSignature = "3d69c3cd3fd3a9bfc493754734685360473d4264650b51066bb7c2b665de5a50c6d45973a77dad2eff3ea2699dcfdba9e8a113d7fbe224511b5e3147bf2d840e", rbWitnessKey = shared_062}, RowBody{rbBody = "7b2276223a224b45524931304a534f4e3030303463335f222c2274223a22727079222c2264223a22454d3530477a6c63324877423237694152447333455952373557704569383659364937573441473578424a56222c226474223a22323032362d30312d30315430303a30303a31382e3030303030302b30303a3030222c2272223a222f6b736e2f424a38643356536b65686141734a51544b724e315675375367363169416c5536512d474e2d5f6b6455597172222c2261223a7b22766e223a5b312c305d2c2269223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414141222c2273223a2234222c2270223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506e222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414755222c2266223a2231222c226474223a22323032362d30312d30315430303a30303a30302e3030303030302b30303a3030222c226574223a22726f74222c226b74223a2231222c226b223a5b22444141414141414141414141414141414141414141414141414141414141414141414141414141414141414b225d2c226e74223a2231222c226e223a5b22454141414141414141414141414141414141414141414141414141414141414141414141414141414141414c225d2c226274223a2238222c2262223a5b22424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2242476c454956366a305038775f554f31414549544b3062624864457355455271527470357936587330417a74222c2242433371786e4e4d78343564364a4f32373836374256637270674b534d5f653457745835744b6a7239425847222c22424f595656765845537372736c525245336b4844515569784d537756654d477042466667795f354d73635975222c22424739616d474d546166377968655a34475274535144334b545663784d4870535a505767303031634e786f38222c22424b624f61326d4974466d6856524f744e33686d424249466b76664f57747a58746d4678524d335f35426859222c2242457953784a4f664f507374716b7434737a7758724e4d553744345538647265573861383352413752526e30222c22424a38643356536b65686141734a51544b724e315675375367363169416c5536512d474e2d5f6b6455597172222c2242466456394b743241643057627a59573570654d575753514e356f663879676e694b4535534c574d67735134222c22424b38747052667a72345a564237414e643479555264504b6e764e4633637362323332336745482d346a5945222c22424a4964755862577035624477586f54304d4e2d4a4c6777572d597762736b436b34774d2d6a4b6a61455543222c2242446f654967386859493266594f357970484863316655795f7a5669537365755735785542797359676b6f37225d2c2263223a5b5d2c226565223a7b2273223a2233222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141415072222c226272223a5b5d2c226261223a5b5d7d2c226469223a22227d7d", rbSignature = "8679d9b08ebfce4056c380c73331149af765e7b8e1c280de058c1ffdfa105806add66385cb868935acd955b352063e69674dbe961f794ec29a2d8b123d069008", rbWitnessKey = shared_063}, RowBody{rbBody = "7b2276223a224b45524931304a534f4e3030303463335f222c2274223a22727079222c2264223a2245495f4336506c315f2d4870424554527951725343515f4a707676635942796777446c30484e6f66556a3168222c226474223a22323032362d30312d30315430303a30303a31392e3030303030302b30303a3030222c2272223a222f6b736e2f42466456394b743241643057627a59573570654d575753514e356f663879676e694b4535534c574d67735134222c2261223a7b22766e223a5b312c305d2c2269223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414141222c2273223a2234222c2270223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506e222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414755222c2266223a2231222c226474223a22323032362d30312d30315430303a30303a30302e3030303030302b30303a3030222c226574223a22726f74222c226b74223a2231222c226b223a5b22444141414141414141414141414141414141414141414141414141414141414141414141414141414141414b225d2c226e74223a2231222c226e223a5b22454141414141414141414141414141414141414141414141414141414141414141414141414141414141414c225d2c226274223a2238222c2262223a5b22424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2242476c454956366a305038775f554f31414549544b3062624864457355455271527470357936587330417a74222c2242433371786e4e4d78343564364a4f32373836374256637270674b534d5f653457745835744b6a7239425847222c22424f595656765845537372736c525245336b4844515569784d537756654d477042466667795f354d73635975222c22424739616d474d546166377968655a34475274535144334b545663784d4870535a505767303031634e786f38222c22424b624f61326d4974466d6856524f744e33686d424249466b76664f57747a58746d4678524d335f35426859222c2242457953784a4f664f507374716b7434737a7758724e4d553744345538647265573861383352413752526e30222c22424a38643356536b65686141734a51544b724e315675375367363169416c5536512d474e2d5f6b6455597172222c2242466456394b743241643057627a59573570654d575753514e356f663879676e694b4535534c574d67735134222c22424b38747052667a72345a564237414e643479555264504b6e764e4633637362323332336745482d346a5945222c22424a4964755862577035624477586f54304d4e2d4a4c6777572d597762736b436b34774d2d6a4b6a61455543222c2242446f654967386859493266594f357970484863316655795f7a5669537365755735785542797359676b6f37225d2c2263223a5b5d2c226565223a7b2273223a2233222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141415072222c226272223a5b5d2c226261223a5b5d7d2c226469223a22227d7d", rbSignature = "d98895f0ff9f805fe9d6e8b65643dc9ddf532ebdbc7bb610ff4f20cc8631f5a357898bf1c356464adc8c0bd3354dcbdb112765cc7159e4dbf1e966176414bf08", rbWitnessKey = shared_064}, RowBody{rbBody = "7b2276223a224b45524931304a534f4e3030303463335f222c2274223a22727079222c2264223a224544543343393761654d317a3638535a4468536f72415471645463615376446642695252554a56734a6e414a222c226474223a22323032362d30312d30315430303a30303a32302e3030303030302b30303a3030222c2272223a222f6b736e2f424b38747052667a72345a564237414e643479555264504b6e764e4633637362323332336745482d346a5945222c2261223a7b22766e223a5b312c305d2c2269223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414141222c2273223a2234222c2270223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506e222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414755222c2266223a2231222c226474223a22323032362d30312d30315430303a30303a30302e3030303030302b30303a3030222c226574223a22726f74222c226b74223a2231222c226b223a5b22444141414141414141414141414141414141414141414141414141414141414141414141414141414141414b225d2c226e74223a2231222c226e223a5b22454141414141414141414141414141414141414141414141414141414141414141414141414141414141414c225d2c226274223a2238222c2262223a5b22424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2242476c454956366a305038775f554f31414549544b3062624864457355455271527470357936587330417a74222c2242433371786e4e4d78343564364a4f32373836374256637270674b534d5f653457745835744b6a7239425847222c22424f595656765845537372736c525245336b4844515569784d537756654d477042466667795f354d73635975222c22424739616d474d546166377968655a34475274535144334b545663784d4870535a505767303031634e786f38222c22424b624f61326d4974466d6856524f744e33686d424249466b76664f57747a58746d4678524d335f35426859222c2242457953784a4f664f507374716b7434737a7758724e4d553744345538647265573861383352413752526e30222c22424a38643356536b65686141734a51544b724e315675375367363169416c5536512d474e2d5f6b6455597172222c2242466456394b743241643057627a59573570654d575753514e356f663879676e694b4535534c574d67735134222c22424b38747052667a72345a564237414e643479555264504b6e764e4633637362323332336745482d346a5945222c22424a4964755862577035624477586f54304d4e2d4a4c6777572d597762736b436b34774d2d6a4b6a61455543222c2242446f654967386859493266594f357970484863316655795f7a5669537365755735785542797359676b6f37225d2c2263223a5b5d2c226565223a7b2273223a2233222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141415072222c226272223a5b5d2c226261223a5b5d7d2c226469223a22227d7d", rbSignature = "4da9aaa735ac23b4532b4ce8bf82c7a59492be82ca8609a1bbb2853cdfcae367acdff233e83027aa62198a8d8a1499dca9affd2635b55edc6bb00515fe76ae05", rbWitnessKey = shared_065}, RowBody{rbBody = "7b2276223a224b45524931304a534f4e3030303463335f222c2274223a22727079222c2264223a224544333968424e7a69515744744351716d55397a32316e556d726769705447745431452d36487830652d7742222c226474223a22323032362d30312d30315430303a30303a32312e3030303030302b30303a3030222c2272223a222f6b736e2f424a4964755862577035624477586f54304d4e2d4a4c6777572d597762736b436b34774d2d6a4b6a61455543222c2261223a7b22766e223a5b312c305d2c2269223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414141222c2273223a2234222c2270223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506e222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414755222c2266223a2231222c226474223a22323032362d30312d30315430303a30303a30302e3030303030302b30303a3030222c226574223a22726f74222c226b74223a2231222c226b223a5b22444141414141414141414141414141414141414141414141414141414141414141414141414141414141414b225d2c226e74223a2231222c226e223a5b22454141414141414141414141414141414141414141414141414141414141414141414141414141414141414c225d2c226274223a2238222c2262223a5b22424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2242476c454956366a305038775f554f31414549544b3062624864457355455271527470357936587330417a74222c2242433371786e4e4d78343564364a4f32373836374256637270674b534d5f653457745835744b6a7239425847222c22424f595656765845537372736c525245336b4844515569784d537756654d477042466667795f354d73635975222c22424739616d474d546166377968655a34475274535144334b545663784d4870535a505767303031634e786f38222c22424b624f61326d4974466d6856524f744e33686d424249466b76664f57747a58746d4678524d335f35426859222c2242457953784a4f664f507374716b7434737a7758724e4d553744345538647265573861383352413752526e30222c22424a38643356536b65686141734a51544b724e315675375367363169416c5536512d474e2d5f6b6455597172222c2242466456394b743241643057627a59573570654d575753514e356f663879676e694b4535534c574d67735134222c22424b38747052667a72345a564237414e643479555264504b6e764e4633637362323332336745482d346a5945222c22424a4964755862577035624477586f54304d4e2d4a4c6777572d597762736b436b34774d2d6a4b6a61455543222c2242446f654967386859493266594f357970484863316655795f7a5669537365755735785542797359676b6f37225d2c2263223a5b5d2c226565223a7b2273223a2233222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141415072222c226272223a5b5d2c226261223a5b5d7d2c226469223a22227d7d", rbSignature = "bfc5d0eb26c3fddc15fe6e1290045bf98fcd6667fb94774c76f3c6c301b7193abbe3e5e461843cecd3abdfd75be5d87e3c3d699e23097747a07f3b8bbffb1f03", rbWitnessKey = shared_066}, RowBody{rbBody = "7b2276223a224b45524931304a534f4e3030303463335f222c2274223a22727079222c2264223a2245473534752d6431534f4169713651644834465931754e466a33354d656b76544e75664c635439357178655f222c226474223a22323032362d30312d30315430303a30303a32322e3030303030302b30303a3030222c2272223a222f6b736e2f42446f654967386859493266594f357970484863316655795f7a5669537365755735785542797359676b6f37222c2261223a7b22766e223a5b312c305d2c2269223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414141222c2273223a2234222c2270223a22454141414141414141414141414141414141414141414141414141414141414141414141414141414141506e222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141414755222c2266223a2231222c226474223a22323032362d30312d30315430303a30303a30302e3030303030302b30303a3030222c226574223a22726f74222c226b74223a2231222c226b223a5b22444141414141414141414141414141414141414141414141414141414141414141414141414141414141414b225d2c226e74223a2231222c226e223a5b22454141414141414141414141414141414141414141414141414141414141414141414141414141414141414c225d2c226274223a2238222c2262223a5b22424e455034686458554f54762d74564b49707735736958426572516853775736547578537772302d4b66686f222c2242476c454956366a305038775f554f31414549544b3062624864457355455271527470357936587330417a74222c2242433371786e4e4d78343564364a4f32373836374256637270674b534d5f653457745835744b6a7239425847222c22424f595656765845537372736c525245336b4844515569784d537756654d477042466667795f354d73635975222c22424739616d474d546166377968655a34475274535144334b545663784d4870535a505767303031634e786f38222c22424b624f61326d4974466d6856524f744e33686d424249466b76664f57747a58746d4678524d335f35426859222c2242457953784a4f664f507374716b7434737a7758724e4d553744345538647265573861383352413752526e30222c22424a38643356536b65686141734a51544b724e315675375367363169416c5536512d474e2d5f6b6455597172222c2242466456394b743241643057627a59573570654d575753514e356f663879676e694b4535534c574d67735134222c22424b38747052667a72345a564237414e643479555264504b6e764e4633637362323332336745482d346a5945222c22424a4964755862577035624477586f54304d4e2d4a4c6777572d597762736b436b34774d2d6a4b6a61455543222c2242446f654967386859493266594f357970484863316655795f7a5669537365755735785542797359676b6f37225d2c2263223a5b5d2c226565223a7b2273223a2233222c2264223a224541414141414141414141414141414141414141414141414141414141414141414141414141414141415072222c226272223a5b5d2c226261223a5b5d7d2c226469223a22227d7d", rbSignature = "207cd0cf5ddfb380241bf6a48fbfc972cf2fb172c3f5f23ab7b5096608a47a02732a2bce799544600c032f8db6101785937a6ff7d5a72dfea0a6c715af52be04", rbWitnessKey = shared_067}]
-        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just (shared_024), riQuantity = 1, riDatum = Just ("d87a9fd8799f582c45414141414141414141414141414141414141414141414141414141414141414141414141414141414141410300d87980d8798000581d0000000000000000000000000000000000000000000000000000000000d87980d8799f9f582c444141414141414141414141414141414141414141414141414141414141414141414141414141414141414bffd8799f01ff9f5820000000000000000000000000000000000000000000000000000000000000000bffd8799f01ff9f5820d10fe2175750e4effad54a229c39b225c17ab4214b05ba4eec52c2bd3e29f86858206944215ea3d0ff30fd43b50042132b46db1dd12c50446a46da79cba5ecd00ced58202deac6734cc78e5de893b6efcebb05572ba6029233f7b85ad5f9b4a8ebf415c65820e61556f5c44acaec951444de41c34148b1312c1578c1a90457e0cbfe4cb1c62e58206f5a98631369fef285e678191b52403dca4d5731307a5264f5a0d34d5c371a3c5820a6ce6b6988b459a15513ad37786604120592f7ce5adcd7b6617144cdffe4185858204c92c4939f38fb2daa4b78b33c17acd314ec3e14f1dade5bc6bcdd103b4519f458209f1ddd54a47a1680b094132ab37556eed283ad6202553a43e18dfbf91d518aab58205755f4ab7601dd166f3616e6978c596490379a1ff3282788a13948b58c82c4385820af2da517f3af865507b00d778c9445d3ca9ef345ddcb1bdb7db78041fee236045820921db976d6a796c3c17a13d0c37e24b8305be6306ec902938c0cfa32a368450258203a1e220f21608d9f60ee72a471dcd5f532ff35624ac7ae5b9c54072b18824a3bff08ffffff")}]
-        , mrUpper = Just (1767225700000)
-        , mrExpected = ExpectMinted (RowFacts
-                { rfRegistry = shared_034, rfAid = shared_035, rfS = 4, rfD = shared_229, rfEe = 3
-                , rfK = RowKeys{rkDigests = [shared_037], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_038], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225611000, rfCount = 12
-                }) "431116c174100e01529ed7a55540cdfc56a82f1887a8ecf62ec79188f9d96c95"
+        , mrInputs = [RowInput{riAsset = Nothing, riQuantity = 0, riDatum = Nothing}, RowInput{riAsset = Just shared_024, riQuantity = 1, riDatum = Just "d87a9fd8799f582c45414141414141414141414141414141414141414141414141414141414141414141414141414141414141410300d87980d8798000581d0000000000000000000000000000000000000000000000000000000000d87980d8799f9f582c444141414141414141414141414141414141414141414141414141414141414141414141414141414141414bffd8799f01ff9f5820000000000000000000000000000000000000000000000000000000000000000bffd8799f01ff9f5820d10fe2175750e4effad54a229c39b225c17ab4214b05ba4eec52c2bd3e29f86858206944215ea3d0ff30fd43b50042132b46db1dd12c50446a46da79cba5ecd00ced58202deac6734cc78e5de893b6efcebb05572ba6029233f7b85ad5f9b4a8ebf415c65820e61556f5c44acaec951444de41c34148b1312c1578c1a90457e0cbfe4cb1c62e58206f5a98631369fef285e678191b52403dca4d5731307a5264f5a0d34d5c371a3c5820a6ce6b6988b459a15513ad37786604120592f7ce5adcd7b6617144cdffe4185858204c92c4939f38fb2daa4b78b33c17acd314ec3e14f1dade5bc6bcdd103b4519f458209f1ddd54a47a1680b094132ab37556eed283ad6202553a43e18dfbf91d518aab58205755f4ab7601dd166f3616e6978c596490379a1ff3282788a13948b58c82c4385820af2da517f3af865507b00d778c9445d3ca9ef345ddcb1bdb7db78041fee236045820921db976d6a796c3c17a13d0c37e24b8305be6306ec902938c0cfa32a368450258203a1e220f21608d9f60ee72a471dcd5f532ff35624ac7ae5b9c54072b18824a3bff08ffffff"}]
+        , mrUpper = Just 1767225700000
+        , mrExpected = ExpectMinted RowFacts{rfRegistry = shared_034, rfAid = shared_035, rfS = 4, rfD = shared_229, rfEe = 3, rfK = RowKeys{rkDigests = [shared_037], rkThreshold = "d8799f01ff"}, rfN = RowKeys{rkDigests = [shared_038], rkThreshold = "d8799f01ff"}, rfAttestedAt = 1767225611000, rfCount = 12} "431116c174100e01529ed7a55540cdfc56a82f1887a8ecf62ec79188f9d96c95"
         }
     ]

@@ -578,20 +578,12 @@ ${all.map((r) => `    row_${r.id}(),`).join('\n')}
 
 const hsStr = (s) => JSON.stringify(s);
 const hsList = (xs, f) => `[${xs.map(f).join(', ')}]`;
-const hsMaybe = (x, f) => (x === null ? 'Nothing' : `Just (${f(x)})`);
-const hsCarried = (c) => `RowCarried
-            { rcS = ${hsStr(c.s)}, rcP = ${hsStr(c.p)}, rcD = ${hsStr(c.d)}, rcEt = ${hsStr(c.et)}, rcKt = ${hsStr(c.kt)}
-            , rcK = ${hsList(c.k, hsStr)}, rcNt = ${hsStr(c.nt)}, rcN = ${hsList(c.n, hsStr)}, rcBt = ${hsStr(c.bt)}
-            , rcB = ${hsList(c.b, hsStr)}, rcC = ${hsStr(c.c)}, rcEeS = ${hsStr(c.ee_s)}, rcEeD = ${hsStr(c.ee_d)}
-            , rcBr = ${hsStr(c.br)}, rcBa = ${hsStr(c.ba)}, rcDi = ${hsStr(c.di)}
-            }`;
+const hsMaybe = (x, f) => (x === null ? 'Nothing' : `Just ${f(x)}`);
+const hsCarried = (c) => `RowCarried{rcS = ${hsStr(c.s)}, rcP = ${hsStr(c.p)}, rcD = ${hsStr(c.d)}, rcEt = ${hsStr(c.et)}, rcKt = ${hsStr(c.kt)}, rcK = ${hsList(c.k, hsStr)}, rcNt = ${hsStr(c.nt)}, rcN = ${hsList(c.n, hsStr)}, rcBt = ${hsStr(c.bt)}, rcB = ${hsList(c.b, hsStr)}, rcC = ${hsStr(c.c)}, rcEeS = ${hsStr(c.ee_s)}, rcEeD = ${hsStr(c.ee_d)}, rcBr = ${hsStr(c.br)}, rcBa = ${hsStr(c.ba)}, rcDi = ${hsStr(c.di)}}`;
 const hsParts = (p) => `RowReply{rpPosition = ${p.position}, rpWitness = ${hsStr(p.witness)}, rpSaid = ${hsStr(p.said)}, rpDt = ${hsStr(p.dt)}, rpF = ${hsStr(p.f)}, rpAdt = ${hsStr(p.adt)}, rpSignature = ${hsStr(p.signature)}}`;
 const hsKeys = (k) => `RowKeys{rkDigests = ${hsList(k.keys, hsStr)}, rkThreshold = ${hsStr(hex(ser(k.threshold)))}}`;
-const hsFacts = (f) => `RowFacts
-                { rfRegistry = ${hsStr(f.registry)}, rfAid = ${hsStr(f.aid)}, rfS = ${f.s}, rfD = ${hsStr(f.d)}, rfEe = ${f.ee}
-                , rfK = ${hsKeys(f.k)}, rfN = ${hsKeys(f.n)}, rfAttestedAt = ${f.attestedAt}, rfCount = ${f.count}
-                }`;
-const hsExpected = (e) => (e.kind === 'Minted' ? `ExpectMinted (${hsFacts(e.facts)}) ${hsStr(nameOf(e.facts))}` : `ExpectRefused ${hsStr(e.name)}`);
+const hsFacts = (f) => `RowFacts{rfRegistry = ${hsStr(f.registry)}, rfAid = ${hsStr(f.aid)}, rfS = ${f.s}, rfD = ${hsStr(f.d)}, rfEe = ${f.ee}, rfK = ${hsKeys(f.k)}, rfN = ${hsKeys(f.n)}, rfAttestedAt = ${f.attestedAt}, rfCount = ${f.count}}`;
+const hsExpected = (e) => (e.kind === 'Minted' ? `ExpectMinted ${hsFacts(e.facts)} ${hsStr(nameOf(e.facts))}` : `ExpectRefused ${hsStr(e.name)}`);
 const hsRow = (r) => `MintRow
         { mrId = ${hsStr(r.id)}
         , mrLean = ${hsStr(r.lean)}
@@ -749,9 +741,11 @@ ${all.length ? '    [ ' + all.map(hsRow).join('\n    , ') : '    []'}
 
 // Long literals that repeat are bound once and named: the same bytes, a smaller module to compile.
 const hoist = (text, aiken) => {
-  const re = aiken ? /#"[0-9a-f]{40,}"|"[^"\n]{40,}"/g : /"[^"\n]{40,}"/g;
+  // every string literal, whole: a long one that repeats is bound once
+  const re = aiken ? /#"[0-9a-f]*"|"[^"\n]*"/g : /"[^"\n]*"/g;
+  const long = (lit) => lit.length >= 42;
   const count = new Map();
-  for (const m of text.matchAll(re)) count.set(m[0], (count.get(m[0]) || 0) + 1);
+  for (const m of text.matchAll(re)) if (long(m[0])) count.set(m[0], (count.get(m[0]) || 0) + 1);
   const repeated = [...count].filter(([, n]) => n >= 3).map(([lit]) => lit);
   const names = new Map(repeated.map((lit, i) => [lit, `shared_${String(i + 1).padStart(3, '0')}`]));
   const body = text.replace(re, (lit) => names.get(lit) ?? lit);

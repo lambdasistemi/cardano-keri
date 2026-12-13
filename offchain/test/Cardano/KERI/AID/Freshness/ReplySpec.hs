@@ -25,9 +25,10 @@ import Cardano.KERI.AID.Freshness.Reply (
     splitReply,
  )
 import Cardano.KERI.AID.Freshness.VectorsSpec (hex)
+import Control.Monad (void)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
-import Data.Either (isRight)
+import Data.Either (isRight, rights)
 import Data.List (nub)
 import Paths_cardano_keri (getDataFileName)
 import Test.Hspec (Spec, describe, it, shouldBe, shouldSatisfy)
@@ -36,7 +37,7 @@ load :: FilePath -> IO ByteString
 load name = BS.readFile =<< getDataFileName ("test/keri-fixtures/fixtures/" <> name)
 
 realReplies :: FilePath -> IO [SignedReply]
-realReplies name = either (\e -> fail (show e)) pure . parseStream =<< load name
+realReplies name = either (fail . show) pure . parseStream =<< load name
 
 realRow :: MintRow
 realRow = case [r | r <- mintRows, mrId r == "real_sn1_all_six"] of
@@ -81,7 +82,7 @@ spec = describe "Keripy reply codec" $ do
                 rs
         it "finds the same facts in all six replies and different per-reply parts" $ do
             rs <- realReplies "ksn-sn1.cesr"
-            let split = [x | Right x <- map splitReply rs]
+            let split = rights (map splitReply rs)
             length split `shouldBe` 6
             length (nub [(aid, c) | (aid, c, _) <- split]) `shouldBe` 1
             length (nub [rpSaid p | (_, _, p) <- split]) `shouldBe` 6
@@ -100,18 +101,18 @@ spec = describe "Keripy reply codec" $ do
         it "refuses a reply whose witness the checkpoint does not list" $ do
             rs <- realReplies "ksn-sn1.cesr"
             let row = realRow
-            fmap (const ()) (assemble (map hex (drop 1 (mrListed row))) rs) `shouldBe` Left WitnessNotListed
+            void (assemble (map hex (drop 1 (mrListed row))) rs) `shouldBe` Left WitnessNotListed
         it "refuses the same witness twice" $ do
             rs <- realReplies "ksn-sn1.cesr"
             let row = realRow
-            fmap (const ()) (assemble (map hex (mrListed row)) (take 1 rs <> take 1 rs)) `shouldBe` Left SameWitnessTwice
+            void (assemble (map hex (mrListed row)) (take 1 rs <> take 1 rs)) `shouldBe` Left SameWitnessTwice
         it "refuses replies that state different facts" $ do
             new <- realReplies "ksn-sn1.cesr"
             old <- realReplies "ksn-sn0.cesr"
             let row = realRow
-            fmap (const ()) (assemble (map hex (mrListed row)) (take 1 new <> drop 1 old)) `shouldBe` Left RepliesDisagree
+            void (assemble (map hex (mrListed row)) (take 1 new <> drop 1 old)) `shouldBe` Left RepliesDisagree
         it "refuses no replies" $
-            fmap (const ()) (assemble [] []) `shouldBe` Left NoRepliesToAssemble
+            void (assemble [] []) `shouldBe` Left NoRepliesToAssemble
     describe "malformed input is refused with a named error" $ do
         it "a stream that does not start with a keripy version string" $
             parseStream "not a reply" `shouldBe` Left BadVersionString

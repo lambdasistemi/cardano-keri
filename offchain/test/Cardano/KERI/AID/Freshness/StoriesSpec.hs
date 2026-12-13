@@ -303,6 +303,12 @@ spec = describe "Freshness theorem stories (Lean CardanoKeri.Freshness.Goals)" $
         it "Given a datum that is no version 2 Live datum or is malformed anywhere, When judged, Then no checkpoint state, never an abort" $ do
             [g | g <- garbage, judge (require 0 1_000_000_000) Establishment 1_000_000 (Just p) g held /= Left NotCheckpointState] `shouldBe` []
             judge (require 0 1_000_000_000) Establishment 1_000_000 (Just p) live held `shouldBe` Right ()
+        it "Given a termination-pending checkpoint at the attestation's own position and facts naming empty key sets, When judged with the token held, Then refused as not naming the checkpoint state" $ do
+            let a = paAttestation p
+                empty = Keys [] (Constr 0 [I 0])
+                degenerate = p{paAttestation = a{atK = empty, atN = empty}}
+            judge (require 0 1_000_000_000) Establishment 1_000_000 (Just degenerate) pendingCheckpoint [heldToken degenerate 0 False]
+                `shouldBe` Left NotCheckpointState
         it "Given an attestation otherwise accepted, When its position, keys, next-key digests, a threshold, its identifier or its registry differs from the checkpoint's one at a time, Then each is refused as not naming the checkpoint state" $ do
             let a = paAttestation p
                 variants =

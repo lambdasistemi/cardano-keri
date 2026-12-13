@@ -90,7 +90,11 @@ fn registry_of(v: IdentityVector) -> ByteArray {
 }
 
 /// The facts of the genuine checkpoint of the vector, attested at `attested_at`, as of the establishment event `ee`.
-fn facts_of(v: IdentityVector, ee: Int, attested_at: Int) -> PresentedAttestation {
+fn facts_of(
+  v: IdentityVector,
+  ee: Int,
+  attested_at: Int,
+) -> PresentedAttestation {
   let c = position_of(v)
   PresentedAttestation {
     registry: registry_of(v),
@@ -144,7 +148,11 @@ fn references_of(v: IdentityVector, facts: PresentedAttestation) -> List<Input> 
     reference(0, checkpoint_output(v.asset, live_datum(v.aid, 0))),
     reference(
       1,
-      attestation_output(attestation_policy, attestation_name(facts), facts_data(facts)),
+      attestation_output(
+        attestation_policy,
+        attestation_name(facts),
+        facts_data(facts),
+      ),
     ),
   ]
 }
@@ -240,7 +248,11 @@ test refuses_facts_that_the_token_name_does_not_hash_to() {
       reference(0, checkpoint_output(v.asset, live_datum(v.aid, 0))),
       reference(
         1,
-        attestation_output(attestation_policy, attestation_name(facts), facts_data(forged)),
+        attestation_output(
+          attestation_policy,
+          attestation_name(facts),
+          facts_data(forged),
+        ),
       ),
     ],
     now,

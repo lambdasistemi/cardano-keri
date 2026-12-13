@@ -365,9 +365,17 @@ requestAged story = requestOf story (stSeeds story) (snd (stFound story))
 
 -- | The replies of the given witnesses to the state of the registered inception, answered the given number of milliseconds ago, read against a checkpoint.
 requestOf :: Story -> [ByteString] -> TxOut ConwayEra -> Integer -> IO MintRedeemer
-requestOf story seeds checkpoint age = do
+requestOf story seeds checkpoint age = streamOf story seeds age >>= requestFrom story checkpoint
+
+-- | The signed replies of the given witnesses, answered the given number of milliseconds ago, as one CESR stream.
+streamOf :: Story -> [ByteString] -> Integer -> IO ByteString
+streamOf story seeds age = do
     now <- nowMs
-    let stream = BS.concat [replyStreamOfSeed (stState story) s (now - age + 100 * i) (now - 3_600_000) | (i, s) <- zip [0 ..] seeds]
+    pure (BS.concat [replyStreamOfSeed (stState story) s (now - age + 100 * i) (now - 3_600_000) | (i, s) <- zip [0 ..] seeds])
+
+-- | What a mint of the replies of a stream asks, with the positions of the witnesses read against a checkpoint.
+requestFrom :: Story -> TxOut ConwayEra -> ByteString -> IO MintRedeemer
+requestFrom story checkpoint stream =
     either (fail . show) pure (mintRequest (registrySeed (stEnv story)) (stAid story) checkpoint stream)
 
 -- | The facts of the replies the policy verifies, judged at an instant.
@@ -458,9 +466,10 @@ mintJourney env = do
     -- state is the state before the advance. The attestation they make is minted on the checkpoint before the advance as a control.
     let survivors = [s | s <- stSeeds story, witnessTextOfSeed s `elem` map qb64WitnessVerkey (cdWitnesses (rsCreated (stFixture story)))]
     length survivors `shouldSatisfy` (\n -> n >= 1 && n < length (stSeeds story))
-    survivorsMint <- requestOf story survivors (snd (stFound story)) 4_000 >>= mintSettled story "attestation mint (the witnesses the advance keeps)"
+    survivorsStream <- streamOf story survivors 4_000
+    survivorsMint <- requestFrom story (snd (stFound story)) survivorsStream >>= mintSettled story "attestation mint (the witnesses the advance keeps)"
     advanced <- advanceStory story
-    staleRequest <- requestOf story survivors (snd (checkpointUtxo advanced)) 4_000
+    staleRequest <- requestFrom story (snd (checkpointUtxo advanced)) survivorsStream
     -- the same signed replies, the same facts, other positions: nothing but the state differs from the mint that settled
     rdCarried staleRequest `shouldBe` rdCarried (mdRequest survivorsMint)
     map rpWitness (rdReplies staleRequest) `shouldBe` map rpWitness (rdReplies (mdRequest survivorsMint))

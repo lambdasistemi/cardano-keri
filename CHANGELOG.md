@@ -6,6 +6,68 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
+## 0.8.0
+
+### Added
+
+- the page gate, its self-test and the gate runner (#725)
+- the freshness page, its build and the page self-test (#725)
+- mutants of the freshness core, selftests and further stories (#725)
+- scenario gate, pinned stories and the freshness theorem rows (#725)
+- theorem rows for every declaration of the freshness goals (#725)
+- transcribe the freshness machine, replay the Lean corpus (#725)
+- state the private attestation over the replies the mint receives (#725)
+- bind the private attestation to its counted replies; statement-killing mutants (#725)
+- order every observation and run the freshness mutants (#725)
+- repair the freshness statements after review (#725)
+- the suspender's stake is held in the checkpoint (#725)
+- the superseded mechanism is a suspension paid with the freeze bond (#725)
+- a superseded conviction is revived by the quorum receipts (#725)
+- the controller refutes a false claim when the endpoint is down (#725)
+- an open superseded claim retires the checkpoint's keys (#725)
+- the superseded conviction is a bonded, refutable claim (#725)
+- joint confirmation on advance and the superseded conviction (#725)
+- witnesses that lag, and a mint that attests only a right checkpoint (#725)
+- state checkpoint freshness (#725)
+
+### Fixed
+
+- repair the three residuals of the fifth audit (#725)
+- the control of the first audit supplies what the clause check now reads
+- repair the freshness simulator after the fourth independent audit (#725)
+- the control of the second audit reads the note beside a clause
+- repair the freshness simulator after the third independent audit (#725)
+- long numbers stay in their boxes, the page no longer says moves need only public data (#725)
+- the whole node and the whole actor of the page are click targets (#725)
+- repair the freshness simulator after the second independent audit (#725)
+- the words about a move past the exact domain go with the next move; the gate checks them (#725)
+- repair the freshness simulator after the independent audit (#725)
+- freshness mutant ledger credits only discriminating probes (#725)
+
+### Documentation
+
+- the Lean model revision after the interact ledger row (#725)
+- the interact row credits only the reused-digest edit (#725)
+- the Lean model revision after the ledger correction (#725)
+- the Lean model revision of the proved freshness model (#725)
+- freshness proved; inventory gate, simulator in the docs (#725)
+- the clarity record and the readme of the freshness simulator (#725)
+- T30's mutant attribution (#725)
+- a false claim profits only if unrefuted before settlement, and the Lean revision (#725)
+- refutation runs until settlement, and the Lean revision (#725)
+- ruling R19, the order of observations, and the Lean revision (#725)
+- the freshness design after review, and the Lean revision (#725)
+- ruling R18, the suspension's stake, and the Lean revision (#725)
+- rulings R15 to R17, the suspension, and the Lean revision (#725)
+- ruling R15, rollback of a superseded conviction, and the Lean revision (#725)
+- ruling R14 on the cost of a false conviction, and the Lean revision (#725)
+- ruling R13 on refusing retired keys at once, and the Lean revision (#725)
+- ruling R12 on the superseded conviction, and the Lean revision (#725)
+- convict a checkpoint superseded by an authentic rotation (#725)
+- ruling R11 on checkpoint freshness, and the Lean revision (#725)
+- rulings R9 and R10 on checkpoint freshness, and the Lean revision (#725)
+- the checkpoint freshness design and the Lean revision (#725)
+
 ## 0.7.0
 
 ### Breaking Changes

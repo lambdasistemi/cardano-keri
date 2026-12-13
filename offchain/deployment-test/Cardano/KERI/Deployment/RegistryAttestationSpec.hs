@@ -240,7 +240,12 @@ rowLayer = describe "every well-posed row of the oracle, with its signed replies
                 let checkpoint = checkpointOfRow r
                     redeemer = redeemerOf r
                     plan = planAt (mrChain r /= "futureDated") (lastInstantOfRow r)
-                request <- built (mintRequest (rdSeed redeemer) (rdAid redeemer) (snd checkpoint) (streamOfRow r))
+                -- a checkpoint that is not live names no witness positions: the builder says so, which is the oracle's notCheckpointState
+                case mintRequest (rdSeed redeemer) (rdAid redeemer) (snd checkpoint) (streamOfRow r) of
+                    Right request -> request `shouldBe` redeemer
+                    Left CheckpointIsNotLive -> mrChain r `shouldBe` "notCheckpointState"
+                    Left other -> expectationFailure (mrId r <> ": the replies are refused by the codec: " <> show other)
+                let request = redeemer
                 case mintAttestation pricedParameters rowContext policy (walletOf 0x10) checkpoint request plan Map.empty of
                     Left (MintRefused refusal) -> chainName refusal `shouldBe` mrChain r
                     other -> expectationFailure (mrId r <> ": expected the refusal " <> mrChain r <> ", got " <> either show (const "a transaction") other)
@@ -278,7 +283,10 @@ lookupLayer = describe "finding the checkpoint through the provider's query" $ d
             asked <- newIORef []
             result <- findCheckpoint (\query -> modifyIORef' asked (query :) >> outputs) rowContext (rdSeed redeemer) (rdAid redeemer)
             (,) result <$> readIORef asked
-        pendingLike = (txIn 0xc2, snd (holder 0xc2 (hex stateRegistryPolicy) (BS.pack [1]) 1 (PLC.Constr 0 [])))
+        assetNameOfRow = case checkpointInputs row of
+            [RowInput{riAsset = Just a}] -> hex a
+            _ -> error "the row has one asset"
+        pendingLike = holder 0xc2 (hex stateRegistryPolicy) assetNameOfRow 1 (PLC.Constr 0 [])
     it "asks for the representative asset the oracle names for the registry's seed and the identifier, and takes the one live holder" $ do
         (result, asked) <- find (pure (Right [live]))
         result `shouldBe` Right live

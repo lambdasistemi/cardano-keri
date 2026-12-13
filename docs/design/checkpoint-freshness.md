@@ -585,56 +585,52 @@ and the reason, and the generator fails on any other difference.
 | `replyNotHeld` of a witness the checkpoint does not list | `unlistedWitness` | with no key at that position there is nothing to verify, so the position clause is reached first |
 | burn `noToken` | accepted by the script | the ledger refuses a burn of a token no input holds; the policy checks no input |
 
-### The premise: only the checkpoint output holds the representative asset
+### The premise: an output holding the asset with a Live datum is the checkpoint
 
-The checkpoint choice relies on the representative asset of an identifier being held, for as
-long as it exists, by the registry's checkpoint output, whose inline datum is
-the identifier's checkpoint. The code that enforces it:
+The policy reads one thing: an output holding exactly one unit of the
+identifier's representative asset with an inline datum that decodes as a
+version 2 Live datum for that identifier is the registry's current checkpoint.
+It does not rely on the asset being held by the checkpoint output for its whole
+life. The code for each placement of the asset:
 
-- **Minted** only by the Singular state script's fold (`singular_state.mint`:
-  the tokens of registered keys are minted only by a fold that spends the
-  state). A registration mints one token into the holding the booking
-  committed to, once and in no other output (`fold.registration_placement`,
-  `registration_mint`); the booking's holding is at the checkpoint credential
-  the registry's configuration names.
-- **Kept** by every spend of the checkpoint output (`checkpoint_register`):
-  the spent output holds exactly one unit (`quantity_of(own_input.output.value,
-  registry.policy, aid_name) == 1`), the transaction mints and burns none
-  (`quantity_of(mint, registry.policy, aid_name) == 0`), and an advance, a
-  freeze or a top-up writes the successor at the script's own address holding
-  the asset once more; an advance's payee output holds none; a conviction
-  leaves the only output holding it, the pending output at the script's own
-  address with the pending datum, which is not a Live datum. The retired spend
-  refuses everything.
-- **Released** only into a termination booking (`application/termination`,
-  `termination_shape`): the pending output is spent with a termination
-  approval and the token moves to a request output at the application address
-  with **no datum**, which is not a Live datum either; the fold then burns it
-  (`fold.termination_held`, `termination_burn`).
+| Placement | Where the asset is | Code |
+|---|---|---|
+| Mint | one unit, in the holding the booking committed to and in no other output; at the checkpoint credential the registry's configuration names, with a Live datum | `singular_state.mint` (the tokens of registered keys are minted only by a fold that spends the state); `fold.registration_placement`, `fold.registration_mint` |
+| Retention | in the successor at the checkpoint script's own address, with the datum the spend writes; a payee output holds none; a conviction leaves one output holding it, at the script's own address with the pending-termination datum | every spend of `checkpoint_register` (`quantity_of(own_input.output.value, registry.policy, aid_name) == 1`, `quantity_of(mint, registry.policy, aid_name) == 0`, the successor's value); the retired spend refuses everything |
+| Release to the application | in a termination request at the application's address with **no datum**, beside the termination approval, until the fold | `checkpoint_register` release; `application/termination.termination_shape` (`output.datum == NoDatum`) |
+| Burn | gone | `fold.termination_held`, `fold.termination_burn` |
 
-So an output that holds the asset with an inline Live datum is the checkpoint
-output. The premise rests on these scripts as released and on the ledger's
-accounting of values; no registry script is changed, and the compiled hashes of
-the registry scripts do not move (the identities table of
-[the registry identities](../architecture/registry-identities.md) is unchanged).
+Between a termination booking and its fold the application holds the unit with
+no datum, and before that the pending output holds it with a datum that is not
+a Live one; the datum clause refuses both (the vectors hold the asset with no
+datum, with only the hash of a datum, with a pending datum and with an
+inline datum of another shape). So the policy accepts a checkpoint only in a
+state where the scripts put a Live datum beside the asset. The premise rests on
+these scripts as released and on the ledger's accounting of values; no
+registry script is changed, and the compiled hashes of the registry scripts do
+not move (the identities table of
+[the registry identities](../architecture/registry-identities.md) is
+unchanged).
 
 ### Measured cost of one mint
 
 Twelve listed witnesses and twelve replies, the comparison of the witness list
 included (`budget_twelve_witnesses_twelve_replies`, `aiken check`, the real
-handler on a full transaction, the fixture's plumbing included):
+handler on a full test transaction, the fixture's plumbing included):
 
 | | measured | limit | share |
 |---|---|---|---|
 | memory | 10,284,375 | 14,000,000 | 73.5% |
 | CPU | 3,986,808,121 | 10,000,000,000 | 39.9% |
-| redeemer | 3,701 bytes | 16,384 | 22.6% |
+| redeemer | 3,701 bytes | | |
 
-The unapplied script is 9,810 bytes, carried as a reference script. One mint of
-twelve replies fits one transaction, so no split is needed. The cost model is
-the one of the pinned compiler (Aiken v1.1.23), not compared with the
-parameters on chain today. The six real replies cost 6,010,708 memory and
-2,273,801,163 CPU with a 2,027-byte redeemer.
+The unapplied script is 9,810 bytes, to be carried as a reference script. The
+six real replies cost 6,010,708 memory and 2,273,801,163 CPU with a 2,027-byte
+redeemer. The execution units fit the transaction limits; whether the whole
+transaction fits 16,384 bytes is not measured here: the transaction bytes need
+the transaction builder, and are measured against the limit on a devnet in the
+next slice. The cost model is the one of the pinned compiler (Aiken v1.1.23),
+not compared with the parameters on chain today.
 
 ### How it is checked
 
@@ -643,6 +639,7 @@ parameters on chain today. The six real replies cost 6,010,708 memory and
 | mint follows the model | every distinct projected mint cell of the Lean trace corpus the chain decides (268 rows of the 313) through the policy, and through the transaction with one unit of the claimed token; each refusal of the chain has rows (`scripts/freshness-mint-vectors.mjs`) |
 | the minted name is the facts | the name of each accepted row from an independent encoder; a tampered name, two units and a second name are refused |
 | real replies | the six real replies of a public preprod test identifier at sequence number 1 mint against a datum of their state; the replies of sequence number 0 are refused against the later datum; one flipped signature byte is refused; file order is refused |
+| the checkpoint is authenticated | no reference input holds the asset; another identifier's asset; two units; the unit with no inline datum, with only a datum hash, with a pending-termination datum, with an inline datum of another shape, with the datum of another identifier; the unit at the application's address with no datum beside the termination approval (with and without a datum hash) |
 | roster bound | a roster, a threshold or a key set other than the checkpoint's is refused |
 | dates | the oldest date floors; a reply at, one millisecond before and one after an inclusive and an exclusive bound; a microsecond after is refused |
 | thresholds | the empty next keys with `nt` 0, weighted current and next thresholds of one and of several clauses; a threshold spelled in the other form is refused |

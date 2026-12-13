@@ -106,6 +106,8 @@ const bool = (b) => C(b ? 1 : 0, []);
 const keyMaterial = (d) => C(0, [L(d.curKeys.map((k) => B(ascii(k)))), d.curThreshold ?? UNW1, L(d.nextKeys.map((k) => B(hex(k)))), d.nextThreshold ?? UNW1, L(d.witnesses.map((k) => B(hex(k)))), I(d.toad)]);
 const liveDatum = (d) => C(1, [C(0, [B(ascii(d.aid ?? AID)), I(d.sn), I(0), bool(false), bool(false), I(0), B('00'.repeat(29)), bool(false), keyMaterial(d)])]);
 const pendingDatum = (sn) => C(1, [C(1, [B(ascii(AID)), I(sn), I(0)])]);
+// the approval of a termination of AID: the name the Singular preimage of the application gives (Constr 4 [registry, key])
+const TERMINATION_APPROVAL = hex(blake2b(ser(C(4, [C(0, [B(hex(STATE_POLICY)), B(REGISTRY)]), B(ascii(AID))])), 32));
 const checkpointInput = (datum) => ({ asset: REPRESENTATIVE, quantity: 1, datum: hex(ser(datum)) });
 
 // --- rows -----------------------------------------------------------------------------------------
@@ -358,6 +360,11 @@ const handRows = () => {
     no('auth_termination_pending', 'notCheckpointState', 'the datum is a termination-pending checkpoint', { inputs: [checkpointInput(pendingDatum(3))], replies: [{ w: 1, dt: at(5) }] }),
     no('auth_datum_of_another_identifier', 'notCheckpointState', 'the datum names another identifier', { inputs: [checkpointInput(liveDatum({ aid: 'E' + 'B'.repeat(43), sn: 3, curKeys: [qualify('D', be32(10))], nextKeys: [be32(11)], witnesses: [1, 2, 3].map((w) => witness(w).raw), toad: 2 }))], replies: [{ w: 1, dt: at(5) }] }),
     no('auth_weighted_threshold', 'notCheckpointState', 'the datum holds a weighted threshold, which is not rendered', { inputs: [checkpointInput(liveDatum({ sn: 3, curKeys: [qualify('D', be32(10))], curThreshold: C(1, [L([L([C(0, [I(1), I(1)])])])]), nextKeys: [be32(11)], witnesses: [1, 2, 3].map((w) => witness(w).raw), toad: 2 }))], replies: [{ w: 1, dt: at(5) }] }),
+    // between a termination booking and its fold the application holds the unit at its own address with no datum
+    no('termination_request_holding_no_datum', 'notCheckpointState', 'the application holds the unit with no datum, beside the approval', { inputs: [{ asset: REPRESENTATIVE, quantity: 1, datum: null, approval: TERMINATION_APPROVAL }], replies: [{ w: 1, dt: at(5) }] }),
+    no('termination_request_holding_datum_hash', 'notCheckpointState', 'the application holds the unit and only the hash of a datum', { inputs: [{ asset: REPRESENTATIVE, quantity: 1, datum: null, approval: TERMINATION_APPROVAL, hash: '11'.repeat(32) }], replies: [{ w: 1, dt: at(5) }] }),
+    no('holding_with_a_datum_that_is_not_live', 'notCheckpointState', 'the unit with an inline datum of the application\'s records, not a checkpoint', { inputs: [{ asset: REPRESENTATIVE, quantity: 1, datum: hex(ser(C(1, [C(0, [I(1), I(2)])]))) }], replies: [{ w: 1, dt: at(5) }] }),
+    no('holding_with_a_datum_hash_only', 'notCheckpointState', 'the unit held with a datum hash only', { inputs: [{ asset: REPRESENTATIVE, quantity: 1, datum: null, hash: '22'.repeat(32) }], replies: [{ w: 1, dt: at(5) }] }),
     // the roster the replies state is the checkpoint's (forged-roster-refused)
     no('roster_replies_name_another_witness_set', 'notCheckpointState', 'replies by attacker witnesses that list themselves', { carried: { b: [7, 8, 9].map((w) => witness(w).text) }, listed: [1, 2, 3], replies: [{ w: 1, dt: at(5) }] }),
     no('roster_threshold_differs', 'notCheckpointState', 'the replies state another witness threshold', { carried: { bt: '3' }, replies: [{ w: 1, dt: at(5) }] }),
@@ -458,7 +465,7 @@ pub fn row_${r.id}() -> MintRow {
       carried: ${aikenCarried(r.redeemer.carried)},
       replies: ${aikenList(r.redeemer.replies, aikenParts)},
     },
-    inputs: ${aikenList(r.inputs, (i) => `RowInput { asset: ${aikenOption(i.asset, aikenBytes)}, quantity: ${i.quantity}, datum: ${aikenOption(i.datum, aikenBytes)} }`)},
+    inputs: ${aikenList(r.inputs, (i) => `RowInput { asset: ${aikenOption(i.asset, aikenBytes)}, quantity: ${i.quantity}, datum: ${aikenOption(i.datum, aikenBytes)}, datum_hash: ${aikenOption(i.hash ?? null, aikenBytes)}, approval: ${aikenOption(i.approval ?? null, aikenBytes)} }`)},
     upper: ${aikenOption(r.upper, String)},
     inclusive: ${r.inclusive ? 'True' : 'False'},
     expected: ${aikenExpected(r.expected)},
@@ -502,7 +509,7 @@ use aiken/interval.{Finite, Interval, IntervalBound}
 use cardano/address.{Address, Script}
 use cardano/assets
 use cardano/transaction.{
-  InlineDatum, Input, NoDatum, Output, OutputReference, ValidityRange,
+  DatumHash, InlineDatum, Input, NoDatum, Output, OutputReference, ValidityRange,
 }
 use cardano_keri/freshness.{
   Attestation, Keys, PresentedAttestation, attestation_name,
@@ -519,12 +526,15 @@ pub const application_policy: ByteArray = #"${hex(APPLICATION_POLICY)}"
 
 pub const attestation_policy: ByteArray = #"${ATTESTATION_POLICY}"
 
-/// One reference input of a row: the asset it holds under the state policy (none: no asset), its quantity and its
-/// inline datum.
+/// One reference input of a row: the asset it holds under the state policy (none: no asset), its quantity, its inline
+/// datum or the hash of one, and the termination approval it holds under the application policy at the application
+/// address (none: the output is at the checkpoint's script address).
 pub type RowInput {
   asset: Option<ByteArray>,
   quantity: Int,
   datum: Option<ByteArray>,
+  datum_hash: Option<ByteArray>,
+  approval: Option<ByteArray>,
 }
 
 pub type MintRow {
@@ -546,14 +556,26 @@ pub fn input(i: Int, h: RowInput) -> Input {
   Input {
     output_reference: OutputReference { transaction_id: builtin.integer_to_bytearray(True, 32, i), output_index: i },
     output: Output {
-      address: Address { payment_credential: Script(#"${'ee'.repeat(28)}"), stake_credential: None },
+      address: Address {
+        payment_credential: when h.approval is {
+          Some(_) -> Script(application_policy)
+          None -> Script(#"${'ee'.repeat(28)}")
+        },
+        stake_credential: None,
+      },
       value: when h.asset is {
         Some(name) -> assets.from_asset(state_policy, name, h.quantity)
         None -> assets.zero
-      },
-      datum: when h.datum is {
-        Some(d) -> InlineDatum(data(d))
-        None -> NoDatum
+      } |> assets.merge(
+        when h.approval is {
+          Some(approval) -> assets.from_asset(application_policy, approval, 1)
+          None -> assets.zero
+        },
+      ),
+      datum: when (h.datum, h.datum_hash) is {
+        (Some(d), _) -> InlineDatum(data(d))
+        (None, Some(hash)) -> DatumHash(hash)
+        (None, None) -> NoDatum
       },
       reference_script: None,
     },
@@ -642,7 +664,7 @@ const hsRow = (r) => `MintRow
         , mrListed = ${hsList(r.listed, hsStr)}
         , mrCodec = ${hsStr(r.codec)}
         , mrBodies = ${hsList(r.bodies, (b) => `RowBody{rbBody = ${hsStr(b.body)}, rbSignature = ${hsStr(b.signature)}, rbWitnessKey = ${hsStr(b.witnessKey)}}`)}
-        , mrInputs = ${hsList(r.inputs, (i) => `RowInput{riAsset = ${hsMaybe(i.asset, hsStr)}, riQuantity = ${i.quantity}, riDatum = ${hsMaybe(i.datum, hsStr)}}`)}
+        , mrInputs = ${hsList(r.inputs, (i) => `RowInput{riAsset = ${hsMaybe(i.asset, hsStr)}, riQuantity = ${i.quantity}, riDatum = ${hsMaybe(i.datum, hsStr)}, riDatumHash = ${hsMaybe(i.hash ?? null, hsStr)}, riApproval = ${hsMaybe(i.approval ?? null, hsStr)}}`)}
         , mrUpper = ${hsMaybe(r.upper, String)}
         , mrInclusive = ${r.inclusive ? 'True' : 'False'}
         , mrExpected = ${hsExpected(r.expected)}
@@ -732,6 +754,10 @@ data RowInput = RowInput
     { riAsset :: Maybe String
     , riQuantity :: Integer
     , riDatum :: Maybe String
+    , riDatumHash :: Maybe String
+    -- ^ the hash of a datum held elsewhere (hex), when there is no inline datum
+    , riApproval :: Maybe String
+    -- ^ the termination approval (hex name under the application policy) held beside it: the output is at the application's address
     }
 
 -- | The verdict of the chain: minted attestation and token name, or the refusal in the Lean's spelling.

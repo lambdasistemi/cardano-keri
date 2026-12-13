@@ -111,9 +111,14 @@ upperOf MintRow{..} = (`UpperBound` mrInclusive) <$> mrUpper
 inputOf :: RowInput -> ObservedOutput
 inputOf RowInput{..} =
     ObservedOutput
-        { ooCredential = ScriptCredential (BS.replicate 28 0xee)
-        , ooAssets = [(hex stateRegistryPolicy, hex a, riQuantity) | Just a <- [riAsset]]
-        , ooDatum = maybe DatumAbsent (DatumInline . hex) riDatum
+        { ooCredential = ScriptCredential (maybe (BS.replicate 28 0xee) (const (hex applicationPolicy)) riApproval)
+        , ooAssets =
+            [(hex stateRegistryPolicy, hex a, riQuantity) | Just a <- [riAsset]]
+                <> [(hex applicationPolicy, hex a, 1) | Just a <- [riApproval]]
+        , ooDatum = case (riDatum, riDatumHash) of
+            (Just d, _) -> DatumInline (hex d)
+            (Nothing, Just h) -> DatumByHash (hex h)
+            (Nothing, Nothing) -> DatumAbsent
         }
 
 verdictOf :: MintRow -> Either String ()

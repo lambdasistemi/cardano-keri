@@ -1237,6 +1237,28 @@ test row_auth_weighted_threshold_through_the_handler() {
   check_handler(freshness_mint_vectors.row_auth_weighted_threshold())
 }
 
+test row_termination_request_holding_no_datum_through_the_handler() {
+  check_handler(
+    freshness_mint_vectors.row_termination_request_holding_no_datum(),
+  )
+}
+
+test row_termination_request_holding_datum_hash_through_the_handler() {
+  check_handler(
+    freshness_mint_vectors.row_termination_request_holding_datum_hash(),
+  )
+}
+
+test row_holding_with_a_datum_that_is_not_live_through_the_handler() {
+  check_handler(
+    freshness_mint_vectors.row_holding_with_a_datum_that_is_not_live(),
+  )
+}
+
+test row_holding_with_a_datum_hash_only_through_the_handler() {
+  check_handler(freshness_mint_vectors.row_holding_with_a_datum_hash_only())
+}
+
 test row_roster_replies_name_another_witness_set_through_the_handler() {
   check_handler(
     freshness_mint_vectors.row_roster_replies_name_another_witness_set(),

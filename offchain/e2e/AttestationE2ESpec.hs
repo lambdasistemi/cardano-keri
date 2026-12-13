@@ -1,0 +1,451 @@
+{-# LANGUAGE LambdaCase #-}
+{-# LANGUAGE NumericUnderscores #-}
+{-# LANGUAGE OverloadedStrings #-}
+
+{- |
+Module      : AttestationE2ESpec
+Description : The freshness attestation on a protocol devnet: mint, read, burn (#731)
+
+A checkpoint a production booking and fold delivered, with the witnesses whose seeds the journey holds, is attested by the builder
+of "Cardano.KERI.Deployment.Registry.Transaction.Attestation": the witnesses' replies are signed here by their keys, the checkpoint is
+found through the ledger provider's query, the policy is published as a reference script and the mint is settled by the node. An
+example consumer of the test release (@consumer_attestation_example_test_release@, outside the shipped blueprint) reads the token
+beside the checkpoint as a reference input, twice with the same token.
+
+Every refusal is a phase-2 failure of one script, the policy's or the consumer's: its transaction passes every ledger rule. The
+refusals the Lean names are checked against the library's own verdict over what the chain holds ('fresh'), so that a refusal is
+attributed to the clause that fails and to no other. The burn of a unit the inputs do not hold is refused by the ledger's balance.
+
+The transaction of the twelve witnesses is measured against the size limit of a transaction and its bytes are reported.
+-}
+module AttestationE2ESpec (spec) where
+
+import Cardano.Crypto.Hash (hashToBytes)
+import Cardano.KERI.AID.Application (stateTokenName)
+import Cardano.KERI.AID.Checkpoint.Advance (AdvanceEvidence (..))
+import Cardano.KERI.AID.Checkpoint.Datum (CheckpointDatumV2 (..), blake2b_256)
+import Cardano.KERI.AID.Checkpoint.FreezeBond (Role (..))
+import Cardano.KERI.AID.Checkpoint.Registration (RegistrationEvidence (..))
+import Cardano.KERI.AID.Freshness (
+    Comparison (..),
+    PresentedAttestation,
+    Refusal (..),
+    attestationData,
+    attestationName,
+    fresh,
+    leanName,
+    walletRequirement,
+ )
+import Cardano.KERI.AID.Freshness qualified as Fresh
+import Cardano.KERI.AID.Freshness.Mint (MintRedeemer (..), UpperBound (..), mintVerdict)
+import Cardano.KERI.AID.Migration.Types (canonicalCborData)
+import Cardano.KERI.Deployment.AttestationReplies (State, replyStream, replyStreamOfSeed, stateOfEvent, stateOfInception)
+import Cardano.KERI.Deployment.KEL (InceptionExport (..), parseInceptionExport)
+import Cardano.KERI.Deployment.KelFixtures (Inception (..), Made (..), Rule (..), inception)
+import Cardano.KERI.Deployment.Registry.Transaction.Attestation (
+    AttestationContext (..),
+    AttestationPolicy (..),
+    burnAttestation,
+    claimAttestation,
+    deriveFreshnessPolicy,
+    findCheckpoint,
+    mintAttestation,
+    mintRequest,
+    observedOutputOf,
+ )
+import Cardano.KERI.Deployment.Registry.Transaction.Balance (mintingIndex)
+import Cardano.KERI.Deployment.Registry.Transaction.Types (ValidityPlan (..), scriptOfProgram)
+import Cardano.KERI.Deployment.Script (ScriptArtifact (..), applyDataArgs, computeScriptHash, extractCompiledCodeExact, loadBlueprint)
+import Cardano.Ledger.Allegra.Scripts (ValidityInterval (..))
+import Cardano.Ledger.Alonzo.Scripts (AsIx (..))
+import Cardano.Ledger.Api.Tx (bodyTxL)
+import Cardano.Ledger.Api.Tx.Body (mintTxBodyL)
+import Cardano.Ledger.BaseTypes (StrictMaybe (..))
+import Cardano.Ledger.Conway.Scripts (ConwayPlutusPurpose (..))
+import Cardano.Ledger.Hashes (ScriptHash (..))
+import Cardano.Ledger.Mary.Value (AssetName (..), MultiAsset (..), PolicyID (..))
+import Cardano.Node.Client.E2E.Setup (addKeyWitness)
+import Cardano.Node.Client.Ledger (ConwayTx)
+import Cardano.Node.Client.Provider (Provider (..))
+import Cardano.Node.Client.Submitter (SubmitResult (..), Submitter (..))
+import ConsumerE2ESpec (
+    Consumer (..),
+    Utxo,
+    adaOf,
+    awaitOutputs,
+    contextData,
+    failedClauses,
+    genuineContext,
+    loadTestReleaseBlueprint,
+    lockOutput,
+    maturityWindowMs,
+    observedOutput,
+    outputsOf,
+    paramsDataFor,
+    refusedInScript,
+    scriptHashBytes,
+    spendTxWith,
+    submitOk,
+ )
+import Control.Monad (forM_, unless, when)
+import Data.Aeson (Value (..), eitherDecode, eitherDecodeFileStrict)
+import Data.Aeson.Key qualified as Key
+import Data.Aeson.KeyMap qualified as KeyMap
+import Data.ByteArray.Encoding (Base (Base16), convertFromBase)
+import Data.ByteString (ByteString)
+import Data.ByteString qualified as BS
+import Data.ByteString.Char8 qualified as B8
+import Data.ByteString.Lazy qualified as BL
+import Data.ByteString.Short qualified as SBS
+import Data.Foldable (toList)
+import Data.List (isInfixOf, sortOn)
+import Data.Map.Strict qualified as Map
+import Data.Maybe (fromMaybe)
+import Data.Ord (Down (..))
+import Data.Set qualified as Set
+import Data.Text qualified as T
+import Data.Text.Encoding qualified as TE
+import Data.Word (Word8)
+import E2E.Checkpoint.Builders (
+    RotateStoryFixture (..),
+    loadRotateStoryFixture,
+    roleAddress,
+    signedRotateEvidence,
+    submitTwoPassAdvance,
+    tipValidity,
+ )
+import E2E.Checkpoint.Devnet (
+    CheckpointEnv (..),
+    CheckpointInput (..),
+    Party (..),
+    Submission (..),
+    dbg,
+    deployReferenceScript,
+    hasAsset,
+    nowMs,
+    ownerParty,
+    payerOf,
+    pollOutput,
+    refusedAt,
+    registrySeed,
+    requireJust,
+    requireMoveReferences,
+    resolveAttestedBlueprintPath,
+    stagedCheckpointDevnet,
+    submitTwoPassReported,
+    withinSecs,
+ )
+import E2E.Checkpoint.Scenarios (
+    holdsCheckpointToken,
+    productionRegisterScenarioWithReference,
+    settledAdvance,
+ )
+import E2E.Registry.Library (awaitChainTime, consumerParty)
+import Lens.Micro ((%~), (&), (^.))
+import Paths_cardano_keri (getDataFileName)
+import PlutusCore.Data qualified as PLC
+import Singular.Registry.LedgerProvider (OutputQuery (..), ReadFailure (..))
+import Singular.State.Assemble (inlineDatumOf)
+import Test.Hspec
+
+spec :: Spec
+spec = describe "#731 the freshness attestation on the local chain" $ do
+    around stagedCheckpointDevnet $
+        it
+            "mints the attestation of a genuinely registered checkpoint, refuses a future-dated mint and the replies of a state before an advance, is read twice by the example consumer which refuses a spend without it, with the replies of an advanced state and with an old attestation, and burns it"
+            attestationJourney
+    around stagedCheckpointDevnet $
+        it
+            "mints twelve replies of twelve witnesses in one transaction, with the policy as a reference script, and reports its bytes against the size limit"
+            twelveWitnessJourney
+
+-- ---------------------------------------------------------------------------
+-- The context of the registry the devnet holds
+-- ---------------------------------------------------------------------------
+
+contextOf :: CheckpointEnv -> AttestationContext
+contextOf env = AttestationContext (scriptHashBytes (envStateHash env)) (scriptHashBytes (envApplicationHash env))
+
+-- | The provider's query for the outputs holding an asset, answered from the checkpoint address of the devnet.
+readerOf :: CheckpointEnv -> OutputQuery -> IO (Either ReadFailure [Utxo])
+readerOf env = \case
+    HoldingAsset (policy, AssetName name) -> do
+        outputs <- withinSecs 30 "query the checkpoint address" (queryUTxOs (envProvider env) (roleAddress env Active))
+        pure (Right [out | out@(_, o) <- outputs, hasAsset policy (SBS.fromShort name) o])
+    other -> pure (Left (BackendReadFailure (T.pack ("the devnet's reader answers the representative asset only: " <> show other))))
+
+-- | The attestation policy applied to the context, published as a reference script by the owner.
+publishedPolicy :: CheckpointEnv -> IO AttestationPolicy
+publishedPolicy env = do
+    blueprint <- resolveAttestedBlueprintPath >>= loadBlueprint >>= either fail pure
+    artifact <- either fail pure (deriveFreshnessPolicy blueprint (contextOf env))
+    published <- deployReferenceScript env "freshness_attestation reference deployment" (scriptOfProgram (artifactProgram artifact))
+    pure (AttestationPolicy artifact (Just published))
+
+policyIdOf :: AttestationPolicy -> PolicyID
+policyIdOf = PolicyID . artifactScriptHash . policyArtifact
+
+-- ---------------------------------------------------------------------------
+-- The witnesses of the registered fixture
+-- ---------------------------------------------------------------------------
+
+-- | The 32-byte seeds of the witnesses of the advance story's inception, in the order of its witness list.
+witnessSeedsOfStory :: IO [ByteString]
+witnessSeedsOfStory = do
+    path <- getDataFileName "test/keri-fixtures/fixtures/advance.json"
+    root <- eitherDecodeFileStrict path >>= either fail pure :: IO Value
+    let atKey key = \case
+            Object o | Just v <- KeyMap.lookup (Key.fromString key) o -> Right v
+            _ -> Left (key <> " is missing")
+    seeds <- either fail pure (atKey "adv_wit_2key" root >>= atKey "signer_seeds" >>= atKey "witness_outgoing")
+    case seeds of
+        Array items ->
+            traverse
+                ( \case
+                    Object o | Just (String hexText) <- KeyMap.lookup "seed_hex" o -> either fail pure (convertFromBase Base16 (TE.encodeUtf8 hexText))
+                    other -> fail ("a witness seed is not a hexadecimal text: " <> show other)
+                )
+                (toList items)
+        _ -> fail "the witness seeds are not a list"
+
+-- | The facts of the inception the registration booked, from the event's own text.
+stateOfRegistered :: InceptionExport -> IO State
+stateOfRegistered export = do
+    event <- either fail pure (eitherDecode (BL.fromStrict (reEventBytes (inceptionEvidence export))))
+    either fail pure (stateOfEvent event)
+
+-- ---------------------------------------------------------------------------
+-- Readings of the example consumer
+-- ---------------------------------------------------------------------------
+
+consumerValidator :: T.Text
+consumerValidator =
+    "consumer_attestation_example_test_release.consumer_attestation_example_test_release.spend"
+
+-- | The window of the example consumer, in minutes.
+windowMinutes :: Integer
+windowMinutes = 5
+
+-- | The example consumer for a registry's identifier, a window of five minutes and the attestation policy.
+attestationConsumer :: CheckpointEnv -> PolicyID -> ByteString -> IO Consumer
+attestationConsumer env (PolicyID (ScriptHash policy)) aid = do
+    blueprint <- loadTestReleaseBlueprint
+    code <-
+        maybe (fail (T.unpack consumerValidator <> " not in the test release blueprint")) pure $
+            extractCompiledCodeExact consumerValidator blueprint
+    let cx = genuineContext env aid
+        program =
+            applyDataArgs
+                [contextData cx, paramsDataFor maturityWindowMs, PLC.B (hashToBytes policy), PLC.I windowMinutes]
+                code
+    pure (Consumer cx program (computeScriptHash program))
+
+-- | What a reading is expected to leave: the node settles it, or the named refusal of the library's check.
+data Expected = Settles | Refused Refusal
+    deriving stock (Eq, Show)
+
+{- | Read the checkpoint and the attestation (if any) with the consumer, judged at an upper bound. Three things must agree: the story, the
+library's @fresh@ over what the chain holds (with the consumer predicate's clauses all holding, so that a refusal is the freshness's and no
+other), and the node, which settles a spend or refuses it in the consumer script alone.
+-}
+reading ::
+    CheckpointEnv ->
+    Consumer ->
+    PolicyID ->
+    CheckpointInput ->
+    Maybe (PresentedAttestation, Utxo) ->
+    Expected ->
+    String ->
+    IO ()
+reading env consumer (PolicyID (ScriptHash policy)) input attestation expected label = do
+    let prov = envProvider env
+        key = partyKey consumerParty
+        checkpoint = checkpointUtxo input
+    awaitChainTime env label (lvBornAt (checkpointFacts input) + maturityWindowMs + 200)
+    plan <- tipValidity env label
+    (locked, collateral) <- lockOutput env consumer
+    fee <-
+        withinSecs 30 (label <> ": query the consumer wallet") (queryUTxOs prov (partyAddr consumerParty))
+            >>= \wallet -> case sortOn (Down . adaOf . snd) (filter ((/= fst collateral) . fst) wallet) of
+                [] -> fail (label <> ": no fee output")
+                (u : _) -> pure u
+    let references = Set.fromList (fst checkpoint : [fst out | Just (_, out) <- [attestation]])
+        upper = upperPosixMs plan - 1
+        registry = stateTokenName (registrySeed env) (scriptHashBytes (envApplicationHash env))
+        library = Fresh.Consumer (hashToBytes policy) registry
+        verdict =
+            fresh
+                library
+                (Just (walletRequirement windowMinutes))
+                Establishment
+                upper
+                (fst <$> attestation)
+                (fromMaybe (PLC.I 0) (inlineDatumOf (snd checkpoint)))
+                (map (observedOutput . snd) (checkpoint : [out | Just (_, out) <- [attestation]]))
+        clauses = failedClauses (cnContext consumer) (lowerPosixMs plan) (snd checkpoint)
+    unless (null clauses) $
+        fail (label <> ": the consumer predicate fails " <> show clauses <> " before the attestation is looked at")
+    case (expected, verdict) of
+        (Settles, Right ()) -> pure ()
+        (Refused r, Left r') | r == r' -> pure ()
+        _ -> fail (label <> ": the story names " <> show expected <> "; the library's check over the chain's outputs gives " <> either leanName (const "accepted") verdict)
+    tx <-
+        withinSecs 60 (label <> ": build the spend") $
+            spendTxWith
+                prov
+                (cnProgram consumer)
+                (cnHash consumer)
+                (partyAddr consumerParty)
+                locked
+                fee
+                collateral
+                references
+                (ValidityInterval (SJust (lowerSlot plan)) (SJust (upperSlot plan)))
+    case expected of
+        Settles -> do
+            txId <- submitOk (envSubmitter env) key label tx
+            _ <- awaitOutputs prov (outputsOf txId [0])
+            dbg (label <> ": settled as " <> show txId)
+        Refused _ -> refusedInScript (envSubmitter env) key (cnHash consumer) label tx
+
+-- ---------------------------------------------------------------------------
+-- The journey
+-- ---------------------------------------------------------------------------
+
+-- | The name of the one unit a mint transaction minted under the policy.
+mintedName :: ConwayTx -> PolicyID -> IO ByteString
+mintedName tx policy =
+    let MultiAsset assets = tx ^. bodyTxL . mintTxBodyL
+     in case [SBS.fromShort n | Just names <- [Map.lookup policy assets], (AssetName n, 1) <- Map.toList names] of
+            [name] -> pure name
+            other -> fail ("the mint is not one unit of one name: " <> show other)
+
+attestationJourney :: CheckpointEnv -> IO ()
+attestationJourney env = do
+    let prov = envProvider env
+        owner = ownerParty env
+        ctx = contextOf env
+        seed = registrySeed env
+    fixture <- loadRotateStoryFixture
+    (registered, (checkpointRefIn, checkpointRefOut)) <- productionRegisterScenarioWithReference env (rsRegistration fixture)
+    state <- stateOfRegistered (rsRegistration fixture)
+    witnessSeeds <- witnessSeedsOfStory
+    policy <- publishedPolicy env
+    let aid = lvAid (checkpointFacts registered)
+        checkpointOut = checkpointUtxo registered
+        policyId = policyIdOf policy
+    -- the checkpoint is found by the provider's query, as the builder of a command finds it
+    found <- findCheckpoint (readerOf env) ctx seed aid >>= either (fail . show) pure
+    unless (fst found == fst checkpointOut) $ fail "the provider's query found another output than the one the fold delivered"
+    -- two attestations of the state: one answered just now, one whose replies are twenty minutes old
+    now <- nowMs
+    let streamAt age = BS.concat [replyStreamOfSeed state s (now - age + 100 * i) (now - 3_600_000) | (i, s) <- zip [0 ..] witnessSeeds]
+    freshRequest <- either (fail . show) pure (mintRequest seed aid (snd found) (streamAt 4_000))
+    oldRequest <- either (fail . show) pure (mintRequest seed aid (snd found) (streamAt 1_200_000))
+    params <- withinSecs 30 "protocol parameters" (queryProtocolParams prov)
+    let mintTx request budgets = do
+            payer <- payerOf env owner
+            plan <- tipValidity env "attestation mint"
+            either (fail . show) pure (mintAttestation params ctx policy payer found request plan budgets)
+        factsOf request instant =
+            either (fail . ("the facts of the replies are refused: " <>) . show) pure $
+                mintVerdict (acStatePolicy ctx) (acApplicationPolicy ctx) request [observedOutputOf (snd found)] (Just (UpperBound instant False))
+    freshSubmission <- submitTwoPassReported owner env "attestation mint (now)" (mintTx freshRequest)
+    freshName <- mintedName (submissionTx freshSubmission) policyId
+    oldSubmission <- submitTwoPassReported owner env "attestation mint (twenty minutes old)" (mintTx oldRequest)
+    oldName <- mintedName (submissionTx oldSubmission) policyId
+    dbg ("D19 the mint transaction of " <> show (length witnessSeeds) <> " replies is " <> show (submissionBytes freshSubmission) <> " bytes of 16384")
+    freshToken <- pollOutput prov (submissionId freshSubmission) [0] (hasAsset policyId freshName) >>= requireJust "the token of the fresh attestation did not settle"
+    oldToken <- pollOutput prov (submissionId oldSubmission) [0] (hasAsset policyId oldName) >>= requireJust "the token of the old attestation did not settle"
+    -- the output carries the record the name hashes (D17)
+    forM_ [(freshName, freshToken), (oldName, oldToken)] $ \(name, (_, out)) ->
+        (blake2b_256 . canonicalCborData <$> inlineDatumOf out) `shouldBe` Just name
+    freshFacts <- factsOf freshRequest (now + 60_000)
+    oldFacts <- factsOf oldRequest (now + 60_000)
+    attestationName freshFacts `shouldBe` freshName
+    attestationName oldFacts `shouldBe` oldName
+    -- a future-dated mint: the replies are dated after the last instant of the transaction, and the policy refuses it
+    do
+        plan <- tipValidity env "future-dated mint"
+        let later = upperPosixMs plan + 10_000
+            futureStream = BS.concat [replyStreamOfSeed state s (later + 100 * i) (now - 3_600_000) | (i, s) <- zip [0 ..] witnessSeeds]
+        futureRequest <- either (fail . show) pure (mintRequest seed aid (snd found) futureStream)
+        futureFacts <- factsOf futureRequest (later + 60_000)
+        payer <- payerOf env owner
+        (tx, _) <- either (fail . show) pure (claimAttestation params policy payer found futureRequest (attestationName futureFacts) (attestationData futureFacts) plan Map.empty)
+        refusedAt env "future-dated mint" owner (ConwayMinting (AsIx (mintingIndex policyId (tx ^. bodyTxL . mintTxBodyL)))) tx
+    -- the example consumer reads the attestation beside the checkpoint: twice with the one token, and refuses three readings
+    consumer <- attestationConsumer env policyId aid
+    reading env consumer policyId registered (Just (freshFacts, freshToken)) Settles "consume: the attestation (first spend)"
+    reading env consumer policyId registered (Just (freshFacts, freshToken)) Settles "consume: the same attestation (second spend)"
+    reading env consumer policyId registered Nothing (Refused NoAttestation) "consume: no attestation"
+    reading env consumer policyId registered (Just (oldFacts, oldToken)) (Refused TooOld) "consume: an attestation older than the window"
+    -- the checkpoint advances: the attestation of the state before it stops matching, and its replies mint nothing
+    advanceRef <- requireMoveReferences env
+    let honest =
+            signedRotateEvidence env registered fixture (rsRotationSigners fixture) (aeWitReceipts (rsUnsignedEvidence fixture))
+        created = rsCreated fixture
+    advanceTxId <- submitTwoPassAdvance env "checkpoint Advance" (checkpointRefIn, checkpointRefOut) advanceRef registered created honest
+    successor <-
+        pollOutput prov advanceTxId [0, 1] (holdsCheckpointToken env created) >>= requireJust "the advance's successor did not settle"
+    advanced <- settledAdvance env "Advance" registered created advanceTxId successor
+    found' <- findCheckpoint (readerOf env) ctx seed aid >>= either (fail . show) pure
+    unless (fst found' == fst (checkpointUtxo advanced)) $ fail "the provider's query did not find the advanced checkpoint"
+    reading env consumer policyId advanced (Just (freshFacts, freshToken)) (Refused NotCheckpointState) "consume: the attestation of the state before the advance"
+    do
+        plan <- tipValidity env "stale mint"
+        payer <- payerOf env owner
+        (tx, _) <- either (fail . show) pure (claimAttestation params policy payer found' freshRequest (attestationName freshFacts) (attestationData freshFacts) plan Map.empty)
+        refusedAt env "stale-state mint" owner (ConwayMinting (AsIx (mintingIndex policyId (tx ^. bodyTxL . mintTxBodyL)))) tx
+    -- the holder burns the old token; a burn of a unit the inputs do not hold is refused by the ledger, not by the policy
+    payer <- payerOf env owner
+    (burn, _) <- either (fail . show) pure (burnAttestation params policy payer [oldToken] [oldName] Map.empty)
+    let greedy = burn & bodyTxL . mintTxBodyL %~ (<> unitOf policyId freshName (-1))
+    refusedByTheLedger env owner "burn of a unit the inputs do not hold" greedy
+    burnId <- submitOk (envSubmitter env) (partyKey owner) "burn" burn
+    _ <- awaitOutputs prov (outputsOf burnId [0])
+    held <- withinSecs 30 "query the owner" (queryUTxOs prov (partyAddr owner))
+    when (any (hasAsset policyId oldName . snd) held) $ fail "the burnt unit is still held"
+  where
+    unitOf policy name quantity = MultiAsset (Map.singleton policy (Map.singleton (AssetName (SBS.toShort name)) quantity))
+
+-- | The node rejects the transaction in phase 1 for its balance, and not in a script.
+refusedByTheLedger :: CheckpointEnv -> Party -> String -> ConwayTx -> IO ()
+refusedByTheLedger env party label tx = do
+    result <- withinSecs 60 ("submit " <> label) (submitTx (envSubmitter env) (addKeyWitness (partyKey party) tx))
+    case result of
+        Submitted txId -> expectationFailure (label <> " was accepted as " <> show txId)
+        Rejected raw -> do
+            let diagnostic = B8.unpack raw
+            unless ("ValueNotConserved" `isInfixOf` diagnostic) $
+                expectationFailure (label <> " was rejected, but not by the balance of the ledger: " <> diagnostic)
+            dbg (label <> " refused by the ledger: " <> take 200 diagnostic)
+
+-- | The transaction of twelve replies against the size limit of a transaction.
+twelveWitnessJourney :: CheckpointEnv -> IO ()
+twelveWitnessJourney env = do
+    let prov = envProvider env
+        owner = ownerParty env
+        ctx = contextOf env
+        seed = registrySeed env
+        witnesses = [20 .. 31] :: [Word8]
+        spec' = Inception [1] (Count 1) [2] (Count 1) witnesses 9 []
+        made = inception spec'
+    export <- either fail pure (parseInceptionExport (madeMessage made))
+    (registered, _) <- productionRegisterScenarioWithReference env export
+    policy <- publishedPolicy env
+    let aid = lvAid (checkpointFacts registered)
+        state = stateOfInception spec' made
+    found <- findCheckpoint (readerOf env) ctx seed aid >>= either (fail . show) pure
+    now <- nowMs
+    let stream = BS.concat [replyStream state w (now - 4_000 + 100 * i) (now - 3_600_000) | (i, w) <- zip [0 ..] witnesses]
+    request <- either (fail . show) pure (mintRequest seed aid (snd found) stream)
+    length (rdReplies request) `shouldBe` 12
+    params <- withinSecs 30 "protocol parameters" (queryProtocolParams prov)
+    submission <-
+        submitTwoPassReported owner env "attestation mint (twelve replies)" $ \budgets -> do
+            payer <- payerOf env owner
+            plan <- tipValidity env "attestation mint (twelve replies)"
+            either (fail . show) pure (mintAttestation params ctx policy payer found request plan budgets)
+    dbg ("D19 the mint transaction of 12 replies is " <> show (submissionBytes submission) <> " bytes of 16384")
+    submissionBytes submission `shouldSatisfy` (<= 16_384)

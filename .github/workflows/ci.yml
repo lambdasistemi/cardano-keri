@@ -645,6 +645,7 @@ jobs:
           - { check: e2e-checkpoint-2, title: "checkpoint 2 of 4: registration fold, frozen top-up, attestation" }
           - { check: e2e-checkpoint-3, title: "checkpoint 3 of 4: conviction, delivered checkpoint, two-key advance" }
           - { check: e2e-checkpoint-4, title: "checkpoint 4 of 4: bond restore, freeze, delivered top-up, bookings, fixtures" }
+          - { check: e2e-attestation, title: "freshness attestation (#731)" }
           - { check: e2e-registry-deploy, title: "registry deploy (#351)" }
           - { check: e2e-registry-register-fold, title: "registry register and fold (#351)" }
           - { check: e2e-registry-external-booking, title: "registry external booking (#621)" }

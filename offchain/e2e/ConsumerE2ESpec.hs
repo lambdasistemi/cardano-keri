@@ -50,7 +50,27 @@ consumer's decoder and quantity clauses over those bytes; they say nothing of a
 registration journey. The pool and the bond amounts are held in the output's
 value and are not read from it (#339).
 -}
-module ConsumerE2ESpec (spec) where
+module ConsumerE2ESpec (
+    spec,
+    Reader (..),
+    Consumer (..),
+    Utxo,
+    contextData,
+    paramsDataFor,
+    genuineContext,
+    maturityWindowMs,
+    lockOutput,
+    spendTxWith,
+    awaitOutputs,
+    outputsOf,
+    submitOk,
+    refusedInScript,
+    observedOutput,
+    failedClauses,
+    adaOf,
+    loadTestReleaseBlueprint,
+    scriptHashBytes,
+) where
 
 import Control.Concurrent (threadDelay)
 import Control.Exception (IOException, catch)
@@ -735,7 +755,24 @@ spendTx ::
     TxIn ->
     SlotNo ->
     IO ConwayTx
-spendTx prov program programHash changeTo locked feeUtxo collUtxo holding lowerSlot = do
+spendTx prov program programHash changeTo locked feeUtxo collUtxo holding lowerSlot =
+    spendTxWith prov program programHash changeTo locked feeUtxo collUtxo (Set.singleton holding) (ValidityInterval (SJust lowerSlot) SNothing)
+
+{- | The same with the outputs referenced and the validity interval given: a consumer that reads an attestation beside the checkpoint,
+and is judged at an upper bound.
+-}
+spendTxWith ::
+    Provider IO ->
+    SBS.ShortByteString ->
+    ScriptHash ->
+    Addr ->
+    Utxo ->
+    Utxo ->
+    Utxo ->
+    Set.Set TxIn ->
+    ValidityInterval ->
+    IO ConwayTx
+spendTxWith prov program programHash changeTo locked feeUtxo collUtxo references interval = do
     pp <- queryProtocolParams prov
     let ins = Set.fromList [fst locked, fst feeUtxo]
         change = adaOf (snd locked) + adaOf (snd feeUtxo) - consumerFee
@@ -751,11 +788,11 @@ spendTx prov program programHash changeTo locked feeUtxo collUtxo holding lowerS
         body =
             mkBasicTxBody
                 & inputsTxBodyL .~ ins
-                & referenceInputsTxBodyL .~ Set.singleton holding
+                & referenceInputsTxBodyL .~ references
                 & outputsTxBodyL .~ outs
                 & feeTxBodyL .~ Coin consumerFee
                 & collateralInputsTxBodyL .~ Set.singleton (fst collUtxo)
-                & vldtTxBodyL .~ ValidityInterval (SJust lowerSlot) SNothing
+                & vldtTxBodyL .~ interval
                 & scriptIntegrityHashTxBodyL .~ integrity
     pure $
         mkBasicTx body

@@ -898,14 +898,14 @@
               chmod -R +w ./work
               cd ./work
               count=0
-              for name in $(grep -oE '^test [a-z_0-9]+' validators/consumer_identity_example_test_release_tests.ak | awk '{print $2}'); do
+              for name in $(cat validators/consumer_identity_example_test_release_tests.ak validators/consumer_attestation_example_test_release_tests.ak | grep -oE '^test [a-z_0-9]+' | awk '{print $2}'); do
                 script -qec "aiken check -m $name" /dev/null > "$TMPDIR/out.$name" 2>&1 \
                   || { cat "$TMPDIR/out.$name"; echo "test $name failed"; exit 1; }
                 grep -q PASS "$TMPDIR/out.$name" \
                   || { cat "$TMPDIR/out.$name"; echo "no passing test named $name"; exit 1; }
                 count=$((count + 1))
               done
-              test "$count" = 10 || { echo "expected 10 tests, ran $count"; exit 1; }
+              test "$count" = 18 || { echo "expected 18 tests, ran $count"; exit 1; }
               touch "$out"
             '';
             # #589: the keripy admission acceptance. Every kept case of
@@ -1212,6 +1212,11 @@
                   "#559 settles one booking and one transaction of two bookings"
                   "seeded fixture: "
                 ];
+                genesis = "${checkpointGenesis}/genesis";
+              };
+              attestation = {
+                matches =
+                  [ "#731 the freshness attestation on the local chain" ];
                 genesis = "${checkpointGenesis}/genesis";
               };
               registry-deploy = {

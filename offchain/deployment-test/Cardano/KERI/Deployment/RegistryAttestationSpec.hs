@@ -194,6 +194,14 @@ rowLayer = describe "every well-posed row of the oracle, with its signed replies
         finiteUpper (ValidityInterval _ upper) = case upper of
             SJust _ -> True
             SNothing -> False
+    it "says which rows reach the transaction layer, which stop at the codec and which this layer does not exercise" $ do
+        let codecRefused = [r | r <- mintRows, not (null (mrBodies r)), mrCodec r /= "ok", length (checkpointInputs r) == 1]
+            exercised = length accepted + length refused + length codecRefused
+        -- the rows of the oracle, as the committed vectors carry them: 68 are read from a stream, built and accepted by the policy under the
+        -- ledger's evaluation; 47 are refused by the builder and by the policy; 71 stop at the codec, which names the Lean's clause; the other 131
+        -- keep no signed replies (the empty and expired ones), or no single checkpoint, or no finite upper bound, and are judged by the row tests
+        -- of the policy itself
+        (length mintRows, length accepted, length refused, length codecRefused, length mintRows - exercised) `shouldBe` (317, 68, 47, 71, 131)
     it "has accepted rows, and refused rows of the clauses a stale state and a forged signature are" $ do
         length accepted `shouldSatisfy` (>= 4)
         Set.fromList (map mrChain refused) `shouldSatisfy` (\clauses -> Set.fromList ["notCheckpointState", "replyNotHeld"] `Set.isSubsetOf` clauses)

@@ -379,7 +379,7 @@ const hsRow = (r) => `VerdictRow
         { vrId = ${hsStr(r.id)}
         , vrKind = ${hsStr(r.kind)}
         , vrRequirement = ${hsMaybe(r.requirement, (q) => `${q.minCount}, ${q.maxAge}`)}
-        , vrComparison = ${hsMaybe(r.comparison, (c) => `${c.view}, ${hsMaybe(c.said, hsStr)}`)}
+        , vrComparison = ${hsMaybe(r.comparison, (c) => `${c.view}, ${c.said === null ? 'Nothing' : `Just ${hsStr(c.said)}`}`)}
         , vrUpper = ${r.upper}
         , vrPresented =${r.presented === null ? ' Nothing' : `
             Just

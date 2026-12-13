@@ -57,7 +57,7 @@ import Cardano.KERI.Deployment.Registry.Transaction.Attestation (
  )
 import Cardano.KERI.Deployment.Registry.Transaction.Balance (mintingIndex)
 import Cardano.KERI.Deployment.Registry.Transaction.Types (ValidityPlan (..), scriptOfProgram)
-import Cardano.KERI.Deployment.Script (ScriptArtifact (..), applyDataArgs, computeScriptHash, extractCompiledCodeExact, loadBlueprint)
+import Cardano.KERI.Deployment.Script (ScriptArtifact (..), loadBlueprint)
 import Cardano.Ledger.Allegra.Scripts (ValidityInterval (..))
 import Cardano.Ledger.Alonzo.Scripts (AsIx (..))
 import Cardano.Ledger.Api.Tx (bodyTxL)
@@ -78,16 +78,13 @@ import ConsumerE2ESpec (
     Consumer (..),
     Utxo,
     adaOf,
+    attestationConsumerOf,
     awaitOutputs,
-    contextData,
     failedClauses,
-    genuineContext,
-    loadTestReleaseBlueprint,
     lockOutput,
     maturityWindowMs,
     observedOutput,
     outputsOf,
-    paramsDataFor,
     refusedInScript,
     scriptHashBytes,
     spendTxWith,
@@ -228,27 +225,13 @@ stateOfRegistered export = do
 -- Readings of the example consumer
 -- ---------------------------------------------------------------------------
 
-consumerValidator :: T.Text
-consumerValidator =
-    "consumer_attestation_example_test_release.consumer_attestation_example_test_release.spend"
-
 -- | The window of the example consumer, in minutes.
 windowMinutes :: Integer
 windowMinutes = 5
 
 -- | The example consumer for a registry's identifier, a window of five minutes and the attestation policy.
 attestationConsumer :: CheckpointEnv -> PolicyID -> ByteString -> IO Consumer
-attestationConsumer env (PolicyID (ScriptHash policy)) aid = do
-    blueprint <- loadTestReleaseBlueprint
-    code <-
-        maybe (fail (T.unpack consumerValidator <> " not in the test release blueprint")) pure $
-            extractCompiledCodeExact consumerValidator blueprint
-    let cx = genuineContext env aid
-        program =
-            applyDataArgs
-                [contextData cx, paramsDataFor maturityWindowMs, PLC.B (hashToBytes policy), PLC.I windowMinutes]
-                code
-    pure (Consumer cx program (computeScriptHash program))
+attestationConsumer env (PolicyID (ScriptHash policy)) aid = attestationConsumerOf env aid (hashToBytes policy) windowMinutes
 
 -- | What a reading is expected to leave: the node settles it, or the named refusal of the library's check.
 data Expected = Settles | Refused Refusal

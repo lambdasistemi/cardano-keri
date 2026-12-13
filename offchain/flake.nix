@@ -905,7 +905,7 @@
                   || { cat "$TMPDIR/out.$name"; echo "no passing test named $name"; exit 1; }
                 count=$((count + 1))
               done
-              test "$count" = 18 || { echo "expected 18 tests, ran $count"; exit 1; }
+              test "$count" = 20 || { echo "expected 20 tests, ran $count"; exit 1; }
               touch "$out"
             '';
             # #589: the keripy admission acceptance. Every kept case of

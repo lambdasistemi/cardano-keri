@@ -17,10 +17,11 @@
 //// It belongs to the test release, a project of its own outside the shipped blueprint: the shipped binary and its validators do
 //// not select it. Not for mainnet.
 
+use aiken/builtin
 use aiken/collection/dict
 use aiken/collection/list
 use aiken/interval.{Finite}
-use cardano/assets.{PolicyId, tokens}
+use cardano/assets.{PolicyId, quantity_of, tokens}
 use cardano/transaction.{
   InlineDatum, Input, Output, OutputReference, Transaction,
 }
@@ -30,7 +31,8 @@ use cardano_keri/consumer.{
 use cardano_keri/consumer_checkpoint_datum as decoder
 use cardano_keri/consumer_identity_bytes as concrete
 use cardano_keri/freshness.{
-  Accepted, Attestation, Keys, PresentedAttestation, wallet_fresh,
+  Accepted, Attestation, Keys, PresentedAttestation, attestation_domain,
+  wallet_fresh,
 }
 
 /// The test release's waiting time W: 3 seconds, 3,000 milliseconds, as the test release of the identity example fixes it.
@@ -89,21 +91,28 @@ fn presented_in(
       when input.output.datum is {
         InlineDatum(facts) -> {
           expect record: FactsRecord = facts
-          Some(
-            PresentedAttestation {
-              registry: record.registry,
-              aid: record.aid,
-              attestation: Attestation {
-                s: record.s,
-                d: record.d,
-                ee: record.ee,
-                k: record.k,
-                n: record.n,
-                attested_at: record.attested_at,
-                count: record.count,
+          // the datum as it was read, the whole record and its tag, must hash to the name of a token of the policy that this output holds:
+          // nothing is parsed and then replaced before the hash
+          let name = builtin.blake2b_256(builtin.serialise_data(facts))
+          if quantity_of(input.output.value, policy, name) > 0 && record.domain == attestation_domain {
+            Some(
+              PresentedAttestation {
+                registry: record.registry,
+                aid: record.aid,
+                attestation: Attestation {
+                  s: record.s,
+                  d: record.d,
+                  ee: record.ee,
+                  k: record.k,
+                  n: record.n,
+                  attested_at: record.attested_at,
+                  count: record.count,
+                },
               },
-            },
-          )
+            )
+          } else {
+            None
+          }
         }
         _ -> None
       }

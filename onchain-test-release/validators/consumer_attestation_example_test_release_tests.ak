@@ -2,6 +2,7 @@
 //// checkpoint with the consumer predicate of the registry and applies the check of the attestation library (`wallet_fresh`) with the
 //// attestation token read as a reference input; each refusal is a failure of the script. Test-only; not a part of the shipped blueprint.
 
+use aiken/builtin
 use aiken/interval.{Finite, Interval, IntervalBound}
 use cardano/address.{Address, Script}
 use cardano/assets.{PolicyId, from_lovelace}
@@ -122,12 +123,23 @@ fn spends_with(
   lower: Int,
   upper: Option<Int>,
 ) -> Bool {
+  spends_in_window(v, 10, references, lower, upper)
+}
+
+/// The same for a contract whose window is `window` minutes.
+fn spends_in_window(
+  v: IdentityVector,
+  window: Int,
+  references: List<Input>,
+  lower: Int,
+  upper: Option<Int>,
+) -> Bool {
   let context: Context = context_of(v)
   consumer_attestation_example_test_release.consumer_attestation_example_test_release.spend(
     context,
     params(),
     attestation_policy,
-    10,
+    window,
     None,
     Void,
     OutputReference {
@@ -270,5 +282,56 @@ test refuses_a_transaction_without_a_finite_upper_bound() {
     references_of(v, facts),
     now,
     None,
+  )
+}
+
+/// Lean `one_attestation_two_maximum_ages` (R20): one attestation at one upper bound, two windows on the two sides of its age. The
+/// attestation is seven minutes old at the upper bound: the contract of five minutes refuses it (`tooOld`), the contract of ten accepts.
+test one_attestation_two_windows_on_both_sides_of_its_age() {
+  let v = vector_transferable_aid()
+  let upper = now + 1_000
+  let facts = facts_of(v, position_of(v).sn, upper - 420_000)
+  let references = references_of(v, facts)
+  !spends_in_window(v, 5, references, now, Some(upper)) && spends_in_window(
+    v,
+    10,
+    references,
+    now,
+    Some(upper),
+  ) && spends_in_window(v, 7, references, now, Some(upper)) && !spends_in_window(
+    v,
+    6,
+    references,
+    now,
+    Some(upper),
+  )
+}
+
+/// The facts of the datum as the output holds them are what the name hashes: a datum that differs from the genuine record in the domain
+/// tag alone, beside the genuine token, is no attestation, though every other field is the genuine one.
+test refuses_a_datum_that_differs_from_the_record_only_in_its_domain_tag() {
+  let v = vector_transferable_aid()
+  let facts = facts_of(v, position_of(v).sn, now - 60_000)
+  let genuine = facts_data(facts)
+  let other_tag = when builtin.un_constr_data(genuine) is {
+    Pair(index, [_, ..rest]) ->
+      builtin.constr_data(index, [builtin.b_data(#""), ..rest])
+    _ -> fail
+  }
+  spends_with(v, references_of(v, facts), now, Some(now + 1_000)) && !spends_with(
+    v,
+    [
+      reference(0, checkpoint_output(v.asset, live_datum(v.aid, 0))),
+      reference(
+        1,
+        attestation_output(
+          attestation_policy,
+          attestation_name(facts),
+          other_tag,
+        ),
+      ),
+    ],
+    now,
+    Some(now + 1_000),
   )
 }

@@ -70,6 +70,7 @@ module ConsumerE2ESpec (
     adaOf,
     loadTestReleaseBlueprint,
     scriptHashBytes,
+    attestationConsumerOf,
 ) where
 
 import Control.Concurrent (threadDelay)
@@ -962,6 +963,22 @@ consumerOf rd cx =
                 [contextData cx, paramsDataFor maturityWindowMs]
                 (rdCode rd)
      in Consumer cx program (computeScriptHash program)
+
+{- | The example consumer of the freshness attestation (the test release's @consumer_attestation_example_test_release@), applied to the
+context of the devnet's registry for an identifier, the release's waiting time, the attestation policy and a window in minutes.
+-}
+attestationConsumerOf :: CheckpointEnv -> ByteString -> ByteString -> Integer -> IO Consumer
+attestationConsumerOf env aid policy windowMinutes = do
+    blueprint <- loadTestReleaseBlueprint
+    let title = "consumer_attestation_example_test_release.consumer_attestation_example_test_release.spend"
+    code <-
+        maybe (fail (T.unpack title <> " not in the test release blueprint")) pure (extractCompiledCodeExact title blueprint)
+    let cx = genuineContext env aid
+        program =
+            applyDataArgs
+                [contextData cx, paramsDataFor maturityWindowMs, PLC.B policy, PLC.I windowMinutes]
+                code
+    pure (Consumer cx program (computeScriptHash program))
 
 {- | The context of the devnet's registry for an identity. Nothing in it is a
 declared value: the release, the seed and the checkpoint credential are what

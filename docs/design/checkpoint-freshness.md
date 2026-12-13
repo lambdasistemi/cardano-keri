@@ -416,15 +416,16 @@ is, a refutation remains possible and the two race.
 ## Technical choices and the consumer check library
 
 The model leaves some choices to the technical layer. They are declared here,
-before any code relies on them, and each is checked by the tests named below.
+before any code relies on them. The table says, for each, what this slice's
+code and tests establish and what is left to a later slice.
 
 | Choice | What is fixed |
 |---|---|
 | The token name | The BLAKE2b-256 digest of the canonical Plutus Data serialisation of one record, laid out below. The layout is protocol surface: both languages produce the same bytes, pinned by generated vectors. |
-| Time | The attestation's date is POSIX milliseconds: the oldest reply's date truncated to the millisecond, never later than the true date, so a consumer's age check is never looser than the model's. A maximum age is a duration in milliseconds. The upper bound is the transaction's finite upper validity bound; a transaction without one cannot be judged and its consumer refuses it before the check. |
+| Time | Declared: the attestation's date is POSIX milliseconds, the oldest reply's date truncated to the millisecond and never later than the true date, so a consumer's age check is never looser than the model's; a maximum age is a duration in milliseconds; the upper bound is the transaction's finite upper validity bound, and a transaction without one cannot be judged. Established in this slice: the check receives integer milliseconds and compares the upper bound with the date plus the maximum age (tests below, exact at the boundary). Left to the minting policy of the next slice: producing the date, and its truncation. Left to the consuming contract: refusing a transaction without a finite upper bound before the check; nothing here checks that. |
 | Minted | The model's "a token with this attestation exists" is: an output among the outputs handed to the check holds a positive quantity of the asset (the attestation policy and the token name). The holder and the datum of that output are not read, and it does not matter whether the output is an input or a reference input. |
 | Names the checkpoint state | The attestation is for the consumer's registry and the checkpoint's identifier, its establishment position equals the datum's `sn`, its current keys with their threshold and its next-key digests with their threshold equal the datum's key material. A datum that is not a version 2 live datum, or is malformed anywhere, is the model's absent checkpoint state and is refused as not naming it. |
-| Binding by content | The attestation is bound by its facts, not by an output reference: a spend of the checkpoint output (a top-up, for one) does not end it, as the model has it. The witness threshold and the number of witnesses the checkpoint lists are not part of the facts; a consumer that derives its minimum from them reads them from the checkpoint it already reads. |
+| Binding by content | Declared: the attestation is bound by its facts, not by an output reference, as the model has it. Established in this slice: the check takes no output reference, and reads from the checkpoint datum only the identifier, the position and the key material (the other fields are checked for shape and not read). No test of this slice spends or tops up a checkpoint output. The witness threshold and the number of witnesses the checkpoint lists are not part of the facts; a consumer that derives its minimum from them reads them from the checkpoint it already reads. |
 
 ### The token name
 
@@ -509,10 +510,14 @@ What the library does not do:
 | `mismatched_attestation_refused_by_spend`, `mismatched_attestation_refused_by_consume` | positions other than the checkpoint's, with and without the token, establishment and latest-event comparisons |
 | `fresh_acceptance_needs_a_token` | no output, other tokens, a zero quantity and another policy are refused as not minted |
 | `spend_keeps_tokens`, `spend_ignores_holder` | any holder, with or without a datum, once or twice, in any position: same verdict, outputs untouched |
-| The token name | 33 facts with serialisation and name from an independent encoder: each field changed alone, swapped keys, several keys, a weighted threshold, a digest over 64 bytes, a time beyond 32 bits, and every attestation of the oracle |
+| The token name | 33 facts with serialisation and name from an independent encoder: each field changed alone, swapped keys, several keys, a weighted threshold, a digest over 64 bytes, a time beyond 32 bits, and the 15 attestations that a spend or consume cell of the oracle presents or that sit in a state some oracle cell starts from; the 5 attestations that only a mint cell produces are not carried (minting belongs to the next slice) |
 
-The oracle projects 103 cells (55 accepted; 25, 3, 7, 4, 4 and 5 refused with
-each of the six refusals), which fold into 55 distinct inputs. The oracle holds
+The oracle's spend and consume cells that end accepted or in one of the six
+refusals of the check are 103 (55 accepted; 25, 3, 7, 4, 4 and 5 refused, one
+count for each refusal in the model's order), and they fold into 55 distinct
+inputs. The other cells of the oracle are not projected: spend and consume
+cells refused for another reason belong to the checkpoint machine, and the
+mint and burn cells belong to the minting policy of the next slice. The oracle holds
 one registry and one identifier, so the per-identifier naming is exercised by
 the stories and the name table, not by the oracle. During development the
 check and the record were also mutated by hand, one clause, one fact or one

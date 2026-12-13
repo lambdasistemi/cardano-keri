@@ -607,6 +607,88 @@ test checkpoint_that_does_not_decode_is_not_checkpoint_state() {
   ) == Accepted
 }
 
+// Given an attestation that is otherwise accepted; when its establishment position, its current keys, its next-key
+// digests, either threshold, its identifier or its registry differs from the checkpoint's, one at a time; then each
+// is refused as not naming the checkpoint state (Attestation.namesState is the conjunction of all of them).
+test every_way_of_not_naming_the_checkpoint_is_refused() {
+  let p = facts(3)
+  let a = p.attestation
+  let other_threshold = Keys {
+    digests: [key(11)],
+    threshold: threshold_data(2),
+  }
+  let variants = [
+    PresentedAttestation { ..p, attestation: Attestation { ..a, ee: 2 } },
+    PresentedAttestation { ..p, attestation: Attestation { ..a, k: keys(13) } },
+    PresentedAttestation { ..p, attestation: Attestation { ..a, n: keys(14) } },
+    PresentedAttestation {
+      ..p,
+      attestation: Attestation { ..a, k: other_threshold },
+    },
+    PresentedAttestation {
+      ..p,
+      attestation: Attestation {
+        ..a,
+        n: Keys { digests: [key(12)], threshold: threshold_data(2) },
+      },
+    },
+    PresentedAttestation {
+      ..p,
+      attestation: Attestation {
+        ..a,
+        k: Keys { ..a.k, digests: [key(11), key(11)] },
+      },
+    },
+    PresentedAttestation {
+      ..p,
+      aid: "EBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB",
+    },
+    PresentedAttestation { ..p, registry: key(1) },
+  ]
+  let cp = checkpoint(3, 11, 12)
+  run(
+    require(0, 1_000_000_000),
+    Establishment,
+    1_000_000,
+    Some(p),
+    cp,
+    [held_token(p, 0, False)],
+  ) == Accepted && list.all(
+    variants,
+    fn(v) {
+      run(
+        require(0, 1_000_000_000),
+        Establishment,
+        1_000_000,
+        Some(v),
+        cp,
+        [held_token(v, 0, False)],
+      ) == Refused(NotCheckpointState)
+    },
+  )
+}
+
+// Given an attestation that otherwise satisfies every clause and a consumer comparing the latest event; when the
+// view is not the attestation's `s`, or the log's said at the view is not its `d`, or there is no event there; then
+// refused as not the latest event; when both agree, accepted.
+test every_way_of_not_being_the_latest_event_is_refused() {
+  let p = facts(3)
+  let cp = checkpoint(3, 11, 12)
+  let held = [held_token(p, 0, False)]
+  let judge = fn(comparison) {
+    run(require(0, 1_000_000_000), comparison, 1_000_000, Some(p), cp, held)
+  }
+  judge(LatestEvent { view: 4, said: Some(key(404)) }) == Accepted && list.all(
+    [
+      LatestEvent { view: 5, said: Some(key(404)) },
+      LatestEvent { view: 3, said: Some(key(404)) },
+      LatestEvent { view: 4, said: Some(key(405)) },
+      LatestEvent { view: 4, said: None },
+    ],
+    fn(c) { judge(c) == Refused(NotLatestEvent) },
+  ) && judge(Establishment) == Accepted
+}
+
 // Given an attestation for another registry or another identifier; when judged against the consumer's registry
 // and the checkpoint's identifier; then it is refused as not naming the checkpoint state.
 test attestation_for_another_registry_or_identifier_is_refused() {

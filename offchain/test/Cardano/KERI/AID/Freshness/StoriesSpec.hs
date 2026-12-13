@@ -293,6 +293,26 @@ spec = describe "Freshness theorem stories (Lean CardanoKeri.Freshness.Goals)" $
         it "Given a datum that is no version 2 Live datum or is malformed anywhere, When judged, Then no checkpoint state, never an abort" $ do
             [g | g <- garbage, judge (require 0 1_000_000_000) Establishment 1_000_000 (Just p) g held /= Left NotCheckpointState] `shouldBe` []
             judge (require 0 1_000_000_000) Establishment 1_000_000 (Just p) live held `shouldBe` Right ()
+        it "Given an attestation otherwise accepted, When its position, keys, next-key digests, a threshold, its identifier or its registry differs from the checkpoint's one at a time, Then each is refused as not naming the checkpoint state" $ do
+            let a = paAttestation p
+                variants =
+                    [ p{paAttestation = a{atEe = 2}}
+                    , p{paAttestation = a{atK = keys 13}}
+                    , p{paAttestation = a{atN = keys 14}}
+                    , p{paAttestation = a{atK = Keys [key 11] (Constr 0 [I 2])}}
+                    , p{paAttestation = a{atN = Keys [key 12] (Constr 0 [I 2])}}
+                    , p{paAttestation = a{atK = (atK a){keyDigests = [key 11, key 11]}}}
+                    , p{paAid = BC.pack ('E' : replicate 43 'B')}
+                    , p{paRegistry = key 1}
+                    ]
+                run q = judge (require 0 1_000_000_000) Establishment 1_000_000 (Just q) live [heldToken q 0 False]
+            run p `shouldBe` Right ()
+            [v | v <- variants, run v /= Left NotCheckpointState] `shouldBe` []
+        it "Given an attestation that otherwise satisfies every clause, When the view is not its s, the log's said is not its d, or no event is there, Then refused as not the latest event" $ do
+            let run c = judge (require 0 1_000_000_000) c 1_000_000 (Just p) live held
+            run (LatestEvent 4 (Just (key 404))) `shouldBe` Right ()
+            run Establishment `shouldBe` Right ()
+            [c | c <- [LatestEvent 5 (Just (key 404)), LatestEvent 3 (Just (key 404)), LatestEvent 4 (Just (key 405)), LatestEvent 4 Nothing], run c /= Left NotLatestEvent] `shouldBe` []
         it "Given an attestation for another registry or another identifier, When judged, Then it does not name the checkpoint state" $ do
             let otherRegistry = p{paRegistry = key 1}
                 otherAid = p{paAid = BC.pack ('E' : replicate 43 'B')}

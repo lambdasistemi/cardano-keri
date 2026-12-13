@@ -149,12 +149,27 @@ Each has a control in `repair-controls-8.mjs` written for the class, red on the 
   written for the page, marked as such in the claim. It is not true that every claim is the Lean's own words.
 - **What a tie establishes.** A refusal tie names a step refused with that name. A theorem tie names a step of the story; for a universal or step
   theorem the theorem's row finds its antecedent at that step and holds; for an existential theorem the step is the one whose
-  transition creates the witness (the state after it satisfies the theorem's row evaluated on the state alone, the state before it did
-  not), so a step that changes nothing (a clock moved by zero) or a refusal cannot carry the tie. That is all. It does **not** establish
+  transition creates the witness (the state after it satisfies the theorem's row, evaluated at a step that changes nothing made from that state with the run so far as its
+  history, and the state before it did not), so a step that changes nothing (a clock moved by zero) or a refusal cannot carry the tie. That is all. It does **not** establish
   that the prose beside a claim (the clause's *note*, shown as "here: …") says the same thing: a note is a remark of ours and is not
   checked. Where a note qualifies a claim (story 31: the premise of the guarantee and both of its causes; story 5: a minimum of 4 is not
   above N − M + the compromised witnesses = 5; story 25: only this controller's refutation is the subject) it is the page's reading of
   the Lean's statement. A clause re-tied to another theorem shows that theorem's wording as its claim.
+- **Which ties need the history.** A tie to a universal, step or inversion theorem judges the step's own record (its before and after states).
+  A tie to an existential theorem also reads the run up to the step, because some rows look back over the states of the run (stories 9,
+  16, 17 and 21 among the ten: `attestation_stops_matching_after_advance`, `unfollowable_rotation_ends_in_suspension`,
+  `late_receipts_lift_a_suspension`, `followable_checkpoint_suspended_without_a_refuter`); it is not a judgement of the state alone.
+- **Non-enrolled stories and seeded bases.** A story the machine does not admit is replayed as far as it goes: its one state is what `initial`
+  gives, and a grid base that names it must be that state at offset 0. A grid base whose story is replayed by no one is an error, except the
+  two seeded unreachable states, each named exactly and each checked to be the kind of state its name says (no establishment event; a
+  rotation signed by other keys than the committed next).
+- **Labels match the current checkpoint, and mint and burn have exactly their effect.** An attestation presented to a consumer that requires
+  freshness must be held *and* name the checkpoint's event and keys now (and, for a consumer comparing the latest event, the event shown): an
+  attestation for the event before an advance is held but does not match (the Lean refuses it, `notCheckpointState`). A mint adds exactly one
+  token, made from its replies and held by the minter, leaving the others as they were; a burn removes exactly that token of that holder.
+- **Claims about money.** A clause under the label Money that is tied to a step by its verdict names a kind of money movement; the gate owns the
+  words of each kind and judges the movement on the payouts, reposts and stake the run recorded before and after the tied step (a payout kept
+  is no claim at a step where nothing was paid, and "loses" is not the words of "keeps").
 - **One claim to a clause.** The two claims that story 22 kept in one clause (the lifter re-posts the freeze bond; the suspender keeps the
   payout) are two clauses, the second tied to the lift step by its verdict.
 

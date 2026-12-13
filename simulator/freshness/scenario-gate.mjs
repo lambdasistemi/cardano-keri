@@ -132,6 +132,14 @@ export function checkRefusals(M, machineText, coreText, stories) {
 // reviewed change of the pin), the clause says something its tie names (it shares a content word with the refusal's own
 // words, the theorem's title or the step's narration), and the clause's identity is made from its story, its label and its
 // tie, so a copy under another identity is no clause of its own.
+// A claim about money (a clause under the label Money that is tied to a step by its verdict) names a kind of money movement; the gate
+// owns the words of each kind and judges the movement on the payouts, the reposts and the stake the run recorded before and after the
+// tied step. A clause cannot say that a payout is kept and be tied to a step where nothing was paid, nor say it is lost where it was kept.
+export const MONEY = {
+  'payout-kept': { words: 'the suspender keeps the payout when the suspension is lifted', holds: (b, s) => b.payouts.length > 0 && JSON.stringify(s.payouts) === JSON.stringify(b.payouts) },
+  'payout-paid': { words: 'the suspender is paid when the claim settles', holds: (b, s) => s.payouts.length === b.payouts.length + 1 },
+  'bond-reposted': { words: 'the lifter re-posts the freeze bond', holds: (b, s) => s.reposts.length === b.reposts.length + 1 },
+  'stake-slashed': { words: 'the claimant\'s stake is slashed', holds: (b, s) => s.slashed.length === b.slashed.length + 1 } };
 const stem = w => w.replace(/(ing|ed|es|s)$/, '');
 const contentWords = s => new Set((String(s).toLowerCase().match(/[a-z]{4,}/g) || []).map(stem));
 const shares = (text, other) => { const o = contentWords(other); return [...contentWords(text)].some(w => o.has(w)); };
@@ -208,6 +216,16 @@ export function checkClauses(M, stories, ev, ctx) {
         const list = branch(t.fork);
         if (!list || !list[t.step]) out.push(`${name}: the story has no such step`);
         else {
+          if (b.label === 'Money') {
+            const m = MONEY[c.money], f = t.fork === undefined ? null : st.forks.find(x => x.id === t.fork), sr = ev.runs && ev.runs[st.file];
+            if (!m) out.push(`${name}: a claim about money names no kind of money movement`);
+            else if (!sr) out.push(`${name}: no run of the story to read the payouts`);
+            else {
+              const rec = f ? sr.forks.find(x => x.id === t.fork).run.steps[f.after + t.step] : sr.trunk.steps[t.step];
+              if (c.text !== m.words) out.push(`${name}: the words are not the words of the money claim ${c.money}: ${m.words}`);
+              if (!rec || !m.holds(rec.b, rec.s)) out.push(`${name}: the payouts, reposts and stake recorded before and after the step do not show ${c.money}`);
+            }
+          }
           if (list[t.step].expect !== t.verdict) out.push(`${name}: the step is ${list[t.step].expect}, the clause says ${t.verdict}`);
           if (!shares(c.text, list[t.step].say)) out.push(`${name}: the words say nothing the step says`);
         }
@@ -264,6 +282,10 @@ export function guardsOf(machineText) {
 const actsOk = (b, d) => d.party !== 'controller' || b.willing;
 const requires = d => d.c && d.c.requirement !== null && d.c.requirement !== undefined;
 const heldToken = (b, a) => !!a && b.tokens.some(x => M_.eq(x.attestation, a));
+// holding a token is not enough: the attestation must name the checkpoint the consumer reads now (its event and its keys, and for a
+// consumer comparing the latest event, the event shown) — the Lean refuses an attestation for another event with notCheckpointState
+const namesNow = (b, d) => { const ks = M_.checkpointState(b); return !!d.a && !!ks && M_.namesState(d.a, b.checkpoint, ks) && (d.c.comparison !== 'latestEvent' || d.view === undefined || M_.namesLatest(d.a, b.kel, d.view)); };
+const attested = (b, d) => !requires(d) || (heldToken(b, d.a) && namesNow(b, d));
 const SATISFIES = {
   leak: (b, d, s) => b.kel.some(e => { const k = M_.keyStateOf(e); return k && k.key === d.key; }) && s.leaked.includes(d.key) && s.leaked.length === b.leaked.length + 1,
   compromise: (b, d, s) => s.compromised.includes(d.w) && s.compromised.length === b.compromised.length + 1,
@@ -275,10 +297,13 @@ const SATISFIES = {
   suspend: (b, d, s) => actsOk(b, d) && M_.obtains(b, d.party, d.rotation + 1) && s.claim !== null,
   refute: (b, d) => actsOk(b, d) && M_.obtains(b, d.party, d.rotation + 1) && b.claim !== null,
   lift: (b, d, s) => actsOk(b, d) && b.settled !== null && M_.obtains(b, d.party, b.settled + 1) && s.suspended === false,
-  consume: (b, d) => actsOk(b, d) && M_.obtains(b, d.party, d.view + 1) && (!requires(d) || heldToken(b, d.a)),
-  spend: (b, d) => M_.canSign(b, d.party, d.signer) && (!requires(d) || heldToken(b, d.a)),
-  mint: (b, d, s) => actsOk(b, d) && d.replies.every(r => b.replies.some(x => x.holder === d.party && M_.eq(x.reply, r))) && s.tokens.length === b.tokens.length + 1,
-  burn: (b, d, s) => actsOk(b, d) && b.tokens.some(x => x.holder === d.party && M_.eq(x.attestation, d.a)) && s.tokens.length === b.tokens.length - 1,
+  consume: (b, d) => actsOk(b, d) && M_.obtains(b, d.party, d.view + 1) && attested(b, d),
+  spend: (b, d) => M_.canSign(b, d.party, d.signer) && attested(b, d),
+  // the effect of a mint is exactly one new token: the attestation the first reply and the others give, held by the minter, the old tokens
+  // untouched; the effect of a burn is exactly that token of that holder gone, the others untouched
+  mint: (b, d, s) => actsOk(b, d) && d.replies.length > 0 && d.replies.every(r => b.replies.some(x => x.holder === d.party && M_.eq(x.reply, r)))
+    && M_.eq(s.tokens, [...b.tokens, { attestation: M_.attestationOf(d.replies[0], d.replies.slice(1)), holder: d.party }]),
+  burn: (b, d, s) => actsOk(b, d) && b.tokens.some(x => x.holder === d.party && M_.eq(x.attestation, d.a)) && M_.eq(s.tokens, M_.eraseFirst(b.tokens, { attestation: d.a, holder: d.party })),
   settle: (b, d, s) => actsOk(b, d) && b.claim !== null && b.claim.openedAt + b.window <= b.now + 1 && s.suspended === true,
   tick: (b, d, s) => s.now === b.now + d.by_, rotate: (b, d, s) => s.kel.length === b.kel.length + 1, interact: (b, d, s) => s.kel.length === b.kel.length + 1, setPublic: (b, d, s) => s.witnessesPublic === d.pub };
 let M_ = null;

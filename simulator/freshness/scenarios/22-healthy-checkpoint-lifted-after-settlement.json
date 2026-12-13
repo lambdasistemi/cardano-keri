@@ -280,7 +280,8 @@
      "tie": {
       "step": 6,
       "verdict": "ok"
-     }
+     },
+     "money": "payout-kept"
     }
    ]
   },

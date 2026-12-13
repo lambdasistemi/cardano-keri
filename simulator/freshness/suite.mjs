@@ -130,5 +130,5 @@ export const createsWitness = (M, name, run, j) => witnessAfter(M, name, run, j)
 export const CLAUSE_PIN = join(HERE, 'clauses.json');
 export const loadClausePin = (path = CLAUSE_PIN) => JSON.parse(readFileSync(path, 'utf8'));
 // the clause ledger of a set of stories: what pin-stories writes and the scenario gate compares
-export const clausesOf = stories => Object.fromEntries(stories.map(s => [s.story, s.bullets.flatMap(b => b.clauses.map(c => ({ id: c.id, label: b.label, text: c.text, note: c.note, tie: c.tie })))]));
+export const clausesOf = stories => Object.fromEntries(stories.map(s => [s.story, s.bullets.flatMap(b => b.clauses.map(c => ({ id: c.id, label: b.label, text: c.text, note: c.note, money: c.money, tie: c.tie })))]));
 export { verdictOf };

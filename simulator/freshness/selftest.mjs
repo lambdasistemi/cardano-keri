@@ -107,6 +107,26 @@ export async function scenarioSelftest({ stories, corpus, texts, ev, results, re
     fab('settle with the window open', 'settle', () => true, b => { b.window = 100000; });
     fab('a spend that needs an attestation, with none', 'spend', y => y.cell.action.spend.c.requirement, (b, d) => { d.a = null; });
     fab('a query by an unwilling controller', 'query', () => true, (b, d) => { b.willing = false; d.party = 'controller'; });
+    fab('a spend whose held attestation names another establishment event', 'spend', y => y.cell.action.spend.c.requirement, (b, d) => { const a = { ...d.a, ee: d.a.ee + 1 }; d.a = a; b.tokens = [...b.tokens, { attestation: a, holder: d.party }]; });
+    { const y = clone(accepted.find(z => z.cell.action.burn)), d = y.cell.action.burn, other = { attestation: { ...d.a, attestedAt: d.a.attestedAt + 1 }, holder: d.party };
+      y.before.tokens = [{ attestation: d.a, holder: d.party }, other]; const after = { ...y.before, tokens: [{ attestation: d.a, holder: d.party }] };
+      y.cell.result = { ok: Object.fromEntries(Object.entries(after).filter(([k, v]) => JSON.stringify(y.before[k]) !== JSON.stringify(v))) };
+      expectRed('a burn that removes a different token', checkLabels({ ...core, checkCorpus: () => ({ problems: [], stepsOf: [y] }) }, texts.machine, corpus), 'does not satisfy what its label says'); }
+    { const y = clone(accepted.find(z => z.cell.action.mint)), after = { ...y.before, ...y.cell.result.ok }, other = y.cell.action.mint.party === 'hunter' ? 'attacker' : 'hunter';
+      after.tokens = [...y.before.tokens, { ...after.tokens.at(-1), holder: other }]; y.cell.result = { ok: Object.fromEntries(Object.entries(after).filter(([k, v]) => JSON.stringify(y.before[k]) !== JSON.stringify(v))) };
+      expectRed('a mint that credits a different holder', checkLabels({ ...core, checkCorpus: () => ({ problems: [], stepsOf: [y] }) }, texts.machine, corpus), 'does not satisfy what its label says'); }
+  }
+  {
+    // a claim about money: flipped, or tied to a step with no payout, with the ledger regenerated as the tool would
+    const { clausesOf, evaluate, storyRuns } = await import('./suite.mjs');
+    const judge = y => { const e2 = evaluate(core, corpus, y, { grid: false, traces: false }); e2.runs = Object.fromEntries(y.map(s => [s.file, storyRuns(core, s)])); return checkClauses(core, y, e2, { synth: texts.synth, pin: clausesOf(y), titles: texts.titles }); };
+    const of22 = y => y.find(s => s.order === 22).bullets.find(b => b.label === 'Money').clauses.find(c => c.tie.step !== undefined && !c.tie.theorem);
+    const flip = bad(s => { const c = of22(s); c.text = c.text.replace('keeps', 'loses'); });
+    expectRed('a money claim flipped (keeps to loses), the ledger regenerated', judge(flip), 'not the words of the money claim');
+    const moved = bad(s => { const c = of22(s); c.tie.step = 3; c.id = c.id.replace(/step-\d+$/, 'step-3'); });
+    expectRed('a money claim tied to a step where nothing was paid, the ledger regenerated', judge(moved), 'do not show payout-kept');
+    const none = bad(s => { delete of22(s).money; });
+    expectRed('a money claim that names no kind of money movement', judge(none), 'names no kind of money movement');
   }
   // --- the observed verdict: a refused spend recorded as accepted must turn its row red
   {
@@ -224,6 +244,10 @@ export async function traceSelftest({ checkCorpus, freshCorpus, CORPUS, sha256 }
     expectRed('a non-enrolled initial state past the exact domain', checkCorpus(core, mk(x => { x.stories.at(-1).initial.now = 2 ** 53; })).problems, 'initial state is outside');
     expectRed('a non-enrolled initial state that is a string', checkCorpus(core, mk(x => { x.stories.at(-1).initial = 'x'; })).problems, 'initial state is outside');
     expectRed('a non-enrolled initial state the machine does not give', checkCorpus(core, mk(x => { x.stories.at(-1).initial.checkpoint = 1; })).problems, 'initial state differs');
+    expectRed('a base of the non-enrolled story with another time', checkCorpus(core, mk(x => { x.stories.at(-1).story = 'non-enrolled'; x.grid.bases.push({ story: 'non-enrolled', state: { ...core.initial(x.stories.at(-1).registration), now: 1 }, after: 0 }); })).problems, 'is not the one story');
+    expectRed('a base that names a story nobody replays', checkCorpus(core, mk(x => { x.grid.bases.push({ story: 'no-such-story', state: core.initial(x.stories.at(-1).registration), after: 0 }); })).problems, 'does not');
+    expectRed('a used base relabelled with the non-enrolled name', checkCorpus(core, mk(x => { const i = x.grid.bases.findIndex((b, j) => x.grid.cells.some(cc => cc.base === j) && !/^\(seeded/.test(b.story)); x.grid.bases[i].story = 'non-enrolled'; x.grid.bases[i].after = 0; })).problems, 'is not the one story');
+    expectRed('a seeded base relabelled as the other seeded state', checkCorpus(core, mk(x => { const s = x.grid.bases.filter(b => /^\(seeded/.test(b.story)); s[0].story = s[1].story; })).problems, 'is not (seeded');
     const k = c().grid.bases.findIndex(b => c().stories.some(s => s.story === b.story));
     { const x = c(); x.grid.bases[k].after = Number.MAX_SAFE_INTEGER; expectRed('a grid offset past its own story', checkCorpus(core, x).problems, 'offset'); }
     { const x = c(); x.grid.bases[0].after = 5; expectRed('a grid offset that is not a point of the Lean trunk (2 moved to 5)', checkCorpus(core, x).problems, 'offset'); }

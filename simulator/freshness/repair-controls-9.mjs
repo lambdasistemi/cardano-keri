@@ -100,6 +100,7 @@ await asyncFinding('F5', 'a label says what the Lean does not, or a check accept
 await asyncFinding('F6', 'a clause carries prose of ours as its claim, so a re-tie with its title is a changed claim passing as the old one', async () => {
   const sg = await load('scenario-gate.mjs');
   const ev = S.evaluate(M, corpus, stories, { grid: false, traces: false });
+  ev.runs = Object.fromEntries(stories.map(s => [s.file, S.storyRuns(M, s)]));
   const titles = S.titlesOf(readFileSync(S.GOALS, 'utf8')), found = [], synth = S.synthesizedOf ? S.synthesizedOf(readFileSync(S.GOALS, 'utf8')) : new Set(), claim = (n) => (S.claimOf ? S.claimOf(titles[n], n, synth) : titles[n]);
   // the claim of every theorem clause: our prose, or the title
   let prose = 0, total = 0;

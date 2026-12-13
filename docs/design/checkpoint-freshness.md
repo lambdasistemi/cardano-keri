@@ -417,6 +417,8 @@ is, a refutation remains possible and the two race.
 lives in `lean/CardanoKeri/CheckpointSuspension.lean`. Its statements and
 examples build separately with `lake build CardanoKeriCheckpointSuspension`.
 The current validator and builders still use the original checkpoint.
+A later change will fold the extension into `Checkpoint.lean` together
+with the validator, builders and their conformance checks.
 
 The position here corresponds to `Live.sn`. Each checkpoint rotation installs
 one establishment event. If an advance covers several rotations, the first

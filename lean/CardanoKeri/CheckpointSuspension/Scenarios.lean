@@ -100,6 +100,13 @@ def refuted (a : SAction) (t : Slot) : Bool :=
     checkStep healthy h 10 .settle none &&
     run healthy (h ++ [(11, .suspend second 4), (14, .settle)]) == some (.suspended moved second)
 
+/-- At slot 8 the claimed rotation is genuine but the receipts arrive at 9.
+Both ways to collect the stake must wait for that same boundary. -/
+def receiptClock (a : SAction) : Bool :=
+  !(late.read.jointBy 8 tip first) && checkStep late claimed 8 a none &&
+    late.read.jointBy 9 tip first && checkStep late claimed 9 a
+      (some (⟨premium, 0, some (2, 11)⟩, .ordinary (.present moved)))
+
 def checks : List (String × Bool) := [
   ("ordinary", checkStep healthy [] 0 (.base (.register 6 2))
     (some ({ base := { dregIn := 100, bIn := 5, poolIn := 2 } }, .ordinary (.present tip))) &&
@@ -164,6 +171,11 @@ def checks : List (String × Bool) := [
     checkStep healthy emptySettled 7 (.base (.rotate 4 .keep 2)) none),
   ("noReopen", checkStep healthy (claimed ++ [(3, .refute first 2)]) 5 .settle none &&
     checkStep healthy (claimed ++ [(3, .base (.rotate 2 .keep 2))]) 5 .settle none),
+  ("refuteClock", receiptClock (.refute first 2)),
+  ("advanceClock", receiptClock (.base (.rotate 2 .keep 2))),
+  ("topUpAmount", checkStep healthy claimed 3 (.base (.topUp 1)) none &&
+    checkStep healthy claimed 3 (.base (.topUp 2))
+      (some ({ base := { poolIn := 2 } }, .claimed { tip with pool := 4, toppedUp := true } bet))),
   ("maintenance", run healthy (claimed ++ [(3, .base (.topUp 3)), (4, .base .poison)]) ==
       some (.claimed { tip with pool := 5, toppedUp := true, poisoned := true } bet) &&
     run healthy (settled ++ [(6, .base .poison), (7, .base (.topUp 3))]) ==

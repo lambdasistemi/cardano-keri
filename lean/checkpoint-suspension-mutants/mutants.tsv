@@ -28,3 +28,5 @@ topup	(.topUp x) (.claimed · c)	(.topUp x) (fun live => .ordinary (.present liv
 poison	.poison (.suspended · r)	.poison (fun live => .ordinary (.present live))	maintenance
 double-refund	(.present { l with frozen := true })	(.present l)	duplicity,balance
 time	guard (t ≤ u)	guard (t < u)	ordered
+clock	(e.snapshot t) (.rotate target op payee)	e.env (.rotate target op payee)	refuteClock,advanceClock
+amount	(.topUp x) (.claimed · c)	(.topUp (max p.base.P x)) (.claimed · c)	topUpAmount

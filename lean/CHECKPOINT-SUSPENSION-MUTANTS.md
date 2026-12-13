@@ -3,8 +3,10 @@
 [The suspension rulings](../docs/design/checkpoint-freshness.md) R11–R19
 apply to one checkpoint under principle XIV. The base is
 `CardanoKeri.Checkpoint` at `93508750df93a1b8069c3eb62ce5f88fc7e2c50b`.
-All theorems below are **STATED** with intentional `sorry`. No proof or
-implementation correspondence is claimed. The model excludes duplicity
+All 22 public theorems below are **PROVED**. Their statements are unchanged
+from `7aae4b617ab8750d16dc7fda19fa1625223cbfb6`. The axiom inventory
+checks the public results and their private proof helpers. These are local
+checkpoint guarantees. Implementation correspondence remains open. The model excludes duplicity
 conviction while a stake is pending. The separate conviction after settlement
 uses the original Step with zero freeze bond left to refund.
 
@@ -32,8 +34,8 @@ The last inversion covers nonempty replay. An empty trace returns its input.
 |---|---|---|---|
 | `Inv.ordinary_iff` | R17, preserve all ordinary steps and their value | ordinary | ordinary |
 | `Inv.suspend_iff` | R11–R18, exact evidence, available B, locked stake | open, oldPosition, notFollowing, uncommitted, unsigned | position, following, commitment, signature, reservation, stake-in |
-| `Inv.claimed_base_iff` | R12, R17, R18, advance through the event or maintain the claim | advanceRefutes, wrongAdvance, maintenance, reserved | advance-target, slash, topup |
-| `Inv.refute_iff` | R12, R15, named rotation, premium and stake | wrongRefutation, forgedSuspensionNeverSettles, emptyPool | refute-event, slash |
+| `Inv.claimed_base_iff` | R12, R17, R18, advance through the event or maintain the claim | advanceRefutes, wrongAdvance, maintenance, reserved, advanceClock, topUpAmount | advance-target, slash, topup, clock, amount |
+| `Inv.refute_iff` | R12, R15, named rotation, premium and stake | wrongRefutation, forgedSuspensionNeverSettles, emptyPool, refuteClock | refute-event, slash, clock |
 | `Inv.settle_iff` | R16–R19, maturity, exact payee and bonds | maturity | early, late, payee, stake-return, bond-paid |
 | `Inv.suspended_base_iff` | R15–R17, preserve suspension or convict separately | maintenance, reserved, duplicity | poison, double-refund |
 | `Inv.lift_iff` | R15, R17, same event, new B, advance | wrongLift, lateLift, emptyPool | lift-event, lift-bond |
@@ -44,7 +46,7 @@ The last inversion covers nonempty replay. An empty trace returns its input.
 | `suspended_backed` | R16–R19, authentic event and only D plus pool left | settledValue | bond-held |
 | `stake_iff_claim` | R18, only open claims hold the fixed stake | stake, settledValue | stake-held |
 | `refuter_wins` | R12, R19, no expiry before settlement | forgedSuspensionNeverSettles, lateRefutation | slash |
-| `advance_refutes` | R12, exact first rotation and payment to rotator | advanceRefutes, wrongAdvance | slash, advance-target |
+| `advance_refutes` | R12, exact first rotation and payment to rotator | advanceRefutes, wrongAdvance, advanceClock | slash, advance-target, clock |
 | `refuted_claim_never_settles` | R19, neither resolution path permits the old settlement | noReopen, advanceRefutes, forgedSuspensionNeverSettles | retain-claim |
 | `settlement_enabled` | R12, R14, unrefuted at maturity even with receipts available | maturity | late |
 | `suspension_only_by_settlement` | R19, an actual mature settlement in the history | maturity, maintenance | early |
@@ -52,6 +54,11 @@ The last inversion covers nonempty replay. An empty trace returns its input.
 | `consumers_iff` | R13, R16, separate reads before, during and after a claim | keys | keys, anchors |
 | `value_conserved` | R17, R18, held plus funded equals successor plus paid | balance | stake-in, stake-return, bond-paid, lift-bond, double-refund |
 | `suspension_is_not_conviction` | R16, R17, live tip, refund address and deposit preserved | open | refund |
+
+The clock change removes the slot check from the first rotation after a claim.
+With receipts arriving at 9, both refutation and advance must refuse at 8 and
+pay at 9. The amount change rounds a top-up of 1 up to the minimum of 2.
+The checkpoint must refuse 1 and accept exactly 2, raising its pool from 2 to 4.
 
 ## Executable controls
 
@@ -83,5 +90,5 @@ and out-of-scope spends fail the driver. The examples exercise the local
 machine only. They do not execute the application mint, fold, a validator or a wallet.
 
 [Recorded run](checkpoint-suspension-mutants/results.txt) with Lean 4.27.0.
-All 26 baseline probes held. Each of the 29 changes made every probe named
+All 29 baseline probes held. Each of the 31 changes made every probe named
 in its row fail. The first five lines bind the run to its source files.

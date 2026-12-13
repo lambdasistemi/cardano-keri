@@ -151,12 +151,15 @@ pub fn attestation_name(p: PresentedAttestation) -> ByteArray {
 }
 
 /// What the library reads of a Live checkpoint: its identifier, the
-/// establishment event's position and the key material of that event.
-type Position {
+/// establishment event's position, the key material of that event and its
+/// witness list (raw keys) with the witness threshold.
+pub type Position {
   aid: ByteArray,
   sn: Int,
   k: Keys,
   n: Keys,
+  witnesses: List<ByteArray>,
+  toad: Int,
 }
 
 fn fields_of(d: Data, index: Int) -> Option<List<Data>> {
@@ -175,7 +178,7 @@ fn fields_of(d: Data, index: Int) -> Option<List<Data>> {
 /// The checkpoint as a version 2 Live datum, total: every shape error
 /// anywhere, including inside the key material, and the termination-pending
 /// form give `None` (the Lean's `checkpointState = none`), never an abort.
-fn live_position(d: Data) -> Option<Position> {
+pub fn live_position(d: Data) -> Option<Position> {
   when fields_of(d, 1) is {
     Some([form]) ->
       when fields_of(form, 0) is {
@@ -201,7 +204,7 @@ fn live_position(d: Data) -> Option<Position> {
                 )
               is {
                 (Some(_), Some(_), Some(_), Some(_)) -> {
-                  expect Some([ck, ct, nk, nt, _, _]) = fields_of(keys, 0)
+                  expect Some([ck, ct, nk, nt, wk, toad]) = fields_of(keys, 0)
                   Some(
                     Position {
                       aid,
@@ -220,6 +223,11 @@ fn live_position(d: Data) -> Option<Position> {
                         ),
                         threshold: nt,
                       },
+                      witnesses: list.map(
+                        builtin.un_list_data(wk),
+                        builtin.un_b_data,
+                      ),
+                      toad: builtin.un_i_data(toad),
                     },
                   )
                 }

@@ -3,10 +3,10 @@
 !!! info "Plan"
     This page describes work that cardano-keri 0.7.0 does not do. It is a plan,
     not a description of the released system: see [What 0.7.0 does](../what-it-does.md).
-    The design is accepted, stated and proved in Lean; the only part that
-    ships is the [consumer check library](#technical-choices-and-the-consumer-check-library),
-    in Haskell and in Aiken. No validator, minting policy or `ckeri` command uses
-    it yet. The stories are playable in
+    The design is accepted, stated and proved in Lean. What exists in the repository is the
+    [consumer check library](#technical-choices-and-the-consumer-check-library) and the
+    [minting policy](#the-minting-policy) with its keripy reply codec, in Haskell and in
+    Aiken. Nothing is deployed and no `ckeri` command uses them yet. The stories are playable in
     [the freshness simulation](../simulator/freshness/index.html).
     The model is the library `CardanoKeriFreshness` under
     `lean/CardanoKeri/Freshness/`; its ledger is `lean/FRESHNESS-MUTANTS.md`.
@@ -495,9 +495,9 @@ What the library does not do:
 - It does not see the transaction. The consumer passes the outputs among its
   inputs and reference inputs, and refuses a transaction without a finite upper
   bound before calling it.
-- It does not mint, burn or deploy anything. No policy issues attestation
-  tokens yet, so no real token can be presented to it; the next slices add the
-  policy and the commands.
+- It does not mint, burn or deploy anything. The [minting policy](#the-minting-policy)
+  is code of the repository but is not deployed, so no real token can be
+  presented to it yet; the next slices deploy the policy and add the commands.
 
 ### How it is checked
 
@@ -517,13 +517,146 @@ refusals of the check are 103 (55 accepted; 25, 3, 7, 4, 4 and 5 refused, one
 count for each refusal in the model's order), and they fold into 55 distinct
 inputs. The other cells of the oracle are not projected: spend and consume
 cells refused for another reason belong to the checkpoint machine, and the
-mint and burn cells belong to the minting policy of the next slice. The oracle holds
+mint and burn cells are projected in [the minting policy](#the-minting-policy). The oracle holds
 one registry and one identifier, so the per-identifier naming is exercised by
 the stories and the name table, not by the oracle. During development the
 check and the record were also mutated by hand, one clause, one fact or one
 field at a time, and each mutant failed a test; that campaign is not part of
 the repository's checks. What these tests do not establish: that a consumer passes the library the datum of an
 authenticated output, or the outputs of its own transaction.
+
+## The minting policy
+
+The model's `Action.mint` and `Action.burn` are implemented as a minting policy
+in Aiken (`onchain/validators/freshness_attestation.ak`, library
+`cardano_keri/freshness_mint`), its counterpart in Haskell
+(`Cardano.KERI.AID.Freshness.Mint`) and the codec of keripy's key-state replies
+(`Cardano.KERI.AID.Freshness.Reply`). They are code and tests of the
+repository's checks. The policy is not deployed, no `ckeri` command uses it and
+its policy id is not yet published: that is the next slice.
+
+The policy is applied to two release constants only, the Singular state policy
+and the application policy, never to a registry. A policy hash therefore serves
+every registry created by the release, with no new registration and no change
+to a registry script; the registry and the identifier are bound by the token
+name.
+
+### What a mint checks
+
+```mermaid
+flowchart LR
+  R["redeemer: seed, identifier, shared facts, replies"] --> A{"a reference input holds one unit of the identifier's representative asset, with a Live datum for it?"}
+  A -->|no| X1["refused: not the checkpoint state"]
+  A -->|yes| H{"each reply rebuilt from the shared facts and its parts verifies under the key at its position?"}
+  H -->|no| X2["refused: reply not held"]
+  H -->|yes| P{"positions strictly increasing and inside the list?"}
+  P -->|no| X3["refused: duplicate or unlisted witness"]
+  P -->|yes| S{"shared facts equal the checkpoint's key material and witnesses?"}
+  S -->|no| X1
+  S -->|yes| D{"every reply date no later than the last valid instant?"}
+  D -->|no| X4["refused: future dated"]
+  D -->|yes| M["mint one unit of the token named by the facts"]
+```
+
+### Technical choices declared before the code relies on them
+
+| Choice | What is fixed |
+|---|---|
+| The checkpoint | The redeemer names the registry's seed and the identifier. The policy requires a reference input holding exactly one unit of the identifier's representative asset (state policy; name from the registry name and the identifier's text, as in [the consumer identity](consumer-identity.md)) and reads its inline datum as a version 2 Live datum of that identifier. A pending, undecodable or absent datum is the model's `checkpointState = none`. The address is not checked; the premise below discharges it. |
+| Reply form | A reply is a keripy `rpy` on route `/ksn/<witness>` with its non-transferable signature. The facts the replies agree on (`s`, `p`, `d`, `et`, `kt`, `k`, `nt`, `n`, `bt`, `b`, `c`, `ee`, `di`) are carried once; per reply only the position of the witness, the route text, the reply's own digest and date, `a.f`, `a.dt` and the signature. The policy rebuilds each reply's exact bytes and verifies the Ed25519 signature with the key at that position of the checkpoint's list. Agreement of the facts therefore holds by construction: a reply signed over other facts is not held. The model's reply date is the reply's own top-level `dt`, not `a.dt`. |
+| Clauses that are structural on chain | `replyNotHeld` is a signature that does not verify, or a route that is not the text of the listed witness; `duplicateWitness` is a position that does not strictly increase, `unlistedWitness` one outside the list; `expiredValidity` is the ledger's validity check plus the policy's refusal of a transaction without a finite upper bound; the controller's unwillingness is off chain. A reply or a date not in keripy's fixed form is refused as malformed, which has no Lean name. |
+| State comparison | The shared facts equal the datum: `ee.s` is its `sn`; `kt`, `k`, `nt`, `n` its key material, `b` the raw witness keys spelled as `B` texts, `bt` its `toad`. `ee.d` is not compared: the datum holds no establishment digest. Every threshold is spelled as keripy writes it in a reply, the repository's own spelling (`respell_threshold`): a quoted lowercase hexadecimal count (`"0"` for the empty next keys of an abandoned checkpoint), the array of fraction strings of a weighted threshold, an array of arrays for several clauses, a denominator of one left out. Group weights are not read by the consumer decoder of the checkpoint (Lean `threshold?`), so a datum holding one is not a Live checkpoint to any consumer and the mint refuses it as not naming the checkpoint. |
+| Dates | keripy writes `dt` as fixed-width UTC text, so the policy compares each reply date with the last valid instant rendered once as text, and parses only the oldest date to milliseconds, truncated: `.999999` floors, never rounds up. |
+| Last valid instant | For the mint the model's `upper` is the transaction's last valid instant: an inclusive finite bound is that value, an exclusive one is a millisecond earlier. `futureDated` is a reply dated after it. (The consumer check keeps the bound value, as its time choice states.) |
+| The token | One unit of one name, the name of the facts the policy verified. The name's `d` is the 44-character qualified text of the latest event's digest, as the identifier is. A burn is any transaction whose quantities under the policy are all negative; nothing else is checked, the ledger enforces that the burner holds the tokens. |
+
+### How the Lean refusals map to the chain
+
+On chain a refusal is a failed script; the names are labels of the tests. The
+chain accepts exactly the cells of the model that the model accepts and
+refuses exactly the cells it refuses. Only the attribution of a refusal
+differs, in the classes below; each such row of the vectors carries both names
+and the reason, and the generator fails on any other difference.
+
+| Lean | On chain | Reason |
+|---|---|---|
+| `disagreeingReplies` | `replyNotHeld` | the facts are carried once, so a reply signed over other facts does not verify; the Haskell builder's codec refuses these replies with the Lean's name |
+| `expiredValidity` | the same name, for a transaction with no finite upper bound | an upper bound earlier than now never reaches a script: the ledger refuses the transaction |
+| `replyNotHeld` of a witness the checkpoint does not list | `unlistedWitness` | with no key at that position there is nothing to verify, so the position clause is reached first |
+| burn `noToken` | accepted by the script | the ledger refuses a burn of a token no input holds; the policy checks no input |
+
+### The premise: an output holding the asset with a Live datum is the checkpoint
+
+The policy reads one thing: an output holding exactly one unit of the
+identifier's representative asset with an inline datum that decodes as a
+version 2 Live datum for that identifier is the registry's current checkpoint.
+It does not rely on the asset being held by the checkpoint output for its whole
+life. The code for each placement of the asset:
+
+| Placement | Where the asset is | Code |
+|---|---|---|
+| Mint | one unit, in the holding the booking committed to and in no other output; at the checkpoint credential the registry's configuration names, with a Live datum | `singular_state.mint` (the tokens of registered keys are minted only by a fold that spends the state); `fold.registration_placement`, `fold.registration_mint` |
+| Retention | in the successor at the checkpoint script's own address, with the datum the spend writes; a payee output holds none; a conviction leaves one output holding it, at the script's own address with the pending-termination datum | every spend of `checkpoint_register` (`quantity_of(own_input.output.value, registry.policy, aid_name) == 1`, `quantity_of(mint, registry.policy, aid_name) == 0`, the successor's value); the retired spend refuses everything |
+| Release to the application | in a termination request at the application's address with **no datum**, beside the termination approval, until the fold | `checkpoint_register` release; `application/termination.termination_shape` (`output.datum == NoDatum`) |
+| Burn | gone | `fold.termination_held`, `fold.termination_burn` |
+
+Between a termination booking and its fold the application holds the unit with
+no datum, and before that the pending output holds it with a datum that is not
+a Live one; the datum clause refuses both (the vectors hold the asset with no
+datum, with only the hash of a datum, with a pending datum and with an
+inline datum of another shape). So the policy accepts a checkpoint only in a
+state where the scripts put a Live datum beside the asset. The premise rests on
+these scripts as released and on the ledger's accounting of values; no
+registry script is changed, and the compiled hashes of the registry scripts do
+not move (the identities table of
+[the registry identities](../architecture/registry-identities.md) is
+unchanged).
+
+### Measured cost of one mint
+
+Measured at commit `8a1d8777`, in one run of `aiken check -m
+'freshness_attestation_tests.{..}'` from `onchain/` (the pinned compiler,
+Aiken v1.1.23). The later commits of this branch change this page and nothing
+the run reads. Twelve listed witnesses and twelve replies, the comparison of
+the witness list included (`budget_twelve_witnesses_twelve_replies`, the real
+handler on a full test transaction, the fixture's plumbing included):
+
+| | measured | limit | share |
+|---|---|---|---|
+| memory | 10,319,081 | 14,000,000 | 73.7% |
+| CPU | 3,998,872,501 | 10,000,000,000 | 40.0% |
+| redeemer | 3,701 bytes | | |
+
+The six real replies (`mints_one_unit_of_the_name_of_the_facts`) cost
+6,030,388 memory and 2,280,416,909 CPU with a 2,027-byte redeemer. The two
+redeemer sizes are asserted by tests of the same module
+(`the_redeemer_of_twelve_witnesses_and_twelve_replies_is_3701_bytes`,
+`the_redeemer_of_the_six_real_replies_is_2027_bytes`), so a drift fails
+instead of going stale. The unapplied script is 9,810 bytes (`aiken build`, the
+`freshness_attestation.freshness_attestation.mint` validator), to be carried
+as a reference script. The execution units fit the transaction limits; whether
+the whole transaction fits 16,384 bytes is not measured here: the transaction
+bytes need the transaction builder, and are measured against the limit on a
+devnet in the next slice. The cost model is the pinned compiler's, not
+compared with the parameters on chain today.
+
+### How it is checked
+
+| Invariant | Where it is exercised, in both languages |
+|---|---|
+| mint follows the model | every distinct projected mint cell of the Lean trace corpus the chain decides (268 of the 317 rows, counted at the same commit in `onchain/lib/cardano_keri/freshness_mint_vectors.ak`: 268 `row_mint_` functions, 317 rows in all) through the policy, and through the transaction with one unit of the claimed token; each refusal of the chain has rows (`scripts/freshness-mint-vectors.mjs`) |
+| the minted name is the facts | the name of each accepted row from an independent encoder; a tampered name, two units and a second name are refused |
+| real replies | the six real replies of a public preprod test identifier at sequence number 1 mint against a datum of their state; the replies of sequence number 0 are refused against the later datum; one flipped signature byte is refused; file order is refused |
+| the checkpoint is authenticated | no reference input holds the asset; another identifier's asset; two units; the unit with no inline datum, with only a datum hash, with a pending-termination datum, with an inline datum of another shape, with the datum of another identifier; the unit at the application's address with no datum beside the termination approval (with and without a datum hash) |
+| roster bound | a roster, a threshold or a key set other than the checkpoint's is refused |
+| dates | the oldest date floors; a reply at, one millisecond before and one after an inclusive and an exclusive bound; a microsecond after is refused |
+| thresholds | the empty next keys with `nt` 0, weighted current and next thresholds of one and of several clauses; a threshold spelled in the other form is refused |
+| burn | any holder, several names at once, no redeemer, no reference input; a positive quantity beside is refused; every burn cell of the oracle |
+| codec | the real replies parse, split and rebuild byte for byte; every truncation and every one-byte deletion of a real reply is an error, never an exception |
+
+What these checks do not establish: the policy has not run on a ledger; the
+cost model was not compared with the chain's parameters; only the replies of
+one keripy version are exercised.
 
 ## Composition with the checkpoint machine
 

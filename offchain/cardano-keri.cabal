@@ -29,6 +29,7 @@ data-files:
   deployment-test/fixtures/koios-recorded/*.json
   deployment-test/fixtures/registry-v1/*.json
   deployment-test/fixtures/spelling-exports.sha256
+  test/keri-fixtures/fixtures/*.cesr
   test/keri-fixtures/fixtures/*.icp
   test/keri-fixtures/fixtures/*.json
 
@@ -95,6 +96,8 @@ library
     Cardano.KERI.AID.E2E.MpfTrie
     Cardano.KERI.AID.Ed25519
     Cardano.KERI.AID.Freshness
+    Cardano.KERI.AID.Freshness.Mint
+    Cardano.KERI.AID.Freshness.Reply
     Cardano.KERI.AID.Migration.Types
     Cardano.KERI.AID.Reader
     Cardano.KERI.AID.Release
@@ -804,6 +807,9 @@ test-suite unit-tests
     Cardano.KERI.AID.E2E.Rejection
     Cardano.KERI.AID.Ed25519Spec
     Cardano.KERI.AID.FoldGuardSpec
+    Cardano.KERI.AID.Freshness.MintVectors
+    Cardano.KERI.AID.Freshness.MintVectorsSpec
+    Cardano.KERI.AID.Freshness.ReplySpec
     Cardano.KERI.AID.Freshness.StoriesSpec
     Cardano.KERI.AID.Freshness.Vectors
     Cardano.KERI.AID.Freshness.VectorsSpec

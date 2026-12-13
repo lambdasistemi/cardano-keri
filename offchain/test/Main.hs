@@ -43,6 +43,8 @@ import Cardano.KERI.AID.ConsumerClausesSpec qualified as ConsumerClausesSpec
 import Cardano.KERI.AID.ConsumerVectorsSpec qualified as ConsumerVectorsSpec
 import Cardano.KERI.AID.Ed25519Spec qualified as Ed25519Spec
 import Cardano.KERI.AID.FoldGuardSpec qualified as FoldGuardSpec
+import Cardano.KERI.AID.Freshness.MintVectorsSpec qualified as FreshnessMintVectorsSpec
+import Cardano.KERI.AID.Freshness.ReplySpec qualified as FreshnessReplySpec
 import Cardano.KERI.AID.Freshness.StoriesSpec qualified as FreshnessStoriesSpec
 import Cardano.KERI.AID.Freshness.VectorsSpec qualified as FreshnessVectorsSpec
 import Cardano.KERI.AID.Migration.TypesSpec qualified as MigrationTypesSpec
@@ -98,6 +100,8 @@ main = hspec $ do
     ConsumerVectorsSpec.spec
     FreshnessVectorsSpec.spec
     FreshnessStoriesSpec.spec
+    FreshnessMintVectorsSpec.spec
+    FreshnessReplySpec.spec
     ConsumerClausesSpec.spec
     ReleaseSpec.spec
     RequestShapeSpec.spec

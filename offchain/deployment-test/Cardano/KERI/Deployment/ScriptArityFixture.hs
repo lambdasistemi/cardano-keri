@@ -460,6 +460,14 @@ groupBoundaries =
             "the chunk-certificate policy: it takes no parameter, its hash is the argument the hash-proof policy is applied to by the registry derivation"
         )
     ,
+        ( "freshness_attestation.freshness_attestation"
+        , Unapplied
+            "the freshness attestation policy: applied to the Singular state \
+            \policy and the application policy of the release, the same for \
+            \every registry, and not deployed yet (the deployment is a later \
+            \slice)"
+        )
+    ,
         ( "singular_state.singular_state"
         , Unapplied
             "the state validator of the Singular release: it takes no parameter, \

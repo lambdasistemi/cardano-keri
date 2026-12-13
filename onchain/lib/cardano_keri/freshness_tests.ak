@@ -6,6 +6,7 @@
 
 use aiken/builtin
 use aiken/collection/list
+use aiken/primitive/bytearray
 use cardano/address.{Address, VerificationKey}
 use cardano/assets
 use cardano/transaction.{InlineDatum, NoDatum, Output}
@@ -15,7 +16,8 @@ use cardano_keri/freshness.{
   Accepted, Attestation, Comparison, Establishment, Keys, LatestEvent,
   NoAttestation, NotCheckpointState, NotLatestEvent, NotMinted,
   PresentedAttestation, Refused, Requirement, TooFewWitnesses, TooOld, Verdict,
-  attestation_name, fresh, wallet_fresh, wallet_requirement,
+  attestation_name, fresh, serialise_attestation, wallet_fresh,
+  wallet_requirement,
 }
 use cardano_keri/freshness_vectors as vec
 
@@ -320,7 +322,7 @@ test every_refusal_is_realised() {
 }
 
 // ---------------------------------------------------------------------
-// no-requirement-accepts (R2)
+// no-requirement-accepts
 // ---------------------------------------------------------------------
 
 // Given a consumer with no requirement; when it is presented nothing, a garbage checkpoint and no token; then it
@@ -503,7 +505,7 @@ test spend_ignores_holder_and_keeps_tokens() {
 }
 
 // ---------------------------------------------------------------------
-// wallet-consumer (R20)
+// wallet-consumer
 // ---------------------------------------------------------------------
 
 // Given a window in minutes; when the wallet entry point judges; then it is `fresh` with no minimum count, the
@@ -541,6 +543,44 @@ test wallet_consumer_is_fresh_with_the_window() {
   ) == Refused(TooOld) && wallet_fresh(policy, registry, 5, 0, None, cp, held) == Refused(
     NoAttestation,
   )
+}
+
+// Given the wallet consumer and facts that name the checkpoint and are young enough; when no output holds their
+// token, then refused as not minted; when the attestation has a single witness, then accepted, since the wallet
+// requires no minimum, where a consumer requiring two refuses it as too few.
+test wallet_consumer_needs_the_token_and_no_minimum_count() {
+  let p = facts(3)
+  let single = PresentedAttestation {
+    ..p,
+    attestation: Attestation { ..p.attestation, count: 1 },
+  }
+  let cp = checkpoint(3, 11, 12)
+  wallet_fresh(policy, registry, 5, 1_200_000, Some(p), cp, []) == Refused(
+    NotMinted,
+  ) && wallet_fresh(
+    policy,
+    registry,
+    5,
+    1_200_000,
+    Some(p),
+    cp,
+    [held_token(single, 0, False)],
+  ) == Refused(NotMinted) && wallet_fresh(
+    policy,
+    registry,
+    5,
+    1_200_000,
+    Some(single),
+    cp,
+    [held_token(single, 0, False)],
+  ) == Accepted && run(
+    require(2, 600_000),
+    Establishment,
+    1_200_000,
+    Some(single),
+    cp,
+    [held_token(single, 0, False)],
+  ) == Refused(TooFewWitnesses)
 }
 
 // ---------------------------------------------------------------------
@@ -720,7 +760,7 @@ test attestation_for_another_registry_or_identifier_is_refused() {
 // token-name-agreement: the name of the facts
 // ---------------------------------------------------------------------
 
-// Given the facts of an attestation; when the name is computed; then it is 32 bytes and every one of the D1 fields
+// Given the facts of an attestation; when the name is computed; then it is 32 bytes and every field of the record
 // changes it: each vector of the name table (one field changed from the base) differs from every other.
 test every_field_of_the_encoding_changes_the_name() {
   let names = list.map(vec.name_rows(), fn(r) { attestation_name(r.facts) })
@@ -737,6 +777,13 @@ test the_name_is_a_function_of_the_facts() {
   attestation_name(p) == attestation_name(facts(3)) && attestation_name(p) != attestation_name(
     facts(2),
   )
+}
+
+// The serialised record opens with the constructor and the version tag, so that no other record of this protocol
+// shares a name with an attestation (the independent vectors pin the whole bytes; this pins the opening).
+test the_record_opens_with_the_version_tag() {
+  let opening = #"d8799f582563617264616e6f2d6b6572692f66726573686e6573732d6174746573746174696f6e2f7631"
+  bytearray.take(serialise_attestation(facts(3)), 42) == opening
 }
 
 // A domain-separated name: the facts are not the name of anything else (a different domain would not collide).

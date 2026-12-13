@@ -13,29 +13,29 @@
 ////
 //// The library is a pure read. It consumes nothing: a token is only looked
 //// for among the outputs it is handed, and neither its holder, its datum nor
-//// whether it is an input or a reference input is read (design decision D3).
+//// whether it is an input or a reference input is read.
 ////
-//// Technical choices of the design page (docs/design/checkpoint-freshness.md),
-//// declared before this code relies on them:
+//// Technical choices, declared on the design page (docs/design/checkpoint-freshness.md,
+//// "Technical choices and the consumer check library") before this code relies on them:
 ////
-//// - D1, the token name: `blake2b_256` of the canonical serialisation of one
+//// - The token name: `blake2b_256` of the canonical serialisation of one
 ////   Plutus Data record, `Constr 0 [domain, registry, aid, s, d, ee, k, n,
 ////   attested_at, count]`, where `domain` is the byte string
 ////   `cardano-keri/freshness-attestation/v1`, `k` and `n` are `Constr 0
 ////   [digests, threshold]`, the digests a list of byte strings and the
 ////   threshold the datum's own Data. Protocol surface: byte-identical in
 ////   Haskell (`Cardano.KERI.AID.Freshness`) by generated vectors.
-//// - D2, time: `attested_at` and `upper` are POSIX milliseconds and `max_age`
+//// - Time: `attested_at` and `upper` are POSIX milliseconds and `max_age`
 ////   a duration in milliseconds. A transaction without a finite upper bound
 ////   cannot be judged; its consumer refuses it before calling `fresh`.
-//// - D3, minted: an output among the given outputs holds a positive quantity
-////   of the asset (attestation policy, the D1 name).
-//// - D4, names the checkpoint state: the attestation's registry is the
+//// - Minted: an output among the given outputs holds a positive quantity
+////   of the asset (attestation policy, the token name).
+//// - Names the checkpoint state: the attestation's registry is the
 ////   consumer's, its identifier and its `ee`, `k` and `n` are the version 2
 ////   Live datum's `aid`, `sn`, and key material (current keys with their
 ////   threshold, next-key digests with their threshold). A datum that does not
 ////   decode as a Live checkpoint is the Lean's `checkpointState = none`.
-//// - D5, content binding: the attestation is bound by its facts, not by an
+//// - Binding by content: the attestation is bound by its facts, not by an
 ////   output reference.
 ////
 //// The checkpoint the consumer passes in is the datum of the output it has
@@ -71,7 +71,7 @@ pub type Attestation {
   count: Int,
 }
 
-/// An attestation with the registry and the identifier it is for (D1, D4).
+/// An attestation with the registry and the identifier it is for.
 pub type PresentedAttestation {
   registry: ByteArray,
   aid: ByteArray,
@@ -106,11 +106,11 @@ pub type Verdict {
   Refused(Refusal)
 }
 
-/// The domain tag of the token name (D1).
+/// The domain tag of the token name.
 pub const attestation_domain: ByteArray =
   "cardano-keri/freshness-attestation/v1"
 
-/// The wallet's window is given in minutes (R20).
+/// The wallet's window is given in minutes.
 pub const milliseconds_per_minute: Int = 60_000
 
 fn keys_data(k: Keys) -> Data {
@@ -120,7 +120,7 @@ fn keys_data(k: Keys) -> Data {
   )
 }
 
-/// The D1 record of the facts, as Plutus Data.
+/// The record of the facts the token name hashes, as Plutus Data.
 pub fn attestation_data(p: PresentedAttestation) -> Data {
   let a = p.attestation
   builtin.constr_data(
@@ -145,7 +145,7 @@ pub fn serialise_attestation(p: PresentedAttestation) -> ByteArray {
   builtin.serialise_data(attestation_data(p))
 }
 
-/// The name of the token that carries the attestation (D1).
+/// The name of the token that carries the attestation.
 pub fn attestation_name(p: PresentedAttestation) -> ByteArray {
   builtin.blake2b_256(serialise_attestation(p))
 }
@@ -233,12 +233,12 @@ fn live_position(d: Data) -> Option<Position> {
   }
 }
 
-/// D3: an output holds a positive quantity of the asset.
+/// An output holds a positive quantity of the asset.
 fn minted(policy: PolicyId, name: ByteArray, held: List<Output>) -> Bool {
   list.any(held, fn(o) { quantity_of(o.value, policy, name) > 0 })
 }
 
-/// Lean `Attestation.namesState` with the registry and the identifier of D4.
+/// Lean `Attestation.namesState`, with the registry and the identifier the token name carries.
 fn names_state(
   registry: ByteArray,
   p: PresentedAttestation,
@@ -300,7 +300,7 @@ pub fn fresh(
   }
 }
 
-/// The requirement of a wallet whose window is `window_minutes` (R20): no
+/// The requirement of a wallet whose window is `window_minutes`: no
 /// minimum count, the window in milliseconds.
 pub fn wallet_requirement(window_minutes: Int) -> Requirement {
   Requirement {
@@ -309,7 +309,7 @@ pub fn wallet_requirement(window_minutes: Int) -> Requirement {
   }
 }
 
-/// The wallet consumer (R20): `fresh` with the wallet's requirement and the
+/// The wallet consumer: `fresh` with the wallet's requirement and the
 /// establishment comparison.
 pub fn wallet_fresh(
   policy: PolicyId,

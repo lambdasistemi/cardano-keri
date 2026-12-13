@@ -9,23 +9,23 @@ vectors pin both.
 
 The words are the Lean's: 'Attestation', 'Requirement', 'Comparison', the six refusals of @fresh@ as 'Refusal', and
 'fresh' itself. The library is a pure read: a token is only looked for among the outputs it is handed, and neither its
-holder, its datum nor whether it is an input or a reference input is read (design decision D3).
+holder, its datum nor whether it is an input or a reference input is read.
 
-The technical choices of the design page (@docs\/design\/checkpoint-freshness.md@), declared before this code relies on
-them:
+The technical choices, declared on the design page (@docs\/design\/checkpoint-freshness.md@, "Technical choices and the
+consumer check library") before this code relies on them:
 
-* D1, the token name: BLAKE2b-256 of the canonical serialisation of one Plutus Data record,
+* The token name: BLAKE2b-256 of the canonical serialisation of one Plutus Data record,
   @Constr 0 [domain, registry, aid, s, d, ee, k, n, attestedAt, count]@, where @domain@ is the byte string
   @cardano-keri\/freshness-attestation\/v1@, @k@ and @n@ are @Constr 0 [digests, threshold]@, the digests a list of
   byte strings and the threshold the datum's own Data. Protocol surface.
-* D2, time: @atAttestedAt@ and the upper bound are POSIX milliseconds, 'rqMaxAge' a duration in milliseconds. A
+* Time: @atAttestedAt@ and the upper bound are POSIX milliseconds, 'rqMaxAge' a duration in milliseconds. A
   transaction without a finite upper bound cannot be judged; its consumer refuses it before calling 'fresh'.
-* D3, minted: an output among the given outputs holds a positive quantity of the asset (attestation policy, the D1
+* Minted: an output among the given outputs holds a positive quantity of the asset (attestation policy, the token
   name).
-* D4, names the checkpoint state: the attestation's registry is the consumer's, its identifier and its @ee@, @k@ and
+* Names the checkpoint state: the attestation's registry is the consumer's, its identifier and its @ee@, @k@ and
   @n@ are the version 2 Live datum's @aid@, @sn@ and key material (current keys with their threshold, next-key digests
   with their threshold). A datum that does not decode as a Live checkpoint is the Lean's @checkpointState = none@.
-* D5, content binding: the attestation is bound by its facts, not by an output reference.
+* Binding by content: the attestation is bound by its facts, not by an output reference.
 
 The checkpoint passed in is the datum of the output the consumer has already authenticated
 ("Cardano.KERI.AID.Consumer"); nothing here checks the address or the representative asset.
@@ -48,7 +48,7 @@ module Cardano.KERI.AID.Freshness (
     walletRequirement,
     walletFresh,
 
-    -- * The token name (design decision D1)
+    -- * The token name (the token-name encoding)
     attestationDomain,
     attestationData,
     serialiseAttestation,
@@ -90,7 +90,7 @@ data Attestation = Attestation
     }
     deriving stock (Eq, Show)
 
--- | An attestation with the registry and the identifier it is for (D1, D4).
+-- | An attestation with the registry and the identifier it is for.
 data PresentedAttestation = PresentedAttestation
     { paRegistry :: !ByteString
     , paAid :: !ByteString
@@ -140,14 +140,14 @@ leanName = \case
     TooFewWitnesses -> "tooFewWitnesses"
     TooOld -> "tooOld"
 
--- | The domain tag of the token name (D1).
+-- | The domain tag of the token name.
 attestationDomain :: ByteString
 attestationDomain = "cardano-keri/freshness-attestation/v1"
 
 keysData :: Keys -> Data
 keysData Keys{..} = Constr 0 [List (map B keyDigests), keyThreshold]
 
--- | The D1 record of the facts, as Plutus Data.
+-- | The record of the facts the token name hashes, as Plutus Data.
 attestationData :: PresentedAttestation -> Data
 attestationData PresentedAttestation{paAttestation = Attestation{..}, ..} =
     Constr
@@ -168,7 +168,7 @@ attestationData PresentedAttestation{paAttestation = Attestation{..}, ..} =
 serialiseAttestation :: PresentedAttestation -> ByteString
 serialiseAttestation = canonicalCborData . attestationData
 
--- | The name of the token that carries the attestation (D1).
+-- | The name of the token that carries the attestation.
 attestationName :: PresentedAttestation -> ByteString
 attestationName = blake2b_256 . serialiseAttestation
 
@@ -212,12 +212,12 @@ livePosition = \case
                     }
     _ -> Nothing
 
--- | D3: an output holds a positive quantity of the asset.
+-- | An output holds a positive quantity of the asset.
 minted :: Consumer -> ByteString -> [ObservedOutput] -> Bool
 minted Consumer{cnPolicy} name held =
     or [q > 0 | out <- held, (p, n, q) <- ooAssets out, p == cnPolicy, n == name]
 
--- | Lean @Attestation.namesState@, with the registry and the identifier of D4.
+-- | Lean @Attestation.namesState@, with the registry and the identifier the token name carries.
 namesState :: Consumer -> PresentedAttestation -> Position -> Bool
 namesState Consumer{cnRegistry} PresentedAttestation{..} Position{..} =
     paRegistry == cnRegistry
@@ -259,11 +259,11 @@ fresh consumer (Just Requirement{..}) comparison upper presented checkpoint held
   where
     check refusal ok = if ok then Right () else Left refusal
 
--- | The requirement of a wallet whose window is @w@ minutes (R20): no minimum count, the window in milliseconds.
+-- | The requirement of a wallet whose window is @w@ minutes: no minimum count, the window in milliseconds.
 walletRequirement :: Integer -> Requirement
 walletRequirement w = Requirement{rqMinCount = 0, rqMaxAge = w * 60_000}
 
--- | The wallet consumer (R20): 'fresh' with the wallet's requirement and the establishment comparison.
+-- | The wallet consumer: 'fresh' with the wallet's requirement and the establishment comparison.
 walletFresh ::
     Consumer ->
     -- | the window in minutes

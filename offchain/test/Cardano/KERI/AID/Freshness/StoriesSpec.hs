@@ -25,6 +25,7 @@ import Cardano.KERI.AID.Freshness (
     Requirement (..),
     attestationName,
     fresh,
+    serialiseAttestation,
     walletFresh,
     walletRequirement,
  )
@@ -202,7 +203,7 @@ spec = describe "Freshness theorem stories (Lean CardanoKeri.Freshness.Goals)" $
         it "Given the 256 combinations, Then each of the six refusals and the accepted verdict is realised" $ do
             let verdicts = nub (map realise allClauses)
             mapM_ (\v -> verdicts `shouldSatisfy` elem v) (Right () : map Left [minBound .. maxBound])
-    describe "no requirement accepts (R2)" $
+    describe "no requirement accepts" $
         it "Given no requirement, When presented nothing, a garbage checkpoint and no token, Then accepted" $ do
             judge Nothing Establishment 0 Nothing (I 7) [] `shouldBe` Right ()
             judge Nothing (LatestEvent 9 Nothing) 999_999_999 (Just (facts 0)) pendingCheckpoint [] `shouldBe` Right ()
@@ -254,7 +255,7 @@ spec = describe "Freshness theorem stories (Lean CardanoKeri.Freshness.Goals)" $
                             run = judge (require 2 600_000) Establishment 1_200_000 (Just p) (checkpoint 3 11 12)
                          in (run before, before, run [token, token], run [heldToken p 9 False, token])
                                 === (Right (), [token], Right (), Right ())
-    describe "wallet consumer (R20)" $
+    describe "wallet consumer" $
         it "Given a window in minutes, When the wallet entry point judges, Then it is fresh with no minimum count, the window in milliseconds and the establishment comparison" $ do
             let p = facts 3
                 held = [heldToken p 0 False]
@@ -269,6 +270,15 @@ spec = describe "Freshness theorem stories (Lean CardanoKeri.Freshness.Goals)" $
             walletFresh consumer 5 1_300_000 (Just p) cp held `shouldBe` Right ()
             walletFresh consumer 5 1_300_001 (Just p) cp held `shouldBe` Left TooOld
             walletFresh consumer 5 0 Nothing cp held `shouldBe` Left NoAttestation
+    describe "wallet consumer needs the token and no minimum count" $
+        it "Given facts that name the checkpoint and are young, When no output holds their token, Then refused as not minted; When the attestation has one witness, Then accepted by the wallet and refused as too few by a consumer requiring two" $ do
+            let p = facts 3
+                single = p{paAttestation = (paAttestation p){atCount = 1}}
+                cp = checkpoint 3 11 12
+            walletFresh consumer 5 1_200_000 (Just p) cp [] `shouldBe` Left NotMinted
+            walletFresh consumer 5 1_200_000 (Just p) cp [heldToken single 0 False] `shouldBe` Left NotMinted
+            walletFresh consumer 5 1_200_000 (Just single) cp [heldToken single 0 False] `shouldBe` Right ()
+            judge (require 2 600_000) Establishment 1_200_000 (Just single) cp [heldToken single 0 False] `shouldBe` Left TooFewWitnesses
     describe "the checkpoint is read as a Live datum, totally" $ do
         let p = facts 3
             held = [heldToken p 0 False]
@@ -319,7 +329,10 @@ spec = describe "Freshness theorem stories (Lean CardanoKeri.Freshness.Goals)" $
                 run q = judge (require 0 1_000_000_000) Establishment 1_000_000 (Just q) live [heldToken q 0 False]
             run otherRegistry `shouldBe` Left NotCheckpointState
             run otherAid `shouldBe` Left NotCheckpointState
-    describe "token name" $
+    describe "token name" $ do
+        it "Given the facts, When the record is serialised, Then it opens with the constructor and the version tag" $
+            BS.take 42 (serialiseAttestation (facts 3))
+                `shouldBe` BS.pack ([0xd8, 0x79, 0x9f, 0x58, 0x25] <> BS.unpack (BC.pack "cardano-keri/freshness-attestation/v1"))
         it "Given the facts, When the name is computed, Then it is a function of the facts alone and every field matters" $ do
             attestationName (facts 3) `shouldBe` attestationName (facts 3)
             attestationName (facts 3) `shouldSatisfy` (/= attestationName (facts 2))

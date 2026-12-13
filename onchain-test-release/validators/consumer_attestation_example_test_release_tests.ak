@@ -193,14 +193,15 @@ test refuses_a_spend_with_no_attestation() {
   )
 }
 
-/// Lean `notCheckpointState`, `attestation_stops_matching_after_advance`: the facts name an earlier establishment event.
+/// Lean `notCheckpointState`, `attestation_stops_matching_after_advance`: the facts name another establishment event than the checkpoint's
+/// (the position after the checkpoint's own stands for a state the checkpoint is not in).
 test refuses_an_attestation_of_the_state_before_an_advance() {
   let v = vector_transferable_aid()
   let facts = facts_of(v, position_of(v).sn, now - 60_000)
-  let earlier = facts_of(v, position_of(v).sn + 1, now - 60_000)
+  let other_state = facts_of(v, position_of(v).sn + 1, now - 60_000)
   spends_with(v, references_of(v, facts), now, Some(now + 1_000)) && !spends_with(
     v,
-    references_of(v, earlier),
+    references_of(v, other_state),
     now,
     Some(now + 1_000),
   )
@@ -242,7 +243,7 @@ test refuses_facts_that_the_token_name_does_not_hash_to() {
   let v = vector_transferable_aid()
   let facts = facts_of(v, position_of(v).sn, now - 60_000)
   let forged = facts_of(v, position_of(v).sn, now - 1_000)
-  !spends_with(
+  spends_with(v, references_of(v, facts), now, Some(now + 1_000)) && !spends_with(
     v,
     [
       reference(0, checkpoint_output(v.asset, live_datum(v.aid, 0))),

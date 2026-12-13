@@ -23,9 +23,9 @@ module AttestationE2ESpec (spec) where
 import Cardano.Crypto.Hash (hashToBytes)
 import Cardano.KERI.AID.Application (stateTokenName)
 import Cardano.KERI.AID.Checkpoint.Advance (AdvanceEvidence (..))
-import Cardano.KERI.AID.Checkpoint.Datum (CheckpointDatumV2 (..), blake2b_256)
+import Cardano.KERI.AID.Checkpoint.Datum (CheckpointDatumV2 (..), KeyStateView (..), blake2b_256)
 import Cardano.KERI.AID.Checkpoint.FreezeBond (Role (..))
-import Cardano.KERI.AID.Checkpoint.Registration (RegistrationEvidence (..))
+import Cardano.KERI.AID.Checkpoint.Registration (RegistrationEvidence (..), qb64WitnessVerkey)
 import Cardano.KERI.AID.Freshness (
     Comparison (..),
     PresentedAttestation,
@@ -38,8 +38,10 @@ import Cardano.KERI.AID.Freshness (
  )
 import Cardano.KERI.AID.Freshness qualified as Fresh
 import Cardano.KERI.AID.Freshness.Mint (MintRedeemer (..), UpperBound (..), mintVerdict)
+import Cardano.KERI.AID.Freshness.Mint qualified as Mint
+import Cardano.KERI.AID.Freshness.Reply (ReplyParts (..))
 import Cardano.KERI.AID.Migration.Types (canonicalCborData)
-import Cardano.KERI.Deployment.AttestationReplies (State, replyStream, replyStreamOfSeed, stateOfEvent, stateOfInception)
+import Cardano.KERI.Deployment.AttestationReplies (State, replyStream, replyStreamOfSeed, stateOfEvent, stateOfInception, witnessTextOfSeed)
 import Cardano.KERI.Deployment.KEL (InceptionExport (..), parseInceptionExport)
 import Cardano.KERI.Deployment.KelFixtures (Inception (..), Made (..), Rule (..), inception)
 import Cardano.KERI.Deployment.Registry.Transaction.Attestation (
@@ -60,10 +62,14 @@ import Cardano.Ledger.Allegra.Scripts (ValidityInterval (..))
 import Cardano.Ledger.Alonzo.Scripts (AsIx (..))
 import Cardano.Ledger.Api.Tx (bodyTxL)
 import Cardano.Ledger.Api.Tx.Body (mintTxBodyL)
+import Cardano.Ledger.Api.Tx.Out (TxOut)
 import Cardano.Ledger.BaseTypes (StrictMaybe (..))
+import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.Conway.Scripts (ConwayPlutusPurpose (..))
+import Cardano.Ledger.Core (PParams)
 import Cardano.Ledger.Hashes (ScriptHash (..))
 import Cardano.Ledger.Mary.Value (AssetName (..), MultiAsset (..), PolicyID (..))
+import Cardano.Ledger.TxIn (TxIn)
 import Cardano.Node.Client.E2E.Setup (addKeyWitness)
 import Cardano.Node.Client.Ledger (ConwayTx)
 import Cardano.Node.Client.Provider (Provider (..))
@@ -87,7 +93,7 @@ import ConsumerE2ESpec (
     spendTxWith,
     submitOk,
  )
-import Control.Monad (forM_, unless, when)
+import Control.Monad (unless, when)
 import Data.Aeson (Value (..), eitherDecode, eitherDecodeFileStrict)
 import Data.Aeson.Key qualified as Key
 import Data.Aeson.KeyMap qualified as KeyMap
@@ -152,8 +158,12 @@ spec :: Spec
 spec = describe "#731 the freshness attestation on the local chain" $ do
     around stagedCheckpointDevnet $
         it
-            "mints the attestation of a genuinely registered checkpoint, refuses a future-dated mint and the replies of a state before an advance, is read twice by the example consumer which refuses a spend without it, with the replies of an advanced state and with an old attestation, and burns it"
-            attestationJourney
+            "mints the attestation of a genuinely registered checkpoint, refuses a future-dated mint and, after an advance, the replies of the state before it"
+            mintJourney
+    around stagedCheckpointDevnet $
+        it
+            "is read twice by the example consumer, which refuses a spend without the attestation, with an old one and with the attestation of the state before an advance; the holder burns it, and a burn of a unit not held is refused by the ledger"
+            readJourney
     around stagedCheckpointDevnet $
         it
             "mints twelve replies of twelve witnesses in one transaction, with the policy as a reference script, and reports its bytes against the size limit"
@@ -320,92 +330,177 @@ mintedName tx policy =
             [name] -> pure name
             other -> fail ("the mint is not one unit of one name: " <> show other)
 
-attestationJourney :: CheckpointEnv -> IO ()
-attestationJourney env = do
-    let prov = envProvider env
-        owner = ownerParty env
-        ctx = contextOf env
-        seed = registrySeed env
+-- | A genuinely registered checkpoint of the advance story, the witnesses that hold its key state, and the policy published.
+data Story = Story
+    { stEnv :: CheckpointEnv
+    , stFixture :: RotateStoryFixture
+    , stRegistered :: CheckpointInput
+    , stCheckpointRef :: (TxIn, TxOut ConwayEra)
+    , stState :: State
+    , stSeeds :: [ByteString]
+    , stPolicy :: AttestationPolicy
+    , stAid :: ByteString
+    , stFound :: (TxIn, TxOut ConwayEra)
+    , stParams :: PParams ConwayEra
+    }
+
+-- | Register the identifier of the advance story through the production booking and fold, and publish the policy.
+registerStory :: CheckpointEnv -> IO Story
+registerStory env = do
     fixture <- loadRotateStoryFixture
-    (registered, (checkpointRefIn, checkpointRefOut)) <- productionRegisterScenarioWithReference env (rsRegistration fixture)
+    (registered, checkpointRef) <- productionRegisterScenarioWithReference env (rsRegistration fixture)
     state <- stateOfRegistered (rsRegistration fixture)
-    witnessSeeds <- witnessSeedsOfStory
+    seeds <- witnessSeedsOfStory
     policy <- publishedPolicy env
     let aid = lvAid (checkpointFacts registered)
-        checkpointOut = checkpointUtxo registered
-        policyId = policyIdOf policy
     -- the checkpoint is found by the provider's query, as the builder of a command finds it
-    found <- findCheckpoint (readerOf env) ctx seed aid >>= either (fail . show) pure
-    unless (fst found == fst checkpointOut) $ fail "the provider's query found another output than the one the fold delivered"
-    -- two attestations of the state: one answered just now, one whose replies are twenty minutes old
+    found <- findCheckpoint (readerOf env) (contextOf env) (registrySeed env) aid >>= either (fail . show) pure
+    unless (fst found == fst (checkpointUtxo registered)) $ fail "the provider's query found another output than the one the fold delivered"
+    params <- withinSecs 30 "protocol parameters" (queryProtocolParams (envProvider env))
+    pure (Story env fixture registered checkpointRef state seeds policy aid found params)
+
+-- | The replies of the witnesses, answered the given number of milliseconds ago, as one CESR stream, and what a mint of them asks.
+requestAged :: Story -> Integer -> IO MintRedeemer
+requestAged story = requestOf story (stSeeds story) (snd (stFound story))
+
+-- | The replies of the given witnesses to the state of the registered inception, answered the given number of milliseconds ago, read against a checkpoint.
+requestOf :: Story -> [ByteString] -> TxOut ConwayEra -> Integer -> IO MintRedeemer
+requestOf story seeds checkpoint age = do
     now <- nowMs
-    let streamAt age = BS.concat [replyStreamOfSeed state s (now - age + 100 * i) (now - 3_600_000) | (i, s) <- zip [0 ..] witnessSeeds]
-    freshRequest <- either (fail . show) pure (mintRequest seed aid (snd found) (streamAt 4_000))
-    oldRequest <- either (fail . show) pure (mintRequest seed aid (snd found) (streamAt 1_200_000))
-    params <- withinSecs 30 "protocol parameters" (queryProtocolParams prov)
-    let mintTx request budgets = do
+    let stream = BS.concat [replyStreamOfSeed (stState story) s (now - age + 100 * i) (now - 3_600_000) | (i, s) <- zip [0 ..] seeds]
+    either (fail . show) pure (mintRequest (registrySeed (stEnv story)) (stAid story) checkpoint stream)
+
+-- | The facts of the replies the policy verifies, judged at an instant.
+factsOf :: Story -> MintRedeemer -> TxOut ConwayEra -> Integer -> IO PresentedAttestation
+factsOf story request checkpoint instant =
+    either (fail . ("the facts of the replies are refused: " <>) . show) pure $
+        mintVerdict (acStatePolicy ctx) (acApplicationPolicy ctx) request [observedOutputOf checkpoint] (Just (UpperBound instant False))
+  where
+    ctx = contextOf (stEnv story)
+
+-- | An attestation minted and settled: its facts, its name and the output that holds it.
+data Minted = Minted
+    { mdRequest :: MintRedeemer
+    , mdFacts :: PresentedAttestation
+    , mdName :: ByteString
+    , mdToken :: Utxo
+    }
+
+-- | Mint the attestation of the replies and wait for its token; the output carries the record the name hashes (D17).
+mintSettled :: Story -> String -> MintRedeemer -> IO Minted
+mintSettled story label request = do
+    let env = stEnv story
+        owner = ownerParty env
+        policyId = policyIdOf (stPolicy story)
+    submission <-
+        submitTwoPassReported owner env label $ \budgets -> do
             payer <- payerOf env owner
-            plan <- tipValidity env "attestation mint"
-            either (fail . show) pure (mintAttestation params ctx policy payer found request plan budgets)
-        factsOf request instant =
-            either (fail . ("the facts of the replies are refused: " <>) . show) pure $
-                mintVerdict (acStatePolicy ctx) (acApplicationPolicy ctx) request [observedOutputOf (snd found)] (Just (UpperBound instant False))
-    freshSubmission <- submitTwoPassReported owner env "attestation mint (now)" (mintTx freshRequest)
-    freshName <- mintedName (submissionTx freshSubmission) policyId
-    oldSubmission <- submitTwoPassReported owner env "attestation mint (twenty minutes old)" (mintTx oldRequest)
-    oldName <- mintedName (submissionTx oldSubmission) policyId
-    dbg ("D19 the mint transaction of " <> show (length witnessSeeds) <> " replies is " <> show (submissionBytes freshSubmission) <> " bytes of 16384")
-    freshToken <- pollOutput prov (submissionId freshSubmission) [0] (hasAsset policyId freshName) >>= requireJust "the token of the fresh attestation did not settle"
-    oldToken <- pollOutput prov (submissionId oldSubmission) [0] (hasAsset policyId oldName) >>= requireJust "the token of the old attestation did not settle"
-    -- the output carries the record the name hashes (D17)
-    forM_ [(freshName, freshToken), (oldName, oldToken)] $ \(name, (_, out)) ->
-        (blake2b_256 . canonicalCborData <$> inlineDatumOf out) `shouldBe` Just name
-    freshFacts <- factsOf freshRequest (now + 60_000)
-    oldFacts <- factsOf oldRequest (now + 60_000)
-    attestationName freshFacts `shouldBe` freshName
-    attestationName oldFacts `shouldBe` oldName
-    -- a future-dated mint: the replies are dated after the last instant of the transaction, and the policy refuses it
-    do
-        plan <- tipValidity env "future-dated mint"
-        let later = upperPosixMs plan + 10_000
-            futureStream = BS.concat [replyStreamOfSeed state s (later + 100 * i) (now - 3_600_000) | (i, s) <- zip [0 ..] witnessSeeds]
-        futureRequest <- either (fail . show) pure (mintRequest seed aid (snd found) futureStream)
-        futureFacts <- factsOf futureRequest (later + 60_000)
-        payer <- payerOf env owner
-        (tx, _) <- either (fail . show) pure (claimAttestation params policy payer found futureRequest (attestationName futureFacts) (attestationData futureFacts) plan Map.empty)
-        refusedAt env "future-dated mint" owner (ConwayMinting (AsIx (mintingIndex policyId (tx ^. bodyTxL . mintTxBodyL)))) tx
-    -- the example consumer reads the attestation beside the checkpoint: twice with the one token, and refuses three readings
-    consumer <- attestationConsumer env policyId aid
-    reading env consumer policyId registered (Just (freshFacts, freshToken)) Settles "consume: the attestation (first spend)"
-    reading env consumer policyId registered (Just (freshFacts, freshToken)) Settles "consume: the same attestation (second spend)"
-    reading env consumer policyId registered Nothing (Refused NoAttestation) "consume: no attestation"
-    reading env consumer policyId registered (Just (oldFacts, oldToken)) (Refused TooOld) "consume: an attestation older than the window"
-    -- the checkpoint advances: the attestation of the state before it stops matching, and its replies mint nothing
-    advanceRef <- requireMoveReferences env
-    let honest =
-            signedRotateEvidence env registered fixture (rsRotationSigners fixture) (aeWitReceipts (rsUnsignedEvidence fixture))
+            plan <- tipValidity env label
+            either (fail . show) pure (mintAttestation (stParams story) (contextOf env) (stPolicy story) payer (stFound story) request plan budgets)
+    name <- mintedName (submissionTx submission) policyId
+    dbg ("D19 the mint transaction of " <> show (length (rdReplies request)) <> " replies is " <> show (submissionBytes submission) <> " bytes of 16384")
+    token <- pollOutput (envProvider env) (submissionId submission) [0] (hasAsset policyId name) >>= requireJust (label <> ": the token did not settle")
+    (blake2b_256 . canonicalCborData <$> inlineDatumOf (snd token)) `shouldBe` Just name
+    now <- nowMs
+    facts <- factsOf story request (snd (stFound story)) (now + 60_000)
+    attestationName facts `shouldBe` name
+    pure (Minted request facts name token)
+
+-- | The checkpoint advances as the story's rotation says, witnessed: the one the node settles, and the successor's output.
+advanceStory :: Story -> IO CheckpointInput
+advanceStory story = do
+    let env = stEnv story
+        fixture = stFixture story
+        registered = stRegistered story
         created = rsCreated fixture
-    advanceTxId <- submitTwoPassAdvance env "checkpoint Advance" (checkpointRefIn, checkpointRefOut) advanceRef registered created honest
+        honest = signedRotateEvidence env registered fixture (rsRotationSigners fixture) (aeWitReceipts (rsUnsignedEvidence fixture))
+    advanceRef <- requireMoveReferences env
+    advanceTxId <- submitTwoPassAdvance env "checkpoint Advance" (stCheckpointRef story) advanceRef registered created honest
     successor <-
-        pollOutput prov advanceTxId [0, 1] (holdsCheckpointToken env created) >>= requireJust "the advance's successor did not settle"
+        pollOutput (envProvider env) advanceTxId [0, 1] (holdsCheckpointToken env created) >>= requireJust "the advance's successor did not settle"
     advanced <- settledAdvance env "Advance" registered created advanceTxId successor
-    found' <- findCheckpoint (readerOf env) ctx seed aid >>= either (fail . show) pure
+    found' <- findCheckpoint (readerOf env) (contextOf env) (registrySeed env) (stAid story) >>= either (fail . show) pure
     unless (fst found' == fst (checkpointUtxo advanced)) $ fail "the provider's query did not find the advanced checkpoint"
-    reading env consumer policyId advanced (Just (freshFacts, freshToken)) (Refused NotCheckpointState) "consume: the attestation of the state before the advance"
-    do
-        plan <- tipValidity env "stale mint"
-        payer <- payerOf env owner
-        (tx, _) <- either (fail . show) pure (claimAttestation params policy payer found' freshRequest (attestationName freshFacts) (attestationData freshFacts) plan Map.empty)
-        refusedAt env "stale-state mint" owner (ConwayMinting (AsIx (mintingIndex policyId (tx ^. bodyTxL . mintTxBodyL)))) tx
+    pure advanced
+
+{- | Hand the chain a mint the builder would not build, and require the policy to refuse it by an executed script: the name and the
+datum stated, the checkpoint the one given.
+-}
+refusedMint :: Story -> String -> (TxIn, TxOut ConwayEra) -> MintRedeemer -> PresentedAttestation -> IO ()
+refusedMint story label checkpoint request facts = do
+    let env = stEnv story
+        owner = ownerParty env
+    plan <- tipValidity env label
+    payer <- payerOf env owner
+    (tx, _) <-
+        either (fail . show) pure $
+            claimAttestation (stParams story) (stPolicy story) payer checkpoint request (attestationName facts) (attestationData facts) plan Map.empty
+    refusedAt env label owner (ConwayMinting (AsIx (mintingIndex (policyIdOf (stPolicy story)) (tx ^. bodyTxL . mintTxBodyL)))) tx
+
+{- | Mint on a genuinely registered checkpoint; a mint whose replies are dated after the transaction's last instant is refused by the
+policy; after the checkpoint advances, the replies of the state before it mint nothing.
+-}
+mintJourney :: CheckpointEnv -> IO ()
+mintJourney env = do
+    story <- registerStory env
+    fresh' <- requestAged story 4_000
+    _ <- mintSettled story "attestation mint" fresh'
+    -- the replies are dated after the last instant of the transaction: the policy refuses the mint of their name
+    plan <- tipValidity env "future-dated mint"
+    now <- nowMs
+    let later = upperPosixMs plan + 10_000
+        futureStream = BS.concat [replyStreamOfSeed (stState story) s (later + 100 * i) (now - 3_600_000) | (i, s) <- zip [0 ..] (stSeeds story)]
+    futureRequest <- either (fail . show) pure (mintRequest (registrySeed env) (stAid story) (snd (stFound story)) futureStream)
+    futureFacts <- factsOf story futureRequest (snd (stFound story)) (later + 60_000)
+    refusedMint story "future-dated mint" (stFound story) futureRequest futureFacts
+    -- the checkpoint advances. The advance cuts a witness and shifts the others, so the stale case is built from the witnesses the
+    -- successor still lists, with their positions read against the successor: the replies are held and listed, and only the state they
+    -- state is the state before the advance. The attestation they make is minted on the checkpoint before the advance as a control.
+    let survivors = [s | s <- stSeeds story, witnessTextOfSeed s `elem` map qb64WitnessVerkey (cdWitnesses (rsCreated (stFixture story)))]
+    length survivors `shouldSatisfy` (\n -> n >= 1 && n < length (stSeeds story))
+    survivorsMint <- requestOf story survivors (snd (stFound story)) 4_000 >>= mintSettled story "attestation mint (the witnesses the advance keeps)"
+    advanced <- advanceStory story
+    staleRequest <- requestOf story survivors (snd (checkpointUtxo advanced)) 4_000
+    -- the same signed replies, the same facts, other positions: nothing but the state differs from the mint that settled
+    rdCarried staleRequest `shouldBe` rdCarried (mdRequest survivorsMint)
+    map rpWitness (rdReplies staleRequest) `shouldBe` map rpWitness (rdReplies (mdRequest survivorsMint))
+    map rpSignature (rdReplies staleRequest) `shouldBe` map rpSignature (rdReplies (mdRequest survivorsMint))
+    -- the counterpart of the policy, which checks the clauses in the Lean order, names the state clause for these inputs: every clause
+    -- before it (a reply not held, a witness twice or not listed) holds
+    now' <- nowMs
+    mintVerdict (acStatePolicy (contextOf env)) (acApplicationPolicy (contextOf env)) staleRequest [observedOutputOf (snd (checkpointUtxo advanced))] (Just (UpperBound (now' + 60_000) False))
+        `shouldBe` Left Mint.NotCheckpointState
+    refusedMint story "stale-state mint" (checkpointUtxo advanced) staleRequest (mdFacts survivorsMint)
+
+{- | The example consumer reads the attestation beside the checkpoint, twice with the one token, and refuses a spend with no
+attestation, with an old one and, once the checkpoint has advanced, with the attestation of the state before; the holder burns, and a
+burn of a unit the inputs do not hold is refused by the ledger.
+-}
+readJourney :: CheckpointEnv -> IO ()
+readJourney env = do
+    story <- registerStory env
+    let owner = ownerParty env
+        policyId = policyIdOf (stPolicy story)
+        registered = stRegistered story
+    freshMint <- requestAged story 4_000 >>= mintSettled story "attestation mint (now)"
+    oldMint <- requestAged story 1_200_000 >>= mintSettled story "attestation mint (twenty minutes old)"
+    consumer <- attestationConsumer env policyId (stAid story)
+    let read' = reading env consumer policyId
+    read' registered (Just (mdFacts freshMint, mdToken freshMint)) Settles "consume: the attestation (first spend)"
+    read' registered (Just (mdFacts freshMint, mdToken freshMint)) Settles "consume: the same attestation (second spend)"
+    read' registered Nothing (Refused NoAttestation) "consume: no attestation"
+    read' registered (Just (mdFacts oldMint, mdToken oldMint)) (Refused TooOld) "consume: an attestation older than the window"
+    advanced <- advanceStory story
+    read' advanced (Just (mdFacts freshMint, mdToken freshMint)) (Refused NotCheckpointState) "consume: the attestation of the state before the advance"
     -- the holder burns the old token; a burn of a unit the inputs do not hold is refused by the ledger, not by the policy
     payer <- payerOf env owner
-    (burn, _) <- either (fail . show) pure (burnAttestation params policy payer [oldToken] [oldName] Map.empty)
-    let greedy = burn & bodyTxL . mintTxBodyL %~ (<> unitOf policyId freshName (-1))
+    (burn, _) <- either (fail . show) pure (burnAttestation (stParams story) (stPolicy story) payer [mdToken oldMint] [mdName oldMint] Map.empty)
+    let greedy = burn & bodyTxL . mintTxBodyL %~ (<> unitOf policyId (mdName freshMint) (-1))
     refusedByTheLedger env owner "burn of a unit the inputs do not hold" greedy
     burnId <- submitOk (envSubmitter env) (partyKey owner) "burn" burn
-    _ <- awaitOutputs prov (outputsOf burnId [0])
-    held <- withinSecs 30 "query the owner" (queryUTxOs prov (partyAddr owner))
-    when (any (hasAsset policyId oldName . snd) held) $ fail "the burnt unit is still held"
+    _ <- awaitOutputs (envProvider env) (outputsOf burnId [0])
+    held <- withinSecs 30 "query the owner" (queryUTxOs (envProvider env) (partyAddr owner))
+    when (any (hasAsset policyId (mdName oldMint) . snd) held) $ fail "the burnt unit is still held"
   where
     unitOf policy name quantity = MultiAsset (Map.singleton policy (Map.singleton (AssetName (SBS.toShort name)) quantity))
 

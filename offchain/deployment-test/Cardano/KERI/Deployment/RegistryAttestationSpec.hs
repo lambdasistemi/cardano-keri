@@ -286,6 +286,9 @@ lookupLayer = describe "finding the checkpoint through the provider's query" $ d
         assetNameOfRow = case checkpointInputs row of
             [RowInput{riAsset = Just a}] -> hex a
             _ -> error "the row has one asset"
+        liveDatumOfRow = case checkpointInputs row of
+            [RowInput{riDatum = Just d}] -> dataOfHex d
+            _ -> error "the row has one datum"
         pendingLike = holder 0xc2 (hex stateRegistryPolicy) assetNameOfRow 1 (PLC.Constr 0 [])
     it "asks for the representative asset the oracle names for the registry's seed and the identifier, and takes the one live holder" $ do
         (result, asked) <- find (pure (Right [live]))
@@ -299,6 +302,14 @@ lookupLayer = describe "finding the checkpoint through the provider's query" $ d
         result `shouldBe` Left (SeveralCheckpointHolders 2)
     it "refuses a holder whose datum is not a live checkpoint" $ do
         (result, _) <- find (pure (Right [pendingLike]))
+        result `shouldBe` Left CheckpointIsNotLive
+    it "does not take a live holder of another asset for the checkpoint" $ do
+        let anotherAsset = holder 0xc5 (hex stateRegistryPolicy) (BS.replicate 32 0x99) 1 liveDatumOfRow
+        (result, _) <- find (pure (Right [anotherAsset]))
+        result `shouldBe` Left NoCheckpointHolder
+    it "refuses two units of the asset held with a live datum" $ do
+        let twoUnits = holder 0xc6 (hex stateRegistryPolicy) assetNameOfRow 2 liveDatumOfRow
+        (result, _) <- find (pure (Right [twoUnits]))
         result `shouldBe` Left CheckpointIsNotLive
     it "carries a failure of the read" $ do
         (result, _) <- find (pure (Left (BackendReadFailure "down")))

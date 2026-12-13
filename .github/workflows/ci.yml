@@ -678,6 +678,22 @@ jobs:
         working-directory: offchain
         run: nix build --quiet --no-write-lock-file -L .#checks.x86_64-linux.e2e-shard-coverage
 
+  # #731: the example consumers of the test release, a project of its own outside the shipped blueprint, are checked test by test (the count of tests is pinned), so that a failing assertion of
+  # a consumer turns this job red; no other job runs them.
+  test-release-aiken:
+    name: Test release consumer tests
+    needs: build-gate
+    runs-on: nixos
+    steps:
+      - uses: actions/checkout@v6
+      - uses: cachix/cachix-action@v15
+        with:
+          name: paolino
+          authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
+      - name: Every test of the example consumers of the test release, run by name
+        working-directory: offchain
+        run: nix build --quiet --no-write-lock-file -L .#checks.x86_64-linux.test-release-aiken
+
   m1-register:
     name: M1 preprod registration transcript
     needs: build-gate

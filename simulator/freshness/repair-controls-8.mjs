@@ -166,6 +166,7 @@ finding('F5', 'a label says what the guards of the Lean do not', () => {
 await asyncFinding('F6', 'a clause re-tied to another theorem and re-pinned is accepted', async () => {
   const sg = await load('scenario-gate.mjs');
   const ev = S.evaluate(M, corpus, stories, { grid: false, traces: false });
+  ev.runs = Object.fromEntries(stories.map(s => [s.file, S.storyRuns(M, s)]));
   const titles = S.titlesOf(readFileSync(S.GOALS, 'utf8'));
   const accepted = [], slug = s => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
   const others = ['spend_keeps_tokens', 'tick_ok_iff', 'no_spend_while_suspended', 'held_reply_honest_or_forged'];

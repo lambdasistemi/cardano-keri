@@ -431,6 +431,11 @@ function initial(r) {
     seen: r.receipts.map(w => [w, 1]), leaked: [], compromised: [], replies: [], tokens: [], accepted: [],
   };
 }
+// the two states the Lean's driver seeds because no accepted step builds them (LEAN-CLARITY.md, section 3), each named exactly
+const establishmentsOf = s => s.kel.map(keyStateOf).filter(Boolean);
+const SEEDED_BASES = {
+  '(seeded, unreachable) a log with no establishment event': s => establishmentsOf(s).length === 0,
+  '(seeded, unreachable) a rotation signed by other keys than the committed next': s => { const es = establishmentsOf(s); return es.length >= 2 && es.at(-1).key !== es.at(-2).next; } };
 const REGISTRATION_SCHEMA = { obj: { said: 'nat', inception: KEYSTATE, receipts: { list: 'nat' }, faultBound: 'nat', window: 'nat',
   bond: 'nat', freezeBond: 'nat', willing: 'bool', witnessesPublic: 'bool' } };
 const validateRegistration = r => { const e = check(REGISTRATION_SCHEMA, r, ''); return e ? (e.kind === 'nat' ? 'invalid-nat/' + e.path : 'invalid-state/' + e.path) : null; };
@@ -1613,7 +1618,7 @@ function corpusShape(corpus) {
     // a base is named for a story of the Lean first (the driver builds the grid from the Lean's stories); only a name the Lean lacks falls to ours
     const lengths = new Map(); for (const s of Array.isArray(corpus.stories) ? corpus.stories : []) if (isObj(s) && Array.isArray(s.trunk)) lengths.set(s.story, s.trunk.length);
     for (const s of Array.isArray(corpus.leanStories) ? corpus.leanStories : []) if (isObj(s) && Array.isArray(s.trunk)) lengths.set(s.name, s.trunk.length);
-    if (okB) corpus.grid.bases.forEach((b, i) => { if (fields(b, ['after', 'state', 'story'], 'grid base ' + i)) { { const bad = validateState(b.state); if (bad) out.push('grid base ' + i + ': ' + bad + ' (every base state is checked, used or not)'); } str(b.story, 'grid base ' + i + ' story'); nat(b.after, 'grid base ' + i + ' offset', lengths.has(b.story) ? lengths.get(b.story) : undefined); if (!lengths.has(b.story) && !/^\(seeded, unreachable\)/.test(String(b.story))) out.push('grid base ' + i + ': names a story the corpus does not have (' + b.story + ')'); } });
+    if (okB) corpus.grid.bases.forEach((b, i) => { if (fields(b, ['after', 'state', 'story'], 'grid base ' + i)) { { const bad = validateState(b.state); if (bad) out.push('grid base ' + i + ': ' + bad + ' (every base state is checked, used or not)'); } str(b.story, 'grid base ' + i + ' story'); nat(b.after, 'grid base ' + i + ' offset', lengths.has(b.story) ? lengths.get(b.story) : undefined); if (!lengths.has(b.story) && !(b.story in SEEDED_BASES)) out.push('grid base ' + i + ': names a story the corpus does not have (' + b.story + ')'); } });
     if (okB && okC) corpus.grid.cells.forEach((c, i) => { if (isObj(c)) nat(c.base, 'grid cell ' + i + ' base index', corpus.grid.bases.length - 1); });
   }
   return out;
@@ -1639,7 +1644,9 @@ function checkCorpus(corpus, opts) {
     if (!Array.isArray(st.trunk) || !Array.isArray(st.forks || [])) { problems.push(label + ': the trunk or the forks are not lists'); return null; }
     const reg = register(st.registration);
     if (reg.ok !== st.registered) problems.push(label + ': registration ' + (reg.ok ? 'admitted' : 'refused') + ' by the core, ' + (st.registered ? 'admitted' : 'refused') + ' by the Lean');
-    if (!reg.ok) { if (validateRegistration(st.registration) === null && !eq(initial(st.registration), st.initial)) problems.push(label + ': initial state differs from the machine\'s, though the registration is not admitted'); return null; }
+    // a story the machine does not admit is replayed too, as far as it goes: the state `initial` gives is its one state, and a grid base that
+    // names it must be that state
+    if (!reg.ok) { if (validateRegistration(st.registration) === null && !eq(initial(st.registration), st.initial)) { problems.push(label + ': initial state differs from the machine\'s, though the registration is not admitted'); return null; } return validateRegistration(st.registration) === null ? [st.initial] : null; }
     if (!eq(reg.state, st.initial)) problems.push(label + ': initial state differs');
     let cur = reg.state; const states = [cur];
     st.trunk.forEach((c, i) => { const r = replayCell(cur, c, label + ' trunk ' + i); if (r.problem) problems.push(r.problem); else count(r); stepsOf.push({ before: cur, cell: c }); cur = r.next; states.push(cur); });
@@ -1681,7 +1688,16 @@ function checkCorpus(corpus, opts) {
   if (Array.isArray(corpus.grid.bases)) corpus.grid.bases.forEach((b, i) => {
     if (!b || typeof b !== 'object') return;
     const states = leanStates.get(b.story) || myStates.get(b.story);
-    if (!states) { if (b.after !== 0) problems.push('grid base ' + i + ': a seeded state stands at offset 0, not ' + b.after); return; }
+    if (!states) {
+      // an absent story is an error, except the two seeded unreachable states, each named exactly and each the kind of state its name says
+      const seed = SEEDED_BASES[b.story];
+      if (!seed) problems.push('grid base ' + i + ': names a story the corpus does not replay (' + b.story + ') and is no seeded state');
+      else {
+        if (b.after !== 0) problems.push('grid base ' + i + ': a seeded state stands at offset 0, not ' + b.after);
+        if (!seed(b.state)) problems.push('grid base ' + i + ': is not ' + b.story);
+      }
+      return;
+    }
     if (!Number.isInteger(b.after) || b.after < 0 || b.after >= states.length) problems.push('grid base ' + i + ': the offset ' + b.after + ' is not a point of the trunk of ' + b.story + ' (it has ' + (states.length - 1) + ' steps)');
     else if (!eq(states[b.after], b.state)) problems.push('grid base ' + i + ': the state is not the one story ' + b.story + ' reaches after ' + b.after + ' steps');
   });

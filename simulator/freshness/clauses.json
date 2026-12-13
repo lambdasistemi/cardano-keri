@@ -844,6 +844,7 @@
    "id": "healthy-checkpoint-lifted-after-settlement.money-2.step-6",
    "label": "Money",
    "text": "the suspender keeps the payout when the suspension is lifted",
+   "money": "payout-kept",
    "tie": {
     "step": 6,
     "verdict": "ok"

@@ -27,12 +27,14 @@ const gates = [
   ['repair-controls-8', [join(HERE, 'repair-controls-8.mjs')]],
   ['repair-controls-9', [join(HERE, 'repair-controls-9.mjs')]],
   ['repair-controls-10', [join(HERE, 'repair-controls-10.mjs')]],
+  ['repair-controls-11', [join(HERE, 'repair-controls-11.mjs')]],
   ...(process.argv.includes('--selftest') ? [['trace-gate-selftest', [join(HERE, 'trace-gate.mjs'), '--selftest']], ['scenario-gate-selftest', [join(HERE, 'scenario-gate.mjs'), '--selftest']],
     ['page-gate-selftest', [join(HERE, 'page-gate.mjs'), '--selftest']],
     ['repair-controls-before-the-repair', [join(HERE, 'repair-controls.mjs'), '--before', '61b3a842']],
     ['repair-controls-8-before-the-repair', [join(HERE, 'repair-controls-8.mjs'), '--before', '09e4c8ba']],
     ['repair-controls-9-before-the-repair', [join(HERE, 'repair-controls-9.mjs'), '--before', '38e01476']],
-    ['repair-controls-10-before-the-repair', [join(HERE, 'repair-controls-10.mjs'), '--before', '7907bdf3']]] : []),
+    ['repair-controls-10-before-the-repair', [join(HERE, 'repair-controls-10.mjs'), '--before', '7907bdf3']],
+    ['repair-controls-11-before-the-repair', [join(HERE, 'repair-controls-11.mjs'), '--before', '2c93d53b']]] : []),
 ];
 if (receipts) mkdirSync(receipts, { recursive: true });
 let red = 0;

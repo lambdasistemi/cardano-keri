@@ -30,6 +30,7 @@
     "lean/CardanoKeri/CheckpointGoals.lean": "9465d7e242adfa5f59e75e9602fb995ac739e2c023be69c5b8c3c0d538282b5b",
     "lean/CardanoKeri/CheckpointLifecycleExamples.lean": "011abafab3f4b507f4926f118f8673c1273475f71d63a7604bb0cca6ce74620c",
     "lean/CardanoKeri/CheckpointReceiptCheck.lean": "b8e503afc6b39c864d5670b5b746ada934e519beb2c45b291be66d811e1085d8",
+    "lean/CardanoKeri/CheckpointSuspension.lean": "6c5aa52c13deca75c4bcf501b65a3ac43d77d3678a161e358d69192cd86f48ac",
     "lean/CardanoKeri/CheckpointSystemEvidence.lean": "39cab6290ba3e89d08466128108aaa1ba5806dcb1aefe519f64478cce63e7118",
     "lean/CardanoKeri/CheckpointSystemFixtures.lean": "3484546fb3a174df9d5c9df359956732583398319660a62b209614b8b76a925e",
     "lean/CardanoKeri/CheckpointSystemHistory.lean": "25f201a60f682a7f518bcae26ff0ee1e3d92cc0590a11db4b72592dc52a1c652",

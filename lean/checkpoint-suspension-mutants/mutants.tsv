@@ -1,0 +1,32 @@
+# id	find	replacement	probes
+ordinary	({ base := f }, .ordinary next)\n  | .suspend	({ base := f, stakeIn := 1 }, .ordinary next)\n  | .suspend	ordinary
+position	decide (l.sn < r.sn)	true	oldPosition
+following	e.follows l.epoch l.sn r	true	notFollowing
+commitment	e.opensNext l.epoch l.sn r	true	uncommitted
+signature	e.signed r	true	unsigned
+reservation	!l.frozen && e.committedRotation	e.committedRotation	open
+stake-in	stakeIn := p.stake	stakeIn := 0	open,balance
+stake-held	.claimed _ c => c.stake	.claimed _ c => 0	stake,balance
+refund	.claimed l ⟨who, r, t, p.stake⟩	.claimed { l with refundTo := who } ⟨who, r, t, p.stake⟩	open
+receipt-time	row.2 ≤ t	row.2 = t	confirmed,lateRefutation
+receipt-identity	row.1 == r.digest	true	confirmed,wrongAdvance,wrongRefutation,wrongLift
+advance-target	target == c.rotation.sn && e.names	e.names	wrongAdvance
+refute-event	if r = c.rotation then	if r.sn = c.rotation.sn then	wrongRefutation
+slash	some (payee, c.stake)	some (c.suspender, c.stake)	advanceRefutes,forgedSuspensionNeverSettles
+retain-claim	c.stake)⟩, .ordinary s	c.stake)⟩, .claimed l c	noReopen
+early	c.openedAt + p.window ≤ t	c.openedAt ≤ t	maturity
+late	c.openedAt + p.window ≤ t	c.openedAt + p.window < t	maturity
+payee	addr := c.suspender	addr := 0	maturity
+stake-return	some (c.suspender, c.stake)	some (c.suspender, 0)	maturity,balance
+bond-paid	b := p.base.B	b := 0	maturity,balance
+bond-held	.suspended .. => 0	.suspended .. => p.base.B	settledValue,balance
+lift-event	r == settled && e.names	e.names	wrongLift
+lift-bond	bIn := p.base.B	bIn := 0	lateLift,balance
+keys	| _ => false\n\ndef consumableAnchors	| .claimed l _ => consumableStateB p.base t (.present l)\n  | _ => false\n\ndef consumableAnchors	keys
+anchors	.suspended .. => false	.suspended l _ => consumableStateB p.base t (.present l)	keys
+topup	(.topUp x) (.claimed · c)	(.topUp x) (fun live => .ordinary (.present live))	maintenance
+poison	.poison (.suspended · r)	.poison (fun live => .ordinary (.present live))	maintenance
+double-refund	(.present { l with frozen := true })	(.present l)	duplicity,balance
+time	guard (t ≤ u)	guard (t < u)	ordered
+clock	(e.snapshot t) (.rotate target op payee)	e.env (.rotate target op payee)	refuteClock,advanceClock
+amount	(.topUp x) (.claimed · c)	(.topUp (max p.base.P x)) (.claimed · c)	topUpAmount

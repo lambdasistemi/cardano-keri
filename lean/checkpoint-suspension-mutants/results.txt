@@ -1,0 +1,38 @@
+6c5aa52c13deca75c4bcf501b65a3ac43d77d3678a161e358d69192cd86f48ac  CardanoKeri/CheckpointSuspension.lean
+91ada492c38a12e0331cb4138132d558d98a63dc847e204734c3a410bdd2a314  CardanoKeri/CheckpointSuspension/Scenarios.lean
+e79dacc0b962fb40d64e8cc8fc8d49fe69ff88ccd269db5e234e10ae9012e52f  checkpoint-suspension-mutants/Probes.lean
+8cda0dd24d6e243643ad7df78fd119e2378683e06615875d05f5db5cb1f9855c  checkpoint-suspension-mutants/mutants.tsv
+8caf2fe8b027c14ac8a5bdffc4a6fd6cd3ca9e107561199c2a836425bf2548f8  checkpoint-suspension-mutants/run.sh
+MODEL checks=29 false=0
+ordinary KILLED expected=ordinary false=ordinary
+position KILLED expected=oldPosition false=oldPosition
+following KILLED expected=notFollowing false=notFollowing
+commitment KILLED expected=uncommitted false=uncommitted
+signature KILLED expected=unsigned false=unsigned
+reservation KILLED expected=open false=open
+stake-in KILLED expected=open,balance false=open,balance
+stake-held KILLED expected=stake,balance false=stake,balance
+refund KILLED expected=open false=open,forgedSuspensionNeverSettles,lateRefutation,advanceRefutes,maturity,settledValue,lateLift,emptyPool,refuteClock,advanceClock,topUpAmount,maintenance,duplicity
+receipt-time KILLED expected=confirmed,lateRefutation false=open,keys,forgedSuspensionNeverSettles,lateRefutation,advanceRefutes,confirmed,lateLift,emptyPool,noReopen,ordered,balance
+receipt-identity KILLED expected=confirmed,wrongAdvance,wrongRefutation,wrongLift false=wrongAdvance,wrongRefutation,confirmed,wrongLift
+advance-target KILLED expected=wrongAdvance false=wrongAdvance
+refute-event KILLED expected=wrongRefutation false=wrongRefutation
+slash KILLED expected=advanceRefutes,forgedSuspensionNeverSettles false=forgedSuspensionNeverSettles,lateRefutation,advanceRefutes,emptyPool,refuteClock,advanceClock
+retain-claim KILLED expected=noReopen false=forgedSuspensionNeverSettles,lateRefutation,advanceRefutes,emptyPool,noReopen,refuteClock,advanceClock,balance
+early KILLED expected=maturity false=maturity
+late KILLED expected=maturity false=open,keys,forgedSuspensionNeverSettles,lateRefutation,advanceRefutes,maturity,settledValue,lateLift,wrongPhase,wrongLift,emptyPool,reserved,maintenance,duplicity,balance
+payee KILLED expected=maturity false=maturity,emptyPool
+stake-return KILLED expected=maturity,balance false=maturity,emptyPool,balance
+bond-paid KILLED expected=maturity,balance false=maturity,emptyPool,balance
+bond-held KILLED expected=settledValue,balance false=settledValue,balance
+lift-event KILLED expected=wrongLift false=wrongLift
+lift-bond KILLED expected=lateLift,balance false=lateLift,emptyPool,balance
+keys KILLED expected=keys false=keys
+anchors KILLED expected=keys false=keys
+topup KILLED expected=maintenance false=topUpAmount,maintenance
+poison KILLED expected=maintenance false=maintenance
+double-refund KILLED expected=duplicity,balance false=duplicity,balance
+time KILLED expected=ordered false=ordinary,open,oldPosition,unsigned,uncommitted,notFollowing,stake,keys,forgedSuspensionNeverSettles,lateRefutation,advanceRefutes,wrongAdvance,wrongRefutation,maturity,settledValue,lateLift,wrongPhase,wrongLift,emptyPool,reserved,noReopen,refuteClock,advanceClock,topUpAmount,maintenance,duplicity,ordered,balance
+clock KILLED expected=refuteClock,advanceClock false=refuteClock,advanceClock
+amount KILLED expected=topUpAmount false=topUpAmount
+KILLED 31 mutants

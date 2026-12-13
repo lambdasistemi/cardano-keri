@@ -90,6 +90,15 @@ export function witnessProblems(M, ev, stories) {
 }
 export const witnessRows = (M, ev, stories) => M.TH.filter(t => t.witness && !t.witness.some(w => (ev.exhibited[t.name] || new Set()).has('story ' + w))).map(t => t.name);
 // the plain name of every guarantee: the bold sentence of its doc comment in Goals.lean; the inversions have none
+// Where the bold sentence of a doc comment is narrower than the statement under it, the page shows the whole statement (our reading of
+// the statement, in the Lean's own terms; LEAN-CLARITY.md, section 4e). The bold title of fresh_spend_signer_was_current names one cause;
+// its statement (Goals.lean, G117-127) has two, under a premise on the consumer's minimum.
+export const TITLE_OVERRIDES = {
+  fresh_spend_signer_was_current: 'When the consumer\'s minimum exceeds N - M plus the compromised witnesses, a consumer that requires freshness accepts a retired key only if the key was current within the maximum age before the transaction\'s bound, or the rotation retiring it, made by the cutoff (the bound minus the maximum age), still lacked the outgoing quorum at the cutoff' };
+// the theorems that have no bold title in Goals.lean (the inversions): their words are a summary written for the page
+export const SYNTHESIZED_PREFIX = 'A summary written for this page, not a title of the Lean: ';
+export const synthesizedOf = goalsText => { const out = new Set(); for (const m of goalsText.matchAll(/(?:\/--([\s\S]*?)-\/\s*)?theorem\s+(\w+)/g)) if (!(m[1] && /\*\*([\s\S]+?)\*\*/.test(m[1]))) out.add(m[2]); return out; };
+export const claimOf = (title, name, synth) => (synth.has(name) ? SYNTHESIZED_PREFIX + title : title);
 export function titlesOf(goalsText) {
   const out = {};
   for (const m of goalsText.matchAll(/(?:\/--([\s\S]*?)-\/\s*)?theorem\s+(\w+)/g)) {
@@ -103,11 +112,21 @@ export function titlesOf(goalsText) {
         : /_refusals$/.test(name) ? `${base}: each guard that fails is refused by its own name, in order`
         : `${base}: never refused`;
     }
-    out[name] = title;
+    out[name] = TITLE_OVERRIDES[name] || title;
   }
   return out;
 }
 
+// Does the state reached after step j of a run satisfy an existential theorem? The row is evaluated at a step that changes nothing
+// (a clock moved by zero) made from that state, with the run up to it as its history: the same row, on the state alone. j = -1 is the
+// initial state. A step creates the witness when the state after it satisfies the theorem and the state before it did not.
+export function witnessAfter(M, name, run, j) {
+  const S = run.states[j + 1], tick0 = { tick: { by_: 0 } };
+  const synthetic = { b: S, a: tick0, r: { ok: true, state: S }, s: S };
+  const r2 = { states: [...run.states.slice(0, j + 2), S], steps: [...run.steps.slice(0, j + 1), synthetic] };
+  return !!M.theoremReport(M.ctxAt(r2, j + 1, true))[name].exhibited;
+}
+export const createsWitness = (M, name, run, j) => witnessAfter(M, name, run, j) && !witnessAfter(M, name, run, j - 1);
 export const CLAUSE_PIN = join(HERE, 'clauses.json');
 export const loadClausePin = (path = CLAUSE_PIN) => JSON.parse(readFileSync(path, 'utf8'));
 // the clause ledger of a set of stories: what pin-stories writes and the scenario gate compares

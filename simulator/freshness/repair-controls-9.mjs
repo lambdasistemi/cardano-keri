@@ -100,17 +100,17 @@ await asyncFinding('F5', 'a label says what the Lean does not, or a check accept
 await asyncFinding('F6', 'a clause carries prose of ours as its claim, so a re-tie with its title is a changed claim passing as the old one', async () => {
   const sg = await load('scenario-gate.mjs');
   const ev = S.evaluate(M, corpus, stories, { grid: false, traces: false });
-  const titles = S.titlesOf(readFileSync(S.GOALS, 'utf8')), found = [];
+  const titles = S.titlesOf(readFileSync(S.GOALS, 'utf8')), found = [], synth = S.synthesizedOf ? S.synthesizedOf(readFileSync(S.GOALS, 'utf8')) : new Set(), claim = (n) => (S.claimOf ? S.claimOf(titles[n], n, synth) : titles[n]);
   // the claim of every theorem clause: our prose, or the title
   let prose = 0, total = 0;
-  for (const st of stories) for (const c of st.bullets.flatMap(b => b.clauses)) if (c.tie.theorem) { total++; if (c.text.replace(/\s+/g, ' ').trim() !== titles[c.tie.theorem].replace(/\s+/g, ' ').trim()) prose++; }
+  for (const st of stories) for (const c of st.bullets.flatMap(b => b.clauses)) if (c.tie.theorem) { total++; if (c.text.replace(/\s+/g, ' ').trim() !== claim(c.tie.theorem).replace(/\s+/g, ' ').trim()) prose++; }
   if (prose) found.push(`${prose} of ${total} theorem clauses claim prose of ours, not the Lean's sentence`);
   // the audit's witness: the story-1 retired-key assertion kept, its theorem, id and title rebound to spend_keeps_tokens, the ledger regenerated
   const x = clone(stories), st = x[0], c = st.bullets.flatMap(b => b.clauses).find(c => c.tie.theorem);
   const was = c.tie.theorem, slug = s => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
   const prosePart = (c.text.match(/^(.*?)(?: \(the Lean:|$)/s) || [])[1];
   c.tie = { ...c.tie, theorem: 'spend_keeps_tokens' }; c.id = c.id.replace(was, 'spend_keeps_tokens'); c.text = prosePart + ' (the Lean: ' + titles.spend_keeps_tokens + ')';
-  let p; try { p = sg.checkClauses(M, x, ev, { pin: S.clausesOf(x), titles }); } catch { p = ['threw']; }
+  let p; try { p = sg.checkClauses(M, x, ev, { pin: S.clausesOf(x), titles, synth }); } catch { p = ['threw']; }
   if (!p.length) found.push('the retired-key assertion re-tied to spend_keeps_tokens, with theorem, id and title rebound and the ledger regenerated, is accepted');
   // story 31 states the premise of the guarantee and both of its causes; story 25 does not say that third parties are silenced
   const s31 = storyByOrder(31), t31 = s31.bullets.flatMap(b => b.clauses).filter(c => c.tie.theorem === 'fresh_spend_signer_was_current').map(c => c.text + ' ' + (c.note || '')).join(' ');

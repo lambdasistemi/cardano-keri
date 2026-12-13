@@ -1610,7 +1610,9 @@ function corpusShape(corpus) {
   });
   if (fields(corpus.grid, ['bases', 'cells'], 'grid')) {
     const okB = list(corpus.grid.bases, 'grid bases'), okC = list(corpus.grid.cells, 'grid cells');
+    // a base is named for a story of the Lean first (the driver builds the grid from the Lean's stories); only a name the Lean lacks falls to ours
     const lengths = new Map(); for (const s of Array.isArray(corpus.stories) ? corpus.stories : []) if (isObj(s) && Array.isArray(s.trunk)) lengths.set(s.story, s.trunk.length);
+    for (const s of Array.isArray(corpus.leanStories) ? corpus.leanStories : []) if (isObj(s) && Array.isArray(s.trunk)) lengths.set(s.name, s.trunk.length);
     if (okB) corpus.grid.bases.forEach((b, i) => { if (fields(b, ['after', 'state', 'story'], 'grid base ' + i)) { { const bad = validateState(b.state); if (bad) out.push('grid base ' + i + ': ' + bad + ' (every base state is checked, used or not)'); } str(b.story, 'grid base ' + i + ' story'); nat(b.after, 'grid base ' + i + ' offset', lengths.has(b.story) ? lengths.get(b.story) : undefined); if (!lengths.has(b.story) && !/^\(seeded, unreachable\)/.test(String(b.story))) out.push('grid base ' + i + ': names a story the corpus does not have (' + b.story + ')'); } });
     if (okB && okC) corpus.grid.cells.forEach((c, i) => { if (isObj(c)) nat(c.base, 'grid cell ' + i + ' base index', corpus.grid.bases.length - 1); });
   }
@@ -1643,9 +1645,11 @@ function checkCorpus(corpus, opts) {
     st.trunk.forEach((c, i) => { const r = replayCell(cur, c, label + ' trunk ' + i); if (r.problem) problems.push(r.problem); else count(r); stepsOf.push({ before: cur, cell: c }); cur = r.next; states.push(cur); });
     return states;
   };
+  const leanStates = new Map(), myStates = new Map();
   for (const st of corpus.leanStories) {
     const states = story(st, 'lean story ' + st.name);
     if (!states) continue;
+    leanStates.set(st.name, states);
     const end = states[states.length - 1];
     st.forks.forEach((f, i) => {
       const r = replayCell(end, f.cell, 'lean story ' + st.name + ' fork ' + i);
@@ -1657,6 +1661,7 @@ function checkCorpus(corpus, opts) {
   for (const st of corpus.stories) {
     const states = story(st, 'story ' + st.story);
     if (!states) continue;
+    myStates.set(st.story, states);
     for (const f of st.forks) {
       let cur = states[f.after];
       f.cells.forEach((c, i) => { const r = replayCell(cur, c, 'story ' + st.story + ' fork ' + f.id + ' step ' + i); if (r.problem) problems.push(r.problem); else count(r); stepsOf.push({ before: cur, cell: c }); cur = r.next; });
@@ -1671,6 +1676,15 @@ function checkCorpus(corpus, opts) {
   });
   if (!Array.isArray(corpus.grid.bases)) problems.push('grid: bases is not a list');
   else corpus.grid.bases.forEach((b, i) => { const bad = b && validateState(b.state); if (!b || bad) problems.push('grid base ' + i + ': ' + (bad || 'not an object') + ' (every base state is checked, used or not)'); });
+  // every grid base is the state its story reaches after `after` steps of the story's own trunk (the Lean's first), or one of the seeded
+  // unreachable states, which stand at offset 0
+  if (Array.isArray(corpus.grid.bases)) corpus.grid.bases.forEach((b, i) => {
+    if (!b || typeof b !== 'object') return;
+    const states = leanStates.get(b.story) || myStates.get(b.story);
+    if (!states) { if (b.after !== 0) problems.push('grid base ' + i + ': a seeded state stands at offset 0, not ' + b.after); return; }
+    if (!Number.isInteger(b.after) || b.after < 0 || b.after >= states.length) problems.push('grid base ' + i + ': the offset ' + b.after + ' is not a point of the trunk of ' + b.story + ' (it has ' + (states.length - 1) + ' steps)');
+    else if (!eq(states[b.after], b.state)) problems.push('grid base ' + i + ': the state is not the one story ' + b.story + ' reaches after ' + b.after + ' steps');
+  });
   corpus.grid.cells.forEach((c, i) => {
     if (!c || !Array.isArray(corpus.grid.bases) || !corpus.grid.bases[c.base]) { problems.push('grid cell ' + i + ': no base state'); return; }
     const b = corpus.grid.bases[c.base];

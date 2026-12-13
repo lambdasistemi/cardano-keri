@@ -834,10 +834,19 @@
    "id": "healthy-checkpoint-lifted-after-settlement.money-1.lifting_follows_the_rotation",
    "label": "Money",
    "text": "Lifting re-posts the freeze bond",
-   "note": "lifting follows the rotation and ends the suspension; the lifter re-posts the freeze bond; the suspender keeps the payout",
+   "note": "lifting follows the rotation and ends the suspension; the lifter re-posts the freeze bond",
    "tie": {
     "theorem": "lifting_follows_the_rotation",
     "step": 6
+   }
+  },
+  {
+   "id": "healthy-checkpoint-lifted-after-settlement.money-2.step-6",
+   "label": "Money",
+   "text": "the suspender keeps the payout when the suspension is lifted",
+   "tie": {
+    "step": 6,
+    "verdict": "ok"
    }
   },
   {
@@ -930,11 +939,10 @@
    "id": "endpoint-down-no-hunter-refutes.what-limits-it-1.controller_refutes_when_the_endpoint_is_down",
    "label": "What limits it",
    "text": "Taking down the only endpoint does not silence the controller",
-   "note": "with the witnesses private and one event served, a hunter's refutation of this claim is refused (withheld) while the controller, with its own witnesses, refutes; the statement is about this controller's refutation, not about every third party",
+   "note": "from this step the witnesses are private and one event is served: a hunter's refutation of this claim is refused (withheld, in the fork that follows) while the controller, with its own witnesses, refutes; the statement is about this controller's refutation, not about every third party",
    "tie": {
     "theorem": "controller_refutes_when_the_endpoint_is_down",
-    "fork": "refute-refused-withheld",
-    "step": 0
+    "step": 2
    }
   }
  ],
@@ -1028,7 +1036,7 @@
   {
    "id": "the-log-keeps-its-own-books.the-chain-checks-1.receipt_ok_iff",
    "label": "The chain checks",
-   "text": "receipt: accepted exactly when its guards hold, with exactly its effect",
+   "text": "A summary written for this page, not a title of the Lean: receipt: accepted exactly when its guards hold, with exactly its effect",
    "note": "a late receipt records what the witness has seen",
    "tie": {
     "theorem": "receipt_ok_iff",
@@ -1174,7 +1182,7 @@
   {
    "id": "an-old-attestation-of-the-old-keys.the-chain-checks-1.fresh_spend_signer_was_current",
    "label": "The chain checks",
-   "text": "A consumer that requires freshness accepts a retired key only while the rotation retiring it lacks the outgoing quorum",
+   "text": "When the consumer's minimum exceeds N - M plus the compromised witnesses, a consumer that requires freshness accepts a retired key only if the key was current within the maximum age before the transaction's bound, or the rotation retiring it, made by the cutoff (the bound minus the maximum age), still lacked the outgoing quorum at the cutoff",
    "note": "under the premise of the guarantee, that the consumer's minimum exceeds N - M plus the compromised witnesses (here 2 > 3 - 2 + 0), an accepted spend with a retired key has one of two causes: the key was the log's current key at some instant no more than the maximum age before the transaction's upper bound (the case of this fork), or the rotation retiring it, made by the cutoff (the upper bound minus the maximum age), still lacked the outgoing quorum at the cutoff. Below the premise a retired key can be accepted (story 5)",
    "tie": {
     "theorem": "fresh_spend_signer_was_current",

@@ -128,23 +128,35 @@ Each has a control in `repair-controls-8.mjs` written for the class, red on the 
   refused with that name, or its row must find the theorem's antecedent there; a theorem clause's claim is the Lean's own title (see 4e). The retired-key clause of story 31 states the minimum and the cutoff; story 5 says its minimum of 4 is below
   `N − M + compromised = 5`.
 
-## 4e. Repairs after the third audit, and what a tie does not establish
+## 4e. Repairs after the third and fourth audits, and what a tie does not establish
 
-- **Every state of the corpus is validated.** The initial state of every story (admitted or not), of every trace and every grid base is
-  checked against the Lean type; the initial state of a story the machine does not admit must still equal what `initial` gives; a grid
-  offset is bounded by the length of the story it names; a Lean fork cell must be an object. Control: `repair-controls-9.mjs`, F4.
-- **Labels.** See the tag row in section 2; the coverage is all 1,917 accepted cells, not a sample.
+- **Every state of the corpus is validated, and every grid base is a state its story reaches.** The initial state of every story (admitted or
+  not), trace and grid base is checked against the Lean type; a story the machine does not admit must still carry the state `initial`
+  gives; a grid base must equal the state the trunk of the story it names, the Lean's trunk first, reaches after `after` steps (a
+  base moved to another offset, or to the length of our longer trunk, is red); the two seeded unreachable bases stand at offset 0.
+- **Labels are checked on every accepted cell.** The tag and the words of each move are made from the guards of its branch of `step` (section 2).
+  The gate reads the guards from `Machine.lean`, writes the words out a second time apart from the core, and for each of the 1,917 accepted
+  cells requires the core's words for that cell to equal them (a wording changed in a constant, or at one key only, is red) and the cell,
+  in its own pre- and post-state, to satisfy what the label says: the guards it names, that a controller is willing, that an attestation
+  is held when the consumer requires one, that a claim's window has passed for a settlement, and the effect the label gives (a key
+  leaked, a witness key taken, a reply or a token added or removed).
 - **The party follows the clicked actor.** Choosing an actor (pill, move card, figure of the scene) sets the party of every open move form.
-- **What a tie does and does not establish.** A theorem clause's claim is the Lean's own title, word for word. The tie names a story step;
-  the theorem's own row must find its antecedent there and hold, and for an existential theorem the step must be the one that creates
-  the witness. That is all it establishes. It does **not** establish that our prose beside the claim (the clause's *note*, shown as
-  "here: …") says the same thing: a note is a remark of ours and is not checked. Where a note is a qualification (story 31: the
-  premise of the guarantee, both of its causes, and the case below the premise; story 5: a minimum of 4 is not above N − M + the
-  compromised witnesses = 5; story 25: only this controller's refutation is the subject), it is the page's reading of the Lean's
-  statement, not a checked claim. A clause re-tied to another theorem now shows that theorem's title as its claim.
-- **Title of `fresh_spend_signer_was_current`.** The Lean's bold title names one cause (the rotation lacks the outgoing quorum); the
-  statement has two (the key was current within the maximum age, or that). The title is shown as the Lean's name for the theorem; the
-  note carries the statement's two causes.
+- **Titles.** A theorem clause's claim is the bold sentence of the Lean's doc comment for it, with two exceptions that are stated here:
+  (1) where the bold sentence is narrower than the statement under it, the page shows our reading of the whole statement in the Lean's
+  terms (`TITLE_OVERRIDES`): the bold title of `fresh_spend_signer_was_current` names one cause (the rotation lacks the outgoing quorum),
+  its statement has two, under a premise on the consumer's minimum (G117–127), and the lamp, the fork of story 31 and the clause now
+  show both; (2) the inversion theorems have no bold title, and their words (for example `receipt_ok_iff`, story 29) are a summary
+  written for the page, marked as such in the claim. It is not true that every claim is the Lean's own words.
+- **What a tie establishes.** A refusal tie names a step refused with that name. A theorem tie names a step of the story; for a universal or step
+  theorem the theorem's row finds its antecedent at that step and holds; for an existential theorem the step is the one whose
+  transition creates the witness (the state after it satisfies the theorem's row evaluated on the state alone, the state before it did
+  not), so a step that changes nothing (a clock moved by zero) or a refusal cannot carry the tie. That is all. It does **not** establish
+  that the prose beside a claim (the clause's *note*, shown as "here: …") says the same thing: a note is a remark of ours and is not
+  checked. Where a note qualifies a claim (story 31: the premise of the guarantee and both of its causes; story 5: a minimum of 4 is not
+  above N − M + the compromised witnesses = 5; story 25: only this controller's refutation is the subject) it is the page's reading of
+  the Lean's statement. A clause re-tied to another theorem shows that theorem's wording as its claim.
+- **One claim to a clause.** The two claims that story 22 kept in one clause (the lifter re-posts the freeze bond; the suspender keeps the
+  payout) are two clauses, the second tied to the lift step by its verdict.
 
 ## 5. Open, escalated nothing
 

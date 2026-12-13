@@ -165,7 +165,8 @@ finding('F5', 'labels the Lean does not say', () => {
 await asyncFinding('F6', 'a deleted, copied or retied clause stays green', async () => {
   const sg = await load('scenario-gate.mjs');
   const ev = S.evaluate(M, corpus, stories, { grid: false, traces: false });
-  const ctx = S.loadClausePin ? (() => { try { return { pin: S.loadClausePin(join(SIM, 'clauses.json')), titles: S.titlesOf(readFileSync(S.GOALS, 'utf8')) }; } catch { return undefined; } })() : undefined;
+  ev.runs = Object.fromEntries(stories.map(s => [s.file, S.storyRuns(M, s)]));
+  const ctx = S.loadClausePin ? (() => { try { return { pin: S.loadClausePin(join(SIM, 'clauses.json')), titles: S.titlesOf(readFileSync(S.GOALS, 'utf8')), synth: S.synthesizedOf ? S.synthesizedOf(readFileSync(S.GOALS, 'utf8')) : new Set() }; } catch { return undefined; } })() : undefined;
   const check = x => sg.checkClauses(M, x, ev, ctx);
   const baseline = check(stories);
   if (baseline.length) return { defect: true, detail: 'the unchanged stories are already red: ' + baseline[0] };

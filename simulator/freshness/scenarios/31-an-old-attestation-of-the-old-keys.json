@@ -327,7 +327,7 @@
    "clauses": [
     {
      "id": "an-old-attestation-of-the-old-keys.the-chain-checks-1.fresh_spend_signer_was_current",
-     "text": "A consumer that requires freshness accepts a retired key only while the rotation retiring it lacks the outgoing quorum",
+     "text": "When the consumer's minimum exceeds N - M plus the compromised witnesses, a consumer that requires freshness accepts a retired key only if the key was current within the maximum age before the transaction's bound, or the rotation retiring it, made by the cutoff (the bound minus the maximum age), still lacked the outgoing quorum at the cutoff",
      "tie": {
       "theorem": "fresh_spend_signer_was_current",
       "fork": "a-generous-consumer",

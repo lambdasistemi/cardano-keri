@@ -21,6 +21,10 @@ consuming a checkpoint and the witnesses' publicity. Not a default target;
 lean_lib CardanoKeriFreshness where
   roots := #[`CardanoKeri.Freshness]
 
+/-- The checkpoint suspension extension (#734) and its executable stories. -/
+lean_lib CardanoKeriCheckpointSuspension where
+  roots := #[`CardanoKeri.CheckpointSuspension.Goals, `CardanoKeri.CheckpointSuspension.Scenarios]
+
 /-- Identity declarations and the registry-history guarantees from the same
 pinned public Singular tree. This library owns the nested source path without
 introducing a second revision. -/

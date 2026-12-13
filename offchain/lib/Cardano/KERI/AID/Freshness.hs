@@ -48,6 +48,10 @@ module Cardano.KERI.AID.Freshness (
     walletRequirement,
     walletFresh,
 
+    -- * The checkpoint a consumer reads
+    Position (..),
+    livePosition,
+
     -- * The token name (the token-name encoding)
     attestationDomain,
     attestationData,
@@ -172,14 +176,16 @@ serialiseAttestation = canonicalCborData . attestationData
 attestationName :: PresentedAttestation -> ByteString
 attestationName = blake2b_256 . serialiseAttestation
 
-{- | What the library reads of a Live checkpoint: its identifier, the establishment event's position and the key
-material of that event.
+{- | What the library reads of a Live checkpoint: its identifier, the establishment event's position, the key material of
+that event, and its witness list (raw keys) with the witness threshold.
 -}
 data Position = Position
     { psAid :: !ByteString
     , psSn :: !Integer
     , psK :: !Keys
     , psN :: !Keys
+    , psWitnesses :: ![ByteString]
+    , psToad :: !Integer
     }
 
 {- | The checkpoint as a version 2 Live datum, total: every shape error anywhere, including inside the key material,
@@ -191,7 +197,7 @@ livePosition = \case
         1
         [ Constr
                 0
-                [aid, sn, epoch, poisoned, frozen, bornAt, refundTo, toppedUp, keys@(Constr 0 [List ck, ct, List nk, nt, _, _])]
+                [aid, sn, epoch, poisoned, frozen, bornAt, refundTo, toppedUp, keys@(Constr 0 [List ck, ct, List nk, nt, List wk, toad])]
             ] -> do
             psAid <- bytesOf aid
             psSn <- natOf sn
@@ -204,6 +210,8 @@ livePosition = \case
             keyMaterialShape keys
             curDigests <- traverse bytesOf ck
             nextDigests <- traverse bytesOf nk
+            psWitnesses <- traverse bytesOf wk
+            psToad <- natOf toad
             pure
                 Position
                     { psK = Keys curDigests ct

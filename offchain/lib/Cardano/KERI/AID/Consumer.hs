@@ -39,6 +39,12 @@ module Cardano.KERI.AID.Consumer (
     DecodedCheckpoint (..),
     decodeCheckpoint,
 
+    -- * The shape readers the freshness check shares
+    bytesOf,
+    natOf,
+    boolOf,
+    keyMaterialShape,
+
     -- * The authentication
     authenticated,
 

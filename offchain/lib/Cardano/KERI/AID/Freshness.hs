@@ -2,41 +2,83 @@
 Module      : Cardano.KERI.AID.Freshness
 Description : The consumer check library of checkpoint freshness (#731)
 
-The consumer check library of checkpoint freshness (#731). Token name only so far:
-every verdict is still a refusal.
+The Lean @CardanoKeri.Freshness.fresh@ (@lean\/CardanoKeri\/Freshness\/Machine.lean@) over an attestation's facts, the
+checkpoint a consumer reads, its own requirement and the transaction's upper validity bound, and the name of the token
+that carries an attestation. The Aiken module @cardano_keri\/freshness@ is the same check byte for byte; generated
+vectors pin both.
+
+The words are the Lean's: 'Attestation', 'Requirement', 'Comparison', the six refusals of @fresh@ as 'Refusal', and
+'fresh' itself. The library is a pure read: a token is only looked for among the outputs it is handed, and neither its
+holder, its datum nor whether it is an input or a reference input is read (design decision D3).
+
+The technical choices of the design page (@docs\/design\/checkpoint-freshness.md@), declared before this code relies on
+them:
+
+* D1, the token name: BLAKE2b-256 of the canonical serialisation of one Plutus Data record,
+  @Constr 0 [domain, registry, aid, s, d, ee, k, n, attestedAt, count]@, where @domain@ is the byte string
+  @cardano-keri\/freshness-attestation\/v1@, @k@ and @n@ are @Constr 0 [digests, threshold]@, the digests a list of
+  byte strings and the threshold the datum's own Data. Protocol surface.
+* D2, time: @atAttestedAt@ and the upper bound are POSIX milliseconds, 'rqMaxAge' a duration in milliseconds. A
+  transaction without a finite upper bound cannot be judged; its consumer refuses it before calling 'fresh'.
+* D3, minted: an output among the given outputs holds a positive quantity of the asset (attestation policy, the D1
+  name).
+* D4, names the checkpoint state: the attestation's registry is the consumer's, its identifier and its @ee@, @k@ and
+  @n@ are the version 2 Live datum's @aid@, @sn@ and key material (current keys with their threshold, next-key digests
+  with their threshold). A datum that does not decode as a Live checkpoint is the Lean's @checkpointState = none@.
+* D5, content binding: the attestation is bound by its facts, not by an output reference.
+
+The checkpoint passed in is the datum of the output the consumer has already authenticated
+("Cardano.KERI.AID.Consumer"); nothing here checks the address or the representative asset.
 -}
 module Cardano.KERI.AID.Freshness (
+    -- * The facts
     Keys (..),
     Attestation (..),
     PresentedAttestation (..),
+
+    -- * The consumer's requirement
     Requirement (..),
     Comparison (..),
+    Consumer (..),
+
+    -- * The verdict
     Refusal (..),
     leanName,
-    Consumer (..),
+    fresh,
+    walletRequirement,
+    walletFresh,
+
+    -- * The token name (design decision D1)
     attestationDomain,
     attestationData,
     serialiseAttestation,
     attestationName,
-    fresh,
-    walletRequirement,
-    walletFresh,
 ) where
 
 import Cardano.KERI.AID.Checkpoint.Datum (blake2b_256)
-import Cardano.KERI.AID.Consumer (ObservedOutput)
+import Cardano.KERI.AID.Consumer (
+    ObservedOutput (..),
+    boolOf,
+    bytesOf,
+    keyMaterialShape,
+    natOf,
+ )
 import Cardano.KERI.AID.Migration.Types (canonicalCborData)
 import Data.ByteString (ByteString)
 import PlutusCore.Data (Data (..))
 
--- | Key digests with their threshold, as the version 2 datum's key material holds them.
+{- | Key digests with their threshold, as the version 2 datum's key material holds them. The threshold is the datum's
+own Data, compared and hashed as the Data.
+-}
 data Keys = Keys
     { keyDigests :: ![ByteString]
     , keyThreshold :: !Data
     }
     deriving stock (Eq, Show)
 
--- | Lean @Attestation@.
+{- | Lean @Attestation@: @s@ and @d@ name the latest event, @ee@ the establishment event, @k@ its current keys, @n@
+its next-key digests, @attestedAt@ the oldest reply's date and @count@ the distinct witnesses.
+-}
 data Attestation = Attestation
     { atS :: !Integer
     , atD :: !ByteString
@@ -48,7 +90,7 @@ data Attestation = Attestation
     }
     deriving stock (Eq, Show)
 
--- | The attestation with the registry and the identifier it is for.
+-- | An attestation with the registry and the identifier it is for (D1, D4).
 data PresentedAttestation = PresentedAttestation
     { paRegistry :: !ByteString
     , paAid :: !ByteString
@@ -63,13 +105,22 @@ data Requirement = Requirement
     }
     deriving stock (Eq, Show)
 
--- | Lean @Comparison@, with the log entry the latest-event comparison reads.
+{- | Lean @Comparison@. The latest-event comparison carries the position the consumer reads and the said of the log's
+event there (none: no such event).
+-}
 data Comparison
     = Establishment
     | LatestEvent !Integer !(Maybe ByteString)
     deriving stock (Eq, Show)
 
--- | The refusals of Lean @fresh@.
+-- | What the consuming contract fixes: the attestation policy and the registry's name.
+data Consumer = Consumer
+    { cnPolicy :: !ByteString
+    , cnRegistry :: !ByteString
+    }
+    deriving stock (Eq, Show)
+
+-- | The refusals of Lean @fresh@, in the order it checks them.
 data Refusal
     = NoAttestation
     | NotMinted
@@ -88,13 +139,6 @@ leanName = \case
     NotLatestEvent -> "notLatestEvent"
     TooFewWitnesses -> "tooFewWitnesses"
     TooOld -> "tooOld"
-
--- | What the consuming contract fixes: the attestation policy and the registry's name.
-data Consumer = Consumer
-    { cnPolicy :: !ByteString
-    , cnRegistry :: !ByteString
-    }
-    deriving stock (Eq, Show)
 
 -- | The domain tag of the token name (D1).
 attestationDomain :: ByteString
@@ -128,29 +172,106 @@ serialiseAttestation = canonicalCborData . attestationData
 attestationName :: PresentedAttestation -> ByteString
 attestationName = blake2b_256 . serialiseAttestation
 
--- | Lean @fresh@.
+{- | What the library reads of a Live checkpoint: its identifier, the establishment event's position and the key
+material of that event.
+-}
+data Position = Position
+    { psAid :: !ByteString
+    , psSn :: !Integer
+    , psK :: !Keys
+    , psN :: !Keys
+    }
+
+{- | The checkpoint as a version 2 Live datum, total: every shape error anywhere, including inside the key material,
+and the termination-pending form give 'Nothing' (the Lean's @checkpointState = none@).
+-}
+livePosition :: Data -> Maybe Position
+livePosition = \case
+    Constr
+        1
+        [ Constr
+                0
+                [aid, sn, epoch, poisoned, frozen, bornAt, refundTo, toppedUp, keys@(Constr 0 [List ck, ct, List nk, nt, _, _])]
+            ] -> do
+            psAid <- bytesOf aid
+            psSn <- natOf sn
+            _ <- natOf epoch
+            _ <- boolOf poisoned
+            _ <- boolOf frozen
+            _ <- natOf bornAt
+            _ <- bytesOf refundTo
+            _ <- boolOf toppedUp
+            keyMaterialShape keys
+            curDigests <- traverse bytesOf ck
+            nextDigests <- traverse bytesOf nk
+            pure
+                Position
+                    { psK = Keys curDigests ct
+                    , psN = Keys nextDigests nt
+                    , ..
+                    }
+    _ -> Nothing
+
+-- | D3: an output holds a positive quantity of the asset.
+minted :: Consumer -> ByteString -> [ObservedOutput] -> Bool
+minted Consumer{cnPolicy} name held =
+    or [q > 0 | out <- held, (p, n, q) <- ooAssets out, p == cnPolicy, n == name]
+
+-- | Lean @Attestation.namesState@, with the registry and the identifier of D4.
+namesState :: Consumer -> PresentedAttestation -> Position -> Bool
+namesState Consumer{cnRegistry} PresentedAttestation{..} Position{..} =
+    paRegistry == cnRegistry
+        && paAid == psAid
+        && atEe paAttestation == psSn
+        && atK paAttestation == psK
+        && atN paAttestation == psN
+
+-- | Lean @Attestation.namesLatest@ (the establishment comparison is true).
+namesLatest :: Comparison -> Attestation -> Bool
+namesLatest Establishment _ = True
+namesLatest (LatestEvent view said) a = atS a == view && said == Just (atD a)
+
+{- | Lean @fresh@. The consumer fixes the attestation policy and the registry's name; the checkpoint is the inline datum
+of its authenticated checkpoint output; the outputs are those among the transaction's inputs and reference inputs. The
+clauses are checked in the Lean's order and the first to fail is the refusal.
+-}
 fresh ::
     Consumer ->
     Maybe Requirement ->
     Comparison ->
+    -- | the transaction's finite upper validity bound, in POSIX milliseconds
     Integer ->
     Maybe PresentedAttestation ->
+    -- | the Plutus Data of the checkpoint datum
     Data ->
     [ObservedOutput] ->
     Either Refusal ()
-fresh _ _ _ _ _ _ _ = Left NoAttestation
+fresh _ Nothing _ _ _ _ _ = Right ()
+fresh consumer (Just Requirement{..}) comparison upper presented checkpoint held = do
+    p <- maybe (Left NoAttestation) Right presented
+    check NotMinted (minted consumer (attestationName p) held)
+    c <- maybe (Left NotCheckpointState) Right (livePosition checkpoint)
+    check NotCheckpointState (namesState consumer p c)
+    let a = paAttestation p
+    check NotLatestEvent (namesLatest comparison a)
+    check TooFewWitnesses (rqMinCount <= atCount a)
+    check TooOld (upper <= atAttestedAt a + rqMaxAge)
+  where
+    check refusal ok = if ok then Right () else Left refusal
 
--- | The requirement of a wallet whose window is @w@ minutes.
+-- | The requirement of a wallet whose window is @w@ minutes (R20): no minimum count, the window in milliseconds.
 walletRequirement :: Integer -> Requirement
-walletRequirement _ = Requirement (-1) (-1)
+walletRequirement w = Requirement{rqMinCount = 0, rqMaxAge = w * 60_000}
 
--- | The wallet consumer: @fresh@ with the wallet's requirement and the establishment comparison.
+-- | The wallet consumer (R20): 'fresh' with the wallet's requirement and the establishment comparison.
 walletFresh ::
     Consumer ->
+    -- | the window in minutes
     Integer ->
     Integer ->
     Maybe PresentedAttestation ->
     Data ->
     [ObservedOutput] ->
     Either Refusal ()
-walletFresh _ _ _ _ _ _ = Left NoAttestation
+walletFresh consumer window =
+    fresh consumer (Just (walletRequirement window)) Establishment

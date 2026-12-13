@@ -131,6 +131,23 @@ spec = describe "Keripy reply codec" $ do
         it "a witness text that is not a non-transferable key" $ do
             raw <- load "ksn-sn1.cesr"
             parseStream (replaceOnce "-CABBEvUx" "-CABDEvUx" raw) `shouldBe` Left BadVerfer
+    describe "no byte of untrusted input reaches a partial operation" $ do
+        it "refuses a one-character quoted field" $ do
+            rs <- realReplies "ksn-sn1.cesr"
+            let r = first rs
+                (before, afterOpen) = BS.breakSubstring "\"k\":[" (srBody r)
+                (_, afterList) = BS.breakSubstring "],\"nt\"" afterOpen
+            splitReply r{srBody = before <> "\"k\":[\"" <> afterList} `shouldBe` Left NotKeripyLayout
+        it "refuses every truncation and every one-byte deletion of a real body, with an error and no exception" $ do
+            rs <- realReplies "ksn-sn1.cesr"
+            let body = srBody (first rs)
+                bad = [n | n <- [0 .. BS.length body - 1], isRight (splitReply (first rs){srBody = BS.take n body})]
+                deleted = [i | i <- [0 .. BS.length body - 1], isRight (splitReply (first rs){srBody = BS.take i body <> BS.drop (i + 1) body})]
+            bad `shouldBe` []
+            deleted `shouldBe` []
+        it "reads only whole replies of a truncated real stream (every other prefix is an error, never an exception)" $ do
+            raw <- load "ksn-sn1.cesr"
+            [n | n <- [1 .. BS.length raw - 1], isRight (parseStream (BS.take n raw))] `shouldBe` [1073, 2146 .. BS.length raw - 1]
     describe "a body that is not keripy's layout is not rebuilt" $ do
         it "fields in another order" $ do
             rs <- realReplies "ksn-sn1.cesr"

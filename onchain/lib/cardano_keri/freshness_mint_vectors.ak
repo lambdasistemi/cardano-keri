@@ -16,11 +16,11 @@
 //// disagreeingReplies     1
 //// duplicateWitness       45
 //// expiredValidity        46
-//// futureDated            3
+//// futureDated            6
 //// malformed              6
 //// noReplies              97
-//// notCheckpointState     23
-//// ok                     61
+//// notCheckpointState     26
+//// ok                     68
 //// replyNotHeld           13
 //// unlistedWitness        5
 ////
@@ -37,7 +37,7 @@
 use aiken/builtin
 use aiken/cbor
 use aiken/collection/list
-use aiken/interval
+use aiken/interval.{Finite, Interval, IntervalBound}
 use cardano/address.{Address, Script}
 use cardano/assets
 use cardano/transaction.{
@@ -294,200 +294,217 @@ const shared_093: ByteArray =
 const shared_094: ByteArray =
   #"d87a9fd8799f582c45414141414141414141414141414141414141414141414141414141414141414141414141414141414141410100d87980d8798000581d0000000000000000000000000000000000000000000000000000000000d87980d8799f9f582c4441414141414141414141414141414141414141414141414141414141414141414141414141414141414156ffd8799f01ff9f58200000000000000000000000000000000000000000000000000000000000000016ffd8799f01ff9f5820d10fe2175750e4effad54a229c39b225c17ab4214b05ba4eec52c2bd3e29f86858206944215ea3d0ff30fd43b50042132b46db1dd12c50446a46da79cba5ecd00ced58202deac6734cc78e5de893b6efcebb05572ba6029233f7b85ad5f9b4a8ebf415c6ff02ffffff"
 
-const shared_095: ByteArray = "EAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEu"
+const shared_095: ByteArray =
+  #"59a600b7af9ba0947a0381bf1e85a767841352a4859ef781ee4fc0aa19b12dee"
 
-const shared_096: ByteArray = "DAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAe"
+const shared_096: ByteArray = "EAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEu"
 
-const shared_097: ByteArray = "EAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf"
+const shared_097: ByteArray = "DAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAe"
 
-const shared_098: ByteArray = "EBb3XIgcYILoMPOhbCtinXS6Q5HvOnCmznIAgKONOaBx"
+const shared_098: ByteArray = "EAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf"
 
-const shared_099: ByteArray =
+const shared_099: ByteArray = "EBb3XIgcYILoMPOhbCtinXS6Q5HvOnCmznIAgKONOaBx"
+
+const shared_100: ByteArray =
   #"f1720e77ff6239afbf311ce54363991c3d99c52c70930296443abbdc4e8f6751f8bfc8f3bf64e0dbcc0d6bfeda01c79d13bc1d321e8eb920f5ed6f48bcca3e01"
 
-const shared_100: ByteArray = "EAqCVcN3XR5EmjYZm1c06AK843RfyZUvDreDgVFjKctX"
-
-const shared_101: ByteArray =
-  #"61415fdf43946c06c498b79064123824a091669575da2b4d2db145f557fae0253404a92ec837182adaa008f58ccecd95068df01824e54cd6bf66526ae497100c"
+const shared_101: ByteArray = "EAqCVcN3XR5EmjYZm1c06AK843RfyZUvDreDgVFjKctX"
 
 const shared_102: ByteArray =
-  #"d87a9fd8799f582c45414141414141414141414141414141414141414141414141414141414141414141414141414141414141410000d87980d8798000581d0000000000000000000000000000000000000000000000000000000000d87980d8799f9f582c4441414141414141414141414141414141414141414141414141414141414141414141414141414141414165ffd8799f01ff9f5820000000000000000000000000000000000000000000000000000000000000001fffd8799f01ff9f5820d10fe2175750e4effad54a229c39b225c17ab4214b05ba4eec52c2bd3e29f86858206944215ea3d0ff30fd43b50042132b46db1dd12c50446a46da79cba5ecd00ced58202deac6734cc78e5de893b6efcebb05572ba6029233f7b85ad5f9b4a8ebf415c65820e61556f5c44acaec951444de41c34148b1312c1578c1a90457e0cbfe4cb1c62e58206f5a98631369fef285e678191b52403dca4d5731307a5264f5a0d34d5c371a3cff04ffffff"
+  #"61415fdf43946c06c498b79064123824a091669575da2b4d2db145f557fae0253404a92ec837182adaa008f58ccecd95068df01824e54cd6bf66526ae497100c"
 
 const shared_103: ByteArray =
-  #"4541414141414141414141414141414141414141414141414141414141414141414141414141414141414575"
+  #"d87a9fd8799f582c45414141414141414141414141414141414141414141414141414141414141414141414141414141414141410000d87980d8798000581d0000000000000000000000000000000000000000000000000000000000d87980d8799f9f582c4441414141414141414141414141414141414141414141414141414141414141414141414141414141414165ffd8799f01ff9f5820000000000000000000000000000000000000000000000000000000000000001fffd8799f01ff9f5820d10fe2175750e4effad54a229c39b225c17ab4214b05ba4eec52c2bd3e29f86858206944215ea3d0ff30fd43b50042132b46db1dd12c50446a46da79cba5ecd00ced58202deac6734cc78e5de893b6efcebb05572ba6029233f7b85ad5f9b4a8ebf415c65820e61556f5c44acaec951444de41c34148b1312c1578c1a90457e0cbfe4cb1c62e58206f5a98631369fef285e678191b52403dca4d5731307a5264f5a0d34d5c371a3cff04ffffff"
 
 const shared_104: ByteArray =
-  #"4441414141414141414141414141414141414141414141414141414141414141414141414141414141414165"
+  #"4541414141414141414141414141414141414141414141414141414141414141414141414141414141414575"
 
 const shared_105: ByteArray =
-  #"000000000000000000000000000000000000000000000000000000000000001f"
+  #"4441414141414141414141414141414141414141414141414141414141414141414141414141414141414165"
 
 const shared_106: ByteArray =
+  #"000000000000000000000000000000000000000000000000000000000000001f"
+
+const shared_107: ByteArray =
   #"8469a8bef5a209364576c3af7698350e84b6b555ac63cd13b112476c80c70d0f"
 
-const shared_107: ByteArray = "EAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGS"
+const shared_108: ByteArray = "EAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGS"
 
-const shared_108: ByteArray = "DAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAo"
+const shared_109: ByteArray = "DAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAo"
 
-const shared_109: ByteArray = "EAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAp"
+const shared_110: ByteArray = "EAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAp"
 
-const shared_110: ByteArray = "EOnmXlfiSg70R79soRJ8732rrbU_TFfIuPnXMd7JIiQ2"
+const shared_111: ByteArray = "EOnmXlfiSg70R79soRJ8732rrbU_TFfIuPnXMd7JIiQ2"
 
-const shared_111: ByteArray =
+const shared_112: ByteArray =
   #"460bce1d5ab368d213fb00e1c057664a94dbd32c15eec9208390a434711df7667d0d6ecb25abff277880940671ae509331b8d7c77fc36128e33610f247554707"
 
-const shared_112: ByteArray = "EFD4cXzYN8pYvYMj8aXhtCRK7tD4_5fOrZ57gAPZFhM0"
-
-const shared_113: ByteArray =
-  #"e3c8bbd4653be0a0e9125d834d9aea5de99707e0e92f5ca6db5a8e7bd0a6693acaa233f8b5f27ce280ed0f3b71418e71e019edeb1e881a935aa87d74563cb206"
+const shared_113: ByteArray = "EFD4cXzYN8pYvYMj8aXhtCRK7tD4_5fOrZ57gAPZFhM0"
 
 const shared_114: ByteArray =
-  #"d87a9fd8799f582c45414141414141414141414141414141414141414141414141414141414141414141414141414141414141410000d87980d8798000581d0000000000000000000000000000000000000000000000000000000000d87980d8799f9f582c444141414141414141414141414141414141414141414141414141414141414141414141414141414141416fffd8799f01ff9f58200000000000000000000000000000000000000000000000000000000000000029ffd8799f01ff9f5820d10fe2175750e4effad54a229c39b225c17ab4214b05ba4eec52c2bd3e29f86858206944215ea3d0ff30fd43b50042132b46db1dd12c50446a46da79cba5ecd00ced58202deac6734cc78e5de893b6efcebb05572ba6029233f7b85ad5f9b4a8ebf415c6ff02ffffff"
+  #"e3c8bbd4653be0a0e9125d834d9aea5de99707e0e92f5ca6db5a8e7bd0a6693acaa233f8b5f27ce280ed0f3b71418e71e019edeb1e881a935aa87d74563cb206"
 
 const shared_115: ByteArray =
-  #"4541414141414141414141414141414141414141414141414141414141414141414141414141414141414753"
+  #"d87a9fd8799f582c45414141414141414141414141414141414141414141414141414141414141414141414141414141414141410000d87980d8798000581d0000000000000000000000000000000000000000000000000000000000d87980d8799f9f582c444141414141414141414141414141414141414141414141414141414141414141414141414141414141416fffd8799f01ff9f58200000000000000000000000000000000000000000000000000000000000000029ffd8799f01ff9f5820d10fe2175750e4effad54a229c39b225c17ab4214b05ba4eec52c2bd3e29f86858206944215ea3d0ff30fd43b50042132b46db1dd12c50446a46da79cba5ecd00ced58202deac6734cc78e5de893b6efcebb05572ba6029233f7b85ad5f9b4a8ebf415c6ff02ffffff"
 
 const shared_116: ByteArray =
-  #"444141414141414141414141414141414141414141414141414141414141414141414141414141414141416f"
+  #"4541414141414141414141414141414141414141414141414141414141414141414141414141414141414753"
 
 const shared_117: ByteArray =
-  #"0000000000000000000000000000000000000000000000000000000000000029"
+  #"444141414141414141414141414141414141414141414141414141414141414141414141414141414141416f"
 
 const shared_118: ByteArray =
+  #"0000000000000000000000000000000000000000000000000000000000000029"
+
+const shared_119: ByteArray =
   #"4cf225944543abc2cc09a4836b135999796744a5056ce124daf882b0d9ce26bc"
 
-const shared_119: ByteArray = "ELRmbWfJp_zSL-rancsV6y4S3YxMVetSj83j36R2jOlP"
-
-const shared_120: ByteArray =
-  #"f168e01c880322f2c5253688e26cb8a20c86d4935e5b69fe0ac683ebf3e63dbb859a47e98fc59027652ff5e82a1f21d8c89fc506e0d2a412b566e95b9bf3460c"
+const shared_120: ByteArray = "ELRmbWfJp_zSL-rancsV6y4S3YxMVetSj83j36R2jOlP"
 
 const shared_121: ByteArray =
-  #"d87a9fd8799f582c45414141414141414141414141414141414141414141414141414141414141414141414141414141414141410100d87980d8798000581d0000000000000000000000000000000000000000000000000000000000d87980d8799f9f582c444141414141414141414141414141414141414141414141414141414141414141414141414141414141414cffd8799f01ff9f5820000000000000000000000000000000000000000000000000000000000000000cffd8799f01ff9f5820d10fe2175750e4effad54a229c39b225c17ab4214b05ba4eec52c2bd3e29f86858206944215ea3d0ff30fd43b50042132b46db1dd12c50446a46da79cba5ecd00ced58202deac6734cc78e5de893b6efcebb05572ba6029233f7b85ad5f9b4a8ebf415c6ff02ffffff"
+  #"f168e01c880322f2c5253688e26cb8a20c86d4935e5b69fe0ac683ebf3e63dbb859a47e98fc59027652ff5e82a1f21d8c89fc506e0d2a412b566e95b9bf3460c"
 
 const shared_122: ByteArray =
-  #"d87a9fd8799f582c45414141414141414141414141414141414141414141414141414141414141414141414141414141414141410100d87980d8798000581d0000000000000000000000000000000000000000000000000000000000d87980d8799f9f582c444141414141414141414141414141414141414141414141414141414141414141414141414141414141414cffd8799f01ff9f5820000000000000000000000000000000000000000000000000000000000000000cffd8799f01ff9f5820e61556f5c44acaec951444de41c34148b1312c1578c1a90457e0cbfe4cb1c62e58206f5a98631369fef285e678191b52403dca4d5731307a5264f5a0d34d5c371a3c5820a6ce6b6988b459a15513ad37786604120592f7ce5adcd7b6617144cdffe41858ff02ffffff"
+  #"d87a9fd8799f582c45414141414141414141414141414141414141414141414141414141414141414141414141414141414141410100d87980d8798000581d0000000000000000000000000000000000000000000000000000000000d87980d8799f9f582c444141414141414141414141414141414141414141414141414141414141414141414141414141414141414cffd8799f01ff9f5820000000000000000000000000000000000000000000000000000000000000000cffd8799f01ff9f5820d10fe2175750e4effad54a229c39b225c17ab4214b05ba4eec52c2bd3e29f86858206944215ea3d0ff30fd43b50042132b46db1dd12c50446a46da79cba5ecd00ced58202deac6734cc78e5de893b6efcebb05572ba6029233f7b85ad5f9b4a8ebf415c6ff02ffffff"
 
 const shared_123: ByteArray =
+  #"9b387fb038f4726c17c894b705105ddf25e8bbd2e07253f361966107c309ef7b"
+
+const shared_124: ByteArray =
+  #"d87a9fd8799f582c45414141414141414141414141414141414141414141414141414141414141414141414141414141414141410100d87980d8798000581d0000000000000000000000000000000000000000000000000000000000d87980d8799f9f582c444141414141414141414141414141414141414141414141414141414141414141414141414141414141414cffd8799f01ff9f5820000000000000000000000000000000000000000000000000000000000000000cffd8799f01ff9f5820e61556f5c44acaec951444de41c34148b1312c1578c1a90457e0cbfe4cb1c62e58206f5a98631369fef285e678191b52403dca4d5731307a5264f5a0d34d5c371a3c5820a6ce6b6988b459a15513ad37786604120592f7ce5adcd7b6617144cdffe41858ff02ffffff"
+
+const shared_125: ByteArray =
   #"d87a9fd8799f582c45414141414141414141414141414141414141414141414141414141414141414141414141414141414141410100d87980d8798000581d0000000000000000000000000000000000000000000000000000000000d87980d8799f9f582c4441414141414141414141414141414141414141414141414141414141414141414141414141414141414139ffd8799f01ff9f5820000000000000000000000000000000000000000000000000000000000000003effd8799f01ff9f5820a6ce6b6988b459a15513ad37786604120592f7ce5adcd7b6617144cdffe4185858204c92c4939f38fb2daa4b78b33c17acd314ec3e14f1dade5bc6bcdd103b4519f458209f1ddd54a47a1680b094132ab37556eed283ad6202553a43e18dfbf91d518aab58205755f4ab7601dd166f3616e6978c596490379a1ff3282788a13948b58c82c4385820af2da517f3af865507b00d778c9445d3ca9ef345ddcb1bdb7db78041fee23604ff04ffffff"
 
-const shared_124: ByteArray = "DAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf"
+const shared_126: ByteArray = "DAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf"
 
-const shared_125: ByteArray = "EAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAg"
+const shared_127: ByteArray = "EAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAg"
 
-const shared_126: ByteArray = "EAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPr"
-
-const shared_127: ByteArray =
-  #"d87a9fd8799f582c45414141414141414141414141414141414141414141414141414141414141414141414141414141414141410300d87980d8798000581d0000000000000000000000000000000000000000000000000000000000d87980d8799f9f582c4441414141414141414141414141414141414141414141414141414141414141414141414141414141414166ffd8799f01ff9f58200000000000000000000000000000000000000000000000000000000000000020ffd8799f01ff9f5820d10fe2175750e4effad54a229c39b225c17ab4214b05ba4eec52c2bd3e29f86858206944215ea3d0ff30fd43b50042132b46db1dd12c50446a46da79cba5ecd00ced58202deac6734cc78e5de893b6efcebb05572ba6029233f7b85ad5f9b4a8ebf415c65820e61556f5c44acaec951444de41c34148b1312c1578c1a90457e0cbfe4cb1c62e58206f5a98631369fef285e678191b52403dca4d5731307a5264f5a0d34d5c371a3cff04ffffff"
-
-const shared_128: ByteArray =
-  #"3159db7e4976d3cb1087ee7523f5fdcce147685c6e94e163803fb6e25806894e"
+const shared_128: ByteArray = "EAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPr"
 
 const shared_129: ByteArray =
-  #"b9dbe299d191d90308444dee922acd2331fd8e233ee169ca8483ac1fce25eb33"
+  #"d87a9fd8799f582c45414141414141414141414141414141414141414141414141414141414141414141414141414141414141410300d87980d8798000581d0000000000000000000000000000000000000000000000000000000000d87980d8799f9f582c4441414141414141414141414141414141414141414141414141414141414141414141414141414141414166ffd8799f01ff9f58200000000000000000000000000000000000000000000000000000000000000020ffd8799f01ff9f5820d10fe2175750e4effad54a229c39b225c17ab4214b05ba4eec52c2bd3e29f86858206944215ea3d0ff30fd43b50042132b46db1dd12c50446a46da79cba5ecd00ced58202deac6734cc78e5de893b6efcebb05572ba6029233f7b85ad5f9b4a8ebf415c65820e61556f5c44acaec951444de41c34148b1312c1578c1a90457e0cbfe4cb1c62e58206f5a98631369fef285e678191b52403dca4d5731307a5264f5a0d34d5c371a3cff04ffffff"
 
 const shared_130: ByteArray =
+  #"3159db7e4976d3cb1087ee7523f5fdcce147685c6e94e163803fb6e25806894e"
+
+const shared_131: ByteArray =
+  #"b9dbe299d191d90308444dee922acd2331fd8e233ee169ca8483ac1fce25eb33"
+
+const shared_132: ByteArray =
   #"ba602aeaf2a25ab53514e57f4be4151d07b5943c0338805410c03a25c23ce890"
 
-const shared_131: ByteArray = "DAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA9"
+const shared_133: ByteArray = "DAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA9"
 
-const shared_132: ByteArray = "EAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA-"
+const shared_134: ByteArray = "EAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA-"
 
-const shared_133: ByteArray =
+const shared_135: ByteArray =
   #"95052f9a019a5add819259142b72e1089974d94828e80ff43e76d1c70a398dda"
 
-const shared_134: ByteArray =
+const shared_136: ByteArray =
   #"e120125b52ec26a4abf58322298006a3b09ac3d90972084eadc77b6cfb5c83c3"
 
-const shared_135: ByteArray = "EPvOdJepKrAoyVui9u2UpNXnUfhgMyMVdYBFSaB-sDLl"
-
-const shared_136: ByteArray =
-  #"34359d91a6ea835823933cda56c996a5216a1ac663c0c078da8f1166001771c7b72803ecc5442278aa75d81806f01be7d3661cd44148c9a48fb7f4983f6c1106"
-
-const shared_137: ByteArray = "EK6QMDvpBZi9I9c9KtHtJdz9OTsIJfcYvb9a1sZnLuDh"
+const shared_137: ByteArray = "EPvOdJepKrAoyVui9u2UpNXnUfhgMyMVdYBFSaB-sDLl"
 
 const shared_138: ByteArray =
-  #"0304764032d11dae3988bda4aaa0e34d54ccee0861f36054db6f63ecde692470a24090f0d4faa2df9a457d51eaa12002168775f419a1d480cbe9e6c3d4b2560d"
+  #"34359d91a6ea835823933cda56c996a5216a1ac663c0c078da8f1166001771c7b72803ecc5442278aa75d81806f01be7d3661cd44148c9a48fb7f4983f6c1106"
 
-const shared_139: ByteArray = "DAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+const shared_139: ByteArray = "EK6QMDvpBZi9I9c9KtHtJdz9OTsIJfcYvb9a1sZnLuDh"
 
 const shared_140: ByteArray =
+  #"0304764032d11dae3988bda4aaa0e34d54ccee0861f36054db6f63ecde692470a24090f0d4faa2df9a457d51eaa12002168775f419a1d480cbe9e6c3d4b2560d"
+
+const shared_141: ByteArray =
+  #"aaef71d5300e0d2f6236a404a521af86d05169e549dc934cf97fde358481b8ed"
+
+const shared_142: ByteArray = "DAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+
+const shared_143: ByteArray =
   #"d87a9fd87a9f582c45414141414141414141414141414141414141414141414141414141414141414141414141414141414141410000ffff"
 
-const shared_141: ByteArray = "EH-hcFEj5MszDti6VyERbYrgGd5HO4D9c2u2u9yh0wqJ"
+const shared_144: ByteArray = "EH-hcFEj5MszDti6VyERbYrgGd5HO4D9c2u2u9yh0wqJ"
 
-const shared_142: ByteArray = "EJ2Ent23-AM4TJbjZERpgQTPBBxAf1iBRb0maTkSDtzS"
+const shared_145: ByteArray = "EJ2Ent23-AM4TJbjZERpgQTPBBxAf1iBRb0maTkSDtzS"
 
-const shared_143: ByteArray = "DIqqcdgzF8vt3QqBPVO7NaTIfPmdpIxqMdP9Rga-is8O"
+const shared_146: ByteArray = "DIqqcdgzF8vt3QqBPVO7NaTIfPmdpIxqMdP9Rga-is8O"
 
-const shared_144: ByteArray = "EE6zgiwbe-R9bYGZu5ymRHSeGg-GzOP6y5Thv8kMt7yZ"
+const shared_147: ByteArray = "EE6zgiwbe-R9bYGZu5ymRHSeGg-GzOP6y5Thv8kMt7yZ"
 
-const shared_145: ByteArray = "BK34ucZmheZoT_IHWj4v7RI3VltBGLQXsEMLIU3c0-53"
+const shared_148: ByteArray = "BK34ucZmheZoT_IHWj4v7RI3VltBGLQXsEMLIU3c0-53"
 
-const shared_146: ByteArray = "BFB-Mmz5QFN9RA_i92_kP5otCOjOhzPWScfGcP-vBdsu"
+const shared_149: ByteArray = "BFB-Mmz5QFN9RA_i92_kP5otCOjOhzPWScfGcP-vBdsu"
 
-const shared_147: ByteArray = "BEvUxhScWxeyzaCFUtqmz3U39cK4MorXQBkdMRObHQCC"
+const shared_150: ByteArray = "BEvUxhScWxeyzaCFUtqmz3U39cK4MorXQBkdMRObHQCC"
 
-const shared_148: ByteArray = "BKU9_r8QR3WJ0y2mXxikFBW-breD4PMPlFzGK3pQ9yVb"
+const shared_151: ByteArray = "BKU9_r8QR3WJ0y2mXxikFBW-breD4PMPlFzGK3pQ9yVb"
 
-const shared_149: ByteArray = "BGFAu_boygScFevgquerjbVQbpjy0mORhpBbxvXK_GZU"
+const shared_152: ByteArray = "BGFAu_boygScFevgquerjbVQbpjy0mORhpBbxvXK_GZU"
 
-const shared_150: ByteArray = "BGDtoBEX_AA6PFec3QinfqF9Lu6w562B-Car1YBupf2R"
+const shared_153: ByteArray = "BGDtoBEX_AA6PFec3QinfqF9Lu6w562B-Car1YBupf2R"
 
-const shared_151: ByteArray = "EK8fmqxwEVZ2z6LDQFJMkSVwLIF8bHg0nBi4ldnFeAEJ"
+const shared_154: ByteArray = "EK8fmqxwEVZ2z6LDQFJMkSVwLIF8bHg0nBi4ldnFeAEJ"
 
-const shared_152: ByteArray =
+const shared_155: ByteArray =
   #"80f8c98c57878243bf6c200af3fa7f200091edd6e1cdb14e06210b88c24897d22b4ef8723f23caccec3788eeb7bef2837c99b542db2d49d703fb71d304888e0d"
 
-const shared_153: ByteArray = "EHQR0BVOfAQS8gFsQ05WWL97RjVtbhJdTC82X2ZnmjY-"
+const shared_156: ByteArray = "EHQR0BVOfAQS8gFsQ05WWL97RjVtbhJdTC82X2ZnmjY-"
 
-const shared_154: ByteArray =
+const shared_157: ByteArray =
   #"99438ca769a0f215b0883ce2f9a094da6b032b695c526e321e55adb5add0a4a4f063abb62976db743b2318d1fbb43b9f8b8ec5367216aa973b18292519aac90b"
 
-const shared_155: ByteArray = "EGBKVH69fNZXBPCLMxmz4uYiZ_sw-bcCfQpnGm49RExn"
+const shared_158: ByteArray = "EGBKVH69fNZXBPCLMxmz4uYiZ_sw-bcCfQpnGm49RExn"
 
-const shared_156: ByteArray =
+const shared_159: ByteArray =
   #"b3d5007eedcd3ba1ebafe04d6880dcf08c699f90badfc590db4fade9f992c4531fa63c9f1d4bc1d4e807d415b898eca314fecddb33490781b1de48833534f101"
 
-const shared_157: ByteArray = "EOO-tPoAyDjQucVBqatRPLY9hLMbA8e9aVPifrtS_iFq"
+const shared_160: ByteArray = "EOO-tPoAyDjQucVBqatRPLY9hLMbA8e9aVPifrtS_iFq"
 
-const shared_158: ByteArray =
+const shared_161: ByteArray =
   #"f676e39d1caa2858152b63ad7ac653b0425df85971ab23becf790b803b96c317a952d2cc6d9f7aa594d4c56dab030a9d315da60b28d489c12b26f079b44d8f04"
 
-const shared_159: ByteArray = "EDDNdh1U2Jd-vnz8d7Lg0Kw6ktytYgE0iJuXcWjbdNAz"
-
-const shared_160: ByteArray =
-  #"6967291516b571e6d7006968922ccb8180445b50eb5f9775262daececa6160073fcd3ff70c102695ec0fbe34c2a8628fa3e17fed819f994a1a5b97b370be6c05"
-
-const shared_161: ByteArray = "EKdujaoqjRuNbLL_hgXBkDcJzwH6_OWc9K1sctXKFoGm"
-
-const shared_162: ByteArray =
-  #"2035f2e4dc4395b7a8b4f0bcc1ee1b320029d4441db5d32192c449c6a1b318b2d5de140a11f250a36972b86396a6968f3a9c0958e6cbe34f391b67d0c20e1708"
+const shared_162: ByteArray = "EDDNdh1U2Jd-vnz8d7Lg0Kw6ktytYgE0iJuXcWjbdNAz"
 
 const shared_163: ByteArray =
-  #"da296258c6a55a22661d06bae95cc8439882168b18f7234720e60ec413497435"
+  #"6967291516b571e6d7006968922ccb8180445b50eb5f9775262daececa6160073fcd3ff70c102695ec0fbe34c2a8628fa3e17fed819f994a1a5b97b370be6c05"
 
-const shared_164: ByteArray =
-  #"d87a9fd8799f582c45482d686346456a354d737a447469365679455262597267476435484f34443963327532753979683077714a0100d87980d8798000581d0000000000000000000000000000000000000000000000000000000000d87980d8799f9f582c444971716364677a463876743351714250564f374e61544966506d64704978714d6450395267612d6973384fffd8799f01ff9f58204eb3822c1b7be47d6d8199bb9ca644749e1a0f86cce3facb94e1bfc90cb7bc99ffd8799f01ff9f5820adf8b9c66685e6684ff2075a3e2fed1237565b4118b417b0430b214ddcd3ee775820507e326cf940537d440fe2f76fe43f9a2d08e8ce8733d649c7c670ffaf05db2e58204bd4c6149c5b17b2cda08552daa6cf7537f5c2b8328ad740191d31139b1d00825820a53dfebf10477589d32da65f18a41415be6eb783e0f30f945cc62b7a50f7255b58206140bbf6e8ca049c15ebe0aae7ab8db5506e98f2d2639186905bc6f5cafc6654582060eda01117fc003a3c579cdd08a77ea17d2eeeb0e7ad81f826abd5806ea5fd91ff04ffffff"
+const shared_164: ByteArray = "EKdujaoqjRuNbLL_hgXBkDcJzwH6_OWc9K1sctXKFoGm"
 
 const shared_165: ByteArray =
-  #"45482d686346456a354d737a447469365679455262597267476435484f34443963327532753979683077714a"
+  #"2035f2e4dc4395b7a8b4f0bcc1ee1b320029d4441db5d32192c449c6a1b318b2d5de140a11f250a36972b86396a6968f3a9c0958e6cbe34f391b67d0c20e1708"
 
 const shared_166: ByteArray =
-  #"454a32456e7432332d414d34544a626a5a4552706751545042427841663169425262306d61546b5344747a53"
+  #"da296258c6a55a22661d06bae95cc8439882168b18f7234720e60ec413497435"
 
 const shared_167: ByteArray =
-  #"444971716364677a463876743351714250564f374e61544966506d64704978714d6450395267612d6973384f"
+  #"d87a9fd8799f582c45482d686346456a354d737a447469365679455262597267476435484f34443963327532753979683077714a0100d87980d8798000581d0000000000000000000000000000000000000000000000000000000000d87980d8799f9f582c444971716364677a463876743351714250564f374e61544966506d64704978714d6450395267612d6973384fffd8799f01ff9f58204eb3822c1b7be47d6d8199bb9ca644749e1a0f86cce3facb94e1bfc90cb7bc99ffd8799f01ff9f5820adf8b9c66685e6684ff2075a3e2fed1237565b4118b417b0430b214ddcd3ee775820507e326cf940537d440fe2f76fe43f9a2d08e8ce8733d649c7c670ffaf05db2e58204bd4c6149c5b17b2cda08552daa6cf7537f5c2b8328ad740191d31139b1d00825820a53dfebf10477589d32da65f18a41415be6eb783e0f30f945cc62b7a50f7255b58206140bbf6e8ca049c15ebe0aae7ab8db5506e98f2d2639186905bc6f5cafc6654582060eda01117fc003a3c579cdd08a77ea17d2eeeb0e7ad81f826abd5806ea5fd91ff04ffffff"
 
 const shared_168: ByteArray =
-  #"4eb3822c1b7be47d6d8199bb9ca644749e1a0f86cce3facb94e1bfc90cb7bc99"
+  #"45482d686346456a354d737a447469365679455262597267476435484f34443963327532753979683077714a"
 
-const shared_169: ByteArray = "EAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGU"
+const shared_169: ByteArray =
+  #"454a32456e7432332d414d34544a626a5a4552706751545042427841663169425262306d61546b5344747a53"
 
 const shared_170: ByteArray =
-  #"d87a9fd8799f582c45414141414141414141414141414141414141414141414141414141414141414141414141414141414141410300d87980d8798000581d0000000000000000000000000000000000000000000000000000000000d87980d8799f9f582c444141414141414141414141414141414141414141414141414141414141414141414141414141414141414bffd8799f01ff9f5820000000000000000000000000000000000000000000000000000000000000000bffd8799f01ff9f5820d10fe2175750e4effad54a229c39b225c17ab4214b05ba4eec52c2bd3e29f86858206944215ea3d0ff30fd43b50042132b46db1dd12c50446a46da79cba5ecd00ced58202deac6734cc78e5de893b6efcebb05572ba6029233f7b85ad5f9b4a8ebf415c6ff02ffffff"
+  #"444971716364677a463876743351714250564f374e61544966506d64704978714d6450395267612d6973384f"
 
 const shared_171: ByteArray =
+  #"4eb3822c1b7be47d6d8199bb9ca644749e1a0f86cce3facb94e1bfc90cb7bc99"
+
+const shared_172: ByteArray = "EAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGU"
+
+const shared_173: ByteArray =
+  #"d87a9fd8799f582c45414141414141414141414141414141414141414141414141414141414141414141414141414141414141410300d87980d8798000581d0000000000000000000000000000000000000000000000000000000000d87980d8799f9f582c444141414141414141414141414141414141414141414141414141414141414141414141414141414141414bffd8799f01ff9f5820000000000000000000000000000000000000000000000000000000000000000bffd8799f01ff9f5820d10fe2175750e4effad54a229c39b225c17ab4214b05ba4eec52c2bd3e29f86858206944215ea3d0ff30fd43b50042132b46db1dd12c50446a46da79cba5ecd00ced58202deac6734cc78e5de893b6efcebb05572ba6029233f7b85ad5f9b4a8ebf415c6ff02ffffff"
+
+const shared_174: ByteArray =
   #"4541414141414141414141414141414141414141414141414141414141414141414141414141414141414755"
+
+const shared_175: ByteArray =
+  #"a4269d31f8052e53e145083f6bf910a4cd14497781f0adf64af6a929d1fa7172"
+
+const shared_176: ByteArray =
+  #"30f8b86fb7082377a6892f575bc327882624b43d537b535e7d8bb877c20708a0"
+
+const shared_177: ByteArray = "DAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAM"
 
 /// One reference input of a row: the asset it holds under the state policy (none: no asset), its quantity and its
 /// inline datum.
@@ -501,8 +518,10 @@ pub type MintRow {
   redeemer: MintRedeemer,
   inputs: List<RowInput>,
   upper: Option<Int>,
+  inclusive: Bool,
   expected: MintVerdict,
   name: ByteArray,
+  claimed: ByteArray,
 }
 
 pub fn data(bytes: ByteArray) -> Data {
@@ -536,10 +555,24 @@ pub fn input(i: Int, h: RowInput) -> Input {
   }
 }
 
-/// The validity range of a row: a finite upper bound, or none.
-pub fn range(upper: Option<Int>) -> ValidityRange {
+/// The validity range of a row: a finite upper bound, inclusive or not, or none.
+pub fn range(upper: Option<Int>, inclusive: Bool) -> ValidityRange {
   when upper is {
-    Some(u) -> interval.between(0, u)
+    Some(u) ->
+      if inclusive {
+        interval.between(0, u)
+      } else {
+        Interval {
+          lower_bound: IntervalBound {
+            bound_type: Finite(0),
+            is_inclusive: True,
+          },
+          upper_bound: IntervalBound {
+            bound_type: Finite(u),
+            is_inclusive: False,
+          },
+        }
+      }
     None -> interval.after(0)
   }
 }
@@ -550,7 +583,7 @@ pub fn run(r: MintRow) -> MintVerdict {
     application_policy,
     r.redeemer,
     list.indexed_map(r.inputs, input),
-    range(r.upper),
+    range(r.upper, r.inclusive),
   )
 }
 
@@ -572,9 +605,9 @@ pub fn row_mint_replyNotHeld_001() -> MintRow {
         p: shared_003,
         d: shared_004,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_005],
-        nt: "1",
+        nt: #"223122",
         n: [shared_006],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -602,8 +635,10 @@ pub fn row_mint_replyNotHeld_001() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_013) },
     ],
     upper: Some(1767225700000),
+    inclusive: True,
     expected: Refused(ReplyNotHeld),
     name: #"",
+    claimed: #"ab4ecbfcdd4a3a51736a51c8c8185ed3a9e520e449d38c35399bf03ae531a64c",
   }
 }
 
@@ -622,9 +657,9 @@ pub fn row_mint_notCheckpointState_001() -> MintRow {
         p: shared_003,
         d: shared_004,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_005],
-        nt: "1",
+        nt: #"223122",
         n: [shared_006],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -652,8 +687,10 @@ pub fn row_mint_notCheckpointState_001() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_013) },
     ],
     upper: Some(1767225700000),
+    inclusive: True,
     expected: Refused(NotCheckpointState),
     name: #"",
+    claimed: #"9a0f30937e5a7db4ffc8ee34e35f61683298ff6890c67fce53ead926b0eaea2b",
   }
 }
 
@@ -672,9 +709,9 @@ pub fn row_mint_ok_001() -> MintRow {
         p: shared_003,
         d: shared_015,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_016],
-        nt: "1",
+        nt: #"223122",
         n: [shared_017],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -702,6 +739,7 @@ pub fn row_mint_ok_001() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_013) },
     ],
     upper: Some(1767225700000),
+    inclusive: True,
     expected: Minted(
       PresentedAttestation {
         registry: shared_021,
@@ -718,6 +756,7 @@ pub fn row_mint_ok_001() -> MintRow {
       },
     ),
     name: shared_026,
+    claimed: shared_026,
   }
 }
 
@@ -736,9 +775,9 @@ pub fn row_mint_ok_002() -> MintRow {
         p: shared_003,
         d: shared_027,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_028],
-        nt: "1",
+        nt: #"223122",
         n: [shared_029],
         bt: "8",
         b: [
@@ -796,6 +835,7 @@ pub fn row_mint_ok_002() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_047) },
     ],
     upper: Some(1767225700000),
+    inclusive: True,
     expected: Minted(
       PresentedAttestation {
         registry: shared_021,
@@ -812,6 +852,7 @@ pub fn row_mint_ok_002() -> MintRow {
       },
     ),
     name: shared_051,
+    claimed: shared_051,
   }
 }
 
@@ -830,9 +871,9 @@ pub fn row_mint_ok_003() -> MintRow {
         p: shared_003,
         d: shared_052,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_053],
-        nt: "1",
+        nt: #"223122",
         n: [shared_054],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
@@ -896,6 +937,7 @@ pub fn row_mint_ok_003() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_064) },
     ],
     upper: Some(1767225700000),
+    inclusive: True,
     expected: Minted(
       PresentedAttestation {
         registry: shared_021,
@@ -912,6 +954,7 @@ pub fn row_mint_ok_003() -> MintRow {
       },
     ),
     name: shared_068,
+    claimed: shared_068,
   }
 }
 
@@ -930,9 +973,9 @@ pub fn row_mint_notCheckpointState_002() -> MintRow {
         p: shared_003,
         d: shared_015,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_016],
-        nt: "1",
+        nt: #"223122",
         n: [shared_017],
         bt: "2",
         b: [shared_069],
@@ -960,8 +1003,10 @@ pub fn row_mint_notCheckpointState_002() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_013) },
     ],
     upper: Some(1767225607000),
+    inclusive: True,
     expected: Refused(NotCheckpointState),
     name: #"",
+    claimed: #"51fb14caea63bf09a18de2726b74e6bf238a2e075a364161c05299c8998865ea",
   }
 }
 
@@ -980,9 +1025,9 @@ pub fn row_mint_ok_004() -> MintRow {
         p: shared_003,
         d: shared_015,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_016],
-        nt: "1",
+        nt: #"223122",
         n: [shared_017],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -1019,6 +1064,7 @@ pub fn row_mint_ok_004() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_013) },
     ],
     upper: Some(1767225604000),
+    inclusive: True,
     expected: Minted(
       PresentedAttestation {
         registry: shared_021,
@@ -1035,6 +1081,7 @@ pub fn row_mint_ok_004() -> MintRow {
       },
     ),
     name: shared_075,
+    claimed: shared_075,
   }
 }
 
@@ -1053,9 +1100,9 @@ pub fn row_mint_replyNotHeld_002() -> MintRow {
         p: shared_003,
         d: shared_015,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_016],
-        nt: "1",
+        nt: #"223122",
         n: [shared_017],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -1092,8 +1139,10 @@ pub fn row_mint_replyNotHeld_002() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_013) },
     ],
     upper: Some(1767225605000),
+    inclusive: True,
     expected: Refused(ReplyNotHeld),
     name: #"",
+    claimed: #"7bbf5293d85506c4607735f33186f485008cf82c4ccb064ea9753c712d25c2e9",
   }
 }
 
@@ -1112,9 +1161,9 @@ pub fn row_mint_ok_005() -> MintRow {
         p: shared_003,
         d: shared_076,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_077],
-        nt: "1",
+        nt: #"223122",
         n: [shared_078],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -1160,6 +1209,7 @@ pub fn row_mint_ok_005() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_083) },
     ],
     upper: Some(1767225604000),
+    inclusive: True,
     expected: Minted(
       PresentedAttestation {
         registry: shared_021,
@@ -1176,6 +1226,7 @@ pub fn row_mint_ok_005() -> MintRow {
       },
     ),
     name: shared_087,
+    claimed: shared_087,
   }
 }
 
@@ -1194,9 +1245,9 @@ pub fn row_mint_ok_006() -> MintRow {
         p: shared_003,
         d: "EAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADJ",
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_088],
-        nt: "1",
+        nt: #"223122",
         n: [shared_089],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -1233,6 +1284,7 @@ pub fn row_mint_ok_006() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_094) },
     ],
     upper: Some(1767225614000),
+    inclusive: True,
     expected: Minted(
       PresentedAttestation {
         registry: shared_021,
@@ -1258,7 +1310,8 @@ pub fn row_mint_ok_006() -> MintRow {
         },
       },
     ),
-    name: #"59a600b7af9ba0947a0381bf1e85a767841352a4859ef781ee4fc0aa19b12dee",
+    name: shared_095,
+    claimed: shared_095,
   }
 }
 
@@ -1275,12 +1328,12 @@ pub fn row_mint_ok_007() -> MintRow {
       carried: Carried {
         s: "2",
         p: shared_003,
-        d: shared_095,
+        d: shared_096,
         et: "rot",
-        kt: "1",
-        k: [shared_096],
-        nt: "1",
-        n: [shared_097],
+        kt: #"223122",
+        k: [shared_097],
+        nt: #"223122",
+        n: [shared_098],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
         c: "",
@@ -1294,44 +1347,46 @@ pub fn row_mint_ok_007() -> MintRow {
         ReplyParts {
           position: 0,
           witness: shared_007,
-          said: shared_098,
+          said: shared_099,
           dt: "2026-01-01T00:00:16.000000+00:00",
           f: "1",
           adt: "2026-01-01T00:00:00.000000+00:00",
-          signature: shared_099,
+          signature: shared_100,
         },
         ReplyParts {
           position: 1,
           witness: shared_008,
-          said: shared_100,
+          said: shared_101,
           dt: "2026-01-01T00:00:17.000000+00:00",
           f: "1",
           adt: "2026-01-01T00:00:00.000000+00:00",
-          signature: shared_101,
+          signature: shared_102,
         },
       ],
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_102) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_103) },
     ],
     upper: Some(1767225618000),
+    inclusive: True,
     expected: Minted(
       PresentedAttestation {
         registry: shared_021,
         aid: shared_022,
         attestation: Attestation {
           s: 2,
-          d: shared_103,
+          d: shared_104,
           ee: 0,
-          k: Keys { digests: [shared_104], threshold: data(#"d8799f01ff") },
-          n: Keys { digests: [shared_105], threshold: data(#"d8799f01ff") },
+          k: Keys { digests: [shared_105], threshold: data(#"d8799f01ff") },
+          n: Keys { digests: [shared_106], threshold: data(#"d8799f01ff") },
           attested_at: 1767225616000,
           count: 2,
         },
       },
     ),
-    name: shared_106,
+    name: shared_107,
+    claimed: shared_107,
   }
 }
 
@@ -1348,12 +1403,12 @@ pub fn row_mint_ok_008() -> MintRow {
       carried: Carried {
         s: "2",
         p: shared_003,
-        d: shared_107,
+        d: shared_108,
         et: "rot",
-        kt: "1",
-        k: [shared_108],
-        nt: "1",
-        n: [shared_109],
+        kt: #"223122",
+        k: [shared_109],
+        nt: #"223122",
+        n: [shared_110],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
         c: "",
@@ -1367,44 +1422,46 @@ pub fn row_mint_ok_008() -> MintRow {
         ReplyParts {
           position: 0,
           witness: shared_007,
-          said: shared_110,
+          said: shared_111,
           dt: "2026-01-01T00:01:44.000000+00:00",
           f: "1",
           adt: "2026-01-01T00:00:00.000000+00:00",
-          signature: shared_111,
+          signature: shared_112,
         },
         ReplyParts {
           position: 1,
           witness: shared_008,
-          said: shared_112,
+          said: shared_113,
           dt: "2026-01-01T00:01:45.000000+00:00",
           f: "1",
           adt: "2026-01-01T00:00:00.000000+00:00",
-          signature: shared_113,
+          signature: shared_114,
         },
       ],
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_114) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_115) },
     ],
     upper: Some(1767225706000),
+    inclusive: True,
     expected: Minted(
       PresentedAttestation {
         registry: shared_021,
         aid: shared_022,
         attestation: Attestation {
           s: 2,
-          d: shared_115,
+          d: shared_116,
           ee: 0,
-          k: Keys { digests: [shared_116], threshold: data(#"d8799f01ff") },
-          n: Keys { digests: [shared_117], threshold: data(#"d8799f01ff") },
+          k: Keys { digests: [shared_117], threshold: data(#"d8799f01ff") },
+          n: Keys { digests: [shared_118], threshold: data(#"d8799f01ff") },
           attested_at: 1767225704000,
           count: 2,
         },
       },
     ),
-    name: shared_118,
+    name: shared_119,
+    claimed: shared_119,
   }
 }
 
@@ -1423,9 +1480,9 @@ pub fn row_mint_futureDated_001() -> MintRow {
         p: shared_003,
         d: shared_015,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_016],
-        nt: "1",
+        nt: #"223122",
         n: [shared_017],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -1453,8 +1510,10 @@ pub fn row_mint_futureDated_001() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_013) },
     ],
     upper: Some(1767225620000),
+    inclusive: True,
     expected: Refused(FutureDated),
     name: #"",
+    claimed: #"b470001f7035810833a1be234d2904a2dcd15aabc5988f04b333824d91b34cb6",
   }
 }
 
@@ -1473,9 +1532,9 @@ pub fn row_mint_disagreeingReplies_001() -> MintRow {
         p: shared_003,
         d: shared_015,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_016],
-        nt: "1",
+        nt: #"223122",
         n: [shared_017],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -1512,8 +1571,10 @@ pub fn row_mint_disagreeingReplies_001() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_013) },
     ],
     upper: Some(1767225700000),
+    inclusive: True,
     expected: Refused(ReplyNotHeld),
     name: #"",
+    claimed: #"10251d9486f42ba6f6d86af5aed91f191aefecbb77cc5d429d194d7c71cddf3b",
   }
 }
 
@@ -1532,9 +1593,9 @@ pub fn row_mint_notCheckpointState_003() -> MintRow {
         p: shared_003,
         d: shared_015,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_016],
-        nt: "1",
+        nt: #"223122",
         n: [shared_017],
         bt: "3",
         b: [shared_007, shared_008, shared_009],
@@ -1562,8 +1623,10 @@ pub fn row_mint_notCheckpointState_003() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_013) },
     ],
     upper: Some(1767225700000),
+    inclusive: True,
     expected: Refused(NotCheckpointState),
     name: #"",
+    claimed: #"b00ce59d87b278935b4e65447af1d4d9b1a6f07c5a1aa5b01ee1e6032f58fc06",
   }
 }
 
@@ -1582,9 +1645,9 @@ pub fn row_mint_duplicateWitness_001() -> MintRow {
         p: shared_003,
         d: shared_015,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_016],
-        nt: "1",
+        nt: #"223122",
         n: [shared_017],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -1630,8 +1693,10 @@ pub fn row_mint_duplicateWitness_001() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_013) },
     ],
     upper: Some(1767225700000),
+    inclusive: True,
     expected: Refused(DuplicateWitness),
     name: #"",
+    claimed: #"922e12838d6252e58ce8541663e741529ac6781479686c8872de7f4a140c838a",
   }
 }
 
@@ -1650,9 +1715,9 @@ pub fn row_mint_noReplies_001() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_016],
-        nt: "1",
+        nt: #"223122",
         n: [shared_017],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -1670,8 +1735,10 @@ pub fn row_mint_noReplies_001() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_013) },
     ],
     upper: Some(1767225640000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"27b4ec6db12dc2b0dbd1e965273f42778442b6b09ac5d8ce59e872aa430be37f",
   }
 }
 
@@ -1690,9 +1757,9 @@ pub fn row_mint_duplicateWitness_002() -> MintRow {
         p: shared_003,
         d: shared_015,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_016],
-        nt: "1",
+        nt: #"223122",
         n: [shared_017],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -1729,8 +1796,10 @@ pub fn row_mint_duplicateWitness_002() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_013) },
     ],
     upper: Some(1767225640000),
+    inclusive: True,
     expected: Refused(DuplicateWitness),
     name: #"",
+    claimed: #"4628c7ceee607bf0da075b8581c07cd9d28ff5e3dece3e6eb7795bb5b7bc1b5c",
   }
 }
 
@@ -1749,10 +1818,10 @@ pub fn row_mint_ok_009() -> MintRow {
         p: shared_003,
         d: "EAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEv",
         et: "rot",
-        kt: "1",
-        k: [shared_096],
-        nt: "1",
-        n: [shared_097],
+        kt: #"223122",
+        k: [shared_097],
+        nt: #"223122",
+        n: [shared_098],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
         c: "",
@@ -1785,9 +1854,10 @@ pub fn row_mint_ok_009() -> MintRow {
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_102) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_103) },
     ],
     upper: Some(1767225627000),
+    inclusive: True,
     expected: Minted(
       PresentedAttestation {
         registry: shared_021,
@@ -1796,14 +1866,15 @@ pub fn row_mint_ok_009() -> MintRow {
           s: 3,
           d: #"4541414141414141414141414141414141414141414141414141414141414141414141414141414141414576",
           ee: 0,
-          k: Keys { digests: [shared_104], threshold: data(#"d8799f01ff") },
-          n: Keys { digests: [shared_105], threshold: data(#"d8799f01ff") },
+          k: Keys { digests: [shared_105], threshold: data(#"d8799f01ff") },
+          n: Keys { digests: [shared_106], threshold: data(#"d8799f01ff") },
           attested_at: 1767225621000,
           count: 2,
         },
       },
     ),
     name: #"ca34b58fcee826e8387415dd4397fabb3d1db6eafda34a4fc4f5a718ecfc8345",
+    claimed: #"ca34b58fcee826e8387415dd4397fabb3d1db6eafda34a4fc4f5a718ecfc8345",
   }
 }
 
@@ -1822,9 +1893,9 @@ pub fn row_mint_unlistedWitness_001() -> MintRow {
         p: shared_003,
         d: shared_015,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_016],
-        nt: "1",
+        nt: #"223122",
         n: [shared_017],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -1852,8 +1923,10 @@ pub fn row_mint_unlistedWitness_001() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_013) },
     ],
     upper: Some(1767225700000),
+    inclusive: True,
     expected: Refused(UnlistedWitness),
     name: #"",
+    claimed: #"c57a21c0da8a6aef660e1cdf0d2686c322e7774e517b08b3ed251fa19f08749c",
   }
 }
 
@@ -1872,9 +1945,9 @@ pub fn row_mint_ok_010() -> MintRow {
         p: shared_003,
         d: "EAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMi",
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: ["DAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABR"],
-        nt: "1",
+        nt: #"223122",
         n: ["EAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABR"],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -1926,6 +1999,7 @@ pub fn row_mint_ok_010() -> MintRow {
       },
     ],
     upper: Some(1767225611000),
+    inclusive: True,
     expected: Minted(
       PresentedAttestation {
         registry: shared_021,
@@ -1952,6 +2026,7 @@ pub fn row_mint_ok_010() -> MintRow {
       },
     ),
     name: #"e574534244416074f3ae75a556dd47c24d121fd7eaae36e2da171fa2eaed154b",
+    claimed: #"e574534244416074f3ae75a556dd47c24d121fd7eaae36e2da171fa2eaed154b",
   }
 }
 
@@ -1970,9 +2045,9 @@ pub fn row_mint_ok_011() -> MintRow {
         p: shared_003,
         d: "EAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOE",
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: ["DAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABa"],
-        nt: "1",
+        nt: #"223122",
         n: ["EAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABb"],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -2024,6 +2099,7 @@ pub fn row_mint_ok_011() -> MintRow {
       },
     ],
     upper: Some(1767225610000),
+    inclusive: True,
     expected: Minted(
       PresentedAttestation {
         registry: shared_021,
@@ -2050,6 +2126,7 @@ pub fn row_mint_ok_011() -> MintRow {
       },
     ),
     name: #"aa041b1e445eee4d67a83010559df5a461e63f36c78d791accb638d2986895de",
+    claimed: #"aa041b1e445eee4d67a83010559df5a461e63f36c78d791accb638d2986895de",
   }
 }
 
@@ -2068,9 +2145,9 @@ pub fn row_mint_noReplies_002() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_016],
-        nt: "1",
+        nt: #"223122",
         n: [shared_017],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -2088,8 +2165,10 @@ pub fn row_mint_noReplies_002() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_013) },
     ],
     upper: Some(1767225637000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"3f3b7ff2a64edb66f99230d9cc4dcfb61ce4541b987ed0ebd3160bba4a899737",
   }
 }
 
@@ -2108,9 +2187,9 @@ pub fn row_mint_noReplies_003() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_016],
-        nt: "1",
+        nt: #"223122",
         n: [shared_017],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -2128,8 +2207,10 @@ pub fn row_mint_noReplies_003() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_013) },
     ],
     upper: Some(1767225638000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"412d26a04836840e7de2442221531887d10728f898eaaf0490d73daf074d72cd",
   }
 }
 
@@ -2148,9 +2229,9 @@ pub fn row_mint_noReplies_004() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_016],
-        nt: "1",
+        nt: #"223122",
         n: [shared_017],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -2168,8 +2249,10 @@ pub fn row_mint_noReplies_004() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_013) },
     ],
     upper: Some(1767225610000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"e43beb8d10b5fe45920ee9c42cf42eb7b40ded8e55ba8e0da5e19cbb30a2f7aa",
   }
 }
 
@@ -2188,9 +2271,9 @@ pub fn row_mint_noReplies_005() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_016],
-        nt: "1",
+        nt: #"223122",
         n: [shared_017],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -2208,8 +2291,10 @@ pub fn row_mint_noReplies_005() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_013) },
     ],
     upper: Some(1767225609000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"27b85e27f6997a89ffa1c018cb106ec55584f9c0c472b655269f914745618144",
   }
 }
 
@@ -2228,9 +2313,9 @@ pub fn row_mint_replyNotHeld_003() -> MintRow {
         p: shared_003,
         d: shared_004,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_005],
-        nt: "1",
+        nt: #"223122",
         n: [shared_006],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -2245,11 +2330,11 @@ pub fn row_mint_replyNotHeld_003() -> MintRow {
         ReplyParts {
           position: 0,
           witness: shared_007,
-          said: shared_119,
+          said: shared_120,
           dt: "2026-01-01T00:01:47.000000+00:00",
           f: "1",
           adt: "2026-01-01T00:00:00.000000+00:00",
-          signature: shared_120,
+          signature: shared_121,
         },
       ],
     },
@@ -2258,8 +2343,10 @@ pub fn row_mint_replyNotHeld_003() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_013) },
     ],
     upper: Some(1767225608000),
+    inclusive: True,
     expected: Refused(ReplyNotHeld),
     name: #"",
+    claimed: #"ba0b1bf209aa103921381d8a22a41664dc6b73dfb82c2ce3ac741fe0bad5879e",
   }
 }
 
@@ -2278,9 +2365,9 @@ pub fn row_mint_replyNotHeld_004() -> MintRow {
         p: shared_003,
         d: shared_004,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_005],
-        nt: "1",
+        nt: #"223122",
         n: [shared_006],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -2295,11 +2382,11 @@ pub fn row_mint_replyNotHeld_004() -> MintRow {
         ReplyParts {
           position: 0,
           witness: shared_007,
-          said: shared_119,
+          said: shared_120,
           dt: "2026-01-01T00:01:47.000000+00:00",
           f: "1",
           adt: "2026-01-01T00:00:00.000000+00:00",
-          signature: shared_120,
+          signature: shared_121,
         },
       ],
     },
@@ -2308,8 +2395,10 @@ pub fn row_mint_replyNotHeld_004() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_013) },
     ],
     upper: Some(1767225637000),
+    inclusive: True,
     expected: Refused(ReplyNotHeld),
     name: #"",
+    claimed: #"a98fb9c2a100d93c3e135c10d9600c38fde3760aaf2fd9eb313cbe6169b64825",
   }
 }
 
@@ -2328,9 +2417,9 @@ pub fn row_mint_noReplies_006() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_005],
-        nt: "1",
+        nt: #"223122",
         n: [shared_006],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -2345,11 +2434,13 @@ pub fn row_mint_noReplies_006() -> MintRow {
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_121) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_122) },
     ],
     upper: Some(1767225638000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"e3eb84c7d31f021814b30d1656c7c9f64540e459103d37a93e5f7b06838626e1",
   }
 }
 
@@ -2368,9 +2459,9 @@ pub fn row_mint_noReplies_007() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_005],
-        nt: "1",
+        nt: #"223122",
         n: [shared_006],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -2385,11 +2476,13 @@ pub fn row_mint_noReplies_007() -> MintRow {
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_121) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_122) },
     ],
     upper: Some(1767225609000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"3650e38f5fe4ef4468a0747a6a0a6114225832266d0f54a24104a560592e04cd",
   }
 }
 
@@ -2408,9 +2501,9 @@ pub fn row_mint_replyNotHeld_005() -> MintRow {
         p: shared_003,
         d: shared_004,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_005],
-        nt: "1",
+        nt: #"223122",
         n: [shared_006],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -2425,21 +2518,23 @@ pub fn row_mint_replyNotHeld_005() -> MintRow {
         ReplyParts {
           position: 0,
           witness: shared_007,
-          said: shared_119,
+          said: shared_120,
           dt: "2026-01-01T00:01:47.000000+00:00",
           f: "1",
           adt: "2026-01-01T00:00:00.000000+00:00",
-          signature: shared_120,
+          signature: shared_121,
         },
       ],
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_121) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_122) },
     ],
     upper: Some(1767225638000),
+    inclusive: True,
     expected: Refused(ReplyNotHeld),
     name: #"",
+    claimed: #"168695e387412033550c51ed486a946fc96d71a69179d6292d6e7aacc5669c35",
   }
 }
 
@@ -2458,9 +2553,9 @@ pub fn row_mint_expiredValidity_001() -> MintRow {
         p: shared_003,
         d: shared_015,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_016],
-        nt: "1",
+        nt: #"223122",
         n: [shared_017],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -2497,8 +2592,10 @@ pub fn row_mint_expiredValidity_001() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_013) },
     ],
     upper: None,
+    inclusive: True,
     expected: Refused(ExpiredValidity),
     name: #"",
+    claimed: #"9eaea99ca5e642c16667d8a8fde51eebf660287491929f83774bcfcc982b75f8",
   }
 }
 
@@ -2517,9 +2614,9 @@ pub fn row_mint_expiredValidity_002() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_016],
-        nt: "1",
+        nt: #"223122",
         n: [shared_017],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -2537,8 +2634,10 @@ pub fn row_mint_expiredValidity_002() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_013) },
     ],
     upper: None,
+    inclusive: True,
     expected: Refused(ExpiredValidity),
     name: #"",
+    claimed: #"1688fe449711df4aacb32a19da6d612dbb1ac404d89119cc19fe0038f27f70ed",
   }
 }
 
@@ -2557,9 +2656,9 @@ pub fn row_mint_noReplies_008() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_005],
-        nt: "1",
+        nt: #"223122",
         n: [shared_006],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -2574,11 +2673,13 @@ pub fn row_mint_noReplies_008() -> MintRow {
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_121) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_122) },
     ],
     upper: Some(1767225639000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"1ba5235a01f54a2aaf406331884f76843c09fe01a8e15d521f25d59b6aee25e0",
   }
 }
 
@@ -2597,9 +2698,9 @@ pub fn row_mint_noReplies_009() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_005],
-        nt: "1",
+        nt: #"223122",
         n: [shared_006],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -2614,11 +2715,13 @@ pub fn row_mint_noReplies_009() -> MintRow {
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_121) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_122) },
     ],
     upper: Some(1767225637000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"3de7205440af24f2c34f46045ec2bd17ea0fa393e71ee451be89c28b4651bec8",
   }
 }
 
@@ -2637,9 +2740,9 @@ pub fn row_mint_expiredValidity_003() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_005],
-        nt: "1",
+        nt: #"223122",
         n: [shared_006],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -2654,11 +2757,13 @@ pub fn row_mint_expiredValidity_003() -> MintRow {
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_121) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_122) },
     ],
     upper: None,
+    inclusive: True,
     expected: Refused(ExpiredValidity),
     name: #"",
+    claimed: #"cf2cb7a7c3957129ea3cf78a401fa893c89d48fc42d1103cb8afae73e9751b76",
   }
 }
 
@@ -2677,9 +2782,9 @@ pub fn row_mint_noReplies_010() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_005],
-        nt: "1",
+        nt: #"223122",
         n: [shared_006],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -2694,11 +2799,13 @@ pub fn row_mint_noReplies_010() -> MintRow {
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_121) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_122) },
     ],
     upper: Some(1767225608000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"18783d66bf0c110e28e87c852fc5de38b4356f3bde4bbc78c34555bb5bd12c6d",
   }
 }
 
@@ -2717,9 +2824,9 @@ pub fn row_mint_replyNotHeld_006() -> MintRow {
         p: shared_003,
         d: shared_027,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_028],
-        nt: "1",
+        nt: #"223122",
         n: [shared_029],
         bt: "8",
         b: [
@@ -2777,8 +2884,10 @@ pub fn row_mint_replyNotHeld_006() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_047) },
     ],
     upper: Some(1767225615000),
+    inclusive: True,
     expected: Refused(ReplyNotHeld),
     name: #"",
+    claimed: #"9f8ca794af37ad5d95b68ab3081b19928edc006947ba573dec92136c894bca79",
   }
 }
 
@@ -2797,9 +2906,9 @@ pub fn row_mint_noReplies_011() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_028],
-        nt: "1",
+        nt: #"223122",
         n: [shared_029],
         bt: "8",
         b: [
@@ -2820,8 +2929,10 @@ pub fn row_mint_noReplies_011() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_047) },
     ],
     upper: Some(1767225645000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"99776d647d16180781fe48b6eee8ae656d9464114d8c2e1b5457f9458a273d6e",
   }
 }
 
@@ -2840,9 +2951,9 @@ pub fn row_mint_ok_012() -> MintRow {
         p: shared_003,
         d: shared_052,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_053],
-        nt: "1",
+        nt: #"223122",
         n: [shared_054],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
@@ -2879,6 +2990,7 @@ pub fn row_mint_ok_012() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_064) },
     ],
     upper: Some(1767225614000),
+    inclusive: True,
     expected: Minted(
       PresentedAttestation {
         registry: shared_021,
@@ -2894,7 +3006,8 @@ pub fn row_mint_ok_012() -> MintRow {
         },
       },
     ),
-    name: #"9b387fb038f4726c17c894b705105ddf25e8bbd2e07253f361966107c309ef7b",
+    name: shared_123,
+    claimed: shared_123,
   }
 }
 
@@ -2913,9 +3026,9 @@ pub fn row_mint_duplicateWitness_003() -> MintRow {
         p: shared_003,
         d: shared_052,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_053],
-        nt: "1",
+        nt: #"223122",
         n: [shared_054],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
@@ -2988,8 +3101,10 @@ pub fn row_mint_duplicateWitness_003() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_064) },
     ],
     upper: Some(1767225644000),
+    inclusive: True,
     expected: Refused(DuplicateWitness),
     name: #"",
+    claimed: #"dc666d21c53620a6608d10d70e8312e70e1d425e5aed3f1f4c794df0ca114118",
   }
 }
 
@@ -3008,9 +3123,9 @@ pub fn row_mint_ok_013() -> MintRow {
         p: shared_003,
         d: shared_052,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_053],
-        nt: "1",
+        nt: #"223122",
         n: [shared_054],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
@@ -3074,6 +3189,7 @@ pub fn row_mint_ok_013() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_064) },
     ],
     upper: Some(1767225644000),
+    inclusive: True,
     expected: Minted(
       PresentedAttestation {
         registry: shared_021,
@@ -3090,6 +3206,7 @@ pub fn row_mint_ok_013() -> MintRow {
       },
     ),
     name: shared_068,
+    claimed: shared_068,
   }
 }
 
@@ -3108,9 +3225,9 @@ pub fn row_mint_noReplies_012() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_053],
-        nt: "1",
+        nt: #"223122",
         n: [shared_054],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
@@ -3128,8 +3245,10 @@ pub fn row_mint_noReplies_012() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_064) },
     ],
     upper: Some(1767225628000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"27cd0cab6f9fb17c626b6b3e4aa7a69ed20dfd492cb325f117020ba02ffbb527",
   }
 }
 
@@ -3148,9 +3267,9 @@ pub fn row_mint_expiredValidity_004() -> MintRow {
         p: shared_003,
         d: shared_052,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_053],
-        nt: "1",
+        nt: #"223122",
         n: [shared_054],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
@@ -3178,8 +3297,10 @@ pub fn row_mint_expiredValidity_004() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_064) },
     ],
     upper: None,
+    inclusive: True,
     expected: Refused(ExpiredValidity),
     name: #"",
+    claimed: #"631f82b6ebf1a9e7f36093ef38482292ab76ad88e7bfeac56b0cbfa7c7c39a3e",
   }
 }
 
@@ -3198,9 +3319,9 @@ pub fn row_mint_noReplies_013() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_053],
-        nt: "1",
+        nt: #"223122",
         n: [shared_054],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
@@ -3218,8 +3339,10 @@ pub fn row_mint_noReplies_013() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_064) },
     ],
     upper: Some(1767225626000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"6f1a369f251b1ddd0559145c04d4052d9f69d1931e9764b094a673da5f9807ef",
   }
 }
 
@@ -3238,9 +3361,9 @@ pub fn row_mint_ok_014() -> MintRow {
         p: shared_003,
         d: shared_052,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_053],
-        nt: "1",
+        nt: #"223122",
         n: [shared_054],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
@@ -3277,6 +3400,7 @@ pub fn row_mint_ok_014() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_064) },
     ],
     upper: Some(1767225626000),
+    inclusive: True,
     expected: Minted(
       PresentedAttestation {
         registry: shared_021,
@@ -3292,7 +3416,8 @@ pub fn row_mint_ok_014() -> MintRow {
         },
       },
     ),
-    name: #"9b387fb038f4726c17c894b705105ddf25e8bbd2e07253f361966107c309ef7b",
+    name: shared_123,
+    claimed: shared_123,
   }
 }
 
@@ -3311,9 +3436,9 @@ pub fn row_mint_duplicateWitness_004() -> MintRow {
         p: shared_003,
         d: shared_052,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_053],
-        nt: "1",
+        nt: #"223122",
         n: [shared_054],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
@@ -3386,8 +3511,10 @@ pub fn row_mint_duplicateWitness_004() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_064) },
     ],
     upper: Some(1767225655000),
+    inclusive: True,
     expected: Refused(DuplicateWitness),
     name: #"",
+    claimed: #"a79039eedef6c9e939d71ced44ff2f23ce68ba50ca2e3f2b2c71b94581abc0e3",
   }
 }
 
@@ -3406,9 +3533,9 @@ pub fn row_mint_noReplies_014() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_016],
-        nt: "1",
+        nt: #"223122",
         n: [shared_017],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -3426,8 +3553,10 @@ pub fn row_mint_noReplies_014() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_013) },
     ],
     upper: Some(1767225608000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"68c20114aa7c10552370622453b127377f86a8c0b82603ae07f61c4124dcdf25",
   }
 }
 
@@ -3446,9 +3575,9 @@ pub fn row_mint_noReplies_015() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_005],
-        nt: "1",
+        nt: #"223122",
         n: [shared_006],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -3463,11 +3592,13 @@ pub fn row_mint_noReplies_015() -> MintRow {
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_121) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_122) },
     ],
     upper: Some(1767225610000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"6b624ea5e12a34cb622c11e47b9c026c5de5628dbcc020b7571b9a0654bc7074",
   }
 }
 
@@ -3486,9 +3617,9 @@ pub fn row_mint_expiredValidity_005() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_077],
-        nt: "1",
+        nt: #"223122",
         n: [shared_078],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -3506,8 +3637,10 @@ pub fn row_mint_expiredValidity_005() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_083) },
     ],
     upper: None,
+    inclusive: True,
     expected: Refused(ExpiredValidity),
     name: #"",
+    claimed: #"dadfea7e41826e0cc645efd977ab11ce573de9eda2ade6e879495a660426d5b3",
   }
 }
 
@@ -3526,9 +3659,9 @@ pub fn row_mint_noReplies_016() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_077],
-        nt: "1",
+        nt: #"223122",
         n: [shared_078],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -3546,8 +3679,10 @@ pub fn row_mint_noReplies_016() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_083) },
     ],
     upper: Some(1767225604000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"b4846abe7698b91861064e034d28fded4bbbc0e2acb5fc6c0e7d3708fd88c885",
   }
 }
 
@@ -3566,9 +3701,9 @@ pub fn row_mint_noReplies_017() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_077],
-        nt: "1",
+        nt: #"223122",
         n: [shared_078],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -3586,8 +3721,10 @@ pub fn row_mint_noReplies_017() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_083) },
     ],
     upper: Some(1767225633000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"cd4c5b4a49049eda6a29fc97f3f5270f7c1626afe2ff040206b82b151f344f37",
   }
 }
 
@@ -3606,9 +3743,9 @@ pub fn row_mint_noReplies_018() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_077],
-        nt: "1",
+        nt: #"223122",
         n: [shared_078],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -3626,8 +3763,10 @@ pub fn row_mint_noReplies_018() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_083) },
     ],
     upper: Some(1767225605000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"c457ec5d338c94f5ca6371534dc68a56ef9103ba06c8434c8fa683507b663461",
   }
 }
 
@@ -3646,9 +3785,9 @@ pub fn row_mint_noReplies_019() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_077],
-        nt: "1",
+        nt: #"223122",
         n: [shared_078],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -3666,8 +3805,10 @@ pub fn row_mint_noReplies_019() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_083) },
     ],
     upper: Some(1767225634000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"13d54ecd3c1149a9cadb77e597c120d326aa47180056073b109c6aadec568f9a",
   }
 }
 
@@ -3686,9 +3827,9 @@ pub fn row_mint_noReplies_020() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_077],
-        nt: "1",
+        nt: #"223122",
         n: [shared_078],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -3706,8 +3847,10 @@ pub fn row_mint_noReplies_020() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_083) },
     ],
     upper: Some(1767225606000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"8234ac54e51a13c238af6d0a21cb587fa95dfc8d5274f4a473974452efae37ff",
   }
 }
 
@@ -3726,9 +3869,9 @@ pub fn row_mint_noReplies_021() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_088],
-        nt: "1",
+        nt: #"223122",
         n: [shared_089],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -3746,8 +3889,10 @@ pub fn row_mint_noReplies_021() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_094) },
     ],
     upper: Some(1767225638000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"d1d6880fc69a175fc338f5670cd9023423f92ef51019cdb3053e0c4e0800850a",
   }
 }
 
@@ -3766,9 +3911,9 @@ pub fn row_mint_noReplies_022() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_088],
-        nt: "1",
+        nt: #"223122",
         n: [shared_089],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -3786,8 +3931,10 @@ pub fn row_mint_noReplies_022() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_094) },
     ],
     upper: Some(1767225609000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"59fa8c8acd2329000235853b9086f7cfc6f9cd9d8511d17ec1871fc6b92c68cd",
   }
 }
 
@@ -3806,9 +3953,9 @@ pub fn row_mint_noReplies_023() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_088],
-        nt: "1",
+        nt: #"223122",
         n: [shared_089],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -3826,8 +3973,10 @@ pub fn row_mint_noReplies_023() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_094) },
     ],
     upper: Some(1767225605000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"f092daff07e5ab7b24e9fabcdbad91919a4a991068f4f06c1d8d245eca8147ef",
   }
 }
 
@@ -3846,9 +3995,9 @@ pub fn row_mint_expiredValidity_006() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_088],
-        nt: "1",
+        nt: #"223122",
         n: [shared_089],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -3866,8 +4015,10 @@ pub fn row_mint_expiredValidity_006() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_094) },
     ],
     upper: None,
+    inclusive: True,
     expected: Refused(ExpiredValidity),
     name: #"",
+    claimed: #"f2e524a0b0265662a1c214c0ced775b2d11216e5c0bdb2eab87f642f69a4e3e7",
   }
 }
 
@@ -3886,9 +4037,9 @@ pub fn row_mint_noReplies_024() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_088],
-        nt: "1",
+        nt: #"223122",
         n: [shared_089],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -3906,8 +4057,10 @@ pub fn row_mint_noReplies_024() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_094) },
     ],
     upper: Some(1767225634000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"9ef04e90828c9f618589b6748330cad52dd6871301120d92eb14221659953a15",
   }
 }
 
@@ -3926,9 +4079,9 @@ pub fn row_mint_noReplies_025() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_005],
-        nt: "1",
+        nt: #"223122",
         n: [shared_006],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -3943,11 +4096,13 @@ pub fn row_mint_noReplies_025() -> MintRow {
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_121) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_122) },
     ],
     upper: Some(1767225621000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"c96c73f6f607507b45573ed2dc47c6dcc49a208324221749ae211175c2868513",
   }
 }
 
@@ -3966,9 +4121,9 @@ pub fn row_mint_noReplies_026() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_005],
-        nt: "1",
+        nt: #"223122",
         n: [shared_006],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -3983,11 +4138,13 @@ pub fn row_mint_noReplies_026() -> MintRow {
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_121) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_122) },
     ],
     upper: Some(1767225650000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"cedc7811c2557e5df827bd50079c11e301cd92c8c5bb65a550937ffbed2523d6",
   }
 }
 
@@ -4006,9 +4163,9 @@ pub fn row_mint_noReplies_027() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_016],
-        nt: "1",
+        nt: #"223122",
         n: [shared_017],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -4026,8 +4183,10 @@ pub fn row_mint_noReplies_027() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_013) },
     ],
     upper: Some(1767225619000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"fe02bcdfe61d661fed3130374125c71246d4585ee7ef553191ae70bdd7dd5973",
   }
 }
 
@@ -4046,9 +4205,9 @@ pub fn row_mint_noReplies_028() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_016],
-        nt: "1",
+        nt: #"223122",
         n: [shared_017],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -4066,8 +4225,10 @@ pub fn row_mint_noReplies_028() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_013) },
     ],
     upper: Some(1767225620000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"985ad9c998cbe91728ae0fbc2fc7cb3fa90120c803750265ac947fdfe21a5519",
   }
 }
 
@@ -4086,9 +4247,9 @@ pub fn row_mint_noReplies_029() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_016],
-        nt: "1",
+        nt: #"223122",
         n: [shared_017],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -4106,8 +4267,10 @@ pub fn row_mint_noReplies_029() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_013) },
     ],
     upper: Some(1767225649000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"0bb2afe72794920e875dc1a596aa0a4ded4e3b43e387ed7389067e9337cd560c",
   }
 }
 
@@ -4126,9 +4289,9 @@ pub fn row_mint_replyNotHeld_007() -> MintRow {
         p: shared_003,
         d: shared_015,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_016],
-        nt: "1",
+        nt: #"223122",
         n: [shared_017],
         bt: "2",
         b: [shared_069],
@@ -4162,11 +4325,13 @@ pub fn row_mint_replyNotHeld_007() -> MintRow {
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_121) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_122) },
     ],
     upper: Some(1767225608000),
+    inclusive: True,
     expected: Refused(ReplyNotHeld),
     name: #"",
+    claimed: #"420fd6d27369ab9c2c0cae13fc70f2931cf84d7918081fdbd459a24528885ac3",
   }
 }
 
@@ -4185,9 +4350,9 @@ pub fn row_mint_notCheckpointState_004() -> MintRow {
         p: shared_003,
         d: shared_015,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_016],
-        nt: "1",
+        nt: #"223122",
         n: [shared_017],
         bt: "2",
         b: [shared_069],
@@ -4215,8 +4380,10 @@ pub fn row_mint_notCheckpointState_004() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_013) },
     ],
     upper: Some(1767225637000),
+    inclusive: True,
     expected: Refused(NotCheckpointState),
     name: #"",
+    claimed: #"d7c4e15d77033326da272cf0f0acac5647430b386810a7d632e2a9105c05b8db",
   }
 }
 
@@ -4235,9 +4402,9 @@ pub fn row_mint_noReplies_030() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_005],
-        nt: "1",
+        nt: #"223122",
         n: [shared_006],
         bt: "2",
         b: [shared_030, shared_031, shared_032],
@@ -4252,11 +4419,13 @@ pub fn row_mint_noReplies_030() -> MintRow {
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_122) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_124) },
     ],
     upper: Some(1767225632000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"87874bcf1ed0588a3a5cb4249f3c6f77c551259c49af24c61f85ed4ea0896346",
   }
 }
 
@@ -4275,9 +4444,9 @@ pub fn row_mint_unlistedWitness_002() -> MintRow {
         p: shared_003,
         d: shared_052,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_053],
-        nt: "1",
+        nt: #"223122",
         n: [shared_054],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
@@ -4302,11 +4471,13 @@ pub fn row_mint_unlistedWitness_002() -> MintRow {
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_123) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_125) },
     ],
     upper: Some(1767225658000),
+    inclusive: True,
     expected: Refused(UnlistedWitness),
     name: #"",
+    claimed: #"959e4b427d46cac4e9fb9ad7cbbfbeffaea432183099cafd47ce613e481879b9",
   }
 }
 
@@ -4325,9 +4496,9 @@ pub fn row_mint_replyNotHeld_008() -> MintRow {
         p: shared_003,
         d: shared_052,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_053],
-        nt: "1",
+        nt: #"223122",
         n: [shared_054],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
@@ -4342,7 +4513,7 @@ pub fn row_mint_replyNotHeld_008() -> MintRow {
         ReplyParts {
           position: 101,
           witness: shared_007,
-          said: shared_119,
+          said: shared_120,
           dt: "2026-01-01T00:01:47.000000+00:00",
           f: "1",
           adt: "2026-01-01T00:00:00.000000+00:00",
@@ -4388,11 +4559,13 @@ pub fn row_mint_replyNotHeld_008() -> MintRow {
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_123) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_125) },
     ],
     upper: Some(1767225629000),
+    inclusive: True,
     expected: Refused(UnlistedWitness),
     name: #"",
+    claimed: #"e6e74293a25639ab53f2e0bb063e73f0dbd2cb7f24732c058c3be175a3189188",
   }
 }
 
@@ -4411,9 +4584,9 @@ pub fn row_mint_unlistedWitness_003() -> MintRow {
         p: shared_003,
         d: shared_052,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_053],
-        nt: "1",
+        nt: #"223122",
         n: [shared_054],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
@@ -4447,11 +4620,13 @@ pub fn row_mint_unlistedWitness_003() -> MintRow {
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_123) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_125) },
     ],
     upper: Some(1767225628000),
+    inclusive: True,
     expected: Refused(UnlistedWitness),
     name: #"",
+    claimed: #"9813a7d9dc3cb2370d1ff5bb6655d7064638f8502c17ea9824cd759fd8aceb49",
   }
 }
 
@@ -4470,9 +4645,9 @@ pub fn row_mint_noReplies_031() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_005],
-        nt: "1",
+        nt: #"223122",
         n: [shared_006],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -4487,11 +4662,13 @@ pub fn row_mint_noReplies_031() -> MintRow {
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_121) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_122) },
     ],
     upper: Some(1767225629000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"464cc9cd74ecba12d30ebe7e01064f45b0622d26a35106702514886fe66d2dae",
   }
 }
 
@@ -4510,9 +4687,9 @@ pub fn row_mint_noReplies_032() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_005],
-        nt: "1",
+        nt: #"223122",
         n: [shared_006],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -4527,11 +4704,13 @@ pub fn row_mint_noReplies_032() -> MintRow {
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_121) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_122) },
     ],
     upper: Some(1767225630000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"20adbf73e5f664e139a3efd12ac6f8cce6b145904738b43482badda561876d5b",
   }
 }
 
@@ -4550,9 +4729,9 @@ pub fn row_mint_noReplies_033() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_016],
-        nt: "1",
+        nt: #"223122",
         n: [shared_017],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -4570,8 +4749,10 @@ pub fn row_mint_noReplies_033() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_013) },
     ],
     upper: Some(1767225634000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"8ee2170bb3d8240cd709f1853bd541793f7383f388cf4ab260c8bf59085f16e9",
   }
 }
 
@@ -4590,9 +4771,9 @@ pub fn row_mint_noReplies_034() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_016],
-        nt: "1",
+        nt: #"223122",
         n: [shared_017],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -4610,8 +4791,10 @@ pub fn row_mint_noReplies_034() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_013) },
     ],
     upper: Some(1767225606000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"a323d2ceeda722247f31805ac7d54d33467ef138883fec9817be9f18d719de57",
   }
 }
 
@@ -4630,9 +4813,9 @@ pub fn row_mint_noReplies_035() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_077],
-        nt: "1",
+        nt: #"223122",
         n: [shared_078],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -4650,8 +4833,10 @@ pub fn row_mint_noReplies_035() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_083) },
     ],
     upper: Some(1767225611000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"625734bd6a4bacf9ed9c5a5b525091515c44fc0a33707f8e2d3c4a1789e6f16e",
   }
 }
 
@@ -4670,9 +4855,9 @@ pub fn row_mint_noReplies_036() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_077],
-        nt: "1",
+        nt: #"223122",
         n: [shared_078],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -4690,8 +4875,10 @@ pub fn row_mint_noReplies_036() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_083) },
     ],
     upper: Some(1767225640000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"f166b558b9ba1aaeba596b9636d8a58274e12306365af109a9b34510f0a9765b",
   }
 }
 
@@ -4710,9 +4897,9 @@ pub fn row_mint_noReplies_037() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_077],
-        nt: "1",
+        nt: #"223122",
         n: [shared_078],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -4730,8 +4917,10 @@ pub fn row_mint_noReplies_037() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_083) },
     ],
     upper: Some(1767225641000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"bce39c091a3948915f5f3a4826c9ba561f21498030ad619fd2d63ac3a84bebd6",
   }
 }
 
@@ -4750,9 +4939,9 @@ pub fn row_mint_noReplies_038() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_088],
-        nt: "1",
+        nt: #"223122",
         n: [shared_089],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -4770,8 +4959,10 @@ pub fn row_mint_noReplies_038() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_094) },
     ],
     upper: Some(1767225616000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"916b0978c1f09a03c56fc82911299e8e17a6b39a52c73753980e00cdf4243016",
   }
 }
 
@@ -4790,9 +4981,9 @@ pub fn row_mint_expiredValidity_007() -> MintRow {
         p: shared_003,
         d: shared_076,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_077],
-        nt: "1",
+        nt: #"223122",
         n: [shared_078],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -4856,8 +5047,10 @@ pub fn row_mint_expiredValidity_007() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_094) },
     ],
     upper: None,
+    inclusive: True,
     expected: Refused(ExpiredValidity),
     name: #"",
+    claimed: #"61c5fd5b3771d8f41e7e072ac8e94a1dea059ce836549b7a8bf0f18e357b6b51",
   }
 }
 
@@ -4876,9 +5069,9 @@ pub fn row_mint_expiredValidity_008() -> MintRow {
         p: shared_003,
         d: shared_076,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_077],
-        nt: "1",
+        nt: #"223122",
         n: [shared_078],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -4906,8 +5099,10 @@ pub fn row_mint_expiredValidity_008() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_094) },
     ],
     upper: None,
+    inclusive: True,
     expected: Refused(ExpiredValidity),
     name: #"",
+    claimed: #"6022bcf0e65d23f76a33c5253e40ccb2a76b0bca3a0168756eca756af467f8f7",
   }
 }
 
@@ -4924,12 +5119,12 @@ pub fn row_mint_expiredValidity_009() -> MintRow {
       carried: Carried {
         s: "2",
         p: shared_003,
-        d: shared_095,
+        d: shared_096,
         et: "rot",
-        kt: "1",
-        k: [shared_096],
-        nt: "1",
-        n: [shared_097],
+        kt: #"223122",
+        k: [shared_097],
+        nt: #"223122",
+        n: [shared_098],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
         c: "",
@@ -4943,39 +5138,41 @@ pub fn row_mint_expiredValidity_009() -> MintRow {
         ReplyParts {
           position: 0,
           witness: shared_007,
-          said: shared_098,
+          said: shared_099,
           dt: "2026-01-01T00:00:16.000000+00:00",
           f: "1",
           adt: "2026-01-01T00:00:00.000000+00:00",
-          signature: shared_099,
+          signature: shared_100,
         },
         ReplyParts {
           position: 0,
           witness: shared_007,
-          said: shared_098,
+          said: shared_099,
           dt: "2026-01-01T00:00:16.000000+00:00",
           f: "1",
           adt: "2026-01-01T00:00:00.000000+00:00",
-          signature: shared_099,
+          signature: shared_100,
         },
         ReplyParts {
           position: 1,
           witness: shared_008,
-          said: shared_100,
+          said: shared_101,
           dt: "2026-01-01T00:00:17.000000+00:00",
           f: "1",
           adt: "2026-01-01T00:00:00.000000+00:00",
-          signature: shared_101,
+          signature: shared_102,
         },
       ],
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_102) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_103) },
     ],
     upper: None,
+    inclusive: True,
     expected: Refused(ExpiredValidity),
     name: #"",
+    claimed: #"fb919a3a6fd101c25283cd8b4d4211354f093efe77f1fcfdd2958843d5301fdb",
   }
 }
 
@@ -4994,15 +5191,15 @@ pub fn row_mint_expiredValidity_010() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
-        k: [shared_124],
-        nt: "1",
-        n: [shared_125],
+        kt: #"223122",
+        k: [shared_126],
+        nt: #"223122",
+        n: [shared_127],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
         c: "",
         ee_s: "3",
-        ee_d: shared_126,
+        ee_d: shared_128,
         br: "",
         ba: "",
         di: "",
@@ -5011,11 +5208,13 @@ pub fn row_mint_expiredValidity_010() -> MintRow {
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_127) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_129) },
     ],
     upper: None,
+    inclusive: True,
     expected: Refused(ExpiredValidity),
     name: #"",
+    claimed: #"76a2c08f9ec368cc6b325d68aae4c77c6559be2397b3488e7eb2d37f8258dd80",
   }
 }
 
@@ -5032,12 +5231,12 @@ pub fn row_mint_ok_015() -> MintRow {
       carried: Carried {
         s: "2",
         p: shared_003,
-        d: shared_095,
+        d: shared_096,
         et: "rot",
-        kt: "1",
-        k: [shared_096],
-        nt: "1",
-        n: [shared_097],
+        kt: #"223122",
+        k: [shared_097],
+        nt: #"223122",
+        n: [shared_098],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
         c: "",
@@ -5051,35 +5250,37 @@ pub fn row_mint_ok_015() -> MintRow {
         ReplyParts {
           position: 0,
           witness: shared_007,
-          said: shared_098,
+          said: shared_099,
           dt: "2026-01-01T00:00:16.000000+00:00",
           f: "1",
           adt: "2026-01-01T00:00:00.000000+00:00",
-          signature: shared_099,
+          signature: shared_100,
         },
       ],
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_102) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_103) },
     ],
     upper: Some(1767225650000),
+    inclusive: True,
     expected: Minted(
       PresentedAttestation {
         registry: shared_021,
         aid: shared_022,
         attestation: Attestation {
           s: 2,
-          d: shared_103,
+          d: shared_104,
           ee: 0,
-          k: Keys { digests: [shared_104], threshold: data(#"d8799f01ff") },
-          n: Keys { digests: [shared_105], threshold: data(#"d8799f01ff") },
+          k: Keys { digests: [shared_105], threshold: data(#"d8799f01ff") },
+          n: Keys { digests: [shared_106], threshold: data(#"d8799f01ff") },
           attested_at: 1767225616000,
           count: 1,
         },
       },
     ),
-    name: shared_128,
+    name: shared_130,
+    claimed: shared_130,
   }
 }
 
@@ -5098,10 +5299,10 @@ pub fn row_mint_expiredValidity_011() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
-        k: [shared_096],
-        nt: "1",
-        n: [shared_097],
+        kt: #"223122",
+        k: [shared_097],
+        nt: #"223122",
+        n: [shared_098],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
         c: "",
@@ -5115,11 +5316,13 @@ pub fn row_mint_expiredValidity_011() -> MintRow {
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_102) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_103) },
     ],
     upper: None,
+    inclusive: True,
     expected: Refused(ExpiredValidity),
     name: #"",
+    claimed: #"9af3bb8d294613075f958cbd74b0f4ff734e27da7c3fa2fbeba16bd4b9038068",
   }
 }
 
@@ -5138,10 +5341,10 @@ pub fn row_mint_noReplies_039() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
-        k: [shared_096],
-        nt: "1",
-        n: [shared_097],
+        kt: #"223122",
+        k: [shared_097],
+        nt: #"223122",
+        n: [shared_098],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
         c: "",
@@ -5155,11 +5358,13 @@ pub fn row_mint_noReplies_039() -> MintRow {
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_102) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_103) },
     ],
     upper: Some(1767225652000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"bde9e39e728390120ceb01d58366a7286bff44549806fb9c80f5895b4ae5ac63",
   }
 }
 
@@ -5178,10 +5383,10 @@ pub fn row_mint_expiredValidity_012() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
-        k: [shared_108],
-        nt: "1",
-        n: [shared_109],
+        kt: #"223122",
+        k: [shared_109],
+        nt: #"223122",
+        n: [shared_110],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
         c: "",
@@ -5195,11 +5400,13 @@ pub fn row_mint_expiredValidity_012() -> MintRow {
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_114) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_115) },
     ],
     upper: None,
+    inclusive: True,
     expected: Refused(ExpiredValidity),
     name: #"",
+    claimed: #"ebbf0aa6023503dd7a4b5e3c433926ae761c387ee1c7a760b3e400fcba56e9f5",
   }
 }
 
@@ -5218,10 +5425,10 @@ pub fn row_mint_noReplies_040() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
-        k: [shared_108],
-        nt: "1",
-        n: [shared_109],
+        kt: #"223122",
+        k: [shared_109],
+        nt: #"223122",
+        n: [shared_110],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
         c: "",
@@ -5235,11 +5442,13 @@ pub fn row_mint_noReplies_040() -> MintRow {
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_114) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_115) },
     ],
     upper: Some(1767225733000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"da6519cc7cbc392efdfd7243bbdd7fba36ace0b1fc97b55a2ba27cb40fb562a7",
   }
 }
 
@@ -5256,12 +5465,12 @@ pub fn row_mint_duplicateWitness_005() -> MintRow {
       carried: Carried {
         s: "2",
         p: shared_003,
-        d: shared_107,
+        d: shared_108,
         et: "rot",
-        kt: "1",
-        k: [shared_108],
-        nt: "1",
-        n: [shared_109],
+        kt: #"223122",
+        k: [shared_109],
+        nt: #"223122",
+        n: [shared_110],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
         c: "",
@@ -5275,39 +5484,41 @@ pub fn row_mint_duplicateWitness_005() -> MintRow {
         ReplyParts {
           position: 0,
           witness: shared_007,
-          said: shared_110,
+          said: shared_111,
           dt: "2026-01-01T00:01:44.000000+00:00",
           f: "1",
           adt: "2026-01-01T00:00:00.000000+00:00",
-          signature: shared_111,
+          signature: shared_112,
         },
         ReplyParts {
           position: 0,
           witness: shared_007,
-          said: shared_110,
+          said: shared_111,
           dt: "2026-01-01T00:01:44.000000+00:00",
           f: "1",
           adt: "2026-01-01T00:00:00.000000+00:00",
-          signature: shared_111,
+          signature: shared_112,
         },
         ReplyParts {
           position: 1,
           witness: shared_008,
-          said: shared_112,
+          said: shared_113,
           dt: "2026-01-01T00:01:45.000000+00:00",
           f: "1",
           adt: "2026-01-01T00:00:00.000000+00:00",
-          signature: shared_113,
+          signature: shared_114,
         },
       ],
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_114) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_115) },
     ],
     upper: Some(1767225707000),
+    inclusive: True,
     expected: Refused(DuplicateWitness),
     name: #"",
+    claimed: #"6ef5586d30d76db0dbc45a83fc4bc6148ede0fc200f320ed387c1e59c1cdb535",
   }
 }
 
@@ -5324,12 +5535,12 @@ pub fn row_mint_expiredValidity_013() -> MintRow {
       carried: Carried {
         s: "2",
         p: shared_003,
-        d: shared_107,
+        d: shared_108,
         et: "rot",
-        kt: "1",
-        k: [shared_108],
-        nt: "1",
-        n: [shared_109],
+        kt: #"223122",
+        k: [shared_109],
+        nt: #"223122",
+        n: [shared_110],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
         c: "",
@@ -5343,21 +5554,23 @@ pub fn row_mint_expiredValidity_013() -> MintRow {
         ReplyParts {
           position: 0,
           witness: shared_007,
-          said: shared_110,
+          said: shared_111,
           dt: "2026-01-01T00:01:44.000000+00:00",
           f: "1",
           adt: "2026-01-01T00:00:00.000000+00:00",
-          signature: shared_111,
+          signature: shared_112,
         },
       ],
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_114) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_115) },
     ],
     upper: None,
+    inclusive: True,
     expected: Refused(ExpiredValidity),
     name: #"",
+    claimed: #"c7161af30105c8ea256beef0047a91440610223a0fd3b93e4d371fb24bc7af45",
   }
 }
 
@@ -5376,9 +5589,9 @@ pub fn row_mint_noReplies_041() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_016],
-        nt: "1",
+        nt: #"223122",
         n: [shared_017],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -5396,8 +5609,10 @@ pub fn row_mint_noReplies_041() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_013) },
     ],
     upper: Some(1767225607000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"73b523cd2fdc65cf27bc0ad01c0d785e9efbb12f1c4662291741e925f70aac69",
   }
 }
 
@@ -5416,9 +5631,9 @@ pub fn row_mint_noReplies_042() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_016],
-        nt: "1",
+        nt: #"223122",
         n: [shared_017],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -5436,8 +5651,10 @@ pub fn row_mint_noReplies_042() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_013) },
     ],
     upper: Some(1767225636000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"f0cf94be1f8ffc7dccbca08f873cc667481e79db3ca4c28eb774bada0e9afa8b",
   }
 }
 
@@ -5456,9 +5673,9 @@ pub fn row_mint_expiredValidity_014() -> MintRow {
         p: shared_003,
         d: shared_004,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_005],
-        nt: "1",
+        nt: #"223122",
         n: [shared_006],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -5486,8 +5703,10 @@ pub fn row_mint_expiredValidity_014() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_013) },
     ],
     upper: None,
+    inclusive: True,
     expected: Refused(ExpiredValidity),
     name: #"",
+    claimed: #"cad01ff4f399b2ca3daac914638eed80d2a67c85db7fcb46bdd28e540a1f6ea1",
   }
 }
 
@@ -5506,9 +5725,9 @@ pub fn row_mint_expiredValidity_015() -> MintRow {
         p: shared_003,
         d: shared_004,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_005],
-        nt: "1",
+        nt: #"223122",
         n: [shared_006],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -5545,8 +5764,10 @@ pub fn row_mint_expiredValidity_015() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_013) },
     ],
     upper: None,
+    inclusive: True,
     expected: Refused(ExpiredValidity),
     name: #"",
+    claimed: #"5a84098d93190d4965fbd6b92b0757838524c7e91bbfed3be8102a36c6a5f50a",
   }
 }
 
@@ -5565,9 +5786,9 @@ pub fn row_mint_notCheckpointState_005() -> MintRow {
         p: shared_003,
         d: shared_004,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_005],
-        nt: "1",
+        nt: #"223122",
         n: [shared_006],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -5595,8 +5816,10 @@ pub fn row_mint_notCheckpointState_005() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_013) },
     ],
     upper: Some(1767225608000),
+    inclusive: True,
     expected: Refused(NotCheckpointState),
     name: #"",
+    claimed: #"be643b24fcbb7e4fa606c47274829d59c1f7f5d2d7d59e87caa1c276a8fb409d",
   }
 }
 
@@ -5615,9 +5838,9 @@ pub fn row_mint_duplicateWitness_006() -> MintRow {
         p: shared_003,
         d: shared_004,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_005],
-        nt: "1",
+        nt: #"223122",
         n: [shared_006],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -5654,8 +5877,10 @@ pub fn row_mint_duplicateWitness_006() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_013) },
     ],
     upper: Some(1767225608000),
+    inclusive: True,
     expected: Refused(DuplicateWitness),
     name: #"",
+    claimed: #"287bf39f1ef842f220cfc9b9e65db578ee899d1e215bb2f7c64e9f5ac346f6c4",
   }
 }
 
@@ -5674,9 +5899,9 @@ pub fn row_mint_notCheckpointState_006() -> MintRow {
         p: shared_003,
         d: shared_004,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_005],
-        nt: "1",
+        nt: #"223122",
         n: [shared_006],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -5704,8 +5929,10 @@ pub fn row_mint_notCheckpointState_006() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_013) },
     ],
     upper: Some(1767225637000),
+    inclusive: True,
     expected: Refused(NotCheckpointState),
     name: #"",
+    claimed: #"ec9a5f4d020168321ca951d636f6ee8aeff41f7ad459d1373ac683246f28aea7",
   }
 }
 
@@ -5724,9 +5951,9 @@ pub fn row_mint_duplicateWitness_007() -> MintRow {
         p: shared_003,
         d: shared_004,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_005],
-        nt: "1",
+        nt: #"223122",
         n: [shared_006],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -5763,8 +5990,10 @@ pub fn row_mint_duplicateWitness_007() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_013) },
     ],
     upper: Some(1767225637000),
+    inclusive: True,
     expected: Refused(DuplicateWitness),
     name: #"",
+    claimed: #"db6fe05403a6037ccc615b9b1bf292593c97450dd2bef7f3f020ac2363be1fd5",
   }
 }
 
@@ -5783,9 +6012,9 @@ pub fn row_mint_expiredValidity_016() -> MintRow {
         p: shared_003,
         d: shared_015,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_016],
-        nt: "1",
+        nt: #"223122",
         n: [shared_017],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -5813,8 +6042,10 @@ pub fn row_mint_expiredValidity_016() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_013) },
     ],
     upper: None,
+    inclusive: True,
     expected: Refused(ExpiredValidity),
     name: #"",
+    claimed: #"4297953e15dc302bbe686b2760bf55016c76c0d700d357536d7909d194fa84f1",
   }
 }
 
@@ -5833,9 +6064,9 @@ pub fn row_mint_ok_016() -> MintRow {
         p: shared_003,
         d: shared_015,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_016],
-        nt: "1",
+        nt: #"223122",
         n: [shared_017],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -5863,6 +6094,7 @@ pub fn row_mint_ok_016() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_013) },
     ],
     upper: Some(1767225608000),
+    inclusive: True,
     expected: Minted(
       PresentedAttestation {
         registry: shared_021,
@@ -5879,6 +6111,7 @@ pub fn row_mint_ok_016() -> MintRow {
       },
     ),
     name: shared_026,
+    claimed: shared_026,
   }
 }
 
@@ -5897,9 +6130,9 @@ pub fn row_mint_duplicateWitness_008() -> MintRow {
         p: shared_003,
         d: shared_015,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_016],
-        nt: "1",
+        nt: #"223122",
         n: [shared_017],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -5936,8 +6169,10 @@ pub fn row_mint_duplicateWitness_008() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_013) },
     ],
     upper: Some(1767225608000),
+    inclusive: True,
     expected: Refused(DuplicateWitness),
     name: #"",
+    claimed: #"7d582ed2afb7ecbc2b4eba4d7eb17c6dc09ab83f9709c1038a10d69a3f47f7c5",
   }
 }
 
@@ -5956,9 +6191,9 @@ pub fn row_mint_ok_017() -> MintRow {
         p: shared_003,
         d: shared_015,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_016],
-        nt: "1",
+        nt: #"223122",
         n: [shared_017],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -5986,6 +6221,7 @@ pub fn row_mint_ok_017() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_013) },
     ],
     upper: Some(1767225637000),
+    inclusive: True,
     expected: Minted(
       PresentedAttestation {
         registry: shared_021,
@@ -6002,6 +6238,7 @@ pub fn row_mint_ok_017() -> MintRow {
       },
     ),
     name: shared_026,
+    claimed: shared_026,
   }
 }
 
@@ -6020,9 +6257,9 @@ pub fn row_mint_duplicateWitness_009() -> MintRow {
         p: shared_003,
         d: shared_015,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_016],
-        nt: "1",
+        nt: #"223122",
         n: [shared_017],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -6059,8 +6296,10 @@ pub fn row_mint_duplicateWitness_009() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_013) },
     ],
     upper: Some(1767225637000),
+    inclusive: True,
     expected: Refused(DuplicateWitness),
     name: #"",
+    claimed: #"46af545eee02ffc01c8c458b7b6cfe3e8ee39a95dfef5aad18d55f68fab7fd40",
   }
 }
 
@@ -6079,9 +6318,9 @@ pub fn row_mint_expiredValidity_017() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_028],
-        nt: "1",
+        nt: #"223122",
         n: [shared_029],
         bt: "8",
         b: [
@@ -6102,8 +6341,10 @@ pub fn row_mint_expiredValidity_017() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_047) },
     ],
     upper: None,
+    inclusive: True,
     expected: Refused(ExpiredValidity),
     name: #"",
+    claimed: #"74a2257d2a17c182d10639ec48d3d8e0530f10d665020acf5dbb40badcb709d3",
   }
 }
 
@@ -6122,9 +6363,9 @@ pub fn row_mint_noReplies_043() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_028],
-        nt: "1",
+        nt: #"223122",
         n: [shared_029],
         bt: "8",
         b: [
@@ -6145,8 +6386,10 @@ pub fn row_mint_noReplies_043() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_047) },
     ],
     upper: Some(1767225608000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"8ccb80efc3044113d316f632ac69840066492d1354ee521fe8976ab4391586d1",
   }
 }
 
@@ -6165,9 +6408,9 @@ pub fn row_mint_noReplies_044() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_028],
-        nt: "1",
+        nt: #"223122",
         n: [shared_029],
         bt: "8",
         b: [
@@ -6188,8 +6431,10 @@ pub fn row_mint_noReplies_044() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_047) },
     ],
     upper: Some(1767225637000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"015daedd5158f9588cc29af919df5d0a08362548903059d3f290d3d07fed502b",
   }
 }
 
@@ -6208,9 +6453,9 @@ pub fn row_mint_expiredValidity_018() -> MintRow {
         p: shared_003,
         d: shared_027,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_028],
-        nt: "1",
+        nt: #"223122",
         n: [shared_029],
         bt: "8",
         b: [
@@ -6241,8 +6486,10 @@ pub fn row_mint_expiredValidity_018() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_047) },
     ],
     upper: None,
+    inclusive: True,
     expected: Refused(ExpiredValidity),
     name: #"",
+    claimed: #"1c16f0cec7907c67c16a4af96ec323eb5a7f07ea2171b5f9f2c392c641b87907",
   }
 }
 
@@ -6261,9 +6508,9 @@ pub fn row_mint_expiredValidity_019() -> MintRow {
         p: shared_003,
         d: shared_027,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_028],
-        nt: "1",
+        nt: #"223122",
         n: [shared_029],
         bt: "8",
         b: [
@@ -6303,8 +6550,10 @@ pub fn row_mint_expiredValidity_019() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_047) },
     ],
     upper: None,
+    inclusive: True,
     expected: Refused(ExpiredValidity),
     name: #"",
+    claimed: #"d29c5840542d2e5c64f68e8dcf09c05371a8672da2296d02cbd19333c6379099",
   }
 }
 
@@ -6323,9 +6572,9 @@ pub fn row_mint_ok_018() -> MintRow {
         p: shared_003,
         d: shared_027,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_028],
-        nt: "1",
+        nt: #"223122",
         n: [shared_029],
         bt: "8",
         b: [
@@ -6356,6 +6605,7 @@ pub fn row_mint_ok_018() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_047) },
     ],
     upper: Some(1767225608000),
+    inclusive: True,
     expected: Minted(
       PresentedAttestation {
         registry: shared_021,
@@ -6371,7 +6621,8 @@ pub fn row_mint_ok_018() -> MintRow {
         },
       },
     ),
-    name: shared_129,
+    name: shared_131,
+    claimed: shared_131,
   }
 }
 
@@ -6390,9 +6641,9 @@ pub fn row_mint_duplicateWitness_010() -> MintRow {
         p: shared_003,
         d: shared_027,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_028],
-        nt: "1",
+        nt: #"223122",
         n: [shared_029],
         bt: "8",
         b: [
@@ -6432,8 +6683,10 @@ pub fn row_mint_duplicateWitness_010() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_047) },
     ],
     upper: Some(1767225608000),
+    inclusive: True,
     expected: Refused(DuplicateWitness),
     name: #"",
+    claimed: #"7c522d00941ffc98a6daf2c4dff87569037c405e912cdc98cf3131e31b2d07f7",
   }
 }
 
@@ -6452,9 +6705,9 @@ pub fn row_mint_ok_019() -> MintRow {
         p: shared_003,
         d: shared_027,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_028],
-        nt: "1",
+        nt: #"223122",
         n: [shared_029],
         bt: "8",
         b: [
@@ -6485,6 +6738,7 @@ pub fn row_mint_ok_019() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_047) },
     ],
     upper: Some(1767225637000),
+    inclusive: True,
     expected: Minted(
       PresentedAttestation {
         registry: shared_021,
@@ -6500,7 +6754,8 @@ pub fn row_mint_ok_019() -> MintRow {
         },
       },
     ),
-    name: shared_129,
+    name: shared_131,
+    claimed: shared_131,
   }
 }
 
@@ -6519,9 +6774,9 @@ pub fn row_mint_duplicateWitness_011() -> MintRow {
         p: shared_003,
         d: shared_027,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_028],
-        nt: "1",
+        nt: #"223122",
         n: [shared_029],
         bt: "8",
         b: [
@@ -6561,8 +6816,10 @@ pub fn row_mint_duplicateWitness_011() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_047) },
     ],
     upper: Some(1767225637000),
+    inclusive: True,
     expected: Refused(DuplicateWitness),
     name: #"",
+    claimed: #"1d96ecd2842d0e9deb9641fa9d8293e4c553b4abfcf2564fcfe12dcd16b2bea9",
   }
 }
 
@@ -6581,9 +6838,9 @@ pub fn row_mint_noReplies_045() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_028],
-        nt: "1",
+        nt: #"223122",
         n: [shared_029],
         bt: "8",
         b: [
@@ -6604,8 +6861,10 @@ pub fn row_mint_noReplies_045() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_047) },
     ],
     upper: Some(1767225613000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"5fab846d698336e95f3eb12fa1978ffc02464bb52c3a2fee2748a933d507a981",
   }
 }
 
@@ -6624,9 +6883,9 @@ pub fn row_mint_noReplies_046() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_028],
-        nt: "1",
+        nt: #"223122",
         n: [shared_029],
         bt: "8",
         b: [
@@ -6647,8 +6906,10 @@ pub fn row_mint_noReplies_046() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_047) },
     ],
     upper: Some(1767225642000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"a64be908c020014d231fa778a1dbf022974440a54b2a720952cdc420f092e65a",
   }
 }
 
@@ -6667,9 +6928,9 @@ pub fn row_mint_expiredValidity_020() -> MintRow {
         p: shared_003,
         d: shared_027,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_028],
-        nt: "1",
+        nt: #"223122",
         n: [shared_029],
         bt: "8",
         b: [
@@ -6736,8 +6997,10 @@ pub fn row_mint_expiredValidity_020() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_047) },
     ],
     upper: None,
+    inclusive: True,
     expected: Refused(ExpiredValidity),
     name: #"",
+    claimed: #"7cfc345aa446d68387829656b0d694b833a0571a379164bb75b620c60c8a658a",
   }
 }
 
@@ -6756,9 +7019,9 @@ pub fn row_mint_ok_020() -> MintRow {
         p: shared_003,
         d: shared_027,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_028],
-        nt: "1",
+        nt: #"223122",
         n: [shared_029],
         bt: "8",
         b: [
@@ -6789,6 +7052,7 @@ pub fn row_mint_ok_020() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_047) },
     ],
     upper: Some(1767225613000),
+    inclusive: True,
     expected: Minted(
       PresentedAttestation {
         registry: shared_021,
@@ -6804,7 +7068,8 @@ pub fn row_mint_ok_020() -> MintRow {
         },
       },
     ),
-    name: shared_129,
+    name: shared_131,
+    claimed: shared_131,
   }
 }
 
@@ -6823,9 +7088,9 @@ pub fn row_mint_duplicateWitness_012() -> MintRow {
         p: shared_003,
         d: shared_027,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_028],
-        nt: "1",
+        nt: #"223122",
         n: [shared_029],
         bt: "8",
         b: [
@@ -6892,8 +7157,10 @@ pub fn row_mint_duplicateWitness_012() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_047) },
     ],
     upper: Some(1767225613000),
+    inclusive: True,
     expected: Refused(DuplicateWitness),
     name: #"",
+    claimed: #"04eb3e9be6cce018a20e1b17218d19125bb82b899f4ff0821604c0e177629a84",
   }
 }
 
@@ -6912,9 +7179,9 @@ pub fn row_mint_ok_021() -> MintRow {
         p: shared_003,
         d: shared_027,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_028],
-        nt: "1",
+        nt: #"223122",
         n: [shared_029],
         bt: "8",
         b: [
@@ -6945,6 +7212,7 @@ pub fn row_mint_ok_021() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_047) },
     ],
     upper: Some(1767225642000),
+    inclusive: True,
     expected: Minted(
       PresentedAttestation {
         registry: shared_021,
@@ -6960,7 +7228,8 @@ pub fn row_mint_ok_021() -> MintRow {
         },
       },
     ),
-    name: shared_129,
+    name: shared_131,
+    claimed: shared_131,
   }
 }
 
@@ -6979,9 +7248,9 @@ pub fn row_mint_duplicateWitness_013() -> MintRow {
         p: shared_003,
         d: shared_027,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_028],
-        nt: "1",
+        nt: #"223122",
         n: [shared_029],
         bt: "8",
         b: [
@@ -7048,8 +7317,10 @@ pub fn row_mint_duplicateWitness_013() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_047) },
     ],
     upper: Some(1767225642000),
+    inclusive: True,
     expected: Refused(DuplicateWitness),
     name: #"",
+    claimed: #"c7327e18e3101f07d7a95ff1cdd448309b0edfa496bd798db0efaebce80d759b",
   }
 }
 
@@ -7068,9 +7339,9 @@ pub fn row_mint_expiredValidity_021() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_053],
-        nt: "1",
+        nt: #"223122",
         n: [shared_054],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
@@ -7088,8 +7359,10 @@ pub fn row_mint_expiredValidity_021() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_064) },
     ],
     upper: None,
+    inclusive: True,
     expected: Refused(ExpiredValidity),
     name: #"",
+    claimed: #"7b3cb8103f53ee931d8c9f3201ba3a537c352869e59443f7a6a9347a337de6a8",
   }
 }
 
@@ -7108,9 +7381,9 @@ pub fn row_mint_noReplies_047() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_053],
-        nt: "1",
+        nt: #"223122",
         n: [shared_054],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
@@ -7128,8 +7401,10 @@ pub fn row_mint_noReplies_047() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_064) },
     ],
     upper: Some(1767225609000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"b297b7fec23270c6b81d6b8c8f2ecd5d8d0105ba3e87da4340a12963b18d7727",
   }
 }
 
@@ -7148,9 +7423,9 @@ pub fn row_mint_noReplies_048() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_053],
-        nt: "1",
+        nt: #"223122",
         n: [shared_054],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
@@ -7168,8 +7443,10 @@ pub fn row_mint_noReplies_048() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_064) },
     ],
     upper: Some(1767225638000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"1275fee864545c1033b2341e7553876c9e36094c340230ab7a309e6ae55228fd",
   }
 }
 
@@ -7188,9 +7465,9 @@ pub fn row_mint_expiredValidity_022() -> MintRow {
         p: shared_003,
         d: shared_052,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_053],
-        nt: "1",
+        nt: #"223122",
         n: [shared_054],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
@@ -7218,8 +7495,10 @@ pub fn row_mint_expiredValidity_022() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_064) },
     ],
     upper: None,
+    inclusive: True,
     expected: Refused(ExpiredValidity),
     name: #"",
+    claimed: #"be99b7b3545d913ab765238534610755678ba53b08a5c72e931db16dcb88e9b5",
   }
 }
 
@@ -7238,9 +7517,9 @@ pub fn row_mint_expiredValidity_023() -> MintRow {
         p: shared_003,
         d: shared_052,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_053],
-        nt: "1",
+        nt: #"223122",
         n: [shared_054],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
@@ -7286,8 +7565,10 @@ pub fn row_mint_expiredValidity_023() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_064) },
     ],
     upper: None,
+    inclusive: True,
     expected: Refused(ExpiredValidity),
     name: #"",
+    claimed: #"5a4e2f5f0512cc94365ce9203e37c52206c2b452faac3d3fbef2f5aba2a3eaf3",
   }
 }
 
@@ -7306,9 +7587,9 @@ pub fn row_mint_ok_022() -> MintRow {
         p: shared_003,
         d: shared_052,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_053],
-        nt: "1",
+        nt: #"223122",
         n: [shared_054],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
@@ -7336,6 +7617,7 @@ pub fn row_mint_ok_022() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_064) },
     ],
     upper: Some(1767225609000),
+    inclusive: True,
     expected: Minted(
       PresentedAttestation {
         registry: shared_021,
@@ -7351,7 +7633,8 @@ pub fn row_mint_ok_022() -> MintRow {
         },
       },
     ),
-    name: shared_130,
+    name: shared_132,
+    claimed: shared_132,
   }
 }
 
@@ -7370,9 +7653,9 @@ pub fn row_mint_duplicateWitness_014() -> MintRow {
         p: shared_003,
         d: shared_052,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_053],
-        nt: "1",
+        nt: #"223122",
         n: [shared_054],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
@@ -7418,8 +7701,10 @@ pub fn row_mint_duplicateWitness_014() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_064) },
     ],
     upper: Some(1767225609000),
+    inclusive: True,
     expected: Refused(DuplicateWitness),
     name: #"",
+    claimed: #"bba3aa43716da05b34ab599fd122b0d4e285fd0187e991c606a8052e49a810cf",
   }
 }
 
@@ -7438,9 +7723,9 @@ pub fn row_mint_ok_023() -> MintRow {
         p: shared_003,
         d: shared_052,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_053],
-        nt: "1",
+        nt: #"223122",
         n: [shared_054],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
@@ -7468,6 +7753,7 @@ pub fn row_mint_ok_023() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_064) },
     ],
     upper: Some(1767225638000),
+    inclusive: True,
     expected: Minted(
       PresentedAttestation {
         registry: shared_021,
@@ -7483,7 +7769,8 @@ pub fn row_mint_ok_023() -> MintRow {
         },
       },
     ),
-    name: shared_130,
+    name: shared_132,
+    claimed: shared_132,
   }
 }
 
@@ -7502,9 +7789,9 @@ pub fn row_mint_duplicateWitness_015() -> MintRow {
         p: shared_003,
         d: shared_052,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_053],
-        nt: "1",
+        nt: #"223122",
         n: [shared_054],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
@@ -7550,8 +7837,10 @@ pub fn row_mint_duplicateWitness_015() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_064) },
     ],
     upper: Some(1767225638000),
+    inclusive: True,
     expected: Refused(DuplicateWitness),
     name: #"",
+    claimed: #"73cbc1859be3cbd7ee67ba7e9b7e8b4a35f6b44bea865255364e2ba7f2c98e90",
   }
 }
 
@@ -7570,9 +7859,9 @@ pub fn row_mint_noReplies_049() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_053],
-        nt: "1",
+        nt: #"223122",
         n: [shared_054],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
@@ -7590,8 +7879,10 @@ pub fn row_mint_noReplies_049() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_064) },
     ],
     upper: Some(1767225614000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"5a712cd46dfe62ea799afef6861c2e93df1e7742a90149252ff8d0193e4cc43a",
   }
 }
 
@@ -7610,9 +7901,9 @@ pub fn row_mint_noReplies_050() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_053],
-        nt: "1",
+        nt: #"223122",
         n: [shared_054],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
@@ -7630,8 +7921,10 @@ pub fn row_mint_noReplies_050() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_064) },
     ],
     upper: Some(1767225643000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"b310ce55312a6e571b13563a7b4d96e42123faab002da2fff19b6ddab5320e4d",
   }
 }
 
@@ -7650,9 +7943,9 @@ pub fn row_mint_expiredValidity_024() -> MintRow {
         p: shared_003,
         d: shared_052,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_053],
-        nt: "1",
+        nt: #"223122",
         n: [shared_054],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
@@ -7725,8 +8018,10 @@ pub fn row_mint_expiredValidity_024() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_064) },
     ],
     upper: None,
+    inclusive: True,
     expected: Refused(ExpiredValidity),
     name: #"",
+    claimed: #"7cee1d191d4af37e73c82576d4155ea7bcdbb0192d98b07efa744e26334ce20b",
   }
 }
 
@@ -7745,9 +8040,9 @@ pub fn row_mint_ok_024() -> MintRow {
         p: shared_003,
         d: shared_052,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_053],
-        nt: "1",
+        nt: #"223122",
         n: [shared_054],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
@@ -7775,6 +8070,7 @@ pub fn row_mint_ok_024() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_064) },
     ],
     upper: Some(1767225614000),
+    inclusive: True,
     expected: Minted(
       PresentedAttestation {
         registry: shared_021,
@@ -7790,7 +8086,8 @@ pub fn row_mint_ok_024() -> MintRow {
         },
       },
     ),
-    name: shared_130,
+    name: shared_132,
+    claimed: shared_132,
   }
 }
 
@@ -7809,9 +8106,9 @@ pub fn row_mint_duplicateWitness_016() -> MintRow {
         p: shared_003,
         d: shared_052,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_053],
-        nt: "1",
+        nt: #"223122",
         n: [shared_054],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
@@ -7884,8 +8181,10 @@ pub fn row_mint_duplicateWitness_016() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_064) },
     ],
     upper: Some(1767225614000),
+    inclusive: True,
     expected: Refused(DuplicateWitness),
     name: #"",
+    claimed: #"a7255efe157a98918d6223d969f9758f316bc110f99ccef06810c50b0a1351ab",
   }
 }
 
@@ -7904,9 +8203,9 @@ pub fn row_mint_ok_025() -> MintRow {
         p: shared_003,
         d: shared_052,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_053],
-        nt: "1",
+        nt: #"223122",
         n: [shared_054],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
@@ -7934,6 +8233,7 @@ pub fn row_mint_ok_025() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_064) },
     ],
     upper: Some(1767225643000),
+    inclusive: True,
     expected: Minted(
       PresentedAttestation {
         registry: shared_021,
@@ -7949,7 +8249,8 @@ pub fn row_mint_ok_025() -> MintRow {
         },
       },
     ),
-    name: shared_130,
+    name: shared_132,
+    claimed: shared_132,
   }
 }
 
@@ -7968,9 +8269,9 @@ pub fn row_mint_duplicateWitness_017() -> MintRow {
         p: shared_003,
         d: shared_052,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_053],
-        nt: "1",
+        nt: #"223122",
         n: [shared_054],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
@@ -8043,8 +8344,10 @@ pub fn row_mint_duplicateWitness_017() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_064) },
     ],
     upper: Some(1767225643000),
+    inclusive: True,
     expected: Refused(DuplicateWitness),
     name: #"",
+    claimed: #"f53ca064634a563fd4a344e8c6e86b9a0b4fcf8ab46b9fed91acab27a551cd30",
   }
 }
 
@@ -8063,9 +8366,9 @@ pub fn row_mint_noReplies_051() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_053],
-        nt: "1",
+        nt: #"223122",
         n: [shared_054],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
@@ -8083,8 +8386,10 @@ pub fn row_mint_noReplies_051() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_064) },
     ],
     upper: Some(1767225615000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"26f374153f6e5d678228d9060050fda65a965969a4104f3910b73d1eca838376",
   }
 }
 
@@ -8103,9 +8408,9 @@ pub fn row_mint_noReplies_052() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_053],
-        nt: "1",
+        nt: #"223122",
         n: [shared_054],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
@@ -8123,8 +8428,10 @@ pub fn row_mint_noReplies_052() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_064) },
     ],
     upper: Some(1767225644000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"94ad2b13ef853ea88d9f4963641ddd222cd7134688fcca8eeb02dc6bac8aea99",
   }
 }
 
@@ -8143,9 +8450,9 @@ pub fn row_mint_ok_026() -> MintRow {
         p: shared_003,
         d: shared_052,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_053],
-        nt: "1",
+        nt: #"223122",
         n: [shared_054],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
@@ -8173,6 +8480,7 @@ pub fn row_mint_ok_026() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_064) },
     ],
     upper: Some(1767225615000),
+    inclusive: True,
     expected: Minted(
       PresentedAttestation {
         registry: shared_021,
@@ -8188,7 +8496,8 @@ pub fn row_mint_ok_026() -> MintRow {
         },
       },
     ),
-    name: shared_130,
+    name: shared_132,
+    claimed: shared_132,
   }
 }
 
@@ -8207,9 +8516,9 @@ pub fn row_mint_duplicateWitness_018() -> MintRow {
         p: shared_003,
         d: shared_052,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_053],
-        nt: "1",
+        nt: #"223122",
         n: [shared_054],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
@@ -8282,8 +8591,10 @@ pub fn row_mint_duplicateWitness_018() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_064) },
     ],
     upper: Some(1767225615000),
+    inclusive: True,
     expected: Refused(DuplicateWitness),
     name: #"",
+    claimed: #"cecd433a90b1968ea1110238bdfa7125144759d971173f7c57d77a96c7c29d6f",
   }
 }
 
@@ -8302,9 +8613,9 @@ pub fn row_mint_ok_027() -> MintRow {
         p: shared_003,
         d: shared_052,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_053],
-        nt: "1",
+        nt: #"223122",
         n: [shared_054],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
@@ -8332,6 +8643,7 @@ pub fn row_mint_ok_027() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_064) },
     ],
     upper: Some(1767225644000),
+    inclusive: True,
     expected: Minted(
       PresentedAttestation {
         registry: shared_021,
@@ -8347,7 +8659,8 @@ pub fn row_mint_ok_027() -> MintRow {
         },
       },
     ),
-    name: shared_130,
+    name: shared_132,
+    claimed: shared_132,
   }
 }
 
@@ -8366,9 +8679,9 @@ pub fn row_mint_noReplies_053() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_053],
-        nt: "1",
+        nt: #"223122",
         n: [shared_054],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
@@ -8386,8 +8699,10 @@ pub fn row_mint_noReplies_053() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_064) },
     ],
     upper: Some(1767225610000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"89871157a319afc3856f4b0dd4a2bfe6f7fb85c9e65a1c390d13fe527a1629fc",
   }
 }
 
@@ -8406,9 +8721,9 @@ pub fn row_mint_noReplies_054() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_053],
-        nt: "1",
+        nt: #"223122",
         n: [shared_054],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
@@ -8426,8 +8741,10 @@ pub fn row_mint_noReplies_054() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_064) },
     ],
     upper: Some(1767225639000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"a882f91f6160fa34cb1a9eb0ec93ab8522f11db91612ce9ea838a4e71cb2eba7",
   }
 }
 
@@ -8446,9 +8763,9 @@ pub fn row_mint_expiredValidity_025() -> MintRow {
         p: shared_003,
         d: shared_052,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_053],
-        nt: "1",
+        nt: #"223122",
         n: [shared_054],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
@@ -8503,8 +8820,10 @@ pub fn row_mint_expiredValidity_025() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_064) },
     ],
     upper: None,
+    inclusive: True,
     expected: Refused(ExpiredValidity),
     name: #"",
+    claimed: #"47f06fbb394361759730089004f8d027b877b5f6596d6a32454dae15109a70de",
   }
 }
 
@@ -8523,9 +8842,9 @@ pub fn row_mint_ok_028() -> MintRow {
         p: shared_003,
         d: shared_052,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_053],
-        nt: "1",
+        nt: #"223122",
         n: [shared_054],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
@@ -8553,6 +8872,7 @@ pub fn row_mint_ok_028() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_064) },
     ],
     upper: Some(1767225610000),
+    inclusive: True,
     expected: Minted(
       PresentedAttestation {
         registry: shared_021,
@@ -8568,7 +8888,8 @@ pub fn row_mint_ok_028() -> MintRow {
         },
       },
     ),
-    name: shared_130,
+    name: shared_132,
+    claimed: shared_132,
   }
 }
 
@@ -8587,9 +8908,9 @@ pub fn row_mint_duplicateWitness_019() -> MintRow {
         p: shared_003,
         d: shared_052,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_053],
-        nt: "1",
+        nt: #"223122",
         n: [shared_054],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
@@ -8644,8 +8965,10 @@ pub fn row_mint_duplicateWitness_019() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_064) },
     ],
     upper: Some(1767225610000),
+    inclusive: True,
     expected: Refused(DuplicateWitness),
     name: #"",
+    claimed: #"79efc83ad917649e088b994a7e62b40e956bb6d047108bc410f97eb40beaaa31",
   }
 }
 
@@ -8664,9 +8987,9 @@ pub fn row_mint_ok_029() -> MintRow {
         p: shared_003,
         d: shared_052,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_053],
-        nt: "1",
+        nt: #"223122",
         n: [shared_054],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
@@ -8694,6 +9017,7 @@ pub fn row_mint_ok_029() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_064) },
     ],
     upper: Some(1767225639000),
+    inclusive: True,
     expected: Minted(
       PresentedAttestation {
         registry: shared_021,
@@ -8709,7 +9033,8 @@ pub fn row_mint_ok_029() -> MintRow {
         },
       },
     ),
-    name: shared_130,
+    name: shared_132,
+    claimed: shared_132,
   }
 }
 
@@ -8728,9 +9053,9 @@ pub fn row_mint_duplicateWitness_020() -> MintRow {
         p: shared_003,
         d: shared_052,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_053],
-        nt: "1",
+        nt: #"223122",
         n: [shared_054],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
@@ -8785,8 +9110,10 @@ pub fn row_mint_duplicateWitness_020() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_064) },
     ],
     upper: Some(1767225639000),
+    inclusive: True,
     expected: Refused(DuplicateWitness),
     name: #"",
+    claimed: #"acceea72da06549a30c5438cf4b5f1267909cce106f9bc6033657f4b554d9a9c",
   }
 }
 
@@ -8805,9 +9132,9 @@ pub fn row_mint_noReplies_055() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_053],
-        nt: "1",
+        nt: #"223122",
         n: [shared_054],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
@@ -8825,8 +9152,10 @@ pub fn row_mint_noReplies_055() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_064) },
     ],
     upper: Some(1767225655000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"fbbd2ee7e746d765c105d84adb3d0d894bfbb0bfe3a2174447cb151465c1e249",
   }
 }
 
@@ -8845,9 +9174,9 @@ pub fn row_mint_ok_030() -> MintRow {
         p: shared_003,
         d: shared_052,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_053],
-        nt: "1",
+        nt: #"223122",
         n: [shared_054],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
@@ -8875,6 +9204,7 @@ pub fn row_mint_ok_030() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_064) },
     ],
     upper: Some(1767225626000),
+    inclusive: True,
     expected: Minted(
       PresentedAttestation {
         registry: shared_021,
@@ -8890,7 +9220,8 @@ pub fn row_mint_ok_030() -> MintRow {
         },
       },
     ),
-    name: shared_130,
+    name: shared_132,
+    claimed: shared_132,
   }
 }
 
@@ -8909,9 +9240,9 @@ pub fn row_mint_duplicateWitness_021() -> MintRow {
         p: shared_003,
         d: shared_052,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_053],
-        nt: "1",
+        nt: #"223122",
         n: [shared_054],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
@@ -8984,8 +9315,10 @@ pub fn row_mint_duplicateWitness_021() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_064) },
     ],
     upper: Some(1767225626000),
+    inclusive: True,
     expected: Refused(DuplicateWitness),
     name: #"",
+    claimed: #"8a5fe72508107b3eecb3793394057882abd9c498c4043ee0ec5f795e729311e1",
   }
 }
 
@@ -9004,9 +9337,9 @@ pub fn row_mint_ok_031() -> MintRow {
         p: shared_003,
         d: shared_052,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_053],
-        nt: "1",
+        nt: #"223122",
         n: [shared_054],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
@@ -9034,6 +9367,7 @@ pub fn row_mint_ok_031() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_064) },
     ],
     upper: Some(1767225655000),
+    inclusive: True,
     expected: Minted(
       PresentedAttestation {
         registry: shared_021,
@@ -9049,7 +9383,8 @@ pub fn row_mint_ok_031() -> MintRow {
         },
       },
     ),
-    name: shared_130,
+    name: shared_132,
+    claimed: shared_132,
   }
 }
 
@@ -9068,9 +9403,9 @@ pub fn row_mint_noReplies_056() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_077],
-        nt: "1",
+        nt: #"223122",
         n: [shared_078],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -9088,8 +9423,10 @@ pub fn row_mint_noReplies_056() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_083) },
     ],
     upper: Some(1767225602000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"b3045788e0b8c76a5ec7ec009abaf897ee1c16292d683e07daea704651442ee2",
   }
 }
 
@@ -9108,9 +9445,9 @@ pub fn row_mint_noReplies_057() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_077],
-        nt: "1",
+        nt: #"223122",
         n: [shared_078],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -9128,8 +9465,10 @@ pub fn row_mint_noReplies_057() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_083) },
     ],
     upper: Some(1767225631000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"225a6ae29840f5fd1b6a0466af01ace7fda73c684042c3cf425b10359292e075",
   }
 }
 
@@ -9148,9 +9487,9 @@ pub fn row_mint_noReplies_058() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_077],
-        nt: "1",
+        nt: #"223122",
         n: [shared_078],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -9168,8 +9507,10 @@ pub fn row_mint_noReplies_058() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_083) },
     ],
     upper: Some(1767225603000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"9eb6855fcd1fd0652a4f17c485be58f7374f3a1156d8c958c1dfeb4b85f88c73",
   }
 }
 
@@ -9188,9 +9529,9 @@ pub fn row_mint_noReplies_059() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_077],
-        nt: "1",
+        nt: #"223122",
         n: [shared_078],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -9208,8 +9549,10 @@ pub fn row_mint_noReplies_059() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_083) },
     ],
     upper: Some(1767225632000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"51fb35d4856853d1a631c36ea4149ea5d09c99515e6bfca13122b355f7ea5b62",
   }
 }
 
@@ -9228,9 +9571,9 @@ pub fn row_mint_noReplies_060() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_005],
-        nt: "1",
+        nt: #"223122",
         n: [shared_006],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -9245,11 +9588,13 @@ pub fn row_mint_noReplies_060() -> MintRow {
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_121) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_122) },
     ],
     upper: Some(1767225620000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"3501eb0de6f0af181602d17dc1650c21acfb71c9036f73b000da2b1363049143",
   }
 }
 
@@ -9268,9 +9613,9 @@ pub fn row_mint_noReplies_061() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_005],
-        nt: "1",
+        nt: #"223122",
         n: [shared_006],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -9285,11 +9630,13 @@ pub fn row_mint_noReplies_061() -> MintRow {
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_121) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_122) },
     ],
     upper: Some(1767225649000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"5227acd2880fec99b2bd8e68cf093b6e0d6bcfa680daa04a4edf1686d20b01ae",
   }
 }
 
@@ -9308,9 +9655,9 @@ pub fn row_mint_noReplies_062() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_016],
-        nt: "1",
+        nt: #"223122",
         n: [shared_017],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -9328,8 +9675,10 @@ pub fn row_mint_noReplies_062() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_013) },
     ],
     upper: Some(1767225648000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"bad39674ffda7c43d50881bd569ed6016da46765a531d5bf1f4efc87f8f6aefb",
   }
 }
 
@@ -9348,9 +9697,9 @@ pub fn row_mint_noReplies_063() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_005],
-        nt: "1",
+        nt: #"223122",
         n: [shared_006],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -9365,11 +9714,13 @@ pub fn row_mint_noReplies_063() -> MintRow {
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_121) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_122) },
     ],
     upper: Some(1767225619000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"dab9b5ede0f64b694d9ef7577c59e826420a1928d097e1d7ce3a74d335510638",
   }
 }
 
@@ -9388,9 +9739,9 @@ pub fn row_mint_noReplies_064() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_005],
-        nt: "1",
+        nt: #"223122",
         n: [shared_006],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -9405,11 +9756,13 @@ pub fn row_mint_noReplies_064() -> MintRow {
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_121) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_122) },
     ],
     upper: Some(1767225648000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"7d91dff07277adec8100066e7e5ba38878de9a3b3b266413556a4d93b55129fa",
   }
 }
 
@@ -9428,9 +9781,9 @@ pub fn row_mint_expiredValidity_026() -> MintRow {
         p: shared_003,
         d: shared_015,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_016],
-        nt: "1",
+        nt: #"223122",
         n: [shared_017],
         bt: "2",
         b: [shared_069],
@@ -9458,8 +9811,10 @@ pub fn row_mint_expiredValidity_026() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_013) },
     ],
     upper: None,
+    inclusive: True,
     expected: Refused(ExpiredValidity),
     name: #"",
+    claimed: #"ef8c6abaeb6c387a3891141c12c64344f4d77d8313bcc955b7375cb46f311eb6",
   }
 }
 
@@ -9478,9 +9833,9 @@ pub fn row_mint_expiredValidity_027() -> MintRow {
         p: shared_003,
         d: shared_015,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_016],
-        nt: "1",
+        nt: #"223122",
         n: [shared_017],
         bt: "2",
         b: [shared_069],
@@ -9517,8 +9872,10 @@ pub fn row_mint_expiredValidity_027() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_013) },
     ],
     upper: None,
+    inclusive: True,
     expected: Refused(ExpiredValidity),
     name: #"",
+    claimed: #"17529b239501e05f766d8a88ab92c5ddf074fbe72beec87299b3bbec463fb7eb",
   }
 }
 
@@ -9537,9 +9894,9 @@ pub fn row_mint_duplicateWitness_022() -> MintRow {
         p: shared_003,
         d: shared_015,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_016],
-        nt: "1",
+        nt: #"223122",
         n: [shared_017],
         bt: "2",
         b: [shared_069],
@@ -9576,8 +9933,10 @@ pub fn row_mint_duplicateWitness_022() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_013) },
     ],
     upper: Some(1767225607000),
+    inclusive: True,
     expected: Refused(DuplicateWitness),
     name: #"",
+    claimed: #"0f2b86c5d3589773af0500ad6f42d72a82f17f07bba18f6ff702976832b2b75b",
   }
 }
 
@@ -9596,9 +9955,9 @@ pub fn row_mint_notCheckpointState_007() -> MintRow {
         p: shared_003,
         d: shared_015,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_016],
-        nt: "1",
+        nt: #"223122",
         n: [shared_017],
         bt: "2",
         b: [shared_069],
@@ -9626,8 +9985,10 @@ pub fn row_mint_notCheckpointState_007() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_013) },
     ],
     upper: Some(1767225636000),
+    inclusive: True,
     expected: Refused(NotCheckpointState),
     name: #"",
+    claimed: #"a3c2b6cd963a0fabc7ec269c79b6f4bcff09c164f1604bf1bbe7a04806b2fab6",
   }
 }
 
@@ -9646,9 +10007,9 @@ pub fn row_mint_duplicateWitness_023() -> MintRow {
         p: shared_003,
         d: shared_015,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_016],
-        nt: "1",
+        nt: #"223122",
         n: [shared_017],
         bt: "2",
         b: [shared_069],
@@ -9685,8 +10046,10 @@ pub fn row_mint_duplicateWitness_023() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_013) },
     ],
     upper: Some(1767225636000),
+    inclusive: True,
     expected: Refused(DuplicateWitness),
     name: #"",
+    claimed: #"4f1d71ab273b97d26695c6dfc8b4fe1a0af9da5cb9141871b30afaeeb5aeedb7",
   }
 }
 
@@ -9705,9 +10068,9 @@ pub fn row_mint_noReplies_065() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_016],
-        nt: "1",
+        nt: #"223122",
         n: [shared_017],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -9725,8 +10088,10 @@ pub fn row_mint_noReplies_065() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_013) },
     ],
     upper: Some(1767225602000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"f57e8d28cce567acc9e4529bfc08bb5b0578bfedb7d3792f7e9cdb9f3e21b2bd",
   }
 }
 
@@ -9745,9 +10110,9 @@ pub fn row_mint_noReplies_066() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_016],
-        nt: "1",
+        nt: #"223122",
         n: [shared_017],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -9765,8 +10130,10 @@ pub fn row_mint_noReplies_066() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_013) },
     ],
     upper: Some(1767225631000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"426c53413e8b0f09a558518c7dfe6f208442d5712686e853c71951a398ee6d23",
   }
 }
 
@@ -9785,9 +10152,9 @@ pub fn row_mint_expiredValidity_028() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_005],
-        nt: "1",
+        nt: #"223122",
         n: [shared_006],
         bt: "2",
         b: [shared_030, shared_031, shared_032],
@@ -9802,11 +10169,13 @@ pub fn row_mint_expiredValidity_028() -> MintRow {
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_122) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_124) },
     ],
     upper: None,
+    inclusive: True,
     expected: Refused(ExpiredValidity),
     name: #"",
+    claimed: #"4fa3788a75f17c645ce1cc57a8383367372982c0250039160472d757fa12cfe7",
   }
 }
 
@@ -9825,9 +10194,9 @@ pub fn row_mint_noReplies_067() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_005],
-        nt: "1",
+        nt: #"223122",
         n: [shared_006],
         bt: "2",
         b: [shared_030, shared_031, shared_032],
@@ -9842,11 +10211,13 @@ pub fn row_mint_noReplies_067() -> MintRow {
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_122) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_124) },
     ],
     upper: Some(1767225603000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"0004404b7b1caeef2d49ac87b7ecbaab45d12f8d4435a0cf6611d90bde554799",
   }
 }
 
@@ -9865,9 +10236,9 @@ pub fn row_mint_noReplies_068() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_053],
-        nt: "1",
+        nt: #"223122",
         n: [shared_054],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
@@ -9885,8 +10256,10 @@ pub fn row_mint_noReplies_068() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_064) },
     ],
     upper: Some(1767225611000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"53855ad53e80a0e5f8beda09210087d6b10ce58f66c5f9257f7a945cf4f99a7d",
   }
 }
 
@@ -9905,9 +10278,9 @@ pub fn row_mint_noReplies_069() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_053],
-        nt: "1",
+        nt: #"223122",
         n: [shared_054],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
@@ -9925,8 +10298,10 @@ pub fn row_mint_noReplies_069() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_064) },
     ],
     upper: Some(1767225640000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"537ccba8a8bc243d475d96940fccfc8f170bbfab964cbabe4ab3459ff2c6167a",
   }
 }
 
@@ -9945,9 +10320,9 @@ pub fn row_mint_expiredValidity_029() -> MintRow {
         p: shared_003,
         d: shared_052,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_053],
-        nt: "1",
+        nt: #"223122",
         n: [shared_054],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
@@ -10011,8 +10386,10 @@ pub fn row_mint_expiredValidity_029() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_064) },
     ],
     upper: None,
+    inclusive: True,
     expected: Refused(ExpiredValidity),
     name: #"",
+    claimed: #"707f0659403e4e0321f6aa4297304b056006a31fff6c9658fd849f928433f58f",
   }
 }
 
@@ -10031,9 +10408,9 @@ pub fn row_mint_ok_032() -> MintRow {
         p: shared_003,
         d: shared_052,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_053],
-        nt: "1",
+        nt: #"223122",
         n: [shared_054],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
@@ -10061,6 +10438,7 @@ pub fn row_mint_ok_032() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_064) },
     ],
     upper: Some(1767225611000),
+    inclusive: True,
     expected: Minted(
       PresentedAttestation {
         registry: shared_021,
@@ -10076,7 +10454,8 @@ pub fn row_mint_ok_032() -> MintRow {
         },
       },
     ),
-    name: shared_130,
+    name: shared_132,
+    claimed: shared_132,
   }
 }
 
@@ -10095,9 +10474,9 @@ pub fn row_mint_duplicateWitness_024() -> MintRow {
         p: shared_003,
         d: shared_052,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_053],
-        nt: "1",
+        nt: #"223122",
         n: [shared_054],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
@@ -10161,8 +10540,10 @@ pub fn row_mint_duplicateWitness_024() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_064) },
     ],
     upper: Some(1767225611000),
+    inclusive: True,
     expected: Refused(DuplicateWitness),
     name: #"",
+    claimed: #"233c31af9d28ae25d093e45c46908560064236b11803078e6e4490fd28cb3208",
   }
 }
 
@@ -10181,9 +10562,9 @@ pub fn row_mint_ok_033() -> MintRow {
         p: shared_003,
         d: shared_052,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_053],
-        nt: "1",
+        nt: #"223122",
         n: [shared_054],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
@@ -10211,6 +10592,7 @@ pub fn row_mint_ok_033() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_064) },
     ],
     upper: Some(1767225640000),
+    inclusive: True,
     expected: Minted(
       PresentedAttestation {
         registry: shared_021,
@@ -10226,7 +10608,8 @@ pub fn row_mint_ok_033() -> MintRow {
         },
       },
     ),
-    name: shared_130,
+    name: shared_132,
+    claimed: shared_132,
   }
 }
 
@@ -10245,9 +10628,9 @@ pub fn row_mint_duplicateWitness_025() -> MintRow {
         p: shared_003,
         d: shared_052,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_053],
-        nt: "1",
+        nt: #"223122",
         n: [shared_054],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
@@ -10311,8 +10694,10 @@ pub fn row_mint_duplicateWitness_025() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_064) },
     ],
     upper: Some(1767225640000),
+    inclusive: True,
     expected: Refused(DuplicateWitness),
     name: #"",
+    claimed: #"3c9381b297b596d0ffe031f41276b2dc2eba938af86dd4f0040798272f947fd8",
   }
 }
 
@@ -10331,10 +10716,10 @@ pub fn row_mint_expiredValidity_030() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
-        k: [shared_131],
-        nt: "1",
-        n: [shared_132],
+        kt: #"223122",
+        k: [shared_133],
+        nt: #"223122",
+        n: [shared_134],
         bt: "4",
         b: [shared_032, shared_033, shared_034, shared_035, shared_036],
         c: "",
@@ -10348,11 +10733,13 @@ pub fn row_mint_expiredValidity_030() -> MintRow {
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_123) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_125) },
     ],
     upper: None,
+    inclusive: True,
     expected: Refused(ExpiredValidity),
     name: #"",
+    claimed: #"70877d267f33636c2226e517c4a02d7818c06be8d3aef4c59acb30b9b56b613b",
   }
 }
 
@@ -10371,10 +10758,10 @@ pub fn row_mint_noReplies_070() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
-        k: [shared_131],
-        nt: "1",
-        n: [shared_132],
+        kt: #"223122",
+        k: [shared_133],
+        nt: #"223122",
+        n: [shared_134],
         bt: "4",
         b: [shared_032, shared_033, shared_034, shared_035, shared_036],
         c: "",
@@ -10388,11 +10775,13 @@ pub fn row_mint_noReplies_070() -> MintRow {
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_123) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_125) },
     ],
     upper: Some(1767225628000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"754b92fd9453733f24032d3318e293a9edfbbb7e1196e0d3d8defd5c7298e162",
   }
 }
 
@@ -10411,10 +10800,10 @@ pub fn row_mint_noReplies_071() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
-        k: [shared_131],
-        nt: "1",
-        n: [shared_132],
+        kt: #"223122",
+        k: [shared_133],
+        nt: #"223122",
+        n: [shared_134],
         bt: "4",
         b: [shared_032, shared_033, shared_034, shared_035, shared_036],
         c: "",
@@ -10428,11 +10817,13 @@ pub fn row_mint_noReplies_071() -> MintRow {
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_123) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_125) },
     ],
     upper: Some(1767225657000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"97a110f779ee915f86f54eec16025dc0bdc8e067a2ee626a31438a757f4b1580",
   }
 }
 
@@ -10451,9 +10842,9 @@ pub fn row_mint_expiredValidity_031() -> MintRow {
         p: shared_003,
         d: shared_052,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_053],
-        nt: "1",
+        nt: #"223122",
         n: [shared_054],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
@@ -10478,11 +10869,13 @@ pub fn row_mint_expiredValidity_031() -> MintRow {
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_123) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_125) },
     ],
     upper: None,
+    inclusive: True,
     expected: Refused(ExpiredValidity),
     name: #"",
+    claimed: #"290dc7aa39984b3cd46a7efbb1feb36139550567785ad0df717916923805b866",
   }
 }
 
@@ -10501,9 +10894,9 @@ pub fn row_mint_expiredValidity_032() -> MintRow {
         p: shared_003,
         d: shared_052,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_053],
-        nt: "1",
+        nt: #"223122",
         n: [shared_054],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
@@ -10573,11 +10966,13 @@ pub fn row_mint_expiredValidity_032() -> MintRow {
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_123) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_125) },
     ],
     upper: None,
+    inclusive: True,
     expected: Refused(ExpiredValidity),
     name: #"",
+    claimed: #"4df21f96930df504f8a0295aff7b60e9f9c8fa883fc9e0b0ec82bdeeac5d08a9",
   }
 }
 
@@ -10596,9 +10991,9 @@ pub fn row_mint_unlistedWitness_004() -> MintRow {
         p: shared_003,
         d: shared_052,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_053],
-        nt: "1",
+        nt: #"223122",
         n: [shared_054],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
@@ -10623,11 +11018,13 @@ pub fn row_mint_unlistedWitness_004() -> MintRow {
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_123) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_125) },
     ],
     upper: Some(1767225628000),
+    inclusive: True,
     expected: Refused(UnlistedWitness),
     name: #"",
+    claimed: #"6a949bb966cd6097efdccbb23dc11c54cb516b507fa0da13f83bb60d656c3fd8",
   }
 }
 
@@ -10646,9 +11043,9 @@ pub fn row_mint_duplicateWitness_026() -> MintRow {
         p: shared_003,
         d: shared_052,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_053],
-        nt: "1",
+        nt: #"223122",
         n: [shared_054],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
@@ -10718,11 +11115,13 @@ pub fn row_mint_duplicateWitness_026() -> MintRow {
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_123) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_125) },
     ],
     upper: Some(1767225628000),
+    inclusive: True,
     expected: Refused(DuplicateWitness),
     name: #"",
+    claimed: #"c54116cf6f45e6701a920ea844386dae0f12e29803fdb96ad5ef726ae3452d52",
   }
 }
 
@@ -10741,9 +11140,9 @@ pub fn row_mint_unlistedWitness_005() -> MintRow {
         p: shared_003,
         d: shared_052,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_053],
-        nt: "1",
+        nt: #"223122",
         n: [shared_054],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
@@ -10768,11 +11167,13 @@ pub fn row_mint_unlistedWitness_005() -> MintRow {
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_123) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_125) },
     ],
     upper: Some(1767225657000),
+    inclusive: True,
     expected: Refused(UnlistedWitness),
     name: #"",
+    claimed: #"e2a8d6bf2b93e4d27b141c5e69b0a69b6460301ef479b227306c60632058e649",
   }
 }
 
@@ -10791,9 +11192,9 @@ pub fn row_mint_duplicateWitness_027() -> MintRow {
         p: shared_003,
         d: shared_052,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_053],
-        nt: "1",
+        nt: #"223122",
         n: [shared_054],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
@@ -10863,11 +11264,13 @@ pub fn row_mint_duplicateWitness_027() -> MintRow {
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_123) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_125) },
     ],
     upper: Some(1767225657000),
+    inclusive: True,
     expected: Refused(DuplicateWitness),
     name: #"",
+    claimed: #"fd4bf1dab49a2cd825cb792444de661b7d833ebd55ce8c4e122065379dd14058",
   }
 }
 
@@ -10886,9 +11289,9 @@ pub fn row_mint_noReplies_072() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_005],
-        nt: "1",
+        nt: #"223122",
         n: [shared_006],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -10903,11 +11306,13 @@ pub fn row_mint_noReplies_072() -> MintRow {
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_121) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_122) },
     ],
     upper: Some(1767225658000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"cf014eaf0ff9001ad1c95ef431fc9329775818c6cd8a69df930f834a3fe530d0",
   }
 }
 
@@ -10926,9 +11331,9 @@ pub fn row_mint_expiredValidity_033() -> MintRow {
         p: shared_003,
         d: shared_015,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_016],
-        nt: "1",
+        nt: #"223122",
         n: [shared_017],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -10956,8 +11361,10 @@ pub fn row_mint_expiredValidity_033() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_013) },
     ],
     upper: None,
+    inclusive: True,
     expected: Refused(ExpiredValidity),
     name: #"",
+    claimed: #"0c6b86ccff8ba6555cbaf096d449b62b1082b1e9ee2044ffaf94ebb4d4ee9b95",
   }
 }
 
@@ -10976,9 +11383,9 @@ pub fn row_mint_expiredValidity_034() -> MintRow {
         p: shared_003,
         d: shared_015,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_016],
-        nt: "1",
+        nt: #"223122",
         n: [shared_017],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -11015,8 +11422,10 @@ pub fn row_mint_expiredValidity_034() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_013) },
     ],
     upper: None,
+    inclusive: True,
     expected: Refused(ExpiredValidity),
     name: #"",
+    claimed: #"b69ea232079ca00ef6e87248e4d47ab5c89bf232605adee13530d7357627a284",
   }
 }
 
@@ -11035,9 +11444,9 @@ pub fn row_mint_noReplies_073() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_016],
-        nt: "1",
+        nt: #"223122",
         n: [shared_017],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -11055,8 +11464,10 @@ pub fn row_mint_noReplies_073() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_013) },
     ],
     upper: Some(1767225603000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"e6b4c2d243e963b7563053b8e3f1cca045b1b4f094924fd3a7f8f1bbe646afbd",
   }
 }
 
@@ -11075,9 +11486,9 @@ pub fn row_mint_ok_034() -> MintRow {
         p: shared_003,
         d: shared_015,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_016],
-        nt: "1",
+        nt: #"223122",
         n: [shared_017],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -11105,6 +11516,7 @@ pub fn row_mint_ok_034() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_013) },
     ],
     upper: Some(1767225603000),
+    inclusive: True,
     expected: Minted(
       PresentedAttestation {
         registry: shared_021,
@@ -11120,7 +11532,8 @@ pub fn row_mint_ok_034() -> MintRow {
         },
       },
     ),
-    name: shared_133,
+    name: shared_135,
+    claimed: shared_135,
   }
 }
 
@@ -11139,9 +11552,9 @@ pub fn row_mint_duplicateWitness_028() -> MintRow {
         p: shared_003,
         d: shared_015,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_016],
-        nt: "1",
+        nt: #"223122",
         n: [shared_017],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -11178,8 +11591,10 @@ pub fn row_mint_duplicateWitness_028() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_013) },
     ],
     upper: Some(1767225603000),
+    inclusive: True,
     expected: Refused(DuplicateWitness),
     name: #"",
+    claimed: #"44c5d0243a8f107c2004cd000c79408d4c0d6bbeb206fa1eccf71a2c4c58defc",
   }
 }
 
@@ -11198,9 +11613,9 @@ pub fn row_mint_noReplies_074() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_016],
-        nt: "1",
+        nt: #"223122",
         n: [shared_017],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -11218,8 +11633,10 @@ pub fn row_mint_noReplies_074() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_013) },
     ],
     upper: Some(1767225632000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"4001960189bdcc930d2820975d93003e0141c51a6fcbfaa2214995ecbb15e083",
   }
 }
 
@@ -11238,9 +11655,9 @@ pub fn row_mint_ok_035() -> MintRow {
         p: shared_003,
         d: shared_015,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_016],
-        nt: "1",
+        nt: #"223122",
         n: [shared_017],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -11268,6 +11685,7 @@ pub fn row_mint_ok_035() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_013) },
     ],
     upper: Some(1767225632000),
+    inclusive: True,
     expected: Minted(
       PresentedAttestation {
         registry: shared_021,
@@ -11283,7 +11701,8 @@ pub fn row_mint_ok_035() -> MintRow {
         },
       },
     ),
-    name: shared_133,
+    name: shared_135,
+    claimed: shared_135,
   }
 }
 
@@ -11302,9 +11721,9 @@ pub fn row_mint_duplicateWitness_029() -> MintRow {
         p: shared_003,
         d: shared_015,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_016],
-        nt: "1",
+        nt: #"223122",
         n: [shared_017],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -11341,8 +11760,10 @@ pub fn row_mint_duplicateWitness_029() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_013) },
     ],
     upper: Some(1767225632000),
+    inclusive: True,
     expected: Refused(DuplicateWitness),
     name: #"",
+    claimed: #"db26215d9942d6f2b6bffbb9e3196c9b1469b6519d5ab921b0e1ceb5e7dfaa43",
   }
 }
 
@@ -11361,9 +11782,9 @@ pub fn row_mint_expiredValidity_035() -> MintRow {
         p: shared_003,
         d: shared_015,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_016],
-        nt: "1",
+        nt: #"223122",
         n: [shared_017],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -11409,8 +11830,10 @@ pub fn row_mint_expiredValidity_035() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_013) },
     ],
     upper: None,
+    inclusive: True,
     expected: Refused(ExpiredValidity),
     name: #"",
+    claimed: #"d37bef148a23fe2dbbdb0ae9849eaf42d3efa27f727ad1d987adf843e627167f",
   }
 }
 
@@ -11429,9 +11852,9 @@ pub fn row_mint_noReplies_075() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_016],
-        nt: "1",
+        nt: #"223122",
         n: [shared_017],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -11449,8 +11872,10 @@ pub fn row_mint_noReplies_075() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_013) },
     ],
     upper: Some(1767225605000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"a67b8212b5375557ed3a07b47bcaa1999ccf1ffcb299f410c5d6fb07b9931678",
   }
 }
 
@@ -11469,9 +11894,9 @@ pub fn row_mint_ok_036() -> MintRow {
         p: shared_003,
         d: shared_015,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_016],
-        nt: "1",
+        nt: #"223122",
         n: [shared_017],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -11499,6 +11924,7 @@ pub fn row_mint_ok_036() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_013) },
     ],
     upper: Some(1767225605000),
+    inclusive: True,
     expected: Minted(
       PresentedAttestation {
         registry: shared_021,
@@ -11514,7 +11940,8 @@ pub fn row_mint_ok_036() -> MintRow {
         },
       },
     ),
-    name: shared_133,
+    name: shared_135,
+    claimed: shared_135,
   }
 }
 
@@ -11533,9 +11960,9 @@ pub fn row_mint_duplicateWitness_030() -> MintRow {
         p: shared_003,
         d: shared_015,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_016],
-        nt: "1",
+        nt: #"223122",
         n: [shared_017],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -11581,8 +12008,10 @@ pub fn row_mint_duplicateWitness_030() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_013) },
     ],
     upper: Some(1767225605000),
+    inclusive: True,
     expected: Refused(DuplicateWitness),
     name: #"",
+    claimed: #"3d0a6a4645009f2d3ab97e521a3140f3146d5cdd334497ddff3253867a06aeb3",
   }
 }
 
@@ -11601,9 +12030,9 @@ pub fn row_mint_ok_037() -> MintRow {
         p: shared_003,
         d: shared_015,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_016],
-        nt: "1",
+        nt: #"223122",
         n: [shared_017],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -11631,6 +12060,7 @@ pub fn row_mint_ok_037() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_013) },
     ],
     upper: Some(1767225634000),
+    inclusive: True,
     expected: Minted(
       PresentedAttestation {
         registry: shared_021,
@@ -11646,7 +12076,8 @@ pub fn row_mint_ok_037() -> MintRow {
         },
       },
     ),
-    name: shared_133,
+    name: shared_135,
+    claimed: shared_135,
   }
 }
 
@@ -11665,9 +12096,9 @@ pub fn row_mint_duplicateWitness_031() -> MintRow {
         p: shared_003,
         d: shared_015,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_016],
-        nt: "1",
+        nt: #"223122",
         n: [shared_017],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -11713,8 +12144,10 @@ pub fn row_mint_duplicateWitness_031() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_013) },
     ],
     upper: Some(1767225634000),
+    inclusive: True,
     expected: Refused(DuplicateWitness),
     name: #"",
+    claimed: #"53cd48ebaeeaa6cc8d43f5209a8b81ac1c6e40b765595d2c2c72cfa661d8bcb8",
   }
 }
 
@@ -11733,9 +12166,9 @@ pub fn row_mint_expiredValidity_036() -> MintRow {
         p: shared_003,
         d: shared_076,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_077],
-        nt: "1",
+        nt: #"223122",
         n: [shared_078],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -11763,8 +12196,10 @@ pub fn row_mint_expiredValidity_036() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_083) },
     ],
     upper: None,
+    inclusive: True,
     expected: Refused(ExpiredValidity),
     name: #"",
+    claimed: #"90fced8f7e01f03175139873014535633aa019c31d13009dd8f5d5f6980c8564",
   }
 }
 
@@ -11783,9 +12218,9 @@ pub fn row_mint_expiredValidity_037() -> MintRow {
         p: shared_003,
         d: shared_076,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_077],
-        nt: "1",
+        nt: #"223122",
         n: [shared_078],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -11840,8 +12275,10 @@ pub fn row_mint_expiredValidity_037() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_083) },
     ],
     upper: None,
+    inclusive: True,
     expected: Refused(ExpiredValidity),
     name: #"",
+    claimed: #"d89716bce8dd6d31b64a0e971a542ca3d0621ed873e6efb8aaec7304dc695a72",
   }
 }
 
@@ -11860,9 +12297,9 @@ pub fn row_mint_ok_038() -> MintRow {
         p: shared_003,
         d: shared_076,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_077],
-        nt: "1",
+        nt: #"223122",
         n: [shared_078],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -11890,6 +12327,7 @@ pub fn row_mint_ok_038() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_083) },
     ],
     upper: Some(1767225604000),
+    inclusive: True,
     expected: Minted(
       PresentedAttestation {
         registry: shared_021,
@@ -11905,7 +12343,8 @@ pub fn row_mint_ok_038() -> MintRow {
         },
       },
     ),
-    name: shared_134,
+    name: shared_136,
+    claimed: shared_136,
   }
 }
 
@@ -11924,9 +12363,9 @@ pub fn row_mint_duplicateWitness_032() -> MintRow {
         p: shared_003,
         d: shared_076,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_077],
-        nt: "1",
+        nt: #"223122",
         n: [shared_078],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -11981,8 +12420,10 @@ pub fn row_mint_duplicateWitness_032() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_083) },
     ],
     upper: Some(1767225604000),
+    inclusive: True,
     expected: Refused(DuplicateWitness),
     name: #"",
+    claimed: #"ae55db8fe5706ef09093618f82752bee53a739d1b2fb663242dc3999d8709a12",
   }
 }
 
@@ -12001,9 +12442,9 @@ pub fn row_mint_ok_039() -> MintRow {
         p: shared_003,
         d: shared_076,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_077],
-        nt: "1",
+        nt: #"223122",
         n: [shared_078],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -12031,6 +12472,7 @@ pub fn row_mint_ok_039() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_083) },
     ],
     upper: Some(1767225633000),
+    inclusive: True,
     expected: Minted(
       PresentedAttestation {
         registry: shared_021,
@@ -12046,7 +12488,8 @@ pub fn row_mint_ok_039() -> MintRow {
         },
       },
     ),
-    name: shared_134,
+    name: shared_136,
+    claimed: shared_136,
   }
 }
 
@@ -12065,9 +12508,9 @@ pub fn row_mint_duplicateWitness_033() -> MintRow {
         p: shared_003,
         d: shared_076,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_077],
-        nt: "1",
+        nt: #"223122",
         n: [shared_078],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -12122,8 +12565,10 @@ pub fn row_mint_duplicateWitness_033() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_083) },
     ],
     upper: Some(1767225633000),
+    inclusive: True,
     expected: Refused(DuplicateWitness),
     name: #"",
+    claimed: #"9cb8a92269b0ac074e59286bd7b38a33e884a889bb4d3dfe802413ab23f6cbbe",
   }
 }
 
@@ -12142,9 +12587,9 @@ pub fn row_mint_ok_040() -> MintRow {
         p: shared_003,
         d: shared_076,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_077],
-        nt: "1",
+        nt: #"223122",
         n: [shared_078],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -12172,6 +12617,7 @@ pub fn row_mint_ok_040() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_083) },
     ],
     upper: Some(1767225611000),
+    inclusive: True,
     expected: Minted(
       PresentedAttestation {
         registry: shared_021,
@@ -12187,7 +12633,8 @@ pub fn row_mint_ok_040() -> MintRow {
         },
       },
     ),
-    name: shared_134,
+    name: shared_136,
+    claimed: shared_136,
   }
 }
 
@@ -12206,9 +12653,9 @@ pub fn row_mint_duplicateWitness_034() -> MintRow {
         p: shared_003,
         d: shared_076,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_077],
-        nt: "1",
+        nt: #"223122",
         n: [shared_078],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -12263,8 +12710,10 @@ pub fn row_mint_duplicateWitness_034() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_083) },
     ],
     upper: Some(1767225611000),
+    inclusive: True,
     expected: Refused(DuplicateWitness),
     name: #"",
+    claimed: #"584be43d82efafea475f616bf6f5bd806a8530a1667922ffc3cdd9db12e70d6d",
   }
 }
 
@@ -12283,9 +12732,9 @@ pub fn row_mint_ok_041() -> MintRow {
         p: shared_003,
         d: shared_076,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_077],
-        nt: "1",
+        nt: #"223122",
         n: [shared_078],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -12313,6 +12762,7 @@ pub fn row_mint_ok_041() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_083) },
     ],
     upper: Some(1767225640000),
+    inclusive: True,
     expected: Minted(
       PresentedAttestation {
         registry: shared_021,
@@ -12328,7 +12778,8 @@ pub fn row_mint_ok_041() -> MintRow {
         },
       },
     ),
-    name: shared_134,
+    name: shared_136,
+    claimed: shared_136,
   }
 }
 
@@ -12347,9 +12798,9 @@ pub fn row_mint_duplicateWitness_035() -> MintRow {
         p: shared_003,
         d: shared_076,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_077],
-        nt: "1",
+        nt: #"223122",
         n: [shared_078],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -12404,8 +12855,10 @@ pub fn row_mint_duplicateWitness_035() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_083) },
     ],
     upper: Some(1767225640000),
+    inclusive: True,
     expected: Refused(DuplicateWitness),
     name: #"",
+    claimed: #"50076285648dae244d1204d3632d77241cd3ea8c4ecd6abf1f6e669d300919b7",
   }
 }
 
@@ -12424,9 +12877,9 @@ pub fn row_mint_noReplies_076() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_077],
-        nt: "1",
+        nt: #"223122",
         n: [shared_078],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -12444,8 +12897,10 @@ pub fn row_mint_noReplies_076() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_083) },
     ],
     upper: Some(1767225610000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"11baa314d5ca4273b18053e786824a62b191ce1a70be88bba9048e7a8d538fb5",
   }
 }
 
@@ -12464,9 +12919,9 @@ pub fn row_mint_ok_042() -> MintRow {
         p: shared_003,
         d: shared_076,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_077],
-        nt: "1",
+        nt: #"223122",
         n: [shared_078],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -12494,6 +12949,7 @@ pub fn row_mint_ok_042() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_083) },
     ],
     upper: Some(1767225610000),
+    inclusive: True,
     expected: Minted(
       PresentedAttestation {
         registry: shared_021,
@@ -12509,7 +12965,8 @@ pub fn row_mint_ok_042() -> MintRow {
         },
       },
     ),
-    name: shared_134,
+    name: shared_136,
+    claimed: shared_136,
   }
 }
 
@@ -12528,9 +12985,9 @@ pub fn row_mint_duplicateWitness_036() -> MintRow {
         p: shared_003,
         d: shared_076,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_077],
-        nt: "1",
+        nt: #"223122",
         n: [shared_078],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -12585,8 +13042,10 @@ pub fn row_mint_duplicateWitness_036() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_083) },
     ],
     upper: Some(1767225610000),
+    inclusive: True,
     expected: Refused(DuplicateWitness),
     name: #"",
+    claimed: #"67b256f8438ed7b3ca938450dfc1fb9b788e679e530dc10dd9ef7e4479600db0",
   }
 }
 
@@ -12605,9 +13064,9 @@ pub fn row_mint_noReplies_077() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_077],
-        nt: "1",
+        nt: #"223122",
         n: [shared_078],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -12625,8 +13084,10 @@ pub fn row_mint_noReplies_077() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_083) },
     ],
     upper: Some(1767225639000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"408e634a839ecefb02231e99998bf2064bd55a92156d745e6de1e1443390eb76",
   }
 }
 
@@ -12645,9 +13106,9 @@ pub fn row_mint_ok_043() -> MintRow {
         p: shared_003,
         d: shared_076,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_077],
-        nt: "1",
+        nt: #"223122",
         n: [shared_078],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -12675,6 +13136,7 @@ pub fn row_mint_ok_043() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_083) },
     ],
     upper: Some(1767225639000),
+    inclusive: True,
     expected: Minted(
       PresentedAttestation {
         registry: shared_021,
@@ -12690,7 +13152,8 @@ pub fn row_mint_ok_043() -> MintRow {
         },
       },
     ),
-    name: shared_134,
+    name: shared_136,
+    claimed: shared_136,
   }
 }
 
@@ -12709,9 +13172,9 @@ pub fn row_mint_duplicateWitness_037() -> MintRow {
         p: shared_003,
         d: shared_076,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_077],
-        nt: "1",
+        nt: #"223122",
         n: [shared_078],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -12766,8 +13229,10 @@ pub fn row_mint_duplicateWitness_037() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_083) },
     ],
     upper: Some(1767225639000),
+    inclusive: True,
     expected: Refused(DuplicateWitness),
     name: #"",
+    claimed: #"ec83b1ed785bc70a61d6ff9980616ec03d5d244837926d182da1c275741b408c",
   }
 }
 
@@ -12786,9 +13251,9 @@ pub fn row_mint_expiredValidity_038() -> MintRow {
         p: shared_003,
         d: shared_076,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_077],
-        nt: "1",
+        nt: #"223122",
         n: [shared_078],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -12861,8 +13326,10 @@ pub fn row_mint_expiredValidity_038() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_094) },
     ],
     upper: None,
+    inclusive: True,
     expected: Refused(ExpiredValidity),
     name: #"",
+    claimed: #"3f22c5b5b0fb55a8c22817d6d2ffbaff6a41aaaefc04ba636063217d1c2c7ce3",
   }
 }
 
@@ -12881,9 +13348,9 @@ pub fn row_mint_notCheckpointState_008() -> MintRow {
         p: shared_003,
         d: shared_076,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_077],
-        nt: "1",
+        nt: #"223122",
         n: [shared_078],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -12911,8 +13378,10 @@ pub fn row_mint_notCheckpointState_008() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_094) },
     ],
     upper: Some(1767225616000),
+    inclusive: True,
     expected: Refused(NotCheckpointState),
     name: #"",
+    claimed: #"67bb9ac432bf9d8d72fa291436dc7a01888473dc83d4dd1a72e4ea283828e8c4",
   }
 }
 
@@ -12931,9 +13400,9 @@ pub fn row_mint_duplicateWitness_038() -> MintRow {
         p: shared_003,
         d: shared_076,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_077],
-        nt: "1",
+        nt: #"223122",
         n: [shared_078],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -13006,8 +13475,10 @@ pub fn row_mint_duplicateWitness_038() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_094) },
     ],
     upper: Some(1767225616000),
+    inclusive: True,
     expected: Refused(DuplicateWitness),
     name: #"",
+    claimed: #"3bdd674e29bdb141775e3dfd10b973a2b21bccd51a9107321c4681174b7fa5f8",
   }
 }
 
@@ -13026,9 +13497,9 @@ pub fn row_mint_noReplies_078() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_088],
-        nt: "1",
+        nt: #"223122",
         n: [shared_089],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -13046,8 +13517,10 @@ pub fn row_mint_noReplies_078() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_094) },
     ],
     upper: Some(1767225645000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"7948e0aba5d342d02d170ef9ab0500dd269234cbb4fe28c02ca8e931bb9615ce",
   }
 }
 
@@ -13066,9 +13539,9 @@ pub fn row_mint_notCheckpointState_009() -> MintRow {
         p: shared_003,
         d: shared_076,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_077],
-        nt: "1",
+        nt: #"223122",
         n: [shared_078],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -13096,8 +13569,10 @@ pub fn row_mint_notCheckpointState_009() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_094) },
     ],
     upper: Some(1767225645000),
+    inclusive: True,
     expected: Refused(NotCheckpointState),
     name: #"",
+    claimed: #"3cae1254cac94a21fa1b57e1e7c0b57e92436cf32372976c29a9431b94213e57",
   }
 }
 
@@ -13116,9 +13591,9 @@ pub fn row_mint_duplicateWitness_039() -> MintRow {
         p: shared_003,
         d: shared_076,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_077],
-        nt: "1",
+        nt: #"223122",
         n: [shared_078],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
@@ -13191,8 +13666,10 @@ pub fn row_mint_duplicateWitness_039() -> MintRow {
       RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_094) },
     ],
     upper: Some(1767225645000),
+    inclusive: True,
     expected: Refused(DuplicateWitness),
     name: #"",
+    claimed: #"4af5718b8e1788dcaea61915717fee31d078a3b87da8f67701a41b9849aa0a6a",
   }
 }
 
@@ -13211,10 +13688,10 @@ pub fn row_mint_noReplies_079() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
-        k: [shared_096],
-        nt: "1",
-        n: [shared_097],
+        kt: #"223122",
+        k: [shared_097],
+        nt: #"223122",
+        n: [shared_098],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
         c: "",
@@ -13228,11 +13705,13 @@ pub fn row_mint_noReplies_079() -> MintRow {
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_102) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_103) },
     ],
     upper: Some(1767225616000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"1e70e43476ce78a047102641ab39be9205055f7c75ee8dae79f4a08e817d7930",
   }
 }
 
@@ -13251,10 +13730,10 @@ pub fn row_mint_noReplies_080() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
-        k: [shared_096],
-        nt: "1",
-        n: [shared_097],
+        kt: #"223122",
+        k: [shared_097],
+        nt: #"223122",
+        n: [shared_098],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
         c: "",
@@ -13268,11 +13747,13 @@ pub fn row_mint_noReplies_080() -> MintRow {
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_102) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_103) },
     ],
     upper: Some(1767225645000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"54c3737fa56c397af08781d5a3a0699eee8afb8e156eb5f66116b1c83cb3de66",
   }
 }
 
@@ -13289,12 +13770,12 @@ pub fn row_mint_expiredValidity_039() -> MintRow {
       carried: Carried {
         s: "2",
         p: shared_003,
-        d: shared_095,
+        d: shared_096,
         et: "rot",
-        kt: "1",
-        k: [shared_096],
-        nt: "1",
-        n: [shared_097],
+        kt: #"223122",
+        k: [shared_097],
+        nt: #"223122",
+        n: [shared_098],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
         c: "",
@@ -13308,21 +13789,23 @@ pub fn row_mint_expiredValidity_039() -> MintRow {
         ReplyParts {
           position: 0,
           witness: shared_007,
-          said: shared_098,
+          said: shared_099,
           dt: "2026-01-01T00:00:16.000000+00:00",
           f: "1",
           adt: "2026-01-01T00:00:00.000000+00:00",
-          signature: shared_099,
+          signature: shared_100,
         },
       ],
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_102) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_103) },
     ],
     upper: None,
+    inclusive: True,
     expected: Refused(ExpiredValidity),
     name: #"",
+    claimed: #"592ce4f85c725ca32050aabf3892a9fddf8344a3c7a0feefb009d5863f06997a",
   }
 }
 
@@ -13341,10 +13824,10 @@ pub fn row_mint_noReplies_081() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
-        k: [shared_096],
-        nt: "1",
-        n: [shared_097],
+        kt: #"223122",
+        k: [shared_097],
+        nt: #"223122",
+        n: [shared_098],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
         c: "",
@@ -13358,11 +13841,13 @@ pub fn row_mint_noReplies_081() -> MintRow {
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_102) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_103) },
     ],
     upper: Some(1767225620000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"e926217a48314ceec79c9d54172d4ab1bb778200937a3407bc9502d2e3ebdd37",
   }
 }
 
@@ -13379,12 +13864,12 @@ pub fn row_mint_ok_044() -> MintRow {
       carried: Carried {
         s: "2",
         p: shared_003,
-        d: shared_095,
+        d: shared_096,
         et: "rot",
-        kt: "1",
-        k: [shared_096],
-        nt: "1",
-        n: [shared_097],
+        kt: #"223122",
+        k: [shared_097],
+        nt: #"223122",
+        n: [shared_098],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
         c: "",
@@ -13398,35 +13883,37 @@ pub fn row_mint_ok_044() -> MintRow {
         ReplyParts {
           position: 0,
           witness: shared_007,
-          said: shared_098,
+          said: shared_099,
           dt: "2026-01-01T00:00:16.000000+00:00",
           f: "1",
           adt: "2026-01-01T00:00:00.000000+00:00",
-          signature: shared_099,
+          signature: shared_100,
         },
       ],
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_102) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_103) },
     ],
     upper: Some(1767225620000),
+    inclusive: True,
     expected: Minted(
       PresentedAttestation {
         registry: shared_021,
         aid: shared_022,
         attestation: Attestation {
           s: 2,
-          d: shared_103,
+          d: shared_104,
           ee: 0,
-          k: Keys { digests: [shared_104], threshold: data(#"d8799f01ff") },
-          n: Keys { digests: [shared_105], threshold: data(#"d8799f01ff") },
+          k: Keys { digests: [shared_105], threshold: data(#"d8799f01ff") },
+          n: Keys { digests: [shared_106], threshold: data(#"d8799f01ff") },
           attested_at: 1767225616000,
           count: 1,
         },
       },
     ),
-    name: shared_128,
+    name: shared_130,
+    claimed: shared_130,
   }
 }
 
@@ -13443,12 +13930,12 @@ pub fn row_mint_duplicateWitness_040() -> MintRow {
       carried: Carried {
         s: "2",
         p: shared_003,
-        d: shared_095,
+        d: shared_096,
         et: "rot",
-        kt: "1",
-        k: [shared_096],
-        nt: "1",
-        n: [shared_097],
+        kt: #"223122",
+        k: [shared_097],
+        nt: #"223122",
+        n: [shared_098],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
         c: "",
@@ -13462,39 +13949,41 @@ pub fn row_mint_duplicateWitness_040() -> MintRow {
         ReplyParts {
           position: 0,
           witness: shared_007,
-          said: shared_098,
+          said: shared_099,
           dt: "2026-01-01T00:00:16.000000+00:00",
           f: "1",
           adt: "2026-01-01T00:00:00.000000+00:00",
-          signature: shared_099,
+          signature: shared_100,
         },
         ReplyParts {
           position: 0,
           witness: shared_007,
-          said: shared_098,
+          said: shared_099,
           dt: "2026-01-01T00:00:16.000000+00:00",
           f: "1",
           adt: "2026-01-01T00:00:00.000000+00:00",
-          signature: shared_099,
+          signature: shared_100,
         },
         ReplyParts {
           position: 1,
           witness: shared_008,
-          said: shared_100,
+          said: shared_101,
           dt: "2026-01-01T00:00:17.000000+00:00",
           f: "1",
           adt: "2026-01-01T00:00:00.000000+00:00",
-          signature: shared_101,
+          signature: shared_102,
         },
       ],
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_102) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_103) },
     ],
     upper: Some(1767225620000),
+    inclusive: True,
     expected: Refused(DuplicateWitness),
     name: #"",
+    claimed: #"3db5b9322f46cb49127565b53d34835fa96c2723e3b7f9a5ac3871fa2bd2e084",
   }
 }
 
@@ -13513,10 +14002,10 @@ pub fn row_mint_noReplies_082() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
-        k: [shared_096],
-        nt: "1",
-        n: [shared_097],
+        kt: #"223122",
+        k: [shared_097],
+        nt: #"223122",
+        n: [shared_098],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
         c: "",
@@ -13530,11 +14019,13 @@ pub fn row_mint_noReplies_082() -> MintRow {
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_102) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_103) },
     ],
     upper: Some(1767225649000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"fcaf8ce6b3f822920e4fad8eb46288963bd37e1c8b57ac2377e8436c19f568c0",
   }
 }
 
@@ -13551,12 +14042,12 @@ pub fn row_mint_ok_045() -> MintRow {
       carried: Carried {
         s: "2",
         p: shared_003,
-        d: shared_095,
+        d: shared_096,
         et: "rot",
-        kt: "1",
-        k: [shared_096],
-        nt: "1",
-        n: [shared_097],
+        kt: #"223122",
+        k: [shared_097],
+        nt: #"223122",
+        n: [shared_098],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
         c: "",
@@ -13570,35 +14061,37 @@ pub fn row_mint_ok_045() -> MintRow {
         ReplyParts {
           position: 0,
           witness: shared_007,
-          said: shared_098,
+          said: shared_099,
           dt: "2026-01-01T00:00:16.000000+00:00",
           f: "1",
           adt: "2026-01-01T00:00:00.000000+00:00",
-          signature: shared_099,
+          signature: shared_100,
         },
       ],
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_102) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_103) },
     ],
     upper: Some(1767225649000),
+    inclusive: True,
     expected: Minted(
       PresentedAttestation {
         registry: shared_021,
         aid: shared_022,
         attestation: Attestation {
           s: 2,
-          d: shared_103,
+          d: shared_104,
           ee: 0,
-          k: Keys { digests: [shared_104], threshold: data(#"d8799f01ff") },
-          n: Keys { digests: [shared_105], threshold: data(#"d8799f01ff") },
+          k: Keys { digests: [shared_105], threshold: data(#"d8799f01ff") },
+          n: Keys { digests: [shared_106], threshold: data(#"d8799f01ff") },
           attested_at: 1767225616000,
           count: 1,
         },
       },
     ),
-    name: shared_128,
+    name: shared_130,
+    claimed: shared_130,
   }
 }
 
@@ -13615,12 +14108,12 @@ pub fn row_mint_duplicateWitness_041() -> MintRow {
       carried: Carried {
         s: "2",
         p: shared_003,
-        d: shared_095,
+        d: shared_096,
         et: "rot",
-        kt: "1",
-        k: [shared_096],
-        nt: "1",
-        n: [shared_097],
+        kt: #"223122",
+        k: [shared_097],
+        nt: #"223122",
+        n: [shared_098],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
         c: "",
@@ -13634,39 +14127,41 @@ pub fn row_mint_duplicateWitness_041() -> MintRow {
         ReplyParts {
           position: 0,
           witness: shared_007,
-          said: shared_098,
+          said: shared_099,
           dt: "2026-01-01T00:00:16.000000+00:00",
           f: "1",
           adt: "2026-01-01T00:00:00.000000+00:00",
-          signature: shared_099,
+          signature: shared_100,
         },
         ReplyParts {
           position: 0,
           witness: shared_007,
-          said: shared_098,
+          said: shared_099,
           dt: "2026-01-01T00:00:16.000000+00:00",
           f: "1",
           adt: "2026-01-01T00:00:00.000000+00:00",
-          signature: shared_099,
+          signature: shared_100,
         },
         ReplyParts {
           position: 1,
           witness: shared_008,
-          said: shared_100,
+          said: shared_101,
           dt: "2026-01-01T00:00:17.000000+00:00",
           f: "1",
           adt: "2026-01-01T00:00:00.000000+00:00",
-          signature: shared_101,
+          signature: shared_102,
         },
       ],
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_102) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_103) },
     ],
     upper: Some(1767225649000),
+    inclusive: True,
     expected: Refused(DuplicateWitness),
     name: #"",
+    claimed: #"3b51db0c44364e10b580266333daf266562a528d2a9bc7c2e67b4392b2884d84",
   }
 }
 
@@ -13683,12 +14178,12 @@ pub fn row_mint_expiredValidity_040() -> MintRow {
       carried: Carried {
         s: "2",
         p: shared_003,
-        d: shared_095,
+        d: shared_096,
         et: "rot",
-        kt: "1",
-        k: [shared_096],
-        nt: "1",
-        n: [shared_097],
+        kt: #"223122",
+        k: [shared_097],
+        nt: #"223122",
+        n: [shared_098],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
         c: "",
@@ -13702,30 +14197,32 @@ pub fn row_mint_expiredValidity_040() -> MintRow {
         ReplyParts {
           position: 0,
           witness: shared_007,
-          said: shared_098,
+          said: shared_099,
           dt: "2026-01-01T00:00:16.000000+00:00",
           f: "1",
           adt: "2026-01-01T00:00:00.000000+00:00",
-          signature: shared_099,
+          signature: shared_100,
         },
         ReplyParts {
           position: 0,
           witness: shared_007,
-          said: shared_098,
+          said: shared_099,
           dt: "2026-01-01T00:00:16.000000+00:00",
           f: "1",
           adt: "2026-01-01T00:00:00.000000+00:00",
-          signature: shared_099,
+          signature: shared_100,
         },
       ],
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_102) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_103) },
     ],
     upper: None,
+    inclusive: True,
     expected: Refused(ExpiredValidity),
     name: #"",
+    claimed: #"4cb43b108a0b5198dc006163181ab2f9b8e4e6afc5677bf74954bb1be2ef3806",
   }
 }
 
@@ -13744,10 +14241,10 @@ pub fn row_mint_noReplies_083() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
-        k: [shared_096],
-        nt: "1",
-        n: [shared_097],
+        kt: #"223122",
+        k: [shared_097],
+        nt: #"223122",
+        n: [shared_098],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
         c: "",
@@ -13761,11 +14258,13 @@ pub fn row_mint_noReplies_083() -> MintRow {
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_102) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_103) },
     ],
     upper: Some(1767225617000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"8bd6efb127f175f9c0c3cdbe490e22702093908cba1def485b24ac29e12ce6fc",
   }
 }
 
@@ -13782,12 +14281,12 @@ pub fn row_mint_ok_046() -> MintRow {
       carried: Carried {
         s: "2",
         p: shared_003,
-        d: shared_095,
+        d: shared_096,
         et: "rot",
-        kt: "1",
-        k: [shared_096],
-        nt: "1",
-        n: [shared_097],
+        kt: #"223122",
+        k: [shared_097],
+        nt: #"223122",
+        n: [shared_098],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
         c: "",
@@ -13801,35 +14300,37 @@ pub fn row_mint_ok_046() -> MintRow {
         ReplyParts {
           position: 0,
           witness: shared_007,
-          said: shared_098,
+          said: shared_099,
           dt: "2026-01-01T00:00:16.000000+00:00",
           f: "1",
           adt: "2026-01-01T00:00:00.000000+00:00",
-          signature: shared_099,
+          signature: shared_100,
         },
       ],
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_102) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_103) },
     ],
     upper: Some(1767225617000),
+    inclusive: True,
     expected: Minted(
       PresentedAttestation {
         registry: shared_021,
         aid: shared_022,
         attestation: Attestation {
           s: 2,
-          d: shared_103,
+          d: shared_104,
           ee: 0,
-          k: Keys { digests: [shared_104], threshold: data(#"d8799f01ff") },
-          n: Keys { digests: [shared_105], threshold: data(#"d8799f01ff") },
+          k: Keys { digests: [shared_105], threshold: data(#"d8799f01ff") },
+          n: Keys { digests: [shared_106], threshold: data(#"d8799f01ff") },
           attested_at: 1767225616000,
           count: 1,
         },
       },
     ),
-    name: shared_128,
+    name: shared_130,
+    claimed: shared_130,
   }
 }
 
@@ -13846,12 +14347,12 @@ pub fn row_mint_duplicateWitness_042() -> MintRow {
       carried: Carried {
         s: "2",
         p: shared_003,
-        d: shared_095,
+        d: shared_096,
         et: "rot",
-        kt: "1",
-        k: [shared_096],
-        nt: "1",
-        n: [shared_097],
+        kt: #"223122",
+        k: [shared_097],
+        nt: #"223122",
+        n: [shared_098],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
         c: "",
@@ -13865,30 +14366,32 @@ pub fn row_mint_duplicateWitness_042() -> MintRow {
         ReplyParts {
           position: 0,
           witness: shared_007,
-          said: shared_098,
+          said: shared_099,
           dt: "2026-01-01T00:00:16.000000+00:00",
           f: "1",
           adt: "2026-01-01T00:00:00.000000+00:00",
-          signature: shared_099,
+          signature: shared_100,
         },
         ReplyParts {
           position: 0,
           witness: shared_007,
-          said: shared_098,
+          said: shared_099,
           dt: "2026-01-01T00:00:16.000000+00:00",
           f: "1",
           adt: "2026-01-01T00:00:00.000000+00:00",
-          signature: shared_099,
+          signature: shared_100,
         },
       ],
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_102) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_103) },
     ],
     upper: Some(1767225617000),
+    inclusive: True,
     expected: Refused(DuplicateWitness),
     name: #"",
+    claimed: #"d4e8a403a345cb5767b42dbd1d767aad4ea0271dfaa5a89cd4131c2c253564fe",
   }
 }
 
@@ -13907,10 +14410,10 @@ pub fn row_mint_noReplies_084() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
-        k: [shared_096],
-        nt: "1",
-        n: [shared_097],
+        kt: #"223122",
+        k: [shared_097],
+        nt: #"223122",
+        n: [shared_098],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
         c: "",
@@ -13924,11 +14427,13 @@ pub fn row_mint_noReplies_084() -> MintRow {
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_102) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_103) },
     ],
     upper: Some(1767225646000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"696a1854fa5da7fb6fef4523c9df87d041e99839c52213785749a5c61ff9f0b4",
   }
 }
 
@@ -13945,12 +14450,12 @@ pub fn row_mint_ok_047() -> MintRow {
       carried: Carried {
         s: "2",
         p: shared_003,
-        d: shared_095,
+        d: shared_096,
         et: "rot",
-        kt: "1",
-        k: [shared_096],
-        nt: "1",
-        n: [shared_097],
+        kt: #"223122",
+        k: [shared_097],
+        nt: #"223122",
+        n: [shared_098],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
         c: "",
@@ -13964,35 +14469,37 @@ pub fn row_mint_ok_047() -> MintRow {
         ReplyParts {
           position: 0,
           witness: shared_007,
-          said: shared_098,
+          said: shared_099,
           dt: "2026-01-01T00:00:16.000000+00:00",
           f: "1",
           adt: "2026-01-01T00:00:00.000000+00:00",
-          signature: shared_099,
+          signature: shared_100,
         },
       ],
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_102) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_103) },
     ],
     upper: Some(1767225646000),
+    inclusive: True,
     expected: Minted(
       PresentedAttestation {
         registry: shared_021,
         aid: shared_022,
         attestation: Attestation {
           s: 2,
-          d: shared_103,
+          d: shared_104,
           ee: 0,
-          k: Keys { digests: [shared_104], threshold: data(#"d8799f01ff") },
-          n: Keys { digests: [shared_105], threshold: data(#"d8799f01ff") },
+          k: Keys { digests: [shared_105], threshold: data(#"d8799f01ff") },
+          n: Keys { digests: [shared_106], threshold: data(#"d8799f01ff") },
           attested_at: 1767225616000,
           count: 1,
         },
       },
     ),
-    name: shared_128,
+    name: shared_130,
+    claimed: shared_130,
   }
 }
 
@@ -14009,12 +14516,12 @@ pub fn row_mint_duplicateWitness_043() -> MintRow {
       carried: Carried {
         s: "2",
         p: shared_003,
-        d: shared_095,
+        d: shared_096,
         et: "rot",
-        kt: "1",
-        k: [shared_096],
-        nt: "1",
-        n: [shared_097],
+        kt: #"223122",
+        k: [shared_097],
+        nt: #"223122",
+        n: [shared_098],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
         c: "",
@@ -14028,30 +14535,32 @@ pub fn row_mint_duplicateWitness_043() -> MintRow {
         ReplyParts {
           position: 0,
           witness: shared_007,
-          said: shared_098,
+          said: shared_099,
           dt: "2026-01-01T00:00:16.000000+00:00",
           f: "1",
           adt: "2026-01-01T00:00:00.000000+00:00",
-          signature: shared_099,
+          signature: shared_100,
         },
         ReplyParts {
           position: 0,
           witness: shared_007,
-          said: shared_098,
+          said: shared_099,
           dt: "2026-01-01T00:00:16.000000+00:00",
           f: "1",
           adt: "2026-01-01T00:00:00.000000+00:00",
-          signature: shared_099,
+          signature: shared_100,
         },
       ],
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_102) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_103) },
     ],
     upper: Some(1767225646000),
+    inclusive: True,
     expected: Refused(DuplicateWitness),
     name: #"",
+    claimed: #"9700cd8a01e8ebdd2514618175c34c30df301cd14153c34b946ddcb25d5137a9",
   }
 }
 
@@ -14068,12 +14577,12 @@ pub fn row_mint_expiredValidity_041() -> MintRow {
       carried: Carried {
         s: "2",
         p: shared_003,
-        d: shared_095,
+        d: shared_096,
         et: "rot",
-        kt: "1",
-        k: [shared_096],
-        nt: "1",
-        n: [shared_097],
+        kt: #"223122",
+        k: [shared_097],
+        nt: #"223122",
+        n: [shared_098],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
         c: "",
@@ -14087,30 +14596,32 @@ pub fn row_mint_expiredValidity_041() -> MintRow {
         ReplyParts {
           position: 0,
           witness: shared_007,
-          said: shared_098,
+          said: shared_099,
           dt: "2026-01-01T00:00:16.000000+00:00",
           f: "1",
           adt: "2026-01-01T00:00:00.000000+00:00",
-          signature: shared_099,
+          signature: shared_100,
         },
         ReplyParts {
           position: 1,
           witness: shared_008,
-          said: shared_100,
+          said: shared_101,
           dt: "2026-01-01T00:00:17.000000+00:00",
           f: "1",
           adt: "2026-01-01T00:00:00.000000+00:00",
-          signature: shared_101,
+          signature: shared_102,
         },
       ],
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_127) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_129) },
     ],
     upper: None,
+    inclusive: True,
     expected: Refused(ExpiredValidity),
     name: #"",
+    claimed: #"97b4a7c861e482a74bd1a0db7094e31cd3686bc9ef849dad7abac5fec83839da",
   }
 }
 
@@ -14127,12 +14638,12 @@ pub fn row_mint_expiredValidity_042() -> MintRow {
       carried: Carried {
         s: "2",
         p: shared_003,
-        d: shared_095,
+        d: shared_096,
         et: "rot",
-        kt: "1",
-        k: [shared_096],
-        nt: "1",
-        n: [shared_097],
+        kt: #"223122",
+        k: [shared_097],
+        nt: #"223122",
+        n: [shared_098],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
         c: "",
@@ -14146,30 +14657,32 @@ pub fn row_mint_expiredValidity_042() -> MintRow {
         ReplyParts {
           position: 0,
           witness: shared_007,
-          said: shared_135,
+          said: shared_137,
           dt: "2026-01-01T00:01:56.000000+00:00",
           f: "1",
           adt: "2026-01-01T00:00:00.000000+00:00",
-          signature: shared_136,
+          signature: shared_138,
         },
         ReplyParts {
           position: 1,
           witness: shared_008,
-          said: shared_137,
+          said: shared_139,
           dt: "2026-01-01T00:01:57.000000+00:00",
           f: "1",
           adt: "2026-01-01T00:00:00.000000+00:00",
-          signature: shared_138,
+          signature: shared_140,
         },
       ],
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_127) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_129) },
     ],
     upper: None,
+    inclusive: True,
     expected: Refused(ExpiredValidity),
     name: #"",
+    claimed: #"08aa0df5b06ad8b01ec8a0f110f4f01418eb47a7628d6860e57eea50296ce8ac",
   }
 }
 
@@ -14186,12 +14699,12 @@ pub fn row_mint_notCheckpointState_010() -> MintRow {
       carried: Carried {
         s: "2",
         p: shared_003,
-        d: shared_095,
+        d: shared_096,
         et: "rot",
-        kt: "1",
-        k: [shared_096],
-        nt: "1",
-        n: [shared_097],
+        kt: #"223122",
+        k: [shared_097],
+        nt: #"223122",
+        n: [shared_098],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
         c: "",
@@ -14205,30 +14718,32 @@ pub fn row_mint_notCheckpointState_010() -> MintRow {
         ReplyParts {
           position: 0,
           witness: shared_007,
-          said: shared_098,
+          said: shared_099,
           dt: "2026-01-01T00:00:16.000000+00:00",
           f: "1",
           adt: "2026-01-01T00:00:00.000000+00:00",
-          signature: shared_099,
+          signature: shared_100,
         },
         ReplyParts {
           position: 1,
           witness: shared_008,
-          said: shared_100,
+          said: shared_101,
           dt: "2026-01-01T00:00:17.000000+00:00",
           f: "1",
           adt: "2026-01-01T00:00:00.000000+00:00",
-          signature: shared_101,
+          signature: shared_102,
         },
       ],
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_127) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_129) },
     ],
     upper: Some(1767225623000),
+    inclusive: True,
     expected: Refused(NotCheckpointState),
     name: #"",
+    claimed: #"60b757aa641af6a909a349561f7bc566a4013c2fc05540deaa169b79563c7604",
   }
 }
 
@@ -14245,12 +14760,12 @@ pub fn row_mint_replyNotHeld_009() -> MintRow {
       carried: Carried {
         s: "2",
         p: shared_003,
-        d: shared_095,
+        d: shared_096,
         et: "rot",
-        kt: "1",
-        k: [shared_096],
-        nt: "1",
-        n: [shared_097],
+        kt: #"223122",
+        k: [shared_097],
+        nt: #"223122",
+        n: [shared_098],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
         c: "",
@@ -14264,30 +14779,32 @@ pub fn row_mint_replyNotHeld_009() -> MintRow {
         ReplyParts {
           position: 0,
           witness: shared_007,
-          said: shared_135,
+          said: shared_137,
           dt: "2026-01-01T00:01:56.000000+00:00",
           f: "1",
           adt: "2026-01-01T00:00:00.000000+00:00",
-          signature: shared_136,
+          signature: shared_138,
         },
         ReplyParts {
           position: 1,
           witness: shared_008,
-          said: shared_137,
+          said: shared_139,
           dt: "2026-01-01T00:01:57.000000+00:00",
           f: "1",
           adt: "2026-01-01T00:00:00.000000+00:00",
-          signature: shared_138,
+          signature: shared_140,
         },
       ],
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_127) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_129) },
     ],
     upper: Some(1767225623000),
+    inclusive: True,
     expected: Refused(ReplyNotHeld),
     name: #"",
+    claimed: #"c310399d94b0045936606efdc70dbf5ad6b6693fac6255ba86e8e482c5497215",
   }
 }
 
@@ -14304,12 +14821,12 @@ pub fn row_mint_notCheckpointState_011() -> MintRow {
       carried: Carried {
         s: "2",
         p: shared_003,
-        d: shared_095,
+        d: shared_096,
         et: "rot",
-        kt: "1",
-        k: [shared_096],
-        nt: "1",
-        n: [shared_097],
+        kt: #"223122",
+        k: [shared_097],
+        nt: #"223122",
+        n: [shared_098],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
         c: "",
@@ -14323,30 +14840,32 @@ pub fn row_mint_notCheckpointState_011() -> MintRow {
         ReplyParts {
           position: 0,
           witness: shared_007,
-          said: shared_098,
+          said: shared_099,
           dt: "2026-01-01T00:00:16.000000+00:00",
           f: "1",
           adt: "2026-01-01T00:00:00.000000+00:00",
-          signature: shared_099,
+          signature: shared_100,
         },
         ReplyParts {
           position: 1,
           witness: shared_008,
-          said: shared_100,
+          said: shared_101,
           dt: "2026-01-01T00:00:17.000000+00:00",
           f: "1",
           adt: "2026-01-01T00:00:00.000000+00:00",
-          signature: shared_101,
+          signature: shared_102,
         },
       ],
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_127) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_129) },
     ],
     upper: Some(1767225652000),
+    inclusive: True,
     expected: Refused(NotCheckpointState),
     name: #"",
+    claimed: #"c1aebe0c78149b556b86456010d12fd394377cfe8edf75e8a9ddb31caf2eb309",
   }
 }
 
@@ -14363,12 +14882,12 @@ pub fn row_mint_replyNotHeld_010() -> MintRow {
       carried: Carried {
         s: "2",
         p: shared_003,
-        d: shared_095,
+        d: shared_096,
         et: "rot",
-        kt: "1",
-        k: [shared_096],
-        nt: "1",
-        n: [shared_097],
+        kt: #"223122",
+        k: [shared_097],
+        nt: #"223122",
+        n: [shared_098],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
         c: "",
@@ -14382,30 +14901,32 @@ pub fn row_mint_replyNotHeld_010() -> MintRow {
         ReplyParts {
           position: 0,
           witness: shared_007,
-          said: shared_135,
+          said: shared_137,
           dt: "2026-01-01T00:01:56.000000+00:00",
           f: "1",
           adt: "2026-01-01T00:00:00.000000+00:00",
-          signature: shared_136,
+          signature: shared_138,
         },
         ReplyParts {
           position: 1,
           witness: shared_008,
-          said: shared_137,
+          said: shared_139,
           dt: "2026-01-01T00:01:57.000000+00:00",
           f: "1",
           adt: "2026-01-01T00:00:00.000000+00:00",
-          signature: shared_138,
+          signature: shared_140,
         },
       ],
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_127) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_129) },
     ],
     upper: Some(1767225652000),
+    inclusive: True,
     expected: Refused(ReplyNotHeld),
     name: #"",
+    claimed: #"0225fc5a8892a5c885ea5625bfffe73c72aa0264f0668a5a2b548c8e21ebb3e4",
   }
 }
 
@@ -14424,15 +14945,15 @@ pub fn row_mint_noReplies_085() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
-        k: [shared_124],
-        nt: "1",
-        n: [shared_125],
+        kt: #"223122",
+        k: [shared_126],
+        nt: #"223122",
+        n: [shared_127],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
         c: "",
         ee_s: "3",
-        ee_d: shared_126,
+        ee_d: shared_128,
         br: "",
         ba: "",
         di: "",
@@ -14441,11 +14962,13 @@ pub fn row_mint_noReplies_085() -> MintRow {
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_127) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_129) },
     ],
     upper: Some(1767225623000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"0226cf8db07d88899c639caa33f2e9e1536f3e52598d9f9e617d61178aa16d26",
   }
 }
 
@@ -14464,15 +14987,15 @@ pub fn row_mint_noReplies_086() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
-        k: [shared_124],
-        nt: "1",
-        n: [shared_125],
+        kt: #"223122",
+        k: [shared_126],
+        nt: #"223122",
+        n: [shared_127],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
         c: "",
         ee_s: "3",
-        ee_d: shared_126,
+        ee_d: shared_128,
         br: "",
         ba: "",
         di: "",
@@ -14481,11 +15004,13 @@ pub fn row_mint_noReplies_086() -> MintRow {
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_127) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_129) },
     ],
     upper: Some(1767225652000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"7a31e7e64940155ecd436babee45865947e14ef16ee874117282b2d26f36b038",
   }
 }
 
@@ -14502,12 +15027,12 @@ pub fn row_mint_expiredValidity_043() -> MintRow {
       carried: Carried {
         s: "2",
         p: shared_003,
-        d: shared_095,
+        d: shared_096,
         et: "rot",
-        kt: "1",
-        k: [shared_096],
-        nt: "1",
-        n: [shared_097],
+        kt: #"223122",
+        k: [shared_097],
+        nt: #"223122",
+        n: [shared_098],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
         c: "",
@@ -14521,30 +15046,32 @@ pub fn row_mint_expiredValidity_043() -> MintRow {
         ReplyParts {
           position: 0,
           witness: shared_007,
-          said: shared_098,
+          said: shared_099,
           dt: "2026-01-01T00:00:16.000000+00:00",
           f: "1",
           adt: "2026-01-01T00:00:00.000000+00:00",
-          signature: shared_099,
+          signature: shared_100,
         },
         ReplyParts {
           position: 1,
           witness: shared_008,
-          said: shared_100,
+          said: shared_101,
           dt: "2026-01-01T00:00:17.000000+00:00",
           f: "1",
           adt: "2026-01-01T00:00:00.000000+00:00",
-          signature: shared_101,
+          signature: shared_102,
         },
       ],
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_102) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_103) },
     ],
     upper: None,
+    inclusive: True,
     expected: Refused(ExpiredValidity),
     name: #"",
+    claimed: #"be4fa41fdbc09aff9a5dba36ed01aff5d1c51f41965f2b67cd53f2a4374987f9",
   }
 }
 
@@ -14561,12 +15088,12 @@ pub fn row_mint_expiredValidity_044() -> MintRow {
       carried: Carried {
         s: "2",
         p: shared_003,
-        d: shared_095,
+        d: shared_096,
         et: "rot",
-        kt: "1",
-        k: [shared_096],
-        nt: "1",
-        n: [shared_097],
+        kt: #"223122",
+        k: [shared_097],
+        nt: #"223122",
+        n: [shared_098],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
         c: "",
@@ -14580,30 +15107,32 @@ pub fn row_mint_expiredValidity_044() -> MintRow {
         ReplyParts {
           position: 0,
           witness: shared_007,
-          said: shared_135,
+          said: shared_137,
           dt: "2026-01-01T00:01:56.000000+00:00",
           f: "1",
           adt: "2026-01-01T00:00:00.000000+00:00",
-          signature: shared_136,
+          signature: shared_138,
         },
         ReplyParts {
           position: 1,
           witness: shared_008,
-          said: shared_137,
+          said: shared_139,
           dt: "2026-01-01T00:01:57.000000+00:00",
           f: "1",
           adt: "2026-01-01T00:00:00.000000+00:00",
-          signature: shared_138,
+          signature: shared_140,
         },
       ],
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_102) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_103) },
     ],
     upper: None,
+    inclusive: True,
     expected: Refused(ExpiredValidity),
     name: #"",
+    claimed: #"462e9668f7fa1d82c43f63a21aae406fe6d7270392c811d985da165215f7c02a",
   }
 }
 
@@ -14620,12 +15149,12 @@ pub fn row_mint_ok_048() -> MintRow {
       carried: Carried {
         s: "2",
         p: shared_003,
-        d: shared_095,
+        d: shared_096,
         et: "rot",
-        kt: "1",
-        k: [shared_096],
-        nt: "1",
-        n: [shared_097],
+        kt: #"223122",
+        k: [shared_097],
+        nt: #"223122",
+        n: [shared_098],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
         c: "",
@@ -14639,44 +15168,46 @@ pub fn row_mint_ok_048() -> MintRow {
         ReplyParts {
           position: 0,
           witness: shared_007,
-          said: shared_098,
+          said: shared_099,
           dt: "2026-01-01T00:00:16.000000+00:00",
           f: "1",
           adt: "2026-01-01T00:00:00.000000+00:00",
-          signature: shared_099,
+          signature: shared_100,
         },
         ReplyParts {
           position: 1,
           witness: shared_008,
-          said: shared_100,
+          said: shared_101,
           dt: "2026-01-01T00:00:17.000000+00:00",
           f: "1",
           adt: "2026-01-01T00:00:00.000000+00:00",
-          signature: shared_101,
+          signature: shared_102,
         },
       ],
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_102) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_103) },
     ],
     upper: Some(1767225621000),
+    inclusive: True,
     expected: Minted(
       PresentedAttestation {
         registry: shared_021,
         aid: shared_022,
         attestation: Attestation {
           s: 2,
-          d: shared_103,
+          d: shared_104,
           ee: 0,
-          k: Keys { digests: [shared_104], threshold: data(#"d8799f01ff") },
-          n: Keys { digests: [shared_105], threshold: data(#"d8799f01ff") },
+          k: Keys { digests: [shared_105], threshold: data(#"d8799f01ff") },
+          n: Keys { digests: [shared_106], threshold: data(#"d8799f01ff") },
           attested_at: 1767225616000,
           count: 2,
         },
       },
     ),
-    name: shared_106,
+    name: shared_107,
+    claimed: shared_107,
   }
 }
 
@@ -14693,12 +15224,12 @@ pub fn row_mint_replyNotHeld_011() -> MintRow {
       carried: Carried {
         s: "2",
         p: shared_003,
-        d: shared_095,
+        d: shared_096,
         et: "rot",
-        kt: "1",
-        k: [shared_096],
-        nt: "1",
-        n: [shared_097],
+        kt: #"223122",
+        k: [shared_097],
+        nt: #"223122",
+        n: [shared_098],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
         c: "",
@@ -14712,30 +15243,32 @@ pub fn row_mint_replyNotHeld_011() -> MintRow {
         ReplyParts {
           position: 0,
           witness: shared_007,
-          said: shared_135,
+          said: shared_137,
           dt: "2026-01-01T00:01:56.000000+00:00",
           f: "1",
           adt: "2026-01-01T00:00:00.000000+00:00",
-          signature: shared_136,
+          signature: shared_138,
         },
         ReplyParts {
           position: 1,
           witness: shared_008,
-          said: shared_137,
+          said: shared_139,
           dt: "2026-01-01T00:01:57.000000+00:00",
           f: "1",
           adt: "2026-01-01T00:00:00.000000+00:00",
-          signature: shared_138,
+          signature: shared_140,
         },
       ],
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_102) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_103) },
     ],
     upper: Some(1767225621000),
+    inclusive: True,
     expected: Refused(ReplyNotHeld),
     name: #"",
+    claimed: #"92760d151ae5231eec97891de1f98a3a0733d894083a9cdf610c78717434805c",
   }
 }
 
@@ -14752,12 +15285,12 @@ pub fn row_mint_ok_049() -> MintRow {
       carried: Carried {
         s: "2",
         p: shared_003,
-        d: shared_095,
+        d: shared_096,
         et: "rot",
-        kt: "1",
-        k: [shared_096],
-        nt: "1",
-        n: [shared_097],
+        kt: #"223122",
+        k: [shared_097],
+        nt: #"223122",
+        n: [shared_098],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
         c: "",
@@ -14771,44 +15304,46 @@ pub fn row_mint_ok_049() -> MintRow {
         ReplyParts {
           position: 0,
           witness: shared_007,
-          said: shared_098,
+          said: shared_099,
           dt: "2026-01-01T00:00:16.000000+00:00",
           f: "1",
           adt: "2026-01-01T00:00:00.000000+00:00",
-          signature: shared_099,
+          signature: shared_100,
         },
         ReplyParts {
           position: 1,
           witness: shared_008,
-          said: shared_100,
+          said: shared_101,
           dt: "2026-01-01T00:00:17.000000+00:00",
           f: "1",
           adt: "2026-01-01T00:00:00.000000+00:00",
-          signature: shared_101,
+          signature: shared_102,
         },
       ],
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_102) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_103) },
     ],
     upper: Some(1767225650000),
+    inclusive: True,
     expected: Minted(
       PresentedAttestation {
         registry: shared_021,
         aid: shared_022,
         attestation: Attestation {
           s: 2,
-          d: shared_103,
+          d: shared_104,
           ee: 0,
-          k: Keys { digests: [shared_104], threshold: data(#"d8799f01ff") },
-          n: Keys { digests: [shared_105], threshold: data(#"d8799f01ff") },
+          k: Keys { digests: [shared_105], threshold: data(#"d8799f01ff") },
+          n: Keys { digests: [shared_106], threshold: data(#"d8799f01ff") },
           attested_at: 1767225616000,
           count: 2,
         },
       },
     ),
-    name: shared_106,
+    name: shared_107,
+    claimed: shared_107,
   }
 }
 
@@ -14825,12 +15360,12 @@ pub fn row_mint_replyNotHeld_012() -> MintRow {
       carried: Carried {
         s: "2",
         p: shared_003,
-        d: shared_095,
+        d: shared_096,
         et: "rot",
-        kt: "1",
-        k: [shared_096],
-        nt: "1",
-        n: [shared_097],
+        kt: #"223122",
+        k: [shared_097],
+        nt: #"223122",
+        n: [shared_098],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
         c: "",
@@ -14844,30 +15379,32 @@ pub fn row_mint_replyNotHeld_012() -> MintRow {
         ReplyParts {
           position: 0,
           witness: shared_007,
-          said: shared_135,
+          said: shared_137,
           dt: "2026-01-01T00:01:56.000000+00:00",
           f: "1",
           adt: "2026-01-01T00:00:00.000000+00:00",
-          signature: shared_136,
+          signature: shared_138,
         },
         ReplyParts {
           position: 1,
           witness: shared_008,
-          said: shared_137,
+          said: shared_139,
           dt: "2026-01-01T00:01:57.000000+00:00",
           f: "1",
           adt: "2026-01-01T00:00:00.000000+00:00",
-          signature: shared_138,
+          signature: shared_140,
         },
       ],
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_102) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_103) },
     ],
     upper: Some(1767225650000),
+    inclusive: True,
     expected: Refused(ReplyNotHeld),
     name: #"",
+    claimed: #"a98be93dcfae523010299a333b1a43c07d2a2676e641b555a188f5d687a55358",
   }
 }
 
@@ -14886,10 +15423,10 @@ pub fn row_mint_noReplies_087() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
-        k: [shared_096],
-        nt: "1",
-        n: [shared_097],
+        kt: #"223122",
+        k: [shared_097],
+        nt: #"223122",
+        n: [shared_098],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
         c: "",
@@ -14903,11 +15440,13 @@ pub fn row_mint_noReplies_087() -> MintRow {
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_102) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_103) },
     ],
     upper: Some(1767225621000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"bf965a917ec14ddc32cdc0d1f2c80f4dedcf1457587f9e2abfeeb3cb809e4f09",
   }
 }
 
@@ -14926,10 +15465,10 @@ pub fn row_mint_noReplies_088() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
-        k: [shared_096],
-        nt: "1",
-        n: [shared_097],
+        kt: #"223122",
+        k: [shared_097],
+        nt: #"223122",
+        n: [shared_098],
         bt: "4",
         b: [shared_007, shared_008, shared_009, shared_030, shared_031],
         c: "",
@@ -14943,11 +15482,13 @@ pub fn row_mint_noReplies_088() -> MintRow {
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_102) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_103) },
     ],
     upper: Some(1767225650000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"24f72210576f2450fc765d561d82424bc1a36391459137b06d95247c7befc948",
   }
 }
 
@@ -14966,10 +15507,10 @@ pub fn row_mint_noReplies_089() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
-        k: [shared_108],
-        nt: "1",
-        n: [shared_109],
+        kt: #"223122",
+        k: [shared_109],
+        nt: #"223122",
+        n: [shared_110],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
         c: "",
@@ -14983,11 +15524,13 @@ pub fn row_mint_noReplies_089() -> MintRow {
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_114) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_115) },
     ],
     upper: Some(1767225602000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"2b0cd8b30ef21aa8a0b109e14d1f5c555f0f2a155830ef14c4c1b9c3e22cb82f",
   }
 }
 
@@ -15006,10 +15549,10 @@ pub fn row_mint_noReplies_090() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
-        k: [shared_108],
-        nt: "1",
-        n: [shared_109],
+        kt: #"223122",
+        k: [shared_109],
+        nt: #"223122",
+        n: [shared_110],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
         c: "",
@@ -15023,11 +15566,13 @@ pub fn row_mint_noReplies_090() -> MintRow {
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_114) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_115) },
     ],
     upper: Some(1767225631000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"57cf6cbbfc43735667efc9faeaee8b422de61a4ed5fcd152e771aaf227fe2ddb",
   }
 }
 
@@ -15046,10 +15591,10 @@ pub fn row_mint_noReplies_091() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
-        k: [shared_108],
-        nt: "1",
-        n: [shared_109],
+        kt: #"223122",
+        k: [shared_109],
+        nt: #"223122",
+        n: [shared_110],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
         c: "",
@@ -15063,11 +15608,13 @@ pub fn row_mint_noReplies_091() -> MintRow {
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_114) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_115) },
     ],
     upper: Some(1767225704000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"484219c37992e7aaf46d92bcb944bdd0af2d537df4f74466722d91a3bab62780",
   }
 }
 
@@ -15086,10 +15633,10 @@ pub fn row_mint_noReplies_092() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
-        k: [shared_108],
-        nt: "1",
-        n: [shared_109],
+        kt: #"223122",
+        k: [shared_109],
+        nt: #"223122",
+        n: [shared_110],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
         c: "",
@@ -15103,11 +15650,13 @@ pub fn row_mint_noReplies_092() -> MintRow {
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_114) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_115) },
     ],
     upper: Some(1767225703000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"affa3d7df0e04d235b420849ce41647b2cb9fd2664ff70d5898dc19772c8de21",
   }
 }
 
@@ -15126,10 +15675,10 @@ pub fn row_mint_noReplies_093() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
-        k: [shared_108],
-        nt: "1",
-        n: [shared_109],
+        kt: #"223122",
+        k: [shared_109],
+        nt: #"223122",
+        n: [shared_110],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
         c: "",
@@ -15143,11 +15692,13 @@ pub fn row_mint_noReplies_093() -> MintRow {
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_114) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_115) },
     ],
     upper: Some(1767225732000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"9169ee08e9102aacac8fa2e0a7632f57848430a274e723286d897a25b04cacb8",
   }
 }
 
@@ -15164,12 +15715,12 @@ pub fn row_mint_expiredValidity_045() -> MintRow {
       carried: Carried {
         s: "2",
         p: shared_003,
-        d: shared_107,
+        d: shared_108,
         et: "rot",
-        kt: "1",
-        k: [shared_108],
-        nt: "1",
-        n: [shared_109],
+        kt: #"223122",
+        k: [shared_109],
+        nt: #"223122",
+        n: [shared_110],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
         c: "",
@@ -15183,39 +15734,41 @@ pub fn row_mint_expiredValidity_045() -> MintRow {
         ReplyParts {
           position: 0,
           witness: shared_007,
-          said: shared_110,
+          said: shared_111,
           dt: "2026-01-01T00:01:44.000000+00:00",
           f: "1",
           adt: "2026-01-01T00:00:00.000000+00:00",
-          signature: shared_111,
+          signature: shared_112,
         },
         ReplyParts {
           position: 0,
           witness: shared_007,
-          said: shared_110,
+          said: shared_111,
           dt: "2026-01-01T00:01:44.000000+00:00",
           f: "1",
           adt: "2026-01-01T00:00:00.000000+00:00",
-          signature: shared_111,
+          signature: shared_112,
         },
         ReplyParts {
           position: 1,
           witness: shared_008,
-          said: shared_112,
+          said: shared_113,
           dt: "2026-01-01T00:01:45.000000+00:00",
           f: "1",
           adt: "2026-01-01T00:00:00.000000+00:00",
-          signature: shared_113,
+          signature: shared_114,
         },
       ],
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_114) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_115) },
     ],
     upper: None,
+    inclusive: True,
     expected: Refused(ExpiredValidity),
     name: #"",
+    claimed: #"41130898fac93f5a8361935c03c4b08a35bdaeac4c47747c313b5cf8843a4e69",
   }
 }
 
@@ -15234,10 +15787,10 @@ pub fn row_mint_noReplies_094() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
-        k: [shared_108],
-        nt: "1",
-        n: [shared_109],
+        kt: #"223122",
+        k: [shared_109],
+        nt: #"223122",
+        n: [shared_110],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
         c: "",
@@ -15251,11 +15804,13 @@ pub fn row_mint_noReplies_094() -> MintRow {
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_114) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_115) },
     ],
     upper: Some(1767225707000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"9bc29d1555b7e2d7d43f131e413b159edf9d6573e49f3472cb167cad336f534f",
   }
 }
 
@@ -15272,12 +15827,12 @@ pub fn row_mint_ok_050() -> MintRow {
       carried: Carried {
         s: "2",
         p: shared_003,
-        d: shared_107,
+        d: shared_108,
         et: "rot",
-        kt: "1",
-        k: [shared_108],
-        nt: "1",
-        n: [shared_109],
+        kt: #"223122",
+        k: [shared_109],
+        nt: #"223122",
+        n: [shared_110],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
         c: "",
@@ -15291,35 +15846,37 @@ pub fn row_mint_ok_050() -> MintRow {
         ReplyParts {
           position: 0,
           witness: shared_007,
-          said: shared_110,
+          said: shared_111,
           dt: "2026-01-01T00:01:44.000000+00:00",
           f: "1",
           adt: "2026-01-01T00:00:00.000000+00:00",
-          signature: shared_111,
+          signature: shared_112,
         },
       ],
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_114) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_115) },
     ],
     upper: Some(1767225707000),
+    inclusive: True,
     expected: Minted(
       PresentedAttestation {
         registry: shared_021,
         aid: shared_022,
         attestation: Attestation {
           s: 2,
-          d: shared_115,
+          d: shared_116,
           ee: 0,
-          k: Keys { digests: [shared_116], threshold: data(#"d8799f01ff") },
-          n: Keys { digests: [shared_117], threshold: data(#"d8799f01ff") },
+          k: Keys { digests: [shared_117], threshold: data(#"d8799f01ff") },
+          n: Keys { digests: [shared_118], threshold: data(#"d8799f01ff") },
           attested_at: 1767225704000,
           count: 1,
         },
       },
     ),
-    name: #"aaef71d5300e0d2f6236a404a521af86d05169e549dc934cf97fde358481b8ed",
+    name: shared_141,
+    claimed: shared_141,
   }
 }
 
@@ -15338,10 +15895,10 @@ pub fn row_mint_noReplies_095() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
-        k: [shared_108],
-        nt: "1",
-        n: [shared_109],
+        kt: #"223122",
+        k: [shared_109],
+        nt: #"223122",
+        n: [shared_110],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
         c: "",
@@ -15355,11 +15912,13 @@ pub fn row_mint_noReplies_095() -> MintRow {
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_114) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_115) },
     ],
     upper: Some(1767225736000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"64a350976c5f2cea6cac616640a2455808f21c149f87eed193d5a228ead71ef2",
   }
 }
 
@@ -15376,12 +15935,12 @@ pub fn row_mint_ok_051() -> MintRow {
       carried: Carried {
         s: "2",
         p: shared_003,
-        d: shared_107,
+        d: shared_108,
         et: "rot",
-        kt: "1",
-        k: [shared_108],
-        nt: "1",
-        n: [shared_109],
+        kt: #"223122",
+        k: [shared_109],
+        nt: #"223122",
+        n: [shared_110],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
         c: "",
@@ -15395,35 +15954,37 @@ pub fn row_mint_ok_051() -> MintRow {
         ReplyParts {
           position: 0,
           witness: shared_007,
-          said: shared_110,
+          said: shared_111,
           dt: "2026-01-01T00:01:44.000000+00:00",
           f: "1",
           adt: "2026-01-01T00:00:00.000000+00:00",
-          signature: shared_111,
+          signature: shared_112,
         },
       ],
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_114) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_115) },
     ],
     upper: Some(1767225736000),
+    inclusive: True,
     expected: Minted(
       PresentedAttestation {
         registry: shared_021,
         aid: shared_022,
         attestation: Attestation {
           s: 2,
-          d: shared_115,
+          d: shared_116,
           ee: 0,
-          k: Keys { digests: [shared_116], threshold: data(#"d8799f01ff") },
-          n: Keys { digests: [shared_117], threshold: data(#"d8799f01ff") },
+          k: Keys { digests: [shared_117], threshold: data(#"d8799f01ff") },
+          n: Keys { digests: [shared_118], threshold: data(#"d8799f01ff") },
           attested_at: 1767225704000,
           count: 1,
         },
       },
     ),
-    name: #"aaef71d5300e0d2f6236a404a521af86d05169e549dc934cf97fde358481b8ed",
+    name: shared_141,
+    claimed: shared_141,
   }
 }
 
@@ -15440,12 +16001,12 @@ pub fn row_mint_duplicateWitness_044() -> MintRow {
       carried: Carried {
         s: "2",
         p: shared_003,
-        d: shared_107,
+        d: shared_108,
         et: "rot",
-        kt: "1",
-        k: [shared_108],
-        nt: "1",
-        n: [shared_109],
+        kt: #"223122",
+        k: [shared_109],
+        nt: #"223122",
+        n: [shared_110],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
         c: "",
@@ -15459,39 +16020,41 @@ pub fn row_mint_duplicateWitness_044() -> MintRow {
         ReplyParts {
           position: 0,
           witness: shared_007,
-          said: shared_110,
+          said: shared_111,
           dt: "2026-01-01T00:01:44.000000+00:00",
           f: "1",
           adt: "2026-01-01T00:00:00.000000+00:00",
-          signature: shared_111,
+          signature: shared_112,
         },
         ReplyParts {
           position: 0,
           witness: shared_007,
-          said: shared_110,
+          said: shared_111,
           dt: "2026-01-01T00:01:44.000000+00:00",
           f: "1",
           adt: "2026-01-01T00:00:00.000000+00:00",
-          signature: shared_111,
+          signature: shared_112,
         },
         ReplyParts {
           position: 1,
           witness: shared_008,
-          said: shared_112,
+          said: shared_113,
           dt: "2026-01-01T00:01:45.000000+00:00",
           f: "1",
           adt: "2026-01-01T00:00:00.000000+00:00",
-          signature: shared_113,
+          signature: shared_114,
         },
       ],
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_114) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_115) },
     ],
     upper: Some(1767225736000),
+    inclusive: True,
     expected: Refused(DuplicateWitness),
     name: #"",
+    claimed: #"c0af3254cd6c1bddbadda3e57d58de4389c3e9a0327791a66953fb74147722af",
   }
 }
 
@@ -15510,9 +16073,9 @@ pub fn row_mint_expiredValidity_046() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
-        k: [shared_139],
-        nt: "1",
+        kt: #"223122",
+        k: [shared_142],
+        nt: #"223122",
         n: [shared_002],
         bt: "0",
         b: [],
@@ -15527,11 +16090,13 @@ pub fn row_mint_expiredValidity_046() -> MintRow {
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_140) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_143) },
     ],
     upper: None,
+    inclusive: True,
     expected: Refused(ExpiredValidity),
     name: #"",
+    claimed: #"bf800b708fe51f7f70db736ef02be0437ee65b2a52aa530ea74efcde92fd1ecc",
   }
 }
 
@@ -15550,9 +16115,9 @@ pub fn row_mint_noReplies_096() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
-        k: [shared_139],
-        nt: "1",
+        kt: #"223122",
+        k: [shared_142],
+        nt: #"223122",
         n: [shared_002],
         bt: "0",
         b: [],
@@ -15567,11 +16132,13 @@ pub fn row_mint_noReplies_096() -> MintRow {
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_140) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_143) },
     ],
     upper: Some(1767225601000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"d4d915bd0abb04c857e145657fce96b9028faac9e8a37475fe8d061ab04dd395",
   }
 }
 
@@ -15590,9 +16157,9 @@ pub fn row_mint_noReplies_097() -> MintRow {
         p: shared_003,
         d: shared_002,
         et: "rot",
-        kt: "1",
-        k: [shared_139],
-        nt: "1",
+        kt: #"223122",
+        k: [shared_142],
+        nt: #"223122",
         n: [shared_002],
         bt: "0",
         b: [],
@@ -15607,11 +16174,13 @@ pub fn row_mint_noReplies_097() -> MintRow {
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_140) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_143) },
     ],
     upper: Some(1767225630000),
+    inclusive: True,
     expected: Refused(NoReplies),
     name: #"",
+    claimed: #"26e6d700a3d0c94804a5816018407772d7269a77b4b913bbf22bd7b840242850",
   }
 }
 
@@ -15624,23 +16193,23 @@ pub fn row_real_sn1_all_six() -> MintRow {
   MintRow {
     redeemer: MintRedeemer {
       seed: OutputReference { transaction_id: shared_001, output_index: 1 },
-      aid: shared_141,
+      aid: shared_144,
       carried: Carried {
         s: "1",
-        p: shared_141,
-        d: shared_142,
+        p: shared_144,
+        d: shared_145,
         et: "rot",
-        kt: "1",
-        k: [shared_143],
-        nt: "1",
-        n: [shared_144],
+        kt: #"223122",
+        k: [shared_146],
+        nt: #"223122",
+        n: [shared_147],
         bt: "4",
         b: [
-          shared_145, shared_146, shared_147, shared_148, shared_149, shared_150,
+          shared_148, shared_149, shared_150, shared_151, shared_152, shared_153,
         ],
         c: "",
         ee_s: "1",
-        ee_d: shared_142,
+        ee_d: shared_145,
         br: "",
         ba: "",
         di: "",
@@ -15648,80 +16217,82 @@ pub fn row_real_sn1_all_six() -> MintRow {
       replies: [
         ReplyParts {
           position: 0,
-          witness: shared_145,
-          said: shared_151,
+          witness: shared_148,
+          said: shared_154,
           dt: "2026-12-12T08:42:56.056946+00:00",
           f: "1",
           adt: "2026-12-12T08:42:34.057124+00:00",
-          signature: shared_152,
+          signature: shared_155,
         },
         ReplyParts {
           position: 1,
-          witness: shared_146,
-          said: shared_153,
+          witness: shared_149,
+          said: shared_156,
           dt: "2026-12-12T08:42:56.059307+00:00",
           f: "1",
           adt: "2026-12-12T08:42:34.119662+00:00",
-          signature: shared_154,
+          signature: shared_157,
         },
         ReplyParts {
           position: 2,
-          witness: shared_147,
-          said: shared_155,
+          witness: shared_150,
+          said: shared_158,
           dt: "2026-12-12T08:42:56.061635+00:00",
           f: "1",
           adt: "2026-12-12T08:42:34.182680+00:00",
-          signature: shared_156,
+          signature: shared_159,
         },
         ReplyParts {
           position: 3,
-          witness: shared_148,
-          said: shared_157,
+          witness: shared_151,
+          said: shared_160,
           dt: "2026-12-12T08:42:56.063832+00:00",
           f: "1",
           adt: "2026-12-12T08:42:34.245298+00:00",
-          signature: shared_158,
+          signature: shared_161,
         },
         ReplyParts {
           position: 4,
-          witness: shared_149,
-          said: shared_159,
+          witness: shared_152,
+          said: shared_162,
           dt: "2026-12-12T08:42:56.066098+00:00",
           f: "1",
           adt: "2026-12-12T08:42:34.307786+00:00",
-          signature: shared_160,
+          signature: shared_163,
         },
         ReplyParts {
           position: 5,
-          witness: shared_150,
-          said: shared_161,
+          witness: shared_153,
+          said: shared_164,
           dt: "2026-12-12T08:42:56.068323+00:00",
           f: "1",
           adt: "2026-12-12T08:42:34.370782+00:00",
-          signature: shared_162,
+          signature: shared_165,
         },
       ],
     },
     inputs: [
-      RowInput { asset: Some(shared_163), quantity: 1, datum: Some(shared_164) },
+      RowInput { asset: Some(shared_166), quantity: 1, datum: Some(shared_167) },
     ],
     upper: Some(1797065036068),
+    inclusive: True,
     expected: Minted(
       PresentedAttestation {
         registry: shared_021,
-        aid: shared_165,
+        aid: shared_168,
         attestation: Attestation {
           s: 1,
-          d: shared_166,
+          d: shared_169,
           ee: 1,
-          k: Keys { digests: [shared_167], threshold: data(#"d8799f01ff") },
-          n: Keys { digests: [shared_168], threshold: data(#"d8799f01ff") },
+          k: Keys { digests: [shared_170], threshold: data(#"d8799f01ff") },
+          n: Keys { digests: [shared_171], threshold: data(#"d8799f01ff") },
           attested_at: 1797064976056,
           count: 6,
         },
       },
     ),
     name: #"fa14577135cc698d03e39469f815513ac118c0c8afbd11e93f7def1ad1f9085f",
+    claimed: #"fa14577135cc698d03e39469f815513ac118c0c8afbd11e93f7def1ad1f9085f",
   }
 }
 
@@ -15734,23 +16305,23 @@ pub fn row_real_sn1_four() -> MintRow {
   MintRow {
     redeemer: MintRedeemer {
       seed: OutputReference { transaction_id: shared_001, output_index: 1 },
-      aid: shared_141,
+      aid: shared_144,
       carried: Carried {
         s: "1",
-        p: shared_141,
-        d: shared_142,
+        p: shared_144,
+        d: shared_145,
         et: "rot",
-        kt: "1",
-        k: [shared_143],
-        nt: "1",
-        n: [shared_144],
+        kt: #"223122",
+        k: [shared_146],
+        nt: #"223122",
+        n: [shared_147],
         bt: "4",
         b: [
-          shared_145, shared_146, shared_147, shared_148, shared_149, shared_150,
+          shared_148, shared_149, shared_150, shared_151, shared_152, shared_153,
         ],
         c: "",
         ee_s: "1",
-        ee_d: shared_142,
+        ee_d: shared_145,
         br: "",
         ba: "",
         di: "",
@@ -15758,62 +16329,64 @@ pub fn row_real_sn1_four() -> MintRow {
       replies: [
         ReplyParts {
           position: 0,
-          witness: shared_145,
-          said: shared_151,
+          witness: shared_148,
+          said: shared_154,
           dt: "2026-12-12T08:42:56.056946+00:00",
           f: "1",
           adt: "2026-12-12T08:42:34.057124+00:00",
-          signature: shared_152,
+          signature: shared_155,
         },
         ReplyParts {
           position: 1,
-          witness: shared_146,
-          said: shared_153,
+          witness: shared_149,
+          said: shared_156,
           dt: "2026-12-12T08:42:56.059307+00:00",
           f: "1",
           adt: "2026-12-12T08:42:34.119662+00:00",
-          signature: shared_154,
+          signature: shared_157,
         },
         ReplyParts {
           position: 2,
-          witness: shared_147,
-          said: shared_155,
+          witness: shared_150,
+          said: shared_158,
           dt: "2026-12-12T08:42:56.061635+00:00",
           f: "1",
           adt: "2026-12-12T08:42:34.182680+00:00",
-          signature: shared_156,
+          signature: shared_159,
         },
         ReplyParts {
           position: 3,
-          witness: shared_148,
-          said: shared_157,
+          witness: shared_151,
+          said: shared_160,
           dt: "2026-12-12T08:42:56.063832+00:00",
           f: "1",
           adt: "2026-12-12T08:42:34.245298+00:00",
-          signature: shared_158,
+          signature: shared_161,
         },
       ],
     },
     inputs: [
-      RowInput { asset: Some(shared_163), quantity: 1, datum: Some(shared_164) },
+      RowInput { asset: Some(shared_166), quantity: 1, datum: Some(shared_167) },
     ],
     upper: Some(1797065036063),
+    inclusive: True,
     expected: Minted(
       PresentedAttestation {
         registry: shared_021,
-        aid: shared_165,
+        aid: shared_168,
         attestation: Attestation {
           s: 1,
-          d: shared_166,
+          d: shared_169,
           ee: 1,
-          k: Keys { digests: [shared_167], threshold: data(#"d8799f01ff") },
-          n: Keys { digests: [shared_168], threshold: data(#"d8799f01ff") },
+          k: Keys { digests: [shared_170], threshold: data(#"d8799f01ff") },
+          n: Keys { digests: [shared_171], threshold: data(#"d8799f01ff") },
           attested_at: 1797064976056,
           count: 4,
         },
       },
     ),
     name: #"0bfdc033c6e244362660d2512c0a302d14a857b23081159b3e06c7b933cf9dba",
+    claimed: #"0bfdc033c6e244362660d2512c0a302d14a857b23081159b3e06c7b933cf9dba",
   }
 }
 
@@ -15826,23 +16399,23 @@ pub fn row_real_sn1_one() -> MintRow {
   MintRow {
     redeemer: MintRedeemer {
       seed: OutputReference { transaction_id: shared_001, output_index: 1 },
-      aid: shared_141,
+      aid: shared_144,
       carried: Carried {
         s: "1",
-        p: shared_141,
-        d: shared_142,
+        p: shared_144,
+        d: shared_145,
         et: "rot",
-        kt: "1",
-        k: [shared_143],
-        nt: "1",
-        n: [shared_144],
+        kt: #"223122",
+        k: [shared_146],
+        nt: #"223122",
+        n: [shared_147],
         bt: "4",
         b: [
-          shared_145, shared_146, shared_147, shared_148, shared_149, shared_150,
+          shared_148, shared_149, shared_150, shared_151, shared_152, shared_153,
         ],
         c: "",
         ee_s: "1",
-        ee_d: shared_142,
+        ee_d: shared_145,
         br: "",
         ba: "",
         di: "",
@@ -15850,35 +16423,37 @@ pub fn row_real_sn1_one() -> MintRow {
       replies: [
         ReplyParts {
           position: 2,
-          witness: shared_147,
-          said: shared_155,
+          witness: shared_150,
+          said: shared_158,
           dt: "2026-12-12T08:42:56.061635+00:00",
           f: "1",
           adt: "2026-12-12T08:42:34.182680+00:00",
-          signature: shared_156,
+          signature: shared_159,
         },
       ],
     },
     inputs: [
-      RowInput { asset: Some(shared_163), quantity: 1, datum: Some(shared_164) },
+      RowInput { asset: Some(shared_166), quantity: 1, datum: Some(shared_167) },
     ],
     upper: Some(1797065036061),
+    inclusive: True,
     expected: Minted(
       PresentedAttestation {
         registry: shared_021,
-        aid: shared_165,
+        aid: shared_168,
         attestation: Attestation {
           s: 1,
-          d: shared_166,
+          d: shared_169,
           ee: 1,
-          k: Keys { digests: [shared_167], threshold: data(#"d8799f01ff") },
-          n: Keys { digests: [shared_168], threshold: data(#"d8799f01ff") },
+          k: Keys { digests: [shared_170], threshold: data(#"d8799f01ff") },
+          n: Keys { digests: [shared_171], threshold: data(#"d8799f01ff") },
           attested_at: 1797064976061,
           count: 1,
         },
       },
     ),
     name: #"8444cee11eab8c8fd32c4de039bb8a15545ebd5e6ff457b21fb1df9f5fa90100",
+    claimed: #"8444cee11eab8c8fd32c4de039bb8a15545ebd5e6ff457b21fb1df9f5fa90100",
   }
 }
 
@@ -15891,23 +16466,23 @@ pub fn row_real_sn1_file_order() -> MintRow {
   MintRow {
     redeemer: MintRedeemer {
       seed: OutputReference { transaction_id: shared_001, output_index: 1 },
-      aid: shared_141,
+      aid: shared_144,
       carried: Carried {
         s: "1",
-        p: shared_141,
-        d: shared_142,
+        p: shared_144,
+        d: shared_145,
         et: "rot",
-        kt: "1",
-        k: [shared_143],
-        nt: "1",
-        n: [shared_144],
+        kt: #"223122",
+        k: [shared_146],
+        nt: #"223122",
+        n: [shared_147],
         bt: "4",
         b: [
-          shared_145, shared_146, shared_147, shared_148, shared_149, shared_150,
+          shared_148, shared_149, shared_150, shared_151, shared_152, shared_153,
         ],
         c: "",
         ee_s: "1",
-        ee_d: shared_142,
+        ee_d: shared_145,
         br: "",
         ba: "",
         di: "",
@@ -15915,66 +16490,68 @@ pub fn row_real_sn1_file_order() -> MintRow {
       replies: [
         ReplyParts {
           position: 2,
-          witness: shared_147,
-          said: shared_155,
+          witness: shared_150,
+          said: shared_158,
           dt: "2026-12-12T08:42:56.061635+00:00",
           f: "1",
           adt: "2026-12-12T08:42:34.182680+00:00",
-          signature: shared_156,
+          signature: shared_159,
         },
         ReplyParts {
           position: 1,
-          witness: shared_146,
-          said: shared_153,
+          witness: shared_149,
+          said: shared_156,
           dt: "2026-12-12T08:42:56.059307+00:00",
           f: "1",
           adt: "2026-12-12T08:42:34.119662+00:00",
-          signature: shared_154,
+          signature: shared_157,
         },
         ReplyParts {
           position: 5,
-          witness: shared_150,
-          said: shared_161,
+          witness: shared_153,
+          said: shared_164,
           dt: "2026-12-12T08:42:56.068323+00:00",
           f: "1",
           adt: "2026-12-12T08:42:34.370782+00:00",
-          signature: shared_162,
+          signature: shared_165,
         },
         ReplyParts {
           position: 4,
-          witness: shared_149,
-          said: shared_159,
+          witness: shared_152,
+          said: shared_162,
           dt: "2026-12-12T08:42:56.066098+00:00",
           f: "1",
           adt: "2026-12-12T08:42:34.307786+00:00",
-          signature: shared_160,
+          signature: shared_163,
         },
         ReplyParts {
           position: 0,
-          witness: shared_145,
-          said: shared_151,
+          witness: shared_148,
+          said: shared_154,
           dt: "2026-12-12T08:42:56.056946+00:00",
           f: "1",
           adt: "2026-12-12T08:42:34.057124+00:00",
-          signature: shared_152,
+          signature: shared_155,
         },
         ReplyParts {
           position: 3,
-          witness: shared_148,
-          said: shared_157,
+          witness: shared_151,
+          said: shared_160,
           dt: "2026-12-12T08:42:56.063832+00:00",
           f: "1",
           adt: "2026-12-12T08:42:34.245298+00:00",
-          signature: shared_158,
+          signature: shared_161,
         },
       ],
     },
     inputs: [
-      RowInput { asset: Some(shared_163), quantity: 1, datum: Some(shared_164) },
+      RowInput { asset: Some(shared_166), quantity: 1, datum: Some(shared_167) },
     ],
     upper: Some(1797065036068),
+    inclusive: True,
     expected: Refused(DuplicateWitness),
     name: #"",
+    claimed: #"ffc676fec7c1c4e7098d57bb4b8dd56b8477e2fec4746009bdecd0fbd9ea9f50",
   }
 }
 
@@ -15987,23 +16564,23 @@ pub fn row_real_sn1_flipped_signature() -> MintRow {
   MintRow {
     redeemer: MintRedeemer {
       seed: OutputReference { transaction_id: shared_001, output_index: 1 },
-      aid: shared_141,
+      aid: shared_144,
       carried: Carried {
         s: "1",
-        p: shared_141,
-        d: shared_142,
+        p: shared_144,
+        d: shared_145,
         et: "rot",
-        kt: "1",
-        k: [shared_143],
-        nt: "1",
-        n: [shared_144],
+        kt: #"223122",
+        k: [shared_146],
+        nt: #"223122",
+        n: [shared_147],
         bt: "4",
         b: [
-          shared_145, shared_146, shared_147, shared_148, shared_149, shared_150,
+          shared_148, shared_149, shared_150, shared_151, shared_152, shared_153,
         ],
         c: "",
         ee_s: "1",
-        ee_d: shared_142,
+        ee_d: shared_145,
         br: "",
         ba: "",
         di: "",
@@ -16011,26 +16588,26 @@ pub fn row_real_sn1_flipped_signature() -> MintRow {
       replies: [
         ReplyParts {
           position: 0,
-          witness: shared_145,
-          said: shared_151,
+          witness: shared_148,
+          said: shared_154,
           dt: "2026-12-12T08:42:56.056946+00:00",
           f: "1",
           adt: "2026-12-12T08:42:34.057124+00:00",
-          signature: shared_152,
+          signature: shared_155,
         },
         ReplyParts {
           position: 1,
-          witness: shared_146,
-          said: shared_153,
+          witness: shared_149,
+          said: shared_156,
           dt: "2026-12-12T08:42:56.059307+00:00",
           f: "1",
           adt: "2026-12-12T08:42:34.119662+00:00",
-          signature: shared_154,
+          signature: shared_157,
         },
         ReplyParts {
           position: 2,
-          witness: shared_147,
-          said: shared_155,
+          witness: shared_150,
+          said: shared_158,
           dt: "2026-12-12T08:42:56.061635+00:00",
           f: "1",
           adt: "2026-12-12T08:42:34.182680+00:00",
@@ -16038,39 +16615,41 @@ pub fn row_real_sn1_flipped_signature() -> MintRow {
         },
         ReplyParts {
           position: 3,
-          witness: shared_148,
-          said: shared_157,
+          witness: shared_151,
+          said: shared_160,
           dt: "2026-12-12T08:42:56.063832+00:00",
           f: "1",
           adt: "2026-12-12T08:42:34.245298+00:00",
-          signature: shared_158,
+          signature: shared_161,
         },
         ReplyParts {
           position: 4,
-          witness: shared_149,
-          said: shared_159,
+          witness: shared_152,
+          said: shared_162,
           dt: "2026-12-12T08:42:56.066098+00:00",
           f: "1",
           adt: "2026-12-12T08:42:34.307786+00:00",
-          signature: shared_160,
+          signature: shared_163,
         },
         ReplyParts {
           position: 5,
-          witness: shared_150,
-          said: shared_161,
+          witness: shared_153,
+          said: shared_164,
           dt: "2026-12-12T08:42:56.068323+00:00",
           f: "1",
           adt: "2026-12-12T08:42:34.370782+00:00",
-          signature: shared_162,
+          signature: shared_165,
         },
       ],
     },
     inputs: [
-      RowInput { asset: Some(shared_163), quantity: 1, datum: Some(shared_164) },
+      RowInput { asset: Some(shared_166), quantity: 1, datum: Some(shared_167) },
     ],
     upper: Some(1797065036068),
+    inclusive: True,
     expected: Refused(ReplyNotHeld),
     name: #"",
+    claimed: #"f3f106e0fed6668996e48eece6a3c1e0a577a42a961d5f5703f23a9cc8614048",
   }
 }
 
@@ -16083,23 +16662,23 @@ pub fn row_real_sn0_against_sn0() -> MintRow {
   MintRow {
     redeemer: MintRedeemer {
       seed: OutputReference { transaction_id: shared_001, output_index: 1 },
-      aid: shared_141,
+      aid: shared_144,
       carried: Carried {
         s: "0",
         p: "",
-        d: shared_141,
+        d: shared_144,
         et: "icp",
-        kt: "1",
+        kt: #"223122",
         k: ["DBtP-JBYIi1FUgPFRDu_lC4DP1ACqmfg8cAmhbJG7hw1"],
-        nt: "1",
+        nt: #"223122",
         n: ["EGvQBKrYf5Vii0NkR7EDT0hg0_q02qLcaIHI8mpb1ccX"],
         bt: "4",
         b: [
-          shared_145, shared_146, shared_147, shared_148, shared_149, shared_150,
+          shared_148, shared_149, shared_150, shared_151, shared_152, shared_153,
         ],
         c: "",
         ee_s: "0",
-        ee_d: shared_141,
+        ee_d: shared_144,
         br: "",
         ba: "",
         di: "",
@@ -16107,7 +16686,7 @@ pub fn row_real_sn0_against_sn0() -> MintRow {
       replies: [
         ReplyParts {
           position: 0,
-          witness: shared_145,
+          witness: shared_148,
           said: "EJguMCpk8Ky2906xWP-d8H3aIXSWxranq0Ma7ucqwfPS",
           dt: "2026-12-12T08:42:30.900591+00:00",
           f: "0",
@@ -16116,7 +16695,7 @@ pub fn row_real_sn0_against_sn0() -> MintRow {
         },
         ReplyParts {
           position: 1,
-          witness: shared_146,
+          witness: shared_149,
           said: "EA6KyeHfkvVeSiXgC5N7YQ4eTq-xR4gJr7qadnX4ueaT",
           dt: "2026-12-12T08:42:30.902895+00:00",
           f: "0",
@@ -16125,7 +16704,7 @@ pub fn row_real_sn0_against_sn0() -> MintRow {
         },
         ReplyParts {
           position: 2,
-          witness: shared_147,
+          witness: shared_150,
           said: "EEbjbyPL0upPkukc34skrVOq_Zv0Ej1cynO6joYY4l7F",
           dt: "2026-12-12T08:42:30.905194+00:00",
           f: "0",
@@ -16134,7 +16713,7 @@ pub fn row_real_sn0_against_sn0() -> MintRow {
         },
         ReplyParts {
           position: 3,
-          witness: shared_148,
+          witness: shared_151,
           said: "EIJ__9E9LplTKXUbZeBAxqViK90doooF0aqu9vDzp5m9",
           dt: "2026-12-12T08:42:30.907473+00:00",
           f: "0",
@@ -16143,7 +16722,7 @@ pub fn row_real_sn0_against_sn0() -> MintRow {
         },
         ReplyParts {
           position: 4,
-          witness: shared_149,
+          witness: shared_152,
           said: "EKPdxY_2_KZGHGiLLAPOMJc7-gJi0s7B30cbBufeu9r-",
           dt: "2026-12-12T08:42:30.909729+00:00",
           f: "0",
@@ -16152,7 +16731,7 @@ pub fn row_real_sn0_against_sn0() -> MintRow {
         },
         ReplyParts {
           position: 5,
-          witness: shared_150,
+          witness: shared_153,
           said: "EF1HHqFnJ0B6AkI-BefA9WiqP13D0pxf6qqq18uJ6aPF",
           dt: "2026-12-12T08:42:30.911973+00:00",
           f: "0",
@@ -16163,7 +16742,7 @@ pub fn row_real_sn0_against_sn0() -> MintRow {
     },
     inputs: [
       RowInput {
-        asset: Some(shared_163),
+        asset: Some(shared_166),
         quantity: 1,
         datum: Some(
           #"d87a9fd8799f582c45482d686346456a354d737a447469365679455262597267476435484f34443963327532753979683077714a0000d87980d8798000581d0000000000000000000000000000000000000000000000000000000000d87980d8799f9f582c444274502d4a425949693146556750465244755f6c43344450314143716d66673863416d68624a4737687731ffd8799f01ff9f58206bd004aad87f95628b436447b1034f4860d3fab4daa2dc6881c8f26a5bd5c717ffd8799f01ff9f5820adf8b9c66685e6684ff2075a3e2fed1237565b4118b417b0430b214ddcd3ee775820507e326cf940537d440fe2f76fe43f9a2d08e8ce8733d649c7c670ffaf05db2e58204bd4c6149c5b17b2cda08552daa6cf7537f5c2b8328ad740191d31139b1d00825820a53dfebf10477589d32da65f18a41415be6eb783e0f30f945cc62b7a50f7255b58206140bbf6e8ca049c15ebe0aae7ab8db5506e98f2d2639186905bc6f5cafc6654582060eda01117fc003a3c579cdd08a77ea17d2eeeb0e7ad81f826abd5806ea5fd91ff04ffffff",
@@ -16171,13 +16750,14 @@ pub fn row_real_sn0_against_sn0() -> MintRow {
       },
     ],
     upper: Some(1797065010911),
+    inclusive: True,
     expected: Minted(
       PresentedAttestation {
         registry: shared_021,
-        aid: shared_165,
+        aid: shared_168,
         attestation: Attestation {
           s: 0,
-          d: shared_165,
+          d: shared_168,
           ee: 0,
           k: Keys {
             digests: [
@@ -16197,6 +16777,7 @@ pub fn row_real_sn0_against_sn0() -> MintRow {
       },
     ),
     name: #"768ac8a08d8562f52b1fdded4972390b9373078dcca46085ad4fabcd59956402",
+    claimed: #"768ac8a08d8562f52b1fdded4972390b9373078dcca46085ad4fabcd59956402",
   }
 }
 
@@ -16209,23 +16790,23 @@ pub fn row_real_sn0_against_sn1() -> MintRow {
   MintRow {
     redeemer: MintRedeemer {
       seed: OutputReference { transaction_id: shared_001, output_index: 1 },
-      aid: shared_141,
+      aid: shared_144,
       carried: Carried {
         s: "0",
         p: "",
-        d: shared_141,
+        d: shared_144,
         et: "icp",
-        kt: "1",
+        kt: #"223122",
         k: ["DBtP-JBYIi1FUgPFRDu_lC4DP1ACqmfg8cAmhbJG7hw1"],
-        nt: "1",
+        nt: #"223122",
         n: ["EGvQBKrYf5Vii0NkR7EDT0hg0_q02qLcaIHI8mpb1ccX"],
         bt: "4",
         b: [
-          shared_145, shared_146, shared_147, shared_148, shared_149, shared_150,
+          shared_148, shared_149, shared_150, shared_151, shared_152, shared_153,
         ],
         c: "",
         ee_s: "0",
-        ee_d: shared_141,
+        ee_d: shared_144,
         br: "",
         ba: "",
         di: "",
@@ -16233,7 +16814,7 @@ pub fn row_real_sn0_against_sn1() -> MintRow {
       replies: [
         ReplyParts {
           position: 0,
-          witness: shared_145,
+          witness: shared_148,
           said: "EJguMCpk8Ky2906xWP-d8H3aIXSWxranq0Ma7ucqwfPS",
           dt: "2026-12-12T08:42:30.900591+00:00",
           f: "0",
@@ -16242,7 +16823,7 @@ pub fn row_real_sn0_against_sn1() -> MintRow {
         },
         ReplyParts {
           position: 1,
-          witness: shared_146,
+          witness: shared_149,
           said: "EA6KyeHfkvVeSiXgC5N7YQ4eTq-xR4gJr7qadnX4ueaT",
           dt: "2026-12-12T08:42:30.902895+00:00",
           f: "0",
@@ -16251,7 +16832,7 @@ pub fn row_real_sn0_against_sn1() -> MintRow {
         },
         ReplyParts {
           position: 2,
-          witness: shared_147,
+          witness: shared_150,
           said: "EEbjbyPL0upPkukc34skrVOq_Zv0Ej1cynO6joYY4l7F",
           dt: "2026-12-12T08:42:30.905194+00:00",
           f: "0",
@@ -16260,7 +16841,7 @@ pub fn row_real_sn0_against_sn1() -> MintRow {
         },
         ReplyParts {
           position: 3,
-          witness: shared_148,
+          witness: shared_151,
           said: "EIJ__9E9LplTKXUbZeBAxqViK90doooF0aqu9vDzp5m9",
           dt: "2026-12-12T08:42:30.907473+00:00",
           f: "0",
@@ -16269,7 +16850,7 @@ pub fn row_real_sn0_against_sn1() -> MintRow {
         },
         ReplyParts {
           position: 4,
-          witness: shared_149,
+          witness: shared_152,
           said: "EKPdxY_2_KZGHGiLLAPOMJc7-gJi0s7B30cbBufeu9r-",
           dt: "2026-12-12T08:42:30.909729+00:00",
           f: "0",
@@ -16278,7 +16859,7 @@ pub fn row_real_sn0_against_sn1() -> MintRow {
         },
         ReplyParts {
           position: 5,
-          witness: shared_150,
+          witness: shared_153,
           said: "EF1HHqFnJ0B6AkI-BefA9WiqP13D0pxf6qqq18uJ6aPF",
           dt: "2026-12-12T08:42:30.911973+00:00",
           f: "0",
@@ -16288,11 +16869,13 @@ pub fn row_real_sn0_against_sn1() -> MintRow {
       ],
     },
     inputs: [
-      RowInput { asset: Some(shared_163), quantity: 1, datum: Some(shared_164) },
+      RowInput { asset: Some(shared_166), quantity: 1, datum: Some(shared_167) },
     ],
     upper: Some(1797065010911),
+    inclusive: True,
     expected: Refused(NotCheckpointState),
     name: #"",
+    claimed: #"949294137dbe2beccd11b3dabd55de3364b77c59db7ee3798c3652b40c9228ad",
   }
 }
 
@@ -16305,23 +16888,23 @@ pub fn row_real_sn1_roster_differs() -> MintRow {
   MintRow {
     redeemer: MintRedeemer {
       seed: OutputReference { transaction_id: shared_001, output_index: 1 },
-      aid: shared_141,
+      aid: shared_144,
       carried: Carried {
         s: "1",
-        p: shared_141,
-        d: shared_142,
+        p: shared_144,
+        d: shared_145,
         et: "rot",
-        kt: "1",
-        k: [shared_143],
-        nt: "1",
-        n: [shared_144],
+        kt: #"223122",
+        k: [shared_146],
+        nt: #"223122",
+        n: [shared_147],
         bt: "4",
         b: [
-          shared_145, shared_146, shared_147, shared_148, shared_149, shared_150,
+          shared_148, shared_149, shared_150, shared_151, shared_152, shared_153,
         ],
         c: "",
         ee_s: "1",
-        ee_d: shared_142,
+        ee_d: shared_145,
         br: "",
         ba: "",
         di: "",
@@ -16329,63 +16912,63 @@ pub fn row_real_sn1_roster_differs() -> MintRow {
       replies: [
         ReplyParts {
           position: 0,
-          witness: shared_150,
-          said: shared_161,
+          witness: shared_153,
+          said: shared_164,
           dt: "2026-12-12T08:42:56.068323+00:00",
           f: "1",
           adt: "2026-12-12T08:42:34.370782+00:00",
-          signature: shared_162,
+          signature: shared_165,
         },
         ReplyParts {
           position: 1,
-          witness: shared_149,
-          said: shared_159,
+          witness: shared_152,
+          said: shared_162,
           dt: "2026-12-12T08:42:56.066098+00:00",
           f: "1",
           adt: "2026-12-12T08:42:34.307786+00:00",
-          signature: shared_160,
+          signature: shared_163,
         },
         ReplyParts {
           position: 2,
-          witness: shared_148,
-          said: shared_157,
+          witness: shared_151,
+          said: shared_160,
           dt: "2026-12-12T08:42:56.063832+00:00",
           f: "1",
           adt: "2026-12-12T08:42:34.245298+00:00",
-          signature: shared_158,
+          signature: shared_161,
         },
         ReplyParts {
           position: 3,
-          witness: shared_147,
-          said: shared_155,
+          witness: shared_150,
+          said: shared_158,
           dt: "2026-12-12T08:42:56.061635+00:00",
           f: "1",
           adt: "2026-12-12T08:42:34.182680+00:00",
-          signature: shared_156,
+          signature: shared_159,
         },
         ReplyParts {
           position: 4,
-          witness: shared_146,
-          said: shared_153,
+          witness: shared_149,
+          said: shared_156,
           dt: "2026-12-12T08:42:56.059307+00:00",
           f: "1",
           adt: "2026-12-12T08:42:34.119662+00:00",
-          signature: shared_154,
+          signature: shared_157,
         },
         ReplyParts {
           position: 5,
-          witness: shared_145,
-          said: shared_151,
+          witness: shared_148,
+          said: shared_154,
           dt: "2026-12-12T08:42:56.056946+00:00",
           f: "1",
           adt: "2026-12-12T08:42:34.057124+00:00",
-          signature: shared_152,
+          signature: shared_155,
         },
       ],
     },
     inputs: [
       RowInput {
-        asset: Some(shared_163),
+        asset: Some(shared_166),
         quantity: 1,
         datum: Some(
           #"d87a9fd8799f582c45482d686346456a354d737a447469365679455262597267476435484f34443963327532753979683077714a0100d87980d8798000581d0000000000000000000000000000000000000000000000000000000000d87980d8799f9f582c444971716364677a463876743351714250564f374e61544966506d64704978714d6450395267612d6973384fffd8799f01ff9f58204eb3822c1b7be47d6d8199bb9ca644749e1a0f86cce3facb94e1bfc90cb7bc99ffd8799f01ff9f582060eda01117fc003a3c579cdd08a77ea17d2eeeb0e7ad81f826abd5806ea5fd9158206140bbf6e8ca049c15ebe0aae7ab8db5506e98f2d2639186905bc6f5cafc66545820a53dfebf10477589d32da65f18a41415be6eb783e0f30f945cc62b7a50f7255b58204bd4c6149c5b17b2cda08552daa6cf7537f5c2b8328ad740191d31139b1d00825820507e326cf940537d440fe2f76fe43f9a2d08e8ce8733d649c7c670ffaf05db2e5820adf8b9c66685e6684ff2075a3e2fed1237565b4118b417b0430b214ddcd3ee77ff04ffffff",
@@ -16393,8 +16976,10 @@ pub fn row_real_sn1_roster_differs() -> MintRow {
       },
     ],
     upper: Some(1797065036068),
+    inclusive: True,
     expected: Refused(NotCheckpointState),
     name: #"",
+    claimed: #"a5dcfd62f28588bee689fad73cbcd4b1935a241ee5e1749cc5ed5c6d122785e0",
   }
 }
 
@@ -16407,23 +16992,23 @@ pub fn row_real_sn1_threshold_differs() -> MintRow {
   MintRow {
     redeemer: MintRedeemer {
       seed: OutputReference { transaction_id: shared_001, output_index: 1 },
-      aid: shared_141,
+      aid: shared_144,
       carried: Carried {
         s: "1",
-        p: shared_141,
-        d: shared_142,
+        p: shared_144,
+        d: shared_145,
         et: "rot",
-        kt: "1",
-        k: [shared_143],
-        nt: "1",
-        n: [shared_144],
+        kt: #"223122",
+        k: [shared_146],
+        nt: #"223122",
+        n: [shared_147],
         bt: "4",
         b: [
-          shared_145, shared_146, shared_147, shared_148, shared_149, shared_150,
+          shared_148, shared_149, shared_150, shared_151, shared_152, shared_153,
         ],
         c: "",
         ee_s: "1",
-        ee_d: shared_142,
+        ee_d: shared_145,
         br: "",
         ba: "",
         di: "",
@@ -16431,63 +17016,63 @@ pub fn row_real_sn1_threshold_differs() -> MintRow {
       replies: [
         ReplyParts {
           position: 0,
-          witness: shared_145,
-          said: shared_151,
+          witness: shared_148,
+          said: shared_154,
           dt: "2026-12-12T08:42:56.056946+00:00",
           f: "1",
           adt: "2026-12-12T08:42:34.057124+00:00",
-          signature: shared_152,
+          signature: shared_155,
         },
         ReplyParts {
           position: 1,
-          witness: shared_146,
-          said: shared_153,
+          witness: shared_149,
+          said: shared_156,
           dt: "2026-12-12T08:42:56.059307+00:00",
           f: "1",
           adt: "2026-12-12T08:42:34.119662+00:00",
-          signature: shared_154,
+          signature: shared_157,
         },
         ReplyParts {
           position: 2,
-          witness: shared_147,
-          said: shared_155,
+          witness: shared_150,
+          said: shared_158,
           dt: "2026-12-12T08:42:56.061635+00:00",
           f: "1",
           adt: "2026-12-12T08:42:34.182680+00:00",
-          signature: shared_156,
+          signature: shared_159,
         },
         ReplyParts {
           position: 3,
-          witness: shared_148,
-          said: shared_157,
+          witness: shared_151,
+          said: shared_160,
           dt: "2026-12-12T08:42:56.063832+00:00",
           f: "1",
           adt: "2026-12-12T08:42:34.245298+00:00",
-          signature: shared_158,
+          signature: shared_161,
         },
         ReplyParts {
           position: 4,
-          witness: shared_149,
-          said: shared_159,
+          witness: shared_152,
+          said: shared_162,
           dt: "2026-12-12T08:42:56.066098+00:00",
           f: "1",
           adt: "2026-12-12T08:42:34.307786+00:00",
-          signature: shared_160,
+          signature: shared_163,
         },
         ReplyParts {
           position: 5,
-          witness: shared_150,
-          said: shared_161,
+          witness: shared_153,
+          said: shared_164,
           dt: "2026-12-12T08:42:56.068323+00:00",
           f: "1",
           adt: "2026-12-12T08:42:34.370782+00:00",
-          signature: shared_162,
+          signature: shared_165,
         },
       ],
     },
     inputs: [
       RowInput {
-        asset: Some(shared_163),
+        asset: Some(shared_166),
         quantity: 1,
         datum: Some(
           #"d87a9fd8799f582c45482d686346456a354d737a447469365679455262597267476435484f34443963327532753979683077714a0100d87980d8798000581d0000000000000000000000000000000000000000000000000000000000d87980d8799f9f582c444971716364677a463876743351714250564f374e61544966506d64704978714d6450395267612d6973384fffd8799f01ff9f58204eb3822c1b7be47d6d8199bb9ca644749e1a0f86cce3facb94e1bfc90cb7bc99ffd8799f01ff9f5820adf8b9c66685e6684ff2075a3e2fed1237565b4118b417b0430b214ddcd3ee775820507e326cf940537d440fe2f76fe43f9a2d08e8ce8733d649c7c670ffaf05db2e58204bd4c6149c5b17b2cda08552daa6cf7537f5c2b8328ad740191d31139b1d00825820a53dfebf10477589d32da65f18a41415be6eb783e0f30f945cc62b7a50f7255b58206140bbf6e8ca049c15ebe0aae7ab8db5506e98f2d2639186905bc6f5cafc6654582060eda01117fc003a3c579cdd08a77ea17d2eeeb0e7ad81f826abd5806ea5fd91ff03ffffff",
@@ -16495,8 +17080,10 @@ pub fn row_real_sn1_threshold_differs() -> MintRow {
       },
     ],
     upper: Some(1797065036068),
+    inclusive: True,
     expected: Refused(NotCheckpointState),
     name: #"",
+    claimed: #"7ab1a9507ed09759820b33f824d2c27b1e592c1d5ef30cdff6bf710d1fe6c55f",
   }
 }
 
@@ -16513,17 +17100,17 @@ pub fn row_date_floors_999999_micro() -> MintRow {
       carried: Carried {
         s: "4",
         p: shared_003,
-        d: shared_169,
+        d: shared_172,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_016],
-        nt: "1",
+        nt: #"223122",
         n: [shared_017],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
         c: "",
         ee_s: "3",
-        ee_d: shared_126,
+        ee_d: shared_128,
         br: "",
         ba: "",
         di: "",
@@ -16551,16 +17138,17 @@ pub fn row_date_floors_999999_micro() -> MintRow {
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_170) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_173) },
     ],
     upper: Some(1767225700000),
+    inclusive: True,
     expected: Minted(
       PresentedAttestation {
         registry: shared_021,
         aid: shared_022,
         attestation: Attestation {
           s: 4,
-          d: shared_171,
+          d: shared_174,
           ee: 3,
           k: Keys { digests: [shared_024], threshold: data(#"d8799f01ff") },
           n: Keys { digests: [shared_025], threshold: data(#"d8799f01ff") },
@@ -16570,6 +17158,7 @@ pub fn row_date_floors_999999_micro() -> MintRow {
       },
     ),
     name: #"61a8f766c5a8120177752f6671b1c7ae414da1a1c038d2bc0d5a6b0031e68aef",
+    claimed: #"61a8f766c5a8120177752f6671b1c7ae414da1a1c038d2bc0d5a6b0031e68aef",
   }
 }
 
@@ -16586,17 +17175,17 @@ pub fn row_date_floors_one_micro() -> MintRow {
       carried: Carried {
         s: "4",
         p: shared_003,
-        d: shared_169,
+        d: shared_172,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_016],
-        nt: "1",
+        nt: #"223122",
         n: [shared_017],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
         c: "",
         ee_s: "3",
-        ee_d: shared_126,
+        ee_d: shared_128,
         br: "",
         ba: "",
         di: "",
@@ -16624,16 +17213,17 @@ pub fn row_date_floors_one_micro() -> MintRow {
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_170) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_173) },
     ],
     upper: Some(1767225700000),
+    inclusive: True,
     expected: Minted(
       PresentedAttestation {
         registry: shared_021,
         aid: shared_022,
         attestation: Attestation {
           s: 4,
-          d: shared_171,
+          d: shared_174,
           ee: 3,
           k: Keys { digests: [shared_024], threshold: data(#"d8799f01ff") },
           n: Keys { digests: [shared_025], threshold: data(#"d8799f01ff") },
@@ -16643,6 +17233,7 @@ pub fn row_date_floors_one_micro() -> MintRow {
       },
     ),
     name: #"dc267748d488e4a0a0dc0b08e66e6ca78928e856c80fbb580eb7cb7156d7f403",
+    claimed: #"dc267748d488e4a0a0dc0b08e66e6ca78928e856c80fbb580eb7cb7156d7f403",
   }
 }
 
@@ -16659,17 +17250,17 @@ pub fn row_date_oldest_is_not_first() -> MintRow {
       carried: Carried {
         s: "4",
         p: shared_003,
-        d: shared_169,
+        d: shared_172,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_016],
-        nt: "1",
+        nt: #"223122",
         n: [shared_017],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
         c: "",
         ee_s: "3",
-        ee_d: shared_126,
+        ee_d: shared_128,
         br: "",
         ba: "",
         di: "",
@@ -16706,16 +17297,17 @@ pub fn row_date_oldest_is_not_first() -> MintRow {
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_170) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_173) },
     ],
     upper: Some(1767225700000),
+    inclusive: True,
     expected: Minted(
       PresentedAttestation {
         registry: shared_021,
         aid: shared_022,
         attestation: Attestation {
           s: 4,
-          d: shared_171,
+          d: shared_174,
           ee: 3,
           k: Keys { digests: [shared_024], threshold: data(#"d8799f01ff") },
           n: Keys { digests: [shared_025], threshold: data(#"d8799f01ff") },
@@ -16725,6 +17317,7 @@ pub fn row_date_oldest_is_not_first() -> MintRow {
       },
     ),
     name: #"83d3857897d0018534c51f442e62e584e168c8573a5da04bf2af3e9f283e324a",
+    claimed: #"83d3857897d0018534c51f442e62e584e168c8573a5da04bf2af3e9f283e324a",
   }
 }
 
@@ -16741,17 +17334,17 @@ pub fn row_date_equal_to_upper() -> MintRow {
       carried: Carried {
         s: "4",
         p: shared_003,
-        d: shared_169,
+        d: shared_172,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_016],
-        nt: "1",
+        nt: #"223122",
         n: [shared_017],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
         c: "",
         ee_s: "3",
-        ee_d: shared_126,
+        ee_d: shared_128,
         br: "",
         ba: "",
         di: "",
@@ -16770,16 +17363,17 @@ pub fn row_date_equal_to_upper() -> MintRow {
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_170) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_173) },
     ],
     upper: Some(1767225650000),
+    inclusive: True,
     expected: Minted(
       PresentedAttestation {
         registry: shared_021,
         aid: shared_022,
         attestation: Attestation {
           s: 4,
-          d: shared_171,
+          d: shared_174,
           ee: 3,
           k: Keys { digests: [shared_024], threshold: data(#"d8799f01ff") },
           n: Keys { digests: [shared_025], threshold: data(#"d8799f01ff") },
@@ -16788,7 +17382,8 @@ pub fn row_date_equal_to_upper() -> MintRow {
         },
       },
     ),
-    name: #"a4269d31f8052e53e145083f6bf910a4cd14497781f0adf64af6a929d1fa7172",
+    name: shared_175,
+    claimed: shared_175,
   }
 }
 
@@ -16805,17 +17400,17 @@ pub fn row_date_just_before_upper() -> MintRow {
       carried: Carried {
         s: "4",
         p: shared_003,
-        d: shared_169,
+        d: shared_172,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_016],
-        nt: "1",
+        nt: #"223122",
         n: [shared_017],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
         c: "",
         ee_s: "3",
-        ee_d: shared_126,
+        ee_d: shared_128,
         br: "",
         ba: "",
         di: "",
@@ -16834,16 +17429,17 @@ pub fn row_date_just_before_upper() -> MintRow {
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_170) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_173) },
     ],
     upper: Some(1767225650000),
+    inclusive: True,
     expected: Minted(
       PresentedAttestation {
         registry: shared_021,
         aid: shared_022,
         attestation: Attestation {
           s: 4,
-          d: shared_171,
+          d: shared_174,
           ee: 3,
           k: Keys { digests: [shared_024], threshold: data(#"d8799f01ff") },
           n: Keys { digests: [shared_025], threshold: data(#"d8799f01ff") },
@@ -16852,7 +17448,8 @@ pub fn row_date_just_before_upper() -> MintRow {
         },
       },
     ),
-    name: #"30f8b86fb7082377a6892f575bc327882624b43d537b535e7d8bb877c20708a0",
+    name: shared_176,
+    claimed: shared_176,
   }
 }
 
@@ -16869,17 +17466,17 @@ pub fn row_date_one_micro_after_upper() -> MintRow {
       carried: Carried {
         s: "4",
         p: shared_003,
-        d: shared_169,
+        d: shared_172,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_016],
-        nt: "1",
+        nt: #"223122",
         n: [shared_017],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
         c: "",
         ee_s: "3",
-        ee_d: shared_126,
+        ee_d: shared_128,
         br: "",
         ba: "",
         di: "",
@@ -16898,11 +17495,13 @@ pub fn row_date_one_micro_after_upper() -> MintRow {
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_170) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_173) },
     ],
     upper: Some(1767225650000),
+    inclusive: True,
     expected: Refused(FutureDated),
     name: #"",
+    claimed: #"b2e76878156bed418c8381a40a7dd7a8843f63b8a7e6535b3a3b625b44a94a46",
   }
 }
 
@@ -16919,17 +17518,17 @@ pub fn row_date_one_ms_after_upper() -> MintRow {
       carried: Carried {
         s: "4",
         p: shared_003,
-        d: shared_169,
+        d: shared_172,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_016],
-        nt: "1",
+        nt: #"223122",
         n: [shared_017],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
         c: "",
         ee_s: "3",
-        ee_d: shared_126,
+        ee_d: shared_128,
         br: "",
         ba: "",
         di: "",
@@ -16948,11 +17547,13 @@ pub fn row_date_one_ms_after_upper() -> MintRow {
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_170) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_173) },
     ],
     upper: Some(1767225650000),
+    inclusive: True,
     expected: Refused(FutureDated),
     name: #"",
+    claimed: #"d058c036f0a68e4ddf5802b0c1650773778a1a91ce11855375a37b1b50131e1d",
   }
 }
 
@@ -16969,17 +17570,17 @@ pub fn row_date_offset_not_utc() -> MintRow {
       carried: Carried {
         s: "4",
         p: shared_003,
-        d: shared_169,
+        d: shared_172,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_016],
-        nt: "1",
+        nt: #"223122",
         n: [shared_017],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
         c: "",
         ee_s: "3",
-        ee_d: shared_126,
+        ee_d: shared_128,
         br: "",
         ba: "",
         di: "",
@@ -16998,11 +17599,13 @@ pub fn row_date_offset_not_utc() -> MintRow {
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_170) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_173) },
     ],
     upper: Some(1767225700000),
+    inclusive: True,
     expected: Refused(MalformedReply),
     name: #"",
+    claimed: #"7255f80f35c53e55052dccf5305b44f99011d2754be5ddcc839c6b03d40e5cc9",
   }
 }
 
@@ -17019,17 +17622,17 @@ pub fn row_date_short() -> MintRow {
       carried: Carried {
         s: "4",
         p: shared_003,
-        d: shared_169,
+        d: shared_172,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_016],
-        nt: "1",
+        nt: #"223122",
         n: [shared_017],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
         c: "",
         ee_s: "3",
-        ee_d: shared_126,
+        ee_d: shared_128,
         br: "",
         ba: "",
         di: "",
@@ -17048,11 +17651,13 @@ pub fn row_date_short() -> MintRow {
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_170) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_173) },
     ],
     upper: Some(1767225700000),
+    inclusive: True,
     expected: Refused(MalformedReply),
     name: #"",
+    claimed: #"aa8ed47adc2de347deaf2cf583fc1c4152dffe78ae0327494d03fc26eba7f20f",
   }
 }
 
@@ -17069,17 +17674,17 @@ pub fn row_date_not_a_digit() -> MintRow {
       carried: Carried {
         s: "4",
         p: shared_003,
-        d: shared_169,
+        d: shared_172,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_016],
-        nt: "1",
+        nt: #"223122",
         n: [shared_017],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
         c: "",
         ee_s: "3",
-        ee_d: shared_126,
+        ee_d: shared_128,
         br: "",
         ba: "",
         di: "",
@@ -17098,11 +17703,13 @@ pub fn row_date_not_a_digit() -> MintRow {
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_170) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_173) },
     ],
     upper: Some(1767225700000),
+    inclusive: True,
     expected: Refused(MalformedReply),
     name: #"",
+    claimed: #"4e7661ead12fc1f3db81197f9ef6bead08e1a30e88280faaadffad0c8a4d8078",
   }
 }
 
@@ -17119,17 +17726,17 @@ pub fn row_shape_previous_digest_length() -> MintRow {
       carried: Carried {
         s: "4",
         p: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPn",
-        d: shared_169,
+        d: shared_172,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_016],
-        nt: "1",
+        nt: #"223122",
         n: [shared_017],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
         c: "",
         ee_s: "3",
-        ee_d: shared_126,
+        ee_d: shared_128,
         br: "",
         ba: "",
         di: "",
@@ -17148,11 +17755,13 @@ pub fn row_shape_previous_digest_length() -> MintRow {
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_170) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_173) },
     ],
     upper: Some(1767225700000),
+    inclusive: True,
     expected: Refused(MalformedReply),
     name: #"",
+    claimed: #"b43be973481eb8ed0c952203f3b99bd009cdeed29863a4ef899c3461495c1c3e",
   }
 }
 
@@ -17169,17 +17778,17 @@ pub fn row_shape_sequence_not_hex() -> MintRow {
       carried: Carried {
         s: "g",
         p: shared_003,
-        d: shared_169,
+        d: shared_172,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_016],
-        nt: "1",
+        nt: #"223122",
         n: [shared_017],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
         c: "",
         ee_s: "3",
-        ee_d: shared_126,
+        ee_d: shared_128,
         br: "",
         ba: "",
         di: "",
@@ -17198,11 +17807,13 @@ pub fn row_shape_sequence_not_hex() -> MintRow {
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_170) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_173) },
     ],
     upper: Some(1767225700000),
+    inclusive: True,
     expected: Refused(MalformedReply),
     name: #"",
+    claimed: #"1babb1ffe6383a2f38ebff91ab6733ddc65b9db1332074585bf349b70dc00a3e",
   }
 }
 
@@ -17221,15 +17832,15 @@ pub fn row_shape_latest_digest_length() -> MintRow {
         p: shared_003,
         d: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGU",
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_016],
-        nt: "1",
+        nt: #"223122",
         n: [shared_017],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
         c: "",
         ee_s: "3",
-        ee_d: shared_126,
+        ee_d: shared_128,
         br: "",
         ba: "",
         di: "",
@@ -17248,11 +17859,13 @@ pub fn row_shape_latest_digest_length() -> MintRow {
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_170) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_173) },
     ],
     upper: Some(1767225700000),
+    inclusive: True,
     expected: Refused(MalformedReply),
     name: #"",
+    claimed: #"28ba568f6897393660f2dd517c0efd85ff742b5ee39a3a7928712b2c492770e1",
   }
 }
 
@@ -17269,17 +17882,17 @@ pub fn row_auth_no_input_holds_the_asset() -> MintRow {
       carried: Carried {
         s: "4",
         p: shared_003,
-        d: shared_169,
+        d: shared_172,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_016],
-        nt: "1",
+        nt: #"223122",
         n: [shared_017],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
         c: "",
         ee_s: "3",
-        ee_d: shared_126,
+        ee_d: shared_128,
         br: "",
         ba: "",
         di: "",
@@ -17298,8 +17911,10 @@ pub fn row_auth_no_input_holds_the_asset() -> MintRow {
     },
     inputs: [RowInput { asset: None, quantity: 0, datum: None }],
     upper: Some(1767225700000),
+    inclusive: True,
     expected: Refused(NotCheckpointState),
     name: #"",
+    claimed: #"ed3099af6f29c9d9f67223be3603b7b63aa028b76981cf275003ee2227605293",
   }
 }
 
@@ -17316,17 +17931,17 @@ pub fn row_auth_asset_of_another_identifier() -> MintRow {
       carried: Carried {
         s: "4",
         p: shared_003,
-        d: shared_169,
+        d: shared_172,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_016],
-        nt: "1",
+        nt: #"223122",
         n: [shared_017],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
         c: "",
         ee_s: "3",
-        ee_d: shared_126,
+        ee_d: shared_128,
         br: "",
         ba: "",
         di: "",
@@ -17349,12 +17964,14 @@ pub fn row_auth_asset_of_another_identifier() -> MintRow {
           #"d3c937984cc10addec3c7ba14c17a3ccdeb6219b8cef0605e6092580386daa35",
         ),
         quantity: 1,
-        datum: Some(shared_170),
+        datum: Some(shared_173),
       },
     ],
     upper: Some(1767225700000),
+    inclusive: True,
     expected: Refused(NotCheckpointState),
     name: #"",
+    claimed: #"2f5ecc643b2c61cbb78c6644722ff3dbaa358aa4a1f01c54641db29f56b1490c",
   }
 }
 
@@ -17371,17 +17988,17 @@ pub fn row_auth_quantity_two() -> MintRow {
       carried: Carried {
         s: "4",
         p: shared_003,
-        d: shared_169,
+        d: shared_172,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_016],
-        nt: "1",
+        nt: #"223122",
         n: [shared_017],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
         c: "",
         ee_s: "3",
-        ee_d: shared_126,
+        ee_d: shared_128,
         br: "",
         ba: "",
         di: "",
@@ -17399,11 +18016,13 @@ pub fn row_auth_quantity_two() -> MintRow {
       ],
     },
     inputs: [
-      RowInput { asset: Some(shared_012), quantity: 2, datum: Some(shared_170) },
+      RowInput { asset: Some(shared_012), quantity: 2, datum: Some(shared_173) },
     ],
     upper: Some(1767225700000),
+    inclusive: True,
     expected: Refused(NotCheckpointState),
     name: #"",
+    claimed: #"3ba5d561b3166cc19b26209f8efedef20734c797b4d3259b10935e3248807c57",
   }
 }
 
@@ -17420,17 +18039,17 @@ pub fn row_auth_no_inline_datum() -> MintRow {
       carried: Carried {
         s: "4",
         p: shared_003,
-        d: shared_169,
+        d: shared_172,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_016],
-        nt: "1",
+        nt: #"223122",
         n: [shared_017],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
         c: "",
         ee_s: "3",
-        ee_d: shared_126,
+        ee_d: shared_128,
         br: "",
         ba: "",
         di: "",
@@ -17449,8 +18068,10 @@ pub fn row_auth_no_inline_datum() -> MintRow {
     },
     inputs: [RowInput { asset: Some(shared_012), quantity: 1, datum: None }],
     upper: Some(1767225700000),
+    inclusive: True,
     expected: Refused(NotCheckpointState),
     name: #"",
+    claimed: #"5ee2702babb81ae0c1d0526f6d3a52ee8cc99d127ba42e9bb4a9e6e501fe92f7",
   }
 }
 
@@ -17467,17 +18088,17 @@ pub fn row_auth_termination_pending() -> MintRow {
       carried: Carried {
         s: "4",
         p: shared_003,
-        d: shared_169,
+        d: shared_172,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_016],
-        nt: "1",
+        nt: #"223122",
         n: [shared_017],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
         c: "",
         ee_s: "3",
-        ee_d: shared_126,
+        ee_d: shared_128,
         br: "",
         ba: "",
         di: "",
@@ -17504,8 +18125,10 @@ pub fn row_auth_termination_pending() -> MintRow {
       },
     ],
     upper: Some(1767225700000),
+    inclusive: True,
     expected: Refused(NotCheckpointState),
     name: #"",
+    claimed: #"3b58162e330c83d6df705e368fd4aa2d92fb531d92709b83e06d7c55e654b904",
   }
 }
 
@@ -17522,17 +18145,17 @@ pub fn row_auth_datum_of_another_identifier() -> MintRow {
       carried: Carried {
         s: "4",
         p: shared_003,
-        d: shared_169,
+        d: shared_172,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_016],
-        nt: "1",
+        nt: #"223122",
         n: [shared_017],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
         c: "",
         ee_s: "3",
-        ee_d: shared_126,
+        ee_d: shared_128,
         br: "",
         ba: "",
         di: "",
@@ -17559,8 +18182,10 @@ pub fn row_auth_datum_of_another_identifier() -> MintRow {
       },
     ],
     upper: Some(1767225700000),
+    inclusive: True,
     expected: Refused(NotCheckpointState),
     name: #"",
+    claimed: #"c1b755ed7cf2214bd4a957e272944c50f58ebcd5b8a641a546baf9b6fe9f2e6e",
   }
 }
 
@@ -17577,17 +18202,17 @@ pub fn row_auth_weighted_threshold() -> MintRow {
       carried: Carried {
         s: "4",
         p: shared_003,
-        d: shared_169,
+        d: shared_172,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_016],
-        nt: "1",
+        nt: #"223122",
         n: [shared_017],
         bt: "2",
         b: [shared_007, shared_008, shared_009],
         c: "",
         ee_s: "3",
-        ee_d: shared_126,
+        ee_d: shared_128,
         br: "",
         ba: "",
         di: "",
@@ -17614,8 +18239,10 @@ pub fn row_auth_weighted_threshold() -> MintRow {
       },
     ],
     upper: Some(1767225700000),
+    inclusive: True,
     expected: Refused(NotCheckpointState),
     name: #"",
+    claimed: #"03e058e67bc3cc115e4dce5445195c304cf433b25b8b20a4605c38c525dd5f85",
   }
 }
 
@@ -17632,17 +18259,17 @@ pub fn row_roster_replies_name_another_witness_set() -> MintRow {
       carried: Carried {
         s: "4",
         p: shared_003,
-        d: shared_169,
+        d: shared_172,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_016],
-        nt: "1",
+        nt: #"223122",
         n: [shared_017],
         bt: "2",
         b: [shared_033, shared_034, shared_035],
         c: "",
         ee_s: "3",
-        ee_d: shared_126,
+        ee_d: shared_128,
         br: "",
         ba: "",
         di: "",
@@ -17661,11 +18288,13 @@ pub fn row_roster_replies_name_another_witness_set() -> MintRow {
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_170) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_173) },
     ],
     upper: Some(1767225700000),
+    inclusive: True,
     expected: Refused(NotCheckpointState),
     name: #"",
+    claimed: #"f5ada015c5d5e1520d86c8eb6adfd142187814c944e0a1acf86267aaa50b4a8c",
   }
 }
 
@@ -17682,17 +18311,17 @@ pub fn row_roster_threshold_differs() -> MintRow {
       carried: Carried {
         s: "4",
         p: shared_003,
-        d: shared_169,
+        d: shared_172,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_016],
-        nt: "1",
+        nt: #"223122",
         n: [shared_017],
         bt: "3",
         b: [shared_007, shared_008, shared_009],
         c: "",
         ee_s: "3",
-        ee_d: shared_126,
+        ee_d: shared_128,
         br: "",
         ba: "",
         di: "",
@@ -17711,16 +18340,509 @@ pub fn row_roster_threshold_differs() -> MintRow {
     },
     inputs: [
       RowInput { asset: None, quantity: 0, datum: None },
-      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_170) },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_173) },
     ],
     upper: Some(1767225700000),
+    inclusive: True,
     expected: Refused(NotCheckpointState),
     name: #"",
+    claimed: #"414c7a50ccf58c2c3dbd5aba8c892dab1d3b8f8f34fb35303f197390e6d63861",
   }
 }
 
 test row_roster_threshold_differs_verdict() {
   check_row(row_roster_threshold_differs())
+}
+
+/// threshold_empty_next: Lean ok: an abandoned checkpoint: no next keys and nt 0
+pub fn row_threshold_empty_next() -> MintRow {
+  MintRow {
+    redeemer: MintRedeemer {
+      seed: OutputReference { transaction_id: shared_001, output_index: 1 },
+      aid: shared_002,
+      carried: Carried {
+        s: "4",
+        p: shared_003,
+        d: shared_172,
+        et: "rot",
+        kt: #"223122",
+        k: [shared_016],
+        nt: #"223022",
+        n: [],
+        bt: "2",
+        b: [shared_007, shared_008, shared_009],
+        c: "",
+        ee_s: "3",
+        ee_d: shared_128,
+        br: "",
+        ba: "",
+        di: "",
+      },
+      replies: [
+        ReplyParts {
+          position: 0,
+          witness: shared_007,
+          said: "EFo6w4rVGiZsZiySf3YKg2rRenUZ2fSVcvbDraTMNqzL",
+          dt: "2026-01-01T00:00:05.000000+00:00",
+          f: "1",
+          adt: "2026-01-01T00:00:00.000000+00:00",
+          signature: #"f4953b7b47e9cab50958295b4594fba6040924a1254f30a15e76db854a766d20d9a8e1001b7a690a76684b93ac6ba7ada266300eb7b2a5f7e2231e7f38ebf400",
+        },
+      ],
+    },
+    inputs: [
+      RowInput { asset: None, quantity: 0, datum: None },
+      RowInput {
+        asset: Some(shared_012),
+        quantity: 1,
+        datum: Some(
+          #"d87a9fd8799f582c45414141414141414141414141414141414141414141414141414141414141414141414141414141414141410300d87980d8798000581d0000000000000000000000000000000000000000000000000000000000d87980d8799f9f582c444141414141414141414141414141414141414141414141414141414141414141414141414141414141414bffd8799f01ff80d8799f00ff9f5820d10fe2175750e4effad54a229c39b225c17ab4214b05ba4eec52c2bd3e29f86858206944215ea3d0ff30fd43b50042132b46db1dd12c50446a46da79cba5ecd00ced58202deac6734cc78e5de893b6efcebb05572ba6029233f7b85ad5f9b4a8ebf415c6ff02ffffff",
+        ),
+      },
+    ],
+    upper: Some(1767225700000),
+    inclusive: True,
+    expected: Minted(
+      PresentedAttestation {
+        registry: shared_021,
+        aid: shared_022,
+        attestation: Attestation {
+          s: 4,
+          d: shared_174,
+          ee: 3,
+          k: Keys { digests: [shared_024], threshold: data(#"d8799f01ff") },
+          n: Keys { digests: [], threshold: data(#"d8799f00ff") },
+          attested_at: 1767225605000,
+          count: 1,
+        },
+      },
+    ),
+    name: #"eba3f0d2accc710f2d3a0d06296586c552e45578a50f76403a0933e117defb15",
+    claimed: #"eba3f0d2accc710f2d3a0d06296586c552e45578a50f76403a0933e117defb15",
+  }
+}
+
+test row_threshold_empty_next_verdict() {
+  check_row(row_threshold_empty_next())
+}
+
+/// threshold_weighted_current: Lean ok: a weighted current threshold of one clause, a zero weight spelled bare
+pub fn row_threshold_weighted_current() -> MintRow {
+  MintRow {
+    redeemer: MintRedeemer {
+      seed: OutputReference { transaction_id: shared_001, output_index: 1 },
+      aid: shared_002,
+      carried: Carried {
+        s: "4",
+        p: shared_003,
+        d: shared_172,
+        et: "rot",
+        kt: #"5b22312f32222c22312f32222c2230225d",
+        k: [
+          shared_016, shared_177, "DAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAN",
+        ],
+        nt: #"223122",
+        n: [shared_017],
+        bt: "2",
+        b: [shared_007, shared_008, shared_009],
+        c: "",
+        ee_s: "3",
+        ee_d: shared_128,
+        br: "",
+        ba: "",
+        di: "",
+      },
+      replies: [
+        ReplyParts {
+          position: 0,
+          witness: shared_007,
+          said: "EE2PBqBQZ1R10MvJWI1cVEQxfdqmgXKVFnhL5fx9edsV",
+          dt: "2026-01-01T00:00:05.000000+00:00",
+          f: "1",
+          adt: "2026-01-01T00:00:00.000000+00:00",
+          signature: #"79a73c628439d9748d3c3dd03646bbf93fd25a876077a9366d8d1be27137b28446a369df09395d5e250e0fd7b8ee236eb61c91a959dc4f700fd90d1ac2c90802",
+        },
+      ],
+    },
+    inputs: [
+      RowInput { asset: None, quantity: 0, datum: None },
+      RowInput {
+        asset: Some(shared_012),
+        quantity: 1,
+        datum: Some(
+          #"d87a9fd8799f582c45414141414141414141414141414141414141414141414141414141414141414141414141414141414141410300d87980d8798000581d0000000000000000000000000000000000000000000000000000000000d87980d8799f9f582c444141414141414141414141414141414141414141414141414141414141414141414141414141414141414b582c444141414141414141414141414141414141414141414141414141414141414141414141414141414141414d582c444141414141414141414141414141414141414141414141414141414141414141414141414141414141414effd87a9f9f9fd8799f0102ffd8799f0102ffd8799f0001ffffffff9f5820000000000000000000000000000000000000000000000000000000000000000bffd8799f01ff9f5820d10fe2175750e4effad54a229c39b225c17ab4214b05ba4eec52c2bd3e29f86858206944215ea3d0ff30fd43b50042132b46db1dd12c50446a46da79cba5ecd00ced58202deac6734cc78e5de893b6efcebb05572ba6029233f7b85ad5f9b4a8ebf415c6ff02ffffff",
+        ),
+      },
+    ],
+    upper: Some(1767225700000),
+    inclusive: True,
+    expected: Minted(
+      PresentedAttestation {
+        registry: shared_021,
+        aid: shared_022,
+        attestation: Attestation {
+          s: 4,
+          d: shared_174,
+          ee: 3,
+          k: Keys {
+            digests: [
+              shared_024,
+              #"444141414141414141414141414141414141414141414141414141414141414141414141414141414141414d",
+              #"444141414141414141414141414141414141414141414141414141414141414141414141414141414141414e",
+            ],
+            threshold: data(
+              #"d87a9f9f9fd8799f0102ffd8799f0102ffd8799f0001ffffffff",
+            ),
+          },
+          n: Keys { digests: [shared_025], threshold: data(#"d8799f01ff") },
+          attested_at: 1767225605000,
+          count: 1,
+        },
+      },
+    ),
+    name: #"32bbe19b20204c3d7c4ef495481e7666bec17aaadcbad9b00cd3450e50735ef0",
+    claimed: #"32bbe19b20204c3d7c4ef495481e7666bec17aaadcbad9b00cd3450e50735ef0",
+  }
+}
+
+test row_threshold_weighted_current_verdict() {
+  check_row(row_threshold_weighted_current())
+}
+
+/// threshold_weighted_next_two_clauses: Lean ok: a weighted next threshold of two clauses
+pub fn row_threshold_weighted_next_two_clauses() -> MintRow {
+  MintRow {
+    redeemer: MintRedeemer {
+      seed: OutputReference { transaction_id: shared_001, output_index: 1 },
+      aid: shared_002,
+      carried: Carried {
+        s: "4",
+        p: shared_003,
+        d: shared_172,
+        et: "rot",
+        kt: #"223122",
+        k: [shared_016],
+        nt: #"5b5b22312f32222c22312f32225d2c5b2231225d5d",
+        n: [
+          shared_017, "EAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAO",
+          "EAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAP",
+        ],
+        bt: "2",
+        b: [shared_007, shared_008, shared_009],
+        c: "",
+        ee_s: "3",
+        ee_d: shared_128,
+        br: "",
+        ba: "",
+        di: "",
+      },
+      replies: [
+        ReplyParts {
+          position: 0,
+          witness: shared_007,
+          said: "ECyKbMMhYcbI7LwFjLsG0n_07bXHCVXro5xKxNVUt466",
+          dt: "2026-01-01T00:00:05.000000+00:00",
+          f: "1",
+          adt: "2026-01-01T00:00:00.000000+00:00",
+          signature: #"c9318f71d3c1852efe9c2de4193abcf419c17e60f06b755e42990baa917a942bfb55f66e3ac8a60cf0b7b3120c114b17a814d5730b273682f5ad43231b7a1f04",
+        },
+      ],
+    },
+    inputs: [
+      RowInput { asset: None, quantity: 0, datum: None },
+      RowInput {
+        asset: Some(shared_012),
+        quantity: 1,
+        datum: Some(
+          #"d87a9fd8799f582c45414141414141414141414141414141414141414141414141414141414141414141414141414141414141410300d87980d8798000581d0000000000000000000000000000000000000000000000000000000000d87980d8799f9f582c444141414141414141414141414141414141414141414141414141414141414141414141414141414141414bffd8799f01ff9f5820000000000000000000000000000000000000000000000000000000000000000b5820000000000000000000000000000000000000000000000000000000000000000e5820000000000000000000000000000000000000000000000000000000000000000fffd87a9f9f9fd8799f0102ffd8799f0102ffff9fd8799f0101ffffffff9f5820d10fe2175750e4effad54a229c39b225c17ab4214b05ba4eec52c2bd3e29f86858206944215ea3d0ff30fd43b50042132b46db1dd12c50446a46da79cba5ecd00ced58202deac6734cc78e5de893b6efcebb05572ba6029233f7b85ad5f9b4a8ebf415c6ff02ffffff",
+        ),
+      },
+    ],
+    upper: Some(1767225700000),
+    inclusive: True,
+    expected: Minted(
+      PresentedAttestation {
+        registry: shared_021,
+        aid: shared_022,
+        attestation: Attestation {
+          s: 4,
+          d: shared_174,
+          ee: 3,
+          k: Keys { digests: [shared_024], threshold: data(#"d8799f01ff") },
+          n: Keys {
+            digests: [
+              shared_025,
+              #"000000000000000000000000000000000000000000000000000000000000000e",
+              #"000000000000000000000000000000000000000000000000000000000000000f",
+            ],
+            threshold: data(
+              #"d87a9f9f9fd8799f0102ffd8799f0102ffff9fd8799f0101ffffffff",
+            ),
+          },
+          attested_at: 1767225605000,
+          count: 1,
+        },
+      },
+    ),
+    name: #"fdd22ea576910f247fb6bce6ac77ac33445e02b1971728bb1ad99cf9e7a405f7",
+    claimed: #"fdd22ea576910f247fb6bce6ac77ac33445e02b1971728bb1ad99cf9e7a405f7",
+  }
+}
+
+test row_threshold_weighted_next_two_clauses_verdict() {
+  check_row(row_threshold_weighted_next_two_clauses())
+}
+
+/// threshold_weighted_both: Lean ok: weighted current and next thresholds
+pub fn row_threshold_weighted_both() -> MintRow {
+  MintRow {
+    redeemer: MintRedeemer {
+      seed: OutputReference { transaction_id: shared_001, output_index: 1 },
+      aid: shared_002,
+      carried: Carried {
+        s: "4",
+        p: shared_003,
+        d: shared_172,
+        et: "rot",
+        kt: #"5b22312f33222c22322f33225d",
+        k: [shared_016, shared_177],
+        nt: #"5b22332f34222c22312f34225d",
+        n: [shared_017, "EAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAO"],
+        bt: "2",
+        b: [shared_007, shared_008, shared_009],
+        c: "",
+        ee_s: "3",
+        ee_d: shared_128,
+        br: "",
+        ba: "",
+        di: "",
+      },
+      replies: [
+        ReplyParts {
+          position: 0,
+          witness: shared_007,
+          said: "EGu8ns0deJVRP-NeAt_3hKGOaJqpW0DIme_mGq_Gdd0a",
+          dt: "2026-01-01T00:00:05.000000+00:00",
+          f: "1",
+          adt: "2026-01-01T00:00:00.000000+00:00",
+          signature: #"2c97840432725acc410a5cd59f6be906e0302e4151a552b4cf4ea530c02a3cb083804a5537ca1b970a6368e98a4ab0e37e4342bdb5ee2d614fe251f97176ea02",
+        },
+      ],
+    },
+    inputs: [
+      RowInput { asset: None, quantity: 0, datum: None },
+      RowInput {
+        asset: Some(shared_012),
+        quantity: 1,
+        datum: Some(
+          #"d87a9fd8799f582c45414141414141414141414141414141414141414141414141414141414141414141414141414141414141410300d87980d8798000581d0000000000000000000000000000000000000000000000000000000000d87980d8799f9f582c444141414141414141414141414141414141414141414141414141414141414141414141414141414141414b582c444141414141414141414141414141414141414141414141414141414141414141414141414141414141414dffd87a9f9f9fd8799f0103ffd8799f0203ffffffff9f5820000000000000000000000000000000000000000000000000000000000000000b5820000000000000000000000000000000000000000000000000000000000000000effd87a9f9f9fd8799f0304ffd8799f0104ffffffff9f5820d10fe2175750e4effad54a229c39b225c17ab4214b05ba4eec52c2bd3e29f86858206944215ea3d0ff30fd43b50042132b46db1dd12c50446a46da79cba5ecd00ced58202deac6734cc78e5de893b6efcebb05572ba6029233f7b85ad5f9b4a8ebf415c6ff02ffffff",
+        ),
+      },
+    ],
+    upper: Some(1767225700000),
+    inclusive: True,
+    expected: Minted(
+      PresentedAttestation {
+        registry: shared_021,
+        aid: shared_022,
+        attestation: Attestation {
+          s: 4,
+          d: shared_174,
+          ee: 3,
+          k: Keys {
+            digests: [
+              shared_024,
+              #"444141414141414141414141414141414141414141414141414141414141414141414141414141414141414d",
+            ],
+            threshold: data(#"d87a9f9f9fd8799f0103ffd8799f0203ffffffff"),
+          },
+          n: Keys {
+            digests: [
+              shared_025,
+              #"000000000000000000000000000000000000000000000000000000000000000e",
+            ],
+            threshold: data(#"d87a9f9f9fd8799f0304ffd8799f0104ffffffff"),
+          },
+          attested_at: 1767225605000,
+          count: 1,
+        },
+      },
+    ),
+    name: #"7eb279ff32f577f97e78cf84560356a5ee9d0ef8a6fd31d1644136f140de3d8e",
+    claimed: #"7eb279ff32f577f97e78cf84560356a5ee9d0ef8a6fd31d1644136f140de3d8e",
+  }
+}
+
+test row_threshold_weighted_both_verdict() {
+  check_row(row_threshold_weighted_both())
+}
+
+/// threshold_weighted_spelled_as_a_count: Lean notCheckpointState: the datum is weighted and the replies state a count
+pub fn row_threshold_weighted_spelled_as_a_count() -> MintRow {
+  MintRow {
+    redeemer: MintRedeemer {
+      seed: OutputReference { transaction_id: shared_001, output_index: 1 },
+      aid: shared_002,
+      carried: Carried {
+        s: "4",
+        p: shared_003,
+        d: shared_172,
+        et: "rot",
+        kt: #"223122",
+        k: [shared_016, shared_177],
+        nt: #"223122",
+        n: [shared_017],
+        bt: "2",
+        b: [shared_007, shared_008, shared_009],
+        c: "",
+        ee_s: "3",
+        ee_d: shared_128,
+        br: "",
+        ba: "",
+        di: "",
+      },
+      replies: [
+        ReplyParts {
+          position: 0,
+          witness: shared_007,
+          said: "EEAM3jOGID1qCax-ERS-6CPAuR7k5DyhSXF8PfleJV66",
+          dt: "2026-01-01T00:00:05.000000+00:00",
+          f: "1",
+          adt: "2026-01-01T00:00:00.000000+00:00",
+          signature: #"2c1447decdf4a6d6e72bb418ea256b355d1cc8fbad39d2dacbe2b1cb4b8d3f28584215eed2ea6971fc5103b3fa967975528314d94c993c5efa28cca87e914801",
+        },
+      ],
+    },
+    inputs: [
+      RowInput { asset: None, quantity: 0, datum: None },
+      RowInput {
+        asset: Some(shared_012),
+        quantity: 1,
+        datum: Some(
+          #"d87a9fd8799f582c45414141414141414141414141414141414141414141414141414141414141414141414141414141414141410300d87980d8798000581d0000000000000000000000000000000000000000000000000000000000d87980d8799f9f582c444141414141414141414141414141414141414141414141414141414141414141414141414141414141414b582c444141414141414141414141414141414141414141414141414141414141414141414141414141414141414dffd87a9f9f9fd8799f0102ffd8799f0102ffffffff9f5820000000000000000000000000000000000000000000000000000000000000000bffd8799f01ff9f5820d10fe2175750e4effad54a229c39b225c17ab4214b05ba4eec52c2bd3e29f86858206944215ea3d0ff30fd43b50042132b46db1dd12c50446a46da79cba5ecd00ced58202deac6734cc78e5de893b6efcebb05572ba6029233f7b85ad5f9b4a8ebf415c6ff02ffffff",
+        ),
+      },
+    ],
+    upper: Some(1767225700000),
+    inclusive: True,
+    expected: Refused(NotCheckpointState),
+    name: #"",
+    claimed: #"11c781f6d5285867d87def0b094334ba4493d88f80210a7582eac3d7eee1a0b5",
+  }
+}
+
+test row_threshold_weighted_spelled_as_a_count_verdict() {
+  check_row(row_threshold_weighted_spelled_as_a_count())
+}
+
+/// threshold_count_spelled_as_weights: Lean notCheckpointState: the datum is a count and the replies state weights
+pub fn row_threshold_count_spelled_as_weights() -> MintRow {
+  MintRow {
+    redeemer: MintRedeemer {
+      seed: OutputReference { transaction_id: shared_001, output_index: 1 },
+      aid: shared_002,
+      carried: Carried {
+        s: "4",
+        p: shared_003,
+        d: shared_172,
+        et: "rot",
+        kt: #"5b2231225d",
+        k: [shared_016],
+        nt: #"223122",
+        n: [shared_017],
+        bt: "2",
+        b: [shared_007, shared_008, shared_009],
+        c: "",
+        ee_s: "3",
+        ee_d: shared_128,
+        br: "",
+        ba: "",
+        di: "",
+      },
+      replies: [
+        ReplyParts {
+          position: 0,
+          witness: shared_007,
+          said: "EJsFuU-2-KllEBDv1sonvOwD_Il8FEqWA5IiOLsETehu",
+          dt: "2026-01-01T00:00:05.000000+00:00",
+          f: "1",
+          adt: "2026-01-01T00:00:00.000000+00:00",
+          signature: #"d81dee8a329508f3c9c81f5624feeab470aab1af27b61c685185b102f65c4fe174a01dbe673d0f9b2c237a9a201f961031cd73d1ae6a3cad0bb82fc0e6edee0c",
+        },
+      ],
+    },
+    inputs: [
+      RowInput { asset: None, quantity: 0, datum: None },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_173) },
+    ],
+    upper: Some(1767225700000),
+    inclusive: True,
+    expected: Refused(NotCheckpointState),
+    name: #"",
+    claimed: #"d972a22254d9f2d5182f359705299cf48ca08b341146d147312de92f9597e788",
+  }
+}
+
+test row_threshold_count_spelled_as_weights_verdict() {
+  check_row(row_threshold_count_spelled_as_weights())
+}
+
+/// threshold_group_weight_not_read: Lean notCheckpointState: a group weight is not read by the consumer decoder of the checkpoint (Lean threshold?)
+pub fn row_threshold_group_weight_not_read() -> MintRow {
+  MintRow {
+    redeemer: MintRedeemer {
+      seed: OutputReference { transaction_id: shared_001, output_index: 1 },
+      aid: shared_002,
+      carried: Carried {
+        s: "4",
+        p: shared_003,
+        d: shared_172,
+        et: "rot",
+        kt: #"5b7b22312f32223a5b22312f32222c22312f32225d7d5d",
+        k: [shared_016, shared_177],
+        nt: #"223122",
+        n: [shared_017],
+        bt: "2",
+        b: [shared_007, shared_008, shared_009],
+        c: "",
+        ee_s: "3",
+        ee_d: shared_128,
+        br: "",
+        ba: "",
+        di: "",
+      },
+      replies: [
+        ReplyParts {
+          position: 0,
+          witness: shared_007,
+          said: "ELOAhVjzNLRBy_i87KzdXbNVywJo83z1YIJG6zI-FQj1",
+          dt: "2026-01-01T00:00:05.000000+00:00",
+          f: "1",
+          adt: "2026-01-01T00:00:00.000000+00:00",
+          signature: #"70f33460ca699c5d767164769b353c48605fca952ea7f49577fd6d0a6bb2902eab796439c181f708cd2d77b9c45f88f67c5b3b1f70692c8999a509142fc59009",
+        },
+      ],
+    },
+    inputs: [
+      RowInput { asset: None, quantity: 0, datum: None },
+      RowInput {
+        asset: Some(shared_012),
+        quantity: 1,
+        datum: Some(
+          #"d87a9fd8799f582c45414141414141414141414141414141414141414141414141414141414141414141414141414141414141410300d87980d8798000581d0000000000000000000000000000000000000000000000000000000000d87980d8799f9f582c444141414141414141414141414141414141414141414141414141414141414141414141414141414141414b582c444141414141414141414141414141414141414141414141414141414141414141414141414141414141414dffd87a9f9f9fd87a9fd8799f0102ff9fd8799f0102ffd8799f0102ffffffffffff9f5820000000000000000000000000000000000000000000000000000000000000000bffd8799f01ff9f5820d10fe2175750e4effad54a229c39b225c17ab4214b05ba4eec52c2bd3e29f86858206944215ea3d0ff30fd43b50042132b46db1dd12c50446a46da79cba5ecd00ced58202deac6734cc78e5de893b6efcebb05572ba6029233f7b85ad5f9b4a8ebf415c6ff02ffffff",
+        ),
+      },
+    ],
+    upper: Some(1767225700000),
+    inclusive: True,
+    expected: Refused(NotCheckpointState),
+    name: #"",
+    claimed: #"862c5dcb14202a8e97c3ea3ab93239a0483ad208bf65e364f5faded535df6bb4",
+  }
+}
+
+test row_threshold_group_weight_not_read_verdict() {
+  check_row(row_threshold_group_weight_not_read())
 }
 
 /// budget_twelve_of_twelve: Lean ok: twelve listed witnesses, twelve replies
@@ -17732,11 +18854,11 @@ pub fn row_budget_twelve_of_twelve() -> MintRow {
       carried: Carried {
         s: "4",
         p: shared_003,
-        d: shared_169,
+        d: shared_172,
         et: "rot",
-        kt: "1",
+        kt: #"223122",
         k: [shared_016],
-        nt: "1",
+        nt: #"223122",
         n: [shared_017],
         bt: "8",
         b: [
@@ -17745,7 +18867,7 @@ pub fn row_budget_twelve_of_twelve() -> MintRow {
         ],
         c: "",
         ee_s: "3",
-        ee_d: shared_126,
+        ee_d: shared_128,
         br: "",
         ba: "",
         di: "",
@@ -17872,13 +18994,14 @@ pub fn row_budget_twelve_of_twelve() -> MintRow {
       },
     ],
     upper: Some(1767225700000),
+    inclusive: True,
     expected: Minted(
       PresentedAttestation {
         registry: shared_021,
         aid: shared_022,
         attestation: Attestation {
           s: 4,
-          d: shared_171,
+          d: shared_174,
           ee: 3,
           k: Keys { digests: [shared_024], threshold: data(#"d8799f01ff") },
           n: Keys { digests: [shared_025], threshold: data(#"d8799f01ff") },
@@ -17888,11 +19011,366 @@ pub fn row_budget_twelve_of_twelve() -> MintRow {
       },
     ),
     name: #"431116c174100e01529ed7a55540cdfc56a82f1887a8ecf62ec79188f9d96c95",
+    claimed: #"431116c174100e01529ed7a55540cdfc56a82f1887a8ecf62ec79188f9d96c95",
   }
 }
 
 test row_budget_twelve_of_twelve_verdict() {
   check_row(row_budget_twelve_of_twelve())
+}
+
+/// bound_inclusive_before: Lean ok: a reply dated -1 ms from the inclusive bound
+pub fn row_bound_inclusive_before() -> MintRow {
+  MintRow {
+    redeemer: MintRedeemer {
+      seed: OutputReference { transaction_id: shared_001, output_index: 1 },
+      aid: shared_002,
+      carried: Carried {
+        s: "4",
+        p: shared_003,
+        d: shared_172,
+        et: "rot",
+        kt: #"223122",
+        k: [shared_016],
+        nt: #"223122",
+        n: [shared_017],
+        bt: "2",
+        b: [shared_007, shared_008, shared_009],
+        c: "",
+        ee_s: "3",
+        ee_d: shared_128,
+        br: "",
+        ba: "",
+        di: "",
+      },
+      replies: [
+        ReplyParts {
+          position: 0,
+          witness: shared_007,
+          said: "EEjl1oZR146EiKxb1MlQErPNvptHOP6dKWNyly4gbBAc",
+          dt: "2026-01-01T00:00:49.999000+00:00",
+          f: "1",
+          adt: "2026-01-01T00:00:00.000000+00:00",
+          signature: #"eb1cab19d7c6f675bcf73a6acb83f94d1fd12896dc262f6ca7f736e2943c4a788c68dede9e30af8460f6e41c7f7c72afae64ad3e7996a17b7986830662889f03",
+        },
+      ],
+    },
+    inputs: [
+      RowInput { asset: None, quantity: 0, datum: None },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_173) },
+    ],
+    upper: Some(1767225650000),
+    inclusive: True,
+    expected: Minted(
+      PresentedAttestation {
+        registry: shared_021,
+        aid: shared_022,
+        attestation: Attestation {
+          s: 4,
+          d: shared_174,
+          ee: 3,
+          k: Keys { digests: [shared_024], threshold: data(#"d8799f01ff") },
+          n: Keys { digests: [shared_025], threshold: data(#"d8799f01ff") },
+          attested_at: 1767225649999,
+          count: 1,
+        },
+      },
+    ),
+    name: shared_176,
+    claimed: shared_176,
+  }
+}
+
+test row_bound_inclusive_before_verdict() {
+  check_row(row_bound_inclusive_before())
+}
+
+/// bound_inclusive_at: Lean ok: a reply dated 0 ms from the inclusive bound
+pub fn row_bound_inclusive_at() -> MintRow {
+  MintRow {
+    redeemer: MintRedeemer {
+      seed: OutputReference { transaction_id: shared_001, output_index: 1 },
+      aid: shared_002,
+      carried: Carried {
+        s: "4",
+        p: shared_003,
+        d: shared_172,
+        et: "rot",
+        kt: #"223122",
+        k: [shared_016],
+        nt: #"223122",
+        n: [shared_017],
+        bt: "2",
+        b: [shared_007, shared_008, shared_009],
+        c: "",
+        ee_s: "3",
+        ee_d: shared_128,
+        br: "",
+        ba: "",
+        di: "",
+      },
+      replies: [
+        ReplyParts {
+          position: 0,
+          witness: shared_007,
+          said: "EPx5FVHHsb_yk8x4fpmHdBDEkya00o9xJnlASx3tYdGB",
+          dt: "2026-01-01T00:00:50.000000+00:00",
+          f: "1",
+          adt: "2026-01-01T00:00:00.000000+00:00",
+          signature: #"e69361cfaaab4e718d239b0134205d0ecb68529e71402c591585016136c98b9377b7908e148e7f518fc634b47fbc1292f5d1aa478e4db1703e3c9defdf8e910a",
+        },
+      ],
+    },
+    inputs: [
+      RowInput { asset: None, quantity: 0, datum: None },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_173) },
+    ],
+    upper: Some(1767225650000),
+    inclusive: True,
+    expected: Minted(
+      PresentedAttestation {
+        registry: shared_021,
+        aid: shared_022,
+        attestation: Attestation {
+          s: 4,
+          d: shared_174,
+          ee: 3,
+          k: Keys { digests: [shared_024], threshold: data(#"d8799f01ff") },
+          n: Keys { digests: [shared_025], threshold: data(#"d8799f01ff") },
+          attested_at: 1767225650000,
+          count: 1,
+        },
+      },
+    ),
+    name: shared_175,
+    claimed: shared_175,
+  }
+}
+
+test row_bound_inclusive_at_verdict() {
+  check_row(row_bound_inclusive_at())
+}
+
+/// bound_inclusive_after: Lean futureDated: a reply dated 1 ms from the inclusive bound
+pub fn row_bound_inclusive_after() -> MintRow {
+  MintRow {
+    redeemer: MintRedeemer {
+      seed: OutputReference { transaction_id: shared_001, output_index: 1 },
+      aid: shared_002,
+      carried: Carried {
+        s: "4",
+        p: shared_003,
+        d: shared_172,
+        et: "rot",
+        kt: #"223122",
+        k: [shared_016],
+        nt: #"223122",
+        n: [shared_017],
+        bt: "2",
+        b: [shared_007, shared_008, shared_009],
+        c: "",
+        ee_s: "3",
+        ee_d: shared_128,
+        br: "",
+        ba: "",
+        di: "",
+      },
+      replies: [
+        ReplyParts {
+          position: 0,
+          witness: shared_007,
+          said: "EEI67f3LoW0GdRQor_igMiqV81EdTfAUysI1nJyv5uCr",
+          dt: "2026-01-01T00:00:50.001000+00:00",
+          f: "1",
+          adt: "2026-01-01T00:00:00.000000+00:00",
+          signature: #"ee007a8611d6ddc8768166e4e2924fdeb17323a702ea275dd87442fdba99eb7f39f50e9d3a8272d848dd3fd7d4f0c131fd7f8a9269defaa84fe04c3a26049d09",
+        },
+      ],
+    },
+    inputs: [
+      RowInput { asset: None, quantity: 0, datum: None },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_173) },
+    ],
+    upper: Some(1767225650000),
+    inclusive: True,
+    expected: Refused(FutureDated),
+    name: #"",
+    claimed: #"09adb203bc6834861c65a0e9ace59f066f994b97704582124558d68d4813526b",
+  }
+}
+
+test row_bound_inclusive_after_verdict() {
+  check_row(row_bound_inclusive_after())
+}
+
+/// bound_exclusive_before: Lean ok: a reply dated -1 ms from the exclusive bound
+pub fn row_bound_exclusive_before() -> MintRow {
+  MintRow {
+    redeemer: MintRedeemer {
+      seed: OutputReference { transaction_id: shared_001, output_index: 1 },
+      aid: shared_002,
+      carried: Carried {
+        s: "4",
+        p: shared_003,
+        d: shared_172,
+        et: "rot",
+        kt: #"223122",
+        k: [shared_016],
+        nt: #"223122",
+        n: [shared_017],
+        bt: "2",
+        b: [shared_007, shared_008, shared_009],
+        c: "",
+        ee_s: "3",
+        ee_d: shared_128,
+        br: "",
+        ba: "",
+        di: "",
+      },
+      replies: [
+        ReplyParts {
+          position: 0,
+          witness: shared_007,
+          said: "EJId-dzx5iw5KkCLAMFw__75ctpCIgWn5uM63lt7OJAG",
+          dt: "2026-01-01T00:00:49.999000+00:00",
+          f: "1",
+          adt: "2026-01-01T00:00:00.000000+00:00",
+          signature: #"91ba217e4413886d324f19bdbb9e76f3140957dec47cea576206640386b05a4a6988a96415ba97039d333656176247a685b755fd78f9aadc7108f3ce38353e03",
+        },
+      ],
+    },
+    inputs: [
+      RowInput { asset: None, quantity: 0, datum: None },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_173) },
+    ],
+    upper: Some(1767225650000),
+    inclusive: False,
+    expected: Minted(
+      PresentedAttestation {
+        registry: shared_021,
+        aid: shared_022,
+        attestation: Attestation {
+          s: 4,
+          d: shared_174,
+          ee: 3,
+          k: Keys { digests: [shared_024], threshold: data(#"d8799f01ff") },
+          n: Keys { digests: [shared_025], threshold: data(#"d8799f01ff") },
+          attested_at: 1767225649999,
+          count: 1,
+        },
+      },
+    ),
+    name: shared_176,
+    claimed: shared_176,
+  }
+}
+
+test row_bound_exclusive_before_verdict() {
+  check_row(row_bound_exclusive_before())
+}
+
+/// bound_exclusive_at: Lean futureDated: a reply dated 0 ms from the exclusive bound
+pub fn row_bound_exclusive_at() -> MintRow {
+  MintRow {
+    redeemer: MintRedeemer {
+      seed: OutputReference { transaction_id: shared_001, output_index: 1 },
+      aid: shared_002,
+      carried: Carried {
+        s: "4",
+        p: shared_003,
+        d: shared_172,
+        et: "rot",
+        kt: #"223122",
+        k: [shared_016],
+        nt: #"223122",
+        n: [shared_017],
+        bt: "2",
+        b: [shared_007, shared_008, shared_009],
+        c: "",
+        ee_s: "3",
+        ee_d: shared_128,
+        br: "",
+        ba: "",
+        di: "",
+      },
+      replies: [
+        ReplyParts {
+          position: 0,
+          witness: shared_007,
+          said: "ECI3QhgeOP_RPVgrUgSsiclkh1fsjhtBzgUwsU69Xtr_",
+          dt: "2026-01-01T00:00:50.000000+00:00",
+          f: "1",
+          adt: "2026-01-01T00:00:00.000000+00:00",
+          signature: #"bfc97e42fdf8ba0dff73c8aeaa6629fce465e763701d065427950b6b9f788402f5274f52eb2f61cf62f9c432c4714ef95e61e1603d23be04a89ccef373ba6d03",
+        },
+      ],
+    },
+    inputs: [
+      RowInput { asset: None, quantity: 0, datum: None },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_173) },
+    ],
+    upper: Some(1767225650000),
+    inclusive: False,
+    expected: Refused(FutureDated),
+    name: #"",
+    claimed: #"91e54239a8e3e8bf5c5485d244ef8d7cd4684c5c276e4c58a9acb90f74758b6e",
+  }
+}
+
+test row_bound_exclusive_at_verdict() {
+  check_row(row_bound_exclusive_at())
+}
+
+/// bound_exclusive_after: Lean futureDated: a reply dated 1 ms from the exclusive bound
+pub fn row_bound_exclusive_after() -> MintRow {
+  MintRow {
+    redeemer: MintRedeemer {
+      seed: OutputReference { transaction_id: shared_001, output_index: 1 },
+      aid: shared_002,
+      carried: Carried {
+        s: "4",
+        p: shared_003,
+        d: shared_172,
+        et: "rot",
+        kt: #"223122",
+        k: [shared_016],
+        nt: #"223122",
+        n: [shared_017],
+        bt: "2",
+        b: [shared_007, shared_008, shared_009],
+        c: "",
+        ee_s: "3",
+        ee_d: shared_128,
+        br: "",
+        ba: "",
+        di: "",
+      },
+      replies: [
+        ReplyParts {
+          position: 0,
+          witness: shared_007,
+          said: "EHc-oUvSNyL9kOH05DaOV0ioC4vyjY71GOGGZpGdtIUm",
+          dt: "2026-01-01T00:00:50.001000+00:00",
+          f: "1",
+          adt: "2026-01-01T00:00:00.000000+00:00",
+          signature: #"d9de581783eadaced6f9200cde6082589a97c415de577a6070170d9701e06074fe15922ead1205eeb6fdce385fa0642ccdb5825b1cfb39bb8cd3d76b62abef0c",
+        },
+      ],
+    },
+    inputs: [
+      RowInput { asset: None, quantity: 0, datum: None },
+      RowInput { asset: Some(shared_012), quantity: 1, datum: Some(shared_173) },
+    ],
+    upper: Some(1767225650000),
+    inclusive: False,
+    expected: Refused(FutureDated),
+    name: #"",
+    claimed: #"951a87e03caf1db667922576b3a682b88d19e0d428914075fdded5bc6b2ff66a",
+  }
+}
+
+test row_bound_exclusive_after_verdict() {
+  check_row(row_bound_exclusive_after())
 }
 
 /// A burn: the name of the attestation whose token is burned, one unit.
@@ -17934,7 +19412,7 @@ pub fn burn_noToken_003() -> BurnRow {
 
 /// burn_noToken_004: Lean noToken, chain burned: the script accepts: the ledger refuses a burn of a token no input holds (D14)
 pub fn burn_noToken_004() -> BurnRow {
-  BurnRow { name: shared_106 }
+  BurnRow { name: shared_107 }
 }
 
 /// burn_noToken_005: Lean noToken, chain burned: the script accepts: the ledger refuses a burn of a token no input holds (D14)
@@ -17964,24 +19442,22 @@ pub fn burn_noToken_007() -> BurnRow {
 
 /// burn_noToken_008: Lean noToken, chain burned: the script accepts: the ledger refuses a burn of a token no input holds (D14)
 pub fn burn_noToken_008() -> BurnRow {
-  BurnRow {
-    name: #"59a600b7af9ba0947a0381bf1e85a767841352a4859ef781ee4fc0aa19b12dee",
-  }
+  BurnRow { name: shared_095 }
 }
 
 /// burn_ok_006: Lean ok, chain burned
 pub fn burn_ok_006() -> BurnRow {
-  BurnRow { name: shared_106 }
+  BurnRow { name: shared_107 }
 }
 
 /// burn_ok_007: Lean ok, chain burned
 pub fn burn_ok_007() -> BurnRow {
-  BurnRow { name: shared_118 }
+  BurnRow { name: shared_119 }
 }
 
 /// burn_noToken_009: Lean noToken, chain burned: the script accepts: the ledger refuses a burn of a token no input holds (D14)
 pub fn burn_noToken_009() -> BurnRow {
-  BurnRow { name: shared_118 }
+  BurnRow { name: shared_119 }
 }
 
 /// Every burn row.
@@ -18308,6 +19784,19 @@ pub fn rows() -> List<MintRow> {
     row_auth_weighted_threshold(),
     row_roster_replies_name_another_witness_set(),
     row_roster_threshold_differs(),
+    row_threshold_empty_next(),
+    row_threshold_weighted_current(),
+    row_threshold_weighted_next_two_clauses(),
+    row_threshold_weighted_both(),
+    row_threshold_weighted_spelled_as_a_count(),
+    row_threshold_count_spelled_as_weights(),
+    row_threshold_group_weight_not_read(),
     row_budget_twelve_of_twelve(),
+    row_bound_inclusive_before(),
+    row_bound_inclusive_at(),
+    row_bound_inclusive_after(),
+    row_bound_exclusive_before(),
+    row_bound_exclusive_at(),
+    row_bound_exclusive_after(),
   ]
 }

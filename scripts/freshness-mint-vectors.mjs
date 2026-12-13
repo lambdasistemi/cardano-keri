@@ -38,6 +38,8 @@
 //   replyNotHeld, no unheld reply listed   unlistedWitness: a reply at a position outside the list has no key to be
 //                              judged against, so the chain reaches the position clause first
 //   unwillingController        off chain: no row
+// UPPER BOUND: the model's `upper` is the transaction's last valid instant: an inclusive finite bound U is U, an
+//   exclusive one U - 1 ms; a reply dated after that instant is futureDated.
 import { execFileSync } from 'node:child_process';
 import { createPrivateKey, createPublicKey, sign, verify } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -93,7 +95,7 @@ const timeMs = (t) => BASE_MS + t * 1000;
 const dateOf = (t) => isoText(timeMs(t));
 const quoted = (xs) => xs.map((x) => `"${x}"`).join(',');
 const bodyOf = (c, r) => {
-  const make = (size) => `{"v":"KERI10JSON${size}_","t":"rpy","d":"${r.said}","dt":"${r.dt}","r":"/ksn/${r.witness}","a":{"vn":[1,0],"i":"${r.aid}","s":"${c.s}","p":"${c.p}","d":"${c.d}","f":"${r.f}","dt":"${r.adt}","et":"${c.et}","kt":"${c.kt}","k":[${quoted(c.k)}],"nt":"${c.nt}","n":[${quoted(c.n)}],"bt":"${c.bt}","b":[${quoted(c.b)}],"c":[${c.c}],"ee":{"s":"${c.ee_s}","d":"${c.ee_d}","br":[${c.br}],"ba":[${c.ba}]},"di":"${c.di}"}}`;
+  const make = (size) => `{"v":"KERI10JSON${size}_","t":"rpy","d":"${r.said}","dt":"${r.dt}","r":"/ksn/${r.witness}","a":{"vn":[1,0],"i":"${r.aid}","s":"${c.s}","p":"${c.p}","d":"${c.d}","f":"${r.f}","dt":"${r.adt}","et":"${c.et}","kt":${c.kt},"k":[${quoted(c.k)}],"nt":${c.nt},"n":[${quoted(c.n)}],"bt":"${c.bt}","b":[${quoted(c.b)}],"c":[${c.c}],"ee":{"s":"${c.ee_s}","d":"${c.ee_d}","br":[${c.br}],"ba":[${c.ba}]},"di":"${c.di}"}}`;
   const length = Buffer.byteLength(make('000000'));
   return Buffer.from(make(length.toString(16).padStart(6, '0')));
 };
@@ -108,7 +110,7 @@ const checkpointInput = (datum) => ({ asset: REPRESENTATIVE, quantity: 1, datum:
 
 // --- rows -----------------------------------------------------------------------------------------
 const carriedOfFacts = (fx) => ({
-  s: hexInt(fx.s), p: qualify('E', be32(999)), d: qualify('E', be32(fx.d)), et: 'rot', kt: '1', k: [qualify('D', be32(fx.k))], nt: '1',
+  s: hexInt(fx.s), p: qualify('E', be32(999)), d: qualify('E', be32(fx.d)), et: 'rot', kt: '"1"', k: [qualify('D', be32(fx.k))], nt: '"1"',
   n: [qualify('E', be32(fx.n))], bt: hexInt(fx.bt), b: fx.b.map((w) => witness(w).text), c: '', ee_s: hexInt(fx.ee),
   ee_d: qualify('E', be32(1000 + fx.ee)), br: '', ba: '', di: '',
 });
@@ -128,7 +130,7 @@ const makeReply = (carried, p) => {
 
 const presented = (a) => ({
   registry: REGISTRY, aid: ascii(AID), s: a.s, d: ascii(a.d), ee: a.ee,
-  k: { keys: a.k.map(ascii), threshold: UNW1 }, n: { keys: a.n, threshold: UNW1 }, attestedAt: a.attestedAt, count: a.count,
+  k: { keys: a.k.map(ascii), threshold: a.kThreshold ?? UNW1 }, n: { keys: a.n, threshold: a.nThreshold ?? UNW1 }, attestedAt: a.attestedAt, count: a.count,
 });
 
 const rows = [];
@@ -187,7 +189,7 @@ const oracleRows = (corpus) => {
     const row = {
       lean, chain: lean === 'ok' ? 'minted' : verdict, note, redeemer: { seed: SEED, aid: AID, carried, replies: sorted },
       inputs: [{ asset: null, quantity: 0, datum: null }, checkpointInput(ks ? liveDatum(datumOfState(ks, sn)) : pendingDatum(sn))],
-      upper: lean === 'expiredValidity' ? null : timeMs(act.upper), bodies,
+      inclusive: true, upper: lean === 'expiredValidity' ? null : timeMs(act.upper), bodies,
       listed: (ks ? ks.witnesses : []).map((w) => hex(witness(w).raw)),
       codec: codecOf(act.replies, listed),
     };
@@ -249,7 +251,7 @@ const parseCesr = (file) => {
 };
 const inner = (xs) => xs.map((x) => `"${x}"`).join(',');
 const carriedOfKed = (a) => ({
-  s: a.s, p: a.p, d: a.d, et: a.et, kt: a.kt, k: a.k, nt: a.nt, n: a.n, bt: a.bt, b: a.b, c: inner(a.c), ee_s: a.ee.s, ee_d: a.ee.d,
+  s: a.s, p: a.p, d: a.d, et: a.et, kt: JSON.stringify(a.kt), k: a.k, nt: JSON.stringify(a.nt), n: a.n, bt: a.bt, b: a.b, c: inner(a.c), ee_s: a.ee.s, ee_d: a.ee.d,
   br: inner(a.ee.br), ba: inner(a.ee.ba), di: a.di,
 });
 const partsOfReal = (r, position) => ({
@@ -283,7 +285,7 @@ const realRows = () => {
     const upper = floorMs(rs.map((r) => r.ked.dt).sort().at(-1)) + 60_000;
     const oldest = rs.map((r) => r.ked.dt).sort()[0];
     const row = {
-      id, lean: over.lean ?? 'ok', real: true, upper: over.upper ?? upper, bodies: over.keepOrder ? [] : bodiesOf(rs).map((b, i) => (over.flip && i === 0 ? { ...b, signature: flipHex(b.signature) } : b)), codec: 'ok',
+      id, lean: over.lean ?? 'ok', real: true, inclusive: true, upper: over.upper ?? upper, bodies: over.keepOrder ? [] : bodiesOf(rs).map((b, i) => (over.flip && i === 0 ? { ...b, signature: flipHex(b.signature) } : b)), codec: 'ok',
       listed: datum.witnesses.map(hex),
       redeemer: { seed: SEED, aid: a.i, carried, replies: sorted },
       inputs: aidInputs(a.i, liveDatum(datum)),
@@ -303,23 +305,27 @@ const flipHex = (h) => h.slice(0, -2) + (parseInt(h.slice(-2), 16) ^ 1).toString
 const synth = (id, lean, note, o) => {
   const listed = o.listed ?? [1, 2, 3];
   const toad = o.toad ?? 2;
-  const carried = { ...carriedOfFacts({ s: 4, d: 404, ee: 3, k: 10, n: 11, b: listed, bt: toad }), ...(o.carried ?? {}) };
+  const base = carriedOfFacts({ s: 4, d: 404, ee: 3, k: 10, n: 11, b: listed, bt: toad });
+  const carried = { ...base, ...(o.curKeys ? { k: o.curKeys } : {}), ...(o.nextKeys ? { n: o.nextKeys.map((k) => qualify('E', k)) } : {}), ...(o.carried ?? {}) };
   const replies = o.replies.map((r, i) => {
     const w = witness(r.w);
     return makeReply(carried, { signer: w, witness: w.text, position: r.position ?? (listed.includes(r.w) ? listed.indexOf(r.w) : 100 + r.w), said: saidOf(`${id} ${i}`), dt: r.dt, f: '1', adt: dateOf(0), aid: AID });
   });
-  const datum = o.datum ?? liveDatum({ sn: 3, curKeys: [qualify('D', be32(10))], nextKeys: [be32(11)], witnesses: listed.map((w) => witness(w).raw), toad });
+  const datum = o.datum ?? liveDatum({ sn: 3, curKeys: o.curKeys ?? [qualify('D', be32(10))], nextKeys: o.nextKeys ?? [be32(11)], curThreshold: o.curThreshold, nextThreshold: o.nextThreshold, witnesses: listed.map((w) => witness(w).raw), toad });
   const row = {
     id, lean, note, redeemer: { seed: SEED, aid: AID, carried, replies: replies.map((r) => r.parts) },
     codec: 'ok', listed: listed.map((w) => hex(witness(w).raw)),
     inputs: o.inputs ?? [{ asset: null, quantity: 0, datum: null }, checkpointInput(datum)],
+    inclusive: o.inclusive ?? true,
     upper: o.upper === undefined ? timeMs(100) : o.upper, bodies: replies.map((r) => ({ body: r.body, signature: r.parts.signature, witnessKey: r.witnessKey })),
   };
   row.expected = o.minted
-    ? { kind: 'Minted', facts: presented({ s: 4, d: carried.d, ee: 3, k: [qualify('D', be32(10))], n: [hex(be32(11))], attestedAt: o.minted.attestedAt, count: o.replies.length }) }
+    ? { kind: 'Minted', facts: presented({ s: 4, d: carried.d, ee: 3, k: o.curKeys ?? [qualify('D', be32(10))], n: (o.nextKeys ?? [be32(11)]).map(hex), kThreshold: o.curThreshold, nThreshold: o.nextThreshold, attestedAt: o.minted.attestedAt, count: o.replies.length }) }
     : { kind: 'Refused', name: o.refused };
   return row;
 };
+const W = (n, d) => C(0, [I(n), I(d)]);
+const weighted = (clauses) => C(1, [L(clauses.map((c) => L(c)))]);
 const handRows = () => {
   const at = (t, micro = 0) => isoText(timeMs(t), micro);
   const ok = (id, note, o) => synth(id, 'ok', note, o);
@@ -355,9 +361,27 @@ const handRows = () => {
     // the roster the replies state is the checkpoint's (forged-roster-refused)
     no('roster_replies_name_another_witness_set', 'notCheckpointState', 'replies by attacker witnesses that list themselves', { carried: { b: [7, 8, 9].map((w) => witness(w).text) }, listed: [1, 2, 3], replies: [{ w: 1, dt: at(5) }] }),
     no('roster_threshold_differs', 'notCheckpointState', 'the replies state another witness threshold', { carried: { bt: '3' }, replies: [{ w: 1, dt: at(5) }] }),
+    // the thresholds a version 2 datum holds, spelled as keripy spells them in a reply (registration.respell_threshold)
+    ok('threshold_empty_next', 'an abandoned checkpoint: no next keys and nt 0', { nextKeys: [], nextThreshold: C(0, [I(0)]), carried: { nt: '"0"' }, replies: [{ w: 1, dt: at(5) }], minted: { attestedAt: timeMs(5) } }),
+    ok('threshold_weighted_current', 'a weighted current threshold of one clause, a zero weight spelled bare', { curKeys: [10, 12, 13].map((n) => qualify('D', be32(n))), curThreshold: weighted([[W(1, 2), W(1, 2), W(0, 1)]]), carried: { kt: '["1/2","1/2","0"]' }, replies: [{ w: 1, dt: at(5) }], minted: { attestedAt: timeMs(5) } }),
+    ok('threshold_weighted_next_two_clauses', 'a weighted next threshold of two clauses', { nextKeys: [11, 14, 15].map(be32), nextThreshold: weighted([[W(1, 2), W(1, 2)], [W(1, 1)]]), carried: { nt: '[["1/2","1/2"],["1"]]' }, replies: [{ w: 1, dt: at(5) }], minted: { attestedAt: timeMs(5) } }),
+    ok('threshold_weighted_both', 'weighted current and next thresholds', { curKeys: [10, 12].map((n) => qualify('D', be32(n))), curThreshold: weighted([[W(1, 3), W(2, 3)]]), nextKeys: [11, 14].map(be32), nextThreshold: weighted([[W(3, 4), W(1, 4)]]), carried: { kt: '["1/3","2/3"]', nt: '["3/4","1/4"]' }, replies: [{ w: 1, dt: at(5) }], minted: { attestedAt: timeMs(5) } }),
+    no('threshold_weighted_spelled_as_a_count', 'notCheckpointState', 'the datum is weighted and the replies state a count', { curKeys: [10, 12].map((n) => qualify('D', be32(n))), curThreshold: weighted([[W(1, 2), W(1, 2)]]), replies: [{ w: 1, dt: at(5) }] }),
+    no('threshold_count_spelled_as_weights', 'notCheckpointState', 'the datum is a count and the replies state weights', { carried: { kt: '["1"]' }, replies: [{ w: 1, dt: at(5) }] }),
+    no('threshold_group_weight_not_read', 'notCheckpointState', 'a group weight is not read by the consumer decoder of the checkpoint (Lean threshold?)', { curKeys: [10, 12].map((n) => qualify('D', be32(n))), curThreshold: weighted([[C(1, [W(1, 2), L([W(1, 2), W(1, 2)])])]]), carried: { kt: '[{"1/2":["1/2","1/2"]}]' }, replies: [{ w: 1, dt: at(5) }] }),
     // the budget: twelve listed witnesses, twelve replies
     ok('budget_twelve_of_twelve', 'twelve listed witnesses, twelve replies', { listed: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12], toad: 8, replies: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((w) => ({ w, dt: at(10 + w) })), minted: { attestedAt: timeMs(11) } }),
   ];
+  // the last valid instant of the transaction: U for an inclusive bound U, U - 1 ms for an exclusive one
+  for (const inclusive of [true, false]) {
+    for (const [k, tag] of [[-1, 'before'], [0, 'at'], [1, 'after']]) {
+      const id = `bound_${inclusive ? 'inclusive' : 'exclusive'}_${tag}`;
+      const o = { upper: U, inclusive, replies: [{ w: 1, dt: isoText(U + k) }] };
+      rows.push(U + k <= (inclusive ? U : U - 1)
+        ? ok(id, `a reply dated ${k} ms from the ${inclusive ? 'inclusive' : 'exclusive'} bound`, { ...o, minted: { attestedAt: U + k } })
+        : no(id, 'futureDated', `a reply dated ${k} ms from the ${inclusive ? 'inclusive' : 'exclusive'} bound`, o));
+    }
+  }
   return rows;
 };
 
@@ -398,6 +422,9 @@ const buildAll = (corpus) => {
   all.push(rr.make('real_sn1_roster_differs', sn1, { lean: 'notCheckpointState', datum: datumOfKed(a1, { witnesses: [...a1.b].reverse().map(rawOf) }), list: [...a1.b].reverse(), expected: { kind: 'Refused', name: 'notCheckpointState' } }));
   all.push(rr.make('real_sn1_threshold_differs', sn1, { lean: 'notCheckpointState', datum: datumOfKed(a1, { toad: 3 }), expected: { kind: 'Refused', name: 'notCheckpointState' } }));
   all.push(...handRows());
+  // the token a transaction mints with a row's replies: the name of the facts when they verify; otherwise the name the
+  // minter would still submit, which only the facts guard may refuse
+  all.forEach((r) => { r.claimed = r.expected.kind === 'Minted' ? nameOf(r.expected.facts) : hex(blake2b(Buffer.from(`claimed ${r.id}`), 32)); });
   const burns = burnRows(corpus);
   return { all, held, burns: burns.rows, burnHeld: burns.held };
 };
@@ -433,8 +460,10 @@ pub fn row_${r.id}() -> MintRow {
     },
     inputs: ${aikenList(r.inputs, (i) => `RowInput { asset: ${aikenOption(i.asset, aikenBytes)}, quantity: ${i.quantity}, datum: ${aikenOption(i.datum, aikenBytes)} }`)},
     upper: ${aikenOption(r.upper, String)},
+    inclusive: ${r.inclusive ? 'True' : 'False'},
     expected: ${aikenExpected(r.expected)},
     name: ${aikenBytes(r.expected.kind === 'Minted' ? nameOf(r.expected.facts) : '')},
+    claimed: ${aikenBytes(r.claimed)},
   }
 }
 
@@ -469,7 +498,7 @@ ${tally(burns).map((l) => `//// ${l}`).join('\n')}
 use aiken/builtin
 use aiken/cbor
 use aiken/collection/list
-use aiken/interval
+use aiken/interval.{Finite, Interval, IntervalBound}
 use cardano/address.{Address, Script}
 use cardano/assets
 use cardano/transaction.{
@@ -502,8 +531,10 @@ pub type MintRow {
   redeemer: MintRedeemer,
   inputs: List<RowInput>,
   upper: Option<Int>,
+  inclusive: Bool,
   expected: MintVerdict,
   name: ByteArray,
+  claimed: ByteArray,
 }
 
 pub fn data(bytes: ByteArray) -> Data {
@@ -529,10 +560,24 @@ pub fn input(i: Int, h: RowInput) -> Input {
   }
 }
 
-/// The validity range of a row: a finite upper bound, or none.
-pub fn range(upper: Option<Int>) -> ValidityRange {
+/// The validity range of a row: a finite upper bound, inclusive or not, or none.
+pub fn range(upper: Option<Int>, inclusive: Bool) -> ValidityRange {
   when upper is {
-    Some(u) -> interval.between(0, u)
+    Some(u) ->
+      if inclusive {
+        interval.between(0, u)
+      } else {
+        Interval {
+          lower_bound: IntervalBound {
+            bound_type: Finite(0),
+            is_inclusive: True,
+          },
+          upper_bound: IntervalBound {
+            bound_type: Finite(u),
+            is_inclusive: False,
+          },
+        }
+      }
     None -> interval.after(0)
   }
 }
@@ -543,7 +588,7 @@ pub fn run(r: MintRow) -> MintVerdict {
     application_policy,
     r.redeemer,
     list.indexed_map(r.inputs, input),
-    range(r.upper),
+    range(r.upper, r.inclusive),
   )
 }
 
@@ -599,7 +644,9 @@ const hsRow = (r) => `MintRow
         , mrBodies = ${hsList(r.bodies, (b) => `RowBody{rbBody = ${hsStr(b.body)}, rbSignature = ${hsStr(b.signature)}, rbWitnessKey = ${hsStr(b.witnessKey)}}`)}
         , mrInputs = ${hsList(r.inputs, (i) => `RowInput{riAsset = ${hsMaybe(i.asset, hsStr)}, riQuantity = ${i.quantity}, riDatum = ${hsMaybe(i.datum, hsStr)}}`)}
         , mrUpper = ${hsMaybe(r.upper, String)}
+        , mrInclusive = ${r.inclusive ? 'True' : 'False'}
         , mrExpected = ${hsExpected(r.expected)}
+        , mrClaimed = ${hsStr(r.claimed)}
         }`;
 
 const renderHaskell = ({ all, held, burns }) => `-- GENERATED by scripts/freshness-mint-vectors.mjs from simulator/freshness/corpus.json, the real keripy replies of
@@ -714,7 +761,11 @@ data MintRow = MintRow
     -- ^ the signed replies in the order of the cell, when the row keeps them
     , mrInputs :: [RowInput]
     , mrUpper :: Maybe Integer
+    , mrInclusive :: Bool
+    -- ^ whether the finite upper bound is inclusive
     , mrExpected :: RowExpected
+    , mrClaimed :: String
+    -- ^ the name of the one unit a transaction mints with the replies of the row, as hex
     }
 
 -- | A burn: the name of the attestation whose token is burned, one unit, as hex.
@@ -769,9 +820,66 @@ const withDefs = (text, aiken, marker) => {
   if (at < 0) throw new Error('no place for the shared literals');
   return body.slice(0, at) + defs + '\n' + body.slice(at);
 };
+const renderHandlerTests = ({ all }) => `//// GENERATED by scripts/freshness-mint-vectors.mjs. DO NOT EDIT.
+////
+//// Every row of \`freshness_mint_vectors\` through the REAL \`freshness_attestation.freshness_attestation.mint\` handler on a
+//// full transaction that mints one unit of the row's claimed token: the verdict of the facts guard decides it. A row the
+//// facts accept is minted (and refused with a name other than the facts, with two units, with a second name); a row the
+//// facts refuse is refused with the very quantities a minter submits, so the refusal is the facts guard's alone.
+
+use aiken/collection/list
+use cardano/assets.{Value, from_asset, merge}
+use cardano/transaction.{Transaction, placeholder}
+use cardano_keri/freshness_mint.{Minted}
+use cardano_keri/freshness_mint_vectors.{
+  MintRow, application_policy, attestation_policy, input, range, state_policy,
+}
+use freshness_attestation
+
+fn handler(r: MintRow, mint: Value) -> Bool {
+  freshness_attestation.freshness_attestation.mint(
+    state_policy,
+    application_policy,
+    r.redeemer,
+    attestation_policy,
+    Transaction {
+      ..placeholder,
+      reference_inputs: list.indexed_map(r.inputs, input),
+      validity_range: range(r.upper, r.inclusive),
+      mint: mint,
+    },
+  )
+}
+
+fn one_unit(r: MintRow) -> Value {
+  from_asset(attestation_policy, r.claimed, 1)
+}
+
+/// The row through the handler: minted with its claimed token if the facts accept it, and then refused with two units;
+/// refused with its claimed token if the facts refuse it.
+fn check_handler(r: MintRow) -> Bool {
+  when r.expected is {
+    Minted(_) ->
+      handler(r, one_unit(r)) && !handler(
+        r,
+        from_asset(attestation_policy, r.claimed, 2),
+      ) && !handler(
+        r,
+        merge(one_unit(r), from_asset(attestation_policy, #"00", 1)),
+      )
+    _ -> !handler(r, one_unit(r))
+  }
+}
+
+${all.map((r) => `test row_${r.id}_through_the_handler() {
+  check_handler(freshness_mint_vectors.row_${r.id}())
+}
+`).join('\n')}`;
+const HANDLER_OUT = resolve(root, 'onchain/validators/freshness_attestation_rows_tests.ak');
 const outputs = [
   [AIKEN_OUT, formatAiken(withDefs(renderAiken(built), true, '/// One reference input of a row'))],
   [HASKELL_OUT, withDefs(renderHaskell(built), false, '-- | The Singular state policy of the projection, as hex.')],
+  [HANDLER_OUT, formatAiken(renderHandlerTests(built))],
 ];
 
 // the mandate's counts of mint cells at the model revision the oracle was run at

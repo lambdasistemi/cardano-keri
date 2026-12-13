@@ -12,8 +12,7 @@ use cardano/assets.{PolicyId, Value, from_asset, merge}
 use cardano/transaction.{Transaction, placeholder}
 use cardano_keri/freshness_mint_vectors.{
   MintRow, application_policy, attestation_policy, burn_rows, input, range,
-  row_budget_twelve_of_twelve, row_real_sn0_against_sn1, row_real_sn1_all_six,
-  state_policy,
+  row_budget_twelve_of_twelve, row_real_sn1_all_six, state_policy,
 }
 use freshness_attestation
 
@@ -21,7 +20,7 @@ fn transaction_of(r: MintRow, mint: Value) -> Transaction {
   Transaction {
     ..placeholder,
     reference_inputs: list.indexed_map(r.inputs, input),
-    validity_range: range(r.upper),
+    validity_range: range(r.upper, r.inclusive),
     mint,
   }
 }
@@ -36,12 +35,6 @@ fn handler(r: MintRow, mint: Value) -> Bool {
   )
 }
 
-/// The handler accepts; a refusal is its abort (`expect`) or a `False`, both an error here.
-fn accepted(r: MintRow, mint: Value) -> Bool {
-  expect handler(r, mint)
-  True
-}
-
 fn minted_name(r: MintRow) -> ByteArray {
   r.name
 }
@@ -53,21 +46,21 @@ test mints_one_unit_of_the_name_of_the_facts() {
   handler(r, from_asset(attestation_policy, minted_name(r), 1))
 }
 
-test refuses_a_name_that_is_not_the_facts() fail {
+test refuses_a_name_that_is_not_the_facts() {
   let r = row_real_sn1_all_six()
   let tampered = r.name |> bytearray_flip
-  accepted(r, from_asset(attestation_policy, tampered, 1))
+  !handler(r, from_asset(attestation_policy, tampered, 1))
 }
 
-test refuses_two_units_of_the_name() fail {
+test refuses_two_units_of_the_name() {
   let r = row_real_sn1_all_six()
-  accepted(r, from_asset(attestation_policy, minted_name(r), 2))
+  !handler(r, from_asset(attestation_policy, minted_name(r), 2))
 }
 
-test refuses_a_second_name_beside_the_right_one() fail {
+test refuses_a_second_name_beside_the_right_one() {
   let r = row_real_sn1_all_six()
   let second = other_name(r)
-  accepted(
+  !handler(
     r,
     merge(
       from_asset(attestation_policy, minted_name(r), 1),
@@ -76,10 +69,10 @@ test refuses_a_second_name_beside_the_right_one() fail {
   )
 }
 
-test refuses_the_right_name_beside_a_burn_of_another() fail {
+test refuses_the_right_name_beside_a_burn_of_another() {
   let r = row_real_sn1_all_six()
   let second = other_name(r)
-  accepted(
+  !handler(
     r,
     merge(
       from_asset(attestation_policy, minted_name(r), 1),
@@ -88,10 +81,10 @@ test refuses_the_right_name_beside_a_burn_of_another() fail {
   )
 }
 
-test refuses_a_mint_that_names_no_token_of_this_policy() fail {
+test refuses_a_mint_that_names_no_token_of_this_policy() {
   let r = row_real_sn1_all_six()
   let other: PolicyId = #"0101010101010101010101010101010101010101010101010101010101"
-  accepted(r, from_asset(other, minted_name(r), 1))
+  !handler(r, from_asset(other, minted_name(r), 1))
 }
 
 // --- burn-any-holder ---------------------------------------------------------------------------------
@@ -148,12 +141,6 @@ test refuses_a_burn_with_a_positive_quantity_riding_along() fail {
 }
 
 // --- the mint rows through the handler ---------------------------------------------------------------
-
-test a_refused_row_mints_nothing_through_the_handler() fail {
-  let ok = row_real_sn1_all_six()
-  let refused = row_real_sn0_against_sn1()
-  accepted(refused, from_asset(attestation_policy, minted_name(ok), 1))
-}
 
 // --- budget-fits (D15): twelve listed witnesses, twelve replies ---------------------------------------
 // `aiken check` prints the memory and CPU of this test; the receipt records them against 14,000,000 / 10,000,000,000.

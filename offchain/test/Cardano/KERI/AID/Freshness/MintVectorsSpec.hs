@@ -27,6 +27,7 @@ import Cardano.KERI.AID.Freshness.Mint (
     MintRedeemer (..),
     MintRefusal (..),
     PolicyRefusal (..),
+    UpperBound (..),
     chainName,
     mintVerdict,
     transactionVerdict,
@@ -102,6 +103,10 @@ signedOf MintRow{..} =
     | RowBody{..} <- mrBodies
     ]
 
+-- | The finite upper bound of a row's transaction, if it has one.
+upperOf :: MintRow -> Maybe UpperBound
+upperOf MintRow{..} = (`UpperBound` mrInclusive) <$> mrUpper
+
 -- | A reference input of a row: the asset under the state policy, its quantity, its inline datum.
 inputOf :: RowInput -> ObservedOutput
 inputOf RowInput{..} =
@@ -113,7 +118,7 @@ inputOf RowInput{..} =
 
 verdictOf :: MintRow -> Either String ()
 verdictOf row@MintRow{..} =
-    case mintVerdict (hex stateRegistryPolicy) (hex applicationPolicy) (redeemerOf row) (map inputOf mrInputs) mrUpper of
+    case mintVerdict (hex stateRegistryPolicy) (hex applicationPolicy) (redeemerOf row) (map inputOf mrInputs) (upperOf row) of
         Left r -> Left (chainName r)
         Right p -> case mrExpected of
             ExpectMinted facts name
@@ -149,10 +154,10 @@ policyVerdictOf r@MintRow{..} =
     transactionVerdict
         (hex stateRegistryPolicy)
         (hex applicationPolicy)
-        [(hex n, 1) | ExpectMinted _ n <- [mrExpected]]
+        [(hex mrClaimed, 1)]
         (Just (redeemerOf r))
         (map inputOf mrInputs)
-        mrUpper
+        (upperOf r)
 
 policyName :: PolicyRefusal -> String
 policyName = \case
@@ -178,7 +183,7 @@ spec = describe "Attestation mint against the Lean oracle and the real replies" 
             name = case mrExpected row of
                 ExpectMinted _ n -> hex n
                 ExpectRefused _ -> error "the real row mints"
-            policyOf r q = transactionVerdict (hex stateRegistryPolicy) (hex applicationPolicy) q (Just (redeemerOf r)) (map inputOf (mrInputs r)) (mrUpper r)
+            policyOf r q = transactionVerdict (hex stateRegistryPolicy) (hex applicationPolicy) q (Just (redeemerOf r)) (map inputOf (mrInputs r)) (upperOf r)
             other = BS.cons 0 (BS.drop 1 name)
         it "mints one unit of the name of the facts" $
             void (policyOf row [(name, 1)]) `shouldBe` Right ()

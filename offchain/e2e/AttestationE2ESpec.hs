@@ -225,13 +225,9 @@ stateOfRegistered export = do
 -- Readings of the example consumer
 -- ---------------------------------------------------------------------------
 
--- | The window of the example consumer, in minutes.
-windowMinutes :: Integer
-windowMinutes = 5
-
--- | The example consumer for a registry's identifier, a window of five minutes and the attestation policy.
-attestationConsumer :: CheckpointEnv -> PolicyID -> ByteString -> IO Consumer
-attestationConsumer env (PolicyID (ScriptHash policy)) aid = attestationConsumerOf env aid (hashToBytes policy) windowMinutes
+-- | The example consumer for a registry's identifier, the attestation policy and a window in minutes.
+attestationConsumer :: CheckpointEnv -> PolicyID -> ByteString -> Integer -> IO Consumer
+attestationConsumer env (PolicyID (ScriptHash policy)) aid = attestationConsumerOf env aid (hashToBytes policy)
 
 -- | What a reading is expected to leave: the node settles it, or the named refusal of the library's check.
 data Expected = Settles | Refused Refusal
@@ -244,13 +240,15 @@ other), and the node, which settles a spend or refuses it in the consumer script
 reading ::
     CheckpointEnv ->
     Consumer ->
+    -- | the window of the consumer, in minutes
+    Integer ->
     PolicyID ->
     CheckpointInput ->
     Maybe (PresentedAttestation, Utxo) ->
     Expected ->
     String ->
     IO ()
-reading env consumer (PolicyID (ScriptHash policy)) input attestation expected label = do
+reading env consumer window (PolicyID (ScriptHash policy)) input attestation expected label = do
     let prov = envProvider env
         key = partyKey consumerParty
         checkpoint = checkpointUtxo input
@@ -269,7 +267,7 @@ reading env consumer (PolicyID (ScriptHash policy)) input attestation expected l
         verdict =
             fresh
                 library
-                (Just (walletRequirement windowMinutes))
+                (Just (walletRequirement window))
                 Establishment
                 upper
                 (fst <$> attestation)
@@ -480,12 +478,16 @@ readJourney env = do
         registered = stRegistered story
     freshMint <- requestAged story 4_000 >>= mintSettled story "attestation mint (now)"
     oldMint <- requestAged story 1_200_000 >>= mintSettled story "attestation mint (twenty minutes old)"
-    consumer <- attestationConsumer env policyId (stAid story)
-    let read' = reading env consumer policyId
+    consumer <- attestationConsumer env policyId (stAid story) 5
+    wide <- attestationConsumer env policyId (stAid story) 30
+    let read' = reading env consumer 5 policyId
+        readWide = reading env wide 30 policyId
     read' registered (Just (mdFacts freshMint, mdToken freshMint)) Settles "consume: the attestation (first spend)"
     read' registered (Just (mdFacts freshMint, mdToken freshMint)) Settles "consume: the same attestation (second spend)"
     read' registered Nothing (Refused NoAttestation) "consume: no attestation"
     read' registered (Just (mdFacts oldMint, mdToken oldMint)) (Refused TooOld) "consume: an attestation older than the window"
+    -- one attestation, two windows: the same twenty-minute-old attestation is accepted by the contract of thirty minutes and refused by the one of five
+    readWide registered (Just (mdFacts oldMint, mdToken oldMint)) Settles "consume: the same old attestation under a window of thirty minutes"
     advanced <- advanceStory story
     read' advanced (Just (mdFacts freshMint, mdToken freshMint)) (Refused NotCheckpointState) "consume: the attestation of the state before the advance"
     -- the holder burns the old token; a burn of a unit the inputs do not hold is refused by the ledger, not by the policy

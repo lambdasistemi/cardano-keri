@@ -73,7 +73,6 @@ import Cardano.KERI.Deployment.Registry.Transaction.Balance (
     firstFunded,
     fundings,
     hashProofExUnits,
-    mintingIndex,
     redeemerMap,
     scriptExUnits,
     tokenValue,
@@ -166,6 +165,8 @@ data AttestationError
       CheckpointIsNotLive
     | -- | the replies are refused by the policy, with the Lean's clause
       MintRefused !MintRefusal
+    | -- | a burn of no name: nothing is asked of the policy
+      NoNameToBurn
     | -- | the outputs given do not hold the unit of this name
       NothingHeldToBurn !ByteString
     | -- | the transaction could not be built
@@ -341,7 +342,7 @@ claimAttestation parameters policy payer checkpoint request name facts plan budg
     artifact = policyArtifact policy
     policyId = PolicyID (artifactScriptHash artifact)
     minted = tokenValue policyId name 1
-    purpose = ConwayMinting (AsIx (mintingIndex policyId minted))
+    purpose = onlyPolicyPurpose
     resolved = checkpoint : maybe [] pure (policyReference policy)
     output = holding parameters (payerAddress payer) minted facts
     attempt measured funding =
@@ -379,9 +380,10 @@ burnAttestation ::
     Budgets ->
     Either AttestationError BuiltTransaction
 burnAttestation parameters policy payer held names budgets = do
+    when (null names) (Left NoNameToBurn)
     units <- traverse unitHeld (nub names)
     let burned = foldMap (\(name, quantity) -> tokenValue policyId name (negate quantity)) units
-        purpose = ConwayMinting (AsIx (mintingIndex policyId burned))
+        purpose = onlyPolicyPurpose
         resolved = maybe [] pure (policyReference policy)
         attempt measured funding =
             let redeemers = redeemerMap measured [(purpose, Constr 0 [], scriptExUnits)]
@@ -411,6 +413,10 @@ burnAttestation parameters policy payer held names budgets = do
     unitHeld name = case sum [quantity | (_, out) <- held, (n, quantity) <- unitsOf policyId out, n == name] of
         0 -> Left (NothingHeldToBurn name)
         quantity -> Right (name, quantity)
+
+-- | The minting purpose of a transaction of these builders: its mint map holds the attestation policy alone, so the purpose is at index 0.
+onlyPolicyPurpose :: ConwayPlutusPurpose AsIx ConwayEra
+onlyPolicyPurpose = ConwayMinting (AsIx 0)
 
 -- | The names of the attestation tokens an output holds.
 attestationHeld :: AttestationPolicy -> TxOut ConwayEra -> [ByteString]

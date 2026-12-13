@@ -427,6 +427,11 @@ burnLayer = describe "the burn of an attestation token" $
         evaluated params (Map.fromList (heldOutput : payerFunds (walletOf 0x10))) tx `shouldSatisfy` accepts
         burnAttestation pricedParameters policy (walletOf 0x10) [heldOutput] [other] Map.empty
             `shouldSatisfy` either (== NothingHeldToBurn other) (const False)
+        -- a request of no name builds nothing and is refused in the builder's own error channel, not thrown
+        burnAttestation pricedParameters policy (walletOf 0x10) [heldOutput] [] Map.empty
+            `shouldSatisfy` either (== NoNameToBurn) (const False)
+        burnAttestation pricedParameters policy (walletOf 0x10) [] [] Map.empty
+            `shouldSatisfy` either (== NoNameToBurn) (const False)
 
 twelveReplies :: Spec
 twelveReplies = describe "twelve replies of twelve witnesses" $

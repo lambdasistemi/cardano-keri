@@ -412,6 +412,24 @@ if [[ $selftest -eq 1 ]]; then
   done
 fi
 if [[ $selftest -eq 1 ]]; then
+  # a skill that names none of an attestation command is refused, naming the command: the built help has it and no statement of the skill does
+  copy=$work/control-unnamed/$(basename "$skill")
+  mkdir -p "$copy"
+  cp -r "$skill"/. "$copy"/
+  chmod -R u+w "$copy"
+  sed -i '/attestation burn/d' "$copy"/SKILL.md "$copy"/references/*.md
+  if bash "$0" "$copy" "$ckeri" "$singular" "$kli" >"$work/control.out" 2>&1; then
+    echo "FAIL: the control 'unnamed-attestation-command' passed: the check cannot fail" >&2
+    exit 1
+  fi
+  grep -qF "the skill names no 'ckeri attestation burn'" "$work/control.out" || {
+    echo "FAIL: the control 'unnamed-attestation-command' failed without naming the command" >&2
+    cat "$work/control.out" >&2
+    exit 1
+  }
+  echo "control unnamed-attestation-command: refused, naming ckeri attestation burn"
+fi
+if [[ $selftest -eq 1 ]]; then
   copy=$work/control-operand/$(basename "$skill")
   mkdir -p "$copy"
   cp -r "$skill"/. "$copy"/

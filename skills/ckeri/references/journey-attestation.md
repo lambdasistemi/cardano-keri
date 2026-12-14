@@ -1,0 +1,58 @@
+# Attest the freshness of a checkpoint: publish, mint, read, burn
+
+Sources: `docs/user/attestation-journey.md` and the usage each `ckeri attestation` command prints when it is refused for a missing setting. The commands are not part of the demo of 9 December; nothing below is a measured cost.
+
+**What it is.** An attestation is a token on the chain that says: the witnesses of one registered identifier, answering at a date, reported exactly the state its checkpoint holds. A consumer that wants a checkpoint no older than a window looks for the token beside the checkpoint. Four commands: `publish` puts the policy on the chain once, `mint` makes an attestation from a file of the witnesses' replies, `read` reports the attestations of a checkpoint, `burn` destroys one the wallet holds. They work on registries created by `ckeri` 0.7.0 as they are.
+
+**Signs and spends.** `publish`, `mint` and `burn` each send one transaction from the funded Cardano wallet; `read` spends nothing and takes no signer. Signing is the same as for every other write: in the run (`--vault` with the passphrase on a descriptor, or `--wallet-skey`) or staged (`--wallet-address` and `--bundle`) for an external signer: `references/journey-external-signing.md`.
+
+## Before
+
+- A registry and a registered identifier: `journey-register.md`, `journey-fold.md`. The registry is named by its state token, as for the other commands.
+- A file of the replies of the identifier's witnesses, which the person gets from their own KERIA agent with `POST /states/signed` and `GET /states/signed?pre=<identifier>`. That endpoint exists only in the `signed-key-state` branch of `lambdasistemi/keria`, not in upstream KERIA and not in Veridian's agent. `ckeri` fetches nothing; do not offer to fetch the replies, and do not ask for the agent's passcode or a key to do it.
+- `singular.json` as in `references/config.md`.
+
+## Commands
+
+Publish the policy once per network. The file the command writes is read by `mint` and `burn`:
+
+```bash
+"$ckeri" attestation publish --koios-url "$KOIOS_URL" --network-time "$NETWORK_TIME" --network-magic 42 \
+  --blueprint "$BLUEPRINT" --state-token "$STATE_TOKEN" \
+  --vault "$VAULT" --passphrase-fd 3 \
+  --attestation-reference-out attestation-reference.json 3<"$PASSPHRASE_FILE"
+```
+
+Mint the attestation of the replies:
+
+```bash
+"$ckeri" attestation mint --koios-url "$KOIOS_URL" --network-time "$NETWORK_TIME" --network-magic 42 \
+  --blueprint "$BLUEPRINT" --state-token "$STATE_TOKEN" \
+  --vault "$VAULT" --passphrase-fd 3 \
+  --aid "$AID" --replies replies.cesr --attestation-reference attestation-reference.json 3<"$PASSPHRASE_FILE"
+```
+
+Read what the chain holds for the identifier, with no signer:
+
+```bash
+"$ckeri" attestation read --koios-url "$KOIOS_URL" --network-time "$NETWORK_TIME" --network-magic 42 \
+  --blueprint "$BLUEPRINT" --state-token "$STATE_TOKEN" --aid "$AID"
+```
+
+Burn an attestation the wallet holds, by the name `read` or the mint receipt printed:
+
+```bash
+"$ckeri" attestation burn --koios-url "$KOIOS_URL" --network-time "$NETWORK_TIME" --network-magic 42 \
+  --blueprint "$BLUEPRINT" --state-token "$STATE_TOKEN" \
+  --vault "$VAULT" --passphrase-fd 3 \
+  --token-name "$ATTESTATION_NAME" --attestation-reference attestation-reference.json 3<"$PASSPHRASE_FILE"
+```
+
+## Prints and checks
+
+- `publish`: a receipt with `policy-id`, `reference-output`, `reference-script-bytes`. The record file is written once and not replaced; an existing file is refused by name before anything is sent. If the publication never reaches the chain, the record names an output that is not there and `mint` and `burn` say so.
+- `mint`: a receipt with `attestation-name`, `attestation-output`, `attestation-replies`. A refusal names the model's clause and nothing is spent: `notCheckpointState` (replies of another state than the checkpoint's, the usual one after a rotation: ask the agent again), `futureDated`, `replyNotHeld`, `duplicateWitness`, `unlistedWitness`, `noReplies`.
+- `read`: lines, not a receipt: `attestations`, then for each one its name, output, facts, `attestation-attested-at`, `attestation-age` (milliseconds) and `attestation-names-current-state` (`yes`, or `no` when the checkpoint has moved on). Read the verdict from that line, never from a guess about dates.
+- `burn`: a receipt with `burn-transaction`. A name the wallet does not hold is refused as `nothing-held`.
+
+Not here: fetching the replies through signify or a mailbox server.

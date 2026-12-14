@@ -197,8 +197,8 @@ library registry-builders
   build-depends:
     , aeson
     , async
-    , base                              >=4.18 && <5
-    , bytestring                        >=0.11 && <0.13
+    , base                       >=4.18 && <5
+    , bytestring                 >=0.11 && <0.13
     , cardano-crypto-class
     , cardano-keri
     , cardano-keri:chain-query
@@ -215,7 +215,7 @@ library registry-builders
     , containers
     , directory
     , filepath
-    , memory                            >=0.18 && <0.19
+    , memory                     >=0.18 && <0.19
     , microlens
     , plutus-core
     , plutus-ledger-api
@@ -262,7 +262,7 @@ library deployment-koios
   hs-source-dirs:   deployment-koios
   build-depends:
     , aeson
-    , base                              >=4.18 && <5
+    , base                            >=4.18 && <5
     , bytestring
     , cardano-crypto-class
     , cardano-keri
@@ -309,7 +309,7 @@ library bundle-staging
   hs-source-dirs:   bundle-staging
   build-depends:
     , aeson
-    , base                              >=4.18 && <5
+    , base                       >=4.18 && <5
     , bytestring
     , cardano-crypto-class
     , cardano-ledger-allegra
@@ -363,7 +363,7 @@ test-suite bundle-staging-tests
     , cardano-strict-containers
     , cardano-tx-tools:tx-build
     , containers
-    , hspec                             >=2.11 && <2.12
+    , hspec                           >=2.11 && <2.12
     , microlens
     , plutus-core
     , singular-ledger-provider
@@ -381,9 +381,9 @@ library registry-commands
   hs-source-dirs:   registry-commands
   build-depends:
     , aeson
-    , base                              >=4.18 && <5
+    , base                            >=4.18 && <5
     , bech32
-    , bytestring                        >=0.11 && <0.13
+    , bytestring                      >=0.11 && <0.13
     , cardano-crypto-class
     , cardano-keri
     , cardano-keri:deployment
@@ -396,9 +396,9 @@ library registry-commands
     , cardano-node-clients
     , contra-tracer
     , keri-event-log
-    , memory                            >=0.18 && <0.19
+    , memory                          >=0.18 && <0.19
     , microlens
-    , opt-env-conf                      >=0.13 && <0.16
+    , opt-env-conf                    >=0.13 && <0.16
     , singular-ledger-provider
     , singular-registry
     , singular-registry:registry-cli
@@ -430,7 +430,7 @@ library key-source
   default-language: GHC2021
   hs-source-dirs:   registry-commands/key-source
   build-depends:
-    , base                              >=4.18 && <5
+    , base                            >=4.18 && <5
     , singular-ledger-provider
     , singular-registry:registry-cli
     , text
@@ -714,7 +714,7 @@ test-suite cli-tests
     , contra-tracer
     , directory
     , filepath
-    , hspec                             >=2.11 && <2.12
+    , hspec                           >=2.11 && <2.12
     , opt-env-conf
     , singular-ledger-provider
     , singular-registry
@@ -1083,7 +1083,7 @@ test-suite e2e-tests
     , crypton
     , directory
     , filepath
-    , hspec                             >=2.11 && <2.12
+    , hspec                           >=2.11 && <2.12
     , keri-event-log
     , memory
     , microlens

@@ -13,7 +13,7 @@ flowchart LR
     B --> G[Read it: gone]
 ```
 
-The story it records: the holder of an identifier registered in a registry asks its own agent for the replies of its six witnesses, gives them to `ckeri attestation mint`, and the chain holds a token that a lender's contract could look for beside the checkpoint. The holder reads it, then burns it.
+The story it records: the holder of an identifier registered in a registry asks its own agent for the replies of its six witnesses, gives them to `ckeri attestation mint`, and the chain holds a token. The holder reads it, then burns it. The design lets a lender's contract look for such a token beside the checkpoint; no contract did so in this run (see the limits below).
 
 ## What ran
 
@@ -50,7 +50,7 @@ The attestation changed no script of the registry. Three checks show it:
 | The tables of [the identities of this generation](registry-identities.md) at the tag and at this commit | the same, except the Lean revision and the two rows of the freshness policy |
 | Every reference script of this registry, read back from the provider by its output, against the hash the deploy receipt records | eight of eight equal |
 
-The state script (`f2eda709…`) and the fact policy (`af4e57a8…`) are the values of the identities page. The application (`968722f3…`) and the booking attestation (`c1d97797…`) of this registry are not: they depend on the registry's terms, and these are the preprod terms, not the devnet's the page states.
+The state script (`f2eda709…`) and the fact policy (`af4e57a8…`) are the values of the identities page. The application (`968722f3…`) and the booking attestation (`c1d97797…`) of this registry are not. The page's rows for those two (and the others it derives) are those of the unprotected reference configuration; the registries `ckeri registry deploy` creates are protected, whose application is built on the witnessed booking attestation, so these two hashes differ, as the page explains for its freshness-policy row. The timing terms do not enter them. That the registry deployed here is protected is read from the hashes (they differ from the unprotected rows) and from the commands that made it, not from a separate check of its configuration.
 
 ## 2. Registering the identifier
 
@@ -73,7 +73,7 @@ The identifier's inception, with its controller signature and the receipts of it
 |---|---:|---:|---|
 | `76fac9e6e4f52913e34ab4a576c5d2b92a2f92b356f533eb4388b18222b049ac` | 5528020 | 141563381 | the policy as a 9,879-byte reference script at output 0; policy id `ed40fe60b4437667784f3b56dd0681eb47595418c13b6dd9b659d3e6` |
 
-The policy id is the one [the identities page](registry-identities.md) gives for registries created by `ckeri registry deploy`,, although this registry's application hash is not that page's (the terms differ). The run observes the two ids equal; it does not vary the terms to show which of them the policy follows.
+The policy id is the one [the identities page](registry-identities.md) gives for registries created by `ckeri registry deploy`, and the id `publish` printed for this registry equals it. The identities page explains that this id is the one of the protected registries; this run observes the equal ids and does not vary the configuration.
 
 ## 4. The replies
 
@@ -91,9 +91,9 @@ Decoded, the stream holds six replies of six distinct witnesses, each followed b
 
 | Measure | On preprod | Limit |
 |---|---|---|
-| Transaction size | 2,915 bytes | 16,384 |
-| Script memory | 5,405,132 | 17,500,000 |
-| Script steps | 2,185,406,546 | 10,000,000,000 |
+| Transaction size | 2,916 bytes of signed CBOR (the provider's `tx_size` says 2,915) | 16,384 |
+| Script memory, as declared in the redeemer | 5,405,132 | 17,500,000 |
+| Script steps, as declared in the redeemer | 2,185,406,546 | 10,000,000,000 |
 | Fee | 901,270 lovelace | |
 
 The transaction reads two reference inputs, the published policy (`76fac9e6…#0`) and the checkpoint (`7798182a…#0`), and mints one unit. The provider reports the datum hash of the output equal to the token's name, as the name's definition says.
@@ -117,7 +117,7 @@ attestation-names-current-state: yes
 
 The minted facts are the replies' own. The latest event, the establishment event and the current key are the replies' text. The next-key commitment is the replies' `EE6zgiwb…` in the datum's raw form (`4eb3822c…` is its 32 bytes in hexadecimal). `attestation-attested-at` is the oldest reply's date, `2026-12-14T11:09:58.994595Z`, cut to the millisecond.
 
-The first `read`, a few seconds after the mint's block, printed `attestations: 0`. The provider's list of the assets of a policy, which the read pages through first, showed nothing for the policy until about two minutes after the block, while its query for the unspent outputs of the name already returned the output with its datum. The same command printed the attestation at 11:12:19. The commands are right and the provider lags: a read that must see a token just minted waits for the provider's list.
+The first `read`, a few seconds after the mint's block, printed `attestations: 0`. The provider's list of the assets of a policy, which the read pages through first, showed nothing for the policy until about two minutes after the block, while its query for the unspent outputs of the name already returned the output with its datum. The same command printed the attestation at 11:12:19. `ckeri attestation read` does not wait for the provider: it prints what the provider lists at that moment, so a read that must see a token just minted is repeated until the provider lists it. What the run shows is that the output with its datum was on chain and visible by its asset while the list was empty; it does not show how long the lag lasts in general.
 
 ## 6. Burn, and read it as gone
 
@@ -136,7 +136,7 @@ Afterwards the provider reports no unspent output of the name and a total supply
 - **No consumer contract ran on preprod.** The example consumer of the test release is a validator whose spending transaction the devnet journey builds in test code; `ckeri` and Singular have no command that locks funds at it and spends them, and a transaction built by hand is outside what this run was allowed to do. What was read is the consumer library's own check through `read` (`attestation-names-current-state: yes`), with no minimum count and no maximum age. The lender's contract is the lender's.
 - **The identifier did not advance after the mint**, so the run does not show `attestation-names-current-state: no` on preprod. The identifier's agent and witnesses belong to another stack and were not rotated for this run; the devnet journey shows the `no`.
 - **One wallet played every role.** The folder, the controller and the holder were the same signer, and no benefactor booked.
-- **The witness signatures were not verified a second time in this run**: the policy verifies them on chain, and the earlier report on this agent verified its replies with keripy independently.
+- **No independent replay of the replies with keripy was made in this run.** The signatures were checked twice by the commands themselves: `ckeri attestation mint` verifies each witness's Ed25519 signature over the reply before it builds the transaction, and the policy verifies them again on chain, which the mint transaction passed. An earlier report on this agent verified its replies with keripy; this run did not repeat that.
 - **The provider's read lags a mint by about two minutes** (the section on reading it as current), and the run did not measure a longer lag or the lag of a burn.
 - This software is for test networks only, not for mainnet.
 
@@ -148,4 +148,9 @@ Afterwards the provider reports no unspent output of the name and a total supply
 | the registry shares every validator with 0.7.0 | the two blueprints compared validator by validator, and the two identities tables compared, as the first section says |
 | the replies are one key state signed by the six listed witnesses | the stream decoded for this page and the policy's own check on chain |
 | the minted facts are the replies' | the `read` lines against the decoded replies, as the fifth section says |
-| the numbers of the mint | the provider's record of the mint transaction and the epoch's parameters (maximum size 16,384, 17,500,000 memory, 10,000,000,000 steps) |
+| the numbers of the mint | the provider's record of the mint transaction (`tx_size`, the redeemer's declared units, fee) and its signed CBOR (2,916 bytes), against the epoch's parameters (maximum size 16,384, 17,500,000 memory, 10,000,000,000 steps) |
+| one wallet signed and paid every transaction | the provider's input addresses of the 16 transactions: each spends from the wallet address named in the second section (the booking, fold and advance also spend script outputs) |
+| the signatures were checked before and on chain | the mint command's own verification before it builds, and the on-chain policy, which the confirmed mint transaction passed; no keripy replay was made |
+| the identifier, its witnesses and their agent | the identifier's key state served by a witness (six witnesses, threshold four) and the replies decoded for this page; the witnesses' software and the agent's branch are as the freshness report on that stack records them, which this run did not re-inspect |
+| the provider lags a mint by about two minutes | the empty list of the policy's assets and the non-empty list of the name's outputs queried in the same minutes of the run, and the `read` before and after; one observation |
+| the example consumer, an advance after the mint, and a lender's contract did not run | the complete list of the sixteen transactions above, which holds none |

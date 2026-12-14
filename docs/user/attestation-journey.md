@@ -22,7 +22,7 @@ sequenceDiagram
     C-->>A: names-current-state: no
 ```
 
-The attestation is about one registered identifier of one registry, and it works on registries created by `ckeri` 0.7.0 as they are: nothing is registered again and no registry script changes. The commands do not fetch anything; they take the witnesses' replies as a file. This software is for test networks only, not for mainnet.
+The attestation is about one registered identifier of one registry, and it works on registries created by `ckeri` 0.7.0 as they are: nothing is registered again and no registry script changes. The commands do not fetch anything; they take the witnesses' replies as a file. This software is for test networks only, not for mainnet. A run of the whole journey on the preprod test network is recorded in [the preprod record of the freshness attestation](../architecture/attestation-preprod-record.md).
 
 ## What an attestation says
 

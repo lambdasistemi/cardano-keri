@@ -528,6 +528,8 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RegistryAdvanceSpec
     Cardano.KERI.Deployment.RegistryApplicationSpec
     Cardano.KERI.Deployment.RegistryAttemptSpec
+    Cardano.KERI.Deployment.RegistryAttestationCommandSpec
+    Cardano.KERI.Deployment.RegistryAttestationCommandsSpec
     Cardano.KERI.Deployment.RegistryAttestationPublishSpec
     Cardano.KERI.Deployment.RegistryAttestationSpec
     Cardano.KERI.Deployment.RegistryBookingChain

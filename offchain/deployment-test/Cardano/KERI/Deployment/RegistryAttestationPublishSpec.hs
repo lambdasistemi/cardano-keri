@@ -17,8 +17,8 @@ import Cardano.Crypto.Hash (hashToBytes)
 import Cardano.KERI.AID.Application (OutputReference (..))
 import Cardano.KERI.Deployment.Registry (RegistryScripts (..))
 import Cardano.KERI.Deployment.Registry.Attestation (
-    PublishFailure (..),
-    PublishRefusal (..),
+    AttestationFailure (..),
+    AttestationRefusal (..),
     PublishRequest (..),
     Published (..),
     publishPolicy,
@@ -132,12 +132,12 @@ spec = describe "#731 publishing the attestation policy" $ do
                 BS.writeFile path "{\"validators\":[]}"
                 loadBlueprint path >>= either fail pure
             absent <- publishPolicy (runtimeOf noFaults world){rtValidityEnd = pure (EndAt (SlotNo 20_000))} (const (pure ())) (request world deployment){publishBlueprint = emptyBlueprint}
-            absent `shouldSatisfy` \case Left (PublishRefused (PolicyNotDerived _)) -> True; _ -> False
+            absent `shouldSatisfy` \case Left (AttestationRefused (PolicyNotDerived _)) -> True; _ -> False
             attested <- newAttestedWorld 1_000
             attestedDeployment <- worldDeployment attested
             windowlessBefore <- submissionsMade attested
             windowless <- publishPolicy (runtimeOf noFaults attested){rtValidityEnd = pure NoUsableWindow} (const (pure ())) (request attested attestedDeployment)
-            windowless `shouldBe` Left (PublishRefused NoValidityWindow)
+            windowless `shouldBe` Left (AttestationRefused NoValidityWindow)
             submissionsMade world `shouldReturn` absentBefore
             submissionsMade attested `shouldReturn` windowlessBefore
   where

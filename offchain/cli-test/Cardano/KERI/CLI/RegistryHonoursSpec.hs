@@ -20,7 +20,7 @@ module Cardano.KERI.CLI.RegistryHonoursSpec (spec) where
 
 import Cardano.KERI.CLI (Instructions (..), parseInstructionsFor)
 import Cardano.KERI.Deployment.Registry.Command.Advance (RegistryAdvanceSettings (..))
-import Cardano.KERI.Deployment.Registry.Command.Attestation (AttestationPublishSettings (..))
+import Cardano.KERI.Deployment.Registry.Command.Attestation (AttestationBurnSettings (..), AttestationMintSettings (..), AttestationPublishSettings (..), AttestationReadSettings (..))
 import Cardano.KERI.Deployment.Registry.Command.Deploy (RegistryDeploySettings (..))
 import Cardano.KERI.Deployment.Registry.Command.Fold (RegistryFoldSettings (..))
 import Cardano.KERI.Deployment.Registry.Command.Line (RegistryLine (..), RegistrySettings (..), Verb (..), ckeriProgram, ownFlags, readRegistryLine, readRegistryLineFrom, readRegistryLineIn, registrySettingsOf, verbGroup, verbName)
@@ -32,7 +32,7 @@ import Cardano.KERI.TestSupport.RegistryFlags (acceptedFlags)
 import Control.Exception (bracket, evaluate)
 import Control.Monad (forM_)
 import Control.Tracer (traceWith)
-import Data.List (isInfixOf, (\\))
+import Data.List (isInfixOf)
 import Data.List.NonEmpty (NonEmpty)
 import Data.Version (showVersion)
 import OptEnvConf.Error (ParseError)
@@ -57,7 +57,7 @@ token = policyHex <> "." <> concat (replicate 32 "bb")
 complete :: Verb -> [String]
 complete verb = [verbGroup verb, verbName verb] <> signer <> provider <> own verb
   where
-    signer = ["--wallet-skey", "payment.skey"]
+    signer = if verb == ReadAttestation then [] else ["--wallet-skey", "payment.skey"]
     provider = ["--koios-url", "http://127.0.0.1:9/api/v1", "--network-magic", "42"]
     registry = ["--state-token", token, "--blueprint", "b.json"]
     own = \case
@@ -67,6 +67,9 @@ complete verb = [verbGroup verb, verbName verb] <> signer <> provider <> own ver
         Fold -> registry
         Return -> registry <> ["--request", concat (replicate 32 "aa") <> "#0"]
         Publish -> registry <> ["--attestation-reference-out", "reference.json"]
+        Mint -> registry <> ["--aid", "Dexample", "--replies", "r.cesr", "--attestation-reference", "reference.json"]
+        ReadAttestation -> registry <> ["--aid", "Dexample"]
+        Burn -> registry <> ["--token-name", "aabbccdd", "--attestation-reference", "reference.json"]
 
 -- | Whether an instruction runs a command or a read: what a request for help must not read to.
 runsSomething :: Instructions -> Bool
@@ -79,6 +82,9 @@ runsSomething = \case
     RegistryFold{} -> True
     RegistryReturn{} -> True
     AttestationPublish{} -> True
+    AttestationMint{} -> True
+    AttestationRead{} -> True
+    AttestationBurn{} -> True
     _ -> False
 
 -- | What the line reads to, for a failure to say.
@@ -102,6 +108,9 @@ traceOf = \case
     FoldSettingsOf s -> rfTrace s
     ReturnSettingsOf s -> rnTrace s
     PublishSettingsOf s -> apTrace s
+    MintSettingsOf s -> amTrace s
+    ReadSettingsOf s -> arTrace s
+    BurnSettingsOf s -> abTrace s
 
 -- | Read a line to its instruction, the reading of every source it names done before the answer is given: a file is read when what it holds is asked for.
 parseForced :: [String] -> IO (Either (NonEmpty ParseError) Instructions)
@@ -178,7 +187,7 @@ spec = describe "#682 the registry command line honours what it accepts" $ do
                 traceDefault page `shouldSatisfy` ("how on a terminal" `isInfixOf`)
             it (verbGroup verb <> " " <> verbName verb <> ": the reader's list is the command's (control: its own flags, not the other commands')") $ do
                 let accepted = acceptedFlags verb
-                    othersOnly = concat [ownFlags other | other <- [minBound .. maxBound], other /= verb] \\ ownFlags verb
+                    othersOnly = concatMap (filter (`notElem` ownFlags verb) . ownFlags) [other | other <- [minBound .. maxBound], other /= verb]
                 accepted `shouldSatisfy` ("--koios-url" `elem`)
                 filter (`notElem` accepted) (ownFlags verb) `shouldBe` []
                 filter (`elem` accepted) othersOnly `shouldBe` []

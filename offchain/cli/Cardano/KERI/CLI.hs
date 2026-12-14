@@ -24,7 +24,7 @@ import Cardano.KERI.CLI.Backend (
  )
 import Cardano.KERI.CLI.SharedSettings (sharedSettingsArgs)
 import Cardano.KERI.Deployment.Registry.Command.Advance (RegistryAdvanceSettings, runRegistryAdvance)
-import Cardano.KERI.Deployment.Registry.Command.Attestation (AttestationPublishSettings, runAttestationPublish)
+import Cardano.KERI.Deployment.Registry.Command.Attestation (AttestationBurnSettings, AttestationMintSettings, AttestationPublishSettings, AttestationReadSettings, runAttestationBurn, runAttestationMint, runAttestationPublish, runAttestationRead)
 import Cardano.KERI.Deployment.Registry.Command.Common (RegistryResolver, productionResolver)
 import Cardano.KERI.Deployment.Registry.Command.Deploy (
     RegistryDeploySettings,
@@ -64,6 +64,9 @@ data Instructions
     | RegistryFold !RegistryFoldSettings
     | RegistryReturn !RegistryReturnSettings
     | AttestationPublish !AttestationPublishSettings
+    | AttestationMint !AttestationMintSettings
+    | AttestationRead !AttestationReadSettings
+    | AttestationBurn !AttestationBurnSettings
     | -- | the page a registry request for help or for the version asks for, printed as it stands
       RegistryHelp !String
 
@@ -93,7 +96,7 @@ instance Opt.HasParser Instructions where
                     (Opt.checkMapIO (\() -> pure (Left "ckeri registry <command> is read by Singular's reader before opt-env-conf; this entry only lists it")) (pure ()))
                 , Opt.command
                     "attestation"
-                    "Attest the freshness of a checkpoint: publish; each is read by Singular's reader, see ckeri attestation <command>"
+                    "Attest the freshness of a checkpoint: publish, mint, read, burn; each is read by Singular's reader, see ckeri attestation <command>"
                     (Opt.checkMapIO (\() -> pure (Left "ckeri attestation <command> is read by Singular's reader before opt-env-conf; this entry only lists it")) (pure ()))
                 ]
 
@@ -111,6 +114,9 @@ runInstructionsWith opener resolver = \case
     RegistryFold settings -> runRegistryFold settings
     RegistryReturn settings -> runRegistryReturn settings
     AttestationPublish settings -> runAttestationPublish settings
+    AttestationMint settings -> runAttestationMint settings
+    AttestationRead settings -> runAttestationRead settings
+    AttestationBurn settings -> runAttestationBurn settings
     RegistryHelp page -> putStr page
 
 {- | The registry is read through the ledger provider, by the identifier as
@@ -182,6 +188,9 @@ registryInstructions args request = case request of
         FoldSettingsOf s -> RegistryFold s
         ReturnSettingsOf s -> RegistryReturn s
         PublishSettingsOf s -> AttestationPublish s
+        MintSettingsOf s -> AttestationMint s
+        ReadSettingsOf s -> AttestationRead s
+        BurnSettingsOf s -> AttestationBurn s
 
 -- | What a refused registry command line ends with: the exit status of a refused line and the lines it prints, as 'registryInstructions' carried them.
 registryRefusalOutcome :: NonEmpty ParseError -> (ExitCode, [String])

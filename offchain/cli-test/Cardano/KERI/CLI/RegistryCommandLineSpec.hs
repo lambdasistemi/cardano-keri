@@ -36,6 +36,9 @@ own = \case
     Fold -> ["--blueprint", "b", "--state-token", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "--pending", "aabb#1"]
     Return -> ["--blueprint", "b", "--state-token", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "--request", "aabb#1"]
     Publish -> ["--blueprint", "b", "--state-token", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "--attestation-reference-out", "r"]
+    Mint -> ["--blueprint", "b", "--state-token", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "--aid", "Dexample", "--replies", "r.cesr", "--attestation-reference", "ref.json"]
+    ReadAttestation -> ["--blueprint", "b", "--state-token", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "--aid", "Dexample"]
+    Burn -> ["--blueprint", "b", "--state-token", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "--token-name", "aabbccdd", "--attestation-reference", "ref.json"]
 
 line :: Verb -> [String] -> [String]
 line verb extra = [verbGroup verb, verbName verb] <> own verb <> extra
@@ -58,11 +61,11 @@ outcomeOf :: [String] -> Maybe (ExitCode, [String])
 outcomeOf args = either (Just . refusalOutcome args) (const Nothing) (readRegistryLine args)
 
 signerOf :: [String] -> Maybe Signer
-signerOf args = either (const Nothing) (Just . lineSigner) (readRegistryLine args)
+signerOf args = either (const Nothing) lineSigner (readRegistryLine args)
 
 spec :: Spec
 spec = describe "the registry command line is read by Singular's reader" $ do
-    forM_ [minBound .. maxBound :: Verb] $ \verb -> describe (verbGroup verb <> " " <> verbName verb) $ do
+    forM_ signingVerbs $ \verb -> describe (verbGroup verb <> " " <> verbName verb) $ do
         let args extra = line verb (extra <> provider)
         it "reads --wallet-skey to exactly SignerKeyFile <path>, with the provider" $ do
             signerOf (args ["--wallet-skey", "payment.skey"]) `shouldBe` Just (SignerKeyFile "payment.skey")
@@ -162,7 +165,7 @@ spec = describe "the registry command line is read by Singular's reader" $ do
                 broken <- readRegistryLineIn [] noUrl
                 broken `shouldSatisfy` either (const True) (const False)
         it "refuses --confirm-timeout by name on each command: the transaction is waited for until its validity ends" $
-            forM_ [minBound .. maxBound :: Verb] $ \verb ->
+            forM_ signingVerbs $ \verb ->
                 firstLine (line verb ["--wallet-skey", "k", "--confirm-timeout", "5"] <> provider)
                     `shouldBe` Just ("ckeri: --confirm-timeout is not accepted by " <> verbGroup verb <> " " <> verbName verb)
     describe "the release fixes the deposit, the freeze bond, the premium and the termination carrier" $ do

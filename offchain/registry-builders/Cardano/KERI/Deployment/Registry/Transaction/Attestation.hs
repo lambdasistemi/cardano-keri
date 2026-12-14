@@ -39,6 +39,7 @@ module Cardano.KERI.Deployment.Registry.Transaction.Attestation (
     claimAttestation,
     burnAttestation,
     attestationHeld,
+    unitsOf,
 ) where
 
 import Cardano.Crypto.Hash (hashFromBytes, hashToBytes)

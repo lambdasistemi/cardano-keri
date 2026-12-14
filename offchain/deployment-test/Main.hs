@@ -15,6 +15,8 @@ import Cardano.KERI.Deployment.RegistryAdvanceSelectionSpec qualified as Registr
 import Cardano.KERI.Deployment.RegistryAdvanceSpec qualified as RegistryAdvanceSpec
 import Cardano.KERI.Deployment.RegistryApplicationSpec qualified as RegistryApplicationSpec
 import Cardano.KERI.Deployment.RegistryAttemptSpec qualified as RegistryAttemptSpec
+import Cardano.KERI.Deployment.RegistryAttestationCommandSpec qualified as RegistryAttestationCommandSpec
+import Cardano.KERI.Deployment.RegistryAttestationCommandsSpec qualified as RegistryAttestationCommandsSpec
 import Cardano.KERI.Deployment.RegistryAttestationPublishSpec qualified as RegistryAttestationPublishSpec
 import Cardano.KERI.Deployment.RegistryAttestationSpec qualified as RegistryAttestationSpec
 import Cardano.KERI.Deployment.RegistryBookingCommandSpec qualified as RegistryBookingCommandSpec
@@ -111,6 +113,8 @@ suite = hspec $ do
     RegistryFoldSpec.spec
     RegistryReplaySpec.spec
     RegistryApplicationSpec.spec
+    RegistryAttestationCommandSpec.spec
+    RegistryAttestationCommandsSpec.spec
     RegistryAttestationPublishSpec.spec
     RegistryAttestationSpec.spec
     RegistryOneOutputSpec.spec

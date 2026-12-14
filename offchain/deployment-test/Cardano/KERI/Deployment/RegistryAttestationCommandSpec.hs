@@ -1,0 +1,237 @@
+{-# LANGUAGE NumericUnderscores #-}
+{-# LANGUAGE OverloadedStrings #-}
+
+{- |
+Module      : Cardano.KERI.Deployment.RegistryAttestationCommandSpec
+Description : the four commands run whole over a chain that keeps its outputs: what they print and what they never claim (#731)
+
+The commands of the freshness attestation are run as the packaged ones are, over the chain of "Cardano.KERI.Deployment.RegistryBookingChain" and in a directory
+of their own: the receipt each prints, the exit class of each refusal, the files each leaves and the sentence about what was spent. The routes of signing are the
+two that differ for a message: a key file, whose transactions are signed, sent and confirmed in the run, and an external signer, whose run only stages them.
+What a message says of a transaction is what the command observed: a transaction it built and left for the signer is not said to have been sent, and a record it
+could not write is not said to be written.
+-}
+module Cardano.KERI.Deployment.RegistryAttestationCommandSpec (spec) where
+
+import Cardano.KERI.AID.Application (OutputReference (..))
+import Cardano.KERI.AID.Freshness (attestationName)
+import Cardano.KERI.Deployment.KelFixtures (Made (..))
+import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..), ValidityEnd (..))
+import Cardano.KERI.Deployment.Registry.Command.Attestation
+import Cardano.KERI.Deployment.Registry.Command.Common (RegistryWriter, hex)
+import Cardano.KERI.Deployment.Registry.Files (AttestationPolicyRecord (..), readAttestationPolicyRecord, writeAttestationPolicyRecord)
+import Cardano.KERI.Deployment.RegistryAttestationCommandsSpec (Registered (..), factsOf, registered, repliesFrom, tipStartMs)
+import Cardano.KERI.Deployment.RegistryBookingChain
+import Cardano.KERI.Deployment.RegistryDeploySpec (noFaults, walletAddress)
+import Cardano.KERI.Deployment.RegistryTestSupport (Scripted, receiptField, scriptedWriter, testKeyFile, testProvider)
+import Cardano.KERI.Deployment.RegistryTokenFixture (worldResolver, worldToken)
+import Cardano.KERI.TestSupport.Capture (runCaptured)
+import Cardano.Ledger.Address (Addr)
+import Cardano.Node.Client.Provider (SlotNo (..))
+import Control.Monad (forM_)
+import Data.ByteString qualified as BS
+import Data.List (isInfixOf)
+import Data.Maybe (fromMaybe)
+import Data.Text qualified as T
+import Data.Text.Encoding qualified as T
+import Singular.CLI.FlagGroup (Signer (..))
+import Singular.CLI.Receipt (OutcomeClass (..), exitCodeOf)
+import Singular.CLI.Trace (noTraceRequest)
+import System.Directory (createDirectory, listDirectory, withCurrentDirectory)
+import System.Environment (getEnv)
+import System.Exit (ExitCode (..))
+import System.FilePath ((</>))
+import System.IO.Temp (withSystemTempDirectory)
+import Test.Hspec
+
+zeroLine :: String
+zeroLine = "nothing was submitted; nothing was spent"
+
+-- | The opener over a world: the runtime a command is handed, valid until a slot well past the tip, with the payer the command is given.
+openerOver :: World -> Addr -> IO Scripted
+openerOver world payer = pure $ \_ use -> use ((runtimeOf noFaults world){rtValidityEnd = pure (EndAt (SlotNo 10_200))}, payer)
+
+-- | Run a command in a directory of its own, over a writer, and say what it printed and left.
+inScratch :: (FilePath -> IO a) -> IO a
+inScratch action = withSystemTempDirectory "attestation-command" $ \scratch -> do
+    let work = scratch </> "work"
+    createDirectory work
+    action work
+
+publishSettings :: World -> Signer -> FilePath -> IO AttestationPublishSettings
+publishSettings world signer out = do
+    blueprint <- getEnv "KERI_ATTESTED_BLUEPRINT"
+    pure
+        AttestationPublishSettings
+            { apBlueprint = blueprint
+            , apProvider = testProvider 42
+            , apSigner = signer
+            , apConfirmTimeout = Nothing
+            , apTrace = noTraceRequest
+            , apRegistry = worldToken world
+            , apReferenceOut = out
+            }
+
+-- | The writer of a run whose record path is taken by someone else after the command checked it and before it writes: the file the signer's tool or a second command leaves.
+occupying :: FilePath -> RegistryWriter -> RegistryWriter
+occupying path inner tracer command opened provider timeout token body = writeFile path "someone else's file" >> inner tracer command opened provider timeout token body
+
+spec :: Spec
+spec = describe "#731 ckeri attestation, run whole" $ around_ withinOneMinute $ do
+    publishSpec
+    mintSpec
+    burnSpec
+
+publishSpec :: Spec
+publishSpec = describe "publish" $ do
+    it "signed in the run: the receipt names the policy, the output and its size, the record file is written once and the chain holds the output the record names" $ do
+        world <- newAttestedWorld 1_000
+        inScratch $ \work -> do
+            settings <- publishSettings world (SignerKeyFile testKeyFile) (work </> "attestation-reference.json")
+            opener <- openerOver world walletAddress
+            (code, out, err) <- withCurrentDirectory work (runCaptured (runAttestationPublishWith (worldResolver world) (scriptedWriter opener) settings))
+            code `shouldBe` ExitSuccess
+            err `shouldSatisfy` ("ckeri: not for mainnet" `isInfixOf`)
+            recorded <- readAttestationPolicyRecord (work </> "attestation-reference.json") >>= either (fail . show) pure
+            receiptField "policy-id" out `shouldBe` Just (hex (attestationPolicy recorded))
+            let OutputReference tx ix = attestationReference recorded
+            receiptField "reference-output" out `shouldBe` Just (hex tx <> "#" <> show ix)
+            receiptField "reference-script-bytes" out `shouldBe` Just (show (attestationProgramBytes recorded))
+            listDirectory work >>= (`shouldBe` ["attestation-reference.json"])
+            -- a second run refuses the occupied path before it builds anything
+            sent <- submissionsMade world
+            (again, againOut, _) <- withCurrentDirectory work (runCaptured (runAttestationPublishWith (worldResolver world) (scriptedWriter opener) settings))
+            again `shouldBe` exitCodeOf ClientRefusal
+            fmap ("file-exists" `isInfixOf`) (receiptField "reason" againOut) `shouldBe` Just True
+            receiptField "spend" againOut `shouldBe` Just zeroLine
+            submissionsMade world `shouldReturn` sent
+    it "staged for an external signer, with the record path taken before it writes: the failure is the file's and says what was not done, and claims nothing of a transaction it did not observe" $ do
+        world <- newAttestedWorld 1_000
+        inScratch $ \work -> do
+            let path = work </> "attestation-reference.json"
+            settings <- publishSettings world (SignerExternal "addr_test1vzyg8ndhzscnk7krsfrvrhvddlplsp8320qlr3x28ptphgqlxnx9d" (work </> "publish.bundle")) path
+            opener <- openerOver world walletAddress
+            (code, out, _) <- withCurrentDirectory work (runCaptured (runAttestationPublishWith (worldResolver world) (occupying path (scriptedWriter opener)) settings))
+            code `shouldBe` exitCodeOf ClientRefusal
+            let reason = fromMaybe "" (receiptField "reason" out)
+            reason `shouldSatisfy` ("file-exists" `isInfixOf`)
+            reason `shouldSatisfy` ("the record was not written" `isInfixOf`)
+            -- what the command observed on this route: the transaction was built and left for the signer, none was signed or sent
+            reason `shouldSatisfy` ("left for the signer" `isInfixOf`)
+            -- and nothing it did not observe
+            forM_ ["handed over", "settled", "carries the policy", "was sent", "confirmed"] $ \claim ->
+                (claim, claim `isInfixOf` out) `shouldBe` (claim, False)
+            readFile path `shouldReturn` "someone else's file"
+    it "signed in the run, with the record path taken before it writes: the transaction did settle, and says so, and the record was not written" $ do
+        world <- newAttestedWorld 1_000
+        inScratch $ \work -> do
+            let path = work </> "attestation-reference.json"
+            settings <- publishSettings world (SignerKeyFile testKeyFile) path
+            opener <- openerOver world walletAddress
+            (code, out, _) <- withCurrentDirectory work (runCaptured (runAttestationPublishWith (worldResolver world) (occupying path (scriptedWriter opener)) settings))
+            code `shouldBe` exitCodeOf ClientRefusal
+            let reason = fromMaybe "" (receiptField "reason" out)
+            reason `shouldSatisfy` ("file-exists" `isInfixOf`)
+            reason `shouldSatisfy` ("the record was not written" `isInfixOf`)
+            reason `shouldSatisfy` ("the publication settled" `isInfixOf`)
+            readFile path `shouldReturn` "someone else's file"
+
+-- | The record of the publication the world holds, as a file the command is told to read, and the settings of a mint over it.
+mintSettings :: Registered -> Signer -> FilePath -> FilePath -> IO AttestationMintSettings
+mintSettings r signer record replies = do
+    blueprint <- getEnv "KERI_ATTESTED_BLUEPRINT"
+    pure
+        AttestationMintSettings
+            { amBlueprint = blueprint
+            , amProvider = testProvider 42
+            , amSigner = signer
+            , amConfirmTimeout = Nothing
+            , amTrace = noTraceRequest
+            , amRegistry = worldToken (rgWorld r)
+            , amAid = T.decodeUtf8 (madeAid (rgMade r))
+            , amReplies = replies
+            , amReference = record
+            }
+
+mintSpec :: Spec
+mintSpec = describe "mint" $ do
+    it "signed in the run: the receipt names the token of the facts the replies state, the replies and the output that holds it, and the chain holds the token" $ do
+        r <- registered
+        inScratch $ \work -> do
+            let record = work </> "attestation-reference.json"
+                from = tipStartMs (rgWorld r) - 30_000
+            written <- writeAttestationPolicyRecord record (rgRecord r)
+            either (fail . show) pure written
+            BS.writeFile (work </> "replies.cesr") (repliesFrom (rgMade r) from)
+            settings <- mintSettings r (SignerKeyFile testKeyFile) record (work </> "replies.cesr")
+            opener <- openerOver (rgWorld r) walletAddress
+            (code, out, _) <- withCurrentDirectory work (runCaptured (runAttestationMintWith (worldResolver (rgWorld r)) (scriptedWriter opener) settings))
+            code `shouldBe` ExitSuccess
+            receiptField "attestation-name" out `shouldBe` Just (hex (attestationName (factsOf r from 12)))
+            receiptField "attestation-replies" out `shouldBe` Just "12"
+            receiptField "attested-at" out `shouldBe` Just (show from)
+    it "refuses replies of a state other than the checkpoint's with the model's name, a missing replies file and a missing record, each before anything is sent" $ do
+        r <- registered
+        inScratch $ \work -> do
+            let record = work </> "attestation-reference.json"
+            written <- writeAttestationPolicyRecord record (rgRecord r)
+            either (fail . show) pure written
+            -- the replies are of a witness set that does not list the signers: nothing here is a stream of replies at all
+            BS.writeFile (work </> "garbled.cesr") "not replies"
+            opener <- openerOver (rgWorld r) walletAddress
+            sent <- submissionsMade (rgWorld r)
+            let run settings = withCurrentDirectory work (runCaptured (runAttestationMintWith (worldResolver (rgWorld r)) (scriptedWriter opener) settings))
+            garbled <- mintSettings r (SignerKeyFile testKeyFile) record (work </> "garbled.cesr")
+            (code, out, _) <- run garbled
+            code `shouldBe` exitCodeOf ClientRefusal
+            fmap ("replies-refused" `isInfixOf`) (receiptField "reason" out) `shouldBe` Just True
+            fmap (zeroLine `isInfixOf`) (receiptField "reason" out) `shouldBe` Just True
+            missing <- mintSettings r (SignerKeyFile testKeyFile) record (work </> "absent.cesr")
+            (code2, out2, _) <- run missing
+            code2 `shouldBe` exitCodeOf ClientRefusal
+            fmap ("replies-unreadable" `isInfixOf`) (receiptField "reason" out2) `shouldBe` Just True
+            noRecord <- mintSettings r (SignerKeyFile testKeyFile) (work </> "absent.json") (work </> "garbled.cesr")
+            (code3, out3, _) <- run noRecord
+            code3 `shouldBe` exitCodeOf ClientRefusal
+            fmap ("file-error" `isInfixOf`) (receiptField "reason" out3) `shouldBe` Just True
+            submissionsMade (rgWorld r) `shouldReturn` sent
+
+burnSpec :: Spec
+burnSpec = describe "burn" $ do
+    it "burns the attestation the wallet holds, and refuses a name the wallet does not hold and a name that is not 64 hexadecimal digits, by name and with nothing spent" $ do
+        r <- registered
+        inScratch $ \work -> do
+            let record = work </> "attestation-reference.json"
+                from = tipStartMs (rgWorld r) - 30_000
+                name = attestationName (factsOf r from 12)
+            written <- writeAttestationPolicyRecord record (rgRecord r)
+            either (fail . show) pure written
+            BS.writeFile (work </> "replies.cesr") (repliesFrom (rgMade r) from)
+            minting <- mintSettings r (SignerKeyFile testKeyFile) record (work </> "replies.cesr")
+            opener <- openerOver (rgWorld r) walletAddress
+            _ <- withCurrentDirectory work (runCaptured (runAttestationMintWith (worldResolver (rgWorld r)) (scriptedWriter opener) minting))
+            blueprint <- getEnv "KERI_ATTESTED_BLUEPRINT"
+            let burning spelled =
+                    AttestationBurnSettings
+                        { abBlueprint = blueprint
+                        , abProvider = testProvider 42
+                        , abSigner = SignerKeyFile testKeyFile
+                        , abConfirmTimeout = Nothing
+                        , abTrace = noTraceRequest
+                        , abRegistry = worldToken (rgWorld r)
+                        , abTokenName = T.pack spelled
+                        , abReference = record
+                        }
+                run settings = withCurrentDirectory work (runCaptured (runAttestationBurnWith (worldResolver (rgWorld r)) (scriptedWriter opener) settings))
+            sentBefore <- submissionsMade (rgWorld r)
+            (other, otherOut, _) <- run (burning (hex (BS.replicate 32 0x99)))
+            other `shouldBe` exitCodeOf ClientRefusal
+            fmap ("nothing-held" `isInfixOf`) (receiptField "reason" otherOut) `shouldBe` Just True
+            fmap (zeroLine `isInfixOf`) (receiptField "reason" otherOut) `shouldBe` Just True
+            (bad, badOut, _) <- run (burning "not-hexadecimal")
+            bad `shouldBe` exitCodeOf ClientRefusal
+            fmap ("token-name-invalid" `isInfixOf`) (receiptField "reason" badOut) `shouldBe` Just True
+            submissionsMade (rgWorld r) `shouldReturn` sentBefore
+            (code, out, _) <- run (burning (hex name))
+            code `shouldBe` ExitSuccess
+            receiptField "attestation-name" out `shouldBe` Just (hex name)

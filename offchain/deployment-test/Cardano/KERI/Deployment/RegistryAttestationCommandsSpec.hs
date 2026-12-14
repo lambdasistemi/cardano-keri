@@ -21,6 +21,8 @@ module Cardano.KERI.Deployment.RegistryAttestationCommandsSpec (
     repliesFrom,
     tipStartMs,
     factsOf,
+    inceptionSpec,
+    witnessSeeds,
 ) where
 
 import Cardano.Crypto.Hash (hashFromBytes)
@@ -267,13 +269,13 @@ mintSpec = describe "mint" $ do
         plant (rgWorld r) (rgCheckpoint r) (checkpointOutput (rgWorld r) (madeAid (rgMade r)) (checkpointDatumOf (rgExport r) 1))
         sentBefore <- submissionsMade (rgWorld r)
         outcome <- mintFromReplies (runtimeIn (rgWorld r)) (const (pure ())) (mintRequestOf r (repliesFrom (rgMade r) (tipStartMs (rgWorld r) - 30_000)))
-        outcome `shouldBe` Left (AttestationRefused (RepliesRefused NotCheckpointState))
+        outcome `shouldBe` Left (AttestationRefused (PolicyRefused NotCheckpointState))
         submissionsMade (rgWorld r) `shouldReturn` sentBefore
     it "refuses replies dated after the last valid instant of its transaction, as future dated" $ do
         r <- registered
         sentBefore <- submissionsMade (rgWorld r)
         outcome <- mintFromReplies (runtimeIn (rgWorld r)) (const (pure ())) (mintRequestOf r (repliesFrom (rgMade r) (upperMs (rgWorld r) + 10_000)))
-        outcome `shouldBe` Left (AttestationRefused (RepliesRefused FutureDated))
+        outcome `shouldBe` Left (AttestationRefused (PolicyRefused FutureDated))
         submissionsMade (rgWorld r) `shouldReturn` sentBefore
     it "refuses by name what is not a stream of replies, the replies of another identifier, an identifier with no checkpoint, and a node with no usable window" $ do
         r <- registered
@@ -451,6 +453,36 @@ burnSpec = describe "burn" $ do
         _ <- burnHeld (runtimeIn (rgWorld r)) (const (pure ())) (burnRequestOf r (mintedName minted)) >>= either (fail . show) pure
         again <- burnHeld (runtimeIn (rgWorld r)) (const (pure ())) (burnRequestOf r (mintedName minted))
         again `shouldBe` Left (AttestationRefused (NothingHeld (mintedName minted)))
+    it "burns one unit, as the model's burn removes one token: two units in two outputs leave one, which read still finds, and then none" $ do
+        r <- registered
+        let from = tipStartMs (rgWorld r) - 30_000
+            name = attestationName (factsOf r from 12)
+            mint = mintFromReplies (runtimeIn (rgWorld r)) (const (pure ())) (mintRequestOf r (repliesFrom (rgMade r) from)) >>= either (fail . show) pure
+            burn = burnHeld (runtimeIn (rgWorld r)) (const (pure ())) (burnRequestOf r name)
+        _ <- mint
+        _ <- mint
+        unitsOnChain r name `shouldReturn` 2
+        _ <- burn >>= either (fail . show) pure
+        unitsOnChain r name `shouldReturn` 1
+        observedAt r (from + 5_000) >>= \case
+            Right observed -> map reportedName (observedReports observed) `shouldBe` [name]
+            Left refusal -> expectationFailure (show refusal)
+        _ <- burn >>= either (fail . show) pure
+        unitsOnChain r name `shouldReturn` 0
+        burn `shouldReturn` Left (AttestationRefused (NothingHeld name))
+    it "burns one unit of an output that holds two, and the unit left stays in an output with its datum, which read finds" $ do
+        r <- registered
+        let from = tipStartMs (rgWorld r) - 30_000
+            facts = factsOf r from 12
+            name = attestationName facts
+            twoUnits = mkBasicTxOut walletAddress (MaryValue (Coin 20_000_000) (MultiAsset (Map.singleton (policyIdOf r) (Map.singleton (AssetName (SBS.toShort name)) 2)))) & datumTxOutL .~ mkInlineDatum (datumOf r from 12)
+        plant (rgWorld r) (TxIn (TxId (unsafeMakeSafeHash (fromJust (hashFromBytes (BS.replicate 32 0xb7))))) (TxIx 0)) twoUnits
+        unitsOnChain r name `shouldReturn` 2
+        _ <- burnHeld (runtimeIn (rgWorld r)) (const (pure ())) (burnRequestOf r name) >>= either (fail . show) pure
+        unitsOnChain r name `shouldReturn` 1
+        observedAt r (from + 5_000) >>= \case
+            Right observed -> map reportedFacts (observedReports observed) `shouldBe` [facts]
+            Left refusal -> expectationFailure (show refusal)
     it "refuses a record that is not the registry's, as the mint does, before anything is built" $ do
         r <- registered
         sentBefore <- submissionsMade (rgWorld r)
@@ -459,6 +491,10 @@ burnSpec = describe "burn" $ do
         wrong `shouldSatisfy` either (\case AttestationRefused (RecordOfAnotherPolicy _ _) -> True; _ -> False) (const False)
         submissionsMade (rgWorld r) `shouldReturn` sentBefore
   where
+    -- how many units of the name the chain holds, over every output
+    unitsOnChain r name = do
+        outputs <- Map.elems . chainOutputs <$> readIORef (worldChain (rgWorld r))
+        pure (sum [quantity | out <- outputs, (n, quantity) <- unitsOf (policyIdOf r) out, n == name])
     burnRequestOf r name =
         BurnRequest{burnBlueprint = worldBlueprint (rgWorld r), burnDeployment = rgDeployment r, burnRecord = rgRecord r, burnName = name, burnPayer = walletAddress}
     referenceOf r = case attestationReference (rgRecord r) of

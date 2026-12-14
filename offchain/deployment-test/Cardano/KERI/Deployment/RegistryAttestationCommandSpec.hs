@@ -16,13 +16,15 @@ module Cardano.KERI.Deployment.RegistryAttestationCommandSpec (spec) where
 import Cardano.Crypto.Hash (hashFromBytes)
 import Cardano.KERI.AID.Application (OutputReference (..))
 import Cardano.KERI.AID.Freshness (attestationName)
+import Cardano.KERI.AID.Freshness.Reply (Carried (..))
+import Cardano.KERI.Deployment.AttestationReplies (State (..), replyStream, stateOfInception)
 import Cardano.KERI.Deployment.KelFixtures (Made (..))
 import Cardano.KERI.Deployment.Registry.Attestation (AttestationFailure (..), AttestationRefusal (..))
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..), ValidityEnd (..))
 import Cardano.KERI.Deployment.Registry.Command.Attestation
 import Cardano.KERI.Deployment.Registry.Command.Common (RegistryWriter, hex)
 import Cardano.KERI.Deployment.Registry.Files (AttestationPolicyRecord (..), readAttestationPolicyRecord, writeAttestationPolicyRecord)
-import Cardano.KERI.Deployment.RegistryAttestationCommandsSpec (Registered (..), factsOf, registered, repliesFrom, tipStartMs)
+import Cardano.KERI.Deployment.RegistryAttestationCommandsSpec (Registered (..), factsOf, inceptionSpec, registered, repliesFrom, tipStartMs)
 import Cardano.KERI.Deployment.RegistryBookingChain
 import Cardano.KERI.Deployment.RegistryDeploySpec (noFaults, walletAddress)
 import Cardano.KERI.Deployment.RegistryTestSupport (Scripted, receiptField, scriptedWriter, testKeyFile, testProvider)
@@ -175,6 +177,35 @@ mintSpec = describe "mint" $ do
             receiptField "attestation-name" out `shouldBe` Just (hex (attestationName (factsOf r from 12)))
             receiptField "attestation-replies" out `shouldBe` Just "12"
             receiptField "attested-at" out `shouldBe` Just (show from)
+    it "names, for the empty file, a witness twice, a witness the checkpoint does not list and replies that disagree, the model's refusal and not the implementation's constructor" $ do
+        r <- registered
+        inScratch $ \work -> do
+            let record = work </> "attestation-reference.json"
+                from = tipStartMs (rgWorld r) - 30_000
+                state = stateOfInception inceptionSpec (rgMade r)
+                reply seed facts = replyStream facts seed from (from - 3_600_000)
+                other = state{stCarried = (stCarried state){cdS = "1"}}
+                cases =
+                    [ ("noReplies", BS.empty)
+                    , ("duplicateWitness", reply 20 state <> reply 20 state)
+                    , ("unlistedWitness", reply 20 state <> reply 99 state)
+                    , ("disagreeingReplies", reply 20 state <> reply 21 other)
+                    ]
+            written <- writeAttestationPolicyRecord record (rgRecord r)
+            either (fail . show) pure written
+            opener <- openerOver (rgWorld r) walletAddress
+            sent <- submissionsMade (rgWorld r)
+            forM_ cases $ \(named, stream) -> do
+                BS.writeFile (work </> "replies.cesr") stream
+                settings <- mintSettings r (SignerKeyFile testKeyFile) record (work </> "replies.cesr")
+                (code, out, _) <- withCurrentDirectory work (runCaptured (runAttestationMintWith (worldResolver (rgWorld r)) (scriptedWriter opener) settings))
+                code `shouldBe` exitCodeOf ClientRefusal
+                let reason = fromMaybe "" (receiptField "reason" out)
+                (named, (named <> ":") `isInfixOf` reason) `shouldBe` (named, True)
+                forM_ ["NoRepliesToAssemble", "SameWitnessTwice", "WitnessNotListed", "RepliesDisagree", "RepliesRefused", "AssembleError"] $ \constructor ->
+                    (constructor, constructor `isInfixOf` reason) `shouldBe` (constructor, False)
+                (named, zeroLine `isInfixOf` reason) `shouldBe` (named, True)
+            submissionsMade (rgWorld r) `shouldReturn` sent
     it "refuses replies of a state other than the checkpoint's with the model's name, a missing replies file and a missing record, each before anything is sent" $ do
         r <- registered
         inScratch $ \work -> do
@@ -189,7 +220,7 @@ mintSpec = describe "mint" $ do
             garbled <- mintSettings r (SignerKeyFile testKeyFile) record (work </> "garbled.cesr")
             (code, out, _) <- run garbled
             code `shouldBe` exitCodeOf ClientRefusal
-            fmap ("replies-refused" `isInfixOf`) (receiptField "reason" out) `shouldBe` Just True
+            fmap ("malformed:" `isInfixOf`) (receiptField "reason" out) `shouldBe` Just True
             fmap (zeroLine `isInfixOf`) (receiptField "reason" out) `shouldBe` Just True
             missing <- mintSettings r (SignerKeyFile testKeyFile) record (work </> "absent.cesr")
             (code2, out2, _) <- run missing

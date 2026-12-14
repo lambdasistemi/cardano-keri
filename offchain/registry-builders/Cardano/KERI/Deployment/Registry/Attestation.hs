@@ -60,6 +60,8 @@ import Cardano.KERI.AID.Freshness (
     livePosition,
  )
 import Cardano.KERI.AID.Freshness.Mint (MintRedeemer (..), MintRefusal, UpperBound (..), chainName, mintVerdict)
+import Cardano.KERI.AID.Freshness.Mint qualified as Mint
+import Cardano.KERI.AID.Freshness.Reply (AssembleError (..), CodecError (..))
 import Cardano.KERI.Deployment.Registry.Chain (
     Attempt,
     Observation (..),
@@ -81,14 +83,17 @@ import Cardano.KERI.Deployment.Registry.Transaction.Attestation (
     AttestationPolicy (..),
     OutputReader,
     attestationHeld,
-    burnAttestationUntil,
+    burnQuantitiesUntil,
     contextOfDeployment,
     deriveFreshnessPolicy,
     findCheckpoint,
     mintAttestation,
     mintRequest,
     observedOutputOf,
+    unitsOf,
  )
+import Cardano.KERI.Deployment.Registry.Transaction.Attestation qualified as Tx
+import Cardano.KERI.Deployment.Registry.Transaction.Balance (tokenValue)
 import Cardano.KERI.Deployment.Registry.Transaction.Deploy (publishReferenceScript)
 import Cardano.KERI.Deployment.Registry.Transaction.Types (
     RegistryDeployment,
@@ -125,6 +130,7 @@ import Data.IORef (newIORef, readIORef, writeIORef)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe)
 import Data.Set qualified as Set
+import Data.Text qualified as T
 import Lens.Micro ((&), (.~), (^.))
 import PlutusCore.Data (Data (..))
 import Singular.Registry.LedgerProvider (OutputQuery (..), ReadFailure (..))
@@ -169,7 +175,7 @@ data AttestationRefusal
     | -- | the replies are not replies the policy can be asked about
       BuilderRefused !AttestationError
     | -- | the policy would refuse the replies, with the Lean's clause
-      RepliesRefused !MintRefusal
+      PolicyRefused !MintRefusal
     | -- | the payer holds no unit of this name
       NothingHeld !ByteString
     deriving stock (Eq, Show)
@@ -188,14 +194,69 @@ renderAttestationRefusal = \case
     RecordOfAnotherNetwork recorded node -> "attestation-reference-of-another-network: the record was written for network " <> show recorded <> ", the node serves network " <> show node
     ReferenceNotOnChain ref -> "attestation-reference-missing: the output " <> showTxIn ref <> " the record names is not on the chain"
     ReferenceHoldsAnotherScript ref -> "attestation-reference-wrong-script: the output " <> showTxIn ref <> " does not carry the policy as its script"
-    CheckpointRefused failure -> "checkpoint-refused: " <> show failure
-    BuilderRefused failure -> "replies-refused: " <> show failure
-    RepliesRefused refusal -> "mint-refused: " <> chainName refusal
+    CheckpointRefused failure -> describeError failure
+    BuilderRefused failure -> describeError failure
+    PolicyRefused refusal -> describePolicyRefusal refusal
     NothingHeld name -> "nothing-held: the payer holds no unit of the attestation " <> hexText name
   where
     hexText = B8.unpack . convertToBase Base16
     showTxId txId = B8.unpack (convertToBase Base16 (hashToBytes (extractHash (unTxId txId))) :: ByteString)
     showTxIn (TxIn txId (TxIx ix)) = B8.unpack (convertToBase Base16 (hashToBytes (extractHash (unTxId txId))) :: ByteString) <> "#" <> show ix
+
+{- | What a refusal of the builders says: the model's name where the model names it (the clauses of the Lean mint, and the checkpoint state that is none), and a plain
+sentence of what was found, never a constructor of the implementation.
+-}
+describeError :: AttestationError -> String
+describeError = \case
+    Tx.ReplyStreamRefused codec -> "malformed: " <> describeCodec codec
+    Tx.RepliesRefused assembled -> case assembled of
+        NoRepliesToAssemble -> "noReplies: the file holds no reply of a witness"
+        SameWitnessTwice -> "duplicateWitness: a witness answered twice; one reply of each witness is minted"
+        WitnessNotListed -> "unlistedWitness: a reply is signed by a witness the checkpoint does not list"
+        RepliesDisagree -> "disagreeingReplies: the replies do not state the same key state"
+        UnreadableReply codec -> "malformed: " <> describeCodec codec
+    Tx.RepliesAreOfAnotherIdentifier -> "replies-of-another-identifier: the replies state another identifier than the one asked for"
+    Tx.CheckpointNotRead failure -> "checkpoint-not-read: " <> describeReadFailure failure
+    Tx.NoCheckpointHolder -> "notCheckpointState: no output of this registry holds the identifier's representative asset"
+    Tx.SeveralCheckpointHolders n -> "checkpoint-ambiguous: " <> show n <> " outputs hold the identifier's representative asset and none is chosen"
+    Tx.CheckpointIsNotLive -> "notCheckpointState: the output that holds the identifier's representative asset is not a live checkpoint"
+    Tx.MintRefused refusal -> describePolicyRefusal refusal
+    Tx.NoNameToBurn -> "no-name-to-burn: no attestation was named"
+    Tx.NothingHeldToBurn name -> "nothing-held: the outputs given hold no unit of the attestation " <> B8.unpack (convertToBase Base16 name)
+    Tx.BuildRefused refusal -> "build-refused: " <> show refusal
+
+-- | The clauses of the model's mint, by their names, each with what it means for the file.
+describePolicyRefusal :: MintRefusal -> String
+describePolicyRefusal refusal =
+    chainName refusal <> ": " <> case refusal of
+        Mint.ExpiredValidity -> "the transaction has no finite last valid instant"
+        Mint.NoReplies -> "no reply is held"
+        Mint.ReplyNotHeld -> "a reply's signature does not verify under its witness's key"
+        Mint.DuplicateWitness -> "a witness answered twice; one reply of each witness is minted"
+        Mint.NotCheckpointState -> "the replies state a key state other than the checkpoint's"
+        Mint.UnlistedWitness -> "a reply is signed by a witness the checkpoint does not list"
+        Mint.FutureDated -> "a reply is dated after the last instant the transaction is valid"
+        Mint.MalformedReply -> "a reply or a date is not in keripy's fixed form"
+
+describeCodec :: CodecError -> String
+describeCodec = \case
+    BadVersionString -> "the stream does not start with a keripy JSON version string"
+    TruncatedBody -> "a reply's body is longer than what is left of the stream"
+    TruncatedReceipt -> "a reply's receipt is cut short"
+    BadReceiptCounter -> "what follows a reply is not one non-transferable receipt couple"
+    BadVerfer -> "a witness's key is not a qualified non-transferable Ed25519 key"
+    BadSignature -> "a signature is not a qualified Ed25519 signature"
+    NotKeripyLayout -> "a reply is not the layout keripy writes for a key-state reply"
+
+describeReadFailure :: ReadFailure -> String
+describeReadFailure = \case
+    ReleasedSession _ -> "the provider's session was released"
+    MissingOutput ref -> "the provider does not show the output " <> showRef ref
+    ConflictingOutput ref -> "the provider shows two outputs for " <> showRef ref
+    BackendReadFailure why -> T.unpack why
+    NetworkTimeRefusal _ -> "the network time could not be read"
+  where
+    showRef (TxIn txId (TxIx ix)) = B8.unpack (convertToBase Base16 (hashToBytes (extractHash (unTxId txId))) :: ByteString) <> "#" <> show ix
 
 {- | Publish the attestation policy applied to a registry's two constants as the reference script of an output of the payer, in one transaction. The record
 names the output: it is the one the transaction built that carries the script, found in the transaction and not assumed.
@@ -379,7 +440,7 @@ mintFromReplies rt onAttempt request = do
         redeemer <- either (throwE . AttestationRefused . BuilderRefused) pure (mintRequest (seedOf (mintDeployment request)) (mintAid request) (snd checkpoint) (mintReplies request))
         plan <- validityFrom rt
         facts <-
-            either (throwE . AttestationRefused . RepliesRefused) pure $
+            either (throwE . AttestationRefused . PolicyRefused) pure $
                 mintVerdict (acStatePolicy context) (acApplicationPolicy context) redeemer [observedOutputOf (snd checkpoint)] (Just (UpperBound (upperPosixMs plan) False))
         signed <-
             withExceptT AttestationTransaction . ExceptT $
@@ -518,7 +579,8 @@ data Burnt = Burnt
     }
     deriving stock (Eq, Show)
 
-{- | Burn one attestation the payer holds: the outputs of the payer that hold the unit are spent and the unit is burnt. A unit the payer does not hold is refused by
+{- | Burn one unit of an attestation the payer holds, as the model's burn action removes one token: one output of the payer that holds the unit is spent, one unit is
+burnt and whatever else the output holds returns to the payer. Burning more is more burns. A unit the payer does not hold is refused by
 name before anything is built; whether the ledger would refuse it is the ledger's.
 -}
 burnHeld :: RegistryRuntime -> (Attempt -> IO ()) -> BurnRequest -> IO (Either AttestationFailure Burnt)
@@ -541,8 +603,22 @@ burnHeld rt onAttempt request = do
         wallet <- reading rt (rtUtxosAt rt (burnPayer request))
         let held = [holder | holder@(_, out) <- wallet, burnName request `elem` attestationHeld policy out]
         when (null held) $ throwE (AttestationRefused (NothingHeld (burnName request)))
+        let chosen = take 1 held
+            policyId = PolicyID (artifactScriptHash (policyArtifact policy))
         signed <-
             withExceptT AttestationTransaction . ExceptT $
                 transactBudgeted rt (burnPayer request) (\attempt -> writeIORef attemptRef (Just attempt) >> onAttempt attempt) $ \params payer budgets ->
-                    first builderError (burnAttestationUntil end params policy payer held [burnName request] budgets)
+                    first builderError (burnQuantitiesUntil end params policy payer chosen (continuingAfter policyId (burnName request) chosen) [(burnName request, 1)] budgets)
         pure Burnt{burntTransaction = transactionId signed, burntFee = feeOf signed}
+
+{- | What the outputs hold of the policy after one unit of the name is burnt, as outputs of the same address that keep the same datum: an attestation that is still held
+keeps the record of its facts, which is how a reader finds it. An output that holds nothing of the policy afterwards is not paid back.
+-}
+continuingAfter :: PolicyID -> ByteString -> [(TxIn, TxOut ConwayEra)] -> [TxOut ConwayEra]
+continuingAfter policy name held =
+    [ remaining
+    | (_, out) <- held
+    , let MaryValue coin assets = out ^. valueTxOutL
+          remaining = out & valueTxOutL .~ MaryValue coin (assets <> tokenValue policy name (-1))
+    , not (null (unitsOf policy remaining))
+    ]

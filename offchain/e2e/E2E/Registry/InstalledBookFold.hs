@@ -1923,6 +1923,8 @@ attestationCommandsJourney _startMs socket lsq ltxs = do
                 (idleCode, idleOut, idleErr) <- run "attestation burn of a unit nobody holds" (burnArgs nobody <> ["--wallet-address", addressText, "--bundle", scratch </> "idle-burn.bundle"])
                 unless (idleCode /= ExitSuccess && idleCode /= ExitFailure 19 && "nothing-held" `isInfixOf` (idleErr <> idleOut)) $
                     fail ("the burn of a unit nobody holds is not refused as nothing held: " <> show idleCode <> " " <> idleErr <> take 1500 idleOut)
+                idleStaged <- Dir.doesFileExist (scratch </> "idle-burn.bundle")
+                when idleStaged $ fail "the refused burn staged a bundle"
                 burned <- step "attestation burn, external" (burnArgs nameHex) (setupPayer setup)
                 burnTx <- exactlyOne "the burn" burned
                 unless (TxIn (txIdTx published0) (TxIx (fromInteger referenceIx)) `Set.member` (burnTx ^. bodyTxL . referenceInputsTxBodyL)) $

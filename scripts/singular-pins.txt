@@ -1,10 +1,13 @@
-# The two Singular commits this repository is built against, and how they relate.
-# scripts/check-singular-pins.sh reads every place that carries either of them (it edits none) and fails when a place carries another commit, when this
-# statement and the places differ, or when the relation below does not hold in Singular's history. A pin is moved by moving the place and this line together.
+# The three Singular commits this repository is built against, and how they relate.
+# scripts/check-singular-pins.sh reads every place that carries one of them (it edits none) and fails when a place carries another commit, when this
+# statement and the places differ, or when a relation below does not hold in Singular's history. A pin is moved by moving the place and this line together.
 #
-# The Aiken package and the Lean model are bound to this commit (lean/lake-manifest.json, aiken-singular-consumer/flake.nix, onchain/stage-dependencies.sh, the vectors).
-aiken-lean 9607477bd9f70a24d04d847bb428f80e3c19f13b
+# The Lean model is bound to this commit (lean/lake-manifest.json, lean/lakefile.lean, the vectors and bindings generated from it, the Lean input of offchain/flake.lock).
+lean       9607477bd9f70a24d04d847bb428f80e3c19f13b
+# The Aiken package consumer and the staged registry package are bound to this commit (aiken-singular-consumer/flake.nix, onchain/stage-dependencies.sh, offchain/flake.nix).
+aiken      e5562680587c098f6d3f82acfdde9f7078c5e05e
 # The Haskell code is built against this commit (offchain/cabal.project, offchain/flake.nix).
-haskell    9607477bd9f70a24d04d847bb428f80e3c19f13b
-# The Haskell commit contains the Aiken and Lean commit: what the Aiken and Lean side is bound to is part of what the Haskell side is built against.
-relation   aiken-lean-is-an-ancestor-of-haskell
+haskell    e5562680587c098f6d3f82acfdde9f7078c5e05e
+# Each commit contains the one before it: what the Lean model is bound to is part of what the Aiken side is bound to, and that is part of what the Haskell side is built against.
+relation   lean-is-an-ancestor-of-aiken
+relation   aiken-is-an-ancestor-of-haskell

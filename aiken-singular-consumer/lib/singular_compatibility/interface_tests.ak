@@ -1,6 +1,6 @@
 //// Compatibility of the reusable KERI Aiken libraries with the published
 //// Singular registry package (`singular/registry`, public Singular commit
-//// 9607477bd9f70a24d04d847bb428f80e3c19f13b, issues #742 and #743).
+//// e5562680587c098f6d3f82acfdde9f7078c5e05e, issues #742 and #743).
 ////
 //// Each test imports the KERI checkpoint namespaces and the Singular
 //// `singular_state` namespaces together and exercises the values Singular

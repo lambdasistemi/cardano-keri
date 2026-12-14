@@ -38,6 +38,7 @@ import Cardano.Node.Client.Provider (EvaluateTxResult)
 import Control.Exception (Exception, SomeException, fromException, throwIO)
 import Control.Monad (when, (>=>))
 import Data.Aeson (Value (..), decodeStrict')
+import Data.Char (isDigit)
 import Data.Foldable (toList)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
@@ -127,14 +128,25 @@ providerOutage failure
         WrongNetwork{} -> said
         PointNotSupported{} -> said
 
-{- | Whether the text of a backend failure is the client's failure whose reason is the request limit: the reason is the field after the attempts, the first one of the text,
-and a body the service sent that quotes the words is not it.
+{- | Whether the text of a backend failure is the client's failure whose reason is the request limit. Singular's provider hands a failed read over as text, the one rendering of the failure
+('Client.publicFailure': the call, the attempts and the reason), so the text is read as that rendering: it states the call and the attempts, and its reason is the
+rendering of the request limit, with or without the seconds the service asked to wait, and nothing else; a text that only quotes those words is not it.
 -}
 requestLimited :: T.Text -> Bool
-requestLimited reason =
-    "ClientFailure {" `T.isPrefixOf` reason
-        && case T.breakOn ", failureReason = " reason of
-            (_, rest) -> "RateLimited" `T.isPrefixOf` T.drop (T.length ", failureReason = ") rest
+requestLimited reason = case T.breakOn " reason=" reason of
+    (stated, rest)
+        | ["ClientFailure", call, attempts] <- T.words stated
+        , "call=" `T.isPrefixOf` call
+        , Just count <- T.stripPrefix "attempts=" attempts
+        , not (T.null count) && T.all isDigit count ->
+            limited (T.drop (T.length " reason=") rest)
+    _ -> False
+  where
+    limited said = said == Client.publicReason (Client.RateLimited Nothing) || maybe False (\seconds -> said == Client.publicReason (Client.RateLimited (Just seconds))) (waitOf said)
+    waitOf said =
+        T.stripPrefix (Client.publicReason (Client.RateLimited Nothing) <> " ") said >>= \digits -> case reads (T.unpack digits) of
+            [(seconds, "")] -> Just seconds
+            _ -> Nothing
 
 -- | Whether the failure of a call is the provider being down: 'providerOutage' says it.
 providerDown :: SomeException -> Bool

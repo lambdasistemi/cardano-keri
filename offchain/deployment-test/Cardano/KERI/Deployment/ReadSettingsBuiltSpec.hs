@@ -17,7 +17,9 @@ printed, so a failure says what it saw.
 module Cardano.KERI.Deployment.ReadSettingsBuiltSpec (spec) where
 
 import Control.Monad (forM_)
-import Data.List (isInfixOf)
+import Data.List (isInfixOf, isPrefixOf)
+import Data.Text qualified as T
+import Singular.Provider.Koios.FakeServer (Seen (..), respond, withFakeKoios)
 import System.Directory (createDirectoryIfMissing)
 import System.Environment (lookupEnv)
 import System.Exit (ExitCode (..))
@@ -70,6 +72,23 @@ runIn variables file others args = withSystemTempDirectory "read-settings-built"
         '@' : rest -> dir <> rest
         value -> value
 
+{- | A Koios server on loopback that refuses every request, and what it was asked: the base URL it serves (ending in @/api/v1@) is given with a path
+prefix that only one source of a setting names, and the paths the server saw say which source the command read. The text of a refusal does not: since Singular
+v1.2.0 a transport failure is printed as @reason=Unreachable@ with no detail, the same for every address that cannot be reached.
+-}
+withListener :: (String -> IO [Seen] -> IO a) -> IO a
+withListener act = withFakeKoios (\_ _ -> respond 400 [] "") (act . T.unpack)
+
+-- | The URL of a listener under a path prefix: @http://127.0.0.1:PORT/PREFIX/api/v1@.
+under :: String -> String -> String
+under prefix base = take (length base - length apiRoot) base <> "/" <> prefix <> apiRoot
+  where
+    apiRoot = "/api/v1" :: String
+
+-- | Whether the listener was asked for something under a prefix.
+askedUnder :: String -> [Seen] -> Bool
+askedUnder prefix = any ((("/" <> prefix <> "/api/v1/") `isPrefixOf`) . T.unpack . seenPath)
+
 -- | The settings every command of the demo shares, with a blueprint that is not a file, and a provider nobody listens on.
 sharedFile :: String -> String
 sharedFile blueprintPath =
@@ -121,20 +140,23 @@ spec = describe "#661 the built ckeri checkpoint and status read the settings th
             ran <- runIn [] (Just "koios-url: nothing") [] line
             check ("singular.json" `isInfixOf` ranErr ran && ranStatus ran /= ExitSuccess) ("a file that is not JSON was not refused naming it: " <> said ran)
 
-        it "keeps the old YAML file working: alone, it gives the command its koios URL (S3 kept)" $ do
+        it "keeps the old YAML file working: alone, it gives the command its koios URL (S3 kept)" $ withListener $ \base seen -> do
             attested <- attestedBlueprint
-            ran <- runIn [] Nothing [("ckeri.yaml", name <> ":\n  koios-url: http://127.0.0.1:9/from-yaml/api/v1\n")] (["--config-file", "ckeri.yaml"] <> line <> legacyLine attested)
-            check ("Connection refused" `isInfixOf` ranErr ran) ("the legacy file's koios URL (a port nobody listens on) was not the one the command used: " <> said ran)
+            ran <- runIn [] Nothing [("ckeri.yaml", name <> ":\n  koios-url: " <> under "from-yaml" base <> "\n")] (["--config-file", "ckeri.yaml"] <> line <> legacyLine attested)
+            asked <- seen
+            check (askedUnder "from-yaml" asked) ("the legacy file's koios URL was not the one the command used; the listener saw " <> show (map seenPath asked) <> ": " <> said ran)
 
-        it "keeps CKERI_KOIOS_URL working: alone, it gives the command its koios URL (S3 kept)" $ do
+        it "keeps CKERI_KOIOS_URL working: alone, it gives the command its koios URL (S3 kept)" $ withListener $ \base seen -> do
             attested <- attestedBlueprint
-            ran <- runIn [("CKERI_KOIOS_URL", "http://127.0.0.1:9/from-variable/api/v1")] Nothing [] (line <> legacyLine attested)
-            check ("Connection refused" `isInfixOf` ranErr ran) ("the variable's koios URL (a port nobody listens on) was not the one the command used: " <> said ran)
+            ran <- runIn [("CKERI_KOIOS_URL", under "from-variable" base)] Nothing [] (line <> legacyLine attested)
+            asked <- seen
+            check (askedUnder "from-variable" asked) ("the variable's koios URL was not the one the command used; the listener saw " <> show (map seenPath asked) <> ": " <> said ran)
 
-        it "control: with no koios URL from any legacy source the command does not go to that port" $ do
+        it "control: with no koios URL from any legacy source the command does not go to that listener" $ withListener $ \_ seen -> do
             attested <- attestedBlueprint
             ran <- runIn [] Nothing [] (line <> legacyLine attested)
-            check (not ("Connection refused" `isInfixOf` ranErr ran)) ("a command with no koios URL reached the loopback port: " <> said ran)
+            asked <- seen
+            check (null asked) ("a command with no koios URL reached the listener; it saw " <> show (map seenPath asked) <> ": " <> said ran)
 
         it "combines the old YAML file with the new file: the YAML gives the URL, the file the registry and the blueprint" $ do
             let onlyRegistry = "{\"state-token\": \"" <> fileToken <> "\", \"blueprint\": \"from-the-file.json\", \"network-magic\": 42}"

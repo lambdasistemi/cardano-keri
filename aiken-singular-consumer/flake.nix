@@ -5,7 +5,7 @@
     # The nixpkgs revision every onchain recipe takes its Aiken compiler from.
     nixpkgs.url = "github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46";
     singular = {
-      url = "github:lambdasistemi/singular/9607477bd9f70a24d04d847bb428f80e3c19f13b";
+      url = "github:lambdasistemi/singular/e5562680587c098f6d3f82acfdde9f7078c5e05e";
       flake = false;
     };
   };

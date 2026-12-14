@@ -58,7 +58,7 @@ import Paths_cardano_keri (getDataFileName)
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Receipt (OutcomeClass (..), exitCodeOf)
 import Singular.CLI.Trace (noTraceRequest)
-import Singular.Provider.Koios.Client (ClientFailure (..), FailureReason (..))
+import Singular.Provider.Koios.Client (ClientFailure (..), FailureReason (..), publicFailure)
 import Singular.Provider.Koios.Wire (Call (..))
 import Singular.Registry.LedgerProvider (AcquireFailure (..), ChainPoint (..), Network (..), ReadFailure (..), Session (..))
 import System.Directory (withCurrentDirectory)
@@ -78,13 +78,19 @@ limitWords = "the provider refused the read because of its request limit"
 zeroSpendWords :: String
 zeroSpendWords = "nothing was submitted; nothing was spent"
 
--- | What Singular's Koios client reports for the 429 after five attempts, and the text of the read failure Singular's provider makes of it.
+{- | The read failure Singular's provider makes of the 429 its Koios client reports after five attempts: the text is Singular's own rendering of the failure ('publicFailure', the one the provider
+uses), not a text of this suite's.
+-}
 rateLimited :: Call -> ReadFailure
-rateLimited call = BackendReadFailure (T.pack (show ClientFailure{failureCall = call, failureAttempts = 5, failureReason = RateLimited Nothing}))
+rateLimited = rateLimitedFor Nothing
+
+-- | The same, when the service said how many seconds to wait.
+rateLimitedFor :: Maybe Int -> Call -> ReadFailure
+rateLimitedFor wait call = BackendReadFailure (publicFailure ClientFailure{failureCall = call, failureAttempts = 5, failureReason = RateLimited wait})
 
 -- | What Singular's provider makes of a 503 from the service: the client failure, whatever the body says, shown as the text of the read failure.
 serverFailingWith :: String -> ReadFailure
-serverFailingWith body = BackendReadFailure (T.pack (show ClientFailure{failureCall = CallAssetInfo, failureAttempts = 5, failureReason = ServerFailing 503 (T.pack body)}))
+serverFailingWith body = BackendReadFailure (publicFailure ClientFailure{failureCall = CallAssetInfo, failureAttempts = 5, failureReason = ServerFailing 503 (T.pack body)})
 
 -- | A provider that is not reachable, as Singular words it.
 unreachable :: ReadFailure
@@ -315,6 +321,8 @@ spec = describe "#717 a provider that refuses a read before anything is submitte
                 overProvider (AcquiringFails (AcquisitionReadFailure (rateLimited CallAssetInfo))) operation >>= \ran -> endsNodeUnavailable ran >> saysLimit ran
             it (operation <> ": a read inside the session") $
                 overProvider (SessionRefuses (rateLimited CallAssetInfo)) operation >>= \ran -> endsNodeUnavailable ran >> saysLimit ran
+            it (operation <> ": a read refused with the wait the service asked for") $
+                overProvider (SessionRefuses (rateLimitedFor (Just 30) CallAssetInfo)) operation >>= \ran -> endsNodeUnavailable ran >> saysLimit ran
             it (operation <> ": the outputs that hold the registry's assets") $
                 overOutputs (toException (ProviderReadFailed (rateLimited CallUtxoInfo))) operation >>= \ran -> endsNodeUnavailable ran >> saysLimit ran
             it (operation <> ": at a terminal the person sees the summary line of the class and the reason") $ do
@@ -392,6 +400,11 @@ spec = describe "#717 a provider that refuses a read before anything is submitte
                 ran <- overProvider (SessionRefuses (BackendReadFailure "the asset RateLimited is not served")) operation
                 endsNodeUnavailable ran
                 doesNotSayLimit ran
+            forM_ ["the service said: ClientFailure call=CallAssetInfo attempts=5 reason=RateLimited", "ClientFailure call=CallAssetInfo attempts=5 reason=RateLimited and more", "ClientFailure call=CallAssetInfo attempts=five reason=RateLimited"] $ \quoted ->
+                it (operation <> ": a text that only carries the client's words (" <> quoted <> ") is said as it is") $ do
+                    ran <- overProvider (SessionRefuses (BackendReadFailure (T.pack quoted))) operation
+                    endsNodeUnavailable ran
+                    doesNotSayLimit ran
             it (operation <> ": a server failure whose body quotes the limit is said as it is") $ do
                 ran <- overProvider (SessionRefuses (serverFailingWith "{\"detail\":\"ClientFailure {failureReason = RateLimited Nothing}\"}")) operation
                 endsNodeUnavailable ran

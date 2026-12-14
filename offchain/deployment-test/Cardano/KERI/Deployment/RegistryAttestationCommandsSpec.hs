@@ -34,6 +34,7 @@ import Cardano.KERI.Deployment.KEL (InceptionExport (..), parseInceptionExport)
 import Cardano.KERI.Deployment.KelFixtures (Inception (..), Made (..), Rule (..), inception, keyText, publicRaw)
 import Cardano.KERI.Deployment.Registry.Attestation
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..), ValidityEnd (..))
+import Cardano.KERI.Deployment.Registry.Command.Attestation (renderObserved)
 import Cardano.KERI.Deployment.Registry.Files (AttestationPolicyRecord (..))
 import Cardano.KERI.Deployment.Registry.Transaction.Attestation (AttestationContext (..), AttestationError (CheckpointNotRead, ReplyStreamRefused), OutputReader, contextOfDeployment, unitsOf)
 import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..), seedOf)
@@ -55,9 +56,12 @@ import Cardano.Ledger.TxIn (TxId (..), TxIn (..))
 import Cardano.Node.Client.Provider (SlotNo (..))
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
+import Data.ByteString.Char8 qualified as B8
 import Data.ByteString.Short qualified as SBS
+import Data.Char (toLower)
 import Data.Foldable (toList)
 import Data.IORef (modifyIORef', readIORef)
+import Data.List (isPrefixOf)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromJust)
 import Data.Word (Word8)
@@ -364,6 +368,21 @@ readSpec = describe "read" $ do
         observedAt r (from + 1_000) >>= \case
             Right observed -> map reportedOutput (observedReports observed) `shouldBe` [at 0xa1]
             Left refusal -> expectationFailure (show refusal)
+    it "prints every fact on a line of its own, the next-key digests as hexadecimal and nothing a terminal would take for itself: bytes that are not text are shown as hexadecimal" $ do
+        r <- registered
+        let from = tipStartMs (rgWorld r) - 30_000
+        _ <- mintFromReplies (runtimeIn (rgWorld r)) (const (pure ())) (mintRequestOf r (repliesFrom (rgMade r) from)) >>= either (fail . show) pure
+        observed <- observedAt r (from + 45_000) >>= either (fail . show) pure
+        let printed = renderObserved "http://provider" "the-identifier" (attestationPolicy (rgRecord r)) observed
+            field label = [drop (length label + 2) line | line <- printed, (label <> ": ") `isPrefixOf` line]
+        field "attestations" `shouldBe` ["1"]
+        field "attestation-next-keys" `shouldBe` [map toLower (concatMap (\byte -> [hexDigit (byte `div` 16), hexDigit (byte `mod` 16)]) (BS.unpack (blake3Hash (qb64Verkey (publicRaw 2)))))]
+        field "attestation-keys" `shouldBe` [B8.unpack (keyText codeD 1)]
+        field "attestation-age" `shouldBe` ["45000"]
+        printed `shouldSatisfy` all (all (\c -> c >= ' ' && c <= '~'))
+        -- a key that is not text is shown as hexadecimal, as the datum of a token is no authority over what a terminal receives
+        let odd' = observed{observedReports = [report{reportedFacts = (reportedFacts report){paAttestation = (paAttestation (reportedFacts report)){atK = Keys [BS.pack [0x01, 0xb5, 0xff]] (PLC.I 1)}}} | report <- observedReports observed]}
+        field' "attestation-keys" (renderObserved "u" "i" (attestationPolicy (rgRecord r)) odd') `shouldBe` ["0x01b5ff"]
     it "refuses a registry's identifier that has no checkpoint, and a read the provider cannot answer, by name" $ do
         r <- registered
         absent <- readAttestations (readerOver (rgWorld r)) (pure 0) (contextOfDeployment (rgDeployment r)) (seedOf (rgDeployment r)) (BS.replicate 44 0x45) (attestationPolicy (rgRecord r))
@@ -371,6 +390,8 @@ readSpec = describe "read" $ do
         down <- readAttestations (\_ -> pure (Left (BackendReadFailure "down"))) (pure 0) (contextOfDeployment (rgDeployment r)) (seedOf (rgDeployment r)) (madeAid (rgMade r)) (attestationPolicy (rgRecord r))
         down `shouldSatisfy` either (\case CheckpointRefused (CheckpointNotRead _) -> True; _ -> False) (const False)
   where
+    field' label printed = [drop (length label + 2) line | line <- printed, (label <> ": ") `isPrefixOf` line]
+    hexDigit n = "0123456789abcdef" !! fromIntegral n
     datumOfFacts PresentedAttestation{paRegistry = registry, paAid = aid, paAttestation = a} =
         PLC.Constr
             0

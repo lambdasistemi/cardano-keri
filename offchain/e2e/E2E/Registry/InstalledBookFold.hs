@@ -1882,7 +1882,7 @@ attestationCommandsJourney _startMs socket lsq ltxs = do
         expectField "attestation-establishment" readOut (show (psSn position))
         expectField "attestation-keys" readOut (unwords (map B8.unpack (keyDigests (psK position))))
         expectField "attestation-keys-threshold" readOut (cbor (keyThreshold (psK position)))
-        expectField "attestation-next-keys" readOut (unwords (map B8.unpack (keyDigests (psN position))))
+        expectField "attestation-next-keys" readOut (unwords (map (B8.unpack . convertToBase Base16) (keyDigests (psN position))))
         expectField "attestation-next-keys-threshold" readOut (cbor (keyThreshold (psN position)))
         expectField "attestation-attested-at" readOut (show (now - 4_000))
         expectField "attestation-names-current-state" readOut "yes"

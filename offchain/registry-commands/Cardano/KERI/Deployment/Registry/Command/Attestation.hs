@@ -341,15 +341,19 @@ renderObserved url aid policy observed =
     ]
         <> concatMap report (observedReports observed)
   where
+    -- a key or an event digest is the text KERI spells it as; anything that is not printable text is shown as hexadecimal and never as raw bytes, which a terminal would take for itself
+    spelled bytes
+        | not (BS.null bytes) && BS.all (\byte -> byte > 0x20 && byte < 0x7f) bytes = B8.unpack bytes
+        | otherwise = "0x" <> hex bytes
     report Reported{reportedName = name, reportedOutput = output, reportedFacts = PresentedAttestation{paAttestation = a}, reportedAgeMs = age, reportedNamesState = names} =
         [ "attestation: " <> hex name
         , "attestation-output: " <> renderTxIn output
         , "attestation-sequence: " <> show (atS a)
-        , "attestation-digest: " <> B8.unpack (atD a)
+        , "attestation-digest: " <> spelled (atD a)
         , "attestation-establishment: " <> show (atEe a)
-        , "attestation-keys: " <> unwords (map B8.unpack (keyDigests (atK a)))
+        , "attestation-keys: " <> unwords (map spelled (keyDigests (atK a)))
         , "attestation-keys-threshold: " <> hex (canonicalCborData (keyThreshold (atK a)))
-        , "attestation-next-keys: " <> unwords (map B8.unpack (keyDigests (atN a)))
+        , "attestation-next-keys: " <> unwords (map hex (keyDigests (atN a)))
         , "attestation-next-keys-threshold: " <> hex (canonicalCborData (keyThreshold (atN a)))
         , "attestation-attested-at: " <> show (atAttestedAt a)
         , "attestation-age: " <> show age

@@ -16,9 +16,9 @@ allowed|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Command/Line
 >     , "CKERI_KOIOS_URL"
 >     [ "--koios-url"
 
-waiting|offchain/cardano-keri.cabal|the library deployment-koios (the opened instance and its Koios opener) goes with Singular 857 (https://github.com/lambdasistemi/singular/issues/857); the singular-registry:koios-http dependency is provider construction
+waiting|offchain/cardano-keri.cabal|the library deployment-koios (the opened instance and its Koios opener) goes with Singular 857 (https://github.com/lambdasistemi/singular/issues/857); the koios-ledger-provider dependency (the Koios provider package of Singular v1.2.0) is provider construction, a dependency of the Koios-backed components only
 >     , cardano-keri:deployment-koios
->     , singular-registry:koios-http
+>     , koios-ledger-provider
 >     Cardano.KERI.Deployment.Koios.RegistryRuntime
 >     Cardano.KERI.Deployment.Koios.Runtime
 >   hs-source-dirs:   deployment-koios

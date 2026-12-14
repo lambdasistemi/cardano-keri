@@ -81,7 +81,7 @@ import Cardano.KERI.Deployment.Registry.Transaction.Attestation (
     AttestationPolicy (..),
     OutputReader,
     attestationHeld,
-    burnAttestation,
+    burnAttestationUntil,
     contextOfDeployment,
     deriveFreshnessPolicy,
     findCheckpoint,
@@ -532,11 +532,16 @@ burnHeld rt onAttempt request = do
   where
     burning attemptRef = do
         Prepared _ policy <- prepare rt (burnBlueprint request) (burnDeployment request) (burnRecord request)
+        end <-
+            reading rt (rtValidityEnd rt) >>= \case
+                EndNotSet -> pure Nothing
+                EndAt slot -> pure (Just slot)
+                NoUsableWindow -> throwE (AttestationRefused NoValidityWindow)
         wallet <- reading rt (rtUtxosAt rt (burnPayer request))
         let held = [holder | holder@(_, out) <- wallet, burnName request `elem` attestationHeld policy out]
         when (null held) $ throwE (AttestationRefused (NothingHeld (burnName request)))
         signed <-
             withExceptT AttestationTransaction . ExceptT $
                 transactBudgeted rt (burnPayer request) (\attempt -> writeIORef attemptRef (Just attempt) >> onAttempt attempt) $ \params payer budgets ->
-                    first builderError (burnAttestation params policy payer held [burnName request] budgets)
+                    first builderError (burnAttestationUntil end params policy payer held [burnName request] budgets)
         pure Burnt{burntTransaction = transactionId signed, burntFee = feeOf signed}

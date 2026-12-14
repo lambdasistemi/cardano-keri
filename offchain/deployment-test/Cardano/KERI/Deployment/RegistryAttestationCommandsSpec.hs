@@ -42,11 +42,12 @@ import Cardano.KERI.Deployment.RegistryBookingChain
 import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), noFaults, walletAddress)
 import Cardano.KERI.Deployment.TransactionRuntime (transactionId)
 import Cardano.Ledger.Address (Addr (..))
+import Cardano.Ledger.Allegra.Scripts (ValidityInterval (..))
 import Cardano.Ledger.Api.Tx (bodyTxL, witsTxL)
-import Cardano.Ledger.Api.Tx.Body (mintTxBodyL, outputsTxBodyL, referenceInputsTxBodyL)
+import Cardano.Ledger.Api.Tx.Body (mintTxBodyL, outputsTxBodyL, referenceInputsTxBodyL, vldtTxBodyL)
 import Cardano.Ledger.Api.Tx.Out (TxOut, datumTxOutL, mkBasicTxOut)
 import Cardano.Ledger.Api.Tx.Wits (scriptTxWitsL)
-import Cardano.Ledger.BaseTypes (Network (..), TxIx (..))
+import Cardano.Ledger.BaseTypes (Network (..), StrictMaybe (..), TxIx (..))
 import Cardano.Ledger.Coin (Coin (..))
 import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.Credential (Credential (KeyHashObj), StakeReference (StakeRefNull))
@@ -426,6 +427,8 @@ burnSpec = describe "burn" $ do
                 tx ^. bodyTxL . mintTxBodyL `shouldBe` MultiAsset (Map.singleton (policyIdOf r) (Map.singleton (AssetName (SBS.toShort (mintedName minted))) (-1)))
                 (referenceOf r `elem` (tx ^. bodyTxL . referenceInputsTxBodyL)) `shouldBe` True
                 Map.null (tx ^. witsTxL . scriptTxWitsL) `shouldBe` True
+                -- a bundle for an external signer needs a finite upper bound on every body: the burn ends where the node says it can
+                invalidHereafter (tx ^. bodyTxL . vldtTxBodyL) `shouldBe` SJust (SlotNo (fromInteger (tipSlot + validForSlots)))
             [] -> expectationFailure "nothing was submitted"
         held <- Map.elems . chainOutputs <$> readIORef (worldChain (rgWorld r))
         [out | out <- held, not (null (unitsOf (policyIdOf r) out))] `shouldSatisfy` (not . any (\out -> (mintedName minted, 1) `elem` unitsOf (policyIdOf r) out))

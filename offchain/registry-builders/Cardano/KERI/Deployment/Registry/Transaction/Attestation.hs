@@ -38,6 +38,7 @@ module Cardano.KERI.Deployment.Registry.Transaction.Attestation (
     mintAttestation,
     claimAttestation,
     burnAttestation,
+    burnAttestationUntil,
     attestationHeld,
     unitsOf,
 ) where
@@ -86,6 +87,7 @@ import Cardano.KERI.Deployment.Registry.Transaction.Types (
     RegistryTransactionError (..),
     ValidityPlan (..),
     applicationPolicyId,
+    endOnly,
     scriptOfProgram,
     statePolicyId,
     validityOf,
@@ -120,6 +122,7 @@ import Cardano.Ledger.Mary.Value (AssetName (..), MaryValue (..), MultiAsset (..
 import Cardano.Ledger.Plutus.Language (Language (PlutusV3))
 import Cardano.Ledger.TxIn (TxIn)
 import Cardano.Node.Client.Ledger (ConwayTx)
+import Cardano.Node.Client.Provider (SlotNo)
 import Cardano.Tx.Balance (computeScriptIntegrity)
 import Control.Monad (when)
 import Data.Bifunctor (first)
@@ -370,7 +373,8 @@ claimAttestation parameters policy payer checkpoint request name facts plan budg
                 )
 
 {- | The burn of the units of the given names that the outputs given hold, all of them: the outputs are spent and nothing is paid for them.
-A name no output holds is refused before anything is built; the policy itself checks nothing of a burn, the ledger's balance does.
+A name no output holds is refused before anything is built; the policy itself checks nothing of a burn, the ledger's balance does. It is valid for ever: see
+'burnAttestationUntil' for one that ends.
 -}
 burnAttestation ::
     PParams ConwayEra ->
@@ -380,7 +384,21 @@ burnAttestation ::
     [ByteString] ->
     Budgets ->
     Either AttestationError BuiltTransaction
-burnAttestation parameters policy payer held names budgets = do
+burnAttestation = burnAttestationUntil Nothing
+
+{- | The same burn, valid until the exclusive upper slot given: a bundle staged for an external signer carries a finite upper bound on every body, and a
+body without one is not staged.
+-}
+burnAttestationUntil ::
+    Maybe SlotNo ->
+    PParams ConwayEra ->
+    AttestationPolicy ->
+    Payer ->
+    [(TxIn, TxOut ConwayEra)] ->
+    [ByteString] ->
+    Budgets ->
+    Either AttestationError BuiltTransaction
+burnAttestationUntil end parameters policy payer held names budgets = do
     when (null names) (Left NoNameToBurn)
     units <- traverse unitHeld (nub names)
     let burned = foldMap (\(name, quantity) -> tokenValue policyId name (negate quantity)) units
@@ -401,6 +419,7 @@ burnAttestation parameters policy payer held names budgets = do
                             ( mkBasicTxBody
                                 & mintTxBodyL .~ burned
                                 & referenceInputsTxBodyL .~ Set.fromList (map fst resolved)
+                                & vldtTxBodyL .~ endOnly end
                                 & scriptIntegrityHashTxBodyL
                                     .~ computeScriptIntegrity (Set.singleton PlutusV3) parameters redeemers (TxDats mempty)
                             )

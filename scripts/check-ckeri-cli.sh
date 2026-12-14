@@ -17,7 +17,7 @@ mkdir "$outside"
 
 top_help="$("$ckeri" --help | sed 's/\x1b\[[0-9;]*m//g')"
 # the command list names exactly the kept commands, as lines of the "Available commands" block; the five removed V1 commands are not listed (the control: each kept name is found by the same pattern)
-for listed in status checkpoint registry; do
+for listed in status checkpoint registry attestation; do
   grep -qE "^  $listed +[A-Z]" <<<"$top_help" || { printf 'ckeri --help does not list the command %s\n' "$listed" >&2; exit 1; }
 done
 for removed in deploy register advance freeze top-up manifest board list payer; do
@@ -241,6 +241,79 @@ done
 [[ "$(registry_verdict registry-deploy)" == unrecognised ]]
 
 
+
+
+# #731: the attestation group. publish, mint and burn spend: they take Singular's signer and provider flags and the registry (its state token or address) the
+# policy is applied to; read spends nothing, takes the provider and the registry and no signer. A line that lacks something is refused for it, by name, before any
+# file is read, and nothing a secret is ever a value of a flag.
+"$ckeri" --help | grep -q "attestation"
+attestation_usage() { "$ckeri" attestation "$1" 2>&1 </dev/null || true; }
+for verb in publish mint read burn; do
+  usage="$(attestation_usage "$verb")"
+  grep -q "^Usage: ckeri attestation $verb" <<<"$usage" || { printf 'attestation %s has no usage of its own
+' "$verb" >&2; exit 1; }
+  require_flags "attestation $verb" "$usage" network-magic blueprint koios-url koios-token-file network-time registry state-token
+  refuse_flags "attestation $verb" "$usage" "#621: a registry is its state token; nothing of a deployment is read from a file" "${retired_flags[@]}"
+  refuse_flags "attestation $verb" "$usage" "a secret is never the value of a flag" passphrase seed secret signing-key mnemonic
+done
+for verb in publish mint burn; do
+  require_flags "attestation $verb" "$(attestation_usage "$verb")" wallet-skey wallet-address bundle vault passphrase-fd
+done
+refuse_flags "attestation read" "$(attestation_usage read)" "read spends nothing and takes no signer" wallet-skey wallet-address bundle vault passphrase-fd
+require_flags "attestation publish" "$(attestation_usage publish)" attestation-reference-out
+refuse_flags "attestation publish" "$(attestation_usage publish)" "publish writes the record, it does not read one" attestation-reference aid replies token-name
+require_flags "attestation mint" "$(attestation_usage mint)" aid replies attestation-reference
+refuse_flags "attestation mint" "$(attestation_usage mint)" "a mint is of the replies it is given" attestation-reference-out token-name
+require_flags "attestation read" "$(attestation_usage read)" aid
+refuse_flags "attestation read" "$(attestation_usage read)" "read names its attestations by what the chain holds" replies token-name attestation-reference attestation-reference-out
+require_flags "attestation burn" "$(attestation_usage burn)" token-name attestation-reference
+refuse_flags "attestation burn" "$(attestation_usage burn)" "a burn is of a unit named" aid replies attestation-reference-out
+
+# the refusals, whole, before any file is read: every file named is a pipe held open and empty, so a command that read one would end with status 124
+attestation_refusal() { # attestation_refusal VERB WANTED ARGUMENT...
+  local verb="$1" wanted="$2" refused status=0
+  local -a own
+  shift 2
+  case "$verb" in
+    publish) own=(--attestation-reference-out "$outside/attestation-reference.json") ;;
+    mint) own=(--aid "$(printf 'E%.0s' {1..44})" --replies "$unreadable/export" --attestation-reference "$unreadable/rotation") ;;
+    burn) own=(--token-name "$(printf 'ab%.0s' {1..32})" --attestation-reference "$unreadable/rotation") ;;
+    read) own=(--aid "$(printf 'E%.0s' {1..44})") ;;
+  esac
+  refused="$(cd "$outside" && timeout 20 "$ckeri" attestation "$verb" --network-magic 42 --blueprint "$unreadable/blueprint"     --state-token "$state_token" "${own[@]}" "$@" 2>&1 </dev/null)" || status=$?
+  if [[ "$status" != 1 && "$status" != 2 ]]; then
+    printf 'attestation %s exited %s on a line that is refused (124 is a command that read a file and waited)
+' "$verb" "$status" >&2
+    exit 1
+  fi
+  grep -qF -- "$wanted" <<<"$refused" || { printf 'attestation %s was not refused as "%s": %s
+' "$verb" "$wanted" "$(head -c 300 <<<"$refused")" >&2; exit 1; }
+  if grep -qE "unreadable" <<<"$refused"; then printf 'attestation %s read a file before it refused the line
+' "$verb" >&2; exit 1; fi
+}
+for verb in publish mint burn; do
+  attestation_refusal "$verb" "no signer" --koios-url http://koios.invalid/api/v1
+  attestation_refusal "$verb" "a write takes exactly one signer" --koios-url http://koios.invalid/api/v1     --wallet-skey "$unreadable/key" --vault "$unreadable/vault" --passphrase-fd 0
+  attestation_refusal "$verb" "missing --koios-url" --wallet-skey "$unreadable/key"
+  attestation_refusal "$verb" "--node-socket was removed" --wallet-skey "$unreadable/key" --koios-url http://koios.invalid/api/v1 --node-socket absent.socket
+  attestation_refusal "$verb" "--release-identity is not a flag" --wallet-skey "$unreadable/key" --koios-url http://koios.invalid/api/v1 --release-identity "$unreadable/key"
+done
+attestation_refusal read "--wallet-skey is not accepted by attestation read" --koios-url http://koios.invalid/api/v1 --wallet-skey "$unreadable/key"
+attestation_refusal read "missing --koios-url"
+for verb in publish mint read burn; do
+  refused="$(cd "$outside" && timeout 20 "$ckeri" attestation "$verb" --network-magic 42 --blueprint "$unreadable/blueprint" --koios-url http://koios.invalid/api/v1     --wallet-skey "$unreadable/key" 2>&1 </dev/null || true)"
+  grep -qF -- "missing --state-token" <<<"$refused" || [[ "$verb" == read ]] || { printf 'attestation %s with no registry was not refused for it: %s
+' "$verb" "$(head -c 300 <<<"$refused")" >&2; exit 1; }
+done
+refused="$(cd "$outside" && timeout 20 "$ckeri" attestation read --network-magic 42 --blueprint "$unreadable/blueprint" --koios-url http://koios.invalid/api/v1 2>&1 </dev/null || true)"
+grep -qF -- "missing --state-token" <<<"$refused" || { printf 'attestation read with no registry was not refused for it: %s
+' "$(head -c 300 <<<"$refused")" >&2; exit 1; }
+# the command of a verb that does not exist is no command of the group
+[[ "$(registry_verdict attestation publish)" == recognised ]]
+[[ "$(registry_verdict attestation mint)" == recognised ]]
+[[ "$(registry_verdict attestation read)" == recognised ]]
+[[ "$(registry_verdict attestation burn)" == recognised ]]
+[[ "$(registry_verdict attestation freeze)" == unrecognised ]]
 
 # rg answers 0 for a match, 1 for none and 2 for an error: only 1 passes
 optparse_status=0

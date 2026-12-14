@@ -650,6 +650,7 @@ jobs:
           - { check: e2e-registry-register-fold, title: "registry register and fold (#351)" }
           - { check: e2e-registry-external-booking, title: "registry external booking (#621)" }
           - { check: e2e-registry-external-advance, title: "registry external advance (#621)" }
+          - { check: e2e-registry-attestation, title: "attestation commands (#731)" }
           - { check: e2e-registry-vault-fold, title: "registry vault fold (#553)" }
     steps:
       - uses: actions/checkout@v6

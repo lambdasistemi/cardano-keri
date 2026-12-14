@@ -689,6 +689,7 @@ test-suite cli-tests
   hs-source-dirs:   cli-test
   main-is:          Main.hs
   other-modules:
+    Cardano.KERI.CLI.AttestationCommandLineSpec
     Cardano.KERI.CLI.Backend.ConfigSpec
     Cardano.KERI.CLI.CommandSurfaceSpec
     Cardano.KERI.CLI.RegistryCommandLineSpec

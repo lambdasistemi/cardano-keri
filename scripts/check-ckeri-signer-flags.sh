@@ -15,6 +15,9 @@
 # passed. A completed external bundle (status 19) belongs to the staged-success gate.
 set -uo pipefail
 
+# the command group of a verb: the five registry commands, and the three attestation commands that spend
+group_of() { case $1 in publish|mint|burn) echo attestation ;; *) echo registry ;; esac; }
+
 gate() {
     local ckeri
     ckeri=$(realpath -- "$1")
@@ -42,6 +45,9 @@ gate() {
             advance) printf '%s\0' registry advance "${common[@]}" --aid Dexample --rotation-export "$work/rotation.cesr" ;;
             fold) printf '%s\0' registry fold "${common[@]}" --pending "$ref" ;;
             return) printf '%s\0' registry return "${common[@]}" --request "$ref" ;;
+            publish) printf '%s\0' attestation publish "${common[@]}" --attestation-reference-out "$work/reference.json" ;;
+            mint) printf '%s\0' attestation mint "${common[@]}" --aid Dexample --replies "$work/replies.cesr" --attestation-reference "$work/reference.json" ;;
+            burn) printf '%s\0' attestation burn "${common[@]}" --token-name aabbccdd --attestation-reference "$work/reference.json" ;;
         esac
     }
     fail() { printf 'FAIL %s\n' "$*" >&2; failed=$((failed + 1)); }
@@ -56,7 +62,7 @@ gate() {
         local verb=$1
         [[ $run_code -eq 10 ]] || return 1
         [[ $(grep -c '^{$' "$cap/out") == 1 && $(grep -c '^}$' "$cap/out") == 1 && $(grep -c . "$cap/out") == 6 ]] || return 1
-        grep -qx "    \"command\": \"registry $verb\"," "$cap/out" || return 1
+        grep -qx "    \"command\": \"$(group_of "$verb") $verb\"," "$cap/out" || return 1
         grep -qx '    "outcome": "client-refusal",' "$cap/out" || return 1
         grep -qF -- "    \"reason\": \"blueprint-unreadable: $work/plutus.json: " "$cap/out" || return 1
         grep -qx '    "spend": "nothing was submitted; nothing was spent"' "$cap/out" || return 1
@@ -86,11 +92,11 @@ gate() {
         [[ ! -s $cap/out ]] || { fail "$verb $name: standard output is not empty ($(wc -c <"$cap/out") bytes)"; ok=0; }
         [[ $run_code -eq 2 ]] || { fail "$verb $name: exit $run_code, want 2"; ok=0; }
         [[ ${err_lines[0]:-} == "ckeri: $text" ]] || { fail "$verb $name: first line is '${err_lines[0]:-}', want 'ckeri: $text'"; ok=0; }
-        [[ ${err_lines[1]:-} == "Usage: ckeri registry $verb"* ]] || { fail "$verb $name: second line is '${err_lines[1]:-}', want the usage of 'ckeri registry $verb'"; ok=0; }
+        [[ ${err_lines[1]:-} == "Usage: ckeri $(group_of "$verb") $verb"* ]] || { fail "$verb $name: second line is '${err_lines[1]:-}', want the usage of 'ckeri $(group_of "$verb") $verb'"; ok=0; }
         for ((i = 2; i < n - 1; i++)); do
             [[ -n ${err_lines[$i]} && ${err_lines[$i]} == " "* ]] || { fail "$verb $name: line $((i + 1)) is not a usage continuation: '${err_lines[$i]}'"; ok=0; }
         done
-        [[ $last == "Try 'ckeri registry $verb --help'." ]] || { fail "$verb $name: last line is '$last', want the --help hint"; ok=0; }
+        [[ $last == "Try 'ckeri $(group_of "$verb") $verb --help'." ]] || { fail "$verb $name: last line is '$last', want the --help hint"; ok=0; }
         [[ $ok -eq 1 ]] && printf 'ok   %s: %s\n' "$verb" "$name"
     }
 
@@ -138,7 +144,7 @@ gate() {
         shown=$name
         [[ $locale == C ]] && shown=$(printf %s "$name" | LC_ALL=C perl -pe 's/[\x80-\xff]/\xef\xbf\xbd/g')
         expected=$cap/expected
-        printf '{\n    "command": "registry %s",\n    "outcome": "client-refusal",\n    "reason": "the bundle file %s already exists: name a new file, the bundle is created exclusively"\n}\n' "$verb" "$work/$shown" >"$expected"
+        printf '{\n    "command": "%s %s",\n    "outcome": "client-refusal",\n    "reason": "the bundle file %s already exists: name a new file, the bundle is created exclusively"\n}\n' "$(group_of "$verb")" "$verb" "$work/$shown" >"$expected"
         [[ $run_code -eq 10 ]] || { fail "$verb taken bundle under $locale ($name): exit $run_code, want 10"; ok=0; }
         [[ ! -s $cap/err ]] || { fail "$verb taken bundle under $locale ($name): standard error is not empty"; ok=0; }
         cmp -s "$cap/out" "$expected" || { fail "$verb taken bundle under $locale ($name): standard output is not the refusal receipt expected"; ok=0; }
@@ -148,7 +154,7 @@ gate() {
         return 0
     }
     local verb spelling option
-    for verb in deploy register advance fold return; do
+    for verb in deploy register advance fold return publish mint burn; do
         control "$verb" || continue
         [[ $verb == fold ]] && fold_ok=1
         refused "$verb" "a key file and a vault" "--vault cannot be combined with --wallet-skey: a write takes exactly one signer" \
@@ -176,8 +182,8 @@ gate() {
     done
 
     # --confirm-timeout is refused by name until the submit core carries it; the refusal is the reader class, standard output empty
-    for verb in deploy register advance fold return; do
-        refused "$verb" "--confirm-timeout is refused by name" "--confirm-timeout is not accepted by registry $verb" \
+    for verb in deploy register advance fold return publish mint burn; do
+        refused "$verb" "--confirm-timeout is refused by name" "--confirm-timeout is not accepted by $(group_of "$verb") $verb" \
             --wallet-skey payment.skey "${provider[@]}" --confirm-timeout 5
     done
     # each retired variable alone is refused by name, before the command, in the reader class
@@ -189,6 +195,7 @@ gate() {
     # the registry entry is listed in the top-level help
     run "$ckeri" --help
     grep -q "^  registry " "$cap/out" || fail "the top-level help does not list the registry command"
+    grep -q "^  attestation " "$cap/out" || fail "the top-level help does not list the attestation command"
     # the supplied-state fold is retired. Each retired option is isolated against the nominal fold line, and only after its control passed.
     if [[ $fold_ok -eq 1 ]]; then
         for option in --snapshot --snapshot-out; do
@@ -208,10 +215,11 @@ fake_ckeri() {
 #!/usr/bin/env bash
 mode=${FAKE_MODE:-good}
 verb=$2
+group=$1
 all=" $* "
 usage_block() {
-    [[ $mode == fabricated-usage ]] && echo "a middle line made up by the fake" >&2 || echo "Usage: ckeri registry $verb [OPTIONS]" >&2
-    echo "Try 'ckeri registry $verb --help'." >&2
+    [[ $mode == fabricated-usage ]] && echo "a middle line made up by the fake" >&2 || echo "Usage: ckeri $group $verb [OPTIONS]" >&2
+    echo "Try 'ckeri $group $verb --help'." >&2
 }
 refuse() { echo "ckeri: $1" >&2; usage_block; [[ $mode == stdout-noise ]] && printf '\n'; exit 2; }
 blueprint=; prev=; for a in "$@"; do [[ $prev == --blueprint ]] && blueprint=$a; prev=$a; done
@@ -222,14 +230,14 @@ if [[ -n $bundle && -e $bundle && $all != *" addr1vx2fxv2umyhttkxyxp8x0dlpdt3k6c
     if [[ $mode == locale-crash && ${LC_ALL:-} == C && $bundle != "$(printf %s "$bundle" | tr -cd '\000-\177')" ]]; then printf "ckeri: the bundle file " >&2; exit 1; fi
     shown=$bundle
     [[ ${LC_ALL:-} == C ]] && shown=$(printf %s "$bundle" | LC_ALL=C perl -pe 's/[\x80-\xff]/\xef\xbf\xbd/g')
-    receipt=$(printf '{\n    "command": "registry %s",\n    "outcome": "client-refusal",\n    "reason": "the bundle file %s already exists: name a new file, the bundle is created exclusively"\n}' "$verb" "$shown")
+    receipt=$(printf '{\n    "command": "%s %s",\n    "outcome": "client-refusal",\n    "reason": "the bundle file %s already exists: name a new file, the bundle is created exclusively"\n}' "$group" "$verb" "$shown")
     if [[ $mode == receipt-on-stderr ]]; then echo "$receipt" >&2; else echo "$receipt"; fi
     [[ $mode == taken-status-one ]] && exit 1
     exit 10
 fi
 for s in --signing-key-file --funding-address --timeout-seconds; do [[ $all == *" $s "* ]] && refuse "$s is not a flag ckeri reads"; done
 if [[ $all == *" --confirm-timeout "* ]]; then
-    [[ $mode == confirm-timeout-taken ]] || refuse "--confirm-timeout is not accepted by registry $verb"
+    [[ $mode == confirm-timeout-taken ]] || refuse "--confirm-timeout is not accepted by $group $verb"
 fi
 for v in CKERI_NODE_SOCKET CKERI_KOIOS_URL CKERI_KOIOS_TOKEN_FILE CKERI_SIGNING_KEY_FILE CKERI_VAULT CKERI_FUNDING_ADDRESS SINGULAR_NODE_SOCKET; do
     if [[ -n ${!v:-} ]]; then
@@ -237,7 +245,7 @@ for v in CKERI_NODE_SOCKET CKERI_KOIOS_URL CKERI_KOIOS_TOKEN_FILE CKERI_SIGNING_
     fi
 done
 if [[ ${1:-} == --help ]]; then
-    [[ $mode == help-without-registry ]] || echo "  registry     Operate a registry"
+    [[ $mode == help-without-registry ]] || echo "  registry     Operate a registry"; echo "  attestation  Attest the freshness of a checkpoint"
     exit 0
 fi
 [[ $all == *" --node-socket "* ]] && refuse "--node-socket was removed: singular uses Koios through --koios-url and optional --koios-token-file"
@@ -262,7 +270,7 @@ for a in "$@"; do
 done
 if [[ $mode == startup-fails ]]; then echo "startup error" >&2; exit 127; fi
 echo "ckeri: not for mainnet" >&2
-command="registry $verb"; outcome=client-refusal; path=$blueprint
+command="$group $verb"; outcome=client-refusal; path=$blueprint
 [[ $mode == deploy-wrong-command ]] && command="registry nothing"
 [[ $mode == deploy-wrong-outcome ]] && outcome=success
 [[ $mode == deploy-wrong-path ]] && path=/elsewhere/plutus.json
@@ -278,8 +286,8 @@ self_test() {
     local dir bad=0 mode
     dir=$(mktemp -d)
     mkdir "$dir/golden"
-    for mode in deploy register advance fold return; do
-        printf "Usage: ckeri registry %s [OPTIONS]\nTry 'ckeri registry %s --help'.\n" "$mode" "$mode" >"$dir/golden/refusal-tail-$mode.txt"
+    for mode in deploy register advance fold return publish mint burn; do
+        printf "Usage: ckeri %s %s [OPTIONS]\nTry 'ckeri %s %s --help'.\n" "$(group_of "$mode")" "$mode" "$(group_of "$mode")" "$mode" >"$dir/golden/refusal-tail-$mode.txt"
     done
     export CKERI_GATE_GOLDEN=$dir/golden
     fake_ckeri >"$dir/ckeri"; chmod +x "$dir/ckeri"

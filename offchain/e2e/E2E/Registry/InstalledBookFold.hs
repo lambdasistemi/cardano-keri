@@ -13,6 +13,7 @@ module E2E.Registry.InstalledBookFold (
     registryExternalJourney,
     registryExternalAdvanceJourney,
     registryGroupJourney,
+    attestationCommandsJourney,
     bookingSettlementsJourney,
     bookingRefusedWithoutAttestationJourney,
     spellingExportJourney,
@@ -20,6 +21,7 @@ module E2E.Registry.InstalledBookFold (
 
 import Cardano.Crypto.DSIGN (SignKeyDSIGN)
 import Cardano.Crypto.DSIGN.Ed25519 (Ed25519DSIGN)
+import Cardano.Crypto.Hash (hashFromBytes)
 import Cardano.KERI.AID.Application (Action (..), ApplicationParameters (..), OutputReference (..), RegistrationData (..), actionData)
 import Cardano.KERI.AID.Checkpoint.Advance (AdvanceEvidence (..))
 import Cardano.KERI.AID.Checkpoint.Datum (CheckpointDatum (..), KeyStateView (..), datumKeyState, rotatedLive)
@@ -32,6 +34,7 @@ import Cardano.KERI.AID.E2E.Datum (extractDatum)
 import Cardano.KERI.AID.E2E.Rejection (refuseExpiry)
 import Cardano.KERI.AID.E2E.Script (loadBlueprint)
 import Cardano.KERI.AID.Release qualified as Rel
+import Cardano.KERI.Deployment.AttestationReplies qualified as Replies
 import Cardano.KERI.Deployment.KEL (InceptionExport (..), RotationExport (..), parseInceptionExport, parseRotationExport)
 import Cardano.KERI.Deployment.KelFixtures qualified as KelFixtures
 import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosOpened (..), openKoios, renderKoiosStartFailure)
@@ -51,6 +54,7 @@ import Cardano.KERI.Deployment.Registry.Transaction.Types qualified as Tx
 import Cardano.KERI.Deployment.Registry.Write (registryToken)
 import Cardano.KERI.Deployment.Script (CheckpointTerms (..))
 import Cardano.KERI.Deployment.StagingWindow (postSubmitCountRefusals, preSigningCountRefusals, receiptStatedBodies, stagesLongBound, windowRefusals)
+import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId)
 import Cardano.Ledger.Address (Addr (..))
 import Cardano.Ledger.Alonzo.PParams (ppCostModelsL, ppMaxTxExUnitsL)
 import Cardano.Ledger.Alonzo.Scripts (AsIx (..), costModelsValid, getCostModelParams)
@@ -61,12 +65,13 @@ import Cardano.Ledger.Api.Tx (txIdTx, witsTxL)
 import Cardano.Ledger.Api.Tx.Body (feeTxBodyL, inputsTxBodyL, mintTxBodyL, outputsTxBodyL, referenceInputsTxBodyL)
 import Cardano.Ledger.Api.Tx.Out (TxOut, addrTxOutL, coinTxOutL, referenceScriptTxOutL, valueTxOutL)
 import Cardano.Ledger.Api.Tx.Wits (addrTxWitsL, bootAddrTxWitsL, rdmrsTxWitsL)
-import Cardano.Ledger.BaseTypes (ProtVer (..), StrictMaybe (SJust), TxIx (..))
+import Cardano.Ledger.BaseTypes (ProtVer (..), StrictMaybe (SJust, SNothing), TxIx (..))
 import Cardano.Ledger.Binary (serialize)
 import Cardano.Ledger.Coin (Coin (..), unCoin)
 import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.Conway.Scripts (ConwayPlutusPurpose (..))
 import Cardano.Ledger.Core (bodyTxL, eraProtVerLow, hashScript, ppMaxTxSizeL)
+import Cardano.Ledger.Hashes (ScriptHash (..))
 import Cardano.Ledger.Mary.Value (
     AssetName (..),
     MaryValue (..),
@@ -94,7 +99,7 @@ import Control.Monad (forM, forM_, unless, when)
 import Data.Aeson (Value (..), eitherDecodeFileStrict, eitherDecodeStrict', encode, object, (.=))
 import Data.Aeson.Key qualified as Key
 import Data.Aeson.KeyMap qualified as KeyMap
-import Data.ByteArray.Encoding (Base (Base16), convertFromBase)
+import Data.ByteArray.Encoding (Base (Base16), convertFromBase, convertToBase)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as B8
 import Data.ByteString.Lazy qualified as BSL
@@ -108,7 +113,7 @@ import Data.Set qualified as Set
 import Data.Text qualified as Text
 import Data.Time.Clock.POSIX (getPOSIXTime, utcTimeToPOSIXSeconds)
 import Data.Time.Format.ISO8601 (iso8601ParseM)
-import Data.Word (Word32)
+import Data.Word (Word32, Word8)
 import E2E.Checkpoint.Builders
 import E2E.Checkpoint.Devnet
 import E2E.Checkpoint.Scenarios
@@ -776,6 +781,8 @@ data ExternalSetup = ExternalSetup
     , setupParameters :: ApplicationParameters
     , setupEnv :: CheckpointEnv
     , setupStep :: String -> [String] -> OfflineSigner -> IO [ConwayTx]
+    , setupRun :: String -> [String] -> IO (ExitCode, String, String)
+    -- ^ a command run as it is, in the journey's working directory and state root: its exit status, its standard output and its standard error with the receipt's reason
     , setupWorld :: ExternalWorld
     , setupPayer :: OfflineSigner
     , setupFolder :: OfflineSigner
@@ -847,6 +854,7 @@ externalSetup socket lsq ltxs = do
             , setupParameters = params'
             , setupEnv = env0
             , setupStep = externalStep runCkeri world (walletLovelace provider)
+            , setupRun = runCkeri
             , setupWorld = world
             , setupPayer = OfflineSigner genesisAddr payerVaultFile
             , setupFolder = OfflineSigner folderAddress folderVaultFile
@@ -1724,3 +1732,156 @@ refusedAtItsCheck world label bundlePath control = do
         failWith ("was not refused at " <> Text.unpack mustFail <> " in body " <> show position <> ": " <> take 600 report)
     unless (all (null . failedChecks) (take (position - 1) transactions)) $
         failWith ("failed a check before body " <> show position <> ": " <> take 600 report)
+
+-- ---------------------------------------------------------------------
+-- The attestation commands, through the installed command (#731)
+-- ---------------------------------------------------------------------
+
+{- | A registry deployed, a witnessed identifier registered and folded, and then the four commands of the freshness attestation through the installed
+@ckeri@, every one that spends through the external route (staged, inspected, signed offline, sent by Singular): the policy is published as a reference
+script, the replies of the identifier's twelve witnesses (signed here by their seeds, the state they report the checkpoint's) are minted, @read@ reports the
+attestation as naming the checkpoint's state, the checkpoint advances by the identifier's rotation, @read@ reports it as no longer naming the state, a mint of
+the replies of the state before the advance is refused by the command with nothing spent, a burn of a unit nobody holds is refused with nothing spent, the
+holder burns the attestation, and @read@ finds none.
+
+The verdicts come from the model's stories (@advance-retires-the-attestation@: the attestation of a state names it until the checkpoint advances), never from
+the commands: what @read@ prints is compared with what the journey signed and with what the chain holds. @KERI_ATTESTATION_STEPS@ stops the journey after the
+step it names (@publish@, @mint@, @advance@); with none it runs to the burn.
+-}
+attestationCommandsJourney :: Integer -> FilePath -> LSQChannel -> LTxSChannel -> IO ()
+attestationCommandsJourney _startMs socket lsq ltxs = do
+    setup <- externalSetup socket lsq ltxs
+    stopAfter <- lookupEnv "KERI_ATTESTATION_STEPS"
+    let witnesses = [20 .. 31] :: [Word8]
+        inceptionSpec = KelFixtures.Inception [1] (KelFixtures.Count 1) [2] (KelFixtures.Count 1) witnesses 9 []
+        icp = KelFixtures.inception inceptionSpec
+        rot =
+            KelFixtures.rotation
+                KelFixtures.Rotation
+                    { KelFixtures.rotAid = KelFixtures.madeAid icp
+                    , KelFixtures.rotSn = 1
+                    , KelFixtures.rotPrior = KelFixtures.madeDigest icp
+                    , KelFixtures.rotKeys = [2]
+                    , KelFixtures.rotThreshold = KelFixtures.Count 1
+                    , KelFixtures.rotNext = [3]
+                    , KelFixtures.rotNextThreshold = KelFixtures.Count 1
+                    , KelFixtures.rotCuts = []
+                    , KelFixtures.rotAdds = []
+                    , KelFixtures.rotToad = 9
+                    , KelFixtures.rotSigners = [2]
+                    , KelFixtures.rotWitnesses = witnesses
+                    }
+        exportBytes = KelFixtures.stream [icp, rot]
+        scratch = setupScratch setup
+        exportPath = scratch </> "attested.cesr"
+        referencePath = scratch </> "attestation-reference.json"
+        repliesPath = scratch </> "replies-before-the-advance.cesr"
+    BS.writeFile exportPath exportBytes
+    inception <- either fail pure (parseInceptionExport exportBytes)
+    let provider = setupProvider setup
+        step = setupStep setup
+        run = setupRun setup
+        node = setupNode setup
+        files = setupFiles setup
+        aid = Text.unpack (inceptionAid inception)
+        registerArgs = ["registry", "register"] <> node <> files <> ["--kli-export", exportPath]
+        foldArgs = ["registry", "fold"] <> node <> files
+        advanceArgs = ["registry", "advance"] <> node <> files <> ["--aid", aid, "--rotation-export", exportPath]
+        publishArgs = ["attestation", "publish"] <> node <> files <> ["--attestation-reference-out", referencePath]
+        mintArgs path = ["attestation", "mint"] <> node <> files <> ["--aid", aid, "--replies", path, "--attestation-reference", referencePath]
+        readArgs = ["attestation", "read"] <> node <> files <> ["--aid", aid]
+        burnArgs name = ["attestation", "burn"] <> node <> files <> ["--token-name", name, "--attestation-reference", referencePath]
+        goesOn name = stopAfter /= Just name
+        exactlyOne what = \case
+            [one] -> pure one
+            other -> fail (what <> " stages " <> show (length other) <> " transactions, not one")
+        field label out = maybe (fail ("the command printed no " <> label <> ":\n" <> take 1500 out)) pure (lineValue label out)
+        expectField label out wanted = field label out >>= \printed -> unless (printed == wanted) (fail (label <> ": wanted " <> wanted <> ", the command printed " <> printed))
+    -- the identifier is registered and folded: the booking and the fold are the registry's own commands, not this slice's
+    _ <- step "registration of the attested identifier, external" registerArgs (setupPayer setup)
+    _ <- step "fold of the attested identifier, external" foldArgs (setupFolder setup)
+    -- publish: one transaction, one output that holds the policy's script, and a record that names it
+    published <- step "attestation publish, external" publishArgs (setupPayer setup)
+    published0 <- exactlyOne "the publication" published
+    recorded <- BS.readFile referencePath >>= either fail pure . eitherDecodeStrict' :: IO Value
+    (policyHex, referenceTx, referenceIx) <- case recorded of
+        Object o
+            | Just (String policy) <- KeyMap.lookup "policy" o
+            , Just (Object reference) <- KeyMap.lookup "reference" o
+            , Just (String transaction) <- KeyMap.lookup "transaction" reference
+            , Just (Number index) <- KeyMap.lookup "index" reference ->
+                pure (Text.unpack policy, Text.unpack transaction, round index :: Integer)
+        _ -> fail ("the record of the publication names no policy and reference: " <> take 400 (show recorded))
+    policyRaw <- either (fail . ("the policy id of the record is not hexadecimal: " <>)) pure (convertFromBase Base16 (B8.pack policyHex) :: Either String BS.ByteString)
+    unless (BS.length policyRaw == 28) $ fail "the policy id of the record is not a script hash"
+    let policyId = PolicyID (ScriptHash (fromMaybe (error "a 28-byte hash") (hashFromBytes policyRaw)))
+        carriesScript out = out ^. referenceScriptTxOutL /= SNothing
+        scriptOutputs = [ix | (ix, out) <- zip [0 :: Integer ..] (toList (published0 ^. bodyTxL . outputsTxBodyL)), carriesScript out]
+    unless (scriptOutputs == [referenceIx]) $ fail ("the output that carries the script is " <> show scriptOutputs <> ", the record names " <> show referenceIx)
+    unless (Text.unpack (renderTransactionId (txIdTx published0)) == referenceTx) $
+        fail "the record names another transaction than the one the bundle holds"
+    held <- withinSecs 30 "query the payer after the publication" (queryUTxOs provider genesisAddr)
+    unless (any (\(TxIn txId (TxIx ix), _) -> txId == txIdTx published0 && toInteger ix == referenceIx) held) $
+        fail "the output the record names is not on the chain"
+    when (goesOn "publish") $ do
+        -- the replies of the identifier's witnesses to the state the checkpoint holds, signed by their seeds, dated a few seconds ago
+        now <- nowMs
+        let state = Replies.stateOfInception inceptionSpec icp
+            repliesFor st = BS.concat [Replies.replyStream st w (now - 4_000 + 100 * i) (now - 3_600_000) | (i, w) <- zip [0 ..] witnesses]
+        BS.writeFile repliesPath (repliesFor state)
+        minted <- step "attestation mint, external" (mintArgs repliesPath) (setupPayer setup)
+        mintTx <- exactlyOne "the mint" minted
+        let MultiAsset mintedAssets = mintTx ^. bodyTxL . mintTxBodyL
+        name <- case [SBS.fromShort n | Just names <- [Map.lookup policyId mintedAssets], (AssetName n, 1) <- Map.toList names] of
+            [one] | Map.size mintedAssets == 1 -> pure one
+            other -> fail ("the mint is not one unit of one name under the published policy: " <> show other)
+        let nameHex = B8.unpack (convertToBase Base16 name :: BS.ByteString)
+        heldAfterMint <- withinSecs 30 "query the payer after the mint" (queryUTxOs provider genesisAddr)
+        unless (any (hasAsset policyId name . snd) heldAfterMint) $ fail "the minted token is not on the chain at the payer"
+        -- read: the attestation the command minted, as the journey signed it, naming the checkpoint's state
+        (readCode, readOut, readErr) <- run "attestation read, before the advance" readArgs
+        unless (readCode == ExitSuccess) $ fail ("attestation read failed: " <> show readCode <> " " <> readErr <> take 1500 readOut)
+        expectField "attestations" readOut "1"
+        expectField "attestation" readOut nameHex
+        expectField "attestation-replies" readOut "12"
+        expectField "attestation-attested-at" readOut (show (now - 4_000))
+        expectField "attestation-names-current-state" readOut "yes"
+        ageBefore <- field "attestation-age" readOut
+        unless (all (`elem` ("0123456789" :: String)) ageBefore && not (null ageBefore) && (read ageBefore :: Integer) < 3_600_000) $
+            fail ("the age of the attestation is not a number of milliseconds under an hour: " <> ageBefore)
+        when (goesOn "mint") $ do
+            -- the checkpoint advances by the identifier's rotation: the attestation of the state before it names the state no longer
+            _ <- step "advance of the attested identifier, external" advanceArgs (setupPayer setup)
+            (afterCode, afterOut, afterErr) <- run "attestation read, after the advance" readArgs
+            unless (afterCode == ExitSuccess) $ fail ("attestation read failed after the advance: " <> show afterCode <> " " <> afterErr <> take 1500 afterOut)
+            expectField "attestations" afterOut "1"
+            expectField "attestation" afterOut nameHex
+            expectField "attestation-names-current-state" afterOut "no"
+            -- a mint of the replies of the state before the advance is refused by the command, with nothing sent and nothing spent
+            addressText <- either fail pure (testAddressText genesisAddr)
+            lovelaceBefore <- walletLovelace provider genesisAddr
+            let staleBundle = scratch </> "stale-mint.bundle"
+            (staleCode, staleOut, staleErr) <- run "attestation mint of the replies of the state before the advance" (mintArgs repliesPath <> ["--wallet-address", addressText, "--bundle", staleBundle])
+            unless (staleCode /= ExitSuccess && staleCode /= ExitFailure 19 && "notCheckpointState" `isInfixOf` (staleErr <> staleOut)) $
+                fail ("the mint of the replies of the state before the advance is not refused as notCheckpointState: " <> show staleCode <> " " <> staleErr <> take 1500 staleOut)
+            stagedStale <- Dir.doesFileExist staleBundle
+            when stagedStale $ fail "the refused mint staged a bundle"
+            lovelaceAfter <- walletLovelace provider genesisAddr
+            unless (lovelaceBefore == lovelaceAfter) $ fail "the refused mint spent lovelace"
+            when (goesOn "advance") $ do
+                -- a unit nobody holds is refused by the command, before anything is built
+                let nobody = replicate 32 'a' <> replicate 32 'b'
+                (idleCode, idleOut, idleErr) <- run "attestation burn of a unit nobody holds" (burnArgs nobody <> ["--wallet-address", addressText, "--bundle", scratch </> "idle-burn.bundle"])
+                unless (idleCode /= ExitSuccess && idleCode /= ExitFailure 19 && "nothing-held" `isInfixOf` (idleErr <> idleOut)) $
+                    fail ("the burn of a unit nobody holds is not refused as nothing held: " <> show idleCode <> " " <> idleErr <> take 1500 idleOut)
+                burned <- step "attestation burn, external" (burnArgs nameHex) (setupPayer setup)
+                burnTx <- exactlyOne "the burn" burned
+                let MultiAsset burnedAssets = burnTx ^. bodyTxL . mintTxBodyL
+                unless (Map.lookup policyId burnedAssets == Just (Map.singleton (AssetName (SBS.toShort name)) (-1))) $
+                    fail ("the burn is not one unit of the attestation burnt: " <> show burnedAssets)
+                heldAfterBurn <- withinSecs 30 "query the payer after the burn" (queryUTxOs provider genesisAddr)
+                when (any (hasAsset policyId name . snd) heldAfterBurn) $ fail "the burnt token is still held"
+                (goneCode, goneOut, goneErr) <- run "attestation read, after the burn" readArgs
+                unless (goneCode == ExitSuccess) $ fail ("attestation read failed after the burn: " <> show goneCode <> " " <> goneErr <> take 1500 goneOut)
+                expectField "attestations" goneOut "0"
+    Dir.removeDirectoryRecursive scratch

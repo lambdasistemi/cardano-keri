@@ -39,6 +39,7 @@ module CheckpointTxBuilder (
     registryExternalJourney,
     registryExternalAdvanceJourney,
     registryGroupJourney,
+    attestationCommandsJourney,
     largeDenominatorJourney,
     referenceInputMarginsRotationFixture,
     referenceInputMarginsRotationLargest,

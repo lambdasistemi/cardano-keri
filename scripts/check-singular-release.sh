@@ -1,18 +1,21 @@
 #!/usr/bin/env bash
 # A release of this repository is built on a released Singular.
 #
-#   check-singular-release.sh [--repository <path or url of Singular>] [--root <directory>]
-#   check-singular-release.sh --self-test [--repository <path or url of Singular>]
+#   check-singular-release.sh [--repository <path or url of Singular>] [--root <directory>] [--api <base>]
+#   check-singular-release.sh --self-test [--repository <path or url of Singular>] [--api <base>]
 #
-# What the shipped `ckeri` is built against is a commit of Singular. This check requires every such commit to be the commit a published Singular release tag
-# (`vMAJOR.MINOR.PATCH`) names: the two flake inputs of `offchain/flake.lock` that Singular's development chain and registry blueprint come from
+# What the shipped `ckeri` is built against is a commit of Singular. This check requires every such commit to be the commit a Singular release tag (`vMAJOR.MINOR.PATCH`)
+# names that has a published GitHub release (the Releases API, not the tag alone: Singular's release workflow pushes the tag first and creates the release in a later job,
+# so a tag whose bundle job failed has no release): the two flake inputs of `offchain/flake.lock` that Singular's development chain and registry blueprint come from
 # (`singularDevnet`, `singularBlueprint`) and the Aiken and Haskell revisions of `scripts/singular-pins.txt` (every place that carries them is read by
-# scripts/check-singular-pins.sh, so the statement stands for the places). A pin at a commit that is on no release tag is refused.
+# scripts/check-singular-pins.sh, so the statement stands for the places). A pin at a commit that is on no release tag, or on a tag without a published release, is refused.
 #
 # The Lean model's own dependency on Singular (the `lean` revision of scripts/singular-pins.txt, `lean/`, and the Lean input of `offchain/flake.lock`) is not read: it
 # is what the Lean model is bound to, it is not shipped, and it moves only with the model, not with a release.
 #
-# The tags are read from Singular's public repository unless --repository names another (a clone or a path); only the references are fetched.
+# The tags are read from Singular's public repository unless --repository names another (a clone or a path); only the references are fetched. The releases are read from
+# the Releases API of that repository unless --api names another base (an https URL, or a file: URL of a folder holding releases/tags/<tag>), with the bearer token of
+# GITHUB_TOKEN when it is set (the hosted job gives its own). An answer that is neither a release nor "no such release" is a failure, never a pass.
 set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -24,6 +27,7 @@ groups=(aiken haskell)
 tmpdirs=()
 trap '[[ ${#tmpdirs[@]} -eq 0 ]] || rm -rf -- "${tmpdirs[@]}"' EXIT
 hex='[0-9a-f]{40}'
+api=https://api.github.com/repos/lambdasistemi/singular
 
 fail() {
   echo "FAIL: $*" >&2
@@ -42,6 +46,22 @@ release_commits() {
     }
     END { for (name in commit) print commit[name], name }
   ' <<<"$refs" | LC_ALL=C sort -k2,2V
+}
+
+# published_release <tag> : whether the Releases API has a published release (not a draft, not a pre-release) for the tag. Returns 1 for "no such release" (HTTP 404, or
+# a missing file) and stops the check for any other answer (a rate limit, a server error, no connection).
+published_release() {
+  local tag=$1 body status code=0
+  body=$(mktemp)
+  status=$(curl --silent --show-error --location --max-time 60 -H "Accept: application/vnd.github+json" ${GITHUB_TOKEN:+-H "Authorization: Bearer $GITHUB_TOKEN"} ${NIX_SSL_CERT_FILE:+--cacert "$NIX_SSL_CERT_FILE"} -w '%{http_code}' -o "$body" "$api/releases/tags/$tag") || code=$?
+  if [[ $code -eq 37 || $status == 404 ]]; then rm -f "$body"; return 1; fi
+  [[ $code -eq 0 ]] || { rm -f "$body"; fail "the release of the tag $tag cannot be read from $api (curl exit $code)"; }
+  # 200 from the API; 000 is what curl reports for a file: URL
+  [[ $status == 200 || $status == 000 ]] || { rm -f "$body"; fail "the release of the tag $tag cannot be read from $api (it answered $status)"; }
+  code=0
+  jq -e --arg tag "$tag" '.tag_name == $tag and .draft == false and .prerelease == false' "$body" > /dev/null || code=1
+  rm -f "$body"
+  return $code
 }
 
 # statement <root> <key> : the value the statement gives to a key.
@@ -67,7 +87,7 @@ pins() {
 
 # run_check <root> <repository>
 run_check() {
-  local root=$1 repository=$2 releases what revision tag refused=0 pin_list
+  local root=$1 repository=$2 releases what revision tag refused=0 pin_list published candidate
   [[ -f "$root/$statement_name" ]] || fail "$statement_name is missing"
   releases=$(release_commits "$repository")
   [[ -n "$releases" ]] || fail "$repository has no release tag (vMAJOR.MINOR.PATCH)"
@@ -75,8 +95,15 @@ run_check() {
   while read -r what revision; do
     [[ "$revision" =~ ^$hex$ ]] || { echo "FAIL: $what is '$revision', which is not a commit" >&2; refused=1; continue; }
     tag=$(awk -v revision="$revision" '$1 == revision { print $2 }' <<<"$releases" | paste -sd, -)
-    if [[ -n "$tag" ]]; then
-      echo "ok   $what $revision is the release $tag"
+    published=
+    for candidate in $(tr ',' ' ' <<<"$tag"); do
+      if published_release "$candidate"; then published=$candidate; break; fi
+    done
+    if [[ -n "$published" ]]; then
+      echo "ok   $what $revision is the published release $published"
+    elif [[ -n "$tag" ]]; then
+      echo "FAIL: $what is at $revision, the commit of the tag $tag, which has no published release at $api; a tag is pushed before its release is created and a failed release job leaves the tag alone" >&2
+      refused=1
     else
       echo "FAIL: $what is at $revision, which is on no Singular release tag; a release of this repository is built on a released Singular (the Lean model's own dependency is not read)" >&2
       refused=1
@@ -158,14 +185,15 @@ self_test() {
   sed -i -E "s/^(lean[[:space:]]+)[0-9a-f]{40}/\\1$fake_rev/" "$copy/$statement_name"
   accepted "the Lean revision changed (not read)"
 
-  # Each shape of tag, in a repository of our own: an annotated release, a lightweight release, a pre-release, a tag that is no version, a branch.
-  local own=$work/singular.git
+  # Each shape of tag, in a repository of our own, with a Releases API of our own (a folder of answers): an annotated release, a lightweight release, a tag whose release job
+  # failed (no release), a draft, a pre-release, a pre-release tag, a tag that is no version, a branch.
+  local own=$work/singular.git api_dir=$work/api
   git init -q --bare "$own"
   local workdir=$work/singular-work
   git init -q "$workdir"
   git_in() { git -C "$workdir" -c commit.gpgsign=false -c tag.gpgsign=false -c user.name=control -c user.email=control@example.invalid "$@"; }
-  local annotated lightweight prerelease word branch untagged
-  for n in annotated lightweight prerelease word branch untagged; do
+  local annotated lightweight prerelease word branch untagged tagonly draft preflagged
+  for n in annotated lightweight prerelease word branch untagged tagonly draft preflagged; do
     git_in commit -q --allow-empty -m "$n"
     printf -v "$n" '%s' "$(git_in rev-parse HEAD)"
   done
@@ -174,20 +202,31 @@ self_test() {
   git_in tag v1.2.0-rc1 "$prerelease"
   git_in tag stable "$word"
   git_in branch v1.3.0 "$branch"
+  git_in tag v1.4.0 "$tagonly"
+  git_in tag v1.5.0 "$draft"
+  git_in tag v1.6.0 "$preflagged"
   git_in push -q "$own" 'refs/tags/*:refs/tags/*' 'refs/heads/*:refs/heads/*'
+  mkdir -p "$api_dir/releases/tags"
+  release_answer() { jq -n --arg tag "$1" --argjson draft "$2" --argjson prerelease "$3" '{tag_name: $tag, draft: $draft, prerelease: $prerelease}' > "$api_dir/releases/tags/$1"; }
+  release_answer v1.0.0 false false
+  release_answer v1.1.0 false false
+  release_answer v1.5.0 true false
+  release_answer v1.6.0 false true
+  # v1.4.0 has a tag and no release: the answer of the API is a missing file, as the real one is a 404.
   local expected actual
   actual=$(release_commits "$own" | awk '{ print $2 }' | paste -sd, -)
-  expected=v1.0.0,v1.1.0
+  expected=v1.0.0,v1.1.0,v1.4.0,v1.5.0,v1.6.0
   [[ "$actual" == "$expected" ]] || fail "control: the release tags of a repository holding each shape of tag are '$actual', not '$expected'"
   [[ "$(release_commits "$own" | awk '$2 == "v1.0.0" { print $1 }')" == "$annotated" ]] || fail "control: an annotated tag does not name its commit"
-  echo "ok   control the release tags are the annotated and the lightweight vMAJOR.MINOR.PATCH tag, by the commit each names (not a pre-release, not a word, not a branch)"
+  echo "ok   control the version tags are the annotated and the lightweight vMAJOR.MINOR.PATCH tags, by the commit each names (not a pre-release tag, not a word, not a branch)"
   local from
+  api="file://$api_dir"
   for from in lightweight annotated; do
     fresh_copy "own-$from"
     sed -i -E "s/^(aiken|haskell)([[:space:]]+)[0-9a-f]{40}/\\1\\2${!from}/" "$copy/$statement_name"
     jq --arg rev "${!from}" 'reduce ("singularDevnet", "singularBlueprint") as $name (.; .nodes[.nodes.root.inputs[$name]].locked.rev = $rev | .nodes[.nodes.root.inputs[$name]].original.rev = $rev)' "$copy/$lock_name" > "$copy/lock.tmp" && mv "$copy/lock.tmp" "$copy/$lock_name"
     (run_check "$copy" "$own") > "$work/own.log" 2>&1 || { cat "$work/own.log" >&2; fail "control: the $from release was refused"; }
-    echo "ok   control the $from release tag is accepted"
+    echo "ok   control the $from release tag with a published release is accepted"
   done
   for from in prerelease word branch untagged; do
     fresh_copy "own-$from"
@@ -198,6 +237,26 @@ self_test() {
     grep -Fq "statement:haskell is at ${!from}" "$work/own.log" || fail "control: the $from commit was refused for another reason"
     echo "ok   control a pin at the $from commit is refused"
   done
+  # A tag without a published release: no release at all, a draft, a pre-release.
+  for from in tagonly draft preflagged; do
+    fresh_copy "own-$from"
+    sed -i -E "s/^(haskell[[:space:]]+)[0-9a-f]{40}/\\1${!from}/" "$copy/$statement_name"
+    if (run_check "$copy" "$own") > "$work/own.log" 2>&1; then
+      fail "control: a pin at the tag of the $from case, which has no published release, was accepted"
+    fi
+    grep -Fq "statement:haskell is at ${!from}, the commit of the tag" "$work/own.log" && grep -Fq "has no published release" "$work/own.log" || { cat "$work/own.log" >&2; fail "control: the $from case was refused for another reason"; }
+    echo "ok   control a pin at a tag with no published release ($from) is refused"
+  done
+  # The API cannot be read: that is a failure, never a pass.
+  fresh_copy own-api-down
+  sed -i -E "s/^(aiken|haskell)([[:space:]]+)[0-9a-f]{40}/\\1\\2$lightweight/" "$copy/$statement_name"
+  jq --arg rev "$lightweight" 'reduce ("singularDevnet", "singularBlueprint") as $name (.; .nodes[.nodes.root.inputs[$name]].locked.rev = $rev | .nodes[.nodes.root.inputs[$name]].original.rev = $rev)' "$copy/$lock_name" > "$copy/lock.tmp" && mv "$copy/lock.tmp" "$copy/$lock_name"
+  api=http://127.0.0.1:9
+  if (run_check "$copy" "$own") > "$work/own.log" 2>&1; then
+    fail "control: a pin was accepted while the Releases API could not be read"
+  fi
+  grep -Fq "cannot be read from $api" "$work/own.log" || fail "control: the unreadable API was refused for another reason"
+  echo "ok   control a Releases API that cannot be read is a failure"
 }
 
 repository=https://github.com/lambdasistemi/singular
@@ -206,6 +265,7 @@ mode=check
 while (($#)); do
   case "$1" in
     --repository) repository=$2; shift 2 ;;
+    --api) api=$2; shift 2 ;;
     --root) root=$2; shift 2 ;;
     --self-test) mode=self-test; shift ;;
     *) fail "unknown argument $1" ;;

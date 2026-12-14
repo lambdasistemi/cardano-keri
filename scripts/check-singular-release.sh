@@ -114,13 +114,17 @@ run_check() {
 
 # --self-test : the check against copies with one thing wrong each time, over the real tags of Singular, and over a repository of our own that holds each shape of tag.
 self_test() {
-  local repository=$1 work copy fake_rev stated_lean latest_commit latest_tag name group
+  local repository=$1 work copy fake_rev stated_lean latest_commit latest_tag name group candidate_commit candidate_tag
   work=$(mktemp -d)
   tmpdirs+=("$work")
   fake_rev=0123456789abcdef0123456789abcdef01234567
   stated_lean=$(statement "$default_root" lean)
-  read -r latest_commit latest_tag < <(release_commits "$repository" | tail -n 1)
-  [[ "$latest_commit" =~ ^$hex$ ]] || fail "no release tag in $repository"
+  # The newest tag that has a published release: a tag whose release job failed is not the release the controls stand on.
+  latest_commit=
+  while read -r candidate_commit candidate_tag; do
+    if published_release "$candidate_tag"; then latest_commit=$candidate_commit latest_tag=$candidate_tag; break; fi
+  done < <(release_commits "$repository" | tac)
+  [[ "$latest_commit" =~ ^$hex$ ]] || fail "no tag of $repository has a published release at $api"
   # The Lean pin is the commit of an unreleased Singular: the controls need a commit that is on no tag.
   ! release_commits "$repository" | grep -q "^$stated_lean " || fail "the lean revision $stated_lean is on a release tag now; the controls need a pin that is on none: name another untagged commit here"
 

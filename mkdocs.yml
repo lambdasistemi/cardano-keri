@@ -62,6 +62,7 @@ nav:
       - Compromise of the current keys: design/key-compromise.md
       - Events over 1,024 bytes, costs: architecture/chunk-certificate-costs.md
       - Events over 1,024 bytes, preprod record: architecture/chunk-certificate-preprod-record.md
+      - Freshness attestation, preprod record: architecture/attestation-preprod-record.md
       - The identities of this generation: architecture/registry-identities.md
       - Building against the Singular package: design/singular-package-boundary.md
       - The project's words: design/words.md

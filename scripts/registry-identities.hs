@@ -27,6 +27,7 @@ import Cardano.KERI.Deployment.Registry (
     RegistryTerms (..),
     deriveAttestedRegistryScripts,
  )
+import Cardano.KERI.Deployment.Registry.Attestation (deployedFreshnessPolicy)
 import Cardano.KERI.Deployment.Script (
     CheckpointTerms (..),
     ScriptArtifact (..),
@@ -70,6 +71,8 @@ main = do
         $ fail "the application or the state script depends on the seed"
     unless (hashOf checkpoint /= hashOf (scriptsCheckpoint (attestedScripts second))) $
         fail "the checkpoint validator does not depend on the seed"
+    -- the freshness attestation policy of the registries `ckeri registry deploy` creates (always protected): the same function the journeys check the published policy against
+    freshnessPolicy <- either fail pure (deployedFreshnessPolicy devnetTerms blueprint)
     row "Network discriminator" (show (termsNetwork checkpointTerms))
     row "Registration deposit (lovelace)" (show (termsDeposit checkpointTerms))
     row "Freeze bond (lovelace)" (show (termsFreezeBond checkpointTerms))
@@ -91,6 +94,8 @@ main = do
     row "Fact policy program bytes" (show (SBS.length (artifactProgram (attestationFact policies))))
     row "Change policy hash" (hexOf (hashOf (attestationChange policies)))
     row "Change policy program bytes" (show (SBS.length (artifactProgram (attestationChange policies))))
+    row "Freshness attestation policy hash (registry created by ckeri registry deploy)" (hexOf (hashOf freshnessPolicy))
+    row "Freshness attestation policy program bytes (registry created by ckeri registry deploy)" (show (SBS.length (artifactProgram freshnessPolicy)))
     row "Checkpoint validator script hash" (hexOf (hashOf checkpoint))
     row "Checkpoint validator program bytes" (show (SBS.length (artifactProgram checkpoint)))
     row "Reference registry name" (hexOf (registryName (scriptsRegistry scripts)))

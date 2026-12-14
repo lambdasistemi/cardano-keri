@@ -7,7 +7,7 @@
     [consumer check library](#technical-choices-and-the-consumer-check-library) and the
     [minting policy](#the-minting-policy) with its keripy reply codec, in Haskell and in
     Aiken, and the [transaction builders](#the-transaction-builders-and-the-devnet-journey) with
-    an example consumer, run on a local chain. Nothing is deployed and no `ckeri` command uses them yet. The stories are playable in
+    an example consumer, run on a local chain, and the [commands](#the-commands-and-the-deployment) that publish the policy, mint, read and burn an attestation through the installed `ckeri`, run on a local chain. Nothing has been run on a public network and no release carries the commands yet. The stories are playable in
     [the freshness simulation](../simulator/freshness/index.html).
     The model is the library `CardanoKeriFreshness` under
     `lean/CardanoKeri/Freshness/`; its ledger is `lean/FRESHNESS-MUTANTS.md`.
@@ -497,8 +497,7 @@ What the library does not do:
   inputs and reference inputs, and refuses a transaction without a finite upper
   bound before calling it.
 - It does not mint, burn or deploy anything. The [minting policy](#the-minting-policy)
-  is code of the repository but is not deployed, so no real token can be
-  presented to it yet; the next slices deploy the policy and add the commands.
+  is code of the repository; [the commands](#the-commands-and-the-deployment) publish it and mint its tokens.
 
 ### How it is checked
 
@@ -533,8 +532,8 @@ in Aiken (`onchain/validators/freshness_attestation.ak`, library
 `cardano_keri/freshness_mint`), its counterpart in Haskell
 (`Cardano.KERI.AID.Freshness.Mint`) and the codec of keripy's key-state replies
 (`Cardano.KERI.AID.Freshness.Reply`). They are code and tests of the
-repository's checks. The policy is not deployed, no `ckeri` command uses it and
-its policy id is not yet published: that is the next slice.
+repository's checks. The commands that publish it and mint its tokens are
+[described below](#the-commands-and-the-deployment); nothing has been run on a public network.
 
 The policy is applied to two release constants only, the Singular state policy
 and the application policy, never to a registry. A policy hash therefore serves
@@ -666,8 +665,8 @@ The mint and the burn of the attestation are built by Haskell builders
 transaction builders) on Singular's transaction-building code and its ledger
 provider interface: the same payer, funding and balancing as the registry's own
 transactions, the checkpoint read through the provider's output query, no
-Koios-specific code. The builders are tested on a local chain; they are not
-published, no `ckeri` command calls them and the policy id is not deployed.
+Koios-specific code. The builders are tested on a local chain; the commands that call them are
+[described below](#the-commands-and-the-deployment).
 
 ### Technical choices declared before the code relies on them
 
@@ -709,8 +708,48 @@ What these checks do not establish: the witnesses of the journey are test keys, 
 the replies are in keripy's layout (the codec of the policy rebuilds each byte from
 parts that the real keripy replies of the earlier slice reproduce) but are not keripy's
 own output; the lookup of the checkpoint is served by the devnet's node and not by a
-Koios provider; nothing runs on preprod; the policy is not deployed and no `ckeri`
-command builds these transactions.
+Koios provider; nothing runs on preprod.
+
+## The commands and the deployment
+
+Four commands of `ckeri` put the policy on a chain and use it: `ckeri attestation publish`, `mint`, `read` and `burn`. They are read by Singular's reader as the registry
+commands are, and every one that spends leaves through Singular's write path: signed in the run, or staged in a bundle for an external signer who signs it with
+`singular wallet sign` and sends it with `singular submit`. The user's page is [Attest the freshness of a checkpoint](../user/attestation-journey.md).
+
+### Technical choices declared before the code relies on them
+
+| Choice | What is fixed |
+|---|---|
+| Deployment | The policy's id is a constant of the release: it is applied to the state script and to the application, which every registry of a release shares. It is published once per network, as the reference script of an output of the publisher's wallet, by `ckeri attestation publish`, which names the registry only to find the two constants. `ckeri registry deploy` is not changed: it does not publish the policy, so a registry deployed by an earlier release, and the receipts and scripts of every registry, stay as they were. |
+| The record of the publication | `--attestation-reference-out FILE`: a JSON document of five fields (`schema_version` 1, `network` 0 or 1, `policy` the 28-byte hash in hexadecimal, `reference` the transaction id and index of the output that carries the script, `program_bytes` the size of the applied program). It is written once and never replaced. It is written when the transaction is built, whose identity is the same signed in the run or staged, so the external route leaves it too; a publication that never reaches the chain leaves a record of an output that is not there, which `mint` and `burn` refuse by name before they build (the output is gone, or holds another script, or the record names another policy than the registry's constants give, or another network). |
+| Mint | `ckeri attestation mint --aid ID --replies FILE --attestation-reference FILE`. The file is keripy's own CESR stream of the witnesses' replies; nothing is fetched. The checkpoint is read at the registry's checkpoint address, the replies are judged with the policy's rules at the last valid instant of the transaction, and a refusal names the Lean's clause before anything is built. |
+| Read | `ckeri attestation read --aid ID`: provider and registry, no signer, nothing spent. It lists the tokens of the policy whose datum is the facts record that hashes to the token's name, for this registry and this identifier, and for each its facts, its age against the provider's latest block time, its replies, and whether it names the checkpoint's current state. The last is the consumer library's `fresh` asked with no minimum count and no maximum age, so the verdict is the library's own and not a second reading of the clause. |
+| Burn | `ckeri attestation burn --token-name HEX --attestation-reference FILE`: one output of the wallet that holds the unit is spent and one unit is burnt, as the model's burn removes one token. An output that still holds a unit of the policy is paid back to its address with its datum and its other assets; one that holds none is not, and what else it held returns to the wallet in a plain output. A unit the wallet does not hold is refused by name; the ledger's balance is what forbids the rest. |
+| Identities | The policy's hash and the size of its program are rows of [the identities page](../architecture/registry-identities.md), derived by the identities derivation, which stops unless the policy is the same for two reference seeds. |
+
+### How it is checked
+
+| Invariant | Where it is exercised |
+|---|---|
+| the commands on a devnet | the shard `e2e-registry-attestation`: through the installed `ckeri`, a registry is deployed, a witnessed identifier registered and folded, the policy published, the replies of its twelve witnesses minted, the attestation read as naming the checkpoint's state, the checkpoint advanced, the attestation read as no longer naming it, a mint of the replies of the state before the advance and a burn of a unit nobody holds refused with nothing spent, the attestation burnt and read as gone; every spend of the attestation commands is staged, inspected, signed offline and sent by Singular (the registry's own deployment in the same journey is signed with a key file) |
+| refusal names | `RegistryAttestationCommandSpec`: the empty file, a witness twice, a witness the checkpoint does not list and replies that disagree are refused with `noReplies`, `duplicateWitness`, `unlistedWitness` and `disagreeingReplies`, a state other than the checkpoint's with `notCheckpointState`, and none of them with the name of a constructor of the implementation |
+| one burn, one unit | `RegistryAttestationCommandsSpec`: two units in two outputs leave one after one burn, two units in one output leave one that keeps its datum, and `read` finds the one left; the last unit burnt from an output that also holds an unrelated token returns that token in an output with no datum; the burn of a unit not held is refused by name, and the journey asserts that no bundle is staged by the refusal |
+| minting has no age limit | `RegistryAttestationCommandsSpec`: replies dated before the last valid instant mint whatever their age, replies dated after it are refused as `futureDated`; how old an attestation may be is each consumer's check (`fresh`) |
+| a publication reports what it saw | `RegistryAttestationCommandSpec`: on the staged route and on the signed route, with the record path taken before it is written, and the render of the one refusal made after a transaction exists |
+| read is the model's check | `read` prints the library's verdict; its examples change the checkpoint's sequence and require the attestation of the state before to be reported as not naming it, and require a token whose datum does not hash to its name, or whose facts are another identifier's, to be absent |
+| the policy id on the identities page | the page publishes the id of the registries `ckeri registry deploy` creates (protected): `RegistryCommandSpec` derives it from the terms the command builds under several settings, and the journey requires the id it publishes to be the one the page's derivation gives (`deployedFreshnessPolicy`); `scripts/check-identities.sh` requires the page to be that derivation |
+| the policy is the release's | the journey derives the policy from the blueprint and the registry's two constants and requires the record, the script the chain holds at the recorded output and the minted policy to be it, and the mint and the burn to read it as a reference input and carry no script |
+| signing route | no flag takes a secret; every spend takes exactly one signer; the refusals come before any file is read (the command-surface and signer-flag checks) |
+| registry untouched | the identities derivation, which gives the same values for the twenty-five rows of the registry as before |
+
+What these checks do not establish: nothing runs on a public network; the witnesses of the journey are test keys, so the replies are in keripy's layout and not
+keripy's own output; the replies file is made by the journey and not fetched from a KERIA agent, whose endpoint this page documents but the repository does not run;
+a token moved without its datum is not found by `read`.
+
+### Not in this issue
+
+Fetching the replies through the signify client library, and through a mailbox server, is not built: the commands take the file, which a KERIA agent of the
+`signed-key-state` branch of `lambdasistemi/keria` gives with `POST` and `GET /states/signed`, as the user's page says.
 
 ## Composition with the checkpoint machine
 

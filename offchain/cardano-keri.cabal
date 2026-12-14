@@ -233,6 +233,7 @@ library registry-builders
     Cardano.KERI.Deployment.RefusalAt
     Cardano.KERI.Deployment.Registry
     Cardano.KERI.Deployment.Registry.Advance
+    Cardano.KERI.Deployment.Registry.Attestation
     Cardano.KERI.Deployment.Registry.Chain
     Cardano.KERI.Deployment.Registry.Deploy
     Cardano.KERI.Deployment.Registry.Files
@@ -405,6 +406,7 @@ library registry-commands
 
   exposed-modules:
     Cardano.KERI.Deployment.Registry.Command.Advance
+    Cardano.KERI.Deployment.Registry.Command.Attestation
     Cardano.KERI.Deployment.Registry.Command.Common
     Cardano.KERI.Deployment.Registry.Command.Deploy
     Cardano.KERI.Deployment.Registry.Command.Fold
@@ -526,6 +528,9 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RegistryAdvanceSpec
     Cardano.KERI.Deployment.RegistryApplicationSpec
     Cardano.KERI.Deployment.RegistryAttemptSpec
+    Cardano.KERI.Deployment.RegistryAttestationCommandSpec
+    Cardano.KERI.Deployment.RegistryAttestationCommandsSpec
+    Cardano.KERI.Deployment.RegistryAttestationPublishSpec
     Cardano.KERI.Deployment.RegistryAttestationSpec
     Cardano.KERI.Deployment.RegistryBookingChain
     Cardano.KERI.Deployment.RegistryBookingCommandSpec
@@ -689,6 +694,7 @@ test-suite cli-tests
   hs-source-dirs:   cli-test
   main-is:          Main.hs
   other-modules:
+    Cardano.KERI.CLI.AttestationCommandLineSpec
     Cardano.KERI.CLI.Backend.ConfigSpec
     Cardano.KERI.CLI.CommandSurfaceSpec
     Cardano.KERI.CLI.RegistryCommandLineSpec

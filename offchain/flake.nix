@@ -1246,6 +1246,13 @@
                   [ "#621 ckeri registry advance through the external route" ];
                 protocol11 = wideWindowGenesis;
               };
+              registry-attestation = {
+                # The attestation commands through the installed command: publish, mint, read, advance, read, burn, read, every spend through the external route, on the chain of every protocol-11 group.
+                matches = [
+                  "#731 ckeri attestation publish, mint, read and burn"
+                ];
+                protocol11 = wideWindowGenesis;
+              };
               registry-vault-fold = {
                 matches =
                   [ "#553 ckeri registry fold signed with a wallet vault" ];
@@ -1309,6 +1316,7 @@
               "registry-register-fold"
               "registry-external-booking"
               "registry-external-advance"
+              "registry-attestation"
               "registry-vault-fold"
             ];
             # The local aggregate check: every shard check, so that building it runs the whole suite once. No hosted job builds it: each hosted job builds one shard check.

@@ -1,5 +1,6 @@
 module Main (main) where
 
+import Cardano.KERI.CLI.AttestationCommandLineSpec qualified as AttestationCommandLineSpec
 import Cardano.KERI.CLI.Backend.ConfigSpec qualified as ConfigSpec
 import Cardano.KERI.CLI.CommandSurfaceSpec qualified as CommandSurfaceSpec
 import Cardano.KERI.CLI.RegistryCommandLineSpec qualified as RegistryCommandLineSpec
@@ -10,6 +11,7 @@ import Test.Hspec (hspec)
 
 main :: IO ()
 main = hspec $ do
+    AttestationCommandLineSpec.spec
     ConfigSpec.spec
     CommandSurfaceSpec.spec
     RegistryCommandLineSpec.spec

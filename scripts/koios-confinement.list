@@ -12,9 +12,9 @@
 
 allowed|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Command/Line.hs|the --koios-url and --koios-token-file settings and the names of the two retired environment variables
 >     , "--koios-token-file"
->     , "--koios-url"
 >     , "CKERI_KOIOS_TOKEN_FILE"
 >     , "CKERI_KOIOS_URL"
+>     [ "--koios-url"
 
 waiting|offchain/cardano-keri.cabal|the library deployment-koios (the opened instance and its Koios opener) goes with Singular 857 (https://github.com/lambdasistemi/singular/issues/857); the singular-registry:koios-http dependency is provider construction
 >     , cardano-keri:deployment-koios
@@ -158,6 +158,21 @@ waiting|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Command/Adva
 >     writer tracer "registry advance" opened (raProvider settings) (raConfirmTimeout settings) (raRegistry settings) $ \_ koios runtime payer -> do
 > import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosOpened (..))
 > import Cardano.KERI.Deployment.Koios.Runtime (providerOutage)
+
+waiting|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Command/Attestation.hs|the command runs over the opened instance; waits on Singular 857 (a session over a node connection, https://github.com/lambdasistemi/singular/issues/857): until it exists the command opens its provider session through Koios, named here
+>                 , koiosFundingAddress = ""
+>                 , koiosNetworkMagic = fromIntegral (providerMagic provider)
+>                 , koiosNetworkTime = providerTimeDirectory provider
+>                 , koiosSigningKey = SignerKeyFile ""
+>                 , koiosTokenFile = providerTokenFile provider
+>                 { koiosUrl = T.pack (providerUrl provider)
+>             KoiosAccess
+>     (identity, record) <- resolveRegistryFor resolver operation blueprintPath (koiosAccessOf provider opened) primary token >>= orRefuse
+> import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosAccess (..))
+> import Cardano.KERI.Deployment.Registry.Command.Read (KoiosReadOpener, openRegistryKoiosRead)
+> import Cardano.KERI.Deployment.Registry.Provider (evidence, koiosAccessOf)
+> runAttestationRead = runAttestationReadWith productionResolver openRegistryKoiosRead
+> runAttestationReadWith :: RegistryResolver -> KoiosReadOpener -> AttestationReadSettings -> IO ()
 
 waiting|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Command/Return.hs|the command runs over the opened instance; waits on Singular 857 (a session over a node connection, https://github.com/lambdasistemi/singular/issues/857): until it exists the command opens its provider session through Koios, named here
 >         (identity, record) <- resolveRegistryFor resolver "return" (rnBlueprint settings) (koiosAccessOf (rnProvider settings) opened) primary (rnRegistry settings) >>= orRefuse

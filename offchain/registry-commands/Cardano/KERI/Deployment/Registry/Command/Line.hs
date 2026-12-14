@@ -15,6 +15,10 @@ The module reads the line and refuses what it cannot read, and builds the settin
 module Cardano.KERI.Deployment.Registry.Command.Line (
     Verb (..),
     verbName,
+    verbGroup,
+    registryVerbs,
+    attestationVerbs,
+    signingVerbs,
     RegistryLine (..),
     RegistryRequest (..),
     readRegistryLine,
@@ -33,6 +37,7 @@ module Cardano.KERI.Deployment.Registry.Command.Line (
 ) where
 
 import Cardano.KERI.Deployment.Registry.Command.Advance (RegistryAdvanceSettings (..))
+import Cardano.KERI.Deployment.Registry.Command.Attestation (AttestationBurnSettings (..), AttestationMintSettings (..), AttestationPublishSettings (..), AttestationReadSettings (..))
 import Cardano.KERI.Deployment.Registry.Command.Deploy (RegistryDeploySettings (..))
 import Cardano.KERI.Deployment.Registry.Command.Fold (RegistryFoldSettings (..))
 import Cardano.KERI.Deployment.Registry.Command.Register (RegistryRegisterSettings (..))
@@ -55,6 +60,7 @@ import Singular.CLI.FlagGroup (
     commonFlagGroup,
     commonSwitches,
     parseFlagGroup,
+    readProviderSettings,
     signerAddress,
     traceFlags,
  )
@@ -82,8 +88,8 @@ import Singular.Registry.StateToken (parseStateToken)
 import System.Exit (ExitCode (..))
 import Text.Read (readMaybe)
 
--- | The five commands this slice reads.
-data Verb = Deploy | Register | Advance | Fold | Return
+-- | The commands this reader reads: the five of the registry, and those of the freshness attestation.
+data Verb = Deploy | Register | Advance | Fold | Return | Publish | Mint | ReadAttestation | Burn
     deriving stock (Eq, Show, Enum, Bounded)
 
 verbName :: Verb -> String
@@ -93,12 +99,38 @@ verbName = \case
     Advance -> "advance"
     Fold -> "fold"
     Return -> "return"
+    Publish -> "publish"
+    Mint -> "mint"
+    ReadAttestation -> "read"
+    Burn -> "burn"
+
+-- | The group of the command line a verb is in: @ckeri <group> <verb>@.
+verbGroup :: Verb -> String
+verbGroup = \case
+    Publish -> "attestation"
+    Mint -> "attestation"
+    ReadAttestation -> "attestation"
+    Burn -> "attestation"
+    _ -> "registry"
+
+-- | The five commands of the registry group.
+registryVerbs :: [Verb]
+registryVerbs = [verb | verb <- [minBound .. maxBound], verbGroup verb == "registry"]
+
+-- | The commands that spend and so take a signer: every one but the read.
+signingVerbs :: [Verb]
+signingVerbs = filter (/= ReadAttestation) [minBound .. maxBound]
+
+-- | The commands of the attestation group.
+attestationVerbs :: [Verb]
+attestationVerbs = [verb | verb <- [minBound .. maxBound], verbGroup verb == "attestation"]
 
 -- | What a registry command line reads to: the verb, the shared settings, and the flags the command owns, in the order given.
 data RegistryLine = RegistryLine
     { lineVerb :: Verb
     , lineProvider :: ProviderSettings
-    , lineSigner :: Signer
+    , lineSigner :: Maybe Signer
+    -- ^ the signer a spending command was given; none for the one that reads
     , lineConfirmTimeout :: Maybe Int
     , lineTrace :: TraceRequest
     -- ^ the tracing the line asked for, validated
@@ -126,8 +158,12 @@ ownFlags = \case
     Advance -> ["--aid", "--rotation-export"]
     Fold -> ["--pending"]
     Return -> []
+    Publish -> ["--attestation-reference-out"]
+    Mint -> ["--aid", "--replies", "--attestation-reference"]
+    ReadAttestation -> ["--aid"]
+    Burn -> ["--token-name", "--attestation-reference"]
 
--- | Every valued flag any of the five commands owns.
+-- | Every valued flag any command owns.
 allOwn :: [String]
 allOwn = foldr (\v acc -> acc <> (ownFlags v \\ acc)) [] [minBound .. maxBound]
 
@@ -136,23 +172,23 @@ name, as Singular's binary refuses a flag the command does not accept.
 -}
 commonTaken :: Verb -> [String]
 commonTaken verb =
-    [ "--wallet-skey"
-    , "--wallet-address"
-    , "--bundle"
-    , "--vault"
-    , "--passphrase-fd"
-    , "--koios-url"
+    [ "--koios-url"
     , "--koios-token-file"
     , "--network-time"
     , "--network-magic"
     , "--blueprint"
     ]
+        <> [flag | verb /= ReadAttestation, flag <- ["--wallet-skey", "--wallet-address", "--bundle", "--vault", "--passphrase-fd"]]
         <> case verb of
             Deploy -> ["--process-time"]
             Register -> ["--deposit"] <> registrySelectors
             Return -> ["--request"] <> registrySelectors
             Advance -> registrySelectors
             Fold -> registrySelectors
+            Publish -> registrySelectors
+            Mint -> registrySelectors
+            ReadAttestation -> registrySelectors
+            Burn -> registrySelectors
 
 -- | How the four commands that act on a registry name it, in Singular's own spellings: its address, or its state token with the network.
 registrySelectors :: [String]
@@ -208,11 +244,15 @@ readRegistryLineFrom sources args = do
             ["registry", "advance"] -> Right Advance
             ["registry", "fold"] -> Right Fold
             ["registry", "return"] -> Right Return
+            ["attestation", "publish"] -> Right Publish
+            ["attestation", "mint"] -> Right Mint
+            ["attestation", "read"] -> Right ReadAttestation
+            ["attestation", "burn"] -> Right Burn
             _ -> Left (UnknownCommand ws)
         let accepted = commonTaken verb <> ownFlags verb <> commonSwitches <> ["--config"]
         forM_ flags $ \(flag, _) ->
             unless (flag `elem` accepted) $
-                Left (BadValue flag ("is not accepted by registry " <> verbName verb))
+                Left (BadValue flag ("is not accepted by " <> verbGroup verb <> " " <> verbName verb))
         -- the directory of the network time is a named directory or nothing: an empty one, from the option, the variable or the configuration file (the line is read after
         -- the sources filled it), is refused by name before any file is read, by the rule that every provider command of ckeri shares
         forM_ [directory | ("--network-time", Just directory) <- flags] $ \directory ->
@@ -228,13 +268,24 @@ readRegistryLineFrom sources args = do
                         Just (Just _) -> Right completed
                         _ -> Left (MissingFlag "--state-token")
         line <-
-            parseFlagGroup
-                MissingFlag
-                BadValue
-                UnsafeSettings
-                (\provider signer confirm -> RegistryLine verb provider signer confirm noTraceRequest named)
-                named
+            if verb == ReadAttestation
+                then readOnlyLine verb named
+                else
+                    parseFlagGroup
+                        MissingFlag
+                        BadValue
+                        UnsafeSettings
+                        (\provider signer confirm -> RegistryLine verb provider (Just signer) confirm noTraceRequest named)
+                        named
         refuseMainNetworkExternal line
+
+-- | The line of a command that spends nothing: the provider and no signer. The main network is refused as it is for a write, before anything is read.
+readOnlyLine :: Verb -> [(String, Maybe String)] -> Either CLIError RegistryLine
+readOnlyLine verb named = do
+    provider <- readProviderSettings MissingFlag BadValue named
+    when (providerMagic provider == 764824073) $
+        Left (UnsafeSettings "mainnet is not supported")
+    pure (RegistryLine verb provider Nothing Nothing noTraceRequest named)
 
 {- | A line read with no environment and no configuration file: what the line itself says. The shipped command reads its sources through
 'readRegistryLineIn'; the examples that name only the line use this.
@@ -317,7 +368,10 @@ ckeriProgram =
         { programName = "ckeri"
         , programSummary = "Register and rotate KERI identities on Cardano."
         , programVersion = releaseVersion version
-        , programNodes = [Group "registry" "Create and use a registry of KERI identities" [] (map leaf [minBound .. maxBound])]
+        , programNodes =
+            [ Group "registry" "Create and use a registry of KERI identities" [] (map leaf registryVerbs)
+            , Group "attestation" "Attest the freshness of a checkpoint, and read, and burn, the attestations" [] (map leaf attestationVerbs)
+            ]
         , programFooter = []
         }
   where
@@ -327,7 +381,7 @@ ckeriProgram =
                 { leafName = verbName verb
                 , leafSummary = summary verb
                 , leafDescription = []
-                , leafShape = Each ([signerShape, nodeShape, Takes blueprint] <> [registryShape | verb /= Deploy] <> map own (ownShapes verb) <> [tracingShape])
+                , leafShape = Each (([signerShape | verb /= ReadAttestation]) <> [nodeShape, Takes blueprint] <> [registryShape | verb /= Deploy] <> map own (ownShapes verb) <> [tracingShape])
                 , leafWord = Nothing
                 , leafEnvironment = []
                 , leafExamples = []
@@ -343,6 +397,10 @@ ckeriProgram =
         Advance -> "Advance a live checkpoint"
         Fold -> "Fold booked registrations, from public history"
         Return -> "Return a booked request after its deadline"
+        Publish -> "Publish the attestation policy as a reference script"
+        Mint -> "Mint the attestation of the replies of an identifier's witnesses"
+        ReadAttestation -> "Read the attestations of an identifier's checkpoint"
+        Burn -> "Burn an attestation the wallet holds"
     own = \case
         (True, name) -> Needs (valued name "VALUE" "")
         (False, name) -> Takes (valued name "VALUE" "")
@@ -363,6 +421,10 @@ ownShapes = \case
     Advance -> [(True, "--aid"), (True, "--rotation-export")]
     Fold -> [(False, "--pending")]
     Return -> [(True, "--request")]
+    Publish -> [(True, "--attestation-reference-out")]
+    Mint -> [(True, "--aid"), (True, "--replies"), (True, "--attestation-reference")]
+    ReadAttestation -> [(True, "--aid")]
+    Burn -> [(True, "--token-name"), (True, "--attestation-reference")]
 
 {- | An external signer's address must belong to a test network, as the mainnet magic is refused by the shared reader: the refusal comes right after
 the reader returns the external signer, before any provider read, build or write, in the reader's class and words. Key-file and vault routes derive
@@ -370,7 +432,7 @@ their address from the wallet and have nothing to check.
 -}
 refuseMainNetworkExternal :: RegistryLine -> Either CLIError RegistryLine
 refuseMainNetworkExternal line = case lineSigner line of
-    SignerExternal address _ -> case signerAddress address of
+    Just (SignerExternal address _) -> case signerAddress address of
         Right (Addr Mainnet _ _) ->
             Left
                 ( BadValue
@@ -403,6 +465,10 @@ data RegistrySettings
     | AdvanceSettingsOf !RegistryAdvanceSettings
     | FoldSettingsOf !RegistryFoldSettings
     | ReturnSettingsOf !RegistryReturnSettings
+    | PublishSettingsOf !AttestationPublishSettings
+    | MintSettingsOf !AttestationMintSettings
+    | ReadSettingsOf !AttestationReadSettings
+    | BurnSettingsOf !AttestationBurnSettings
     deriving stock (Show, Eq)
 
 {- | The command's settings from the line the shared reader read: its own flags are looked up by name, a required one that is
@@ -415,7 +481,7 @@ registrySettingsOf line = case lineVerb line of
             RegistryDeploySettings
                 <$> required "--blueprint"
                 <*> pure (lineProvider line)
-                <*> pure (lineSigner line)
+                <*> signerOf line
                 <*> pure (lineConfirmTimeout line)
                 <*> pure (lineTrace line)
                 <*> optionalInteger "--reference-lovelace"
@@ -432,7 +498,7 @@ registrySettingsOf line = case lineVerb line of
             RegistryRegisterSettings
                 <$> required "--blueprint"
                 <*> pure (lineProvider line)
-                <*> pure (lineSigner line)
+                <*> signerOf line
                 <*> pure (lineConfirmTimeout line)
                 <*> pure (lineTrace line)
                 <*> lineRegistry line
@@ -443,7 +509,7 @@ registrySettingsOf line = case lineVerb line of
             RegistryAdvanceSettings
                 <$> required "--blueprint"
                 <*> pure (lineProvider line)
-                <*> pure (lineSigner line)
+                <*> signerOf line
                 <*> pure (lineConfirmTimeout line)
                 <*> pure (lineTrace line)
                 <*> lineRegistry line
@@ -454,7 +520,7 @@ registrySettingsOf line = case lineVerb line of
             RegistryFoldSettings
                 <$> required "--blueprint"
                 <*> pure (lineProvider line)
-                <*> pure (lineSigner line)
+                <*> signerOf line
                 <*> pure (lineConfirmTimeout line)
                 <*> pure (lineTrace line)
                 <*> lineRegistry line
@@ -464,13 +530,55 @@ registrySettingsOf line = case lineVerb line of
             RegistryReturnSettings
                 <$> required "--blueprint"
                 <*> pure (lineProvider line)
-                <*> pure (lineSigner line)
+                <*> signerOf line
                 <*> pure (lineConfirmTimeout line)
                 <*> pure (lineTrace line)
                 <*> lineRegistry line
                 <*> fmap T.pack (required "--request")
+    Publish ->
+        fmap PublishSettingsOf $
+            AttestationPublishSettings
+                <$> required "--blueprint"
+                <*> pure (lineProvider line)
+                <*> signerOf line
+                <*> pure (lineConfirmTimeout line)
+                <*> pure (lineTrace line)
+                <*> lineRegistry line
+                <*> required "--attestation-reference-out"
+    Mint ->
+        fmap MintSettingsOf $
+            AttestationMintSettings
+                <$> required "--blueprint"
+                <*> pure (lineProvider line)
+                <*> signerOf line
+                <*> pure (lineConfirmTimeout line)
+                <*> pure (lineTrace line)
+                <*> lineRegistry line
+                <*> fmap T.pack (required "--aid")
+                <*> required "--replies"
+                <*> required "--attestation-reference"
+    ReadAttestation ->
+        fmap ReadSettingsOf $
+            AttestationReadSettings
+                <$> required "--blueprint"
+                <*> pure (lineProvider line)
+                <*> pure (lineTrace line)
+                <*> lineRegistry line
+                <*> fmap T.pack (required "--aid")
+    Burn ->
+        fmap BurnSettingsOf $
+            AttestationBurnSettings
+                <$> required "--blueprint"
+                <*> pure (lineProvider line)
+                <*> signerOf line
+                <*> pure (lineConfirmTimeout line)
+                <*> pure (lineTrace line)
+                <*> lineRegistry line
+                <*> fmap T.pack (required "--token-name")
+                <*> required "--attestation-reference"
   where
     value name = join (lookup name (lineFlags line))
+    signerOf l = maybe (Left (MissingFlag "--wallet-skey")) Right (lineSigner l)
     required name = maybe (Left (MissingFlag name)) Right (value name)
     withDefault = fromMaybe
     optionalInteger name = case value name of

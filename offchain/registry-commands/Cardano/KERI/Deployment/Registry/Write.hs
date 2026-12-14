@@ -204,6 +204,9 @@ resultKeysOf = \case
     "registry fold" -> ["fold-transaction", "fold-fee", "folded", "skipped", "left"]
     "registry return" -> ["return-transaction", "return-request", "refund-address", "refund-lovelace", "tip-lovelace", "return-fee"]
     "registry advance" -> ["advance-transaction", "advance-fee", "sequence", "checkpoint-spent", "checkpoint-output"]
+    "attestation publish" -> ["policy-id", "reference-output", "publish-transaction", "attestation-reference"]
+    "attestation mint" -> ["attestation-name", "attestation-output", "mint-transaction", "attestation-replies"]
+    "attestation burn" -> ["burn-transaction", "attestation-name", "burn-fee"]
     _ -> []
 
 {- | A refusal of a command that had already formed a part of what it would have made: the fields of what it had settled (the keys given) stay at the top of the receipt, and the others are what the command planned, and stay under @expected@ (the name Singular's own

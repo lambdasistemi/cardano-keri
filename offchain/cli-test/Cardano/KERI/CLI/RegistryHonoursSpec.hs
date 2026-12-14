@@ -20,9 +20,10 @@ module Cardano.KERI.CLI.RegistryHonoursSpec (spec) where
 
 import Cardano.KERI.CLI (Instructions (..), parseInstructionsFor)
 import Cardano.KERI.Deployment.Registry.Command.Advance (RegistryAdvanceSettings (..))
+import Cardano.KERI.Deployment.Registry.Command.Attestation (AttestationBurnSettings (..), AttestationMintSettings (..), AttestationPublishSettings (..), AttestationReadSettings (..))
 import Cardano.KERI.Deployment.Registry.Command.Deploy (RegistryDeploySettings (..))
 import Cardano.KERI.Deployment.Registry.Command.Fold (RegistryFoldSettings (..))
-import Cardano.KERI.Deployment.Registry.Command.Line (RegistryLine (..), RegistrySettings (..), Verb (..), ckeriProgram, ownFlags, readRegistryLine, readRegistryLineFrom, readRegistryLineIn, registrySettingsOf, verbName)
+import Cardano.KERI.Deployment.Registry.Command.Line (RegistryLine (..), RegistrySettings (..), Verb (..), ckeriProgram, ownFlags, readRegistryLine, readRegistryLineFrom, readRegistryLineIn, registrySettingsOf, verbGroup, verbName)
 import Cardano.KERI.Deployment.Registry.Command.Register (RegistryRegisterSettings (..))
 import Cardano.KERI.Deployment.Registry.Command.Return (RegistryReturnSettings (..))
 import Cardano.KERI.Deployment.Registry.Write (withCommandTracing)
@@ -31,7 +32,7 @@ import Cardano.KERI.TestSupport.RegistryFlags (acceptedFlags)
 import Control.Exception (bracket, evaluate)
 import Control.Monad (forM_)
 import Control.Tracer (traceWith)
-import Data.List (isInfixOf, (\\))
+import Data.List (isInfixOf)
 import Data.List.NonEmpty (NonEmpty)
 import Data.Version (showVersion)
 import OptEnvConf.Error (ParseError)
@@ -54,9 +55,9 @@ token = policyHex <> "." <> concat (replicate 32 "bb")
 
 -- | A line that is complete for the command, on a provider nobody listens on.
 complete :: Verb -> [String]
-complete verb = ["registry", verbName verb] <> signer <> provider <> own verb
+complete verb = [verbGroup verb, verbName verb] <> signer <> provider <> own verb
   where
-    signer = ["--wallet-skey", "payment.skey"]
+    signer = if verb == ReadAttestation then [] else ["--wallet-skey", "payment.skey"]
     provider = ["--koios-url", "http://127.0.0.1:9/api/v1", "--network-magic", "42"]
     registry = ["--state-token", token, "--blueprint", "b.json"]
     own = \case
@@ -65,6 +66,10 @@ complete verb = ["registry", verbName verb] <> signer <> provider <> own verb
         Advance -> registry <> ["--aid", "Dexample", "--rotation-export", "r.cesr"]
         Fold -> registry
         Return -> registry <> ["--request", concat (replicate 32 "aa") <> "#0"]
+        Publish -> registry <> ["--attestation-reference-out", "reference.json"]
+        Mint -> registry <> ["--aid", "Dexample", "--replies", "r.cesr", "--attestation-reference", "reference.json"]
+        ReadAttestation -> registry <> ["--aid", "Dexample"]
+        Burn -> registry <> ["--token-name", "aabbccdd", "--attestation-reference", "reference.json"]
 
 -- | Whether an instruction runs a command or a read: what a request for help must not read to.
 runsSomething :: Instructions -> Bool
@@ -76,6 +81,10 @@ runsSomething = \case
     RegistryAdvance{} -> True
     RegistryFold{} -> True
     RegistryReturn{} -> True
+    AttestationPublish{} -> True
+    AttestationMint{} -> True
+    AttestationRead{} -> True
+    AttestationBurn{} -> True
     _ -> False
 
 -- | What the line reads to, for a failure to say.
@@ -98,6 +107,10 @@ traceOf = \case
     AdvanceSettingsOf s -> raTrace s
     FoldSettingsOf s -> rfTrace s
     ReturnSettingsOf s -> rnTrace s
+    PublishSettingsOf s -> apTrace s
+    MintSettingsOf s -> amTrace s
+    ReadSettingsOf s -> arTrace s
+    BurnSettingsOf s -> abTrace s
 
 -- | Read a line to its instruction, the reading of every source it names done before the answer is given: a file is read when what it holds is asked for.
 parseForced :: [String] -> IO (Either (NonEmpty ParseError) Instructions)
@@ -124,9 +137,9 @@ withVariable name value action = bracket (lookupEnv name) restore (\_ -> set val
 spec :: Spec
 spec = describe "#682 the registry command line honours what it accepts" $ do
     describe "a request for help reads to nothing that runs" $
-        forM_ [minBound .. maxBound :: Verb] $ \verb -> forM_ ["--help", "-h", "--version"] $ \flag -> describe ("registry " <> verbName verb <> " " <> flag) $ do
+        forM_ [minBound .. maxBound :: Verb] $ \verb -> forM_ ["--help", "-h", "--version"] $ \flag -> describe (verbGroup verb <> " " <> verbName verb <> " " <> flag) $ do
             it "on a line that names nothing" $ do
-                result <- parseInstructionsFor ["registry", verbName verb, flag]
+                result <- parseInstructionsFor [verbGroup verb, verbName verb, flag]
                 (describeRead result, either (const False) (not . runsSomething) result) `shouldBe` ("a request that runs nothing", True)
             it "on a complete line, which is not run" $ do
                 result <- parseInstructionsFor (complete verb <> [flag])
@@ -153,28 +166,28 @@ spec = describe "#682 the registry command line honours what it accepts" $ do
                 opened `shouldBe` True
     describe "the trace the line asks for reaches the settings of the command" $
         forM_ [minBound .. maxBound :: Verb] $ \verb ->
-            it ("registry " <> verbName verb <> ": the request of --trace, --trace-to and --trace-format, and none when the line asks for none") $ do
+            it (verbGroup verb <> " " <> verbName verb <> ": the request of --trace, --trace-to and --trace-format, and none when the line asks for none") $ do
                 let asked = TraceRequest (Just TraceHow) [ToFile "events.jsonl"] (Just JsonFormat)
                     traceOfLine args = traceOf <$> (readRegistryLine args >>= registrySettingsOf)
                 traceOfLine (complete verb <> ["--trace", "how", "--trace-to", "file:events.jsonl", "--trace-format", "json"]) `shouldBe` Right asked
                 traceOfLine (complete verb) `shouldBe` Right noTraceRequest
     describe "the help of a command lists every flag its reader accepts" $
         forM_ [minBound .. maxBound :: Verb] $ \verb -> do
-            it ("registry " <> verbName verb <> ": each flag the reader takes for it, found by asking the reader, is on its page") $ do
-                result <- parseInstructionsFor ["registry", verbName verb, "--help"]
+            it (verbGroup verb <> " " <> verbName verb <> ": each flag the reader takes for it, found by asking the reader, is on its page") $ do
+                result <- parseInstructionsFor [verbGroup verb, verbName verb, "--help"]
                 page <- case result of
                     Right (RegistryHelp text) -> pure text
                     _ -> expectationFailure "the line did not read to a page" >> pure ""
                 filter (not . (`isInfixOf` page)) (acceptedFlags verb) `shouldBe` []
-            it ("registry " <> verbName verb <> ": the page states the level the command traces at on a terminal when the line names none (how, not Singular's what)") $ do
-                result <- parseInstructionsFor ["registry", verbName verb, "--help"]
+            it (verbGroup verb <> " " <> verbName verb <> ": the page states the level the command traces at on a terminal when the line names none (how, not Singular's what)") $ do
+                result <- parseInstructionsFor [verbGroup verb, verbName verb, "--help"]
                 page <- case result of
                     Right (RegistryHelp text) -> pure text
                     _ -> expectationFailure "the line did not read to a page" >> pure ""
                 traceDefault page `shouldSatisfy` ("how on a terminal" `isInfixOf`)
-            it ("registry " <> verbName verb <> ": the reader's list is the command's (control: its own flags, not the other commands')") $ do
+            it (verbGroup verb <> " " <> verbName verb <> ": the reader's list is the command's (control: its own flags, not the other commands')") $ do
                 let accepted = acceptedFlags verb
-                    othersOnly = concat [ownFlags other | other <- [minBound .. maxBound], other /= verb] \\ ownFlags verb
+                    othersOnly = concatMap (filter (`notElem` ownFlags verb) . ownFlags) [other | other <- [minBound .. maxBound], other /= verb]
                 accepted `shouldSatisfy` ("--koios-url" `elem`)
                 filter (`notElem` accepted) (ownFlags verb) `shouldBe` []
                 filter (`elem` accepted) othersOnly `shouldBe` []

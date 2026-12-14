@@ -38,7 +38,10 @@ module Cardano.KERI.Deployment.Registry.Transaction.Attestation (
     mintAttestation,
     claimAttestation,
     burnAttestation,
+    burnAttestationUntil,
+    burnQuantitiesUntil,
     attestationHeld,
+    unitsOf,
 ) where
 
 import Cardano.Crypto.Hash (hashFromBytes, hashToBytes)
@@ -85,6 +88,7 @@ import Cardano.KERI.Deployment.Registry.Transaction.Types (
     RegistryTransactionError (..),
     ValidityPlan (..),
     applicationPolicyId,
+    endOnly,
     scriptOfProgram,
     statePolicyId,
     validityOf,
@@ -119,8 +123,9 @@ import Cardano.Ledger.Mary.Value (AssetName (..), MaryValue (..), MultiAsset (..
 import Cardano.Ledger.Plutus.Language (Language (PlutusV3))
 import Cardano.Ledger.TxIn (TxIn)
 import Cardano.Node.Client.Ledger (ConwayTx)
+import Cardano.Node.Client.Provider (SlotNo)
 import Cardano.Tx.Balance (computeScriptIntegrity)
-import Control.Monad (when)
+import Control.Monad (forM_, when)
 import Data.Bifunctor (first)
 import Data.ByteString (ByteString)
 import Data.ByteString.Short qualified as SBS
@@ -369,7 +374,8 @@ claimAttestation parameters policy payer checkpoint request name facts plan budg
                 )
 
 {- | The burn of the units of the given names that the outputs given hold, all of them: the outputs are spent and nothing is paid for them.
-A name no output holds is refused before anything is built; the policy itself checks nothing of a burn, the ledger's balance does.
+A name no output holds is refused before anything is built; the policy itself checks nothing of a burn, the ledger's balance does. It is valid for ever: see
+'burnAttestationUntil' for one that ends.
 -}
 burnAttestation ::
     PParams ConwayEra ->
@@ -379,9 +385,44 @@ burnAttestation ::
     [ByteString] ->
     Budgets ->
     Either AttestationError BuiltTransaction
-burnAttestation parameters policy payer held names budgets = do
+burnAttestation = burnAttestationUntil Nothing
+
+{- | The same burn, valid until the exclusive upper slot given: a bundle staged for an external signer carries a finite upper bound on every body, and a
+body without one is not staged.
+-}
+burnAttestationUntil ::
+    Maybe SlotNo ->
+    PParams ConwayEra ->
+    AttestationPolicy ->
+    Payer ->
+    [(TxIn, TxOut ConwayEra)] ->
+    [ByteString] ->
+    Budgets ->
+    Either AttestationError BuiltTransaction
+burnAttestationUntil end parameters policy payer held names budgets = do
     when (null names) (Left NoNameToBurn)
-    units <- traverse unitHeld (nub names)
+    units <- traverse (unitHeld policy held) (nub names)
+    burnQuantitiesUntil end parameters policy payer held [] units budgets
+
+{- | A burn of the quantities stated: each unit named is burnt that many times, and the outputs given are spent, whatever else they hold returning to the payer. A quantity
+below one, or above what the outputs hold, is refused as the unit not being held. One burn action of the model burns one unit; a caller that means that asks for one.
+-}
+burnQuantitiesUntil ::
+    Maybe SlotNo ->
+    PParams ConwayEra ->
+    AttestationPolicy ->
+    Payer ->
+    [(TxIn, TxOut ConwayEra)] ->
+    -- | the outputs the burn pays besides the payer's change: what an output it spends holds of the policy goes on holding it, with its datum
+    [TxOut ConwayEra] ->
+    [(ByteString, Integer)] ->
+    Budgets ->
+    Either AttestationError BuiltTransaction
+burnQuantitiesUntil end parameters policy payer held continuing units budgets = do
+    when (null units) (Left NoNameToBurn)
+    forM_ units $ \(name, quantity) -> do
+        total <- snd <$> unitHeld policy held name
+        when (quantity < 1 || quantity > total) (Left (NothingHeldToBurn name))
     let burned = foldMap (\(name, quantity) -> tokenValue policyId name (negate quantity)) units
         purpose = onlyPolicyPurpose
         resolved = maybe [] pure (policyReference policy)
@@ -391,7 +432,7 @@ burnAttestation parameters policy payer held names budgets = do
                     parameters
                     resolved
                     (held <> fundingInputs funding)
-                    []
+                    continuing
                     (payerAddress payer)
                     funding
                     ( carrying
@@ -400,6 +441,7 @@ burnAttestation parameters policy payer held names budgets = do
                             ( mkBasicTxBody
                                 & mintTxBodyL .~ burned
                                 & referenceInputsTxBodyL .~ Set.fromList (map fst resolved)
+                                & vldtTxBodyL .~ endOnly end
                                 & scriptIntegrityHashTxBodyL
                                     .~ computeScriptIntegrity (Set.singleton PlutusV3) parameters redeemers (TxDats mempty)
                             )
@@ -410,9 +452,12 @@ burnAttestation parameters policy payer held names budgets = do
     pure (built, Set.singleton purpose)
   where
     policyId = PolicyID (artifactScriptHash (policyArtifact policy))
-    unitHeld name = case sum [quantity | (_, out) <- held, (n, quantity) <- unitsOf policyId out, n == name] of
-        0 -> Left (NothingHeldToBurn name)
-        quantity -> Right (name, quantity)
+
+-- | The name and the quantity of the unit the outputs hold, or that they hold none.
+unitHeld :: AttestationPolicy -> [(TxIn, TxOut ConwayEra)] -> ByteString -> Either AttestationError (ByteString, Integer)
+unitHeld policy held name = case sum [quantity | (_, out) <- held, (n, quantity) <- unitsOf (PolicyID (artifactScriptHash (policyArtifact policy))) out, n == name] of
+    0 -> Left (NothingHeldToBurn name)
+    quantity -> Right (name, quantity)
 
 -- | The minting purpose of a transaction of these builders: its mint map holds the attestation policy alone, so the purpose is at index 0.
 onlyPolicyPurpose :: ConwayPlutusPurpose AsIx ConwayEra

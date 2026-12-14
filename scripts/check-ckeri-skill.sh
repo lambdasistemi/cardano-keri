@@ -61,6 +61,18 @@ ckeri_top=$(help_of "$ckeri" | sed -n '/^Available commands:/,/^$/p' | awk 'NR>1
 singular_cmds=$(help_of "$singular" | sed -n '/^All commands:/,/^$/p' | sed 1d | sed -E 's/^ *singular //; s/  .*//' | sed -E 's/ +$//' | grep -v '^$')
 # the registry commands are the ones the program's own list names for it; each must answer with its own usage
 registry_subs=$(help_of "$ckeri" | sed -nE 's/^ +registry +Operate a registry: ([^;]*);.*/\1/p' | tr -d ',')
+# the attestation commands, the same way: each answers with a usage of its own, and the skill must name each of them (a command the skill never mentions is a command nobody is told of)
+attestation_subs=$(help_of "$ckeri" | sed -nE 's/^ +attestation +[^:]*: ([^;]*);.*/\1/p' | tr -d ',')
+for sub in $attestation_subs; do
+  help_of "$ckeri" attestation "$sub" | grep -q "^Usage: ckeri attestation $sub" || {
+    echo "FAIL: ckeri attestation $sub has no usage of its own" >&2
+    exit 1
+  }
+done
+[[ -n $attestation_subs ]] || {
+  echo "FAIL: ckeri's help names no attestation command" >&2
+  exit 1
+}
 for sub in $registry_subs; do
   help_of "$ckeri" registry "$sub" | grep -q "^Usage: ckeri registry $sub" || {
     echo "FAIL: ckeri registry $sub has no usage of its own" >&2
@@ -252,6 +264,12 @@ while IFS=$'\t' read -r file statement; do
           continue
         }
         path=("${path[0]}" "${path[1]}")
+      elif [[ ${path[0]} == attestation && ${#path[@]} -gt 1 ]]; then
+        [[ " $attestation_subs " == *" ${path[1]} "* ]] || {
+          fail "$file: ckeri attestation has no command '${path[1]}': $statement"
+          continue
+        }
+        path=("${path[0]}" "${path[1]}")
       else
         path=("${path[0]}")
       fi
@@ -297,10 +315,11 @@ done < <(statements)
 union=""
 union+=" $(allowed_for ckeri)"
 while IFS= read -r c; do
-  [[ -n $c && $c != registry ]] || continue
+  [[ -n $c && $c != registry && $c != attestation ]] || continue
   union+=" $(allowed_for ckeri "$c")"
 done <<<"$ckeri_top"
 for sub in $registry_subs; do union+=" $(allowed_for ckeri registry "$sub")"; done
+for sub in $attestation_subs; do union+=" $(allowed_for ckeri attestation "$sub")"; done
 while IFS= read -r c; do
   [[ -n $c ]] || continue
   read -ra p <<<"$c"
@@ -321,6 +340,11 @@ for f in "$skill"/SKILL.md "$skill"/references/*.md; do
   while IFS= read -r flag; do
     [[ " $union " == *" $flag "* ]] || fail "$(basename "$f"): the flag $flag is a flag of no ckeri or singular command"
   done < <(sed -E 's/`nix [^`]*`//g' <"$f" | sed -E '/^nix /d' | flags_in)
+done
+
+# every attestation command is named by the skill: the statement of one, with its flags, is what tells a person it exists
+for sub in $attestation_subs; do
+  [[ -n ${seen_commands["ckeri attestation $sub"]:-} ]] || fail "the skill names no 'ckeri attestation $sub': the command is in the built help and in no statement of the skill"
 done
 
 distinct=${#seen_commands[@]}
@@ -386,6 +410,24 @@ if [[ $selftest -eq 1 ]]; then
     }
     echo "control $name: refused, naming $needle"
   done
+fi
+if [[ $selftest -eq 1 ]]; then
+  # a skill that names none of an attestation command is refused, naming the command: the built help has it and no statement of the skill does
+  copy=$work/control-unnamed/$(basename "$skill")
+  mkdir -p "$copy"
+  cp -r "$skill"/. "$copy"/
+  chmod -R u+w "$copy"
+  sed -i '/attestation burn/d' "$copy"/SKILL.md "$copy"/references/*.md
+  if bash "$0" "$copy" "$ckeri" "$singular" "$kli" >"$work/control.out" 2>&1; then
+    echo "FAIL: the control 'unnamed-attestation-command' passed: the check cannot fail" >&2
+    exit 1
+  fi
+  grep -qF "the skill names no 'ckeri attestation burn'" "$work/control.out" || {
+    echo "FAIL: the control 'unnamed-attestation-command' failed without naming the command" >&2
+    cat "$work/control.out" >&2
+    exit 1
+  }
+  echo "control unnamed-attestation-command: refused, naming ckeri attestation burn"
 fi
 if [[ $selftest -eq 1 ]]; then
   copy=$work/control-operand/$(basename "$skill")

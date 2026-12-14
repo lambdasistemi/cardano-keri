@@ -124,17 +124,17 @@ spec = describe "#661 the built ckeri checkpoint and status read the settings th
         it "keeps the old YAML file working: alone, it gives the command its koios URL (S3 kept)" $ do
             attested <- attestedBlueprint
             ran <- runIn [] Nothing [("ckeri.yaml", name <> ":\n  koios-url: http://127.0.0.1:9/from-yaml/api/v1\n")] (["--config-file", "ckeri.yaml"] <> line <> legacyLine attested)
-            check ("Connection refused" `isInfixOf` ranErr ran) ("the legacy file's koios URL (a port nobody listens on) was not the one the command used: " <> said ran)
+            check ("reason=Unreachable" `isInfixOf` ranErr ran) ("the legacy file's koios URL (a port nobody listens on) was not the one the command used: " <> said ran)
 
         it "keeps CKERI_KOIOS_URL working: alone, it gives the command its koios URL (S3 kept)" $ do
             attested <- attestedBlueprint
             ran <- runIn [("CKERI_KOIOS_URL", "http://127.0.0.1:9/from-variable/api/v1")] Nothing [] (line <> legacyLine attested)
-            check ("Connection refused" `isInfixOf` ranErr ran) ("the variable's koios URL (a port nobody listens on) was not the one the command used: " <> said ran)
+            check ("reason=Unreachable" `isInfixOf` ranErr ran) ("the variable's koios URL (a port nobody listens on) was not the one the command used: " <> said ran)
 
         it "control: with no koios URL from any legacy source the command does not go to that port" $ do
             attested <- attestedBlueprint
             ran <- runIn [] Nothing [] (line <> legacyLine attested)
-            check (not ("Connection refused" `isInfixOf` ranErr ran)) ("a command with no koios URL reached the loopback port: " <> said ran)
+            check (not ("reason=Unreachable" `isInfixOf` ranErr ran)) ("a command with no koios URL reached the loopback port: " <> said ran)
 
         it "combines the old YAML file with the new file: the YAML gives the URL, the file the registry and the blueprint" $ do
             let onlyRegistry = "{\"state-token\": \"" <> fileToken <> "\", \"blueprint\": \"from-the-file.json\", \"network-magic\": 42}"

@@ -195,6 +195,8 @@
               "cp ${inputs.singularDevnet}/LICENSE ../LICENSE";
             packages.koios-ledger-provider.components.library.preConfigure =
               "cp ${inputs.singularDevnet}/LICENSE ../LICENSE";
+            packages.koios-ledger-provider.components.sublibs.test-support.preConfigure =
+              "cp ${inputs.singularDevnet}/LICENSE ../LICENSE";
           };
 
           project = pkgs.haskell-nix.cabalProject' {

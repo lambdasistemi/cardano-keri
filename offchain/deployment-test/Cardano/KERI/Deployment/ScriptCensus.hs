@@ -587,8 +587,8 @@ declaredApplications =
 {- | The version-shaped name occurrences this candidate declares.
 
 Every row is a name the corrected tree still uses, and each is a use rather
-than a residue: the manifest, endpoint-board, registry record and snapshot
-schema versions are published fields, @v1CheckpointVersion@ is the surviving checkpoint-family constant the
+than a residue: the manifest, endpoint-board, registry record, attestation policy record and snapshot
+schema versions are published fields, @BadVersionString@ is the codec error the attestation commands name in words, @v1CheckpointVersion@ is the surviving checkpoint-family constant the
 register no longer applies, and @cageVersion@ belongs to the cage harness.  A
 row disappearing is as much a catch as a row appearing, so cutting one of these
 without amending this table fails the control.
@@ -596,10 +596,12 @@ without amending this table fails the control.
 declaredVersions :: [CensusRow]
 declaredVersions =
     [ CensusRow (registryBuildersModule "AdvanceAttestationScripts") "v1CheckpointVersion" 3
-    , CensusRow (registryBuildersModule "Registry/Files") "RecordUnknownSchemaVersion" 2
+    , CensusRow (registryBuildersModule "Registry/Attestation") "BadVersionString" 1
+    , CensusRow (registryBuildersModule "Registry/Files") "RecordUnknownSchemaVersion" 3
     , CensusRow (registryBuildersModule "Registry/Files") "legacySchemaVersion" 4
+    , CensusRow (registryBuildersModule "Registry/Files") "attestationRecordVersion" 5
     , CensusRow (registryBuildersModule "Registry/Files") "recordSchemaVersion" 6
-    , CensusRow (registryBuildersModule "Registry/Files") "version" 4
+    , CensusRow (registryBuildersModule "Registry/Files") "version" 7
     , CensusRow deploymentScriptPath "v1CheckpointVersion" 7
     , CensusRow deploymentScriptPath "version" 8
     , CensusRow deploymentScriptPath "versionTag" 2

@@ -33,6 +33,8 @@ import Cardano.KERI.AID.Consumer qualified as Consumer
 import Cardano.KERI.AID.E2E.Datum (extractDatum)
 import Cardano.KERI.AID.E2E.Rejection (refuseExpiry)
 import Cardano.KERI.AID.E2E.Script (loadBlueprint)
+import Cardano.KERI.AID.Freshness (Keys (..), Position (..), livePosition)
+import Cardano.KERI.AID.Migration.Types (canonicalCborData)
 import Cardano.KERI.AID.Release qualified as Rel
 import Cardano.KERI.Deployment.AttestationReplies qualified as Replies
 import Cardano.KERI.Deployment.KEL (InceptionExport (..), RotationExport (..), parseInceptionExport, parseRotationExport)
@@ -42,9 +44,11 @@ import Cardano.KERI.Deployment.RefusalAt (Verdict (..), purposeName, requireRefu
 import Cardano.KERI.Deployment.Registry (RegistryTerms (..), registryInitialFloor, registryMinimumDeposit)
 import Cardano.KERI.Deployment.Registry.Advance (planAdvanceFor)
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..))
+import Cardano.KERI.Deployment.Registry.Command.Common (renderTxIn)
 import Cardano.KERI.Deployment.Registry.Deploy qualified as Deploy
 import Cardano.KERI.Deployment.Registry.Files qualified as Files
 import Cardano.KERI.Deployment.Registry.Request (registrationOfOutput)
+import Cardano.KERI.Deployment.Registry.Transaction.Attestation (AttestationContext (..), deriveFreshnessPolicy)
 import Cardano.KERI.Deployment.Registry.Transaction.Balance (mintingIndex)
 import Cardano.KERI.Deployment.Registry.Transaction.Balance qualified as Tx
 import Cardano.KERI.Deployment.Registry.Transaction.Checkpoint qualified as Tx
@@ -53,6 +57,7 @@ import Cardano.KERI.Deployment.Registry.Transaction.Types (ValidityPlan (..))
 import Cardano.KERI.Deployment.Registry.Transaction.Types qualified as Tx
 import Cardano.KERI.Deployment.Registry.Write (registryToken)
 import Cardano.KERI.Deployment.Script (CheckpointTerms (..))
+import Cardano.KERI.Deployment.Script qualified as DeploymentScript
 import Cardano.KERI.Deployment.StagingWindow (postSubmitCountRefusals, preSigningCountRefusals, receiptStatedBodies, stagesLongBound, windowRefusals)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId)
 import Cardano.Ledger.Address (Addr (..))
@@ -64,7 +69,7 @@ import Cardano.Ledger.Api.PParams (ppProtocolVersionL)
 import Cardano.Ledger.Api.Tx (txIdTx, witsTxL)
 import Cardano.Ledger.Api.Tx.Body (feeTxBodyL, inputsTxBodyL, mintTxBodyL, outputsTxBodyL, referenceInputsTxBodyL)
 import Cardano.Ledger.Api.Tx.Out (TxOut, addrTxOutL, coinTxOutL, referenceScriptTxOutL, valueTxOutL)
-import Cardano.Ledger.Api.Tx.Wits (addrTxWitsL, bootAddrTxWitsL, rdmrsTxWitsL)
+import Cardano.Ledger.Api.Tx.Wits (addrTxWitsL, bootAddrTxWitsL, rdmrsTxWitsL, scriptTxWitsL)
 import Cardano.Ledger.BaseTypes (ProtVer (..), StrictMaybe (SJust, SNothing), TxIx (..))
 import Cardano.Ledger.Binary (serialize)
 import Cardano.Ledger.Coin (Coin (..), unCoin)
@@ -1779,6 +1784,7 @@ attestationCommandsJourney _startMs socket lsq ltxs = do
     BS.writeFile exportPath exportBytes
     inception <- either fail pure (parseInceptionExport exportBytes)
     let provider = setupProvider setup
+        env0 = setupEnv setup
         step = setupStep setup
         run = setupRun setup
         node = setupNode setup
@@ -1795,6 +1801,11 @@ attestationCommandsJourney _startMs socket lsq ltxs = do
         exactlyOne what = \case
             [one] -> pure one
             other -> fail (what <> " stages " <> show (length other) <> " transactions, not one")
+        activeToken datum = do
+            outputs <- withinSecs 30 "query the checkpoint address" (queryUTxOs provider (roleAddress env0 Active))
+            case [held | held@(_, out) <- outputs, holdsCheckpointToken env0 datum out] of
+                [one] -> pure one
+                found -> fail ("the checkpoint address holds " <> show (length found) <> " outputs with the active token of that key state, not one")
         field label out = maybe (fail ("the command printed no " <> label <> ":\n" <> take 1500 out)) pure (lineValue label out)
         expectField label out wanted = field label out >>= \printed -> unless (printed == wanted) (fail (label <> ": wanted " <> wanted <> ", the command printed " <> printed))
     -- the identifier is registered and folded: the booking and the fold are the registry's own commands, not this slice's
@@ -1814,15 +1825,27 @@ attestationCommandsJourney _startMs socket lsq ltxs = do
         _ -> fail ("the record of the publication names no policy and reference: " <> take 400 (show recorded))
     policyRaw <- either (fail . ("the policy id of the record is not hexadecimal: " <>)) pure (convertFromBase Base16 (B8.pack policyHex) :: Either String BS.ByteString)
     unless (BS.length policyRaw == 28) $ fail "the policy id of the record is not a script hash"
+    -- the policy of the release, derived here from the blueprint and the two constants of the registry the chain holds, never from the record under test
+    blueprint <- resolveAttestedBlueprintPath >>= DeploymentScript.loadBlueprint >>= either fail pure
+    expected <-
+        either fail pure $
+            deriveFreshnessPolicy blueprint (AttestationContext (scriptHashBytes (envStateHash env0)) (scriptHashBytes (envApplicationHash env0)))
     let policyId = PolicyID (ScriptHash (fromMaybe (error "a 28-byte hash") (hashFromBytes policyRaw)))
+        expectedPolicy = PolicyID (DeploymentScript.artifactScriptHash expected)
         carriesScript out = out ^. referenceScriptTxOutL /= SNothing
         scriptOutputs = [ix | (ix, out) <- zip [0 :: Integer ..] (toList (published0 ^. bodyTxL . outputsTxBodyL)), carriesScript out]
     unless (scriptOutputs == [referenceIx]) $ fail ("the output that carries the script is " <> show scriptOutputs <> ", the record names " <> show referenceIx)
     unless (Text.unpack (renderTransactionId (txIdTx published0)) == referenceTx) $
         fail "the record names another transaction than the one the bundle holds"
+    unless (policyId == expectedPolicy) $ fail "the policy the record names is not the release's policy applied to the registry's two constants"
     held <- withinSecs 30 "query the payer after the publication" (queryUTxOs provider genesisAddr)
-    unless (any (\(TxIn txId (TxIx ix), _) -> txId == txIdTx published0 && toInteger ix == referenceIx) held) $
-        fail "the output the record names is not on the chain"
+    referenceOutput <- case [out | (TxIn txId (TxIx ix), out) <- held, txId == txIdTx published0, toInteger ix == referenceIx] of
+        [one] -> pure one
+        _ -> fail "the output the record names is not on the chain"
+    -- and the script the chain holds at that output is the release's policy, not merely a script
+    case referenceOutput ^. referenceScriptTxOutL of
+        SJust script | hashScript script == DeploymentScript.artifactScriptHash expected -> pure ()
+        _ -> fail "the output the record names does not carry the release's policy as its script"
     when (goesOn "publish") $ do
         -- the replies of the identifier's witnesses to the state the checkpoint holds, signed by their seeds, dated a few seconds ago
         now <- nowMs
@@ -1831,6 +1854,10 @@ attestationCommandsJourney _startMs socket lsq ltxs = do
         BS.writeFile repliesPath (repliesFor state)
         minted <- step "attestation mint, external" (mintArgs repliesPath) (setupPayer setup)
         mintTx <- exactlyOne "the mint" minted
+        -- the mint reads the published policy by reference and carries no script of its own
+        unless (TxIn (txIdTx published0) (TxIx (fromInteger referenceIx)) `Set.member` (mintTx ^. bodyTxL . referenceInputsTxBodyL)) $
+            fail "the mint does not read the published policy as a reference input"
+        unless (Map.null (mintTx ^. witsTxL . scriptTxWitsL)) $ fail "the mint carries a script in its witnesses instead of reading the published one"
         let MultiAsset mintedAssets = mintTx ^. bodyTxL . mintTxBodyL
         name <- case [SBS.fromShort n | Just names <- [Map.lookup policyId mintedAssets], (AssetName n, 1) <- Map.toList names] of
             [one] | Map.size mintedAssets == 1 -> pure one
@@ -1844,11 +1871,33 @@ attestationCommandsJourney _startMs socket lsq ltxs = do
         expectField "attestations" readOut "1"
         expectField "attestation" readOut nameHex
         expectField "attestation-replies" readOut "12"
+        -- every fact of the attestation, against what the journey signed and what the chain holds: the replies state the inception (s 0, its digest, the establishment 0), and the keys
+        -- and thresholds are those of the checkpoint datum the fold delivered, read from the chain here and not from the command
+        checkpointOut <- activeToken (inceptionDatum inception)
+        position <- maybe (fail "the delivered checkpoint is not a live version 2 datum") pure (inlineDatumOf (snd checkpointOut) >>= livePosition)
+        let cbor = B8.unpack . convertToBase Base16 . canonicalCborData
+        expectField "attestation-output" readOut (renderTxIn (TxIn (txIdTx mintTx) (TxIx 0)))
+        expectField "attestation-sequence" readOut "0"
+        expectField "attestation-digest" readOut (B8.unpack (KelFixtures.madeDigest icp))
+        expectField "attestation-establishment" readOut (show (psSn position))
+        expectField "attestation-keys" readOut (unwords (map B8.unpack (keyDigests (psK position))))
+        expectField "attestation-keys-threshold" readOut (cbor (keyThreshold (psK position)))
+        expectField "attestation-next-keys" readOut (unwords (map B8.unpack (keyDigests (psN position))))
+        expectField "attestation-next-keys-threshold" readOut (cbor (keyThreshold (psN position)))
         expectField "attestation-attested-at" readOut (show (now - 4_000))
         expectField "attestation-names-current-state" readOut "yes"
-        ageBefore <- field "attestation-age" readOut
-        unless (all (`elem` ("0123456789" :: String)) ageBefore && not (null ageBefore) && (read ageBefore :: Integer) < 3_600_000) $
-            fail ("the age of the attestation is not a number of milliseconds under an hour: " <> ageBefore)
+        -- the age is the chain time at the read less the attested time, within the second the block time is read to and the slot it starts in
+        tipBefore <- chainTipStartMs (setupWorld setup)
+        (agedCode, agedOut, agedErr) <- run "attestation read, for its age" readArgs
+        tipAfter <- chainTipStartMs (setupWorld setup)
+        unless (agedCode == ExitSuccess) $ fail ("attestation read failed: " <> show agedCode <> " " <> agedErr <> take 1500 agedOut)
+        ageNow <- field "attestation-age" agedOut
+        unless (not (null ageNow) && all (`elem` ("0123456789" :: String)) ageNow) $ fail ("the age of the attestation is not a number of milliseconds: " <> ageNow)
+        let age = read ageNow :: Integer
+            attestedAt = now - 4_000
+            slack = 2_000
+        unless (tipBefore - attestedAt - slack <= age && age <= tipAfter - attestedAt + slack) $
+            fail ("the age " <> ageNow <> " ms is not the chain time (" <> show tipBefore <> ".." <> show tipAfter <> ") less the attested time " <> show attestedAt <> ", within " <> show slack <> " ms")
         when (goesOn "mint") $ do
             -- the checkpoint advances by the identifier's rotation: the attestation of the state before it names the state no longer
             _ <- step "advance of the attested identifier, external" advanceArgs (setupPayer setup)
@@ -1876,6 +1925,9 @@ attestationCommandsJourney _startMs socket lsq ltxs = do
                     fail ("the burn of a unit nobody holds is not refused as nothing held: " <> show idleCode <> " " <> idleErr <> take 1500 idleOut)
                 burned <- step "attestation burn, external" (burnArgs nameHex) (setupPayer setup)
                 burnTx <- exactlyOne "the burn" burned
+                unless (TxIn (txIdTx published0) (TxIx (fromInteger referenceIx)) `Set.member` (burnTx ^. bodyTxL . referenceInputsTxBodyL)) $
+                    fail "the burn does not read the published policy as a reference input"
+                unless (Map.null (burnTx ^. witsTxL . scriptTxWitsL)) $ fail "the burn carries a script in its witnesses instead of reading the published one"
                 let MultiAsset burnedAssets = burnTx ^. bodyTxL . mintTxBodyL
                 unless (Map.lookup policyId burnedAssets == Just (Map.singleton (AssetName (SBS.toShort name)) (-1))) $
                     fail ("the burn is not one unit of the attestation burnt: " <> show burnedAssets)

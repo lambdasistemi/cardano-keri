@@ -15,7 +15,7 @@ main :: IO ()
 main = do
     args <- getArgs
     case args of
-        "registry" : _ -> parseInstructionsFor args >>= either refuse runInstructions
+        group : _ | group `elem` ["registry", "attestation"] -> parseInstructionsFor args >>= either refuse runInstructions
         _ -> do
             shared <- sharedReadArgs args
             either refuse run shared

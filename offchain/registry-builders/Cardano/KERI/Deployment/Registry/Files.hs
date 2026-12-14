@@ -32,6 +32,14 @@ module Cardano.KERI.Deployment.Registry.Files (
     recordMismatches,
     legacyRecordMismatches,
 
+    -- * The record of a published attestation policy
+    AttestationPolicyRecord (..),
+    encodeAttestationPolicyRecord,
+    decodeAttestationPolicyRecord,
+    readAttestationPolicyRecord,
+    writeAttestationPolicyRecord,
+    checkFileWritable,
+
     -- * The files
     FilesError (..),
     checkFilesWritable,
@@ -51,7 +59,7 @@ import Cardano.KERI.ChainQuery.ReleaseIdentity (
     encodeReleaseIdentity,
  )
 import Control.Exception (IOException, try)
-import Control.Monad (forM_, unless)
+import Control.Monad (forM_, unless, when)
 import Data.Aeson (Value (..), object, (.=))
 import Data.Aeson qualified as Aeson
 import Data.Aeson.Key qualified as Key
@@ -456,24 +464,28 @@ checkFilesWritable identityPath recordPath = do
     canonical path = do
         parent <- canonicalizePath (directoryOf path)
         pure (parent </> takeFileName path)
-    check path = do
-        isDirectory <- doesDirectoryExist path
-        isFile <- doesFileExist path
-        parent <- doesDirectoryExist (directoryOf path)
-        probed <- if parent then probeWritable (directoryOf path) else pure True
-        pure $
-            if isDirectory
-                then Left (NotAFile path)
-                else
-                    if isFile
-                        then Left (FileExists path)
-                        else
-                            if not parent
-                                then Left (DirectoryMissing (directoryOf path))
-                                else
-                                    if probed
-                                        then Right ()
-                                        else Left (DirectoryNotWritable (directoryOf path))
+    check = checkFileWritable
+
+-- | Whether one file can be written: nothing is there and its directory is. A command asks before it spends anything.
+checkFileWritable :: FilePath -> IO (Either FilesError ())
+checkFileWritable path = do
+    isDirectory <- doesDirectoryExist path
+    isFile <- doesFileExist path
+    parent <- doesDirectoryExist (directoryOf path)
+    probed <- if parent then probeWritable (directoryOf path) else pure True
+    pure $
+        if isDirectory
+            then Left (NotAFile path)
+            else
+                if isFile
+                    then Left (FileExists path)
+                    else
+                        if not parent
+                            then Left (DirectoryMissing (directoryOf path))
+                            else
+                                if probed
+                                    then Right ()
+                                    else Left (DirectoryNotWritable (directoryOf path))
 
 {- | Whether a file can be created in a directory: one is created there and
 removed, because the permission bits do not say what a user, a mount or a
@@ -561,3 +573,74 @@ readOneFile :: FilePath -> IO (Either FilesError ByteString)
 readOneFile path = do
     result <- try @IOException (BS.readFile path)
     pure (either (Left . FileIo path . show) Right result)
+
+-- ---------------------------------------------------------------------
+-- The record of a published attestation policy
+-- ---------------------------------------------------------------------
+
+{- | Where the freshness attestation policy was published as a reference script (#731). It is a file of its own: the policy is applied to the two release constants
+and not to a registry, so a registry deployed by an earlier release needs no change, and the commands that mint and burn read this record and nothing of a
+deployment. It holds only facts a reader can rebuild from the chain: the network, the policy's hash, the output that carries its script and the script's size.
+-}
+data AttestationPolicyRecord = AttestationPolicyRecord
+    { attestationNetwork :: !Integer
+    -- ^ the network discriminator the policy was published on: 0 or 1
+    , attestationPolicy :: !ByteString
+    -- ^ the 28 bytes of the policy's hash, which is its policy id
+    , attestationReference :: !OutputReference
+    -- ^ the output that carries the policy's script
+    , attestationProgramBytes :: !Integer
+    -- ^ the bytes of the applied program the output carries
+    }
+    deriving stock (Eq, Show)
+
+attestationRecordVersion :: Integer
+attestationRecordVersion = 1
+
+-- | The document of a record.
+encodeAttestationPolicyRecord :: AttestationPolicyRecord -> ByteString
+encodeAttestationPolicyRecord record =
+    BL.toStrict . Aeson.encode . object $
+        [ "schema_version" .= attestationRecordVersion
+        , "network" .= attestationNetwork record
+        , "policy" .= hex (attestationPolicy record)
+        , "reference" .= object ["transaction" .= hex transaction, "index" .= index]
+        , "program_bytes" .= attestationProgramBytes record
+        ]
+  where
+    OutputReference transaction index = attestationReference record
+
+-- | The record a document names, or why it names none.
+decodeAttestationPolicyRecord :: ByteString -> Either ReferenceRecordError AttestationPolicyRecord
+decodeAttestationPolicyRecord bytes = do
+    document <- either (Left . RecordNotJson) Right (Aeson.eitherDecodeStrict bytes)
+    root <- objectOf "" document
+    version <- integerAt [] root "schema_version"
+    unless (version == attestationRecordVersion) $
+        Left (RecordUnknownSchemaVersion version)
+    network <- integerAt [] root "network"
+    unless (network `elem` [0, 1]) $
+        Left (RecordNetworkOutOfRange network)
+    policy <- hashAt [] root "policy" 28
+    reference <- objectAt [] root "reference"
+    transaction <- hashAt ["reference"] reference "transaction" 32
+    index <- integerAt ["reference"] reference "index"
+    when (index < 0) $
+        Left (RecordNegativeIndex "reference.index")
+    programBytes <- integerAt [] root "program_bytes"
+    when (programBytes <= 0) $
+        Left (RecordWrongType "program_bytes")
+    pure (AttestationPolicyRecord network policy (OutputReference transaction index) programBytes)
+
+-- | Read a record from a file: the file's own failure, or the problem with its document.
+readAttestationPolicyRecord :: FilePath -> IO (Either FilesError AttestationPolicyRecord)
+readAttestationPolicyRecord path = do
+    bytes <- readOneFile path
+    pure (bytes >>= either (Left . RecordFileInvalid path) Right . decodeAttestationPolicyRecord)
+
+-- | Write a record to a file that is not there; nothing is replaced.
+writeAttestationPolicyRecord :: FilePath -> AttestationPolicyRecord -> IO (Either FilesError ())
+writeAttestationPolicyRecord path record =
+    checkFileWritable path >>= \case
+        Left refusal -> pure (Left refusal)
+        Right () -> writeFileNew path (encodeAttestationPolicyRecord record <> "\n")

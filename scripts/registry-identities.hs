@@ -27,6 +27,7 @@ import Cardano.KERI.Deployment.Registry (
     RegistryTerms (..),
     deriveAttestedRegistryScripts,
  )
+import Cardano.KERI.Deployment.Registry.Transaction.Attestation (AttestationContext (..), deriveFreshnessPolicy)
 import Cardano.KERI.Deployment.Script (
     CheckpointTerms (..),
     ScriptArtifact (..),
@@ -70,6 +71,12 @@ main = do
         $ fail "the application or the state script depends on the seed"
     unless (hashOf checkpoint /= hashOf (scriptsCheckpoint (attestedScripts second))) $
         fail "the checkpoint validator does not depend on the seed"
+    -- the freshness attestation policy is applied to the two release constants only: the state script and the application, which no seed changes
+    let freshness scripts' = either fail pure (deriveFreshnessPolicy blueprint (AttestationContext (scriptsStateHash scripts') (hashOf (scriptsApplication scripts'))))
+    freshnessPolicy <- freshness scripts
+    freshnessSecond <- freshness (attestedScripts second)
+    unless (hashOf freshnessPolicy == hashOf freshnessSecond) $
+        fail "the freshness attestation policy depends on the seed"
     row "Network discriminator" (show (termsNetwork checkpointTerms))
     row "Registration deposit (lovelace)" (show (termsDeposit checkpointTerms))
     row "Freeze bond (lovelace)" (show (termsFreezeBond checkpointTerms))
@@ -91,6 +98,8 @@ main = do
     row "Fact policy program bytes" (show (SBS.length (artifactProgram (attestationFact policies))))
     row "Change policy hash" (hexOf (hashOf (attestationChange policies)))
     row "Change policy program bytes" (show (SBS.length (artifactProgram (attestationChange policies))))
+    row "Freshness attestation policy hash" (hexOf (hashOf freshnessPolicy))
+    row "Freshness attestation policy program bytes" (show (SBS.length (artifactProgram freshnessPolicy)))
     row "Checkpoint validator script hash" (hexOf (hashOf checkpoint))
     row "Checkpoint validator program bytes" (show (SBS.length (artifactProgram checkpoint)))
     row "Reference registry name" (hexOf (registryName (scriptsRegistry scripts)))

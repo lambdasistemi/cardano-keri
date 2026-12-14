@@ -15,6 +15,9 @@ The module reads the line and refuses what it cannot read, and builds the settin
 module Cardano.KERI.Deployment.Registry.Command.Line (
     Verb (..),
     verbName,
+    verbGroup,
+    registryVerbs,
+    attestationVerbs,
     RegistryLine (..),
     RegistryRequest (..),
     readRegistryLine,
@@ -33,6 +36,7 @@ module Cardano.KERI.Deployment.Registry.Command.Line (
 ) where
 
 import Cardano.KERI.Deployment.Registry.Command.Advance (RegistryAdvanceSettings (..))
+import Cardano.KERI.Deployment.Registry.Command.Attestation (AttestationPublishSettings (..))
 import Cardano.KERI.Deployment.Registry.Command.Deploy (RegistryDeploySettings (..))
 import Cardano.KERI.Deployment.Registry.Command.Fold (RegistryFoldSettings (..))
 import Cardano.KERI.Deployment.Registry.Command.Register (RegistryRegisterSettings (..))
@@ -82,8 +86,8 @@ import Singular.Registry.StateToken (parseStateToken)
 import System.Exit (ExitCode (..))
 import Text.Read (readMaybe)
 
--- | The five commands this slice reads.
-data Verb = Deploy | Register | Advance | Fold | Return
+-- | The commands this reader reads: the five of the registry, and those of the freshness attestation.
+data Verb = Deploy | Register | Advance | Fold | Return | Publish
     deriving stock (Eq, Show, Enum, Bounded)
 
 verbName :: Verb -> String
@@ -93,6 +97,21 @@ verbName = \case
     Advance -> "advance"
     Fold -> "fold"
     Return -> "return"
+    Publish -> "publish"
+
+-- | The group of the command line a verb is in: @ckeri <group> <verb>@.
+verbGroup :: Verb -> String
+verbGroup = \case
+    Publish -> "attestation"
+    _ -> "registry"
+
+-- | The five commands of the registry group.
+registryVerbs :: [Verb]
+registryVerbs = [verb | verb <- [minBound .. maxBound], verbGroup verb == "registry"]
+
+-- | The commands of the attestation group.
+attestationVerbs :: [Verb]
+attestationVerbs = [verb | verb <- [minBound .. maxBound], verbGroup verb == "attestation"]
 
 -- | What a registry command line reads to: the verb, the shared settings, and the flags the command owns, in the order given.
 data RegistryLine = RegistryLine
@@ -126,8 +145,9 @@ ownFlags = \case
     Advance -> ["--aid", "--rotation-export"]
     Fold -> ["--pending"]
     Return -> []
+    Publish -> ["--attestation-reference-out"]
 
--- | Every valued flag any of the five commands owns.
+-- | Every valued flag any command owns.
 allOwn :: [String]
 allOwn = foldr (\v acc -> acc <> (ownFlags v \\ acc)) [] [minBound .. maxBound]
 
@@ -153,6 +173,7 @@ commonTaken verb =
             Return -> ["--request"] <> registrySelectors
             Advance -> registrySelectors
             Fold -> registrySelectors
+            Publish -> registrySelectors
 
 -- | How the four commands that act on a registry name it, in Singular's own spellings: its address, or its state token with the network.
 registrySelectors :: [String]
@@ -208,11 +229,12 @@ readRegistryLineFrom sources args = do
             ["registry", "advance"] -> Right Advance
             ["registry", "fold"] -> Right Fold
             ["registry", "return"] -> Right Return
+            ["attestation", "publish"] -> Right Publish
             _ -> Left (UnknownCommand ws)
         let accepted = commonTaken verb <> ownFlags verb <> commonSwitches <> ["--config"]
         forM_ flags $ \(flag, _) ->
             unless (flag `elem` accepted) $
-                Left (BadValue flag ("is not accepted by registry " <> verbName verb))
+                Left (BadValue flag ("is not accepted by " <> verbGroup verb <> " " <> verbName verb))
         -- the directory of the network time is a named directory or nothing: an empty one, from the option, the variable or the configuration file (the line is read after
         -- the sources filled it), is refused by name before any file is read, by the rule that every provider command of ckeri shares
         forM_ [directory | ("--network-time", Just directory) <- flags] $ \directory ->
@@ -317,7 +339,10 @@ ckeriProgram =
         { programName = "ckeri"
         , programSummary = "Register and rotate KERI identities on Cardano."
         , programVersion = releaseVersion version
-        , programNodes = [Group "registry" "Create and use a registry of KERI identities" [] (map leaf [minBound .. maxBound])]
+        , programNodes =
+            [ Group "registry" "Create and use a registry of KERI identities" [] (map leaf registryVerbs)
+            , Group "attestation" "Attest the freshness of a checkpoint, and read, and burn, the attestations" [] (map leaf attestationVerbs)
+            ]
         , programFooter = []
         }
   where
@@ -343,6 +368,7 @@ ckeriProgram =
         Advance -> "Advance a live checkpoint"
         Fold -> "Fold booked registrations, from public history"
         Return -> "Return a booked request after its deadline"
+        Publish -> "Publish the attestation policy as a reference script"
     own = \case
         (True, name) -> Needs (valued name "VALUE" "")
         (False, name) -> Takes (valued name "VALUE" "")
@@ -363,6 +389,7 @@ ownShapes = \case
     Advance -> [(True, "--aid"), (True, "--rotation-export")]
     Fold -> [(False, "--pending")]
     Return -> [(True, "--request")]
+    Publish -> [(True, "--attestation-reference-out")]
 
 {- | An external signer's address must belong to a test network, as the mainnet magic is refused by the shared reader: the refusal comes right after
 the reader returns the external signer, before any provider read, build or write, in the reader's class and words. Key-file and vault routes derive
@@ -403,6 +430,7 @@ data RegistrySettings
     | AdvanceSettingsOf !RegistryAdvanceSettings
     | FoldSettingsOf !RegistryFoldSettings
     | ReturnSettingsOf !RegistryReturnSettings
+    | PublishSettingsOf !AttestationPublishSettings
     deriving stock (Show, Eq)
 
 {- | The command's settings from the line the shared reader read: its own flags are looked up by name, a required one that is
@@ -469,6 +497,16 @@ registrySettingsOf line = case lineVerb line of
                 <*> pure (lineTrace line)
                 <*> lineRegistry line
                 <*> fmap T.pack (required "--request")
+    Publish ->
+        fmap PublishSettingsOf $
+            AttestationPublishSettings
+                <$> required "--blueprint"
+                <*> pure (lineProvider line)
+                <*> pure (lineSigner line)
+                <*> pure (lineConfirmTimeout line)
+                <*> pure (lineTrace line)
+                <*> lineRegistry line
+                <*> required "--attestation-reference-out"
   where
     value name = join (lookup name (lineFlags line))
     required name = maybe (Left (MissingFlag name)) Right (value name)

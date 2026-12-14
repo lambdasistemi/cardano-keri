@@ -10,7 +10,7 @@ module Cardano.KERI.TestSupport.RegistryFlags (
     acceptedFlags,
 ) where
 
-import Cardano.KERI.Deployment.Registry.Command.Line (Verb (..), ckeriBinary, readRegistryLine, verbName)
+import Cardano.KERI.Deployment.Registry.Command.Line (Verb (..), ckeriBinary, readRegistryLine, verbGroup, verbName)
 import Data.List (isInfixOf)
 import Singular.CLI.Command (InvocationBinary (..), renderCLIError)
 
@@ -23,9 +23,9 @@ acceptedFlags verb =
     [ flag
     | (flag, value) <- [(flag, ["x"]) | flag <- binaryValued ckeriBinary] <> [(flag, []) | flag <- binarySwitches ckeriBinary]
     , flag `notElem` ["--version", "--preview"]
-    , takes (["registry", verbName verb, flag] <> value)
+    , takes ([verbGroup verb, verbName verb, flag] <> value)
     ]
   where
     takes line = case readRegistryLine line of
-        Left err -> not ("is not accepted by registry" `isInfixOf` renderCLIError err)
+        Left err -> not (("is not accepted by " <> verbGroup verb <> " ") `isInfixOf` renderCLIError err)
         Right _ -> True

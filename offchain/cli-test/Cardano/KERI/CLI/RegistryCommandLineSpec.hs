@@ -35,9 +35,10 @@ own = \case
     Advance -> ["--blueprint", "b", "--state-token", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "--aid", "Dexample", "--rotation-export", "x"]
     Fold -> ["--blueprint", "b", "--state-token", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "--pending", "aabb#1"]
     Return -> ["--blueprint", "b", "--state-token", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "--request", "aabb#1"]
+    Publish -> ["--blueprint", "b", "--state-token", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "--attestation-reference-out", "r"]
 
 line :: Verb -> [String] -> [String]
-line verb extra = ["registry", verbName verb] <> own verb <> extra
+line verb extra = [verbGroup verb, verbName verb] <> own verb <> extra
 
 provider :: [String]
 provider = ["--koios-url", "http://koios.invalid", "--network-magic", "42"]
@@ -61,7 +62,7 @@ signerOf args = either (const Nothing) (Just . lineSigner) (readRegistryLine arg
 
 spec :: Spec
 spec = describe "the registry command line is read by Singular's reader" $ do
-    forM_ [minBound .. maxBound :: Verb] $ \verb -> describe ("registry " <> verbName verb) $ do
+    forM_ [minBound .. maxBound :: Verb] $ \verb -> describe (verbGroup verb <> " " <> verbName verb) $ do
         let args extra = line verb (extra <> provider)
         it "reads --wallet-skey to exactly SignerKeyFile <path>, with the provider" $ do
             signerOf (args ["--wallet-skey", "payment.skey"]) `shouldBe` Just (SignerKeyFile "payment.skey")
@@ -163,7 +164,7 @@ spec = describe "the registry command line is read by Singular's reader" $ do
         it "refuses --confirm-timeout by name on each command: the transaction is waited for until its validity ends" $
             forM_ [minBound .. maxBound :: Verb] $ \verb ->
                 firstLine (line verb ["--wallet-skey", "k", "--confirm-timeout", "5"] <> provider)
-                    `shouldBe` Just ("ckeri: --confirm-timeout is not accepted by registry " <> verbName verb)
+                    `shouldBe` Just ("ckeri: --confirm-timeout is not accepted by " <> verbGroup verb <> " " <> verbName verb)
     describe "the release fixes the deposit, the freeze bond, the premium and the termination carrier" $ do
         let deployLine extra = line Deploy (["--wallet-skey", "k"] <> extra <> provider)
         it "reads a deploy line without the four" $

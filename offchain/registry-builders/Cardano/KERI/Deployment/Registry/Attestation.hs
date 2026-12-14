@@ -19,6 +19,9 @@ module Cardano.KERI.Deployment.Registry.Attestation (
     AttestationFailure (..),
     renderAttestationRefusal,
 
+    -- * The policy of the registries ckeri creates
+    deployedFreshnessPolicy,
+
     -- * Publish
     PublishRequest (..),
     Published (..),
@@ -62,6 +65,7 @@ import Cardano.KERI.AID.Freshness (
 import Cardano.KERI.AID.Freshness.Mint (MintRedeemer (..), MintRefusal, UpperBound (..), chainName, mintVerdict)
 import Cardano.KERI.AID.Freshness.Mint qualified as Mint
 import Cardano.KERI.AID.Freshness.Reply (AssembleError (..), CodecError (..))
+import Cardano.KERI.Deployment.Registry (AttestedRegistry (..), RegistryScripts (..), RegistryTerms (..), deriveAttestedRegistryScripts)
 import Cardano.KERI.Deployment.Registry.Chain (
     Attempt,
     Observation (..),
@@ -123,6 +127,7 @@ import Control.Monad.Trans.Except (ExceptT (..), runExceptT, throwE, withExceptT
 import Data.Bifunctor (first)
 import Data.ByteArray.Encoding (Base (Base16), convertToBase)
 import Data.ByteString (ByteString)
+import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as B8
 import Data.ByteString.Short qualified as SBS
 import Data.Foldable (toList)
@@ -622,3 +627,27 @@ continuingAfter policy name held =
           remaining = out & valueTxOutL .~ MaryValue coin (assets <> tokenValue policy name (-1))
     , not (null (unitsOf policy remaining))
     ]
+
+{- | The freshness attestation policy of the registries @ckeri registry deploy@ creates, which is the id a consumer hard-codes.
+
+The command always creates a protected registry (a number of equivocators is bounded), so its application policy is the one built on the witnessed booking
+attestation, and the freshness policy is applied to that application policy and to the state script. The policy does not depend on the number, only on there being
+one, nor on the registry's seed: the derivation is made for two numbers and two seeds and stops unless the policies are the same. The terms given supply the amounts
+and the release's constants; the bound they carry is replaced.
+
+This is the one place the page of identities and the journeys take the policy from, so that a drift between what the page publishes and what the command creates
+fails a check instead of reaching an integrator.
+-}
+deployedFreshnessPolicy :: RegistryTerms -> Blueprint -> Either String ScriptArtifact
+deployedFreshnessPolicy terms blueprint = do
+    one <- policyFor 1 (OutputReference (BS.replicate 32 0) 0)
+    other <- policyFor 3 (OutputReference (BS.replicate 32 1) 1)
+    when (hashOf one /= hashOf other) $
+        Left "the freshness attestation policy depends on the registry's seed or on its number of equivocators"
+    pure one
+  where
+    hashOf = scriptHashBytes . artifactScriptHash
+    policyFor equivocators seed = do
+        registry <- deriveAttestedRegistryScripts terms{registryMaxEquivocators = Just equivocators} seed blueprint
+        let scripts = attestedScripts registry
+        deriveFreshnessPolicy blueprint (AttestationContext (scriptsStateHash scripts) (hashOf (scriptsApplication scripts)))

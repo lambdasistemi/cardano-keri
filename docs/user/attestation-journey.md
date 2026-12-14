@@ -41,7 +41,7 @@ Minting puts no age limit on the replies: the policy refuses only replies dated 
 
 ## Publish the policy once
 
-The policy is one script. It is applied to two constants of the registry's release, the state script and the application, so its id is the same for every registry of the release. Publish it as a reference script once per network, and every attestation transaction reads it from there instead of carrying it:
+The policy is one script. It is applied to two constants of the registry's release, the state script and the application, so its id is the same for every registry that `ckeri registry deploy` creates in the release, and is the id a consumer hard-codes. The id depends on the registry's application, which is on whether the registry is protected and on the release's booking terms, and on nothing else: not on the registry's seed and not on its number of equivocators. A registry of another configuration or of an earlier release has another id; `publish` and `read` print the id (`policy-id`) of the registry at hand. Publish it as a reference script once per network, and every attestation transaction reads it from there instead of carrying it:
 
 ```bash
 ckeri attestation publish --koios-url "$KOIOS_URL" --network-time "$NETWORK_TIME" --network-magic 42 \
@@ -122,6 +122,7 @@ Fetching the replies is not done by `ckeri`. Two other ways to get them are not 
 | it works on registries created by `ckeri` 0.7.0 as they are, no registry script changes | the journey (the registry is deployed by `ckeri registry deploy` and never altered) and the diff of the slice, which touches no script |
 | the date of a reply is cut to the millisecond and never later than the true date | the freshness library's `ReplySpec` and `MintVectorsSpec` |
 | a unit the wallet does not hold is refused by name and nothing is staged | `RegistryAttestationCommandsSpec`, `RegistryAttestationCommandSpec` and the journey (no bundle after the refusal) |
+| the policy id on the identities page is the id of the registries `ckeri registry deploy` creates, whatever the seed and the number of equivocators, and not the unprotected configuration's | `RegistryCommandSpec` (the policy derived from the terms the command builds for several settings is the page's, the unprotected one is not), the journey (the id it publishes is the one the page's derivation gives), `scripts/check-identities.sh` (the page is that derivation) |
 | the policy is the release's and published once; the record is written once and never replaced | the journey (policy derived from the blueprint and the registry's constants), `RegistryAttestationPublishSpec` |
 | no secret is the value of a flag, one signer, refusals come before any file is read | `scripts/check-ckeri-cli.sh` and `scripts/check-ckeri-signer-flags.sh` over the packaged `ckeri` |
 | the endpoint `/states/signed` exists only in the `signed-key-state` branch of `lambdasistemi/keria` | no check of this repository: it is the report of the run that found it, and the page says where it is |

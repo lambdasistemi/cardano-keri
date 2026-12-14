@@ -15,10 +15,12 @@ module Cardano.KERI.Deployment.RegistryCommandSpec (spec, settingsIn) where
 import Cardano.Crypto.Hash (hashFromBytes)
 import Cardano.KERI.AID.Application (ApplicationParameters (..), OutputReference (..))
 import Cardano.KERI.ChainQuery.ReleaseIdentity (decodeReleaseIdentity)
-import Cardano.KERI.Deployment.Registry (RegistryTerms (..))
+import Cardano.KERI.Deployment.Registry (AttestedRegistry (..), RegistryScripts (..), RegistryTerms (..), deriveAttestedRegistryScripts)
+import Cardano.KERI.Deployment.Registry.Attestation (deployedFreshnessPolicy)
 import Cardano.KERI.Deployment.Registry.Command.Deploy
 import Cardano.KERI.Deployment.Registry.Deploy
 import Cardano.KERI.Deployment.Registry.Files (decodeReferenceRecord, readDeploymentFiles)
+import Cardano.KERI.Deployment.Registry.Transaction.Attestation (AttestationContext (..), deriveFreshnessPolicy)
 import Cardano.KERI.Deployment.RegistryDeploySpec (
     Chain (..),
     Faults (..),
@@ -35,7 +37,7 @@ import Cardano.KERI.Deployment.RegistryDeploySpec (
  )
 import Cardano.KERI.Deployment.RegistryTestSupport (receiptList, scriptedDeployWriter, testKeyFile, testProvider)
 import Cardano.KERI.Deployment.ReleaseTerms (releaseDeposit, releaseFreezeBond, releasePremium, releaseTerminationCarrier)
-import Cardano.KERI.Deployment.Script (CheckpointTerms (..))
+import Cardano.KERI.Deployment.Script (CheckpointTerms (..), artifactScriptHash, loadBlueprint, scriptHashBytes)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId, transactionId)
 import Cardano.KERI.TestSupport.Capture (capturing)
 import Cardano.Ledger.Hashes (unsafeMakeSafeHash)
@@ -84,6 +86,21 @@ settingsIn blueprint directory =
 spec :: Spec
 spec = describe "#351 ckeri registry deploy" $ do
     describe "the terms" $ do
+        it "give the freshness policy the identities page publishes: the policy of the registry the command creates, protected, whatever the number and the seed, and not the unprotected one" $ do
+            blueprint <- getEnv "KERI_ATTESTED_BLUEPRINT" >>= loadBlueprint >>= either fail pure
+            let hashOf = scriptHashBytes . artifactScriptHash
+                created terms seed = do
+                    registry <- either fail pure (deriveAttestedRegistryScripts terms seed blueprint)
+                    let scripts = attestedScripts registry
+                    policy <- either fail pure (deriveFreshnessPolicy blueprint (AttestationContext (scriptsStateHash scripts) (hashOf (scriptsApplication scripts))))
+                    pure (hashOf policy)
+                seedOf n = OutputReference (BS.replicate 32 n) (fromIntegral n)
+            published <- either fail (pure . hashOf) (deployedFreshnessPolicy (registryTermsOf (settingsIn "b" "d")) blueprint)
+            forM_ [(1, 2), (4, 3), (9, 4)] $ \(equivocators, seed) -> do
+                made <- created (registryTermsOf (settingsIn "b" "d"){rdMaxEquivocators = equivocators}) (seedOf seed)
+                (equivocators, made == published) `shouldBe` (equivocators, True)
+            unprotected <- created (registryTermsOf (settingsIn "b" "d")){registryMaxEquivocators = Nothing} (seedOf 5)
+            unprotected == published `shouldBe` False
         it "are the settings, each its own, except the release's amounts, which are the release's whatever the settings say" $ do
             let distinct =
                     (settingsIn "b" "d")

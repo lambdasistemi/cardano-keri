@@ -31,6 +31,7 @@ import Cardano.KERI.AID.Checkpoint.Registration (RegistrationEvidence (..))
 import Cardano.KERI.AID.Checkpoint.Wire (advanceEvidenceData, asPlcData)
 import Cardano.KERI.AID.Consumer qualified as Consumer
 import Cardano.KERI.AID.E2E.Datum (extractDatum)
+import Cardano.KERI.AID.E2E.DevnetTerms (devnetTerms)
 import Cardano.KERI.AID.E2E.Rejection (refuseExpiry)
 import Cardano.KERI.AID.E2E.Script (loadBlueprint)
 import Cardano.KERI.AID.Freshness (Keys (..), Position (..), livePosition)
@@ -43,6 +44,7 @@ import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosOpened (..), openKoio
 import Cardano.KERI.Deployment.RefusalAt (Verdict (..), purposeName, requireRefusedAt, verdictAt)
 import Cardano.KERI.Deployment.Registry (RegistryTerms (..), registryInitialFloor, registryMinimumDeposit)
 import Cardano.KERI.Deployment.Registry.Advance (planAdvanceFor)
+import Cardano.KERI.Deployment.Registry.Attestation (deployedFreshnessPolicy)
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..))
 import Cardano.KERI.Deployment.Registry.Command.Common (renderTxIn)
 import Cardano.KERI.Deployment.Registry.Deploy qualified as Deploy
@@ -1838,6 +1840,10 @@ attestationCommandsJourney _startMs socket lsq ltxs = do
     unless (Text.unpack (renderTransactionId (txIdTx published0)) == referenceTx) $
         fail "the record names another transaction than the one the bundle holds"
     unless (policyId == expectedPolicy) $ fail "the policy the record names is not the release's policy applied to the registry's two constants"
+    -- and it is the policy the identities page publishes for the registries `ckeri registry deploy` creates: the page derives it with this very function
+    identitiesPolicy <- either fail pure (deployedFreshnessPolicy devnetTerms blueprint)
+    unless (policyId == PolicyID (DeploymentScript.artifactScriptHash identitiesPolicy)) $
+        fail "the policy this journey publishes is not the one the identities page derives for the registries ckeri creates"
     held <- withinSecs 30 "query the payer after the publication" (queryUTxOs provider genesisAddr)
     referenceOutput <- case [out | (TxIn txId (TxIx ix), out) <- held, txId == txIdTx published0, toInteger ix == referenceIx] of
         [one] -> pure one

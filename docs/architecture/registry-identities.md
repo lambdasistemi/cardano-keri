@@ -95,8 +95,8 @@ version: only registries created by this deployment are.
 | Fact policy program bytes | `11461` |
 | Change policy hash | `028a337ff5a9613a67a224a120d93fa5d564b9b2ed9d7b61903064ba` |
 | Change policy program bytes | `13403` |
-| Freshness attestation policy hash | `ef3f65441f99657ffc4780ee4b3960ec5e1f8d966a5f43cc6792ffa5` |
-| Freshness attestation policy program bytes | `9879` |
+| Freshness attestation policy hash (registry created by ckeri registry deploy) | `ed40fe60b4437667784f3b56dd0681eb47595418c13b6dd9b659d3e6` |
+| Freshness attestation policy program bytes (registry created by ckeri registry deploy) | `9879` |
 | Checkpoint validator script hash | `5b3a5bbb5666bf270bc493f60c241f51c066b20793579bbf42537fc2` |
 | Checkpoint validator program bytes | `10453` |
 | Reference registry name | `6a037e35cc9cdeca4bb06e89963efc8316aa50a4d4c07b286fbbcf1846220eca` |
@@ -131,7 +131,7 @@ flowchart LR
   T --> C
 ```
 
-The freshness attestation policy ([the freshness attestation](../design/checkpoint-freshness.md)) is applied to the state script's hash and the application's hash, the two constants of a release, and to no seed: the derivation stops unless the policy is the same for both reference seeds, so one policy id serves every registry the release creates, and a registry created by an earlier release whose two constants are the same needs no new registration. Its program bytes are the size of the reference script `ckeri attestation publish` carries.
+The freshness attestation policy ([the freshness attestation](../design/checkpoint-freshness.md)) is applied to the state script's hash and the application's hash, the two constants of a registry, and to no seed. The id in the table is the one for the registries `ckeri registry deploy` creates, which are always protected: their application is built on the witnessed booking attestation, so the id differs from the one of the unprotected configuration the other rows of this table use, and a consumer that hard-codes it hard-codes this one. The id depends on the registry's application, that is on whether it is protected and on the release's booking terms, and on nothing else: not on the seed and not on the number of equivocators; the derivation stops unless the policy is the same for two seeds and two numbers. `ckeri attestation publish` and `ckeri attestation read` print the id (`policy-id`) for the registry at hand, which is the id to use when it is not one this page derives, for instance for a registry of an earlier release whose two constants differ. Its program bytes are the size of the reference script `ckeri attestation publish` carries.
 
 The booking attestation policy is applied to the hash-proof policy and the registration deposit; the application to the state script's hash, that policy and the amounts of the deposit; the
 state script to nothing; the checkpoint validator to the state script,

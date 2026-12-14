@@ -149,6 +149,7 @@ refusing =
         , mintRecord = \_ -> refused "mint record"
         , history = \_ _ -> pure (Left (HistoryReadFailure (BackendReadFailure "the recorded session serves no history")))
         , inclusion = \_ -> refused "inclusion"
+        , referencedOutputs = \_ -> refused "referenced outputs"
         }
   where
     refused what = pure (Left (BackendReadFailure ("the recorded session serves no " <> what)))

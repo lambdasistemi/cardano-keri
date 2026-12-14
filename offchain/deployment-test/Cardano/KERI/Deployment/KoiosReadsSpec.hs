@@ -594,6 +594,7 @@ stubSession parameters time answer =
         , mintRecord = const unavailable
         , history = \_ _ -> pure (Left (Provider.HistoryReadFailure (Provider.BackendReadFailure "the stub holds no history")))
         , inclusion = const unavailable
+        , referencedOutputs = const unavailable
         }
   where
     unavailable = pure (Left (Provider.BackendReadFailure "the stub session holds nothing else"))

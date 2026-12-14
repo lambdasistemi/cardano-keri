@@ -194,6 +194,7 @@ providerOf holders shown =
         , mintRecord = const unavailable
         , history = \asset _ -> pure (stream <$> shown asset)
         , inclusion = const unavailable
+        , referencedOutputs = const unavailable
         }
   where
     unavailable = pure (Left (BackendReadFailure "not served by this provider"))

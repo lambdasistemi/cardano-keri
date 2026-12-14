@@ -464,8 +464,9 @@ groupBoundaries =
         , Unapplied
             "the freshness attestation policy: applied to the Singular state \
             \policy and the application policy of the release, the same for \
-            \every registry, and not deployed yet (the deployment is a later \
-            \slice)"
+            \every registry, by the transaction builder of the attestation \
+            \(one site, in the registry builders); no published deployment \
+            \identity yet (the deployment is a later slice)"
         )
     ,
         ( "singular_state.singular_state"

@@ -6,7 +6,8 @@
     The design is accepted, stated and proved in Lean. What exists in the repository is the
     [consumer check library](#technical-choices-and-the-consumer-check-library) and the
     [minting policy](#the-minting-policy) with its keripy reply codec, in Haskell and in
-    Aiken. Nothing is deployed and no `ckeri` command uses them yet. The stories are playable in
+    Aiken, and the [transaction builders](#the-transaction-builders-and-the-devnet-journey) with
+    an example consumer, run on a local chain. Nothing is deployed and no `ckeri` command uses them yet. The stories are playable in
     [the freshness simulation](../simulator/freshness/index.html).
     The model is the library `CardanoKeriFreshness` under
     `lean/CardanoKeri/Freshness/`; its ledger is `lean/FRESHNESS-MUTANTS.md`.
@@ -637,7 +638,7 @@ instead of going stale. The unapplied script is 9,810 bytes (`aiken build`, the
 as a reference script. The execution units fit the transaction limits; whether
 the whole transaction fits 16,384 bytes is not measured here: the transaction
 bytes need the transaction builder, and are measured against the limit on a
-devnet in the next slice. The cost model is the pinned compiler's, not
+devnet, [below](#measured-size-of-the-mint-transaction). The cost model is the pinned compiler's, not
 compared with the parameters on chain today.
 
 ### How it is checked
@@ -654,9 +655,62 @@ compared with the parameters on chain today.
 | burn | any holder, several names at once, no redeemer, no reference input; a positive quantity beside is refused; every burn cell of the oracle |
 | codec | the real replies parse, split and rebuild byte for byte; every truncation and every one-byte deletion of a real reply is an error, never an exception |
 
-What these checks do not establish: the policy has not run on a ledger; the
-cost model was not compared with the chain's parameters; only the replies of
+What these checks do not establish: the policy ran under the ledger's own evaluation and on a local chain
+([below](#how-it-is-checked-on-a-ledger)), not on preprod; the cost model was not compared with the chain's parameters; only the replies of
 one keripy version are exercised.
+
+## The transaction builders and the devnet journey
+
+The mint and the burn of the attestation are built by Haskell builders
+(`Cardano.KERI.Deployment.Registry.Transaction.Attestation`, in the registry's
+transaction builders) on Singular's transaction-building code and its ledger
+provider interface: the same payer, funding and balancing as the registry's own
+transactions, the checkpoint read through the provider's output query, no
+Koios-specific code. The builders are tested on a local chain; they are not
+published, no `ckeri` command calls them and the policy id is not deployed.
+
+### Technical choices declared before the code relies on them
+
+| Choice | What is fixed |
+|---|---|
+| Builders | `mintRequest` reads the replies as a keripy CESR stream with the codec of the policy and finds each witness's position in the checkpoint's list; `findCheckpoint` takes the output the provider says holds the identifier's representative asset (the query is `HoldingAsset`), and refuses none, several, a quantity other than one and a holder whose datum is not a live version 2 checkpoint; `mintAttestation` judges the replies at the transaction's last valid instant with the Haskell counterpart of the policy, then builds one mint with a finite upper validity bound, the checkpoint and the policy as reference inputs. The policy is read from the output that publishes it as a reference script (without one it is carried in the witnesses). `claimAttestation` builds the mint of a stated name without judging it, so that a test can show the chain refusing it; `burnAttestation` spends the outputs given and burns the units they hold. |
+| Where a consumer finds the facts | The minted token is paid to the payer in an output whose inline datum is the record the token name hashes: `Constr 0 [domain, registry, aid, s, d, ee, k, n, attestedAt, count]`, the facts of [the token name](#the-token-name). The datum carries no authority: a consumer hashes it and looks for the token of that name under the policy, so a wrong datum only fails to match. This is a convention of the builder and not a rule of the policy: the policy checks the token's name and nothing about where it is paid or with what datum. A token moved without its datum needs its facts from elsewhere; the mint redeemer, which is on chain, carries them. |
+| The example consumer | `consumer_attestation_example_test_release` in the test release (a project of its own, `onchain-test-release`, outside the shipped blueprint), parameterised like the wallet of the design: the window in minutes, no minimum count, the establishment comparison. It authenticates the checkpoint with the consumer predicate of the registry and applies the check of the consumer library with the attestation read as a reference input. The facts are the datum exactly as the output holds it: the whole record, its domain tag included, must hash to the name of a token of the policy that the same output holds, so a datum that differs in any field, the tag too, is no attestation. A transaction without a finite upper bound is refused before the check. |
+| Transaction size | The full mint transaction is measured in bytes on the devnet against the limit of 16,384, with twelve witnesses and twelve replies: the checkpoint of a witnessed inception of twelve witnesses registers on the devnet through the production booking and fold. |
+
+### Measured size of the mint transaction
+
+One run of the shard `e2e-attestation` (`nix build .#checks.x86_64-linux.e2e-attestation`)
+at commit `6f9f2b40`, the devnet of the checkpoint journeys, the policy published
+as a reference script, the transaction as submitted and signed by one key:
+
+| replies | witnesses listed | transaction bytes | limit |
+|---|---|---|---|
+| 12 | 12 | 4,549 | 16,384 |
+| 3 | 3 | 2,210 | 16,384 |
+
+The twelve-reply transaction fits one transaction with room to spare, so the
+mint is not split. The figure is of the transaction with the policy read by
+reference; a transaction that carried the policy in its witnesses is not measured.
+
+### How it is checked on a ledger
+
+| Invariant | Where it is exercised |
+|---|---|
+| mint on a genuine checkpoint | the registration of the advance story's identifier through the production booking and fold, three witnesses whose seeds the journey holds; the mint of their replies settles, the token is under the policy with the name of the facts, and the output's datum hashes to that name |
+| mint refusals on chain | replies dated after the transaction's last valid instant are refused by the policy; after the checkpoint advances (which cuts one witness and shifts the others) the replies of the state before it, from the witnesses the successor still lists at their positions in its list, are refused by the policy for the state clause alone: the same signed replies had minted before the advance, and the counterpart of the policy, which checks the clauses in the Lean's order, names the state clause for those inputs |
+| consume reads without spending | the example consumer settles two spends with the same attestation, and refuses by its script a spend with no attestation, with the attestation of the state before the advance and with an attestation older than its window; each refusal is checked against the consumer library's verdict over what the chain holds (`noAttestation`, `notCheckpointState`, `tooOld`), with the consumer predicate's own clauses all holding; one attestation is judged by two consumers whose windows lie on the two sides of its age (on the devnet the one twenty-minute-old attestation is refused by the window of five minutes and accepted by the window of thirty; in the hand-built transactions one seven-minute-old attestation is refused at five and six minutes and accepted at seven and ten), and a datum that differs from the genuine record in its domain tag alone is refused |
+| burn | the holder's burn settles; a burn of a unit the inputs do not hold is refused by the ledger's balance, not by the policy |
+| the builders, row by row | of the 317 mint rows of the oracle, 68 accepted rows are read from a CESR stream, built and accepted by the compiled policy under the ledger's evaluation, each minting the token the generator names; 47 refused rows are refused by the builder with the oracle's clause and by the policy when the same name is claimed; 71 rows stop at the codec, which names the Lean's clause (a witness twice, a witness the checkpoint does not list, replies that disagree), and no transaction exists for them; the other 131 (the rows that keep no signed replies, such as the empty and the expired ones, and the rows with no single checkpoint or no finite upper bound) do not reach the builders and are judged by the row tests of the policy itself (above). The counts are asserted by the first example of `RegistryAttestationSpec`. The lookup of the checkpoint is exercised for none, one, several, another asset, two units, a datum that is not live and a failed read; the twelve-reply mint is under the size limit |
+
+Each row of this table is established by the check it names, at commit `6f9f2b40`: the three examples of the shard `e2e-attestation` (`AttestationE2ESpec`), the examples of `RegistryAttestationSpec` in the suite `deployment-tests`, and the twenty tests of the test release run by name by the check `test-release-aiken`. The commit that carries this page changes the page alone.
+
+What these checks do not establish: the witnesses of the journey are test keys, so
+the replies are in keripy's layout (the codec of the policy rebuilds each byte from
+parts that the real keripy replies of the earlier slice reproduce) but are not keripy's
+own output; the lookup of the checkpoint is served by the devnet's node and not by a
+Koios provider; nothing runs on preprod; the policy is not deployed and no `ckeri`
+command builds these transactions.
 
 ## Composition with the checkpoint machine
 

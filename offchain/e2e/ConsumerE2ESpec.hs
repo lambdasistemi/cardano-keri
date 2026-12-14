@@ -50,7 +50,28 @@ consumer's decoder and quantity clauses over those bytes; they say nothing of a
 registration journey. The pool and the bond amounts are held in the output's
 value and are not read from it (#339).
 -}
-module ConsumerE2ESpec (spec) where
+module ConsumerE2ESpec (
+    spec,
+    Reader (..),
+    Consumer (..),
+    Utxo,
+    contextData,
+    paramsDataFor,
+    genuineContext,
+    maturityWindowMs,
+    lockOutput,
+    spendTxWith,
+    awaitOutputs,
+    outputsOf,
+    submitOk,
+    refusedInScript,
+    observedOutput,
+    failedClauses,
+    adaOf,
+    loadTestReleaseBlueprint,
+    scriptHashBytes,
+    attestationConsumerOf,
+) where
 
 import Control.Concurrent (threadDelay)
 import Control.Exception (IOException, catch)
@@ -735,7 +756,24 @@ spendTx ::
     TxIn ->
     SlotNo ->
     IO ConwayTx
-spendTx prov program programHash changeTo locked feeUtxo collUtxo holding lowerSlot = do
+spendTx prov program programHash changeTo locked feeUtxo collUtxo holding lowerSlot =
+    spendTxWith prov program programHash changeTo locked feeUtxo collUtxo (Set.singleton holding) (ValidityInterval (SJust lowerSlot) SNothing)
+
+{- | The same with the outputs referenced and the validity interval given: a consumer that reads an attestation beside the checkpoint,
+and is judged at an upper bound.
+-}
+spendTxWith ::
+    Provider IO ->
+    SBS.ShortByteString ->
+    ScriptHash ->
+    Addr ->
+    Utxo ->
+    Utxo ->
+    Utxo ->
+    Set.Set TxIn ->
+    ValidityInterval ->
+    IO ConwayTx
+spendTxWith prov program programHash changeTo locked feeUtxo collUtxo references interval = do
     pp <- queryProtocolParams prov
     let ins = Set.fromList [fst locked, fst feeUtxo]
         change = adaOf (snd locked) + adaOf (snd feeUtxo) - consumerFee
@@ -751,11 +789,11 @@ spendTx prov program programHash changeTo locked feeUtxo collUtxo holding lowerS
         body =
             mkBasicTxBody
                 & inputsTxBodyL .~ ins
-                & referenceInputsTxBodyL .~ Set.singleton holding
+                & referenceInputsTxBodyL .~ references
                 & outputsTxBodyL .~ outs
                 & feeTxBodyL .~ Coin consumerFee
                 & collateralInputsTxBodyL .~ Set.singleton (fst collUtxo)
-                & vldtTxBodyL .~ ValidityInterval (SJust lowerSlot) SNothing
+                & vldtTxBodyL .~ interval
                 & scriptIntegrityHashTxBodyL .~ integrity
     pure $
         mkBasicTx body
@@ -925,6 +963,22 @@ consumerOf rd cx =
                 [contextData cx, paramsDataFor maturityWindowMs]
                 (rdCode rd)
      in Consumer cx program (computeScriptHash program)
+
+{- | The example consumer of the freshness attestation (the test release's @consumer_attestation_example_test_release@), applied to the
+context of the devnet's registry for an identifier, the release's waiting time, the attestation policy and a window in minutes.
+-}
+attestationConsumerOf :: CheckpointEnv -> ByteString -> ByteString -> Integer -> IO Consumer
+attestationConsumerOf env aid policy windowMinutes = do
+    blueprint <- loadTestReleaseBlueprint
+    let title = "consumer_attestation_example_test_release.consumer_attestation_example_test_release.spend"
+    code <-
+        maybe (fail (T.unpack title <> " not in the test release blueprint")) pure (extractCompiledCodeExact title blueprint)
+    let cx = genuineContext env aid
+        program =
+            applyDataArgs
+                [contextData cx, paramsDataFor maturityWindowMs, PLC.B policy, PLC.I windowMinutes]
+                code
+    pure (Consumer cx program (computeScriptHash program))
 
 {- | The context of the devnet's registry for an identity. Nothing in it is a
 declared value: the release, the seed and the checkpoint credential are what

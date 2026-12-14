@@ -566,7 +566,8 @@ versionOccurrences node = case SYB.cast node :: Maybe RdrName of
 {- | The application sites this candidate declares.
 
 Measured from the syntax trees of the horizon at the repair base, and again after the chunk-certificate policy, a tenth
-artifact of the deployment module (parameter-free: the premint is applied to its hash).  Both
+artifact of the deployment module (parameter-free: the premint is applied to its hash), and again after the transaction
+builder of the freshness attestation, which applies that policy to the release's two constants (one site, no published identity).  Both
 directions of 'reconcile' are checked, so a site appearing and a site
 disappearing are equally a catch.
 -}
@@ -578,6 +579,7 @@ declaredApplications =
     , CensusRow deploymentScriptPath "mkAppliedArtifact" 9
     , CensusRow (registryBuildersModule "AdvanceAttestationScripts") "mkAppliedArtifact" 3
     , CensusRow (registryBuildersModule "Registry") "mkAppliedArtifact" 1
+    , CensusRow (registryBuildersModule "Registry/Transaction/Attestation") "mkAppliedArtifact" 1
     , CensusRow cageBuilderPath "applyParams" 1
     , CensusRow registryScriptsSpecPath "applyDataArgs" 4
     ]

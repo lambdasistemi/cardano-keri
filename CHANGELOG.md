@@ -6,6 +6,134 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
+## 0.8.0
+
+### Added
+
+- ckeri attestation mint, read and burn, and a publication that reports only what it saw (#731)
+- ckeri attestation publish puts the policy on a chain as a reference script (#731)
+- the example consumer of the attestation in the test release (#731)
+- the transaction builders of the attestation, from replies, the provider's query and the policy's reference script (#731)
+- thresholds as keripy writes them, the last valid instant, a total codec (#731)
+- the attestation minting policy, in Haskell (#731)
+- the attestation minting policy, in Aiken (#731)
+- read keripy key-state replies and assemble a transaction's replies (#731)
+- prove checkpoint suspension and value conservation (#734)
+- the consumer's freshness check, Haskell and Aiken (#731)
+- state checkpoint suspension and its value flows (#734)
+- token name of an attestation, Haskell and Aiken (#731)
+- the page gate, its self-test and the gate runner (#725)
+- the freshness page, its build and the page self-test (#725)
+- mutants of the freshness core, selftests and further stories (#725)
+- scenario gate, pinned stories and the freshness theorem rows (#725)
+- theorem rows for every declaration of the freshness goals (#725)
+- transcribe the freshness machine, replay the Lean corpus (#725)
+- state the private attestation over the replies the mint receives (#725)
+- bind the private attestation to its counted replies; statement-killing mutants (#725)
+- order every observation and run the freshness mutants (#725)
+- repair the freshness statements after review (#725)
+- the suspender's stake is held in the checkpoint (#725)
+- the superseded mechanism is a suspension paid with the freeze bond (#725)
+- a superseded conviction is revived by the quorum receipts (#725)
+- the controller refutes a false claim when the endpoint is down (#725)
+- an open superseded claim retires the checkpoint's keys (#725)
+- the superseded conviction is a bonded, refutable claim (#725)
+- joint confirmation on advance and the superseded conviction (#725)
+- witnesses that lag, and a mint that attests only a right checkpoint (#725)
+- state checkpoint freshness (#725)
+
+### Fixed
+
+- a Koios request limit is still said in plain words under Singular v1.2.0
+- the identities page publishes the freshness policy of the registries ckeri creates, derived by the function the journey checks the published id against (#731)
+- every refusal of the four commands carries the model's name, and one burn removes one unit (#731)
+- a publication that settled without an output for its script is not reported as one that was refused before any transaction (#731)
+- the burn is valid until the node's end, as every body of a bundle for an external signer must be (#731)
+- read prints the next-key digests as hexadecimal and anything that is not text as hexadecimal (#731)
+- a burn of no name is refused in the builder's error channel, one old attestation is read under two windows on the devnet, the census counts the policy's one application (#731)
+- the example consumer hashes the datum as it reads it, and one attestation is judged by two windows (#731)
+- repair the three residuals of the fifth audit (#725)
+- the control of the first audit supplies what the clause check now reads
+- repair the freshness simulator after the fourth independent audit (#725)
+- the control of the second audit reads the note beside a clause
+- repair the freshness simulator after the third independent audit (#725)
+- long numbers stay in their boxes, the page no longer says moves need only public data (#725)
+- the whole node and the whole actor of the page are click targets (#725)
+- repair the freshness simulator after the second independent audit (#725)
+- the words about a move past the exact domain go with the next move; the gate checks them (#725)
+- repair the freshness simulator after the independent audit (#725)
+- freshness mutant ledger credits only discriminating probes (#725)
+
+### Documentation
+
+- the preprod record states what each transaction spends, mints and creates as the provider reports it (#731)
+- the preprod record says which steps the run covers, that the replies' signatures were checked by the command and on chain, and what each statement rests on (#731)
+- the preprod record of the freshness attestation, from the witnesses' replies to a burnt token, with every transaction, what it shows and what the run does not show (#731)
+- the pages say what becomes of every other asset of a burnt output, that minting has no age limit on the replies, and that the lender's contract is the lender's (#731)
+- the pages state the advance, not the rotation, no age limit on mint, the model's refusal names, the single-unit burn, and the check of each claim (#731)
+- the user's page, the design page and the ckeri skill learn the four commands (#731)
+- the run is named by the commit it executed at, and the oracle rows that reach the builders, stop at the codec or are left to the policy's tests are counted (#731)
+- the consumer hashes the datum as read, one attestation under two windows (#731)
+- the transaction builders, the example consumer, the facts datum and the measured size of the mint transaction (#731)
+- the costs and counts of the minting policy as one run at a named commit produced them (#731)
+- the narrower checkpoint premise, the termination interval refused, the measured cost without a transaction-size claim (#731)
+- the minting policy, its declared choices, the premise it relies on and its measured cost (#731)
+- say which check establishes each claim, and what is left to the minting policy (#731)
+- record the Lean source census revision (#734)
+- bind registry identities to the suspension proofs (#734)
+- technical choices and the consumer check library (#731)
+- the Lean model revision after the interact ledger row (#725)
+- the interact row credits only the reused-digest edit (#725)
+- the Lean model revision after the ledger correction (#725)
+- the Lean model revision of the proved freshness model (#725)
+- freshness proved; inventory gate, simulator in the docs (#725)
+- the clarity record and the readme of the freshness simulator (#725)
+- T30's mutant attribution (#725)
+- a false claim profits only if unrefuted before settlement, and the Lean revision (#725)
+- refutation runs until settlement, and the Lean revision (#725)
+- ruling R19, the order of observations, and the Lean revision (#725)
+- the freshness design after review, and the Lean revision (#725)
+- ruling R18, the suspension's stake, and the Lean revision (#725)
+- rulings R15 to R17, the suspension, and the Lean revision (#725)
+- ruling R15, rollback of a superseded conviction, and the Lean revision (#725)
+- ruling R14 on the cost of a false conviction, and the Lean revision (#725)
+- ruling R13 on refusing retired keys at once, and the Lean revision (#725)
+- ruling R12 on the superseded conviction, and the Lean revision (#725)
+- convict a checkpoint superseded by an authentic rotation (#725)
+- ruling R11 on checkpoint freshness, and the Lean revision (#725)
+- rulings R9 and R10 on checkpoint freshness, and the Lean revision (#725)
+- the checkpoint freshness design and the Lean revision (#725)
+
+### Testing
+
+- the Koios URL checks watch a loopback server for the path they asked for
+- the Singular session stubs answer the referenced-outputs read
+- the declared version-shaped names include the attestation record's schema version and the codec error the commands name in words (#731)
+- the journey judges the published policy against the release and reads every fact the read promises (#731)
+- the commands publish, mint, read and burn, behaviour absent (#731)
+- the count of oracle rows that reach the transaction layer, stop at the codec or are left to the policy's own row tests is asserted (#731)
+- the replies of every witness fail at their position against the successor, the control that the stale case isolates the state clause (#731)
+- the stale-state control reads one signed stream against both checkpoints (#731)
+- the stale-state mint isolates the state clause, the lookup refusals isolate asset, datum and quantity, the consumer tests run in a hosted job (#731)
+- the attestation builders, the example consumer and the devnet journey, behaviour absent (#731)
+- the redeemer bytes of the budget rows are asserted (#731)
+- classify the freshness attestation policy in the blueprint census (#731)
+- every mint row through the handler, real thresholds, the last valid instant (#731)
+- format and lint the generated mint vectors and their specs (#731)
+- carry every projected oracle cell, burns included, and give the Haskell policy the token quantities (#731)
+- the attestation minting policy against the oracle and the real replies (#731)
+- a pending checkpoint names no facts, whatever the empty key sets look like (#731)
+- a pending checkpoint names no facts (#731)
+- the generated Haskell vectors satisfy hlint (#731)
+- host the vector check, pin the wallet's token and count (#731)
+- every way of not naming the checkpoint or the latest event (#731)
+- consumer check and token-name contract, behaviour absent (#731)
+
+### Maintenance
+
+- refresh the Lake file digest for consumer checks (#734)
+- bind the checkpoint suspension source in the story census (#734)
+
 ## 0.7.0
 
 ### Breaking Changes

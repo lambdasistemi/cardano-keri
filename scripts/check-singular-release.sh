@@ -1,0 +1,218 @@
+#!/usr/bin/env bash
+# A release of this repository is built on a released Singular.
+#
+#   check-singular-release.sh [--repository <path or url of Singular>] [--root <directory>]
+#   check-singular-release.sh --self-test [--repository <path or url of Singular>]
+#
+# What the shipped `ckeri` is built against is a commit of Singular. This check requires every such commit to be the commit a published Singular release tag
+# (`vMAJOR.MINOR.PATCH`) names: the two flake inputs of `offchain/flake.lock` that Singular's development chain and registry blueprint come from
+# (`singularDevnet`, `singularBlueprint`) and the Aiken and Haskell revisions of `scripts/singular-pins.txt` (every place that carries them is read by
+# scripts/check-singular-pins.sh, so the statement stands for the places). A pin at a commit that is on no release tag is refused.
+#
+# The Lean model's own dependency on Singular (the `lean` revision of scripts/singular-pins.txt, `lean/`, and the Lean input of `offchain/flake.lock`) is not read: it
+# is what the Lean model is bound to, it is not shipped, and it moves only with the model, not with a release.
+#
+# The tags are read from Singular's public repository unless --repository names another (a clone or a path); only the references are fetched.
+set -euo pipefail
+
+here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+default_root=$(cd "$here/.." && pwd)
+statement_name=scripts/singular-pins.txt
+lock_name=offchain/flake.lock
+inputs=(singularDevnet singularBlueprint)
+groups=(aiken haskell)
+tmpdirs=()
+trap '[[ ${#tmpdirs[@]} -eq 0 ]] || rm -rf -- "${tmpdirs[@]}"' EXIT
+hex='[0-9a-f]{40}'
+
+fail() {
+  echo "FAIL: $*" >&2
+  exit 1
+}
+
+# release_commits <repository> : the commit each release tag of Singular names, as "<commit> <tag>", one per line.
+release_commits() {
+  local refs
+  refs=$(git ls-remote --tags "$1") || fail "the tags of $1 cannot be read"
+  # An annotated tag is listed twice: the tag object, and its commit under `<tag>^{}`. The commit is the one that counts.
+  awk '
+    $2 ~ /^refs\/tags\/v[0-9]+\.[0-9]+\.[0-9]+(\^\{\})?$/ {
+      name = $2; sub(/^refs\/tags\//, "", name); peeled = (name ~ /\^\{\}$/); sub(/\^\{\}$/, "", name)
+      if (peeled) commit[name] = $1; else if (!(name in commit)) commit[name] = $1
+    }
+    END { for (name in commit) print commit[name], name }
+  ' <<<"$refs" | LC_ALL=C sort -k2,2V
+}
+
+# statement <root> <key> : the value the statement gives to a key.
+statement() {
+  sed -nE "s/^$2[[:space:]]+([^[:space:]#]+).*/\\1/p" "$1/$statement_name" | head -n 1
+}
+
+# pins <root> : "<what> <revision>", one per line: each pin the shipped build is made of.
+pins() {
+  local root=$1 name group revision revisions
+  [[ -f "$root/$lock_name" ]] || fail "$lock_name is missing"
+  for name in "${inputs[@]}"; do
+    revisions=$(jq -r --arg name "$name" '(.nodes.root.inputs[$name] | select(type == "string")) as $node | .nodes[$node] | .locked.rev, .original.rev' "$root/$lock_name" | LC_ALL=C sort -u)
+    [[ $(grep -c . <<<"$revisions") -ge 1 ]] || fail "$lock_name has no input $name with a locked and an original revision (the file changed shape)"
+    while IFS= read -r revision; do echo "flake-input:$name $revision"; done <<<"$revisions"
+  done
+  for group in "${groups[@]}"; do
+    revision=$(statement "$root" "$group")
+    [[ -n "$revision" ]] || fail "$statement_name does not state the $group revision"
+    echo "statement:$group $revision"
+  done
+}
+
+# run_check <root> <repository>
+run_check() {
+  local root=$1 repository=$2 releases what revision tag refused=0 pin_list
+  [[ -f "$root/$statement_name" ]] || fail "$statement_name is missing"
+  releases=$(release_commits "$repository")
+  [[ -n "$releases" ]] || fail "$repository has no release tag (vMAJOR.MINOR.PATCH)"
+  pin_list=$(pins "$root") || exit 1
+  while read -r what revision; do
+    [[ "$revision" =~ ^$hex$ ]] || { echo "FAIL: $what is '$revision', which is not a commit" >&2; refused=1; continue; }
+    tag=$(awk -v revision="$revision" '$1 == revision { print $2 }' <<<"$releases" | paste -sd, -)
+    if [[ -n "$tag" ]]; then
+      echo "ok   $what $revision is the release $tag"
+    else
+      echo "FAIL: $what is at $revision, which is on no Singular release tag; a release of this repository is built on a released Singular (the Lean model's own dependency is not read)" >&2
+      refused=1
+    fi
+  done <<<"$pin_list"
+  [[ $refused -eq 0 ]] || exit 1
+}
+
+# --self-test : the check against copies with one thing wrong each time, over the real tags of Singular, and over a repository of our own that holds each shape of tag.
+self_test() {
+  local repository=$1 work copy fake_rev stated_lean latest_commit latest_tag name group
+  work=$(mktemp -d)
+  tmpdirs+=("$work")
+  fake_rev=0123456789abcdef0123456789abcdef01234567
+  stated_lean=$(statement "$default_root" lean)
+  read -r latest_commit latest_tag < <(release_commits "$repository" | tail -n 1)
+  [[ "$latest_commit" =~ ^$hex$ ]] || fail "no release tag in $repository"
+  # The Lean pin is the commit of an unreleased Singular: the controls need a commit that is on no tag.
+  ! release_commits "$repository" | grep -q "^$stated_lean " || fail "the lean revision $stated_lean is on a release tag now; the controls need a pin that is on none: name another untagged commit here"
+
+  fresh_copy() {
+    copy=$work/$1
+    mkdir -p "$copy/$(dirname "$lock_name")" "$copy/$(dirname "$statement_name")"
+    cp "$default_root/$lock_name" "$copy/$lock_name"
+    cp "$default_root/$statement_name" "$copy/$statement_name"
+    # A shipped build on the latest release: every pin the check reads moved to it, the Lean pin left where it is.
+    jq --arg rev "$latest_commit" '
+      reduce ("singularDevnet", "singularBlueprint") as $name (.;
+        .nodes[.nodes.root.inputs[$name]].locked.rev = $rev | .nodes[.nodes.root.inputs[$name]].original.rev = $rev)' \
+      "$default_root/$lock_name" > "$copy/$lock_name"
+    sed -i -E "s/^(aiken|haskell)([[:space:]]+)[0-9a-f]{40}/\\1\\2$latest_commit/" "$copy/$statement_name"
+  }
+  # refused <name> <fragment> : run the check on the current copy and require a refusal that names the fragment.
+  refused() {
+    local out
+    if out=$(run_check "$copy" "$repository" 2>&1); then
+      echo "FAIL control $1: the check accepted a wrong copy" >&2
+      exit 1
+    fi
+    grep -Fq -- "$2" <<<"$out" || { echo "FAIL control $1: refused for another reason than '$2':" >&2; echo "$out" | tail -n 3 >&2; exit 1; }
+    echo "ok   control $1: refused ($2)"
+  }
+  # accepted <name> : the check on the current copy passes.
+  accepted() {
+    (run_check "$copy" "$repository") > "$work/accepted.log" 2>&1 || { cat "$work/accepted.log" >&2; fail "control $1: the check refused a copy it must accept"; }
+    echo "ok   control $1: accepted"
+  }
+
+  fresh_copy released
+  accepted "every pin on the release $latest_tag (the Lean pin still at $stated_lean, which is not read)"
+
+  for name in singularDevnet singularBlueprint; do
+    fresh_copy "input-$name"
+    jq --arg name "$name" --arg rev "$stated_lean" '.nodes[.nodes.root.inputs[$name]].locked.rev = $rev | .nodes[.nodes.root.inputs[$name]].original.rev = $rev' "$copy/$lock_name" > "$copy/lock.tmp" && mv "$copy/lock.tmp" "$copy/$lock_name"
+    refused "$name at the unreleased $stated_lean" "flake-input:$name is at $stated_lean"
+    fresh_copy "input-$name-original"
+    jq --arg name "$name" --arg rev "$fake_rev" '.nodes[.nodes.root.inputs[$name]].original.rev = $rev' "$copy/$lock_name" > "$copy/lock.tmp" && mv "$copy/lock.tmp" "$copy/$lock_name"
+    refused "$name with a requested revision that is no release" "flake-input:$name is at $fake_rev"
+  done
+  for group in aiken haskell; do
+    fresh_copy "statement-$group"
+    sed -i -E "s/^($group[[:space:]]+)[0-9a-f]{40}/\\1$stated_lean/" "$copy/$statement_name"
+    refused "the $group revision at the unreleased $stated_lean" "statement:$group is at $stated_lean"
+  done
+  fresh_copy fake
+  sed -i -E "s/^(haskell[[:space:]]+)[0-9a-f]{40}/\\1$fake_rev/" "$copy/$statement_name"
+  refused "a revision that is not a commit of Singular" "statement:haskell is at $fake_rev"
+
+  # The lock loses an input: the shape check refuses, a missing input is not a pass.
+  fresh_copy no-input
+  jq 'del(.nodes.root.inputs.singularDevnet)' "$copy/$lock_name" > "$copy/lock.tmp" && mv "$copy/lock.tmp" "$copy/$lock_name"
+  refused "the lock without the Singular development chain" "has no input singularDevnet"
+  fresh_copy no-statement
+  sed -i -E '/^haskell[[:space:]]/d' "$copy/$statement_name"
+  refused "the statement without the Haskell revision" "does not state the haskell revision"
+
+  # The Lean pin is moved to a release: nothing reads it, so nothing changes (it would move only with the model).
+  fresh_copy lean-elsewhere
+  sed -i -E "s/^(lean[[:space:]]+)[0-9a-f]{40}/\\1$fake_rev/" "$copy/$statement_name"
+  accepted "the Lean revision changed (not read)"
+
+  # Each shape of tag, in a repository of our own: an annotated release, a lightweight release, a pre-release, a tag that is no version, a branch.
+  local own=$work/singular.git
+  git init -q --bare "$own"
+  local workdir=$work/singular-work
+  git init -q "$workdir"
+  git_in() { git -C "$workdir" -c commit.gpgsign=false -c tag.gpgsign=false -c user.name=control -c user.email=control@example.invalid "$@"; }
+  local annotated lightweight prerelease word branch untagged
+  for n in annotated lightweight prerelease word branch untagged; do
+    git_in commit -q --allow-empty -m "$n"
+    printf -v "$n" '%s' "$(git_in rev-parse HEAD)"
+  done
+  git_in tag -a -m annotated v1.0.0 "$annotated"
+  git_in tag v1.1.0 "$lightweight"
+  git_in tag v1.2.0-rc1 "$prerelease"
+  git_in tag stable "$word"
+  git_in branch v1.3.0 "$branch"
+  git_in push -q "$own" 'refs/tags/*:refs/tags/*' 'refs/heads/*:refs/heads/*'
+  local expected actual
+  actual=$(release_commits "$own" | awk '{ print $2 }' | paste -sd, -)
+  expected=v1.0.0,v1.1.0
+  [[ "$actual" == "$expected" ]] || fail "control: the release tags of a repository holding each shape of tag are '$actual', not '$expected'"
+  [[ "$(release_commits "$own" | awk '$2 == "v1.0.0" { print $1 }')" == "$annotated" ]] || fail "control: an annotated tag does not name its commit"
+  echo "ok   control the release tags are the annotated and the lightweight vMAJOR.MINOR.PATCH tag, by the commit each names (not a pre-release, not a word, not a branch)"
+  local from
+  for from in lightweight annotated; do
+    fresh_copy "own-$from"
+    sed -i -E "s/^(aiken|haskell)([[:space:]]+)[0-9a-f]{40}/\\1\\2${!from}/" "$copy/$statement_name"
+    jq --arg rev "${!from}" 'reduce ("singularDevnet", "singularBlueprint") as $name (.; .nodes[.nodes.root.inputs[$name]].locked.rev = $rev | .nodes[.nodes.root.inputs[$name]].original.rev = $rev)' "$copy/$lock_name" > "$copy/lock.tmp" && mv "$copy/lock.tmp" "$copy/$lock_name"
+    (run_check "$copy" "$own") > "$work/own.log" 2>&1 || { cat "$work/own.log" >&2; fail "control: the $from release was refused"; }
+    echo "ok   control the $from release tag is accepted"
+  done
+  for from in prerelease word branch untagged; do
+    fresh_copy "own-$from"
+    sed -i -E "s/^(haskell[[:space:]]+)[0-9a-f]{40}/\\1${!from}/" "$copy/$statement_name"
+    if (run_check "$copy" "$own") > "$work/own.log" 2>&1; then
+      fail "control: a pin at the $from commit was accepted"
+    fi
+    grep -Fq "statement:haskell is at ${!from}" "$work/own.log" || fail "control: the $from commit was refused for another reason"
+    echo "ok   control a pin at the $from commit is refused"
+  done
+}
+
+repository=https://github.com/lambdasistemi/singular
+root=$default_root
+mode=check
+while (($#)); do
+  case "$1" in
+    --repository) repository=$2; shift 2 ;;
+    --root) root=$2; shift 2 ;;
+    --self-test) mode=self-test; shift ;;
+    *) fail "unknown argument $1" ;;
+  esac
+done
+
+case "$mode" in
+  check) run_check "$root" "$repository" ;;
+  self-test) self_test "$repository" ;;
+esac

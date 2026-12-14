@@ -58,10 +58,10 @@ The identifier's inception, with its controller signature and the receipts of it
 
 | Command | Transaction | Block | Slot | What it shows |
 |---|---|---:|---:|---|
-| `ckeri registry register … --kli-export inception.cesr --deposit 77000000`, the premint | `7709d7b1be046000ca129e588e72c74b953ac4a4cb37dbcb2496f160edd83de1` | 5528006 | 141563033 | the proof output of the booking |
-| the same command, the booking | `8ac52b0cf4d6419fe861b51e66000754a280cc4cda0ccd7de34f2d68dc3d0557` | 5528007 | 141563116 | the request, 210,000 ms wide |
-| `ckeri registry fold … --pending 8ac52b0c…#0` | `e5e998fce666ee8babf3165aca33122b1e4274f22f3f8e3ddd9515d026776c33` | 5528011 | 141563226 | the checkpoint at sequence 0 |
-| `ckeri registry advance … --rotation-export rotation.cesr` | `7798182a7b8389dd0963dc4a7929516b8ed0635fe4bc43f0bdb4ebca7f3d8d2d` | 5528014 | 141563272 | the checkpoint at sequence 1 |
+| `ckeri registry register … --kli-export inception.cesr --deposit 77000000`, the premint | `7709d7b1be046000ca129e588e72c74b953ac4a4cb37dbcb2496f160edd83de1` | 5528006 | 141563033 | mints one hash proof (the policy `dc3c1af1…`) into an output of the wallet; spends one wallet output |
+| the same command, the booking | `8ac52b0cf4d6419fe861b51e66000754a280cc4cda0ccd7de34f2d68dc3d0557` | 5528007 | 141563116 | spends only the two wallet outputs of the premint (no script output); mints under three policies (the application and the booking attestation one unit each, the hash proof burnt); creates the request at output 0, a script output with an inline datum, 210,000 ms wide (the command's `actual-width-ms`) |
+| `ckeri registry fold … --pending 8ac52b0c…#0` | `e5e998fce666ee8babf3165aca33122b1e4274f22f3f8e3ddd9515d026776c33` | 5528011 | 141563226 | spends the booking output, one output of the registry state and a wallet output; mints one unit under the state policy and burns one of the application's; creates the checkpoint at sequence 0 (the advance's receipt says `sequence: 0 -> 1`) and the registry state output |
+| `ckeri registry advance … --rotation-export rotation.cesr` | `7798182a7b8389dd0963dc4a7929516b8ed0635fe4bc43f0bdb4ebca7f3d8d2d` | 5528014 | 141563272 | spends the checkpoint output and a wallet output; mints one unit each under the fact policy and the change policy; creates the checkpoint at sequence 1, as `ckeri checkpoint` reads it afterwards |
 
 `ckeri checkpoint --aid EH-hcFEj5MszDti6VyERbYrgGd5HO4D9c2u2u9yh0wqJ` then prints `links: complete`, `checkpoint-output: 7798182a…#0` and the current key `DIqqcdgzF8vt3QqBPVO7NaTIfPmdpIxqMdP9Rga-is8O`.
 
@@ -125,7 +125,7 @@ The first `read`, a few seconds after the mint's block, printed `attestations: 0
 
 | Transaction | Block | Slot | What it shows |
 |---|---:|---:|---|
-| `9eac78cd68508dd9356349dcf2b3806680c5b0019dfbb1ad5e91314eb65c07f9` | 5528027 | 141563604 | the token's unit burnt (mint of -1); 485 bytes, fee 327,572; the one output holds lovelace only |
+| `9eac78cd68508dd9356349dcf2b3806680c5b0019dfbb1ad5e91314eb65c07f9` | 5528027 | 141563604 | the token's unit burnt (mint of -1); 486 bytes of signed CBOR (the provider's `tx_size` says 485), fee 327,572; spends only the two wallet outputs of the mint; the one output holds lovelace only |
 
 Afterwards the provider reports no unspent output of the name and a total supply of 0 with one mint and one burn, and `ckeri attestation read` prints `attestations: 0`. The mint's read printed `attestations: 1` for the same name with the same command and the same registry, so the zero is the burn's, not an unreachable index.
 
@@ -149,7 +149,7 @@ Afterwards the provider reports no unspent output of the name and a total supply
 | the replies are one key state signed by the six listed witnesses | the stream decoded for this page and the policy's own check on chain |
 | the minted facts are the replies' | the `read` lines against the decoded replies, as the fifth section says |
 | the numbers of the mint | the provider's record of the mint transaction (`tx_size`, the redeemer's declared units, fee) and its signed CBOR (2,916 bytes), against the epoch's parameters (maximum size 16,384, 17,500,000 memory, 10,000,000,000 steps) |
-| one wallet signed and paid every transaction | the provider's input addresses of the 16 transactions: each spends from the wallet address named in the second section (the booking, fold and advance also spend script outputs) |
+| one wallet signed and paid every transaction | the provider's input addresses of the 16 transactions: each spends from the wallet address named in the second section (the fold and the advance also spend script outputs; the booking, the premint, the publications, the mint and the burn spend none) |
 | the signatures were checked before and on chain | the mint command's own verification before it builds, and the on-chain policy, which the confirmed mint transaction passed; no keripy replay was made |
 | the identifier, its witnesses and their agent | the identifier's key state served by a witness (six witnesses, threshold four) and the replies decoded for this page; the witnesses' software and the agent's branch are as the freshness report on that stack records them, which this run did not re-inspect |
 | the provider lags a mint by about two minutes | the empty list of the policy's assets and the non-empty list of the name's outputs queried in the same minutes of the run, and the `read` before and after; one observation |

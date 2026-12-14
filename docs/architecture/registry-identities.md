@@ -72,7 +72,7 @@ version: only registries created by this deployment are.
 | What | Value |
 |---|---|
 | Lean model revision | `ff51de7c65bf8a372e7afeadc612c48adf2b7d87` |
-| Public Singular commit | `9607477bd9f70a24d04d847bb428f80e3c19f13b` |
+| Public Singular commit | `e5562680587c098f6d3f82acfdde9f7078c5e05e` |
 | Aiken compiler | `1.1.23` |
 | Network discriminator | `0` |
 | Registration deposit (lovelace) | `50000000` |

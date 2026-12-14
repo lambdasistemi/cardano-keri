@@ -102,9 +102,23 @@ source-repository-package
 source-repository-package
   type: git
   location: https://github.com/lambdasistemi/singular
-  tag: 9607477bd9f70a24d04d847bb428f80e3c19f13b
-  --sha256: 01cnnh5iza2vw3ax6kf1j7pqcs5pvz0savj2w65f3qydjj2pq8a4
+  tag: e5562680587c098f6d3f82acfdde9f7078c5e05e
+  --sha256: 17cnp7fj2mixsliscishmifd6wvcdzkbqycwmaa5n2b91k4vzrck
   subdir: offchain
+
+source-repository-package
+  type: git
+  location: https://github.com/lambdasistemi/singular
+  tag: e5562680587c098f6d3f82acfdde9f7078c5e05e
+  --sha256: 17cnp7fj2mixsliscishmifd6wvcdzkbqycwmaa5n2b91k4vzrck
+  subdir: offchain/singular-ledger-provider
+
+source-repository-package
+  type: git
+  location: https://github.com/lambdasistemi/singular
+  tag: e5562680587c098f6d3f82acfdde9f7078c5e05e
+  --sha256: 17cnp7fj2mixsliscishmifd6wvcdzkbqycwmaa5n2b91k4vzrck
+  subdir: offchain/koios-ledger-provider
 
 source-repository-package
   type: git

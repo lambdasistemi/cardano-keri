@@ -53,11 +53,11 @@
     # Singular's own development chain, with the Koios-shaped provider in front of it (its `devnet` package): what the registry commands' write
     # journeys run against. The revision is the one of the cabal pin; the check `singular-pin-agreement` fails when the two differ.
     singularDevnet.url =
-      "github:lambdasistemi/singular/9607477bd9f70a24d04d847bb428f80e3c19f13b?dir=offchain";
+      "github:lambdasistemi/singular/e5562680587c098f6d3f82acfdde9f7078c5e05e?dir=offchain";
     # The deployment blueprint (plutus.json) Singular ships for its registry commands, built from the same revision: what Singular's own
     # `registry create` is given when a journey needs a bundle Singular wrote. Same revision as the input above, checked by `singular-pin-agreement`.
     singularBlueprint.url =
-      "github:lambdasistemi/singular/9607477bd9f70a24d04d847bb428f80e3c19f13b?dir=applications/open-datum/onchain";
+      "github:lambdasistemi/singular/e5562680587c098f6d3f82acfdde9f7078c5e05e?dir=applications/open-datum/onchain";
     # NixOS/bundlers provides toAppImage, toDEB, toRPM for Linux release
     # artifacts. Follows our nixpkgs so the bundlers share the same store.
     bundlers = {
@@ -187,11 +187,21 @@
                 lib.mkForce [ [ pkgs.liburing ] ];
             };
 
+          # Singular v1.2.0 names `../LICENSE` in the cabal files of its two provider packages. In its repository that is `offchain/LICENSE`, the root of the `singularDevnet` input; a
+          # package taken through a `subdir` is unpacked without its parent, so the file is copied to where the cabal file looks for it. Nothing
+          # else of the package is touched. Own module: `fix-libs` below replaces `packages` whole on Linux.
+          singular-license-file = { ... }: {
+            packages.singular-ledger-provider.components.library.preConfigure =
+              "cp ${inputs.singularDevnet}/LICENSE ../LICENSE";
+            packages.koios-ledger-provider.components.library.preConfigure =
+              "cp ${inputs.singularDevnet}/LICENSE ../LICENSE";
+          };
+
           project = pkgs.haskell-nix.cabalProject' {
             name = "cardano-keri";
             src = ./.;
             compiler-nix-name = "ghc9123";
-            modules = [ fix-libs ];
+            modules = [ fix-libs singular-license-file ];
             inputMap = { "https://chap.intersectmbo.org/" = CHaP; };
             shell = {
               tools = {
@@ -549,7 +559,8 @@
           };
           # The flake input that supplies Singular's development chain and the cabal pin of Singular's library are one revision: the two
           # records cannot drift. The check reads the revision of the input and the tag of every cabal project of this directory, and it
-          # has a control that refuses a different revision.
+          # has a control that refuses a different revision. A cabal project names Singular once per package it takes from it (the registry library and
+          # the two provider packages): every one of them is read.
           singular-pin-agreement-check = let
             checker = pkgs.writeShellApplication {
               name = "check-singular-pin";
@@ -558,9 +569,11 @@
                 rev=$1
                 shift
                 for project in "$@"; do
-                  tag=$(awk '/location: https:\/\/github.com\/lambdasistemi\/singular$/ { found = 1 } found && /tag:/ { print $2; exit }' "$project")
-                  [ -n "$tag" ] || { echo "no Singular tag in $project" >&2; exit 2; }
-                  [ "$tag" = "$rev" ] || { echo "the flake input of Singular is at $rev and $project pins $tag" >&2; exit 1; }
+                  tags=$(awk '/^source-repository-package/ { found = 0 } /location: https:\/\/github.com\/lambdasistemi\/singular$/ { found = 1 } found && /tag:/ { print $2; found = 0 }' "$project")
+                  [ -n "$tags" ] || { echo "no Singular tag in $project" >&2; exit 2; }
+                  for tag in $tags; do
+                    [ "$tag" = "$rev" ] || { echo "the flake input of Singular is at $rev and $project pins $tag" >&2; exit 1; }
+                  done
                 done
               '';
             };
@@ -575,6 +588,12 @@
               ./cabal.project
             } 2> /dev/null; then
               echo "control: a drifted revision was accepted" >&2
+              exit 1
+            fi
+            # the control for each of the three stanzas: the third one alone drifts
+            awk '/location: https:\/\/github.com\/lambdasistemi\/singular$/ { n++ } n == 3 && /tag:/ { sub(/tag: .*/, "tag: 0000000000000000000000000000000000000000") } { print }' ${./cabal.project} > drifted-third-stanza
+            if ${checker}/bin/check-singular-pin ${inputs.singularDevnet.rev} drifted-third-stanza 2> /dev/null; then
+              echo "control: a drifted third Singular stanza was accepted" >&2
               exit 1
             fi
             touch $out
@@ -687,8 +706,8 @@
             aikenSingularRegistry = pkgs.fetchFromGitHub {
               owner = "lambdasistemi";
               repo = "singular";
-              rev = "9607477bd9f70a24d04d847bb428f80e3c19f13b";
-              hash = "sha256-RCF8hZTN4+GK4UJupcHft2iG75HBTdPV4FuoHwu0lgU=";
+              rev = "e5562680587c098f6d3f82acfdde9f7078c5e05e";
+              hash = "sha256-k+W/yQxpCVuUqpx5vOZvbHPTXKxQR6Yj1T1WId25lp0=";
             };
             # Mirrors the `[[packages]]` records `aiken build` itself writes
             # into `build/packages/packages.toml` on a real fetch — aiken

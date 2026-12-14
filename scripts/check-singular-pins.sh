@@ -23,7 +23,7 @@ hex='[0-9a-f]{40}'
 # group@file@how@argument@how many revisions the place must carry
 #   match  : the first capture group of the extended expression on each line of the file
 #   jq     : each value the filter prints
-#   cabal  : the tag of the Singular source-repository-package
+#   cabal  : the tag of each Singular source-repository-package (the registry library and the two provider packages it needs, one per subdirectory)
 #   literal: the text of the argument itself, which takes the revision from the input of the place (a checkout that follows its input)
 #   nixrev : the `rev` of the Nix attribute block named by the argument
 locations=(
@@ -50,8 +50,8 @@ locations=(
   "lean@offchain/test/keri-fixtures/fixtures/reader-status-vectors.json@jq@.singular@1"
   "lean@offchain/flake.lock@jq@.nodes.singular.locked.rev, .nodes.singular.original.rev@2"
   "aiken@offchain/flake.nix@nixrev@aikenSingularRegistry@1"
-  "haskell@offchain/cabal.project@cabal@@1"
-  "haskell@offchain/cabal.project.devshell@cabal@@1"
+  "haskell@offchain/cabal.project@cabal@@3"
+  "haskell@offchain/cabal.project.devshell@cabal@@3"
   "haskell@offchain/flake.nix@match@lambdasistemi/singular/($hex)\\?dir=@2"
   "haskell@offchain/flake.lock@jq@.nodes.singularDevnet.locked.rev, .nodes.singularDevnet.original.rev, .nodes.singularBlueprint.locked.rev, .nodes.singularBlueprint.original.rev@4"
 )
@@ -70,7 +70,7 @@ values() {
     jq) jq -r "$arg" "$root/$file" ;;
     literal) grep -F -- "$arg" "$root/$file" | sed -e "s/.*/literal/" ;;
     cabal)
-      awk '/location: https:\/\/github.com\/lambdasistemi\/singular$/ { found = 1 } found && /tag:/ { print $2; exit }' "$root/$file"
+      awk '/^source-repository-package/ { found = 0 } /location: https:\/\/github.com\/lambdasistemi\/singular$/ { found = 1 } found && /tag:/ { print $2; found = 0 }' "$root/$file"
       ;;
     nixrev)
       awk -v name="$arg" '$0 ~ name " = " { inside = 1 } inside && /rev = "/ { gsub(/.*rev = "|".*/, ""); print; exit }' "$root/$file"
@@ -224,6 +224,14 @@ self_test() {
   fresh_copy shape-changed
   sed -i "s/$stated_aiken//" "$copy/onchain/stage-dependencies.sh"
   refused "a place lost its revision" "onchain/stage-dependencies.sh carries 0 revisions"
+
+  # Of the three Singular stanzas of a cabal project, the last one moves; and one is dropped.
+  fresh_copy last-stanza-moved
+  tac "$copy/offchain/cabal.project" | sed "0,/$stated_haskell/s//$fake_rev/" | tac > "$copy/cabal.tmp" && mv "$copy/cabal.tmp" "$copy/offchain/cabal.project"
+  refused "the last Singular stanza moved" "offchain/cabal.project carries $fake_rev"
+  fresh_copy stanza-dropped
+  tac "$copy/offchain/cabal.project.devshell" | sed "0,/location: https:\/\/github.com\/lambdasistemi\/singular$/s//location: https:\/\/example.invalid\/singular/" | tac > "$copy/cabal.tmp" && mv "$copy/cabal.tmp" "$copy/offchain/cabal.project.devshell"
+  refused "a Singular stanza dropped" "offchain/cabal.project.devshell carries 2 revisions where 3 are expected"
 
   # A place nobody listed carries a revision.
   fresh_copy unlisted

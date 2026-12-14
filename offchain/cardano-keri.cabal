@@ -221,8 +221,8 @@ library registry-builders
     , plutus-ledger-api
     , plutus-tx
     , scientific
+    , singular-ledger-provider
     , singular-registry
-    , singular-registry:local-services
     , text
     , transformers
     , unix
@@ -277,12 +277,12 @@ library deployment-koios
     , cardano-tx-tools:tx-build
     , containers
     , keri-event-log
+    , koios-ledger-provider
     , microlens
     , plutus-core
     , plutus-tx
+    , singular-ledger-provider
     , singular-registry
-    , singular-registry:koios-http
-    , singular-registry:local-services
     , singular-registry:registry-cli
     , text
     , time
@@ -319,7 +319,7 @@ library bundle-staging
     , cardano-tx-tools:tx-build
     , containers
     , microlens
-    , singular-registry:local-services
+    , singular-ledger-provider
     , text
 
   exposed-modules:
@@ -337,7 +337,7 @@ executable ckeri-bundle-control
     , base
     , bytestring
     , cardano-keri:bundle-staging
-    , singular-registry:local-services
+    , singular-ledger-provider
     , text
 
 -- The controls against the checks of `singular bundle-check`, and the window and the counts of the staging, each refusal beside a passing companion.
@@ -366,8 +366,8 @@ test-suite bundle-staging-tests
     , hspec                             >=2.11 && <2.12
     , microlens
     , plutus-core
+    , singular-ledger-provider
     , singular-registry
-    , singular-registry:local-services
     , singular-registry:registry-cli
     , text
     , vector
@@ -399,8 +399,8 @@ library registry-commands
     , memory                            >=0.18 && <0.19
     , microlens
     , opt-env-conf                      >=0.13 && <0.16
+    , singular-ledger-provider
     , singular-registry
-    , singular-registry:local-services
     , singular-registry:registry-cli
     , text
 
@@ -431,7 +431,7 @@ library key-source
   hs-source-dirs:   registry-commands/key-source
   build-depends:
     , base                              >=4.18 && <5
-    , singular-registry:local-services
+    , singular-ledger-provider
     , singular-registry:registry-cli
     , text
 
@@ -629,6 +629,7 @@ test-suite deployment-tests
     , hspec                                        >=2.11 && <2.12
     , http-types
     , keri-event-log
+    , koios-ledger-provider
     , memory                                       >=0.18 && <0.19
     , microlens
     , mtl
@@ -642,8 +643,8 @@ test-suite deployment-tests
     , plutus-tx
     , process
     , serialise
+    , singular-ledger-provider
     , singular-registry
-    , singular-registry:local-services
     , singular-registry:registry-cli
     , temporary
     , text
@@ -714,8 +715,8 @@ test-suite cli-tests
     , filepath
     , hspec                             >=2.11 && <2.12
     , opt-env-conf
+    , singular-ledger-provider
     , singular-registry
-    , singular-registry:local-services
     , singular-registry:registry-cli
     , temporary
     , text
@@ -1090,8 +1091,8 @@ test-suite e2e-tests
     , plutus-tx
     , process
     , serialise
+    , singular-ledger-provider
     , singular-registry
-    , singular-registry:local-services
     , singular-registry:registry-cli
     , text
     , time

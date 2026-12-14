@@ -47,7 +47,7 @@ import Cardano.Ledger.Address (Addr (..))
 import Cardano.Ledger.Allegra.Scripts (ValidityInterval (..))
 import Cardano.Ledger.Api.Tx (bodyTxL, witsTxL)
 import Cardano.Ledger.Api.Tx.Body (mintTxBodyL, outputsTxBodyL, referenceInputsTxBodyL, vldtTxBodyL)
-import Cardano.Ledger.Api.Tx.Out (TxOut, datumTxOutL, mkBasicTxOut)
+import Cardano.Ledger.Api.Tx.Out (Datum (..), TxOut, datumTxOutL, mkBasicTxOut, valueTxOutL)
 import Cardano.Ledger.Api.Tx.Wits (scriptTxWitsL)
 import Cardano.Ledger.BaseTypes (Network (..), StrictMaybe (..), TxIx (..))
 import Cardano.Ledger.Coin (Coin (..))
@@ -483,6 +483,22 @@ burnSpec = describe "burn" $ do
         observedAt r (from + 5_000) >>= \case
             Right observed -> map reportedFacts (observedReports observed) `shouldBe` [facts]
             Left refusal -> expectationFailure (show refusal)
+    it "burns the last unit of an output that also holds an unrelated token: the token returns in an output with no datum" $ do
+        r <- registered
+        let from = tipStartMs (rgWorld r) - 30_000
+            facts = factsOf r from 12
+            name = attestationName facts
+            other = PolicyID (ScriptHash (fromJust (hashFromBytes (BS.replicate 28 0x5e))))
+            otherName = AssetName (SBS.toShort "keepsake")
+            assets = MultiAsset (Map.fromList [(policyIdOf r, Map.singleton (AssetName (SBS.toShort name)) 1), (other, Map.singleton otherName 1)])
+            held = mkBasicTxOut walletAddress (MaryValue (Coin 20_000_000) assets) & datumTxOutL .~ mkInlineDatum (datumOf r from 12)
+        plant (rgWorld r) (TxIn (TxId (unsafeMakeSafeHash (fromJust (hashFromBytes (BS.replicate 32 0xb8))))) (TxIx 0)) held
+        _ <- burnHeld (runtimeIn (rgWorld r)) (const (pure ())) (burnRequestOf r name) >>= either (fail . show) pure
+        unitsOnChain r name `shouldReturn` 0
+        outputs <- Map.elems . chainOutputs <$> readIORef (worldChain (rgWorld r))
+        let keepsakes = [out | out <- outputs, let MaryValue _ (MultiAsset held') = out ^. valueTxOutL, Map.member other held']
+        length keepsakes `shouldBe` 1
+        [out ^. datumTxOutL == NoDatum | out <- keepsakes] `shouldBe` [True]
     it "refuses a record that is not the registry's, as the mint does, before anything is built" $ do
         r <- registered
         sentBefore <- submissionsMade (rgWorld r)

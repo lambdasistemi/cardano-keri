@@ -32,6 +32,7 @@ import Cardano.KERI.AID.Migration.Types (canonicalCborData)
 import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosAccess (..))
 import Cardano.KERI.Deployment.Registry.Attestation (
     AttestationFailure (..),
+    AttestationRefusal (..),
     BurnRequest (..),
     Burnt (..),
     MintRequest (..),
@@ -406,9 +407,15 @@ stopClass = \case
 -- | What a stopped command tells the person running it, in the words every registry command uses for the same causes.
 renderAttestationFailure :: String -> String -> AttestationFailure -> [String]
 renderAttestationFailure command kind = \case
-    AttestationRefused refusal -> ["ckeri: " <> command <> " " <> phrase Command <> ": " <> renderAttestationRefusal refusal, zeroSpend]
+    AttestationRefused refusal
+        | builtNothing refusal -> ["ckeri: " <> command <> " " <> phrase Command <> ": " <> renderAttestationRefusal refusal, zeroSpend]
+        | otherwise -> ["ckeri: " <> command <> " stopped after its transaction was built: " <> renderAttestationRefusal refusal]
     AttestationTransaction failure -> renderSubmitFailure command kind False failure <> [zeroSpend | nothingSpent failure]
   where
+    -- every refusal but one is made before a transaction exists; the exception is a transaction this run built and found wanting, of which nothing is said but that it exists
+    builtNothing = \case
+        NoReferenceOutput _ -> False
+        _ -> True
     -- nothing of this command reached the node: it was refused, failed before signing or was signed and never handed over
     nothingSpent = \case
         BuildRefused _ -> True

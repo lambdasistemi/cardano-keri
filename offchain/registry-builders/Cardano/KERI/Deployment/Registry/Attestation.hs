@@ -154,8 +154,8 @@ data AttestationRefusal
       PolicyNotDerived !String
     | -- | the node shows no slot the transaction could be valid until
       NoValidityWindow
-    | -- | the transaction built has no output that carries the script
-      NoReferenceOutput
+    | -- | the transaction built, which this run settled or staged, has no output that carries the script
+      NoReferenceOutput !TxId
     | -- | the record names the policy of other constants than the registry's: the recorded hash and the derived one
       RecordOfAnotherPolicy !ByteString !ByteString
     | -- | the record was written for another network: its discriminator and the node's
@@ -183,7 +183,7 @@ renderAttestationRefusal :: AttestationRefusal -> String
 renderAttestationRefusal = \case
     PolicyNotDerived why -> "policy-not-derived: " <> why
     NoValidityWindow -> "no-validity-window: the interval from the tip is too short to build a publication"
-    NoReferenceOutput -> "no-reference-output: the publication built carries the policy's script in no output"
+    NoReferenceOutput txId -> "no-reference-output: the publication " <> showTxId txId <> " carries the policy's script in no output"
     RecordOfAnotherPolicy recorded derived -> "attestation-reference-of-another-policy: the record names " <> hexText recorded <> " where the registry's constants give " <> hexText derived
     RecordOfAnotherNetwork recorded node -> "attestation-reference-of-another-network: the record was written for network " <> show recorded <> ", the node serves network " <> show node
     ReferenceNotOnChain ref -> "attestation-reference-missing: the output " <> showTxIn ref <> " the record names is not on the chain"
@@ -194,6 +194,7 @@ renderAttestationRefusal = \case
     NothingHeld name -> "nothing-held: the payer holds no unit of the attestation " <> hexText name
   where
     hexText = B8.unpack . convertToBase Base16
+    showTxId txId = B8.unpack (convertToBase Base16 (hashToBytes (extractHash (unTxId txId))) :: ByteString)
     showTxIn (TxIn txId (TxIx ix)) = B8.unpack (convertToBase Base16 (hashToBytes (extractHash (unTxId txId))) :: ByteString) <> "#" <> show ix
 
 {- | Publish the attestation policy applied to a registry's two constants as the reference script of an output of the payer, in one transaction. The record
@@ -227,7 +228,7 @@ publishPolicy rt onAttempt request = do
             index = [ix | (ix, out) <- zip [0 ..] outputs, out ^. referenceScriptTxOutL /= SNothing]
         ix <- case index of
             [one] -> pure one
-            _ -> throwE (AttestationRefused NoReferenceOutput)
+            _ -> throwE (AttestationRefused (NoReferenceOutput (transactionId signed)))
         let txId = transactionId signed
             policy = scriptHashBytes (artifactScriptHash artifact)
             bytes = toInteger (SBS.length (artifactProgram artifact))

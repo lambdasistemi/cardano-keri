@@ -13,9 +13,11 @@ could not write is not said to be written.
 -}
 module Cardano.KERI.Deployment.RegistryAttestationCommandSpec (spec) where
 
+import Cardano.Crypto.Hash (hashFromBytes)
 import Cardano.KERI.AID.Application (OutputReference (..))
 import Cardano.KERI.AID.Freshness (attestationName)
 import Cardano.KERI.Deployment.KelFixtures (Made (..))
+import Cardano.KERI.Deployment.Registry.Attestation (AttestationFailure (..), AttestationRefusal (..))
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..), ValidityEnd (..))
 import Cardano.KERI.Deployment.Registry.Command.Attestation
 import Cardano.KERI.Deployment.Registry.Command.Common (RegistryWriter, hex)
@@ -27,11 +29,13 @@ import Cardano.KERI.Deployment.RegistryTestSupport (Scripted, receiptField, scri
 import Cardano.KERI.Deployment.RegistryTokenFixture (worldResolver, worldToken)
 import Cardano.KERI.TestSupport.Capture (runCaptured)
 import Cardano.Ledger.Address (Addr)
+import Cardano.Ledger.Hashes (unsafeMakeSafeHash)
+import Cardano.Ledger.TxIn (TxId (..))
 import Cardano.Node.Client.Provider (SlotNo (..))
 import Control.Monad (forM_)
 import Data.ByteString qualified as BS
 import Data.List (isInfixOf)
-import Data.Maybe (fromMaybe)
+import Data.Maybe (fromJust, fromMaybe)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as T
 import Singular.CLI.FlagGroup (Signer (..))
@@ -81,6 +85,7 @@ spec = describe "#731 ckeri attestation, run whole" $ around_ withinOneMinute $ 
     publishSpec
     mintSpec
     burnSpec
+    renderSpec
 
 publishSpec :: Spec
 publishSpec = describe "publish" $ do
@@ -235,3 +240,14 @@ burnSpec = describe "burn" $ do
             (code, out, _) <- run (burning (hex name))
             code `shouldBe` ExitSuccess
             receiptField "attestation-name" out `shouldBe` Just (hex name)
+
+renderSpec :: Spec
+renderSpec = describe "what a stopped command says" $
+    it "says that nothing was sent only of a refusal made before a transaction exists, and of a transaction it built says only that it did" $ do
+        let built = TxId (unsafeMakeSafeHash (fromJust (hashFromBytes (BS.replicate 32 0x5a))))
+            said refusal = unlines (renderAttestationFailure "attestation publish" "publish" (AttestationRefused refusal))
+        said NoValidityWindow `shouldSatisfy` isInfixOf zeroLine
+        said (NothingHeld (BS.replicate 32 0x99)) `shouldSatisfy` isInfixOf zeroLine
+        said (NoReferenceOutput built) `shouldSatisfy` (not . isInfixOf zeroLine)
+        said (NoReferenceOutput built) `shouldSatisfy` isInfixOf (hex (BS.replicate 32 0x5a))
+        said (NoReferenceOutput built) `shouldSatisfy` (not . isInfixOf "before any transaction")

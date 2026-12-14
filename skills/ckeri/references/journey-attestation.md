@@ -51,8 +51,8 @@ Burn an attestation the wallet holds, by the name `read` or the mint receipt pri
 ## Prints and checks
 
 - `publish`: a receipt with `policy-id`, `reference-output`, `reference-script-bytes`. The record file is written once and not replaced; an existing file is refused by name before anything is sent. If the publication never reaches the chain, the record names an output that is not there and `mint` and `burn` say so.
-- `mint`: a receipt with `attestation-name`, `attestation-output`, `attestation-replies`. A refusal names the model's clause and nothing is spent: `notCheckpointState` (replies of another state than the checkpoint's, the usual one after a rotation: ask the agent again), `futureDated`, `replyNotHeld`, `duplicateWitness`, `unlistedWitness`, `noReplies`.
+- `mint`: a receipt with `attestation-name`, `attestation-output`, `attestation-replies`. A refusal names the model's clause and nothing is spent: `noReplies`, `duplicateWitness`, `unlistedWitness`, `disagreeingReplies`, `notCheckpointState` (replies of another state than the checkpoint's, the usual one after the checkpoint advanced: ask the agent again), `futureDated`, `replyNotHeld`; a file that is not a stream of replies is `malformed`. Minting has no age limit of its own.
 - `read`: lines, not a receipt: `attestations`, then for each one its name, output, facts, `attestation-attested-at`, `attestation-age` (milliseconds) and `attestation-names-current-state` (`yes`, or `no` when the checkpoint has moved on). Read the verdict from that line, never from a guess about dates.
-- `burn`: a receipt with `burn-transaction`. A name the wallet does not hold is refused as `nothing-held`.
+- `burn`: a receipt with `burn-transaction`. One burn removes exactly one unit; to burn two, burn twice. A name the wallet does not hold is refused as `nothing-held`.
 
 Not here: fetching the replies through signify or a mailbox server.

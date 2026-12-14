@@ -1,6 +1,6 @@
 # Attest the freshness of a checkpoint
 
-Alice's identifier is registered, and a lender wants to know that the checkpoint it reads still shows Alice's current keys. Alice asks the witnesses of her identifier for their signed answer, gives the answers to `ckeri attestation mint`, and the chain holds a token that says: these witnesses, at this date, reported exactly the state of this checkpoint. The lender's contract looks for the token beside the checkpoint and accepts only a token that is recent enough. When Alice rotates, the token names the state before the rotation and stops matching; `ckeri attestation read` says so.
+Alice's identifier is registered, and a lender wants to know that the checkpoint it reads still shows Alice's current keys. Alice asks the witnesses of her identifier for their signed answer, gives the answers to `ckeri attestation mint`, and the chain holds a token that says: these witnesses, at this date, reported exactly the state of this checkpoint. The lender's contract looks for the token beside the checkpoint and accepts only a token that is recent enough. When Alice's checkpoint advances to her rotation, the token names the state before the advance and no longer names the checkpoint; `ckeri attestation read` says so. A rotation the checkpoint has not followed changes nothing: the token still names the checkpoint, and read still answers yes. Minting has no age limit of its own: only a reply dated after the last instant the transaction is valid is refused; how old an attestation may be is each consumer's choice.
 
 ```mermaid
 sequenceDiagram
@@ -63,7 +63,7 @@ ckeri attestation mint --koios-url "$KOIOS_URL" --network-time "$NETWORK_TIME" -
   --aid "$AID" --replies replies.cesr --attestation-reference attestation-reference.json 3<"$PASSPHRASE_FILE"
 ```
 
-Before it builds, the command reads the stream, finds each witness's place in the checkpoint's list and judges the replies with the policy's own rules at the last valid instant of the transaction. A refusal names the model's clause and nothing is sent or spent: `notCheckpointState` for replies of another state than the checkpoint's (the usual one after a rotation), `futureDated` for a reply dated after the transaction's last instant, `replyNotHeld` for a signature that does not verify, `duplicateWitness`, `unlistedWitness`, `noReplies`. The receipt names the transaction, the token (`attestation-name`), the output that holds it (`attestation-output`) and the number of replies.
+Before it builds, the command reads the stream, finds each witness's place in the checkpoint's list and judges the replies with the policy's own rules at the last valid instant of the transaction. A refusal names the model's clause and nothing is sent or spent. The names the command prints are the model's: `noReplies` (the file holds no reply), `duplicateWitness` (a witness answered twice), `unlistedWitness` (a reply is signed by a witness the checkpoint does not list), `disagreeingReplies` (the replies do not state the same key state), `notCheckpointState` (the replies state a key state other than the checkpoint's, which is what the replies of before an advance are, or the identifier has no live checkpoint in this registry), `futureDated` (a reply is dated after the last instant the transaction is valid), `replyNotHeld` (a signature does not verify under its witness's key). A file that is not keripy's stream of key-state replies is refused as `malformed`, which the model does not name. The receipt names the transaction, the token (`attestation-name`), the output that holds it (`attestation-output`) and the number of replies.
 
 ## Read
 
@@ -97,7 +97,7 @@ ckeri attestation burn --koios-url "$KOIOS_URL" --network-time "$NETWORK_TIME" -
   --token-name "$ATTESTATION_NAME" --attestation-reference attestation-reference.json 3<"$PASSPHRASE_FILE"
 ```
 
-The holder of the token burns it: the output that holds it is spent and the unit is burnt. A unit the wallet does not hold is refused by name (`nothing-held`) before anything is built. The policy checks nothing of a burn; the ledger's balance is what forbids burning a unit that the transaction's inputs do not hold.
+The holder of the token burns it. One burn removes exactly one unit, as the model's burn removes one token: one output of the wallet that holds the unit is spent, one unit is burnt, and whatever else that output holds goes on being held in an output of the same address with the same datum, so an attestation that is still held is still found by `read`. To burn two units, burn twice. A unit the wallet does not hold is refused by name (`nothing-held`) before anything is built. The policy checks nothing of a burn; the ledger's balance is what forbids burning a unit that the transaction's inputs do not hold.
 
 ## Signing
 
@@ -106,3 +106,19 @@ The holder of the token burns it: the output that holds it is spent and the unit
 ## Not in this issue
 
 Fetching the replies is not done by `ckeri`. Two other ways to get them are not built here: asking the witnesses through the signify client library, and asking through a mailbox server. Each would give the same file to `mint`.
+
+## Where each statement is checked
+
+| Statement of this page | The check that establishes it |
+|---|---|
+| the commands work in this order on a devnet, every spend signed offline and sent by Singular | the shard `e2e-registry-attestation`, the installed-command journey |
+| the replies, once read, are judged before anything is built, and the refusals carry the model's names | `RegistryAttestationCommandSpec` (the empty file, a witness twice, an unlisted witness, disagreeing replies, a file that is not replies, a state other than the checkpoint's) and `RegistryAttestationCommandsSpec` (mint refusals over the chain that keeps its outputs) |
+| minting has no age limit, only the last valid instant | `RegistryAttestationCommandsSpec`, the mint with replies dated before and after the transaction's last instant |
+| `read` says no after the checkpoint advances, and yes before | the journey (an advance by the registry's own command) and `RegistryAttestationCommandsSpec` (the sequence moved) |
+| `read` lists only tokens whose datum hashes to their name, for this registry and identifier, and prints nothing a terminal would take for itself | `RegistryAttestationCommandsSpec` (the planted tokens, the odd key) |
+| the age is measured against the provider's latest block | the journey, against the chain's tip read before and after |
+| one burn removes one unit, and a held attestation stays readable | `RegistryAttestationCommandsSpec` (two units in two outputs, two units in one output) |
+| a unit the wallet does not hold is refused by name and nothing is staged | `RegistryAttestationCommandsSpec`, `RegistryAttestationCommandSpec` and the journey (no bundle after the refusal) |
+| the policy is the release's and published once; the record is written once and never replaced | the journey (policy derived from the blueprint and the registry's constants), `RegistryAttestationPublishSpec` |
+| no secret is the value of a flag, one signer, refusals come before any file is read | `scripts/check-ckeri-cli.sh` and `scripts/check-ckeri-signer-flags.sh` over the packaged `ckeri` |
+| the endpoint `/states/signed` exists only in the `signed-key-state` branch of `lambdasistemi/keria` | no check of this repository: it is the report of the run that found it, and the page says where it is |

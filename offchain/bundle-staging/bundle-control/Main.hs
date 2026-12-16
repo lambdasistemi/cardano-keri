@@ -12,13 +12,13 @@ written and 2 when the arguments, the bundle or the control cannot be used.
 module Main (main) where
 
 import Cardano.KERI.Deployment.BundleControl (Control (..), applicablePosition, applyControl, controls)
+import Cardano.Wallet.Tools.Ledger.Bundle (decodeBundle, encodeBundle, renderBundleRefusal)
 import Data.Aeson (object, (.=))
 import Data.Aeson qualified as Aeson
 import Data.ByteString qualified as BS
 import Data.ByteString.Lazy qualified as LBS
 import Data.List (find)
 import Data.Text qualified as Text
-import Singular.Registry.Bundle (decodeBundle, encodeBundle, renderBundleRefusal)
 import System.Environment (getArgs)
 import System.Exit (ExitCode (..), exitSuccess, exitWith)
 import System.IO (hPutStrLn, stderr)

@@ -75,7 +75,7 @@ import Cardano.Ledger.Hashes (ScriptHash (..))
 import Cardano.Ledger.Mary.Value (AssetName (..), MaryValue (..), MultiAsset (..), PolicyID (..))
 import Cardano.Node.Client.Provider (SlotNo (..))
 import Control.Exception (try)
-import Control.Monad (forM_)
+import Control.Monad (forM_, (>=>))
 import Data.Aeson (object, toJSON, (.=))
 import Data.ByteString qualified as BS
 import Data.ByteString.Builder (byteStringHex, toLazyByteString)
@@ -158,7 +158,7 @@ spec = describe "ckeri checkpoint and ckeri status over the rebuilt registry" $ 
                     probeWith transform command ref offered = do
                         BS.writeFile path offered
                         session <- sessionWith transform ref
-                        runWith (stub session) resolver [command, "--aid", T.unpack (inceptionAid opening), "--koios-url", "http://provider.invalid", "--blueprint", blueprintFile, "--state-token", T.unpack (renderStateToken token), "--qualified-export", path]
+                        runWith (stub session) resolver [command, "--aid", T.unpack (inceptionAid opening), "--koios-url", "http://provider.invalid", "--network-magic", "1", "--blueprint", blueprintFile, "--state-token", T.unpack (renderStateToken token), "--qualified-export", path]
                     probe = probeWith (const id)
                     verifies ref offered = forM_ ["checkpoint", "status"] $ \command -> do
                         (code, out, err) <- probe command ref offered
@@ -216,7 +216,7 @@ spec = describe "ckeri checkpoint and ckeri status over the rebuilt registry" $ 
             token = either error id (registryToken identity)
             resolver = resolverOf token identity record
             aid = "DKx2eNz1Wnq8AkCuLVA5IaAWze0OncYRfoF3LQG5H-PZ"
-            args = ["--aid", aid, "--koios-url", "http://provider.invalid", "--blueprint", artifact, "--state-token", T.unpack (renderStateToken token)]
+            args = ["--aid", aid, "--koios-url", "http://provider.invalid", "--network-magic", "1", "--blueprint", artifact, "--state-token", T.unpack (renderStateToken token)]
         forM_ ["checkpoint", "status"] $ \command -> do
             (code, out, err) <- runWith (stub (providerOf [] (const (Right [])))) resolver (command : args)
             (code, err) `shouldBe` (ExitSuccess, "")
@@ -239,7 +239,7 @@ spec = describe "ckeri checkpoint and ckeri status over the rebuilt registry" $ 
                     allCapabilities
                     Nothing
                     (Opt.settingsParser :: Opt.Parser Instructions)
-                    (parseArgs ["checkpoint", "--aid", "BKCapfR6Z1mAL_lV-NwtKhSlyZ0jvpf4ZBJ_-Tg0VaTw"])
+                    (parseArgs ["checkpoint", "--aid", "BKCapfR6Z1mAL_lV-NwtKhSlyZ0jvpf4ZBJ_-Tg0VaTw", "--koios-url", "http://provider.invalid"])
                     (EnvMap.parse [("CKERI_BLUEPRINT", "/packaged/plutus.json")])
                     Nothing
             case parsed of
@@ -447,10 +447,10 @@ spec = describe "ckeri checkpoint and ckeri status over the rebuilt registry" $ 
                     other -> expectationFailure ("a checkpoint command was expected: " <> either show (const "another command") other) >> fail "no parse"
         it "reads the token with the network given" $
             readModeOf ["--state-token", tokenText, "--network-magic", "42"] >>= (`shouldBe` Right (ReadRegistry token "plutus.json" 42))
-        it "reads the address as the token and the network it holds" $
-            readModeOf ["--registry", addressOf 42 tokenText] >>= (`shouldBe` Right (ReadRegistry token "plutus.json" 42))
+        it "reads the address as the token, and the network from the shared setting given beside it" $
+            readModeOf ["--registry", addressOf 42 tokenText, "--network-magic", "42"] >>= (`shouldBe` Right (ReadRegistry token "plutus.json" 42))
         it "refuses an address beside a token that is not its own" $
-            readModeOf ["--registry", addressOf 42 tokenText, "--state-token", otherText] >>= (`shouldSatisfy` isLeft)
+            readModeOf ["--registry", addressOf 42 tokenText, "--state-token", otherText, "--network-magic", "42"] >>= (`shouldSatisfy` isLeft)
         describe "the network magic: supplied is told from inferred, as the write commands tell it (NOTE-219)" $
             forM_ ["checkpoint", "status"] $ \command -> do
                 let modeOf extra = do
@@ -471,13 +471,11 @@ spec = describe "ckeri checkpoint and ckeri status over the rebuilt registry" $ 
                     (outcome, _, err) <- runWith unreached (trapResolver "the registry was resolved") [command, "--aid", "DKx2eNz1Wnq8AkCuLVA5IaAWze0OncYRfoF3LQG5H-PZ", "--koios-url", "http://provider.invalid/api/v1", "--blueprint", "plutus.json", "--registry", addressOf 42 tokenText, "--network-magic", "1"]
                     outcome `shouldBe` ExitFailure 1
                     err `shouldSatisfy` ("registry-incomplete" `isInfixOf`)
-                it (command <> ": the same address beside its own token and no --network-magic selects 42") $
-                    modeOf ["--registry", addressOf 42 tokenText, "--state-token", tokenText] >>= (`shouldBe` Right (ReadRegistry token "plutus.json" 42))
-                it (command <> ": the address alone selects its own network, and a supplied matching magic is accepted") $ do
-                    modeOf ["--registry", addressOf 42 tokenText] >>= (`shouldBe` Right (ReadRegistry token "plutus.json" 42))
+                it (command <> ": the same address beside its own token and the shared network setting reads that network") $
+                    modeOf ["--registry", addressOf 42 tokenText, "--state-token", tokenText, "--network-magic", "42"] >>= (`shouldBe` Right (ReadRegistry token "plutus.json" 42))
+                it (command <> ": an address or a token with no network setting is refused naming it, and a supplied magic is kept") $ do
+                    forM_ [["--registry", addressOf 42 tokenText], ["--state-token", tokenText]] (modeOf >=> (`shouldSatisfy` either ("--network-magic" `isInfixOf`) (const False)))
                     modeOf ["--registry", addressOf 42 tokenText, "--network-magic", "42"] >>= (`shouldBe` Right (ReadRegistry token "plutus.json" 42))
-                it (command <> ": a token alone with no magic takes the supported default, and a supplied magic is kept") $ do
-                    modeOf ["--state-token", tokenText] >>= (`shouldBe` Right (ReadRegistry token "plutus.json" 1))
                     modeOf ["--state-token", tokenText, "--network-magic", "42"] >>= (`shouldBe` Right (ReadRegistry token "plutus.json" 42))
         it "refuses an empty --network-time by name, as the registry commands refuse it, and accepts a named directory" $
             forM_ ["checkpoint", "status"] $ \command -> do
@@ -501,7 +499,7 @@ spec = describe "ckeri checkpoint and ckeri status over the rebuilt registry" $ 
                         allCapabilities
                         Nothing
                         (Opt.settingsParser :: Opt.Parser Instructions)
-                        (parseArgs ["checkpoint", "--aid", "DKx2eNz1Wnq8AkCuLVA5IaAWze0OncYRfoF3LQG5H-PZ", flag, "x.json"])
+                        (parseArgs ["checkpoint", "--aid", "DKx2eNz1Wnq8AkCuLVA5IaAWze0OncYRfoF3LQG5H-PZ", "--koios-url", "http://provider.invalid", flag, "x.json"])
                         EnvMap.empty
                         Nothing
                 case parsed of
@@ -510,7 +508,7 @@ spec = describe "ckeri checkpoint and ckeri status over the rebuilt registry" $ 
     describe "refusals" $ do
         it "refuses a registry without the blueprint, and a blueprint without the registry" $ do
             forM_ [["--state-token", unknownToken], ["--blueprint", "plutus.json"]] $ \partial -> do
-                (outcome, _, err) <- runWith unreached (trapResolver "the registry was resolved") (["checkpoint", "--aid", "DKx2eNz1Wnq8AkCuLVA5IaAWze0OncYRfoF3LQG5H-PZ"] <> partial)
+                (outcome, _, err) <- runWith unreached (trapResolver "the registry was resolved") (["checkpoint", "--aid", "DKx2eNz1Wnq8AkCuLVA5IaAWze0OncYRfoF3LQG5H-PZ", "--koios-url", "http://provider.invalid/api/v1"] <> partial)
                 (partial, outcome) `shouldBe` (partial, ExitFailure 1)
                 (partial, "registry-incomplete" `isInfixOf` err) `shouldBe` (partial, True)
         it "refuses the first deployment's backend flags, which no command reads any more" $
@@ -520,24 +518,24 @@ spec = describe "ckeri checkpoint and ckeri status over the rebuilt registry" $ 
                         allCapabilities
                         Nothing
                         (Opt.settingsParser :: Opt.Parser Instructions)
-                        (parseArgs ["checkpoint", "--aid", "DKx2eNz1Wnq8AkCuLVA5IaAWze0OncYRfoF3LQG5H-PZ", "--state-token", unknownToken, "--blueprint", "plutus.json", flag, "x"])
+                        (parseArgs ["checkpoint", "--aid", "DKx2eNz1Wnq8AkCuLVA5IaAWze0OncYRfoF3LQG5H-PZ", "--koios-url", "http://provider.invalid", "--state-token", unknownToken, "--blueprint", "plutus.json", flag, "x"])
                         EnvMap.empty
                         Nothing
                 (flag, either (const True) (const False) parsed) `shouldBe` (flag, True)
         it "refuses a line that names no registry, before the chain is asked" $ do
-            (outcome, _, err) <- runWith unreached (trapResolver "the registry was resolved") ["checkpoint", "--aid", "DKx2eNz1Wnq8AkCuLVA5IaAWze0OncYRfoF3LQG5H-PZ"]
+            (outcome, _, err) <- runWith unreached (trapResolver "the registry was resolved") ["checkpoint", "--aid", "DKx2eNz1Wnq8AkCuLVA5IaAWze0OncYRfoF3LQG5H-PZ", "--koios-url", "http://provider.invalid"]
             outcome `shouldBe` ExitFailure 1
             err `shouldSatisfy` ("registry-not-selected" `isInfixOf`)
         it "names a blueprint that cannot be read before the chain is asked, and a registry the chain does not resolve" $ do
             let token = unknownToken
                 aid = "DKx2eNz1Wnq8AkCuLVA5IaAWze0OncYRfoF3LQG5H-PZ"
             (blueprintOutcome, _, blueprintErr) <-
-                runWith unreached (trapResolver "the registry was resolved before the blueprint was read") ["checkpoint", "--aid", aid, "--state-token", token, "--blueprint", "absent-blueprint.json"]
+                runWith unreached (trapResolver "the registry was resolved before the blueprint was read") ["checkpoint", "--aid", aid, "--koios-url", "http://provider.invalid", "--network-magic", "1", "--state-token", token, "--blueprint", "absent-blueprint.json"]
             blueprintOutcome `shouldBe` ExitFailure 1
             blueprintErr `shouldSatisfy` ("blueprint-unreadable: absent-blueprint.json" `isInfixOf`)
             blueprint <- getEnv "KERI_ATTESTED_BLUEPRINT"
             (unresolvedOutcome, _, unresolvedErr) <-
-                runWith unreached (\_ _ _ -> pure (Left "registry-unresolved: the chain holds no mint record of the state token")) ["checkpoint", "--aid", aid, "--state-token", token, "--blueprint", blueprint]
+                runWith unreached (\_ _ _ -> pure (Left "registry-unresolved: the chain holds no mint record of the state token")) ["checkpoint", "--aid", aid, "--koios-url", "http://provider.invalid", "--network-magic", "1", "--state-token", token, "--blueprint", blueprint]
             unresolvedOutcome `shouldBe` ExitFailure 1
             unresolvedErr `shouldSatisfy` ("registry-unresolved" `isInfixOf`)
         it "refuses an identifier that is not one complete qualified identifier" $ do
@@ -610,6 +608,8 @@ withFiles w use = do
         ,
             [ "--koios-url"
             , "http://provider.invalid/api/v1"
+            , "--network-magic"
+            , "1"
             , "--state-token"
             , T.unpack (renderStateToken token)
             , "--blueprint"

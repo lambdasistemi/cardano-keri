@@ -63,7 +63,7 @@ import Data.Text qualified as T
 import Lens.Micro ((&), (.~))
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.Registry.LedgerProvider (ReadFailure (..))
-import Singular.Registry.Signing (SignedTx, signTx, signedTx)
+import Singular.Registry.Signing (SignedTx, signTxWithKey, signedTx)
 import System.IO.Temp (withSystemTempDirectory)
 import Test.Hspec
 
@@ -82,7 +82,7 @@ testKey = genKeyDSIGN (mkSeedFromBytes (BS.replicate 32 9))
 -- | A transaction signed once; the fee tells two of them apart.
 signedWithFee :: Integer -> SignedTx
 signedWithFee fee =
-    signTx testKey (mkBasicTx (mkBasicTxBody & feeTxBodyL .~ Coin fee) :: ConwayTx)
+    signTxWithKey testKey (mkBasicTx (mkBasicTxBody & feeTxBodyL .~ Coin fee) :: ConwayTx)
 
 firstTx :: ConwayTx
 firstTx = signedTx (signedWithFee 170_000)

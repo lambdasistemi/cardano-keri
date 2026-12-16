@@ -50,14 +50,20 @@ import Cardano.KERI.Deployment.RegistryBookingChain
 import Cardano.KERI.Deployment.RegistryDeploySpec (noFaults, walletAddress)
 import Cardano.KERI.Deployment.RegistryTestSupport (Reached (..), Scripted, receiptField, scriptedDeployWriter, scriptedWriter, testKeyFile, testProvider)
 import Cardano.KERI.Deployment.RegistryTokenFixture (trapResolver, trapToken, worldResolver, worldToken)
-import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..), signWithPaymentKey)
+import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..))
 import Cardano.KERI.TestSupport.Capture (runCaptured)
 import Cardano.Ledger.Address (Addr)
+import Cardano.Node.Client.Ledger (ConwayTx)
+import Cardano.Wallet.Tools.Vault.File (VaultRefusal (..), createVaultFile, renderVaultRefusal)
+import Cardano.Wallet.Tools.Vault.Passphrase (mkPassphrase, renderPassphraseRefusal)
+import Cardano.Wallet.Tools.Vault.Payload (parseSigningKeyEnvelope)
+import Cardano.Wallet.Tools.Vault.Scrypt (sealVault, vaultWorkFactorCap)
+import Cardano.Wallet.Tools.Wallet.Passphrase (passphraseVariable, publicNetworks)
 import Control.Concurrent (threadDelay)
 import Control.Exception (IOException, bracket, finally, try)
 import Control.Monad (forM_, unless, void, when)
 import Crypto.Random (getRandomBytes)
-import Data.Aeson (Value, eitherDecodeFileStrict', encode, object, (.=))
+import Data.Aeson (Value, encode, object, (.=))
 import Data.ByteArray.Encoding (Base (Base16), convertToBase)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
@@ -69,25 +75,12 @@ import Data.List (intercalate, isInfixOf, isPrefixOf, isSuffixOf, sortOn)
 import Data.Maybe (fromJust, fromMaybe, isNothing)
 import Data.Text qualified as T
 import Paths_cardano_keri (getDataFileName)
-import Singular.CLI.FlagGroup (OpenedVault (..), Signer (..))
-import Singular.CLI.Passphrase (
-    PassphraseRefusal (..),
-    mkPassphrase,
-    passphraseVariable,
-    publicNetworks,
-    renderPassphraseRefusal,
- )
+import Singular.CLI.FlagGroup (DevelopmentPassphrase (..), OpenedVault (..), Signer (..))
 import Singular.CLI.Receipt (OutcomeClass (..), exitCodeOf)
+import Singular.CLI.Session (loadKeyFileWallet)
+import Singular.CLI.Session qualified as Session
 import Singular.CLI.Trace (noTraceRequest)
-import Singular.CLI.Vault (
-    VaultRefusal (..),
-    createVaultFile,
-    readVaultFile,
-    renderVaultRefusal,
-    sealVault,
-    vaultWorkFactor,
- )
-import Singular.Registry.Wallet (walletSignKey)
+import Singular.Registry.Signing (signTx, signedTx)
 import System.Directory (createDirectory, listDirectory, removeFile, withCurrentDirectory)
 import System.Environment (getEnv, getEnvironment, lookupEnv, setEnv, unsetEnv)
 import System.Exit (ExitCode (..))
@@ -133,17 +126,18 @@ envelopeOf key =
         , "cborHex" .= ("5820" <> B8.unpack (convertToBase Base16 (rawSerialiseSignKeyDSIGN key)))
         ]
 
--- | The bytes of a vault of a key and a passphrase, made by the code of the @singular@ command line.
+-- | The bytes of a vault of a key and a passphrase, made by the wallet library.
 sealed :: ByteString -> SignKeyDSIGN Ed25519DSIGN -> IO ByteString
-sealed passphrase key = case mkPassphrase passphrase of
-    Left refusal -> fail (renderPassphraseRefusal refusal)
-    Right pass -> sealVault vaultWorkFactor pass key >>= either (fail . renderVaultRefusal) pure
+sealed passphrase key = case (mkPassphrase passphrase, parseSigningKeyEnvelope (BL.toStrict (encode (envelopeOf key)))) of
+    (Left refusal, _) -> fail (T.unpack (renderPassphraseRefusal refusal))
+    (_, Left refusal) -> fail (show refusal)
+    (Right pass, Right signingKey) -> sealVault vaultWorkFactorCap pass signingKey >>= either (fail . T.unpack . renderVaultRefusal) pure
 
--- | A file of the vault's bytes, created as the code of the @singular@ command line creates one.
+-- | A file of the vault's bytes, created as the wallet library creates one.
 vaultFileIn :: FilePath -> ByteString -> IO FilePath
 vaultFileIn directory bytes = do
     let path = directory </> "wallet.vault"
-    createVaultFile path bytes >>= either (fail . renderVaultRefusal) pure
+    createVaultFile path bytes >>= either (fail . T.unpack . renderVaultRefusal) pure
     pure path
 
 -- | A descriptor of this process that holds one line, as @--passphrase-fd@ is given one.
@@ -210,6 +204,8 @@ data Given = Given
     , givenFile :: Maybe FilePath
     , givenVault :: Maybe FilePath
     , givenDescriptor :: Maybe Int
+    , givenDevelopment :: Maybe ByteString
+    -- ^ the development passphrase the shared settings resolved, as a vault is handed it
     }
 
 data Outcome = Outcome
@@ -408,8 +404,6 @@ signingOpener world payer keyFile whileRunning = do
         ( \access use -> do
             modifyIORef' reached (access :)
             whileRunning
-            envelope <- envelopeOfSigner (reachedSigner access) >>= either fail pure
-            fileEnvelope <- eitherDecodeFileStrict' keyFile >>= either fail pure
             let runtime = runtimeOf noFaults world
                 transactions = rtTransactions runtime
             use
@@ -417,8 +411,8 @@ signingOpener world payer keyFile whileRunning = do
                     { rtTransactions =
                         transactions
                             { trSign = \tx -> do
-                                let viaAccess = signWithPaymentKey envelope tx
-                                    viaFile = signWithPaymentKey fileEnvelope tx
+                                viaAccess <- signedBy (reachedSigner access) tx
+                                viaFile <- signedBy (SignerKeyFile keyFile) tx
                                 modifyIORef' produced (Probe (isRight viaAccess && isRight viaFile) (viaAccess == viaFile) (viaAccess /= Right tx) :)
                                 -- the world prices a transaction as one a signer has yet to sign: what it receives is unsigned
                                 pure (Right tx)
@@ -446,7 +440,7 @@ signedReadOnly vaultBytes leak = do
         vault <- vaultFileIn work vaultBytes
         descriptor <- descriptorHolding rightPassphrase
         (opener, producedBy, _) <- signingOpener world walletAddress keyFile (leak work >> leak temporary)
-        let command = runRegistryRegisterWith (worldResolver world) (scriptedWriter opener) settings{rgSigner = SignerVault vault (Just descriptor)}
+        let command = runRegistryRegisterWith (worldResolver world) (scriptedWriter opener) settings{rgSigner = vaultSigner vault (Just descriptor)}
         outcome <-
             ( do
                 setFileMode temporary 0o555
@@ -480,7 +474,7 @@ signedWatched vaultBytes leak = do
             vault <- vaultFileIn work vaultBytes
             descriptor <- descriptorHolding rightPassphrase
             (opener, producedBy, _) <- signingOpener world walletAddress keyFile (leak barrierName work >> leak barrierName temporary)
-            let command = runRegistryRegisterWith (worldResolver world) (scriptedWriter opener) settings{rgSigner = SignerVault vault (Just descriptor)}
+            let command = runRegistryRegisterWith (worldResolver world) (scriptedWriter opener) settings{rgSigner = vaultSigner vault (Just descriptor)}
             notify <- initINotify
             seen <- newIORef []
             let record directory = \case
@@ -526,7 +520,7 @@ spec = describe "#553 the registry commands sign with a wallet vault" $ beforeAl
                     (opener, producedBy, _) <- signingOpener world walletAddress keyFile printing
                     (code, out, err) <-
                         withCurrentDirectory work $
-                            runCaptured (runRegistryRegisterWith (worldResolver world) (scriptedWriter opener) settings{rgSigner = SignerVault vault (Just descriptor)})
+                            runCaptured (runRegistryRegisterWith (worldResolver world) (scriptedWriter opener) settings{rgSigner = vaultSigner vault (Just descriptor)})
                     (code, err) `shouldBe` (ExitSuccess, err)
                     produced <- producedBy
                     not (null produced) `shouldBe` True
@@ -564,7 +558,7 @@ spec = describe "#553 the registry commands sign with a wallet vault" $ beforeAl
                 (opener, _, reachedBy) <- signingOpener world walletAddress keyFile (pure ())
                 _ <-
                     withCurrentDirectory work $
-                        runCaptured (runRegistryRegisterWith (worldResolver world) (scriptedWriter opener) settings{rgSigner = SignerVault vault (Just descriptor)})
+                        runCaptured (runRegistryRegisterWith (worldResolver world) (scriptedWriter opener) settings{rgSigner = vaultSigner vault (Just descriptor)})
                 reached <- reachedBy
                 length reached `shouldBe` 1
                 forM_ reached $ \access -> do
@@ -625,48 +619,49 @@ spec = describe "#553 the registry commands sign with a wallet vault" $ beforeAl
             it ("is refused by " <> runnerName runner <> " in Singular's words, with nothing built, signed or handed over") $ \(bytesA, _) ->
                 inTwoDirectories $ \directory vaults -> do
                     vault <- vaultFileIn vaults bytesA
+                    expected <- descriptorHolding wrongPassphrase >>= \held -> openingRefusal developmentMagic (vaultSigner vault (Just held))
                     descriptor <- descriptorHolding wrongPassphrase
-                    outcome <- runClean runner directory (Given developmentMagic Nothing (Just vault) (Just descriptor))
-                    refusedWith runner (renderVaultRefusal VaultNotOpened) outcome
+                    outcome <- runClean runner directory (Given developmentMagic Nothing (Just vault) (Just descriptor) Nothing)
+                    refusedWith runner expected outcome
         it "is refused in the same words however the vault fails to open: a vault that is not there, a descriptor that is not one, an empty line" $ \(bytesA, _) ->
             forM_ runners $ \runner -> inTwoDirectories $ \directory vaults -> do
                 let missing = vaults </> "no-such.vault"
                     unreadableDescriptor = 987_654
-                held <- descriptorHolding rightPassphrase
-                notThereWords <- readVaultFile missing >>= either (pure . renderVaultRefusal) (const (fail "a vault that is not there was read"))
-                notThere <- runClean runner directory (Given developmentMagic Nothing (Just missing) (Just held))
-                refusedWith runner notThereWords notThere
                 vault <- vaultFileIn vaults bytesA
-                unreadable <- runClean runner directory (Given developmentMagic Nothing (Just vault) (Just unreadableDescriptor))
-                refusedWith runner (renderPassphraseRefusal (PassphraseDescriptorUnreadable unreadableDescriptor)) unreadable
+                notThereWords <- descriptorHolding rightPassphrase >>= \held -> openingRefusal developmentMagic (vaultSigner missing (Just held))
+                held <- descriptorHolding rightPassphrase
+                notThere <- runClean runner directory (Given developmentMagic Nothing (Just missing) (Just held) Nothing)
+                refusedWith runner notThereWords notThere
+                unreadableWords <- openingRefusal developmentMagic (vaultSigner vault (Just unreadableDescriptor))
+                unreadable <- runClean runner directory (Given developmentMagic Nothing (Just vault) (Just unreadableDescriptor) Nothing)
+                refusedWith runner unreadableWords unreadable
+                emptyWords <- descriptorHolding "" >>= \held' -> openingRefusal developmentMagic (vaultSigner vault (Just held'))
                 empty <- descriptorHolding ""
-                emptied <- runClean runner directory (Given developmentMagic Nothing (Just vault) (Just empty))
-                refusedWith runner (renderPassphraseRefusal PassphraseEmpty) emptied
-    describe "the passphrase variable" $ do
+                emptied <- runClean runner directory (Given developmentMagic Nothing (Just vault) (Just empty) Nothing)
+                refusedWith runner emptyWords emptied
+    describe "the development passphrase the shared settings resolved" $ do
         forM_ publicNetworks $ \(network, magic) ->
             forM_ runners $ \runner ->
                 it ("is refused on " <> network <> " (network magic " <> show magic <> ") by " <> runnerName runner) $ \(bytesA, _) ->
                     inTwoDirectories $ \directory vaults -> do
                         vault <- vaultFileIn vaults bytesA
-                        outcome <-
-                            withVariable passphraseVariable (Just (B8.unpack rightPassphrase)) $
-                                runnerRun runner directory (Given (fromIntegral magic) Nothing (Just vault) Nothing)
-                        refusedWith runner (renderPassphraseRefusal (PassphraseVariablePublic network magic)) outcome
+                        expected <- openingRefusal (fromIntegral magic) (SignerVault vault Nothing Nothing (Just (DevelopmentPassphrase rightPassphrase)))
+                        outcome <- runnerRun runner directory (Given (fromIntegral magic) Nothing (Just vault) Nothing (Just rightPassphrase))
+                        refusedWith runner expected outcome
         it "is accepted on a development network, and the opener is given the opened key" $ \(bytesA, _) -> do
             world <- newWorld 1_000
             withBooking world $ \work settings -> do
                 vault <- vaultFileIn work bytesA
                 (opener, reachedBy) <- noting
                 (code, _, err) <-
-                    withVariable passphraseVariable (Just (B8.unpack rightPassphrase)) $
-                        withCurrentDirectory work $
-                            runCaptured (runRegistryRegisterWith (worldResolver world) (scriptedWriter opener) settings{rgSigner = SignerVault vault Nothing})
+                    withCurrentDirectory work $
+                        runCaptured (runRegistryRegisterWith (worldResolver world) (scriptedWriter opener) settings{rgSigner = SignerVault vault Nothing Nothing (Just (DevelopmentPassphrase rightPassphrase))})
                 (code, err) `shouldBe` (ExitSuccess, err)
                 reached <- reachedBy
                 length reached `shouldBe` 1
                 forM_ reached $ \access -> case reachedSigner access of
                     SignerVaultOpened _ -> pure ()
-                    other -> expectationFailure ("the variable's vault key took the shape of " <> show other)
+                    other -> expectationFailure ("the development passphrase's vault key took the shape of " <> show other)
         it "gives way to a descriptor, also on a public network" $ \(bytesA, _) -> do
             world <- newWorld 1_000
             withBooking world $ \work settings -> do
@@ -674,9 +669,8 @@ spec = describe "#553 the registry commands sign with a wallet vault" $ beforeAl
                 descriptor <- descriptorHolding rightPassphrase
                 (opener, reachedBy) <- noting
                 (code, _, err) <-
-                    withVariable passphraseVariable (Just "marker-variable-passphrase-00") $
-                        withCurrentDirectory work $
-                            runCaptured (runRegistryRegisterWith (worldResolver world) (scriptedWriter opener) settings{rgProvider = testProvider 1, rgSigner = SignerVault vault (Just descriptor)})
+                    withCurrentDirectory work $
+                        runCaptured (runRegistryRegisterWith (worldResolver world) (scriptedWriter opener) settings{rgProvider = testProvider 1, rgSigner = SignerVault vault (Just descriptor) Nothing (Just (DevelopmentPassphrase "marker-variable-passphrase-00"))})
                 (code, err) `shouldBe` (ExitSuccess, err)
                 reachedBy >>= (\reached -> length reached `shouldBe` 1)
                 err `shouldSatisfy` (not . ("marker-variable-passphrase-00" `isInfixOf`))
@@ -687,7 +681,7 @@ neither, is the reader's to refuse and is covered where the reader is tested.
 signerOf :: Given -> Signer
 signerOf given = case (givenFile given, givenVault given) of
     (Just path, _) -> SignerKeyFile path
-    (Nothing, Just vault) -> SignerVault vault (givenDescriptor given)
+    (Nothing, Just vault) -> SignerVault vault (givenDescriptor given) Nothing (DevelopmentPassphrase <$> givenDevelopment given)
     (Nothing, Nothing) -> SignerKeyFile ""
 
 -- ---------------------------------------------------------------------
@@ -844,7 +838,7 @@ deployLine dir =
         <> ["--blueprint", dir </> "no-such-blueprint.json"]
         <> ["--release-identity-out", dir </> "identity.json", "--reference-record-out", dir </> "record.json"]
         <> ["--registration-cost", "1000000", "--minimum-tip", "500000", "--process-time", "90000", "--booking-width", "5000"]
-        <> ["--minimum-ada", "2000000", "--max-equivocators", "1", "--wallet-skey", dir </> "payment.skey"]
+        <> ["--minimum-ada", "2000000", "--max-equivocators", "1", "--signing-key", dir </> "payment.skey"]
 
 bannerLine :: String
 bannerLine = "ckeri: not for mainnet"
@@ -871,7 +865,7 @@ terminalSpec :: Spec
 terminalSpec = describe "#659 the built ckeri at a terminal" $ beforeAll terminalFixture $ do
     it "T1: with a vault and no descriptor it reads the passphrase from the terminal, once, and gets past the vault to the blueprint" $ \(passphrase, bytes) ->
         withVaultIn bytes $ \dir vault -> do
-            ran <- runBuilt AllOnTerminal [] (foldLine dir ["--vault", vault]) (Just passphrase) dir
+            ran <- runBuilt AllOnTerminal [] (foldLine dir ["--signing-key-vault", vault]) (Just passphrase) dir
             let screen = ranScreen ran
                 secrets = [passphrase]
             claim secrets "the command refused the vault for want of a descriptor" screen (not . ("vault-without-passphrase" `isInfixOf`))
@@ -886,15 +880,15 @@ terminalSpec = describe "#659 the built ckeri at a terminal" $ beforeAll termina
         withVaultIn bytes $ \dir vault -> do
             let typed = passphrase <> "-not"
                 secrets = [typed, passphrase]
-            ran <- runBuilt AllOnTerminal [] (foldLine dir ["--vault", vault]) (Just typed) dir
+            ran <- runBuilt AllOnTerminal [] (foldLine dir ["--signing-key-vault", vault]) (Just typed) dir
             let screen = ranScreen ran
-            claim secrets "the refusal of the vault is not Singular's" screen (renderVaultRefusal VaultNotOpened `isInfixOf`)
+            claim secrets "the refusal of the vault is not Singular's" screen (T.unpack (renderVaultRefusal VaultNotOpened) `isInfixOf`)
             claim secrets "the command refused the vault for want of a descriptor" screen (not . ("vault-without-passphrase" `isInfixOf`))
             ranStatus ran `shouldNotBe` ExitSuccess
             neverShownOn secrets ran
     it "T2: the banner ends its own line, and the prompt begins the next one" $ \(passphrase, bytes) ->
         withVaultIn bytes $ \dir vault -> do
-            ran <- runBuilt AllOnTerminal [] (foldLine dir ["--vault", vault]) (Just passphrase) dir
+            ran <- runBuilt AllOnTerminal [] (foldLine dir ["--signing-key-vault", vault]) (Just passphrase) dir
             let screen = ranScreen ran
                 secrets = [passphrase]
             -- the banner is a whole line of the screen, and the line the prompt is on holds nothing but the prompt
@@ -942,7 +936,7 @@ terminalSpec = describe "#659 the built ckeri at a terminal" $ beforeAll termina
     it "T4: with a descriptor and no terminal, standard output and standard error are as they were: nothing, and the banner then the refusal" $ \(passphrase, bytes) ->
         withVaultIn bytes $ \dir vault -> do
             descriptor <- descriptorHolding passphrase
-            ran <- runBuilt NoTerminal [] (foldLine dir ["--vault", vault, "--passphrase-fd", show descriptor]) Nothing dir
+            ran <- runBuilt NoTerminal [] (foldLine dir ["--signing-key-vault", vault, "--passphrase-fd", show descriptor]) Nothing dir
             let secrets = [passphrase]
             -- the refusal of the missing blueprint is Singular.s receipt on standard output, with the status of its class; standard error holds the banner alone
             claim secrets "the receipt does not name the blueprint" (fromMaybe "" (receiptField "reason" (ranStdout ran))) (== ("blueprint-unreadable: " <> dir <> "/no-such-blueprint.json: no such file"))
@@ -1062,9 +1056,20 @@ tableVerdict table = case concatMap problem recordedReceipts of
         [command <> ": the table names " <> show (table command) <> ", the runbook keeps " <> show kept | table command /= kept]
             <> [command <> ": " <> k <> " is not a name in its receipt" | k <- table command, k `notElem` namesInReceipt]
 
--- | The key envelope a signer the write was handed holds: a key file's contents, or the key of the vault that was opened.
-envelopeOfSigner :: Signer -> IO (Either String Value)
-envelopeOfSigner = \case
-    SignerKeyFile path -> eitherDecodeFileStrict' path
-    SignerVaultOpened (OpenedVault wallet) -> pure (Right (envelopeOf (walletSignKey wallet)))
+-- | A vault named by a path, its passphrase read from the descriptor given, and no development passphrase.
+vaultSigner :: FilePath -> Maybe Int -> Signer
+vaultSigner vault descriptor = SignerVault vault descriptor Nothing Nothing
+
+{- | The sentence Singular's own opening of a signer refuses with, taken from the producer at run time: what the command is required to say when it refuses the same signer. A
+descriptor is read by the opening, so the one given is a fresh one.
+-}
+openingRefusal :: Int -> Signer -> IO String
+openingRefusal magic signer =
+    Session.openSigner (fromIntegral magic) signer >>= either pure (const (fail "the signer was opened: it was expected to be refused"))
+
+-- | The signing of a transaction by a signer the command was handed: a key file's wallet, or the wallet an opened vault holds.
+signedBy :: Signer -> ConwayTx -> IO (Either String ConwayTx)
+signedBy signer tx = case signer of
+    SignerKeyFile path -> Right . (\wallet -> signedTx (signTx wallet tx)) <$> loadKeyFileWallet (fromIntegral developmentMagic) path
+    SignerVaultOpened (OpenedVault wallet) -> pure (Right (signedTx (signTx wallet tx)))
     other -> pure (Left ("a signer that holds no key: " <> show other))

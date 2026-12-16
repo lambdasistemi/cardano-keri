@@ -55,7 +55,7 @@ provider :: [String]
 provider = ["--koios-url", "http://127.0.0.1:9/api/v1", "--network-magic", "42"]
 
 signerIn :: FilePath -> [String]
-signerIn dir = ["--wallet-skey", dir </> "payment.skey"]
+signerIn dir = ["--signing-key", dir </> "payment.skey"]
 
 commands :: [Command]
 commands =

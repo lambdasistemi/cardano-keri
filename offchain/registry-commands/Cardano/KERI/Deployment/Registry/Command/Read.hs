@@ -41,7 +41,6 @@ import Cardano.KERI.Deployment.Registry.Command.Common (
     renderTransition,
     renderTxIn,
     resolveRegistryFor,
-    stringSetting,
     zeroSpend,
  )
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (recordConfiguration))
@@ -101,10 +100,10 @@ registryReadFlagsParser = do
     rrStateToken <- Opt.optional (flagSetting "state-token" "Read the rebuilt registry: its state token, POLICY.NAME in hex (the release it was made by is derived from the chain)")
     rrRegistryAddress <- Opt.optional (flagSetting "registry" "Read the rebuilt registry: the address of its state, which gives the token and the network")
     rrBlueprint <- Opt.optional (flagSetting "blueprint" "Read the rebuilt registry: the immutable Aiken plutus.json")
-    rrNetworkMagic <- Opt.optional (intSetting "network-magic" Nothing "Cardano network magic of the rebuilt registry's provider; given with --registry it must be the address's own (the default, 1, applies when neither gives one)")
+    rrNetworkMagic <- Opt.optional (intSetting "network-magic" Nothing "Cardano network magic of the rebuilt registry's provider, a shared wallet setting: also CWT_NETWORK_MAGIC or the wallet configuration file; given with --registry it must be the address's own")
     rrKoiosTokenFile <-
         Opt.optional $
-            stringSetting "koios-token-file" "File holding the Koios bearer token, read by the transport (rebuilt registry)"
+            flagSetting "koios-token-file" "File holding the Koios bearer token, read by the transport (rebuilt registry)"
     rrNetworkTime <-
         Opt.optional $
             nonEmptyDirectorySetting "network-time" "Directory of the network time, as public Singular reads it (rebuilt registry)"
@@ -121,7 +120,7 @@ registryReadMode flags = case (named, rrBlueprint flags) of
             _ -> Left "registry-incomplete: reading the rebuilt registry needs --state-token or --registry"
         magic <- case lookup "--network-magic" completed of
             Just (Just spelling) | [(n, "")] <- reads spelling -> Right n
-            _ -> Right (fromMaybe 1 (rrNetworkMagic flags))
+            _ -> Left "registry-incomplete: reading the rebuilt registry needs --network-magic, a shared wallet setting (the flag, CWT_NETWORK_MAGIC or the wallet configuration file)"
         Right (ReadRegistry token blueprint magic)
     (Nothing, Nothing)
         | isJust (rrQualifiedExport flags) -> Left "qualified verification needs the protected registry (--state-token or --registry) and the blueprint"

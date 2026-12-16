@@ -19,7 +19,7 @@ module E2E.Registry.InstalledBookFold (
     spellingExportJourney,
 ) where
 
-import Cardano.Crypto.DSIGN (SignKeyDSIGN)
+import Cardano.Crypto.DSIGN (SignKeyDSIGN, rawSerialiseSignKeyDSIGN)
 import Cardano.Crypto.DSIGN.Ed25519 (Ed25519DSIGN)
 import Cardano.Crypto.Hash (hashFromBytes)
 import Cardano.KERI.AID.Application (Action (..), ApplicationParameters (..), OutputReference (..), RegistrationData (..), actionData)
@@ -100,6 +100,12 @@ import Cardano.Node.Client.Provider (
  )
 import Cardano.Node.Client.Submitter (SubmitResult (..), Submitter (..))
 import Cardano.Tx.Balance (computeScriptIntegrity)
+import Cardano.Wallet.Tools.Ledger.Bundle (Bundle (..), BundleTransaction (..), checkBundle, decodeBundle)
+import Cardano.Wallet.Tools.Ledger.Envelope (decodeTransactionEnvelope)
+import Cardano.Wallet.Tools.Vault.File (VaultRefusal (..), createVaultFile, renderVaultRefusal)
+import Cardano.Wallet.Tools.Vault.Passphrase (mkPassphrase)
+import Cardano.Wallet.Tools.Vault.Payload (PaymentSigningKey, VaultPayloadRefusal, parseSigningKeyEnvelope)
+import Cardano.Wallet.Tools.Vault.Scrypt (sealVault, vaultWorkFactorCap)
 import Control.Concurrent (threadDelay)
 import Control.Exception (IOException, SomeException, try)
 import Control.Monad (forM, forM_, unless, when)
@@ -130,9 +136,6 @@ import Lens.Micro ((%~), (&), (.~), (^.))
 import Paths_cardano_keri (getDataFileName)
 import PlutusCore.Data (Data (..))
 import Singular.CLI.FlagGroup (Signer (..))
-import Singular.CLI.Passphrase (mkPassphrase)
-import Singular.CLI.Vault (VaultRefusal (..), createVaultFile, renderVaultRefusal, sealVault, vaultWorkFactor)
-import Singular.Registry.Bundle (Bundle (..), BundleTransaction (..), checkBundle, decodeBundle, decodeTransactionEnvelope)
 import Singular.Registry.StateToken (renderStateToken)
 import Singular.Registry.TxBuilder.Internal (scriptHashBytes)
 import Singular.State.Assemble (inlineDatumOf)
@@ -283,23 +286,23 @@ registryBookingJourney foldKey _startMs socket lsq ltxs = do
         deployArgs =
             ["registry", "deploy"]
                 <> node
-                <> ["--wallet-skey", payerKeyFile]
+                <> ["--signing-key", payerKeyFile]
                 <> term "--max-equivocators" 1
                 <> term "--registration-cost" (registrationCost params')
                 <> term "--minimum-tip" (minimumTip params')
                 <> term "--process-time" (processTime params')
                 <> term "--booking-width" (bookingWidth params')
                 <> term "--minimum-ada" (registryMinimumAda terms)
-        registerArgsForTok tok export_ = ["registry", "register"] <> node <> ["--wallet-skey", payerKeyFile] <> tokenFlags tok <> ["--kli-export", export_]
+        registerArgsForTok tok export_ = ["registry", "register"] <> node <> ["--signing-key", payerKeyFile] <> tokenFlags tok <> ["--kli-export", export_]
         returnArgsTok tok request =
             ["registry", "return"]
                 <> node
-                <> ["--wallet-skey", returnerKeyFile]
+                <> ["--signing-key", returnerKeyFile]
                 <> tokenFlags tok
                 <> ["--request", requestText request]
         foldKeyArguments = case foldKey of
-            FoldWithKeyFile -> ["--wallet-skey", folderKeyFile]
-            FoldWithVault -> ["--vault", folderVaultFile, "--passphrase-fd", "0"]
+            FoldWithKeyFile -> ["--signing-key", folderKeyFile]
+            FoldWithVault -> ["--signing-key-vault", folderVaultFile, "--passphrase-fd", "0"]
         -- the fold replays the registry's public history: it is told the booked request, and nothing else of the registry's state
         foldArgsTok tok request =
             ["registry", "fold"]
@@ -391,7 +394,7 @@ registryBookingJourney foldKey _startMs socket lsq ltxs = do
         refused
             "fold with a vault that the given passphrase does not open"
             (map (\argument -> if argument == folderVaultFile then otherVaultFile else argument) (foldArgs (requestText secondRef)))
-            [renderVaultRefusal VaultNotOpened, "refused by the command, before any transaction", "nothing was submitted; nothing was spent"]
+            [Text.unpack (renderVaultRefusal VaultNotOpened), "refused by the command, before any transaction", "nothing was submitted; nothing was spent"]
     -- a dedicated sentence per refusal, and nothing spent by any of them
     refused
         "fold of the second booking of a key the registry already holds"
@@ -726,14 +729,14 @@ externalStep run world lovelaceOf label args signer = do
     (signed, _, signErr) <-
         Proc.readProcessWithExitCode
             (worldSingular world)
-            ["wallet", "sign", "--vault", offlineVault signer, "--passphrase-fd", "0", "--out", witnessDir, bundlePath]
+            ["wallet", "sign", bundlePath, "--signing-key-vault", offlineVault signer, "--passphrase-fd", "0", "--out", witnessDir]
             (externalPassphrase <> "\n")
-    unless (signed == ExitSuccess) $ fail (label <> ": Singular's offline signing failed: " <> signErr)
-    (submitted, submitOut, submitErr) <- Proc.readProcessWithExitCode (worldSingular world) (["submit", "--witnesses", witnessDir] <> worldProvider world <> [bundlePath]) ""
+    unless (signed == ExitSuccess) $ fail (label <> ": singular wallet sign failed: " <> signErr)
+    (submitted, submitOut, submitErr) <- Proc.readProcessWithExitCode (worldSingular world) (["wallet", "submit", bundlePath, "--witnesses", witnessDir] <> worldProvider world) ""
     unless (submitted == ExitSuccess) $ do
         tipNow <- worldTipSlot world
         timeNow <- getPOSIXTime
-        fail (label <> ": Singular's submit failed at tip slot " <> show tipNow <> " (epoch seconds " <> show (round timeNow :: Integer) <> "), the validity upper bounds of the bundle " <> show (map snd (receiptStatedBodies receiptValue)) <> ": " <> take 600 submitErr <> take 600 submitOut)
+        fail (label <> ": singular wallet submit failed at tip slot " <> show tipNow <> " (epoch seconds " <> show (round timeNow :: Integer) <> "), the validity upper bounds of the bundle " <> show (map snd (receiptStatedBodies receiptValue)) <> ": " <> take 600 submitErr <> take 600 submitOut)
     sentAfter <- worldSubmissions world
     unless (null (postSubmitCountRefusals sentSigning sentAfter (length transactions))) $
         fail (label <> ": " <> Text.unpack (Text.intercalate "; " (postSubmitCountRefusals sentSigning sentAfter (length transactions))) <> " (counts " <> show (sentSigning, sentAfter, length transactions) <> ")")
@@ -830,7 +833,7 @@ externalSetup socket lsq ltxs = do
         deployArgs =
             ["registry", "deploy"]
                 <> node
-                <> ["--wallet-skey", payerKeyFile]
+                <> ["--signing-key", payerKeyFile]
                 <> term "--max-equivocators" 1
                 <> term "--registration-cost" (registrationCost params')
                 <> term "--minimum-tip" (minimumTip params')
@@ -1001,8 +1004,23 @@ registryExternalAdvanceJourney _startMs socket lsq ltxs = do
 sealVaultOf :: SignKeyDSIGN Ed25519DSIGN -> FilePath -> String -> IO ()
 sealVaultOf key path passphrase = do
     pass <- either (fail . show) pure (mkPassphrase (B8.pack passphrase))
-    bytes <- sealVault vaultWorkFactor pass key >>= either (fail . renderVaultRefusal) pure
-    createVaultFile path bytes >>= either (fail . renderVaultRefusal) pure
+    signingKey <- either (fail . show) pure (paymentSigningKeyOf key)
+    bytes <- sealVault vaultWorkFactorCap pass signingKey >>= either (fail . Text.unpack . renderVaultRefusal) pure
+    createVaultFile path bytes >>= either (fail . Text.unpack . renderVaultRefusal) pure
+
+-- | The signing key of the wallet library that a devnet key is, read from the text envelope of the key the way a key file is read.
+paymentSigningKeyOf :: SignKeyDSIGN Ed25519DSIGN -> Either VaultPayloadRefusal PaymentSigningKey
+paymentSigningKeyOf key =
+    parseSigningKeyEnvelope
+        ( BSL.toStrict
+            ( encode
+                ( object
+                    [ "type" .= ("PaymentSigningKeyShelley_ed25519" :: Text.Text)
+                    , "cborHex" .= ("5820" <> B8.unpack (convertToBase Base16 (rawSerialiseSignKeyDSIGN key)))
+                    ]
+                )
+            )
+        )
 
 {- | The lines that report a submitted transaction: its identifier, its serialized size in bytes and
 the units each purpose used, the purposes of a booking named for the policy that runs.
@@ -1437,12 +1455,12 @@ spellingExportJourney _startMs socket lsq ltxs = do
     providerFlags <- providerArgsFor socket
     inherited <- getEnvironment
     let node = providerFlags <> ["--blueprint", blueprintPath]
-        registerArgsForTok tok export_ = ["registry", "register"] <> node <> ["--wallet-skey", payerKeyFile] <> tokenFlags tok <> ["--kli-export", export_]
+        registerArgsForTok tok export_ = ["registry", "register"] <> node <> ["--signing-key", payerKeyFile] <> tokenFlags tok <> ["--kli-export", export_]
         -- the fold replays the registry's public history and is told the booked request
         foldArgsTok tok request =
             ["registry", "fold"]
                 <> node
-                <> ["--wallet-skey", folderKeyFile]
+                <> ["--signing-key", folderKeyFile]
                 <> tokenFlags tok
                 <> ["--pending", request]
         attempt label args = do
@@ -1945,3 +1963,4 @@ attestationCommandsJourney _startMs socket lsq ltxs = do
                 unless (goneCode == ExitSuccess) $ fail ("attestation read failed after the burn: " <> show goneCode <> " " <> goneErr <> take 1500 goneOut)
                 expectField "attestations" goneOut "0"
     Dir.removeDirectoryRecursive scratch
+

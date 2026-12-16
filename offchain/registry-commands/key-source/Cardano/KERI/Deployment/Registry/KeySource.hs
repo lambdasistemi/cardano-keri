@@ -1,49 +1,33 @@
 {-# LANGUAGE LambdaCase #-}
-{-# LANGUAGE TypeApplications #-}
 
 {- |
 Module      : Cardano.KERI.Deployment.Registry.KeySource
 Description : Opening the signer the registry commands sign with
 
 @ckeri registry deploy|register|advance|fold|return@ read their signer through
-Singular's flag group: a payment signing-key file, a wallet vault whose passphrase
-is asked for at the terminal with the echo off (or, for a script, read from the descriptor named with --passphrase-fd), or an external address with the bundle
-file the unsigned transactions go to. This module opens the signer the command
-line named, once, before anything is read or built, and says the payer's address:
-a key file's wallet and a vault's opened wallet give theirs, an external signer
-gives the address it was given. The vault and passphrase rules are those of the
-@singular@ command line, read from its modules and not restated here.
+Singular's flag group: the signing-key file or vault of the shared wallet
+settings, or an external address with the bundle file the unsigned
+transactions go to. This module opens the signer the command line named, once,
+before anything is read or built, and says the payer's address: a key file's
+wallet and a vault's opened wallet give theirs, an external signer gives the
+address it was given. The vault and passphrase rules are those of the wallet
+library, applied by Singular's opening and not restated here.
 
 A vault's key is held in memory for the run only and shows as its address alone.
 -}
 module Cardano.KERI.Deployment.Registry.KeySource (
     OpenedSigner (..),
-    SignerRefusal (..),
-    renderSignerRefusal,
     openSigner,
     refuseTakenBundleOf,
 ) where
 
-import Control.Exception (SomeException, try)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Word (Word32)
-import Singular.CLI.FlagGroup (OpenedVault (..), Signer (..), signerAddress)
-import Singular.CLI.Passphrase (
-    Confirmation (AskOnce),
-    PassphraseRefusal,
-    readPassphrase,
-    renderPassphraseRefusal,
-    sourceFor,
- )
+import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Session (refuseTakenBundle)
-import Singular.CLI.Vault (
-    VaultRefusal (..),
-    openVault,
-    readVaultFile,
-    renderVaultRefusal,
- )
-import Singular.Registry.Wallet (Wallet (..), bech32Address, loadWallet, walletFromSignKey)
+import Singular.CLI.Session qualified as Session
+import Singular.Registry.Wallet (bech32Address)
 
 {- | An external signer.s bundle path that exists is refused before anything of the run is read, opened or written, by Singular's own failure:
 'refuseTakenBundle' fails with the status of a refusal by the client (10), and the command, which runs it inside the receipt it ends in, prints it on standard output with
@@ -62,61 +46,10 @@ data OpenedSigner = OpenedSigner
     -- ^ the payer's address
     }
 
--- | Why the signer could not be opened, before a transaction exists.
-data SignerRefusal
-    = -- | the signing-key file could not be read as a payment key
-      KeyFileUnusable FilePath String
-    | -- | the external address is not a payment-key address
-      ExternalAddressRefused String
-    | -- | the passphrase could not be taken: Singular's refusal
-      PassphraseRefused PassphraseRefusal
-    | -- | the vault could not be read or opened: Singular's refusal
-      VaultRefused VaultRefusal
-    deriving stock (Eq, Show)
-
-{- | The refusal as one line, carrying no secret. What belongs to the vault and to the
-passphrase is said as the @singular@ modules say it.
+{- | Open the signer for a network magic, by Singular's own opening: a key file is read as the signing key of the shared settings, a vault is opened by
+the wallet library into the wallet its key derives, an external address is checked to be a payment-key address and stays as given. The refusal is
+the sentence Singular gives, carrying no secret. Nothing is written.
 -}
-renderSignerRefusal :: SignerRefusal -> String
-renderSignerRefusal = \case
-    KeyFileUnusable path why -> "key-file-unusable: " <> path <> ": " <> why
-    ExternalAddressRefused why -> why
-    PassphraseRefused refusal -> renderPassphraseRefusal refusal
-    VaultRefused refusal -> renderVaultRefusal refusal
-
-{- | Open the signer for a network magic. A key file is loaded as a wallet (its
-address is the payer's) and stays the key-file signer; a vault is opened into the
-wallet its key derives; an external address is checked to be a payment-key address and
-stays as given. Nothing is written.
--}
-openSigner :: Word32 -> Signer -> IO (Either SignerRefusal OpenedSigner)
-openSigner magic = \case
-    signer@(SignerKeyFile path) ->
-        try @SomeException (loadWallet magic path) >>= \case
-            Left why -> refuse (KeyFileUnusable path (firstLine (show why)))
-            Right wallet -> pure (Right (OpenedSigner signer (payerOf wallet)))
-    signer@(SignerExternal address _) ->
-        pure $ case signerAddress address of
-            Left why -> Left (ExternalAddressRefused why)
-            Right _ -> Right (OpenedSigner signer address)
-    SignerVault vault descriptor ->
-        sourceFor magic descriptor >>= \case
-            Left refusal -> refuse (PassphraseRefused refusal)
-            Right source -> openVaultWith source vault
-    signer@(SignerVaultOpened (OpenedVault wallet)) ->
-        pure (Right (OpenedSigner signer (payerOf wallet)))
-  where
-    refuse = pure . Left
-    payerOf wallet = T.pack (bech32Address (walletAddr wallet))
-    firstLine = takeWhile (/= '\n')
-    openVaultWith source vault =
-        readVaultFile vault >>= \case
-            Left refusal -> refuse (VaultRefused refusal)
-            Right bytes ->
-                readPassphrase AskOnce source >>= \case
-                    Left refusal -> refuse (PassphraseRefused refusal)
-                    Right passphrase -> pure $ case openVault passphrase bytes of
-                        Left refusal -> Left (VaultRefused refusal)
-                        Right key ->
-                            let wallet = walletFromSignKey magic key
-                             in Right (OpenedSigner (SignerVaultOpened (OpenedVault wallet)) (payerOf wallet))
+openSigner :: Word32 -> Signer -> IO (Either String OpenedSigner)
+openSigner magic signer =
+    fmap (\(opened, address) -> OpenedSigner opened (T.pack (bech32Address address))) <$> Session.openSigner magic signer

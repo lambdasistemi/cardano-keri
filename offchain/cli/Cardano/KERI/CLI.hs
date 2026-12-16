@@ -38,6 +38,7 @@ import Cardano.KERI.Deployment.Registry.Command.Line (
     refusalExit,
     refusalLines,
     registrySettingsOf,
+    retiredRefusal,
  )
 import Cardano.KERI.Deployment.Registry.Command.Read (KoiosReadOpener, RegistryReadFlags (..), RegistryReadMode (..), openRegistryKoiosRead, registryReadFlagsParser, registryReadMode, runRegistryReadbackOver)
 import Cardano.KERI.Deployment.Registry.Command.Register (RegistryRegisterSettings, runRegistryRegister)
@@ -168,7 +169,7 @@ are, and ends with status 2.
 sharedReadArgs :: [String] -> IO (Either (NonEmpty ParseError) [String])
 sharedReadArgs args = do
     environment <- getEnvironment
-    shared <- sharedSettingsArgs environment args
+    shared <- maybe (sharedSettingsArgs environment args) (pure . Left) (retiredRefusal environment args)
     pure $ case shared of
         Left err -> Left (ParseError Nothing (ParseErrorCheckFailed False (intercalate "\n" (refusalLines args err))) :| [])
         Right readArgs -> Right readArgs
@@ -200,3 +201,4 @@ registryRefusalOutcome errors =
 -- | The lines a refused registry command line prints.
 registryRefusalLines :: NonEmpty ParseError -> [String]
 registryRefusalLines = snd . registryRefusalOutcome
+

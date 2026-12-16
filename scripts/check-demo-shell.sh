@@ -30,7 +30,7 @@ mkdir -p "$marker_dir" "$fixture_home"
 printf '#!/bin/sh\nexit 0\n' >"$marker_dir/demo-marker-executable"
 chmod +x "$marker_dir/demo-marker-executable"
 # the executables of the shell and the version of keripy its kli is: the one place each is stated (the count is the length of the list)
-executables=(ckeri singular devnet kli demo-settings cat ls sleep bash mktemp rm)
+executables=(ckeri singular devnet kli demo-settings cat ls sleep mkdir bash mktemp rm)
 count=${#executables[@]}
 keripy_version="Library version: 1.3.5"
 echo "environment: TERM=${TERM:-unset} HOME=${HOME:-unset} tools: $(command -v script) $(command -v git) $(command -v tar) $(command -v nix)"
@@ -185,7 +185,7 @@ sed -i 's/shutil\.copyfile(/shutil.copy(/' "$work/copy7/offchain/demo/kli.py"
 grep -q 'shutil\.copy(' "$work/copy7/offchain/demo/kli.py" || die "control: the copy of the wrapper was not changed to copy the mode"
 if init_loads "path:$work/copy7?dir=offchain#demo" control; then die "control: a shell that stages the configuration read-only still loaded the introductions, so probe 4 cannot fail"; fi
 echo "control 7: on a copy that stages the configuration with the store file's mode, kli init loads no introduction"
-# ---- probe 5: demo-settings writes singular.json from typed flags, and refuses to overwrite
+# ---- probe 5: demo-settings writes the wallet configuration file and singular.json from typed flags, and refuses to overwrite
 # The command is the shell's own (offchain/demo/demo-settings.sh); it runs here inside the shell, in a folder of its own, with only the shell's programs on the PATH.
 settings_dir=$work/settings-folder
 mkdir -p "$settings_dir"
@@ -196,13 +196,18 @@ settings_probe() { # settings_probe FLAKE-REFERENCE: run the checks of demo-sett
   nix develop --quiet --no-write-lock-file --ignore-environment --keep HOME --keep TERM "$1" --command bash -c '
     set -eu
     cd "$1"
-    first=$(printf "{\n  \"koios-url\": \"https://preprod.koios.rest/api/v1\",\n  \"network-magic\": 1\n}")
+    # the wallet configuration file is written where the library reads it: under XDG_CONFIG_HOME, here a folder of this probe, never the caller'\''s own
+    export XDG_CONFIG_HOME="$1/config"
+    wallet_file="$XDG_CONFIG_HOME/cwt/config.yaml"
+    wallet_text=$(printf "koios-url: https://preprod.koios.rest/api/v1\nnetwork-magic: 1")
     demo-settings > /dev/null
-    [ "$(<singular.json)" = "$first" ] || { echo "demo-settings wrote another file than the preprod settings: $(<singular.json)" >&2; exit 1; }
-    if demo-settings 2> /dev/null; then echo "demo-settings replaced an existing singular.json without --force" >&2; exit 1; fi
-    [ "$(<singular.json)" = "$first" ] || { echo "a refused demo-settings changed the file" >&2; exit 1; }
+    [ "$(<"$wallet_file")" = "$wallet_text" ] || { echo "demo-settings wrote another wallet configuration file than the preprod settings: $(<"$wallet_file")" >&2; exit 1; }
+    [ "$(<singular.json)" = "{}" ] || { echo "demo-settings wrote a settings file of the registry that holds more than the registry: $(<singular.json)" >&2; exit 1; }
+    if demo-settings 2> /dev/null; then echo "demo-settings replaced an existing file without --force" >&2; exit 1; fi
+    [ "$(<"$wallet_file")" = "$wallet_text" ] && [ "$(<singular.json)" = "{}" ] || { echo "a refused demo-settings changed a file" >&2; exit 1; }
     demo-settings --state-token "$2" --force > /dev/null
     [[ "$(<singular.json)" == *"\"state-token\": \"$2\""* ]] || { echo "the state token is not in the file: $(<singular.json)" >&2; exit 1; }
+    [[ "$(<singular.json)" != *koios* && "$(<singular.json)" != *network-magic* ]] || { echo "singular.json holds a network or provider setting, which the shared wallet settings own: $(<singular.json)" >&2; exit 1; }
     if demo-settings --state-token abc --force 2> /dev/null; then echo "demo-settings accepted a state token that is not POLICY.NAME in hex" >&2; exit 1; fi
   ' bash "$settings_dir" "$token"
 }

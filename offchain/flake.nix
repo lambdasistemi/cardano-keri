@@ -53,11 +53,11 @@
     # Singular's own development chain, with the Koios-shaped provider in front of it (its `devnet` package): what the registry commands' write
     # journeys run against. The revision is the one of the cabal pin; the check `singular-pin-agreement` fails when the two differ.
     singularDevnet.url =
-      "github:lambdasistemi/singular/e5562680587c098f6d3f82acfdde9f7078c5e05e?dir=offchain";
+      "github:lambdasistemi/singular/f4064fa4eca95e86160568c78709e78890c8badf?dir=offchain";
     # The deployment blueprint (plutus.json) Singular ships for its registry commands, built from the same revision: what Singular's own
     # `registry create` is given when a journey needs a bundle Singular wrote. Same revision as the input above, checked by `singular-pin-agreement`.
     singularBlueprint.url =
-      "github:lambdasistemi/singular/e5562680587c098f6d3f82acfdde9f7078c5e05e?dir=applications/open-datum/onchain";
+      "github:lambdasistemi/singular/f4064fa4eca95e86160568c78709e78890c8badf?dir=applications/open-datum/onchain";
     # NixOS/bundlers provides toAppImage, toDEB, toRPM for Linux release
     # artifacts. Follows our nixpkgs so the bundlers share the same store.
     bundlers = {
@@ -187,7 +187,7 @@
                 lib.mkForce [ [ pkgs.liburing ] ];
             };
 
-          # Singular v1.2.0 names `../LICENSE` in the cabal files of its two provider packages. In its repository that is `offchain/LICENSE`, the root of the `singularDevnet` input; a
+          # Singular names `../LICENSE` in the cabal files of its two provider packages. In its repository that is `offchain/LICENSE`, the root of the `singularDevnet` input; a
           # package taken through a `subdir` is unpacked without its parent, so the file is copied to where the cabal file looks for it. Nothing
           # else of the package is touched. Own module: `fix-libs` below replaces `packages` whole on Linux.
           singular-license-file = { ... }: {
@@ -593,7 +593,9 @@
               exit 1
             fi
             # the control for each of the three stanzas: the third one alone drifts
-            awk '/location: https:\/\/github.com\/lambdasistemi\/singular$/ { n++ } n == 3 && /tag:/ { sub(/tag: .*/, "tag: 0000000000000000000000000000000000000000") } { print }' ${./cabal.project} > drifted-third-stanza
+            awk '/location: https:\/\/github.com\/lambdasistemi\/singular$/ { n++ } n == 3 && /tag:/ { sub(/tag: .*/, "tag: 0000000000000000000000000000000000000000") } { print }' ${
+              ./cabal.project
+            } > drifted-third-stanza
             if ${checker}/bin/check-singular-pin ${inputs.singularDevnet.rev} drifted-third-stanza 2> /dev/null; then
               echo "control: a drifted third Singular stanza was accepted" >&2
               exit 1
@@ -1269,9 +1271,8 @@
               };
               registry-attestation = {
                 # The attestation commands through the installed command: publish, mint, read, advance, read, burn, read, every spend through the external route, on the chain of every protocol-11 group.
-                matches = [
-                  "#731 ckeri attestation publish, mint, read and burn"
-                ];
+                matches =
+                  [ "#731 ckeri attestation publish, mint, read and burn" ];
                 protocol11 = wideWindowGenesis;
               };
               registry-vault-fold = {
@@ -2181,6 +2182,8 @@
               ln -s ${pkgs.coreutils}/bin/cat $out/bin/cat
               ln -s ${pkgs.coreutils}/bin/ls $out/bin/ls
               ln -s ${pkgs.coreutils}/bin/sleep $out/bin/sleep
+              # demo-settings makes the folder of the wallet configuration file
+              ln -s ${pkgs.coreutils}/bin/mkdir $out/bin/mkdir
               ln -s ${demoBash}/bin/bash $out/bin/bash
               # nix develop's own entry script makes its build directory and removes it on exit; the runbook calls neither
               ln -s ${pkgs.coreutils}/bin/mktemp $out/bin/mktemp

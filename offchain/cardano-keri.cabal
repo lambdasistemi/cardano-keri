@@ -309,7 +309,7 @@ library bundle-staging
   hs-source-dirs:   bundle-staging
   build-depends:
     , aeson
-    , base                       >=4.18 && <5
+    , base                         >=4.18 && <5
     , bytestring
     , cardano-crypto-class
     , cardano-ledger-allegra
@@ -317,6 +317,7 @@ library bundle-staging
     , cardano-ledger-api
     , cardano-ledger-core
     , cardano-tx-tools:tx-build
+    , cardano-wallet-tools:ledger
     , containers
     , microlens
     , singular-ledger-provider
@@ -337,7 +338,7 @@ executable ckeri-bundle-control
     , base
     , bytestring
     , cardano-keri:bundle-staging
-    , singular-ledger-provider
+    , cardano-wallet-tools:ledger
     , text
 
 -- The controls against the checks of `singular bundle-check`, and the window and the counts of the staging, each refusal beside a passing companion.
@@ -362,12 +363,12 @@ test-suite bundle-staging-tests
     , cardano-ledger-mary
     , cardano-strict-containers
     , cardano-tx-tools:tx-build
+    , cardano-wallet-tools:ledger
     , containers
     , hspec                           >=2.11 && <2.12
     , microlens
     , plutus-core
     , singular-ledger-provider
-    , singular-registry
     , singular-registry:registry-cli
     , text
     , vector
@@ -413,6 +414,7 @@ library registry-commands
     Cardano.KERI.Deployment.Registry.Command.Line
     Cardano.KERI.Deployment.Registry.Command.Read
     Cardano.KERI.Deployment.Registry.Command.Register
+    Cardano.KERI.Deployment.Registry.Command.Retired
     Cardano.KERI.Deployment.Registry.Command.Return
     Cardano.KERI.Deployment.Registry.Provider
     Cardano.KERI.Deployment.Registry.Write
@@ -618,6 +620,8 @@ test-suite deployment-tests
     , cardano-slotting
     , cardano-strict-containers
     , cardano-tx-tools:tx-build
+    , cardano-wallet-tools
+    , cardano-wallet-tools:wallet
     , case-insensitive
     , cborg
     , containers
@@ -1079,6 +1083,8 @@ test-suite e2e-tests
     , cardano-slotting
     , cardano-strict-containers
     , cardano-tx-tools:tx-build
+    , cardano-wallet-tools
+    , cardano-wallet-tools:ledger
     , containers
     , crypton
     , directory

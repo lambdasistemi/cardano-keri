@@ -4,7 +4,11 @@ Description : The settings @ckeri status@ and @ckeri checkpoint@ read beside the
 
 The identifier to read and the ledger provider's address. The registry itself
 (its state token or address, the blueprint, the network) is named by
-'Cardano.KERI.Deployment.Registry.Command.Read.RegistryReadFlags'.
+'Cardano.KERI.Deployment.Registry.Command.Read.RegistryReadFlags'. The
+provider's address is a setting of the shared wallet settings: it reaches this
+parser as the flag @--koios-url@, which "Cardano.KERI.CLI.SharedSettings" fills
+from @CWT_KOIOS_URL@ and the wallet configuration file, and no name of ckeri's
+own reads it.
 -}
 module Cardano.KERI.CLI.Backend (
     ReadSettings (..),
@@ -40,14 +44,11 @@ aidSetting =
 
 koiosUrlSetting :: Opt.Parser Text
 koiosUrlSetting =
-    Opt.withDefault "https://preprod.koios.rest/api/v1" $
-        T.pack
-            <$> Opt.setting
-                [ Opt.reader Opt.str
-                , Opt.option
-                , Opt.long "koios-url"
-                , Opt.env "CKERI_KOIOS_URL"
-                , Opt.conf "koios-url"
-                , Opt.metavar "VALUE"
-                , Opt.help "Koios API base URL"
-                ]
+    T.pack
+        <$> Opt.setting
+            [ Opt.reader Opt.str
+            , Opt.option
+            , Opt.long "koios-url"
+            , Opt.metavar "URL"
+            , Opt.help "Koios API base URL, a shared wallet setting: also CWT_KOIOS_URL or the wallet configuration file"
+            ]

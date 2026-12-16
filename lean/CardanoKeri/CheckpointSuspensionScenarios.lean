@@ -12,7 +12,7 @@ namespace CardanoKeri.Checkpoint.Suspension.Scenarios
 open Checkpoint
 
 def p : SParams :=
-  ⟨⟨100, 5, 2, 1, Nat.succ_pos _, Nat.succ_pos _⟩, 3, 11, 4, Nat.succ_pos _, by decide⟩
+  ⟨⟨100, 5, 2, 1, Nat.succ_pos _, Nat.succ_pos _⟩, 3, 11, 7, Nat.succ_pos _, Nat.succ_pos _, by decide⟩
 
 def first : Rotation := ⟨2, 20⟩
 def second : Rotation := ⟨4, 40⟩
@@ -178,13 +178,13 @@ def checks : List (String × Bool) := [
     checkStep { deposit := true } claimed 3 (.base (.rotate 2 .deposit 2))
       (some (⟨premium, 0, some (2, 4), 7⟩, .ordinary (.present moved)))),
   -- The claimant at 4 refutes its own claim, by either path. Beside what the
-  -- same rotation pays it with no claim open, it gets back the share alone.
+  -- same rotation pays it with no claim open, it gets back the stake less the treasury amount.
   ("selfRefutation", [SAction.refute first 4, .base (.rotate 2 .keep 4)].all fun a =>
     (run healthy claimed).any fun s =>
     (stepFn p healthy.read a 3 s).any fun (f, _) =>
     (stepFn p healthy.read (.base (.rotate 2 .keep 4)) 3 (.ordinary (.present tip))).any fun (plain, _) =>
-      plain.receivedBy 4 == 2 && f.receivedBy 4 == plain.receivedBy 4 + p.share &&
-      plain.receivedBy 4 + p.stake == f.receivedBy 4 + (p.stake - p.share) &&
+      plain.receivedBy 4 == 2 && f.receivedBy 4 == plain.receivedBy 4 + (p.stake - p.treasuryAmount) &&
+      plain.receivedBy 4 + p.stake == f.receivedBy 4 + p.treasuryAmount &&
       f.donation == 7 && (f.donate world).treasury == 9),
   ("wrongAdvance", checkStep healthy claimed 3 (.base (.rotate 3 .keep 2)) none &&
     checkStep { digest := 21 } claimed 3 (.base (.rotate 2 .keep 2)) none),

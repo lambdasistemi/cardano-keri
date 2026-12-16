@@ -927,9 +927,11 @@ conviction of the same live checkpoint, and it also returns the claim's stake
 to the suspender and ends the claim. A claim cannot shield duplicity.
 
 A refuted claim, by an explicit refutation or by an advance past its rotation,
-pays the refuter `share` of the stake and donates the rest to the registry's
-treasury. The share is not decided. Its only hypothesis is `share < stake`, so
-something of every refuted stake is beyond the claimant's reach.
+donates `treasuryAmount` of the stake to the registry's treasury and pays the
+refuter the rest, so no value is lost to rounding. The amount is fixed when the
+checkpoint is created and is not decided here. Its only hypotheses are
+`0 < treasuryAmount` and `treasuryAmount ≤ stake`, so something of every refuted
+stake is beyond the claimant's reach.
 
 The registry's treasury is Singular's: `Singular.World.treasury`, which grows
 by a transaction's `donation`, the ledger's treasury donation. Singular's model
@@ -975,10 +977,11 @@ structure SParams where
   base : Params
   window : Nat
   stake : Value
-  -- What a refuter gets of a refuted stake; the rest goes to the treasury.
-  share : Value
+  -- What a refuted stake donates to the treasury; the refuter gets the rest.
+  treasuryAmount : Value
   hwindow : 0 < window
-  hshare : share < stake
+  htreasury : 0 < treasuryAmount
+  hcovered : treasuryAmount ≤ stake
 
 structure Rotation where
   sn : Seq
@@ -1097,7 +1100,7 @@ def advance (p : SParams) (e : SEnv) (t : Slot) (l : Live) (c : Claim)
     (target : Seq) (op : BondOp) (payee : Addr) : Option (SFlow × SState) := do
   guard (target == c.rotation.sn && e.names l c.rotation)
   let (f, s) ← Checkpoint.stepFn p.base (e.snapshot t) (.rotate target op payee) t (.present l)
-  return (⟨f, 0, some (payee, p.share), c.stake - p.share⟩, .ordinary s)
+  return (⟨f, 0, some (payee, c.stake - p.treasuryAmount), p.treasuryAmount⟩, .ordinary s)
 
 /-- Top-up and poison change neither the tip nor the claim. -/
 def maintain (p : SParams) (e : SEnv) (t : Slot) (l : Live) (a : Action)

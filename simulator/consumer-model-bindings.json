@@ -2,7 +2,7 @@
   "version": 1,
   "singular": "9607477bd9f70a24d04d847bb428f80e3c19f13b",
   "sources": {
-    "lean/CardanoKeri/Checkpoint.lean": "74f5e173cbbfc7bea6df28ad9ba563b450c0443c73f2e2316338fb863c12b2b8",
+    "lean/CardanoKeri/Checkpoint.lean": "d317ad7ae1488ff310c103bb91ee5ee12e42df066f26d667135ef02eb315b353",
     "lean/CardanoKeri/CheckpointSystemEvidence.lean": "39cab6290ba3e89d08466128108aaa1ba5806dcb1aefe519f64478cce63e7118",
     "lean/CardanoKeri/ConsumerBytes.lean": "2d60c53ac1829f67f603ff2d0af65234a7950fe0dcdec37b76e73a008cd4f9e4",
     "lean/CardanoKeri/ConsumerBytesGoals.lean": "1bca0a6a29fd73d7608e50af903fcef60f2f4993efedee197678419bb8b363c5",

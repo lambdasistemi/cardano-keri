@@ -4,11 +4,14 @@
 Module      : Cardano.KERI.Deployment.ReleaseTerms
 Description : the economic terms a ckeri release fixes
 
-A registry is its release and its seed, and the release fixes the terms: the
-checkpoint deposit, the freeze bond, the premium, the termination carrier, the
-minimum tip, the minimum ADA of a checkpoint output, and the stake, split and
-window of a suspension claim. The deploy command reads them here; the
-identities page and its generator derive from the same values.
+A registry is its release and its seed. These are the release's values for the
+terms it carries: the checkpoint deposit, the freeze bond, the premium, the
+termination carrier, the minimum tip, the minimum ADA of a checkpoint output, and
+the stake, treasury amount and window of a suspension claim. The deploy command
+reads the checkpoint terms and the carrier here. The tip is the value the release
+and the devnet registry use; the deploy command takes it as an argument and
+accepts any value the registry's rules permit. The identities page derives its
+terms from here and from the devnet registry's terms.
 -}
 module Cardano.KERI.Deployment.ReleaseTerms (
     releaseDeposit,
@@ -43,7 +46,9 @@ releasePremium = 2_000_000
 releaseTerminationCarrier :: Integer
 releaseTerminationCarrier = 1_500_000
 
--- | The minimum tip a request of the registry pays its folder, in lovelace.
+{- | The minimum tip of the release and devnet registries, in lovelace.
+A request pays it to its folder; the deploy command takes it as an argument.
+-}
 releaseMinimumTip :: Integer
 releaseMinimumTip = 1_500_000
 
@@ -61,7 +66,10 @@ lovelace; the refuter receives the rest.
 releaseRefutedTreasuryAmount :: Integer
 releaseRefutedTreasuryAmount = 13_200_000
 
--- | How long a suspension claim stays open to refutation, in milliseconds.
+{- | How long after a suspension claim opens before it may settle, in
+milliseconds. A refutation is accepted at any time before the claim settles, also
+after this time has passed.
+-}
 releaseSuspensionWindowMilliseconds :: Integer
 releaseSuspensionWindowMilliseconds = 604_800_000
 

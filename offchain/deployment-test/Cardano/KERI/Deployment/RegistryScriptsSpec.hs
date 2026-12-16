@@ -8,7 +8,7 @@ The checkpoint validator and the application each carry the deposit, the
 freeze bond, the premium and the network. Nothing on chain binds the two, so
 the derivation takes them once. The expected applications below spell the
 numbers out from the Aiken connected scenario (a deposit of 1,000,000,000, a
-freeze bond of 5,000,000, a premium of 2,000,000, 2,000,000 of minimum ADA) and
+freeze bond of 5,000,000, a premium of 2,000,000, 5,000,000 of minimum ADA) and
 apply the compiled programs from them directly.
 -}
 module Cardano.KERI.Deployment.RegistryScriptsSpec (spec) where

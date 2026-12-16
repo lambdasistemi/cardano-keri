@@ -25,8 +25,8 @@ import Cardano.KERI.Deployment.ReleaseTerms (
  )
 
 {- | The terms of the devnet's registry: the release's amounts and a short processing
-window. A termination request holds its carrier and the tip, the minimum ADA of a
-checkpoint output.
+window. A termination request holds its carrier and the tip, which together fit in
+the minimum ADA of a checkpoint output.
 -}
 devnetTerms :: RegistryTerms
 devnetTerms =

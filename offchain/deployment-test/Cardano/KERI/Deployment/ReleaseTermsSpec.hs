@@ -6,9 +6,11 @@ Description : the release's terms are the shipped values, and they clear the flo
 
 Given the release a ckeri build ships, when its terms are read, then they are the
 published ones: a deposit of 50,000,000 lovelace, a freeze bond of 5,000,000, a
-premium of 2,000,000, a termination carrier of 1,500,000 and a minimum ADA of
-2,000,000. Each clears the floor the checkpoint validator applies, and the
-carrier with the registry's tip fits in the minimum ADA.
+premium of 2,000,000, a termination carrier of 1,500,000, a minimum tip of
+1,500,000 and a minimum ADA of 5,000,000, and, for a suspension claim, a stake of
+22,000,000 of which the treasury takes 13,200,000 and a window of 604,800
+seconds. Deposit, bond and premium clear the floors the checkpoint validator
+applies, and the carrier with the tip fits in the minimum ADA.
 -}
 module Cardano.KERI.Deployment.ReleaseTermsSpec (spec) where
 

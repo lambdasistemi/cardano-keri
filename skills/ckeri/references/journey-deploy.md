@@ -7,7 +7,7 @@ Sources: `docs/user/registry-journey.md` "Deploy"; the usage `ckeri registry dep
 ## Before
 
 - The chain is up; for the local chain it must run with **epochs of 500 slots**, not the default 100: with 100-slot epochs the second deploy body is refused as expired (`registry-journey.md`, the sentence after the `devnet` command).
-- `singular.json` (written by `demo-settings` in the demo, or by hand from those keys elsewhere (`references/config.md`)): `koios-url`, `network-magic`, `network-time` (the local chain only) and `blueprint` (only when it is not the demo shell's own). The person's own note, not a file of the skill: the controller's vault file (`--vault`).
+- the wallet configuration file (the chain: `koios-url`, `network-magic`, and `network-time` on the local chain only) and `singular.json` (the registry: `blueprint` (only when it is not the demo shell's own)). The person's own note, not a file of the skill: the controller's vault file (`--signing-key-vault`).
 - The attested blueprint is built from the same revision as `ckeri` (`registry-journey.md`).
 - The person chooses the registry's terms once: `--registration-cost`, `--minimum-tip`, `--process-time` (milliseconds), `--booking-width` (milliseconds), `--minimum-ada`, `--max-equivocators` (the nonnegative bound on historical witnesses that may sign conflicting rotations; recorded at genesis). The guide's example values: registration cost 1000000, minimum tip 500000, process time 90000, booking width 5000, minimum ada 2000000, max equivocators a number the person picks.
 
@@ -15,13 +15,13 @@ Sources: `docs/user/registry-journey.md` "Deploy"; the usage `ckeri registry dep
 
 ```bash
 "$ckeri" registry deploy --koios-url "$KOIOS_URL" --network-time "$NETWORK_TIME" --network-magic 42 \
-  --vault "$CONTROLLER_VAULT" --passphrase-fd 3 --blueprint "$BLUEPRINT" \
+  --signing-key-vault "$CONTROLLER_VAULT" --passphrase-fd 3 --blueprint "$BLUEPRINT" \
   --registration-cost 1000000 --minimum-tip 500000 --process-time 90000 --booking-width 5000 \
   --minimum-ada 2000000 --max-equivocators "$MAX_EQUIVOCATORS" \
   3<"$PASSPHRASE_FILE"
 ```
 
-Meaning of the pieces: `--vault FILE` with `--passphrase-fd N` signs in the run from the person's vault, the passphrase read from descriptor 3 opened from a file the person holds (the skill never opens it). Instead of `--vault`: `--wallet-address ADDR --bundle FILE` (stage for external signing, `journey-external-signing.md`) or `--wallet-skey FILE` (a key file; do not use it for a person's own wallet).
+Meaning of the pieces: `--signing-key-vault FILE` with `--passphrase-fd N` signs in the run from the person's vault, the passphrase read from descriptor 3 opened from a file the person holds (the skill never opens it). Instead of `--signing-key-vault`: `--wallet-address ADDR --bundle FILE` (stage for external signing, `journey-external-signing.md`) or `--signing-key FILE` (a key file; do not use it for a person's own wallet).
 
 ## Prints
 

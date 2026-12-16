@@ -6,7 +6,7 @@ Sources: `docs/user/registry-journey.md` "Book the registration and fold the pub
 
 ## Before
 
-- `singular.json` (written by `demo-settings` in the demo, or by hand from those keys elsewhere (`references/config.md`)): `koios-url`, `network-magic`, `state-token`, and `blueprint` only when it is not the demo shell's own. The person's own notes, not a file of the skill: the controller's vault file (`--vault`) and the signed export of the identifier (`--kli-export`, the file `kli export --files` wrote).
+- the wallet configuration file (the chain: `koios-url`, `network-magic`) and `singular.json` (the registry: `state-token`, and `blueprint` only when it is not the demo shell's own). The person's own notes, not a file of the skill: the controller's vault file (`--signing-key-vault`) and the signed export of the identifier (`--kli-export`, the file `kli export --files` wrote).
 - The export holds the identifier's signed inception **with a witnessed tally and enough verified receipts**: an export without them is refused (`kli-export-invalid`, `refusals-and-exit-codes.md`).
 - The **deadline**: the folder must fold before booking upper bound plus the registry's process time. Tell the person when the clock starts: when the booking lands.
 
@@ -15,7 +15,7 @@ Sources: `docs/user/registry-journey.md` "Book the registration and fold the pub
 ```bash
 "$ckeri" registry register --koios-url "$KOIOS_URL" --network-time "$NETWORK_TIME" --network-magic 42 \
   --blueprint "$BLUEPRINT" --state-token "$STATE_TOKEN" \
-  --vault "$CONTROLLER_VAULT" --passphrase-fd 3 \
+  --signing-key-vault "$CONTROLLER_VAULT" --passphrase-fd 3 \
   --kli-export "$INCEPTION_EXPORT" \
   3<"$PASSPHRASE_FILE"
 ```

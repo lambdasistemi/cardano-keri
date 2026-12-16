@@ -46,6 +46,10 @@ jobs:
       - name: Every page has its story, diagrams and plain names, and says whether it is the release, a plan or history
         run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#python3 --command bash -c 'python3 tools/check_presentation.py --front docs/index.md docs && python3 scripts/check-docs-status.py --selftest && python3 scripts/check-docs-status.py'
 
+      # #740: docs/wallet.md is the page cardano-wallet-tools renders for its own tree with the words `ckeri wallet`, included unchanged; the check refuses a page with a line gone and one with a word changed.
+      - name: The wallet page is the page of the mounted tree
+        run: nix build --quiet --no-write-lock-file ./offchain#checks.x86_64-linux.wallet-docs
+
       - name: Build docs
         run: |
           nix develop --impure --expr 'import ./nix/docs-shell.nix' --quiet \

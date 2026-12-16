@@ -51,6 +51,7 @@ nav:
       - Registration and termination, step by step: user/register-on-a-local-devnet.md
       - No owner exit: user/reopen-revival.md
       - Install and verify a released CLI: user/releases.md
+      - Keep a key, sign and send bundles: wallet.md
   - How it works:
       - Architecture overview: architecture/overview.md
       - Follow one identity: architecture/follow-one-identity.md

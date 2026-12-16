@@ -73,6 +73,18 @@ done
   echo "FAIL: ckeri's help names no attestation command" >&2
   exit 1
 }
+# the wallet commands: the tree of cardano-wallet-tools mounted under `wallet`, each answering with a usage of its own that names the invocation
+wallet_subs=$(help_of "$ckeri" wallet | sed -n '/^Available commands:/,/^$/p' | awk 'NR>1 && NF {print $1}' | tr '\n' ' ')
+[[ -n $wallet_subs ]] || {
+  echo "FAIL: ckeri wallet names no command" >&2
+  exit 1
+}
+for sub in $wallet_subs; do
+  help_of "$ckeri" wallet "$sub" | grep -q "^Usage: ckeri wallet $sub" || {
+    echo "FAIL: ckeri wallet $sub has no usage of its own" >&2
+    exit 1
+  }
+done
 for sub in $registry_subs; do
   help_of "$ckeri" registry "$sub" | grep -q "^Usage: ckeri registry $sub" || {
     echo "FAIL: ckeri registry $sub has no usage of its own" >&2
@@ -270,6 +282,16 @@ while IFS=$'\t' read -r file statement; do
           continue
         }
         path=("${path[0]}" "${path[1]}")
+      elif [[ ${path[0]} == wallet && ${#path[@]} -gt 1 ]]; then
+        [[ " $wallet_subs " == *" ${path[1]} "* ]] || {
+          fail "$file: ckeri wallet has no command '${path[1]}': $statement"
+          continue
+        }
+        if [[ ${path[1]} == bundle && ${#path[@]} -gt 2 ]]; then
+          path=(wallet bundle "${path[2]}")
+        else
+          path=(wallet "${path[1]}")
+        fi
       else
         path=("${path[0]}")
       fi
@@ -320,6 +342,8 @@ while IFS= read -r c; do
 done <<<"$ckeri_top"
 for sub in $registry_subs; do union+=" $(allowed_for ckeri registry "$sub")"; done
 for sub in $attestation_subs; do union+=" $(allowed_for ckeri attestation "$sub")"; done
+for sub in $wallet_subs; do union+=" $(allowed_for ckeri wallet "$sub")"; done
+union+=" $(allowed_for ckeri wallet bundle check)"
 while IFS= read -r c; do
   [[ -n $c ]] || continue
   read -ra p <<<"$c"
@@ -339,7 +363,7 @@ for f in "$skill"/SKILL.md "$skill"/references/*.md; do
   # shellcheck disable=SC2016
   while IFS= read -r flag; do
     [[ " $union " == *" $flag "* ]] || fail "$(basename "$f"): the flag $flag is a flag of no ckeri or singular command"
-  done < <(sed -E 's/`nix [^`]*`//g' <"$f" | sed -E '/^nix /d' | flags_in)
+  done < <(sed -E 's/`nix [^`]*`//g' <"$f" | sed -E '/^nix /d' | perl -pe 'if (/removed/) { s/--wallet-skey|--vault(?![-a-z])//g }' | flags_in)
 done
 
 # every attestation command is named by the skill: the statement of one, with its flags, is what tells a person it exists
@@ -347,6 +371,10 @@ for sub in $attestation_subs; do
   [[ -n ${seen_commands["ckeri attestation $sub"]:-} ]] || fail "the skill names no 'ckeri attestation $sub': the command is in the built help and in no statement of the skill"
 done
 
+# the wallet commands that sign and send a bundle are what the runbooks tell a person to run: each is named by a statement of the skill
+for sub in sign submit; do
+  [[ -n ${seen_commands["ckeri wallet $sub"]:-} ]] || fail "the skill names no 'ckeri wallet $sub': the command is in the built help and in no statement of the skill"
+done
 distinct=${#seen_commands[@]}
 echo "statements read: $checked; distinct commands: $distinct (${!seen_commands[*]})"
 if [[ $checked -eq 0 || $distinct -lt 6 ]]; then
@@ -379,15 +407,17 @@ if [[ $selftest -eq 1 ]]; then
     "invented-subcommand:\`ckeri registry frobnicate\`:frobnicate" \
     "nix-flag-on-a-program-line:\`ckeri status --ignore-environment\`:--ignore-environment" \
     "capitalised-registry-word:\`ckeri registry History\`:History" \
-    "nested-unknown-singular:\`singular wallet frobnicate\`:frobnicate" \
+    "nested-unknown-wallet:\`ckeri wallet frobnicate\`:frobnicate" \
     "extra-word-after-ckeri-leaf:\`ckeri registry fold history\`:history" \
     "extra-word-after-singular-leaf:\`singular registry inspect history\`:history" \
-    "capitalised-command-word:\`singular wallet History\`:History" \
+    "capitalised-wallet-word:\`ckeri wallet History\`:History" \
     "redirection-hides-extra-word:\`singular registry inspect --key my-key 2>/dev/null history\`:history" \
     "extra-word-after-option:\`singular registry inspect --key my-key history\`:history" \
     "capitalised-extra-word:\`singular registry inspect History\`:History" \
-    "extra-bundle-operand:\`singular wallet sign --vault v.vault bundle.json extra\`:extra" \
-    "invented-singular-flag:\`singular submit --frobnicate-witnesses\`:--frobnicate-witnesses" \
+    "extra-bundle-operand:\`ckeri wallet sign bundle.json --signing-key-vault v.vault extra\`:extra" \
+    "invented-wallet-flag:\`ckeri wallet submit --frobnicate-witnesses\`:--frobnicate-witnesses" \
+    "removed-wallet-flag:\`ckeri wallet sign bundle.json --vault v.vault\`:--vault" \
+    "removed-singular-command:\`singular submit bundle.json\`:submit" \
     "invented-kli-flag:\`kli incept --frobnicate-witnesses\`:--frobnicate-witnesses" \
     "invented-kli-command:\`kli frobnicate --name x\`:frobnicate"; do
     name=${control%%:*}
@@ -430,12 +460,30 @@ if [[ $selftest -eq 1 ]]; then
   echo "control unnamed-attestation-command: refused, naming ckeri attestation burn"
 fi
 if [[ $selftest -eq 1 ]]; then
+  # a skill that names no ckeri wallet sign is refused, naming the command: the mounted tree has it and no statement of the skill does
+  copy=$work/control-unnamed-wallet/$(basename "$skill")
+  mkdir -p "$copy"
+  cp -r "$skill"/. "$copy"/
+  chmod -R u+w "$copy"
+  sed -i '/ckeri wallet sign/d' "$copy"/SKILL.md "$copy"/references/*.md
+  if bash "$0" "$copy" "$ckeri" "$singular" "$kli" >"$work/control.out" 2>&1; then
+    echo "FAIL: the control 'unnamed-wallet-command' passed: the check cannot fail" >&2
+    exit 1
+  fi
+  grep -qF "the skill names no 'ckeri wallet sign'" "$work/control.out" || {
+    echo "FAIL: the control 'unnamed-wallet-command' failed without naming the command" >&2
+    cat "$work/control.out" >&2
+    exit 1
+  }
+  echo "control unnamed-wallet-command: refused, naming ckeri wallet sign"
+fi
+if [[ $selftest -eq 1 ]]; then
   copy=$work/control-operand/$(basename "$skill")
   mkdir -p "$copy"
   cp -r "$skill"/. "$copy"/
   chmod -R u+w "$copy"
   # shellcheck disable=SC2016
-  printf '\n`singular wallet sign --vault v.vault bundle.json` and `singular submit --witnesses w.json --koios-url http://x --network-magic 42 bundle.json` and `singular registry inspect --key my-key 2>/dev/null` and `singular wallet sign --vault v.vault 3<passphrase bundle.json 2>&1`\n' >>"$copy/SKILL.md"
+  printf '\n`ckeri wallet sign bundle.json --signing-key-vault v.vault` and `ckeri wallet submit bundle.json --witnesses w.json --koios-url http://x --network-magic 42` and `singular registry inspect --key my-key 2>/dev/null` and `ckeri wallet sign --signing-key-vault v.vault 3<passphrase bundle.json 2>&1`\n' >>"$copy/SKILL.md"
   bash "$0" "$copy" "$ckeri" "$singular" "$kli" >"$work/control.out" 2>&1 || {
     echo "FAIL: a valid operand after wallet sign and submit was refused" >&2
     cat "$work/control.out" >&2

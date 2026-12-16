@@ -315,6 +315,9 @@
           # blueprint e2eWiring exists for.
           # The reference the wallet help equality check compares `ckeri wallet` with: the `cwt` of the pinned cardano-wallet-tools, built from the same project plan as the program that mounts its tree.
           inherit (project.hsPkgs.cardano-wallet-tools.components.exes) cwt;
+          # The wallet page of the documentation, printed from the mounted tree: docs/wallet.md must equal it.
+          wallet-docs-exe =
+            project.hsPkgs.cardano-keri.components.exes.wallet-docs;
           # #740: `ckeri wallet <command> --help` equals `cwt <command> --help` for every command of the tree, the program names the wallet library at the pinned commit, and the check refuses each planted difference.
           wallet-help-equality-check = pkgs.runCommand "wallet-help-equality" {
             nativeBuildInputs = [
@@ -332,6 +335,21 @@
             bash ${
               ../scripts/check-wallet-help-equality.sh
             } ${ckeri-exe}/bin/ckeri ${cwt}/bin/cwt ${walletCommit}
+            touch "$out"
+          '';
+          # #740: docs/wallet.md is the page of the mounted wallet tree, and the check refuses a page that differs.
+          wallet-docs-check = pkgs.runCommand "wallet-docs" {
+            nativeBuildInputs = [
+              pkgs.bash
+              pkgs.coreutils
+              pkgs.gnused
+              pkgs.gnugrep
+              pkgs.diffutils
+            ];
+          } ''
+            bash ${
+              ../scripts/check-wallet-docs.sh
+            } ${wallet-docs-exe}/bin/wallet-docs ${../docs/wallet.md}
             touch "$out"
           '';
           ckeri-exe = stampWallet {
@@ -2232,6 +2250,7 @@
           packages = {
             unit-tests = unit-tests-exe;
             inherit cwt;
+            wallet-docs = wallet-docs-exe;
             format = format-runner;
             format-check = format-check-runner;
             hlint = hlint-runner;
@@ -2288,6 +2307,7 @@
             query-algebra = query-algebra-check;
             singular-pin-agreement = singular-pin-agreement-check;
             wallet-help-equality = wallet-help-equality-check;
+            wallet-docs = wallet-docs-check;
           } // pkgs.lib.optionalAttrs (e2eWiring ? check) {
             deployment-tests = e2eWiring.deploymentTestsCheck;
             keripy-admission = e2eWiring.keripyAdmissionCheck;

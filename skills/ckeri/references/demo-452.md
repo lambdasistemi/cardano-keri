@@ -20,15 +20,15 @@ Roles: **controller** (deploys the registry, books, owns the identifier), **fold
 
 | step | command | signs or spends |
 |---|---|---|
-| 0 | the entry of the shell, then `kli version` and `demo-settings` (it writes `singular.json`) | no |
-| 1 | `singular wallet create --vault controller.vault --network-magic 1`, then the same for `folder.vault` and `returner.vault`; fund each from the faucet | no (the faucet pays) |
-| 2 | `ckeri registry deploy --vault controller.vault` and six terms (skipped by a person given a registry) | yes, controller |
+| 0 | the entry of the shell, then `kli version` and `demo-settings` (it writes the wallet configuration file and `singular.json`) | no |
+| 1 | `ckeri wallet create --out controller.vault --network-magic 1`, then the same for `folder.vault` and `returner.vault`; fund each from the faucet | no (the faucet pays) |
+| 2 | `ckeri registry deploy --signing-key-vault controller.vault` and six terms (skipped by a person given a registry) | yes, controller |
 | 3 | `kli init --name alice`, `kli incept --name alice --alias alice`, `kli status --name alice --alias alice`, `kli export --name alice --alias alice --files` | the identifier's own witnessed inception, no chain cost |
-| 4 | `ckeri registry register --vault controller.vault --kli-export <EXPORT_FILE> --deposit 77000000` | yes, controller |
+| 4 | `ckeri registry register --signing-key-vault controller.vault --kli-export <EXPORT_FILE> --deposit 77000000` | yes, controller |
 | 5 | the same command again | yes, controller |
-| 6 | `ckeri registry fold --vault folder.vault --pending <REQUEST_1>` | yes, folder |
-| 7 | `ckeri registry fold --vault folder.vault --pending <REQUEST_2>`, then `ckeri registry fold --vault folder.vault` | no |
-| 8 | `ckeri registry return --vault returner.vault --request <REQUEST_2>` before the deadline | no |
+| 6 | `ckeri registry fold --signing-key-vault folder.vault --pending <REQUEST_1>` | yes, folder |
+| 7 | `ckeri registry fold --signing-key-vault folder.vault --pending <REQUEST_2>`, then `ckeri registry fold --signing-key-vault folder.vault` | no |
+| 8 | `ckeri registry return --signing-key-vault returner.vault --request <REQUEST_2>` before the deadline | no |
 | 9 | `sleep <SECONDS>`, then the return command of step 8 again | yes, returner |
 | 10 | the step 4 command again, then with `--deposit 58999999` | no |
 | 11 | `ckeri checkpoint --aid <AID>` | no |
@@ -75,13 +75,13 @@ These are four separate commands: the person types them one per line, each on it
 
 Say in one plain sentence each, before the first ckeri command: **Koios** is the service the commands read the chain through (a "Koios-compatible provider"; the address below needs no token: a token file is optional and only some hosted services want one, so do not ask for one); and **`ckeri: not for mainnet`** is a line the five commands that act on a registry (`registry deploy`, `register`, `fold`, `return`, `advance`) print on standard error, also when they succeed (`ckeri --version`, `--help` and the reading commands `checkpoint`, `status`, `list`, `payer`, `board`, `manifest` do not print it, so do not look for it there), to say that the software is for test networks only and refuses a real (mainnet) network; it is not a warning about the command, and nothing is wrong.
 
-The settings file is the one place the chain is typed (`references/config.md`), and one command of the demo shell writes it, in the folder the person is in (`ckeri-demo`), with preprod's Koios address and network magic 1 built in:
+The chain is typed once, in the wallet configuration file, and the registry once, in `singular.json` (`references/config.md`); one command of the demo shell writes both, the first under `~/.config/cwt/` and the second in the folder the person is in (`ckeri-demo`), with preprod's Koios address and network magic 1 built in:
 
 ```sh
 demo-settings
 ```
 
-It prints what it wrote (the same text as the example of `references/config.md`) and leaves an existing `singular.json` as it is unless it is told with `--force`. A person given a registry writes the file with its state token at once, the token pasted from what the organisers sent (a long value: pasted, never typed from dictation):
+It prints what it wrote (the same text as the examples of `references/config.md`) and leaves an existing file as it is unless it is told with `--force`. A person given a registry writes the file with its state token at once, the token pasted from what the organisers sent (a long value: pasted, never typed from dictation):
 
 ```sh
 demo-settings --state-token <STATE_TOKEN>
@@ -96,9 +96,9 @@ Nothing is signed or spent in this step. Not observed: the preprod entry from th
 A wallet is a vault: a file holding a key, locked by a passphrase the person chooses. For each role (the same passphrase may be used for all three in a demo; it is typed at a hidden prompt, never in a command):
 
 ```sh
-singular wallet create --vault controller.vault --network-magic 1
-singular wallet create --vault folder.vault --network-magic 1
-singular wallet create --vault returner.vault --network-magic 1
+ckeri wallet create --out controller.vault --network-magic 1
+ckeri wallet create --out folder.vault --network-magic 1
+ckeri wallet create --out returner.vault --network-magic 1
 ```
 
 Each asks `New vault passphrase:` and `Confirm vault passphrase:` (the echo is off: nothing appears while typing) and prints one line, the address of the new wallet. Expected shape (observed, local chain; a preprod address also starts `addr_test1`):
@@ -109,11 +109,11 @@ Confirm vault passphrase:
 addr_test1vqe0wce07yt5q3edyp68vnhlx66wmdn7d76ty65czxgn5uqgp0v7r
 ```
 
-The address is the one value of this step to keep, per wallet (the vault file's own name says whose it is). To see an address again later: `singular wallet address --vault controller.vault --network-magic 1`. The flag is on the line because the wallet commands do not read the network magic from the settings file yet: without it they refuse `singular: missing --network-magic` (`references/config.md`). A vault file that exists already is refused before the passphrase is asked.
+The address is the one value of this step to keep, per wallet (the vault file's own name says whose it is). To see an address again later: `ckeri wallet address --signing-key-vault controller.vault --network-magic 1`. The flag is on the line because the wallet commands do not read the network magic from the settings file yet: without it they refuse `singular: missing --network-magic` (`references/config.md`). A vault file that exists already is refused before the passphrase is asked.
 
 **Fund each address from the faucet, by hand.** Not observed (the rehearsal does it): the Cardano test networks faucet, `https://docs.cardano.org/cardano-testnets/tools/faucet/`, with the network **Preprod** selected and the address pasted; it sends test ADA (tADA) to the address, once per request, and its page states its own limit. **Amounts, measured on the local chain** (what each wallet lost over the whole journey; the table is the run's own): the controller pays the deploy, 12.4 tADA net, **and in the deploy builds eight outputs worth 395.5 tADA in all (published scripts and the registry's template), which stay its own and are tied up, not spent**, so it needs about **408 tADA** at the deploy; then each booking, with the demo's deposit of 77 tADA (step 4), takes 83.1 tADA (the request of 78.5 and fees of 4.6), 166.2 for the two, of which the return of step 9 gives back 78; so it needs about **574 tADA** in all: ask the faucet for at least **600 tADA**. The folder loses 0.78 tADA (the fold's fee of 1.28 less the tip of 0.5 it keeps) and the returner 0.29 (the fee of 0.79 less the tip); the deposit does not change either figure: ask for **20 tADA** each. A command that finds no funds refuses before it signs anything. **A person given a registry skips the deploy** (step 2): the controller then needs only the two bookings and the return, 166.2 tADA less the 78 the return gives back, so ask for **200 tADA** (margin included); the folder and the returner stay as measured, **20 tADA** each.
 
-**See that the funds arrived, before step 2.** No command of the demo shell shows a wallet's balance or outputs: `singular` has none. So the person opens the address in a browser (not observed): `https://preprod.cardanoscan.io/address/<ADDRESS>` with the wallet's address in place of `<ADDRESS>` (the line step 1 printed for it; `singular wallet address --vault controller.vault --network-magic 1` prints it again). The balance shows within a minute or two of the faucet's answer. What each wallet must show before the deploy: the **controller** at least **408 tADA** (the faucet request above is at least 600; the deploy ties up 395.5 of it), and the **folder** and the **returner** **20 tADA** each; for a person given a registry, the controller **200 tADA**. Less than that: ask the faucet again, to the same address, and look again; do not start step 2 on a short balance. A person who cannot open a browser, or whose wallets someone else funded (the organisers at a demonstration), takes the funder's confirmation of the transaction that paid each address, its transaction reference and the amounts, in place of the explorer check; and for the controller the deploy's own refusal is the backstop: with too little money it stops before anything is submitted or spent (observed on the local chain with a wallet short of the requirement, exit 10: `funds-below-requirement: the publications need at least 395528700 lovelace of outputs that carry no script or datum, the wallet holds 200000000`, then `nothing was submitted`).
+**See that the funds arrived, before step 2.** No command of the demo shell shows a wallet's balance or outputs: `singular` has none. So the person opens the address in a browser (not observed): `https://preprod.cardanoscan.io/address/<ADDRESS>` with the wallet's address in place of `<ADDRESS>` (the line step 1 printed for it; `ckeri wallet address --signing-key-vault controller.vault --network-magic 1` prints it again). The balance shows within a minute or two of the faucet's answer. What each wallet must show before the deploy: the **controller** at least **408 tADA** (the faucet request above is at least 600; the deploy ties up 395.5 of it), and the **folder** and the **returner** **20 tADA** each; for a person given a registry, the controller **200 tADA**. Less than that: ask the faucet again, to the same address, and look again; do not start step 2 on a short balance. A person who cannot open a browser, or whose wallets someone else funded (the organisers at a demonstration), takes the funder's confirmation of the transaction that paid each address, its transaction reference and the amounts, in place of the explorer check; and for the controller the deploy's own refusal is the backstop: with too little money it stops before anything is submitted or spent (observed on the local chain with a wallet short of the requirement, exit 10: `funds-below-requirement: the publications need at least 395528700 lovelace of outputs that carry no script or datum, the wallet holds 200000000`, then `nothing was submitted`).
 
 ## Step 2. Deploy a registry of the demo's own (signs and spends, controller)
 
@@ -122,7 +122,7 @@ The address is the one value of this step to keep, per wallet (the vault file's 
 The registry's terms are chosen once, here; they stay on the line because they belong to this one command. Say them in plain words: the registration cost (what a booking pays the registry, in lovelace), the minimum tip (what the folder keeps for folding), the process time (how long, in milliseconds, a booking stays open before it can be returned), the booking width, the minimum ada of an output, and how many historical witnesses may sign conflicting rotations (here 1). The process time and the booking width are the two terms that depend on how fast the chain makes blocks. On preprod (a block about every 20 seconds) a booking is two transactions that each need a block, and a fold needs one, so the booking width is 210000 and the process time 360000: a booking and a fold each land with at least 99.9 % probability, and the person has about three minutes to type the fold. **On the local test chain (blocks every 0.1 second) the same line takes `--process-time 240000 --booking-width 5000`**; the other terms do not depend on the block time.
 
 ```sh
-ckeri registry deploy --vault controller.vault --registration-cost 1000000 --minimum-tip 500000 --process-time 360000 --booking-width 210000 --minimum-ada 2000000 --max-equivocators 1
+ckeri registry deploy --signing-key-vault controller.vault --registration-cost 1000000 --minimum-tip 500000 --process-time 360000 --booking-width 210000 --minimum-ada 2000000 --max-equivocators 1
 ```
 
 The command asks `Vault passphrase:` (hidden), then works: nine transactions, one after the other (the local chain took 17 seconds; preprod takes a confirmation time per transaction: not observed). Expected (observed): `ckeri: not for mainnet`, the prompt, then
@@ -250,7 +250,7 @@ The deposit's own floor is `depositFloorTotal` in `Registry.hs`: minimum ADA 2,0
 **The demo books with `--deposit 77000000`**, the floor of 59 tADA plus nine more premiums of 2: a pool of 20 tADA, ten rotations. Say why, in one sentence: with the floor alone the pool pays one relayer, and after that a newer rotation lets anyone freeze the checkpoint and take the bond (a freeze needs the pool to be under one premium, `Checkpoint.lean`, the freeze move), while a pool of ten premiums leaves the checkpoint rotatable ten times before that can happen. **Observed, local chain:** after the fold of request 1 the checkpoint output held exactly 77,000,000 lovelace (`utxo_info` of the `checkpoint-output` the checkpoint read prints), so its pool was 77,000,000 - (2,000,000 + 50,000,000 + 5,000,000) = 20,000,000. Both bookings of this journey use the demo's deposit, so the return of step 9 refunds 78,000,000 (the request less the tip, measured). The default deposit of `ckeri` is unchanged.
 
 ```sh
-ckeri registry register --vault controller.vault --kli-export <EXPORT_FILE> --deposit 77000000
+ckeri registry register --signing-key-vault controller.vault --kli-export <EXPORT_FILE> --deposit 77000000
 ```
 
 Asks `Vault passphrase:` (hidden). Expected (observed): the prompt, then `registry register success ........ 5.2s` and a summary that shows **the two values to keep**: `booking-output` (`TXID#0`, "request 1") and `deadline-ms`, and the line `receipt:` naming the file with the whole receipt (about 127 lines). Also in that file: `booking-transaction`, `booking-fee`, `premint-fee`, and a `note` that this checks the registry's checkpoint address only. Mistakes: `cannot read the vault file PATH: it does not exist` (wrong folder or vault name); `kli-export-invalid` (the export lacks the witnessed receipts); `ckeri: missing --state-token` (the file lacks the state token: step 2).
@@ -266,7 +266,7 @@ Asks `Vault passphrase:` (hidden). Expected (observed): the prompt, then `regist
 This is the second command of the message of step 5. The fold of request 1 must land before the deadline printed by step 4 (`deadline-ms` of request 1): about six minutes after it was booked with the preprod terms (four on the local chain), whether the registry was deployed in step 2 or given.
 
 ```sh
-ckeri registry fold --vault folder.vault --pending <REQUEST_1>
+ckeri registry fold --signing-key-vault folder.vault --pending <REQUEST_1>
 ```
 
 Asks `Vault passphrase:` (hidden). Expected (observed, 9.6 s): `registry fold success`, a summary with `fold-transaction`, `fold-fee` (1,275,716 lovelace measured locally; the preprod fee of 5 December was 709,543; the folder keeps the 500,000 tip), `folded`, listing request 1's output, `skipped` `[]` and `left` `0`. Check: `folded[0].output` equals request 1. The `key` of a folded entry is a long hex string: the identifier as bytes (the ASCII of the identifier, in hex), the key under which the registry holds it; the same hex is in the "already registered" refusal of step 10. If the deadline passed: the fold is refused; start again from step 4 with a fresh booking.
@@ -274,13 +274,13 @@ Asks `Vault passphrase:` (hidden). Expected (observed, 9.6 s): `registry fold su
 ## Step 7. Row a: the fold refuses the duplicate (signs nothing)
 
 ```sh
-ckeri registry fold --vault folder.vault --pending <REQUEST_2>
+ckeri registry fold --signing-key-vault folder.vault --pending <REQUEST_2>
 ```
 
 Asks for the passphrase, then (observed, exit 10) the receipt's reason: `registry fold refused before anything was submitted: KeyAlreadyRegistered "<AID>"`, `left: 1`, `nothing was submitted; nothing was spent`. Then the discovered variant, the same without `--pending`:
 
 ```sh
-ckeri registry fold --vault folder.vault
+ckeri registry fold --signing-key-vault folder.vault
 ```
 
 Observed, exit 10: `no request can be folded: 1 request was found and it is refused for the reason listed below`, `skipped: <REQUEST_2> UnfoldableRequest (KeyAlreadyRegistered "<AID>")`, `left: 0`, `nothing was submitted; nothing was spent`. A retry changes nothing for that request. **On preprod the list can be longer than on the local chain, and that is expected:** other registries' requests sit at the same script address, so the fold without `--pending` also lists them, each as `skipped: <TXID>#<INDEX> NotAcceptedByApplication`, and the first line counts them too (`no request can be folded: 3 requests were found and each is refused for the reason listed below`, observed on preprod with one `UnfoldableRequest (KeyAlreadyRegistered …)` line for request 2 and two `NotAcceptedByApplication` lines for other registries' outputs; the lines come in no order the page relies on). The advisor names them as other people's requests at the same address, not the person's, says the person leaves them alone (they cannot be folded here and nothing was spent), and reads only the line that names `<REQUEST_2>`.
@@ -288,7 +288,7 @@ Observed, exit 10: `no request can be folded: 1 request was found and it is refu
 ## Step 8. Row d, before the deadline: the return is refused (signs nothing)
 
 ```sh
-ckeri registry return --vault returner.vault --request <REQUEST_2>
+ckeri registry return --signing-key-vault returner.vault --request <REQUEST_2>
 ```
 
 Observed, exit 10, before any transaction: `deadline-not-reached: the request's deadline is 1796672730300 ms, the chain's tip slot starts at 1796672506700 ms and the machine reads 1796672506790 ms; the request can be returned from 1796672730300 ms` and `nothing was submitted; nothing was spent`. **The time left is the first number minus the second, divided by 1000**: here 223,600 ms, about 224 seconds. **Use the chain's clock, the second number (`the chain's tip slot starts at`), and not the machine's, the third (`the machine reads`):** only the chain can say that the deadline is reached, so the return is accepted once the chain's own time has reached the deadline, even if the machine's clock already reads it as passed (the command then refuses with `time-evidence-conflicts`, and waiting a little more is the answer). Give that arithmetic to the person in the person's own numbers, and add 30 seconds. Expect about six minutes less the time already spent with the preprod terms (a registry of step 2 and a given one alike), and about four minutes less on the local chain. If the command succeeds instead of refusing, the deadline had already passed: the return of step 9 is done, say that the early refusal was not seen, and go to step 10.
@@ -308,7 +308,7 @@ The step 4 command again, verbatim. Expected (observed, exit 10): `registry regi
 Then the registered identifier itself with a deposit one lovelace under the floor: `registry register` checks the deposit floor before it checks "already registered", so no second identifier is needed. The floor of this registry is 59,000,000 lovelace (minimum ada 2,000,000 + checkpoint deposit 50,000,000 + freeze bond 5,000,000 + one premium 2,000,000):
 
 ```sh
-ckeri registry register --vault controller.vault --kli-export <EXPORT_FILE> --deposit 58999999
+ckeri registry register --signing-key-vault controller.vault --kli-export <EXPORT_FILE> --deposit 58999999
 ```
 
 Observed, exit 10: `deposit-below-floor: the requested deposit of 58999999 lovelace is below the registry's initial floor of 59000000 lovelace (minimum ADA 2000000 + checkpoint deposit 50000000 + freeze bond 5000000 + one premium 2000000); nothing was staged, signed or sent`. Record the amount and the refusal.
@@ -319,7 +319,7 @@ Observed, exit 10: `deposit-below-floor: the requested deposit of 58999999 lovel
 ckeri checkpoint --aid <AID>
 ```
 
-`ckeri checkpoint` and `ckeri status` read `singular.json` as the registry commands do (the provider, the network, the state token and, from the shell's own variable, the blueprint), so the line above is the whole command. **Observed here, and only this**: the built command, with only `--aid` on the line and a `singular.json` that names a registry and a blueprint, takes those settings from the file; it was stopped at a blueprint that was not a file, before any provider was opened (the examples chose that path to see which setting was read), and a legacy source alone was seen to give the provider's URL. **Not observed here**: a run of the short line against a chain with the demo shell's own blueprint. Expected there, by the output below: the `source` line and the lines that follow it, marked not observed. The output below was observed on the local chain with the same settings given as flags: the read prints the same whatever carries the settings.
+`ckeri checkpoint` and `ckeri status` read the settings as the registry commands do (the provider and the network from the wallet configuration file, the state token from `singular.json` and, from the shell's own variable, the blueprint), so the line above is the whole command. **Observed here, and only this**: the built command, with only `--aid` on the line and a `singular.json` that names a registry and a blueprint, takes those settings from the file; it was stopped at a blueprint that was not a file, before any provider was opened (the examples chose that path to see which setting was read), and a legacy source alone was seen to give the provider's URL. **Not observed here**: a run of the short line against a chain with the demo shell's own blueprint. Expected there, by the output below: the `source` line and the lines that follow it, marked not observed. The output below was observed on the local chain with the same settings given as flags: the read prints the same whatever carries the settings.
 
 Before the identifier is registered the same read answers `checkpoint: none (no output holds the active token of this identifier)` and exits 0. Expected, exit 0 (observed): `source`, `identifier`, `current-key`, `checkpoint-output` (`TXID#1`), `checkpoint-token-policy` and `checkpoint-token-name` (hex), `fold-transaction`, `fold-chain-point: slot N block HASH`, `pending-output` equal to request 1, `booking-transaction`, `inception-digest` equal to the identifier, `links: complete`. Match: `fold-transaction` equals step 6's; the token is the one the checkpoint output holds. `links: not linked` with `failed-link:` is not a verified read: name the missing link and stop. Mistakes: `koios-network-not-pinned: network magic 42 has no pinned network time` means the network time was left out on the local chain (preprod has the packaged recording); `registry-incomplete: reading the rebuilt registry needs --state-token (or --registry) and --blueprint together` means the state token or the blueprint was left out.
 
@@ -327,7 +327,7 @@ Before the identifier is registered the same read answers `checkpoint: none (no 
 
 | value | made by | used by |
 |---|---|---|
-| the three wallet addresses | step 1, `singular wallet create` | the faucet |
+| the three wallet addresses | step 1, `ckeri wallet create` | the faucet |
 | `stateToken` | step 2, the deploy summary | `singular.json`, then every registry command and the read of step 11 |
 | `<AID>`, the 44-character identifier | step 3, the `Prefix` of `kli incept` | step 7 (the refusal repeats it), step 11 |
 | `<EXPORT_FILE>`, `<AID>-kel.cesr` | step 3, `kli export --files` | steps 4, 5 and 10 (`--kli-export`) |

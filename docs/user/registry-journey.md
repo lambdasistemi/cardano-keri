@@ -26,7 +26,7 @@ ckeri="$(nix build --no-link --print-out-paths ./offchain#ckeri)/bin/ckeri"
 blueprint="$(nix build --no-link --print-out-paths ./offchain#plutus-blueprint)"
 ```
 
-If you are bringing up the private fixture, install [Singular's devnet and wallet commands](https://lambdasistemi.github.io/singular/docs/install/). Create the wallets with `singular wallet create --vault PATH --network-magic 42` and obtain each address with `singular wallet address --vault PATH --network-magic 42`. In the node environment, the following starts the fixture in its own terminal. Keep it running and wait for both funding receipts.
+If you are bringing up the private fixture, install [Singular's devnet](https://lambdasistemi.github.io/singular/docs/install/); the wallet commands are `ckeri wallet` ([the wallet commands](../wallet.md)). Create the wallets with `ckeri wallet create --out PATH --network-magic 42` and obtain each address with `ckeri wallet address --signing-key-vault PATH --network-magic 42`. In the node environment, the following starts the fixture in its own terminal. Keep it running and wait for both funding receipts.
 
 ```bash
 devnet --evidence-dir "$PWD/evidence" \
@@ -49,8 +49,8 @@ kli status --name alice --alias alice
 kli export --name alice --alias alice > inception.cesr
 chain=(--koios-url "$KOIOS_URL" --network-time "$NETWORK_TIME" --network-magic 42)
 release=(--blueprint "$blueprint")
-alice=(--vault "$ALICE_VAULT" --passphrase-fd 3)
-bob=(--vault "$BOB_VAULT" --passphrase-fd 3)
+alice=(--signing-key-vault "$ALICE_VAULT" --passphrase-fd 3)
+bob=(--signing-key-vault "$BOB_VAULT" --passphrase-fd 3)
 ```
 
 ## Deploy
@@ -137,7 +137,7 @@ A request that was not folded before its deadline can be returned by anyone with
 
 ```console
 $ ckeri registry return --koios-url "$KOIOS_URL" --network-time "$NETWORK_TIME" --network-magic 42 \
-    --blueprint "$BLUEPRINT" --state-token "$STATE_TOKEN" --vault returner.vault --passphrase-fd 3 \
+    --blueprint "$BLUEPRINT" --state-token "$STATE_TOKEN" --signing-key-vault returner.vault --passphrase-fd 3 \
     --request "$BOOKING_OUTPUT" 3<passphrase-file
 ```
 
@@ -145,7 +145,7 @@ Too early, exit 10: `registry return refused by the command, before any transact
 
 ## Stage a transaction, sign it elsewhere, send it
 
-A write command takes `--wallet-address ADDR --bundle FILE` in place of `--vault`: it stages the transactions, writes the bundle (the file must not exist) and exits with status 19, waiting for signatures, which is the expected result of this route and not a failure. Nothing is signed or sent.
+A write command takes `--wallet-address ADDR --bundle FILE` in place of `--signing-key-vault`: it stages the transactions, writes the bundle (the file must not exist) and exits with status 19, waiting for signatures, which is the expected result of this route and not a failure. Nothing is signed or sent.
 
 ```console
 $ ckeri registry register --koios-url "$KOIOS_URL" --network-time "$NETWORK_TIME" --network-magic 42 \
@@ -153,4 +153,4 @@ $ ckeri registry register --koios-url "$KOIOS_URL" --network-time "$NETWORK_TIME
     --bundle booking.bundle --kli-export inception.cesr
 ```
 
-The receipt names the bundle (`bundle.written`), the address that must sign (`bundle.signers`) and what the transactions will produce (`expected`). The bundle can be read before it is signed: each transaction has its step, its identity, its deadline and its signer. The signature is made with Singular's `singular wallet sign`, which opens the person's own vault, and the signed bundle is sent with `singular submit`; both are described in [Singular's documentation](https://lambdasistemi.github.io/singular/). A body whose deadline has passed is refused as expired and has to be staged again.
+The receipt names the bundle (`bundle.written`), the address that must sign (`bundle.signers`) and what the transactions will produce (`expected`). The bundle can be read before it is signed: each transaction has its step, its identity, its deadline and its signer. The signature is made with `ckeri wallet sign`, which opens the person's own vault, and the signed bundle is sent with `ckeri wallet submit`; both are described in [Singular's documentation](https://lambdasistemi.github.io/singular/). A body whose deadline has passed is refused as expired and has to be staged again.

@@ -97,5 +97,6 @@ time fail the driver. The examples exercise the local
 machine only. They do not execute the application mint, fold, a validator or a wallet.
 
 [Recorded run](checkpoint-suspension-mutants/results.txt) with Lean 4.27.0.
-All 29 baseline probes held. Each of the 31 changes made every probe named
-in its row fail. The first five lines bind the run to its source files.
+All 31 baseline probes held. Each of the 34 changes made every probe named
+in its row fail. The hosted Lean job runs the runner after the build. The
+first five lines bind the run to its source files.

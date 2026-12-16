@@ -20,4 +20,4 @@
 - [x] command-name-check-covers-ckeri-wallet
 
 ## preprod-payment-record
-- [ ] preprod-payment-recorded
+- [x] preprod-payment-recorded

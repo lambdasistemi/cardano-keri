@@ -469,7 +469,11 @@
               grep -q -- "--aid" <<<"$status_help"
               grep -q "CKERI_AID" <<<"$status_help"
               grep -q -- "--koios-url" <<<"$status_help"
-              grep -q "CKERI_KOIOS_URL" <<<"$status_help"
+              grep -q "CWT_KOIOS_URL" <<<"$status_help"
+              if grep -q "CKERI_KOIOS_URL" <<<"$status_help"; then
+                echo "FAIL: ckeri status --help still lists the removed variable CKERI_KOIOS_URL" >&2
+                exit 1
+              fi
               for removed in --backend --endpoint --store --manifest --board-manifest; do
                 if grep -q -- "$removed" <<<"$status_help"; then
                   echo "FAIL: ckeri status --help still lists $removed" >&2

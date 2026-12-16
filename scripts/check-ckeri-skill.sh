@@ -473,7 +473,8 @@ fi
 if [[ $selftest -eq 1 ]]; then
   # a help that fails is refused: a ckeri whose `wallet sign --help` exits with status 3 (and prints a usage, so nothing else is wrong) fails the check, naming the help
   broken=$work/broken-ckeri
-  printf '#!/usr/bin/env bash\nif [ "$*" = "wallet sign --help" ]; then "%s" "$@"; exit 3; fi\nexec "%s" "$@"\n' "$ckeri" "$ckeri" >"$broken"
+  # the interpreter is the bash running this check: a wrapper that asks /usr/bin/env for it cannot start where there is none (the Nix build sandbox)
+  printf '#!%s\nif [ "$*" = "wallet sign --help" ]; then "%s" "$@"; exit 3; fi\nexec "%s" "$@"\n' "$BASH" "$ckeri" "$ckeri" >"$broken"
   chmod +x "$broken"
   if CKERI_SKILL_CHECK_CACHE=$work/cache-broken bash "$0" "$skill" "$broken" "$singular" "$kli" >"$work/control.out" 2>&1; then
     echo "FAIL: the control 'failing-help' passed: a help that fails is read as a help" >&2

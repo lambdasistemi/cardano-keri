@@ -5,8 +5,8 @@
 #   journey-independent-register.sh DEVNET SINGULAR CKERI BLUEPRINT WITNESSED_EXPORT BUNDLE_CONTROL
 # DEVNET is Singular's `devnet` launcher (started at protocol version 11, the version the register commands run at), SINGULAR its command, CKERI the packaged
 # command, BLUEPRINT the compiled validators, WITNESSED_EXPORT the controller's signed export of a witnessed inception.
-#   1. a registry is deployed, by the key file route (signed in the run) and by the external route (staged for an address, signed offline from a vault, sent by singular wallet submit)
-#      and its address; the bundle is signed offline from the deployer's vault and sent by singular wallet submit's own submit
+#   1. a registry is deployed, by the key file route (signed in the run) and by the external route (staged for an address, signed offline from a vault, sent by ckeri wallet submit)
+#      and its address; the bundle is signed offline from the deployer's vault and sent by ckeri wallet submit's own submit
 #   2. a second role, which holds no file of the deployment (an empty directory, a state home of its own, an empty environment), names the registry by that state
 #      token alone and registers a first identity into it with its own wallet: exit 0, the provider received its submission, and what the role ran in holds only
 #      its own state
@@ -40,16 +40,16 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# the registrant's wallet (a key file) and the deployer's (a vault made by `singular wallet create`), both funded from their public addresses
+# the registrant's wallet (a key file) and the deployer's (a vault made by `ckeri wallet create`), both funded from their public addresses
 printf '{"type":"PaymentSigningKeyShelley_ed25519","description":"","cborHex":"5820%s"}\n' "$(printf '5a%.0s' {1..32})" >"$work/payment.skey"
-printf 'journey-passphrase\njourney-passphrase\n' | "$singular" wallet create --out "$work/wallet.vault" --network-magic 42 --passphrase-fd 0 >"$work/vault.out" 2>"$work/vault.err" ||
-  { fail "singular wallet create: $(head -c 200 "$work/vault.err")"; exit 1; }
+printf 'journey-passphrase\njourney-passphrase\n' | "$ckeri" wallet create --out "$work/wallet.vault" --network-magic 42 --passphrase-fd 0 >"$work/vault.out" 2>"$work/vault.err" ||
+  { fail "ckeri wallet create: $(head -c 200 "$work/vault.err")"; exit 1; }
 vault_address=$(grep -o 'addr_test[0-9a-z]*' "$work/vault.out" | head -1)
 [[ -n $vault_address ]] || { fail "no address from the vault: $(head -c 200 "$work/vault.out")"; exit 1; }
-# the folder's own wallet: a vault made by `singular wallet create` under a passphrase of its own, which the registrant does not hold, funded from its public address when the chain starts
+# the folder's own wallet: a vault made by `ckeri wallet create` under a passphrase of its own, which the registrant does not hold, funded from its public address when the chain starts
 printf 'folder-passphrase\n' >"$work/folder.pass"
-printf 'folder-passphrase\nfolder-passphrase\n' | "$singular" wallet create --out "$work/folder.vault" --network-magic 42 --passphrase-fd 0 >"$work/folder-vault.out" 2>"$work/folder-vault.err" ||
-  { fail "singular wallet create (the folder): $(head -c 200 "$work/folder-vault.err")"; exit 1; }
+printf 'folder-passphrase\nfolder-passphrase\n' | "$ckeri" wallet create --out "$work/folder.vault" --network-magic 42 --passphrase-fd 0 >"$work/folder-vault.out" 2>"$work/folder-vault.err" ||
+  { fail "ckeri wallet create (the folder): $(head -c 200 "$work/folder-vault.err")"; exit 1; }
 folder_address=$(grep -o 'addr_test[0-9a-z]*' "$work/folder-vault.out" | head -1)
 [[ -n $folder_address && $folder_address != "$vault_address" ]] || { fail "no address of its own from the folder's vault: $(head -c 200 "$work/folder-vault.out")"; exit 1; }
 mkdir "$work/evidence"
@@ -293,7 +293,7 @@ else
   fail "the key file route: exit $code: $(head -c 300 "$work/keyroute.err")"
 fi
 
-# 1b. a registry deployed by the external route: staged for the vault's address, signed offline from the vault, sent by singular wallet submit's own submit, once each. The window of a
+# 1b. a registry deployed by the external route: staged for the vault's address, signed offline from the vault, sent by ckeri wallet submit's own submit, once each. The window of a
 # staged body is the one explained above; this is where it matters.
 mkdir "$work/deployer"
 wait_for_staging_phase
@@ -319,7 +319,7 @@ else
   exit "$failed"
 fi
 inspect_staged "$work/deploy.bundle" || exit "$failed"
-sign_bundle() { printf 'journey-passphrase\n' | "$singular" wallet sign "$work/deploy.bundle" --signing-key-vault "$work/wallet.vault" --passphrase-fd 0 --out "$work/deploy.witnesses" >"$work/sign.out" 2>"$work/sign.err"; }
+sign_bundle() { printf 'journey-passphrase\n' | "$ckeri" wallet sign "$work/deploy.bundle" --signing-key-vault "$work/wallet.vault" --passphrase-fd 0 --out "$work/deploy.witnesses" >"$work/sign.out" 2>"$work/sign.err"; }
 # immediately before signing, now that the inspection and its controls are done: the window is judged again from the receipt and the bundle; the signer is invoked only when it holds
 guarded_sign "$work/deploy.out" "$work/deploy.bundle" "$signing_need" sign_bundle
 sign_code=$?
@@ -328,17 +328,17 @@ if [[ $sign_code -eq 97 ]]; then
   fail "the window before signing does not hold, the signer was not invoked: $window_why [$window_said]"
   exit "$failed"
 elif [[ $sign_code -ne 0 ]]; then
-  fail "singular wallet sign: exit $sign_code: $(head -c 300 "$work/sign.err")"
+  fail "ckeri wallet sign: exit $sign_code: $(head -c 300 "$work/sign.err")"
   exit "$failed"
 fi
 signed_at=$(date +%T); signed_tip=$(tip_now)
 printf 'note signed at %s: tip slot %s\n' "$signed_at" "$signed_tip"
-"$singular" wallet submit "$work/deploy.bundle" --witnesses "$work/deploy.witnesses" "${provider[@]}" >"$work/submit.out" 2>"$work/submit.err"
+"$ckeri" wallet submit "$work/deploy.bundle" --witnesses "$work/deploy.witnesses" "${provider[@]}" >"$work/submit.out" 2>"$work/submit.err"
 submitted=$?
 if [[ $submitted -eq 0 ]]; then
-  ok "singular wallet submit sent the staged deployment"
+  ok "ckeri wallet submit sent the staged deployment"
   independent_roles "after the external route" "$token"
 else
-  fail "singular wallet submit: exit $submitted; staging began at $staged_at, signed at $signed_at (tip $signed_tip), the nearest validity upper bound $(jq -r '[.bundle.transactions[].deadline] | min' "$work/deploy.out"), the tip now $(tip_now): $(head -c 400 "$work/submit.err") $(head -c 400 "$work/submit.out")"
+  fail "ckeri wallet submit: exit $submitted; staging began at $staged_at, signed at $signed_at (tip $signed_tip), the nearest validity upper bound $(jq -r '[.bundle.transactions[].deadline] | min' "$work/deploy.out"), the tip now $(tip_now): $(head -c 400 "$work/submit.err") $(head -c 400 "$work/submit.out")"
 fi
 exit "$failed"

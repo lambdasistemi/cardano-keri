@@ -12,6 +12,7 @@ module E2E.Registry.InstalledBookFold (
     registryBookingJourney,
     registryExternalJourney,
     registryExternalAdvanceJourney,
+    walletMountJourney,
     registryGroupJourney,
     attestationCommandsJourney,
     bookingSettlementsJourney,
@@ -728,15 +729,15 @@ externalStep run world lovelaceOf label args signer = do
         fail (label <> ": " <> Text.unpack (Text.intercalate "; " (preSigningCountRefusals sentBefore sentStaged sentSigning)) <> " (counts " <> show (sentBefore, sentStaged, sentSigning) <> ")")
     (signed, _, signErr) <-
         Proc.readProcessWithExitCode
-            (worldSingular world)
+            "ckeri"
             ["wallet", "sign", bundlePath, "--signing-key-vault", offlineVault signer, "--passphrase-fd", "0", "--out", witnessDir]
             (externalPassphrase <> "\n")
-    unless (signed == ExitSuccess) $ fail (label <> ": singular wallet sign failed: " <> signErr)
-    (submitted, submitOut, submitErr) <- Proc.readProcessWithExitCode (worldSingular world) (["wallet", "submit", bundlePath, "--witnesses", witnessDir] <> worldProvider world) ""
+    unless (signed == ExitSuccess) $ fail (label <> ": ckeri wallet sign failed: " <> signErr)
+    (submitted, submitOut, submitErr) <- Proc.readProcessWithExitCode "ckeri" (["wallet", "submit", bundlePath, "--witnesses", witnessDir] <> worldProvider world) ""
     unless (submitted == ExitSuccess) $ do
         tipNow <- worldTipSlot world
         timeNow <- getPOSIXTime
-        fail (label <> ": singular wallet submit failed at tip slot " <> show tipNow <> " (epoch seconds " <> show (round timeNow :: Integer) <> "), the validity upper bounds of the bundle " <> show (map snd (receiptStatedBodies receiptValue)) <> ": " <> take 600 submitErr <> take 600 submitOut)
+        fail (label <> ": ckeri wallet submit failed at tip slot " <> show tipNow <> " (epoch seconds " <> show (round timeNow :: Integer) <> "), the validity upper bounds of the bundle " <> show (map snd (receiptStatedBodies receiptValue)) <> ": " <> take 600 submitErr <> take 600 submitOut)
     sentAfter <- worldSubmissions world
     unless (null (postSubmitCountRefusals sentSigning sentAfter (length transactions))) $
         fail (label <> ": " <> Text.unpack (Text.intercalate "; " (postSubmitCountRefusals sentSigning sentAfter (length transactions))) <> " (counts " <> show (sentSigning, sentAfter, length transactions) <> ")")
@@ -748,7 +749,7 @@ externalStep run world lovelaceOf label args signer = do
         forM_ kept $ \(name, content) -> do
             when (B8.pack externalPassphrase `BS.isInfixOf` content) $ fail (label <> ": the evidence " <> name <> " holds a passphrase")
             BS.writeFile (directory <> "/" <> stem <> "." <> name) content
-    dbg (label <> ": signed offline and submitted by Singular; " <> show (length transactions) <> " transaction(s); provider submissions " <> show sentBefore <> " -> " <> show sentStaged <> " -> " <> show sentSigning <> " -> " <> show sentAfter)
+    dbg (label <> ": signed offline and submitted by ckeri wallet; " <> show (length transactions) <> " transaction(s); provider submissions " <> show sentBefore <> " -> " <> show sentStaged <> " -> " <> show sentSigning <> " -> " <> show sentAfter)
     pure transactions
 
 {- | How many submissions the provider has forwarded to the node, from the provider's own exchange record (the actual submissions to the node and the
@@ -1964,3 +1965,52 @@ attestationCommandsJourney _startMs socket lsq ltxs = do
                 expectField "attestations" goneOut "0"
     Dir.removeDirectoryRecursive scratch
 
+{- | @ckeri wallet send@, @sign@ and @submit@ on a devnet, run through the mount of the installed command and read back from the chain (#740). The payer's vault holds the devnet's genesis
+key; the recipient is the folder's address. The payment is made twice: by @send@ alone, which signs from the vault and submits; and by @send --bundle@, which writes the bundle for the payer's
+address and opens no vault, then @sign@ from the vault, then @submit@. Each is found on the chain as the recipient's balance, and the second is found as the transaction the bundle names: the output
+the recipient holds is read from the node by the identity the bundle records, which is obtained from the command that wrote it.
+-}
+walletMountJourney :: Integer -> FilePath -> LSQChannel -> LTxSChannel -> IO ()
+walletMountJourney _startMs socket lsq _ltxs = do
+    let provider = mkN2CProvider lsq
+    scratch <- freshScratch "wallet-mount"
+    let vaultFile = scratch </> "payer.vault"
+        bundlePath = scratch </> "payment.bundle"
+        witnessDir = scratch </> "witnesses"
+    sealVaultOf genesisSignKey vaultFile externalPassphrase
+    providerFlags <- providerArgsFor socket
+    inherited <- getEnvironment
+    payerText <- either fail pure (testAddressText genesisAddr)
+    recipientText <- either fail pure (testAddressText folderAddress)
+    let ckeri label args input =
+            withinSecs 300 label $ do
+                (code, out, err) <-
+                    Proc.readCreateProcessWithExitCode
+                        (Proc.proc "ckeri" args){Proc.cwd = Just scratch, Proc.env = Just (("XDG_STATE_HOME", scratch </> "state") : filter ((/= "XDG_STATE_HOME") . fst) inherited)}
+                        input
+                dbg (label <> " exit " <> show code <> "\nstdout:\n" <> out <> "\nstderr:\n" <> err)
+                unless (code == ExitSuccess) $ fail (label <> " exited " <> show code <> ": " <> take 600 err <> take 600 out)
+                pure out
+        held = sum . map (unCoin . (^. coinTxOutL) . snd) <$> withinSecs 30 "query the recipient" (queryUTxOs provider folderAddress)
+    before <- held
+    _ <- ckeri "ckeri wallet send" (["wallet", "send", "--to", recipientText <> " 5 ada", "--signing-key-vault", vaultFile, "--passphrase-fd", "0", "--yes"] <> providerFlags) (externalPassphrase <> "\n")
+    afterSend <- held
+    unless (afterSend - before == 5_000_000) $ fail ("ckeri wallet send: the recipient holds " <> show (afterSend - before) <> " lovelace more, not 5000000")
+    _ <- ckeri "ckeri wallet send --bundle" (["wallet", "send", "--bundle", bundlePath, "--from", payerText, "--to", recipientText <> " 7 ada", "--yes"] <> providerFlags) ""
+    unsigned <- BS.readFile bundlePath
+    bundle <- either (fail . ("the bundle ckeri wallet send wrote is refused: " <>) . show) pure (decodeBundle unsigned)
+    either (fail . ("the bundle ckeri wallet send wrote is not consistent: " <>) . show) pure (checkBundle bundle)
+    afterWrite <- held
+    unless (afterWrite == afterSend) $ fail "writing the bundle moved lovelace: it must send nothing"
+    _ <- ckeri "ckeri wallet sign" ["wallet", "sign", bundlePath, "--signing-key-vault", vaultFile, "--passphrase-fd", "0", "--out", witnessDir] (externalPassphrase <> "\n")
+    afterSign <- held
+    unless (afterSign == afterSend) $ fail "signing moved lovelace: it must send nothing"
+    _ <- ckeri "ckeri wallet submit" (["wallet", "submit", bundlePath, "--witnesses", witnessDir] <> providerFlags) ""
+    afterSubmit <- held
+    unless (afterSubmit - afterSend == 7_000_000) $ fail ("ckeri wallet submit: the recipient holds " <> show (afterSubmit - afterSend) <> " lovelace more, not 7000000")
+    -- the transaction the chain holds is the one the bundle names: the recipient's output of 7 ada is the output of a transaction under an identity the bundle records
+    outputs <- withinSecs 30 "query the recipient" (queryUTxOs provider folderAddress)
+    let identities = [Text.pack (hexOf (bundleTxIdentity entry)) | entry <- toList (bundleTransactions bundle)]
+        sevenAda = [txIn | (txIn@(TxIn txId _), out) <- outputs, unCoin (out ^. coinTxOutL) == 7_000_000, renderTransactionId txId `elem` identities]
+    unless (length sevenAda == 1) $ fail ("the chain holds " <> show (length sevenAda) <> " outputs of 7 ada under the bundle's identities, not one")
+    dbg ("wallet mount: send, sign and submit found on the chain; the bundle's transaction " <> show identities)

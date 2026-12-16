@@ -707,6 +707,7 @@ test-suite cli-tests
     Cardano.KERI.CLI.RegistryHonoursSpec
     Cardano.KERI.CLI.RegistrySelectorSpec
     Cardano.KERI.CLI.RegistrySettingsSpec
+    Cardano.KERI.CLI.WalletMountSpec
     Paths_cardano_keri
 
   autogen-modules:  Paths_cardano_keri

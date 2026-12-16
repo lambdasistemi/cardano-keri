@@ -199,6 +199,11 @@
               "cp ${inputs.singularDevnet}/LICENSE ../LICENSE";
           };
 
+          # The commit of cardano-wallet-tools the project pins, read from the project file, and the stamp that writes it into the packaged program: `ckeri --version` names the wallet library and the commit it was built from.
+          walletCommit =
+            import ./nix/wallet-pin.nix { inherit (pkgs) lib; } ./cabal.project;
+          stampWallet = import ./nix/stamp-wallet-commit.nix { inherit pkgs; };
+
           project = pkgs.haskell-nix.cabalProject' {
             name = "cardano-keri";
             src = ./.;
@@ -308,7 +313,32 @@
           # (unlike e2eWiring.ckeriRunner below) so `backend-check` can prove
           # its --help/status surface without depending on the Aiken
           # blueprint e2eWiring exists for.
-          ckeri-exe = project.hsPkgs.cardano-keri.components.exes.ckeri;
+          # The reference the wallet help equality check compares `ckeri wallet` with: the `cwt` of the pinned cardano-wallet-tools, built from the same project plan as the program that mounts its tree.
+          inherit (project.hsPkgs.cardano-wallet-tools.components.exes) cwt;
+          # #740: `ckeri wallet <command> --help` equals `cwt <command> --help` for every command of the tree, the program names the wallet library at the pinned commit, and the check refuses each planted difference.
+          wallet-help-equality-check = pkgs.runCommand "wallet-help-equality" {
+            nativeBuildInputs = [
+              pkgs.bash
+              pkgs.coreutils
+              pkgs.gawk
+              pkgs.gnused
+              pkgs.gnugrep
+              pkgs.diffutils
+            ];
+          } ''
+            bash ${
+              ../scripts/check-wallet-help-equality.sh
+            } --self-test ${ckeri-exe}/bin/ckeri ${cwt}/bin/cwt ${walletCommit}
+            bash ${
+              ../scripts/check-wallet-help-equality.sh
+            } ${ckeri-exe}/bin/ckeri ${cwt}/bin/cwt ${walletCommit}
+            touch "$out"
+          '';
+          ckeri-exe = stampWallet {
+            exe = project.hsPkgs.cardano-keri.components.exes.ckeri;
+            program = "ckeri";
+            inherit walletCommit;
+          };
           cli-tests-exe =
             project.hsPkgs.cardano-keri.components.tests.cli-tests;
           # #621: the controls of the bundle check, and the window and the counts of the staging.
@@ -964,7 +994,7 @@
               '';
             cardanoNode = inputs.cardano-node.packages.${system}.cardano-node;
             e2eExe = project.hsPkgs.cardano-keri.components.tests.e2e-tests;
-            ckeriExe = project.hsPkgs.cardano-keri.components.exes.ckeri;
+            ckeriExe = ckeri-exe;
             # the test helper that writes a copy of an unsigned bundle with one thing wrong, for Singular's bundle check to refuse (not a product command)
             bundleControlExe =
               project.hsPkgs.cardano-keri.components.exes.ckeri-bundle-control;
@@ -1280,6 +1310,11 @@
                   [ "#553 ckeri registry fold signed with a wallet vault" ];
                 protocol11 = wideWindowGenesis;
               };
+              wallet-mount = {
+                # The wallet tree of cardano-wallet-tools through the installed command: send, then send --bundle, sign and submit, each found on the chain.
+                matches = [ "#740 ckeri wallet send, sign and submit" ];
+                protocol11 = wideWindowGenesis;
+              };
               cage-smokes = {
                 cage = true;
                 matches = [ "#99 cage withDevnet Phase-2 smoke" ];
@@ -1340,6 +1375,7 @@
               "registry-external-advance"
               "registry-attestation"
               "registry-vault-fold"
+              "wallet-mount"
             ];
             # The local aggregate check: every shard check, so that building it runs the whole suite once. No hosted job builds it: each hosted job builds one shard check.
             check = pkgs.linkFarm "e2e-check"
@@ -2195,6 +2231,7 @@
         in {
           packages = {
             unit-tests = unit-tests-exe;
+            inherit cwt;
             format = format-runner;
             format-check = format-check-runner;
             hlint = hlint-runner;
@@ -2250,6 +2287,7 @@
             backend-check = backend-check-check;
             query-algebra = query-algebra-check;
             singular-pin-agreement = singular-pin-agreement-check;
+            wallet-help-equality = wallet-help-equality-check;
           } // pkgs.lib.optionalAttrs (e2eWiring ? check) {
             deployment-tests = e2eWiring.deploymentTestsCheck;
             keripy-admission = e2eWiring.keripyAdmissionCheck;

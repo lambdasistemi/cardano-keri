@@ -85,6 +85,7 @@ import Singular.CLI.RegistryReading (RegistryRefusal (..), completeRegistry)
 import Singular.CLI.Sources (Sources (..), noSources)
 import Singular.CLI.Trace (TraceLevel (..), TraceRequest, noTraceRequest)
 import Singular.CLI.Version (releaseVersion)
+import Singular.CLI.WalletMount (walletIdentityLine)
 import Singular.Registry.LedgerProvider (Asset)
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
 import Singular.Registry.StateToken (parseStateToken)
@@ -318,7 +319,7 @@ askedFor environment args = case readInvocationFrom ckeriBinary decide isJust (n
     shown = [(releaseCommitVariable, commit) | Just commit <- [lookup releaseCommitVariable environment]]
     decide (Raw ws flags)
         | any ((`elem` ["--help", "-h"]) . fst) flags = Right (Just (helpText ckeriProgram shown (fst (resolvePath ckeriProgram ws))))
-        | any ((== "--version") . fst) flags = Right (Just (identityLine ckeriProgram shown <> "\n"))
+        | any ((== "--version") . fst) flags = Right (Just (identityLine ckeriProgram shown <> "\n" <> walletIdentityLine <> "\n"))
         | otherwise = Right Nothing
 
 {- | The blueprint of a line that names none by flag, by SINGULAR_BLUEPRINT or by the configuration file is the file CKERI_BLUEPRINT names: the

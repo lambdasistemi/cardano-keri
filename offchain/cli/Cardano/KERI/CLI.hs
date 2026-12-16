@@ -1,4 +1,5 @@
 {-# LANGUAGE ApplicativeDo #-}
+{-# LANGUAGE LambdaCase #-}
 
 {- |
 Module      : Cardano.KERI.CLI
@@ -14,6 +15,8 @@ module Cardano.KERI.CLI (
     runInstructionsWith,
     parseInstructionsFor,
     sharedReadArgs,
+    runWalletMount,
+    versionRows,
     registryRefusalLines,
     registryRefusalOutcome,
 ) where
@@ -38,6 +41,7 @@ import Cardano.KERI.Deployment.Registry.Command.Line (
     refusalExit,
     refusalLines,
     registrySettingsOf,
+    renderRefusal,
     retiredRefusal,
  )
 import Cardano.KERI.Deployment.Registry.Command.Read (KoiosReadOpener, RegistryReadFlags (..), RegistryReadMode (..), openRegistryKoiosRead, registryReadFlagsParser, registryReadMode, runRegistryReadbackOver)
@@ -45,13 +49,15 @@ import Cardano.KERI.Deployment.Registry.Command.Register (RegistryRegisterSettin
 import Cardano.KERI.Deployment.Registry.Command.Return (RegistryReturnSettings, runRegistryReturn)
 import Data.List (intercalate)
 import Data.List.NonEmpty (NonEmpty (..))
+import Data.Version (Version, showVersion)
 import OptEnvConf qualified as Opt
 import OptEnvConf.Args (parseArgs)
 import OptEnvConf.Capability (allCapabilities)
 import OptEnvConf.EnvMap qualified as EnvMap
 import OptEnvConf.Error (ParseError (..), ParseErrorMessage (..))
 import OptEnvConf.Run (runParserOn)
-import Singular.CLI.Command (CLIError)
+import Singular.CLI.Command (CLIError, refuseRetiredSettings, renderCLIError)
+import Singular.CLI.WalletMount (runWalletTree, walletIdentityLine)
 import System.Environment (getEnvironment)
 import System.Exit (ExitCode, exitFailure)
 import System.IO (hPutStrLn, stderr)
@@ -91,6 +97,10 @@ instance Opt.HasParser Instructions where
                     "checkpoint"
                     "Report one checkpoint from the registry"
                     (Opt.subConfig "checkpoint" (Checkpoint <$> readSettingsParser <*> registryReadFlagsParser))
+                , Opt.command
+                    "wallet"
+                    "Create a vault, pay, sign and submit: the wallet command tree of cardano-wallet-tools, see ckeri wallet --help"
+                    (Opt.checkMapIO (\() -> pure (Left "ckeri wallet is run by the wallet library before opt-env-conf; this entry only lists it")) (pure ()))
                 , Opt.command
                     "registry"
                     "Operate a registry: deploy, register, advance, fold, return; each is read by Singular's reader, see ckeri registry <command>"
@@ -202,3 +212,21 @@ registryRefusalOutcome errors =
 registryRefusalLines :: NonEmpty ParseError -> [String]
 registryRefusalLines = snd . registryRefusalOutcome
 
+{- | @ckeri wallet …@: the wallet command tree of cardano-wallet-tools, mounted unchanged under @wallet@ and run by Singular's mount over this program's name. The
+line is handed to the library as it stands; the one thing read first is the names the shared settings replaced, which are refused by name, with the setting
+that replaces each, before the library reads anything (the variables and the flags of ckeri and Singular, and the keys of @singular.json@). The status of the run
+is the library's.
+-}
+runWalletMount :: [(String, String)] -> [String] -> IO ExitCode
+runWalletMount environment args = case retiredRefusal environment args of
+    Just err -> refused (renderRefusal err)
+    Nothing ->
+        refuseRetiredSettings environment >>= \case
+            Left err -> refused (renderCLIError err)
+            Right () -> runWalletTree "ckeri" environment args
+  where
+    refused sentence = hPutStrLn stderr ("ckeri: " <> sentence) >> pure refusalExit
+
+-- | What @ckeri --version@ prints: the version of ckeri, then the wallet library the program embeds, its release and the commit it was built from, as Singular's own @--version@ does.
+versionRows :: Version -> [String]
+versionRows version = ["ckeri " <> showVersion version, walletIdentityLine]

@@ -535,6 +535,10 @@ jobs:
       - name: Run the ckeri command-surface tests
         working-directory: offchain
         run: nix run --quiet --no-write-lock-file .#backend-check
+      # #740: `ckeri wallet <command> --help` is `cwt <command> --help` for every command of the mounted tree, `ckeri --version` names the wallet library at the commit the project pins, and the check refuses each planted difference.
+      - name: ckeri wallet help equals the shared tree's, and the version names the wallet library
+        working-directory: offchain
+        run: nix build --quiet --no-write-lock-file .#checks.x86_64-linux.wallet-help-equality
       - name: Check ckeri opt-env-conf surface and precedence
         run: |
           nix build --quiet --no-write-lock-file ./offchain#ckeri
@@ -662,6 +666,7 @@ jobs:
           - { check: e2e-registry-external-advance, title: "registry external advance (#621)" }
           - { check: e2e-registry-attestation, title: "attestation commands (#731)" }
           - { check: e2e-registry-vault-fold, title: "registry vault fold (#553)" }
+          - { check: e2e-wallet-mount, title: "wallet send, sign and submit (#740)" }
     steps:
       - uses: actions/checkout@v6
       - uses: cachix/cachix-action@v15

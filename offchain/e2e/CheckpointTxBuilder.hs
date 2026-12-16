@@ -38,6 +38,7 @@ module CheckpointTxBuilder (
     registryBookingJourney,
     registryExternalJourney,
     registryExternalAdvanceJourney,
+    walletMountJourney,
     registryGroupJourney,
     attestationCommandsJourney,
     largeDenominatorJourney,

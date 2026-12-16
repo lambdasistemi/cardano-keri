@@ -470,11 +470,13 @@ library cli
   default-language: GHC2021
   hs-source-dirs:   cli
   build-depends:
+    , aeson
     , base
     , cardano-keri:registry-commands
     , opt-env-conf                    >=0.13 && <0.16
     , singular-registry:registry-cli
     , text
+    , yaml
 
   exposed-modules:
     Cardano.KERI.CLI

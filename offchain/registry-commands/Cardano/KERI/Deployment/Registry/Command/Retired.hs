@@ -28,6 +28,7 @@ retiredVariables =
     [ ("CKERI_KOIOS_URL", provider "--koios-url" "CWT_KOIOS_URL")
     , ("CKERI_KOIOS_TOKEN_FILE", provider "--koios-token-file" "CWT_KOIOS_TOKEN_FILE")
     , ("CKERI_NETWORK_MAGIC", provider "--network-magic" "CWT_NETWORK_MAGIC")
+    , ("CKERI_NETWORK_TIME", provider "--network-time" "CWT_NETWORK_TIME")
     , ("CKERI_VAULT", provider "--signing-key-vault" "CWT_SIGNING_KEY_VAULT")
     , ("CKERI_SIGNING_KEY_FILE", provider "--signing-key" "CWT_SIGNING_KEY")
     , ("CKERI_NODE_SOCKET", "ckeri reads the chain through Koios: " <> provider "--koios-url" "CWT_KOIOS_URL")

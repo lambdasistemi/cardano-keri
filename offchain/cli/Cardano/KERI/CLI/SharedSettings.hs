@@ -22,14 +22,16 @@ module Cardano.KERI.CLI.SharedSettings (
 
 import Cardano.KERI.Deployment.Registry.Command.Line (ckeriBinary, ckeriProgram)
 import Control.Exception (IOException, try)
-import Data.Char (isSpace)
+import Data.Aeson (Value (..))
+import Data.Aeson.Key qualified as Key
+import Data.Aeson.KeyMap qualified as KeyMap
 import Data.List (isInfixOf, isPrefixOf, stripPrefix)
 import Data.Maybe (listToMaybe)
+import Data.Yaml qualified as Yaml
 import Singular.CLI.Command (CLIError (..), InvocationBinary (..), loadInvocationSourcesFor, readInvocationFrom)
 import Singular.CLI.Declared (blueprint, nodeShape, registryShape)
 import Singular.CLI.Options (Leaf (..), Node (..), Program (..), Raw (..), Shape (..), valued)
 import Singular.CLI.Sources (noSources)
-import System.IO (readFile')
 
 -- | The two commands this module reads for, by name.
 readCommands :: [String]
@@ -115,6 +117,8 @@ retiredConfigurationKeys =
     , ("koios-token-file", "koios-token-file in the wallet configuration file, or CWT_KOIOS_TOKEN_FILE")
     , ("network-magic", "network-magic in the wallet configuration file, or CWT_NETWORK_MAGIC")
     , ("network-time", "network-time in the wallet configuration file, or CWT_NETWORK_TIME")
+    , ("vault", "signing-key-vault in the wallet configuration file, or CWT_SIGNING_KEY_VAULT")
+    , ("wallet-skey", "signing-key in the wallet configuration file, or CWT_SIGNING_KEY")
     ]
 
 -- | The ckeri configuration file a line names: the flag @--config-file@, then the variable @CKERI_CONFIG_FILE@.
@@ -123,17 +127,25 @@ configFileOf environment args = case [value | (flag, value) <- zip args (drop 1 
     path : _ -> Just path
     [] -> lookup "CKERI_CONFIG_FILE" environment
 
--- | The refusal of a configuration file that still names a retired key, by name: a line of the file whose key, at any indentation, is one of them (the keys opt-env-conf read under @status@ and @checkpoint@, and at the top). The file is read as text, line by line, as far as the key of a line; a file that cannot be read is opt-env-conf's to refuse when it reads it.
+{- | The refusal of a configuration file that still names a retired key, by name: the file is parsed as YAML, the parser the configuration reader of opt-env-conf
+uses, and every key of every mapping in it, at any depth and in any spelling (a block key, a quoted key, a key inside a flow mapping), is compared with the retired ones.
+A file that does not parse or cannot be read is not this check's to refuse: opt-env-conf refuses it, in its own words, when it reads the line.
+-}
 retiredKeyOfFile :: FilePath -> IO (Maybe CLIError)
 retiredKeyOfFile path = do
-    text <- try (readFile' path) :: IO (Either IOException String)
-    pure $ case text of
-        Left _ -> Nothing
-        Right content ->
+    parsed <- try (Yaml.decodeFileEither path) :: IO (Either IOException (Either Yaml.ParseException Value))
+    pure $ case parsed of
+        Right (Right value) ->
             listToMaybe
-                [ ConfigRefused ("the configuration file " <> path <> " names " <> key <> ", which was removed from it: the network and the provider are shared wallet settings, set " <> replacement)
-                | line <- lines content
-                , (key, replacement) <- retiredConfigurationKeys
-                , Just rest <- [stripPrefix key (dropWhile isSpace line)]
-                , take 1 (dropWhile isSpace rest) == ":"
+                [ ConfigRefused ("the configuration file " <> path <> " names " <> key <> ", which was removed from it: the network, the provider and the signer are shared wallet settings, set " <> replacement)
+                | (key, replacement) <- retiredConfigurationKeys
+                , key `elem` keysOf value
                 ]
+        _ -> Nothing
+
+-- | Every key of every mapping in a YAML value, at any depth.
+keysOf :: Value -> [String]
+keysOf = \case
+    Object mapping -> [Key.toString key | key <- KeyMap.keys mapping] <> concatMap keysOf (KeyMap.elems mapping)
+    Array items -> concatMap keysOf items
+    _ -> []

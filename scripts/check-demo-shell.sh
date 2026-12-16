@@ -271,19 +271,23 @@ echo "control 9b: a lookup in a shell that cannot be entered fails"
 atomic_dir=$work/settings-atomic
 settings_atomic_probe() { # settings_atomic_probe FLAKE-REFERENCE: the checks, in the shell of that reference
   rm -rf "$atomic_dir"
-  mkdir -p "$atomic_dir/race" "$atomic_dir/link"
+  mkdir -p "$atomic_dir/race" "$atomic_dir/link" "$atomic_dir/homes"
   ln -s nowhere-at-all "$atomic_dir/link/singular.json"
   nix develop --quiet --no-write-lock-file --ignore-environment --keep HOME --keep TERM "$1" --command bash -c '
     set -eu
+    # every run has a HOME of its own, made in the work folder of this probe, which is removed at exit: demo-settings writes the wallet configuration file under HOME,
+    # and one shared HOME would keep the file of the first run for the next one (and leave it with the person)
     cd "$1/race"
-    for run in 1 2 3 4 5 6 7 8; do ( demo-settings > /dev/null 2>&1 && echo won >> "$1/winners" ) & done
+    for run in 1 2 3 4 5 6 7 8; do mkdir "$1/homes/race-$run"; ( HOME="$1/homes/race-$run" demo-settings > /dev/null 2>&1 && echo won >> "$1/winners" ) & done
     wait
     mapfile -t winners < "$1/winners"
     [ "${#winners[@]}" -eq 1 ] || { echo "${#winners[@]} of 8 simultaneous runs wrote singular.json, not one" >&2; exit 1; }
-    refusal=$(demo-settings 2>&1 > /dev/null || true)
-    [[ $refusal == *singular.json* ]] || { echo "the refusal does not name the file: $refusal" >&2; exit 1; }
+    mkdir "$1/homes/clean"
+    refusal=$(HOME="$1/homes/clean" demo-settings 2>&1 > /dev/null || true)
+    [[ $refusal == *"singular.json exists"* ]] || { echo "the refusal on a clean HOME does not name singular.json: $refusal" >&2; exit 1; }
     cd "$1/link"
-    if demo-settings > /dev/null 2>&1; then echo "demo-settings wrote through a link to nothing" >&2; exit 1; fi
+    mkdir "$1/homes/link"
+    if HOME="$1/homes/link" demo-settings > /dev/null 2>&1; then echo "demo-settings wrote through a link to nothing" >&2; exit 1; fi
     [ ! -e "$1/link/nowhere-at-all" ] || { echo "demo-settings made a file at the target of the link" >&2; exit 1; }
   ' bash "$atomic_dir"
 }

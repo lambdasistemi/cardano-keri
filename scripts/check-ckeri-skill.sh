@@ -9,6 +9,14 @@
 # flag of some command of the three binaries. The check refuses to pass when it found no statement, or fewer than six distinct commands.
 set -uo pipefail
 
+# the tools this check reads with: one that is missing fails the check, it never makes a sweep silently empty
+for tool in awk cp grep mktemp sed sha1sum sort tr yq; do
+  command -v "$tool" >/dev/null || {
+    echo "FAIL: the tool $tool is not on the PATH of this check" >&2
+    exit 1
+  }
+done
+
 selftest=0
 if [[ ${1:-} == --self-test ]]; then
   selftest=1
@@ -29,8 +37,14 @@ help_of() { # help_of BINARY WORDS...: the help text, whatever the exit status
   local bin=$1 file
   shift
   file=$cache/$(printf '%s' "$bin $*" | sha1sum | cut -c1-20)
-  [[ -f $file ]] || XDG_STATE_HOME=$work/state "$bin" "$@" --help >"$file" 2>&1 || true
+  if [[ ! -f $file ]]; then
+    XDG_STATE_HOME=$work/state "$bin" "$@" --help >"$file" 2>&1
+    echo "$? $bin $*" >"$file.status"
+  fi
   cat "$file"
+}
+commands_under() { # commands_under WORDS...: the commands the help of that ckeri command path lists, as words on one line, none for a leaf
+  help_of "$ckeri" "$@" | sed -n '/^Available commands:/,/^$/p' | awk 'NR>1 && NF {print $1}' | tr '\n' ' '
 }
 flags_in() { grep -oE -- '--[a-z][a-z0-9-]*' | sort -u; }
 
@@ -283,15 +297,23 @@ while IFS=$'\t' read -r file statement; do
         }
         path=("${path[0]}" "${path[1]}")
       elif [[ ${path[0]} == wallet && ${#path[@]} -gt 1 ]]; then
-        [[ " $wallet_subs " == *" ${path[1]} "* ]] || {
-          fail "$file: ckeri wallet has no command '${path[1]}': $statement"
+        # every word of the command path must be a command the built program lists at that depth; a leaf's words after it are operands
+        walked=(wallet)
+        broken=""
+        for ((i = 1; i < ${#path[@]}; i++)); do
+          subs=$(commands_under wallet "${walked[@]:1}")
+          [[ -n $subs ]] || break
+          [[ " $subs " == *" ${path[i]} "* ]] || {
+            broken="${walked[*]} has no command '${path[i]}'"
+            break
+          }
+          walked+=("${path[i]}")
+        done
+        if [[ -n $broken ]]; then
+          fail "$file: ckeri $broken: $statement"
           continue
-        }
-        if [[ ${path[1]} == bundle && ${#path[@]} -gt 2 ]]; then
-          path=(wallet bundle "${path[2]}")
-        else
-          path=(wallet "${path[1]}")
         fi
+        path=("${walked[@]}")
       else
         path=("${path[0]}")
       fi
@@ -343,7 +365,7 @@ done <<<"$ckeri_top"
 for sub in $registry_subs; do union+=" $(allowed_for ckeri registry "$sub")"; done
 for sub in $attestation_subs; do union+=" $(allowed_for ckeri attestation "$sub")"; done
 for sub in $wallet_subs; do union+=" $(allowed_for ckeri wallet "$sub")"; done
-union+=" $(allowed_for ckeri wallet bundle check)"
+for sub in $(commands_under wallet bundle); do union+=" $(allowed_for ckeri wallet bundle "$sub")"; done
 while IFS= read -r c; do
   [[ -n $c ]] || continue
   read -ra p <<<"$c"
@@ -363,7 +385,7 @@ for f in "$skill"/SKILL.md "$skill"/references/*.md; do
   # shellcheck disable=SC2016
   while IFS= read -r flag; do
     [[ " $union " == *" $flag "* ]] || fail "$(basename "$f"): the flag $flag is a flag of no ckeri or singular command"
-  done < <(sed -E 's/`nix [^`]*`//g' <"$f" | sed -E '/^nix /d' | perl -pe 'if (/removed/) { s/--wallet-skey|--vault(?![-a-z])//g }' | flags_in)
+  done < <(sed -E 's/`nix [^`]*`//g' <"$f" | sed -E '/^nix /d' | sed -E '/removed/{s/--wallet-skey//g; s/--vault([^-a-z]|$)/\1/g}' | flags_in)
 done
 
 # every attestation command is named by the skill: the statement of one, with its flags, is what tells a person it exists
@@ -374,6 +396,12 @@ done
 # the wallet commands that sign and send a bundle are what the runbooks tell a person to run: each is named by a statement of the skill
 for sub in sign submit; do
   [[ -n ${seen_commands["ckeri wallet $sub"]:-} ]] || fail "the skill names no 'ckeri wallet $sub': the command is in the built help and in no statement of the skill"
+done
+# a help that failed is no help: every help read by this run must have answered with status 0
+for status_file in "$cache"/*.status; do
+  [[ -f $status_file ]] || continue
+  read -r code described <"$status_file"
+  [[ $code -eq 0 ]] || fail "the help '$described --help' failed with status $code"
 done
 distinct=${#seen_commands[@]}
 echo "statements read: $checked; distinct commands: $distinct (${!seen_commands[*]})"
@@ -414,6 +442,7 @@ if [[ $selftest -eq 1 ]]; then
     "redirection-hides-extra-word:\`singular registry inspect --key my-key 2>/dev/null history\`:history" \
     "extra-word-after-option:\`singular registry inspect --key my-key history\`:history" \
     "capitalised-extra-word:\`singular registry inspect History\`:History" \
+    "invented-word-at-depth-three:\`ckeri wallet bundle frobnicate\`:frobnicate" \
     "extra-bundle-operand:\`ckeri wallet sign bundle.json --signing-key-vault v.vault extra\`:extra" \
     "invented-wallet-flag:\`ckeri wallet submit --frobnicate-witnesses\`:--frobnicate-witnesses" \
     "removed-wallet-flag:\`ckeri wallet sign bundle.json --vault v.vault\`:--vault" \
@@ -440,6 +469,22 @@ if [[ $selftest -eq 1 ]]; then
     }
     echo "control $name: refused, naming $needle"
   done
+fi
+if [[ $selftest -eq 1 ]]; then
+  # a help that fails is refused: a ckeri whose `wallet sign --help` exits with status 3 (and prints a usage, so nothing else is wrong) fails the check, naming the help
+  broken=$work/broken-ckeri
+  printf '#!/usr/bin/env bash\nif [ "$*" = "wallet sign --help" ]; then "%s" "$@"; exit 3; fi\nexec "%s" "$@"\n' "$ckeri" "$ckeri" >"$broken"
+  chmod +x "$broken"
+  if CKERI_SKILL_CHECK_CACHE=$work/cache-broken bash "$0" "$skill" "$broken" "$singular" "$kli" >"$work/control.out" 2>&1; then
+    echo "FAIL: the control 'failing-help' passed: a help that fails is read as a help" >&2
+    exit 1
+  fi
+  grep -qF "wallet sign --help' failed with status 3" "$work/control.out" || {
+    echo "FAIL: the control 'failing-help' failed for another reason" >&2
+    cat "$work/control.out" >&2
+    exit 1
+  }
+  echo "control failing-help: refused, naming the help and its status"
 fi
 if [[ $selftest -eq 1 ]]; then
   # a skill that names none of an attestation command is refused, naming the command: the built help has it and no statement of the skill does

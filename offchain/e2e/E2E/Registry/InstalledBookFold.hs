@@ -13,6 +13,7 @@ module E2E.Registry.InstalledBookFold (
     registryExternalJourney,
     registryExternalAdvanceJourney,
     walletMountJourney,
+    walletMountGuardControl,
     registryGroupJourney,
     attestationCommandsJourney,
     bookingSettlementsJourney,
@@ -109,7 +110,7 @@ import Cardano.Wallet.Tools.Vault.Payload (PaymentSigningKey, VaultPayloadRefusa
 import Cardano.Wallet.Tools.Vault.Scrypt (sealVault, vaultWorkFactorCap)
 import Control.Concurrent (threadDelay)
 import Control.Exception (IOException, SomeException, try)
-import Control.Monad (forM, forM_, unless, when)
+import Control.Monad (forM, forM_, unless, when, (>=>))
 import Data.Aeson (Value (..), eitherDecodeFileStrict, eitherDecodeStrict', encode, object, (.=))
 import Data.Aeson.Key qualified as Key
 import Data.Aeson.KeyMap qualified as KeyMap
@@ -118,7 +119,7 @@ import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as B8
 import Data.ByteString.Lazy qualified as BSL
 import Data.ByteString.Short qualified as SBS
-import Data.Either (fromRight)
+import Data.Either (fromRight, isRight)
 import Data.Foldable (toList)
 import Data.List (intercalate, isInfixOf, isPrefixOf)
 import Data.Map.Strict qualified as Map
@@ -1979,14 +1980,20 @@ walletMountJourney _startMs socket lsq _ltxs = do
         witnessDir = scratch </> "witnesses"
     sealVaultOf genesisSignKey vaultFile externalPassphrase
     providerFlags <- providerArgsFor socket
-    inherited <- getEnvironment
     payerText <- either fail pure (testAddressText genesisAddr)
     recipientText <- either fail pure (testAddressText folderAddress)
+    -- the tree is reached through ckeri alone: the program runs in an environment that holds neither Singular nor cwt by name (its PATH is a folder with ckeri in it) and none of the variables of the suite,
+    -- and each of the three steps is first shown to be refused by ckeri's own mount when a removed name is present, which a step handled elsewhere would not do
+    ckeriExe <- Dir.findExecutable "ckeri" >>= maybe (fail "ckeri is not on the PATH") pure
+    let binDirectory = scratch </> "bin"
+    Dir.createDirectory binDirectory
+    Dir.createFileLink ckeriExe (binDirectory </> "ckeri")
+    forM_ walletSteps (mountRefuses ckeriExe >=> either fail pure)
     let ckeri label args input =
             withinSecs 300 label $ do
                 (code, out, err) <-
                     Proc.readCreateProcessWithExitCode
-                        (Proc.proc "ckeri" args){Proc.cwd = Just scratch, Proc.env = Just (("XDG_STATE_HOME", scratch </> "state") : filter ((/= "XDG_STATE_HOME") . fst) inherited)}
+                        (Proc.proc "ckeri" args){Proc.cwd = Just scratch, Proc.env = Just [("PATH", binDirectory), ("HOME", scratch), ("XDG_STATE_HOME", scratch </> "state")]}
                         input
                 dbg (label <> " exit " <> show code <> "\nstdout:\n" <> out <> "\nstderr:\n" <> err)
                 unless (code == ExitSuccess) $ fail (label <> " exited " <> show code <> ": " <> take 600 err <> take 600 out)
@@ -2014,3 +2021,39 @@ walletMountJourney _startMs socket lsq _ltxs = do
         sevenAda = [txIn | (txIn@(TxIn txId _), out) <- outputs, unCoin (out ^. coinTxOutL) == 7_000_000, renderTransactionId txId `elem` identities]
     unless (length sevenAda == 1) $ fail ("the chain holds " <> show (length sevenAda) <> " outputs of 7 ada under the bundle's identities, not one")
     dbg ("wallet mount: send, sign and submit found on the chain; the bundle's transaction " <> show identities)
+
+-- | The three commands of the wallet tree the journey runs.
+walletSteps :: [String]
+walletSteps = ["send", "sign", "submit"]
+
+{- | Whether a step of the wallet tree is reached through the mount of the program: the removed variable CKERI_KOIOS_URL, alone in an environment with no PATH, is refused by the mount before the library
+reads anything, with the status of a refused line and the name in the first line. A step the program handles itself, or hands to another program, does not say it.
+-}
+mountRefuses :: FilePath -> String -> IO (Either String ())
+mountRefuses executable step = do
+    (code, _, err) <-
+        Proc.readCreateProcessWithExitCode
+            (Proc.proc executable ["wallet", step]){Proc.env = Just [("PATH", ""), ("CKERI_KOIOS_URL", "probe")]}
+            ""
+    pure $
+        if code == ExitFailure 2 && "ckeri: CKERI_KOIOS_URL was removed:" `isPrefixOf` takeWhile (/= '\n') err
+            then Right ()
+            else Left ("ckeri wallet " <> step <> " is not refused by the mount for a removed name: exit " <> show code <> ", standard error " <> show (take 200 err))
+
+{- | The control of the guard: with ckeri itself every step is found to go through the mount, and with a program that routes one step around it (it answers that step without the mount, and hands every
+other to ckeri) exactly that step is found out, each of the three in turn. Needs no chain.
+-}
+walletMountGuardControl :: IO ()
+walletMountGuardControl = do
+    ckeriExe <- Dir.findExecutable "ckeri" >>= maybe (fail "ckeri is not on the PATH") pure
+    scratch <- freshScratch "wallet-mount-guard"
+    through <- mapM (mountRefuses ckeriExe) walletSteps
+    unless (all isRight through) $ fail ("ckeri's own steps were not all found to go through the mount: " <> show through)
+    forM_ walletSteps $ \routed -> do
+        let wrapper = scratch </> ("around-" <> routed)
+        writeFile wrapper ("#!/bin/sh\nif [ \"$2\" = " <> routed <> " ]; then exit 0; fi\nexec " <> ckeriExe <> " \"$@\"\n")
+        permissions <- Dir.getPermissions wrapper
+        Dir.setPermissions wrapper (Dir.setOwnerExecutable True permissions)
+        found <- mapM (\step -> (,) step . isRight <$> mountRefuses wrapper step) walletSteps
+        unless (found == [(step, step /= routed) | step <- walletSteps]) $
+            fail ("a program routing " <> routed <> " around the mount was not found out by that step alone: " <> show found)

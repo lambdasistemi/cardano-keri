@@ -22,6 +22,7 @@ retired_variables=(
   "CKERI_KOIOS_URL|$(provider_sentence --koios-url CWT_KOIOS_URL)"
   "CKERI_KOIOS_TOKEN_FILE|$(provider_sentence --koios-token-file CWT_KOIOS_TOKEN_FILE)"
   "CKERI_NETWORK_MAGIC|$(provider_sentence --network-magic CWT_NETWORK_MAGIC)"
+  "CKERI_NETWORK_TIME|$(provider_sentence --network-time CWT_NETWORK_TIME)"
   "CKERI_SIGNING_KEY_FILE|$(provider_sentence --signing-key CWT_SIGNING_KEY)"
   "CKERI_VAULT|$(provider_sentence --signing-key-vault CWT_SIGNING_KEY_VAULT)"
   "CKERI_FUNDING_ADDRESS|the address of the signing key pays; no address is named apart from it"

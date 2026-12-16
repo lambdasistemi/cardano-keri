@@ -45,6 +45,7 @@ spec = describe "ckeri wallet is the wallet command tree of cardano-wallet-tools
                 [ ("CKERI_KOIOS_URL", "CWT_KOIOS_URL")
                 , ("CKERI_KOIOS_TOKEN_FILE", "CWT_KOIOS_TOKEN_FILE")
                 , ("CKERI_NETWORK_MAGIC", "CWT_NETWORK_MAGIC")
+                , ("CKERI_NETWORK_TIME", "CWT_NETWORK_TIME")
                 , ("CKERI_VAULT", "CWT_SIGNING_KEY_VAULT")
                 , ("CKERI_SIGNING_KEY_FILE", "CWT_SIGNING_KEY")
                 , ("SINGULAR_KOIOS_URL", "CWT_KOIOS_URL")

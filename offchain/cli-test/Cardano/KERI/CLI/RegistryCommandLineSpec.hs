@@ -140,6 +140,7 @@ spec = describe "the registry command line is read by Singular's reader" $ do
                 [ ("CKERI_KOIOS_URL", "CWT_KOIOS_URL")
                 , ("CKERI_KOIOS_TOKEN_FILE", "CWT_KOIOS_TOKEN_FILE")
                 , ("CKERI_NETWORK_MAGIC", "CWT_NETWORK_MAGIC")
+                , ("CKERI_NETWORK_TIME", "CWT_NETWORK_TIME")
                 , ("CKERI_VAULT", "CWT_SIGNING_KEY_VAULT")
                 , ("CKERI_SIGNING_KEY_FILE", "CWT_SIGNING_KEY")
                 , ("SINGULAR_KOIOS_URL", "CWT_KOIOS_URL")

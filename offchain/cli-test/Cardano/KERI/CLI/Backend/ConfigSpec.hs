@@ -45,9 +45,30 @@ spec = describe "readSettingsParser" $ do
     it "refuses each retired key of the configuration file by name, with the shared setting that replaces it, at the top and under status and checkpoint, beside a file that is accepted" $
         withSystemTempDirectory "ckeri-config" $ \directory -> do
             let file = directory </> "ckeri.yaml"
-                keys = [("koios-url", "CWT_KOIOS_URL"), ("koios-token-file", "CWT_KOIOS_TOKEN_FILE"), ("network-magic", "CWT_NETWORK_MAGIC"), ("network-time", "CWT_NETWORK_TIME")]
-                shapes = [(<> ": x\n"), \key -> "status:\n  " <> key <> ": x\n", \key -> "checkpoint:\n  " <> key <> ": x\n"]
+                keys =
+                    [ ("koios-url", "CWT_KOIOS_URL")
+                    , ("koios-token-file", "CWT_KOIOS_TOKEN_FILE")
+                    , ("network-magic", "CWT_NETWORK_MAGIC")
+                    , ("network-time", "CWT_NETWORK_TIME")
+                    , ("vault", "CWT_SIGNING_KEY_VAULT")
+                    , ("wallet-skey", "CWT_SIGNING_KEY")
+                    ]
+                -- every spelling YAML has for the same key: a block key at the top and under a section, a quoted key, a flow mapping, a key in a list of mappings, and the key beside a kept one
+                shapes =
+                    [ (<> ": x\n")
+                    , \key -> "status:\n  " <> key <> ": x\n"
+                    , \key -> "checkpoint:\n  " <> key <> ": x\n"
+                    , \key -> "\"" <> key <> "\": x\n"
+                    , \key -> "status: {\"" <> key <> "\": \"https://old.invalid\"}\n"
+                    , \key -> "status: {" <> key <> ": x, aid: y}\n"
+                    , \key -> "'" <> key <> "': x\n"
+                    , \key -> "status:\n  - aid: y\n  - " <> key <> ": x\n"
+                    , \key -> "aid: y\nstatus:\n  aid: z\n  " <> key <> ": x\n"
+                    ]
             writeFile file "status:\n  aid: x\n"
+            retiredKeyOfFile file >>= (`shouldSatisfy` isNothing)
+            -- a retired name that is a value, a comment or part of a longer key is no key
+            writeFile file "status:\n  aid: koios-url # network-magic\n  \"my-vault\": x\n  vaults: y\n"
             retiredKeyOfFile file >>= (`shouldSatisfy` isNothing)
             forM_ shapes $ \shape -> forM_ keys $ \(key, replacement) -> do
                 writeFile file (shape key)

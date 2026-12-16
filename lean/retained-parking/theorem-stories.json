@@ -30,7 +30,7 @@
     "lean/CardanoKeri/CheckpointGoals.lean": "9465d7e242adfa5f59e75e9602fb995ac739e2c023be69c5b8c3c0d538282b5b",
     "lean/CardanoKeri/CheckpointLifecycleExamples.lean": "011abafab3f4b507f4926f118f8673c1273475f71d63a7604bb0cca6ce74620c",
     "lean/CardanoKeri/CheckpointReceiptCheck.lean": "b8e503afc6b39c864d5670b5b746ada934e519beb2c45b291be66d811e1085d8",
-    "lean/CardanoKeri/CheckpointSuspensionGoals.lean": "cb416256d213e024bc3e64a7e6bac05ecb6f4ccef7035cc2e701b0d50d6c43bd",
+    "lean/CardanoKeri/CheckpointSuspensionGoals.lean": "05b2700a22ba718a7d7d463cc617b50b9348c2d16f3cd35b07df33e1264c9e46",
     "lean/CardanoKeri/CheckpointSuspensionScenarios.lean": "ecf393e0d1b0fb11884b9857766c52c888df139204d336a9ac8b6061f2d58b13",
     "lean/CardanoKeri/CheckpointSystemEvidence.lean": "39cab6290ba3e89d08466128108aaa1ba5806dcb1aefe519f64478cce63e7118",
     "lean/CardanoKeri/CheckpointSystemFixtures.lean": "3484546fb3a174df9d5c9df359956732583398319660a62b209614b8b76a925e",
@@ -6414,7 +6414,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.Suspension.Inv.refute_iff",
       "path": "lean/CardanoKeri/CheckpointSuspensionGoals.lean",
-      "line": 81,
+      "line": 97,
       "statement": "theorem refute_iff :\n    stepFn p e (.refute r who) t s = some (f, next) ↔\n      ∃ live claim, s = .claimed live claim ∧ r = claim.rotation ∧ live.sn < r.sn ∧\n        e.jointBy t live r = true ∧\n        f = { base := { hunter := p.base.premium live who }, stakeOut := some (who, p.share),\n              donation := claim.stake - p.share } ∧\n        next = .ordinary (.present (live.rotated p.base r.sn))",
       "statementSha256": "c30ae13a88a1349715f723335a0af4b57fcc085cc37a228302857d74751358ac",
       "sourceStory": "Given any state, when receipts are presented to refute, then only the\nclaimed event can advance, paying the usual premium if funded and the share\nof the stake to the refuter and donating the rest, at any time before\nsettlement (R12–R15).",
@@ -6428,7 +6428,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.Suspension.Inv.settle_iff",
       "path": "lean/CardanoKeri/CheckpointSuspensionGoals.lean",
-      "line": 92,
+      "line": 115,
       "statement": "theorem settle_iff :\n    stepFn p e .settle t s = some (f, next) ↔\n      ∃ live claim, s = .claimed live claim ∧ claim.openedAt + p.window ≤ t ∧\n        f = { base := { hunter := some { addr := claim.suspender, b := p.base.B } },\n              stakeOut := some (claim.suspender, claim.stake) } ∧\n        next = .suspended live claim.rotation",
       "statementSha256": "455562a64c4678f3e75a9b3ebb43b3352d1204b727df2a6b6f9ecfea0d181e69",
       "sourceStory": "Given any state, when settlement is submitted, then exactly a still\nopen, mature claim pays B plus the stake and retains the tip (R16–R19).",
@@ -6442,7 +6442,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.Suspension.Inv.suspended_base_iff",
       "path": "lean/CardanoKeri/CheckpointSuspensionGoals.lean",
-      "line": 103,
+      "line": 126,
       "statement": "theorem suspended_base_iff {act : Action} :\n    stepFn p e (.base act) t (.suspended l r) = some (f, next) ↔\n      match act with\n      | .topUp _ | .poison =>\n          ∃ flow out, Step p.base (e.snapshot t) act t (.present l) flow (.present out) ∧\n            f = { base := flow } ∧ next = .suspended out r\n      | .convict .. =>\n          ∃ flow out, Step p.base (e.snapshot t) act t (.present { l with frozen := true }) flow out ∧\n            f = { base := flow } ∧ next = .ordinary out\n      | _ => False",
       "statementSha256": "99fb04d5f3b9d6ca7e7c45a3740d2ebbde9cacf06a85a5a0b7ea6ad3d15dd914",
       "sourceStory": "Given a settled suspension, when a base spend succeeds, then it is\nordinary maintenance preserving suspension or a separate duplicity conviction\nwith no B left to refund. Neither rotation nor freeze bypasses lift (R15–R17).",
@@ -6456,7 +6456,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.Suspension.Inv.lift_iff",
       "path": "lean/CardanoKeri/CheckpointSuspensionGoals.lean",
-      "line": 121,
+      "line": 144,
       "statement": "theorem lift_iff :\n    stepFn p e (.lift r who) t s = some (f, next) ↔\n      ∃ live, s = .suspended live r ∧ live.sn < r.sn ∧ e.jointBy t live r = true ∧\n        f = { base := { bIn := p.base.B, hunter := p.base.premium live who } } ∧\n        next = .ordinary (.present (live.rotated p.base r.sn))",
       "statementSha256": "79fc02e2c82cd52d8c5474da6e35aaffb4f00f003c97ac7b6f1b9597f6d3a05f",
       "sourceStory": "Given any state, when anyone lifts, then receipts for exactly the\nsettled rotation and a fresh B buy the ordinary advance. The claimant's\npayout stays paid and no successor deposit signature is needed (R15–R17).",
@@ -6470,7 +6470,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.Suspension.Inv.replay_cons_iff",
       "path": "lean/CardanoKeri/CheckpointSuspensionGoals.lean",
-      "line": 134,
+      "line": 157,
       "statement": "theorem replay_cons_iff {rest : History} :\n    replay p e t s ((u, a) :: rest) = some next ↔\n      t ≤ u ∧ ∃ flow out,\n        stepFn p e a u s = some (flow, out) ∧ replay p e u out rest = some next",
       "statementSha256": "9f0b369dc29b934ee0cdb21f322a8776eaffcb67f551ca4060088617805216c1",
       "sourceStory": "Given a trace prefix, when another spend precedes a suffix, then time\nis ordered, that spend succeeds and replay continues at its output.",
@@ -6484,7 +6484,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.Suspension.jointBy_iff",
       "path": "lean/CardanoKeri/CheckpointSuspensionGoals.lean",
-      "line": 145,
+      "line": 168,
       "statement": "theorem jointBy_iff :\n    e.jointBy t l r = true ↔ e.env.rotationTo l.epoch l.sn r.sn = true ∧\n      ∃ first, e.confirmation l.epoch l.sn r.sn = some (r.digest, first) ∧ first ≤ t",
       "statementSha256": "031934b196d64815c3635d2147b96ebef2fb419ce55f8e55852dcd650bc2a5c2",
       "sourceStory": "Given an event, when joint evidence is read, then both the attested\nspend and that digest's receipts by the slot are necessary and sufficient.",
@@ -6498,7 +6498,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.Suspension.jointBy_monotone",
       "path": "lean/CardanoKeri/CheckpointSuspensionGoals.lean",
-      "line": 160,
+      "line": 183,
       "statement": "theorem jointBy_monotone (joint : e.jointBy t l r = true) (later : t ≤ u) :\n    e.jointBy u l r = true",
       "statementSha256": "6a5a45e3b318c7cba684ee78445b96f567170c7a45e631bb177e57b7dbfed91a",
       "sourceStory": "Given joint evidence, when time advances, then it remains usable (R15).",
@@ -6512,7 +6512,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.Suspension.valid_step",
       "path": "lean/CardanoKeri/CheckpointSuspensionGoals.lean",
-      "line": 178,
+      "line": 201,
       "statement": "private theorem valid_step {n : Seq} (v : valid p e n s)\n    (ok : stepFn p e a t s = some (f, next)) :\n    valid p e n next",
       "statementSha256": "80aa633d99c8247ce0022026ae076605e632ca50d4eed5e90d1cb6a2ca8d7c7b",
       "sourceStory": "",
@@ -6526,7 +6526,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.Suspension.valid_replay",
       "path": "lean/CardanoKeri/CheckpointSuspensionGoals.lean",
-      "line": 220,
+      "line": 243,
       "statement": "private theorem valid_replay {n : Seq} {h : History} (v : valid p e n s)\n    (done : replay p e t s h = some next) : valid p e n next",
       "statementSha256": "f506961e5f22801fec1ed4f6c335da1a21777b97895e7ddff96f9b35d4b009b9",
       "sourceStory": "",
@@ -6540,7 +6540,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.Suspension.valid_reachable",
       "path": "lean/CardanoKeri/CheckpointSuspensionGoals.lean",
-      "line": 228,
+      "line": 251,
       "statement": "private theorem valid_reachable (reach : Reachable p e s) : valid p e 0 s",
       "statementSha256": "571c467068ada1b68da0cdd9e552f3f65abc7edf6d22103b884a758943e478d1",
       "sourceStory": "",
@@ -6554,7 +6554,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.Suspension.open_claim_backed",
       "path": "lean/CardanoKeri/CheckpointSuspensionGoals.lean",
-      "line": 234,
+      "line": 257,
       "statement": "theorem open_claim_backed (reach : Reachable p e (.claimed l c)) :\n    l.frozen = false ∧ l.sn < c.rotation.sn ∧\n    e.follows l.epoch l.sn c.rotation = true ∧ e.opensNext l.epoch l.sn c.rotation = true ∧\n    e.signed c.rotation = true ∧ c.stake = p.stake ∧\n    (SState.claimed l c).stakeHeld = p.stake ∧ (SState.claimed l c).bHeld p = p.base.B",
       "statementSha256": "398d658c81f528b687565ece93f85d169a249700281e06064ce3a99ccab35539",
       "sourceStory": "Given a reachable claim, when the checkpoint is read, then it still\nholds the creation stake and B against the authentic next rotation (R18–R19).",
@@ -6568,7 +6568,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.Suspension.suspended_backed",
       "path": "lean/CardanoKeri/CheckpointSuspensionGoals.lean",
-      "line": 245,
+      "line": 268,
       "statement": "theorem suspended_backed (reach : Reachable p e (.suspended l r)) :\n    l.frozen = false ∧ l.sn < r.sn ∧ e.follows l.epoch l.sn r = true ∧\n    e.opensNext l.epoch l.sn r = true ∧ e.signed r = true ∧\n    (SState.suspended l r).stakeHeld = 0 ∧ (SState.suspended l r).bHeld p = 0 ∧\n    (SState.suspended l r).held p = p.base.D + l.pool",
       "statementSha256": "8bef6e4d60bb45d151aab882213e22a480dad6f1c574f39b123b7ed11194d300",
       "sourceStory": "Given a reachable suspension, when its output is read, then the event\nis authentic, B and stake have left, and the original deposit remains (R17).",
@@ -6582,7 +6582,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.Suspension.stake_iff_claim",
       "path": "lean/CardanoKeri/CheckpointSuspensionGoals.lean",
-      "line": 256,
+      "line": 279,
       "statement": "theorem stake_iff_claim (reach : Reachable p e s) :\n    (0 < s.stakeHeld ↔ ∃ live claim, s = .claimed live claim) ∧\n      (s.stakeHeld = 0 ∨ s.stakeHeld = p.stake)",
       "statementSha256": "722316672e865eb2425813ea4acb687f1f5625a24faa45144ebc90c093f61432",
       "sourceStory": "Given any reachable output, when inspecting its stake, then only an\nopen claim holds it (R18).",
@@ -6596,7 +6596,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.Suspension.refuter_wins",
       "path": "lean/CardanoKeri/CheckpointSuspensionGoals.lean",
-      "line": 267,
+      "line": 290,
       "statement": "theorem refuter_wins (reach : Reachable p e (.claimed l c))\n    (joint : e.jointBy t l c.rotation = true) (payee : Addr) :\n    stepFn p e (.refute c.rotation payee) t (.claimed l c) =\n      some ({ base := { hunter := p.base.premium l payee }, stakeOut := some (payee, p.share),\n              donation := p.stake - p.share },\n            .ordinary (.present (l.rotated p.base c.rotation.sn)))",
       "statementSha256": "f31bea2ad21420063bcb83f1e5f6ce5d029cea0097a40b807c77482b2d280668",
       "sourceStory": "Given the claimed event's receipts, when any party submits them before\nsettlement, even after maturity, then it advances and takes the share (R19).",
@@ -6610,7 +6610,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.Suspension.advance_refutes",
       "path": "lean/CardanoKeri/CheckpointSuspensionGoals.lean",
-      "line": 277,
+      "line": 301,
       "statement": "theorem advance_refutes {target : Seq} {op : BondOp}\n    (ok : stepFn p e (.base (.rotate target op who)) t (.claimed l c) = some (f, next)) :\n    target = c.rotation.sn ∧ e.jointBy t l c.rotation = true ∧\n    f.stakeOut = some (who, p.share) ∧ f.donation = c.stake - p.share ∧\n    next.checkpoint.sn? = some target ∧ next.stakeHeld = 0",
       "statementSha256": "e5836e8c18d6bb1c532d6146361cf806cd103d4d2630e7c142a3e9bf6b0345c4",
       "sourceStory": "Given a claim, when the first rotation of an advance succeeds, then\nit refutes this very rotation and splits the stake with the rotator (R12, R19).",
@@ -6624,7 +6624,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.Suspension.refuted_claim_never_settles",
       "path": "lean/CardanoKeri/CheckpointSuspensionGoals.lean",
-      "line": 286,
+      "line": 311,
       "statement": "theorem refuted_claim_never_settles {rest : History} {out : SState}\n    (how : a = .refute c.rotation who ∨ ∃ op, a = .base (.rotate c.rotation.sn op who))\n    (ok : stepFn p e a t (.claimed l c) = some (f, next))\n    (later : replay p e t next rest = some out) :\n    (∀ live, out ≠ .suspended live c.rotation) ∧\n    (∀ live claim, out = .claimed live claim → c.rotation.sn < claim.rotation.sn)",
       "statementSha256": "632ab7fb3be4f23676f290f146591c41e4010753c4da47066d4feb581fc6b803",
       "sourceStory": "Given a claim, when it is resolved by a refutation or an advance,\nthen no later prefix can settle it, even after another claim (R19).",
@@ -6638,7 +6638,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.Suspension.settlement_enabled",
       "path": "lean/CardanoKeri/CheckpointSuspensionGoals.lean",
-      "line": 309,
+      "line": 334,
       "statement": "theorem settlement_enabled (mature : c.openedAt + p.window ≤ t) :\n    stepFn p e .settle t (.claimed l c) =\n      some ({ base := { hunter := some { addr := c.suspender, b := p.base.B } },\n              stakeOut := some (c.suspender, c.stake) }, .suspended l c.rotation)",
       "statementSha256": "9d9c7d87d246c5a83c07d49e3040e428ae15bff21d4c1035fcd98cc1189b3034",
       "sourceStory": "Given a still open claim, when the first eligible slot arrives or\npasses, then settlement can pay even if nobody submitted available receipts.",
@@ -6652,7 +6652,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.Suspension.enters_suspension",
       "path": "lean/CardanoKeri/CheckpointSuspensionGoals.lean",
-      "line": 315,
+      "line": 340,
       "statement": "private theorem enters_suspension\n    (ok : stepFn p e a t s = some (f, .suspended l r)) :\n    (∃ live, s = .suspended live r) ∨\n    (∃ claim, s = .claimed l claim ∧ a = .settle ∧ claim.rotation = r ∧\n      claim.openedAt + p.window ≤ t)",
       "statementSha256": "359dba40edf1d5696ddbeb01a92f1f790c88eb1dc29a8b98b7fea6435d6863a4",
       "sourceStory": "",
@@ -6666,7 +6666,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.Suspension.settlement_prefix",
       "path": "lean/CardanoKeri/CheckpointSuspensionGoals.lean",
-      "line": 338,
+      "line": 363,
       "statement": "private theorem settlement_prefix {h : History}\n    (done : replay p e t s h = some (.suspended l r)) :\n    (∃ live, s = .suspended live r) ∨\n    ∃ before after slot live claim,\n      h = before ++ (slot, SAction.settle) :: after ∧\n      replay p e t s before = some (.claimed live claim) ∧\n      claim.rotation = r ∧ claim.openedAt + p.window ≤ slot ∧\n      replay p e slot (.suspended live r) after = some (.suspended l r)",
       "statementSha256": "2cca392093d6f1a4d2736bc9525db30213848fc55e0e215777ed35802dd234c6",
       "sourceStory": "",
@@ -6680,7 +6680,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.Suspension.suspension_only_by_settlement",
       "path": "lean/CardanoKeri/CheckpointSuspensionGoals.lean",
-      "line": 362,
+      "line": 387,
       "statement": "theorem suspension_only_by_settlement {h : History}\n    (done : replay p e 0 (.ordinary .absent) h = some (.suspended l r)) :\n    ∃ before after slot live claim,\n      h = before ++ (slot, SAction.settle) :: after ∧\n      replay p e 0 (.ordinary .absent) before = some (.claimed live claim) ∧\n      claim.rotation = r ∧ claim.openedAt + p.window ≤ slot ∧\n      replay p e slot (.suspended live r) after = some (.suspended l r)",
       "statementSha256": "f01ca417b2b6b21b01f71de2512f26e395a50c73e6642f676da0e214a80aba7b",
       "sourceStory": "Given an ordered history from registration, when suspension is observed,\nthen a real claim matured and settled on that history. Maintenance can follow.",
@@ -6694,7 +6694,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.Suspension.late_receipts_lift",
       "path": "lean/CardanoKeri/CheckpointSuspensionGoals.lean",
-      "line": 373,
+      "line": 398,
       "statement": "theorem late_receipts_lift (reach : Reachable p e (.suspended l r))\n    (joint : e.jointBy t l r = true) (payee : Addr) :\n    stepFn p e (.lift r payee) t (.suspended l r) =\n      some ({ base := { bIn := p.base.B, hunter := p.base.premium l payee } },\n            .ordinary (.present (l.rotated p.base r.sn)))",
       "statementSha256": "4716dc4e778dd1a1dce78a69342a8113b1d89bf12344ebff92dc8fa21b691a72",
       "sourceStory": "Given a suspension, when anyone brings the late receipts, then the\ncheckpoint follows the rotation, with B restored and no second payout.",
@@ -6708,7 +6708,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.Suspension.consumers_iff",
       "path": "lean/CardanoKeri/CheckpointSuspensionGoals.lean",
-      "line": 382,
+      "line": 407,
       "statement": "theorem consumers_iff (params : SParams) (now : Slot) (st : SState) :\n    (consumableKeys params now st = true ↔\n      ∃ base, st = .ordinary base ∧ consumableState params.base now base) ∧\n    (consumableAnchors params now st = true ↔\n      consumableState params.base now st.checkpoint ∧\n      ¬ ∃ live rot, st = .suspended live rot)",
       "statementSha256": "4fba820100c917e3d2dcd9f2ff6b52260fb8eb029c3fca4bf6b48111e924fd9d",
       "sourceStory": "Given any output, when consumers read, then the ordinary gates still\napply. A claim blocks keys immediately and settlement blocks both uses.",
@@ -6722,7 +6722,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.Suspension.ordinary_value",
       "path": "lean/CardanoKeri/CheckpointSuspensionGoals.lean",
-      "line": 390,
+      "line": 415,
       "statement": "private theorem ordinary_value {env : Env} {act : Action} {st out : State} {flow : Flow}\n    (step : Step p.base env act t st flow out) :\n    (SState.ordinary st).held p + ({ base := flow } : SFlow).funded =\n      (SState.ordinary out).held p + ({ base := flow } : SFlow).paid",
       "statementSha256": "c4846b9545dd6f4e97feec327985875aec8c7d29f757f58c8c9789ceb54bf668",
       "sourceStory": "",
@@ -6736,7 +6736,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.Suspension.value_conserved",
       "path": "lean/CardanoKeri/CheckpointSuspensionGoals.lean",
-      "line": 407,
+      "line": 432,
       "statement": "theorem value_conserved (reach : Reachable p e s)\n    (ok : stepFn p e a t s = some (f, next)) :\n    s.held p + f.funded = next.held p + f.paid",
       "statementSha256": "ef218465e328699405a69747a48bb61a685b818429f40c2fe5319c2c5cb8f211",
       "sourceStory": "Given a reachable spend, when it succeeds, then all locked and paid\nvalue balances, including any premium, B, deposit, stake and pool (R17–R18).",
@@ -6750,7 +6750,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.Suspension.conviction_during_claim_returns_stake",
       "path": "lean/CardanoKeri/CheckpointSuspensionGoals.lean",
-      "line": 416,
+      "line": 487,
       "statement": "theorem conviction_during_claim_returns_stake {commitment : Commitment} :\n    stepFn p e (.base (.convict who commitment)) t (.claimed l c) =\n      (stepFn p e (.base (.convict who commitment)) t (.ordinary (.present l))).map\n        (fun (flow, out) => ({ flow with stakeOut := some (c.suspender, c.stake) }, out))",
       "statementSha256": "72e74a8a267831758749f7ecb5dd362e61c4588ac6fb9cb818c1e69e9ef12010",
       "sourceStory": "Given a claim, when a duplicity conviction is presented, then it is\naccepted exactly when the same live checkpoint accepts it with no claim, pays\neverything that conviction pays and the claim's stake to the suspender. Its\nresult is that conviction's result: no claim and no stake held.",
@@ -6764,7 +6764,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.Suspension.claim_never_shields_duplicity",
       "path": "lean/CardanoKeri/CheckpointSuspensionGoals.lean",
-      "line": 425,
+      "line": 496,
       "statement": "theorem claim_never_shields_duplicity {commitment : Commitment}\n    (enabled : (stepFn p e (.base (.convict who commitment)) t\n      (.ordinary (.present l))).isSome = true) :\n    (stepFn p e (.base (.convict who commitment)) t (.claimed l c)).isSome = true",
       "statementSha256": "bac86f120f31567e2dda154d61c4c2cd4837125065d5c511dd48a2c29abe0f8a",
       "sourceStory": "Given a checkpoint that accepts a duplicity conviction, when a claim is\nopen on it, then it still accepts that conviction. A claim shields nothing.",
@@ -6778,7 +6778,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.Suspension.stake_never_lost_silently",
       "path": "lean/CardanoKeri/CheckpointSuspensionGoals.lean",
-      "line": 436,
+      "line": 507,
       "statement": "theorem stake_never_lost_silently (reach : Reachable p e (.claimed l c))\n    (ok : stepFn p e a t (.claimed l c) = some (f, next)) :\n    f.stakeIn = 0 ∧\n    ((∃ live, next = .claimed live c ∧ f.stakeOut = none ∧ f.donation = 0) ∨\n     (next.stakeHeld = 0 ∧ c.stake = p.stake ∧\n       ((∃ payee, (a = .refute c.rotation payee ∨\n             ∃ op, a = .base (.rotate c.rotation.sn op payee)) ∧\n           f.stakeOut = some (payee, p.share) ∧ p.share + f.donation = c.stake) ∨\n        (a = .settle ∧ f.stakeOut = some (c.suspender, c.stake) ∧ f.donation = 0) ∨\n        (∃ payee commitment, a = .base (.convict payee commitment) ∧\n          f.stakeOut = some (c.suspender, c.stake) ∧ f.donation = 0))))",
       "statementSha256": "abdc4801f6f03778841f3c49aafd558667719ddd7dc20ea025735c8b2c338ea6",
       "sourceStory": "Given a reachable claim, when any spend of it succeeds, then either the\nsame claim stays and no stake moves, or the whole stake leaves in that spend:\nsplit between the refuter or advancing party and the treasury, to the suspender\nat settlement, or to the suspender at conviction.",
@@ -6792,7 +6792,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.Suspension.refuted_stake_split",
       "path": "lean/CardanoKeri/CheckpointSuspensionGoals.lean",
-      "line": 452,
+      "line": 550,
       "statement": "theorem refuted_stake_split (reach : Reachable p e (.claimed l c))\n    (how : a = .refute c.rotation who ∨ ∃ op, a = .base (.rotate c.rotation.sn op who))\n    (ok : stepFn p e a t (.claimed l c) = some (f, next)) :\n    f.stakeOut = some (who, p.share) ∧ 0 < f.donation ∧ p.share + f.donation = p.stake ∧\n    ∀ w : Singular.World, (f.donate w).treasury = w.treasury + (p.stake - p.share)",
       "statementSha256": "ecc8c4943e866267a86e1c5971dd5503bb532336e66a0f79f5b9bcae543875a8",
       "sourceStory": "Given a reachable claim, when a spend refutes it, then the refuter gets the\nshare and everything else, which is more than nothing, is donated to the\nregistry's treasury.",
@@ -6806,7 +6806,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.Suspension.self_refutation_costs",
       "path": "lean/CardanoKeri/CheckpointSuspensionGoals.lean",
-      "line": 463,
+      "line": 571,
       "statement": "theorem self_refutation_costs {op : BondOp} (reach : Reachable p e (.claimed l c))\n    (how : a = .refute c.rotation c.suspender ∧ op = .keep ∨\n      a = .base (.rotate c.rotation.sn op c.suspender))\n    (ok : stepFn p e a t (.claimed l c) = some (f, next)) :\n    ∃ plain out,\n      stepFn p e (.base (.rotate c.rotation.sn op c.suspender)) t (.ordinary (.present l)) =\n        some (plain, out) ∧\n      f.receivedBy c.suspender = plain.receivedBy c.suspender + p.share ∧\n      plain.receivedBy c.suspender + c.stake =\n        f.receivedBy c.suspender + (p.stake - p.share) ∧\n      0 < p.stake - p.share",
       "statementSha256": "41649e09896e96608f520d03ee9d2762a546e78403e18fce89d445d05bb79d7f",
       "sourceStory": "Given a reachable claim, when the claimant refutes it or advances past it,\nthen everything that spend pays the claimant's address is what the same\nrotation pays it with no claim open, plus the share. Having locked the stake,\nit ends worse off than never claiming by exactly the stake less the share.",
@@ -6820,7 +6820,7 @@
     {
       "declaration": "CardanoKeri.Checkpoint.Suspension.suspension_is_not_conviction",
       "path": "lean/CardanoKeri/CheckpointSuspensionGoals.lean",
-      "line": 478,
+      "line": 612,
       "statement": "theorem suspension_is_not_conviction\n    (kind : match a with | .base _ => False | _ => True)\n    (ok : stepFn p e a t s = some (f, next)) :\n    ∃ old new, s.checkpoint = .present old ∧ next.checkpoint = .present new ∧\n      old.refundTo = new.refundTo ∧ f.base.dregIn = 0 ∧ f.base.convictor = none ∧\n      f.base.refund = none ∧ Payment?.dreg f.base.hunter = 0",
       "statementSha256": "61df12af3f9740df06bce9b3620d550a72b51055ab31962c6526072fadaa56f9",
       "sourceStory": "Given a suspension action, when it succeeds, then the checkpoint stays\nlive and neither the deposit nor its refund destination changes (R16–R17).",

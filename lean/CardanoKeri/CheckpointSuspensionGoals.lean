@@ -72,7 +72,23 @@ theorem claimed_base_iff {act : Action} :
         | .convict .. =>
             f = { base := flow, stakeOut := some (c.suspender, c.stake) } ∧ next = .ordinary out
         | _ => False := by
-  sorry
+  cases act with
+  | topUp | poison =>
+    refine maintain_iff.trans ⟨?_, ?_⟩
+    · rintro ⟨flow, out, step, hf, hn⟩
+      exact ⟨flow, .present out, step, out, rfl, hf, hn⟩
+    · rintro ⟨flow, _, step, out, rfl, hf, hn⟩
+      exact ⟨flow, out, step, hf, hn⟩
+  | rotate target op payee =>
+    simp only [stepFn, advance, T7_step_iff_stepFn]
+    cases h : Checkpoint.stepFn p.base (e.snapshot t) (.rotate target op payee) t (.present l) with
+    | none => simp [guard]
+    | some pair =>
+      rcases pair with ⟨flow, out⟩
+      have step := (T7_step_iff_stepFn _ _).mpr h
+      cases step <;> simp [guard, and_assoc] <;> split <;> simp [failure] <;> grind
+  | convict => simp [stepFn, Option.map_eq_some_iff, T7_step_iff_stepFn] <;> grind
+  | _ => simp [stepFn]
 
 /-- Given any state, when receipts are presented to refute, then only the
 claimed event can advance, paying the usual premium if funded and the share
@@ -85,7 +101,14 @@ theorem refute_iff :
         f = { base := { hunter := p.base.premium live who }, stakeOut := some (who, p.share),
               donation := claim.stake - p.share } ∧
         next = .ordinary (.present (live.rotated p.base r.sn)) := by
-  sorry
+  cases s with
+  | claimed live claim =>
+    by_cases hr : r = claim.rotation
+    · subst r
+      simp [stepFn, advance, guard, keep_result, SEnv.jointBy]
+      split <;> simp [failure] <;> (try split) <;> grind
+    · simp [stepFn, hr, and_assoc]
+  | _ => simp [stepFn]
 
 /-- Given any state, when settlement is submitted, then exactly a still
 open, mature claim pays B plus the stake and retains the tip (R16–R19). -/
@@ -270,7 +293,8 @@ theorem refuter_wins (reach : Reachable p e (.claimed l c))
       some ({ base := { hunter := p.base.premium l payee }, stakeOut := some (payee, p.share),
               donation := p.stake - p.share },
             .ordinary (.present (l.rotated p.base c.rotation.sn))) := by
-  sorry
+  obtain ⟨_, h, stake⟩ := valid_reachable reach
+  exact Inv.refute_iff.mpr ⟨l, c, rfl, rfl, h.2.1, joint, by rw [stake], rfl⟩
 
 /-- Given a claim, when the first rotation of an advance succeeds, then
 it refutes this very rotation and splits the stake with the rotator (R12, R19). -/
@@ -279,7 +303,8 @@ theorem advance_refutes {target : Seq} {op : BondOp}
     target = c.rotation.sn ∧ e.jointBy t l c.rotation = true ∧
     f.stakeOut = some (who, p.share) ∧ f.donation = c.stake - p.share ∧
     next.checkpoint.sn? = some target ∧ next.stakeHeld = 0 := by
-  sorry
+  obtain ⟨flow, out, step, rfl, name, rfl, rfl⟩ := Inv.claimed_base_iff.mp ok
+  cases step <;> simp_all [SEnv.jointBy, SState.checkpoint, State.sn?, SState.stakeHeld]
 
 /-- Given a claim, when it is resolved by a refutation or an advance,
 then no later prefix can settle it, even after another claim (R19). -/
@@ -407,7 +432,53 @@ value balances, including any premium, B, deposit, stake and pool (R17–R18). -
 theorem value_conserved (reach : Reachable p e s)
     (ok : stepFn p e a t s = some (f, next)) :
     s.held p + f.funded = next.held p + f.paid := by
-  sorry
+  cases a with
+  | suspend =>
+    obtain ⟨live, rfl, _, _, _, _, _, rfl, rfl⟩ := Inv.suspend_iff.mp ok
+    balance_step
+  | settle =>
+    obtain ⟨live, claim, rfl, _, rfl, rfl⟩ := Inv.settle_iff.mp ok
+    have unfrozen := (open_claim_backed reach).1
+    balance_step
+  | refute =>
+    obtain ⟨live, claim, rfl, _, _, _, rfl, rfl⟩ := Inv.refute_iff.mp ok
+    have stake := (open_claim_backed reach).2.2.2.2.2.1
+    have share := p.hshare
+    by_cases paid : p.base.P ≤ live.pool <;>
+      simp only [Live.rotated, Params.premium, paid, ↓reduceIte] <;> balance_step
+  | lift =>
+    obtain ⟨live, rfl, _, _, rfl, rfl⟩ := Inv.lift_iff.mp ok
+    have unfrozen := (suspended_backed reach).1
+    by_cases paid : p.base.P ≤ live.pool <;>
+      simp only [Live.rotated, Params.premium, paid, ↓reduceIte] <;> balance_step
+  | base act =>
+    cases s with
+    | ordinary =>
+      obtain ⟨flow, out, step, rfl, rfl⟩ := Inv.ordinary_iff.mp ok
+      exact ordinary_value step
+    | claimed live claim =>
+      have unfrozen := (open_claim_backed reach).1
+      have stake := (open_claim_backed reach).2.2.2.2.2.1
+      have share := p.hshare
+      obtain ⟨flow, out, step, effects⟩ := Inv.claimed_base_iff.mp ok
+      cases act with
+      | rotate =>
+        obtain ⟨_, _, rfl, rfl⟩ := effects
+        cases step <;> balance_step
+      | topUp | poison =>
+        obtain ⟨_, rfl, rfl, rfl⟩ := effects
+        cases step <;> balance_step
+      | convict =>
+        obtain ⟨rfl, rfl⟩ := effects
+        cases step
+        balance_step
+      | register | freeze => exact effects.elim
+    | suspended =>
+      have effects := Inv.suspended_base_iff.mp ok
+      cases act <;> simp only at effects <;> try contradiction
+      all_goals
+        obtain ⟨flow, out, step, rfl, rfl⟩ := effects
+        cases step <;> balance_step
 
 /-- Given a claim, when a duplicity conviction is presented, then it is
 accepted exactly when the same live checkpoint accepts it with no claim, pays
@@ -444,7 +515,34 @@ theorem stake_never_lost_silently (reach : Reachable p e (.claimed l c))
         (a = .settle ∧ f.stakeOut = some (c.suspender, c.stake) ∧ f.donation = 0) ∨
         (∃ payee commitment, a = .base (.convict payee commitment) ∧
           f.stakeOut = some (c.suspender, c.stake) ∧ f.donation = 0)))) := by
-  sorry
+  have stake : c.stake = p.stake := (open_claim_backed reach).2.2.2.2.2.1
+  have share := p.hshare
+  have split : p.share + (c.stake - p.share) = c.stake := by omega'
+  cases a with
+  | suspend => simp [Inv.suspend_iff] at ok
+  | lift => simp [Inv.lift_iff] at ok
+  | refute rotation payee =>
+    obtain ⟨_, _, eq, named, _, _, rfl, rfl⟩ := Inv.refute_iff.mp ok
+    cases eq
+    subst named
+    exact ⟨rfl, .inr ⟨rfl, stake, .inl ⟨payee, .inl rfl, rfl, split⟩⟩⟩
+  | settle =>
+    obtain ⟨_, _, eq, _, rfl, rfl⟩ := Inv.settle_iff.mp ok
+    cases eq
+    exact ⟨rfl, .inr ⟨rfl, stake, .inr (.inl ⟨rfl, rfl, rfl⟩)⟩⟩
+  | base act =>
+    obtain ⟨flow, out, _, effects⟩ := Inv.claimed_base_iff.mp ok
+    cases act with
+    | rotate target op payee =>
+      obtain ⟨rfl, _, rfl, rfl⟩ := effects
+      exact ⟨rfl, .inr ⟨rfl, stake, .inl ⟨payee, .inr ⟨op, rfl⟩, rfl, split⟩⟩⟩
+    | topUp | poison =>
+      obtain ⟨live, _, rfl, rfl⟩ := effects
+      exact ⟨rfl, .inl ⟨live, rfl, rfl, rfl⟩⟩
+    | convict payee commitment =>
+      obtain ⟨rfl, rfl⟩ := effects
+      exact ⟨rfl, .inr ⟨rfl, stake, .inr (.inr ⟨payee, commitment, rfl, rfl, rfl⟩)⟩⟩
+    | register | freeze => exact effects.elim
 
 /-- Given a reachable claim, when a spend refutes it, then the refuter gets the
 share and everything else, which is more than nothing, is donated to the
@@ -454,7 +552,17 @@ theorem refuted_stake_split (reach : Reachable p e (.claimed l c))
     (ok : stepFn p e a t (.claimed l c) = some (f, next)) :
     f.stakeOut = some (who, p.share) ∧ 0 < f.donation ∧ p.share + f.donation = p.stake ∧
     ∀ w : Singular.World, (f.donate w).treasury = w.treasury + (p.stake - p.share) := by
-  sorry
+  have stake : c.stake = p.stake := (open_claim_backed reach).2.2.2.2.2.1
+  have share := p.hshare
+  have paid : f.stakeOut = some (who, p.share) ∧ f.donation = c.stake - p.share := by
+    rcases how with rfl | ⟨op, rfl⟩
+    · obtain ⟨_, _, eq, _, _, _, rfl, _⟩ := Inv.refute_iff.mp ok
+      cases eq
+      exact ⟨rfl, rfl⟩
+    · have split := advance_refutes ok
+      exact ⟨split.2.2.1, split.2.2.2.1⟩
+  refine ⟨paid.1, by omega', by omega', fun w => ?_⟩
+  simp only [SFlow.donate, paid.2, stake]
 
 /-- Given a reachable claim, when the claimant refutes it or advances past it,
 then everything that spend pays the claimant's address is what the same
@@ -471,7 +579,33 @@ theorem self_refutation_costs {op : BondOp} (reach : Reachable p e (.claimed l c
       plain.receivedBy c.suspender + c.stake =
         f.receivedBy c.suspender + (p.stake - p.share) ∧
       0 < p.stake - p.share := by
-  sorry
+  have stake : c.stake = p.stake := (open_claim_backed reach).2.2.2.2.2.1
+  have share := p.hshare
+  have paid : ∃ plain out,
+      Checkpoint.stepFn p.base (e.snapshot t) (.rotate c.rotation.sn op c.suspender) t
+        (.present l) = some (plain, out) ∧
+      f = ⟨plain, 0, some (c.suspender, p.share), c.stake - p.share⟩ := by
+    have spent : advance p e t l c c.rotation.sn op c.suspender = some (f, next) := by
+      rcases how with ⟨rfl, rfl⟩ | rfl
+      · simpa [stepFn] using ok
+      · simpa [stepFn] using ok
+    cases h : Checkpoint.stepFn p.base (e.snapshot t)
+        (.rotate c.rotation.sn op c.suspender) t (.present l) with
+    | none => simp [advance, h, guard] at spent
+    | some pair =>
+      rcases pair with ⟨plain, out⟩
+      refine ⟨plain, out, rfl, ?_⟩
+      simp [advance, h, guard] at spent
+      split at spent <;> simp [failure] at spent
+      exact spent.1.symm
+  obtain ⟨plain, out, ran, rfl⟩ := paid
+  have receipt : SFlow.receivedBy ⟨plain, 0, some (c.suspender, p.share), c.stake - p.share⟩
+        c.suspender =
+      SFlow.receivedBy { base := plain } c.suspender + p.share := by
+    simp [SFlow.receivedBy]
+  refine ⟨{ base := plain }, .ordinary out, by simp [stepFn, ran], receipt, ?_, by omega'⟩
+  rw [receipt]
+  omega'
 
 /-- Given a suspension action, when it succeeds, then the checkpoint stays
 live and neither the deposit nor its refund destination changes (R16–R17). -/

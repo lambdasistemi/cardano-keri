@@ -14,8 +14,8 @@ is not decided. After settlement the conviction
 uses the original Step with zero freeze bond left to refund. These are local
 checkpoint guarantees. Implementation correspondence remains open.
 
-Of the 27 public theorems below, those that state or depend on the split of a
-refuted stake are stated and not yet proved.
+All 27 public theorems below are **PROVED** with standard axioms only. The
+axiom inventory checks them and their private proof helpers.
 
 ## Reading the examples
 

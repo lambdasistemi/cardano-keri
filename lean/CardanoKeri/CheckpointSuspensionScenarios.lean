@@ -12,7 +12,7 @@ namespace CardanoKeri.Checkpoint.Suspension.Scenarios
 open Checkpoint
 
 def p : SParams :=
-  ⟨⟨100, 5, 2, 1, Nat.succ_pos _, Nat.succ_pos _⟩, 3, 11, Nat.succ_pos _, Nat.succ_pos _⟩
+  ⟨⟨100, 5, 2, 1, Nat.succ_pos _, Nat.succ_pos _⟩, 3, 11, 4, Nat.succ_pos _, by decide⟩
 
 def first : Rotation := ⟨2, 20⟩
 def second : Rotation := ⟨4, 40⟩
@@ -96,7 +96,7 @@ def reads (h : History) (t : Slot) (keys anchors : Bool) : Bool :=
 def refuted (a : SAction) (t : Slot) : Bool :=
   let h := claimed ++ [(t, a)]
   checkStep healthy claimed t a
-      (some (⟨premium, 0, some (2, 11)⟩, .ordinary (.present moved))) &&
+      (some (⟨premium, 0, some (2, 4), 7⟩, .ordinary (.present moved))) &&
     checkStep healthy h 10 .settle none &&
     run healthy (h ++ [(11, .suspend second 4), (14, .settle)]) == some (.suspended moved second)
 
@@ -105,7 +105,7 @@ Both ways to collect the stake must wait for that same boundary. -/
 def receiptClock (a : SAction) : Bool :=
   !(late.read.jointBy 8 tip first) && checkStep late claimed 8 a none &&
     late.read.jointBy 9 tip first && checkStep late claimed 9 a
-      (some (⟨premium, 0, some (2, 11)⟩, .ordinary (.present moved)))
+      (some (⟨premium, 0, some (2, 4), 7⟩, .ordinary (.present moved)))
 
 /-- The same duplicity proof against the tip at sn 2, with and without a claim. -/
 def convictAt (slot : Slot) : Slot × SAction := (slot, .base (.convict 7 conviction))
@@ -128,13 +128,20 @@ def convictionInstance (h : History) (t : Slot) : Bool :=
           alone.map (fun (f, out) => ({ f with stakeOut := some (c.suspender, c.stake) }, out))
   | _ => false
 
+/-- A registry world whose treasury already holds 2, to read the donation into. -/
+def world : Singular.World :=
+  { registry := { config := { root := .empty, minimumTip := 0, processTime := 0, retractTime := 0,
+                              applicationPolicy := 0, activePolicy := 0 },
+                  trie := [], held := [] },
+    treasury := 2 }
+
 def checks : List (String × Bool) := [
   -- The story of the ruling: a claim is open, a duplicity conviction arrives,
   -- the stake goes back to the suspender and the conviction pays what it pays
   -- with no claim.
   ("convictedWhileClaimed",
     checkStep healthy emptyClaim 5 (convictAt 5).2
-      (some (⟨convictionPays, 0, some (4, 11)⟩, .ordinary (.terminationPending moved.hash))) &&
+      (some ({ base := convictionPays, stakeOut := some (4, 11) }, .ordinary (.terminationPending moved.hash))) &&
     checkStep healthy advanced 5 (convictAt 5).2
       (some ({ base := convictionPays }, .ordinary (.terminationPending moved.hash))) &&
     run healthy (emptyClaim ++ [convictAt 5]) ==
@@ -169,7 +176,10 @@ def checks : List (String × Bool) := [
   ("advanceRefutes", refuted (.base (.rotate 2 .keep 2)) 5 &&
     checkStep healthy claimed 3 (.base (.rotate 2 .deposit 2)) none &&
     checkStep { deposit := true } claimed 3 (.base (.rotate 2 .deposit 2))
-      (some (⟨premium, 0, some (2, 11)⟩, .ordinary (.present moved)))),
+      (some (⟨premium, 0, some (2, 4), 7⟩, .ordinary (.present moved)))),
+  ("selfRefutation", (run healthy claimed).any fun s =>
+    (stepFn p healthy.read (.refute first 4) 3 s).any fun (f, _) =>
+      f.receivedBy 4 == 6 && f.donation == 7 && (f.donate world).treasury == 9),
   ("wrongAdvance", checkStep healthy claimed 3 (.base (.rotate 3 .keep 2)) none &&
     checkStep { digest := 21 } claimed 3 (.base (.rotate 2 .keep 2)) none),
   ("wrongRefutation", checkStep healthy claimed 3 (.refute rival 2) none &&
@@ -198,7 +208,7 @@ def checks : List (String × Bool) := [
     checkStep { digest := 21 } settled 8 (.lift first 3) none &&
     checkStep missing settled 9 (.lift first 3) none),
   ("emptyPool", checkStep healthy emptyClaim 3 (.refute second 2)
-      (some ({ stakeOut := some (2, 11) }, .ordinary (.present lastTip))) &&
+      (some ({ stakeOut := some (2, 4), donation := 7 }, .ordinary (.present lastTip))) &&
     checkStep healthy emptyClaim 5 .settle (some (payout, .suspended moved second)) &&
     checkStep healthy emptySettled 8 (.lift second 3)
       (some ({ base := { bIn := 5 } }, .ordinary (.present lastTip)))),

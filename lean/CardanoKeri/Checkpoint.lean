@@ -926,6 +926,23 @@ A duplicity conviction submitted while a claim is open is the ordinary
 conviction of the same live checkpoint, and it also returns the claim's stake
 to the suspender and ends the claim. A claim cannot shield duplicity.
 
+A refuted claim, by an explicit refutation or by an advance past its rotation,
+pays the refuter `share` of the stake and donates the rest to the registry's
+treasury. The share is not decided. Its only hypothesis is `share < stake`, so
+something of every refuted stake is beyond the claimant's reach.
+
+The registry's treasury is Singular's: `Singular.World.treasury`, which grows
+by a transaction's `donation`, the ledger's treasury donation. Singular's model
+makes no payment out of it and names no beneficiary, so what refuting one's own
+claim costs needs no hypothesis about who the claimant is. Withdrawals by ledger
+governance are outside that model. Singular counts the donations of its folds;
+a refuting spend is not a fold, and `SFlow.donate` states the same addition for
+it.
+
+Declared limit, nothing is built for it: a jointly confirmed rotation whose
+receipts only an unwilling controller can obtain cannot be refuted. That
+checkpoint cannot advance either, so its suspension is true in effect.
+
 One identifier in one new registry. Wrap the local checkpoint machine so
 ordinary spends use its exact guards and payments. Separate constructors
 make a pending stake and an already paid suspension mutually exclusive.
@@ -958,8 +975,10 @@ structure SParams where
   base : Params
   window : Nat
   stake : Value
+  -- What a refuter gets of a refuted stake; the rest goes to the treasury.
+  share : Value
   hwindow : 0 < window
-  hstake : 0 < stake
+  hshare : share < stake
 
 structure Rotation where
   sn : Seq
@@ -991,7 +1010,13 @@ structure SFlow where
   base : Flow := {}
   stakeIn : Value := 0
   stakeOut : Option (Addr × Value) := none
+  -- The spend's ledger treasury donation (`Singular.Tx.donation`).
+  donation : Value := 0
   deriving Repr, DecidableEq
+
+/-- The registry's treasury after a spend with this flow. -/
+def SFlow.donate (f : SFlow) (w : Singular.World) : Singular.World :=
+  { w with treasury := w.treasury + f.donation }
 
 /-- Static reads describe potential transactions. A confirmation row names
 the exact event in the advance or freeze evidence and the first slot with
@@ -1047,7 +1072,16 @@ def paymentValue (q : Option Payment) : Value :=
 
 def SFlow.paid (f : SFlow) : Value :=
   paymentValue f.base.refund + paymentValue f.base.hunter + paymentValue f.base.convictor +
-    ((f.stakeOut.map Prod.snd).getD 0)
+    ((f.stakeOut.map Prod.snd).getD 0) + f.donation
+
+def paymentTo (who : Addr) : Option Payment → Value
+  | some q => if q.addr = who then paymentValue (some q) else 0
+  | none => 0
+
+/-- Everything this flow pays to one address. A donation has no address. -/
+def SFlow.receivedBy (f : SFlow) (who : Addr) : Value :=
+  paymentTo who f.base.refund + paymentTo who f.base.hunter + paymentTo who f.base.convictor +
+    ((f.stakeOut.map fun (to, v) => if to = who then v else 0).getD 0)
 
 def consumableKeys (p : SParams) (t : Slot) : SState → Bool
   | .ordinary s => consumableStateB p.base t s
@@ -1063,7 +1097,7 @@ def advance (p : SParams) (e : SEnv) (t : Slot) (l : Live) (c : Claim)
     (target : Seq) (op : BondOp) (payee : Addr) : Option (SFlow × SState) := do
   guard (target == c.rotation.sn && e.names l c.rotation)
   let (f, s) ← Checkpoint.stepFn p.base (e.snapshot t) (.rotate target op payee) t (.present l)
-  return (⟨f, 0, some (payee, c.stake)⟩, .ordinary s)
+  return (⟨f, 0, some (payee, p.share), c.stake - p.share⟩, .ordinary s)
 
 /-- Top-up and poison change neither the tip nor the claim. -/
 def maintain (p : SParams) (e : SEnv) (t : Slot) (l : Live) (a : Action)

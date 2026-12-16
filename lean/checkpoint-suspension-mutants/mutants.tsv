@@ -12,8 +12,8 @@ receipt-time	row.2 ≤ t	row.2 = t	confirmed,lateRefutation
 receipt-identity	row.1 == r.digest	true	confirmed,wrongAdvance,wrongRefutation,wrongLift
 advance-target	target == c.rotation.sn && e.names	e.names	wrongAdvance
 refute-event	if r = c.rotation then	if r.sn = c.rotation.sn then	wrongRefutation
-slash	some (payee, c.stake)	some (c.suspender, c.stake)	advanceRefutes,forgedSuspensionNeverSettles
-retain-claim	c.stake)⟩, .ordinary s	c.stake)⟩, .claimed l c	noReopen
+slash	some (payee, p.share)	some (c.suspender, p.share)	advanceRefutes,forgedSuspensionNeverSettles
+retain-claim	c.stake - p.share⟩, .ordinary s	c.stake - p.share⟩, .claimed l c	noReopen
 early	c.openedAt + p.window ≤ t	c.openedAt ≤ t	maturity
 late	c.openedAt + p.window ≤ t	c.openedAt + p.window < t	maturity
 payee	addr := c.suspender	addr := 0	maturity
@@ -33,3 +33,6 @@ amount	(.topUp x) (.claimed · c)	(.topUp (max p.base.P x)) (.claimed · c)	topU
 conviction-drops-stake	stakeOut := some (c.suspender, c.stake) }, .ordinary next)	stakeOut := none }, .ordinary next)	convictedWhileClaimed,convictionInstance,balance
 conviction-pays-convictor	stakeOut := some (c.suspender, c.stake) }, .ordinary next)	stakeOut := some (who, c.stake) }, .ordinary next)	convictedWhileClaimed,convictionInstance
 conviction-refused	(.convict who commitment) t (.present l)).map	(.convict who commitment) t .absent).map	convictedWhileClaimed,convictionInstance,balance
+refutation-pays-whole-stake	some (payee, p.share), c.stake - p.share⟩	some (payee, c.stake), 0⟩	advanceRefutes,forgedSuspensionNeverSettles,selfRefutation
+forfeit-returns-to-claimant	⟨f, 0, some (payee, p.share), c.stake - p.share⟩	⟨{ f with refund := some { addr := c.suspender, b := c.stake - p.share } }, 0, some (payee, p.share), 0⟩	advanceRefutes,forgedSuspensionNeverSettles,selfRefutation
+split-loses-value	some (payee, p.share), c.stake - p.share⟩	some (payee, p.share), 0⟩	balance,advanceRefutes,selfRefutation

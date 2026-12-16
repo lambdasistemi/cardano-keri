@@ -46,7 +46,7 @@ The policy is one script. It is applied to two constants of the registry's relea
 ```bash
 ckeri attestation publish --koios-url "$KOIOS_URL" --network-time "$NETWORK_TIME" --network-magic 42 \
   --blueprint "$BLUEPRINT" --state-token "$STATE_TOKEN" \
-  --vault "$VAULT" --passphrase-fd 3 \
+  --signing-key-vault "$VAULT" --passphrase-fd 3 \
   --attestation-reference-out attestation-reference.json 3<"$PASSPHRASE_FILE"
 ```
 
@@ -59,7 +59,7 @@ The identities page states the policy id and its size for the reference registry
 ```bash
 ckeri attestation mint --koios-url "$KOIOS_URL" --network-time "$NETWORK_TIME" --network-magic 42 \
   --blueprint "$BLUEPRINT" --state-token "$STATE_TOKEN" \
-  --vault "$VAULT" --passphrase-fd 3 \
+  --signing-key-vault "$VAULT" --passphrase-fd 3 \
   --aid "$AID" --replies replies.cesr --attestation-reference attestation-reference.json 3<"$PASSPHRASE_FILE"
 ```
 
@@ -93,7 +93,7 @@ ckeri attestation read --koios-url "$KOIOS_URL" --network-time "$NETWORK_TIME" -
 ```bash
 ckeri attestation burn --koios-url "$KOIOS_URL" --network-time "$NETWORK_TIME" --network-magic 42 \
   --blueprint "$BLUEPRINT" --state-token "$STATE_TOKEN" \
-  --vault "$VAULT" --passphrase-fd 3 \
+  --signing-key-vault "$VAULT" --passphrase-fd 3 \
   --token-name "$ATTESTATION_NAME" --attestation-reference attestation-reference.json 3<"$PASSPHRASE_FILE"
 ```
 
@@ -101,7 +101,7 @@ The holder of the token burns it. One burn removes exactly one unit, as the mode
 
 ## Signing
 
-`publish`, `mint` and `burn` leave through the same route as every command that spends: signed in the run with `--vault` or `--wallet-skey`, or staged with `--wallet-address` and `--bundle` for a signer elsewhere, who inspects it, signs it with `singular wallet sign` and sends it with `singular submit`. No secret is ever the value of a flag. See [signing outside the run](registry-journey.md) in the registry journey.
+`publish`, `mint` and `burn` leave through the same route as every command that spends: signed in the run with `--signing-key-vault` or `--signing-key`, or staged with `--wallet-address` and `--bundle` for a signer elsewhere, who inspects it, signs it with `ckeri wallet sign` and sends it with `ckeri wallet submit`. No secret is ever the value of a flag. See [signing outside the run](registry-journey.md) in the registry journey.
 
 ## Not in this issue
 

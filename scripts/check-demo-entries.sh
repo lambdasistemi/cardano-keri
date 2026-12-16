@@ -19,7 +19,7 @@ repo=$(cd "${1:?usage: check-demo-entries.sh REPOSITORY_ROOT [ROUNDS]}" && pwd)
 rounds=${2:-12}
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-executables=(ckeri singular devnet kli demo-settings cat ls sleep bash mktemp rm)
+executables=(ckeri singular devnet kli demo-settings cat ls sleep mkdir bash mktemp rm)
 cat >"$work/socket-stdin.pl" <<'PERL'
 use Socket;
 socketpair(my $a, my $b, AF_UNIX, SOCK_STREAM, 0) or die "socketpair: $!";

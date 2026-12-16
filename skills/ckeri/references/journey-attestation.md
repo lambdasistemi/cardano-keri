@@ -4,7 +4,7 @@ Sources: `docs/user/attestation-journey.md` and the usage each `ckeri attestatio
 
 **What it is.** An attestation is a token on the chain that says: the witnesses of one registered identifier, answering at a date, reported exactly the state its checkpoint holds. A consumer that wants a checkpoint no older than a window can look for the token beside the checkpoint; that is the consumer's contract, not part of these commands. Four commands: `publish` puts the policy on the chain once, `mint` makes an attestation from a file of the witnesses' replies, `read` reports the attestations of a checkpoint, `burn` destroys one the wallet holds. They work on registries created by `ckeri` 0.7.0 as they are.
 
-**Signs and spends.** `publish`, `mint` and `burn` each send one transaction from the funded Cardano wallet; `read` spends nothing and takes no signer. Signing is the same as for every other write: in the run (`--vault` with the passphrase on a descriptor, or `--wallet-skey`) or staged (`--wallet-address` and `--bundle`) for an external signer: `references/journey-external-signing.md`.
+**Signs and spends.** `publish`, `mint` and `burn` each send one transaction from the funded Cardano wallet; `read` spends nothing and takes no signer. Signing is the same as for every other write: in the run (`--signing-key-vault` with the passphrase on a descriptor, or `--signing-key`) or staged (`--wallet-address` and `--bundle`) for an external signer: `references/journey-external-signing.md`.
 
 ## Before
 
@@ -19,7 +19,7 @@ Publish the policy once per network. The file the command writes is read by `min
 ```bash
 "$ckeri" attestation publish --koios-url "$KOIOS_URL" --network-time "$NETWORK_TIME" --network-magic 42 \
   --blueprint "$BLUEPRINT" --state-token "$STATE_TOKEN" \
-  --vault "$VAULT" --passphrase-fd 3 \
+  --signing-key-vault "$VAULT" --passphrase-fd 3 \
   --attestation-reference-out attestation-reference.json 3<"$PASSPHRASE_FILE"
 ```
 
@@ -28,7 +28,7 @@ Mint the attestation of the replies:
 ```bash
 "$ckeri" attestation mint --koios-url "$KOIOS_URL" --network-time "$NETWORK_TIME" --network-magic 42 \
   --blueprint "$BLUEPRINT" --state-token "$STATE_TOKEN" \
-  --vault "$VAULT" --passphrase-fd 3 \
+  --signing-key-vault "$VAULT" --passphrase-fd 3 \
   --aid "$AID" --replies replies.cesr --attestation-reference attestation-reference.json 3<"$PASSPHRASE_FILE"
 ```
 
@@ -44,7 +44,7 @@ Burn an attestation the wallet holds, by the name `read` or the mint receipt pri
 ```bash
 "$ckeri" attestation burn --koios-url "$KOIOS_URL" --network-time "$NETWORK_TIME" --network-magic 42 \
   --blueprint "$BLUEPRINT" --state-token "$STATE_TOKEN" \
-  --vault "$VAULT" --passphrase-fd 3 \
+  --signing-key-vault "$VAULT" --passphrase-fd 3 \
   --token-name "$ATTESTATION_NAME" --attestation-reference attestation-reference.json 3<"$PASSPHRASE_FILE"
 ```
 

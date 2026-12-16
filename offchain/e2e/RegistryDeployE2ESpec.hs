@@ -30,6 +30,8 @@ import CheckpointTxBuilder (
     registryGroupJourney,
     spellingExportJourney,
     stagedFacadeDevnetStarted,
+    walletMountGuardControl,
+    walletMountJourney,
  )
 
 spec :: Spec
@@ -54,6 +56,13 @@ spec = do
         it
             "stages the advance of a registered key for the payer's address with nothing sent, passes the pre-signing inspection, signs offline, has Singular send it, and finds the successor the rotation writes at the active token of the rotated key state"
             (stagedFacadeDevnetStarted True 1_800 registryExternalAdvanceJourney)
+    describe "#740 ckeri wallet send, sign and submit, through the mount of the installed command" $ do
+        it
+            "pays from a vault with send alone, then writes a bundle with send --bundle, signs it from the vault with sign and sends it with submit, and finds each payment on the chain, the second under the identity the bundle names"
+            (stagedFacadeDevnetStarted True 1_200 walletMountJourney)
+        it
+            "finds out, step by step, a program that routes send, sign or submit around its mount: the guard that proves each step of the example goes through the mount refuses each of the three routed around it, and passes ckeri itself"
+            walletMountGuardControl
     describe "#706 ckeri registry register of an event over 1,024 bytes through chunk certificates, then fold, rotation and advance" $
         it
             "registers a 2-of-3 group of twelve witnesses (1,050 bytes) as two certificates, the premint and the booking, all signed offline, refuses an event over 2,048 bytes before any transaction, folds it, and advances the checkpoint by the group's rotation"

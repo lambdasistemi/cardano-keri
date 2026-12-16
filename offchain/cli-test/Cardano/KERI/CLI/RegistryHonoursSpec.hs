@@ -57,7 +57,7 @@ token = policyHex <> "." <> concat (replicate 32 "bb")
 complete :: Verb -> [String]
 complete verb = [verbGroup verb, verbName verb] <> signer <> provider <> own verb
   where
-    signer = if verb == ReadAttestation then [] else ["--wallet-skey", "payment.skey"]
+    signer = if verb == ReadAttestation then [] else ["--signing-key", "payment.skey"]
     provider = ["--koios-url", "http://127.0.0.1:9/api/v1", "--network-magic", "42"]
     registry = ["--state-token", token, "--blueprint", "b.json"]
     own = \case

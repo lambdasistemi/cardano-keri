@@ -55,7 +55,7 @@ provider :: [String]
 provider = ["--koios-url", "http://127.0.0.1:9/api/v1", "--network-magic", "42"]
 
 signerIn :: FilePath -> [String]
-signerIn dir = ["--wallet-skey", dir </> "payment.skey"]
+signerIn dir = ["--signing-key", dir </> "payment.skey"]
 
 commands :: [Command]
 commands =
@@ -208,7 +208,10 @@ spec = describe "#682 the built ckeri registry honours the help, the version and
         it "prints the identity line with the package's version and ends with status 0, whatever else the line carries" $
             forM_ [["registry", "fold", "--version"], ["registry", "fold", "--version", "--state-token", token]] $ \args -> do
                 ran <- runIn [] (const (pure ())) args
-                check (ranStatus ran == ExitSuccess && ranOut ran == identity <> "\n" && null (ranErr ran)) (show args <> ": " <> said ran)
+                -- the identity line of ckeri, then the row that names the wallet library the program embeds, with its release and the commit it was built from
+                let rows = lines (ranOut ran)
+                check (ranStatus ran == ExitSuccess && null (ranErr ran)) (show args <> ": " <> said ran)
+                check (take 1 rows == [identity] && length rows == 2 && any ("cardano-wallet-tools " `isPrefixOf`) (drop 1 rows) && any ("-commit-" `isInfixOf`) (drop 1 rows)) (show args <> ": the identity line and the wallet row were not printed: " <> said ran)
 
     describe "trace" $ do
         it "control: a refusing registry fold with no trace flag writes no trace file and prints its receipt" $ do

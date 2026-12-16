@@ -53,11 +53,11 @@
     # Singular's own development chain, with the Koios-shaped provider in front of it (its `devnet` package): what the registry commands' write
     # journeys run against. The revision is the one of the cabal pin; the check `singular-pin-agreement` fails when the two differ.
     singularDevnet.url =
-      "github:lambdasistemi/singular/e5562680587c098f6d3f82acfdde9f7078c5e05e?dir=offchain";
+      "github:lambdasistemi/singular/f4064fa4eca95e86160568c78709e78890c8badf?dir=offchain";
     # The deployment blueprint (plutus.json) Singular ships for its registry commands, built from the same revision: what Singular's own
     # `registry create` is given when a journey needs a bundle Singular wrote. Same revision as the input above, checked by `singular-pin-agreement`.
     singularBlueprint.url =
-      "github:lambdasistemi/singular/e5562680587c098f6d3f82acfdde9f7078c5e05e?dir=applications/open-datum/onchain";
+      "github:lambdasistemi/singular/f4064fa4eca95e86160568c78709e78890c8badf?dir=applications/open-datum/onchain";
     # NixOS/bundlers provides toAppImage, toDEB, toRPM for Linux release
     # artifacts. Follows our nixpkgs so the bundlers share the same store.
     bundlers = {
@@ -187,7 +187,7 @@
                 lib.mkForce [ [ pkgs.liburing ] ];
             };
 
-          # Singular v1.2.0 names `../LICENSE` in the cabal files of its two provider packages. In its repository that is `offchain/LICENSE`, the root of the `singularDevnet` input; a
+          # Singular names `../LICENSE` in the cabal files of its two provider packages. In its repository that is `offchain/LICENSE`, the root of the `singularDevnet` input; a
           # package taken through a `subdir` is unpacked without its parent, so the file is copied to where the cabal file looks for it. Nothing
           # else of the package is touched. Own module: `fix-libs` below replaces `packages` whole on Linux.
           singular-license-file = { ... }: {
@@ -198,6 +198,11 @@
             packages.koios-ledger-provider.components.sublibs.test-support.preConfigure =
               "cp ${inputs.singularDevnet}/LICENSE ../LICENSE";
           };
+
+          # The commit of cardano-wallet-tools the project pins, read from the project file, and the stamp that writes it into the packaged program: `ckeri --version` names the wallet library and the commit it was built from.
+          walletCommit =
+            import ./nix/wallet-pin.nix { inherit (pkgs) lib; } ./cabal.project;
+          stampWallet = import ./nix/stamp-wallet-commit.nix { inherit pkgs; };
 
           project = pkgs.haskell-nix.cabalProject' {
             name = "cardano-keri";
@@ -308,7 +313,50 @@
           # (unlike e2eWiring.ckeriRunner below) so `backend-check` can prove
           # its --help/status surface without depending on the Aiken
           # blueprint e2eWiring exists for.
-          ckeri-exe = project.hsPkgs.cardano-keri.components.exes.ckeri;
+          # The reference the wallet help equality check compares `ckeri wallet` with: the `cwt` of the pinned cardano-wallet-tools, built from the same project plan as the program that mounts its tree.
+          inherit (project.hsPkgs.cardano-wallet-tools.components.exes) cwt;
+          # The wallet page of the documentation, printed from the mounted tree: docs/wallet.md must equal it.
+          wallet-docs-exe =
+            project.hsPkgs.cardano-keri.components.exes.wallet-docs;
+          # #740: `ckeri wallet <command> --help` equals `cwt <command> --help` for every command of the tree, the program names the wallet library at the pinned commit, and the check refuses each planted difference.
+          wallet-help-equality-check = pkgs.runCommand "wallet-help-equality" {
+            nativeBuildInputs = [
+              pkgs.bash
+              pkgs.coreutils
+              pkgs.gawk
+              pkgs.gnused
+              pkgs.gnugrep
+              pkgs.diffutils
+            ];
+          } ''
+            bash ${
+              ../scripts/check-wallet-help-equality.sh
+            } --self-test ${ckeri-exe}/bin/ckeri ${cwt}/bin/cwt ${walletCommit}
+            bash ${
+              ../scripts/check-wallet-help-equality.sh
+            } ${ckeri-exe}/bin/ckeri ${cwt}/bin/cwt ${walletCommit}
+            touch "$out"
+          '';
+          # #740: docs/wallet.md is the page of the mounted wallet tree, and the check refuses a page that differs.
+          wallet-docs-check = pkgs.runCommand "wallet-docs" {
+            nativeBuildInputs = [
+              pkgs.bash
+              pkgs.coreutils
+              pkgs.gnused
+              pkgs.gnugrep
+              pkgs.diffutils
+            ];
+          } ''
+            bash ${
+              ../scripts/check-wallet-docs.sh
+            } ${wallet-docs-exe}/bin/wallet-docs ${../docs/wallet.md}
+            touch "$out"
+          '';
+          ckeri-exe = stampWallet {
+            exe = project.hsPkgs.cardano-keri.components.exes.ckeri;
+            program = "ckeri";
+            inherit walletCommit;
+          };
           cli-tests-exe =
             project.hsPkgs.cardano-keri.components.tests.cli-tests;
           # #621: the controls of the bundle check, and the window and the counts of the staging.
@@ -421,7 +469,11 @@
               grep -q -- "--aid" <<<"$status_help"
               grep -q "CKERI_AID" <<<"$status_help"
               grep -q -- "--koios-url" <<<"$status_help"
-              grep -q "CKERI_KOIOS_URL" <<<"$status_help"
+              grep -q "CWT_KOIOS_URL" <<<"$status_help"
+              if grep -q "CKERI_KOIOS_URL" <<<"$status_help"; then
+                echo "FAIL: ckeri status --help still lists the removed variable CKERI_KOIOS_URL" >&2
+                exit 1
+              fi
               for removed in --backend --endpoint --store --manifest --board-manifest; do
                 if grep -q -- "$removed" <<<"$status_help"; then
                   echo "FAIL: ckeri status --help still lists $removed" >&2
@@ -593,7 +645,9 @@
               exit 1
             fi
             # the control for each of the three stanzas: the third one alone drifts
-            awk '/location: https:\/\/github.com\/lambdasistemi\/singular$/ { n++ } n == 3 && /tag:/ { sub(/tag: .*/, "tag: 0000000000000000000000000000000000000000") } { print }' ${./cabal.project} > drifted-third-stanza
+            awk '/location: https:\/\/github.com\/lambdasistemi\/singular$/ { n++ } n == 3 && /tag:/ { sub(/tag: .*/, "tag: 0000000000000000000000000000000000000000") } { print }' ${
+              ./cabal.project
+            } > drifted-third-stanza
             if ${checker}/bin/check-singular-pin ${inputs.singularDevnet.rev} drifted-third-stanza 2> /dev/null; then
               echo "control: a drifted third Singular stanza was accepted" >&2
               exit 1
@@ -962,7 +1016,7 @@
               '';
             cardanoNode = inputs.cardano-node.packages.${system}.cardano-node;
             e2eExe = project.hsPkgs.cardano-keri.components.tests.e2e-tests;
-            ckeriExe = project.hsPkgs.cardano-keri.components.exes.ckeri;
+            ckeriExe = ckeri-exe;
             # the test helper that writes a copy of an unsigned bundle with one thing wrong, for Singular's bundle check to refuse (not a product command)
             bundleControlExe =
               project.hsPkgs.cardano-keri.components.exes.ckeri-bundle-control;
@@ -1269,14 +1323,18 @@
               };
               registry-attestation = {
                 # The attestation commands through the installed command: publish, mint, read, advance, read, burn, read, every spend through the external route, on the chain of every protocol-11 group.
-                matches = [
-                  "#731 ckeri attestation publish, mint, read and burn"
-                ];
+                matches =
+                  [ "#731 ckeri attestation publish, mint, read and burn" ];
                 protocol11 = wideWindowGenesis;
               };
               registry-vault-fold = {
                 matches =
                   [ "#553 ckeri registry fold signed with a wallet vault" ];
+                protocol11 = wideWindowGenesis;
+              };
+              wallet-mount = {
+                # The wallet tree of cardano-wallet-tools through the installed command: send, then send --bundle, sign and submit, each found on the chain.
+                matches = [ "#740 ckeri wallet send, sign and submit" ];
                 protocol11 = wideWindowGenesis;
               };
               cage-smokes = {
@@ -1339,6 +1397,7 @@
               "registry-external-advance"
               "registry-attestation"
               "registry-vault-fold"
+              "wallet-mount"
             ];
             # The local aggregate check: every shard check, so that building it runs the whole suite once. No hosted job builds it: each hosted job builds one shard check.
             check = pkgs.linkFarm "e2e-check"
@@ -2181,6 +2240,8 @@
               ln -s ${pkgs.coreutils}/bin/cat $out/bin/cat
               ln -s ${pkgs.coreutils}/bin/ls $out/bin/ls
               ln -s ${pkgs.coreutils}/bin/sleep $out/bin/sleep
+              # demo-settings makes the folder of the wallet configuration file
+              ln -s ${pkgs.coreutils}/bin/mkdir $out/bin/mkdir
               ln -s ${demoBash}/bin/bash $out/bin/bash
               # nix develop's own entry script makes its build directory and removes it on exit; the runbook calls neither
               ln -s ${pkgs.coreutils}/bin/mktemp $out/bin/mktemp
@@ -2192,6 +2253,8 @@
         in {
           packages = {
             unit-tests = unit-tests-exe;
+            inherit cwt;
+            wallet-docs = wallet-docs-exe;
             format = format-runner;
             format-check = format-check-runner;
             hlint = hlint-runner;
@@ -2247,6 +2310,8 @@
             backend-check = backend-check-check;
             query-algebra = query-algebra-check;
             singular-pin-agreement = singular-pin-agreement-check;
+            wallet-help-equality = wallet-help-equality-check;
+            wallet-docs = wallet-docs-check;
           } // pkgs.lib.optionalAttrs (e2eWiring ? check) {
             deployment-tests = e2eWiring.deploymentTestsCheck;
             keripy-admission = e2eWiring.keripyAdmissionCheck;

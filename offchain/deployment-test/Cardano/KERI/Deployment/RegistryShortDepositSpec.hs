@@ -187,7 +187,7 @@ spec = describe "#452 a booking whose deposit is below the registry's floor is r
                         KeyFileRoute -> pure (SignerKeyFile testKeyFile)
                         VaultRoute -> do
                             vault <- sealed rightPassphrase keyA >>= vaultFileIn work
-                            SignerVault vault . Just <$> descriptorHolding rightPassphrase
+                            (\held -> SignerVault vault (Just held) Nothing Nothing) <$> descriptorHolding rightPassphrase
                     let settings =
                             RegistryRegisterSettings
                                 { rgProvider = testProvider 42

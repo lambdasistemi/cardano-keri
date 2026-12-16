@@ -1,12 +1,12 @@
 # Sign outside the run: stage a bundle, then Singular signs and sends it
 
-Sources: the usage a registry command prints when it is refused for a missing setting (the registry commands have no help text; "a write needs --koios-url, --network-magic and a signer: --vault FILE (recommended), or --wallet-address ADDR with --bundle FILE, or --wallet-skey FILE"); the demo run (`demo-452.md`). **Signing and sending belong to Singular and are written up in its own skill, `skills/singular` in lambdasistemi/singular (`references/sign-and-submit.md`): load that skill for them; this page does not repeat it.**
+Sources: the usage a registry command prints when it is refused for a missing setting (the registry commands have no help text; "a write needs --koios-url, --network-magic and a signer: --signing-key-vault FILE (recommended), or --wallet-address ADDR with --bundle FILE, or --signing-key FILE"); the demo run (`demo-452.md`). **Signing and sending belong to Singular and are written up in its own skill, `skills/singular` in lambdasistemi/singular (`references/sign-and-submit.md`): load that skill for them; this page does not repeat it.**
 
 Use this route when the person wants to see what is signed before signing, or signs on another machine.
 
 ## The ckeri half: stage (writes a bundle, signs nothing, sends nothing)
 
-The same command as the journey, with the signer `--wallet-address ADDR --bundle FILE` in place of `--vault`. Example for a registration:
+The same command as the journey, with the signer `--wallet-address ADDR --bundle FILE` in place of `--signing-key-vault`. Example for a registration:
 
 ```sh
 ckeri registry register --koios-url <KOIOS_URL> --network-time <NETWORK_TIME_DIR> --network-magic <MAGIC> --blueprint <BLUEPRINT> --state-token <STATE_TOKEN> --wallet-address <CONTROLLER_ADDRESS> --bundle <BUNDLE_FILE> --kli-export <INCEPTION_EXPORT>
@@ -20,4 +20,4 @@ The bundle is an asset: read it yourself and tell the person, for each body, its
 
 ## Then
 
-The person signs with Singular (`singular wallet sign`, the person's vault and passphrase) and sends (`singular submit`): follow `skills/singular`. After the send, the receipt's `identity` of the booking equals `expected.booking-transaction`. A provider failure on the send: `koios-recovery.md`.
+The person signs with Singular (`ckeri wallet sign`, the person's vault and passphrase) and sends (`ckeri wallet submit`): follow `skills/singular`. After the send, the receipt's `identity` of the booking equals `expected.booking-transaction`. A provider failure on the send: `koios-recovery.md`.

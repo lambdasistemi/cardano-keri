@@ -28,7 +28,7 @@ provider :: ProviderSettings
 provider = ProviderSettings{providerUrl = "http://koios.invalid", providerMagic = 42, providerTokenFile = Nothing, providerTimeDirectory = Nothing}
 
 signedBy :: [String]
-signedBy = ["--wallet-skey", "payment.skey", "--koios-url", "http://koios.invalid", "--network-magic", "42", "--blueprint", "plutus.json"]
+signedBy = ["--signing-key", "payment.skey", "--koios-url", "http://koios.invalid", "--network-magic", "42", "--blueprint", "plutus.json"]
 
 files :: [String]
 files = ["--state-token", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"]

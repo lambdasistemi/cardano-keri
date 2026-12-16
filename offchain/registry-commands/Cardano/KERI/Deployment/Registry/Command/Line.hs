@@ -30,6 +30,8 @@ module Cardano.KERI.Deployment.Registry.Command.Line (
     refusalLines,
     refusalOutcome,
     refusalExit,
+    renderRefusal,
+    retiredRefusal,
     RegistrySettings (..),
     registrySettingsOf,
     ckeriProgram,
@@ -41,19 +43,20 @@ import Cardano.KERI.Deployment.Registry.Command.Attestation (AttestationBurnSett
 import Cardano.KERI.Deployment.Registry.Command.Deploy (RegistryDeploySettings (..))
 import Cardano.KERI.Deployment.Registry.Command.Fold (RegistryFoldSettings (..))
 import Cardano.KERI.Deployment.Registry.Command.Register (RegistryRegisterSettings (..))
+import Cardano.KERI.Deployment.Registry.Command.Retired (retiredName, retiredSentence, retiredVariableNames)
 import Cardano.KERI.Deployment.Registry.Command.Return (RegistryReturnSettings (..))
 import Cardano.KERI.Deployment.Registry.Provider (networkTimeNeedsValue, nonEmptyDirectory)
 import Cardano.KERI.Deployment.Registry.Write (terminalTraceLevel)
 import Cardano.Ledger.Address (Addr (..))
 import Cardano.Ledger.BaseTypes (Network (..))
+import Control.Applicative ((<|>))
 import Control.Monad (forM_, join, unless, when)
 import Data.Bifunctor (first)
-import Data.Either (fromRight)
 import Data.List ((\\))
-import Data.Maybe (fromMaybe, isJust, mapMaybe)
+import Data.Maybe (fromMaybe, isJust, listToMaybe, mapMaybe)
 import Data.Text qualified as T
 import Paths_cardano_keri (version)
-import Singular.CLI.Command (CLIError (..), InvocationBinary (..), loadInvocationSourcesFor, readInvocationFrom, refusalHint, renderCLIError)
+import Singular.CLI.Command (CLIError (..), InvocationBinary (..), loadInvocationSourcesFor, readInvocationFrom, refusalHint, renderCLIError, retiredEnvironment)
 import Singular.CLI.Declared (blueprint, nodeShape, registryShape, signerShape, traceFormat, traceLevel, traceTo)
 import Singular.CLI.FlagGroup (
     Signer (..),
@@ -82,6 +85,7 @@ import Singular.CLI.RegistryReading (RegistryRefusal (..), completeRegistry)
 import Singular.CLI.Sources (Sources (..), noSources)
 import Singular.CLI.Trace (TraceLevel (..), TraceRequest, noTraceRequest)
 import Singular.CLI.Version (releaseVersion)
+import Singular.CLI.WalletMount (walletIdentityLine)
 import Singular.Registry.LedgerProvider (Asset)
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
 import Singular.Registry.StateToken (parseStateToken)
@@ -178,7 +182,7 @@ commonTaken verb =
     , "--network-magic"
     , "--blueprint"
     ]
-        <> [flag | verb /= ReadAttestation, flag <- ["--wallet-skey", "--wallet-address", "--bundle", "--vault", "--passphrase-fd"]]
+        <> [flag | verb /= ReadAttestation, flag <- ["--signing-key", "--signing-key-vault", "--vault-identity", "--wallet-address", "--bundle", "--passphrase-fd"]]
         <> case verb of
             Deploy -> ["--process-time"]
             Register -> ["--deposit"] <> registrySelectors
@@ -202,38 +206,22 @@ ckeriBinary :: InvocationBinary
 ckeriBinary =
     InvocationBinary
         { binaryProgram = ckeriProgram
-        , binaryValued = commonFlagGroup <> allOwn <> traceFlags <> ["--config"]
+        , binaryValued = commonFlagGroup <> allOwn <> traceFlags <> ["--config", "--wallet-config"]
         , binarySwitches = commonSwitches <> ["--version"]
         , binaryRetiredEnvironment = retiredSources
         }
 
-{- | The environment variables the registry commands used to read, and the one Singular retired: the five commands read Singular's sources and
-names, so these are refused by name rather than ignored.
--}
+-- | The environment variables the registry commands used to read, and those Singular retired: the commands read the shared wallet settings, so these are refused by name rather than ignored.
 retiredSources :: [String]
-retiredSources =
-    [ "CKERI_NODE_SOCKET"
-    , "CKERI_KOIOS_URL"
-    , "CKERI_KOIOS_TOKEN_FILE"
-    , "CKERI_SIGNING_KEY_FILE"
-    , "CKERI_VAULT"
-    , "CKERI_FUNDING_ADDRESS"
-    , "SINGULAR_NODE_SOCKET"
-    ]
+retiredSources = retiredVariableNames <> retiredEnvironment
 
 {- | Read the arguments of a registry command line in Singular's packaged order, over the sources given: the line is read, the sources are
 checked against it and applied, the tracing values are judged, a retired variable is refused by name, then the command is read.
 -}
 readRegistryLineFrom :: Sources -> [String] -> Either CLIError RegistryLine
 readRegistryLineFrom sources args = do
-    -- an exported variable that is empty is no value for the shared reader (it leaves the setting to the other sources), but it is not an absent one either: it is
-    -- refused by name, by the same rule, before the line is read and before any file is
-    forM_ (lookup "SINGULAR_NETWORK_TIME" (sourceEnvironment sources)) $ \directory ->
-        either (const (Left (BadValue "SINGULAR_NETWORK_TIME" networkTimeNeedsValue))) (const (Right ())) (nonEmptyDirectory directory)
-    -- and so is an empty key of the configuration file
-    forM_ (fromRight [] (sourceConfig sources)) $ \(key, directory) ->
-        when (key == "network-time") $
-            either (const (Left (BadValue "network-time" networkTimeNeedsValue))) (const (Right ())) (nonEmptyDirectory directory)
+    -- a removed flag is refused by name before the line is read: the reader would take it for a flag it does not read
+    forM_ (retiredName [] args) (Left . RemovedSetting)
     (line, tracing) <- readInvocationFrom ckeriBinary decide (const False) sources args
     pure line{lineTrace = tracing}
   where
@@ -249,7 +237,7 @@ readRegistryLineFrom sources args = do
             ["attestation", "read"] -> Right ReadAttestation
             ["attestation", "burn"] -> Right Burn
             _ -> Left (UnknownCommand ws)
-        let accepted = commonTaken verb <> ownFlags verb <> commonSwitches <> ["--config"]
+        let accepted = commonTaken verb <> ownFlags verb <> commonSwitches <> ["--config", "--wallet-config"]
         forM_ flags $ \(flag, _) ->
             unless (flag `elem` accepted) $
                 Left (BadValue flag ("is not accepted by " <> verbGroup verb <> " " <> verbName verb))
@@ -276,6 +264,7 @@ readRegistryLineFrom sources args = do
                         BadValue
                         UnsafeSettings
                         (\provider signer confirm -> RegistryLine verb provider (Just signer) confirm noTraceRequest named)
+                        (sourceEnvironment sources)
                         named
         refuseMainNetworkExternal line
 
@@ -315,7 +304,9 @@ variable of the settings is consulted (only the commit the identity line shows),
 readRegistryRequestIn :: [(String, String)] -> [String] -> IO (Either CLIError RegistryRequest)
 readRegistryRequestIn environment args = case askedFor environment args of
     Just page -> pure (Right (AskedHelp page))
-    Nothing -> fmap RunLine <$> readRegistryLineIn environment args
+    Nothing -> case retiredRefusal environment args of
+        Just refused -> pure (Left refused)
+        Nothing -> fmap RunLine <$> readRegistryLineIn environment args
 
 {- | The page a line asks for, if it asks for one: the help page of the command or group it names (the nearest group when it names none that exists) for @--help@ or @-h@, the identity line for
 @--version@. The line is read over no source; a line that cannot be read, or that asks for neither, is left to the full reading.
@@ -328,7 +319,7 @@ askedFor environment args = case readInvocationFrom ckeriBinary decide isJust (n
     shown = [(releaseCommitVariable, commit) | Just commit <- [lookup releaseCommitVariable environment]]
     decide (Raw ws flags)
         | any ((`elem` ["--help", "-h"]) . fst) flags = Right (Just (helpText ckeriProgram shown (fst (resolvePath ckeriProgram ws))))
-        | any ((== "--version") . fst) flags = Right (Just (identityLine ckeriProgram shown <> "\n"))
+        | any ((== "--version") . fst) flags = Right (Just (identityLine ckeriProgram shown <> "\n" <> walletIdentityLine <> "\n"))
         | otherwise = Right Nothing
 
 {- | The blueprint of a line that names none by flag, by SINGULAR_BLUEPRINT or by the configuration file is the file CKERI_BLUEPRINT names: the
@@ -347,10 +338,21 @@ refusalOutcome args err = (refusalExit, refusalLines args err)
 refusalExit :: ExitCode
 refusalExit = ExitFailure 2
 
+-- | The first removed name a command line holds, as the refusal that names it: the names of ckeri, and those Singular retired.
+retiredRefusal :: [(String, String)] -> [String] -> Maybe CLIError
+retiredRefusal environment args =
+    RemovedSetting <$> (retiredName environment args <|> listToMaybe [name | name <- retiredEnvironment, isJust (lookup name environment)])
+
+-- | A refusal said as Singular says it, except a removed name, which says what replaces it in the words of ckeri.
+renderRefusal :: CLIError -> String
+renderRefusal = \case
+    RemovedSetting name | Just sentence <- retiredSentence name -> sentence
+    err -> renderCLIError err
+
 -- | A refusal as Singular's binary prints it: the text behind the program name, then the hints the command line earns.
 refusalLines :: [String] -> CLIError -> [String]
 refusalLines args err =
-    ("ckeri: " <> renderCLIError err) : refusalHint err <> blueprintVariableHint err <> hintLines ckeriProgram args
+    ("ckeri: " <> renderRefusal err) : refusalHint err <> blueprintVariableHint err <> hintLines ckeriProgram args
 
 -- | A missing blueprint also names the variable ckeri reads it from.
 blueprintVariableHint :: CLIError -> [String]
@@ -388,7 +390,7 @@ ckeriProgram =
                 , leafNotes = notes
                 }
     notes =
-        [ "With --vault the passphrase is asked for at the terminal, once, with the echo off; --passphrase-fd N reads it from a descriptor, for scripts."
+        [ "With --signing-key-vault the passphrase is asked for at the terminal, once, with the echo off; --passphrase-fd N reads it from a descriptor, for scripts."
         , "--blueprint is the compiled validators (plutus.json) of the release; when it is not given the variable CKERI_BLUEPRINT names it."
         ]
     summary = \case
@@ -578,7 +580,7 @@ registrySettingsOf line = case lineVerb line of
                 <*> required "--attestation-reference"
   where
     value name = join (lookup name (lineFlags line))
-    signerOf l = maybe (Left (MissingFlag "--wallet-skey")) Right (lineSigner l)
+    signerOf l = maybe (Left (MissingFlag "--signing-key")) Right (lineSigner l)
     required name = maybe (Left (MissingFlag name)) Right (value name)
     withDefault = fromMaybe
     optionalInteger name = case value name of

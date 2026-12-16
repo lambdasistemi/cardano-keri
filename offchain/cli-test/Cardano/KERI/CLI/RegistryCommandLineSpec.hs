@@ -14,10 +14,11 @@ module Cardano.KERI.CLI.RegistryCommandLineSpec (spec) where
 import Cardano.KERI.Deployment.Registry.Command.Line
 import Control.Monad (forM_)
 import Data.Either (isLeft)
-import Data.List (isInfixOf)
+import Data.List (isInfixOf, isPrefixOf)
 import Data.Maybe (listToMaybe)
 import Data.String qualified
 import Paths_cardano_keri (getDataFileName)
+import Singular.CLI.Command (renderCLIError)
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Sources (noSources)
 import Singular.CLI.Trace (TraceFormat (..), TraceLevel (..), TraceRequest (..), TraceSink (..), noTraceRequest)
@@ -67,9 +68,9 @@ spec :: Spec
 spec = describe "the registry command line is read by Singular's reader" $ do
     forM_ signingVerbs $ \verb -> describe (verbGroup verb <> " " <> verbName verb) $ do
         let args extra = line verb (extra <> provider)
-        it "reads --wallet-skey to exactly SignerKeyFile <path>, with the provider" $ do
-            signerOf (args ["--wallet-skey", "payment.skey"]) `shouldBe` Just (SignerKeyFile "payment.skey")
-            fmap (providerMagic . lineProvider) (readRegistryLine (args ["--wallet-skey", "k"])) `shouldBe` Right 42
+        it "reads --signing-key to exactly SignerKeyFile <path>, with the provider" $ do
+            signerOf (args ["--signing-key", "payment.skey"]) `shouldBe` Just (SignerKeyFile "payment.skey")
+            fmap (providerMagic . lineProvider) (readRegistryLine (args ["--signing-key", "k"])) `shouldBe` Right 42
         it "refuses a main-network external address under a test magic, in the reader's words, and accepts a test-network one" $ do
             let external address = args ["--wallet-address", address, "--bundle", "out.bundle"]
                 mainnetAddress = "addr1vx2fxv2umyhttkxyxp8x0dlpdt3k6cwng5pxj3jhsydzers66hrl8"
@@ -77,9 +78,10 @@ spec = describe "the registry command line is read by Singular's reader" $ do
             firstLine (external mainnetAddress)
                 `shouldBe` Just ("ckeri: --wallet-address " <> mainnetAddress <> " is a main-network address, but --network-magic 42 names a test network")
             fmap fst (outcomeOf (external mainnetAddress)) `shouldBe` Just (ExitFailure 2)
-        it "reads --vault with --passphrase-fd to exactly SignerVault <path> (Just <fd>), and without it to Nothing" $ do
-            signerOf (args ["--vault", "w.vault", "--passphrase-fd", "3"]) `shouldBe` Just (SignerVault "w.vault" (Just 3))
-            signerOf (args ["--vault", "w.vault"]) `shouldBe` Just (SignerVault "w.vault" Nothing)
+        it "reads --signing-key-vault with --passphrase-fd to exactly SignerVault <path> (Just <fd>), and without it to Nothing" $ do
+            signerOf (args ["--signing-key-vault", "w.vault", "--passphrase-fd", "3"]) `shouldBe` Just (SignerVault "w.vault" (Just 3) Nothing Nothing)
+            signerOf (args ["--signing-key-vault", "w.vault"]) `shouldBe` Just (SignerVault "w.vault" Nothing Nothing Nothing)
+            signerOf (args ["--signing-key-vault", "w.vault", "--vault-identity", "folder"]) `shouldBe` Just (SignerVault "w.vault" Nothing (Just "folder") Nothing)
         it "reads --wallet-address with --bundle to exactly SignerExternal <address> <path>; a different address or path is a different signer" $ do
             let external a p = signerOf (args ["--wallet-address", a, "--bundle", p])
             external addressA "out.bundle" `shouldBe` Just (SignerExternal (fromString' addressA) "out.bundle")
@@ -89,32 +91,32 @@ spec = describe "the registry command line is read by Singular's reader" $ do
             external addressA "out.bundle" `shouldNotBe` external addressA "other.bundle"
         it "refuses by the shared reader's own first line, behind the program name" $ do
             firstLine (args []) `shouldBe` Just ("ckeri: partially configured write: no signer; " <> needs)
-            firstLine (args ["--wallet-skey", "k", "--vault", "v"]) `shouldBe` Just "ckeri: --vault cannot be combined with --wallet-skey: a write takes exactly one signer"
-            firstLine (args ["--wallet-skey", "k", "--wallet-address", addressA, "--bundle", "b"]) `shouldBe` Just "ckeri: --wallet-address cannot be combined with --wallet-skey: a write takes exactly one signer"
-            firstLine (args ["--vault", "v", "--wallet-address", addressA, "--bundle", "b"]) `shouldBe` Just "ckeri: --vault cannot be combined with --wallet-address: a write takes exactly one signer"
-            firstLine (args ["--wallet-skey", "k", "--passphrase-fd", "3"]) `shouldBe` Just "ckeri: --passphrase-fd is meaningless without --vault: name the vault too"
+            firstLine (args ["--signing-key", "k", "--signing-key-vault", "v"]) `shouldBe` Just "ckeri: --signing-key-vault cannot be combined with --signing-key: a write takes exactly one signer"
+            firstLine (args ["--signing-key", "k", "--wallet-address", addressA, "--bundle", "b"]) `shouldBe` Just "ckeri: --wallet-address cannot be combined with --signing-key: a write takes exactly one signer"
+            firstLine (args ["--signing-key-vault", "v", "--wallet-address", addressA, "--bundle", "b"]) `shouldBe` Just "ckeri: --signing-key-vault cannot be combined with --wallet-address: a write takes exactly one signer"
+            firstLine (args ["--signing-key", "k", "--passphrase-fd", "3"]) `shouldBe` Just "ckeri: --passphrase-fd is meaningless without --signing-key-vault: name the vault too"
             firstLine (args ["--wallet-address", addressA]) `shouldBe` Just "ckeri: --bundle is required with --wallet-address: the run's transactions are written to the bundle for signing elsewhere"
-            firstLine (args ["--wallet-skey", "k", "--bundle", "b"]) `shouldBe` Just "ckeri: --bundle is meaningless without --wallet-address: name the signer too"
-            firstLine (args ["--vault", "v", "--passphrase-fd", "three"]) `shouldBe` Just "ckeri: --passphrase-fd not a descriptor number"
-            firstLine (line verb ["--wallet-skey", "k", "--koios-url", "u", "--network-magic", "764824073"]) `shouldBe` Just "ckeri: mainnet is not supported"
-            firstLine (line verb ["--wallet-skey", "k", "--network-magic", "42"]) `shouldBe` Just ("ckeri: partially configured write: missing --koios-url; " <> needs)
+            firstLine (args ["--signing-key", "k", "--bundle", "b"]) `shouldBe` Just "ckeri: --bundle is meaningless without --wallet-address: name the signer too"
+            firstLine (args ["--signing-key-vault", "v", "--passphrase-fd", "three"]) `shouldBe` Just "ckeri: --passphrase-fd not a descriptor number"
+            firstLine (line verb ["--signing-key", "k", "--koios-url", "u", "--network-magic", "764824073"]) `shouldBe` Just "ckeri: mainnet is not supported"
+            firstLine (line verb ["--signing-key", "k", "--network-magic", "42"]) `shouldBe` Just ("ckeri: partially configured write: missing --koios-url; " <> needs)
         it "refuses the removed and retired spellings with Singular's texts, each beside a line that is accepted" $ do
-            firstLine (args ["--wallet-skey", "k"]) `shouldBe` Nothing
+            firstLine (args ["--signing-key", "k"]) `shouldBe` Nothing
             forM_ ["--signing-key-file", "--funding-address", "--timeout-seconds"] $ \flag ->
-                firstLine (args ["--wallet-skey", "k", flag, "x"]) `shouldBe` Just ("ckeri: " <> flag <> " is not a flag ckeri reads")
-            firstLine (args ["--wallet-skey", "k", "--node-socket", "n"])
+                firstLine (args ["--signing-key", "k", flag, "x"]) `shouldBe` Just ("ckeri: " <> flag <> " is not a flag ckeri reads")
+            firstLine (args ["--signing-key", "k", "--node-socket", "n"])
                 `shouldBe` Just "ckeri: --node-socket was removed: singular uses Koios through --koios-url and optional --koios-token-file"
         it "ends each refusal with the usage and the hint the shared renderer prints, bound to the golden file" $ do
             golden <- readFile =<< getDataFileName ("cli-test/golden/refusal-tail-" <> verbName verb <> ".txt")
-            case readRegistryLine (args ["--wallet-skey", "k", "--vault", "v"]) of
+            case readRegistryLine (args ["--signing-key", "k", "--signing-key-vault", "v"]) of
                 Right _ -> expectationFailure "the line was accepted"
                 Left err ->
-                    unlines (drop 1 (refusalLines (args ["--wallet-skey", "k", "--vault", "v"]) err)) `shouldBe` golden
+                    unlines (drop 1 (refusalLines (args ["--signing-key", "k", "--signing-key-vault", "v"]) err)) `shouldBe` golden
     describe "registry fold finds the booked request on the chain when no --pending is given (#631)" $ do
         let stateToken = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
-            withoutPending = ["registry", "fold", "--blueprint", "b", "--state-token", stateToken, "--wallet-skey", "k"] <> provider
+            withoutPending = ["registry", "fold", "--blueprint", "b", "--state-token", stateToken, "--signing-key", "k"] <> provider
         it "accepts the fold line without --pending, beside the control line that names one" $ do
-            firstLine (line Fold ["--wallet-skey", "k"] <> provider) `shouldBe` Nothing
+            firstLine (line Fold ["--signing-key", "k"] <> provider) `shouldBe` Nothing
             firstLine withoutPending `shouldBe` Nothing
         it "keeps --pending repeatable when it is given" $
             firstLine (withoutPending <> ["--pending", "aa#0", "--pending", "bb#1"]) `shouldBe` Nothing
@@ -127,49 +129,86 @@ spec = describe "the registry command line is read by Singular's reader" $ do
     describe "retired fold options" $
         forM_ [("--snapshot", "ckeri: --snapshot is not a flag ckeri reads"), ("--snapshot-out", "ckeri: --snapshot-out is not a flag ckeri reads"), ("--request", "ckeri: --request is not accepted by registry fold")] $ \(flag, text) ->
             it (flag <> " is refused, the fold line without it being accepted") $ do
-                firstLine (line Fold ["--wallet-skey", "k"] <> provider) `shouldBe` Nothing
-                firstLine (line Fold ["--wallet-skey", flag `seq` "k"] <> provider <> [flag, "x"]) `shouldBe` Just text
-    describe "Singular's sources, and the retired variables refused by name" $ do
-        let base = line Fold ["--wallet-skey", "k"] <> provider
+                firstLine (line Fold ["--signing-key", "k"] <> provider) `shouldBe` Nothing
+                firstLine (line Fold ["--signing-key", flag `seq` "k"] <> provider <> [flag, "x"]) `shouldBe` Just text
+    describe "the shared wallet settings took over the network, the provider, the signing key and the vault: the names they were read from are refused by name" $ do
+        let base = line Fold ["--signing-key", "k"] <> provider
             withEnv environment = readRegistryLineFrom (noSources environment)
-            retired = ["CKERI_NODE_SOCKET", "CKERI_KOIOS_URL", "CKERI_KOIOS_TOKEN_FILE", "CKERI_SIGNING_KEY_FILE", "CKERI_VAULT", "CKERI_FUNDING_ADDRESS", "SINGULAR_NODE_SOCKET"]
             firstOf result args = either (listToMaybe . refusalLines args) (const Nothing) result
-            removed name = Just ("ckeri: " <> name <> " was removed: singular uses Koios through --koios-url and optional --koios-token-file")
-        it "refuses each retired variable alone, by name, beside a control that parses" $ do
+            -- each removed variable with the shared setting that replaces it: the replacement is named by this table, not obtained from the program
+            replaced =
+                [ ("CKERI_KOIOS_URL", "CWT_KOIOS_URL")
+                , ("CKERI_KOIOS_TOKEN_FILE", "CWT_KOIOS_TOKEN_FILE")
+                , ("CKERI_NETWORK_MAGIC", "CWT_NETWORK_MAGIC")
+                , ("CKERI_NETWORK_TIME", "CWT_NETWORK_TIME")
+                , ("CKERI_VAULT", "CWT_SIGNING_KEY_VAULT")
+                , ("CKERI_SIGNING_KEY_FILE", "CWT_SIGNING_KEY")
+                , ("SINGULAR_KOIOS_URL", "CWT_KOIOS_URL")
+                , ("SINGULAR_KOIOS_TOKEN_FILE", "CWT_KOIOS_TOKEN_FILE")
+                , ("SINGULAR_NETWORK_MAGIC", "CWT_NETWORK_MAGIC")
+                , ("SINGULAR_NETWORK_TIME", "CWT_NETWORK_TIME")
+                , ("SINGULAR_VAULT", "CWT_SIGNING_KEY_VAULT")
+                , ("SINGULAR_PASSPHRASE", "CWT_PASSPHRASE")
+                , ("SINGULAR_WALLET_SKEY", "CWT_SIGNING_KEY")
+                ]
+            -- the retired variables that have no shared setting to take their place: the chain is read through Koios, and the signer's own address pays
+            withoutReplacement = ["CKERI_NODE_SOCKET", "CKERI_FUNDING_ADDRESS", "SINGULAR_NODE_SOCKET"]
+            refusesBy name replacement = \case
+                Just text -> ("ckeri: " <> name <> " was removed: ") `isPrefixOf` text && maybe True (`isInfixOf` text) replacement
+                Nothing -> False
+        it "accepts the line with none of them, as the control of every refusal below" $
             firstOf (withEnv [] base) base `shouldBe` Nothing
-            forM_ retired $ \name ->
-                firstOf (withEnv [(name, "x")] base) base `shouldBe` removed name
+        it "refuses each removed variable alone, by name and with the setting that replaces it" $ do
+            forM_ replaced $ \(name, replacement) ->
+                (name, firstOf (withEnv [(name, "x")] base) base) `shouldSatisfy` \(_, refusal) -> refusesBy name (Just replacement) refusal
+            forM_ withoutReplacement $ \name ->
+                (name, firstOf (withEnv [(name, "x")] base) base) `shouldSatisfy` \(_, refusal) -> refusesBy name Nothing refusal
         it "refuses it even when its value is empty" $
-            forM_ retired $ \name ->
-                firstOf (withEnv [(name, "")] base) base `shouldBe` removed name
+            forM_ (map fst replaced <> withoutReplacement) $ \name ->
+                (name, firstOf (withEnv [(name, "")] base) base) `shouldSatisfy` \(_, refusal) -> refusesBy name Nothing refusal
+        it "refuses each removed flag by name and with the flag that replaces it, beside the line without it that is accepted" $ do
+            let flags = [("--wallet-skey", "--signing-key"), ("--vault", "--signing-key-vault")]
+            forM_ flags $ \(flag, replacement) ->
+                (flag, firstLine (line Fold [flag, "k"] <> provider)) `shouldSatisfy` \(_, refusal) -> refusesBy flag (Just replacement) refusal
         it "judges the tracing value, and an unknown flag, before a retired variable (Singular's packaged order)" $ do
             firstOf (withEnv [("CKERI_VAULT", "x")] (base <> ["--trace=bogus"])) (base <> ["--trace=bogus"]) `shouldBe` Just "ckeri: --trace is off, what or how"
             firstOf (withEnv [("CKERI_VAULT", "x")] (base <> ["--bogus", "1"])) (base <> ["--bogus", "1"]) `shouldBe` Just "ckeri: --bogus is not a flag ckeri reads"
             firstOf (withEnv [("CKERI_VAULT", "x")] (base <> ["--bogus", "1", "--trace=bogus"])) (base <> ["--bogus", "1", "--trace=bogus"])
                 `shouldBe` Just "ckeri: --bogus is not a flag ckeri reads"
-        it "fills a setting the line leaves out from the environment, and the line wins over it" $ do
-            let noUrl = line Fold ["--wallet-skey", "k", "--network-magic", "42"]
-            fmap (providerUrl . lineProvider) (withEnv [("SINGULAR_KOIOS_URL", "http://env.invalid")] noUrl) `shouldBe` Right "http://env.invalid"
+        it "fills the network and the provider from the shared variables, and the line wins over them" $ do
+            let noUrl = line Fold ["--signing-key", "k", "--network-magic", "42"]
+            fmap (providerUrl . lineProvider) (withEnv [("CWT_KOIOS_URL", "http://env.invalid")] noUrl) `shouldBe` Right "http://env.invalid"
             fmap (providerUrl . lineProvider) (withEnv [] noUrl) `shouldSatisfy` isLeft
-            fmap (providerUrl . lineProvider) (withEnv [("SINGULAR_KOIOS_URL", "http://env.invalid")] base) `shouldBe` Right "http://koios.invalid"
-        it "fills a setting from the configuration file the line names, below the environment, and refuses a file that cannot be used" $
+            fmap (providerUrl . lineProvider) (withEnv [("CWT_KOIOS_URL", "http://env.invalid")] base) `shouldBe` Right "http://koios.invalid"
+        it "reads the settings that stay the program's from the configuration file the line names, and refuses a file that cannot be used" $
             withSystemTempDirectory "ckeri-config" $ \dir -> do
                 let file = dir </> "ckeri.json"
-                    noUrl = line Fold ["--wallet-skey", "k", "--network-magic", "42", "--config", file]
-                writeFile file "{\"koios-url\": \"http://file.invalid\"}"
-                fromFile <- readRegistryLineIn [] noUrl
-                fmap (providerUrl . lineProvider) fromFile `shouldBe` Right "http://file.invalid"
-                fromBoth <- readRegistryLineIn [("SINGULAR_KOIOS_URL", "http://env.invalid")] noUrl
-                fmap (providerUrl . lineProvider) fromBoth `shouldBe` Right "http://env.invalid"
+                    noBlueprint = ["registry", "fold", "--state-token", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "--pending", "aabb#1", "--signing-key", "k", "--config", file] <> provider
+                writeFile file "{\"blueprint\": \"from-file.json\"}"
+                fromFile <- readRegistryLineIn [] noBlueprint
+                fmap (lookup "--blueprint" . lineFlags) fromFile `shouldBe` Right (Just (Just "from-file.json"))
                 writeFile file "not json"
-                broken <- readRegistryLineIn [] noUrl
+                broken <- readRegistryLineIn [] noBlueprint
                 broken `shouldSatisfy` either (const True) (const False)
+        it "refuses a retired key of the configuration file by name, with the shared setting that replaces it, beside a file that is accepted" $
+            withSystemTempDirectory "ckeri-config" $ \dir -> do
+                let file = dir </> "ckeri.json"
+                    withKey key = writeFile file ("{\"" <> key <> "\": \"x\"}") >> readRegistryLineIn [] (base <> ["--config", file])
+                    keys = [("koios-url", "CWT_KOIOS_URL"), ("koios-token-file", "CWT_KOIOS_TOKEN_FILE"), ("network-magic", "CWT_NETWORK_MAGIC"), ("network-time", "CWT_NETWORK_TIME"), ("vault", "CWT_SIGNING_KEY_VAULT"), ("wallet-skey", "CWT_SIGNING_KEY")]
+                writeFile file "{\"blueprint\": \"from-file.json\"}"
+                accepted <- readRegistryLineIn [] (base <> ["--config", file])
+                accepted `shouldSatisfy` either (const False) (const True)
+                forM_ keys $ \(key, replacement) -> do
+                    refused <- withKey key
+                    case refused of
+                        Left err -> (key, renderCLIError err) `shouldSatisfy` \(_, said) -> ("\"" <> key <> "\"") `isInfixOf` said && replacement `isInfixOf` said
+                        Right _ -> expectationFailure ("the file key " <> key <> " was accepted")
         it "refuses --confirm-timeout by name on each command: the transaction is waited for until its validity ends" $
             forM_ signingVerbs $ \verb ->
-                firstLine (line verb ["--wallet-skey", "k", "--confirm-timeout", "5"] <> provider)
+                firstLine (line verb ["--signing-key", "k", "--confirm-timeout", "5"] <> provider)
                     `shouldBe` Just ("ckeri: --confirm-timeout is not accepted by " <> verbGroup verb <> " " <> verbName verb)
     describe "the release fixes the deposit, the freeze bond, the premium and the termination carrier" $ do
-        let deployLine extra = line Deploy (["--wallet-skey", "k"] <> extra <> provider)
+        let deployLine extra = line Deploy (["--signing-key", "k"] <> extra <> provider)
         it "reads a deploy line without the four" $
             firstLine (deployLine []) `shouldBe` Nothing
         forM_
@@ -185,9 +224,9 @@ spec = describe "the registry command line is read by Singular's reader" $ do
             forM_ ["--registration-cost", "--minimum-tip", "--booking-width", "--minimum-ada", "--reference-lovelace", "--process-time"] $ \flag ->
                 firstLine (deployLine [flag, "1"]) `shouldBe` Nothing
         it "keeps --deposit on registry register, where it is the registration's own deposit" $
-            firstLine (line Register ["--wallet-skey", "k", "--deposit", "1"] <> provider) `shouldBe` Nothing
+            firstLine (line Register ["--signing-key", "k", "--deposit", "1"] <> provider) `shouldBe` Nothing
     describe "exact output of a refused line, with the program that refuses" $ do
-        let base = line Fold ["--wallet-skey", "k"] <> provider
+        let base = line Fold ["--signing-key", "k"] <> provider
             tailOf verb = lines <$> (readFile =<< getDataFileName ("cli-test/golden/refusal-tail-" <> verbName verb <> ".txt"))
             outcome args = either (Just . refusalOutcome args) (const Nothing) (readRegistryLine args)
             retiredText = "ckeri: --signing-key-file is not a flag ckeri reads"
@@ -205,9 +244,9 @@ spec = describe "the registry command line is read by Singular's reader" $ do
             outcome (base <> ["--trace=bogus", "--bogus", "x"]) `shouldBe` Just (ExitFailure 2, traceText : expected)
     describe "retired spellings of return keep --request" $
         it "registry return accepts --request" $
-            firstLine (line Return ["--wallet-skey", "k"] <> provider) `shouldBe` Nothing
+            firstLine (line Return ["--signing-key", "k"] <> provider) `shouldBe` Nothing
     describe "the line is read before the tracing is validated" $ do
-        let base = line Fold ["--wallet-skey", "k"] <> provider
+        let base = line Fold ["--signing-key", "k"] <> provider
         it "an unknown option beside an invalid tracing value: the unknown option is refused first (Singular's packaged order)" $
             firstLine (base <> ["--no-such-option", "--trace=bogus"]) `shouldBe` Just "ckeri: --no-such-option is not a flag ckeri reads"
         it "each alone keeps its own refusal" $ do
@@ -221,5 +260,5 @@ spec = describe "the registry command line is read by Singular's reader" $ do
             fmap (map fst . lineFlags) (readRegistryLine traced) `shouldSatisfy` either (const False) (all (`notElem` ["--trace", "--trace-to", "--trace-format"]))
             fmap lineTrace (readRegistryLine base) `shouldBe` Right noTraceRequest
   where
-    needs = "a write needs --koios-url, --network-magic and a signer: --vault FILE (recommended), or --wallet-address ADDR with --bundle FILE, or --wallet-skey FILE (a supported signer)"
+    needs = "a write needs --koios-url, --network-magic and a signer: --signing-key-vault FILE (recommended), or --wallet-address ADDR with --bundle FILE, or --signing-key FILE (a supported signer)"
     fromString' = Data.String.fromString

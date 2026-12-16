@@ -54,31 +54,31 @@ spec = describe "#731 the attestation commands' command line is read by Singular
     forM_ ["publish", "mint", "burn"] $ \verb -> describe ("attestation " <> verb) $ do
         let args extra = line verb (extra <> provider)
         it "is read with a signer and the provider, as the registry commands are" $ do
-            readRegistryLine (args ["--wallet-skey", "k"]) `shouldSatisfy` isRight
-            readRegistryLine (args ["--vault", "w.vault", "--passphrase-fd", "3"]) `shouldSatisfy` isRight
-            fmap (providerMagic . lineProvider) (readRegistryLine (args ["--wallet-skey", "k"])) `shouldBe` Right 42
-            fmap (map fst . lineFlags) (readRegistryLine (args ["--wallet-skey", "k"])) `shouldSatisfy` either (const False) ("--state-token" `elem`)
+            readRegistryLine (args ["--signing-key", "k"]) `shouldSatisfy` isRight
+            readRegistryLine (args ["--signing-key-vault", "w.vault", "--passphrase-fd", "3"]) `shouldSatisfy` isRight
+            fmap (providerMagic . lineProvider) (readRegistryLine (args ["--signing-key", "k"])) `shouldBe` Right 42
+            fmap (map fst . lineFlags) (readRegistryLine (args ["--signing-key", "k"])) `shouldSatisfy` either (const False) ("--state-token" `elem`)
         it "takes exactly one signer, and says so in the reader's own words" $ do
             firstLine (args []) `shouldSatisfy` maybe False ("ckeri: partially configured write: no signer;" `isInfixOf`)
-            firstLine (args ["--wallet-skey", "k", "--vault", "v"]) `shouldBe` Just "ckeri: --vault cannot be combined with --wallet-skey: a write takes exactly one signer"
-            firstLine (line verb ["--wallet-skey", "k", "--network-magic", "42"]) `shouldSatisfy` maybe False ("missing --koios-url" `isInfixOf`)
+            firstLine (args ["--signing-key", "k", "--signing-key-vault", "v"]) `shouldBe` Just "ckeri: --signing-key-vault cannot be combined with --signing-key: a write takes exactly one signer"
+            firstLine (line verb ["--signing-key", "k", "--network-magic", "42"]) `shouldSatisfy` maybe False ("missing --koios-url" `isInfixOf`)
         it "names no registry, no secret and no node socket" $ do
-            firstLine (["attestation", verb, "--blueprint", "b", "--wallet-skey", "k"] <> own verb <> provider) `shouldSatisfy` isMissing "--state-token"
-            firstLine (args ["--wallet-skey", "k", "--passphrase", "x"]) `shouldBe` Just "ckeri: --passphrase is not a flag ckeri reads"
-            firstLine (args ["--wallet-skey", "k", "--node-socket", "n"])
+            firstLine (["attestation", verb, "--blueprint", "b", "--signing-key", "k"] <> own verb <> provider) `shouldSatisfy` isMissing "--state-token"
+            firstLine (args ["--signing-key", "k", "--passphrase", "x"]) `shouldBe` Just "ckeri: --passphrase is not a flag ckeri reads"
+            firstLine (args ["--signing-key", "k", "--node-socket", "n"])
                 `shouldBe` Just "ckeri: --node-socket was removed: singular uses Koios through --koios-url and optional --koios-token-file"
         it "is a refusal of the command's own usage, with the hint of this command" $
-            case readRegistryLine (args ["--wallet-skey", "k", "--vault", "v"]) of
+            case readRegistryLine (args ["--signing-key", "k", "--signing-key-vault", "v"]) of
                 Right _ -> expectationFailure "the line was accepted"
                 Left err -> do
-                    let printed = refusalLines (args ["--wallet-skey", "k", "--vault", "v"]) err
+                    let printed = refusalLines (args ["--signing-key", "k", "--signing-key-vault", "v"]) err
                     printed `shouldSatisfy` any (("Usage: ckeri attestation " <> verb) `isInfixOf`)
                     last printed `shouldBe` ("Try 'ckeri attestation " <> verb <> " --help'.")
-                    fst (refusalOutcome (args ["--wallet-skey", "k", "--vault", "v"]) err) `shouldBe` ExitFailure 2
+                    fst (refusalOutcome (args ["--signing-key", "k", "--signing-key-vault", "v"]) err) `shouldBe` ExitFailure 2
         it "refuses --confirm-timeout by name, as the registry commands do" $
-            firstLine (args ["--wallet-skey", "k", "--confirm-timeout", "5"]) `shouldBe` Just ("ckeri: --confirm-timeout is not accepted by attestation " <> verb)
+            firstLine (args ["--signing-key", "k", "--confirm-timeout", "5"]) `shouldBe` Just ("ckeri: --confirm-timeout is not accepted by attestation " <> verb)
     describe "the flags each command owns" $ do
-        let signed verb extra = line verb (["--wallet-skey", "k"] <> extra <> provider)
+        let signed verb extra = line verb (["--signing-key", "k"] <> extra <> provider)
         it "publish takes the file the record is written to, and none of the others" $ do
             firstLine (signed "publish" []) `shouldBe` Nothing
             forM_ ["--aid", "--replies", "--token-name", "--attestation-reference"] $ \flag ->
@@ -87,13 +87,13 @@ spec = describe "#731 the attestation commands' command line is read by Singular
             firstLine (signed "mint" []) `shouldBe` Nothing
             forM_ ["--token-name", "--attestation-reference-out", "--kli-export"] $ \flag ->
                 firstLine (signed "mint" [flag, "x"]) `shouldBe` Just ("ckeri: " <> flag <> " is not accepted by attestation mint")
-            firstLine (["attestation", "mint", "--blueprint", "b", "--state-token", stateToken, "--aid", identifier, "--attestation-reference", "r", "--wallet-skey", "k"] <> provider)
+            firstLine (["attestation", "mint", "--blueprint", "b", "--state-token", stateToken, "--aid", identifier, "--attestation-reference", "r", "--signing-key", "k"] <> provider)
                 `shouldBe` Just "ckeri: missing --replies"
         it "burn names the unit it burns and the record it reads, not an identifier or replies" $ do
             firstLine (signed "burn" []) `shouldBe` Nothing
             forM_ ["--aid", "--replies", "--attestation-reference-out"] $ \flag ->
                 firstLine (signed "burn" [flag, "x"]) `shouldBe` Just ("ckeri: " <> flag <> " is not accepted by attestation burn")
-            firstLine (["attestation", "burn", "--blueprint", "b", "--state-token", stateToken, "--attestation-reference", "r", "--wallet-skey", "k"] <> provider)
+            firstLine (["attestation", "burn", "--blueprint", "b", "--state-token", stateToken, "--attestation-reference", "r", "--signing-key", "k"] <> provider)
                 `shouldBe` Just "ckeri: missing --token-name"
     describe "attestation read spends nothing" $ do
         let reading extra = line "read" (extra <> provider)
@@ -101,7 +101,7 @@ spec = describe "#731 the attestation commands' command line is read by Singular
             firstLine (reading []) `shouldBe` Nothing
             fmap (providerMagic . lineProvider) (readRegistryLine (reading [])) `shouldBe` Right 42
         it "refuses every signer flag by name, and the flags of the commands that spend" $ do
-            forM_ [("--wallet-skey", "k"), ("--vault", "v"), ("--wallet-address", "addr_test1vzyg8ndhzscnk7krsfrvrhvddlplsp8320qlr3x28ptphgqlxnx9d"), ("--bundle", "b"), ("--passphrase-fd", "3")] $ \(flag, value) ->
+            forM_ [("--signing-key", "k"), ("--signing-key-vault", "v"), ("--wallet-address", "addr_test1vzyg8ndhzscnk7krsfrvrhvddlplsp8320qlr3x28ptphgqlxnx9d"), ("--bundle", "b"), ("--passphrase-fd", "3")] $ \(flag, value) ->
                 firstLine (reading [flag, value]) `shouldBe` Just ("ckeri: " <> flag <> " is not accepted by attestation read")
             forM_ ["--replies", "--token-name", "--attestation-reference", "--attestation-reference-out"] $ \flag ->
                 firstLine (reading [flag, "x"]) `shouldBe` Just ("ckeri: " <> flag <> " is not accepted by attestation read")

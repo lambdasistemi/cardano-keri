@@ -40,6 +40,8 @@ import Cardano.Ledger.Keys (KeyHash (..))
 import Cardano.Ledger.Slot (SlotNo (..))
 import Cardano.Ledger.TxIn (TxIn (..))
 import Cardano.Tx.Ledger (ConwayTx)
+import Cardano.Wallet.Tools.Ledger.Bundle (Bundle (..), BundleTransaction (..))
+import Cardano.Wallet.Tools.Ledger.Envelope (decodeTransactionEnvelope, transactionEnvelope)
 import Data.ByteString qualified as BS
 import Data.Foldable (toList)
 import Data.List.NonEmpty (NonEmpty (..))
@@ -51,7 +53,6 @@ import Data.Text (Text)
 import Data.Text qualified as Text
 import Data.Word (Word64)
 import Lens.Micro ((%~), (&), (.~), (^.))
-import Singular.Registry.Bundle (Bundle (..), BundleTransaction (..), decodeTransactionEnvelope, transactionEnvelope)
 import Singular.Registry.Wallet (bech32Address)
 
 -- | One violation: its name, the check that must refuse it, where it applies and what it changes.

@@ -309,7 +309,7 @@ library bundle-staging
   hs-source-dirs:   bundle-staging
   build-depends:
     , aeson
-    , base                       >=4.18 && <5
+    , base                         >=4.18 && <5
     , bytestring
     , cardano-crypto-class
     , cardano-ledger-allegra
@@ -317,6 +317,7 @@ library bundle-staging
     , cardano-ledger-api
     , cardano-ledger-core
     , cardano-tx-tools:tx-build
+    , cardano-wallet-tools:ledger
     , containers
     , microlens
     , singular-ledger-provider
@@ -337,7 +338,7 @@ executable ckeri-bundle-control
     , base
     , bytestring
     , cardano-keri:bundle-staging
-    , singular-ledger-provider
+    , cardano-wallet-tools:ledger
     , text
 
 -- The controls against the checks of `singular bundle-check`, and the window and the counts of the staging, each refusal beside a passing companion.
@@ -362,12 +363,12 @@ test-suite bundle-staging-tests
     , cardano-ledger-mary
     , cardano-strict-containers
     , cardano-tx-tools:tx-build
+    , cardano-wallet-tools:ledger
     , containers
     , hspec                           >=2.11 && <2.12
     , microlens
     , plutus-core
     , singular-ledger-provider
-    , singular-registry
     , singular-registry:registry-cli
     , text
     , vector
@@ -413,6 +414,7 @@ library registry-commands
     Cardano.KERI.Deployment.Registry.Command.Line
     Cardano.KERI.Deployment.Registry.Command.Read
     Cardano.KERI.Deployment.Registry.Command.Register
+    Cardano.KERI.Deployment.Registry.Command.Retired
     Cardano.KERI.Deployment.Registry.Command.Return
     Cardano.KERI.Deployment.Registry.Provider
     Cardano.KERI.Deployment.Registry.Write
@@ -468,11 +470,13 @@ library cli
   default-language: GHC2021
   hs-source-dirs:   cli
   build-depends:
+    , aeson
     , base
     , cardano-keri:registry-commands
     , opt-env-conf                    >=0.13 && <0.16
     , singular-registry:registry-cli
     , text
+    , yaml
 
   exposed-modules:
     Cardano.KERI.CLI
@@ -492,6 +496,17 @@ executable ckeri
     , opt-env-conf      >=0.13 && <0.16
 
   ghc-options:      -threaded
+
+-- The documentation page of the mounted wallet tree, with the words `ckeri wallet` for the invocation: docs/wallet.md must equal its output.
+executable wallet-docs
+  import:           warnings
+  default-language: GHC2021
+  hs-source-dirs:   wallet-docs
+  main-is:          Main.hs
+  build-depends:
+    , base
+    , cardano-wallet-tools:wallet
+    , text
 
 test-suite deployment-tests
   import:           warnings
@@ -618,6 +633,8 @@ test-suite deployment-tests
     , cardano-slotting
     , cardano-strict-containers
     , cardano-tx-tools:tx-build
+    , cardano-wallet-tools
+    , cardano-wallet-tools:wallet
     , case-insensitive
     , cborg
     , containers
@@ -703,6 +720,7 @@ test-suite cli-tests
     Cardano.KERI.CLI.RegistryHonoursSpec
     Cardano.KERI.CLI.RegistrySelectorSpec
     Cardano.KERI.CLI.RegistrySettingsSpec
+    Cardano.KERI.CLI.WalletMountSpec
     Paths_cardano_keri
 
   autogen-modules:  Paths_cardano_keri
@@ -1079,6 +1097,8 @@ test-suite e2e-tests
     , cardano-slotting
     , cardano-strict-containers
     , cardano-tx-tools:tx-build
+    , cardano-wallet-tools
+    , cardano-wallet-tools:ledger
     , containers
     , crypton
     , directory

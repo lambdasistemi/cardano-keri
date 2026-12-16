@@ -101,7 +101,7 @@ refuse_flags() {
   done
 }
 retired_flags=(node-socket funding-address signing-key-file release-identity reference-record snapshot snapshot-out koios-token store manifest cardano-cli)
-provider_and_signer_flags=(network-magic blueprint koios-url koios-token-file network-time vault passphrase-fd wallet-skey wallet-address bundle)
+provider_and_signer_flags=(network-magic blueprint koios-url koios-token-file network-time signing-key-vault vault-identity passphrase-fd signing-key wallet-address bundle)
 registry_deploy_usage="$(registry_usage deploy)"
 require_flags deploy "$registry_deploy_usage" "${provider_and_signer_flags[@]}" \
   reference-lovelace release-identity-out reference-record-out registration-cost minimum-tip process-time booking-width minimum-ada max-equivocators
@@ -135,7 +135,7 @@ require_flags advance "$(registry_usage advance)" aid rotation-export
 for verb in deploy register fold return advance; do
   usage="$(registry_usage "$verb")"
   has_flag koios-url "$usage"; has_flag koios-token-file "$usage"; has_flag network-time "$usage"
-  has_flag vault "$usage"; has_flag passphrase-fd "$usage"
+  has_flag signing-key-vault "$usage"; has_flag vault-identity "$usage"; has_flag passphrase-fd "$usage"
   if grep -q "CKERI_PASSPHRASE_FD" <<<"$usage"; then
     printf 'registry %s offers CKERI_PASSPHRASE_FD (#553: the descriptor is an option alone)\n' "$verb" >&2; exit 1
   fi
@@ -184,7 +184,7 @@ registry_refusal() {
     printf 'registry %s was not refused as "%s": %s\n' "$verb" "$wanted" "$(head -c 300 <<<"$refused")" >&2
     exit 1
   fi
-  if grep -qE "unreadable" <<<"$refused"; then
+  if grep -qE "unreadable" <<<"$(grep -v "^ckeri: Unrecognised args:" <<<"$refused")"; then
     printf 'registry %s read a file before it refused the line (#546, #553)\n' "$verb" >&2
     exit 1
   fi
@@ -192,32 +192,32 @@ registry_refusal() {
 for verb in register fold return advance; do
   # no signer, two signers, no provider (a token file does not stand for one), a node socket, a token by value, a record file
   registry_refusal "$verb" "no signer" --koios-url http://koios.invalid/api/v1
-  registry_refusal "$verb" "--vault FILE (recommended)" --koios-url http://koios.invalid/api/v1
-  registry_refusal "$verb" "a write takes exactly one signer" --koios-url http://koios.invalid/api/v1 \
-    --wallet-skey "$unreadable/key" --vault "$unreadable/vault" --passphrase-fd 0
-  registry_refusal "$verb" "missing --koios-url" --wallet-skey "$unreadable/key"
-  registry_refusal "$verb" "missing --koios-url" --wallet-skey "$unreadable/key" --koios-token-file "$unreadable/key"
-  registry_refusal "$verb" "--node-socket was removed" --wallet-skey "$unreadable/key" --koios-url http://koios.invalid/api/v1 --node-socket absent.socket
-  registry_refusal "$verb" "--koios-token is not a flag" --wallet-skey "$unreadable/key" --koios-url http://koios.invalid/api/v1 --koios-token x
-  # an empty directory of the network time is refused by name before any file is read, from the option, from an exported empty variable and from an empty key of the
+  registry_refusal "$verb" "--signing-key-vault FILE (recommended)" --koios-url http://koios.invalid/api/v1
+  registry_refusal "$verb" "Unrecognised args: --signing-key-vault" --koios-url http://koios.invalid/api/v1 \
+    --signing-key "$unreadable/key" --signing-key-vault "$unreadable/vault" --passphrase-fd 0
+  registry_refusal "$verb" "Missing option: --koios-url" --signing-key "$unreadable/key"
+  registry_refusal "$verb" "Missing option: --koios-url" --signing-key "$unreadable/key" --koios-token-file "$unreadable/key"
+  registry_refusal "$verb" "--node-socket was removed" --signing-key "$unreadable/key" --koios-url http://koios.invalid/api/v1 --node-socket absent.socket
+  registry_refusal "$verb" "--koios-token is not a flag" --signing-key "$unreadable/key" --koios-url http://koios.invalid/api/v1 --koios-token x
+  # an empty directory of the network time is refused by name before any file is read, from the option, and the retired variable and the key of the configuration file are refused as removed names, an empty one too (the
   # configuration file (A-135): the pipes are held open and empty, so a command that went on to read one would end with status 124
-  registry_refusal "$verb" "--network-time needs a nonempty value" --wallet-skey "$unreadable/key" --koios-url http://koios.invalid/api/v1 --network-time ""
-  SINGULAR_NETWORK_TIME="" registry_refusal "$verb" "SINGULAR_NETWORK_TIME needs a nonempty value" --wallet-skey "$unreadable/key" --koios-url http://koios.invalid/api/v1
+  registry_refusal "$verb" "--network-time needs a nonempty value" --signing-key "$unreadable/key" --koios-url http://koios.invalid/api/v1 --network-time ""
+  SINGULAR_NETWORK_TIME="" registry_refusal "$verb" "SINGULAR_NETWORK_TIME was removed: " --signing-key "$unreadable/key" --koios-url http://koios.invalid/api/v1
   printf '{"network-time":""}\n' >"$outside/empty-network-time.json"
-  registry_refusal "$verb" "network-time needs a nonempty value" --wallet-skey "$unreadable/key" --koios-url http://koios.invalid/api/v1 --config "$outside/empty-network-time.json"
-  registry_refusal "$verb" "--release-identity is not a flag" --wallet-skey "$unreadable/key" --koios-url http://koios.invalid/api/v1 --release-identity "$unreadable/key"
-  registry_refusal "$verb" "--reference-record is not a flag" --wallet-skey "$unreadable/key" --koios-url http://koios.invalid/api/v1 --reference-record "$unreadable/key"
+  registry_refusal "$verb" "\"network-time\" is a wallet setting, not a setting of this file" --signing-key "$unreadable/key" --koios-url http://koios.invalid/api/v1 --config "$outside/empty-network-time.json"
+  registry_refusal "$verb" "--release-identity is not a flag" --signing-key "$unreadable/key" --koios-url http://koios.invalid/api/v1 --release-identity "$unreadable/key"
+  registry_refusal "$verb" "--reference-record is not a flag" --signing-key "$unreadable/key" --koios-url http://koios.invalid/api/v1 --reference-record "$unreadable/key"
 done
 # a line with no registry is refused for it, naming the flag, before any file is read (a line with no blueprint is not refused by the packaged command: the variable CKERI_BLUEPRINT
 # it exports names one; the refusal that names the option and the variable is the unwrapped command's, checked by the deployment tests)
 for verb in register fold return advance; do
-  refused="$(cd "$outside" && timeout 20 "$ckeri" registry "$verb" --network-magic 42 --blueprint "$unreadable/blueprint" --wallet-skey "$unreadable/key" \
+  refused="$(cd "$outside" && timeout 20 "$ckeri" registry "$verb" --network-magic 42 --blueprint "$unreadable/blueprint" --signing-key "$unreadable/key" \
     --koios-url http://koios.invalid/api/v1 2>&1 </dev/null || true)"
   grep -qF -- "missing --state-token" <<<"$refused"
 done
 # the check can fail: a valid line with the same pipes reads the blueprint and waits, which `timeout` ends with status 124, and that is what the refusals
 # above must never do
-provider_wait=3 provider_expect_hang=1 registry_refusal register unused --wallet-skey "$unreadable/key" --koios-url http://koios.invalid/api/v1
+provider_wait=3 provider_expect_hang=1 registry_refusal register unused --signing-key "$unreadable/key" --koios-url http://koios.invalid/api/v1
 if [[ "$provider_status" != 124 ]]; then
   printf 'the refusal check cannot tell a command that reads a file from one that refuses: status %s, not 124 (#546)\n' "$provider_status" >&2
   exit 1
@@ -254,12 +254,12 @@ for verb in publish mint read burn; do
 ' "$verb" >&2; exit 1; }
   require_flags "attestation $verb" "$usage" network-magic blueprint koios-url koios-token-file network-time registry state-token
   refuse_flags "attestation $verb" "$usage" "#621: a registry is its state token; nothing of a deployment is read from a file" "${retired_flags[@]}"
-  refuse_flags "attestation $verb" "$usage" "a secret is never the value of a flag" passphrase seed secret signing-key mnemonic
+  refuse_flags "attestation $verb" "$usage" "a secret is never the value of a flag" passphrase seed secret mnemonic
 done
 for verb in publish mint burn; do
-  require_flags "attestation $verb" "$(attestation_usage "$verb")" wallet-skey wallet-address bundle vault passphrase-fd
+  require_flags "attestation $verb" "$(attestation_usage "$verb")" signing-key wallet-address bundle signing-key-vault passphrase-fd
 done
-refuse_flags "attestation read" "$(attestation_usage read)" "read spends nothing and takes no signer" wallet-skey wallet-address bundle vault passphrase-fd
+refuse_flags "attestation read" "$(attestation_usage read)" "read spends nothing and takes no signer" signing-key wallet-address bundle signing-key-vault passphrase-fd
 require_flags "attestation publish" "$(attestation_usage publish)" attestation-reference-out
 refuse_flags "attestation publish" "$(attestation_usage publish)" "publish writes the record, it does not read one" attestation-reference aid replies token-name
 require_flags "attestation mint" "$(attestation_usage mint)" aid replies attestation-reference
@@ -288,20 +288,20 @@ attestation_refusal() { # attestation_refusal VERB WANTED ARGUMENT...
   fi
   grep -qF -- "$wanted" <<<"$refused" || { printf 'attestation %s was not refused as "%s": %s
 ' "$verb" "$wanted" "$(head -c 300 <<<"$refused")" >&2; exit 1; }
-  if grep -qE "unreadable" <<<"$refused"; then printf 'attestation %s read a file before it refused the line
+  if grep -qE "unreadable" <<<"$(grep -v "^ckeri: Unrecognised args:" <<<"$refused")"; then printf 'attestation %s read a file before it refused the line
 ' "$verb" >&2; exit 1; fi
 }
 for verb in publish mint burn; do
   attestation_refusal "$verb" "no signer" --koios-url http://koios.invalid/api/v1
-  attestation_refusal "$verb" "a write takes exactly one signer" --koios-url http://koios.invalid/api/v1     --wallet-skey "$unreadable/key" --vault "$unreadable/vault" --passphrase-fd 0
-  attestation_refusal "$verb" "missing --koios-url" --wallet-skey "$unreadable/key"
-  attestation_refusal "$verb" "--node-socket was removed" --wallet-skey "$unreadable/key" --koios-url http://koios.invalid/api/v1 --node-socket absent.socket
-  attestation_refusal "$verb" "--release-identity is not a flag" --wallet-skey "$unreadable/key" --koios-url http://koios.invalid/api/v1 --release-identity "$unreadable/key"
+  attestation_refusal "$verb" "Unrecognised args: --signing-key-vault" --koios-url http://koios.invalid/api/v1     --signing-key "$unreadable/key" --signing-key-vault "$unreadable/vault" --passphrase-fd 0
+  attestation_refusal "$verb" "Missing option: --koios-url" --signing-key "$unreadable/key"
+  attestation_refusal "$verb" "--node-socket was removed" --signing-key "$unreadable/key" --koios-url http://koios.invalid/api/v1 --node-socket absent.socket
+  attestation_refusal "$verb" "--release-identity is not a flag" --signing-key "$unreadable/key" --koios-url http://koios.invalid/api/v1 --release-identity "$unreadable/key"
 done
-attestation_refusal read "--wallet-skey is not accepted by attestation read" --koios-url http://koios.invalid/api/v1 --wallet-skey "$unreadable/key"
-attestation_refusal read "missing --koios-url"
+attestation_refusal read "--signing-key is not accepted by attestation read" --koios-url http://koios.invalid/api/v1 --signing-key "$unreadable/key"
+attestation_refusal read "Missing option: --koios-url"
 for verb in publish mint read burn; do
-  refused="$(cd "$outside" && timeout 20 "$ckeri" attestation "$verb" --network-magic 42 --blueprint "$unreadable/blueprint" --koios-url http://koios.invalid/api/v1     --wallet-skey "$unreadable/key" 2>&1 </dev/null || true)"
+  refused="$(cd "$outside" && timeout 20 "$ckeri" attestation "$verb" --network-magic 42 --blueprint "$unreadable/blueprint" --koios-url http://koios.invalid/api/v1     --signing-key "$unreadable/key" 2>&1 </dev/null || true)"
   grep -qF -- "missing --state-token" <<<"$refused" || [[ "$verb" == read ]] || { printf 'attestation %s with no registry was not refused for it: %s
 ' "$verb" "$(head -c 300 <<<"$refused")" >&2; exit 1; }
 done
@@ -364,7 +364,7 @@ printf '{"type":"PaymentSigningKeyShelley_ed25519","description":"","cborHex":"5
   "$(printf 'ab%.0s' $(seq 1 32))" >"$workspace/none.skey"
 precedence_line=(
   registry fold --network-magic 42 --state-token "$state_token" --pending "$(printf 'a%.0s' {1..64})#0"
-  --koios-url http://koios.invalid/api/v1 --wallet-skey "$workspace/none.skey"
+  --koios-url http://koios.invalid/api/v1 --signing-key "$workspace/none.skey"
 )
 printf '{"blueprint":"registry-config-marker/plutus.json"}\n' >"$workspace/registry.json"
 expect_failure_path \
@@ -381,7 +381,7 @@ expect_failure_path \
 # a fold that names no request is a line the reader accepts (#631): the booked request is found on the chain, so the line reaches the blueprint it is given, as the line that names one does
 no_pending_line=(
   registry fold --network-magic 42 --state-token "$state_token"
-  --koios-url http://koios.invalid/api/v1 --wallet-skey "$workspace/none.skey"
+  --koios-url http://koios.invalid/api/v1 --signing-key "$workspace/none.skey"
 )
 expect_failure_path \
   "registry-config-marker" \
@@ -390,7 +390,7 @@ no_pending_output="$("$ckeri" "${no_pending_line[@]}" --config "$workspace/regis
 reject_contains no-pending-fold "pending" "$no_pending_output"
 printf '{"release-identity-out":"registry-config-marker/identity.json"}\n' >"$workspace/own-key.json"
 own_refused="$("$ckeri" registry deploy --config "$workspace/own-key.json" --koios-url http://koios.invalid/api/v1 --network-magic 42 \
-  --wallet-skey "$workspace/none.skey" --blueprint "$workspace/none.skey" --registration-cost 1 --minimum-tip 1 --process-time 1 --booking-width 1 \
+  --signing-key "$workspace/none.skey" --blueprint "$workspace/none.skey" --registration-cost 1 --minimum-tip 1 --process-time 1 --booking-width 1 \
   --minimum-ada 1 --max-equivocators 0 2>&1 </dev/null || true)"
 grep -qF -- 'release-identity-out" cannot come from a file' <<<"$own_refused"
 
@@ -409,7 +409,7 @@ printf '{"validators":[]}\n' >"$workspace/override-plutus.json"
 printf '{"validators":[]}\n' >"$workspace/flag-plutus.json"
 return_args=(
   registry return --network-magic 1 --koios-url http://koios.invalid/api/v1
-  --wallet-skey "$workspace/none.skey"
+  --signing-key "$workspace/none.skey"
   --state-token "$state_token"
   --request "$workspace/request.json"
 )
@@ -514,22 +514,24 @@ fi
 settings_dir="$(mktemp -d "$workspace/settings.XXXXXX")"
 settings_token="$(printf 'aa%.0s' $(seq 1 28)).$(printf 'bb%.0s' $(seq 1 32))"
 settings_aid=EK2yEfOqPealBis14Qsz0SryEboxaAu9CG24ttSxUKW9
+# the network and the provider are the shared wallet settings: they come from the CWT_ variables, and a file of ckeri names none of them (a key for one is refused by name)
+shared_settings=(CWT_KOIOS_URL=http://127.0.0.1:9/api/v1 CWT_NETWORK_MAGIC=42)
 settings_ran() { # settings_ran VARIABLES... -- ARGUMENTS...: what the built command printed in the settings folder with only HOME and the variables given
   local variables=()
   while [[ "$1" != -- ]]; do variables+=("$1"); shift; done
   shift
-  (cd "$settings_dir" && env -i HOME="$settings_dir" "${variables[@]}" "$ckeri" "$@" 2>&1 </dev/null) || true
+  (cd "$settings_dir" && env -i HOME="$settings_dir" "${shared_settings[@]}" "${variables[@]}" "$ckeri" "$@" 2>&1 </dev/null) || true
 }
 settings_expect() { # settings_expect WHAT TEXT OUTPUT
   grep -qF -- "$2" <<<"$3" || { printf 'ckeri settings: %s: expected "%s" in: %s\n' "$1" "$2" "$3" >&2; exit 1; }
 }
-printf '{"koios-url":"http://127.0.0.1:9/api/v1","network-magic":42,"state-token":"%s","blueprint":"from-the-file.json","vault":"controller.vault"}\n' "$settings_token" >"$settings_dir/singular.json"
+printf '{"state-token":"%s","blueprint":"from-the-file.json"}\n' "$settings_token" >"$settings_dir/singular.json"
 for verb in checkpoint status; do
   settings_expect "$verb reads singular.json" "blueprint-unreadable: from-the-file.json" "$(settings_ran -- "$verb" --aid "$settings_aid")"
   settings_expect "$verb: the line over the file" "blueprint-unreadable: from-the-line.json" "$(settings_ran -- "$verb" --aid "$settings_aid" --blueprint from-the-line.json)"
   settings_expect "$verb: the variable over the file" "blueprint-unreadable: from-the-variable.json" "$(settings_ran SINGULAR_BLUEPRINT=from-the-variable.json -- "$verb" --aid "$settings_aid")"
-  settings_expect "$verb: --config" "blueprint-unreadable: from-the-file.json" "$(cd "$settings_dir" && cp singular.json named.json && rm singular.json && env -i HOME="$settings_dir" "$ckeri" "$verb" --aid "$settings_aid" --config named.json 2>&1 </dev/null; cp named.json singular.json || true)"
-  printf '{"koios-url":"http://127.0.0.1:9/api/v1","network-magic":42,"state-token":"%s"}\n' "$settings_token" >"$settings_dir/no-blueprint.json"
+  settings_expect "$verb: --config" "blueprint-unreadable: from-the-file.json" "$(cd "$settings_dir" && cp singular.json named.json && rm singular.json && env -i HOME="$settings_dir" "${shared_settings[@]}" "$ckeri" "$verb" --aid "$settings_aid" --config named.json 2>&1 </dev/null; cp named.json singular.json || true)"
+  printf '{"state-token":"%s"}\n' "$settings_token" >"$settings_dir/no-blueprint.json"
   settings_expect "$verb: CKERI_BLUEPRINT last" "blueprint-unreadable: from-the-shell.json" "$(settings_ran SINGULAR_CONFIG=no-blueprint.json CKERI_BLUEPRINT=from-the-shell.json -- "$verb" --aid "$settings_aid")"
   printf '{"passphrase":"x"}\n' >"$settings_dir/refused.json"
   settings_expect "$verb: a passphrase in the file" "a passphrase is never read from a file" "$(settings_ran -- "$verb" --aid "$settings_aid" --config refused.json)"

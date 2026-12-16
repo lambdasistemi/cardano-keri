@@ -30,8 +30,8 @@
     "lean/CardanoKeri/CheckpointGoals.lean": "9465d7e242adfa5f59e75e9602fb995ac739e2c023be69c5b8c3c0d538282b5b",
     "lean/CardanoKeri/CheckpointLifecycleExamples.lean": "011abafab3f4b507f4926f118f8673c1273475f71d63a7604bb0cca6ce74620c",
     "lean/CardanoKeri/CheckpointReceiptCheck.lean": "b8e503afc6b39c864d5670b5b746ada934e519beb2c45b291be66d811e1085d8",
-    "lean/CardanoKeri/CheckpointSuspensionGoals.lean": "5b56ea64ba3c8b0c4cf3abc163c8eae6e073052d0c65fd8f588b8718df3446d2",
-    "lean/CardanoKeri/CheckpointSuspensionScenarios.lean": "fed3cf54d7db4ff8f2a64dc282dd57422b01f5f618a88808c915b1a91120eb7c",
+    "lean/CardanoKeri/CheckpointSuspensionGoals.lean": "cb416256d213e024bc3e64a7e6bac05ecb6f4ccef7035cc2e701b0d50d6c43bd",
+    "lean/CardanoKeri/CheckpointSuspensionScenarios.lean": "ecf393e0d1b0fb11884b9857766c52c888df139204d336a9ac8b6061f2d58b13",
     "lean/CardanoKeri/CheckpointSystemEvidence.lean": "39cab6290ba3e89d08466128108aaa1ba5806dcb1aefe519f64478cce63e7118",
     "lean/CardanoKeri/CheckpointSystemFixtures.lean": "3484546fb3a174df9d5c9df359956732583398319660a62b209614b8b76a925e",
     "lean/CardanoKeri/CheckpointSystemHistory.lean": "25f201a60f682a7f518bcae26ff0ee1e3d92cc0590a11db4b72592dc52a1c652",
@@ -6806,21 +6806,21 @@
     {
       "declaration": "CardanoKeri.Checkpoint.Suspension.self_refutation_costs",
       "path": "lean/CardanoKeri/CheckpointSuspensionGoals.lean",
-      "line": 462,
-      "statement": "theorem self_refutation_costs (reach : Reachable p e (.claimed l c))\n    (how : a = .refute c.rotation c.suspender ∨\n      ∃ op, a = .base (.rotate c.rotation.sn op c.suspender))\n    (ok : stepFn p e a t (.claimed l c) = some (f, next)) :\n    f.receivedBy c.suspender + (p.stake - p.share) =\n      p.stake + ({ base := f.base } : SFlow).receivedBy c.suspender ∧\n    0 < p.stake - p.share",
-      "statementSha256": "e0e35597dc303df50532683b9bf93708464b1a6448ac43b9555611bb9ae8097e",
-      "sourceStory": "Given a reachable claim, when the claimant refutes it, then what the flow\npays the claimant, beside the relay premium anyone would get, falls short of the\nstake it locked by exactly the donated part.",
+      "line": 463,
+      "statement": "theorem self_refutation_costs {op : BondOp} (reach : Reachable p e (.claimed l c))\n    (how : a = .refute c.rotation c.suspender ∧ op = .keep ∨\n      a = .base (.rotate c.rotation.sn op c.suspender))\n    (ok : stepFn p e a t (.claimed l c) = some (f, next)) :\n    ∃ plain out,\n      stepFn p e (.base (.rotate c.rotation.sn op c.suspender)) t (.ordinary (.present l)) =\n        some (plain, out) ∧\n      f.receivedBy c.suspender = plain.receivedBy c.suspender + p.share ∧\n      plain.receivedBy c.suspender + c.stake =\n        f.receivedBy c.suspender + (p.stake - p.share) ∧\n      0 < p.stake - p.share",
+      "statementSha256": "41649e09896e96608f520d03ee9d2762a546e78403e18fce89d445d05bb79d7f",
+      "sourceStory": "Given a reachable claim, when the claimant refutes it or advances past it,\nthen everything that spend pays the claimant's address is what the same\nrotation pays it with no claim open, plus the share. Having locked the stake,\nit ends worse off than never claiming by exactly the stake less the share.",
       "story": {
-        "given": "(reach : Reachable p e (.claimed l c))\n    (how : a = .refute c.rotation c.suspender ∨\n      ∃ op, a = .base (.rotate c.rotation.sn op c.suspender))\n    (ok : stepFn p e a t (.claimed l c) = some (f, next))",
+        "given": "{op : BondOp} (reach : Reachable p e (.claimed l c))\n    (how : a = .refute c.rotation c.suspender ∧ op = .keep ∨\n      a = .base (.rotate c.rotation.sn op c.suspender))\n    (ok : stepFn p e a t (.claimed l c) = some (f, next))",
         "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
-        "then": "f.receivedBy c.suspender + (p.stake - p.share) =\n      p.stake + ({ base := f.base } : SFlow).receivedBy c.suspender ∧\n    0 < p.stake - p.share"
+        "then": "∃ plain out,\n      stepFn p e (.base (.rotate c.rotation.sn op c.suspender)) t (.ordinary (.present l)) =\n        some (plain, out) ∧\n      f.receivedBy c.suspender = plain.receivedBy c.suspender + p.share ∧\n      plain.receivedBy c.suspender + c.stake =\n        f.receivedBy c.suspender + (p.stake - p.share) ∧\n      0 < p.stake - p.share"
       },
-      "storySha256": "c3f274222f3826f68b129314ea4ffac67f9a9f933bad19b84361fe99802712f2"
+      "storySha256": "80fa457f26449854309e8d13591e80ffa3affc63c003fa968f77ccc9f90c2983"
     },
     {
       "declaration": "CardanoKeri.Checkpoint.Suspension.suspension_is_not_conviction",
       "path": "lean/CardanoKeri/CheckpointSuspensionGoals.lean",
-      "line": 473,
+      "line": 478,
       "statement": "theorem suspension_is_not_conviction\n    (kind : match a with | .base _ => False | _ => True)\n    (ok : stepFn p e a t s = some (f, next)) :\n    ∃ old new, s.checkpoint = .present old ∧ next.checkpoint = .present new ∧\n      old.refundTo = new.refundTo ∧ f.base.dregIn = 0 ∧ f.base.convictor = none ∧\n      f.base.refund = none ∧ Payment?.dreg f.base.hunter = 0",
       "statementSha256": "61df12af3f9740df06bce9b3620d550a72b51055ab31962c6526072fadaa56f9",
       "sourceStory": "Given a suspension action, when it succeeds, then the checkpoint stays\nlive and neither the deposit nor its refund destination changes (R16–R17).",

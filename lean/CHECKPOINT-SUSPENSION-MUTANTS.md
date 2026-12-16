@@ -43,8 +43,8 @@ The last inversion covers nonempty replay. An empty trace returns its input.
 |---|---|---|---|
 | `Inv.ordinary_iff` | R17, preserve all ordinary steps and their value | ordinary | ordinary |
 | `Inv.suspend_iff` | R11–R18, exact evidence, available B, locked stake | open, oldPosition, notFollowing, uncommitted, unsigned | position, following, commitment, signature, reservation, stake-in |
-| `Inv.claimed_base_iff` | R12, R17, R18, advance through the event and split the stake, maintain the claim or convict and return the stake | advanceRefutes, wrongAdvance, maintenance, reserved, advanceClock, topUpAmount, convictedWhileClaimed | advance-target, slash, topup, clock, amount, conviction-drops-stake, refutation-pays-whole-stake |
-| `Inv.refute_iff` | R12, R15, named rotation, premium, share and donation | wrongRefutation, forgedSuspensionNeverSettles, emptyPool, refuteClock | refute-event, slash, clock, refutation-pays-whole-stake |
+| `Inv.claimed_base_iff` | R12, R17, R18, advance through the event and split the stake, maintain the claim or convict and return the stake | advanceRefutes, wrongAdvance, maintenance, reserved, advanceClock, topUpAmount, convictedWhileClaimed | advance-target, slash, topup, clock, amount, conviction-drops-stake, refutation-pays-whole-stake, forfeit-returns-to-claimant, split-loses-value |
+| `Inv.refute_iff` | R12, R15, named rotation, premium, share and donation | wrongRefutation, forgedSuspensionNeverSettles, emptyPool, refuteClock | refute-event, slash, clock, refutation-pays-whole-stake, forfeit-returns-to-claimant, split-loses-value |
 | `Inv.settle_iff` | R16–R19, maturity, exact payee and bonds | maturity | early, late, payee, stake-return, bond-paid |
 | `Inv.suspended_base_iff` | R15–R17, preserve suspension or convict separately | maintenance, reserved, duplicity | poison, double-refund |
 | `Inv.lift_iff` | R15, R17, same event, new B, advance | wrongLift, lateLift, emptyPool | lift-event, lift-bond |
@@ -54,24 +54,28 @@ The last inversion covers nonempty replay. An empty trace returns its input.
 | `open_claim_backed` | R11, R18, R19, authenticated rotation and both bonds | stake, unsigned | signature, stake-held |
 | `suspended_backed` | R16–R19, authentic event and only D plus pool left | settledValue | bond-held |
 | `stake_iff_claim` | R18, only open claims hold the fixed stake | stake, settledValue | stake-held |
-| `refuter_wins` | R12, R19, no expiry before settlement | forgedSuspensionNeverSettles, lateRefutation | slash, refutation-pays-whole-stake |
-| `advance_refutes` | R12, exact first rotation, share to the rotator and donation | advanceRefutes, wrongAdvance, advanceClock | slash, advance-target, clock |
+| `refuter_wins` | R12, R19, no expiry before settlement | forgedSuspensionNeverSettles, lateRefutation | slash, refutation-pays-whole-stake, forfeit-returns-to-claimant, split-loses-value |
+| `advance_refutes` | R12, exact first rotation, share to the rotator and donation | advanceRefutes, wrongAdvance, advanceClock | slash, advance-target, clock, refutation-pays-whole-stake, forfeit-returns-to-claimant, split-loses-value |
 | `refuted_claim_never_settles` | R19, neither resolution path permits the old settlement | noReopen, advanceRefutes, forgedSuspensionNeverSettles | retain-claim |
 | `settlement_enabled` | R12, R14, unrefuted at maturity even with receipts available | maturity | late |
 | `suspension_only_by_settlement` | R19, an actual mature settlement in the history | maturity, maintenance | early |
 | `late_receipts_lift` | R15, R17, install the rotation and replace B | lateLift | lift-bond |
 | `consumers_iff` | R13, R16, separate reads before, during and after a claim | keys | keys, anchors |
 | `value_conserved` | R17, R18, held plus funded equals successor plus paid | balance | stake-in, stake-return, bond-paid, lift-bond, double-refund, conviction-drops-stake, split-loses-value |
-| `suspension_is_not_conviction` | R16, R17, live tip, refund address and deposit preserved | open | refund |
+| `suspension_is_not_conviction` | R16, R17, live tip, refund address and deposit preserved | open | refund, forfeit-returns-to-claimant |
 | `conviction_during_claim_returns_stake` | 2026-12-16, the ordinary conviction plus the claim's stake to the suspender | convictedWhileClaimed, convictionInstance | conviction-drops-stake, conviction-pays-convictor, conviction-refused |
 | `claim_never_shields_duplicity` | 2026-12-16, a conviction accepted without a claim is accepted with it | convictionInstance | conviction-refused |
-| `stake_never_lost_silently` | 2026-12-16, every exit of a claim accounts for the whole stake | convictedWhileClaimed, forgedSuspensionNeverSettles, maturity | conviction-drops-stake, slash, stake-return, split-loses-value |
-| `refuted_stake_split` | 2026-12-16, a share to the refuter and a positive rest to the treasury | selfRefutation, advanceRefutes, forgedSuspensionNeverSettles | refutation-pays-whole-stake, forfeit-returns-to-claimant, split-loses-value |
-| `self_refutation_costs` | 2026-12-16, refuting one's own claim loses the donated part | selfRefutation | refutation-pays-whole-stake, forfeit-returns-to-claimant |
+| `stake_never_lost_silently` | 2026-12-16, every exit of a claim accounts for the whole stake | convictedWhileClaimed, forgedSuspensionNeverSettles, maturity | conviction-drops-stake, slash, stake-return, refutation-pays-whole-stake, forfeit-returns-to-claimant, split-loses-value |
+| `refuted_stake_split` | 2026-12-16, a share to the refuter and a positive rest to the treasury | selfRefutation, advanceRefutes, forgedSuspensionNeverSettles | slash, refutation-pays-whole-stake, forfeit-returns-to-claimant, split-loses-value |
+| `self_refutation_costs` | 2026-12-16, the claimant's whole receipt is the no-claim receipt plus the share | selfRefutation | refutation-pays-whole-stake, forfeit-returns-to-claimant |
 
 The clock change removes the slot check from the first rotation after a claim.
 With receipts arriving at 9, both refutation and advance must refuse at 8 and
-pay at 9. The amount change rounds a top-up of 1 up to the minimum of 2.
+pay at 9. The selfRefutation probe evaluates the equations of
+`self_refutation_costs` on both refutation paths. forfeit-returns-to-claimant
+pays the claimant 13 where the same rotation with no claim pays 2 and the
+share is 4, so it contradicts that statement. split-loses-value leaves the
+claimant's receipt unchanged and does not. The amount change rounds a top-up of 1 up to the minimum of 2.
 The checkpoint must refuse 1 and accept exactly 2, raising its pool from 2 to 4.
 
 ## Executable controls

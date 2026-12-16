@@ -177,9 +177,15 @@ def checks : List (String × Bool) := [
     checkStep healthy claimed 3 (.base (.rotate 2 .deposit 2)) none &&
     checkStep { deposit := true } claimed 3 (.base (.rotate 2 .deposit 2))
       (some (⟨premium, 0, some (2, 4), 7⟩, .ordinary (.present moved)))),
-  ("selfRefutation", (run healthy claimed).any fun s =>
-    (stepFn p healthy.read (.refute first 4) 3 s).any fun (f, _) =>
-      f.receivedBy 4 == 6 && f.donation == 7 && (f.donate world).treasury == 9),
+  -- The claimant at 4 refutes its own claim, by either path. Beside what the
+  -- same rotation pays it with no claim open, it gets back the share alone.
+  ("selfRefutation", [SAction.refute first 4, .base (.rotate 2 .keep 4)].all fun a =>
+    (run healthy claimed).any fun s =>
+    (stepFn p healthy.read a 3 s).any fun (f, _) =>
+    (stepFn p healthy.read (.base (.rotate 2 .keep 4)) 3 (.ordinary (.present tip))).any fun (plain, _) =>
+      plain.receivedBy 4 == 2 && f.receivedBy 4 == plain.receivedBy 4 + p.share &&
+      plain.receivedBy 4 + p.stake == f.receivedBy 4 + (p.stake - p.share) &&
+      f.donation == 7 && (f.donate world).treasury == 9),
   ("wrongAdvance", checkStep healthy claimed 3 (.base (.rotate 3 .keep 2)) none &&
     checkStep { digest := 21 } claimed 3 (.base (.rotate 2 .keep 2)) none),
   ("wrongRefutation", checkStep healthy claimed 3 (.refute rival 2) none &&

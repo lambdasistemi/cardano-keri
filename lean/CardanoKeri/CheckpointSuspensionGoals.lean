@@ -456,16 +456,21 @@ theorem refuted_stake_split (reach : Reachable p e (.claimed l c))
     ∀ w : Singular.World, (f.donate w).treasury = w.treasury + (p.stake - p.share) := by
   sorry
 
-/-- Given a reachable claim, when the claimant refutes it, then what the flow
-pays the claimant, beside the relay premium anyone would get, falls short of the
-stake it locked by exactly the donated part. -/
-theorem self_refutation_costs (reach : Reachable p e (.claimed l c))
-    (how : a = .refute c.rotation c.suspender ∨
-      ∃ op, a = .base (.rotate c.rotation.sn op c.suspender))
+/-- Given a reachable claim, when the claimant refutes it or advances past it,
+then everything that spend pays the claimant's address is what the same
+rotation pays it with no claim open, plus the share. Having locked the stake,
+it ends worse off than never claiming by exactly the stake less the share. -/
+theorem self_refutation_costs {op : BondOp} (reach : Reachable p e (.claimed l c))
+    (how : a = .refute c.rotation c.suspender ∧ op = .keep ∨
+      a = .base (.rotate c.rotation.sn op c.suspender))
     (ok : stepFn p e a t (.claimed l c) = some (f, next)) :
-    f.receivedBy c.suspender + (p.stake - p.share) =
-      p.stake + ({ base := f.base } : SFlow).receivedBy c.suspender ∧
-    0 < p.stake - p.share := by
+    ∃ plain out,
+      stepFn p e (.base (.rotate c.rotation.sn op c.suspender)) t (.ordinary (.present l)) =
+        some (plain, out) ∧
+      f.receivedBy c.suspender = plain.receivedBy c.suspender + p.share ∧
+      plain.receivedBy c.suspender + c.stake =
+        f.receivedBy c.suspender + (p.stake - p.share) ∧
+      0 < p.stake - p.share := by
   sorry
 
 /-- Given a suspension action, when it succeeds, then the checkpoint stays

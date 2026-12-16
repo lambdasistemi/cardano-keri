@@ -2,6 +2,8 @@ import CardanoKeri.AttestationGoals
 import CardanoKeri.Checkpoint
 import CardanoKeri.AbandonmentExamples
 import CardanoKeri.CheckpointGoals
+import CardanoKeri.CheckpointSuspensionGoals
+import CardanoKeri.CheckpointSuspensionScenarios
 import CardanoKeri.CheckpointCommitmentGoals
 import CardanoKeri.CheckpointCommitmentVectors
 import CardanoKeri.CheckpointValue

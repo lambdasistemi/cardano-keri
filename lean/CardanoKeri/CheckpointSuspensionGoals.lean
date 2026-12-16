@@ -1,4 +1,3 @@
-import CardanoKeri.CheckpointSuspension
 import CardanoKeri.CheckpointGoals
 
 /-! # Checkpoint suspension guarantees (#734)
@@ -8,7 +7,7 @@ inputs, submit the named spend and compare the entire flow and successor.
 The local Step in the base cases includes all of Checkpoint's guards.
 Histories start absent unless the statement supplies a prefix explicitly.
 -/
-namespace CardanoKeri.CheckpointSuspension
+namespace CardanoKeri.Checkpoint.Suspension
 open Checkpoint
 
 variable {p : SParams} {e : SEnv} {t u : Slot} {l : Live} {c : Claim}
@@ -334,8 +333,8 @@ theorem value_conserved (reach : Reachable p e s)
 
 /-- Given a claim, when a duplicity conviction is presented, then it is
 accepted exactly when the same live checkpoint accepts it with no claim, pays
-everything that conviction pays and the claim's stake to the suspender, and
-ends where that conviction ends: no claim and no stake held. -/
+everything that conviction pays and the claim's stake to the suspender. Its
+result is that conviction's result: no claim and no stake held. -/
 theorem conviction_during_claim_returns_stake {commitment : Commitment} :
     stepFn p e (.base (.convict who commitment)) t (.claimed l c) =
       (stepFn p e (.base (.convict who commitment)) t (.ordinary (.present l))).map
@@ -418,4 +417,4 @@ theorem suspension_is_not_conviction
 #print axioms value_conserved
 #print axioms suspension_is_not_conviction
 
-end CardanoKeri.CheckpointSuspension
+end CardanoKeri.Checkpoint.Suspension

@@ -1,10 +1,10 @@
-import CardanoKeri.CheckpointSuspension.Scenarios
+import CardanoKeri.CheckpointSuspensionScenarios
 
 /-! JSON trace probe for the suspension examples. Run with --examples to emit
 inputs, or supply one JSON input on stdin. All traces begin absent. -/
 open Lean (Json toJson fromJson?)
-open CardanoKeri.CheckpointSuspension
-open CardanoKeri.CheckpointSuspension.Scenarios
+open CardanoKeri.Checkpoint.Suspension
+open CardanoKeri.Checkpoint.Suspension.Scenarios
 
 deriving instance Lean.ToJson, Lean.FromJson for Rotation
 deriving instance Lean.ToJson, Lean.FromJson for Claim

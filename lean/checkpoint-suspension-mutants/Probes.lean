@@ -1,6 +1,6 @@
-import CardanoKeri.CheckpointSuspension.Scenarios
+import CardanoKeri.CheckpointSuspensionScenarios
 
-open CardanoKeri.CheckpointSuspension.Scenarios
+open CardanoKeri.Checkpoint.Suspension.Scenarios
 
 def main : IO Unit := do
   for (name, value) in checks do

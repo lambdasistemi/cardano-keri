@@ -1,4 +1,4 @@
-import CardanoKeri.CheckpointSuspension
+import CardanoKeri.Checkpoint
 import CardanoKeri.CheckpointTraceWire
 
 /-! # Checkpoint suspension stories
@@ -8,7 +8,7 @@ and 3 lifts. Interaction events separate the rotations at 2 and 4.
 Each observation below starts with replay from absence. Probe inputs use
 the same finite transaction fixtures as CheckpointTraceWire.
 -/
-namespace CardanoKeri.CheckpointSuspension.Scenarios
+namespace CardanoKeri.Checkpoint.Suspension.Scenarios
 open Checkpoint
 
 def p : SParams :=
@@ -228,4 +228,4 @@ def checks : List (String × Bool) := [
     balances healthy emptyClaim 5 (.base (.convict 7 conviction)))]
 
 #guard checks.all Prod.snd
-end CardanoKeri.CheckpointSuspension.Scenarios
+end CardanoKeri.Checkpoint.Suspension.Scenarios

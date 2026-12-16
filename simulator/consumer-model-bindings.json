@@ -2,7 +2,7 @@
   "version": 1,
   "singular": "9607477bd9f70a24d04d847bb428f80e3c19f13b",
   "sources": {
-    "lean/CardanoKeri/Checkpoint.lean": "213cf08c16ea229781e26840333209607cbcd5bba7c89f677135fdfb1dfa9f51",
+    "lean/CardanoKeri/Checkpoint.lean": "cade7715e77add8b8c19b2d4e08106d841832717a77e6df9cb064e65c8727889",
     "lean/CardanoKeri/CheckpointSystemEvidence.lean": "39cab6290ba3e89d08466128108aaa1ba5806dcb1aefe519f64478cce63e7118",
     "lean/CardanoKeri/ConsumerBytes.lean": "2d60c53ac1829f67f603ff2d0af65234a7950fe0dcdec37b76e73a008cd4f9e4",
     "lean/CardanoKeri/ConsumerBytesGoals.lean": "1bca0a6a29fd73d7608e50af903fcef60f2f4993efedee197678419bb8b363c5",
@@ -15,7 +15,7 @@
     "lean/CardanoKeri/ConsumerWire.lean": "96efe71d02bfbafb035c5407113aae8d6330f21b7ebcaee7bc6e5b663d960e23",
     "lean/ConsumerTraceDriver.lean": "63ee6ed8c353a28f6f5c59ca28b7bc97fd85f7171fd075bfecb898f8e385f4bf",
     "lean/lake-manifest.json": "9e905250f9ef6679ac0588b759617035420cfe787ddb57af3b7bebcf0e62eaa0",
-    "lean/lakefile.lean": "8d7070c0c328c9a7567bfd84145b24bab3863cdebacd404e8a9a28f6acf8ab99",
+    "lean/lakefile.lean": "111604a74aea7900fbd53b6e72a62668c289b73ad61c8116c0f664c3ece10dd5",
     "simulator/consumer-cli.mjs": "d679c03ad4cdba6eb7ba798831c65a0b7874e35a95d578eafbf895e1fe25fb36",
     "simulator/consumer-core.mjs": "83c623e203ff8cc6a7b695731904c5abc10ede4d0553ae55d87d0bba8004b4f1",
     "simulator/consumer-corpus.json": "24c9356950d2a219a6252f61f967fa933a7afcc08a47af8b1c17bcf814cfb23b",

@@ -1,8 +1,10 @@
 # Checkpoint suspension statements and witnesses
 
 [The suspension rulings](../docs/design/checkpoint-freshness.md) R11–R19
-apply to one checkpoint under principle XIV. The base is
-`CardanoKeri.Checkpoint` at `93508750df93a1b8069c3eb62ce5f88fc7e2c50b`.
+apply to one checkpoint under principle XIV. The suspended machine is the
+checkpoint machine the validator implements: the namespace
+`CardanoKeri.Checkpoint.Suspension` in `CardanoKeri/Checkpoint.lean` wraps the
+base machine of the same module and leaves its definitions unchanged.
 The model includes a duplicity conviction submitted while a claim is open:
 it returns the claim's stake to the suspender, ends the claim and runs the
 ordinary conviction of the same checkpoint. After settlement the conviction
@@ -14,7 +16,7 @@ meaning it changes, are stated and not yet proved.
 
 ## Reading the examples
 
-In [Scenarios.lean](CardanoKeri/CheckpointSuspension/Scenarios.lean), every
+In [CheckpointSuspensionScenarios.lean](CardanoKeri/CheckpointSuspensionScenarios.lean), every
 spend starts from an ordered prefix replayed from absence. Registration at
 slot 0 locks deposit 100, freeze bond 5 and pool 2. A claim at 2 locks 11 more.
 At 5 settlement first becomes possible. The claimant at address 4 gets 16
@@ -24,15 +26,15 @@ can lift at 9 when late receipts arrive by posting 5. All amounts and times
 are examples. R14 fixes no production values. The untrusted input checks are
 finite interpretations of cryptographic premises, not signature tests.
 
-The [machine](CardanoKeri/CheckpointSuspension.lean) names the role and
+The [machine](CardanoKeri/Checkpoint.lean) names the role and
 transaction for each evidence read. Its executable law is `stepFn`, with
-`replay` for ordered histories. The [statements](CardanoKeri/CheckpointSuspension/Goals.lean)
+`replay` for ordered histories. The [statements](CardanoKeri/CheckpointSuspensionGoals.lean)
 give the inputs, action and expected result of each property. Read each
 `Inv` row in both directions. The three base rows partition every base spend
 by source. The other four action rows range over all sources.
 The last inversion covers nonempty replay. An empty trace returns its input.
 
-| Theorem in CardanoKeri.CheckpointSuspension | Ruling and observation | Reachable probe | Change expected to falsify the statement |
+| Theorem in CardanoKeri.Checkpoint.Suspension | Ruling and observation | Reachable probe | Change expected to falsify the statement |
 |---|---|---|---|
 | `Inv.ordinary_iff` | R17, preserve all ordinary steps and their value | ordinary | ordinary |
 | `Inv.suspend_iff` | R11–R18, exact evidence, available B, locked stake | open, oldPosition, notFollowing, uncommitted, unsigned | position, following, commitment, signature, reservation, stake-in |
@@ -70,7 +72,7 @@ The checkpoint must refuse 1 and accept exactly 2, raising its pool from 2 to 4.
 Run from `lean/` in the Lean shell.
 
 ```sh
-lake build CardanoKeriCheckpointSuspension
+lake build
 lake env lean --run checkpoint-suspension-mutants/Probes.lean
 lake env bash checkpoint-suspension-mutants/run.sh
 lake env lean --run checkpoint-suspension-mutants/Driver.lean --examples > /tmp/suspension.jsonl

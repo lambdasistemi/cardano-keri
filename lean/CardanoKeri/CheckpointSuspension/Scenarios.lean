@@ -80,7 +80,7 @@ def checkStep (table : EvidenceTable) (h : History) (t : Slot) (a : SAction)
     (expected : Option (SFlow × SState)) : Bool :=
   match run table h with
   | none => false
-  | some s => inScope a s && stepFn p table.read a t s == expected
+  | some s => stepFn p table.read a t s == expected
 
 def balances (table : EvidenceTable) (h : History) (t : Slot) (a : SAction) : Bool :=
   match run table h with
@@ -107,7 +107,43 @@ def receiptClock (a : SAction) : Bool :=
     late.read.jointBy 9 tip first && checkStep late claimed 9 a
       (some (⟨premium, 0, some (2, 11)⟩, .ordinary (.present moved)))
 
+/-- The same duplicity proof against the tip at sn 2, with and without a claim. -/
+def convictAt (slot : Slot) : Slot × SAction := (slot, .base (.convict 7 conviction))
+
+/-- What the conviction of that tip pays with no claim: the freeze bond back to
+the refund address (the pool is empty after the funded rotation) and the
+deposit to the convictor. -/
+def convictionPays : Flow :=
+  { refund := some { addr := 6, b := 5 }, convictor := some { addr := 7, dreg := 100 } }
+
+/-- One instance of `conviction_during_claim_returns_stake` and of
+`claim_never_shields_duplicity`, evaluated at a claimed history. -/
+def convictionInstance (h : History) (t : Slot) : Bool :=
+  match run healthy h with
+  | some (.claimed l c) =>
+      let act : SAction := .base (.convict 7 conviction)
+      let alone := stepFn p healthy.read act t (.ordinary (.present l))
+      alone.isSome &&
+        stepFn p healthy.read act t (.claimed l c) ==
+          alone.map (fun (f, out) => ({ f with stakeOut := some (c.suspender, c.stake) }, out))
+  | _ => false
+
 def checks : List (String × Bool) := [
+  -- The story of the ruling: a claim is open, a duplicity conviction arrives,
+  -- the stake goes back to the suspender and the conviction pays what it pays
+  -- with no claim.
+  ("convictedWhileClaimed",
+    checkStep healthy emptyClaim 5 (convictAt 5).2
+      (some (⟨convictionPays, 0, some (4, 11)⟩, .ordinary (.terminationPending moved.hash))) &&
+    checkStep healthy advanced 5 (convictAt 5).2
+      (some ({ base := convictionPays }, .ordinary (.terminationPending moved.hash))) &&
+    run healthy (emptyClaim ++ [convictAt 5]) ==
+      some (.ordinary (.terminationPending moved.hash)) &&
+    reads (emptyClaim ++ [convictAt 5]) 5 false false &&
+    checkStep healthy emptyClaim 4 (convictAt 4).2 none &&
+    checkStep healthy advanced 4 (convictAt 4).2 none),
+  ("convictionInstance", convictionInstance emptyClaim 5 &&
+    convictionInstance (emptyClaim ++ [(3, .base (.topUp 3))]) 5),
   ("ordinary", checkStep healthy [] 0 (.base (.register 6 2))
     (some ({ base := { dregIn := 100, bIn := 5, poolIn := 2 } }, .ordinary (.present tip))) &&
     checkStep healthy booked 1 (.base (.rotate 2 .keep 2))
@@ -188,7 +224,8 @@ def checks : List (String × Bool) := [
   ("balance", balances healthy booked 2 (.suspend first 4) &&
     balances healthy claimed 3 (.refute first 2) && balances missing claimed 5 .settle &&
     balances late settled 9 (.lift first 3) &&
-    balances healthy emptySettled 6 (.base (.convict 7 conviction)))]
+    balances healthy emptySettled 6 (.base (.convict 7 conviction)) &&
+    balances healthy emptyClaim 5 (.base (.convict 7 conviction)))]
 
 #guard checks.all Prod.snd
 end CardanoKeri.CheckpointSuspension.Scenarios

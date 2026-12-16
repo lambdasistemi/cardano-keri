@@ -3,9 +3,9 @@ import CardanoKeri.Checkpoint
 /-!
 # Checkpoint suspension (#734, principle XIV, #725 R11–R19)
 
-Outside this model: duplicity conviction during an open claim: the fate of
-the claim’s stake is not yet ruled. The temporary refusal is excluded from
-the statement domain and from histories by inScope.
+A duplicity conviction submitted while a claim is open is the ordinary
+conviction of the same live checkpoint, and it also returns the claim's stake
+to the suspender and ends the claim. A claim cannot shield duplicity.
 
 One identifier in one new registry. Wrap the local checkpoint machine so
 ordinary spends use its exact guards and payments. Separate constructors
@@ -152,10 +152,6 @@ def maintain (p : SParams) (e : SEnv) (t : Slot) (l : Live) (a : Action)
   let (f, .present next) ← Checkpoint.stepFn p.base (e.snapshot t) a t (.present l) | none
   return ({ base := f }, wrap next)
 
-def inScope : SAction → SState → Bool
-  | .base (.convict ..), .claimed .. => false
-  | _, _ => true
-
 def stepFn (p : SParams) (e : SEnv) (a : SAction) (t : Slot) (s : SState) :
     Option (SFlow × SState) :=
   match a, s with
@@ -187,7 +183,10 @@ def stepFn (p : SParams) (e : SEnv) (a : SAction) (t : Slot) (s : SState) :
       -- The ordinary refund reads zero B once settlement has paid it out.
       (Checkpoint.stepFn p.base (e.snapshot t) (.convict who commitment) t
         (.present { l with frozen := true })).map fun (f, next) => ({ base := f }, .ordinary next)
-  | .base (.convict ..), .claimed .. => none -- unresolved, outside inScope
+  | .base (.convict who commitment), .claimed l c =>
+      -- The claim ends with its stake back; the conviction is the ordinary one.
+      (Checkpoint.stepFn p.base (e.snapshot t) (.convict who commitment) t (.present l)).map
+        fun (f, next) => ({ base := f, stakeOut := some (c.suspender, c.stake) }, .ordinary next)
   | _, _ => none
 
 abbrev History := List (Slot × SAction)
@@ -196,7 +195,6 @@ def replay (p : SParams) (e : SEnv) : Slot → SState → History → Option SSt
   | _, s, [] => some s
   | t, s, (u, a) :: rest => do
       guard (t ≤ u)
-      guard (inScope a s)
       let (_, next) ← stepFn p e a u s
       replay p e u next rest
 

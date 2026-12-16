@@ -3,12 +3,14 @@
 [The suspension rulings](../docs/design/checkpoint-freshness.md) R11–R19
 apply to one checkpoint under principle XIV. The base is
 `CardanoKeri.Checkpoint` at `93508750df93a1b8069c3eb62ce5f88fc7e2c50b`.
-All 22 public theorems below are **PROVED**. Their statements are unchanged
-from `7aae4b617ab8750d16dc7fda19fa1625223cbfb6`. The axiom inventory
-checks the public results and their private proof helpers. These are local
-checkpoint guarantees. Implementation correspondence remains open. The model excludes duplicity
-conviction while a stake is pending. The separate conviction after settlement
-uses the original Step with zero freeze bond left to refund.
+The model includes a duplicity conviction submitted while a claim is open:
+it returns the claim's stake to the suspender, ends the claim and runs the
+ordinary conviction of the same checkpoint. After settlement the conviction
+uses the original Step with zero freeze bond left to refund. These are local
+checkpoint guarantees. Implementation correspondence remains open.
+
+The theorems added or restated for the conviction ruling, and those whose
+meaning it changes, are stated and not yet proved.
 
 ## Reading the examples
 
@@ -26,15 +28,15 @@ The [machine](CardanoKeri/CheckpointSuspension.lean) names the role and
 transaction for each evidence read. Its executable law is `stepFn`, with
 `replay` for ordered histories. The [statements](CardanoKeri/CheckpointSuspension/Goals.lean)
 give the inputs, action and expected result of each property. Read each
-`Inv` row in both directions. The three base rows partition every in-scope
-base spend by source. The other four action rows range over all sources.
+`Inv` row in both directions. The three base rows partition every base spend
+by source. The other four action rows range over all sources.
 The last inversion covers nonempty replay. An empty trace returns its input.
 
 | Theorem in CardanoKeri.CheckpointSuspension | Ruling and observation | Reachable probe | Change expected to falsify the statement |
 |---|---|---|---|
 | `Inv.ordinary_iff` | R17, preserve all ordinary steps and their value | ordinary | ordinary |
 | `Inv.suspend_iff` | R11–R18, exact evidence, available B, locked stake | open, oldPosition, notFollowing, uncommitted, unsigned | position, following, commitment, signature, reservation, stake-in |
-| `Inv.claimed_base_iff` | R12, R17, R18, advance through the event or maintain the claim | advanceRefutes, wrongAdvance, maintenance, reserved, advanceClock, topUpAmount | advance-target, slash, topup, clock, amount |
+| `Inv.claimed_base_iff` | R12, R17, R18, advance through the event, maintain the claim or convict and return the stake | advanceRefutes, wrongAdvance, maintenance, reserved, advanceClock, topUpAmount, convictedWhileClaimed | advance-target, slash, topup, clock, amount, conviction-drops-stake |
 | `Inv.refute_iff` | R12, R15, named rotation, premium and stake | wrongRefutation, forgedSuspensionNeverSettles, emptyPool, refuteClock | refute-event, slash, clock |
 | `Inv.settle_iff` | R16–R19, maturity, exact payee and bonds | maturity | early, late, payee, stake-return, bond-paid |
 | `Inv.suspended_base_iff` | R15–R17, preserve suspension or convict separately | maintenance, reserved, duplicity | poison, double-refund |
@@ -52,8 +54,11 @@ The last inversion covers nonempty replay. An empty trace returns its input.
 | `suspension_only_by_settlement` | R19, an actual mature settlement in the history | maturity, maintenance | early |
 | `late_receipts_lift` | R15, R17, install the rotation and replace B | lateLift | lift-bond |
 | `consumers_iff` | R13, R16, separate reads before, during and after a claim | keys | keys, anchors |
-| `value_conserved` | R17, R18, held plus funded equals successor plus paid | balance | stake-in, stake-return, bond-paid, lift-bond, double-refund |
+| `value_conserved` | R17, R18, held plus funded equals successor plus paid | balance | stake-in, stake-return, bond-paid, lift-bond, double-refund, conviction-drops-stake |
 | `suspension_is_not_conviction` | R16, R17, live tip, refund address and deposit preserved | open | refund |
+| `conviction_during_claim_returns_stake` | 2026-12-16, the ordinary conviction plus the claim's stake to the suspender | convictedWhileClaimed, convictionInstance | conviction-drops-stake, conviction-pays-convictor, conviction-refused |
+| `claim_never_shields_duplicity` | 2026-12-16, a conviction accepted without a claim is accepted with it | convictionInstance | conviction-refused |
+| `stake_never_lost_silently` | 2026-12-16, every exit of a claim pays the whole stake out | convictedWhileClaimed, forgedSuspensionNeverSettles, maturity | conviction-drops-stake, slash, stake-return |
 
 The clock change removes the slot check from the first rotation after a claim.
 With receipts arriving at 9, both refutation and advance must refuse at 8 and
@@ -85,8 +90,8 @@ controls make no claim of exhaustive faults or proof sensitivity.
 The JSON probe accepts one finite evidence table and ordered list of actions
 using the example parameters. It emits each input, action, flow, resulting
 state, balances and both consumption decisions. A refused spend ends the
-trace with a null result. Empty histories, malformed input, decreasing time
-and out-of-scope spends fail the driver. The examples exercise the local
+trace with a null result. Empty histories, malformed input and decreasing
+time fail the driver. The examples exercise the local
 machine only. They do not execute the application mint, fold, a validator or a wallet.
 
 [Recorded run](checkpoint-suspension-mutants/results.txt) with Lean 4.27.0.

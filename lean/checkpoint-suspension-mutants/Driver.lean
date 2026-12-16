@@ -23,7 +23,8 @@ def examples : List Input := [
   ⟨missing, settled⟩,
   ⟨late, settled ++ [(9, .lift first 3)]⟩,
   ⟨{ signature := false }, claimed⟩,
-  ⟨healthy, emptySettled ++ [(6, .base (.convict 7 conviction))]⟩]
+  ⟨healthy, emptySettled ++ [(6, .base (.convict 7 conviction))]⟩,
+  ⟨healthy, emptyClaim ++ [(5, .base (.convict 7 conviction))]⟩]
 
 def observe (t : Nat) (s : SState) : Json := Json.mkObj [
   ("state", toJson s), ("held", toJson (s.held p)), ("stake", toJson s.stakeHeld),
@@ -37,7 +38,6 @@ def execute (input : Input) : Except String Json := do
   let mut rows := #[]
   for (t, a) in input.steps do
     if t < previous then throw "decreasing slot"
-    unless inScope a state do throw "outside the stated domain"
     let before := observe t state
     let mut result := Json.null
     if let some (f, next) := stepFn p input.evidence.read a t state then

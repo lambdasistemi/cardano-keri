@@ -17,7 +17,7 @@ retain-claim	c.stake)⟩, .ordinary s	c.stake)⟩, .claimed l c	noReopen
 early	c.openedAt + p.window ≤ t	c.openedAt ≤ t	maturity
 late	c.openedAt + p.window ≤ t	c.openedAt + p.window < t	maturity
 payee	addr := c.suspender	addr := 0	maturity
-stake-return	some (c.suspender, c.stake)	some (c.suspender, 0)	maturity,balance
+stake-return	some (c.suspender, c.stake) }, .suspended	some (c.suspender, 0) }, .suspended	maturity,balance
 bond-paid	b := p.base.B	b := 0	maturity,balance
 bond-held	.suspended .. => 0	.suspended .. => p.base.B	settledValue,balance
 lift-event	r == settled && e.names	e.names	wrongLift
@@ -30,3 +30,6 @@ double-refund	(.present { l with frozen := true })	(.present l)	duplicity,balanc
 time	guard (t ≤ u)	guard (t < u)	ordered
 clock	(e.snapshot t) (.rotate target op payee)	e.env (.rotate target op payee)	refuteClock,advanceClock
 amount	(.topUp x) (.claimed · c)	(.topUp (max p.base.P x)) (.claimed · c)	topUpAmount
+conviction-drops-stake	stakeOut := some (c.suspender, c.stake) }, .ordinary next)	stakeOut := none }, .ordinary next)	convictedWhileClaimed,convictionInstance,balance
+conviction-pays-convictor	stakeOut := some (c.suspender, c.stake) }, .ordinary next)	stakeOut := some (who, c.stake) }, .ordinary next)	convictedWhileClaimed,convictionInstance
+conviction-refused	(.convict who commitment) t (.present l)).map	(.convict who commitment) t .absent).map	convictedWhileClaimed,convictionInstance,balance

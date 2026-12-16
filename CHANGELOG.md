@@ -6,6 +6,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
+## 0.9.0
+
+### Added
+
+- mount the wallet command tree of cardano-wallet-tools as ckeri wallet
+- move to Singular 2.0.0; the network, the provider and the signer come from the shared wallet settings
+
+### Fixed
+
+- the Nix-built checks start their wrappers without /usr/bin/env and read the removed variable as removed
+- the wallet checks can fail; retired settings are refused whatever their spelling
+
+### Documentation
+
+- stamp the preprod payment task of issue 740
+- record the preprod payment made with ckeri wallet send, sign and submit
+- stamp the delivered tasks of issue 740
+- the wallet page is the mounted tree's own; the runbooks and the skill name ckeri wallet
+- plan the ckeri wallet mount
+
 ## 0.8.0
 
 ### Added

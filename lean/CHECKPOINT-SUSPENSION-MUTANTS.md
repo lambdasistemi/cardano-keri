@@ -11,8 +11,8 @@ ordinary conviction of the same checkpoint. After settlement the conviction
 uses the original Step with zero freeze bond left to refund. These are local
 checkpoint guarantees. Implementation correspondence remains open.
 
-The theorems added or restated for the conviction ruling, and those whose
-meaning it changes, are stated and not yet proved.
+All 25 public theorems below are **PROVED** with standard axioms only. The
+axiom inventory checks them and their private proof helpers.
 
 ## Reading the examples
 

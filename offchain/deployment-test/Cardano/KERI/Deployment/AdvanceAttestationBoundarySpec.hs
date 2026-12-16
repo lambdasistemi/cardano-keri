@@ -123,7 +123,7 @@ terms =
                 , processTime = 5
                 , bookingWidth = 1
                 }
-        , registryMinimumAda = 2_000_000
+        , registryMinimumAda = 5_000_000
         , registryMaxEquivocators = Nothing
         , registryTerminationCarrier = 1_000_000
         }
@@ -178,7 +178,7 @@ advanceAction = 1
 freezeAction = 2
 
 minimumAda, deposit, freezeBond, premium :: Integer
-minimumAda = 2_000_000
+minimumAda = 5_000_000
 deposit = 1_000_000_000
 freezeBond = 5_000_000
 premium = 2_000_000

@@ -46,7 +46,7 @@ const freeze_bond: Int = 5_000_000
 
 const premium: Int = 2_000_000
 
-const min_ada: Int = 2_000_000
+const min_ada: Int = 5_000_000
 
 const pool: Int = 3_000_000
 

@@ -204,7 +204,7 @@ terms =
                 , processTime = 5
                 , bookingWidth = 1
                 }
-        , registryMinimumAda = 2_000_000
+        , registryMinimumAda = 5_000_000
         , registryMaxEquivocators = Nothing
         , registryTerminationCarrier = 1_000_000
         }
@@ -230,7 +230,7 @@ derived = do
 -- ---------------------------------------------------------------------------
 
 deposit :: Integer
-deposit = 1_009_000_000
+deposit = 1_012_000_000
 
 -- | The request of the inception: the datum it commits is its key's initial state.
 requestOf :: RegistryScripts -> Inception -> (RegistrationData, Data)
@@ -288,7 +288,7 @@ booking scripts inception extraMint redeemerOf =
                 ]
                 [ output
                     (ScriptCredential applicationPolicy)
-                    (value (ada 1_009_000_003))
+                    (value (ada 1_012_000_003))
                     (Just (heldDatumData (Registration request)))
                 ]
                 ( [(proofPolicy, [(proofName, -1)])]

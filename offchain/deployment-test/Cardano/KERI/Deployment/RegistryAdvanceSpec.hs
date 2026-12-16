@@ -190,7 +190,7 @@ outputWith :: World -> CheckpointDatumV2 -> TxOut ConwayEra
 outputWith world live =
     mkBasicTxOut
         (checkpointAddressOf world)
-        (MaryValue (Coin 1_009_000_000) (MultiAsset (Map.singleton policy (Map.singleton (AssetName (SBS.toShort name)) 1))))
+        (MaryValue (Coin 1_012_000_000) (MultiAsset (Map.singleton policy (Map.singleton (AssetName (SBS.toShort name)) 1))))
         & datumTxOutL .~ mkInlineDatum (checkpointDatumToData (V2 live))
   where
     registry = registryOf world
@@ -410,7 +410,7 @@ spec = describe "#602 the live checkpoint is advanced by the rotation of its sig
             exported <- matched
             live <- liveOfStream (stream [base])
             refusalOf (planOver world live (writtenBy [base]) exported) `shouldBe` Just RotationOfAnotherIdentifier
-            let bare = (spentRef, mkBasicTxOut (checkpointAddressOf world) (MaryValue (Coin 1_009_000_000) mempty))
+            let bare = (spentRef, mkBasicTxOut (checkpointAddressOf world) (MaryValue (Coin 1_012_000_000) mempty))
             void (planAdvance (stream [base, partial]) (writtenBy [base]) walletAddress bare) `shouldBe` Left (CheckpointNotLive spentRef)
     describe "the events that wrote the checkpoint must project to it, its epoch included" $ do
         it "refuses writer events of another key state than the live checkpoint's" $ do

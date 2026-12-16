@@ -182,7 +182,7 @@ terms =
                 , processTime = 600_000
                 , bookingWidth = 100_000
                 }
-        , registryMinimumAda = 2_000_000
+        , registryMinimumAda = 5_000_000
         , registryMaxEquivocators = Nothing
         , registryTerminationCarrier = 1_000_000
         }

@@ -20,6 +20,7 @@ import Cardano.KERI.Deployment.Registry (RegistryTerms (..))
 import Cardano.KERI.Deployment.ReleaseTerms (
     releaseCheckpointTerms,
     releaseMinimumAda,
+    releaseMinimumTip,
     releaseTerminationCarrier,
  )
 
@@ -34,7 +35,7 @@ devnetTerms =
         , registryParameters =
             ApplicationParameters
                 { registrationCost = 1_000_000
-                , minimumTip = 500_000
+                , minimumTip = releaseMinimumTip
                 , processTime = 90_000
                 , bookingWidth = 5_000
                 }

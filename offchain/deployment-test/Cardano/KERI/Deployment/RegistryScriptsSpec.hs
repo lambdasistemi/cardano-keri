@@ -77,7 +77,7 @@ connectedTerms =
                 , processTime = 5
                 , bookingWidth = 1
                 }
-        , registryMinimumAda = 2_000_000
+        , registryMinimumAda = 5_000_000
         , registryMaxEquivocators = Nothing
         , registryTerminationCarrier = 1_000_000
         }
@@ -129,8 +129,8 @@ withCarrier carrier terms = terms{registryTerminationCarrier = carrier}
 spec :: Spec
 spec = describe "a registry's scripts" $ do
     it "the floors are the connected scenario's: the booking floor and the fold's floor" $ do
-        registryMinimumDeposit connectedTerms `shouldBe` 1_007_000_000
-        registryInitialFloor connectedTerms `shouldBe` 1_009_000_000
+        registryMinimumDeposit connectedTerms `shouldBe` 1_010_000_000
+        registryInitialFloor connectedTerms `shouldBe` 1_012_000_000
     it "the application carries the floors and the checkpoint the amounts, as written out" $ do
         attested <- derivedAttestedWith connectedTerms (seedOf 0)
         let scripts = attestedScripts attested
@@ -142,10 +142,10 @@ spec = describe "a registry's scripts" $ do
             `shouldBe` applyDataArgs
                 [ B stateScriptHash
                 , B (hashOf (scriptsAttestation scripts))
-                , I 1_007_000_000
-                , I 1_009_000_000
+                , I 1_010_000_000
+                , I 1_012_000_000
                 , I 0
-                , I 2_000_000
+                , I 5_000_000
                 , I 1_000_000
                 ]
                 applicationProgram
@@ -181,10 +181,10 @@ spec = describe "a registry's scripts" $ do
                 applyDataArgs
                     [ B stateScriptHash
                     , B attestation
-                    , I 1_007_000_000
-                    , I 1_009_000_000
+                    , I 1_010_000_000
+                    , I 1_012_000_000
                     , I 0
-                    , I 2_000_000
+                    , I 5_000_000
                     , I 1_000_000
                     ]
                     applicationProgram
@@ -226,7 +226,7 @@ spec = describe "a registry's scripts" $ do
             `shouldNotBe` artifactScriptHash (scriptsApplication bond)
         artifactScriptHash (scriptsCheckpoint base)
             `shouldNotBe` artifactScriptHash (scriptsCheckpoint bond)
-        registryInitialFloor (withBond 6_000_000 connectedTerms) `shouldBe` 1_010_000_000
+        registryInitialFloor (withBond 6_000_000 connectedTerms) `shouldBe` 1_013_000_000
     it "terms the validator or the observer would refuse for every transaction are refused" $ do
         path <- getEnv "KERI_ATTESTED_BLUEPRINT"
         blueprint <- loadBlueprint path >>= either fail pure
@@ -247,11 +247,11 @@ spec = describe "a registry's scripts" $ do
         refusal (withNetwork 16 connectedTerms) `shouldBe` networkRefusal
         refusal (withNetwork (-1) connectedTerms) `shouldBe` networkRefusal
         refusal (withNetwork 15 connectedTerms) `shouldBe` Nothing
-        refusal (withMinimumAda 2_000_001 connectedTerms) `shouldBe` minimumAdaRefusal
-        refusal (withMinimumAda 1_999_999 connectedTerms) `shouldBe` minimumAdaRefusal
-        -- the carrier and the tip (1) fit in the minimum ADA (2_000_000) up to the boundary
-        refusal (withCarrier 2_000_000 connectedTerms) `shouldBe` carrierRefusal
-        refusal (withCarrier 1_999_999 connectedTerms) `shouldBe` Nothing
+        refusal (withMinimumAda 5_000_001 connectedTerms) `shouldBe` minimumAdaRefusal
+        refusal (withMinimumAda 4_999_999 connectedTerms) `shouldBe` minimumAdaRefusal
+        -- the carrier and the tip (1) fit in the minimum ADA (5_000_000) up to the boundary
+        refusal (withCarrier 5_000_000 connectedTerms) `shouldBe` carrierRefusal
+        refusal (withCarrier 4_999_999 connectedTerms) `shouldBe` Nothing
         refusal (withCarrier (-1) connectedTerms) `shouldBe` carrierRefusal
     it "the registry is named by the seed, and the checkpoint validator follows it" $ do
         first <- derivedWith connectedTerms (seedOf 0)

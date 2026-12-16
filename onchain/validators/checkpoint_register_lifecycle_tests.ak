@@ -73,7 +73,7 @@ const entitlement_hash: PolicyId =
   #"ffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
 
 /// The Lean parameters, as lovelace.
-const mc: Int = 2_000_000
+const mc: Int = 5_000_000
 
 const d_reg: Int = 1_000_000_000
 
@@ -82,14 +82,14 @@ const freeze_bond: Int = 5_000_000
 const premium: Int = 2_000_000
 
 /// What a live, unfrozen checkpoint holds before its pool.
-const floor_unfrozen: Int = 1_007_000_000
+const floor_unfrozen: Int = 1_010_000_000
 
 /// What a live, frozen checkpoint holds before its pool.
-const floor_frozen: Int = 1_002_000_000
+const floor_frozen: Int = 1_005_000_000
 
 /// What a registration carrier holds when the first pool is exactly one
 /// premium, the least the Lean accepts (`p.P ≤ pool0`).
-const register_carrier: Int = 1_009_000_000
+const register_carrier: Int = 1_012_000_000
 
 /// The registration's upper validity bound, in POSIX milliseconds.
 const registered_at: Int = 1_800_000_000_000

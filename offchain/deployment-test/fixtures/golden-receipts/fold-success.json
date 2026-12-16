@@ -2,18 +2,18 @@
     "exit": 0,
     "receipt": {
         "command": "registry fold",
-        "fold-fee": "427272",
+        "fold-fee": "429966",
         "fold-outputs": [
-            "5b64c358aa6acbbf21bc10c2f3d61022b651b80975427079c82251b748da44fe#0",
-            "5b64c358aa6acbbf21bc10c2f3d61022b651b80975427079c82251b748da44fe#1",
-            "5b64c358aa6acbbf21bc10c2f3d61022b651b80975427079c82251b748da44fe#2"
+            "064c73d1f3325c5b0b5e39b1f0b7c6f040a6709149a6e61f03229fa7bfa115d9#0",
+            "064c73d1f3325c5b0b5e39b1f0b7c6f040a6709149a6e61f03229fa7bfa115d9#1",
+            "064c73d1f3325c5b0b5e39b1f0b7c6f040a6709149a6e61f03229fa7bfa115d9#2"
         ],
-        "fold-transaction": "5b64c358aa6acbbf21bc10c2f3d61022b651b80975427079c82251b748da44fe",
+        "fold-transaction": "064c73d1f3325c5b0b5e39b1f0b7c6f040a6709149a6e61f03229fa7bfa115d9",
         "folded": [
             {
                 "key": "4550637665584e5a75475749626168564256494d574e3566794951544d4758716130616658544f4373713147",
                 "kind": "registration",
-                "output": "72f4c57572879eec567ff8ad7eef31f03f47e566501b342fa727aa40d359c914#0"
+                "output": "f4474da8d5cad27f23ab04d17b528e62e8d2373d6113c00f243d104cd7bc7f1e#0"
             }
         ],
         "left": "0",

@@ -159,11 +159,11 @@ bookingJourneyTerms =
         , registryParameters =
             ApplicationParameters
                 { registrationCost = 1_000_000
-                , minimumTip = 500_000
+                , minimumTip = 1_500_000
                 , processTime = 180_000
                 , bookingWidth = 100_000
                 }
-        , registryMinimumAda = 2_000_000
+        , registryMinimumAda = 5_000_000
         , registryMaxEquivocators = Nothing
         , registryTerminationCarrier = 1_500_000
         }

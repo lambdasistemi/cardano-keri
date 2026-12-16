@@ -79,14 +79,14 @@ version: only registries created by this deployment are.
 | Freeze bond (lovelace) | `5000000` |
 | Premium (lovelace) | `2000000` |
 | Registration cost (lovelace) | `1000000` |
-| Minimum tip (lovelace) | `500000` |
+| Minimum tip (lovelace) | `1500000` |
 | Processing time (milliseconds) | `90000` |
 | Booking width (milliseconds) | `5000` |
-| Checkpoint minimum ADA (lovelace) | `2000000` |
+| Checkpoint minimum ADA (lovelace) | `5000000` |
 | Termination request carrier (lovelace) | `1500000` |
-| Booking attestation policy hash | `44871085438f04cd51521ff47eab7862d7f24413bdf77a25ba32eb13` |
+| Booking attestation policy hash | `c58c4e7aa20683405c8b572d22b56be184872ca06d82cb2ad9b62d31` |
 | Booking attestation program bytes | `15822` |
-| Application script hash | `ed4886fb366fa3171ad26aad950b72e89a24f5006546b7180b4b6e59` |
+| Application script hash | `cd8c9e1cd0945a919c7f827d53acb058b06d43189649d136bd5abec1` |
 | Application program bytes | `11533` |
 | State script hash | `f2eda709c815f04752ac946de58c53fe40801a34cfff99c6614b687a` |
 | State script program bytes | `8281` |
@@ -95,11 +95,11 @@ version: only registries created by this deployment are.
 | Fact policy program bytes | `11461` |
 | Change policy hash | `028a337ff5a9613a67a224a120d93fa5d564b9b2ed9d7b61903064ba` |
 | Change policy program bytes | `13403` |
-| Freshness attestation policy hash (registry created by ckeri registry deploy) | `ed40fe60b4437667784f3b56dd0681eb47595418c13b6dd9b659d3e6` |
+| Freshness attestation policy hash (registry created by ckeri registry deploy) | `0dcb4345d91b3e0abd63c73771ce28d57c22cd7b62599817686cbca4` |
 | Freshness attestation policy program bytes (registry created by ckeri registry deploy) | `9879` |
-| Checkpoint validator script hash | `5b3a5bbb5666bf270bc493f60c241f51c066b20793579bbf42537fc2` |
+| Checkpoint validator script hash | `83d829557ab65c26fbe8e1015b71d4b336e1420bd84c9cea527cc626` |
 | Checkpoint validator program bytes | `10453` |
-| Reference registry name | `6a037e35cc9cdeca4bb06e89963efc8316aa50a4d4c07b286fbbcf1846220eca` |
+| Reference registry name | `e474b318ac0a7471641e2c4fac8b0131be597091ff0857283042c968d6bf86bb` |
 <!-- identities:end -->
 
 

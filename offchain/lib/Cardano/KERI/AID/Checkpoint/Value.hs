@@ -21,7 +21,7 @@ import Cardano.KERI.AID.Checkpoint.Datum (CheckpointDatumV2 (..))
 
 -- | The registry's minimum ADA of a checkpoint output (Lean @Mc@).
 checkpointMinAda :: Integer
-checkpointMinAda = 2_000_000
+checkpointMinAda = 5_000_000
 
 {- | The amount below which an output with these facts cannot hold the deposit
 and freeze bond its state says it holds.

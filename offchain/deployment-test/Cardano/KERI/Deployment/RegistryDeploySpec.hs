@@ -422,7 +422,7 @@ testTerms =
                 , processTime = 90_000
                 , bookingWidth = 5_000
                 }
-        , registryMinimumAda = 2_000_000
+        , registryMinimumAda = 5_000_000
         , registryMaxEquivocators = Nothing
         , registryTerminationCarrier = 1_500_000
         }
@@ -483,7 +483,7 @@ spec = describe "#351 deploying a registry" $ do
             refuseTerms (checkpointAt (\c -> c{termsFreezeBond = 1})) `shouldBe` [FreezeBondBelowFloor]
             refuseTerms (checkpointAt (\c -> c{termsNetwork = 2})) `shouldBe` [NetworkDiscriminatorNotZeroOrOne]
             refuseTerms testTerms{registryMinimumAda = 2_000_001} `shouldBe` [MinimumAdaNotTheCheckpoints]
-            refuseTerms testTerms{registryTerminationCarrier = 1_500_001}
+            refuseTerms testTerms{registryTerminationCarrier = 4_500_001}
                 `shouldBe` [TerminationCarrierExceedsMinimumAda]
             refuseTerms testTerms{registryTerminationCarrier = -1}
                 `shouldBe` [NegativeTerm "termination-carrier"]
@@ -497,7 +497,7 @@ spec = describe "#351 deploying a registry" $ do
                     , testTerms{registryCheckpointTerms = (registryCheckpointTerms testTerms){termsPremium = -1}}
                     , testTerms{registryCheckpointTerms = (registryCheckpointTerms testTerms){termsNetwork = 16}}
                     , testTerms{registryMinimumAda = 3_000_000}
-                    , testTerms{registryTerminationCarrier = 2_000_000}
+                    , testTerms{registryTerminationCarrier = 5_000_000}
                     , testTerms{registryTerminationCarrier = -5}
                     ]
             forM_ variants $ \terms ->
@@ -590,7 +590,7 @@ spec = describe "#351 deploying a registry" $ do
             riDeposit identity `shouldBe` 1_000_000_000
             riFreezeBond identity `shouldBe` 5_000_000
             riPremium identity `shouldBe` 2_000_000
-            riMinimumAda identity `shouldBe` 2_000_000
+            riMinimumAda identity `shouldBe` 5_000_000
             riTerminationCarrier identity `shouldBe` 1_500_000
             riApplicationParameters identity `shouldBe` registryParameters testTerms
         it "records where the chain holds what the deployment published and created" $ \(outcome, chain) -> do

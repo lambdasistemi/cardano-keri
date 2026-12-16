@@ -89,7 +89,7 @@ ok "the chain is up at $url"
 exchange_log=$work/evidence/independent-facade-sources.jsonl
 
 provider=(--koios-url "$url" --network-magic 42 --network-time "$timedir")
-terms=(--registration-cost 1000000 --minimum-tip 500000 --process-time 90000 --booking-width 60000 --minimum-ada 2000000 --max-equivocators 1)
+terms=(--registration-cost 1000000 --minimum-tip 1500000 --process-time 90000 --booking-width 60000 --minimum-ada 5000000 --max-equivocators 1)
 
 # The window of a staged body. Its validity upper bound is Singular's, chosen when the body is built (pinned Singular e460fb4d): lib/Singular/State/Assemble.hs:239-245
 # (windowFromTip, the width every caller passes is usualSpan, one hour, Assemble.hs:250-251) cut at local-services/Singular/Registry/NetworkTime.hs:386-412 (capValidityUpper) to the

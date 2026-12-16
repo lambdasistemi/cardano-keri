@@ -6,6 +6,27 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
+## 0.9.0
+
+### Breaking Changes
+
+- ckeri moves to Singular 2.0.0 and the shared wallet settings. Every command reads the network, the Koios provider, the signing key and the vault only from `--koios-url`, `--koios-token-file`, `--network-magic`, `--network-time`, `--signing-key`, `--signing-key-vault`, the `CWT_*` variables or the wallet configuration file. A removed name that is still present is refused by name, with the setting that replaces it, before any network or signing step
+- these environment variables of 0.8.0 are removed: `CKERI_KOIOS_URL`, `CKERI_KOIOS_TOKEN_FILE`, `CKERI_NETWORK_MAGIC` and `CKERI_NETWORK_TIME` (read by `ckeri status` and `ckeri checkpoint`); `SINGULAR_KOIOS_URL`, `SINGULAR_KOIOS_TOKEN_FILE`, `SINGULAR_NETWORK_MAGIC` and `SINGULAR_NETWORK_TIME` (read by every command); `SINGULAR_VAULT` (read by the registry and attestation commands that sign, not by `ckeri status`, `ckeri checkpoint` or `ckeri attestation read`); and `SINGULAR_PASSPHRASE` (read by the same commands, to open a vault on a development network only)
+- these settings are removed from the two configuration files: the keys `koios-url`, `koios-token-file`, `network-magic` and `network-time` of the file `--config-file` names (read by `ckeri status` and `ckeri checkpoint`); the same four keys of `singular.json` (read by every command); and the key `vault` of `singular.json` (read by the registry and attestation commands that sign, not by `ckeri status`, `ckeri checkpoint` or `ckeri attestation read`). Their replacements are the keys of the wallet configuration file
+- the flags `--wallet-skey` and `--vault` of the registry and attestation commands that sign are removed, in favour of `--signing-key` and `--signing-key-vault`
+- `ckeri status` and `ckeri checkpoint` no longer default to the Koios of preprod and the network magic 1: the provider and the network are given, as for every other command
+- a bundle that a `ckeri` command staged is signed and submitted with `ckeri wallet sign` and `ckeri wallet submit`, not with `singular submit`
+
+### Added
+
+- `ckeri wallet`: the command tree of cardano-wallet-tools 0.2.0 (`send`, `sign`, `submit` and the rest), mounted unchanged, with the help, the exit statuses and the settings of the library
+- `ckeri --version` names the release and the commit of the wallet library beside ckeri's own
+
+### Documentation
+
+- the wallet page of the documentation is the mounted tree's own, generated from the built program; the runbooks and the `ckeri` skill name `ckeri wallet sign` and `ckeri wallet submit`
+- the preprod record of a payment made with `ckeri wallet send`, `sign` and `submit`: transaction `559f8b4d4778bf6d0ae35da40c1c163ede90dfccefa8a12cddd6c7e8b777d7d1`
+
 ## 0.8.0
 
 ### Added

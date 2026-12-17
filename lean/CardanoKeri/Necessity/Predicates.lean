@@ -7,8 +7,8 @@ acceptance: the predicates are only stated, to show that the accepted model does
 
 * `NothingButPayments`: every output is one the step places (by its address, its token and its
   datum) or returns to the payer of the step's inputs.
-* `OnlyDeploymentScripts`: every minting policy, invoked script and spent script output is
-  one of the deployment's, apart from the payer's own inputs.
+* `OnlyDeploymentScripts`: every script that runs (minting policy, invoked script, spent
+  script output) is one of the deployment's.
 
 What the model's observation does not carry is not stated: there is no field for a
 reference script carried by an output, and a withdrawal shows only as an invoked script. -/
@@ -142,9 +142,11 @@ def flowPayments (flow : Flow) : List (Nat × Nat) :=
   ([flow.refund, flow.hunter, flow.convictor].filterMap id).map fun q =>
     (q.addr, q.dreg + q.b + q.pool)
 
-/-- A bare payment read as address and amount; an output that is not one reads as nothing. -/
-def paymentOf (x : ObservedOutput) : Option (Nat × Nat) :=
-  if plain x then some (x.credential, x.lovelace) else none
+/-- A bare payment read as address and amount, in the address form a checkpoint flow names: the
+interpretation's `refundTo` of the output's credential. An output that is not a bare payment, or
+whose address has no such form, reads as nothing. -/
+def paymentOf (i : Interpretation) (x : ObservedOutput) : Option (Nat × Nat) :=
+  if plain x then (i.refundTo x.credential).map fun address => (address, x.lovelace) else none
 
 /-- What a checkpoint spend's outputs hold beyond the payer, the successor and the payments of
 its flow. Each payment of the flow accounts for one output. -/
@@ -152,7 +154,7 @@ def unaccounted (i : Interpretation) (token : TokenId) (aid : AID) (payer : Addr
     (old : ObservedOutput) (flow : Flow) (state : Checkpoint.State) (o : Observation) :
     List (Option (Nat × Nat)) :=
   (flowPayments flow).foldl (fun rest q => rest.erase (some q))
-    ((o.outputs.filter fun x => !returnsTo payer x && !successor i token aid old state x).map paymentOf)
+    ((o.outputs.filter fun x => !returnsTo payer x && !successor i token aid old state x).map (paymentOf i))
 
 /-- **Nothing but the step's payments**, over a checkpoint spend's transaction. -/
 def CheckpointNothingButPayments (i : Interpretation) (token : TokenId) (aid : AID)
@@ -178,7 +180,12 @@ instance (i : Interpretation) (token : TokenId) (aid : AID) (payer : Address)
     Decidable (CheckpointNothingButPayments i token aid payer old flow state o) :=
   decidable_of_iff _ (checkpointNothingButPaymentsB_iff i token aid payer old flow state o)
 
-/-! ## Only the deployment's scripts -/
+/-! ## Only the deployment's scripts
+
+Only scripts that run are judged: minting policies, invoked scripts and spent script outputs.
+The observation's credential is a number that does not say whether it is a key or a script, so
+that fact is an input (`script`). The observation carries no reference script, and a withdrawal
+is visible only as an invoked script: nothing is stated about those. -/
 
 /-- The deployment's minting and withdrawal scripts, and the credentials of the outputs its
 scripts guard. -/
@@ -187,23 +194,30 @@ structure Scripts where
   addresses : List Nat
 
 /-- **Only the deployment's scripts**: every minted policy and every invoked script is the
-deployment's, and every spent output is the payer's or sits at the deployment's scripts. -/
-def OnlyDeploymentScripts (d : Scripts) (payer : Address) (o : Observation) : Prop :=
+deployment's, and every spent script output sits at one of the deployment's scripts. -/
+def OnlyDeploymentScripts (d : Scripts) (script : Nat → Bool) (o : Observation) : Prop :=
   (∀ entry ∈ o.assets.mint, entry.1.policy ∈ d.policies) ∧
-  (∀ script ∈ o.assets.invoked, script ∈ d.policies) ∧
-  (∀ x ∈ o.inputs, returnsTo payer x = true ∨ x.credential ∈ d.addresses)
+  (∀ run ∈ o.assets.invoked, run ∈ d.policies) ∧
+  (∀ x ∈ o.inputs, script x.credential = true → x.credential ∈ d.addresses)
 
-def onlyDeploymentScriptsB (d : Scripts) (payer : Address) (o : Observation) : Bool :=
+def onlyDeploymentScriptsB (d : Scripts) (script : Nat → Bool) (o : Observation) : Bool :=
   (o.assets.mint.all fun entry => d.policies.contains entry.1.policy) &&
-  (o.assets.invoked.all fun script => d.policies.contains script) &&
-  (o.inputs.all fun x => returnsTo payer x || d.addresses.contains x.credential)
+  (o.assets.invoked.all fun run => d.policies.contains run) &&
+  (o.inputs.all fun x => !script x.credential || d.addresses.contains x.credential)
 
-theorem onlyDeploymentScriptsB_iff (d : Scripts) (payer : Address) (o : Observation) :
-    onlyDeploymentScriptsB d payer o = true ↔ OnlyDeploymentScripts d payer o := by
-  simp [onlyDeploymentScriptsB, OnlyDeploymentScripts, List.all_eq_true, and_assoc]
+theorem onlyDeploymentScriptsB_iff (d : Scripts) (script : Nat → Bool) (o : Observation) :
+    onlyDeploymentScriptsB d script o = true ↔ OnlyDeploymentScripts d script o := by
+  unfold onlyDeploymentScriptsB OnlyDeploymentScripts
+  rw [Bool.and_eq_true, Bool.and_eq_true, List.all_eq_true, List.all_eq_true, List.all_eq_true,
+    and_assoc]
+  refine and_congr (by simp) (and_congr (by simp) ⟨fun h x member isScript => ?_, fun h x member => ?_⟩)
+  · simpa [isScript] using h x member
+  · cases isScript : script x.credential
+    · simp
+    · simpa using h x member isScript
 
-instance (d : Scripts) (payer : Address) (o : Observation) :
-    Decidable (OnlyDeploymentScripts d payer o) :=
-  decidable_of_iff _ (onlyDeploymentScriptsB_iff d payer o)
+instance (d : Scripts) (script : Nat → Bool) (o : Observation) :
+    Decidable (OnlyDeploymentScripts d script o) :=
+  decidable_of_iff _ (onlyDeploymentScriptsB_iff d script o)
 
 end CardanoKeri.Necessity

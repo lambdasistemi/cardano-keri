@@ -169,21 +169,22 @@ def CheckpointScriptNeeded (kind : Checkpoint.Action → Prop) (edit : Edit) : P
     (now : Slot) (flow : Flow) (state : Checkpoint.State) (altered : Transaction w next),
     kind action ∧ CarrierHistory p env i active 11 edges s w old ∧ Reach w ∧ Reach next ∧
     SpendAccepted p env active 11 altered s old out action now flow state ∧
-    (∃ honest : Observation, altered.observation = edit.apply honest) ∧
-    (∀ d : Scripts, Excludes d → ∀ other : Address, other.paymentCredential ≠ 901 →
-      ¬ OnlyDeploymentScripts d other altered.observation)
+    (∃ honest : Observation, altered.observation = edit.apply honest ∧
+      OnlyDeploymentScripts runScripts runScript honest) ∧
+    (∀ (d : Scripts) (script : Nat → Bool), Excludes d → script 901 = true →
+      ¬ OnlyDeploymentScripts d script altered.observation)
 
 /-- A bare output at the application address is not the successor and, for a payer elsewhere,
 not the payer's; the statement fails unless the flow pays that address that amount. -/
 private theorem stray_unaccounted {flow : Flow} {old : ObservedOutput} {state : Checkpoint.State}
     {o : Observation} {stray : ObservedOutput} (member : stray ∈ o.outputs)
-    (bare : paymentOf stray = some (71, 3))
+    (bare : paymentOf i stray = some (71, 3))
     (elsewhere : stray.address ≠ old.address) (unpaid : (71, 3) ∉ flowPayments flow)
     (other : Address) (notHere : returnsTo other stray = false) :
     ¬ CheckpointNothingButPayments i active 11 other old flow state o := by
   intro holds
   have listed : some (71, 3) ∈
-      (o.outputs.filter fun x => !returnsTo other x && !successor i active 11 old state x).map paymentOf := by
+      (o.outputs.filter fun x => !returnsTo other x && !successor i active 11 old state x).map (paymentOf i) := by
     refine List.mem_map.mpr ⟨stray, List.mem_filter.mpr ⟨member, ?_⟩, bare⟩
     have : successor i active 11 old state stray = false := by
       simp only [successor, beq_eq_false_iff_ne.mpr elsewhere, Bool.false_and]
@@ -258,11 +259,12 @@ private theorem scriptWitness {kind : Checkpoint.Action → Prop} {edit : Edit} 
     (untouched : ∀ r ∈ w.registries, r.state.reference ∉ (edit.apply obs).assets.spent)
     (altered : SpendAccepted p env active 11 (⟨identity, edit.apply obs, 0, ledger⟩ : Transaction _ _)
       s old out action now flow state)
-    (violates : ∀ d : Scripts, Excludes d → ∀ other : Address, other.paymentCredential ≠ 901 →
-      ¬ OnlyDeploymentScripts d other (edit.apply obs)) :
+    (holds : OnlyDeploymentScripts runScripts runScript obs)
+    (violates : ∀ (d : Scripts) (script : Nat → Bool), Excludes d → script 901 = true →
+      ¬ OnlyDeploymentScripts d script (edit.apply obs)) :
     CheckpointScriptNeeded kind edit :=
   ⟨p, env, s, edges, w, _, old, out, action, now, flow, state, ⟨identity, edit.apply obs, 0, ledger⟩,
-    isKind, path, past, reachNeutral past _ 0 ledger mint noState untouched, altered, ⟨obs, rfl⟩,
+    isKind, path, past, reachNeutral past _ 0 ledger mint noState untouched, altered, ⟨obs, rfl, holds⟩,
     violates⟩
 
 /-! ## Rotation keeping the bond -/
@@ -305,19 +307,19 @@ theorem rotateKeep_admits_foreign_mint : CheckpointScriptNeeded isKeep foreignMi
     (keepPath (readsMint .advance [(alien, 1)] Examples.env) (by decide)) foldReach
     (obs := advanceObs) (identity := 103) (by ledger) (by decide) (by decide) (by decide)
     (keepSpend _ _ rfl rfl rfl ⟨rfl, _, rfl, rfl, rfl⟩ (by decide) (by decide))
-    (fun d ex other _ => foreignMint_violates _ d ex other)
+    (by decide) (fun d script ex _ => foreignMint_violates _ d script ex)
 
 theorem rotateKeep_admits_foreign_spend : CheckpointScriptNeeded isKeep foreignSpend :=
   scriptWitness (action := .rotate 1 .keep 6) ⟨1, 6, rfl⟩ (keepPath Examples.env (by decide))
     foldReach (obs := advanceObs) (identity := 103) (by ledger) (by decide) (by decide) (by decide)
     (keepSpend _ _ rfl rfl rfl ⟨rfl, _, rfl, rfl, rfl⟩ (by decide) (by decide))
-    (fun d ex other ne => foreignSpend_violates _ d ex other ne)
+    (by decide) (fun d script ex isScript => foreignSpend_violates _ d script ex isScript)
 
 theorem rotateKeep_admits_foreign_run : CheckpointScriptNeeded isKeep foreignRun :=
   scriptWitness (action := .rotate 1 .keep 6) ⟨1, 6, rfl⟩ (keepPath Examples.env (by decide))
     foldReach (obs := advanceObs) (identity := 103) (by ledger) (by decide) (by decide) (by decide)
     (keepSpend _ _ rfl rfl rfl ⟨rfl, _, rfl, rfl, rfl⟩ (by decide) (by decide))
-    (fun d ex other _ => foreignRun_violates _ d ex other)
+    (by decide) (fun d script ex _ => foreignRun_violates _ d script ex)
 
 /-! ## Rotation depositing the bond -/
 
@@ -352,21 +354,21 @@ theorem rotateDeposit_admits_foreign_mint : CheckpointScriptNeeded isDeposit for
     (keepPath (depositing (readsMint .advance [(alien, 1)] Examples.env)) (by decide)) foldReach
     (obs := advanceObs) (identity := 103) (by ledger) (by decide) (by decide) (by decide)
     (depositSpend _ _ rfl rfl rfl ⟨rfl, _, rfl, rfl, rfl⟩ (by decide) (by decide) (by decide))
-    (fun d ex other _ => foreignMint_violates _ d ex other)
+    (by decide) (fun d script ex _ => foreignMint_violates _ d script ex)
 
 theorem rotateDeposit_admits_foreign_spend : CheckpointScriptNeeded isDeposit foreignSpend :=
   scriptWitness (action := .rotate 1 .deposit 6) ⟨1, 6, rfl⟩
     (keepPath (depositing Examples.env) (by decide)) foldReach (obs := advanceObs) (identity := 103)
     (by ledger) (by decide) (by decide) (by decide)
     (depositSpend _ _ rfl rfl rfl ⟨rfl, _, rfl, rfl, rfl⟩ (by decide) (by decide) (by decide))
-    (fun d ex other ne => foreignSpend_violates _ d ex other ne)
+    (by decide) (fun d script ex isScript => foreignSpend_violates _ d script ex isScript)
 
 theorem rotateDeposit_admits_foreign_run : CheckpointScriptNeeded isDeposit foreignRun :=
   scriptWitness (action := .rotate 1 .deposit 6) ⟨1, 6, rfl⟩
     (keepPath (depositing Examples.env) (by decide)) foldReach (obs := advanceObs) (identity := 103)
     (by ledger) (by decide) (by decide) (by decide)
     (depositSpend _ _ rfl rfl rfl ⟨rfl, _, rfl, rfl, rfl⟩ (by decide) (by decide) (by decide))
-    (fun d ex other _ => foreignRun_violates _ d ex other)
+    (by decide) (fun d script ex _ => foreignRun_violates _ d script ex)
 
 /-! ## Top up -/
 
@@ -394,17 +396,17 @@ theorem topUp_admits_diverted_payment : CheckpointPaymentNeeded isTopUp :=
 theorem topUp_admits_foreign_mint : CheckpointScriptNeeded isTopUp foreignMint :=
   scriptWitness (action := .topUp 2) ⟨2, rfl⟩ (keepPath Examples.env (by decide)) foldReach
     (obs := topUpObs) (identity := 103) (by ledger) (by decide) (by decide) (by decide)
-    (topUpSpend _ _ rfl rfl rfl) (fun d ex other _ => foreignMint_violates _ d ex other)
+    (topUpSpend _ _ rfl rfl rfl) (by decide) (fun d script ex _ => foreignMint_violates _ d script ex)
 
 theorem topUp_admits_foreign_spend : CheckpointScriptNeeded isTopUp foreignSpend :=
   scriptWitness (action := .topUp 2) ⟨2, rfl⟩ (keepPath Examples.env (by decide)) foldReach
     (obs := topUpObs) (identity := 103) (by ledger) (by decide) (by decide) (by decide)
-    (topUpSpend _ _ rfl rfl rfl) (fun d ex other ne => foreignSpend_violates _ d ex other ne)
+    (topUpSpend _ _ rfl rfl rfl) (by decide) (fun d script ex isScript => foreignSpend_violates _ d script ex isScript)
 
 theorem topUp_admits_foreign_run : CheckpointScriptNeeded isTopUp foreignRun :=
   scriptWitness (action := .topUp 2) ⟨2, rfl⟩ (keepPath Examples.env (by decide)) foldReach
     (obs := topUpObs) (identity := 103) (by ledger) (by decide) (by decide) (by decide)
-    (topUpSpend _ _ rfl rfl rfl) (fun d ex other _ => foreignRun_violates _ d ex other)
+    (topUpSpend _ _ rfl rfl rfl) (by decide) (fun d script ex _ => foreignRun_violates _ d script ex)
 
 /-! ## Freeze
 
@@ -464,21 +466,21 @@ theorem freeze_admits_foreign_mint : CheckpointScriptNeeded isFreeze foreignMint
       ⟨rfl, _, rfl, rfl, rfl⟩ rfl)
     drainReach (obs := freezeObs) (identity := 106) (by ledger) (by decide) (by decide) (by decide)
     (freezeSpend _ _ rfl rfl rfl ⟨rfl, _, rfl, rfl, rfl⟩ (by decide) (by decide))
-    (fun d ex other _ => foreignMint_violates _ d ex other)
+    (by decide) (fun d script ex _ => foreignMint_violates _ d script ex)
 
 theorem freeze_admits_foreign_spend : CheckpointScriptNeeded isFreeze foreignSpend :=
   scriptWitness (action := .freeze 2 6) ⟨2, 6, rfl⟩
     (drainedPath Examples.env (by decide) (by decide) ⟨rfl, _, rfl, rfl, rfl⟩ rfl)
     drainReach (obs := freezeObs) (identity := 106) (by ledger) (by decide) (by decide) (by decide)
     (freezeSpend _ _ rfl rfl rfl ⟨rfl, _, rfl, rfl, rfl⟩ (by decide) (by decide))
-    (fun d ex other ne => foreignSpend_violates _ d ex other ne)
+    (by decide) (fun d script ex isScript => foreignSpend_violates _ d script ex isScript)
 
 theorem freeze_admits_foreign_run : CheckpointScriptNeeded isFreeze foreignRun :=
   scriptWitness (action := .freeze 2 6) ⟨2, 6, rfl⟩
     (drainedPath Examples.env (by decide) (by decide) ⟨rfl, _, rfl, rfl, rfl⟩ rfl)
     drainReach (obs := freezeObs) (identity := 106) (by ledger) (by decide) (by decide) (by decide)
     (freezeSpend _ _ rfl rfl rfl ⟨rfl, _, rfl, rfl, rfl⟩ (by decide) (by decide))
-    (fun d ex other _ => foreignRun_violates _ d ex other)
+    (by decide) (fun d script ex _ => foreignRun_violates _ d script ex)
 
 /-! ## Conviction -/
 
@@ -548,7 +550,7 @@ theorem convict_admits_foreign_mint : CheckpointScriptNeeded isConvict foreignMi
     (by decide)
     (convictSpend _ _ rfl rfl rfl (by decide) ⟨rfl, _, rfl, rfl, rfl⟩ (by decide) (by decide)
       (by decide))
-    (fun d ex other _ => foreignMint_violates _ d ex other)
+    (by decide) (fun d script ex _ => foreignMint_violates _ d script ex)
 
 theorem convict_admits_foreign_spend : CheckpointScriptNeeded isConvict foreignSpend :=
   scriptWitness (action := .convict 7 commitment) ⟨7, commitment, rfl⟩
@@ -558,7 +560,7 @@ theorem convict_admits_foreign_spend : CheckpointScriptNeeded isConvict foreignS
     (by decide)
     (convictSpend _ _ rfl rfl rfl (by decide) ⟨rfl, _, rfl, rfl, rfl⟩ (by decide) (by decide)
       (by decide))
-    (fun d ex other ne => foreignSpend_violates _ d ex other ne)
+    (by decide) (fun d script ex isScript => foreignSpend_violates _ d script ex isScript)
 
 theorem convict_admits_foreign_run : CheckpointScriptNeeded isConvict foreignRun :=
   scriptWitness (action := .convict 7 commitment) ⟨7, commitment, rfl⟩
@@ -568,7 +570,7 @@ theorem convict_admits_foreign_run : CheckpointScriptNeeded isConvict foreignRun
     (by decide)
     (convictSpend _ _ rfl rfl rfl (by decide) ⟨rfl, _, rfl, rfl, rfl⟩ (by decide) (by decide)
       (by decide))
-    (fun d ex other _ => foreignRun_violates _ d ex other)
+    (by decide) (fun d script ex _ => foreignRun_violates _ d script ex)
 
 /-! ## Commitment opening, reveal and sweep: the model says nothing
 

@@ -27,7 +27,7 @@
     "lean/CardanoKeri/CheckpointDepositGoals.lean": "c6ddf3b2434e365b59bdccfd2bc074b60208d63b3358141f147d8ac0fcf1055f",
     "lean/CardanoKeri/CheckpointDepositVectors.lean": "f6c96b69a42efd73a3365715213fb0a13a0138bce7c39dba4cd67a5713ba5140",
     "lean/CardanoKeri/CheckpointEarlierRefutation.lean": "ae5b8850ab01d223a872e9b64671afa805c247253498209717bce32321900084",
-    "lean/CardanoKeri/CheckpointEarlierRefutationGoals.lean": "11cbc60955f157a32f286492f702cb83ea507f06456491db4e8840639559b9d1",
+    "lean/CardanoKeri/CheckpointEarlierRefutationGoals.lean": "27db599d62b728b29331f15a9cd5b9a230e48710dc064003409d5ac75e22ae21",
     "lean/CardanoKeri/CheckpointEarlierRefutationWitnesses.lean": "f97aa76d5acba47f139f89a5ea6669116ed09d0a3f0f8c6ff9e527200c420b32",
     "lean/CardanoKeri/CheckpointEventHistory.lean": "4edcbd860839f57f21371ed117724391c50340b6a064e2cc6f58c00c46263898",
     "lean/CardanoKeri/CheckpointGoals.lean": "9465d7e242adfa5f59e75e9602fb995ac739e2c023be69c5b8c3c0d538282b5b",
@@ -4903,21 +4903,21 @@
       "storySha256": "1704a8923f95c4599a31054c28abad5c9a674c95d3b5f2c0800569fca192ee0e"
     },
     {
-      "declaration": "earlier_refutation_is_an_ordinary_advance",
+      "declaration": "CardanoKeri.Checkpoint.EarlierRefutation.earlier_refutation_is_an_ordinary_advance",
       "path": "lean/CardanoKeri/CheckpointEarlierRefutationGoals.lean",
       "line": 802,
       "statement": "theorem earlier_refutation_is_an_ordinary_advance\n    (ok : stepFn p e (.refuteEarlier r who) t (.claimed l c) = some (f, next)) :\n    stepFn p e (.accepted (.base (.rotate r.sn .keep who))) t (.ordinary (.present l)) =\n      some ({ base := f.base }, next)",
       "statementSha256": "d1c0262dd87d106d467cbf124c3510baf4af8fffdb685b1e5f068e9ebf21a6d1",
-      "sourceStory": "Given a successful earlier refutation, when the same rotation is submitted\nto the same checkpoint with no claim open, then the ordinary advance accepts it\nwith the same successor and the same premium. The new action lets a rotation\nend a claim; it moves the checkpoint no further than an advance already can.",
+      "sourceStory": "Given a successful earlier refutation, when the same rotation is submitted\nto the same checkpoint with no claim open, then the ordinary advance accepts it\nwith the same successor and the same premium. The new action can use such a rotation\nto close a claim; it moves the checkpoint no further than an advance already can.",
       "story": {
         "given": "(ok : stepFn p e (.refuteEarlier r who) t (.claimed l c) = some (f, next))",
         "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
         "then": "stepFn p e (.accepted (.base (.rotate r.sn .keep who))) t (.ordinary (.present l)) =\n      some ({ base := f.base }, next)"
       },
-      "storySha256": "740af957ad5b448b1ecd79d4a87a94aaebc15adeebadef57bcfff80e37c63acb"
+      "storySha256": "e45a612159fb951c7f927987a63e0d3b73662552661cb986974a07b9898695f7"
     },
     {
-      "declaration": "earlier_refutation_needs_joint_receipts",
+      "declaration": "CardanoKeri.Checkpoint.EarlierRefutation.earlier_refutation_needs_joint_receipts",
       "path": "lean/CardanoKeri/CheckpointEarlierRefutationGoals.lean",
       "line": 814,
       "statement": "theorem earlier_refutation_needs_joint_receipts\n    (ok : stepFn p e (.refuteEarlier r who) t (.claimed l c) = some (f, next)) :\n    e.jointBy t l r = true",

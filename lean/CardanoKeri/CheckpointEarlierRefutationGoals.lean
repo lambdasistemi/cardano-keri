@@ -797,8 +797,8 @@ theorem suspension_is_not_conviction
 
 /-- Given a successful earlier refutation, when the same rotation is submitted
 to the same checkpoint with no claim open, then the ordinary advance accepts it
-with the same successor and the same premium. The new action lets a rotation
-end a claim; it moves the checkpoint no further than an advance already can. -/
+with the same successor and the same premium. The new action can use such a rotation
+to close a claim; it moves the checkpoint no further than an advance already can. -/
 theorem earlier_refutation_is_an_ordinary_advance
     (ok : stepFn p e (.refuteEarlier r who) t (.claimed l c) = some (f, next)) :
     stepFn p e (.accepted (.base (.rotate r.sn .keep who))) t (.ordinary (.present l)) =

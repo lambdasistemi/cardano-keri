@@ -1,6 +1,6 @@
 import CardanoKeri.Necessity.Edits
 
-/-! **Only the deployment's scripts is necessary.** For each step of the application the model
+/-! **Only the runScripts's scripts is necessary.** For each step of the application the model
 accepts, at a reachable world, a transaction that also mints under a foreign policy, spends a
 foreign script output or runs a foreign withdrawal script. The application accepts each, the
 ledger history takes it, and the statement fails for every deployment that does not contain
@@ -20,19 +20,19 @@ set_option maxHeartbeats 4000000
 /-- The run's scripts: application (7), state script (8), booking attestation (51), the two
 conviction observers (52, 53) and advance attestation (54); the outputs its scripts guard sit
 at the application (71), the state script (8) and the checkpoint validator (111). -/
-def deployment : Scripts := ⟨[7, 8, 51, 52, 53, 54], [71, 8, 111]⟩
+def runScripts : Scripts := ⟨[7, 8, 51, 52, 53, 54], [71, 8, 111]⟩
 
 /-- A deployment none of whose scripts is one of the three foreign ones. -/
 def Excludes (d : Scripts) : Prop := 900 ∉ d.policies ∧ 901 ∉ d.addresses ∧ 902 ∉ d.policies
 
-theorem deployment_excludes : Excludes deployment := by
-  unfold Excludes deployment; decide
+theorem deployment_excludes : Excludes runScripts := by
+  unfold Excludes runScripts; decide
 
 def ScriptNeeded (kind : Application.Action → Bool) (edit : Edit) : Prop :=
   ∃ (before next next' : CandidateWorld) (honest : Observation) (fee : Nat) (payer : Address),
     Reach before ∧ Reach next' ∧
     ValidLedger before next honest fee ∧ ValidLedger before next' (edit.apply honest) fee ∧
-    Accepted honest ∧ OnlyDeploymentScripts deployment payer honest ∧
+    Accepted honest ∧ OnlyDeploymentScripts runScripts payer honest ∧
     Accepted (edit.apply honest) ∧ (edit.apply honest).actions.any kind = true ∧
     (∀ d : Scripts, Excludes d → ∀ other : Address, other.paymentCredential ≠ 901 →
       ¬ OnlyDeploymentScripts d other (edit.apply honest))

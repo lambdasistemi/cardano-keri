@@ -101,6 +101,7 @@ import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as B8
 import Data.Text (Text)
 import Data.Text qualified as T
+import Data.Text.Encoding qualified as TE
 import OptEnvConf qualified as Opt
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Inspect qualified as Inspect
@@ -409,7 +410,7 @@ renderFilesError = \case
 
 -- | The name of a freshness attestation as a command line spells it: the hexadecimal digits of thirty-two bytes, or nothing.
 attestationNameOf :: Text -> Maybe ByteString
-attestationNameOf spelled = case convertFromBase Base16 (B8.pack (T.unpack spelled)) of
+attestationNameOf spelled = case convertFromBase Base16 (TE.encodeUtf8 spelled) of
     Right bytes | BS.length bytes == 32 -> Just bytes
     _ -> Nothing
 

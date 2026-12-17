@@ -41,6 +41,7 @@ import CardanoKeri.CheckpointDatumVectors
 import CardanoKeri.CheckpointSuspensionDatum
 import CardanoKeri.CheckpointSuspensionDatumGoals
 import CardanoKeri.CheckpointSuspensionDatumProofs
+import CardanoKeri.CheckpointSuspensionDatumVectors
 import CardanoKeri.CheckpointDeposit
 import CardanoKeri.CheckpointDepositGoals
 import CardanoKeri.CheckpointDepositVectors

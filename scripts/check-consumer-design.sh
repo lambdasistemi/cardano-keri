@@ -50,6 +50,19 @@ node simulator/checkpoint-system-checks.mjs
   rm -f -- "$generated"
   lake env lean --run CheckpointDatumDriver.lean --check checkpoint-datum-vectors.json
 )
+# The claimed and suspended checkpoint datums (#734): the committed vectors are
+# the Lean's output, every committed row is checked against the readers, every
+# changed field fails and every node changed in kind is refused.
+(
+  cd lean
+  lake build CardanoKeri.CheckpointSuspensionDatumVectors
+  generated=$(mktemp)
+  lake env lean --run CheckpointSuspensionDatumDriver.lean >"$generated"
+  node -e 'const fs=require("fs");if(fs.readFileSync(process.argv[1],"utf8")!==fs.readFileSync(process.argv[2],"utf8")){console.error("checkpoint-suspension-datum-vectors.json differs from the Lean output");process.exit(1)}' \
+    checkpoint-suspension-datum-vectors.json "$generated"
+  rm -f -- "$generated"
+  lake env lean --run CheckpointSuspensionDatumDriver.lean --check checkpoint-suspension-datum-vectors.json
+)
 # The Aiken test module generated from those vectors (#343) is exactly what
 # the committed vectors generate: one decoder test and one consumer test per row.
 node scripts/checkpoint-datum-vectors.mjs --check

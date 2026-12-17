@@ -50,7 +50,7 @@ spec = describe "#749 registry overlay is read by Singular's reader" $ do
     it "takes the chosen attestation as the 64 hexadecimal digits of its name, or none" $
         firstLine (overlay ["--burn-attestation", burnName]) `shouldBe` Nothing
     it "refuses a burn token name that is not 64 hexadecimal digits, with the usage and the hint, exit 2" $
-        forM_ ["", "zz" <> drop 2 burnName, drop 1 burnName, drop 2 burnName, burnName <> "5a"] $ \name -> case refusalOf (overlay ["--burn-attestation", name]) of
+        forM_ ["", "zz" <> drop 2 burnName, drop 1 burnName, drop 2 burnName, burnName <> "5a", take 63 burnName <> "\353"] $ \name -> case refusalOf (overlay ["--burn-attestation", name]) of
             Nothing -> expectationFailure ("accepted: " <> show name)
             Just (code, printed) -> do
                 code `shouldBe` ExitFailure 2

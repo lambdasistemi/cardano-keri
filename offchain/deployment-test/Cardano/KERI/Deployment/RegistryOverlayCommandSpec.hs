@@ -185,7 +185,7 @@ spec = describe "#749 ckeri registry overlay, run whole" $ around_ withinOneMinu
         world <- newAttestedWorld 1_000
         blueprint <- getEnv "KERI_ATTESTED_BLUEPRINT"
         withSystemTempDirectory "overlay-command" $ \work ->
-            forM_ ["", "zz" <> drop 2 chosen, drop 1 chosen, chosen <> "5a", drop 2 chosen] $ \name -> do
+            forM_ ["", "zz" <> drop 2 chosen, drop 1 chosen, chosen <> "5a", drop 2 chosen, take 63 chosen <> "\353"] $ \name -> do
                 (code, _, err) <-
                     runLine
                         (trapResolver "the registry was resolved for a token name that is no token name")

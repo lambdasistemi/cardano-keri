@@ -267,6 +267,10 @@ burnSpec = describe "burn" $ do
             (bad, badOut, _) <- run (burning "not-hexadecimal")
             bad `shouldBe` exitCodeOf ClientRefusal
             fmap ("token-name-invalid" `isInfixOf`) (receiptField "reason" badOut) `shouldBe` Just True
+            -- a character outside ASCII is not a hexadecimal digit, though its low byte is one
+            (wide, wideOut, _) <- run (burning (replicate 63 '0' <> "\353"))
+            wide `shouldBe` exitCodeOf ClientRefusal
+            fmap ("token-name-invalid" `isInfixOf`) (receiptField "reason" wideOut) `shouldBe` Just True
             submissionsMade (rgWorld r) `shouldReturn` sentBefore
             (code, out, _) <- run (burning (hex name))
             code `shouldBe` ExitSuccess

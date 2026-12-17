@@ -51,7 +51,7 @@ transaction for each evidence read. Its executable law is `stepFn`, with
 `replay` for ordered histories. The [statements](CardanoKeri/CheckpointSuspensionGoals.lean)
 give the inputs, action and expected result of each property. Read each
 `Inv` row in both directions. The three base rows partition every base spend
-by source. The other four action rows range over all sources.
+by source. The other five action rows range over all sources.
 The last inversion covers nonempty replay. An empty trace returns its input.
 
 | Theorem in CardanoKeri.Checkpoint.Suspension | Ruling and observation | Reachable probe | Change expected to falsify the statement |
@@ -59,7 +59,7 @@ The last inversion covers nonempty replay. An empty trace returns its input.
 | `Inv.ordinary_iff` | R17, preserve all ordinary steps and their value | ordinary | ordinary |
 | `Inv.suspend_iff` | R11–R18, exact evidence, available B, locked stake, no reading of the log | open, oldPosition, followingUnread, uncommitted, unsigned | position, following, commitment, signature, reservation, stake-in |
 | `Inv.refuteEarlier_iff` | a confirmed rotation between the tip and the claimed one, paid as a refutation | earlierRefutation, earlierRefused | the ledger of [earlier-refutation-mutants](earlier-refutation-mutants/mutants.tsv) |
-| `earlier_refuter_wins` | no expiry before settlement | earlierRefutation | receipt-time-dropped |
+| `earlier_refuter_wins` | no expiry before settlement | earlierRefutation | none of its own |
 | `earlier_self_refutation_costs` | refuting one's own claim by the earlier rotation also costs the treasury amount | earlierSelfRefutation | refutation-pays-whole-stake |
 | `refuteEarlier_refuses_outside_the_interval` | at or below the tip, or at or above the claimed number | earlierRefused | upper-bound-dropped, upper-bound-not-strict |
 | `single_log_refuses_earlier_refutation` | with one log, a claim on the first following rotation cannot be undone this way | earlierRefused | none of its own |

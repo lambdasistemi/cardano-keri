@@ -1,0 +1,13 @@
+# id	find	replacement	theorem	probe
+chain-check-reads-follows	follows := fun _ _ _ => true	follows := e.follows	chain_side_admits_the_reused_claim	chainCheck
+upper-bound-dropped	decide (r.sn < c.rotation.sn) &&	true &&	guard_upper_bound	upperBound
+upper-bound-not-strict	r.sn < c.rotation.sn) &&	r.sn ≤ c.rotation.sn) &&	guard_upper_bound	upperBound
+commitment-dropped	e.opensNext l.epoch l.sn r &&	true &&	guard_commitment	commitment
+signature-dropped	e.signed r &&	true &&	guard_signature	signature
+digest-dropped	 && e.names l r)	)	guard_digest	digest
+receipt-time-dropped	(e.snapshot t) (.rotate r.sn	e.env (.rotate r.sn	guard_receipt_time	receiptTime
+refuter-not-paid	some (payee, c.stake - p.treasuryAmount), p.treasuryAmount⟩, .ordinary s)	some (c.suspender, c.stake - p.treasuryAmount), p.treasuryAmount⟩, .ordinary s)	guard_payment	payment
+treasury-not-paid	p.treasuryAmount⟩, .ordinary s)	0⟩, .ordinary s)	guard_payment	payment
+whole-stake-paid	some (payee, c.stake - p.treasuryAmount)	some (payee, c.stake)	guard_payment	payment
+claim-survives	p.treasuryAmount⟩, .ordinary s)	p.treasuryAmount⟩, .claimed l c)	guard_payment	payment
+suspended-refutable	  | .refuteEarlier .., _ => none	  | .refuteEarlier r who, .suspended l s => refuteEarlier p e t l ⟨who, s, 0, p.stake⟩ r who\n  | .refuteEarlier .., _ => none	settled_reused_claim_is_not_lifted_by_r1	suspendedRefused

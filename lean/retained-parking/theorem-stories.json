@@ -26,6 +26,9 @@
     "lean/CardanoKeri/CheckpointDeposit.lean": "6ce03d0e88ee7cc55de194df185f067995e9b8d943f2478282934e691db13a68",
     "lean/CardanoKeri/CheckpointDepositGoals.lean": "c6ddf3b2434e365b59bdccfd2bc074b60208d63b3358141f147d8ac0fcf1055f",
     "lean/CardanoKeri/CheckpointDepositVectors.lean": "f6c96b69a42efd73a3365715213fb0a13a0138bce7c39dba4cd67a5713ba5140",
+    "lean/CardanoKeri/CheckpointEarlierRefutation.lean": "ae5b8850ab01d223a872e9b64671afa805c247253498209717bce32321900084",
+    "lean/CardanoKeri/CheckpointEarlierRefutationGoals.lean": "11cbc60955f157a32f286492f702cb83ea507f06456491db4e8840639559b9d1",
+    "lean/CardanoKeri/CheckpointEarlierRefutationWitnesses.lean": "f97aa76d5acba47f139f89a5ea6669116ed09d0a3f0f8c6ff9e527200c420b32",
     "lean/CardanoKeri/CheckpointEventHistory.lean": "4edcbd860839f57f21371ed117724391c50340b6a064e2cc6f58c00c46263898",
     "lean/CardanoKeri/CheckpointGoals.lean": "9465d7e242adfa5f59e75e9602fb995ac739e2c023be69c5b8c3c0d538282b5b",
     "lean/CardanoKeri/CheckpointLifecycleExamples.lean": "011abafab3f4b507f4926f118f8673c1273475f71d63a7604bb0cca6ce74620c",
@@ -4394,6 +4397,846 @@
         "then": "Evidence.authorizes verify p' { ev with observed := o' } l' sn' = false"
       },
       "storySha256": "37b210db88f5074287793d61c3fccb7ce8cffda77f6029fd0ecb33ff76ecd8fd"
+    },
+    {
+      "declaration": "CardanoKeri.Checkpoint.EarlierRefutation.duplicity_needs_one_sequence_number",
+      "path": "lean/CardanoKeri/CheckpointEarlierRefutationGoals.lean",
+      "line": 28,
+      "statement": "theorem duplicity_needs_one_sequence_number {epoch sn : Nat} {context : Context}\n    {rival : SignedEvent} (dup : duplicityAt epoch sn context rival = true) :\n    context.accepted.event.sn = rival.event.sn",
+      "statementSha256": "5bb387763791d774612208a76c6b6ee304156d907d04901d8fe1a3e69a5b59c1",
+      "sourceStory": "Given an accepted context and a rival, when duplicity holds at a position,\nthen the accepted and the rival rotation have the same sequence number.",
+      "story": {
+        "given": "{epoch sn : Nat} {context : Context}\n    {rival : SignedEvent} (dup : duplicityAt epoch sn context rival = true)",
+        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
+        "then": "context.accepted.event.sn = rival.event.sn"
+      },
+      "storySha256": "4e910591e1dec84ee657d1e45818297d4e69b7558df625b03a5a2c06aa67a2ab"
+    },
+    {
+      "declaration": "CardanoKeri.Checkpoint.EarlierRefutation.different_sequence_numbers_are_not_duplicity",
+      "path": "lean/CardanoKeri/CheckpointEarlierRefutationGoals.lean",
+      "line": 36,
+      "statement": "theorem different_sequence_numbers_are_not_duplicity {context : Context} {rival : SignedEvent}\n    (apart : context.accepted.event.sn ≠ rival.event.sn) :\n    duplicity context rival = false ∧ ∀ epoch sn, duplicityAt epoch sn context rival = false",
+      "statementSha256": "2cab67cf74a16edd307a498c33cf81e05bb99f872688fb13df17178074234f40",
+      "sourceStory": "Given any two signed rotations of different sequence numbers, when the\ntwo-event definition is asked about them at any position, then they are not\nduplicity.",
+      "story": {
+        "given": "{context : Context} {rival : SignedEvent}\n    (apart : context.accepted.event.sn ≠ rival.event.sn)",
+        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
+        "then": "duplicity context rival = false ∧ ∀ epoch sn, duplicityAt epoch sn context rival = false"
+      },
+      "storySha256": "5b907e3f283581043c330b60281f5567e18efac535defcd70606a23a3eade122"
+    },
+    {
+      "declaration": "CardanoKeri.Checkpoint.EarlierRefutation.conviction_accepts_only_the_tips_sequence_number",
+      "path": "lean/CardanoKeri/CheckpointEarlierRefutationGoals.lean",
+      "line": 44,
+      "statement": "theorem conviction_accepts_only_the_tips_sequence_number {env : Env} {epoch sn : Nat}\n    (accepts : env.acceptsRival epoch sn = true) :\n    ∀ comparison, env.comparison epoch sn = some comparison → comparison.rival.event.sn = sn",
+      "statementSha256": "e19764c6fbc52577388ff8608d8585d6b15d3659bc16fe54cfbbe6e1b5a19c31",
+      "sourceStory": "Given a checkpoint conviction read, when it accepts a rival at a position,\nthen the rival is at that sequence number.",
+      "story": {
+        "given": "{env : Env} {epoch sn : Nat}\n    (accepts : env.acceptsRival epoch sn = true)",
+        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
+        "then": "∀ comparison, env.comparison epoch sn = some comparison → comparison.rival.event.sn = sn"
+      },
+      "storySha256": "3dc75c379f2464deeb5fb43d3535a27d0eb7603fab582b27f9f7d9513c21e9e1"
+    },
+    {
+      "declaration": "CardanoKeri.Checkpoint.EarlierRefutation.conviction_refuses_another_sequence_number",
+      "path": "lean/CardanoKeri/CheckpointEarlierRefutationGoals.lean",
+      "line": 57,
+      "statement": "theorem conviction_refuses_another_sequence_number {commitment : Commitment}\n    (other : ∀ comparison, e.env.comparison l.epoch l.sn = some comparison →\n      comparison.rival.event.sn ≠ l.sn) :\n    Suspension.stepFn p e (.base (.convict who commitment)) t (.ordinary (.present l)) = none ∧\n    Suspension.stepFn p e (.base (.convict who commitment)) t (.claimed l c) = none ∧\n    Suspension.stepFn p e (.base (.convict who commitment)) t (.suspended l r) = none",
+      "statementSha256": "6b623c1b0d88209dda92df1242030ba3f3b8b033c9e5e682136d45b20d1df2d1",
+      "sourceStory": "Given a live checkpoint and every rival its environment offers being at\nanother sequence number, when anyone convicts it, from the ordinary, the\nclaimed or the suspended state, then the spend is refused.",
+      "story": {
+        "given": "{commitment : Commitment}\n    (other : ∀ comparison, e.env.comparison l.epoch l.sn = some comparison →\n      comparison.rival.event.sn ≠ l.sn)",
+        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
+        "then": "Suspension.stepFn p e (.base (.convict who commitment)) t (.ordinary (.present l)) = none ∧\n    Suspension.stepFn p e (.base (.convict who commitment)) t (.claimed l c) = none ∧\n    Suspension.stepFn p e (.base (.convict who commitment)) t (.suspended l r) = none"
+      },
+      "storySha256": "a5e19106c3df7b2a7540b7cceffdfd3dae610833b2b124ba4d5e007e62d7d323"
+    },
+    {
+      "declaration": "CardanoKeri.Checkpoint.EarlierRefutation.chain_side_claim_iff",
+      "path": "lean/CardanoKeri/CheckpointEarlierRefutationGoals.lean",
+      "line": 81,
+      "statement": "theorem chain_side_claim_iff :\n    Suspension.stepFn p (chainSide e) (.suspend r who) t s = some (f, next) ↔\n      ∃ live, s = .ordinary (.present live) ∧ live.frozen = false ∧ live.sn < r.sn ∧\n        e.opensNext live.epoch live.sn r = true ∧ e.signed r = true ∧\n        f = { stakeIn := p.stake } ∧ next = .claimed live ⟨who, r, t, p.stake⟩",
+      "statementSha256": "f5dea08f7d5b99dd48ea4bf7407f93019ad0f70b7bb450f070f185866d831a8e",
+      "sourceStory": "Given the chain-side reading, when a party claims, then the acceptance\nconditions are the accepted ones without `follows`.",
+      "story": {
+        "given": "No additional local parameters; use the definitions in this module.",
+        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
+        "then": "Suspension.stepFn p (chainSide e) (.suspend r who) t s = some (f, next) ↔\n      ∃ live, s = .ordinary (.present live) ∧ live.frozen = false ∧ live.sn < r.sn ∧\n        e.opensNext live.epoch live.sn r = true ∧ e.signed r = true ∧\n        f = { stakeIn := p.stake } ∧ next = .claimed live ⟨who, r, t, p.stake⟩"
+      },
+      "storySha256": "bce414e7548727fba3bb742a84a3309d781b76a4bdf6430ae226746cf6441d55"
+    },
+    {
+      "declaration": "CardanoKeri.Checkpoint.EarlierRefutation.keep_result",
+      "path": "lean/CardanoKeri/CheckpointEarlierRefutationGoals.lean",
+      "line": 91,
+      "statement": "private theorem keep_result {env : Env} {target : Seq} :\n    Checkpoint.stepFn p.base env (.rotate target .keep who) t (.present l) =\n      if env.rotationTo l.epoch l.sn target = true ∧ l.sn < target then\n        some ({ hunter := p.base.premium l who }, .present (l.rotated p.base target))\n      else none",
+      "statementSha256": "c71f121aed8b2584c603573966950dd50d1a878466b49af6e4c1996b0edb615d",
+      "sourceStory": "",
+      "story": {
+        "given": "{env : Env} {target : Seq}",
+        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
+        "then": "Checkpoint.stepFn p.base env (.rotate target .keep who) t (.present l) =\n      if env.rotationTo l.epoch l.sn target = true ∧ l.sn < target then\n        some ({ hunter := p.base.premium l who }, .present (l.rotated p.base target))\n      else none"
+      },
+      "storySha256": "3c8ad2b8a1594c36d35070b795f579e9039053c4738e8e61550352dec1bedfa2"
+    },
+    {
+      "declaration": "CardanoKeri.Checkpoint.EarlierRefutation.refuteEarlier_iff",
+      "path": "lean/CardanoKeri/CheckpointEarlierRefutationGoals.lean",
+      "line": 103,
+      "statement": "theorem refuteEarlier_iff :\n    stepFn p e (.refuteEarlier r who) t s = some (f, next) ↔\n      ∃ live claim, s = .claimed live claim ∧ live.sn < r.sn ∧ r.sn < claim.rotation.sn ∧\n        e.opensNext live.epoch live.sn r = true ∧ e.signed r = true ∧ e.jointBy t live r = true ∧\n        f = { base := { hunter := p.base.premium live who },\n              stakeOut := some (who, claim.stake - p.treasuryAmount),\n              donation := p.treasuryAmount } ∧\n        next = .ordinary (.present (live.rotated p.base r.sn))",
+      "statementSha256": "3a32f70927a93170bbc25913caf25412d7cb83d85c6bfdcbc4dd0a7696e6c60a",
+      "sourceStory": "Given any state, when a rotation is presented as an earlier refutation,\nthen exactly an open claim, a rotation strictly between the tip and the\nclaimed one that opens the committed next keys, is signed and is jointly\nconfirmed advances the checkpoint and splits the stake as a refutation does.",
+      "story": {
+        "given": "No additional local parameters; use the definitions in this module.",
+        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
+        "then": "stepFn p e (.refuteEarlier r who) t s = some (f, next) ↔\n      ∃ live claim, s = .claimed live claim ∧ live.sn < r.sn ∧ r.sn < claim.rotation.sn ∧\n        e.opensNext live.epoch live.sn r = true ∧ e.signed r = true ∧ e.jointBy t live r = true ∧\n        f = { base := { hunter := p.base.premium live who },\n              stakeOut := some (who, claim.stake - p.treasuryAmount),\n              donation := p.treasuryAmount } ∧\n        next = .ordinary (.present (live.rotated p.base r.sn))"
+      },
+      "storySha256": "89ddcea03498f645b1aed3845afef7c1954547c0404a652bd88e61c4ec139a40"
+    },
+    {
+      "declaration": "CardanoKeri.Checkpoint.EarlierRefutation.accepted_step_unchanged",
+      "path": "lean/CardanoKeri/CheckpointEarlierRefutationGoals.lean",
+      "line": 119,
+      "statement": "theorem accepted_step_unchanged {action : SAction} :\n    stepFn p e (.accepted action) t s = Suspension.stepFn p e action t s",
+      "statementSha256": "95b641f6717280c9a1c66675d80ac61367ff4356e9f08da7cc305e220eacca38",
+      "sourceStory": "Given an accepted action, when the variant runs it, then it is the\naccepted step, on every state.",
+      "story": {
+        "given": "{action : SAction}",
+        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
+        "then": "stepFn p e (.accepted action) t s = Suspension.stepFn p e action t s"
+      },
+      "storySha256": "88f873cb78f4ea3c7f078e0c2dca74fd4896b9a16f975e0ad3c789e0a4460610"
+    },
+    {
+      "declaration": "CardanoKeri.Checkpoint.EarlierRefutation.accepted_reachable",
+      "path": "lean/CardanoKeri/CheckpointEarlierRefutationGoals.lean",
+      "line": 124,
+      "statement": "theorem accepted_reachable (reach : Suspension.Reachable p e s) : Reachable p e s",
+      "statementSha256": "ec674d1a0c4b5694a60734e71c4b43a080c8b4fc92513c4c91e88d97ff165531",
+      "sourceStory": "Given a state the accepted machine reaches, then the variant reaches it.",
+      "story": {
+        "given": "(reach : Suspension.Reachable p e s)",
+        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
+        "then": "Reachable p e s"
+      },
+      "storySha256": "6c72f9f03bb0e9231efb57b1c237a0c0d19800d9445e3cd96748595e5fbbb22c"
+    },
+    {
+      "declaration": "CardanoKeri.Checkpoint.EarlierRefutation.replay_cons_iff",
+      "path": "lean/CardanoKeri/CheckpointEarlierRefutationGoals.lean",
+      "line": 139,
+      "statement": "theorem replay_cons_iff {rest : History} :\n    replay p e t s ((u, a) :: rest) = some next ↔\n      t ≤ u ∧ ∃ flow out,\n        stepFn p e a u s = some (flow, out) ∧ replay p e u out rest = some next",
+      "statementSha256": "9f0b369dc29b934ee0cdb21f322a8776eaffcb67f551ca4060088617805216c1",
+      "sourceStory": "Given a trace prefix, when another spend precedes a suffix, then time is\nordered, that spend succeeds and replay continues at its output.",
+      "story": {
+        "given": "{rest : History}",
+        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
+        "then": "replay p e t s ((u, a) :: rest) = some next ↔\n      t ≤ u ∧ ∃ flow out,\n        stepFn p e a u s = some (flow, out) ∧ replay p e u out rest = some next"
+      },
+      "storySha256": "2e79943d07007a650ff5f465729b24f73cc531b847edb05eada3755142760a15"
+    },
+    {
+      "declaration": "CardanoKeri.Checkpoint.EarlierRefutation.single_log_refuses_earlier_refutation",
+      "path": "lean/CardanoKeri/CheckpointEarlierRefutationGoals.lean",
+      "line": 169,
+      "statement": "theorem single_log_refuses_earlier_refutation {log : EventHistory}\n    (one : SingleLog e l log) (first : FirstAfter log l.sn c.rotation.sn) :\n    stepFn p e (.refuteEarlier r who) t (.claimed l c) = none",
+      "statementSha256": "ebe5d5294eaefcd1113c5370e32829b922ccac37641fb2088fd0a05317d7b193",
+      "sourceStory": "Given one log and a claim on the first establishment event after the tip,\nwhen anyone presents an earlier refutation, at any time and with any rotation,\nthen it is refused.",
+      "story": {
+        "given": "{log : EventHistory}\n    (one : SingleLog e l log) (first : FirstAfter log l.sn c.rotation.sn)",
+        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
+        "then": "stepFn p e (.refuteEarlier r who) t (.claimed l c) = none"
+      },
+      "storySha256": "81a91af6e4ecf2f7268ffa09a388e683e34958d88941c30c8d52763d60cb0e65"
+    },
+    {
+      "declaration": "CardanoKeri.Checkpoint.EarlierRefutation.refuteEarlier_refuses_outside_the_interval",
+      "path": "lean/CardanoKeri/CheckpointEarlierRefutationGoals.lean",
+      "line": 185,
+      "statement": "theorem refuteEarlier_refuses_outside_the_interval\n    (outside : r.sn ≤ l.sn ∨ c.rotation.sn ≤ r.sn) :\n    stepFn p e (.refuteEarlier r who) t (.claimed l c) = none",
+      "statementSha256": "653b0abd041953d90d0095413f7237267878888f54b1cd9fb16198928961b9b2",
+      "sourceStory": "Given any claim, when the earlier refutation presents a rotation at or\nbelow the tip, or at or above the claimed sequence number, then it is\nrefused.",
+      "story": {
+        "given": "(outside : r.sn ≤ l.sn ∨ c.rotation.sn ≤ r.sn)",
+        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
+        "then": "stepFn p e (.refuteEarlier r who) t (.claimed l c) = none"
+      },
+      "storySha256": "39df102937a6f00b762975a6245476490477b7051c71b94730e38923d7e78a88"
+    },
+    {
+      "declaration": "CardanoKeri.Checkpoint.EarlierRefutation.valid_step",
+      "path": "lean/CardanoKeri/CheckpointEarlierRefutationGoals.lean",
+      "line": 213,
+      "statement": "private theorem valid_step {n : Seq} (v : valid p e n s)\n    (ok : stepFn p e a t s = some (f, next)) : valid p e n next",
+      "statementSha256": "9fae84c810c10e5ea57f2073cd941c5f86340982004d9f93d7502ce145c5e1bd",
+      "sourceStory": "",
+      "story": {
+        "given": "{n : Seq} (v : valid p e n s)\n    (ok : stepFn p e a t s = some (f, next))",
+        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
+        "then": "valid p e n next"
+      },
+      "storySha256": "7180b6c880c3e535ce5509643a4c2951c730b824d675efd50ca32a1dc23bb925"
+    },
+    {
+      "declaration": "CardanoKeri.Checkpoint.EarlierRefutation.valid_replay",
+      "path": "lean/CardanoKeri/CheckpointEarlierRefutationGoals.lean",
+      "line": 260,
+      "statement": "private theorem valid_replay {n : Seq} {h : History} (v : valid p e n s)\n    (done : replay p e t s h = some next) : valid p e n next",
+      "statementSha256": "f506961e5f22801fec1ed4f6c335da1a21777b97895e7ddff96f9b35d4b009b9",
+      "sourceStory": "",
+      "story": {
+        "given": "{n : Seq} {h : History} (v : valid p e n s)\n    (done : replay p e t s h = some next)",
+        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
+        "then": "valid p e n next"
+      },
+      "storySha256": "b11f7d84beb159ce58b85bc9db35463a3d611f8744621bc31997b2f20292771b"
+    },
+    {
+      "declaration": "CardanoKeri.Checkpoint.EarlierRefutation.valid_reachable",
+      "path": "lean/CardanoKeri/CheckpointEarlierRefutationGoals.lean",
+      "line": 268,
+      "statement": "private theorem valid_reachable (reach : Reachable p e s) : valid p e 0 s",
+      "statementSha256": "571c467068ada1b68da0cdd9e552f3f65abc7edf6d22103b884a758943e478d1",
+      "sourceStory": "",
+      "story": {
+        "given": "(reach : Reachable p e s)",
+        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
+        "then": "valid p e 0 s"
+      },
+      "storySha256": "bbccdc67ef55fe01558fbe77b1f081e1154a1164f2a9964b9cf34a0d9d938942"
+    },
+    {
+      "declaration": "CardanoKeri.Checkpoint.EarlierRefutation.open_claim_backed",
+      "path": "lean/CardanoKeri/CheckpointEarlierRefutationGoals.lean",
+      "line": 274,
+      "statement": "theorem open_claim_backed (reach : Reachable p e (.claimed l c)) :\n    l.frozen = false ∧ l.sn < c.rotation.sn ∧\n    e.follows l.epoch l.sn c.rotation = true ∧ e.opensNext l.epoch l.sn c.rotation = true ∧\n    e.signed c.rotation = true ∧ c.stake = p.stake ∧\n    (SState.claimed l c).stakeHeld = p.stake ∧ (SState.claimed l c).bHeld p = p.base.B",
+      "statementSha256": "398d658c81f528b687565ece93f85d169a249700281e06064ce3a99ccab35539",
+      "sourceStory": "Given a reachable claim, when the checkpoint is read, then it still holds\nthe creation stake and B against the authentic next rotation.",
+      "story": {
+        "given": "(reach : Reachable p e (.claimed l c))",
+        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
+        "then": "l.frozen = false ∧ l.sn < c.rotation.sn ∧\n    e.follows l.epoch l.sn c.rotation = true ∧ e.opensNext l.epoch l.sn c.rotation = true ∧\n    e.signed c.rotation = true ∧ c.stake = p.stake ∧\n    (SState.claimed l c).stakeHeld = p.stake ∧ (SState.claimed l c).bHeld p = p.base.B"
+      },
+      "storySha256": "90a01ddc6c5012a2494429f92493d8518caabdc718d6906af40f902c1e0d3201"
+    },
+    {
+      "declaration": "CardanoKeri.Checkpoint.EarlierRefutation.suspended_backed",
+      "path": "lean/CardanoKeri/CheckpointEarlierRefutationGoals.lean",
+      "line": 285,
+      "statement": "theorem suspended_backed (reach : Reachable p e (.suspended l r)) :\n    l.frozen = false ∧ l.sn < r.sn ∧ e.follows l.epoch l.sn r = true ∧\n    e.opensNext l.epoch l.sn r = true ∧ e.signed r = true ∧\n    (SState.suspended l r).stakeHeld = 0 ∧ (SState.suspended l r).bHeld p = 0 ∧\n    (SState.suspended l r).held p = p.base.D + l.pool",
+      "statementSha256": "8bef6e4d60bb45d151aab882213e22a480dad6f1c574f39b123b7ed11194d300",
+      "sourceStory": "Given a reachable suspension, when its output is read, then the event is\nauthentic, B and stake have left, and the original deposit remains.",
+      "story": {
+        "given": "(reach : Reachable p e (.suspended l r))",
+        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
+        "then": "l.frozen = false ∧ l.sn < r.sn ∧ e.follows l.epoch l.sn r = true ∧\n    e.opensNext l.epoch l.sn r = true ∧ e.signed r = true ∧\n    (SState.suspended l r).stakeHeld = 0 ∧ (SState.suspended l r).bHeld p = 0 ∧\n    (SState.suspended l r).held p = p.base.D + l.pool"
+      },
+      "storySha256": "92b3ab7c8336ff946139e0d894f174e0f4a97fc81db1786e219b948f83142d98"
+    },
+    {
+      "declaration": "CardanoKeri.Checkpoint.EarlierRefutation.stake_iff_claim",
+      "path": "lean/CardanoKeri/CheckpointEarlierRefutationGoals.lean",
+      "line": 296,
+      "statement": "theorem stake_iff_claim (reach : Reachable p e s) :\n    (0 < s.stakeHeld ↔ ∃ live claim, s = .claimed live claim) ∧\n      (s.stakeHeld = 0 ∨ s.stakeHeld = p.stake)",
+      "statementSha256": "722316672e865eb2425813ea4acb687f1f5625a24faa45144ebc90c093f61432",
+      "sourceStory": "Given any reachable output, when inspecting its stake, then only an open\nclaim holds it.",
+      "story": {
+        "given": "(reach : Reachable p e s)",
+        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
+        "then": "(0 < s.stakeHeld ↔ ∃ live claim, s = .claimed live claim) ∧\n      (s.stakeHeld = 0 ∨ s.stakeHeld = p.stake)"
+      },
+      "storySha256": "8bb0c6d173380f16b66b7c104a88abcf3a5a723c51f2510f724894d93cf47642"
+    },
+    {
+      "declaration": "CardanoKeri.Checkpoint.EarlierRefutation.refuter_wins",
+      "path": "lean/CardanoKeri/CheckpointEarlierRefutationGoals.lean",
+      "line": 308,
+      "statement": "theorem refuter_wins (reach : Reachable p e (.claimed l c))\n    (joint : e.jointBy t l c.rotation = true) (payee : Addr) :\n    stepFn p e (.accepted (.refute c.rotation payee)) t (.claimed l c) =\n      some ({ base := { hunter := p.base.premium l payee },\n              stakeOut := some (payee, p.stake - p.treasuryAmount),\n              donation := p.treasuryAmount },\n            .ordinary (.present (l.rotated p.base c.rotation.sn)))",
+      "statementSha256": "9c322886f1abc10cb898fe1ea10c75354dea5850b4dcbccc8fae989584f7bfd1",
+      "sourceStory": "Given the claimed event's receipts, when any party submits them before\nsettlement, even after maturity, then it advances and takes what the treasury\ndoes not.",
+      "story": {
+        "given": "(reach : Reachable p e (.claimed l c))\n    (joint : e.jointBy t l c.rotation = true) (payee : Addr)",
+        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
+        "then": "stepFn p e (.accepted (.refute c.rotation payee)) t (.claimed l c) =\n      some ({ base := { hunter := p.base.premium l payee },\n              stakeOut := some (payee, p.stake - p.treasuryAmount),\n              donation := p.treasuryAmount },\n            .ordinary (.present (l.rotated p.base c.rotation.sn)))"
+      },
+      "storySha256": "451c9a50912f9be67d9a06e068c079284e9f649e0ecc3a871fac4819a25eb5c1"
+    },
+    {
+      "declaration": "CardanoKeri.Checkpoint.EarlierRefutation.earlier_refuter_wins",
+      "path": "lean/CardanoKeri/CheckpointEarlierRefutationGoals.lean",
+      "line": 322,
+      "statement": "theorem earlier_refuter_wins (reach : Reachable p e (.claimed l c))\n    (after : l.sn < r.sn) (before : r.sn < c.rotation.sn)\n    (opens : e.opensNext l.epoch l.sn r = true) (signs : e.signed r = true)\n    (joint : e.jointBy t l r = true) (payee : Addr) :\n    stepFn p e (.refuteEarlier r payee) t (.claimed l c) =\n      some ({ base := { hunter := p.base.premium l payee },\n              stakeOut := some (payee, p.stake - p.treasuryAmount),\n              donation := p.treasuryAmount },\n            .ordinary (.present (l.rotated p.base r.sn)))",
+      "statementSha256": "abd20b3f622433dcd7cca469b8ed172b485f6e1d30f3be3a5046633cc78c89fa",
+      "sourceStory": "Given an earlier rotation inside the interval, committed, signed and\njointly confirmed, when anyone submits it before settlement, even after\nmaturity, then it refutes the claim and takes what the treasury does not.",
+      "story": {
+        "given": "(reach : Reachable p e (.claimed l c))\n    (after : l.sn < r.sn) (before : r.sn < c.rotation.sn)\n    (opens : e.opensNext l.epoch l.sn r = true) (signs : e.signed r = true)\n    (joint : e.jointBy t l r = true) (payee : Addr)",
+        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
+        "then": "stepFn p e (.refuteEarlier r payee) t (.claimed l c) =\n      some ({ base := { hunter := p.base.premium l payee },\n              stakeOut := some (payee, p.stake - p.treasuryAmount),\n              donation := p.treasuryAmount },\n            .ordinary (.present (l.rotated p.base r.sn)))"
+      },
+      "storySha256": "f4a872cff2885cf9bbef1469554bed673b094f939ec528c6f592419ac3c1652f"
+    },
+    {
+      "declaration": "CardanoKeri.Checkpoint.EarlierRefutation.refuted_claim_never_settles",
+      "path": "lean/CardanoKeri/CheckpointEarlierRefutationGoals.lean",
+      "line": 339,
+      "statement": "theorem refuted_claim_never_settles {rest : History} {out : SState}\n    (how : a = .accepted (.refute c.rotation who) ∨\n      ∃ op, a = .accepted (.base (.rotate c.rotation.sn op who)))\n    (ok : stepFn p e a t (.claimed l c) = some (f, next))\n    (later : replay p e t next rest = some out) :\n    (∀ live, out ≠ .suspended live c.rotation) ∧\n    (∀ live claim, out = .claimed live claim → c.rotation.sn < claim.rotation.sn)",
+      "statementSha256": "2c333308bd95d4b7d36959c869f2e18c8fdbd66256b985b268512c3f43a500bf",
+      "sourceStory": "Given a claim, when it is resolved by a refutation of the claimed rotation\nor an advance to it, then no later history can settle it, even after another\nclaim. The new action is not one of those two; what it leaves is stated in\n`earlier_refuted_rotation_can_be_claimed_again`.",
+      "story": {
+        "given": "{rest : History} {out : SState}\n    (how : a = .accepted (.refute c.rotation who) ∨\n      ∃ op, a = .accepted (.base (.rotate c.rotation.sn op who)))\n    (ok : stepFn p e a t (.claimed l c) = some (f, next))\n    (later : replay p e t next rest = some out)",
+        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
+        "then": "(∀ live, out ≠ .suspended live c.rotation) ∧\n    (∀ live claim, out = .claimed live claim → c.rotation.sn < claim.rotation.sn)"
+      },
+      "storySha256": "55ac4a28408e1362f8b312bf5f1a4a8547f83694460d76b45e2b3534f3988a2b"
+    },
+    {
+      "declaration": "CardanoKeri.Checkpoint.EarlierRefutation.ordinary_successor",
+      "path": "lean/CardanoKeri/CheckpointEarlierRefutationGoals.lean",
+      "line": 364,
+      "statement": "private theorem ordinary_successor {st : State}\n    (ok : stepFn p e a t (.ordinary st) = some (f, next)) :\n    (∃ st', next = .ordinary st') ∨\n      ∃ rot who, a = .accepted (.suspend rot who) ∧ ∃ live claim, next = .claimed live claim",
+      "statementSha256": "d134c45ff4bf94a1f924ee4fe7b9727feee650e042ecbb3b632c3b56bd39c961",
+      "sourceStory": "From an ordinary state a successful step stays ordinary or opens a claim.",
+      "story": {
+        "given": "{st : State}\n    (ok : stepFn p e a t (.ordinary st) = some (f, next))",
+        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
+        "then": "(∃ st', next = .ordinary st') ∨\n      ∃ rot who, a = .accepted (.suspend rot who) ∧ ∃ live claim, next = .claimed live claim"
+      },
+      "storySha256": "ed6e9b674c26aa89158a0bba8860a8caaa23040794c4e9a7019dc3621864397f"
+    },
+    {
+      "declaration": "CardanoKeri.Checkpoint.EarlierRefutation.claimed_successor",
+      "path": "lean/CardanoKeri/CheckpointEarlierRefutationGoals.lean",
+      "line": 385,
+      "statement": "private theorem claimed_successor (ok : stepFn p e a t (.claimed l c) = some (f, next)) :\n    a = .accepted .settle ∨ (∃ live, next = .claimed live c) ∨ ∃ st, next = .ordinary st",
+      "statementSha256": "44e444f7e2254a4cb2b12bd59ba13de8451632894e2c3c0221fb52c76a93efa6",
+      "sourceStory": "From a claim a successful step is the settlement, or leaves a claim or an\nordinary state.",
+      "story": {
+        "given": "(ok : stepFn p e a t (.claimed l c) = some (f, next))",
+        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
+        "then": "a = .accepted .settle ∨ (∃ live, next = .claimed live c) ∨ ∃ st, next = .ordinary st"
+      },
+      "storySha256": "0d6aeaa76c9f0adfb6d1daad002b4e4ec5792816c393e4357d4c4e2829e2d2f7"
+    },
+    {
+      "declaration": "CardanoKeri.Checkpoint.EarlierRefutation.suspension_from_ordinary_needs_a_new_claim",
+      "path": "lean/CardanoKeri/CheckpointEarlierRefutationGoals.lean",
+      "line": 413,
+      "statement": "theorem suspension_from_ordinary_needs_a_new_claim {st : State} {h : History}\n    (done : replay p e t (.ordinary st) h = some (.suspended l r)) :\n    (∃ slot rotation suspender, (slot, XAction.accepted (.suspend rotation suspender)) ∈ h) ∧\n      ∃ slot, (slot, XAction.accepted .settle) ∈ h",
+      "statementSha256": "d1ef3a393043c7b16229e70e979ddaf3792ae1774f8ab12203efe41133cb6a56",
+      "sourceStory": "Given an ordinary checkpoint, when a later history reaches a suspension,\nthen someone opened a new claim, with a new stake, and settled it.",
+      "story": {
+        "given": "{st : State} {h : History}\n    (done : replay p e t (.ordinary st) h = some (.suspended l r))",
+        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
+        "then": "(∃ slot rotation suspender, (slot, XAction.accepted (.suspend rotation suspender)) ∈ h) ∧\n      ∃ slot, (slot, XAction.accepted .settle) ∈ h"
+      },
+      "storySha256": "de823f30f8269eb4b919f1bde1a82e6bb20450fbdbf75eca8b13e74c8cc4364e"
+    },
+    {
+      "declaration": "CardanoKeri.Checkpoint.EarlierRefutation.enters_suspension",
+      "path": "lean/CardanoKeri/CheckpointEarlierRefutationGoals.lean",
+      "line": 455,
+      "statement": "private theorem enters_suspension\n    (ok : stepFn p e a t s = some (f, .suspended l r)) :\n    (∃ live, s = .suspended live r) ∨\n    (∃ claim, s = .claimed l claim ∧ a = .accepted .settle ∧ claim.rotation = r ∧\n      claim.openedAt + p.window ≤ t)",
+      "statementSha256": "8f2db39702a6998db432a45be8da9590d508ce6b0cdb5cd37691c17d1b1973bf",
+      "sourceStory": "",
+      "story": {
+        "given": "(ok : stepFn p e a t s = some (f, .suspended l r))",
+        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
+        "then": "(∃ live, s = .suspended live r) ∨\n    (∃ claim, s = .claimed l claim ∧ a = .accepted .settle ∧ claim.rotation = r ∧\n      claim.openedAt + p.window ≤ t)"
+      },
+      "storySha256": "9df17d3fc5b42550b4dbb89b403c1549b25ccc6689bbd8b4c022dc76eb500164"
+    },
+    {
+      "declaration": "CardanoKeri.Checkpoint.EarlierRefutation.settlement_prefix",
+      "path": "lean/CardanoKeri/CheckpointEarlierRefutationGoals.lean",
+      "line": 484,
+      "statement": "private theorem settlement_prefix {h : History}\n    (done : replay p e t s h = some (.suspended l r)) :\n    (∃ live, s = .suspended live r) ∨\n    ∃ before after slot live claim,\n      h = before ++ (slot, XAction.accepted .settle) :: after ∧\n      replay p e t s before = some (.claimed live claim) ∧\n      claim.rotation = r ∧ claim.openedAt + p.window ≤ slot ∧\n      replay p e slot (.suspended live r) after = some (.suspended l r)",
+      "statementSha256": "716430b548bcb7d6665872dddda634547d1a7c4e8285006e6b38f97fa0453821",
+      "sourceStory": "",
+      "story": {
+        "given": "{h : History}\n    (done : replay p e t s h = some (.suspended l r))",
+        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
+        "then": "(∃ live, s = .suspended live r) ∨\n    ∃ before after slot live claim,\n      h = before ++ (slot, XAction.accepted .settle) :: after ∧\n      replay p e t s before = some (.claimed live claim) ∧\n      claim.rotation = r ∧ claim.openedAt + p.window ≤ slot ∧\n      replay p e slot (.suspended live r) after = some (.suspended l r)"
+      },
+      "storySha256": "ef4feca5744b1a0dc2cdd71ca6026b78e8ee27baf0ee2a1e7d0b6a22bb442bde"
+    },
+    {
+      "declaration": "CardanoKeri.Checkpoint.EarlierRefutation.suspension_only_by_settlement",
+      "path": "lean/CardanoKeri/CheckpointEarlierRefutationGoals.lean",
+      "line": 508,
+      "statement": "theorem suspension_only_by_settlement {h : History}\n    (done : replay p e 0 (.ordinary .absent) h = some (.suspended l r)) :\n    ∃ before after slot live claim,\n      h = before ++ (slot, XAction.accepted .settle) :: after ∧\n      replay p e 0 (.ordinary .absent) before = some (.claimed live claim) ∧\n      claim.rotation = r ∧ claim.openedAt + p.window ≤ slot ∧\n      replay p e slot (.suspended live r) after = some (.suspended l r)",
+      "statementSha256": "9a9bad28e7e0457fc260964ec8400f633aa1bef8985204debfd172de2265e347",
+      "sourceStory": "Given an ordered history from registration, when suspension is observed,\nthen a real claim matured and settled on that history.",
+      "story": {
+        "given": "{h : History}\n    (done : replay p e 0 (.ordinary .absent) h = some (.suspended l r))",
+        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
+        "then": "∃ before after slot live claim,\n      h = before ++ (slot, XAction.accepted .settle) :: after ∧\n      replay p e 0 (.ordinary .absent) before = some (.claimed live claim) ∧\n      claim.rotation = r ∧ claim.openedAt + p.window ≤ slot ∧\n      replay p e slot (.suspended live r) after = some (.suspended l r)"
+      },
+      "storySha256": "7f70db9fe9235198364b28aae1bae4656794daccedf209f92bde7a55554743ff"
+    },
+    {
+      "declaration": "CardanoKeri.Checkpoint.EarlierRefutation.late_receipts_lift",
+      "path": "lean/CardanoKeri/CheckpointEarlierRefutationGoals.lean",
+      "line": 519,
+      "statement": "theorem late_receipts_lift (reach : Reachable p e (.suspended l r))\n    (joint : e.jointBy t l r = true) (payee : Addr) :\n    stepFn p e (.accepted (.lift r payee)) t (.suspended l r) =\n      some ({ base := { bIn := p.base.B, hunter := p.base.premium l payee } },\n            .ordinary (.present (l.rotated p.base r.sn)))",
+      "statementSha256": "683a436b98818b98f2532b36f7fd7111639cecb964b4ba0c5fc150d0806b6385",
+      "sourceStory": "Given a suspension, when anyone brings the late receipts, then the\ncheckpoint follows the rotation, with B restored and no second payout.",
+      "story": {
+        "given": "(reach : Reachable p e (.suspended l r))\n    (joint : e.jointBy t l r = true) (payee : Addr)",
+        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
+        "then": "stepFn p e (.accepted (.lift r payee)) t (.suspended l r) =\n      some ({ base := { bIn := p.base.B, hunter := p.base.premium l payee } },\n            .ordinary (.present (l.rotated p.base r.sn)))"
+      },
+      "storySha256": "1890918324f4f50089dbfb77dd516b35f6e9307df95fe787c38a45ea87875dc1"
+    },
+    {
+      "declaration": "CardanoKeri.Checkpoint.EarlierRefutation.ordinary_value",
+      "path": "lean/CardanoKeri/CheckpointEarlierRefutationGoals.lean",
+      "line": 527,
+      "statement": "private theorem ordinary_value {env : Env} {act : Action} {st out : State} {flow : Flow}\n    (step : Step p.base env act t st flow out) :\n    (SState.ordinary st).held p + ({ base := flow } : SFlow).funded =\n      (SState.ordinary out).held p + ({ base := flow } : SFlow).paid",
+      "statementSha256": "c4846b9545dd6f4e97feec327985875aec8c7d29f757f58c8c9789ceb54bf668",
+      "sourceStory": "",
+      "story": {
+        "given": "{env : Env} {act : Action} {st out : State} {flow : Flow}\n    (step : Step p.base env act t st flow out)",
+        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
+        "then": "(SState.ordinary st).held p + ({ base := flow } : SFlow).funded =\n      (SState.ordinary out).held p + ({ base := flow } : SFlow).paid"
+      },
+      "storySha256": "48a9bd94963879b5012b6cda937f206dddd2217edd6f04f80041a67cace26641"
+    },
+    {
+      "declaration": "CardanoKeri.Checkpoint.EarlierRefutation.value_conserved",
+      "path": "lean/CardanoKeri/CheckpointEarlierRefutationGoals.lean",
+      "line": 544,
+      "statement": "theorem value_conserved (reach : Reachable p e s)\n    (ok : stepFn p e a t s = some (f, next)) :\n    s.held p + f.funded = next.held p + f.paid",
+      "statementSha256": "ef218465e328699405a69747a48bb61a685b818429f40c2fe5319c2c5cb8f211",
+      "sourceStory": "Given a reachable spend, when it succeeds, then all locked and paid value\nbalances.",
+      "story": {
+        "given": "(reach : Reachable p e s)\n    (ok : stepFn p e a t s = some (f, next))",
+        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
+        "then": "s.held p + f.funded = next.held p + f.paid"
+      },
+      "storySha256": "9f2cf19eb0336ca304dada88eaa8adcf7b3d4657334edfc60fc7119f893c34eb"
+    },
+    {
+      "declaration": "CardanoKeri.Checkpoint.EarlierRefutation.stake_never_lost_silently",
+      "path": "lean/CardanoKeri/CheckpointEarlierRefutationGoals.lean",
+      "line": 611,
+      "statement": "theorem stake_never_lost_silently (reach : Reachable p e (.claimed l c))\n    (ok : stepFn p e a t (.claimed l c) = some (f, next)) :\n    f.stakeIn = 0 ∧\n    ((∃ live, next = .claimed live c ∧ f.stakeOut = none ∧ f.donation = 0) ∨\n     (next.stakeHeld = 0 ∧ c.stake = p.stake ∧\n       ((∃ payee, (a = .accepted (.refute c.rotation payee) ∨\n             (∃ op, a = .accepted (.base (.rotate c.rotation.sn op payee))) ∨\n             (∃ earlier : Rotation, earlier.sn < c.rotation.sn ∧ a = .refuteEarlier earlier payee)) ∧\n           f.donation = p.treasuryAmount ∧\n           f.stakeOut = some (payee, c.stake - f.donation) ∧ c.stake - f.donation + f.donation = c.stake) ∨\n        (a = .accepted .settle ∧ f.stakeOut = some (c.suspender, c.stake) ∧ f.donation = 0) ∨\n        (∃ payee commitment, a = .accepted (.base (.convict payee commitment)) ∧\n          f.stakeOut = some (c.suspender, c.stake) ∧ f.donation = 0))))",
+      "statementSha256": "2760423d7aeb8e1348f0e29886b446994cd0f6fc47613448ce31e8c2275e5990",
+      "sourceStory": "Given a reachable claim, when any spend of it succeeds, then either the\nsame claim stays and no stake moves, or the whole stake leaves in that spend:\nsplit between a refuting or advancing party and the treasury, to the suspender\nat settlement, or to the suspender at conviction. The earlier refutation is a\nthird way of splitting it.",
+      "story": {
+        "given": "(reach : Reachable p e (.claimed l c))\n    (ok : stepFn p e a t (.claimed l c) = some (f, next))",
+        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
+        "then": "f.stakeIn = 0 ∧\n    ((∃ live, next = .claimed live c ∧ f.stakeOut = none ∧ f.donation = 0) ∨\n     (next.stakeHeld = 0 ∧ c.stake = p.stake ∧\n       ((∃ payee, (a = .accepted (.refute c.rotation payee) ∨\n             (∃ op, a = .accepted (.base (.rotate c.rotation.sn op payee))) ∨\n             (∃ earlier : Rotation, earlier.sn < c.rotation.sn ∧ a = .refuteEarlier earlier payee)) ∧\n           f.donation = p.treasuryAmount ∧\n           f.stakeOut = some (payee, c.stake - f.donation) ∧ c.stake - f.donation + f.donation = c.stake) ∨\n        (a = .accepted .settle ∧ f.stakeOut = some (c.suspender, c.stake) ∧ f.donation = 0) ∨\n        (∃ payee commitment, a = .accepted (.base (.convict payee commitment)) ∧\n          f.stakeOut = some (c.suspender, c.stake) ∧ f.donation = 0))))"
+      },
+      "storySha256": "a6d6638ecbc84c6bf2284994ddf62122b1337ff488b1f9b4775dec4c37567005"
+    },
+    {
+      "declaration": "CardanoKeri.Checkpoint.EarlierRefutation.refuted_stake_split",
+      "path": "lean/CardanoKeri/CheckpointEarlierRefutationGoals.lean",
+      "line": 664,
+      "statement": "theorem refuted_stake_split (reach : Reachable p e (.claimed l c))\n    (how : a = .accepted (.refute c.rotation who) ∨\n      (∃ op, a = .accepted (.base (.rotate c.rotation.sn op who))) ∨\n      (∃ earlier : Rotation, a = .refuteEarlier earlier who))\n    (ok : stepFn p e a t (.claimed l c) = some (f, next)) :\n    f.donation = p.treasuryAmount ∧ 0 < f.donation ∧\n    f.stakeOut = some (who, p.stake - p.treasuryAmount) ∧\n    p.stake - p.treasuryAmount + f.donation = p.stake ∧\n    ∀ w : Singular.World, (f.donate w).treasury = w.treasury + p.treasuryAmount",
+      "statementSha256": "19b18f3778ef73b53c6c50d959e19f8e5a5c23edb30506cbb4e99d6847da37ce",
+      "sourceStory": "Given a reachable claim, when a spend refutes it, by the claimed rotation,\nby an advance to it or by an earlier rotation, then the treasury amount, which\nis more than nothing, is donated and the refuter gets exactly the rest.",
+      "story": {
+        "given": "(reach : Reachable p e (.claimed l c))\n    (how : a = .accepted (.refute c.rotation who) ∨\n      (∃ op, a = .accepted (.base (.rotate c.rotation.sn op who))) ∨\n      (∃ earlier : Rotation, a = .refuteEarlier earlier who))\n    (ok : stepFn p e a t (.claimed l c) = some (f, next))",
+        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
+        "then": "f.donation = p.treasuryAmount ∧ 0 < f.donation ∧\n    f.stakeOut = some (who, p.stake - p.treasuryAmount) ∧\n    p.stake - p.treasuryAmount + f.donation = p.stake ∧\n    ∀ w : Singular.World, (f.donate w).treasury = w.treasury + p.treasuryAmount"
+      },
+      "storySha256": "4d31adcdbd68c4855866d8babc63b5fabf402545e5f1ea524af3d2601793343c"
+    },
+    {
+      "declaration": "CardanoKeri.Checkpoint.EarlierRefutation.self_cost",
+      "path": "lean/CardanoKeri/CheckpointEarlierRefutationGoals.lean",
+      "line": 694,
+      "statement": "private theorem self_cost {plain : Flow} {out : State} {target : Seq} {op : BondOp}\n    (stake : c.stake = p.stake)\n    (ran : Checkpoint.stepFn p.base (e.snapshot t) (.rotate target op c.suspender) t\n      (.present l) = some (plain, out)) :\n    ∃ plain' out',\n      stepFn p e (.accepted (.base (.rotate target op c.suspender))) t\n        (.ordinary (.present l)) = some (plain', out') ∧\n      SFlow.receivedBy\n          ⟨plain, 0, some (c.suspender, c.stake - p.treasuryAmount), p.treasuryAmount⟩ c.suspender =\n        plain'.receivedBy c.suspender + (p.stake - p.treasuryAmount) ∧\n      plain'.receivedBy c.suspender + c.stake =\n        SFlow.receivedBy\n          ⟨plain, 0, some (c.suspender, c.stake - p.treasuryAmount), p.treasuryAmount⟩\n          c.suspender + p.treasuryAmount ∧\n      0 < p.treasuryAmount",
+      "statementSha256": "0f782d509f811a8389fdce2f3d8e4620570fc2fe4decc7af91175cbb82f0bddf",
+      "sourceStory": "",
+      "story": {
+        "given": "{plain : Flow} {out : State} {target : Seq} {op : BondOp}\n    (stake : c.stake = p.stake)\n    (ran : Checkpoint.stepFn p.base (e.snapshot t) (.rotate target op c.suspender) t\n      (.present l) = some (plain, out))",
+        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
+        "then": "∃ plain' out',\n      stepFn p e (.accepted (.base (.rotate target op c.suspender))) t\n        (.ordinary (.present l)) = some (plain', out') ∧\n      SFlow.receivedBy\n          ⟨plain, 0, some (c.suspender, c.stake - p.treasuryAmount), p.treasuryAmount⟩ c.suspender =\n        plain'.receivedBy c.suspender + (p.stake - p.treasuryAmount) ∧\n      plain'.receivedBy c.suspender + c.stake =\n        SFlow.receivedBy\n          ⟨plain, 0, some (c.suspender, c.stake - p.treasuryAmount), p.treasuryAmount⟩\n          c.suspender + p.treasuryAmount ∧\n      0 < p.treasuryAmount"
+      },
+      "storySha256": "a2485782b10324eeca17ffff7a7b1a8c728b6165eb92839c0514c4445b97a434"
+    },
+    {
+      "declaration": "CardanoKeri.Checkpoint.EarlierRefutation.self_refutation_costs",
+      "path": "lean/CardanoKeri/CheckpointEarlierRefutationGoals.lean",
+      "line": 724,
+      "statement": "theorem self_refutation_costs {op : BondOp} (reach : Reachable p e (.claimed l c))\n    (how : a = .accepted (.refute c.rotation c.suspender) ∧ op = .keep ∨\n      a = .accepted (.base (.rotate c.rotation.sn op c.suspender)))\n    (ok : stepFn p e a t (.claimed l c) = some (f, next)) :\n    ∃ plain out,\n      stepFn p e (.accepted (.base (.rotate c.rotation.sn op c.suspender))) t\n        (.ordinary (.present l)) = some (plain, out) ∧\n      f.receivedBy c.suspender = plain.receivedBy c.suspender + (p.stake - p.treasuryAmount) ∧\n      plain.receivedBy c.suspender + c.stake = f.receivedBy c.suspender + p.treasuryAmount ∧\n      0 < p.treasuryAmount",
+      "statementSha256": "c920b4d4a6bdf1ea2e2bef1cd7c9fab33b64a4e417c90d477de068cc299e38f0",
+      "sourceStory": "Given a reachable claim, when the claimant refutes it or advances past it\nwith the claimed rotation, then it ends worse off than never claiming by\nexactly the treasury amount.",
+      "story": {
+        "given": "{op : BondOp} (reach : Reachable p e (.claimed l c))\n    (how : a = .accepted (.refute c.rotation c.suspender) ∧ op = .keep ∨\n      a = .accepted (.base (.rotate c.rotation.sn op c.suspender)))\n    (ok : stepFn p e a t (.claimed l c) = some (f, next))",
+        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
+        "then": "∃ plain out,\n      stepFn p e (.accepted (.base (.rotate c.rotation.sn op c.suspender))) t\n        (.ordinary (.present l)) = some (plain, out) ∧\n      f.receivedBy c.suspender = plain.receivedBy c.suspender + (p.stake - p.treasuryAmount) ∧\n      plain.receivedBy c.suspender + c.stake = f.receivedBy c.suspender + p.treasuryAmount ∧\n      0 < p.treasuryAmount"
+      },
+      "storySha256": "0c18d6d8482559ad1dccf88ab28062e2f35db1f4210bb9f5ca618833f37a2b44"
+    },
+    {
+      "declaration": "CardanoKeri.Checkpoint.EarlierRefutation.earlier_self_refutation_costs",
+      "path": "lean/CardanoKeri/CheckpointEarlierRefutationGoals.lean",
+      "line": 758,
+      "statement": "theorem earlier_self_refutation_costs (reach : Reachable p e (.claimed l c))\n    (ok : stepFn p e (.refuteEarlier r c.suspender) t (.claimed l c) = some (f, next)) :\n    ∃ plain out,\n      stepFn p e (.accepted (.base (.rotate r.sn .keep c.suspender))) t\n        (.ordinary (.present l)) = some (plain, out) ∧\n      f.receivedBy c.suspender = plain.receivedBy c.suspender + (p.stake - p.treasuryAmount) ∧\n      plain.receivedBy c.suspender + c.stake = f.receivedBy c.suspender + p.treasuryAmount ∧\n      0 < p.treasuryAmount",
+      "statementSha256": "5accbab3436be33d8fac93749edd480e4e5a19e78338d9a6f9d254f9610542e6",
+      "sourceStory": "Given a reachable claim, when the claimant refutes its own claim with an\nearlier rotation, then it ends worse off than advancing by that rotation with\nno claim open by exactly the treasury amount.",
+      "story": {
+        "given": "(reach : Reachable p e (.claimed l c))\n    (ok : stepFn p e (.refuteEarlier r c.suspender) t (.claimed l c) = some (f, next))",
+        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
+        "then": "∃ plain out,\n      stepFn p e (.accepted (.base (.rotate r.sn .keep c.suspender))) t\n        (.ordinary (.present l)) = some (plain, out) ∧\n      f.receivedBy c.suspender = plain.receivedBy c.suspender + (p.stake - p.treasuryAmount) ∧\n      plain.receivedBy c.suspender + c.stake = f.receivedBy c.suspender + p.treasuryAmount ∧\n      0 < p.treasuryAmount"
+      },
+      "storySha256": "8ba1ea8fd1c594c0361f0ea4ad7bdf2a502776d752040d823618686057e0f68e"
+    },
+    {
+      "declaration": "CardanoKeri.Checkpoint.EarlierRefutation.suspension_is_not_conviction",
+      "path": "lean/CardanoKeri/CheckpointEarlierRefutationGoals.lean",
+      "line": 780,
+      "statement": "theorem suspension_is_not_conviction\n    (kind : match a with | .accepted (.base _) => False | _ => True)\n    (ok : stepFn p e a t s = some (f, next)) :\n    ∃ old new, s.checkpoint = .present old ∧ next.checkpoint = .present new ∧\n      old.refundTo = new.refundTo ∧ f.base.dregIn = 0 ∧ f.base.convictor = none ∧\n      f.base.refund = none ∧ Payment?.dreg f.base.hunter = 0",
+      "statementSha256": "2dd9d9edf7e6cd22d71c8baddc42a310a2e58eff6c51c5a1b3281bb3e79367cf",
+      "sourceStory": "Given a suspension action, including the new one, when it succeeds, then\nthe checkpoint stays live and neither the deposit nor its refund destination\nchanges.",
+      "story": {
+        "given": "(kind : match a with | .accepted (.base _) => False | _ => True)\n    (ok : stepFn p e a t s = some (f, next))",
+        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
+        "then": "∃ old new, s.checkpoint = .present old ∧ next.checkpoint = .present new ∧\n      old.refundTo = new.refundTo ∧ f.base.dregIn = 0 ∧ f.base.convictor = none ∧\n      f.base.refund = none ∧ Payment?.dreg f.base.hunter = 0"
+      },
+      "storySha256": "1704a8923f95c4599a31054c28abad5c9a674c95d3b5f2c0800569fca192ee0e"
+    },
+    {
+      "declaration": "earlier_refutation_is_an_ordinary_advance",
+      "path": "lean/CardanoKeri/CheckpointEarlierRefutationGoals.lean",
+      "line": 802,
+      "statement": "theorem earlier_refutation_is_an_ordinary_advance\n    (ok : stepFn p e (.refuteEarlier r who) t (.claimed l c) = some (f, next)) :\n    stepFn p e (.accepted (.base (.rotate r.sn .keep who))) t (.ordinary (.present l)) =\n      some ({ base := f.base }, next)",
+      "statementSha256": "d1c0262dd87d106d467cbf124c3510baf4af8fffdb685b1e5f068e9ebf21a6d1",
+      "sourceStory": "Given a successful earlier refutation, when the same rotation is submitted\nto the same checkpoint with no claim open, then the ordinary advance accepts it\nwith the same successor and the same premium. The new action lets a rotation\nend a claim; it moves the checkpoint no further than an advance already can.",
+      "story": {
+        "given": "(ok : stepFn p e (.refuteEarlier r who) t (.claimed l c) = some (f, next))",
+        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
+        "then": "stepFn p e (.accepted (.base (.rotate r.sn .keep who))) t (.ordinary (.present l)) =\n      some ({ base := f.base }, next)"
+      },
+      "storySha256": "740af957ad5b448b1ecd79d4a87a94aaebc15adeebadef57bcfff80e37c63acb"
+    },
+    {
+      "declaration": "earlier_refutation_needs_joint_receipts",
+      "path": "lean/CardanoKeri/CheckpointEarlierRefutationGoals.lean",
+      "line": 814,
+      "statement": "theorem earlier_refutation_needs_joint_receipts\n    (ok : stepFn p e (.refuteEarlier r who) t (.claimed l c) = some (f, next)) :\n    e.jointBy t l r = true",
+      "statementSha256": "c59be7f73173177bec0f0a4d3dab0de774609db0678a2d2fee5abfceace32c78",
+      "sourceStory": "Given a successful earlier refutation, then the earlier rotation had its\njoint receipts. A rotation without them refutes nothing.",
+      "story": {
+        "given": "(ok : stepFn p e (.refuteEarlier r who) t (.claimed l c) = some (f, next))",
+        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
+        "then": "e.jointBy t l r = true"
+      },
+      "storySha256": "d644a972f7a1b154530f4b52e6550129b0a41d6398bd8591586684fa8eb59e0a"
+    },
+    {
+      "declaration": "CardanoKeri.Checkpoint.EarlierRefutation.Witnesses.follows_refuses_the_reused_claim",
+      "path": "lean/CardanoKeri/CheckpointEarlierRefutationWitnesses.lean",
+      "line": 63,
+      "statement": "theorem follows_refuses_the_reused_claim :\n    Suspension.stepFn p reuse (.suspend second 6) 2 (.ordinary (.present tip)) = none",
+      "statementSha256": "d7adf027bd2815afafa186fa13abf9eed4c65b4f8c384702aabf2a82294148a2",
+      "sourceStory": "Given the model that knows the log, when the controller claims R2 over the\ntip, then it is refused: R2 does not follow the tip.",
+      "story": {
+        "given": "No additional local parameters; use the definitions in this module.",
+        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
+        "then": "Suspension.stepFn p reuse (.suspend second 6) 2 (.ordinary (.present tip)) = none"
+      },
+      "storySha256": "43c0e421bc6ee8eed1804293eb291afa6ee02680941de9c4cb74792d42bccdf1"
+    },
+    {
+      "declaration": "CardanoKeri.Checkpoint.EarlierRefutation.Witnesses.chain_side_admits_the_reused_claim",
+      "path": "lean/CardanoKeri/CheckpointEarlierRefutationWitnesses.lean",
+      "line": 69,
+      "statement": "theorem chain_side_admits_the_reused_claim :\n    Suspension.replay p (chainSide reuse) 0 (.ordinary .absent) attack =\n      some (.claimed tip bet) ∧ (chainSide reuse).jointBy 2 tip first = true",
+      "statementSha256": "c38316ce77a4c541d79193b2337e7d11afbdae3e95ee3641673ac5f440cdeef3",
+      "sourceStory": "Given the chain-side check, when the controller claims R2, then the claim\nopens, and R1 is jointly confirmed and available.",
+      "story": {
+        "given": "No additional local parameters; use the definitions in this module.",
+        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
+        "then": "Suspension.replay p (chainSide reuse) 0 (.ordinary .absent) attack =\n      some (.claimed tip bet) ∧ (chainSide reuse).jointBy 2 tip first = true"
+      },
+      "storySha256": "7f43f9201e6987bd6a636b41babb7f66fab0c6c8d1dcf72c11a7a4834693131f"
+    },
+    {
+      "declaration": "CardanoKeri.Checkpoint.EarlierRefutation.Witnesses.chain_side_claim_cannot_be_refuted",
+      "path": "lean/CardanoKeri/CheckpointEarlierRefutationWitnesses.lean",
+      "line": 76,
+      "statement": "theorem chain_side_claim_cannot_be_refuted (r : Rotation) (payee : Addr) (t : Slot) :\n    Suspension.stepFn p (chainSide reuse) (.refute r payee) t (.claimed tip bet) = none",
+      "statementSha256": "4833578d7d4d252136e400c73351551da36a0904b7e725c06eb6c4ecde4ff217",
+      "sourceStory": "Given that claim, when anyone presents any rotation to refute, at any slot,\nthen it is refused.",
+      "story": {
+        "given": "(r : Rotation) (payee : Addr) (t : Slot)",
+        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
+        "then": "Suspension.stepFn p (chainSide reuse) (.refute r payee) t (.claimed tip bet) = none"
+      },
+      "storySha256": "9cd460de6acf9fac1fad135d14ca336776293c1789d3787d72867ac72e9b922d"
+    },
+    {
+      "declaration": "CardanoKeri.Checkpoint.EarlierRefutation.Witnesses.chain_side_claim_cannot_be_advanced",
+      "path": "lean/CardanoKeri/CheckpointEarlierRefutationWitnesses.lean",
+      "line": 85,
+      "statement": "theorem chain_side_claim_cannot_be_advanced (target : Seq) (op : BondOp) (payee : Addr)\n    (t : Slot) :\n    Suspension.stepFn p (chainSide reuse) (.base (.rotate target op payee)) t\n      (.claimed tip bet) = none",
+      "statementSha256": "4288869b18c4decabaabae738efed5f0bc181e5e3cdb883e64a7d724f0476b48",
+      "sourceStory": "Given that claim, when anyone advances to any sequence number with any bond\noption, at any slot, then it is refused.",
+      "story": {
+        "given": "(target : Seq) (op : BondOp) (payee : Addr)\n    (t : Slot)",
+        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
+        "then": "Suspension.stepFn p (chainSide reuse) (.base (.rotate target op payee)) t\n      (.claimed tip bet) = none"
+      },
+      "storySha256": "dc58b611250e0e740b6e9bdee67747fd5f354840a9369218c0458f4d99a0afc2"
+    },
+    {
+      "declaration": "CardanoKeri.Checkpoint.EarlierRefutation.Witnesses.chain_side_reused_claim_settles",
+      "path": "lean/CardanoKeri/CheckpointEarlierRefutationWitnesses.lean",
+      "line": 94,
+      "statement": "theorem chain_side_reused_claim_settles (t : Slot) (mature : 5 ≤ t) :\n    Suspension.stepFn p (chainSide reuse) .settle t (.claimed tip bet) =\n      some (settledFlow, .suspended tip second)",
+      "statementSha256": "5117eec637cbf97b49cb95f575fbaa846de917ba1083a6e487db5f318422ec1b",
+      "sourceStory": "Given that claim, when the window has passed, then settlement pays the\nfreeze bond and the stake to the controller and suspends the checkpoint.",
+      "story": {
+        "given": "(t : Slot) (mature : 5 ≤ t)",
+        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
+        "then": "Suspension.stepFn p (chainSide reuse) .settle t (.claimed tip bet) =\n      some (settledFlow, .suspended tip second)"
+      },
+      "storySha256": "bdc0ae9cd427d3e225d2905885d1d1c956e3409d12d950ba52b0e2d9ae044921"
+    },
+    {
+      "declaration": "CardanoKeri.Checkpoint.EarlierRefutation.Witnesses.r2_is_no_rival",
+      "path": "lean/CardanoKeri/CheckpointEarlierRefutationWitnesses.lean",
+      "line": 128,
+      "statement": "theorem r2_is_no_rival :\n    Suspension.stepFn p r2Rival (.base (.convict 7 (r2Commitment 1 2))) 5\n      (.ordinary (.present atR1)) = none ∧\n    Suspension.stepFn p r2Rival (.base (.convict 7 (r2Commitment 0 0))) 5\n      (.ordinary (.present tip)) = none ∧\n    Suspension.stepFn p r2Rival (.base (.convict 7 (r2Commitment 0 0))) 5\n      (.claimed tip bet) = none ∧\n    (Suspension.stepFn p siblingRival (.base (.convict 7 conviction)) 5\n      (.ordinary (.present atR1))).isSome = true",
+      "statementSha256": "ef26fc383655f3906b1ab6a4967f046e61dae5ccd4e3546879eaf5cb5d893c47",
+      "sourceStory": "Given a checkpoint advanced to R1, or still at the stale tip, when R2 is\npresented as its rival, then the conviction is refused from the ordinary and\nfrom the claimed state. The control shows the same environment, offering a\nsibling at R1's own sequence number instead, is accepted.",
+      "story": {
+        "given": "No additional local parameters; use the definitions in this module.",
+        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
+        "then": "Suspension.stepFn p r2Rival (.base (.convict 7 (r2Commitment 1 2))) 5\n      (.ordinary (.present atR1)) = none ∧\n    Suspension.stepFn p r2Rival (.base (.convict 7 (r2Commitment 0 0))) 5\n      (.ordinary (.present tip)) = none ∧\n    Suspension.stepFn p r2Rival (.base (.convict 7 (r2Commitment 0 0))) 5\n      (.claimed tip bet) = none ∧\n    (Suspension.stepFn p siblingRival (.base (.convict 7 conviction)) 5\n      (.ordinary (.present atR1))).isSome = true"
+      },
+      "storySha256": "9335b59c2617815d84421f8be0cdff6e0179fc36762785ee117ee52f253a771f"
+    },
+    {
+      "declaration": "CardanoKeri.Checkpoint.EarlierRefutation.Witnesses.reused_claim_refuted_by_r1",
+      "path": "lean/CardanoKeri/CheckpointEarlierRefutationWitnesses.lean",
+      "line": 145,
+      "statement": "theorem reused_claim_refuted_by_r1 (payee : Addr) (t : Slot) (confirmed : 1 ≤ t) :\n    stepFn p (chainSide reuse) (.refuteEarlier first payee) t (.claimed tip bet) =\n      some (refutedFlow payee, .ordinary (.present moved))",
+      "statementSha256": "26259094e6063032a2e6a0ec3207f74db46b3e6075a66c1fd091b175148d85cc",
+      "sourceStory": "Given the open claim on R2 under the chain-side check, when anyone presents\nR1 as an earlier rotation, at any slot from 1 on, then it advances to R1, pays\nthe refuter the premium and the rest of the stake, and donates the treasury\namount.",
+      "story": {
+        "given": "(payee : Addr) (t : Slot) (confirmed : 1 ≤ t)",
+        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
+        "then": "stepFn p (chainSide reuse) (.refuteEarlier first payee) t (.claimed tip bet) =\n      some (refutedFlow payee, .ordinary (.present moved))"
+      },
+      "storySha256": "375cb264fb19557d668dcb73a07169c6f25d145d4bc0089c658a6fed945c2cdc"
+    },
+    {
+      "declaration": "CardanoKeri.Checkpoint.EarlierRefutation.Witnesses.refuted_claimant_loses_the_stake",
+      "path": "lean/CardanoKeri/CheckpointEarlierRefutationWitnesses.lean",
+      "line": 154,
+      "statement": "theorem refuted_claimant_loses_the_stake (payee : Addr) (stranger : payee ≠ 6) :\n    (refutedFlow payee).receivedBy 6 = 0 ∧ (refutedFlow payee).receivedBy payee = 6 ∧\n      (refutedFlow payee).donation = 7",
+      "statementSha256": "6469d9102e7b89cdaa5251287c42050b8b81531cebface4c406b8eb00e82917e",
+      "sourceStory": "Given that refutation by a stranger, then the claimant receives nothing of\nthe stake: the stranger takes 4 of 11 with the premium, the treasury takes 7.",
+      "story": {
+        "given": "(payee : Addr) (stranger : payee ≠ 6)",
+        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
+        "then": "(refutedFlow payee).receivedBy 6 = 0 ∧ (refutedFlow payee).receivedBy payee = 6 ∧\n      (refutedFlow payee).donation = 7"
+      },
+      "storySha256": "e200f295b64d16e8bd74ad346d439537b9d8623dde7ccddb791a1fe1213e5154"
+    },
+    {
+      "declaration": "CardanoKeri.Checkpoint.EarlierRefutation.Witnesses.refuted_reused_claim_cannot_settle",
+      "path": "lean/CardanoKeri/CheckpointEarlierRefutationWitnesses.lean",
+      "line": 164,
+      "statement": "theorem refuted_reused_claim_cannot_settle (t : Slot) :\n    replay p (chainSide reuse) 0 (.ordinary .absent)\n        (opened ++ [(3, .refuteEarlier first 2)]) = some (.ordinary (.present moved)) ∧\n    stepFn p (chainSide reuse) (.accepted .settle) t (.ordinary (.present moved)) = none",
+      "statementSha256": "c0237ba3fef98a1576b487e10834129630bc9a3b13a37ec78498ae0905d90ba1",
+      "sourceStory": "Given the refuted claim, when anyone submits settlement at any later slot,\nthen it is refused.",
+      "story": {
+        "given": "(t : Slot)",
+        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
+        "then": "replay p (chainSide reuse) 0 (.ordinary .absent)\n        (opened ++ [(3, .refuteEarlier first 2)]) = some (.ordinary (.present moved)) ∧\n    stepFn p (chainSide reuse) (.accepted .settle) t (.ordinary (.present moved)) = none"
+      },
+      "storySha256": "c75bdb69a9c250c496b4b1114d6bd9c3dfd32a4b2d1cc31e2653e3f58f563c95"
+    },
+    {
+      "declaration": "CardanoKeri.Checkpoint.EarlierRefutation.Witnesses.accepted_exit_list_is_incomplete",
+      "path": "lean/CardanoKeri/CheckpointEarlierRefutationWitnesses.lean",
+      "line": 175,
+      "statement": "theorem accepted_exit_list_is_incomplete :\n    ∃ (a : XAction) (t : Slot) (f : SFlow) (next : SState),\n      Reachable p (chainSide reuse) (.claimed tip bet) ∧\n      stepFn p (chainSide reuse) a t (.claimed tip bet) = some (f, next) ∧\n      ¬ (f.stakeIn = 0 ∧\n        ((∃ live, next = .claimed live bet ∧ f.stakeOut = none ∧ f.donation = 0) ∨\n         (next.stakeHeld = 0 ∧ bet.stake = p.stake ∧\n           ((∃ payee, (a = .accepted (.refute bet.rotation payee) ∨\n                 ∃ op, a = .accepted (.base (.rotate bet.rotation.sn op payee))) ∧\n               f.donation = p.treasuryAmount ∧\n               f.stakeOut = some (payee, bet.stake - f.donation) ∧\n               bet.stake - f.donation + f.donation = bet.stake) ∨\n            (a = .accepted .settle ∧ f.stakeOut = some (bet.suspender, bet.stake) ∧\n              f.donation = 0) ∨\n            (∃ payee commitment, a = .accepted (.base (.convict payee commitment)) ∧\n              f.stakeOut = some (bet.suspender, bet.stake) ∧ f.donation = 0)))))",
+      "statementSha256": "16329fcd51be98c78d22a705949aafaf3e6b837b0adb09410dc629f348f29b8c",
+      "sourceStory": "The accepted `stake_never_lost_silently` names every way a stake leaves an\nopen claim. With the new action that list is incomplete: this reachable claim\nspends the stake in none of the listed ways.",
+      "story": {
+        "given": "No additional local parameters; use the definitions in this module.",
+        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
+        "then": "∃ (a : XAction) (t : Slot) (f : SFlow) (next : SState),\n      Reachable p (chainSide reuse) (.claimed tip bet) ∧\n      stepFn p (chainSide reuse) a t (.claimed tip bet) = some (f, next) ∧\n      ¬ (f.stakeIn = 0 ∧\n        ((∃ live, next = .claimed live bet ∧ f.stakeOut = none ∧ f.donation = 0) ∨\n         (next.stakeHeld = 0 ∧ bet.stake = p.stake ∧\n           ((∃ payee, (a = .accepted (.refute bet.rotation payee) ∨\n                 ∃ op, a = .accepted (.base (.rotate bet.rotation.sn op payee))) ∧\n               f.donation = p.treasuryAmount ∧\n               f.stakeOut = some (payee, bet.stake - f.donation) ∧\n               bet.stake - f.donation + f.donation = bet.stake) ∨\n            (a = .accepted .settle ∧ f.stakeOut = some (bet.suspender, bet.stake) ∧\n              f.donation = 0) ∨\n            (∃ payee commitment, a = .accepted (.base (.convict payee commitment)) ∧\n              f.stakeOut = some (bet.suspender, bet.stake) ∧ f.donation = 0)))))"
+      },
+      "storySha256": "aa5aa1aabb27d4a481888c23997a76ddb2dac5f628cc89468185e3177f87cc27"
+    },
+    {
+      "declaration": "CardanoKeri.Checkpoint.EarlierRefutation.Witnesses.earlier_refuted_rotation_can_be_claimed_again",
+      "path": "lean/CardanoKeri/CheckpointEarlierRefutationWitnesses.lean",
+      "line": 206,
+      "statement": "theorem earlier_refuted_rotation_can_be_claimed_again :\n    replay p (chainSide reuse) 0 (.ordinary .absent)\n        (opened ++ [(3, .refuteEarlier first 2), (4, .accepted (.suspend second 6)),\n          (7, .accepted .settle)]) = some (.suspended moved second) ∧\n    Suspension.stepFn p reuse (.suspend second 6) 4 (.ordinary (.present moved)) =\n      some ({ stakeIn := 11 }, .claimed moved ⟨6, second, 4, 11⟩)",
+      "statementSha256": "67a847d16ad9ec3171af1522a8b905f93a521c048f063056749bb1bb5683f6fb",
+      "sourceStory": "The accepted guarantee that a refuted rotation never settles does not\nextend to the new action. After R1 refutes the claim on R2, R2 does follow R1,\nopens the same next keys and has no receipts: a new claim over it, with a new\nstake, opens and settles. The suspension that results is true in effect, since\nR2 lacks its quorum. It holds with or without the chain-side reading.",
+      "story": {
+        "given": "No additional local parameters; use the definitions in this module.",
+        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
+        "then": "replay p (chainSide reuse) 0 (.ordinary .absent)\n        (opened ++ [(3, .refuteEarlier first 2), (4, .accepted (.suspend second 6)),\n          (7, .accepted .settle)]) = some (.suspended moved second) ∧\n    Suspension.stepFn p reuse (.suspend second 6) 4 (.ordinary (.present moved)) =\n      some ({ stakeIn := 11 }, .claimed moved ⟨6, second, 4, 11⟩)"
+      },
+      "storySha256": "ab90625f3b03473022d241a47034e85d9ea9220cbc1dd75c1000140ca2425d2e"
+    },
+    {
+      "declaration": "CardanoKeri.Checkpoint.EarlierRefutation.Witnesses.soundness_premises_are_satisfiable",
+      "path": "lean/CardanoKeri/CheckpointEarlierRefutationWitnesses.lean",
+      "line": 223,
+      "statement": "theorem soundness_premises_are_satisfiable :\n    SingleLog reuse tip reuseLog ∧ FirstAfter reuseLog tip.sn first.sn ∧\n    Suspension.replay p reuse 0 (.ordinary .absent) (booked ++ [(2, .suspend first 4)]) =\n      some (.claimed tip ⟨4, first, 2, 11⟩)",
+      "statementSha256": "5aae48215c043df465c3f81a52681ac502fc75f316940f39cd61082b51263c8d",
+      "sourceStory": "Given the log of the story, when the claim is on R1, then the single-log\npremise holds, R1 is the first establishment event after the tip, and the claim\nis reachable.",
+      "story": {
+        "given": "No additional local parameters; use the definitions in this module.",
+        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
+        "then": "SingleLog reuse tip reuseLog ∧ FirstAfter reuseLog tip.sn first.sn ∧\n    Suspension.replay p reuse 0 (.ordinary .absent) (booked ++ [(2, .suspend first 4)]) =\n      some (.claimed tip ⟨4, first, 2, 11⟩)"
+      },
+      "storySha256": "076dfad74c9cad2b51b559c04d1f341e3852db222f366b24616452b67ee9083f"
+    },
+    {
+      "declaration": "CardanoKeri.Checkpoint.EarlierRefutation.Witnesses.colluding_fork_refutes_an_honest_claim",
+      "path": "lean/CardanoKeri/CheckpointEarlierRefutationWitnesses.lean",
+      "line": 264,
+      "statement": "theorem colluding_fork_refutes_an_honest_claim :\n    Suspension.replay p fork 0 (.ordinary .absent) (booked ++ [(2, .suspend first 4)]) =\n      some (.claimed tip honestClaim) ∧\n    Suspension.stepFn p fork (.refute forked 2) 3 (.claimed tip honestClaim) = none ∧\n    Suspension.stepFn p fork (.base (.rotate 1 .keep 2)) 3 (.claimed tip honestClaim) = none ∧\n    (stepFn p fork (.refuteEarlier forked 2) 3 (.claimed tip honestClaim)).isSome = true ∧\n    (Suspension.stepFn p fork (.base (.rotate 1 .keep 2)) 3\n      (.ordinary (.present tip))).isSome = true",
+      "statementSha256": "af7f6d50fe2c51a7d83810166f43993a961a1252408fa2445f3bf6bb1684c28e",
+      "sourceStory": "Given an honest claim on the first following rotation, when a colluding\nquorum receipts a fork at a lower sequence number, then the earlier refutation\ntakes the honest claimant's stake, where the accepted machine refuses both a\nrefutation and an advance. The same fork advances the unclaimed checkpoint\ntoday.",
+      "story": {
+        "given": "No additional local parameters; use the definitions in this module.",
+        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
+        "then": "Suspension.replay p fork 0 (.ordinary .absent) (booked ++ [(2, .suspend first 4)]) =\n      some (.claimed tip honestClaim) ∧\n    Suspension.stepFn p fork (.refute forked 2) 3 (.claimed tip honestClaim) = none ∧\n    Suspension.stepFn p fork (.base (.rotate 1 .keep 2)) 3 (.claimed tip honestClaim) = none ∧\n    (stepFn p fork (.refuteEarlier forked 2) 3 (.claimed tip honestClaim)).isSome = true ∧\n    (Suspension.stepFn p fork (.base (.rotate 1 .keep 2)) 3\n      (.ordinary (.present tip))).isSome = true"
+      },
+      "storySha256": "185bef00e077d1ff0b76f4ca5091600ecf345c49eee53900705570bf96e62e35"
+    },
+    {
+      "declaration": "CardanoKeri.Checkpoint.EarlierRefutation.Witnesses.unconfirmed_r1_lets_the_reused_claim_settle",
+      "path": "lean/CardanoKeri/CheckpointEarlierRefutationWitnesses.lean",
+      "line": 277,
+      "statement": "theorem unconfirmed_r1_lets_the_reused_claim_settle (t : Slot) (payee : Addr) :\n    Suspension.replay p (chainSide unconfirmed) 0 (.ordinary .absent) attack =\n      some (.claimed tip bet) ∧\n    stepFn p (chainSide unconfirmed) (.refuteEarlier first payee) t (.claimed tip bet) = none ∧\n    Suspension.stepFn p (chainSide unconfirmed) .settle 5 (.claimed tip bet) =\n      some (settledFlow, .suspended tip second)",
+      "statementSha256": "21004fc912b953a18cd15edfd863e9fb4b32d2a1cd651cffa0adfdeb78b7cddd",
+      "sourceStory": "Given R1 without its quorum, when the controller claims R2, then R1 refutes\nnothing at any slot and the claim settles. The suspension is true in effect:\nthe authentic next rotation, R1, lacks its quorum.",
+      "story": {
+        "given": "(t : Slot) (payee : Addr)",
+        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
+        "then": "Suspension.replay p (chainSide unconfirmed) 0 (.ordinary .absent) attack =\n      some (.claimed tip bet) ∧\n    stepFn p (chainSide unconfirmed) (.refuteEarlier first payee) t (.claimed tip bet) = none ∧\n    Suspension.stepFn p (chainSide unconfirmed) .settle 5 (.claimed tip bet) =\n      some (settledFlow, .suspended tip second)"
+      },
+      "storySha256": "17cf33dafa39335376594e58ebf817b6cf3d263926a9ed82724b3d09dd464548"
+    },
+    {
+      "declaration": "CardanoKeri.Checkpoint.EarlierRefutation.Witnesses.settled_reused_claim_is_not_lifted_by_r1",
+      "path": "lean/CardanoKeri/CheckpointEarlierRefutationWitnesses.lean",
+      "line": 290,
+      "statement": "theorem settled_reused_claim_is_not_lifted_by_r1 (t : Slot) (payee : Addr) (op : BondOp) :\n    stepFn p (chainSide reuse) (.refuteEarlier first payee) t (.suspended tip second) = none ∧\n    stepFn p (chainSide reuse) (.accepted (.lift first payee)) t (.suspended tip second) = none ∧\n    stepFn p (chainSide reuse) (.accepted (.base (.rotate 2 op payee))) t\n      (.suspended tip second) = none ∧\n    stepFn p (chainSide reuse) (.accepted (.lift second payee)) t (.suspended tip second) =\n      none",
+      "statementSha256": "84c94681dd03700a62fc50be0aad60e06dbf7c15f3c5a7b64c05adc7ee82824c",
+      "sourceStory": "Given the claim on R2 settled before anyone used R1, when anyone brings R1,\nby the new action, by lifting or by advancing, or tries to lift with R2, then\neach is refused at every slot: the rule covers only the claim window, and R2\nnever gets the receipts its lift needs.",
+      "story": {
+        "given": "(t : Slot) (payee : Addr) (op : BondOp)",
+        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
+        "then": "stepFn p (chainSide reuse) (.refuteEarlier first payee) t (.suspended tip second) = none ∧\n    stepFn p (chainSide reuse) (.accepted (.lift first payee)) t (.suspended tip second) = none ∧\n    stepFn p (chainSide reuse) (.accepted (.base (.rotate 2 op payee))) t\n      (.suspended tip second) = none ∧\n    stepFn p (chainSide reuse) (.accepted (.lift second payee)) t (.suspended tip second) =\n      none"
+      },
+      "storySha256": "8933ea1d4b118996228db59b12854569a74ca8dba3245def965fa3b2a77f16c8"
+    },
+    {
+      "declaration": "CardanoKeri.Checkpoint.EarlierRefutation.Witnesses.guard_control",
+      "path": "lean/CardanoKeri/CheckpointEarlierRefutationWitnesses.lean",
+      "line": 323,
+      "statement": "theorem guard_control :\n    (present (evidence 10 1 1 true true) forked 3).isSome = true",
+      "statementSha256": "c65cc14d5bac965477e6a0ba210ad1c1300c8e97a607a783c8b635efc030fd7f",
+      "sourceStory": "Given a confirmed, committed, signed rotation at sequence number 1, then\nthe claim is refuted; the control for every refusal below.",
+      "story": {
+        "given": "No additional local parameters; use the definitions in this module.",
+        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
+        "then": "(present (evidence 10 1 1 true true) forked 3).isSome = true"
+      },
+      "storySha256": "636d91c20e073bf8e4402f4d2ef7cd723bb3b8f6d9029d0ca331f060ce2edaf9"
+    },
+    {
+      "declaration": "CardanoKeri.Checkpoint.EarlierRefutation.Witnesses.guard_commitment",
+      "path": "lean/CardanoKeri/CheckpointEarlierRefutationWitnesses.lean",
+      "line": 329,
+      "statement": "theorem guard_commitment :\n    present (evidence 10 1 1 false true) forked 3 = none",
+      "statementSha256": "177f7fc6a560f257b270f44ac8b0fe0258cc0d4337d0db0a9431f1f5d01b02aa",
+      "sourceStory": "Given a rotation that does not open the committed next keys, then it is\nrefused.",
+      "story": {
+        "given": "No additional local parameters; use the definitions in this module.",
+        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
+        "then": "present (evidence 10 1 1 false true) forked 3 = none"
+      },
+      "storySha256": "17688fb1e6c6045237b808f738c60d84719c2478f3c059a3d1657b510443ab08"
+    },
+    {
+      "declaration": "CardanoKeri.Checkpoint.EarlierRefutation.Witnesses.guard_signature",
+      "path": "lean/CardanoKeri/CheckpointEarlierRefutationWitnesses.lean",
+      "line": 334,
+      "statement": "theorem guard_signature :\n    present (evidence 10 1 1 true false) forked 3 = none",
+      "statementSha256": "ccae9f5b65660131695c24ab429155a021dc08edd09a699e1515e035cb6e2546",
+      "sourceStory": "Given an unsigned rotation, then it is refused.",
+      "story": {
+        "given": "No additional local parameters; use the definitions in this module.",
+        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
+        "then": "present (evidence 10 1 1 true false) forked 3 = none"
+      },
+      "storySha256": "801d63ae3ebec9e322b96f7e36ba1b969cbb5c20af3e3059d4156dcbe58ac16b"
+    },
+    {
+      "declaration": "CardanoKeri.Checkpoint.EarlierRefutation.Witnesses.guard_digest",
+      "path": "lean/CardanoKeri/CheckpointEarlierRefutationWitnesses.lean",
+      "line": 339,
+      "statement": "theorem guard_digest :\n    present (evidence 11 1 1 true true) forked 3 = none",
+      "statementSha256": "1c15f48f65d069c79a373875ce7802ce43e66e2109ae980b626abb75efb8a660",
+      "sourceStory": "Given receipts over another event digest, then it is refused.",
+      "story": {
+        "given": "No additional local parameters; use the definitions in this module.",
+        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
+        "then": "present (evidence 11 1 1 true true) forked 3 = none"
+      },
+      "storySha256": "851c0c217cb17bd19ec97c278f0bcdd07b5d1cd05d1dfabaf8338d68a8fa88b1"
+    },
+    {
+      "declaration": "CardanoKeri.Checkpoint.EarlierRefutation.Witnesses.guard_receipt_time",
+      "path": "lean/CardanoKeri/CheckpointEarlierRefutationWitnesses.lean",
+      "line": 345,
+      "statement": "theorem guard_receipt_time :\n    present (evidence 10 1 9 true true) forked 8 = none ∧\n    (present (evidence 10 1 9 true true) forked 9).isSome = true",
+      "statementSha256": "d046bd0465e0b0b28108a2fbb91074a97dd5288bdcb252e176b3b2edb9660f33",
+      "sourceStory": "Given receipts that arrive at slot 9, then it is refused at slot 8 and\naccepted at slot 9.",
+      "story": {
+        "given": "No additional local parameters; use the definitions in this module.",
+        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
+        "then": "present (evidence 10 1 9 true true) forked 8 = none ∧\n    (present (evidence 10 1 9 true true) forked 9).isSome = true"
+      },
+      "storySha256": "fff825ffd326523b0edc51ebbacf8c7130a51d8022440482e977b714e269ad45"
+    },
+    {
+      "declaration": "CardanoKeri.Checkpoint.EarlierRefutation.Witnesses.guard_upper_bound",
+      "path": "lean/CardanoKeri/CheckpointEarlierRefutationWitnesses.lean",
+      "line": 353,
+      "statement": "theorem guard_upper_bound :\n    stepFn p (evidence 21 2 1 true true) (.refuteEarlier sibling 2) 3\n      (.claimed tip honestClaim) = none ∧\n    stepFn p (evidence 40 4 1 true true) (.refuteEarlier second 2) 3\n      (.claimed tip honestClaim) = none",
+      "statementSha256": "fc34178691510d55a51f79ca6c923b27fb3008cc5bc5d11da4dc028b15444367",
+      "sourceStory": "Given a claim on R1, when a sibling of R1 with receipts is presented as an\nearlier rotation, then it is refused; likewise R2, later than the claimed\nrotation.",
+      "story": {
+        "given": "No additional local parameters; use the definitions in this module.",
+        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
+        "then": "stepFn p (evidence 21 2 1 true true) (.refuteEarlier sibling 2) 3\n      (.claimed tip honestClaim) = none ∧\n    stepFn p (evidence 40 4 1 true true) (.refuteEarlier second 2) 3\n      (.claimed tip honestClaim) = none"
+      },
+      "storySha256": "16d138f0c51ed1bb75e3cf99bc0806a8fcbaef2b7a366b0cf8b8f5b06d5c7127"
+    },
+    {
+      "declaration": "CardanoKeri.Checkpoint.EarlierRefutation.Witnesses.guard_payment",
+      "path": "lean/CardanoKeri/CheckpointEarlierRefutationWitnesses.lean",
+      "line": 363,
+      "statement": "theorem guard_payment :\n    present (evidence 10 1 1 true true) forked 3 =\n      some (refutedFlow 2, .ordinary (.present { moved with sn := 1 }))",
+      "statementSha256": "f582d1f460d7c505d1a1b0693ed5f822ddfe4f5f71c656ca5efc47851535e26f",
+      "sourceStory": "Given the refutation that succeeds, then the flow pays exactly the\npresenter the premium and the rest of the stake, donates the treasury amount\nand leaves an ordinary checkpoint at the earlier rotation.",
+      "story": {
+        "given": "No additional local parameters; use the definitions in this module.",
+        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
+        "then": "present (evidence 10 1 1 true true) forked 3 =\n      some (refutedFlow 2, .ordinary (.present { moved with sn := 1 }))"
+      },
+      "storySha256": "3f13b7eeace62cbbcae42bd25df0f4238ca148c98316574ecf38797c8ffc9f52"
     },
     {
       "declaration": "CardanoKeri.Checkpoint.inception_has_no_rotation_fields",

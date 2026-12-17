@@ -17,6 +17,11 @@ def p : SParams :=
 def first : Rotation := ⟨2, 20⟩
 def second : Rotation := ⟨4, 40⟩
 def rival : Rotation := ⟨2, 21⟩
+-- Rotations at sn 1, over the interaction event of the log: signed and
+-- committing, then without a signature, then without the committed next keys.
+def forkAtOne : Rotation := ⟨1, 10⟩
+def unsignedAtOne : Rotation := ⟨1, 11⟩
+def uncommittedAtOne : Rotation := ⟨1, 12⟩
 
 structure EvidenceTable where
   receipts : Option Slot := some 1
@@ -28,13 +33,16 @@ structure EvidenceTable where
   deposit : Bool := false
   -- The rotation at 4 opens the next keys the tip committed: reused keys.
   reused : Bool := false
-  -- Isolate the explicit sequence guard from the three opaque checks.
+  -- Isolate the explicit sequence guards: grant the three opaque checks and the
+  -- evidence at the tip's own sequence number.
   permissive : Bool := false
   deriving Lean.ToJson, Lean.FromJson
 
 def EvidenceTable.read (table : EvidenceTable) : SEnv :=
   let tx : TraceWire.EnvTable := {
-    rotationTo := if table.mint then [(0, 0, 2), (0, 0, 3), (1, 2, 4)] else []
+    rotationTo := if table.mint then
+      [(0, 0, 1), (0, 0, 2), (0, 0, 3), (1, 2, 4)] ++
+        (if table.permissive then [(0, 0, 0)] else []) else []
     depositAuthorized := if table.deposit then [1, 2] else []
     quorum := [0, 1]
     duplicityAt := [(1, 2)] }
@@ -42,10 +50,13 @@ def EvidenceTable.read (table : EvidenceTable) : SEnv :=
     follows := fun epoch sn r => table.permissive || table.following &&
       ((epoch == 0 && sn == 0 && r.sn == 2) || (epoch == 1 && sn == 2 && r.sn == 4))
     opensNext := fun epoch sn r => table.permissive || table.commitment &&
-      ((epoch == 0 && sn == 0 && (r == first || r == rival || table.reused && r == second)) ||
+      ((epoch == 0 && sn == 0 && (r == first || r == rival || r == forkAtOne ||
+          r == unsignedAtOne || table.reused && r == second)) ||
        (epoch == 1 && sn == 2 && r == second))
-    signed := fun r => table.permissive || table.signature && [first, rival, second].contains r
+    signed := fun r => table.permissive || table.signature && [first, rival, second, forkAtOne, uncommittedAtOne].contains r
     confirmation := fun epoch sn target => match epoch, sn, target with
+      | 0, 0, 0 => if table.permissive then table.receipts.map (table.digest, ·) else none
+      | 0, 0, 1 => table.receipts.map (table.digest, ·)
       | 0, 0, 2 => table.receipts.map (table.digest, ·)
       | 0, 0, 3 => some (30, 1)
       | 1, 2, 4 => some (40, 1)

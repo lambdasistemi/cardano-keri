@@ -85,10 +85,23 @@ def specs : List (String × Spec) :=
     .step reusedKeys (reusedClaim ++ [(5, .settle)]) 6 (.lift first 2),
     .step reusedKeys (reusedClaim ++ [(5, .settle)]) 6 (.lift second 2),
     -- The interval is strict at the tip, and closed to a confirmed rotation above the claim.
-    .step { permissive := true } claimed 3 (.refuteEarlier ⟨0, 0⟩ 2),
+    .step { permissive := true } claimed 3 (.refuteEarlier ⟨0, 20⟩ 2),
     .step { permissive := true } claimed 3 (.refuteEarlier ⟨3, 30⟩ 2),
     -- Without its quorum the earlier rotation leaves the reused claim to settle.
-    .step { reused := true, receipts := none } reusedClaim 5 .settle] ++
+    .step { reused := true, receipts := none } reusedClaim 5 .settle,
+    -- At the claimed sequence number, with its own mint and confirmation.
+    .step { digest := 21 } claimed 3 (.refuteEarlier rival 2),
+    -- An unsigned and an uncommitted earlier event, everything else valid.
+    .step { reused := true, digest := 11 } reusedClaim 3 (.refuteEarlier unsignedAtOne 2),
+    .step { reused := true, digest := 12 } reusedClaim 3 (.refuteEarlier uncommittedAtOne 2)] ++
+  rows "earlierRefutation" [
+    .step { reused := true, digest := 10 } reusedClaim 3 (.refuteEarlier forkAtOne 2),
+    -- A colluding quorum receipts a fork below an honest claim: it takes the
+    -- stake, where a refutation and an advance with it are refused.
+    .step { digest := 10 } claimed 3 (.refuteEarlier forkAtOne 2),
+    .step { digest := 10 } claimed 3 (.refute forkAtOne 2),
+    .step { digest := 10 } claimed 3 (.base (.rotate 1 .keep 2)),
+    .step { digest := 10 } booked 3 (.base (.rotate 1 .keep 2))] ++
   rows "earlierSelfRefutation" [
     .step reusedKeys reusedClaim 3 (.refuteEarlier first 4),
     .step reusedKeys booked 3 (rotate2 4)] ++

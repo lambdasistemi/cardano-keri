@@ -451,6 +451,7 @@ library test-support
     , bytestring
     , cardano-keri:chain-query
     , cardano-keri:registry-commands
+    , process
     , singular-registry:registry-cli
     , temporary
     , text
@@ -459,6 +460,7 @@ library test-support
   exposed-modules:
     Cardano.KERI.TestSupport.Capture
     Cardano.KERI.TestSupport.ChainQuery
+    Cardano.KERI.TestSupport.Overlay
     Cardano.KERI.TestSupport.PipeWatch
     Cardano.KERI.TestSupport.RegistryFlags
 
@@ -1086,6 +1088,7 @@ test-suite e2e-tests
     , cardano-keri:deployment-koios
     , cardano-keri:registry-builders
     , cardano-keri:registry-commands
+    , cardano-keri:test-support
     , cardano-ledger-allegra
     , cardano-ledger-alonzo
     , cardano-ledger-api

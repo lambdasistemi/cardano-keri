@@ -64,6 +64,7 @@ import Cardano.KERI.Deployment.Script (CheckpointTerms (..))
 import Cardano.KERI.Deployment.Script qualified as DeploymentScript
 import Cardano.KERI.Deployment.StagingWindow (postSubmitCountRefusals, preSigningCountRefusals, receiptStatedBodies, stagesLongBound, windowRefusals)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId)
+import Cardano.KERI.TestSupport.Overlay (identifierIri, overlayIdentifiers)
 import Cardano.Ledger.Address (Addr (..))
 import Cardano.Ledger.Alonzo.PParams (ppCostModelsL, ppMaxTxExUnitsL)
 import Cardano.Ledger.Alonzo.Scripts (AsIx (..), costModelsValid, getCostModelParams)
@@ -121,9 +122,9 @@ import Data.ByteString.Lazy qualified as BSL
 import Data.ByteString.Short qualified as SBS
 import Data.Either (fromRight, isRight)
 import Data.Foldable (toList)
-import Data.List (intercalate, isInfixOf, isPrefixOf)
+import Data.List (intercalate, isInfixOf, isPrefixOf, sort)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromMaybe, isJust, listToMaybe, mapMaybe)
+import Data.Maybe (fromMaybe, isJust, listToMaybe)
 import Data.Set qualified as Set
 import Data.Text qualified as Text
 import Data.Time.Clock.POSIX (getPOSIXTime, utcTimeToPOSIXSeconds)
@@ -1960,7 +1961,8 @@ attestationCommandsJourney _startMs socket lsq ltxs = do
                 forM_ [(nameHex, chosenOverlay), (nobody, otherOverlay)] $ \(chosen, path) -> do
                     (code, out, err) <- run "registry overlay" (overlayArgs chosen path)
                     unless (code == ExitSuccess) $ fail ("registry overlay failed: " <> show code <> " " <> err <> take 1500 out)
-                written <- overlayEntities <$> readFile chosenOverlay
+                -- read as the rule checker reads it: each name followed to the identifier it references
+                written <- overlayIdentifiers chosenOverlay
                 let deployed =
                         [ ("ckeri.application", "PaymentScript", hashHex (envApplicationHash env0))
                         , ("ckeri.state-program", "PaymentScript", hashHex (envStateHash env0))
@@ -1968,7 +1970,8 @@ attestationCommandsJourney _startMs socket lsq ltxs = do
                         , ("ckeri.freshness-attestation-policy", "PaymentScript", hashHex (DeploymentScript.artifactScriptHash expected))
                         , ("signer.burn-attestation", "AssetClass", hashHex (DeploymentScript.artifactScriptHash expected) <> nameHex)
                         ]
-                unless (written == deployed) $ fail ("the overlay does not name the deployment: " <> show written <> ", the chain holds " <> show deployed)
+                let named = [(label, identifierIri kind bytes) | (label, kind, bytes) <- deployed]
+                unless (sort written == sort named) $ fail ("the overlay does not name the deployment: " <> show written <> ", the chain holds " <> show named)
                 burned <- step "attestation burn, external" (burnArgs nameHex) (setupPayer setup)
                 burnTx <- exactlyOne "the burn" burned
                 unless (TxIn (txIdTx published0) (TxIx (fromInteger referenceIx)) `Set.member` (burnTx ^. bodyTxL . referenceInputsTxBodyL)) $
@@ -1991,21 +1994,6 @@ attestationCommandsJourney _startMs socket lsq ltxs = do
                 unless (goneCode == ExitSuccess) $ fail ("attestation read failed after the burn: " <> show goneCode <> " " <> goneErr <> take 1500 goneOut)
                 expectField "attestations" goneOut "0"
     Dir.removeDirectoryRecursive scratch
-
--- | The entities of an overlay file in its order, each as its label, the kind of its identifier and the identifier's bytes.
-overlayEntities :: String -> [(String, String, String)]
-overlayEntities = go . lines
-  where
-    go (l : rest) = case quoted "rdfs:label" l of
-        Just name
-            | kind : _ <- mapMaybe (quoted "cardano:leafType") rest
-            , bytes : _ <- mapMaybe (quoted "cardano:bytesHex") rest ->
-                (name, kind, bytes) : go rest
-        _ -> go rest
-    go [] = []
-    quoted predicate l = case words l of
-        (p : value : _) | p == predicate -> Just (takeWhile (/= '"') (drop 1 value))
-        _ -> Nothing
 
 -- | The rule files of a folder run by @cq-rdf@ over the body of a signed transaction and one overlay: the exit of the check and its report.
 signerRulesOn :: FilePath -> FilePath -> ConwayTx -> FilePath -> IO (ExitCode, String)

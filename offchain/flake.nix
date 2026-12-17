@@ -1064,7 +1064,11 @@
             };
             deploymentTestsRunner = pkgs.writeShellApplication {
               name = "deployment-tests";
-              runtimeInputs = [ deploymentTestsExe ];
+              # cq-rdf reads the overlay the tests judge, as the rule checker reads it
+              runtimeInputs = [
+                deploymentTestsExe
+                inputs.cardanoLedgerRdf.packages.${system}.cq-rdf
+              ];
               text = ''
                 export KERI_ATTESTED_BLUEPRINT="${blueprint}"
                 export KERI_CKERI_EXE="${ckeriExe}/bin/ckeri"

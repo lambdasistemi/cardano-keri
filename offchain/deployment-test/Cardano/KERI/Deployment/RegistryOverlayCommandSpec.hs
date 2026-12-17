@@ -27,10 +27,14 @@ import Cardano.KERI.Deployment.RegistryDeploySpec (walletAddress)
 import Cardano.KERI.Deployment.RegistryTestSupport (receiptField, scriptedWriter, testKeyFile)
 import Cardano.KERI.Deployment.RegistryTokenFixture (trapResolver, trapToken, worldResolver, worldToken)
 import Cardano.KERI.TestSupport.Capture (runCaptured)
+import Cardano.KERI.TestSupport.Overlay (identifierIri, overlayIdentifiers)
+import Cardano.Ledger.Mary.Value (AssetName (..))
 import Control.Monad (forM_)
 import Data.ByteString qualified as BS
-import Data.List (isInfixOf)
+import Data.ByteString.Short qualified as SBS
+import Data.List (isInfixOf, sort)
 import Singular.CLI.FlagGroup (Signer (..))
+import Singular.CLI.Receipt (OutcomeClass (..), exitCodeOf)
 import Singular.Provider.Koios.Wire (assetNameHex, policyHex)
 import Singular.Registry.LedgerProvider (Asset)
 import System.Directory (listDirectory)
@@ -68,29 +72,42 @@ runLine resolver args =
   where
     unreached _ _ = fail "the overlay command reached the provider it has no use for"
 
--- | The entities of an overlay, in the order written: the label, the kind of identifier and its bytes.
-entitiesOf :: String -> [(String, String, String)]
-entitiesOf text = zip3 (quotedAfter "rdfs:label ") (quotedAfter "cardano:leafType ") (quotedAfter "cardano:bytesHex ")
-  where
-    quotedAfter key = [takeWhile (/= '"') (drop 1 (dropWhile (/= '"') written)) | written <- lines text, key `isInfixOf` written]
-
--- | The deployment's own hashes, in the order of the overlay, from the registry the world deployed and the record its publication writes.
-deploymentHashes :: World -> FilePath -> IO [(String, String, String)]
-deploymentHashes world work = do
+{- | The deployment's own identifiers, from the registry the world deployed and the record its publication writes, each name with the identifier the rule
+checker must read for it; and the freshness attestation policy's bytes.
+-}
+deploymentIdentifiers :: World -> FilePath -> IO ([(String, String)], String)
+deploymentIdentifiers world work = do
     let identity = deployedIdentity (worldDeployed world)
         release = riRelease identity
         recordPath = work </> "attestation-reference.json"
+        script name bytes = (name, identifierIri "PaymentScript" bytes)
     settings <- publishSettings world (SignerKeyFile testKeyFile) recordPath
     opener <- openerOver world walletAddress
     (code, _, err) <- runCaptured (runAttestationPublishWith (worldResolver world) (scriptedWriter opener) settings)
     (code, err) `shouldSatisfy` ((== ExitSuccess) . fst)
     record <- readAttestationPolicyRecord recordPath >>= either (fail . show) pure
+    let policy = hex (attestationPolicy record)
     pure
-        [ ("ckeri.application", "PaymentScript", hex (rlApplicationPolicy release))
-        , ("ckeri.state-program", "PaymentScript", hex (rlStateProgram release))
-        , ("ckeri.checkpoint", "PaymentScript", hex (riCheckpointValidator identity))
-        , ("ckeri.freshness-attestation-policy", "PaymentScript", hex (attestationPolicy record))
-        ]
+        (
+            [ script "ckeri.application" (hex (rlApplicationPolicy release))
+            , script "ckeri.state-program" (hex (rlStateProgram release))
+            , script "ckeri.checkpoint" (hex (riCheckpointValidator identity))
+            , script "ckeri.freshness-attestation-policy" policy
+            ]
+        , policy
+        )
+
+{- | An overlay as written, with the identifiers two of its names reference exchanged and everything else left as it was: each name then resolves to the
+other's hash.
+-}
+exchanged :: String -> String -> String -> String
+exchanged one other = unlines . map swap . lines
+  where
+    reference name = "  cardano:hasIdentifier _:" <> map (\c -> if c `elem` (".-" :: String) then '_' else c) name <> " ."
+    swap line
+        | line == reference one = reference other
+        | line == reference other = reference one
+        | otherwise = line
 
 spec :: Spec
 spec = describe "#749 ckeri registry overlay, run whole" $ around_ withinOneMinute $ do
@@ -98,33 +115,44 @@ spec = describe "#749 ckeri registry overlay, run whole" $ around_ withinOneMinu
         world <- newAttestedWorld 1_000
         blueprint <- getEnv "KERI_ATTESTED_BLUEPRINT"
         withSystemTempDirectory "overlay-command" $ \work -> do
-            expected <- deploymentHashes world work
-            let out = work </> "out"
+            (expected, _) <- deploymentIdentifiers world work
+            let out = work </> "out.ttl"
             earlier <- listDirectory work
             (code, _, err) <- runLine (worldResolver world) (overlayLine blueprint (worldToken world) <> ["--overlay-out", out])
             (code, err) `shouldSatisfy` ((== ExitSuccess) . fst)
-            written <- readFile out
-            entitiesOf written `shouldBe` expected
-            listDirectory work >>= (`shouldMatchList` ("out" : earlier))
-            -- every entity has an identifier of its own for cq-rdf to read
-            length (filter ("cardano:hasIdentifier " `isInfixOf`) (lines written)) `shouldBe` length expected
-    it "names the chosen attestation as the asset of the freshness attestation policy, after the scripts" $ do
+            overlayIdentifiers out >>= (`shouldMatchList` expected)
+            listDirectory work >>= (`shouldMatchList` ("out.ttl" : earlier))
+    it "is not taken for the deployment's when the identifiers of two of its names are exchanged" $ do
         world <- newAttestedWorld 1_000
         blueprint <- getEnv "KERI_ATTESTED_BLUEPRINT"
         withSystemTempDirectory "overlay-command" $ \work -> do
-            expected <- deploymentHashes world work
-            let out = work </> "out"
-                policy = last [bytes | (_, _, bytes) <- expected]
+            (expected, _) <- deploymentIdentifiers world work
+            let out = work </> "out.ttl"
+                swapped = work </> "swapped.ttl"
+            (code, _, err) <- runLine (worldResolver world) (overlayLine blueprint (worldToken world) <> ["--overlay-out", out])
+            (code, err) `shouldSatisfy` ((== ExitSuccess) . fst)
+            readFile out >>= writeFile swapped . exchanged "ckeri.application" "ckeri.checkpoint"
+            named <- overlayIdentifiers swapped
+            sort named `shouldNotBe` sort expected
+            lookup "ckeri.application" named `shouldBe` lookup "ckeri.checkpoint" expected
+            lookup "ckeri.checkpoint" named `shouldBe` lookup "ckeri.application" expected
+    it "names the chosen attestation as the asset of the freshness attestation policy, beside the scripts" $ do
+        world <- newAttestedWorld 1_000
+        blueprint <- getEnv "KERI_ATTESTED_BLUEPRINT"
+        withSystemTempDirectory "overlay-command" $ \work -> do
+            (expected, policy) <- deploymentIdentifiers world work
+            let out = work </> "out.ttl"
             (code, _, err) <- runLine (worldResolver world) (overlayLine blueprint (worldToken world) <> ["--burn-attestation", chosen, "--overlay-out", out])
             (code, err) `shouldSatisfy` ((== ExitSuccess) . fst)
-            written <- readFile out
-            entitiesOf written `shouldBe` expected <> [("signer.burn-attestation", "AssetClass", policy <> chosen)]
+            overlayIdentifiers out >>= (`shouldMatchList` (expected <> [("signer.burn-attestation", identifierIri "AssetClass" (policy <> chosen))]))
     it "refuses a state token the chain does not resolve, with nothing spent and nothing written" $ do
         world <- newAttestedWorld 1_000
         blueprint <- getEnv "KERI_ATTESTED_BLUEPRINT"
         withSystemTempDirectory "overlay-command" $ \work -> do
-            (code, out, err) <- runLine (worldResolver world) (overlayLine blueprint trapToken <> ["--overlay-out", work </> "out"])
-            code `shouldBe` ExitFailure 1
+            -- a well-formed token of a registry the chain does not have
+            let unknown = (fst trapToken, AssetName (SBS.toShort (BS.replicate 32 0xbb)))
+            (code, out, err) <- runLine (worldResolver world) (overlayLine blueprint unknown <> ["--overlay-out", work </> "out"])
+            code `shouldBe` exitCodeOf ClientRefusal
             receiptField "reason" out `shouldSatisfy` maybe False ("registry-unresolved" `isInfixOf`)
             receiptField "spend" out `shouldBe` Just zeroLine
             listDirectory work `shouldReturn` []
@@ -136,7 +164,7 @@ spec = describe "#749 ckeri registry overlay, run whole" $ around_ withinOneMinu
             resolver _ _ _ = pure (Left earlier)
         withSystemTempDirectory "overlay-command" $ \work -> do
             (code, out, _) <- runLine resolver (overlayLine blueprint (worldToken world) <> ["--overlay-out", work </> "out"])
-            code `shouldBe` ExitFailure 1
+            code `shouldBe` exitCodeOf ClientRefusal
             let reason = receiptField "reason" out
             reason `shouldSatisfy` maybe False ("registry-predates-attestation" `isInfixOf`)
             reason `shouldSatisfy` maybe False (blueprint `isInfixOf`)
@@ -149,7 +177,7 @@ spec = describe "#749 ckeri registry overlay, run whole" $ around_ withinOneMinu
             let path = work </> "out"
             writeFile path "someone else's file"
             (code, out, _) <- runLine (trapResolver "the registry was resolved for a file that cannot be written") (overlayLine blueprint (worldToken world) <> ["--overlay-out", path])
-            code `shouldBe` ExitFailure 1
+            code `shouldBe` exitCodeOf ClientRefusal
             receiptField "reason" out `shouldSatisfy` maybe False (("file-exists: " <> path) `isInfixOf`)
             receiptField "spend" out `shouldBe` Just zeroLine
             readFile path `shouldReturn` "someone else's file"

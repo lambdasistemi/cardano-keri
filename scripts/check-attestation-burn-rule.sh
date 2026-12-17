@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # The rule rules/attestation-burn-only-chosen.shacl.ttl, run by cq-rdf over the fixtures: it must pass the burn of the chosen attestation and an
 # overlay that chooses none, and report a violation for a burn of another attestation, of two, of the chosen one in another quantity and for a mint.
-# A control runs the same cases over a folder that holds no rule and requires the cases that report a violation to stop reporting one.
+# A control runs the same cases over a folder that holds no rule and requires the cases that report a violation to stop reporting one, and another
+# requires an overlay that is not Turtle to end the check.
 #
 # Usage: check-attestation-burn-rule.sh RULES_DIR
 set -euo pipefail
@@ -22,13 +23,22 @@ derive() {
     fi
 }
 
-# run_case SHAPES_DIR OVERLAY GRAPH...: the exit of cq-rdf shacl, its report in $work/report.
+# run_case SHAPES_DIR OVERLAY GRAPH...: the exit of cq-rdf shacl, its report in $work/report. An overlay cq-rdf does not convert, or converts to
+# nothing, and a graph that cannot be read end the whole check with status 2: every step is judged here, because errexit is off in a function called
+# under a condition.
 run_case() {
     local shapes=$1 overlay=$2
     shift 2
-    cq-rdf overlay --in "$overlay" >"$work/overlay.ttl"
+    if ! cq-rdf overlay --in "$overlay" >"$work/overlay.ttl" || [ ! -s "$work/overlay.ttl" ]; then
+        echo "FAIL the overlay $overlay was not converted" >&2
+        exit 2
+    fi
+    if ! cat "$@" "$work/overlay.ttl" >"$work/graph.ttl"; then
+        echo "FAIL the graph of $* was not read" >&2
+        exit 2
+    fi
     local status=0
-    cat "$@" "$work/overlay.ttl" | cq-rdf shacl --shapes "$shapes" >"$work/report" 2>&1 || status=$?
+    cq-rdf shacl --shapes "$shapes" <"$work/graph.ttl" >"$work/report" 2>&1 || status=$?
     return "$status"
 }
 
@@ -74,6 +84,18 @@ for case in "$another $fixtures/burn.ttl" "$chosen $fixtures/burn.ttl $fixtures/
         failures=$((failures + 1))
     fi
 done
+
+# The control of the conversion: an overlay that is not Turtle ends the check for that reason, and is not counted as a passing case.
+printf 'this is not turtle {\n' >"$work/malformed.overlay.ttl"
+status=0
+(run_case "$rules" "$work/malformed.overlay.ttl" "$fixtures/burn.ttl") >"$work/refused" 2>&1 || status=$?
+if [ "$status" -eq 2 ] && grep -q 'was not converted' "$work/refused"; then
+    echo "ok   control: a malformed overlay ends the check"
+else
+    echo "FAIL control: a malformed overlay ended with $status" >&2
+    cat "$work/refused" >&2
+    failures=$((failures + 1))
+fi
 
 if [ "$failures" -ne 0 ]; then
     echo "$failures case(s) failed" >&2

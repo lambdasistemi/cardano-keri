@@ -64,8 +64,13 @@ the model observes changes and no validator byte moves.
 
 ## Rejection behaviour
 
-Every refusal of the overlay command is one line naming the cause, as the
-other registry commands do, followed by the usage and hint tail.
+A line the command cannot read (a missing or unknown flag, a burn token name
+that is not 64 hexadecimal digits) is refused like every registry command's:
+one line naming the cause, then the usage and the hint, exit 2. A refusal while
+running (a state token the chain does not resolve, a registry of an earlier
+generation, an output file that already exists) is said as the other registry
+commands say it, with the cause and that nothing was spent, exit 1, before
+anything is written.
 
 ## Observable success
 

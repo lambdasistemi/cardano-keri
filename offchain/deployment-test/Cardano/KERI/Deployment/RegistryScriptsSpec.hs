@@ -20,6 +20,7 @@ import Cardano.KERI.AID.Application (
     stateScriptHash,
     stateTokenName,
  )
+import Cardano.KERI.AID.Release (releaseClaimTerms)
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
 import Cardano.KERI.Deployment.Registry (
     AttestedRegistry (..),
@@ -69,6 +70,7 @@ connectedTerms =
                 , termsDeposit = 1_000_000_000
                 , termsFreezeBond = 5_000_000
                 , termsPremium = 2_000_000
+                , termsClaim = releaseClaimTerms
                 }
         , registryParameters =
             ApplicationParameters
@@ -161,6 +163,8 @@ spec = describe "a registry's scripts" $ do
                     5_000_000
                     2_000_000
                     (hashOf (scriptsApplication scripts))
+                    releaseClaimTerms
+                    (hashOf (scriptsClaim scripts))
                 )
                 checkpointProgram
     it "the booking attestation policy is the hash-proof policy and the deposit, as written out" $ do

@@ -36,6 +36,7 @@ import Cardano.KERI.AID.E2E.Rejection (refuseExpiry)
 import Cardano.KERI.AID.E2E.Script (loadBlueprint)
 import Cardano.KERI.AID.Freshness (Keys (..), Position (..), livePosition)
 import Cardano.KERI.AID.Migration.Types (canonicalCborData)
+import Cardano.KERI.AID.Release (releaseClaimTerms)
 import Cardano.KERI.AID.Release qualified as Rel
 import Cardano.KERI.Deployment.AttestationReplies qualified as Replies
 import Cardano.KERI.Deployment.KEL (InceptionExport (..), RotationExport (..), parseInceptionExport, parseRotationExport)
@@ -155,6 +156,7 @@ bookingJourneyTerms =
                 , termsDeposit = 50_000_000
                 , termsFreezeBond = 5_000_000
                 , termsPremium = 2_000_000
+                , termsClaim = releaseClaimTerms
                 }
         , registryParameters =
             ApplicationParameters

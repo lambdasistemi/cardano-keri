@@ -27,6 +27,7 @@ use cardano_keri/checkpoint/observer.{ObserverClaim, ObserverEnvelope}
 use cardano_keri/testing/registry_fixture.{
   application_policy, registry_name, representative, state_policy,
 }
+use cardano_keri/testing/suspension_terms
 use checkpoint_register
 use deposit_fixture.{
   Case, advance_envelope, advance_redeemer, bond_deposit, bond_keep,
@@ -55,6 +56,10 @@ fn run_spend(c: Case) -> Bool {
     freeze_bond,
     premium,
     application_policy(),
+    suspension_terms.window,
+    suspension_terms.stake,
+    suspension_terms.treasury_amount,
+    suspension_terms.claim_policy,
     None,
     c.redeemer,
     c.own_ref,

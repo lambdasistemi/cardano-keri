@@ -36,3 +36,20 @@ pub fn ledger_bytes(network_id: Int, address: Address) -> Option<ByteArray> {
     _ -> None
   }
 }
+
+/// The bytes are the ledger bytes of a payable address on the network: a base address of 57 bytes (header types 0
+/// to 3) or an enterprise address of 29 bytes (header types 6 and 7).
+pub fn payable(network_id: Int, address: ByteArray) -> Bool {
+  let length = bytearray.length(address)
+  if length != 29 && length != 57 {
+    False
+  } else {
+    let header = bytearray.at(address, 0)
+    let kind = header / 16
+    header % 16 == network_id && if length == 29 {
+      kind == 6 || kind == 7
+    } else {
+      kind < 4
+    }
+  }
+}

@@ -68,6 +68,7 @@ import Cardano.KERI.AID.Checkpoint.BountyCommitment (
     CommitmentParameters (..),
     commitMinAge,
  )
+import Cardano.KERI.AID.Release (ClaimTerms (..), releaseClaimTerms)
 import Cardano.Ledger.Address (Addr (..), serialiseAddr)
 import Cardano.Ledger.Alonzo.Scripts (fromPlutusScript, mkPlutusScript)
 import Cardano.Ledger.BaseTypes (Network (Testnet))
@@ -282,8 +283,9 @@ applyPredecessorParam predecessorPolicy =
 state policy and name, the three observer hashes it asks (advance, enforcement,
 entitlement), the four deployment integers (network, registration bond, freeze
 bond, premium), then the policy of the application whose termination approvals
-release a pending output. The constructor still fails closed on declared-vs-supplied
-arity.
+release a pending output, then the terms of a suspension claim (window, stake,
+treasury amount) and the claim policy. The constructor still fails closed on
+declared-vs-supplied arity.
 -}
 applyCheckpointParams ::
     RegistryIdentity ->
@@ -295,8 +297,10 @@ applyCheckpointParams ::
     Integer ->
     Integer ->
     ByteString ->
+    ClaimTerms ->
+    ByteString ->
     [Data]
-applyCheckpointParams registry advanceHash enforcementHash entitlementHash network registrationBond freezeBond premium applicationPolicy =
+applyCheckpointParams registry advanceHash enforcementHash entitlementHash network registrationBond freezeBond premium applicationPolicy claim claimPolicy =
     [ B (registryStatePolicy registry)
     , B (registryName registry)
     , B advanceHash
@@ -307,6 +311,10 @@ applyCheckpointParams registry advanceHash enforcementHash entitlementHash netwo
     , I freezeBond
     , I premium
     , B applicationPolicy
+    , I (claimWindowMilliseconds claim)
+    , I (claimStake claim)
+    , I (claimRefutedTreasuryAmount claim)
+    , B claimPolicy
     ]
 
 applyLifecycleParams :: Integer -> ByteString -> Integer -> [Data]
@@ -481,6 +489,8 @@ data CheckpointTerms = CheckpointTerms
     , termsDeposit :: !Integer
     , termsFreezeBond :: !Integer
     , termsPremium :: !Integer
+    , termsClaim :: !ClaimTerms
+    -- ^ the terms of a suspension claim
     }
     deriving stock (Eq, Show)
 
@@ -492,6 +502,7 @@ deployedCheckpointTerms =
         , termsDeposit = v1RegistrationBond
         , termsFreezeBond = v1FreezeBond
         , termsPremium = v1Premium
+        , termsClaim = releaseClaimTerms
         }
 
 {- | The scripts a checkpoint validator is applied to: the registration proof

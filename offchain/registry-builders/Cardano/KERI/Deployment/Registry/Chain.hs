@@ -76,7 +76,7 @@ import Cardano.Crypto.Hash (hashFromBytes)
 import Cardano.KERI.AID.Application (OutputReference (..))
 import Cardano.KERI.AID.Checkpoint.Datum (QualifiedIdentity (..))
 import Cardano.KERI.AID.Consumer (Release (..))
-import Cardano.KERI.AID.Release (ReleaseIdentity (..))
+import Cardano.KERI.AID.Release (ReleaseIdentity (..), releaseClaimTerms)
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
 import Cardano.KERI.Deployment.KEL (InceptionExport (..))
 import Cardano.KERI.Deployment.RefusalAt (renderEvaluationFailure)
@@ -281,6 +281,8 @@ termsOfIdentity identity =
                 , termsDeposit = riDeposit identity
                 , termsFreezeBond = riFreezeBond identity
                 , termsPremium = riPremium identity
+                , -- an identity without claim terms names a checkpoint this release does not derive, and is refused for it
+                  termsClaim = fromMaybe releaseClaimTerms (riClaimTerms identity)
                 }
         , registryParameters = riApplicationParameters identity
         , registryMinimumAda = riMinimumAda identity
@@ -409,7 +411,7 @@ not a record of the other.
 -}
 checkRecordGeneration :: RegistryDeployment -> ReferenceRecord -> Either Refusal ()
 checkRecordGeneration deployment record =
-    checkCertificate >> case (deploymentPolicies deployment, recordFactPolicy record, recordChangePolicy record) of
+    checkCertificate >> checkClaimPolicy >> case (deploymentPolicies deployment, recordFactPolicy record, recordChangePolicy record) of
         (Nothing, Nothing, Nothing) -> Right ()
         (Just policies, Just fact, Just change)
             | scriptHash fact == hashOf (attestationFact policies) && scriptHash change == hashOf (attestationChange policies) -> Right ()
@@ -418,6 +420,12 @@ checkRecordGeneration deployment record =
         (Just _, _, _) -> Left (DeploymentDisagrees "the blueprint is of the attested generation, and the record names no attestation policies")
   where
     hashOf = scriptHashBytes . artifactScriptHash
+    -- the record names the claim policy the checkpoint validator is applied to
+    checkClaimPolicy = case recordClaimPolicy record of
+        Just reference
+            | scriptHash reference == hashOf (scriptsClaim (deploymentScripts deployment)) -> Right ()
+            | otherwise -> Left (DeploymentDisagrees "the record names another claim policy than the blueprint derives")
+        Nothing -> Left (DeploymentDisagrees "the record names no claim policy")
     -- the record names the chunk-certificate policy the blueprint derives, or none when it derives none
     checkCertificate = case (observerChunkCertificate (scriptsObservers (deploymentScripts deployment)), recordChunkCertificate record) of
         (Nothing, Nothing) -> Right ()

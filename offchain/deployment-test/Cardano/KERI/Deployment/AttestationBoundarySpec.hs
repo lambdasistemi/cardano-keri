@@ -43,6 +43,7 @@ import Cardano.KERI.AID.Checkpoint.Wire (
     bookingAttestationIssueData,
     bookingAttestationName,
  )
+import Cardano.KERI.AID.Release (releaseClaimTerms)
 import Cardano.KERI.Deployment.AdvanceVectors (hexBytes)
 import Cardano.KERI.Deployment.LedgerContext (
     accepted,
@@ -196,6 +197,7 @@ terms =
                 , termsDeposit = 1_000_000_000
                 , termsFreezeBond = 5_000_000
                 , termsPremium = 2_000_000
+                , termsClaim = releaseClaimTerms
                 }
         , registryParameters =
             ApplicationParameters

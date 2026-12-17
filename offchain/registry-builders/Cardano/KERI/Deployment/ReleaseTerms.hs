@@ -28,6 +28,7 @@ module Cardano.KERI.Deployment.ReleaseTerms (
 ) where
 
 import Cardano.KERI.AID.Consumer (releaseWaitingTimeMilliseconds)
+import Cardano.KERI.AID.Release (ClaimTerms (..), releaseClaimTerms)
 import Cardano.KERI.Deployment.Script (CheckpointTerms (..))
 
 -- | The checkpoint deposit, in lovelace.
@@ -58,20 +59,20 @@ releaseMinimumAda = 5_000_000
 
 -- | The stake a suspension claim puts up, in lovelace.
 releaseSuspensionStake :: Integer
-releaseSuspensionStake = 22_000_000
+releaseSuspensionStake = claimStake releaseClaimTerms
 
 {- | What the registry treasury takes from the stake of a refuted claim, in
 lovelace; the refuter receives the rest.
 -}
 releaseRefutedTreasuryAmount :: Integer
-releaseRefutedTreasuryAmount = 13_200_000
+releaseRefutedTreasuryAmount = claimRefutedTreasuryAmount releaseClaimTerms
 
 {- | How long after a suspension claim opens before it may settle, in
 milliseconds. A refutation is accepted at any time before the claim settles, also
 after this time has passed.
 -}
 releaseSuspensionWindowMilliseconds :: Integer
-releaseSuspensionWindowMilliseconds = 604_800_000
+releaseSuspensionWindowMilliseconds = claimWindowMilliseconds releaseClaimTerms
 
 -- | The checkpoint terms of the release on a network.
 releaseCheckpointTerms :: Integer -> CheckpointTerms
@@ -81,4 +82,5 @@ releaseCheckpointTerms network =
         , termsDeposit = releaseDeposit
         , termsFreezeBond = releaseFreezeBond
         , termsPremium = releasePremium
+        , termsClaim = releaseClaimTerms
         }

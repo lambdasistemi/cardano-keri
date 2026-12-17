@@ -88,7 +88,8 @@ deriveSuspensionClaim attestation blueprint = do
 
 {- | The checkpoint validator applied to a registry, the policy of its application,
 the change policy (in place of the advance observer), the enforcement and entitlement
-observers of the deployed generation and the terms.
+observers of the deployed generation, the terms and the claim policy the fact
+policy of the same attestation gives.
 -}
 deriveAttestedCheckpoint ::
     CheckpointTerms ->
@@ -99,6 +100,7 @@ deriveAttestedCheckpoint ::
     Blueprint ->
     Either String ScriptArtifact
 deriveAttestedCheckpoint terms registry applicationPolicy attestation observers blueprint = do
+    claimPolicy <- deriveSuspensionClaim attestation blueprint
     (validator, program) <-
         requireValidator
             blueprint
@@ -118,5 +120,7 @@ deriveAttestedCheckpoint terms registry applicationPolicy attestation observers 
             (termsFreezeBond terms)
             (termsPremium terms)
             applicationPolicy
+            (termsClaim terms)
+            (scriptHashBytes (artifactScriptHash claimPolicy))
         )
         program

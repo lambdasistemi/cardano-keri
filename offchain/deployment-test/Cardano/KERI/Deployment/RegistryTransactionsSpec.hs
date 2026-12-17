@@ -59,6 +59,7 @@ import Cardano.KERI.AID.Checkpoint.Registration (
     proofTokenName,
  )
 import Cardano.KERI.AID.Checkpoint.Wire (asPlcData, bookingAttestationBurnData)
+import Cardano.KERI.AID.Release (releaseClaimTerms)
 import Cardano.KERI.Deployment.KEL (
     InceptionExport (..),
     parseInceptionExport,
@@ -174,6 +175,7 @@ terms =
                 , termsDeposit = 1_000_000_000
                 , termsFreezeBond = 5_000_000
                 , termsPremium = 2_000_000
+                , termsClaim = releaseClaimTerms
                 }
         , registryParameters =
             ApplicationParameters

@@ -37,7 +37,7 @@ const onchain = join(root, 'onchain');
 const REGISTER = 'validators/checkpoint_register.ak';
 
 // The datum comparison of the arm, as it stands in the source.
-const DATUM_EXACT = '  expect state_output.datum == InlineDatum(datum.write(marked))\n';
+const DATUM_EXACT = '  expect state_output.datum == InlineDatum(write_form(marked, recorded))\n';
 
 // The fields of a live datum the successor must copy from the spent one.
 const copied = ['aid', 'sn', 'epoch', 'poisoned', 'frozen', 'born_at', 'refund_to', 'keys'];
@@ -48,7 +48,7 @@ const copied = ['aid', 'sn', 'epoch', 'poisoned', 'frozen', 'born_at', 'refund_t
 const fieldTakenFromSuccessor = (field) => {
   const order = ['aid', 'sn', 'epoch', 'poisoned', 'frozen', 'born_at', 'refund_to', 'topped_up', 'keys'];
   const rebuilt = order.map((f) => (f === field ? `${f}: successor_${f}` : f === 'topped_up' ? 'topped_up: True' : f)).join(', ');
-  return `  expect InlineDatum(successor_data) = state_output.datum\n  expect Live { ${field}: successor_${field}, .. } = datum.read(successor_data)\n  expect successor_data == datum.write(Live { ${rebuilt} })\n`;
+  return `  expect InlineDatum(successor_data) = state_output.datum\n  let (successor_live, _) = datum.read_recorded(successor_data)\n  expect Live { ${field}: successor_${field}, .. } = successor_live\n  expect successor_data == write_form(Live { ${rebuilt} }, recorded)\n`;
 };
 
 const VALUE_EXACT = '  state_output.value == (\n    from_lovelace(held) |> merge(from_asset(registry.policy, aid_name, 1))\n  )\n}';
@@ -72,8 +72,8 @@ const mutants = [
   { name: 'successor-value-adds-the-amount', premise: 'the pool grows by the redeemer amount', file: REGISTER, from: '    marked,\n    pool + amount,\n  )', to: '    marked,\n    pool + premium,\n  )' },
   { name: 'mints-nothing', premise: 'a top-up mints and burns nothing', file: REGISTER, from: '  expect quantity_of(mint, registry.policy, aid_name) == 0\n  expect\n    list.length(', to: '  expect\n    list.length(' },
   { name: 'one-checkpoint-input', premise: 'one checkpoint input', file: REGISTER, from: '  expect\n    list.length(\n      list.filter(\n        inputs,\n        fn(input) {\n          input.output.address.payment_credential == Script(own_hash)\n        },\n      ),\n    ) == 1\n  let marked', to: '  let marked' },
-  { name: 'one-checkpoint-output', premise: 'one checkpoint successor', file: REGISTER, from: '  expect [state_output] = list.filter(\n    outputs,\n    fn(output) { output.address == from_script(own_hash) },\n  )\n  expect state_output.datum == InlineDatum(datum.write(marked))', to: '  expect [state_output, ..] = list.filter(\n    outputs,\n    fn(output) { output.address == from_script(own_hash) },\n  )\n  expect state_output.datum == InlineDatum(datum.write(marked))' },
-  { name: 'active-address', premise: 'the spent output is at the active checkpoint address', file: REGISTER, from: '  expect Script(own_hash) = own_input.output.address.payment_credential\n  expect own_input.output.address == role.address(own_hash, Active)\n  expect InlineDatum(old_data) = own_input.output.datum\n  let old = datum.read(old_data)\n  expect  \n      Live {\n        aid,\n        sn,\n        epoch,\n        poisoned,\n        frozen,\n        born_at,\n        refund_to,\n        topped_up: False,', to: '  expect Script(own_hash) = own_input.output.address.payment_credential\n  expect InlineDatum(old_data) = own_input.output.datum\n  let old = datum.read(old_data)\n  expect  \n      Live {\n        aid,\n        sn,\n        epoch,\n        poisoned,\n        frozen,\n        born_at,\n        refund_to,\n        topped_up: False,' },
+  { name: 'one-checkpoint-output', premise: 'one checkpoint successor', file: REGISTER, from: '  expect [state_output] = list.filter(\n    outputs,\n    fn(output) { output.address == from_script(own_hash) },\n  )\n  expect state_output.datum == InlineDatum(write_form(marked, recorded))', to: '  expect [state_output, ..] = list.filter(\n    outputs,\n    fn(output) { output.address == from_script(own_hash) },\n  )\n  expect state_output.datum == InlineDatum(write_form(marked, recorded))' },
+  { name: 'active-address', premise: 'the spent output is at the active checkpoint address', file: REGISTER, from: '  expect Script(own_hash) = own_input.output.address.payment_credential\n  expect own_input.output.address == role.address(own_hash, Active)\n  expect InlineDatum(old_data) = own_input.output.datum\n  let (old, recorded) = datum.read_recorded(old_data)\n  expect  \n      Live {\n        aid,\n        sn,\n        epoch,\n        poisoned,\n        frozen,\n        born_at,\n        refund_to,\n        topped_up: False,', to: '  expect Script(own_hash) = own_input.output.address.payment_credential\n  expect InlineDatum(old_data) = own_input.output.datum\n  let (old, recorded) = datum.read_recorded(old_data)\n  expect  \n      Live {\n        aid,\n        sn,\n        epoch,\n        poisoned,\n        frozen,\n        born_at,\n        refund_to,\n        topped_up: False,' },
   { name: 'rotation-clears-mark', premise: 'every rotation sets toppedUp := false', file: REGISTER, from: '        topped_up: False,\n        keys: new_keys,\n        ..', to: '        topped_up: _,\n        keys: new_keys,\n        ..' },
   { name: 'freeze-keeps-mark', premise: 'a freeze leaves toppedUp as it was', file: REGISTER, from: '    refund_to,\n    topped_up,\n    keys,\n  }\n  expect Some(state_output) = list.at(outputs, successor_index)', to: '    refund_to,\n    topped_up: False,\n    keys,\n  }\n  expect Some(state_output) = list.at(outputs, successor_index)' },
 ];

@@ -2,7 +2,7 @@
 
 {- |
 Module      : Cardano.KERI.CLI.RegistryCommandLineSpec
-Description : The five registry commands' command line, read by Singular's own reader
+Description : The command line of the registry and attestation commands, read by Singular's own reader
 
 Executed against the production reader 'readRegistryLine' and the shared renderer ('refusalLines', built on Singular's @hintLines@): the typed
 signer and provider of a valid line for each verb (the kill points of the wrong-address, wrong-path and wrong-constructor mutants), every refusal of the
@@ -40,6 +40,7 @@ own = \case
     Mint -> ["--blueprint", "b", "--state-token", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "--aid", "Dexample", "--replies", "r.cesr", "--attestation-reference", "ref.json"]
     ReadAttestation -> ["--blueprint", "b", "--state-token", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "--aid", "Dexample"]
     Burn -> ["--blueprint", "b", "--state-token", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "--token-name", "aabbccdd", "--attestation-reference", "ref.json"]
+    Overlay -> ["--blueprint", "b", "--state-token", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "--overlay-out", "o"]
 
 line :: Verb -> [String] -> [String]
 line verb extra = [verbGroup verb, verbName verb] <> own verb <> extra

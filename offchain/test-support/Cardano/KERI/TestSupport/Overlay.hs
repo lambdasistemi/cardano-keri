@@ -40,4 +40,4 @@ overlayIdentifiers file = do
                     pure (label, identifier)
             _ -> fail ("an entity of " <> file <> " does not reference one identifier: " <> unlines block)
     -- the objects written after a predicate on one line, without the punctuation that ends the line
-    object predicate line = stripPrefix predicate (dropWhile (== ' ') line) >>= pure . init . words
+    object predicate line = init . words <$> stripPrefix predicate (dropWhile (== ' ') line)

@@ -1,0 +1,6 @@
+Usage: ckeri registry overlay [--config FILE] --koios-url URL --network-magic
+       N [--koios-token-file FILE] [--network-time DIR] [--wallet-config FILE]
+       [--blueprint FILE] [--registry ADDRESS] [--state-token POLICY.NAME]
+       --overlay-out VALUE [--burn-attestation VALUE] [--trace LEVEL]
+       [--trace-to SINK] [--trace-format FORMAT]
+Try 'ckeri registry overlay --help'.

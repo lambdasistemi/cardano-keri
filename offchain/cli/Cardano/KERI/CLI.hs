@@ -44,6 +44,7 @@ import Cardano.KERI.Deployment.Registry.Command.Line (
     renderRefusal,
     retiredRefusal,
  )
+import Cardano.KERI.Deployment.Registry.Command.Overlay (RegistryOverlaySettings, runRegistryOverlayWith)
 import Cardano.KERI.Deployment.Registry.Command.Read (KoiosReadOpener, RegistryReadFlags (..), RegistryReadMode (..), openRegistryKoiosRead, registryReadFlagsParser, registryReadMode, runRegistryReadbackOver)
 import Cardano.KERI.Deployment.Registry.Command.Register (RegistryRegisterSettings, runRegistryRegister)
 import Cardano.KERI.Deployment.Registry.Command.Return (RegistryReturnSettings, runRegistryReturn)
@@ -74,6 +75,7 @@ data Instructions
     | AttestationMint !AttestationMintSettings
     | AttestationRead !AttestationReadSettings
     | AttestationBurn !AttestationBurnSettings
+    | RegistryOverlay !RegistryOverlaySettings
     | -- | the page a registry request for help or for the version asks for, printed as it stands
       RegistryHelp !String
 
@@ -103,7 +105,7 @@ instance Opt.HasParser Instructions where
                     (Opt.checkMapIO (\() -> pure (Left "ckeri wallet is run by the wallet library before opt-env-conf; this entry only lists it")) (pure ()))
                 , Opt.command
                     "registry"
-                    "Operate a registry: deploy, register, advance, fold, return; each is read by Singular's reader, see ckeri registry <command>"
+                    "Operate a registry: deploy, register, advance, fold, return, overlay; each is read by Singular's reader, see ckeri registry <command>"
                     (Opt.checkMapIO (\() -> pure (Left "ckeri registry <command> is read by Singular's reader before opt-env-conf; this entry only lists it")) (pure ()))
                 , Opt.command
                     "attestation"
@@ -128,6 +130,7 @@ runInstructionsWith opener resolver = \case
     AttestationMint settings -> runAttestationMint settings
     AttestationRead settings -> runAttestationRead settings
     AttestationBurn settings -> runAttestationBurn settings
+    RegistryOverlay settings -> runRegistryOverlayWith resolver settings
     RegistryHelp page -> putStr page
 
 {- | The registry is read through the ledger provider, by the identifier as
@@ -202,6 +205,7 @@ registryInstructions args request = case request of
         MintSettingsOf s -> AttestationMint s
         ReadSettingsOf s -> AttestationRead s
         BurnSettingsOf s -> AttestationBurn s
+        OverlaySettingsOf s -> RegistryOverlay s
 
 -- | What a refused registry command line ends with: the exit status of a refused line and the lines it prints, as 'registryInstructions' carried them.
 registryRefusalOutcome :: NonEmpty ParseError -> (ExitCode, [String])

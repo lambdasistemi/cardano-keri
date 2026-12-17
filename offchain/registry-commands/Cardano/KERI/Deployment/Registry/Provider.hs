@@ -13,6 +13,7 @@ module Cardano.KERI.Deployment.Registry.Provider (
     evidence,
     reasonText,
     koiosAccessOf,
+    koiosReadAccessOf,
 ) where
 
 import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosAccess (..))
@@ -22,6 +23,7 @@ import Data.List (stripPrefix)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Text.Encoding.Error (lenientDecode)
+import Singular.CLI.FlagGroup (Signer (..))
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
 
 -- | What a refusal of an empty directory of the network time says after the name of the flag.
@@ -75,11 +77,19 @@ reasonText = T.unpack . TE.decodeUtf8With lenientDecode
 -- | The access a Koios runtime is opened over: the provider the reader named, the signer's own address as the payer, and the signer.
 koiosAccessOf :: ProviderSettings -> OpenedSigner -> KoiosAccess
 koiosAccessOf settings opened =
+    (koiosReadAccessOf settings)
+        { koiosFundingAddress = openedPayer opened
+        , koiosSigningKey = openedSigner opened
+        }
+
+-- | The access of a command that only reads: the provider the reader named, with no payer and no signing key.
+koiosReadAccessOf :: ProviderSettings -> KoiosAccess
+koiosReadAccessOf settings =
     KoiosAccess
         { koiosUrl = T.pack (providerUrl settings)
         , koiosTokenFile = providerTokenFile settings
         , koiosNetworkMagic = fromIntegral (providerMagic settings)
-        , koiosFundingAddress = openedPayer opened
-        , koiosSigningKey = openedSigner opened
+        , koiosFundingAddress = ""
+        , koiosSigningKey = SignerKeyFile ""
         , koiosNetworkTime = providerTimeDirectory settings
         }

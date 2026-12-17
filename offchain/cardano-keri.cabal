@@ -412,6 +412,7 @@ library registry-commands
     Cardano.KERI.Deployment.Registry.Command.Deploy
     Cardano.KERI.Deployment.Registry.Command.Fold
     Cardano.KERI.Deployment.Registry.Command.Line
+    Cardano.KERI.Deployment.Registry.Command.Overlay
     Cardano.KERI.Deployment.Registry.Command.Read
     Cardano.KERI.Deployment.Registry.Command.Register
     Cardano.KERI.Deployment.Registry.Command.Retired

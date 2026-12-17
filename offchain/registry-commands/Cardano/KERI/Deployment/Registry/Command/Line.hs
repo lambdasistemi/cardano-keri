@@ -2,7 +2,7 @@
 
 {- |
 Module      : Cardano.KERI.Deployment.Registry.Command.Line
-Description : The five registry commands' command line, read by Singular's own reader
+Description : The command line of the registry and attestation commands, read by Singular's own reader
 
 ckeri is a registry binary in the sense of "Singular.CLI.FlagGroup": the arguments after @registry <verb>@ are not parsed by opt-env-conf. They go
 through Singular's reading, composed as "Singular.CLI.Command" composes it for its own binary: the tracing strip, the flat reading over the
@@ -10,7 +10,7 @@ common valued flags and the flags the command owns, the provider reader and the 
 said as Singular's binary says it: @ckeri: <text>@, then the usage of the command and the @Try@ hint, from a ckeri 'Program' declared for Singular's
 renderers, and the status is 2.
 
-The module reads the line and refuses what it cannot read, and builds the settings of the five commands from the result ('registrySettingsOf').
+The module reads the line and refuses what it cannot read, and builds the settings of the command from the result ('registrySettingsOf').
 -}
 module Cardano.KERI.Deployment.Registry.Command.Line (
     Verb (..),
@@ -40,8 +40,10 @@ module Cardano.KERI.Deployment.Registry.Command.Line (
 
 import Cardano.KERI.Deployment.Registry.Command.Advance (RegistryAdvanceSettings (..))
 import Cardano.KERI.Deployment.Registry.Command.Attestation (AttestationBurnSettings (..), AttestationMintSettings (..), AttestationPublishSettings (..), AttestationReadSettings (..))
+import Cardano.KERI.Deployment.Registry.Command.Common (attestationNameOf, notAnAttestationName)
 import Cardano.KERI.Deployment.Registry.Command.Deploy (RegistryDeploySettings (..))
 import Cardano.KERI.Deployment.Registry.Command.Fold (RegistryFoldSettings (..))
+import Cardano.KERI.Deployment.Registry.Command.Overlay (RegistryOverlaySettings (..))
 import Cardano.KERI.Deployment.Registry.Command.Register (RegistryRegisterSettings (..))
 import Cardano.KERI.Deployment.Registry.Command.Retired (retiredName, retiredSentence, retiredVariableNames)
 import Cardano.KERI.Deployment.Registry.Command.Return (RegistryReturnSettings (..))
@@ -92,8 +94,8 @@ import Singular.Registry.StateToken (parseStateToken)
 import System.Exit (ExitCode (..))
 import Text.Read (readMaybe)
 
--- | The commands this reader reads: the five of the registry, and those of the freshness attestation.
-data Verb = Deploy | Register | Advance | Fold | Return | Publish | Mint | ReadAttestation | Burn
+-- | The commands this reader reads: those of the registry, and those of the freshness attestation.
+data Verb = Deploy | Register | Advance | Fold | Return | Publish | Mint | ReadAttestation | Burn | Overlay
     deriving stock (Eq, Show, Enum, Bounded)
 
 verbName :: Verb -> String
@@ -107,6 +109,7 @@ verbName = \case
     Mint -> "mint"
     ReadAttestation -> "read"
     Burn -> "burn"
+    Overlay -> "overlay"
 
 -- | The group of the command line a verb is in: @ckeri <group> <verb>@.
 verbGroup :: Verb -> String
@@ -117,13 +120,17 @@ verbGroup = \case
     Burn -> "attestation"
     _ -> "registry"
 
--- | The five commands of the registry group.
+-- | The commands of the registry group.
 registryVerbs :: [Verb]
 registryVerbs = [verb | verb <- [minBound .. maxBound], verbGroup verb == "registry"]
 
--- | The commands that spend and so take a signer: every one but the read.
+-- | Whether a command spends, and so takes a signer: every one but the two that only read.
+spends :: Verb -> Bool
+spends verb = verb `notElem` [ReadAttestation, Overlay]
+
+-- | The commands that spend.
 signingVerbs :: [Verb]
-signingVerbs = filter (/= ReadAttestation) [minBound .. maxBound]
+signingVerbs = filter spends [minBound .. maxBound]
 
 -- | The commands of the attestation group.
 attestationVerbs :: [Verb]
@@ -166,6 +173,7 @@ ownFlags = \case
     Mint -> ["--aid", "--replies", "--attestation-reference"]
     ReadAttestation -> ["--aid"]
     Burn -> ["--token-name", "--attestation-reference"]
+    Overlay -> ["--burn-attestation", "--overlay-out"]
 
 -- | Every valued flag any command owns.
 allOwn :: [String]
@@ -182,7 +190,7 @@ commonTaken verb =
     , "--network-magic"
     , "--blueprint"
     ]
-        <> [flag | verb /= ReadAttestation, flag <- ["--signing-key", "--signing-key-vault", "--vault-identity", "--wallet-address", "--bundle", "--passphrase-fd"]]
+        <> [flag | spends verb, flag <- ["--signing-key", "--signing-key-vault", "--vault-identity", "--wallet-address", "--bundle", "--passphrase-fd"]]
         <> case verb of
             Deploy -> ["--process-time"]
             Register -> ["--deposit"] <> registrySelectors
@@ -193,8 +201,9 @@ commonTaken verb =
             Mint -> registrySelectors
             ReadAttestation -> registrySelectors
             Burn -> registrySelectors
+            Overlay -> registrySelectors
 
--- | How the four commands that act on a registry name it, in Singular's own spellings: its address, or its state token with the network.
+-- | How the commands that act on a registry name it, in Singular's own spellings: its address, or its state token with the network.
 registrySelectors :: [String]
 registrySelectors = ["--registry", "--state-token"]
 
@@ -236,6 +245,7 @@ readRegistryLineFrom sources args = do
             ["attestation", "mint"] -> Right Mint
             ["attestation", "read"] -> Right ReadAttestation
             ["attestation", "burn"] -> Right Burn
+            ["registry", "overlay"] -> Right Overlay
             _ -> Left (UnknownCommand ws)
         let accepted = commonTaken verb <> ownFlags verb <> commonSwitches <> ["--config", "--wallet-config"]
         forM_ flags $ \(flag, _) ->
@@ -245,7 +255,7 @@ readRegistryLineFrom sources args = do
         -- the sources filled it), is refused by name before any file is read, by the rule that every provider command of ckeri shares
         forM_ [directory | ("--network-time", Just directory) <- flags] $ \directory ->
             either (const (Left (BadValue "--network-time" networkTimeNeedsValue))) (const (Right ())) (nonEmptyDirectory directory)
-        -- the four commands that act on a registry read the registry as Singular's commands read it: the address, or the token and the network,
+        -- the commands that act on a registry read the registry as Singular's commands read it: the address, or the token and the network,
         -- completed once before the other flags are read, a token beside an address that names another registry refused, none at all refused
         named <-
             if verb == Deploy
@@ -256,7 +266,7 @@ readRegistryLineFrom sources args = do
                         Just (Just _) -> Right completed
                         _ -> Left (MissingFlag "--state-token")
         line <-
-            if verb == ReadAttestation
+            if not (spends verb)
                 then readOnlyLine verb named
                 else
                     parseFlagGroup
@@ -360,7 +370,7 @@ blueprintVariableHint = \case
     MissingFlag "--blueprint" -> ["ckeri also reads the blueprint from the variable CKERI_BLUEPRINT."]
     _ -> []
 
-{- | ckeri's registry commands, declared for Singular's renderers and its sources: the name, the group and the five commands with the settings they
+{- | ckeri's registry commands, declared for Singular's renderers and its sources: the name, the groups and their commands with the settings they
 take, built from Singular's own declarations of the shared settings so that a flag reads the same, and has the same environment variable and
 configuration key, as in Singular's commands.
 -}
@@ -383,16 +393,15 @@ ckeriProgram =
                 { leafName = verbName verb
                 , leafSummary = summary verb
                 , leafDescription = []
-                , leafShape = Each (([signerShape | verb /= ReadAttestation]) <> [nodeShape, Takes blueprint] <> [registryShape | verb /= Deploy] <> map own (ownShapes verb) <> [tracingShape])
+                , leafShape = Each (([signerShape | spends verb]) <> [nodeShape, Takes blueprint] <> [registryShape | verb /= Deploy] <> map own (ownShapes verb) <> [tracingShape])
                 , leafWord = Nothing
                 , leafEnvironment = []
                 , leafExamples = []
-                , leafNotes = notes
+                , leafNotes = notes verb
                 }
-    notes =
-        [ "With --signing-key-vault the passphrase is asked for at the terminal, once, with the echo off; --passphrase-fd N reads it from a descriptor, for scripts."
-        , "--blueprint is the compiled validators (plutus.json) of the release; when it is not given the variable CKERI_BLUEPRINT names it."
-        ]
+    notes verb =
+        ["With --signing-key-vault the passphrase is asked for at the terminal, once, with the echo off; --passphrase-fd N reads it from a descriptor, for scripts." | spends verb]
+            <> ["--blueprint is the compiled validators (plutus.json) of the release; when it is not given the variable CKERI_BLUEPRINT names it."]
     summary = \case
         Deploy -> "Create a fresh registry"
         Register -> "Book a registration"
@@ -403,6 +412,7 @@ ckeriProgram =
         Mint -> "Mint the attestation of the replies of an identifier's witnesses"
         ReadAttestation -> "Read the attestations of an identifier's checkpoint"
         Burn -> "Burn an attestation the wallet holds"
+        Overlay -> "Write the rule checker's overlay of a registry"
     own = \case
         (True, name) -> Needs (valued name "VALUE" "")
         (False, name) -> Takes (valued name "VALUE" "")
@@ -427,6 +437,7 @@ ownShapes = \case
     Mint -> [(True, "--aid"), (True, "--replies"), (True, "--attestation-reference")]
     ReadAttestation -> [(True, "--aid")]
     Burn -> [(True, "--token-name"), (True, "--attestation-reference")]
+    Overlay -> [(True, "--overlay-out"), (False, "--burn-attestation")]
 
 {- | An external signer's address must belong to a test network, as the mainnet magic is refused by the shared reader: the refusal comes right after
 the reader returns the external signer, before any provider read, build or write, in the reader's class and words. Key-file and vault routes derive
@@ -460,7 +471,7 @@ lineRegistry line = case lookup "--state-token" (lineFlags line) of
     Just (Just spelling) -> first (BadValue "--state-token" . T.unpack) (parseStateToken (T.pack spelling))
     _ -> Left (MissingFlag "--state-token")
 
--- | The settings of the command a line names: the five commands' own records, each with the signer and provider the reader gave.
+-- | The settings of the command a line names: that command's own record, with the provider, and the signer of one that spends, the reader gave.
 data RegistrySettings
     = DeploySettingsOf !RegistryDeploySettings
     | RegisterSettingsOf !RegistryRegisterSettings
@@ -471,6 +482,7 @@ data RegistrySettings
     | MintSettingsOf !AttestationMintSettings
     | ReadSettingsOf !AttestationReadSettings
     | BurnSettingsOf !AttestationBurnSettings
+    | OverlaySettingsOf !RegistryOverlaySettings
     deriving stock (Show, Eq)
 
 {- | The command's settings from the line the shared reader read: its own flags are looked up by name, a required one that is
@@ -578,8 +590,20 @@ registrySettingsOf line = case lineVerb line of
                 <*> lineRegistry line
                 <*> fmap T.pack (required "--token-name")
                 <*> required "--attestation-reference"
+    Overlay ->
+        fmap OverlaySettingsOf $
+            RegistryOverlaySettings
+                <$> required "--blueprint"
+                <*> pure (lineProvider line)
+                <*> pure (lineTrace line)
+                <*> lineRegistry line
+                <*> burnName
+                <*> required "--overlay-out"
   where
     value name = join (lookup name (lineFlags line))
+    burnName = case value "--burn-attestation" of
+        Nothing -> Right Nothing
+        Just text -> maybe (Left (BadValue "--burn-attestation" notAnAttestationName)) (Right . Just) (attestationNameOf (T.pack text))
     signerOf l = maybe (Left (MissingFlag "--signing-key")) Right (lineSigner l)
     required name = maybe (Left (MissingFlag name)) Right (value name)
     withDefault = fromMaybe

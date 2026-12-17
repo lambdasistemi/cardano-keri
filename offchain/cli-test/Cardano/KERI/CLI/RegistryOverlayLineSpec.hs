@@ -16,6 +16,7 @@ import Cardano.KERI.Deployment.Registry.Command.Line
 import Control.Monad (forM_)
 import Data.List (isInfixOf, isPrefixOf)
 import Data.Maybe (listToMaybe)
+import Paths_cardano_keri (getDataFileName)
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
 import System.Exit (ExitCode (..))
 import Test.Hspec
@@ -75,3 +76,6 @@ spec = describe "#749 registry overlay is read by Singular's reader" $ do
                     page `shouldSatisfy` (text `isInfixOf`)
                 page `shouldSatisfy` (not . ("--signing-key" `isInfixOf`))
             other -> expectationFailure ("the line did not read to a page: " <> either renderRefusal show other)
+    it "ends a refusal with the usage and the hint the shared renderer prints, bound to the golden file" $ do
+        golden <- readFile =<< getDataFileName "cli-test/golden/refusal-tail-overlay.txt"
+        fmap (unlines . drop 1 . snd) (refusalOf (overlay ["--bogus", "1"])) `shouldBe` Just golden

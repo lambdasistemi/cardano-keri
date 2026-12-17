@@ -6,3 +6,4 @@ import CardanoKeri.Necessity.Scripts
 import CardanoKeri.Necessity.Steps
 import CardanoKeri.Necessity.Controls
 import CardanoKeri.Necessity.Escape
+import CardanoKeri.Necessity.Burn

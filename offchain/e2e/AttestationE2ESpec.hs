@@ -91,6 +91,7 @@ import ConsumerE2ESpec (
     submitOk,
  )
 import Control.Monad (unless, when)
+import E2E.Smuggle (smuggleAccepted, smuggleTx)
 import Data.Aeson (Value (..), eitherDecode, eitherDecodeFileStrict)
 import Data.Aeson.Key qualified as Key
 import Data.Aeson.KeyMap qualified as KeyMap
@@ -495,7 +496,9 @@ readJourney env = do
     (burn, _) <- either (fail . show) pure (burnAttestation (stParams story) (stPolicy story) payer [mdToken oldMint] [mdName oldMint] Map.empty)
     let greedy = burn & bodyTxL . mintTxBodyL %~ (<> unitOf policyId (mdName freshMint) (-1))
     refusedByTheLedger env owner "burn of a unit the inputs do not hold" greedy
-    burnId <- submitOk (envSubmitter env) (partyKey owner) "burn" burn
+    burned <- smuggleTx (envProvider env) (partyAddr owner) "burn" burn
+    burnId <- submitOk (envSubmitter env) (partyKey owner) "burn" burned
+    smuggleAccepted "burn" burned
     _ <- awaitOutputs (envProvider env) (outputsOf burnId [0])
     held <- withinSecs 30 "query the owner" (queryUTxOs (envProvider env) (partyAddr owner))
     when (any (hasAsset policyId (mdName oldMint) . snd) held) $ fail "the burnt unit is still held"

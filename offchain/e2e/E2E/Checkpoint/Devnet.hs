@@ -163,6 +163,7 @@ import Data.Foldable (toList)
 import Data.IORef (IORef, atomicModifyIORef', newIORef)
 import Data.List (find, sortOn)
 import Data.Map.Strict qualified as Map
+import E2E.Smuggle (smuggleAccepted, smuggledBuild)
 import Data.Maybe (fromMaybe, listToMaybe, mapMaybe)
 import Data.Ord (Down (..))
 import Data.Sequence.Strict qualified as StrictSeq
@@ -910,7 +911,8 @@ submitTwoPassPlanned ::
       IO (ConwayTx, Set.Set (ConwayPlutusPurpose AsIx ConwayEra))
     ) ->
     IO Submission
-submitTwoPassPlanned planned party env label build = do
+submitTwoPassPlanned planned party env label plain = do
+    build <- smuggledBuild (envProvider env) (partyAddr party) label plain
     startedAt <- nowMs
     let spanFrom = fromMaybe startedAt planned
         spanOf = maybe "the start of the submission (no plan of its own)" (\at -> "the plan at " <> show at <> " ms") planned
@@ -997,7 +999,8 @@ submitTwoPassPlanned planned party env label build = do
             <> " ms"
         )
     case result of
-        Submitted txId ->
+        Submitted txId -> do
+            smuggleAccepted label signedFinal
             pure
                 Submission
                     { submissionId = txId

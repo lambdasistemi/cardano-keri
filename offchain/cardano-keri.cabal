@@ -1072,6 +1072,8 @@ test-suite e2e-tests
     E2E.Registry.InstalledDeploy
     E2E.Registry.Library
     E2E.Registry.Termination
+    E2E.Smuggle
+    NecessityE2ESpec
     Paths_cardano_keri
     ReferenceInputMarginsE2ESpec
     RegistryDeployE2ESpec

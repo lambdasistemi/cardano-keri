@@ -188,6 +188,7 @@ import Data.Text.Encoding qualified as Text
 import Data.Time.Clock.POSIX (getPOSIXTime)
 import Data.Word (Word32, Word8)
 import E2E.Checkpoint.Devnet
+import E2E.Smuggle (smuggleAccepted, smuggleTx, smuggledBuild)
 import KERI.CESR (Primitive (..), parsePrimitive)
 import Lens.Micro ((&), (.~), (^.))
 import Paths_cardano_keri (getDataFileName)
@@ -1133,18 +1134,12 @@ submitTwoPassConvictOnce env label checkpointRef enforcementRef input convictor 
     validity <- reservationSpanValidity env label resolved
     payeeKey <- beneficiarySignKey label (eepBountyPayee plan)
     let sign = addKeyWitness payeeKey . addKeyWitness genesisSignKey
+    let plain budgets =
+            buildConvictStoryTxWith budgets env checkpointRef enforcementRef reservation input convictor plan validity
+    build <- smuggledBuild (envProvider env) (envOwner env) label plain
     (discovery, expected) <-
         withinSecs 90 (label <> ": build discovery binding") $
-            buildConvictStoryTxWith
-                Map.empty
-                env
-                checkpointRef
-                enforcementRef
-                reservation
-                input
-                convictor
-                plan
-                validity
+            build Map.empty
     discoveryObserved <-
         withinSecs 120 (label <> ": evaluate discovery binding") $
             evaluateTx (envProvider env) (sign discovery)
@@ -1153,16 +1148,7 @@ submitTwoPassConvictOnce env label checkpointRef enforcementRef input convictor 
     let finalBudgets = Map.map deterministicMargin discoveryUnits
     (final, finalExpected) <-
         withinSecs 90 (label <> ": rebuild final binding") $
-            buildConvictStoryTxWith
-                finalBudgets
-                env
-                checkpointRef
-                enforcementRef
-                reservation
-                input
-                convictor
-                plan
-                validity
+            build finalBudgets
     unless (finalExpected == expected) $
         fail (label <> ": final purpose set changed after budget binding")
     let signedFinal = sign final
@@ -1235,7 +1221,7 @@ submitTwoPassConvictOnce env label checkpointRef enforcementRef input convictor 
         withinSecs 60 ("submit unchanged " <> label) $
             submitTx (envSubmitter env) signedFinal
     case result of
-        Submitted txId -> pure txId
+        Submitted txId -> smuggleAccepted label signedFinal >> pure txId
         Rejected reason -> ledgerRejection label reason
 
 rejectRotateEvidence ::
@@ -2163,7 +2149,9 @@ openLiveReservationOnce env label checkpointInput evidence payee nonce = do
                 Nothing
                 skeleton
             )
-    txId <- submitSettling env label (addKeyWitness payeeKey balanced)
+    opened <- smuggleTx (envProvider env) (envOwner env) label balanced
+    txId <- submitSettling env label (addKeyWitness payeeKey opened)
+    smuggleAccepted (label <> ": commitment opening") opened
     settled <-
         pollOutput
             (envProvider env)

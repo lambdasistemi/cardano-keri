@@ -59,7 +59,8 @@ def foreignSpend : Edit where
   inputs := (· ++ [foreignOut])
   outputs := changeLast fun change => {change with lovelace := change.lovelace + foreignOut.lovelace}
 
-/-- A script outside the deployment that runs without minting or spending: a withdrawal. -/
+/-- A script outside the deployment that is invoked with no mint and no spend. The observation
+does not say why it ran, so it is not shown to be a withdrawal. -/
 def foreignRun : Edit where
   view := fun view => {view with invoked := view.invoked ++ [902]}
 

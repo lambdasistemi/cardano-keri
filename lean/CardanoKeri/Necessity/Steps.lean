@@ -26,6 +26,21 @@ open CardanoKeri.Necessity.History
 set_option maxRecDepth 20000
 set_option maxHeartbeats 4000000
 
+/-! ## The release terms
+
+A checkpoint row is a journey of one release. `releaseTerms p` is the run's interpretation with
+the checkpoint terms `p`, and `Journey p` says the run's genesis, booking and registration fold
+are accepted at those terms. The registry release is the run's in every row. Freeze needs a
+drained pool, so its rows run a release whose premium is the whole pool. -/
+
+def releaseTerms (p : Checkpoint.Params) : Interpretation :=
+  { i with economicsOf := fun _ => ⟨CardanoKeri.Registry.Examples.p, p⟩ }
+
+def Journey (p : Checkpoint.Params) : Prop :=
+  accepted (releaseTerms p) aenv rp p release openObs = true ∧
+  accepted (releaseTerms p) aenv rp p release regObs = true ∧
+  accepted (releaseTerms p) aenv rp p release foldedObs = true
+
 /-! ## The model's acceptance of a checkpoint spend -/
 
 /-- The premises of `CarrierHistory.spend`, for one transaction. -/
@@ -38,7 +53,7 @@ def SpendAccepted (p : Checkpoint.Params) (env : SystemEnv) (token : TokenId) (a
       ((env aid).convictionSpend key.epoch key.sn).map Registry.Conviction.output = some out.reference ∧
       (env aid).convictionReads.corresponds old.reference out.reference old.credential
         tx.observation.assets) ∧
-  Carries i token aid out state ∧
+  Carries (releaseTerms p) token aid out state ∧
   (∀ refund pool, action ≠ .register refund pool) ∧
   Step p (env aid) action now (s.states aid) flow state ∧
   s.revealOpen aid action ∧
@@ -48,14 +63,18 @@ def SpendAccepted (p : Checkpoint.Params) (env : SystemEnv) (token : TokenId) (a
 theorem SpendAccepted.extend {p env token aid w w' old out action now flow state} {s : Sys}
     {tx : Transaction w w'} {edges}
     (accepted_ : SpendAccepted p env token aid tx s old out action now flow state)
-    (path : CarrierHistory p env i token aid edges s w old) :
-    ∃ s', CarrierHistory p env i token aid ((s, s', out) :: edges) s' w' out := by
+    (path : CarrierHistory p env (releaseTerms p) token aid edges s w old) :
+    ∃ s', CarrierHistory p env (releaseTerms p) token aid ((s, s', out) :: edges) s' w' out := by
   obtain ⟨input, created, datum, ordinary, executed, opened, writer⟩ := accepted_
   exact ⟨_, .spend path tx input created datum ordinary executed opened writer rfl⟩
 
 /-! ## The deployments the steps run in -/
 
 def p5 : Checkpoint.Params := { D := 3, B := 2, P := 5, W := 5, hD := by decide, hB := by decide }
+
+theorem journey_run : Journey p := by unfold Journey; decide
+
+theorem journey_drain : Journey p5 := by unfold Journey; decide
 
 /-- The attestation read of a transaction that also mints `extra`, for one advance kind. -/
 def readsMint (kind : Attestation.Change) (extra : List (TokenId × Int)) (env : SystemEnv) :
@@ -85,7 +104,7 @@ private abbrev start := [(Sys.init deployment, registered, carrier)]
 
 theorem registeredPath (p : Checkpoint.Params) (env : SystemEnv)
     (event : RegistrationEvent p env (Sys.init deployment) registered) :
-    CarrierHistory p env i active 11 start registered foldWorld carrier :=
+    CarrierHistory p env (releaseTerms p) active 11 start registered foldWorld carrier :=
   .register (.init deployment) event rfl (origin := origin) rfl (live := live) rfl
     ⟨102, foldedObs, 0, foldLedger⟩ rfl ⟨rfl, rfl⟩ ⟨rfl, rfl⟩
 
@@ -149,17 +168,17 @@ def CheckpointPaymentNeeded (kind : Checkpoint.Action → Prop) : Prop :=
     (now : Slot) (flow : Flow) (state : Checkpoint.State)
     (honest : Transaction w next) (altered : Transaction w next')
     (payer : Address) (stray : ObservedOutput),
-    kind action ∧ CarrierHistory p env i active 11 edges s w old ∧
+    kind action ∧ Journey p ∧ CarrierHistory p env (releaseTerms p) active 11 edges s w old ∧
     Reach w ∧ Reach next ∧ Reach next' ∧
     SpendAccepted p env active 11 honest s old out action now flow state ∧
     SpendAccepted p env active 11 altered s old out action now flow state ∧
-    CheckpointNothingButPayments i active 11 payer old flow state honest.observation ∧
+    CheckpointNothingButPayments (releaseTerms p) active 11 payer old flow state honest.observation ∧
     altered.observation.inputs = honest.observation.inputs ∧
     (∃ funding ∈ altered.observation.inputs, funding.address = payer) ∧
     stray ∈ altered.observation.outputs ∧ stray ∈ next'.unspent ∧ stray.address ≠ payer ∧
     plain stray = true ∧ 0 < stray.lovelace ∧
     (∀ other : Address, other.paymentCredential ≠ release.applicationCredential →
-      ¬ CheckpointNothingButPayments i active 11 other old flow state altered.observation)
+      ¬ CheckpointNothingButPayments (releaseTerms p) active 11 other old flow state altered.observation)
 
 /-- The same for the scripts: a foreign addition the model accepts, violating the statement
 for every deployment without the foreign script. -/
@@ -167,7 +186,8 @@ def CheckpointScriptNeeded (kind : Checkpoint.Action → Prop) (edit : Edit) : P
   ∃ (p : Checkpoint.Params) (env : SystemEnv) (s : Sys) (edges : List (Sys × Sys × ObservedOutput))
     (w next : CandidateWorld) (old out : ObservedOutput) (action : Checkpoint.Action)
     (now : Slot) (flow : Flow) (state : Checkpoint.State) (altered : Transaction w next),
-    kind action ∧ CarrierHistory p env i active 11 edges s w old ∧ Reach w ∧ Reach next ∧
+    kind action ∧ Journey p ∧ CarrierHistory p env (releaseTerms p) active 11 edges s w old ∧
+    Reach w ∧ Reach next ∧
     SpendAccepted p env active 11 altered s old out action now flow state ∧
     (∃ honest : Observation, altered.observation = edit.apply honest ∧
       OnlyDeploymentScripts runScripts runScript honest) ∧
@@ -176,17 +196,17 @@ def CheckpointScriptNeeded (kind : Checkpoint.Action → Prop) (edit : Edit) : P
 
 /-- A bare output at the application address is not the successor and, for a payer elsewhere,
 not the payer's; the statement fails unless the flow pays that address that amount. -/
-private theorem stray_unaccounted {flow : Flow} {old : ObservedOutput} {state : Checkpoint.State}
+private theorem stray_unaccounted {p : Checkpoint.Params} {flow : Flow} {old : ObservedOutput} {state : Checkpoint.State}
     {o : Observation} {stray : ObservedOutput} (member : stray ∈ o.outputs)
-    (bare : paymentOf i stray = some (71, 3))
+    (bare : paymentOf (releaseTerms p) stray = some (71, 3))
     (elsewhere : stray.address ≠ old.address) (unpaid : (71, 3) ∉ flowPayments flow)
     (other : Address) (notHere : returnsTo other stray = false) :
-    ¬ CheckpointNothingButPayments i active 11 other old flow state o := by
+    ¬ CheckpointNothingButPayments (releaseTerms p) active 11 other old flow state o := by
   intro holds
   have listed : some (71, 3) ∈
-      (o.outputs.filter fun x => !returnsTo other x && !successor i active 11 old state x).map (paymentOf i) := by
+      (o.outputs.filter fun x => !returnsTo other x && !successor (releaseTerms p) active 11 old state x).map (paymentOf (releaseTerms p)) := by
     refine List.mem_map.mpr ⟨stray, List.mem_filter.mpr ⟨member, ?_⟩, bare⟩
-    have : successor i active 11 old state stray = false := by
+    have : successor (releaseTerms p) active 11 old state stray = false := by
       simp only [successor, beq_eq_false_iff_ne.mpr elsewhere, Bool.false_and]
     simp [notHere, this]
   have survives : ∀ (paid : List (Nat × Nat)) (rest : List (Option (Nat × Nat))),
@@ -220,7 +240,8 @@ private theorem stray_elsewhere (tx index : Nat) (other : Address)
 /-- Builds one checkpoint payment witness from an accepted honest spend and its diversion. -/
 private theorem paymentWitness {kind : Checkpoint.Action → Prop} {p env s edges w old out action now
     flow state} {identity tx index : Nat} {obs : Observation} {payer : Address}
-    (isKind : kind action) (path : CarrierHistory p env i active 11 edges s w old)
+    (isKind : kind action) (journey : Journey p)
+    (path : CarrierHistory p env (releaseTerms p) active 11 edges s w old)
     (past : Reach w)
     (ledger : ValidLedger w (after w obs) obs 0)
     (ledger' : ValidLedger w (after w (diverted.apply obs)) (diverted.apply obs) 0)
@@ -234,7 +255,7 @@ private theorem paymentWitness {kind : Checkpoint.Action → Prop} {p env s edge
       s old out action now flow state)
     (altered : SpendAccepted p env active 11 (⟨identity, diverted.apply obs, 0, ledger'⟩ : Transaction _ _)
       s old out action now flow state)
-    (holds : CheckpointNothingButPayments i active 11 payer old flow state obs)
+    (holds : CheckpointNothingButPayments (releaseTerms p) active 11 payer old flow state obs)
     (funded : ∃ funding ∈ (diverted.apply obs).inputs, funding.address = payer)
     (member : stray tx index ∈ (diverted.apply obs).outputs)
     (notPayer : (stray tx index).address ≠ payer)
@@ -243,7 +264,7 @@ private theorem paymentWitness {kind : Checkpoint.Action → Prop} {p env s edge
     CheckpointPaymentNeeded kind := by
   refine ⟨p, env, s, edges, w, _, _, old, out, action, now, flow, state,
     ⟨identity, obs, 0, ledger⟩, ⟨identity, diverted.apply obs, 0, ledger'⟩, payer, stray tx index,
-    isKind, path, past, reachNeutral past obs 0 ledger mint noState untouched,
+    isKind, journey, path, past, reachNeutral past obs 0 ledger mint noState untouched,
     reachNeutral past _ 0 ledger' mint' noState' untouched', honest, altered, holds, rfl, funded,
     member, ?_, notPayer, rfl, (by show 0 < 3; decide), fun other elsewhere => ?_⟩
   · exact List.mem_append_right _ member
@@ -251,7 +272,8 @@ private theorem paymentWitness {kind : Checkpoint.Action → Prop} {p env s edge
 
 private theorem scriptWitness {kind : Checkpoint.Action → Prop} {edit : Edit} {p env s edges w old out
     action now flow state} {identity : Nat} {obs : Observation}
-    (isKind : kind action) (path : CarrierHistory p env i active 11 edges s w old)
+    (isKind : kind action) (journey : Journey p)
+    (path : CarrierHistory p env (releaseTerms p) active 11 edges s w old)
     (past : Reach w)
     (ledger : ValidLedger w (after w (edit.apply obs)) (edit.apply obs) 0)
     (mint : policyDelta (edit.apply obs).assets release.statePolicy [] = true)
@@ -264,7 +286,7 @@ private theorem scriptWitness {kind : Checkpoint.Action → Prop} {edit : Edit} 
       ¬ OnlyDeploymentScripts d script (edit.apply obs)) :
     CheckpointScriptNeeded kind edit :=
   ⟨p, env, s, edges, w, _, old, out, action, now, flow, state, ⟨identity, edit.apply obs, 0, ledger⟩,
-    isKind, path, past, reachNeutral past _ 0 ledger mint noState untouched, altered, ⟨obs, rfl, holds⟩,
+    isKind, journey, path, past, reachNeutral past _ 0 ledger mint noState untouched, altered, ⟨obs, rfl, holds⟩,
     violates⟩
 
 /-! ## Rotation keeping the bond -/
@@ -274,7 +296,7 @@ def isKeep : Checkpoint.Action → Prop := fun a => ∃ sn payee, a = .rotate sn
 private theorem keepPath (env : SystemEnv)
     (history : (Sys.init deployment).initialHistory (env 11) 11 registration.request.datum =
       some origin.inception) :
-    CarrierHistory p env i active 11 start registered foldWorld carrier :=
+    CarrierHistory p env (releaseTerms p) active 11 start registered foldWorld carrier :=
   registeredPath _ _ (registrationEvent _ _ (by decide) history (by decide))
 
 /-- The premises of the run's rotation, in any environment whose advance read matches the
@@ -296,27 +318,27 @@ private theorem keepSpend (env : SystemEnv) {identity : Nat} {obs : Observation}
 
 theorem rotateKeep_admits_diverted_payment : CheckpointPaymentNeeded isKeep :=
   paymentWitness (action := .rotate 1 .keep 6) (payer := ⟨6, none⟩) (tx := 103) (index := 3)
-    ⟨1, 6, rfl⟩ (keepPath Examples.env (by decide)) foldReach advanceLedger (by ledger)
+    ⟨1, 6, rfl⟩ journey_run (keepPath Examples.env (by decide)) foldReach advanceLedger (by ledger)
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
     (keepSpend _ _ rfl rfl rfl ⟨rfl, _, rfl, rfl, rfl⟩ (by decide) (by decide))
     (keepSpend _ _ rfl rfl rfl ⟨rfl, _, rfl, rfl, rfl⟩ (by decide) (by decide))
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
 
 theorem rotateKeep_admits_foreign_mint : CheckpointScriptNeeded isKeep foreignMint :=
-  scriptWitness (action := .rotate 1 .keep 6) ⟨1, 6, rfl⟩
+  scriptWitness (action := .rotate 1 .keep 6) ⟨1, 6, rfl⟩ journey_run
     (keepPath (readsMint .advance [(alien, 1)] Examples.env) (by decide)) foldReach
     (obs := advanceObs) (identity := 103) (by ledger) (by decide) (by decide) (by decide)
     (keepSpend _ _ rfl rfl rfl ⟨rfl, _, rfl, rfl, rfl⟩ (by decide) (by decide))
     (by decide) (fun d script ex _ => foreignMint_violates _ d script ex)
 
 theorem rotateKeep_admits_foreign_spend : CheckpointScriptNeeded isKeep foreignSpend :=
-  scriptWitness (action := .rotate 1 .keep 6) ⟨1, 6, rfl⟩ (keepPath Examples.env (by decide))
+  scriptWitness (action := .rotate 1 .keep 6) ⟨1, 6, rfl⟩ journey_run (keepPath Examples.env (by decide))
     foldReach (obs := advanceObs) (identity := 103) (by ledger) (by decide) (by decide) (by decide)
     (keepSpend _ _ rfl rfl rfl ⟨rfl, _, rfl, rfl, rfl⟩ (by decide) (by decide))
     (by decide) (fun d script ex isScript => foreignSpend_violates _ d script ex isScript)
 
 theorem rotateKeep_admits_foreign_run : CheckpointScriptNeeded isKeep foreignRun :=
-  scriptWitness (action := .rotate 1 .keep 6) ⟨1, 6, rfl⟩ (keepPath Examples.env (by decide))
+  scriptWitness (action := .rotate 1 .keep 6) ⟨1, 6, rfl⟩ journey_run (keepPath Examples.env (by decide))
     foldReach (obs := advanceObs) (identity := 103) (by ledger) (by decide) (by decide) (by decide)
     (keepSpend _ _ rfl rfl rfl ⟨rfl, _, rfl, rfl, rfl⟩ (by decide) (by decide))
     (by decide) (fun d script ex _ => foreignRun_violates _ d script ex)
@@ -343,28 +365,28 @@ private theorem depositSpend (env : SystemEnv) {identity : Nat} {obs : Observati
 
 theorem rotateDeposit_admits_diverted_payment : CheckpointPaymentNeeded isDeposit :=
   paymentWitness (action := .rotate 1 .deposit 6) (payer := ⟨6, none⟩) (tx := 103) (index := 3)
-    ⟨1, 6, rfl⟩ (keepPath (depositing Examples.env) (by decide)) foldReach advanceLedger (by ledger)
+    ⟨1, 6, rfl⟩ journey_run (keepPath (depositing Examples.env) (by decide)) foldReach advanceLedger (by ledger)
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
     (depositSpend _ _ rfl rfl rfl ⟨rfl, _, rfl, rfl, rfl⟩ (by decide) (by decide) (by decide))
     (depositSpend _ _ rfl rfl rfl ⟨rfl, _, rfl, rfl, rfl⟩ (by decide) (by decide) (by decide))
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
 
 theorem rotateDeposit_admits_foreign_mint : CheckpointScriptNeeded isDeposit foreignMint :=
-  scriptWitness (action := .rotate 1 .deposit 6) ⟨1, 6, rfl⟩
+  scriptWitness (action := .rotate 1 .deposit 6) ⟨1, 6, rfl⟩ journey_run
     (keepPath (depositing (readsMint .advance [(alien, 1)] Examples.env)) (by decide)) foldReach
     (obs := advanceObs) (identity := 103) (by ledger) (by decide) (by decide) (by decide)
     (depositSpend _ _ rfl rfl rfl ⟨rfl, _, rfl, rfl, rfl⟩ (by decide) (by decide) (by decide))
     (by decide) (fun d script ex _ => foreignMint_violates _ d script ex)
 
 theorem rotateDeposit_admits_foreign_spend : CheckpointScriptNeeded isDeposit foreignSpend :=
-  scriptWitness (action := .rotate 1 .deposit 6) ⟨1, 6, rfl⟩
+  scriptWitness (action := .rotate 1 .deposit 6) ⟨1, 6, rfl⟩ journey_run
     (keepPath (depositing Examples.env) (by decide)) foldReach (obs := advanceObs) (identity := 103)
     (by ledger) (by decide) (by decide) (by decide)
     (depositSpend _ _ rfl rfl rfl ⟨rfl, _, rfl, rfl, rfl⟩ (by decide) (by decide) (by decide))
     (by decide) (fun d script ex isScript => foreignSpend_violates _ d script ex isScript)
 
 theorem rotateDeposit_admits_foreign_run : CheckpointScriptNeeded isDeposit foreignRun :=
-  scriptWitness (action := .rotate 1 .deposit 6) ⟨1, 6, rfl⟩
+  scriptWitness (action := .rotate 1 .deposit 6) ⟨1, 6, rfl⟩ journey_run
     (keepPath (depositing Examples.env) (by decide)) foldReach (obs := advanceObs) (identity := 103)
     (by ledger) (by decide) (by decide) (by decide)
     (depositSpend _ _ rfl rfl rfl ⟨rfl, _, rfl, rfl, rfl⟩ (by decide) (by decide) (by decide))
@@ -388,23 +410,23 @@ private theorem topUpSpend (env : SystemEnv) {identity : Nat} {obs : Observation
 theorem topUp_admits_diverted_payment : CheckpointPaymentNeeded isTopUp :=
   paymentWitness (action := .topUp 2) (payer := ⟨6, none⟩) (tx := 103) (index := 2)
     (obs := topUpObs) (identity := 103)
-    ⟨2, rfl⟩ (keepPath Examples.env (by decide)) foldReach topUpLedger (by ledger)
+    ⟨2, rfl⟩ journey_run (keepPath Examples.env (by decide)) foldReach topUpLedger (by ledger)
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
     (topUpSpend _ _ rfl rfl rfl) (topUpSpend _ _ rfl rfl rfl)
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
 
 theorem topUp_admits_foreign_mint : CheckpointScriptNeeded isTopUp foreignMint :=
-  scriptWitness (action := .topUp 2) ⟨2, rfl⟩ (keepPath Examples.env (by decide)) foldReach
+  scriptWitness (action := .topUp 2) ⟨2, rfl⟩ journey_run (keepPath Examples.env (by decide)) foldReach
     (obs := topUpObs) (identity := 103) (by ledger) (by decide) (by decide) (by decide)
     (topUpSpend _ _ rfl rfl rfl) (by decide) (fun d script ex _ => foreignMint_violates _ d script ex)
 
 theorem topUp_admits_foreign_spend : CheckpointScriptNeeded isTopUp foreignSpend :=
-  scriptWitness (action := .topUp 2) ⟨2, rfl⟩ (keepPath Examples.env (by decide)) foldReach
+  scriptWitness (action := .topUp 2) ⟨2, rfl⟩ journey_run (keepPath Examples.env (by decide)) foldReach
     (obs := topUpObs) (identity := 103) (by ledger) (by decide) (by decide) (by decide)
     (topUpSpend _ _ rfl rfl rfl) (by decide) (fun d script ex isScript => foreignSpend_violates _ d script ex isScript)
 
 theorem topUp_admits_foreign_run : CheckpointScriptNeeded isTopUp foreignRun :=
-  scriptWitness (action := .topUp 2) ⟨2, rfl⟩ (keepPath Examples.env (by decide)) foldReach
+  scriptWitness (action := .topUp 2) ⟨2, rfl⟩ journey_run (keepPath Examples.env (by decide)) foldReach
     (obs := topUpObs) (identity := 103) (by ledger) (by decide) (by decide) (by decide)
     (topUpSpend _ _ rfl rfl rfl) (by decide) (fun d script ex _ => foreignRun_violates _ d script ex)
 
@@ -425,7 +447,7 @@ private theorem drainedPath (env : SystemEnv)
     (correspondence : AdvanceCorrespondence (env 11) (.rotate 1 .keep 6) (.present live) carrier drainObs)
     (writer : registered.localWriter (env 11) 11 (.rotate 1 .keep 6) =
       some (some (.rotation origin.inception (Duplicity.writerFixture 11 1 .rotation)))) :
-    CarrierHistory p5 env i active 11 ((registered, drainedSys, drained) :: start) drainedSys
+    CarrierHistory p5 env (releaseTerms p5) active 11 ((registered, drainedSys, drained) :: start) drainedSys
       (after foldWorld drainObs) drained := by
   refine .spend (registeredPath _ _ (registrationEvent _ _ (by decide) history (by decide)))
     ⟨103, drainObs, 0, drainLedger⟩ (action := .rotate 1 .keep 6) (now := 3) (flow := drainFlow)
@@ -452,7 +474,7 @@ private theorem freezeSpend (env : SystemEnv) {identity : Nat} {obs : Observatio
 
 theorem freeze_admits_diverted_payment : CheckpointPaymentNeeded isFreeze :=
   paymentWitness (action := .freeze 2 6) (payer := ⟨6, none⟩) (tx := 106) (index := 3)
-    (obs := freezeObs) (identity := 106) ⟨2, 6, rfl⟩
+    (obs := freezeObs) (identity := 106) ⟨2, 6, rfl⟩ journey_drain
     (drainedPath Examples.env (by decide) (by decide) ⟨rfl, _, rfl, rfl, rfl⟩ rfl)
     drainReach freezeLedger (by ledger)
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
@@ -461,7 +483,7 @@ theorem freeze_admits_diverted_payment : CheckpointPaymentNeeded isFreeze :=
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
 
 theorem freeze_admits_foreign_mint : CheckpointScriptNeeded isFreeze foreignMint :=
-  scriptWitness (action := .freeze 2 6) ⟨2, 6, rfl⟩
+  scriptWitness (action := .freeze 2 6) ⟨2, 6, rfl⟩ journey_drain
     (drainedPath (readsMint .freeze [(alien, 1)] Examples.env) (by decide) (by decide)
       ⟨rfl, _, rfl, rfl, rfl⟩ rfl)
     drainReach (obs := freezeObs) (identity := 106) (by ledger) (by decide) (by decide) (by decide)
@@ -469,14 +491,14 @@ theorem freeze_admits_foreign_mint : CheckpointScriptNeeded isFreeze foreignMint
     (by decide) (fun d script ex _ => foreignMint_violates _ d script ex)
 
 theorem freeze_admits_foreign_spend : CheckpointScriptNeeded isFreeze foreignSpend :=
-  scriptWitness (action := .freeze 2 6) ⟨2, 6, rfl⟩
+  scriptWitness (action := .freeze 2 6) ⟨2, 6, rfl⟩ journey_drain
     (drainedPath Examples.env (by decide) (by decide) ⟨rfl, _, rfl, rfl, rfl⟩ rfl)
     drainReach (obs := freezeObs) (identity := 106) (by ledger) (by decide) (by decide) (by decide)
     (freezeSpend _ _ rfl rfl rfl ⟨rfl, _, rfl, rfl, rfl⟩ (by decide) (by decide))
     (by decide) (fun d script ex isScript => foreignSpend_violates _ d script ex isScript)
 
 theorem freeze_admits_foreign_run : CheckpointScriptNeeded isFreeze foreignRun :=
-  scriptWitness (action := .freeze 2 6) ⟨2, 6, rfl⟩
+  scriptWitness (action := .freeze 2 6) ⟨2, 6, rfl⟩ journey_drain
     (drainedPath Examples.env (by decide) (by decide) ⟨rfl, _, rfl, rfl, rfl⟩ rfl)
     drainReach (obs := freezeObs) (identity := 106) (by ledger) (by decide) (by decide) (by decide)
     (freezeSpend _ _ rfl rfl rfl ⟨rfl, _, rfl, rfl, rfl⟩ (by decide) (by decide))
@@ -495,7 +517,7 @@ private theorem rotatedPath (env : SystemEnv)
     (correspondence : AdvanceCorrespondence (env 11) (.rotate 1 .keep 6) (.present live) carrier advanceObs)
     (writer : registered.localWriter (env 11) 11 (.rotate 1 .keep 6) =
       some (some (.rotation origin.inception (Duplicity.writerFixture 11 1 .rotation)))) :
-    CarrierHistory p env i active 11 rotationEdges rotated advancedWorld advanced := by
+    CarrierHistory p env (releaseTerms p) active 11 rotationEdges rotated advancedWorld advanced := by
   refine .spend (keepPath env history) ⟨103, advanceObs, 0, advanceLedger⟩
     (action := .rotate 1 .keep 6) (now := 3) (flow := rotatedFlow) (state := .present rotatedLive)
     rfl ⟨⟨rfl, rfl⟩, correspondence, fun _ h => by cases h⟩ ⟨rfl, rfl⟩ (fun _ _ h => by cases h)
@@ -504,8 +526,8 @@ private theorem rotatedPath (env : SystemEnv)
   rfl
 
 private theorem openedPath (env : SystemEnv)
-    (path : CarrierHistory p env i active 11 rotationEdges rotated advancedWorld advanced) :
-    CarrierHistory p env i active 11 rotationEdges committed pledgeWorld advanced :=
+    (path : CarrierHistory p env (releaseTerms p) active 11 rotationEdges rotated advancedWorld advanced) :
+    CarrierHistory p env (releaseTerms p) active 11 rotationEdges committed pledgeWorld advanced :=
   .retain path ⟨104, pledgeObs, 0, pledgeLedger⟩ (by decide)
     (.openCommitment ⟨commitment, rfl, by decide, rfl⟩) (by rfl)
 
@@ -531,7 +553,7 @@ private theorem convictSpend (env : SystemEnv) {identity : Nat} {obs : Observati
 
 theorem convict_admits_diverted_payment : CheckpointPaymentNeeded isConvict :=
   paymentWitness (action := .convict 7 commitment) (payer := ⟨7, none⟩) (tx := 105) (index := 4)
-    (obs := convictionObs) (identity := 105) ⟨7, commitment, rfl⟩
+    (obs := convictionObs) (identity := 105) ⟨7, commitment, rfl⟩ journey_run
     (openedPath Examples.env
       (rotatedPath Examples.env (by decide) (by decide) ⟨rfl, _, rfl, rfl, rfl⟩ rfl))
     pledgeReach convictionLedger (by ledger)
@@ -543,7 +565,7 @@ theorem convict_admits_diverted_payment : CheckpointPaymentNeeded isConvict :=
     (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
 
 theorem convict_admits_foreign_mint : CheckpointScriptNeeded isConvict foreignMint :=
-  scriptWitness (action := .convict 7 commitment) ⟨7, commitment, rfl⟩
+  scriptWitness (action := .convict 7 commitment) ⟨7, commitment, rfl⟩ journey_run
     (openedPath (convictionReadsMint [(alien, 1)] Examples.env)
       (rotatedPath _ (by decide) (by decide) ⟨rfl, _, rfl, rfl, rfl⟩ rfl))
     pledgeReach (obs := convictionObs) (identity := 105) (by ledger) (by decide) (by decide)
@@ -553,7 +575,7 @@ theorem convict_admits_foreign_mint : CheckpointScriptNeeded isConvict foreignMi
     (by decide) (fun d script ex _ => foreignMint_violates _ d script ex)
 
 theorem convict_admits_foreign_spend : CheckpointScriptNeeded isConvict foreignSpend :=
-  scriptWitness (action := .convict 7 commitment) ⟨7, commitment, rfl⟩
+  scriptWitness (action := .convict 7 commitment) ⟨7, commitment, rfl⟩ journey_run
     (openedPath Examples.env
       (rotatedPath Examples.env (by decide) (by decide) ⟨rfl, _, rfl, rfl, rfl⟩ rfl))
     pledgeReach (obs := convictionObs) (identity := 105) (by ledger) (by decide) (by decide)
@@ -563,7 +585,7 @@ theorem convict_admits_foreign_spend : CheckpointScriptNeeded isConvict foreignS
     (by decide) (fun d script ex isScript => foreignSpend_violates _ d script ex isScript)
 
 theorem convict_admits_foreign_run : CheckpointScriptNeeded isConvict foreignRun :=
-  scriptWitness (action := .convict 7 commitment) ⟨7, commitment, rfl⟩
+  scriptWitness (action := .convict 7 commitment) ⟨7, commitment, rfl⟩ journey_run
     (openedPath Examples.env
       (rotatedPath Examples.env (by decide) (by decide) ⟨rfl, _, rfl, rfl, rfl⟩ rfl))
     pledgeReach (obs := convictionObs) (identity := 105) (by ledger) (by decide) (by decide)
@@ -572,16 +594,54 @@ theorem convict_admits_foreign_run : CheckpointScriptNeeded isConvict foreignRun
       (by decide))
     (by decide) (fun d script ex _ => foreignRun_violates _ d script ex)
 
+/-! ## Registration
+
+The checkpoint's registration is the registry fold: the history starts at the output the fold
+creates, in the transaction the fold is. Each altered fold starts it too, in its own world. -/
+
+theorem registeredPathOf (f : FoldObservation) (o : Observation)
+    (ledger : ValidLedger requestWorld (foldAfter requestWorld f) o 0)
+    (created : o.outputs[1]? = some carrier) :
+    CarrierHistory p Examples.env (releaseTerms p) active 11 start registered
+      (foldAfter requestWorld f) carrier :=
+  .register (.init Examples.deployment)
+    (registrationEvent _ _ (by decide) (by decide) (by decide)) rfl (origin := origin) rfl
+    (live := live) rfl ⟨102, o, 0, ledger⟩ rfl ⟨created, rfl⟩ ⟨rfl, rfl⟩
+
+/-- The checkpoint register row for one altered registry fold. -/
+def RegisterRow (edit : Edit) : Prop :=
+  Journey p ∧ Reach (foldAfter requestWorld (edit.applyFold foldObs)) ∧
+  fold .none i.hash i.code commit release (edit.applyFold foldObs) = true ∧
+  accepted (releaseTerms p) aenv rp p release (edit.apply foldedObs) = true ∧
+  CarrierHistory p Examples.env (releaseTerms p) active 11 start registered
+    (foldAfter requestWorld (edit.applyFold foldObs)) carrier
+
+theorem register_binds_diverted_payment : RegisterRow diverted :=
+  ⟨journey_run, reachFold requestReach _ (by ledger) List.mem_cons_self (by decide) rfl,
+    by decide, by decide, registeredPathOf (diverted.applyFold foldObs) (diverted.apply foldedObs) (by ledger) rfl⟩
+
+theorem register_binds_foreign_mint : RegisterRow foreignMint :=
+  ⟨journey_run, reachFold requestReach _ (by ledger) List.mem_cons_self (by decide) rfl,
+    by decide, by decide, registeredPathOf (foreignMint.applyFold foldObs) (foreignMint.apply foldedObs) (by ledger) rfl⟩
+
+theorem register_binds_foreign_spend : RegisterRow foreignSpend :=
+  ⟨journey_run, reachFold requestReach _ (by ledger) List.mem_cons_self (by decide) rfl,
+    by decide, by decide, registeredPathOf (foreignSpend.applyFold foldObs) (foreignSpend.apply foldedObs) (by ledger) rfl⟩
+
+theorem register_binds_foreign_run : RegisterRow foreignRun :=
+  ⟨journey_run, reachFold requestReach _ (by ledger) List.mem_cons_self (by decide) rfl,
+    by decide, by decide, registeredPathOf (foreignRun.applyFold foldObs) (foreignRun.apply foldedObs) (by ledger) rfl⟩
+
 /-! ## Commitment opening, reveal and sweep: the model says nothing
 
 The history keeps the checkpoint across any ledger transaction that leaves it unspent,
 whatever that transaction's outputs, mints and scripts are. -/
 
 theorem commitment_transaction_unconstrained {p env edges w w' out} {before next : Sys}
-    (path : CarrierHistory p env i active 11 edges before w out)
+    (path : CarrierHistory p env (releaseTerms p) active 11 edges before w out)
     (tx : Transaction w w') (unspent : out.reference ∉ tx.observation.assets.spent)
     (event : SysStep p env before next) (frame : next.states 11 = before.states 11) :
-    CarrierHistory p env i active 11 edges next w' out :=
+    CarrierHistory p env (releaseTerms p) active 11 edges next w' out :=
   .retain path tx unspent event frame
 
 /-- The model's commitment events that keep this checkpoint: opening, reveal and sweep. -/

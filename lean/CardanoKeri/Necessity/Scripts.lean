@@ -2,7 +2,7 @@ import CardanoKeri.Necessity.Edits
 
 /-! **Only the deployment's scripts is necessary.** For each step of the application the model
 accepts, at a reachable world, a transaction that also mints under a foreign policy, spends a
-foreign script output or runs a foreign withdrawal script. The application accepts each, the
+foreign script output or invokes a further foreign script. The application accepts each, the
 ledger history takes it, and the statement fails for every deployment that does not contain
 the foreign script. Each theorem carries its positive control: the transaction without the
 addition satisfies the statement for the run's deployment.

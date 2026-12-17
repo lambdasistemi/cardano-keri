@@ -91,7 +91,7 @@ import ConsumerE2ESpec (
     submitOk,
  )
 import Control.Monad (unless, when)
-import E2E.Smuggle (smuggleAccepted, smuggleTx)
+import E2E.Smuggle (smuggleAccepted, smuggleTx, smuggling)
 import Data.Aeson (Value (..), eitherDecode, eitherDecodeFileStrict)
 import Data.Aeson.Key qualified as Key
 import Data.Aeson.KeyMap qualified as KeyMap
@@ -493,7 +493,10 @@ readJourney env = do
     read' advanced (Just (mdFacts freshMint, mdToken freshMint)) (Refused NotCheckpointState) "consume: the attestation of the state before the advance"
     -- the holder burns the old token; a burn of a unit the inputs do not hold is refused by the ledger, not by the policy
     payer <- payerOf env owner
-    (burn, _) <- either (fail . show) pure (burnAttestation (stParams story) (stPolicy story) payer [mdToken oldMint] [mdName oldMint] Map.empty)
+    -- with the additions on, the holder burns the other attestation it holds in the same transaction
+    both <- smuggling
+    let chosen = [oldMint] <> [freshMint | both]
+    (burn, _) <- either (fail . show) pure (burnAttestation (stParams story) (stPolicy story) payer (map mdToken chosen) (map mdName chosen) Map.empty)
     let greedy = burn & bodyTxL . mintTxBodyL %~ (<> unitOf policyId (mdName freshMint) (-1))
     refusedByTheLedger env owner "burn of a unit the inputs do not hold" greedy
     burned <- smuggleTx (envProvider env) (partyAddr owner) "burn" burn

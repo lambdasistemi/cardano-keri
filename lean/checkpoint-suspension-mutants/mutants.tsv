@@ -32,7 +32,7 @@ clock	(e.snapshot t) (.rotate target op payee)	e.env (.rotate target op payee)	r
 amount	(.topUp x) (.claimed · c)	(.topUp (max p.base.P x)) (.claimed · c)	claimed_base_iff	topUpAmount
 conviction-drops-stake	stakeOut := some (c.suspender, c.stake) }, .ordinary next)	stakeOut := none }, .ordinary next)	conviction_during_claim_returns_stake	convictedWhileClaimed,convictionInstance,balance
 conviction-pays-convictor	stakeOut := some (c.suspender, c.stake) }, .ordinary next)	stakeOut := some (who, c.stake) }, .ordinary next)	conviction_during_claim_returns_stake	convictedWhileClaimed,convictionInstance
-conviction-refused	(.convict who commitment) t (.present l)).map	(.convict who commitment) t .absent).map	claim_never_shields_duplicity	convictedWhileClaimed,convictionInstance,balance
+conviction-refused	(.convict who commitment) t (.present l)).map	(.convict who commitment) t .absent).map	conviction_during_claim_returns_stake	convictedWhileClaimed,convictionInstance,balance
 refutation-pays-whole-stake	some (payee, c.stake - p.treasuryAmount), p.treasuryAmount⟩	some (payee, c.stake), 0⟩	refute_iff	advanceRefutes,forgedSuspensionNeverSettles,selfRefutation
 forfeit-returns-to-claimant	⟨f, 0, some (payee, c.stake - p.treasuryAmount), p.treasuryAmount⟩	⟨{ f with refund := some { addr := c.suspender, b := p.treasuryAmount } }, 0, some (payee, c.stake - p.treasuryAmount), 0⟩	refute_iff	advanceRefutes,forgedSuspensionNeverSettles,selfRefutation
 split-loses-value	some (payee, c.stake - p.treasuryAmount), p.treasuryAmount⟩	some (payee, c.stake - p.treasuryAmount), 0⟩	refute_iff	balance,advanceRefutes,selfRefutation

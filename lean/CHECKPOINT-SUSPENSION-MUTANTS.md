@@ -20,7 +20,8 @@ tip, its keys open the installed next commitment and it is signed. A jointly
 confirmed rotation strictly between the tip and the claimed one, under the same
 commitment and signed, refutes it until it settles.
 
-The public theorems below are stated; proofs that the fold changes are open.
+All public theorems below are **PROVED** with standard axioms only. The
+axiom inventory checks them and their private proof helpers.
 
 ## Reading the examples
 
@@ -135,6 +136,7 @@ time fail the driver. The examples exercise the local
 machine only. They do not execute the application mint, fold, a validator or a wallet.
 
 [Recorded run](checkpoint-suspension-mutants/results.txt) with Lean 4.27.0.
-All 32 baseline probes held. Each of the 37 changes made every probe named
-in its row fail. The hosted Lean job runs the runner after the build. The
-first five lines bind the run to its source files.
+All 35 baseline probes held. Each of the 37 changes made every probe named
+in its row fail and the theorem named in its row stop elaborating. The hosted
+Lean job runs both ledgers after the build. The first seven lines bind the run
+to its source files.

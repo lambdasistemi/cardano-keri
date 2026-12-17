@@ -9,7 +9,7 @@ R2 (sn 4). R1 commits again the next keys the tip committed, so R2 is signed
 by the keys the checkpoint expects. R1 has its joint receipts from slot 1;
 R2 never has any. The model has no interaction events: they are the gaps in
 the sequence numbers. The controller is also the claimant, at address 6. A
-stranger at address 2 refutes. The release values are those of
+stranger at address 2 refutes. The test values are those of
 `CheckpointSuspensionScenarios`: bond 5, window 3, stake 11 of which 7 go to
 the treasury. -/
 namespace CardanoKeri.Checkpoint.Suspension.Witnesses
@@ -59,13 +59,16 @@ tip, then the claim opens, and R1 is jointly confirmed and available. -/
 theorem chain_side_admits_the_reused_claim :
     replay p reuse 0 (.ordinary .absent) attack = some (.claimed tip bet) ∧
       reuse.follows 0 0 second = false ∧ reuse.jointBy 2 tip first = true := by
-  sorry
+  decide
 
 /-- Given that claim, when anyone presents any rotation to `refute`, at any slot,
 then it is refused. -/
 theorem chain_side_claim_cannot_be_refuted (r : Rotation) (payee : Addr) (t : Slot) :
     stepFn p reuse (.refute r payee) t (.claimed tip bet) = none := by
-  sorry
+  have no : reuse.names tip second = false := by decide
+  by_cases same : r = second
+  · simp [stepFn, bet, advance, same, no, guard]
+  · simp [stepFn, bet, same]
 
 /-- Given that claim, when anyone advances to any sequence number with any bond
 option, at any slot, then it is refused. -/
@@ -73,14 +76,15 @@ theorem chain_side_claim_cannot_be_advanced (target : Seq) (op : BondOp) (payee 
     (t : Slot) :
     stepFn p reuse (.base (.rotate target op payee)) t
       (.claimed tip bet) = none := by
-  sorry
+  have no : reuse.names tip second = false := by decide
+  simp [stepFn, bet, advance, no, guard]
 
 /-- Given that claim, when the window has passed, then settlement pays the
 freeze bond and the stake to the controller and suspends the checkpoint. -/
 theorem chain_side_reused_claim_settles (t : Slot) (mature : 5 ≤ t) :
     stepFn p reuse .settle t (.claimed tip bet) =
       some (settledFlow, .suspended tip second) := by
-  sorry
+  exact settlement_enabled (show bet.openedAt + p.window ≤ t from mature)
 
 /-! ## R1 and R2 are not duplicity -/
 
@@ -120,7 +124,7 @@ theorem r2_is_no_rival :
       (.claimed tip bet) = none ∧
     (stepFn p siblingRival (.base (.convict 7 conviction)) 5
       (.ordinary (.present atR1))).isSome = true := by
-  sorry
+  decide
 
 /-! ## The earlier rotation refutes the reused claim -/
 
@@ -131,14 +135,19 @@ amount. -/
 theorem reused_claim_refuted_by_r1 (payee : Addr) (t : Slot) (confirmed : 1 ≤ t) :
     stepFn p reuse (.refuteEarlier first payee) t (.claimed tip bet) =
       some (refutedFlow payee, .ordinary (.present moved)) := by
-  sorry
+  have read : reuse.jointBy 1 tip first = true := by decide
+  exact Inv.refuteEarlier_iff.mpr ⟨tip, bet, rfl, by decide, by decide, by decide, by decide,
+    jointBy_monotone read confirmed, rfl, rfl⟩
 
 /-- Given that refutation by a stranger, then the claimant receives nothing of
 the stake: the stranger takes 4 of 11 with the premium, the treasury takes 7. -/
 theorem refuted_claimant_loses_the_stake (payee : Addr) (stranger : payee ≠ 6) :
     (refutedFlow payee).receivedBy 6 = 0 ∧ (refutedFlow payee).receivedBy payee = 6 ∧
       (refutedFlow payee).donation = 7 := by
-  sorry
+  refine ⟨?_, ?_, rfl⟩
+  · simp [SFlow.receivedBy, refutedFlow, paymentTo, stranger]
+  · simp [SFlow.receivedBy, refutedFlow, paymentTo, paymentValue, Payment?.dreg, Payment?.b,
+      Payment?.pool]
 
 /-- Given the refuted claim, when anyone submits settlement at any later slot,
 then it is refused. -/
@@ -146,7 +155,7 @@ theorem refuted_reused_claim_cannot_settle (t : Slot) :
     replay p reuse 0 (.ordinary .absent)
         (attack ++ [(3, .refuteEarlier first 2)]) = some (.ordinary (.present moved)) ∧
     stepFn p reuse .settle t (.ordinary (.present moved)) = none := by
-  sorry
+  exact ⟨by decide, by simp [stepFn]⟩
 
 /-! ## What the earlier refutation changes in the other guarantees -/
 
@@ -169,7 +178,15 @@ theorem earlier_refutation_is_a_further_exit :
               f.donation = 0) ∨
             (∃ payee commitment, a = .base (.convict payee commitment) ∧
               f.stakeOut = some (bet.suspender, bet.stake) ∧ f.donation = 0))))) := by
-  sorry
+  refine ⟨.refuteEarlier first 2, 3, refutedFlow 2, .ordinary (.present moved),
+    ⟨attack, by decide⟩, reused_claim_refuted_by_r1 2 3 (by decide), ?_⟩
+  rintro ⟨_, ⟨_, claimed, _⟩ | ⟨_, _, ⟨_, how, _⟩ | ⟨settle, _⟩ | ⟨_, _, convict, _⟩⟩⟩
+  · cases claimed
+  · rcases how with refute | ⟨_, advance⟩
+    · cases refute
+    · cases advance
+  · cases settle
+  · cases convict
 
 /-- A refuted rotation that was claimed can be claimed again after an earlier
 refutation: after R1 refutes the claim on R2, R2 does follow R1, opens the same
@@ -183,7 +200,7 @@ theorem earlier_refuted_rotation_can_be_claimed_again :
     stepFn p reuse (.suspend second 6) 4 (.ordinary (.present moved)) =
       some ({ stakeIn := 11 }, .claimed moved ⟨6, second, 4, 11⟩) ∧
     reuse.follows 1 2 second = true := by
-  sorry
+  exact ⟨by decide, by decide, by decide⟩
 
 /-! ## The single-log premises are satisfiable -/
 
@@ -198,7 +215,20 @@ theorem soundness_premises_are_satisfiable :
     SingleLog reuse tip reuseLog ∧ FirstAfter reuseLog tip.sn first.sn ∧
     replay p reuse 0 (.ordinary .absent) (booked ++ [(2, .suspend first 4)]) =
       some (.claimed tip ⟨4, first, 2, 11⟩) := by
-  sorry
+  have positions : establishmentSns reuseLog = [4, 2, 0] := by decide
+  refine ⟨fun t r joint => ?_, ?_, by decide⟩
+  · obtain ⟨_, _, row, _⟩ := jointBy_iff.mp joint
+    have target : r.sn = 2 := by
+      simp [reuse, tip] at row
+      exact row.1
+    simp [positions, target]
+  · refine ⟨by simp [positions, first], by decide, fun s member above => ?_⟩
+    rw [positions] at member
+    simp [tip, first] at member above ⊢
+    rcases member with rfl | rfl | rfl
+    · exact Nat.le_of_lt (by decide)
+    · exact Nat.le_refl _
+    · exact absurd above (by decide)
 
 /-! ## What the earlier refutation leaves open -/
 
@@ -230,7 +260,7 @@ theorem colluding_fork_refutes_an_honest_claim :
     (stepFn p fork (.refuteEarlier forked 2) 3 (.claimed tip honestClaim)).isSome = true ∧
     (stepFn p fork (.base (.rotate 1 .keep 2)) 3
       (.ordinary (.present tip))).isSome = true := by
-  sorry
+  exact ⟨by decide, by decide, by decide, by decide, by decide⟩
 
 /-- Given R1 without its quorum, when the controller claims R2, then R1 refutes
 nothing at any slot and the claim settles. The suspension is true in effect:
@@ -241,7 +271,8 @@ theorem unconfirmed_r1_lets_the_reused_claim_settle (t : Slot) (payee : Addr) :
     stepFn p unconfirmed (.refuteEarlier first payee) t (.claimed tip bet) = none ∧
     stepFn p unconfirmed .settle 5 (.claimed tip bet) =
       some (settledFlow, .suspended tip second) := by
-  sorry
+  have no : unconfirmed.names tip first = false := by decide
+  exact ⟨by decide, by simp [stepFn, bet, refuteEarlier, no, guard], by decide⟩
 
 /-- Given the claim on R2 settled before anyone used R1, when anyone brings R1,
 as an earlier refutation, by lifting or by advancing, or tries to lift with R2, then
@@ -254,7 +285,11 @@ theorem settled_reused_claim_is_not_lifted_by_r1 (t : Slot) (payee : Addr) (op :
       (.suspended tip second) = none ∧
     stepFn p reuse (.lift second payee) t (.suspended tip second) =
       none := by
-  sorry
+  have no : reuse.names tip second = false := by decide
+  have other : (first == second) = false := by decide
+  exact ⟨by simp [stepFn], by simp [stepFn, stepFn, other, guard],
+    by simp [stepFn, stepFn],
+    by simp [stepFn, stepFn, no, guard]⟩
 
 /-! ## One witness per guard of the earlier refutation -/
 
@@ -278,30 +313,30 @@ def present (e : SEnv) (r : Rotation) (t : Slot) : Option (SFlow × SState) :=
 the claim is refuted; the control for every refusal below. -/
 theorem guard_control :
     (present (evidence 10 1 1 true true) forked 3).isSome = true := by
-  sorry
+  decide
 
 /-- Given a rotation that does not open the committed next keys, then it is
 refused. -/
 theorem guard_commitment :
     present (evidence 10 1 1 false true) forked 3 = none := by
-  sorry
+  decide
 
 /-- Given an unsigned rotation, then it is refused. -/
 theorem guard_signature :
     present (evidence 10 1 1 true false) forked 3 = none := by
-  sorry
+  decide
 
 /-- Given receipts over another event digest, then it is refused. -/
 theorem guard_digest :
     present (evidence 11 1 1 true true) forked 3 = none := by
-  sorry
+  decide
 
 /-- Given receipts that arrive at slot 9, then it is refused at slot 8 and
 accepted at slot 9. -/
 theorem guard_receipt_time :
     present (evidence 10 1 9 true true) forked 8 = none ∧
     (present (evidence 10 1 9 true true) forked 9).isSome = true := by
-  sorry
+  exact ⟨by decide, by decide⟩
 
 /-- Given a claim on R1, when a sibling of R1 with receipts is presented as an
 earlier rotation, then it is refused; likewise R2, later than the claimed
@@ -311,7 +346,7 @@ theorem guard_upper_bound :
       (.claimed tip honestClaim) = none ∧
     stepFn p (evidence 40 4 1 true true) (.refuteEarlier second 2) 3
       (.claimed tip honestClaim) = none := by
-  sorry
+  exact ⟨by decide, by decide⟩
 
 /-- Given the refutation that succeeds, then the flow pays exactly the
 presenter the premium and the rest of the stake, donates the treasury amount
@@ -319,7 +354,7 @@ and leaves an ordinary checkpoint at the earlier rotation. -/
 theorem guard_payment :
     present (evidence 10 1 1 true true) forked 3 =
       some (refutedFlow 2, .ordinary (.present { moved with sn := 1 })) := by
-  sorry
+  decide
 
 #print axioms chain_side_admits_the_reused_claim
 #print axioms chain_side_claim_cannot_be_refuted

@@ -5,6 +5,7 @@
 //// Every expected value is the Lean's, taken from the vector. As for the
 //// version 2 vectors, `aiken/cbor.deserialise` stands in for the ledger's parse.
 
+use aiken/builtin
 use aiken/cbor
 use cardano_keri/checkpoint/datum
 use cardano_keri/consumer.{
@@ -111,11 +112,13 @@ pub fn rewrite_ok(v: SuspensionVector) -> Bool {
   cbor.serialise(written) == v.datum && live == facts && narrower
 }
 
-/// The scripts' full read of the row's datum: it returns only for a datum `read_recorded` accepts.
+/// The scripts' full read of the row's datum: it returns, whatever facts come back, for every datum `read_recorded`
+/// returns for, so a test that expects it to fail asserts the reader's own refusal.
 pub fn full_read(v: SuspensionVector) -> Bool {
   expect Some(raw) = read(v)
-  expect (datum.Live { .. }, _) = datum.read_recorded(raw)
-  True
+  let (facts, _) = datum.read_recorded(raw)
+  let returned: Data = facts
+  builtin.equals_data(returned, returned)
 }
 
 /// The row's datum read again with one natural of its live record replaced; a negative argument replaces, zero keeps.

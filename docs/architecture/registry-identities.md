@@ -71,7 +71,7 @@ version: only registries created by this deployment are.
 <!-- identities:begin -->
 | What | Value |
 |---|---|
-| Lean model revision | `bf3cb742a9103aa05f4735f28274c80bf6206e7d` |
+| Lean model revision | `a65f69231cd38614a2c1b16d6457b2409bff6d82` |
 | Public Singular commit | `e5562680587c098f6d3f82acfdde9f7078c5e05e` |
 | Aiken compiler | `1.1.23` |
 | Network discriminator | `0` |
@@ -93,11 +93,11 @@ version: only registries created by this deployment are.
 | Application and state script across two seeds | `the same` |
 | Fact policy hash | `af4e57a8c1e04310655ecb3129aab7e1b4dd099da5a2793bd312f248` |
 | Fact policy program bytes | `11461` |
-| Change policy hash | `028a337ff5a9613a67a224a120d93fa5d564b9b2ed9d7b61903064ba` |
-| Change policy program bytes | `13403` |
+| Change policy hash | `d68e7877bcd55715258be8f2eb65fc9ca1e6f2ceb98d530e928055a8` |
+| Change policy program bytes | `13800` |
 | Freshness attestation policy hash (registry created by ckeri registry deploy) | `0dcb4345d91b3e0abd63c73771ce28d57c22cd7b62599817686cbca4` |
 | Freshness attestation policy program bytes (registry created by ckeri registry deploy) | `9879` |
-| Checkpoint validator script hash | `83d829557ab65c26fbe8e1015b71d4b336e1420bd84c9cea527cc626` |
+| Checkpoint validator script hash | `aba117a137f6116e35339b97c25b8ef076f0293e4402d574e797da58` |
 | Checkpoint validator program bytes | `10453` |
 | Reference registry name | `e474b318ac0a7471641e2c4fac8b0131be597091ff0857283042c968d6bf86bb` |
 <!-- identities:end -->

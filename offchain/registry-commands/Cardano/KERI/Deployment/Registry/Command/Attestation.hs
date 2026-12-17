@@ -29,7 +29,6 @@ module Cardano.KERI.Deployment.Registry.Command.Attestation (
 
 import Cardano.KERI.AID.Freshness (Attestation (..), Keys (..), PresentedAttestation (..))
 import Cardano.KERI.AID.Migration.Types (canonicalCborData)
-import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosAccess (..))
 import Cardano.KERI.Deployment.Registry.Attestation (
     AttestationFailure (..),
     AttestationRefusal (..),
@@ -51,13 +50,16 @@ import Cardano.KERI.Deployment.Registry.Chain (Boundary (..), SubmitError (..), 
 import Cardano.KERI.Deployment.Registry.Command.Common (
     RegistryResolver,
     RegistryWriter,
+    attestationNameOf,
     hex,
     loadPrimaryBlueprint,
+    notAnAttestationName,
     openSignerFor,
     orRefuse,
     phrase,
     productionResolver,
     productionWriter,
+    renderFilesError,
     renderRefusal,
     renderSubmitFailure,
     renderTxIn,
@@ -67,13 +69,12 @@ import Cardano.KERI.Deployment.Registry.Command.Common (
 import Cardano.KERI.Deployment.Registry.Command.Read (KoiosReadOpener, openRegistryKoiosRead)
 import Cardano.KERI.Deployment.Registry.Files (
     AttestationPolicyRecord,
-    FilesError (..),
     checkFileWritable,
     readAttestationPolicyRecord,
     writeAttestationPolicyRecord,
  )
 import Cardano.KERI.Deployment.Registry.KeySource (OpenedSigner, refuseTakenBundleOf)
-import Cardano.KERI.Deployment.Registry.Provider (evidence, koiosAccessOf)
+import Cardano.KERI.Deployment.Registry.Provider (koiosAccessOf, koiosReadAccessOf)
 import Cardano.KERI.Deployment.Registry.Readback (Acquirer (..))
 import Cardano.KERI.Deployment.Registry.Transaction.Attestation (contextOfDeployment, deriveFreshnessPolicy)
 import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment, seedOf)
@@ -81,7 +82,6 @@ import Cardano.KERI.Deployment.Registry.Write (finishCommand, preflight, refuse,
 import Cardano.KERI.Deployment.Script (Blueprint, ScriptArtifact (..), scriptHashBytes)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId)
 import Control.Exception (IOException, try)
-import Data.ByteArray.Encoding (Base (Base16), convertFromBase)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as B8
@@ -296,15 +296,7 @@ runAttestationReadWith resolver open settings = do
     aid <- identifierOf (arAid settings) >>= either dieZero pure
     primary <- loadPrimaryBlueprint (arBlueprint settings) >>= either dieZero pure
     let provider = arProvider settings
-        access =
-            KoiosAccess
-                { koiosUrl = T.pack (providerUrl provider)
-                , koiosTokenFile = providerTokenFile provider
-                , koiosNetworkMagic = fromIntegral (providerMagic provider)
-                , koiosFundingAddress = ""
-                , koiosSigningKey = SignerKeyFile ""
-                , koiosNetworkTime = providerTimeDirectory provider
-                }
+        access = koiosReadAccessOf provider
     (identity, registryRecord) <- resolveRegistryFor resolver "attestation read" (arBlueprint settings) access primary (arRegistry settings) >>= either dieZero pure
     deployment <- either (dieZero . ("deployment-refused: " <>) . renderRefusal) pure (deriveRecordedDeployment primary identity registryRecord)
     let context = contextOfDeployment deployment
@@ -388,9 +380,8 @@ identifierOf aid = pure $ case parsePrimitive (TE.encodeUtf8 aid) of
 
 -- | The name of a token as the lowercase hexadecimal the commands print: thirty-two bytes.
 tokenNameOf :: Text -> IO (Either String ByteString)
-tokenNameOf spelled = pure $ case convertFromBase Base16 (TE.encodeUtf8 spelled) of
-    Right bytes | BS.length bytes == 32 -> Right bytes
-    _ -> Left ("token-name-invalid: " <> T.unpack spelled <> " is not the 64 hexadecimal digits of an attestation's name")
+tokenNameOf spelled =
+    pure $ maybe (Left ("token-name-invalid: " <> T.unpack spelled <> " " <> notAnAttestationName)) Right (attestationNameOf spelled)
 
 -- | Stop a read by name with nothing spent: its refusal is a line on standard error and the status is 1.
 dieZero :: String -> IO a
@@ -427,13 +418,3 @@ renderAttestationFailure command kind = \case
         NodeDown _ -> True
         NotHandedOver _ _ -> True
         _ -> False
-
-renderFilesError :: FilesError -> String
-renderFilesError = \case
-    FileExists path -> "file-exists: " <> path <> " is already there; it is not overwritten"
-    DirectoryMissing path -> "directory-missing: " <> path
-    DirectoryNotWritable path -> "directory-not-writable: " <> path
-    NotAFile path -> "not-a-file: " <> path
-    FileIo path message -> "file-error: " <> path <> ": " <> evidence message
-    RecordFileInvalid path why -> "attestation-reference-invalid: " <> path <> ": " <> show why
-    other -> "files: " <> show other

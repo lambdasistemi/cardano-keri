@@ -37,6 +37,9 @@ module Cardano.KERI.Deployment.Registry.Command.Common (
     renderTransition,
     loadPrimaryBlueprint,
     renderRegistryRefusal,
+    renderFilesError,
+    attestationNameOf,
+    notAnAttestationName,
 ) where
 
 import Cardano.Crypto.Hash (hashFromBytes)
@@ -69,7 +72,7 @@ import Cardano.KERI.Deployment.Registry.Derivation (
     koiosDerivationAccess,
     renderDerivationRefusal,
  )
-import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord)
+import Cardano.KERI.Deployment.Registry.Files (FilesError (..), ReferenceRecord)
 import Cardano.KERI.Deployment.Registry.KeySource (OpenedSigner, openSigner)
 import Cardano.KERI.Deployment.Registry.Provider (
     evidence,
@@ -98,6 +101,7 @@ import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as B8
 import Data.Text (Text)
 import Data.Text qualified as T
+import Data.Text.Encoding qualified as TE
 import OptEnvConf qualified as Opt
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Inspect qualified as Inspect
@@ -392,3 +396,24 @@ renderRegistryRefusal :: RegistryRefusal -> String
 renderRegistryRefusal = \case
     RegistryMissing flag -> "registry-incomplete: missing " <> flag
     RegistryBad flag why -> "registry-incomplete: " <> flag <> " " <> why
+
+-- | What a command says of a file it could not write or read, by the cause's name.
+renderFilesError :: FilesError -> String
+renderFilesError = \case
+    FileExists path -> "file-exists: " <> path <> " is already there; it is not overwritten"
+    DirectoryMissing path -> "directory-missing: " <> path
+    DirectoryNotWritable path -> "directory-not-writable: " <> path
+    NotAFile path -> "not-a-file: " <> path
+    FileIo path message -> "file-error: " <> path <> ": " <> evidence message
+    RecordFileInvalid path why -> "attestation-reference-invalid: " <> path <> ": " <> show why
+    other -> "files: " <> show other
+
+-- | The name of a freshness attestation as a command line spells it: the hexadecimal digits of thirty-two bytes, or nothing.
+attestationNameOf :: Text -> Maybe ByteString
+attestationNameOf spelled = case convertFromBase Base16 (TE.encodeUtf8 spelled) of
+    Right bytes | BS.length bytes == 32 -> Just bytes
+    _ -> Nothing
+
+-- | What is said of a spelling that is not such a name.
+notAnAttestationName :: String
+notAnAttestationName = "is not the 64 hexadecimal digits of an attestation's name"

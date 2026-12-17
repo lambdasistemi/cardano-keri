@@ -1,0 +1,47 @@
+# A transaction may burn the attestation the signer chose, one of it, and no other asset; checked before it is signed (issue 749).
+#
+# The overlay names the chosen attestation under the label signer.burn-attestation; `ckeri registry overlay --burn-attestation` writes it. With no such
+# entity in the overlay the rule reports nothing. With one, a violation is reported unless the transaction's negative mint entries are exactly the chosen
+# attestation with quantity -1. Positive mint entries are not judged.
+#
+# Enforces `CardanoKeri.Freshness.Action.burn` as `CardanoKeri.Freshness.burn_ok_iff` states its effect (the named token is removed, no other), at model
+# revision ff51de7c65bf8a372e7afeadc612c48adf2b7d87.
+#
+# Features used: sh:NodeShape, sh:targetClass, sh:sparql with sh:SPARQLConstraint, sh:message, sh:severity, sh:select; SPARQL SELECT with `$this`
+# pre-bound, PREFIX, basic graph patterns with `a` and `;`, FILTER with `<`, FILTER NOT EXISTS.
+
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix cardano: <https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano#> .
+@prefix : <urn:ckeri:rule#> .
+
+:AttestationBurnOnlyChosen a sh:NodeShape ;
+  sh:targetClass cardano:Transaction ;
+  sh:sparql [
+    a sh:SPARQLConstraint ;
+    sh:message "the chosen attestation is not burnt with quantity -1" ;
+    sh:severity sh:Violation ;
+    sh:select """
+      PREFIX cardano: <https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano#>
+      PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+      SELECT $this WHERE {
+        ?chosen a cardano:Entity ; rdfs:label "signer.burn-attestation" ; cardano:hasIdentifier ?token .
+        FILTER NOT EXISTS { $this cardano:hasMint ?mint . ?mint cardano:mintsAsset ?asset ; cardano:quantity -1 . ?asset cardano:hasIdentifier ?token }
+      }
+    """
+  ] ;
+  sh:sparql [
+    a sh:SPARQLConstraint ;
+    sh:message "an asset other than the chosen attestation is burnt" ;
+    sh:severity sh:Violation ;
+    sh:select """
+      PREFIX cardano: <https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano#>
+      PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+      SELECT $this WHERE {
+        ?chosen a cardano:Entity ; rdfs:label "signer.burn-attestation" ; cardano:hasIdentifier ?token .
+        $this cardano:hasMint ?mint .
+        ?mint cardano:mintsAsset ?asset ; cardano:quantity ?quantity .
+        FILTER (?quantity < 0)
+        FILTER NOT EXISTS { ?asset cardano:hasIdentifier ?token }
+      }
+    """
+  ] .

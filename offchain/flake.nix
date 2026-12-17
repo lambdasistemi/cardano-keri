@@ -58,6 +58,10 @@
     # `registry create` is given when a journey needs a bundle Singular wrote. Same revision as the input above, checked by `singular-pin-agreement`.
     singularBlueprint.url =
       "github:lambdasistemi/singular/f4064fa4eca95e86160568c78709e78890c8badf?dir=applications/open-datum/onchain";
+    # cardano-ledger-rdf at its release tag v0.4.0.0: its `cq-rdf` runs the shipped rule files (rules/) in checks and tests only; nothing the
+    # packaged commands build depends on it.
+    cardanoLedgerRdf.url =
+      "github:lambdasistemi/cardano-ledger-rdf/0aedbfbfb41dd2c832938a2aa1c1bbaf6ccb34fa";
     # NixOS/bundlers provides toAppImage, toDEB, toRPM for Linux release
     # artifacts. Follows our nixpkgs so the bundlers share the same store.
     bundlers = {
@@ -486,6 +490,30 @@
             ${backend-check-runner}/bin/backend-check
             touch $out
           '';
+
+          # The attestation burn rule over its fixtures, run by cq-rdf of the released cardano-ledger-rdf (the input cardanoLedgerRdf). The script fails
+          # when a burn that must be refused is not reported, and carries its own control (a folder with no rule reports nothing).
+          attestation-burn-rule-runner = pkgs.writeShellApplication {
+            name = "attestation-burn-rule";
+            runtimeInputs = [
+              inputs.cardanoLedgerRdf.packages.${system}.cq-rdf
+              pkgs.bash
+              pkgs.coreutils
+              pkgs.diffutils
+              pkgs.gnugrep
+              pkgs.gnused
+              # the wrapper of Apache Jena's shacl finds java with which
+              pkgs.which
+            ];
+            text = ''
+              bash ${../scripts/check-attestation-burn-rule.sh} ${../rules}
+            '';
+          };
+          attestation-burn-rule-check =
+            pkgs.runCommand "attestation-burn-rule-check" { } ''
+              ${attestation-burn-rule-runner}/bin/attestation-burn-rule
+              touch $out
+            '';
 
           # #257: Cabal component boundary, both interpreter semantics,
           # one-run local execution, concurrent block application, and
@@ -1038,7 +1066,11 @@
             };
             deploymentTestsRunner = pkgs.writeShellApplication {
               name = "deployment-tests";
-              runtimeInputs = [ deploymentTestsExe ];
+              # cq-rdf reads the overlay the tests judge, as the rule checker reads it
+              runtimeInputs = [
+                deploymentTestsExe
+                inputs.cardanoLedgerRdf.packages.${system}.cq-rdf
+              ];
               text = ''
                 export KERI_ATTESTED_BLUEPRINT="${blueprint}"
                 export KERI_CKERI_EXE="${ckeriExe}/bin/ckeri"
@@ -1326,6 +1358,9 @@
                 matches =
                   [ "#731 ckeri attestation publish, mint, read and burn" ];
                 protocol11 = wideWindowGenesis;
+                # #749: the journey runs the shipped rule files with cq-rdf over the burn it signed
+                tools = [ inputs.cardanoLedgerRdf.packages.${system}.cq-rdf ];
+                environment = ''export KERI_SIGNER_RULES="${../rules}"'';
               };
               registry-vault-fold = {
                 matches =
@@ -1349,7 +1384,8 @@
               pkgs.writeShellApplication {
                 name = "e2e-${name}";
                 runtimeInputs = [ e2eExe cardanoNode pkgs.coreutils pkgs.which ]
-                  ++ pkgs.lib.optional (!(shard.cage or false)) ckeriRunner;
+                  ++ pkgs.lib.optional (!(shard.cage or false)) ckeriRunner
+                  ++ (shard.tools or [ ]);
                 text = ''
                   ${if shard.cage or false then
                     cageEnvironment
@@ -2308,6 +2344,7 @@
             unit-tests = unit-tests-check;
             bundle-staging-tests = bundle-staging-tests-check;
             backend-check = backend-check-check;
+            attestation-burn-rule = attestation-burn-rule-check;
             query-algebra = query-algebra-check;
             singular-pin-agreement = singular-pin-agreement-check;
             wallet-help-equality = wallet-help-equality-check;
@@ -2361,6 +2398,11 @@
             unit-tests = {
               type = "app";
               program = "${unit-tests-runner}/bin/unit-tests";
+            };
+            attestation-burn-rule = {
+              type = "app";
+              program =
+                "${attestation-burn-rule-runner}/bin/attestation-burn-rule";
             };
             backend-check = {
               type = "app";

@@ -64,6 +64,7 @@ import Cardano.KERI.Deployment.Script (CheckpointTerms (..))
 import Cardano.KERI.Deployment.Script qualified as DeploymentScript
 import Cardano.KERI.Deployment.StagingWindow (postSubmitCountRefusals, preSigningCountRefusals, receiptStatedBodies, stagesLongBound, windowRefusals)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId)
+import Cardano.KERI.TestSupport.Overlay (identifierIri, overlayIdentifiers)
 import Cardano.Ledger.Address (Addr (..))
 import Cardano.Ledger.Alonzo.PParams (ppCostModelsL, ppMaxTxExUnitsL)
 import Cardano.Ledger.Alonzo.Scripts (AsIx (..), costModelsValid, getCostModelParams)
@@ -121,7 +122,7 @@ import Data.ByteString.Lazy qualified as BSL
 import Data.ByteString.Short qualified as SBS
 import Data.Either (fromRight, isRight)
 import Data.Foldable (toList)
-import Data.List (intercalate, isInfixOf, isPrefixOf)
+import Data.List (intercalate, isInfixOf, isPrefixOf, sort)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, listToMaybe)
 import Data.Set qualified as Set
@@ -145,7 +146,8 @@ import Singular.State.Records (stateDatum)
 import System.Directory qualified as Dir
 import System.Environment (getEnvironment, lookupEnv)
 import System.Exit (ExitCode (..))
-import System.FilePath (takeDirectory, (</>))
+import System.FilePath (takeBaseName, takeDirectory, (</>))
+import System.IO (IOMode (ReadMode), withBinaryFile)
 import System.Process qualified as Proc
 
 {- | The terms of the registry the journey deploys: the demonstration terms, the
@@ -1951,6 +1953,26 @@ attestationCommandsJourney _startMs socket lsq ltxs = do
                     fail ("the burn of a unit nobody holds is not refused as nothing held: " <> show idleCode <> " " <> idleErr <> take 1500 idleOut)
                 idleStaged <- Dir.doesFileExist (scratch </> "idle-burn.bundle")
                 when idleStaged $ fail "the refused burn staged a bundle"
+                -- the signer's overlay of this deployment (#749), written before anything is signed: its identifiers are the deployed scripts' hashes, obtained here
+                -- from the deployment and the blueprint, and the attestation chosen to be burnt. A second overlay chooses a name nobody holds, for the rule below
+                let chosenOverlay = scratch </> "chosen.overlay.ttl"
+                    otherOverlay = scratch </> "other.overlay.ttl"
+                    overlayArgs chosen path = ["registry", "overlay"] <> node <> files <> ["--burn-attestation", chosen, "--overlay-out", path]
+                    hashHex = hexOf . scriptHashBytes
+                forM_ [(nameHex, chosenOverlay), (nobody, otherOverlay)] $ \(chosen, path) -> do
+                    (code, out, err) <- run "registry overlay" (overlayArgs chosen path)
+                    unless (code == ExitSuccess) $ fail ("registry overlay failed: " <> show code <> " " <> err <> take 1500 out)
+                -- read as the rule checker reads it: each name followed to the identifier it references
+                written <- overlayIdentifiers chosenOverlay
+                let deployed =
+                        [ ("ckeri.application", "PaymentScript", hashHex (envApplicationHash env0))
+                        , ("ckeri.state-program", "PaymentScript", hashHex (envStateHash env0))
+                        , ("ckeri.checkpoint", "PaymentScript", hashHex (envCheckpointHash env0))
+                        , ("ckeri.freshness-attestation-policy", "PaymentScript", hashHex (DeploymentScript.artifactScriptHash expected))
+                        , ("signer.burn-attestation", "AssetClass", hashHex (DeploymentScript.artifactScriptHash expected) <> nameHex)
+                        ]
+                let named = [(label, identifierIri kind bytes) | (label, kind, bytes) <- deployed]
+                unless (sort written == sort named) $ fail ("the overlay does not name the deployment: " <> show written <> ", the chain holds " <> show named)
                 burned <- step "attestation burn, external" (burnArgs nameHex) (setupPayer setup)
                 burnTx <- exactlyOne "the burn" burned
                 unless (TxIn (txIdTx published0) (TxIx (fromInteger referenceIx)) `Set.member` (burnTx ^. bodyTxL . referenceInputsTxBodyL)) $
@@ -1959,12 +1981,41 @@ attestationCommandsJourney _startMs socket lsq ltxs = do
                 let MultiAsset burnedAssets = burnTx ^. bodyTxL . mintTxBodyL
                 unless (Map.lookup policyId burnedAssets == Just (Map.singleton (AssetName (SBS.toShort name)) (-1))) $
                     fail ("the burn is not one unit of the attestation burnt: " <> show burnedAssets)
+                -- the shipped rule, run by cq-rdf over the burn as it was signed: it passes under the overlay that chose this attestation, and under the overlay
+                -- that chose another it reports a violation, so the pass comes from the two naming the same asset
+                rules <- requiredEnvironment "KERI_SIGNER_RULES"
+                (chosenCode, chosenReport) <- signerRulesOn scratch rules burnTx chosenOverlay
+                unless (chosenCode == ExitSuccess) $ fail ("the rule refuses the burn of the chosen attestation: " <> take 1500 chosenReport)
+                (otherCode, otherReport) <- signerRulesOn scratch rules burnTx otherOverlay
+                unless (otherCode == ExitFailure 1 && "sh:conforms  false" `isInfixOf` otherReport) $
+                    fail ("the rule accepts a burn of an attestation that was not chosen: " <> show otherCode <> " " <> take 1500 otherReport)
                 heldAfterBurn <- withinSecs 30 "query the payer after the burn" (queryUTxOs provider genesisAddr)
                 when (any (hasAsset policyId name . snd) heldAfterBurn) $ fail "the burnt token is still held"
                 (goneCode, goneOut, goneErr) <- run "attestation read, after the burn" readArgs
                 unless (goneCode == ExitSuccess) $ fail ("attestation read failed after the burn: " <> show goneCode <> " " <> goneErr <> take 1500 goneOut)
                 expectField "attestations" goneOut "0"
     Dir.removeDirectoryRecursive scratch
+
+{- | The rule files of a folder run by @cq-rdf@ over the body of a signed transaction and one overlay: the exit of the check and its report.
+The graphs and the report pass through files and are read as bytes: a body graph carries characters outside ASCII, and the suite's sandbox has no UTF-8 locale.
+-}
+signerRulesOn :: FilePath -> FilePath -> ConwayTx -> FilePath -> IO (ExitCode, String)
+signerRulesOn scratch rules tx overlayPath = do
+    let file suffix = scratch </> (takeBaseName overlayPath <> suffix)
+        convert args out = do
+            (code, _, err) <- Proc.readProcessWithExitCode "cq-rdf" (args <> ["--out", out]) ""
+            unless (code == ExitSuccess) $ fail ("cq-rdf " <> unwords args <> " failed: " <> show code <> " " <> take 1500 err)
+    BSL.writeFile (file ".tx.cbor") (serialize (eraProtVerLow @ConwayEra) tx)
+    convert ["body", "--in", file ".tx.cbor"] (file ".body.ttl")
+    convert ["overlay", "--in", overlayPath] (file ".names.ttl")
+    graph <- (<>) <$> BS.readFile (file ".body.ttl") <*> BS.readFile (file ".names.ttl")
+    BS.writeFile (file ".graph.ttl") graph
+    code <- withBinaryFile (file ".graph.ttl") ReadMode $ \input ->
+        Proc.withCreateProcess
+            (Proc.proc "cq-rdf" ["shacl", "--shapes", rules, "--out", file ".report.ttl"]){Proc.std_in = Proc.UseHandle input}
+            (\_ _ _ process -> Proc.waitForProcess process)
+    report <- BS.readFile (file ".report.ttl")
+    pure (code, B8.unpack report)
 
 {- | @ckeri wallet send@, @sign@ and @submit@ on a devnet, run through the mount of the installed command and read back from the chain (#740). The payer's vault holds the devnet's genesis
 key; the recipient is the folder's address. The payment is made twice: by @send@ alone, which signs from the vault and submits; and by @send --bundle@, which writes the bundle for the payer's

@@ -11,7 +11,7 @@ two that differ for a message: a key file, whose transactions are signed, sent a
 What a message says of a transaction is what the command observed: a transaction it built and left for the signer is not said to have been sent, and a record it
 could not write is not said to be written.
 -}
-module Cardano.KERI.Deployment.RegistryAttestationCommandSpec (spec) where
+module Cardano.KERI.Deployment.RegistryAttestationCommandSpec (spec, openerOver, publishSettings) where
 
 import Cardano.Crypto.Hash (hashFromBytes)
 import Cardano.KERI.AID.Application (OutputReference (..))
@@ -267,6 +267,10 @@ burnSpec = describe "burn" $ do
             (bad, badOut, _) <- run (burning "not-hexadecimal")
             bad `shouldBe` exitCodeOf ClientRefusal
             fmap ("token-name-invalid" `isInfixOf`) (receiptField "reason" badOut) `shouldBe` Just True
+            -- a character outside ASCII is not a hexadecimal digit, though its low byte is one
+            (wide, wideOut, _) <- run (burning (replicate 63 '0' <> "\353"))
+            wide `shouldBe` exitCodeOf ClientRefusal
+            fmap ("token-name-invalid" `isInfixOf`) (receiptField "reason" wideOut) `shouldBe` Just True
             submissionsMade (rgWorld r) `shouldReturn` sentBefore
             (code, out, _) <- run (burning (hex name))
             code `shouldBe` ExitSuccess

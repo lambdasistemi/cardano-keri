@@ -412,6 +412,7 @@ library registry-commands
     Cardano.KERI.Deployment.Registry.Command.Deploy
     Cardano.KERI.Deployment.Registry.Command.Fold
     Cardano.KERI.Deployment.Registry.Command.Line
+    Cardano.KERI.Deployment.Registry.Command.Overlay
     Cardano.KERI.Deployment.Registry.Command.Read
     Cardano.KERI.Deployment.Registry.Command.Register
     Cardano.KERI.Deployment.Registry.Command.Retired
@@ -451,6 +452,7 @@ library test-support
     , bytestring
     , cardano-keri:chain-query
     , cardano-keri:registry-commands
+    , process
     , singular-registry:registry-cli
     , temporary
     , text
@@ -459,6 +461,7 @@ library test-support
   exposed-modules:
     Cardano.KERI.TestSupport.Capture
     Cardano.KERI.TestSupport.ChainQuery
+    Cardano.KERI.TestSupport.Overlay
     Cardano.KERI.TestSupport.PipeWatch
     Cardano.KERI.TestSupport.RegistryFlags
 
@@ -573,6 +576,7 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RegistryKoiosValidityEndSpec
     Cardano.KERI.Deployment.RegistryLegacyRecordCommandSpec
     Cardano.KERI.Deployment.RegistryOneOutputSpec
+    Cardano.KERI.Deployment.RegistryOverlayCommandSpec
     Cardano.KERI.Deployment.RegistryProviderRefusalSpec
     Cardano.KERI.Deployment.RegistryProviderSpec
     Cardano.KERI.Deployment.RegistryReadbackCommandSpec
@@ -718,6 +722,7 @@ test-suite cli-tests
     Cardano.KERI.CLI.CommandSurfaceSpec
     Cardano.KERI.CLI.RegistryCommandLineSpec
     Cardano.KERI.CLI.RegistryHonoursSpec
+    Cardano.KERI.CLI.RegistryOverlayLineSpec
     Cardano.KERI.CLI.RegistrySelectorSpec
     Cardano.KERI.CLI.RegistrySettingsSpec
     Cardano.KERI.CLI.WalletMountSpec
@@ -1084,6 +1089,7 @@ test-suite e2e-tests
     , cardano-keri:deployment-koios
     , cardano-keri:registry-builders
     , cardano-keri:registry-commands
+    , cardano-keri:test-support
     , cardano-ledger-allegra
     , cardano-ledger-alonzo
     , cardano-ledger-api

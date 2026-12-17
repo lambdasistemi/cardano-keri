@@ -55,3 +55,6 @@ import CardanoKeri.ReaderStatusGoals
 import CardanoKeri.ReaderStatusVectors
 import CardanoKeri.JointWitnessRotation
 import CardanoKeri.JointWitnessSystemStories
+import CardanoKeri.CheckpointEarlierRefutation
+import CardanoKeri.CheckpointEarlierRefutationGoals
+import CardanoKeri.CheckpointEarlierRefutationWitnesses

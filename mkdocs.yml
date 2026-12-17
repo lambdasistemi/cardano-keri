@@ -46,6 +46,7 @@ nav:
   - Use it:
       - Register, read and rotate: user/registry-journey.md
       - Attest the freshness of a checkpoint: user/attestation-journey.md
+      - Check a transaction before you sign it: user/signer-rules.md
       - Read a registry checkpoint: user/status-backends.md
       - Accept a checkpoint as a consumer: user/consumer-checklist.md
       - Registration and termination, step by step: user/register-on-a-local-devnet.md

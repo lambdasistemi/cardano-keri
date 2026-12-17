@@ -1,6 +1,6 @@
 # Attest the freshness of a checkpoint: publish, mint, read, burn
 
-Sources: `docs/user/attestation-journey.md` and the usage each `ckeri attestation` command prints when it is refused for a missing setting. The commands are not part of the demo of 9 December; nothing below is a measured cost.
+Sources: `docs/user/attestation-journey.md`, `docs/user/signer-rules.md` and the usage each `ckeri attestation` command prints when it is refused for a missing setting. The commands are not part of the demo of 9 December; nothing below is a measured cost.
 
 **What it is.** An attestation is a token on the chain that says: the witnesses of one registered identifier, answering at a date, reported exactly the state its checkpoint holds. A consumer that wants a checkpoint no older than a window can look for the token beside the checkpoint; that is the consumer's contract, not part of these commands. Four commands: `publish` puts the policy on the chain once, `mint` makes an attestation from a file of the witnesses' replies, `read` reports the attestations of a checkpoint, `burn` destroys one the wallet holds. They work on registries created by `ckeri` 0.7.0 as they are.
 
@@ -47,6 +47,18 @@ Burn an attestation the wallet holds, by the name `read` or the mint receipt pri
   --signing-key-vault "$VAULT" --passphrase-fd 3 \
   --token-name "$ATTESTATION_NAME" --attestation-reference attestation-reference.json 3<"$PASSPHRASE_FILE"
 ```
+
+## Check a burn before signing it
+
+The chain accepts any burn of attestations without evidence. A signer handed a burn can refuse one that burns something else than the attestation they chose, with the rule `rules/attestation-burn-only-chosen.shacl.ttl` of the repository, run by `cq-rdf shacl` before signing (`ckeri wallet sign` runs no rule file). `ckeri` writes the file the rule needs, taking no signer and submitting nothing:
+
+```bash
+"$ckeri" registry overlay --koios-url "$KOIOS_URL" --network-time "$NETWORK_TIME" --network-magic 42 \
+  --blueprint "$BLUEPRINT" --state-token "$STATE_TOKEN" \
+  --burn-attestation "$ATTESTATION_NAME" --overlay-out signer.overlay.ttl
+```
+
+The output file is named `*.ttl` and must not exist yet. The commands that run the check on each transaction of a bundle, the names the overlay holds and what the rule does not cover are in `docs/user/signer-rules.md`.
 
 ## Prints and checks
 

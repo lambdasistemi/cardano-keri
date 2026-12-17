@@ -38,6 +38,8 @@ import CardanoKeri.ConsumerBytesVectors
 import CardanoKeri.CheckpointDatum
 import CardanoKeri.CheckpointDatumGoals
 import CardanoKeri.CheckpointDatumVectors
+import CardanoKeri.CheckpointSuspensionDatum
+import CardanoKeri.CheckpointSuspensionDatumGoals
 import CardanoKeri.CheckpointDeposit
 import CardanoKeri.CheckpointDepositGoals
 import CardanoKeri.CheckpointDepositVectors

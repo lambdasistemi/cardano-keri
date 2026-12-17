@@ -12,7 +12,9 @@ use aiken/builtin
 use cardano_keri/consumer.{DecodedDatum, Live, Present}
 use cardano_keri/consumer_checkpoint_datum.{NoRecord, OpenClaim, SettledClaim}
 use cardano_keri/consumer_suspension_datum_check.{
-  SuspensionVector, anchors_ok, decode_ok, keys_ok, rewrite_ok,
+  SuspensionVector, anchors_ok, decode_ok, full_read, full_read_negative_born_at,
+  full_read_negative_epoch, full_read_negative_sn, full_read_rebuilt, keys_ok,
+  rewrite_ok,
 }
 
 /// Vector `claimed`: a claimed checkpoint past its juvenility window: no keys, anchored content still served.
@@ -920,6 +922,11 @@ test anchors_unknown_form() {
   anchors_ok(vector_unknown_form())
 }
 
+/// Lean `decodeRecorded`: the scripts' full read refuses the row.
+test full_read_unknown_form() fail {
+  full_read(vector_unknown_form())
+}
+
 /// Lean `acceptsOnlyWritten_holds`: the recorded read returns the row's result.
 test decode_version_no_field() {
   decode_ok(vector_version_no_field())
@@ -933,6 +940,11 @@ test keys_version_no_field() {
 /// Lean `anchorsRead_holds`: the consumer's verdict on anchored content is the row's.
 test anchors_version_no_field() {
   anchors_ok(vector_version_no_field())
+}
+
+/// Lean `decodeRecorded`: the scripts' full read refuses the row.
+test full_read_version_no_field() fail {
+  full_read(vector_version_no_field())
 }
 
 /// Lean `acceptsOnlyWritten_holds`: the recorded read returns the row's result.
@@ -950,6 +962,11 @@ test anchors_version_two_fields() {
   anchors_ok(vector_version_two_fields())
 }
 
+/// Lean `decodeRecorded`: the scripts' full read refuses the row.
+test full_read_version_two_fields() fail {
+  full_read(vector_version_two_fields())
+}
+
 /// Lean `acceptsOnlyWritten_holds`: the recorded read returns the row's result.
 test decode_version_4() {
   decode_ok(vector_version_4())
@@ -963,6 +980,11 @@ test keys_version_4() {
 /// Lean `anchorsRead_holds`: the consumer's verdict on anchored content is the row's.
 test anchors_version_4() {
   anchors_ok(vector_version_4())
+}
+
+/// Lean `decodeRecorded`: the scripts' full read refuses the row.
+test full_read_version_4() fail {
+  full_read(vector_version_4())
 }
 
 /// Lean `acceptsOnlyWritten_holds`: the recorded read returns the row's result.
@@ -980,6 +1002,11 @@ test anchors_claimed_without_claim() {
   anchors_ok(vector_claimed_without_claim())
 }
 
+/// Lean `decodeRecorded`: the scripts' full read refuses the row.
+test full_read_claimed_without_claim() fail {
+  full_read(vector_claimed_without_claim())
+}
+
 /// Lean `acceptsOnlyWritten_holds`: the recorded read returns the row's result.
 test decode_claimed_three_fields() {
   decode_ok(vector_claimed_three_fields())
@@ -993,6 +1020,11 @@ test keys_claimed_three_fields() {
 /// Lean `anchorsRead_holds`: the consumer's verdict on anchored content is the row's.
 test anchors_claimed_three_fields() {
   anchors_ok(vector_claimed_three_fields())
+}
+
+/// Lean `decodeRecorded`: the scripts' full read refuses the row.
+test full_read_claimed_three_fields() fail {
+  full_read(vector_claimed_three_fields())
 }
 
 /// Lean `acceptsOnlyWritten_holds`: the recorded read returns the row's result.
@@ -1010,6 +1042,11 @@ test anchors_live_pending() {
   anchors_ok(vector_live_pending())
 }
 
+/// Lean `decodeRecorded`: the scripts' full read refuses the row.
+test full_read_live_pending() fail {
+  full_read(vector_live_pending())
+}
+
 /// Lean `acceptsOnlyWritten_holds`: the recorded read returns the row's result.
 test decode_live_eight_fields() {
   decode_ok(vector_live_eight_fields())
@@ -1023,6 +1060,11 @@ test keys_live_eight_fields() {
 /// Lean `anchorsRead_holds`: the consumer's verdict on anchored content is the row's.
 test anchors_live_eight_fields() {
   anchors_ok(vector_live_eight_fields())
+}
+
+/// Lean `decodeRecorded`: the scripts' full read refuses the row.
+test full_read_live_eight_fields() fail {
+  full_read(vector_live_eight_fields())
 }
 
 /// Lean `acceptsOnlyWritten_holds`: the recorded read returns the row's result.
@@ -1040,6 +1082,11 @@ test anchors_claim_four_fields() {
   anchors_ok(vector_claim_four_fields())
 }
 
+/// Lean `decodeRecorded`: the scripts' full read refuses the row.
+test full_read_claim_four_fields() fail {
+  full_read(vector_claim_four_fields())
+}
+
 /// Lean `acceptsOnlyWritten_holds`: the recorded read returns the row's result.
 test decode_claim_six_fields() {
   decode_ok(vector_claim_six_fields())
@@ -1053,6 +1100,11 @@ test keys_claim_six_fields() {
 /// Lean `anchorsRead_holds`: the consumer's verdict on anchored content is the row's.
 test anchors_claim_six_fields() {
   anchors_ok(vector_claim_six_fields())
+}
+
+/// Lean `decodeRecorded`: the scripts' full read refuses the row.
+test full_read_claim_six_fields() fail {
+  full_read(vector_claim_six_fields())
 }
 
 /// Lean `acceptsOnlyWritten_holds`: the recorded read returns the row's result.
@@ -1070,6 +1122,11 @@ test anchors_claim_list() {
   anchors_ok(vector_claim_list())
 }
 
+/// Lean `decodeRecorded`: the scripts' full read refuses the row.
+test full_read_claim_list() fail {
+  full_read(vector_claim_list())
+}
+
 /// Lean `acceptsOnlyWritten_holds`: the recorded read returns the row's result.
 test decode_claim_suspender_integer() {
   decode_ok(vector_claim_suspender_integer())
@@ -1083,6 +1140,11 @@ test keys_claim_suspender_integer() {
 /// Lean `anchorsRead_holds`: the consumer's verdict on anchored content is the row's.
 test anchors_claim_suspender_integer() {
   anchors_ok(vector_claim_suspender_integer())
+}
+
+/// Lean `decodeRecorded`: the scripts' full read refuses the row.
+test full_read_claim_suspender_integer() fail {
+  full_read(vector_claim_suspender_integer())
 }
 
 /// Lean `acceptsOnlyWritten_holds`: the recorded read returns the row's result.
@@ -1100,6 +1162,11 @@ test anchors_claim_sn_negative() {
   anchors_ok(vector_claim_sn_negative())
 }
 
+/// Lean `decodeRecorded`: the scripts' full read refuses the row.
+test full_read_claim_sn_negative() fail {
+  full_read(vector_claim_sn_negative())
+}
+
 /// Lean `acceptsOnlyWritten_holds`: the recorded read returns the row's result.
 test decode_claim_digest_integer() {
   decode_ok(vector_claim_digest_integer())
@@ -1113,6 +1180,11 @@ test keys_claim_digest_integer() {
 /// Lean `anchorsRead_holds`: the consumer's verdict on anchored content is the row's.
 test anchors_claim_digest_integer() {
   anchors_ok(vector_claim_digest_integer())
+}
+
+/// Lean `decodeRecorded`: the scripts' full read refuses the row.
+test full_read_claim_digest_integer() fail {
+  full_read(vector_claim_digest_integer())
 }
 
 /// Lean `acceptsOnlyWritten_holds`: the recorded read returns the row's result.
@@ -1130,6 +1202,11 @@ test anchors_claim_opened_at_negative() {
   anchors_ok(vector_claim_opened_at_negative())
 }
 
+/// Lean `decodeRecorded`: the scripts' full read refuses the row.
+test full_read_claim_opened_at_negative() fail {
+  full_read(vector_claim_opened_at_negative())
+}
+
 /// Lean `acceptsOnlyWritten_holds`: the recorded read returns the row's result.
 test decode_claim_stake_negative() {
   decode_ok(vector_claim_stake_negative())
@@ -1143,6 +1220,11 @@ test keys_claim_stake_negative() {
 /// Lean `anchorsRead_holds`: the consumer's verdict on anchored content is the row's.
 test anchors_claim_stake_negative() {
   anchors_ok(vector_claim_stake_negative())
+}
+
+/// Lean `decodeRecorded`: the scripts' full read refuses the row.
+test full_read_claim_stake_negative() fail {
+  full_read(vector_claim_stake_negative())
 }
 
 /// Lean `acceptsOnlyWritten_holds`: the recorded read returns the row's result.
@@ -1160,6 +1242,11 @@ test anchors_claim_holds_rotation() {
   anchors_ok(vector_claim_holds_rotation())
 }
 
+/// Lean `decodeRecorded`: the scripts' full read refuses the row.
+test full_read_claim_holds_rotation() fail {
+  full_read(vector_claim_holds_rotation())
+}
+
 /// Lean `acceptsOnlyWritten_holds`: the recorded read returns the row's result.
 test decode_rotation_holds_claim() {
   decode_ok(vector_rotation_holds_claim())
@@ -1173,6 +1260,11 @@ test keys_rotation_holds_claim() {
 /// Lean `anchorsRead_holds`: the consumer's verdict on anchored content is the row's.
 test anchors_rotation_holds_claim() {
   anchors_ok(vector_rotation_holds_claim())
+}
+
+/// Lean `decodeRecorded`: the scripts' full read refuses the row.
+test full_read_rotation_holds_claim() fail {
+  full_read(vector_rotation_holds_claim())
 }
 
 /// Lean `acceptsOnlyWritten_holds`: the recorded read returns the row's result.
@@ -1190,6 +1282,11 @@ test anchors_rotation_three_fields() {
   anchors_ok(vector_rotation_three_fields())
 }
 
+/// Lean `decodeRecorded`: the scripts' full read refuses the row.
+test full_read_rotation_three_fields() fail {
+  full_read(vector_rotation_three_fields())
+}
+
 /// Lean `acceptsOnlyWritten_holds`: the recorded read returns the row's result.
 test decode_rotation_sn_negative() {
   decode_ok(vector_rotation_sn_negative())
@@ -1203,6 +1300,11 @@ test keys_rotation_sn_negative() {
 /// Lean `anchorsRead_holds`: the consumer's verdict on anchored content is the row's.
 test anchors_rotation_sn_negative() {
   anchors_ok(vector_rotation_sn_negative())
+}
+
+/// Lean `decodeRecorded`: the scripts' full read refuses the row.
+test full_read_rotation_sn_negative() fail {
+  full_read(vector_rotation_sn_negative())
 }
 
 /// Lean `acceptsOnlyWritten_holds`: the recorded read returns the row's result.
@@ -1220,6 +1322,11 @@ test anchors_rotation_digest_integer() {
   anchors_ok(vector_rotation_digest_integer())
 }
 
+/// Lean `decodeRecorded`: the scripts' full read refuses the row.
+test full_read_rotation_digest_integer() fail {
+  full_read(vector_rotation_digest_integer())
+}
+
 /// Lean `acceptsOnlyWritten_holds`: the recorded read returns the row's result.
 test decode_trailing_byte() {
   decode_ok(vector_trailing_byte())
@@ -1235,6 +1342,11 @@ test anchors_trailing_byte() {
   anchors_ok(vector_trailing_byte())
 }
 
+/// Lean `decodeRecorded`: the scripts' full read refuses the row.
+test full_read_trailing_byte() fail {
+  full_read(vector_trailing_byte())
+}
+
 /// Lean `acceptsOnlyWritten_holds`: the recorded read returns the row's result.
 test decode_truncated() {
   decode_ok(vector_truncated())
@@ -1248,4 +1360,49 @@ test keys_truncated() {
 /// Lean `anchorsRead_holds`: the consumer's verdict on anchored content is the row's.
 test anchors_truncated() {
   anchors_ok(vector_truncated())
+}
+
+/// Lean `decodeRecorded`: the scripts' full read refuses the row.
+test full_read_truncated() fail {
+  full_read(vector_truncated())
+}
+
+/// The control of the negative reads below: the claimed row rebuilt unchanged is read.
+test full_read_claimed_rebuilt() {
+  full_read_rebuilt(vector_claimed())
+}
+
+/// Lean `live?`: a negative `sn` in the live record of a claimed datum is refused.
+test full_read_claimed_negative_sn() fail {
+  full_read_negative_sn(vector_claimed())
+}
+
+/// Lean `live?`: a negative `epoch` in the live record of a claimed datum is refused.
+test full_read_claimed_negative_epoch() fail {
+  full_read_negative_epoch(vector_claimed())
+}
+
+/// Lean `live?`: a negative `born_at` in the live record of a claimed datum is refused.
+test full_read_claimed_negative_born_at() fail {
+  full_read_negative_born_at(vector_claimed())
+}
+
+/// The control of the negative reads below: the suspended row rebuilt unchanged is read.
+test full_read_suspended_rebuilt() {
+  full_read_rebuilt(vector_suspended())
+}
+
+/// Lean `live?`: a negative `sn` in the live record of a suspended datum is refused.
+test full_read_suspended_negative_sn() fail {
+  full_read_negative_sn(vector_suspended())
+}
+
+/// Lean `live?`: a negative `epoch` in the live record of a suspended datum is refused.
+test full_read_suspended_negative_epoch() fail {
+  full_read_negative_epoch(vector_suspended())
+}
+
+/// Lean `live?`: a negative `born_at` in the live record of a suspended datum is refused.
+test full_read_suspended_negative_born_at() fail {
+  full_read_negative_born_at(vector_suspended())
 }

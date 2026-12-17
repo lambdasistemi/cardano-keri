@@ -110,3 +110,82 @@ pub fn rewrite_ok(v: SuspensionVector) -> Bool {
   }
   cbor.serialise(written) == v.datum && live == facts && narrower
 }
+
+/// The scripts' full read of the row's datum: it returns only for a datum `read_recorded` accepts.
+pub fn full_read(v: SuspensionVector) -> Bool {
+  expect Some(raw) = read(v)
+  expect (datum.Live { .. }, _) = datum.read_recorded(raw)
+  True
+}
+
+/// The row's datum read again with one natural of its live record replaced; a negative argument replaces, zero keeps.
+fn read_with_live(
+  v: SuspensionVector,
+  new_sn: Int,
+  new_epoch: Int,
+  new_born_at: Int,
+) -> Bool {
+  expect Some(raw) = read(v)
+  let (facts, recorded) = datum.read_recorded(raw)
+  expect  
+      datum.Live {
+        aid,
+        sn,
+        epoch,
+        poisoned,
+        frozen,
+        born_at,
+        refund_to,
+        topped_up,
+        keys,
+      }
+    = facts
+  let live = datum.Live {
+    aid,
+    sn: replaced(sn, new_sn),
+    epoch: replaced(epoch, new_epoch),
+    poisoned,
+    frozen,
+    born_at: replaced(born_at, new_born_at),
+    refund_to,
+    topped_up,
+    keys,
+  }
+  let form = when recorded is {
+    datum.ClaimRecorded(claim) -> datum.Claimed { live, claim }
+    datum.RotationRecorded(rotation) -> datum.Suspended { live, rotation }
+    datum.Unrecorded -> fail @"the row records nothing"
+  }
+  expect (datum.Live { .. }, _) = datum.read_recorded(
+    datum.write_suspension(form),
+  )
+  True
+}
+
+fn replaced(kept: Int, new: Int) -> Int {
+  if new < 0 {
+    new
+  } else {
+    kept
+  }
+}
+
+/// The row's datum read again with a negative live sequence number.
+pub fn full_read_negative_sn(v: SuspensionVector) -> Bool {
+  read_with_live(v, -1, 0, 0)
+}
+
+/// The row's datum read again with a negative live epoch.
+pub fn full_read_negative_epoch(v: SuspensionVector) -> Bool {
+  read_with_live(v, 0, -1, 0)
+}
+
+/// The row's datum read again with a negative birth slot.
+pub fn full_read_negative_born_at(v: SuspensionVector) -> Bool {
+  read_with_live(v, 0, 0, -1)
+}
+
+/// The rebuilt datum with nothing replaced is read: the control of the three reads above.
+pub fn full_read_rebuilt(v: SuspensionVector) -> Bool {
+  read_with_live(v, 0, 0, 0)
+}

@@ -95,15 +95,22 @@ recordedDatumToData = \case
   where
     liveData facts = let BuiltinData d = toBuiltinData facts in d
 
--- | Read any checkpoint datum; 'Nothing' for every other shape.
+{- | Read any checkpoint datum; 'Nothing' for every other shape, and for a
+claimed or suspended datum with a negative sequence number, epoch, birth slot,
+opening time or stake, which no step writes (the Lean layout holds them as
+naturals).
+-}
 recordedDatumFromData :: Data -> Maybe RecordedDatum
 recordedDatumFromData = \case
-    Constr 2 [Constr 0 [facts, Constr 0 [B scSuspender, I scSn, B scDigest, I scOpenedAt, I scStake]]] ->
-        flip ClaimedDatum SuspensionClaim{..} <$> liveFacts facts
-    Constr 2 [Constr 1 [facts, Constr 0 [I rrSn, B rrDigest]]] ->
-        flip SuspendedDatum RecordedRotation{..} <$> liveFacts facts
+    Constr 2 [Constr 0 [facts, Constr 0 [B scSuspender, I scSn, B scDigest, I scOpenedAt, I scStake]]]
+        | all (>= 0) [scSn, scOpenedAt, scStake] ->
+            flip ClaimedDatum SuspensionClaim{..} <$> liveFacts facts
+    Constr 2 [Constr 1 [facts, Constr 0 [I rrSn, B rrDigest]]]
+        | rrSn >= 0 ->
+            flip SuspendedDatum RecordedRotation{..} <$> liveFacts facts
     other -> (\(V2 facts) -> OrdinaryDatum facts) <$> checkpointDatumFromData other
   where
     liveFacts d = case fromBuiltinData (BuiltinData d) of
-        Just facts@Live{} -> Just facts
+        Just facts@Live{..}
+            | all (>= 0) [lvSn, lvEpoch, lvBornAt] -> Just facts
         _ -> Nothing

@@ -11,8 +11,12 @@ suspended one serves neither, and a reader of the version 2 datum refuses both.
 -}
 module Cardano.KERI.AID.SuspensionDatumSpec (spec) where
 
-import Cardano.KERI.AID.Checkpoint.Datum (checkpointDatumFromData)
+import Cardano.KERI.AID.Checkpoint.Datum (
+    CheckpointDatumV2 (..),
+    checkpointDatumFromData,
+ )
 import Cardano.KERI.AID.Checkpoint.Suspension (
+    RecordedDatum (..),
     recordedDatumFromData,
     recordedDatumToData,
  )
@@ -56,6 +60,41 @@ spec = describe "Claimed and suspended datums against the Lean vectors" $ do
         length [() | OpenClaim _ <- records] `shouldBe` 5
         length [() | SettledClaim _ <- records] `shouldBe` 2
     mapM_ rowCase suspensionRows
+    describe "a negative number in the live record" $
+        mapM_ negativeLive [minBound .. maxBound]
+
+-- | The fields of the live record the layout requires to be naturals.
+data LiveField = Sn | Epoch | BornAt
+    deriving stock (Show, Eq, Enum, Bounded)
+
+{- | Every claimed and suspended row, with one natural of its live record made
+negative, is refused by the full recorded reader.
+-}
+negativeLive :: LiveField -> Spec
+negativeLive field =
+    it ("is refused in " <> show field <> " by the full recorded reader") $ do
+        let recorded =
+                [ datum
+                | r <- suspensionRows
+                , Just datum <- [wholeData (unhex (srDatum r)) >>= recordedDatumFromData]
+                , isRecorded datum
+                ]
+        length recorded `shouldBe` 7
+        map (recordedDatumFromData . recordedDatumToData . negated) recorded
+            `shouldBe` map (const Nothing) recorded
+  where
+    isRecorded = \case
+        OrdinaryDatum _ -> False
+        _ -> True
+    negated = \case
+        ClaimedDatum facts claim -> ClaimedDatum (lower facts) claim
+        SuspendedDatum facts rotation -> SuspendedDatum (lower facts) rotation
+        ordinary -> ordinary
+    lower facts@Live{} = case field of
+        Sn -> facts{lvSn = -1}
+        Epoch -> facts{lvEpoch = -1}
+        BornAt -> facts{lvBornAt = -1}
+    lower pending = pending
 
 rowCase :: SuspensionRow -> Spec
 rowCase r = describe (srId r) $ do
@@ -82,7 +121,9 @@ rowCase r = describe (srId r) $ do
                 Just (SettledClaim _) -> [CheckpointSuspended]
                 _ -> []
     case srDecoded r of
-        Nothing -> pure ()
+        Nothing ->
+            it "is refused by the full recorded reader" $
+                (wholeData bytes >>= recordedDatumFromData) `shouldBe` Nothing
         Just (_, record) -> do
             it "is read by the version 2 reader only when nothing is recorded" $
                 decodeCheckpoint bytes

@@ -97,7 +97,7 @@ version: only registries created by this deployment are.
 | Change policy program bytes | `13800` |
 | Freshness attestation policy hash (registry created by ckeri registry deploy) | `0dcb4345d91b3e0abd63c73771ce28d57c22cd7b62599817686cbca4` |
 | Freshness attestation policy program bytes (registry created by ckeri registry deploy) | `9879` |
-| Checkpoint validator script hash | `aba117a137f6116e35339b97c25b8ef076f0293e4402d574e797da58` |
+| Checkpoint validator script hash | `392aca41bd03937e8befe45e6f3c70e96d8a966cc9eb985e61d5dc6f` |
 | Checkpoint validator program bytes | `10453` |
 | Reference registry name | `e474b318ac0a7471641e2c4fac8b0131be597091ff0857283042c968d6bf86bb` |
 <!-- identities:end -->

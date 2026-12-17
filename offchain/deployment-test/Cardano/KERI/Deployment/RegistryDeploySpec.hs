@@ -961,11 +961,11 @@ spec = describe "#351 deploying a registry" $ do
                 , ("checkpoint", 10_703)
                 , ("hash proof", 10_335)
                 , ("lifecycle observer", 13_993)
-                , ("enforcement observer", 13_183)
-                , ("entitlement observer", 5_178)
+                , ("enforcement observer", 13_359)
+                , ("entitlement observer", 5_326)
                 , ("fact policy", 11_711)
                 , ("change policy", 14_050)
-                , ("claim policy", 9_937)
+                , ("claim policy", 10_080)
                 ]
             -- the same scripts of a protected registry (joint witness confirmation): its change policy is the joint one
             expectedProtected = map (\(name, size) -> if name == "change policy" then ("joint change policy", 16_031) else (name, size)) expectedAttested

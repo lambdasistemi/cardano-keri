@@ -140,7 +140,8 @@ pub type Recorded {
 }
 
 /// Read any checkpoint datum: the version 2 datum, or a version 3 datum whose record is live. Every other datum
-/// aborts, as in `read`. Only the scripts that act on a claimed or suspended checkpoint read through this; the others
+/// aborts, as in `read`; so does a version 3 datum with a negative sequence number, epoch, birth slot, opening time or
+/// stake, which no step writes (the Lean layout holds them as naturals). Only the scripts that act on a claimed or suspended checkpoint read through this; the others
 /// keep `read` and so refuse both forms.
 pub fn read_recorded(data: Data) -> (CheckpointDatumV2, Recorded) {
   let Pair(tag, fields) = builtin.un_constr_data(data)
@@ -151,10 +152,17 @@ pub fn read_recorded(data: Data) -> (CheckpointDatumV2, Recorded) {
     expect [inner] = fields
     expect form: SuspensionForm = inner
     let (live, recorded) = when form is {
-      Claimed { live, claim } -> (live, ClaimRecorded(claim))
-      Suspended { live, rotation } -> (live, RotationRecorded(rotation))
+      Claimed { live, claim } -> {
+        expect claim.sn >= 0 && claim.opened_at >= 0 && claim.stake >= 0
+        (live, ClaimRecorded(claim))
+      }
+      Suspended { live, rotation } -> {
+        expect rotation.sn >= 0
+        (live, RotationRecorded(rotation))
+      }
     }
-    expect Live { .. } = live
+    expect Live { sn, epoch, born_at, .. } = live
+    expect sn >= 0 && epoch >= 0 && born_at >= 0
     (live, recorded)
   }
 }

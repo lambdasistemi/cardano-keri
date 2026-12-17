@@ -502,6 +502,8 @@
               pkgs.diffutils
               pkgs.gnugrep
               pkgs.gnused
+              # the wrapper of Apache Jena's shacl finds java with which
+              pkgs.which
             ];
             text = ''
               bash ${../scripts/check-attestation-burn-rule.sh} ${../rules}

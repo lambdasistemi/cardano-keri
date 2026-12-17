@@ -952,11 +952,16 @@ A freeze pays immediately for a witnessed rotation when the pool is low.
 Suspension reserves that same B, regardless of pool, until settlement.
 The stored Live is the tip before payout. Only the bond view marks B gone.
 
-The suspender supplies the first following establishment (interactions may
-intervene), its signatures and the opening stake in the claim transaction.
-The three primitive checks below stand for prefix continuity, digest opening
-against the installed next commitment, and signature verification over those
-exact bytes. A rotation identity includes its event digest, even at equal sn.
+The suspender supplies a later rotation, its signatures and the opening stake
+in the claim transaction. The claim is checked as a deployed script can check
+it: the rotation is later than the tip, its keys open the installed next
+commitment and it is signed. Nothing checks that no establishment event lies
+between the tip and the claimed rotation. While the claim is open, a jointly
+confirmed rotation strictly between the tip and the claimed one, opening the
+same next commitment and signed, refutes it too. So when next keys are reused,
+the earlier receipted rotation refutes a claim on the later one until that
+claim settles; after it settles, it does not.
+A rotation identity includes its event digest, even at equal sn.
 The refuter, advancing party or lifter supplies receipts over those bytes to
 the advance mint in their own spend. Its joint policy checks both rosters
 using the registry's creation fault bound. These reads assume authentic
@@ -1007,6 +1012,7 @@ inductive SAction where
   | refute (rotation : Rotation) (payee : Addr)
   | settle
   | lift (rotation : Rotation) (payee : Addr)
+  | refuteEarlier (rotation : Rotation) (payee : Addr)
   deriving Repr
 
 structure SFlow where
@@ -1026,6 +1032,9 @@ the exact event in the advance or freeze evidence and the first slot with
 joint receipts. This is a fixed history, like the single KEL in Freshness. -/
 structure SEnv where
   env : Env
+  -- Whether the rotation is the first establishment event after the position,
+  -- as the log has it. No guard reads it: a script sees no log. Witnesses use it
+  -- to say what the log is.
   follows : Epoch → Seq → Rotation → Bool
   opensNext : Epoch → Seq → Rotation → Bool
   signed : Rotation → Bool
@@ -1049,8 +1058,7 @@ def SEnv.jointBy (e : SEnv) (t : Slot) (l : Live) (r : Rotation) : Bool :=
   e.names l r && (e.snapshot t).rotationTo l.epoch l.sn r.sn
 
 def SEnv.committedRotation (e : SEnv) (l : Live) (r : Rotation) : Bool :=
-  decide (l.sn < r.sn) && e.follows l.epoch l.sn r &&
-    e.opensNext l.epoch l.sn r && e.signed r
+  decide (l.sn < r.sn) && e.opensNext l.epoch l.sn r && e.signed r
 
 def SState.checkpoint : SState → State
   | .ordinary s => s
@@ -1094,13 +1102,30 @@ def consumableAnchors (p : SParams) (t : Slot) : SState → Bool
   | .suspended .. => false
   | s => consumableStateB p.base t s.checkpoint
 
+/-- What every refutation does: the ordinary advance to `target`, and the split
+of the recorded stake, the treasury amount donated and the rest to the payee. -/
+def refutation (p : SParams) (e : SEnv) (t : Slot) (l : Live) (c : Claim)
+    (target : Seq) (op : BondOp) (payee : Addr) : Option (SFlow × SState) := do
+  let (f, s) ← Checkpoint.stepFn p.base (e.snapshot t) (.rotate target op payee) t (.present l)
+  return (⟨f, 0, some (payee, c.stake - p.treasuryAmount), p.treasuryAmount⟩, .ordinary s)
+
 /-- The first rotation of an advance must itself refute the claim (R12).
 An explicit refutation uses keep, so it needs no deposit intent. -/
 def advance (p : SParams) (e : SEnv) (t : Slot) (l : Live) (c : Claim)
     (target : Seq) (op : BondOp) (payee : Addr) : Option (SFlow × SState) := do
   guard (target == c.rotation.sn && e.names l c.rotation)
-  let (f, s) ← Checkpoint.stepFn p.base (e.snapshot t) (.rotate target op payee) t (.present l)
-  return (⟨f, 0, some (payee, c.stake - p.treasuryAmount), p.treasuryAmount⟩, .ordinary s)
+  refutation p e t l c target op payee
+
+/-- A rotation strictly earlier than the claimed one, jointly confirmed, signed
+and opening the committed next keys, refutes the claim. That it is later than
+the tip is the guard of the ordinary advance. A rotation at the claimed
+sequence number is a sibling of the claimed event, not an earlier one: two
+siblings are a duplicity question for the conviction path. It uses keep, so it
+needs no deposit intent. -/
+def refuteEarlier (p : SParams) (e : SEnv) (t : Slot) (l : Live) (c : Claim)
+    (r : Rotation) (payee : Addr) : Option (SFlow × SState) := do
+  guard (decide (r.sn < c.rotation.sn) && e.opensNext l.epoch l.sn r && e.signed r && e.names l r)
+  refutation p e t l c r.sn .keep payee
 
 /-- Top-up and poison change neither the tip nor the claim. -/
 def maintain (p : SParams) (e : SEnv) (t : Slot) (l : Live) (a : Action)
@@ -1121,6 +1146,7 @@ def stepFn (p : SParams) (e : SEnv) (a : SAction) (t : Slot) (s : SState) :
   | .base (.rotate target op who), .claimed l c => advance p e t l c target op who
   | .refute r who, .claimed l c =>
       if r = c.rotation then advance p e t l c r.sn .keep who else none
+  | .refuteEarlier r who, .claimed l c => refuteEarlier p e t l c r who
   | .settle, .claimed l c =>
       if c.openedAt + p.window ≤ t then
         some ({ base := { hunter := some { addr := c.suspender, b := p.base.B } },

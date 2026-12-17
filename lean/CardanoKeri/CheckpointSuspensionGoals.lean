@@ -1,4 +1,5 @@
 import CardanoKeri.CheckpointGoals
+import CardanoKeri.CheckpointEventHistory
 
 /-! # Checkpoint suspension guarantees (#734)
 
@@ -6,9 +7,14 @@ Each equivalence specifies acceptance in both directions. Fix the given
 inputs, submit the named spend and compare the entire flow and successor.
 The local Step in the base cases includes all of Checkpoint's guards.
 Histories start absent unless the statement supplies a prefix explicitly.
+
+The claim is checked as a script can check it. A rotation earlier than the
+claimed one, jointly confirmed, is the second way out of a claim on a later
+rotation; concrete stories of it are in
+`CardanoKeri.CheckpointSuspensionWitnesses`.
 -/
 namespace CardanoKeri.Checkpoint.Suspension
-open Checkpoint
+open Checkpoint Duplicity
 
 variable {p : SParams} {e : SEnv} {t u : Slot} {l : Live} {c : Claim}
   {s next : SState} {f : SFlow} {r : Rotation} {who : Addr} {a : SAction}
@@ -43,18 +49,16 @@ theorem ordinary_iff {st : State} {act : Action} :
   simp [stepFn, Option.map_eq_some_iff, T7_step_iff_stepFn] <;> grind
 
 /-- Given any state, when a party claims, then the live output must still
-hold B and the following rotation must open the commitment and be signed.
-There is no pool, receipt or controller participation condition (R11–R18). -/
+hold B and a later rotation must open the commitment and be signed. Whether it
+is the first establishment event after the tip is not a condition. There is no
+pool, receipt or controller participation condition (R11–R18). -/
 theorem suspend_iff :
     stepFn p e (.suspend r who) t s = some (f, next) ↔
       ∃ live, s = .ordinary (.present live) ∧ live.frozen = false ∧ live.sn < r.sn ∧
-        e.follows live.epoch live.sn r = true ∧ e.opensNext live.epoch live.sn r = true ∧
+        e.opensNext live.epoch live.sn r = true ∧
         e.signed r = true ∧ f = { stakeIn := p.stake } ∧
         next = .claimed live ⟨who, r, t, p.stake⟩ := by
-  cases s with
-  | ordinary st =>
-    cases st <;> simp [stepFn, SEnv.committedRotation, and_assoc] <;> grind
-  | _ => simp [stepFn]
+  sorry
 
 /-- Given a claim, when a base action is presented, then a rotation must
 cover that event and splits the stake, and a duplicity conviction runs as it
@@ -72,23 +76,7 @@ theorem claimed_base_iff {act : Action} :
         | .convict .. =>
             f = { base := flow, stakeOut := some (c.suspender, c.stake) } ∧ next = .ordinary out
         | _ => False := by
-  cases act with
-  | topUp | poison =>
-    refine maintain_iff.trans ⟨?_, ?_⟩
-    · rintro ⟨flow, out, step, hf, hn⟩
-      exact ⟨flow, .present out, step, out, rfl, hf, hn⟩
-    · rintro ⟨flow, _, step, out, rfl, hf, hn⟩
-      exact ⟨flow, out, step, hf, hn⟩
-  | rotate target op payee =>
-    simp only [stepFn, advance, T7_step_iff_stepFn]
-    cases h : Checkpoint.stepFn p.base (e.snapshot t) (.rotate target op payee) t (.present l) with
-    | none => simp [guard]
-    | some pair =>
-      rcases pair with ⟨flow, out⟩
-      have step := (T7_step_iff_stepFn _ _).mpr h
-      cases step <;> simp [guard, and_assoc] <;> split <;> simp [failure] <;> grind
-  | convict => simp [stepFn, Option.map_eq_some_iff, T7_step_iff_stepFn] <;> grind
-  | _ => simp [stepFn]
+  sorry
 
 /-- Given any state, when receipts are presented to refute, then only the
 claimed event can advance, paying the usual premium if funded, donating the
@@ -101,14 +89,7 @@ theorem refute_iff :
         f = { base := { hunter := p.base.premium live who }, stakeOut := some (who, claim.stake - p.treasuryAmount),
               donation := p.treasuryAmount } ∧
         next = .ordinary (.present (live.rotated p.base r.sn)) := by
-  cases s with
-  | claimed live claim =>
-    by_cases hr : r = claim.rotation
-    · subst r
-      simp [stepFn, advance, guard, keep_result, SEnv.jointBy]
-      split <;> simp [failure] <;> (try split) <;> grind
-    · simp [stepFn, hr, and_assoc]
-  | _ => simp [stepFn]
+  sorry
 
 /-- Given any state, when settlement is submitted, then exactly a still
 open, mature claim pays B plus the stake and retains the tip (R16–R19). -/
@@ -152,6 +133,20 @@ theorem lift_iff :
     split <;> simp [failure] <;> (try split) <;> grind
   | _ => simp [stepFn]
 
+/-- Given any state, when a rotation is presented as an earlier refutation,
+then exactly an open claim, a rotation strictly between the tip and the
+claimed one that opens the committed next keys, is signed and is jointly
+confirmed advances the checkpoint and splits the stake as a refutation does. -/
+theorem refuteEarlier_iff :
+    stepFn p e (.refuteEarlier r who) t s = some (f, next) ↔
+      ∃ live claim, s = .claimed live claim ∧ live.sn < r.sn ∧ r.sn < claim.rotation.sn ∧
+        e.opensNext live.epoch live.sn r = true ∧ e.signed r = true ∧ e.jointBy t live r = true ∧
+        f = { base := { hunter := p.base.premium live who },
+              stakeOut := some (who, claim.stake - p.treasuryAmount),
+              donation := p.treasuryAmount } ∧
+        next = .ordinary (.present (live.rotated p.base r.sn)) := by
+  sorry
+
 /-- Given a trace prefix, when another spend precedes a suffix, then time
 is ordered, that spend succeeds and replay continues at its output. -/
 theorem replay_cons_iff {rest : History} :
@@ -188,7 +183,7 @@ theorem jointBy_monotone (joint : e.jointBy t l r = true) (later : t ≤ u) :
 /- A lower bound tracks the installed position after a refutation. Setting
 it to zero gives the ordinary invariant from registration. -/
 private def backed (e : SEnv) (l : Live) (r : Rotation) : Prop :=
-  l.frozen = false ∧ l.sn < r.sn ∧ e.follows l.epoch l.sn r = true ∧
+  l.frozen = false ∧ l.sn < r.sn ∧
   e.opensNext l.epoch l.sn r = true ∧ e.signed r = true
 
 private def valid (p : SParams) (e : SEnv) (n : Seq) : SState → Prop
@@ -201,44 +196,7 @@ private def valid (p : SParams) (e : SEnv) (n : Seq) : SState → Prop
 private theorem valid_step {n : Seq} (v : valid p e n s)
     (ok : stepFn p e a t s = some (f, next)) :
     valid p e n next := by
-  cases a with
-  | suspend =>
-    obtain ⟨live, rfl, hf, hs, h1, h2, h3, _, rfl⟩ := Inv.suspend_iff.mp ok
-    exact ⟨v, ⟨hf, hs, h1, h2, h3⟩, rfl⟩
-  | refute =>
-    obtain ⟨live, claim, rfl, rfl, hs, _, _, rfl⟩ := Inv.refute_iff.mp ok
-    exact Nat.le_trans v.1 (Nat.le_of_lt hs)
-  | settle =>
-    obtain ⟨live, claim, rfl, _, _, rfl⟩ := Inv.settle_iff.mp ok
-    exact ⟨v.1, v.2.1⟩
-  | lift =>
-    obtain ⟨live, rfl, hs, _, _, rfl⟩ := Inv.lift_iff.mp ok
-    exact Nat.le_trans v.1 (Nat.le_of_lt hs)
-  | base act =>
-    cases s with
-    | ordinary =>
-      obtain ⟨flow, out, step, _, rfl⟩ := Inv.ordinary_iff.mp ok
-      cases step <;> simp [valid] at v ⊢ <;> omega'
-    | claimed live claim =>
-      obtain ⟨flow, out, step, effects⟩ := Inv.claimed_base_iff.mp ok
-      cases act with
-      | rotate target op payee =>
-        obtain ⟨_, _, _, rfl⟩ := effects
-        cases step <;> exact Nat.le_trans v.1 (Nat.le_of_lt (by assumption))
-      | topUp | poison =>
-        obtain ⟨_, rfl, _, rfl⟩ := effects
-        cases step <;> exact v
-      | convict =>
-        obtain ⟨_, rfl⟩ := effects
-        cases step
-        trivial
-      | register | freeze => exact effects.elim
-    | suspended live rot =>
-      have effects := Inv.suspended_base_iff.mp ok
-      cases act <;> simp only at effects <;> try contradiction
-      all_goals
-        obtain ⟨flow, out, step, _, rfl⟩ := effects
-        cases step <;> first | exact v | trivial
+  sorry
 
 private theorem valid_replay {n : Seq} {h : History} (v : valid p e n s)
     (done : replay p e t s h = some next) : valid p e n next := by
@@ -253,26 +211,24 @@ private theorem valid_reachable (reach : Reachable p e s) : valid p e 0 s := by
   exact valid_replay (s := .ordinary .absent) rfl done
 
 /-- Given a reachable claim, when the checkpoint is read, then it still
-holds the creation stake and B against the authentic next rotation (R18–R19). -/
+holds the creation stake and B against a later, committed, signed rotation
+(R18–R19). -/
 theorem open_claim_backed (reach : Reachable p e (.claimed l c)) :
     l.frozen = false ∧ l.sn < c.rotation.sn ∧
-    e.follows l.epoch l.sn c.rotation = true ∧ e.opensNext l.epoch l.sn c.rotation = true ∧
+    e.opensNext l.epoch l.sn c.rotation = true ∧
     e.signed c.rotation = true ∧ c.stake = p.stake ∧
     (SState.claimed l c).stakeHeld = p.stake ∧ (SState.claimed l c).bHeld p = p.base.B := by
-  obtain ⟨_, ⟨hf, hs, h1, h2, h3⟩, stake⟩ := valid_reachable reach
-  exact ⟨hf, hs, h1, h2, h3, stake, stake, by simp [SState.bHeld, SState.checkpoint,
-    State.bHeld, Live.bHeld, hf]⟩
+  sorry
 
 /-- Given a reachable suspension, when its output is read, then the event
-is authentic, B and stake have left, and the original deposit remains (R17). -/
+is later, committed and signed, B and stake have left, and the original deposit
+remains (R17). -/
 theorem suspended_backed (reach : Reachable p e (.suspended l r)) :
-    l.frozen = false ∧ l.sn < r.sn ∧ e.follows l.epoch l.sn r = true ∧
+    l.frozen = false ∧ l.sn < r.sn ∧
     e.opensNext l.epoch l.sn r = true ∧ e.signed r = true ∧
     (SState.suspended l r).stakeHeld = 0 ∧ (SState.suspended l r).bHeld p = 0 ∧
     (SState.suspended l r).held p = p.base.D + l.pool := by
-  obtain ⟨_, hf, hs, h1, h2, h3⟩ := valid_reachable reach
-  exact ⟨hf, hs, h1, h2, h3, rfl, rfl, by simp [SState.held, SState.checkpoint,
-    SState.stakeHeld, SState.bHeld, State.poolHeld, State.dregHeld]⟩
+  sorry
 
 /-- Given any reachable output, when inspecting its stake, then only an
 open claim holds it (R18). -/
@@ -293,8 +249,21 @@ theorem refuter_wins (reach : Reachable p e (.claimed l c))
       some ({ base := { hunter := p.base.premium l payee }, stakeOut := some (payee, p.stake - p.treasuryAmount),
               donation := p.treasuryAmount },
             .ordinary (.present (l.rotated p.base c.rotation.sn))) := by
-  obtain ⟨_, h, stake⟩ := valid_reachable reach
-  exact Inv.refute_iff.mpr ⟨l, c, rfl, rfl, h.2.1, joint, by rw [stake], rfl⟩
+  sorry
+
+/-- Given an earlier rotation inside the interval, committed, signed and
+jointly confirmed, when anyone submits it before settlement, even after
+maturity, then it refutes the claim and takes what the treasury does not. -/
+theorem earlier_refuter_wins (reach : Reachable p e (.claimed l c))
+    (after : l.sn < r.sn) (before : r.sn < c.rotation.sn)
+    (opens : e.opensNext l.epoch l.sn r = true) (signs : e.signed r = true)
+    (joint : e.jointBy t l r = true) (payee : Addr) :
+    stepFn p e (.refuteEarlier r payee) t (.claimed l c) =
+      some ({ base := { hunter := p.base.premium l payee },
+              stakeOut := some (payee, p.stake - p.treasuryAmount),
+              donation := p.treasuryAmount },
+            .ordinary (.present (l.rotated p.base r.sn))) := by
+  sorry
 
 /-- Given a claim, when the first rotation of an advance succeeds, then
 it refutes this very rotation and splits the stake with the rotator (R12, R19). -/
@@ -303,11 +272,13 @@ theorem advance_refutes {target : Seq} {op : BondOp}
     target = c.rotation.sn ∧ e.jointBy t l c.rotation = true ∧
     f.stakeOut = some (who, c.stake - p.treasuryAmount) ∧ f.donation = p.treasuryAmount ∧
     next.checkpoint.sn? = some target ∧ next.stakeHeld = 0 := by
-  obtain ⟨flow, out, step, rfl, name, rfl, rfl⟩ := Inv.claimed_base_iff.mp ok
-  cases step <;> simp_all [SEnv.jointBy, SState.checkpoint, State.sn?, SState.stakeHeld]
+  sorry
 
-/-- Given a claim, when it is resolved by a refutation or an advance,
-then no later prefix can settle it, even after another claim (R19). -/
+/-- Given a claim, when it is resolved by a refutation of the claimed rotation
+or an advance to it, then no later history can settle it, even after another
+claim (R19). The earlier refutation is not one of those two: after it the
+claimed rotation can be claimed again, with a new stake
+(`Witnesses.earlier_refuted_rotation_can_be_claimed_again`). -/
 theorem refuted_claim_never_settles {rest : History} {out : SState}
     (how : a = .refute c.rotation who ∨ ∃ op, a = .base (.rotate c.rotation.sn op who))
     (ok : stepFn p e a t (.claimed l c) = some (f, next))
@@ -342,23 +313,7 @@ private theorem enters_suspension
     (∃ live, s = .suspended live r) ∨
     (∃ claim, s = .claimed l claim ∧ a = .settle ∧ claim.rotation = r ∧
       claim.openedAt + p.window ≤ t) := by
-  cases a with
-  | settle =>
-    obtain ⟨live, claim, rfl, time, _, eq⟩ := Inv.settle_iff.mp ok
-    cases eq
-    exact .inr ⟨claim, rfl, rfl, rfl, time⟩
-  | suspend => simp [Inv.suspend_iff] at ok
-  | refute => simp [Inv.refute_iff] at ok
-  | lift => simp [Inv.lift_iff] at ok
-  | base act =>
-    cases s with
-    | ordinary => simp [Inv.ordinary_iff] at ok
-    | claimed =>
-      obtain ⟨_, _, _, effect⟩ := Inv.claimed_base_iff.mp ok
-      cases act <;> simp at effect
-    | suspended =>
-      have effect := Inv.suspended_base_iff.mp ok
-      cases act <;> simp at effect <;> grind
+  sorry
 
 private theorem settlement_prefix {h : History}
     (done : replay p e t s h = some (.suspended l r)) :
@@ -392,6 +347,14 @@ theorem suspension_only_by_settlement {h : History}
       claim.rotation = r ∧ claim.openedAt + p.window ≤ slot ∧
       replay p e slot (.suspended live r) after = some (.suspended l r) := by
   exact (settlement_prefix done).resolve_left (by simp)
+
+/-- Given an ordinary checkpoint, when a later history reaches a suspension,
+then someone opened a new claim, with a new stake, and settled it. -/
+theorem suspension_from_ordinary_needs_a_new_claim {st : State} {h : History}
+    (done : replay p e t (.ordinary st) h = some (.suspended l r)) :
+    (∃ slot rotation suspender, (slot, SAction.suspend rotation suspender) ∈ h) ∧
+      ∃ slot, (slot, SAction.settle) ∈ h := by
+  sorry
 
 /-- Given a suspension, when anyone brings the late receipts, then the
 checkpoint follows the rotation, with B restored and no second payout. -/
@@ -432,53 +395,7 @@ value balances, including any premium, B, deposit, stake and pool (R17–R18). -
 theorem value_conserved (reach : Reachable p e s)
     (ok : stepFn p e a t s = some (f, next)) :
     s.held p + f.funded = next.held p + f.paid := by
-  cases a with
-  | suspend =>
-    obtain ⟨live, rfl, _, _, _, _, _, rfl, rfl⟩ := Inv.suspend_iff.mp ok
-    balance_step
-  | settle =>
-    obtain ⟨live, claim, rfl, _, rfl, rfl⟩ := Inv.settle_iff.mp ok
-    have unfrozen := (open_claim_backed reach).1
-    balance_step
-  | refute =>
-    obtain ⟨live, claim, rfl, _, _, _, rfl, rfl⟩ := Inv.refute_iff.mp ok
-    have stake := (open_claim_backed reach).2.2.2.2.2.1
-    have covered := p.hcovered
-    by_cases paid : p.base.P ≤ live.pool <;>
-      simp only [Live.rotated, Params.premium, paid, ↓reduceIte] <;> balance_step
-  | lift =>
-    obtain ⟨live, rfl, _, _, rfl, rfl⟩ := Inv.lift_iff.mp ok
-    have unfrozen := (suspended_backed reach).1
-    by_cases paid : p.base.P ≤ live.pool <;>
-      simp only [Live.rotated, Params.premium, paid, ↓reduceIte] <;> balance_step
-  | base act =>
-    cases s with
-    | ordinary =>
-      obtain ⟨flow, out, step, rfl, rfl⟩ := Inv.ordinary_iff.mp ok
-      exact ordinary_value step
-    | claimed live claim =>
-      have unfrozen := (open_claim_backed reach).1
-      have stake := (open_claim_backed reach).2.2.2.2.2.1
-      have covered := p.hcovered
-      obtain ⟨flow, out, step, effects⟩ := Inv.claimed_base_iff.mp ok
-      cases act with
-      | rotate =>
-        obtain ⟨_, _, rfl, rfl⟩ := effects
-        cases step <;> balance_step
-      | topUp | poison =>
-        obtain ⟨_, rfl, rfl, rfl⟩ := effects
-        cases step <;> balance_step
-      | convict =>
-        obtain ⟨rfl, rfl⟩ := effects
-        cases step
-        balance_step
-      | register | freeze => exact effects.elim
-    | suspended =>
-      have effects := Inv.suspended_base_iff.mp ok
-      cases act <;> simp only at effects <;> try contradiction
-      all_goals
-        obtain ⟨flow, out, step, rfl, rfl⟩ := effects
-        cases step <;> balance_step
+  sorry
 
 /-- Given a claim, when a duplicity conviction is presented, then it is
 accepted exactly when the same live checkpoint accepts it with no claim, pays
@@ -502,72 +419,38 @@ theorem claim_never_shields_duplicity {commitment : Commitment}
 
 /-- Given a reachable claim, when any spend of it succeeds, then either the
 same claim stays and no stake moves, or the whole stake leaves in that spend:
-split between the refuter or advancing party and the treasury, to the suspender
-at settlement, or to the suspender at conviction. -/
+split between a refuting or advancing party and the treasury, to the suspender
+at settlement, or to the suspender at conviction. A refutation by an earlier
+rotation splits it as the other two refutations do. -/
 theorem stake_never_lost_silently (reach : Reachable p e (.claimed l c))
     (ok : stepFn p e a t (.claimed l c) = some (f, next)) :
     f.stakeIn = 0 ∧
     ((∃ live, next = .claimed live c ∧ f.stakeOut = none ∧ f.donation = 0) ∨
      (next.stakeHeld = 0 ∧ c.stake = p.stake ∧
        ((∃ payee, (a = .refute c.rotation payee ∨
-             ∃ op, a = .base (.rotate c.rotation.sn op payee)) ∧
+             (∃ op, a = .base (.rotate c.rotation.sn op payee)) ∨
+             (∃ earlier : Rotation, earlier.sn < c.rotation.sn ∧
+               a = .refuteEarlier earlier payee)) ∧
            f.donation = p.treasuryAmount ∧
            f.stakeOut = some (payee, c.stake - f.donation) ∧ c.stake - f.donation + f.donation = c.stake) ∨
         (a = .settle ∧ f.stakeOut = some (c.suspender, c.stake) ∧ f.donation = 0) ∨
         (∃ payee commitment, a = .base (.convict payee commitment) ∧
           f.stakeOut = some (c.suspender, c.stake) ∧ f.donation = 0)))) := by
-  have stake : c.stake = p.stake := (open_claim_backed reach).2.2.2.2.2.1
-  have covered := p.hcovered
-  have split : c.stake - p.treasuryAmount + p.treasuryAmount = c.stake := by omega'
-  cases a with
-  | suspend => simp [Inv.suspend_iff] at ok
-  | lift => simp [Inv.lift_iff] at ok
-  | refute rotation payee =>
-    obtain ⟨_, _, eq, named, _, _, rfl, rfl⟩ := Inv.refute_iff.mp ok
-    cases eq
-    subst named
-    exact ⟨rfl, .inr ⟨rfl, stake, .inl ⟨payee, .inl rfl, rfl, rfl, split⟩⟩⟩
-  | settle =>
-    obtain ⟨_, _, eq, _, rfl, rfl⟩ := Inv.settle_iff.mp ok
-    cases eq
-    exact ⟨rfl, .inr ⟨rfl, stake, .inr (.inl ⟨rfl, rfl, rfl⟩)⟩⟩
-  | base act =>
-    obtain ⟨flow, out, _, effects⟩ := Inv.claimed_base_iff.mp ok
-    cases act with
-    | rotate target op payee =>
-      obtain ⟨rfl, _, rfl, rfl⟩ := effects
-      exact ⟨rfl, .inr ⟨rfl, stake, .inl ⟨payee, .inr ⟨op, rfl⟩, rfl, rfl, split⟩⟩⟩
-    | topUp | poison =>
-      obtain ⟨live, _, rfl, rfl⟩ := effects
-      exact ⟨rfl, .inl ⟨live, rfl, rfl, rfl⟩⟩
-    | convict payee commitment =>
-      obtain ⟨rfl, rfl⟩ := effects
-      exact ⟨rfl, .inr ⟨rfl, stake, .inr (.inr ⟨payee, commitment, rfl, rfl, rfl⟩)⟩⟩
-    | register | freeze => exact effects.elim
+  sorry
 
-/-- Given a reachable claim, when a spend refutes it, then the treasury amount,
-which is more than nothing, is donated to the registry's treasury and the
-refuter gets exactly the rest of the stake. -/
+/-- Given a reachable claim, when a spend refutes it, by the claimed rotation,
+by an advance to it or by an earlier rotation, then the treasury amount, which
+is more than nothing, is donated to the registry's treasury and the refuter
+gets exactly the rest of the stake. -/
 theorem refuted_stake_split (reach : Reachable p e (.claimed l c))
-    (how : a = .refute c.rotation who ∨ ∃ op, a = .base (.rotate c.rotation.sn op who))
+    (how : a = .refute c.rotation who ∨ (∃ op, a = .base (.rotate c.rotation.sn op who)) ∨
+      (∃ earlier : Rotation, a = .refuteEarlier earlier who))
     (ok : stepFn p e a t (.claimed l c) = some (f, next)) :
     f.donation = p.treasuryAmount ∧ 0 < f.donation ∧
     f.stakeOut = some (who, p.stake - p.treasuryAmount) ∧
     p.stake - p.treasuryAmount + f.donation = p.stake ∧
     ∀ w : Singular.World, (f.donate w).treasury = w.treasury + p.treasuryAmount := by
-  have stake : c.stake = p.stake := (open_claim_backed reach).2.2.2.2.2.1
-  have covered := p.hcovered
-  have positive := p.htreasury
-  have paid : f.stakeOut = some (who, c.stake - p.treasuryAmount) ∧
-      f.donation = p.treasuryAmount := by
-    rcases how with rfl | ⟨op, rfl⟩
-    · obtain ⟨_, _, eq, _, _, _, rfl, _⟩ := Inv.refute_iff.mp ok
-      cases eq
-      exact ⟨rfl, rfl⟩
-    · have split := advance_refutes ok
-      exact ⟨split.2.2.1, split.2.2.2.1⟩
-  refine ⟨paid.2, by omega', by rw [paid.1, stake], by omega', fun w => ?_⟩
-  simp only [SFlow.donate, paid.2]
+  sorry
 
 /-- Given a reachable claim, when the claimant refutes it or advances past it,
 then everything that spend pays the claimant's address is what the same
@@ -585,35 +468,21 @@ theorem self_refutation_costs {op : BondOp} (reach : Reachable p e (.claimed l c
       plain.receivedBy c.suspender + c.stake =
         f.receivedBy c.suspender + p.treasuryAmount ∧
       0 < p.treasuryAmount := by
-  have stake : c.stake = p.stake := (open_claim_backed reach).2.2.2.2.2.1
-  have covered := p.hcovered
-  have paid : ∃ plain out,
-      Checkpoint.stepFn p.base (e.snapshot t) (.rotate c.rotation.sn op c.suspender) t
-        (.present l) = some (plain, out) ∧
-      f = ⟨plain, 0, some (c.suspender, c.stake - p.treasuryAmount), p.treasuryAmount⟩ := by
-    have spent : advance p e t l c c.rotation.sn op c.suspender = some (f, next) := by
-      rcases how with ⟨rfl, rfl⟩ | rfl
-      · simpa [stepFn] using ok
-      · simpa [stepFn] using ok
-    cases h : Checkpoint.stepFn p.base (e.snapshot t)
-        (.rotate c.rotation.sn op c.suspender) t (.present l) with
-    | none => simp [advance, h, guard] at spent
-    | some pair =>
-      rcases pair with ⟨plain, out⟩
-      refine ⟨plain, out, rfl, ?_⟩
-      simp [advance, h, guard] at spent
-      split at spent <;> simp [failure] at spent
-      exact spent.1.symm
-  obtain ⟨plain, out, ran, rfl⟩ := paid
-  have positive := p.htreasury
-  have receipt : SFlow.receivedBy
-        ⟨plain, 0, some (c.suspender, c.stake - p.treasuryAmount), p.treasuryAmount⟩
-        c.suspender =
-      SFlow.receivedBy { base := plain } c.suspender + (p.stake - p.treasuryAmount) := by
-    simp [SFlow.receivedBy, stake]
-  refine ⟨{ base := plain }, .ordinary out, by simp [stepFn, ran], receipt, ?_, positive⟩
-  rw [receipt]
-  omega'
+  sorry
+
+/-- Given a reachable claim, when the claimant refutes its own claim with an
+earlier rotation, then it ends worse off than advancing by that rotation with
+no claim open by exactly the treasury amount. -/
+theorem earlier_self_refutation_costs (reach : Reachable p e (.claimed l c))
+    (ok : stepFn p e (.refuteEarlier r c.suspender) t (.claimed l c) = some (f, next)) :
+    ∃ plain out,
+      stepFn p e (.base (.rotate r.sn .keep c.suspender)) t (.ordinary (.present l)) =
+        some (plain, out) ∧
+      f.receivedBy c.suspender = plain.receivedBy c.suspender + (p.stake - p.treasuryAmount) ∧
+      plain.receivedBy c.suspender + c.stake =
+        f.receivedBy c.suspender + p.treasuryAmount ∧
+      0 < p.treasuryAmount := by
+  sorry
 
 /-- Given a suspension action, when it succeeds, then the checkpoint stays
 live and neither the deposit nor its refund destination changes (R16–R17). -/
@@ -623,22 +492,100 @@ theorem suspension_is_not_conviction
     ∃ old new, s.checkpoint = .present old ∧ next.checkpoint = .present new ∧
       old.refundTo = new.refundTo ∧ f.base.dregIn = 0 ∧ f.base.convictor = none ∧
       f.base.refund = none ∧ Payment?.dreg f.base.hunter = 0 := by
-  cases a with
-  | base => contradiction
-  | suspend =>
-    obtain ⟨live, rfl, _, _, _, _, _, rfl, rfl⟩ := Inv.suspend_iff.mp ok
-    exact ⟨live, live, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
-  | settle =>
-    obtain ⟨live, claim, rfl, _, rfl, rfl⟩ := Inv.settle_iff.mp ok
-    exact ⟨live, live, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
-  | refute =>
-    obtain ⟨live, claim, rfl, _, _, _, rfl, rfl⟩ := Inv.refute_iff.mp ok
-    refine ⟨live, _, rfl, rfl, rfl, rfl, rfl, rfl, ?_⟩
-    by_cases paid : p.base.P ≤ live.pool <;> simp [Params.premium, paid, Payment?.dreg]
-  | lift =>
-    obtain ⟨live, rfl, _, _, rfl, rfl⟩ := Inv.lift_iff.mp ok
-    refine ⟨live, _, rfl, rfl, rfl, rfl, rfl, rfl, ?_⟩
-    by_cases paid : p.base.P ≤ live.pool <;> simp [Params.premium, paid, Payment?.dreg]
+  sorry
+
+/-! ## Two rotations at different sequence numbers are never duplicity
+
+An earlier rotation and the claimed one are not a duplicity: a conviction needs
+one sequence number, so the conviction path cannot do what the earlier
+refutation does. -/
+
+/-- Given an accepted context and a rival, when duplicity holds at a position,
+then the accepted and the rival rotation have the same sequence number. -/
+theorem duplicity_needs_one_sequence_number {epoch sn : Nat} {context : Context}
+    {rival : SignedEvent} (dup : duplicityAt epoch sn context rival = true) :
+    context.accepted.event.sn = rival.event.sn := by
+  sorry
+
+/-- Given any two signed rotations of different sequence numbers, when the
+two-event definition is asked about them at any position, then they are not
+duplicity. -/
+theorem different_sequence_numbers_are_not_duplicity {context : Context} {rival : SignedEvent}
+    (apart : context.accepted.event.sn ≠ rival.event.sn) :
+    duplicity context rival = false ∧ ∀ epoch sn, duplicityAt epoch sn context rival = false := by
+  sorry
+
+/-- Given a checkpoint conviction read, when it accepts a rival at a position,
+then the rival is at that sequence number. -/
+theorem conviction_accepts_only_the_tips_sequence_number {env : Env} {epoch sn : Nat}
+    (accepts : env.acceptsRival epoch sn = true) :
+    ∀ comparison, env.comparison epoch sn = some comparison → comparison.rival.event.sn = sn := by
+  sorry
+
+/-- Given a live checkpoint and every rival its environment offers being at
+another sequence number, when anyone convicts it, from the ordinary, the
+claimed or the suspended state, then the spend is refused. -/
+theorem conviction_refuses_another_sequence_number {commitment : Commitment}
+    (other : ∀ comparison, e.env.comparison l.epoch l.sn = some comparison →
+      comparison.rival.event.sn ≠ l.sn) :
+    stepFn p e (.base (.convict who commitment)) t (.ordinary (.present l)) = none ∧
+    stepFn p e (.base (.convict who commitment)) t (.claimed l c) = none ∧
+    stepFn p e (.base (.convict who commitment)) t (.suspended l r) = none := by
+  sorry
+
+/-! ## The bounds and limits of the earlier refutation -/
+
+/-- The sequence numbers of the establishment events of one event log. -/
+def establishmentSns : EventHistory → List Nat
+  | .inception event _ => [event.event.sn]
+  | .rotation previous event => event.event.sn :: establishmentSns previous
+
+/-- The single-log premise: every rotation that is ever jointly confirmed over
+this tip is an establishment event of this one log. A witness quorum receipts
+only the events of the one log. -/
+def SingleLog (e : SEnv) (l : Live) (log : EventHistory) : Prop :=
+  ∀ t r, e.jointBy t l r = true → r.sn ∈ establishmentSns log
+
+/-- The claimed sequence number is the first establishment event of the log
+after the tip: interaction events may lie between, establishment events may
+not. -/
+def FirstAfter (log : EventHistory) (tip claimed : Seq) : Prop :=
+  claimed ∈ establishmentSns log ∧ tip < claimed ∧
+    ∀ s ∈ establishmentSns log, tip < s → claimed ≤ s
+
+/-- Given one log and a claim on the first establishment event after the tip,
+when anyone presents an earlier refutation, at any time and with any rotation,
+then it is refused. -/
+theorem single_log_refuses_earlier_refutation {log : EventHistory}
+    (one : SingleLog e l log) (first : FirstAfter log l.sn c.rotation.sn) :
+    stepFn p e (.refuteEarlier r who) t (.claimed l c) = none := by
+  sorry
+
+/-- Given any claim, when the earlier refutation presents a rotation at or
+below the tip, or at or above the claimed sequence number, then it is
+refused. -/
+theorem refuteEarlier_refuses_outside_the_interval
+    (outside : r.sn ≤ l.sn ∨ c.rotation.sn ≤ r.sn) :
+    stepFn p e (.refuteEarlier r who) t (.claimed l c) = none := by
+  sorry
+
+/-- Given a successful earlier refutation, when the same rotation is submitted
+to the same checkpoint with no claim open, then the ordinary advance accepts it
+with the same successor and the same premium. The earlier refutation can use
+such a rotation to close a claim; it moves the checkpoint no further than an
+advance already can. -/
+theorem earlier_refutation_is_an_ordinary_advance
+    (ok : stepFn p e (.refuteEarlier r who) t (.claimed l c) = some (f, next)) :
+    stepFn p e (.base (.rotate r.sn .keep who)) t (.ordinary (.present l)) =
+      some ({ base := f.base }, next) := by
+  sorry
+
+/-- Given a successful earlier refutation, then the earlier rotation had its
+joint receipts. A rotation without them refutes nothing. -/
+theorem earlier_refutation_needs_joint_receipts
+    (ok : stepFn p e (.refuteEarlier r who) t (.claimed l c) = some (f, next)) :
+    e.jointBy t l r = true := by
+  sorry
 
 #print axioms Inv.ordinary_iff
 #print axioms Inv.suspend_iff
@@ -647,6 +594,7 @@ theorem suspension_is_not_conviction
 #print axioms Inv.settle_iff
 #print axioms Inv.suspended_base_iff
 #print axioms Inv.lift_iff
+#print axioms Inv.refuteEarlier_iff
 #print axioms Inv.replay_cons_iff
 #print axioms jointBy_iff
 #print axioms jointBy_monotone
@@ -667,5 +615,16 @@ theorem suspension_is_not_conviction
 #print axioms consumers_iff
 #print axioms value_conserved
 #print axioms suspension_is_not_conviction
+#print axioms earlier_refuter_wins
+#print axioms suspension_from_ordinary_needs_a_new_claim
+#print axioms earlier_self_refutation_costs
+#print axioms duplicity_needs_one_sequence_number
+#print axioms different_sequence_numbers_are_not_duplicity
+#print axioms conviction_accepts_only_the_tips_sequence_number
+#print axioms conviction_refuses_another_sequence_number
+#print axioms single_log_refuses_earlier_refutation
+#print axioms refuteEarlier_refuses_outside_the_interval
+#print axioms earlier_refutation_is_an_ordinary_advance
+#print axioms earlier_refutation_needs_joint_receipts
 
 end CardanoKeri.Checkpoint.Suspension

@@ -1,15 +1,14 @@
-import CardanoKeri.CheckpointEarlierRefutationWitnesses
+import CardanoKeri.CheckpointSuspensionWitnesses
 
 /-! The named observations of the earlier-refutation mutants. Each is the
 executable instance of the theorem its ledger row names. -/
-namespace CardanoKeri.Checkpoint.EarlierRefutation.Witnesses
+namespace CardanoKeri.Checkpoint.Suspension.Witnesses
 open Checkpoint Checkpoint.Suspension
 open Checkpoint.Suspension.Scenarios (p first second tip moved)
 
 def checks : List (String × Bool) := [
-  ("chainCheck", Suspension.replay p (chainSide reuse) 0 (.ordinary .absent) attack ==
-    some (.claimed tip bet)),
-  ("reusedRefuted", stepFn p (chainSide reuse) (.refuteEarlier first 2) 3 (.claimed tip bet) ==
+  ("chainCheck", replay p reuse 0 (.ordinary .absent) attack == some (.claimed tip bet)),
+  ("reusedRefuted", stepFn p reuse (.refuteEarlier first 2) 3 (.claimed tip bet) ==
     some (refutedFlow 2, .ordinary (.present moved))),
   ("upperBound",
     stepFn p (evidence 21 2 1 true true) (.refuteEarlier sibling 2) 3
@@ -25,8 +24,8 @@ def checks : List (String × Bool) := [
   ("payment", present (evidence 10 1 1 true true) forked 3 ==
     some (refutedFlow 2, .ordinary (.present { moved with sn := 1 }))),
   ("suspendedRefused",
-    stepFn p (chainSide reuse) (.refuteEarlier first 2) 9 (.suspended tip second) == none)]
+    stepFn p reuse (.refuteEarlier first 2) 9 (.suspended tip second) == none)]
 
 #eval checks.forM fun (name, value) => IO.println s!"PROBE {name} {value}"
 
-end CardanoKeri.Checkpoint.EarlierRefutation.Witnesses
+end CardanoKeri.Checkpoint.Suspension.Witnesses

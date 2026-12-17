@@ -19,6 +19,7 @@ structure Input where
 
 def examples : List Input := [
   ⟨healthy, claimed ++ [(3, .refute first 2), (5, .settle)]⟩,
+  ⟨reusedKeys, reusedClaim ++ [(3, .refuteEarlier first 2), (5, .settle)]⟩,
   ⟨healthy, claimed ++ [(8, .base (.rotate 2 .keep 2))]⟩,
   ⟨missing, settled⟩,
   ⟨late, settled ++ [(9, .lift first 3)]⟩,

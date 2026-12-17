@@ -60,7 +60,29 @@ def specs : List (String × Spec) :=
   rows "oldPosition" [.step { permissive := true } booked 2 (.suspend ⟨0, 0⟩ 4)] ++
   rows "unsigned" [.step { signature := false } booked 2 (.suspend first 4)] ++
   rows "uncommitted" [.step { commitment := false } booked 2 (.suspend first 4)] ++
-  rows "notFollowing" [.step { following := false } booked 2 (.suspend first 4)] ++
+  rows "followingUnread" [.step { following := false } booked 2 (.suspend first 4)] ++
+  rows "earlierRefutation" [
+    .step reusedKeys booked 2 (.suspend second 4),
+    .step reusedKeys reusedClaim 3 (.refute second 2),
+    .step reusedKeys reusedClaim 3 (.base (.rotate 4 .keep 2)),
+    .step reusedKeys reusedClaim 3 (.refuteEarlier first 2),
+    .step reusedKeys reusedClaim 8 (.refuteEarlier first 2),
+    .step reusedKeys (reusedClaim ++ [(3, .refuteEarlier first 2)]) 10 .settle,
+    .read reusedKeys (reusedClaim ++ [(3, .refuteEarlier first 2), (4, .suspend second 4),
+      (7, .settle)]) 7] ++
+  rows "earlierRefused" [
+    .step { reused := true, receipts := none } reusedClaim 9 (.refuteEarlier first 2),
+    .step { reused := true, receipts := some 9 } reusedClaim 8 (.refuteEarlier first 2),
+    .step { reused := true, receipts := some 9 } reusedClaim 9 (.refuteEarlier first 2),
+    .step { reused := true, digest := 21 } reusedClaim 3 (.refuteEarlier first 2),
+    .step { reused := true, mint := false } reusedClaim 9 (.refuteEarlier first 2),
+    .step reusedKeys reusedClaim 3 (.refuteEarlier second 2),
+    .step healthy claimed 3 (.refuteEarlier rival 2),
+    .step reusedKeys booked 3 (.refuteEarlier first 2),
+    .step reusedKeys (reusedClaim ++ [(5, .settle)]) 6 (.refuteEarlier first 2)] ++
+  rows "earlierSelfRefutation" [
+    .step reusedKeys reusedClaim 3 (.refuteEarlier first 4),
+    .step reusedKeys booked 3 (rotate2 4)] ++
   rows "stake" [.read healthy claimed 2] ++
   rows "keys" [
     .read healthy booked 0, .read healthy booked 1, .read healthy claimed 2,
@@ -121,6 +143,7 @@ def specs : List (String × Spec) :=
     .replay healthy (claimed ++ [(2, .refute first 2)])] ++
   rows "balance" [
     .step healthy booked 2 (.suspend first 4), .step healthy claimed 3 (.refute first 2),
+    .step reusedKeys reusedClaim 3 (.refuteEarlier first 2),
     .step missing claimed 5 .settle, .step late settled 9 (.lift first 3),
     .step healthy emptySettled 6 (.base (.convict 7 conviction)),
     .step healthy emptyClaim 5 (.base (.convict 7 conviction))]

@@ -26,6 +26,8 @@ structure EvidenceTable where
   commitment : Bool := true
   signature : Bool := true
   deposit : Bool := false
+  -- The rotation at 4 opens the next keys the tip committed: reused keys.
+  reused : Bool := false
   -- Isolate the explicit sequence guard from the three opaque checks.
   permissive : Bool := false
   deriving Lean.ToJson, Lean.FromJson
@@ -40,7 +42,7 @@ def EvidenceTable.read (table : EvidenceTable) : SEnv :=
     follows := fun epoch sn r => table.permissive || table.following &&
       ((epoch == 0 && sn == 0 && r.sn == 2) || (epoch == 1 && sn == 2 && r.sn == 4))
     opensNext := fun epoch sn r => table.permissive || table.commitment &&
-      ((epoch == 0 && sn == 0 && (r == first || r == rival)) ||
+      ((epoch == 0 && sn == 0 && (r == first || r == rival || table.reused && r == second)) ||
        (epoch == 1 && sn == 2 && r == second))
     signed := fun r => table.permissive || table.signature && [first, rival, second].contains r
     confirmation := fun epoch sn target => match epoch, sn, target with
@@ -52,18 +54,22 @@ def EvidenceTable.read (table : EvidenceTable) : SEnv :=
 def healthy : EvidenceTable := {}
 def late : EvidenceTable := { receipts := some 9 }
 def missing : EvidenceTable := { receipts := none }
+def reusedKeys : EvidenceTable := { reused := true }
 def booked : History := [(0, .base (.register 6 2))]
 def claimed : History := booked ++ [(2, .suspend first 4)]
 def settled : History := claimed ++ [(5, .settle)]
 def advanced : History := booked ++ [(1, .base (.rotate 2 .keep 2))]
 def emptyClaim : History := advanced ++ [(2, .suspend second 4)]
 def emptySettled : History := emptyClaim ++ [(5, .settle)]
+-- The claim on the rotation at 4 while the rotation at 2 has its receipts.
+def reusedClaim : History := booked ++ [(2, .suspend second 4)]
 def frozen : History := advanced ++ [(2, .base (.freeze 4 2))]
 def tip : Live := ⟨0, 0, false, false, 0, 6, 2, false⟩
 def moved : Live := ⟨2, 1, false, false, 0, 6, 0, false⟩
 def lastTip : Live := ⟨4, 2, false, false, 0, 6, 0, false⟩
 def bet : Claim := ⟨4, first, 2, 11⟩
 def premium : Flow := { hunter := some { addr := 2, pool := 2 } }
+def reusedBet : Claim := ⟨4, second, 2, 11⟩
 def payout : SFlow :=
   { base := { hunter := some { addr := 4, b := 5 } }, stakeOut := some (4, 11) }
 
@@ -165,7 +171,42 @@ def checks : List (String × Bool) := [
   ("oldPosition", checkStep { permissive := true } booked 2 (.suspend ⟨0, 0⟩ 4) none),
   ("unsigned", checkStep { signature := false } booked 2 (.suspend first 4) none),
   ("uncommitted", checkStep { commitment := false } booked 2 (.suspend first 4) none),
-  ("notFollowing", checkStep { following := false } booked 2 (.suspend first 4) none),
+  -- No script sees the log: a claim is accepted on a rotation that the log
+  -- does not put first after the tip.
+  ("followingUnread", checkStep { following := false } booked 2 (.suspend first 4)
+    (some ({ stakeIn := 11 }, .claimed tip bet))),
+  -- Reused next keys: the claim on the rotation at 4 opens, and the confirmed
+  -- rotation at 2 refutes it until it settles, after which it stays.
+  ("earlierRefutation", checkStep reusedKeys booked 2 (.suspend second 4)
+      (some ({ stakeIn := 11 }, .claimed tip reusedBet)) &&
+    checkStep reusedKeys reusedClaim 3 (.refute second 2) none &&
+    checkStep reusedKeys reusedClaim 3 (.base (.rotate 4 .keep 2)) none &&
+    checkStep reusedKeys reusedClaim 3 (.refuteEarlier first 2)
+      (some (⟨premium, 0, some (2, 4), 7⟩, .ordinary (.present moved))) &&
+    checkStep reusedKeys reusedClaim 8 (.refuteEarlier first 2)
+      (some (⟨premium, 0, some (2, 4), 7⟩, .ordinary (.present moved))) &&
+    checkStep reusedKeys (reusedClaim ++ [(3, .refuteEarlier first 2)]) 10 .settle none &&
+    run reusedKeys (reusedClaim ++ [(3, .refuteEarlier first 2), (4, .suspend second 4),
+      (7, .settle)]) == some (.suspended moved second)),
+  ("earlierRefused",
+    checkStep { reused := true, receipts := none } reusedClaim 9 (.refuteEarlier first 2) none &&
+    checkStep { reused := true, receipts := some 9 } reusedClaim 8 (.refuteEarlier first 2) none &&
+    checkStep { reused := true, receipts := some 9 } reusedClaim 9 (.refuteEarlier first 2)
+      (some (⟨premium, 0, some (2, 4), 7⟩, .ordinary (.present moved))) &&
+    checkStep { reused := true, digest := 21 } reusedClaim 3 (.refuteEarlier first 2) none &&
+    checkStep { reused := true, mint := false } reusedClaim 9 (.refuteEarlier first 2) none &&
+    checkStep reusedKeys reusedClaim 3 (.refuteEarlier second 2) none &&
+    checkStep healthy claimed 3 (.refuteEarlier rival 2) none &&
+    checkStep reusedKeys booked 3 (.refuteEarlier first 2) none &&
+    checkStep reusedKeys (reusedClaim ++ [(5, .settle)]) 6 (.refuteEarlier first 2) none),
+  -- The claimant at 4 refutes its own claim with the earlier rotation.
+  ("earlierSelfRefutation", (run reusedKeys reusedClaim).any fun s =>
+    (stepFn p reusedKeys.read (.refuteEarlier first 4) 3 s).any fun (f, _) =>
+    (stepFn p reusedKeys.read (.base (.rotate 2 .keep 4)) 3 (.ordinary (.present tip))).any
+      fun (plain, _) =>
+      plain.receivedBy 4 == 2 && f.receivedBy 4 == plain.receivedBy 4 + (p.stake - p.treasuryAmount) &&
+      plain.receivedBy 4 + p.stake == f.receivedBy 4 + p.treasuryAmount &&
+      f.donation == 7 && (f.donate world).treasury == 9),
   ("stake", (run healthy claimed).any fun s =>
     s.stakeHeld == 11 && s.bHeld p == 5 && s.held p == 118),
   ("keys", reads booked 0 false false && reads booked 1 true true &&
@@ -238,6 +279,7 @@ def checks : List (String × Bool) := [
   ("ordered", (run healthy (claimed ++ [(1, .refute first 2)])).isNone &&
     (run healthy (claimed ++ [(2, .refute first 2)])).isSome),
   ("balance", balances healthy booked 2 (.suspend first 4) &&
+    balances reusedKeys reusedClaim 3 (.refuteEarlier first 2) &&
     balances healthy claimed 3 (.refute first 2) && balances missing claimed 5 .settle &&
     balances late settled 9 (.lift first 3) &&
     balances healthy emptySettled 6 (.base (.convict 7 conviction)) &&

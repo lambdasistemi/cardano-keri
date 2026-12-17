@@ -36,7 +36,7 @@ import Cardano.Ledger.Api.Tx.Body (
  )
 import Cardano.Ledger.Api.Tx.Out (TxOut, addrTxOutL, coinTxOutL, mkBasicTxOut, referenceScriptTxOutL)
 import Cardano.Ledger.Api.Tx.Wits (datsTxWitsL, rdmrsTxWitsL, scriptTxWitsL)
-import Cardano.Ledger.BaseTypes (Network (..), StrictMaybe (..))
+import Cardano.Ledger.BaseTypes (Network (..), StrictMaybe (..), TxIx (..))
 import Cardano.Ledger.Coin (Coin (..))
 import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.Conway.Scripts (ConwayPlutusPurpose (..))
@@ -46,11 +46,13 @@ import Cardano.Ledger.Mary.Value (AssetName (..), MaryValue (..), MultiAsset (..
 import Cardano.Ledger.Plutus.ExUnits (ExUnits)
 import Cardano.Ledger.Plutus.Language (Language (PlutusV3))
 import Cardano.Ledger.Shelley.Scripts (pattern RequireAllOf)
-import Cardano.Ledger.TxIn (TxIn)
+import Cardano.Ledger.TxIn (TxIn (..))
 import Cardano.Node.Client.E2E.Setup (keyHashFromSignKey, mkSignKey)
 import Cardano.Node.Client.Ledger (ConwayTx)
 import Cardano.Node.Client.Provider (Provider (..))
 import Cardano.Tx.Balance (computeScriptIntegrity)
+import Control.Concurrent (threadDelay)
+import Control.Monad (when)
 import Data.ByteString qualified as BS
 import Data.IORef (newIORef, readIORef, writeIORef)
 import Data.List (sortOn)
@@ -207,8 +209,23 @@ smuggleTx provider payer label tx = do
             (edited, _, _) <- edit provider payer spent tx
             pure edited
 
--- | Record that the chain took the edited transaction.
-smuggleAccepted :: String -> ConwayTx -> IO ()
-smuggleAccepted label tx = do
+{- | Record that the node took the edited transaction, then read the output it paid the stranger back from the chain. Nothing
+spends that output, so finding it shows the transaction is in the ledger.
+-}
+smuggleAccepted :: Provider IO -> String -> ConwayTx -> IO ()
+smuggleAccepted provider label tx = do
     on <- smuggling
-    if on then say (label <> ": ACCEPTED " <> show (txIdTx tx)) else pure ()
+    when on $ do
+        say (label <> ": ACCEPTED " <> show (txIdTx tx))
+        let outputs = length (foldr (:) [] (tx ^. bodyTxL . outputsTxBodyL))
+            stranger = TxIn (txIdTx tx) (TxIx (fromIntegral (outputs - 2)))
+            readBack :: Int -> IO ()
+            readBack remaining = do
+                found <- queryUTxOByTxIn provider (Set.singleton stranger)
+                if not (Map.null found)
+                    then say (label <> ": READ BACK " <> show (txIdTx tx))
+                    else do
+                        when (remaining <= 0) $ fail ("smuggle: " <> label <> " was not read back from the chain")
+                        threadDelay 1_000_000
+                        readBack (remaining - 1)
+        readBack 90

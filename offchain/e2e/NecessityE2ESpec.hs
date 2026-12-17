@@ -143,4 +143,4 @@ sweepJourney env = do
             balanceTxWith params [swept, seed] (CollateralUtxos [collateral]) [commitmentRef] (envOwner env) Nothing skeleton
     edited <- smuggleTx prov (envOwner env) label balanced
     _ <- submitSettling env label (addKeyWitness recipientKey edited)
-    smuggleAccepted "commitment sweep" edited
+    smuggleAccepted prov "commitment sweep" edited

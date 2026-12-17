@@ -1000,7 +1000,7 @@ submitTwoPassPlanned planned party env label plain = do
         )
     case result of
         Submitted txId -> do
-            smuggleAccepted label signedFinal
+            smuggleAccepted (envProvider env) label signedFinal
             pure
                 Submission
                     { submissionId = txId

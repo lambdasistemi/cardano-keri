@@ -1221,7 +1221,7 @@ submitTwoPassConvictOnce env label checkpointRef enforcementRef input convictor 
         withinSecs 60 ("submit unchanged " <> label) $
             submitTx (envSubmitter env) signedFinal
     case result of
-        Submitted txId -> smuggleAccepted label signedFinal >> pure txId
+        Submitted txId -> smuggleAccepted (envProvider env) label signedFinal >> pure txId
         Rejected reason -> ledgerRejection label reason
 
 rejectRotateEvidence ::
@@ -2151,7 +2151,7 @@ openLiveReservationOnce env label checkpointInput evidence payee nonce = do
             )
     opened <- smuggleTx (envProvider env) (envOwner env) label balanced
     txId <- submitSettling env label (addKeyWitness payeeKey opened)
-    smuggleAccepted (label <> ": commitment opening") opened
+    smuggleAccepted (envProvider env) (label <> ": commitment opening") opened
     settled <-
         pollOutput
             (envProvider env)

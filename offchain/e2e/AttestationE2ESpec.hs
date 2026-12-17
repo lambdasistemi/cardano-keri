@@ -501,7 +501,7 @@ readJourney env = do
     refusedByTheLedger env owner "burn of a unit the inputs do not hold" greedy
     burned <- smuggleTx (envProvider env) (partyAddr owner) "burn" burn
     burnId <- submitOk (envSubmitter env) (partyKey owner) "burn" burned
-    smuggleAccepted "burn" burned
+    smuggleAccepted (envProvider env) "burn" burned
     _ <- awaitOutputs (envProvider env) (outputsOf burnId [0])
     held <- withinSecs 30 "query the owner" (queryUTxOs (envProvider env) (partyAddr owner))
     when (any (hasAsset policyId (mdName oldMint) . snd) held) $ fail "the burnt unit is still held"

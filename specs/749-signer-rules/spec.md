@@ -69,8 +69,8 @@ that is not 64 hexadecimal digits) is refused like every registry command's:
 one line naming the cause, then the usage and the hint, exit 2. A refusal while
 running (a state token the chain does not resolve, a registry of an earlier
 generation, an output file that already exists) is said as the other registry
-commands say it, with the cause and that nothing was spent, exit 1, before
-anything is written.
+commands say it, with the cause and that nothing was spent, with the client
+refusal's exit status (10), before anything is written.
 
 ## Observable success
 

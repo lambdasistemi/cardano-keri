@@ -79,7 +79,16 @@ def specs : List (String × Spec) :=
     .step reusedKeys reusedClaim 3 (.refuteEarlier second 2),
     .step healthy claimed 3 (.refuteEarlier rival 2),
     .step reusedKeys booked 3 (.refuteEarlier first 2),
-    .step reusedKeys (reusedClaim ++ [(5, .settle)]) 6 (.refuteEarlier first 2)] ++
+    .step reusedKeys (reusedClaim ++ [(5, .settle)]) 6 (.refuteEarlier first 2),
+    -- After settlement the earlier rotation serves no other action either.
+    .step reusedKeys (reusedClaim ++ [(5, .settle)]) 6 (rotate2 2),
+    .step reusedKeys (reusedClaim ++ [(5, .settle)]) 6 (.lift first 2),
+    .step reusedKeys (reusedClaim ++ [(5, .settle)]) 6 (.lift second 2),
+    -- The interval is strict at the tip, and closed to a confirmed rotation above the claim.
+    .step { permissive := true } claimed 3 (.refuteEarlier ⟨0, 0⟩ 2),
+    .step { permissive := true } claimed 3 (.refuteEarlier ⟨3, 30⟩ 2),
+    -- Without its quorum the earlier rotation leaves the reused claim to settle.
+    .step { reused := true, receipts := none } reusedClaim 5 .settle] ++
   rows "earlierSelfRefutation" [
     .step reusedKeys reusedClaim 3 (.refuteEarlier first 4),
     .step reusedKeys booked 3 (rotate2 4)] ++

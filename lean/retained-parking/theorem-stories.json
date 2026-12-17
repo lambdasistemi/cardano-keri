@@ -30,6 +30,9 @@
     "lean/CardanoKeri/CheckpointGoals.lean": "9465d7e242adfa5f59e75e9602fb995ac739e2c023be69c5b8c3c0d538282b5b",
     "lean/CardanoKeri/CheckpointLifecycleExamples.lean": "011abafab3f4b507f4926f118f8673c1273475f71d63a7604bb0cca6ce74620c",
     "lean/CardanoKeri/CheckpointReceiptCheck.lean": "b8e503afc6b39c864d5670b5b746ada934e519beb2c45b291be66d811e1085d8",
+    "lean/CardanoKeri/CheckpointSuspensionDatum.lean": "3564c65c8a14e27abee8abf68dca03f477c07f6bf63c87d3def461fa11eaf4f0",
+    "lean/CardanoKeri/CheckpointSuspensionDatumGoals.lean": "0c77e0ad2f71db9457549a7392c4b18cc656f550755b6f5c31104ef3c48f01aa",
+    "lean/CardanoKeri/CheckpointSuspensionDatumProofs.lean": "5f0b7518ad7ccf46747d2d8a2812feb8d9489fa79d070948c0bcbae1474199f1",
     "lean/CardanoKeri/CheckpointSuspensionGoals.lean": "f27c89729d340a191b369d6351a73187aebeb71879a5c031fb4d77c819263ab4",
     "lean/CardanoKeri/CheckpointSuspensionScenarios.lean": "4558bd481f2d94dccc40ccd941c29f607a19f7e4667f32bb0af27e19b194df82",
     "lean/CardanoKeri/CheckpointSuspensionWitnesses.lean": "cf7ae00ef18fc3acf2224f0a5bb6edfd243d88cac4f62190ddcd2616907bf264",
@@ -6341,6 +6344,202 @@
         "then": "receiptFieldsB s aid association receipt = true ↔ ReceiptMatches s aid association receipt"
       },
       "storySha256": "9300391d17886ed4fc52b457099f6b1838cf2447ab4a27cf99e9e5264f117b31"
+    },
+    {
+      "declaration": "CardanoKeri.CheckpointSuspensionDatum.live?_liveData",
+      "path": "lean/CardanoKeri/CheckpointSuspensionDatumProofs.lean",
+      "line": 13,
+      "statement": "theorem live?_liveData (aid : AID) (k : KeyMaterial) (l : Live) :\n    live? (liveData aid k l) = some (aid, { l with pool := 0 })",
+      "statementSha256": "39cf0abb3d4b735b6f7a919f012ab4f140c2e5e30c0210e491a06953eb457f3b",
+      "sourceStory": "Given a live checkpoint; when its live record is read; then the AID and the\nrecord without its pool return.",
+      "story": {
+        "given": "(aid : AID) (k : KeyMaterial) (l : Live)",
+        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
+        "then": "live? (liveData aid k l) = some (aid, { l with pool := 0 })"
+      },
+      "storySha256": "55ce6860531b1457e2d993a17729a252f69cebb3e0cc1ecbdef17afb55945b13"
+    },
+    {
+      "declaration": "CardanoKeri.CheckpointSuspensionDatum.live?_some",
+      "path": "lean/CardanoKeri/CheckpointSuspensionDatumProofs.lean",
+      "line": 20,
+      "statement": "theorem live?_some {d : Data} {aid : AID} {l : Live} (h : live? d = some (aid, l)) :\n    ∃ k, d = liveData aid k l ∧ l.pool = 0",
+      "statementSha256": "327c2b29eef8bcc5bf4ecc4e0e3150e2ab3442b7f0e9e8f5cdc984447b1247e7",
+      "sourceStory": "Given a live record the reader accepts; when inspected; then it is the record\nwritten for the decoded AID and checkpoint, whose pool is zero.",
+      "story": {
+        "given": "{d : Data} {aid : AID} {l : Live} (h : live? d = some (aid, l))",
+        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
+        "then": "∃ k, d = liveData aid k l ∧ l.pool = 0"
+      },
+      "storySha256": "975fa09c615b0d486500eb5ec16f9bc6f8b9317a00fb809ef92bf7739d84f840"
+    },
+    {
+      "declaration": "CardanoKeri.CheckpointSuspensionDatum.claim?_claimData",
+      "path": "lean/CardanoKeri/CheckpointSuspensionDatumProofs.lean",
+      "line": 36,
+      "statement": "theorem claim?_claimData (c : Claim) : claim? (claimData c) = some c",
+      "statementSha256": "4c19fdd6f3e99db4a1ba9158d84429c654b193b6963c68a42f79e9a459ed0756",
+      "sourceStory": "Given a claim; when written and read; then it returns.",
+      "story": {
+        "given": "(c : Claim)",
+        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
+        "then": "claim? (claimData c) = some c"
+      },
+      "storySha256": "377e2f6c66720dbac433182f8888a446c2c7625ec477d8af6f34f22f488631b1"
+    },
+    {
+      "declaration": "CardanoKeri.CheckpointSuspensionDatum.rotation?_rotationData",
+      "path": "lean/CardanoKeri/CheckpointSuspensionDatumProofs.lean",
+      "line": 40,
+      "statement": "theorem rotation?_rotationData (r : Rotation) : rotation? (rotationData r) = some r",
+      "statementSha256": "bd4dd35d9e1de5f2f24986ada2ad5e728b17942a9a1df9ca3ac7b33b300d67db",
+      "sourceStory": "Given a rotation; when written and read; then it returns.",
+      "story": {
+        "given": "(r : Rotation)",
+        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
+        "then": "rotation? (rotationData r) = some r"
+      },
+      "storySha256": "7ef591057816962c3dd67c39e1551a3c763afca7b97ec62160f19942d4a4191c"
+    },
+    {
+      "declaration": "CardanoKeri.CheckpointSuspensionDatum.claim?_some",
+      "path": "lean/CardanoKeri/CheckpointSuspensionDatumProofs.lean",
+      "line": 44,
+      "statement": "theorem claim?_some {d : Data} {c : Claim} (h : claim? d = some c) : d = claimData c",
+      "statementSha256": "b7dc5d0cd02e81e879bc47a42c67474ec6ec0e5af80057b17bb064778e2925e0",
+      "sourceStory": "Given a claim the reader accepts; when inspected; then it is the written claim.",
+      "story": {
+        "given": "{d : Data} {c : Claim} (h : claim? d = some c)",
+        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
+        "then": "d = claimData c"
+      },
+      "storySha256": "ce96ea6717f371ce0b585863575283d13fe0ecd73cab2aff4ed5fdead417412d"
+    },
+    {
+      "declaration": "CardanoKeri.CheckpointSuspensionDatum.rotation?_some",
+      "path": "lean/CardanoKeri/CheckpointSuspensionDatumProofs.lean",
+      "line": 57,
+      "statement": "theorem rotation?_some {d : Data} {r : Rotation} (h : rotation? d = some r) :\n    d = rotationData r",
+      "statementSha256": "b55d4f4f6028761e031c46707424b5236ae0871771d9e684354c16fd4b89a2f8",
+      "sourceStory": "Given a rotation the reader accepts; when inspected; then it is the written rotation.",
+      "story": {
+        "given": "{d : Data} {r : Rotation} (h : rotation? d = some r)",
+        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
+        "then": "d = rotationData r"
+      },
+      "storySha256": "c117da7dea9f763c24bb3f96aa5ef6e9d211bd2476e2800ff6507bc06e56c216"
+    },
+    {
+      "declaration": "CardanoKeri.CheckpointSuspensionDatum.writtenDecodes_holds",
+      "path": "lean/CardanoKeri/CheckpointSuspensionDatumProofs.lean",
+      "line": 70,
+      "statement": "theorem writtenDecodes_holds : WrittenDecodes",
+      "statementSha256": "80326367d12fa9b82b6604c10728443685de90672a4a5c07692d674e5ac19a09",
+      "sourceStory": "Given any state of the suspended machine that has an output; when its datum\nis written and read; then the AID and the state's datum facts return.",
+      "story": {
+        "given": "No additional local parameters; use the definitions in this module.",
+        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
+        "then": "WrittenDecodes"
+      },
+      "storySha256": "d96bb4f70d0f307f8fd04e6bf3e7a31b23fbd0c9ed60ebe776250f7ea121e656"
+    },
+    {
+      "declaration": "CardanoKeri.CheckpointSuspensionDatum.acceptsOnlyWritten_holds",
+      "path": "lean/CardanoKeri/CheckpointSuspensionDatumProofs.lean",
+      "line": 88,
+      "statement": "theorem acceptsOnlyWritten_holds : AcceptsOnlyWritten",
+      "statementSha256": "65f3271ce734e6aa76d279956106bd24afa147ed81a4fd2e1c98f35e8903fe5c",
+      "sourceStory": "Given a datum the reader accepts; when inspected; then it is the datum\nwritten for the decoded AID and state, and the state holds only datum facts.",
+      "story": {
+        "given": "No additional local parameters; use the definitions in this module.",
+        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
+        "then": "AcceptsOnlyWritten"
+      },
+      "storySha256": "9e1dd4b4f0a20d4cbccd65fe4a5e766e76839e289de09b569d6d9768c0953b78"
+    },
+    {
+      "declaration": "CardanoKeri.CheckpointSuspensionDatum.ordinaryUnchanged_holds",
+      "path": "lean/CardanoKeri/CheckpointSuspensionDatumProofs.lean",
+      "line": 113,
+      "statement": "theorem ordinaryUnchanged_holds : OrdinaryUnchanged",
+      "statementSha256": "66e66976ea111547b252d8745ef2a0763fe6cb6053c705564f33713acaf1dc8d",
+      "sourceStory": "Given an ordinary checkpoint state; when its datum is written; then it is\nthe version 2 datum, unchanged.",
+      "story": {
+        "given": "No additional local parameters; use the definitions in this module.",
+        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
+        "then": "OrdinaryUnchanged"
+      },
+      "storySha256": "87d5cc399892b22947d8ed142d4f7b73d2fac5842d94f66e5b40383156cde02a"
+    },
+    {
+      "declaration": "CardanoKeri.CheckpointSuspensionDatum.consumableStateB_datumFacts",
+      "path": "lean/CardanoKeri/CheckpointSuspensionDatumProofs.lean",
+      "line": 117,
+      "statement": "theorem consumableStateB_datumFacts (p : Params) (now : Slot) (s : State) :\n    consumableStateB p now s.datumFacts = consumableStateB p now s",
+      "statementSha256": "195cbcc4ecf3866a962a20beac94b591cf7732adbad1f15a28e41cdd31c73d4a",
+      "sourceStory": "Given a state; when the consumer predicate reads its datum facts; then the\nverdict is that of the state: it never reads the pool.",
+      "story": {
+        "given": "(p : Params) (now : Slot) (s : State)",
+        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
+        "then": "consumableStateB p now s.datumFacts = consumableStateB p now s"
+      },
+      "storySha256": "8efe699460d823db8fb9e7830052a05a10ae7df0770b34e6d9f1e9b5f75d93ce"
+    },
+    {
+      "declaration": "CardanoKeri.CheckpointSuspensionDatum.keysRead_holds",
+      "path": "lean/CardanoKeri/CheckpointSuspensionDatumProofs.lean",
+      "line": 124,
+      "statement": "theorem keysRead_holds : KeysRead",
+      "statementSha256": "84aa5be91aa7da1beff2725f96eae8a8495b7f3c7e725b7f44094b07ac99f752",
+      "sourceStory": "Given the datum of any state; when a consumer reads keys with the version 2\ndecoder; then keys come only from an ordinary checkpoint, none while claimed or\nsuspended.",
+      "story": {
+        "given": "No additional local parameters; use the definitions in this module.",
+        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
+        "then": "KeysRead"
+      },
+      "storySha256": "c9b1c09bbe000b087fd07cf253a7015710f32ee4705294da0e8513cf046de706"
+    },
+    {
+      "declaration": "CardanoKeri.CheckpointSuspensionDatum.anchorsRead_holds",
+      "path": "lean/CardanoKeri/CheckpointSuspensionDatumProofs.lean",
+      "line": 141,
+      "statement": "theorem anchorsRead_holds : AnchorsRead",
+      "statementSha256": "0669965af83fbc0363feabe1b5a386f9c61a79035733e580ffd5112da86638c6",
+      "sourceStory": "Given the datum of any state; when a consumer reads anchored content; then a\nclaimed checkpoint still serves its anchors and a suspended one serves nothing.",
+      "story": {
+        "given": "No additional local parameters; use the definitions in this module.",
+        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
+        "then": "AnchorsRead"
+      },
+      "storySha256": "0896067e499ad2ec34ddc98b48882ac11bd17c05b99a057a22757c8c2cc4319e"
+    },
+    {
+      "declaration": "CardanoKeri.CheckpointSuspensionDatum.unknownFormRefused_holds",
+      "path": "lean/CardanoKeri/CheckpointSuspensionDatumProofs.lean",
+      "line": 156,
+      "statement": "theorem unknownFormRefused_holds : UnknownFormRefused",
+      "statementSha256": "33db581a55fe6e972cc6a78993886b276f3e1b33dadce17c3748108d077e9950",
+      "sourceStory": "Given a version 3 datum whose form is neither claimed nor suspended; when\nread; then it is refused.",
+      "story": {
+        "given": "No additional local parameters; use the definitions in this module.",
+        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
+        "then": "UnknownFormRefused"
+      },
+      "storySha256": "55e496a7aed8e205f93e905da4a5bab289cf36ba7a5debb400eaaccb6395097f"
+    },
+    {
+      "declaration": "CardanoKeri.CheckpointSuspensionDatum.writtenBytewise_holds",
+      "path": "lean/CardanoKeri/CheckpointSuspensionDatumProofs.lean",
+      "line": 163,
+      "statement": "theorem writtenBytewise_holds : WrittenBytewise",
+      "statementSha256": "4c89fd5575c492509576c74a9147ea377dd32951dee6f4ff77d763b3210bdff6",
+      "sourceStory": "Given key material whose byte strings hold bytes; when any state's datum is\nwritten; then every byte string in it holds bytes.",
+      "story": {
+        "given": "No additional local parameters; use the definitions in this module.",
+        "when": "Observe the local Checkpoint or associated system relation named by this theorem.",
+        "then": "WrittenBytewise"
+      },
+      "storySha256": "4a0d6a535b3277dde3f49e165da20bf5765ae8bc42b459d5e7fd3bb63f4bc366"
     },
     {
       "declaration": "CardanoKeri.Checkpoint.Suspension.keep_result",

@@ -1,76 +1,54 @@
-import CardanoKeri.Necessity.History
+import CardanoKeri.Freshness
 
-/-! Necessity of the attestation burn rule: a transaction may burn the attestation the signer chose
-and no other asset.
+/-! Necessity of the attestation burn rule on the freshness machine: the transaction burns the
+attestation the signer chose.
 
-The freshness machine cannot state the harm: its burn action removes exactly the named token
-(`Freshness.burn_ok_iff`) and its state holds no other asset, so it neither permits nor refuses a
-transaction that burns something else as well. At the level of transactions the model does accept one.
-The output the conviction leaves for one holder carries two attestations; burning both is a
-transaction of a reachable world, and each attestation policy's burn branch succeeds. -/
+A willing controller holds two freshness attestations. The machine's burn action names one of them
+(`Freshness.burn_ok_iff`) and accepts either, so it admits a burn of the one the signer did not
+choose, leaving the chosen one held. It also accepts the two burns one after the other. The machine
+has no transaction, so it cannot say whether one transaction may do both. -/
 
-namespace CardanoKeri.Necessity.History
-open Singular CardanoKeri CardanoKeri.Application CardanoKeri.Application.Custody
-open SingularApplicationHeld SingularApplicationHeld.Assets
+namespace CardanoKeri.Necessity.Burn
+open CardanoKeri.Freshness CardanoKeri.Freshness.Scenarios
 
-/-- The output of `convictionObs` that holds the two attestations, both at the key address 7. -/
-def attested : ObservedOutput :=
-  {cash 105 3 7 5 with assets := Attestation.Fixtures.convictionMint ⟨103, 0⟩ |>.map fun e => (e.1, 1)}
+/-- The state after the run of `mintHeld` and one more mint from the second witness's reply. -/
+def trace : List Action := mintHeld.trunk ++ [.mint .controller 5 [⟨3, 3, heldFacts⟩]]
 
-def chosen : TokenId :=
-  Attestation.Fixtures.policies.enforcement.asset
-    (.spend .convict Attestation.Fixtures.policies.script ⟨103, 0⟩)
+def held : State := (replay mintHeld.start trace).toOption.getD mintHeld.start
 
-def other : TokenId :=
-  Attestation.Fixtures.policies.entitlement.asset
-    (.spend .convict Attestation.Fixtures.policies.script ⟨103, 0⟩)
+def chosen : Attestation := ⟨0, 100, 0, 10, 11, 1, 2⟩
+def other : Attestation := ⟨0, 100, 0, 10, 11, 3, 1⟩
 
-def burnObs := observation [attested] [cash 300 0 7 5] [(chosen, -1), (other, -1)] (invoked := [52, 53])
+theorem reach_replay : ∀ (actions : List Action) {s t : State},
+    Reach s → replay s actions = .ok t → Reach t
+  | [], _, _, reach, run => by cases run; exact reach
+  | a :: rest, s, t, reach, run => by
+    simp only [replay, bind, Except.bind] at run
+    split at run
+    · cases run
+    · rename_i u accepted
+      exact reach_replay rest (.step a reach accepted) run
 
-def burnWorld := after convictionWorld burnObs
+theorem heldReach : Reach held :=
+  reach_replay trace (s := mintHeld.start)
+    (.initial _ _ _ _ _ _ _ _ _ (by decide)) rfl
 
-theorem burnLedger : ValidLedger convictionWorld burnWorld burnObs 0 := by ledger
+/-- Given a reachable state where the controller holds both attestations, when it burns the one
+that was not chosen, then the machine accepts and the chosen one is still held. -/
+theorem another_may_be_burnt_instead :
+    Reach held ∧ (⟨chosen, .controller⟩ : Token) ∈ held.tokens ∧
+    (⟨other, .controller⟩ : Token) ∈ held.tokens ∧ other ≠ chosen ∧
+    ∃ after, step held (.burn .controller other) = .ok after ∧
+      (⟨chosen, .controller⟩ : Token) ∈ after.tokens ∧
+      (⟨other, .controller⟩ : Token) ∉ after.tokens :=
+  ⟨heldReach, by decide, by decide, by decide, _, rfl, by decide, by decide⟩
 
-theorem burnReach : Reach burnWorld :=
-  reachNeutral convictionReach burnObs 0 burnLedger (by decide) (by decide) (by decide)
+/-- Given the same state, when the controller burns the chosen one and then the other, then both
+steps are accepted and no attestation is held. -/
+theorem both_may_be_burnt :
+    ∃ first after, step held (.burn .controller chosen) = .ok first ∧
+      step first (.burn .controller other) = .ok after ∧ Reach after ∧ after.tokens = [] :=
+  ⟨_, _, rfl, rfl, .step (.burn .controller other)
+    (.step (.burn .controller chosen) heldReach rfl) rfl, by decide⟩
 
-/-- Given the reachable world after the conviction, when the holder of the two attestations burns the
-chosen one and the other one in one transaction, then the ledger relation holds, the application
-accepts it, and both attestation policies' burn branches succeed with no evidence. -/
-theorem burning_the_chosen_attestation_admits_another :
-    Reach convictionWorld ∧ attested ∈ convictionWorld.unspent ∧
-    ValidLedger convictionWorld burnWorld burnObs 0 ∧ Reach burnWorld ∧ Accepted burnObs ∧
-    (chosen, -1) ∈ burnObs.assets.mint ∧ (other, -1) ∈ burnObs.assets.mint ∧ other ≠ chosen ∧
-    (∀ emptyName verified,
-      Attestation.Fixtures.policies.enforcement.authorizes burnObs.assets emptyName verified [] = true ∧
-      Attestation.Fixtures.policies.entitlement.authorizes burnObs.assets emptyName verified [] = true) := by
-  refine ⟨convictionReach, by decide, burnLedger, burnReach, by decide, by decide, by decide,
-    by decide, fun emptyName verified => ⟨?_, ?_⟩⟩
-  · exact (Attestation.pure_burn_needs_no_evidence ..).2 (by decide)
-  · exact (Attestation.pure_burn_needs_no_evidence ..).2 (by decide)
-
-/-- The same holder burns only the other attestation; the chosen one returns in the change. -/
-def insteadObs := observation [attested] [{cash 300 0 7 5 with assets := [(chosen, 1)]}]
-  [(other, -1)] (invoked := [53])
-
-def insteadWorld := after convictionWorld insteadObs
-
-theorem insteadLedger : ValidLedger convictionWorld insteadWorld insteadObs 0 := by ledger
-
-theorem insteadReach : Reach insteadWorld :=
-  reachNeutral convictionReach insteadObs 0 insteadLedger (by decide) (by decide) (by decide)
-
-/-- Given the same world, when the transaction burns the other attestation and keeps the chosen one,
-then it is accepted as well: nothing in the model ties a burn to the unit the signer chose. -/
-theorem burning_another_instead_is_accepted :
-    Reach insteadWorld ∧ Accepted insteadObs ∧ (other, -1) ∈ insteadObs.assets.mint ∧
-    (∀ q, (chosen, q) ∉ insteadObs.assets.mint) ∧
-    (∀ emptyName verified,
-      Attestation.Fixtures.policies.entitlement.authorizes insteadObs.assets emptyName verified [] = true) := by
-  refine ⟨insteadReach, by decide, by decide, fun q member => ?_,
-    fun emptyName verified => (Attestation.pure_burn_needs_no_evidence ..).2 (by decide)⟩
-  have different : chosen ≠ other := by decide
-  simp only [insteadObs, observation, List.mem_singleton, Prod.mk.injEq] at member
-  exact different member.1
-
-end CardanoKeri.Necessity.History
+end CardanoKeri.Necessity.Burn

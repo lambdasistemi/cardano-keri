@@ -58,7 +58,7 @@ The chain accepts any burn of attestations without evidence. A signer handed a b
   --burn-attestation "$ATTESTATION_NAME" --overlay-out signer.overlay.ttl
 ```
 
-The output file is named `*.ttl` and must not exist yet. The commands that run the check on each transaction of a bundle, the names the overlay holds and what the rule does not cover are in `docs/user/signer-rules.md`.
+The output file is named `*.ttl` and must not exist yet. A burn is one transaction: refuse a bundle that holds any other number, since the rule judges one transaction at a time. The script that does so, the names the overlay holds and what the rule does not cover are in `docs/user/signer-rules.md`.
 
 ## Prints and checks
 

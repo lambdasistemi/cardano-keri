@@ -54,7 +54,7 @@ Write the overlay with `--burn-attestation` only for the burn you are about to s
 
 ## The rule
 
-The file [`rules/attestation-burn-only-chosen.shacl.ttl`](https://github.com/lambdasistemi/cardano-keri/blob/main/rules/attestation-burn-only-chosen.shacl.ttl) reports a violation when the overlay names a chosen attestation and the transaction does not burn exactly that one:
+The file `rules/attestation-burn-only-chosen.shacl.ttl` of the repository reports a violation when the overlay names a chosen attestation and the transaction does not burn exactly that one:
 
 - the chosen attestation is not burnt in a quantity of one, or
 - any other asset is burnt.
@@ -67,19 +67,23 @@ With no chosen attestation in the overlay it reports nothing. It does not judge 
 
 ## Run the check
 
-Copy the rule file into a folder of your own, here `my-rules`. Then, for every transaction of the bundle:
+A burn you decided on is one transaction. The rule judges one transaction at a time and does not add two up: if you hold two attestations of the same name, two transactions that each burn one of them both pass. So the check below refuses a bundle that does not hold exactly one transaction, before it looks at it.
+
+Copy the rule file into a folder of your own, here `my-rules`. Save these lines as `check.sh` and run `bash check.sh`:
 
 ```bash
 count=$(jq '.transactions | length' burn.bundle) || exit 1
-for i in $(seq 0 $((count - 1))); do
-  jq ".transactions[$i].envelope" burn.bundle > tx.json || exit 1
-  cq-rdf body --in tx.json > graph.ttl || exit 1
-  cq-rdf overlay --in signer.overlay.ttl >> graph.ttl || exit 1
-  cq-rdf shacl --shapes my-rules < graph.ttl || exit 1
-done
+if [ "$count" != 1 ]; then
+  echo "the bundle holds $count transactions, not one: do not sign" >&2
+  exit 1
+fi
+jq '.transactions[0].envelope' burn.bundle > tx.json || exit 1
+cq-rdf body --in tx.json > graph.ttl || exit 1
+cq-rdf overlay --in signer.overlay.ttl >> graph.ttl || exit 1
+cq-rdf shacl --shapes my-rules < graph.ttl || exit 1
 ```
 
-Sign only when the loop ends with no error. A violation makes `cq-rdf shacl` exit 1 and print a report with `sh:conforms  false` and the rule's message.
+Sign only when the script ends with no error, and sign the very `burn.bundle` it read. A violation makes `cq-rdf shacl` exit 1 and print a report with `sh:conforms  false` and the rule's message.
 
 !!! warning "A folder with no rule passes everything"
     `cq-rdf shacl` reads the files named `*.shacl.ttl` of the folder you give it. If the folder is the wrong one, or the file is named otherwise, there is nothing to check and the exit is 0. Before you rely on a pass, see the rule refuse once: write a second overlay with `--burn-attestation` set to a name you do not hold, run the check with it, and expect a violation.
@@ -116,6 +120,6 @@ The model says nothing about the following, so no rule can claim to enforce it. 
 | the refusals, with nothing written | `RegistryOverlayCommandSpec` and `RegistryOverlayLineSpec` |
 | the rule passes a burn of the chosen attestation and refuses a burn of another one | the check `attestation-burn-rule` on example graphs, and `e2e-registry-attestation` on a burn signed and submitted on a devnet |
 | the rule refuses a burn of two attestations, a quantity of two and a mint of the chosen one | the check `attestation-burn-rule` |
-| the shell loop of this page | no check of this repository runs it |
+| the script of this page | no check of this repository runs it |
 
 These checks run the rule on particular transactions. They do not prove that it judges every transaction as the model's burn step does.

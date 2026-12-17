@@ -427,7 +427,12 @@ const recorded = (id, d) => {
 
 const aikenRecord = (record) => {
   if (record === null) return 'NoRecord';
-  if (record.form === 'rotation') return `SettledClaim { sn: ${big(record.sn)}, digest: ${pack(bytesOfHex(record.digest))} }`;
+  if (record.form === 'rotation') {
+    return `SettledClaim {
+          sn: ${big(record.sn)},
+          digest: ${pack(bytesOfHex(record.digest))},
+        }`;
+  }
   return `OpenClaim {
           suspender: ${pack(bytesOfHex(record.suspender))},
           sn: ${big(record.sn)},

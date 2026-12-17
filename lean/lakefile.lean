@@ -10,6 +10,12 @@ require singular from git
 @[default_target]
 lean_lib CardanoKeri
 
+/-- Exploratory: what the accepted model does not refuse (nothing but the step's
+payments, only the deployment's scripts, state escape). -/
+@[default_target]
+lean_lib CardanoKeriNecessity where
+  roots := #[`CardanoKeri.Necessity]
+
 /-- The ACDC, TEL and delegation statements with their proofs and probes.
 Not a default target; `lake build CardanoKeriStatements` builds it. -/
 lean_lib CardanoKeriStatements where

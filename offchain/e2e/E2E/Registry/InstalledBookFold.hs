@@ -146,7 +146,8 @@ import Singular.State.Records (stateDatum)
 import System.Directory qualified as Dir
 import System.Environment (getEnvironment, lookupEnv)
 import System.Exit (ExitCode (..))
-import System.FilePath (takeDirectory, (</>))
+import System.FilePath (takeBaseName, takeDirectory, (</>))
+import System.IO (IOMode (ReadMode), withBinaryFile)
 import System.Process qualified as Proc
 
 {- | The terms of the registry the journey deploys: the demonstration terms, the
@@ -1995,19 +1996,26 @@ attestationCommandsJourney _startMs socket lsq ltxs = do
                 expectField "attestations" goneOut "0"
     Dir.removeDirectoryRecursive scratch
 
--- | The rule files of a folder run by @cq-rdf@ over the body of a signed transaction and one overlay: the exit of the check and its report.
+{- | The rule files of a folder run by @cq-rdf@ over the body of a signed transaction and one overlay: the exit of the check and its report.
+The graphs and the report pass through files and are read as bytes: a body graph carries characters outside ASCII, and the suite's sandbox has no UTF-8 locale.
+-}
 signerRulesOn :: FilePath -> FilePath -> ConwayTx -> FilePath -> IO (ExitCode, String)
 signerRulesOn scratch rules tx overlayPath = do
-    let transactionFile = scratch </> "signed.tx.cbor"
-        cqRdf args = do
-            (code, out, err) <- Proc.readProcessWithExitCode "cq-rdf" args ""
+    let file suffix = scratch </> (takeBaseName overlayPath <> suffix)
+        convert args out = do
+            (code, _, err) <- Proc.readProcessWithExitCode "cq-rdf" (args <> ["--out", out]) ""
             unless (code == ExitSuccess) $ fail ("cq-rdf " <> unwords args <> " failed: " <> show code <> " " <> take 1500 err)
-            pure out
-    BSL.writeFile transactionFile (serialize (eraProtVerLow @ConwayEra) tx)
-    body <- cqRdf ["body", "--in", transactionFile]
-    overlay <- cqRdf ["overlay", "--in", overlayPath]
-    (code, out, err) <- Proc.readProcessWithExitCode "cq-rdf" ["shacl", "--shapes", rules] (body <> overlay)
-    pure (code, out <> err)
+    BSL.writeFile (file ".tx.cbor") (serialize (eraProtVerLow @ConwayEra) tx)
+    convert ["body", "--in", file ".tx.cbor"] (file ".body.ttl")
+    convert ["overlay", "--in", overlayPath] (file ".names.ttl")
+    graph <- (<>) <$> BS.readFile (file ".body.ttl") <*> BS.readFile (file ".names.ttl")
+    BS.writeFile (file ".graph.ttl") graph
+    code <- withBinaryFile (file ".graph.ttl") ReadMode $ \input ->
+        Proc.withCreateProcess
+            (Proc.proc "cq-rdf" ["shacl", "--shapes", rules, "--out", file ".report.ttl"]){Proc.std_in = Proc.UseHandle input}
+            (\_ _ _ process -> Proc.waitForProcess process)
+    report <- BS.readFile (file ".report.ttl")
+    pure (code, B8.unpack report)
 
 {- | @ckeri wallet send@, @sign@ and @submit@ on a devnet, run through the mount of the installed command and read back from the chain (#740). The payer's vault holds the devnet's genesis
 key; the recipient is the folder's address. The payment is made twice: by @send@ alone, which signs from the vault and submits; and by @send --bundle@, which writes the bundle for the payer's

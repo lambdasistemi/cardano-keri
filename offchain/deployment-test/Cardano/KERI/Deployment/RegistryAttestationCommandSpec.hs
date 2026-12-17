@@ -11,7 +11,7 @@ two that differ for a message: a key file, whose transactions are signed, sent a
 What a message says of a transaction is what the command observed: a transaction it built and left for the signer is not said to have been sent, and a record it
 could not write is not said to be written.
 -}
-module Cardano.KERI.Deployment.RegistryAttestationCommandSpec (spec) where
+module Cardano.KERI.Deployment.RegistryAttestationCommandSpec (spec, openerOver, publishSettings) where
 
 import Cardano.Crypto.Hash (hashFromBytes)
 import Cardano.KERI.AID.Application (OutputReference (..))

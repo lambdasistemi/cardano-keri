@@ -1,0 +1,12 @@
+# The overlay of a signer who chose to burn another attestation of the same policy.
+@prefix cardano: <https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano#> .
+@prefix rdfs:    <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix :        <urn:ckeri:overlay#> .
+
+:signer_burn_attestation a cardano:Entity ;
+  rdfs:label "signer.burn-attestation" ;
+  cardano:hasIdentifier _:signer_burn_attestation .
+
+_:signer_burn_attestation a cardano:Identifier ;
+  cardano:leafType "AssetClass" ;
+  cardano:bytesHex "ed40fe60b4437667784f3b56dd0681eb47595418c13b6dd9b659d3e65a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a" .

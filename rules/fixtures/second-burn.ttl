@@ -1,0 +1,11 @@
+# Added to burn.ttl: the same transaction burning a second attestation of the policy.
+@prefix cardano: <https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano#> .
+
+<urn:cardano:tx:9eac78cd68508dd9356349dcf2b3806680c5b0019dfbb1ad5e91314eb65c07f9> cardano:hasMint _:second_mint .
+
+_:second_mint a cardano:Mint ;
+  cardano:mintsAsset _:second_asset ;
+  cardano:quantity -1 .
+
+_:second_asset a cardano:Asset ;
+  cardano:hasIdentifier <urn:cardano:id:AssetClass:ed40fe60b4437667784f3b56dd0681eb47595418c13b6dd9b659d3e65a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a> .

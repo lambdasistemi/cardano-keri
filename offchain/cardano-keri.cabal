@@ -573,6 +573,7 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RegistryKoiosValidityEndSpec
     Cardano.KERI.Deployment.RegistryLegacyRecordCommandSpec
     Cardano.KERI.Deployment.RegistryOneOutputSpec
+    Cardano.KERI.Deployment.RegistryOverlayCommandSpec
     Cardano.KERI.Deployment.RegistryProviderRefusalSpec
     Cardano.KERI.Deployment.RegistryProviderSpec
     Cardano.KERI.Deployment.RegistryReadbackCommandSpec
@@ -718,6 +719,7 @@ test-suite cli-tests
     Cardano.KERI.CLI.CommandSurfaceSpec
     Cardano.KERI.CLI.RegistryCommandLineSpec
     Cardano.KERI.CLI.RegistryHonoursSpec
+    Cardano.KERI.CLI.RegistryOverlayLineSpec
     Cardano.KERI.CLI.RegistrySelectorSpec
     Cardano.KERI.CLI.RegistrySettingsSpec
     Cardano.KERI.CLI.WalletMountSpec

@@ -6,6 +6,36 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
+## 0.10.0
+
+### Added
+
+- a rule that a transaction burns only the attestation its signer chose
+- ckeri registry overlay names a registry's scripts for a rule checker
+
+### Fixed
+
+- an attestation name with a character outside ASCII is refused
+
+### Documentation
+
+- every task of the signer's rule checking is done
+- a burn is checked as one transaction, and a bundle with more is refused
+- how a signer checks a transaction before signing it
+- the order of the overlay's entities is not part of its contract
+- a refusal of the overlay command ends with the client refusal's status
+- the overlay settings carry the trace request like the other commands
+- say how each refusal of the overlay command is printed
+- the overlay is written in the Turtle form
+- plan the signer's rule checking for ckeri transactions
+
+### Testing
+
+- a character outside ASCII in an attestation name is refused
+- the devnet journey runs the rule over bytes, whatever the locale
+- overlay checks follow each name to its identifier and refuse an unread overlay
+- ckeri registry overlay and the attestation burn rule, not yet there
+
 ## 0.9.0
 
 ### Breaking Changes

@@ -49,4 +49,28 @@ theorem burning_the_chosen_attestation_admits_another :
   · exact (Attestation.pure_burn_needs_no_evidence ..).2 (by decide)
   · exact (Attestation.pure_burn_needs_no_evidence ..).2 (by decide)
 
+/-- The same holder burns only the other attestation; the chosen one returns in the change. -/
+def insteadObs := observation [attested] [{cash 300 0 7 5 with assets := [(chosen, 1)]}]
+  [(other, -1)] (invoked := [53])
+
+def insteadWorld := after convictionWorld insteadObs
+
+theorem insteadLedger : ValidLedger convictionWorld insteadWorld insteadObs 0 := by ledger
+
+theorem insteadReach : Reach insteadWorld :=
+  reachNeutral convictionReach insteadObs 0 insteadLedger (by decide) (by decide) (by decide)
+
+/-- Given the same world, when the transaction burns the other attestation and keeps the chosen one,
+then it is accepted as well: nothing in the model ties a burn to the unit the signer chose. -/
+theorem burning_another_instead_is_accepted :
+    Reach insteadWorld ∧ Accepted insteadObs ∧ (other, -1) ∈ insteadObs.assets.mint ∧
+    (∀ q, (chosen, q) ∉ insteadObs.assets.mint) ∧
+    (∀ emptyName verified,
+      Attestation.Fixtures.policies.entitlement.authorizes insteadObs.assets emptyName verified [] = true) := by
+  refine ⟨insteadReach, by decide, by decide, fun q member => ?_,
+    fun emptyName verified => (Attestation.pure_burn_needs_no_evidence ..).2 (by decide)⟩
+  have different : chosen ≠ other := by decide
+  simp only [insteadObs, observation, List.mem_singleton, Prod.mk.injEq] at member
+  exact different member.1
+
 end CardanoKeri.Necessity.History

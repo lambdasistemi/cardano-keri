@@ -3,17 +3,20 @@ import CardanoKeri.ConsumerIdentity
 
 /-! **Can an accepted transaction create a second state?**
 
-Closed by the model, for every accepted transaction:
+No theorem here proves that a whole step leads only to states the model reaches, and none
+proves that some step leads outside them.
 
-* an output at the application address that carries no token can never be spent by an
-  application step, so it is not a second request;
-* a termination can only be booked from an output that holds the key's one active token, so a
+Local refusals:
+
+* an accepted transaction never spends an output at the application address that carries no
+  token, so such an output is not a second request;
+* a termination is booked only from an output that holds the key's one active token, so a
   forged checkpoint datum without the token starts nothing;
 * a configuration record is one that holds the registry's configuration token.
 
-Open in the model, at the checkpoint's steps: the custody history fixes the successor's token
-and datum, neither its address nor its lovelace. The two witnesses below use a rotation; the
-consumer's read accepts what they leave. -/
+Discrepancies at a rotation: the custody history fixes the successor's token and datum,
+neither its address nor its lovelace. The two witnesses below show what the consumer's read
+then accepts. -/
 
 namespace CardanoKeri.Necessity
 
@@ -25,7 +28,7 @@ open CardanoKeri.Necessity.History
 set_option maxRecDepth 20000
 set_option maxHeartbeats 4000000
 
-/-! ## Closed -/
+/-! ## Local refusals -/
 
 private theorem named_is_the_input {o : Observation} {ref : OutRef} {found input : ObservedOutput}
     (named : namedInput o ref = some found) (member : input ∈ o.inputs)
@@ -160,12 +163,13 @@ def resolved : ConsumerIdentity.Environment := ⟨0, some release, some 111⟩
 def Consumed (now : Slot) (out : ObservedOutput) : Prop :=
   ConsumerIdentity.consumableForReleaseB consumer relying resolved now out = true
 
-/-! ## Escape: the successor leaves the checkpoint script
+/-! ## Discrepancy: the successor leaves the checkpoint script
 
 The rotation puts the successor at the relayer's own key address. The custody history takes
-it as the checkpoint. The key holder then pays the token back to the checkpoint address with
-the datum of the state before the rotation; no script runs when an output is created, and the
-consumer accepts it. -/
+it as the checkpoint. In a following transaction the key holder pays the token back to the
+checkpoint address with the datum of the state before the rotation; no script runs when an
+output is created, and the consumer accepts it. The history is stated up to the rotation
+only. -/
 
 def strayed : ObservedOutput := { advanced with credential := 6 }
 def strayObs := observation [carrier, relayerFunds]
@@ -186,9 +190,9 @@ theorem strayReach : Reach (after foldWorld strayObs) :=
 theorem forgeReach : Reach (after (after foldWorld strayObs) forgeObs) :=
   reachNeutral strayReach forgeObs 0 forgeLedger (by decide) (by decide) (by decide)
 
-/-- **ESCAPE (address).** The model accepts a rotation whose successor is at a key address,
-and from there a reachable world in which the consumer accepts the retired key state while the
-checkpoint's own record is at the rotated one. -/
+/-- The custody history accepts a rotation whose successor is at a key address, with the
+rotated state recorded. A following transaction reaches a world holding a forged output that
+the consumer accepts with the datum of the state before the rotation. -/
 theorem checkpoint_token_leaves_the_script :
     (∃ s' : Sys,
       CarrierHistory p Examples.env i active 11
@@ -209,7 +213,7 @@ theorem checkpoint_token_leaves_the_script :
       (Step.rotateKeepPaid 3 1 6 (by decide) (by decide) (by decide)) rfl (by decide) rfl
   · unfold Consumed; decide
 
-/-! ## Escape: the successor keeps almost nothing
+/-! ## Discrepancy: the successor keeps almost nothing
 
 The same rotation leaves the successor one lovelace and returns the bonds and the pool to the
 payer. Every output is the successor, the payer's or the flow's payment, so nothing but the
@@ -222,7 +226,8 @@ def hollowObs := observation [carrier, relayerFunds]
 
 theorem hollowLedger : ValidLedger foldWorld (after foldWorld hollowObs) hollowObs 0 := by ledger
 
-/-- **ESCAPE (value).** -/
+/-- The custody history accepts the successor that holds one lovelace and the consumer accepts
+it, although it does not realize the recorded state for the release. -/
 theorem checkpoint_value_leaves_the_successor :
     (∃ s' : Sys,
       CarrierHistory p Examples.env i active 11

@@ -455,6 +455,10 @@ groupBoundaries =
         , Unapplied "the fact policy: applied by the registry derivation"
         )
     ,
+        ( "suspension_claim.suspension_claim"
+        , Unapplied "the claim policy: applied by the registry derivation"
+        )
+    ,
         ( "chunk_certificate.chunk_certificate"
         , Unapplied
             "the chunk-certificate policy: it takes no parameter, its hash is the argument the hash-proof policy is applied to by the registry derivation"
@@ -499,6 +503,7 @@ projectedInventory =
     , "advance_attestation.advance_attestation"
     , "advance_attestation.joint_advance"
     , "event_attestation.event_attestation"
+    , "suspension_claim.suspension_claim"
     , "chunk_certificate.chunk_certificate"
     , "singular_state.singular_state"
     , "consumer_identity_example.consumer_identity_example"

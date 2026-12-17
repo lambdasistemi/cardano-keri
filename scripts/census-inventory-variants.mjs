@@ -20,6 +20,7 @@ const keptModules = [
   'hash_proof',
   'keri_application',
   'singular_state',
+  'suspension_claim',
 ];
 const moduleOf = (title) => title.split('.')[0];
 const withoutDescriptions = (node) => {

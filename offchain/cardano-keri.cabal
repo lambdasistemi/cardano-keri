@@ -85,6 +85,7 @@ library
     Cardano.KERI.AID.Checkpoint.InceptionPrefix
     Cardano.KERI.AID.Checkpoint.Message
     Cardano.KERI.AID.Checkpoint.Registration
+    Cardano.KERI.AID.Checkpoint.Suspension
     Cardano.KERI.AID.Checkpoint.Threshold
     Cardano.KERI.AID.Checkpoint.ThresholdSpelling
     Cardano.KERI.AID.Checkpoint.TopUp
@@ -835,6 +836,8 @@ test-suite unit-tests
     Cardano.KERI.AID.ReaderStatusSpec
     Cardano.KERI.AID.ReleaseSpec
     Cardano.KERI.AID.RequestShapeSpec
+    Cardano.KERI.AID.SuspensionDatumSpec
+    Cardano.KERI.AID.SuspensionDatumVectors
     Cardano.KERI.ChainQuery.ReleaseIdentitySpec
     Paths_cardano_keri
 

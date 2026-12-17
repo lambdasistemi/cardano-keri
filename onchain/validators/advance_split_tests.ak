@@ -7,6 +7,7 @@
 use advance_attestation
 use aiken/builtin
 use aiken/collection/list
+use aiken/crypto.{blake2b_256}
 use booking_attestation
 use cardano/address.{Script, from_script, from_verification_key}
 use cardano/assets.{PolicyId, add, from_asset, from_lovelace, merge, zero}
@@ -17,7 +18,10 @@ use cardano_keri/application/configuration_vectors as cfg
 use cardano_keri/checkpoint/advance.{AdvanceEvidence}
 use cardano_keri/checkpoint/advance_split_vectors as sv
 use cardano_keri/checkpoint/advance_vectors as receipts
-use cardano_keri/checkpoint/datum.{KeyMaterial, KeyStateView, Live}
+use cardano_keri/checkpoint/datum.{
+  Claimed, KeyMaterial, KeyStateView, Live, RecordedRotation, Suspended,
+  SuspensionClaim,
+}
 use cardano_keri/checkpoint/message.{aid_digest, qb64_verkey}
 use cardano_keri/checkpoint/registration.{RegistrationEvidence}
 use cardano_keri/checkpoint/split.{SignedFact, signed_name}
@@ -2055,4 +2059,64 @@ test enroll_oversized_tally() fail {
 
 test enroll_missing_receipts() fail {
   witness_booking(opening_15)
+}
+
+/// The two-key checkpoint as claimed or suspended on a rotation at `sn` with `digest`; the advance is to sn 1.
+fn recorded_at(form: Int, sn: Int, digest: ByteArray) -> Scenario {
+  let s = two_key()
+  let live = datum.read(s.old_datum)
+  let old_datum = if form == 0 {
+    datum.write_suspension(
+      Claimed {
+        live,
+        claim: SuspensionClaim {
+          suspender: #"60bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          sn,
+          digest,
+          opened_at: 1_800_000_000_000,
+          stake: 22_000_000,
+        },
+      },
+    )
+  } else {
+    datum.write_suspension(
+      Suspended { live, rotation: RecordedRotation { sn, digest } },
+    )
+  }
+  Scenario { ..s, old_datum }
+}
+
+fn advanced_event_digest() -> ByteArray {
+  expect e: AdvanceEvidence = sv.two_key_evidence()
+  blake2b_256(e.event_bytes)
+}
+
+fn advance_from(s: Scenario) -> Bool {
+  let cases = [case_of(s, 1, 0, 1)]
+  change_policy_runs(cases, tx_of(cases))
+}
+
+test claimed_advance_with_the_recorded_event_accepts() {
+  advance_from(recorded_at(0, 1, advanced_event_digest()))
+}
+
+test claimed_advance_with_another_event_at_the_recorded_number_is_refused() {
+  !advance_from(recorded_at(0, 1, sv.two_key_fact_name))
+}
+
+test claimed_advance_at_another_number_is_not_compared() {
+  advance_from(recorded_at(0, 2, sv.two_key_fact_name))
+}
+
+test suspended_advance_with_the_recorded_event_accepts() {
+  advance_from(recorded_at(1, 1, advanced_event_digest()))
+}
+
+test suspended_advance_with_another_event_at_the_recorded_number_is_refused() {
+  !advance_from(recorded_at(1, 1, sv.two_key_fact_name))
+}
+
+test claimed_fact_accepts() {
+  let cases = [case_of(recorded_at(0, 1, advanced_event_digest()), 1, 0, 1)]
+  fact_policy(cases, tx_of(cases))
 }

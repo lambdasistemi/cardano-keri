@@ -42,6 +42,7 @@ import Cardano.KERI.Deployment.AdvanceAttestationScripts (
     AdvanceAttestation (..),
     deriveAdvanceAttestation,
     deriveAttestedCheckpoint,
+    deriveSuspensionClaim,
  )
 import Cardano.KERI.Deployment.RegistryFixture (fixtureApplicationPolicy, fixtureRegistry, releaseScripts)
 import Cardano.KERI.Deployment.Script (Observers (..), ScriptArtifact (..), deployedCheckpointTerms, deriveBoardScript, deriveObserverScripts, extractCompiledCodeExact, loadBlueprint, mkAppliedArtifact, scriptHashBytes, v1CheckpointVersion)
@@ -134,6 +135,10 @@ attestedGenerationSpec =
             factArguments <- recovered "event_attestation.event_attestation" (attestationFact attestation)
             changeArguments <- recovered "advance_attestation.advance_attestation" (attestationChange attestation)
             checkpointArguments <- recovered "checkpoint_register.checkpoint_register" checkpoint
+            claimPolicy <- either fail pure (deriveSuspensionClaim attestation blueprint)
+            claimArguments <- recovered "suspension_claim.suspension_claim" claimPolicy
+            claimArguments `shouldBe` [I v1CheckpointVersion, B factHash]
+            length claimArguments `shouldBe` declaredFor' "suspension_claim.suspension_claim"
             factArguments `shouldBe` [I v1CheckpointVersion]
             changeArguments `shouldBe` [I v1CheckpointVersion, B factHash]
             length factArguments `shouldBe` declaredFor' "event_attestation.event_attestation"

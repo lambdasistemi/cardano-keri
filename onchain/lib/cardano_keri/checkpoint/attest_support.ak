@@ -91,7 +91,8 @@ pub fn advance_fact(
   expect Some(own_ref) = envelope.claim.own_ref
   expect Some(own_input) = find_input(tx.inputs, own_ref)
   expect InlineDatum(old_data) = own_input.output.datum
-  expect Live { keys: old_keys, .. } = datum.read(old_data)
+  let (old_facts, _, _) = datum.read_advance(old_data)
+  expect Live { keys: old_keys, .. } = old_facts
   expect Some(state_output) = list.at(tx.outputs, successor_index)
   expect InlineDatum(new_data) = state_output.datum
   expect Live { keys: new_keys, .. } = datum.read(new_data)

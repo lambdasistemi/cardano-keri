@@ -6,7 +6,8 @@ The derivation chain of the attested generation: the fact policy applied to the
 version, the change policy applied to the version and the fact policy's hash, and
 the checkpoint applied (as the deployed generation's, with the same registry,
 application and terms) to the change policy's hash in place of the advance
-observer's. The enforcement and entitlement observers are those of the deployed
+observer's. The claim policy is applied to the version and the fact policy's
+hash. The enforcement and entitlement observers are those of the deployed
 generation.
 -}
 module Cardano.KERI.Deployment.AdvanceAttestationScripts (
@@ -14,6 +15,7 @@ module Cardano.KERI.Deployment.AdvanceAttestationScripts (
     deriveAdvanceAttestation,
     deriveJointAdvanceAttestation,
     deriveAttestedCheckpoint,
+    deriveSuspensionClaim,
 ) where
 
 import Cardano.KERI.AID.Application (registryIdentityData)
@@ -66,6 +68,23 @@ derivePolicies changeTitle changeParameters blueprint = do
             (changeParameters (scriptHashBytes (artifactScriptHash fact)))
             changeProgram
     pure (AdvanceAttestation fact change)
+
+{- | The claim policy of a blueprint, applied to the version and the hash of the
+fact policy whose attestation a claim asks for.
+-}
+deriveSuspensionClaim :: AdvanceAttestation -> Blueprint -> Either String ScriptArtifact
+deriveSuspensionClaim attestation blueprint = do
+    (validator, program) <-
+        requireValidator
+            blueprint
+            "suspension_claim.suspension_claim.mint"
+            "suspension-claim"
+    mkAppliedArtifact
+        "suspension-claim"
+        "minting-policy"
+        validator
+        [I v1CheckpointVersion, B (scriptHashBytes (artifactScriptHash (attestationFact attestation)))]
+        program
 
 {- | The checkpoint validator applied to a registry, the policy of its application,
 the change policy (in place of the advance observer), the enforcement and entitlement

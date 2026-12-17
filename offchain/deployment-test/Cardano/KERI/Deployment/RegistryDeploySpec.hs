@@ -45,7 +45,7 @@ import Cardano.KERI.AID.Application (
  )
 import Cardano.KERI.AID.Consumer (Release (..))
 import Cardano.KERI.AID.Release (ReleaseIdentity (..))
-import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
+import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..), deriveSuspensionClaim)
 import Cardano.KERI.Deployment.Koios.Runtime (providerOutage)
 import Cardano.KERI.Deployment.Registry (
     AttestedRegistry (..),
@@ -951,7 +951,7 @@ spec = describe "#351 deploying a registry" $ do
             attestedSizes <- sizesOn attested
             -- one size per step, in order: the booking attestation, the application, the state script, the
             -- hash proof, the fact policy, the change policy, the checkpoint validator, the genesis
-            attestedSizes `shouldBe` [16_072, 11_783, 8_531, 10_335, 8_298, 11_711, 13_653, 10_703, 1_271]
+            attestedSizes `shouldBe` [16_072, 11_783, 8_531, 10_335, 8_298, 11_711, 14_050, 10_703, 1_271]
             -- the ceiling of a publication: the transaction size limit of the networks (16,384 bytes), which the in-memory chain does not enforce, less the margin a later small change to a script may use
             all ((<= publicationCeiling) . toInteger) attestedSizes `shouldBe` True
         let expectedAttested =
@@ -961,13 +961,14 @@ spec = describe "#351 deploying a registry" $ do
                 , ("checkpoint", 10_703)
                 , ("hash proof", 10_335)
                 , ("lifecycle observer", 13_993)
-                , ("enforcement observer", 12_760)
-                , ("entitlement observer", 4_777)
+                , ("enforcement observer", 13_183)
+                , ("entitlement observer", 5_178)
                 , ("fact policy", 11_711)
-                , ("change policy", 13_653)
+                , ("change policy", 14_050)
+                , ("claim policy", 9_937)
                 ]
             -- the same scripts of a protected registry (joint witness confirmation): its change policy is the joint one
-            expectedProtected = map (\(name, size) -> if name == "change policy" then ("joint change policy", 15_571) else (name, size)) expectedAttested
+            expectedProtected = map (\(name, size) -> if name == "change policy" then ("joint change policy", 16_031) else (name, size)) expectedAttested
         forM_ [("a registry", Nothing, expectedAttested), ("a protected registry", Just 1, expectedProtected)] $ \(label, bound, expected) ->
             it ("publishes every script " <> label <> " can reach within the transaction size limit, those the deployment publishes and those it does not") $ do
                 attested <- getEnv "KERI_ATTESTED_BLUEPRINT" >>= loadBlueprint >>= either fail pure
@@ -1257,6 +1258,7 @@ reachableScripts blueprint bound = do
     let scripts = attestedScripts new
         policies = attestedPolicies new
         observer name pick = (name, artifactProgram (pick (scriptsObservers scripts)))
+    claim <- either fail pure (deriveSuspensionClaim policies blueprint)
     -- the checkpoint applies the change policy and the enforcement and entitlement observers:
     -- the advance observer is applied by no script of it
     pure
@@ -1273,6 +1275,7 @@ reachableScripts blueprint bound = do
                 , observer "entitlement observer" observerEntitlement
                 , ("fact policy", artifactProgram (attestationFact policies))
                 , (if isJust bound then "joint change policy" else "change policy", artifactProgram (attestationChange policies))
+                , ("claim policy", artifactProgram claim)
                 ]
             }
 

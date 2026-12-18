@@ -13,6 +13,7 @@ import E2E.Registry.Suspension (
     claimRefutedJourney,
     convictDuringClaimJourney,
     convictionDevnet,
+    earlierAtClaimJourney,
     lateReceiptsJourney,
     reusedKeysJourney,
     suspensionDevnet,
@@ -35,6 +36,9 @@ spec = do
             it
                 "refutes a claim by an earlier rotation that reuses the next keys, claims again and settles"
                 reusedKeysJourney
+            it
+                "refuses an earlier refutation by the claimed rotation itself and by a rotation above it, at the checkpoint's script alone"
+                earlierAtClaimJourney
     -- the conviction story's registry, with a claim open on the checkpoint it convicts
     describe "#734 the suspension of a checkpoint on a bonded claim, and a conviction" $
         around convictionDevnet $

@@ -21,6 +21,7 @@ module E2E.Registry.Suspension (
     unfollowableSettlesJourney,
     lateReceiptsJourney,
     reusedKeysJourney,
+    earlierAtClaimJourney,
 ) where
 
 import Cardano.KERI.AID.Application (RegistrationData (..))
@@ -504,7 +505,7 @@ refuseSpend sc label (spentIn, _) construct = do
     payer <- payerOf env (ownerParty env)
     (tx, _) <- either (fail . show) pure (construct params payer Map.empty)
     let index = fromIntegral (Set.findIndex spentIn (tx ^. bodyTxL . inputsTxBodyL))
-    refusedAt env label (ownerParty env) (ConwaySpending (AsIx index)) tx
+    refusedOnlyAt env label (ownerParty env) (ConwaySpending (AsIx index)) tx
 
 {- | The node's evaluation of a lift refuses it in the change policy that checks the digest the checkpoint was settled on: the checkpoint's spend
 accepts the transaction, and the executed change policy fails the mint of its attestation.
@@ -522,7 +523,13 @@ refuseAtChangePolicy sc label construct = do
     (tx, _) <- either (fail . show) pure (construct params payer Map.empty)
     let MultiAsset minted = tx ^. bodyTxL . mintTxBodyL
     index <- maybe (fail (label <> ": the transaction does not mint under the change policy")) (pure . fromIntegral) (Map.lookupIndex policy minted)
-    refusedAt env label (ownerParty env) (ConwayMinting (AsIx index)) tx
+    refusedOnlyAt env label (ownerParty env) (ConwayMinting (AsIx index)) tx
+
+-- | An earlier refutation the checkpoint's own script refuses alone, on the transaction the builder writes.
+refuseEarlier :: Scene -> String -> (TxIn, TxOut ConwayEra) -> Tx.CheckpointMove -> IO ()
+refuseEarlier sc label spent move =
+    refuseSpend sc label spent $ \params payer budgets ->
+        Tx.refuteEarlierAttested params (sceneDeployment sc) (sceneReferences sc) payer move Keep budgets
 
 -- | The refutation of a claim by a rotation strictly earlier than the claimed one.
 refuteEarlierBy :: Scene -> Tx.CheckpointMove -> String -> IO Submission
@@ -667,6 +674,8 @@ lateReceiptsJourney sc = do
     end <- endAfter sc
     refuseSpend sc "B: lift by the first rotation" toppedB $ \params payer budgets ->
         Tx.advanceAttestedUntil (Just end) params (sceneDeployment sc) (sceneReferences sc) payer moveFirst Keep budgets
+    -- the first rotation, strictly later than the tip and receipted, does not refute a settled claim: the suspended checkpoint's own script refuses it
+    refuseEarlier sc "B: earlier refutation of a settled claim by the first rotation" toppedB moveFirst
     -- a rotation of the same sequence number with another digest, fully receipted, is not it either
     (moveSibling, _) <- planAfter (KelFixtures.stream [icpB, siblingB]) [icpBytesB] (envOwner env) toppedB
     refuseAtChangePolicy sc "B: lift by a rotation of the same sequence number and another digest" $ \params payer budgets ->
@@ -720,6 +729,36 @@ reusedKeysJourney sc = do
         SuspendedDatum _ rotation -> expect (rotation == RecordedRotation 2 (blake2b_256 (aeEventBytes (rotationEvidence rx2)))) "the suspended checkpoint does not record the second rotation"
         _ -> fail "the settled checkpoint is not suspended"
     dbg ("J5: the earlier rotation refuted the claim, the claim of the reused keys settled; payee " <> show (envOwner env))
+
+-- ---------------------------------------------------------------------
+-- J6
+-- ---------------------------------------------------------------------
+
+{- | The earlier refutation is strict at the claimed sequence number and below the numbers above it, on the protected scripts. A rotation of
+the second sequence number is claimed from the inception. The claimed rotation itself, planned as the earlier refutation of its own claim, and a
+rotation of the third sequence number, each with the joint receipts of the inception's roster, are accepted by the change policy and the other
+scripts and refused by the checkpoint's own script alone, whose upper bound is strict. (The lower bound, a rotation of the checkpoint's own number, has
+no transaction here: the planner refuses to write one, so the change policy's strict lower bound is observed in the ledger evaluation of the builders.) (A different rotation of the claimed number is refused by
+the change policy, which holds an advance of the claimed number to the claimed digest; that refusal is not the bound observed here.)
+-}
+earlierAtClaimJourney :: Scene -> IO ()
+earlierAtClaimJourney sc = do
+    let key = 6
+        icp = inceptionOfKey key
+        claimedSecond = rotationOfKey key icp 2 [] [] witnesses
+        above = rotationOfKey key claimedSecond 3 [] [] witnesses
+    registered <- register sc (KelFixtures.stream [icp, claimedSecond])
+    let opening = regOpening registered
+        icpBytes = reEventBytes (inceptionEvidence opening)
+        view0 = inceptionDatum opening
+    rxClaimed <- over view0 [icpBytes] claimedSecond
+    claimed <- claimRotation sc (const (pure ())) (regCheckpoint registered) view0 rxClaimed "claim of the second rotation from the inception"
+    expect (scSn (claimedRecord claimed) == 2) "the claim does not record the second sequence number"
+    (moveAtClaim, _) <- planAfter (KelFixtures.stream [icp, claimedSecond]) [icpBytes] folderAddress (claimedOutput claimed)
+    refuseEarlier sc "earlier refutation by the claimed rotation itself" (claimedOutput claimed) moveAtClaim
+    (moveAbove, _) <- planAfter (KelFixtures.stream [icp, above]) [icpBytes] folderAddress (claimedOutput claimed)
+    refuseEarlier sc "earlier refutation by a rotation above the claimed sequence number" (claimedOutput claimed) moveAbove
+    dbg "J6: an earlier refutation at and above the claimed sequence number was refused by the checkpoint's script alone"
 
 -- ---------------------------------------------------------------------
 -- J4

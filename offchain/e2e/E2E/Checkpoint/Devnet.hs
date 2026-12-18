@@ -74,6 +74,7 @@ module E2E.Checkpoint.Devnet (
     payerOf,
     unwrapBuild,
     refusedAt,
+    refusedOnlyAt,
     nowMs,
 ) where
 
@@ -87,7 +88,7 @@ import Cardano.KERI.AID.E2E.DevnetTerms (checkpointForecastSlots, checkpointJour
 import Cardano.KERI.AID.E2E.Rejection (ledgerRejection, retryExpiredWith)
 import Cardano.KERI.AID.E2E.Script (ScriptArtifact (..), applyCommitmentParams, deriveCommitmentFamily, extractCompiledCodeExact, loadBlueprint, observerArtifacts, v1CommitmentParameters)
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
-import Cardano.KERI.Deployment.RefusalAt (requireRefusedAt)
+import Cardano.KERI.Deployment.RefusalAt (Verdict (..), requireRefusedAt, verdictAt)
 import Cardano.KERI.Deployment.Registry (AttestedRegistry (..), RegistryScripts (..), RegistryTerms (..), deriveAttestedRegistryScripts)
 import Cardano.KERI.Deployment.Registry.Transaction.Balance (mintingIndex, scriptExUnits, tokenValue)
 import Cardano.KERI.Deployment.Registry.Transaction.Deploy qualified as Tx
@@ -1387,6 +1388,26 @@ refusedAt env label party purpose tx = do
     -- at another purpose and a purpose the evaluation did not cover each fail the assertion
     requireRefusedAt label observed purpose
     dbg (label <> ": refused by an executed script at " <> show purpose <> ": " <> take 200 (oneLine (show (Map.lookup purpose observed))))
+
+{- | The evaluation of a transaction refuses it in one script alone: the script of the purpose ran and failed, and every other
+purpose of the transaction was accepted, so the refusal is attributable to the guard of that script.
+-}
+refusedOnlyAt ::
+    CheckpointEnv ->
+    String ->
+    Party ->
+    ConwayPlutusPurpose AsIx ConwayEra ->
+    ConwayTx ->
+    IO ()
+refusedOnlyAt env label party purpose tx = do
+    observed <-
+        withinSecs 120 (label <> ": evaluate") $
+            evaluateTx (envProvider env) (addKeyWitness (partyKey party) tx)
+    requireRefusedAt label observed purpose
+    let others = [(other, verdictAt observed other, either (take 500 . show) (const "") result) | (other, result) <- Map.toList observed, other /= purpose, verdictAt observed other /= Accepted]
+    unless (null others) $
+        fail (label <> ": the refusal is not the script's alone, these purposes did not accept: " <> show others)
+    dbg (label <> ": refused by the script at " <> show purpose <> " alone; accepted at " <> show (Map.size observed - 1) <> " other purposes")
 
 nowMs :: IO Integer
 nowMs = (\t -> floor (t * 1_000)) <$> getPOSIXTime

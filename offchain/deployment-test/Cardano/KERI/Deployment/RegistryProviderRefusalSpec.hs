@@ -114,6 +114,14 @@ withholdsService ran = do
     ranSaid ran `shouldSatisfy` (withheldWords `isInfixOf`)
     (ranSaid ran <> ranOut ran <> ranErr ran) `shouldSatisfy` (not . (serviceWords `isInfixOf`))
 
+{- | What a command that stopped after one of its transactions was sent says of a service's text: none of it reaches the receipt or either output, and, when the failure carried some,
+the receipt says that it was withheld, as the commands that stop before a send do.
+-}
+keepsServiceTextOut :: Bool -> Ran -> Expectation
+keepsServiceTextOut carriesServiceText ran = do
+    (ranSaid ran <> ranOut ran <> ranErr ran) `shouldSatisfy` (not . (serviceWords `isInfixOf`))
+    if carriesServiceText then ranSaid ran `shouldSatisfy` (withheldWords `isInfixOf`) else pure ()
+
 doesNotSayUnavailable :: Ran -> Expectation
 doesNotSayUnavailable ran = ranSaid ran `shouldSatisfy` (not . ("ProviderUnavailable" `isInfixOf`))
 
@@ -391,7 +399,7 @@ spec = describe "a provider that refuses a read before anything is submitted end
                 doesNotSayUnavailable ran
                 ranSaid ran `shouldSatisfy` ("RateLimited is not served" `isInfixOf`)
     describe "a stop after a transaction of the run was sent is never node-unavailable" $
-        forM_ [("the network differs", toException (ProviderNotAcquired wrongNetwork)), ("the provider is unavailable", limited), ("the provider fails at its backend", toException (ProviderReadFailed unreachable))] $ \(label, failure) -> do
+        forM_ [("the network differs", toException (ProviderNotAcquired wrongNetwork), False), ("the provider is unavailable", limited, True), ("the provider fails at its backend", toException (ProviderReadFailed unreachable), False)] $ \(label, failure, carriesServiceText) -> do
             it ("deploy, " <> label <> " after a step settled: a client refusal") $
                 withSystemTempDirectory "refusal-deploy-after" $ \directory -> do
                     blueprintPath <- getEnv "KERI_ATTESTED_BLUEPRINT"
@@ -405,12 +413,13 @@ spec = describe "a provider that refuses a read before anything is submitted end
                                 , rtSettle = \name tx -> settleByScript (rtTransactions base) name tx <* writeIORef settled True
                                 }
                         writer _ _ _ _ _ body = body DeployRun{deployStaged = False, deployReconciled = Null, deployRuntime = runtime, deployPayer = walletAddress}
-                    (code, out, _) <- withCurrentDirectory directory (runCaptured (runRegistryDeployWith writer (settingsIn blueprintPath directory)))
+                    (code, out, err) <- withCurrentDirectory directory (runCaptured (runRegistryDeployWith writer (settingsIn blueprintPath directory)))
                     -- the send happened and the refusal fired after it
                     readIORef settled `shouldReturn` True
                     readIORef fired `shouldReturn` True
                     code `shouldBe` exitCodeOf ClientRefusal
                     receiptField "outcome" out `shouldBe` Just "client-refusal"
+                    keepsServiceTextOut carriesServiceText Ran{ranCode = code, ranOut = out, ranErr = err, ranOpened = 1}
             it ("register, " <> label <> " after the premint was signed and sent: a client refusal") $ do
                 world <- newWorld 1_000
                 withSetup world $ \setup -> do
@@ -421,9 +430,10 @@ spec = describe "a provider that refuses a read before anything is submitted end
                         runtime = base{rtUtxosAt = \address -> afterPremint >>= \gone -> if gone then writeIORef fired True >> throwIO failure else rtUtxosAt base address}
                         opener _ use = use (runtime, walletAddress)
                         settings = (setupRegister setup){rgSigner = SignerKeyFile testKeyFile}
-                    (code, out, _) <- withCurrentDirectory (setupDirectory setup) (runCaptured (runRegistryRegisterWith (worldResolver world) (scriptedWriter opener) settings))
+                    (code, out, err) <- withCurrentDirectory (setupDirectory setup) (runCaptured (runRegistryRegisterWith (worldResolver world) (scriptedWriter opener) settings))
                     -- the premint was sent and the refusal fired after it
                     (> countBefore) . length <$> accepted world `shouldReturn` True
                     readIORef fired `shouldReturn` True
                     code `shouldBe` exitCodeOf ClientRefusal
                     receiptField "outcome" out `shouldBe` Just "client-refusal"
+                    keepsServiceTextOut carriesServiceText Ran{ranCode = code, ranOut = out, ranErr = err, ranOpened = 1}

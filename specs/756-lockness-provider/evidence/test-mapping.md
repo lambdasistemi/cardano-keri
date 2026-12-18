@@ -103,3 +103,15 @@ The read that finds the registry a command acts on (the locator, configuration a
 | mutant (the production code of the previous head, with the new group run over it) | checks that went red |
 |---|---|
 | the resolving read built with no trace (the state of the head before this repair) | 8 of 8 (each command expected the three operations and got none); the three provider-level cases stay green |
+
+## Repair after the fourth review: the stop after a send keeps a service's text out
+
+The groups of the provider refusal spec that stop a deploy and a register after a transaction was sent ("a stop after a transaction of the run was sent is never node-unavailable") asserted only the class of the stop. They now also require that no text a service sent is in the receipt or either output, and, for the failure that carries such text, that the receipt says it was withheld.
+
+| removed or missing check | replacement (module, group) | fails when |
+|---|---|---|
+| a refused read after a send withholds the service's text, as a refused read before the first send does | provider refusal spec, "a stop after a transaction of the run was sent is never node-unavailable": deploy and register, for the network differing, the provider unavailable and the provider failing at its backend: the service's words are in no output; for the unavailable provider the receipt carries the withheld mark | a build prints the text a service sent in the refusal of a run that has already sent |
+
+| mutant (in production code, restored after the run) | checks that went red |
+|---|---|
+| the one place the commands say a provider outage prints the withheld text beside the failure | 2 (deploy and register, the provider unavailable, after a send); the four cases whose failure carries no service text stay green |

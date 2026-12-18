@@ -11,3 +11,4 @@ import CardanoKeri.Signer.CheckpointRefusals
 import CardanoKeri.Signer.ShapeRefusals
 import CardanoKeri.Signer.Burn
 import CardanoKeri.Signer.Controls
+import CardanoKeri.Signer.GuardControls

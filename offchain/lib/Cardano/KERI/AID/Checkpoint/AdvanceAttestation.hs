@@ -27,6 +27,13 @@ module Cardano.KERI.AID.Checkpoint.AdvanceAttestation (
     datumFrozen,
     signedFactForAdvance,
     signedFactForFreeze,
+    ClaimMaterial (..),
+    claimMaterial,
+    claimAttestationName,
+    claimIssueData,
+    claimBurnData,
+    claimRequestData,
+    signedFactForClaim,
 ) where
 
 import Cardano.KERI.AID.Checkpoint.Datum (blake2b_256, canonicalCbor)
@@ -167,10 +174,14 @@ advanceEnvelopeData action checkpointPolicy (txid, index) payload =
         , payload
         ]
 
--- | The fields of a version 2 live checkpoint datum: the identifier, the native sequence number, the epoch, the flags and the key material.
+{- | The fields of the live facts a checkpoint datum carries, whatever it records beside them: the identifier, the
+native sequence number, the epoch, the flags and the key material. The facts of an ordinary datum are its only
+field; a claimed or suspended datum keeps them first, before the claim or the settled rotation.
+-}
 liveFields :: Data -> Maybe [Data]
 liveFields datum = case datum of
     Constr 1 [Constr 0 fields] | length fields == 9 -> Just fields
+    Constr 2 [Constr form [Constr 0 fields, _]] | form <= 1, length fields == 9 -> Just fields
     _ -> Nothing
 
 -- | Whether a live checkpoint datum is frozen (its fifth field); nothing for any other datum.
@@ -235,3 +246,85 @@ evidenceParts :: Data -> Maybe (Data, Data, Data)
 evidenceParts evidence = case evidence of
     Constr 0 [eventBytes, _witnessCuts, _witnessAdds, signatures, receipts] -> Just (eventBytes, signatures, receipts)
     _ -> Nothing
+
+{- | The name of the attestation of a claim of a missing outgoing quorum: the digest of the claim tag, the
+checkpoint policy, the spent output reference and the index of the successor, as the claim policy computes it.
+-}
+claimAttestationName :: ByteString -> (ByteString, Integer) -> Integer -> ByteString
+claimAttestationName checkpointPolicy (txid, index) successor =
+    digest (List [B "cardano-keri/claim/v1", B checkpointPolicy, Constr 0 [B txid, I index], I successor])
+
+-- | The claim policy's Attest redeemer: the claimed rotation as it was signed.
+claimIssueData :: Data -> Data
+claimIssueData request = Constr 0 [request]
+
+-- | The claim policy's Burn redeemer: nothing is minted.
+claimBurnData :: Data
+claimBurnData = Constr 1 []
+
+{- | What a claim records of the rotation it claims, read from the rotated live datum (the datum an advance to that
+rotation would write) and the evidence of the rotation (an @AdvanceEvidence@): the sequence number, the signed
+spellings of the current keys, the thresholds, the committed next keys, the receipt threshold, and the event bytes
+with the witness cuts and additions and the controller signatures. Only the signatures are the fact policy's to
+check; no witness receipts are carried.
+-}
+data ClaimMaterial = ClaimMaterial
+    { cmSn :: !Integer
+    , cmCurKeys :: !Data
+    , cmCurThreshold :: !Data
+    , cmNextKeys :: !Data
+    , cmNextThreshold :: !Data
+    , cmToad :: !Integer
+    , cmEventBytes :: !ByteString
+    , cmWitnessCuts :: !Data
+    , cmWitnessAdds :: !Data
+    , cmSignatures :: !Data
+    }
+    deriving stock (Show, Eq)
+
+-- | The claim material of a rotation: nothing when either argument has not the wire shape.
+claimMaterial :: Data -> Data -> Maybe ClaimMaterial
+claimMaterial rotated evidence = do
+    fields <- liveFields rotated
+    sn <- case fields of
+        (_ : I sn : _) -> Just sn
+        _ -> Nothing
+    (curKeys, curThreshold, nextKeys, nextThreshold, _, toadData) <- keyMaterial rotated
+    toad <- case toadData of
+        I toad -> Just toad
+        _ -> Nothing
+    case evidence of
+        Constr 0 [B eventBytes, cuts, adds, signatures, _receipts] ->
+            Just (ClaimMaterial sn curKeys curThreshold nextKeys nextThreshold toad eventBytes cuts adds signatures)
+        _ -> Nothing
+
+{- | The request the claim policy attests, in the layout of the Aiken @ClaimRequest@: the checkpoint policy, the spent
+output reference, the index of the successor and the claimed rotation.
+-}
+claimRequestData :: ByteString -> (ByteString, Integer) -> Integer -> ClaimMaterial -> Data
+claimRequestData checkpointPolicy (txid, index) successor ClaimMaterial{..} =
+    Constr
+        0
+        [ B checkpointPolicy
+        , Constr 0 [B txid, I index]
+        , I successor
+        , I cmSn
+        , cmCurKeys
+        , cmCurThreshold
+        , cmNextKeys
+        , cmNextThreshold
+        , I cmToad
+        , B cmEventBytes
+        , cmWitnessCuts
+        , cmWitnessAdds
+        ]
+
+{- | The signed fact a claim asks the fact policy for: the rotation's event bytes and signatures, its current keys and
+threshold, no witnesses, a receipt threshold of zero, no receipts, and the spent checkpoint's committed next keys and
+threshold. The same fact the claim policy names.
+-}
+signedFactForClaim :: Data -> ClaimMaterial -> Maybe Data
+signedFactForClaim spent ClaimMaterial{..} = do
+    (_, _, spentNextKeys, spentNextThreshold, _, _) <- keyMaterial spent
+    curKeys <- rawKeys cmCurKeys
+    shapely (Constr 0 [B cmEventBytes, curKeys, cmCurThreshold, List [], I 0, spentNextKeys, spentNextThreshold, cmSignatures, List []])

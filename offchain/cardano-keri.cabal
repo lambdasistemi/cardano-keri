@@ -573,6 +573,7 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RegistryShortDepositSpec
     Cardano.KERI.Deployment.RegistrySingularFold
     Cardano.KERI.Deployment.RegistrySingularSignerSpec
+    Cardano.KERI.Deployment.RegistrySuspensionEvaluationSpec
     Cardano.KERI.Deployment.RegistryTestSupport
     Cardano.KERI.Deployment.RegistryTokenFixture
     Cardano.KERI.Deployment.RegistryTransactionDumpSpec

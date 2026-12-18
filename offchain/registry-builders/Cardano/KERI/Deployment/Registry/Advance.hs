@@ -30,11 +30,11 @@ import Cardano.KERI.AID.Checkpoint.Datum (
     CheckpointDatum (..),
     CheckpointDatumV2 (..),
     KeyStateView (..),
-    checkpointDatumFromData,
     datumKeyState,
     rotatedLive,
  )
 import Cardano.KERI.AID.Checkpoint.Deposit (BondOption (..))
+import Cardano.KERI.AID.Checkpoint.Suspension (recordedDatumFromData, recordedLive)
 import Cardano.KERI.AID.Checkpoint.Threshold (largestDenominatorDigits)
 import Cardano.KERI.AID.Checkpoint.ThresholdSpelling (longestThresholdText)
 import Cardano.KERI.AID.Checkpoint.Wire (advanceEvidenceData, asPlcData)
@@ -186,7 +186,9 @@ planAdvanceFor ::
     Maybe Natural -> ByteString -> [ByteString] -> Addr -> (TxIn, TxOut ConwayEra) -> Either AdvanceRefusal (CheckpointMove, RotationExport)
 planAdvanceFor bound export writer payee spent@(spentIn, spentOut) = do
     spentDatum <- maybe (Left (CheckpointNotLive spentIn)) Right (inlineDatumOf spentOut)
-    datum <- maybe (Left (CheckpointNotLive spentIn)) Right (checkpointDatumFromData spentDatum)
+    -- a checkpoint under a claim, or suspended, is advanced on its live facts: the advance refutes the claim or lifts the
+    -- suspension, which the validator judges
+    datum <- maybe (Left (CheckpointNotLive spentIn)) Right (V2 . recordedLive <$> recordedDatumFromData spentDatum)
     facts <- case datum of
         V2 live@Live{} -> Right live
         _ -> Left (CheckpointNotLive spentIn)
@@ -252,7 +254,7 @@ advancing attemptRef rt report request = runExceptT $ do
             EndNotSet -> pure Nothing
             EndAt slot -> pure (Just slot)
             NoUsableWindow -> refuse (NoValidityWindow (fst spent))
-    let references = AttestedReferences checkpointScript fact change (Just (referenceConfiguration (loadedReferences loaded)))
+    let references = AttestedReferences checkpointScript fact change (Just (referenceConfiguration (loadedReferences loaded))) (loadedClaimReference loaded)
     advanced <-
         withExceptT (AdvanceTransaction . explainBudget rotationDenominatorLimit (denominatorDigitsOf rotation) (signedThresholdBytes rotation)) . ExceptT $
             transactBudgeted rt (advancePayer request) (recordAttempt (followed report)) $ \params payer budgets ->
@@ -271,7 +273,7 @@ advancing attemptRef rt report request = runExceptT $ do
     followed reporting attempt = case attempt of
         Attempt txId NotHandedToNode -> reporting (AdvanceSubmitting txId)
         _ -> pure ()
-    sequenceOf (_, out) = maybe 0 cdNativeSn (inlineDatumOf out >>= checkpointDatumFromData >>= datumKeyState)
+    sequenceOf (_, out) = maybe 0 cdNativeSn (inlineDatumOf out >>= recordedDatumFromData >>= datumKeyState . V2 . recordedLive)
 
 -- | Whether an output holds the active token of a key in the registry.
 holdsActive :: RegistryDeployment -> ByteString -> TxOut ConwayEra -> Bool

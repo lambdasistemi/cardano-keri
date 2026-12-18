@@ -782,6 +782,7 @@ buildRotationTxWith op budgets env checkpointRef references input successor = do
                 , Tx.attestedFactScript = mrFact references
                 , Tx.attestedConfiguration = Nothing
                 , Tx.attestedChangeScript = mrChange references
+                , Tx.attestedClaimScript = Nothing
                 }
         move =
             Tx.CheckpointMove

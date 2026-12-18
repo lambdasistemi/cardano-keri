@@ -171,6 +171,8 @@ data Loaded = Loaded
     -- ^ what a fold reads by reference besides the registry's own scripts: the hash-proof policy
     , loadedPolicyReferences :: !(Maybe ((TxIn, TxOut ConwayEra), (TxIn, TxOut ConwayEra)))
     -- ^ the fact policy and the change policy, published, of a registry of the attested generation
+    , loadedClaimReference :: !(Maybe (TxIn, TxOut ConwayEra))
+    -- ^ the claim policy, published, which a claim reads by reference
     }
 
 -- | Where a refusal was made.
@@ -352,6 +354,7 @@ loadDeployment rt blueprint identity record =
         Left refusal -> pure (Left refusal)
         Right deployment -> do
             let policies = [txInOfReference (scriptOutput reference) | Just reference <- [recordFactPolicy record, recordChangePolicy record]]
+                claimed = [txInOfReference (scriptOutput reference) | Just reference <- [recordClaimPolicy record]]
                 named =
                     [ txInOfReference (scriptOutput (recordApplication record))
                     , txInOfReference (scriptOutput (recordState record))
@@ -360,16 +363,17 @@ loadDeployment rt blueprint identity record =
                     , txInOfReference (scriptOutput (recordHashProof record))
                     ]
                         <> policies
+                        <> claimed
             found <- rtOutputs rt (Set.fromList named)
             let missing = [ref | ref <- named, not (Map.member ref found)]
                 pick ref = (,) ref <$> Map.lookup ref found
             pure $ case traverse pick named of
-                Just (application : state : configuration : attestation : hashProof : published)
+                Just (application : state : configuration : attestation : hashProof : fetched)
                     | Just _ <- riMaxEquivocators identity
                     , not (matchesJointConfiguration deployment (snd configuration)) ->
                         Left (DeploymentDisagrees "the authenticated genesis configuration differs from the joint-witness release identity")
                     | null missing
-                    , Just reason <- unusablePolicyReference deployment published ->
+                    , Just reason <- unusablePolicyReference deployment (take (length policies) fetched) (drop (length policies) fetched) ->
                         Left (DeploymentDisagrees reason)
                     | null missing ->
                         Right
@@ -384,8 +388,11 @@ loadDeployment rt blueprint identity record =
                                         , referenceHashProof = hashProof
                                         }
                                 , loadedFoldReferences = [hashProof]
-                                , loadedPolicyReferences = case published of
+                                , loadedPolicyReferences = case take (length policies) fetched of
                                     [fact, change] -> Just (fact, change)
+                                    _ -> Nothing
+                                , loadedClaimReference = case drop (length policies) fetched of
+                                    [claim] -> Just claim
                                     _ -> Nothing
                                 }
                 _ -> Left (ReferenceOutputsMissing missing)
@@ -395,15 +402,20 @@ reference carries the fact policy's reference script, and the output at the chan
 policy's, as the derivation gives them. The hashes written in the record are not enough: they can sit beside
 a reference to an output without that script, or with the other policy's.
 -}
-unusablePolicyReference :: RegistryDeployment -> [(TxIn, TxOut ConwayEra)] -> Maybe String
-unusablePolicyReference deployment published = case (deploymentPolicies deployment, published) of
-    (Just policies, [(_, fact), (_, change)]) ->
-        listToMaybe
-            [ "the output at the " <> name <> " policy reference does not carry the " <> name <> " policy's reference script"
-            | (name, artifact, out) <- [("fact", attestationFact policies, fact), ("change", attestationChange policies, change)]
-            , (out ^. referenceScriptTxOutL) /= SJust (scriptOfProgram (artifactProgram artifact))
-            ]
-    _ -> Nothing
+unusablePolicyReference :: RegistryDeployment -> [(TxIn, TxOut ConwayEra)] -> [(TxIn, TxOut ConwayEra)] -> Maybe String
+unusablePolicyReference deployment published claimed =
+    listToMaybe $
+        case (deploymentPolicies deployment, published) of
+            (Just policies, [(_, fact), (_, change)]) ->
+                [ "the output at the " <> name <> " policy reference does not carry the " <> name <> " policy's reference script"
+                | (name, artifact, out) <- [("fact", attestationFact policies, fact), ("change", attestationChange policies, change)]
+                , (out ^. referenceScriptTxOutL) /= SJust (scriptOfProgram (artifactProgram artifact))
+                ]
+            _ -> []
+            <> [ "the output at the claim policy reference does not carry the claim policy's reference script"
+               | [(_, out)] <- [claimed]
+               , (out ^. referenceScriptTxOutL) /= SJust (scriptOfProgram (artifactProgram (scriptsClaim (deploymentScripts deployment))))
+               ]
 
 {- | The record names the attestation policies of a registry of the attested generation, and
 those of the blueprint's derivation, and none for the deployed generation: a record of the one is

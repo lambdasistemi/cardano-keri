@@ -527,6 +527,7 @@ attestedDeployJourney _startedAt socket lsq ltxs = do
                 , Tx.attestedFactScript = factOut
                 , Tx.attestedConfiguration = Just configurationOut
                 , Tx.attestedChangeScript = changeOut
+                , Tx.attestedClaimScript = Nothing
                 }
         payer = Tx.Payer (envOwner env) wallet singularFundingRules
     lastBuilt <- newIORef Nothing

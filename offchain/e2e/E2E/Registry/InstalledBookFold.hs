@@ -1538,6 +1538,7 @@ spellingExportJourney _startMs socket lsq ltxs = do
                         , Tx.attestedFactScript = factOut
                         , Tx.attestedConfiguration = Nothing
                         , Tx.attestedChangeScript = changeOut
+                        , Tx.attestedClaimScript = Nothing
                         }
                 move =
                     Tx.CheckpointMove

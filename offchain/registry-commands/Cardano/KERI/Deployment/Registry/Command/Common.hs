@@ -386,6 +386,9 @@ renderTransition (Transition txId kind basis) =
         AdvanceMove -> "advance-transaction"
         FreezeMove -> "freeze-transaction"
         TopUpMove -> "top-up-transaction"
+        SuspendMove -> "suspend-transaction"
+        SettleMove -> "settle-transaction"
+        RefuteEarlierMove -> "refute-earlier-transaction"
         OtherMove constructor -> "checkpoint-move-transaction (spend constructor " <> show constructor <> ")"
         UnclassifiedMove why -> "unclassified-transaction (" <> why <> ")"
 

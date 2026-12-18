@@ -16,9 +16,10 @@ use cardano/assets.{
   PolicyId, from_asset, from_lovelace, lovelace_of, merge, quantity_of,
 }
 use cardano/transaction.{
-  InlineDatum, Input, NoDatum, Output, OutputReference, Redeemer, ScriptPurpose,
+  InlineDatum, Input, Output, OutputReference, Redeemer, ScriptPurpose,
   Transaction, Withdraw, find_input,
 }
+use cardano_keri/application/repayment.{repays}
 use cardano_keri/checkpoint/datum.{Live, TerminationPending, pending_aid}
 use cardano_keri/checkpoint/deposit.{deposit_authorized, required_intent}
 use cardano_keri/checkpoint/enforcement_observer.{authorized_payee}
@@ -296,17 +297,21 @@ fn ran_observed_enforcement(
   ) && authorized_payee(enforcement_envelope) == Some(payee_pkh)
 }
 
+/// The output at `output_index` pays exactly `lovelace` to the key
+/// `recipient_pkh` and names `own_ref`, the checkpoint it repays (Lean
+/// `FlowPaid`): the convictor's share counts only when made for this conviction.
 fn expect_exact_payout(
   outputs: List<Output>,
   output_index: Int,
   recipient_pkh: ByteArray,
   lovelace: Int,
+  own_ref: OutputReference,
 ) -> Bool {
   expect bytearray.length(recipient_pkh) == 28
   expect Some(output) = list.at(outputs, output_index)
   expect output.address == from_verification_key(recipient_pkh)
   expect output.value == from_lovelace(lovelace)
-  expect output.datum == NoDatum
+  expect repays(output, own_ref)
   True
 }
 
@@ -406,7 +411,7 @@ fn validate_advance(
     expect Some(payee) = list.at(outputs, payee_output_index)
     quantity_of(payee.value, registry.policy, aid_name) == 0 && lovelace_of(
       payee.value,
-    ) >= premium
+    ) >= premium && repays(payee, own_ref)
   } else {
     True
   }
@@ -481,7 +486,7 @@ fn validate_freeze(
   expect Some(hunter) = list.at(outputs, hunter_output_index)
   quantity_of(hunter.value, registry.policy, aid_name) == 0 && lovelace_of(
     hunter.value,
-  ) >= freeze_bond
+  ) >= freeze_bond && repays(hunter, own_ref)
 }
 
 /// Convict a live checkpoint: the token stays at the checkpoint address in a
@@ -536,33 +541,45 @@ fn validate_convict(
   } else {
     freeze_bond
   }
-  expect_exact_payout(outputs, convictor_output_index, convictor_pkh, d_reg) && refund_paid(
+  expect_exact_payout(
+    outputs,
+    convictor_output_index,
+    convictor_pkh,
+    d_reg,
+    own_ref,
+  ) && refund_paid(
     network_id,
     outputs,
     convictor_output_index,
     refund_to,
     bond_held + pool,
+    own_ref,
   )
 }
 
-/// Some output other than the convictor's pays at least `required` lovelace
-/// to the refund address, whose ledger bytes the datum carries. A refund of
-/// nothing needs no output.
+/// The outputs other than the convictor's that name `own_ref` pay at least
+/// `required` lovelace together to the refund address, whose ledger bytes the
+/// datum carries (Lean `FlowPaid`, `paidToAddressNaming`). An output that names
+/// another input, or none, is not counted. A refund of nothing needs no output.
 fn refund_paid(
   network_id: Int,
   outputs: List<Output>,
   skip_index: Int,
   refund_to: ByteArray,
   required: Int,
+  own_ref: OutputReference,
 ) -> Bool {
-  required == 0 || list.indexed_foldr(
+  required == 0 || required <= list.indexed_foldr(
     outputs,
-    False,
-    fn(index, output, found) {
-      found || index != skip_index && refund.ledger_bytes(
-        network_id,
-        output.address,
-      ) == Some(refund_to) && lovelace_of(output.value) >= required
+    0,
+    fn(index, output, paid) {
+      if index != skip_index && refund.ledger_bytes(network_id, output.address) == Some(
+        refund_to,
+      ) && repays(output, own_ref) {
+        paid + lovelace_of(output.value)
+      } else {
+        paid
+      }
     },
   )
 }

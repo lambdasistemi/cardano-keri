@@ -18,7 +18,9 @@
 //// registration cost, minimum tip, process time, retract time, booking width.
 //// The records are one sum type, numbered as the public open-datum
 //// application numbers them (configuration 0, registration 1), so an output
-//// carries at most one of them.
+//// carries at most one of them. A repayment datum, the datum of an output that
+//// repays a spent input, is the fourth constructor (3) of the same sum: it
+//// names the output reference of the input it repays and is no record.
 ////
 //// ## Mapping to the Lean model
 //// A Lean credential, a natural, is the Plutus `Address` of the script or key
@@ -30,7 +32,7 @@
 
 use aiken/crypto.{VerificationKeyHash}
 use cardano/address.{Address, Credential}
-use cardano/transaction.{InlineDatum, Output}
+use cardano/transaction.{InlineDatum, Output, OutputReference}
 use singular_state/preimage.{RegistryIdentity}
 
 /// The five request parameters of a registry, fixed when it is created.
@@ -68,6 +70,13 @@ pub type HeldDatum {
     checkpoint_credential: Credential,
     max_equivocators: Int,
   }
+  /// The datum of an output that repays a spent input: it names the output
+  /// reference of that input (Lean `Interpretation.decodeRepayment`). Constructor
+  /// 3, so it is never a configuration record (0), a request (1), a joint
+  /// configuration record (2) or a checkpoint datum (constructor 1 holding a
+  /// `CheckpointDatumV2`): the model's `repaymentDisjoint` and
+  /// `requestNotCheckpoint`. No record reads it: `held_datum` is `None` for it.
+  Repayment { repays: OutputReference }
 }
 
 /// The record `output` carries inline, when it carries one. A datum of another

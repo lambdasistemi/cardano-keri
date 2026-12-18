@@ -45,6 +45,7 @@ use cardano_keri/application/held.{
 use cardano_keri/application/registration.{
   registration_approval, registration_shape,
 }
+use cardano_keri/application/repayment.{repays}
 use cardano_keri/application/termination.{
   termination_approval, termination_shape,
 }
@@ -152,10 +153,11 @@ fn spend_termination(
 
 // ---- the money a transaction moves ---------------------------------------------
 
-/// A spent request that a return or a fold names: whether it is a return, the
-/// lovelace the input holds, its refund address, and the parameters it is paid
-/// under.
+/// A spent request that a return or a fold names: its output reference, whether it
+/// is a return, the lovelace the input holds, its refund address, and the
+/// parameters it is paid under.
 type Spent {
+  reference: OutputReference,
   returned: Bool,
   lovelace: Int,
   refund_address: Address,
@@ -187,6 +189,7 @@ fn spent_requests(application_policy: PolicyId, tx: Transaction) -> List<Spent> 
                       Some(record) ->
                         Some(
                           Spent {
+                            reference,
                             returned: kind == ReturnRegistration,
                             lovelace: lovelace_of(spent.output.value),
                             refund_address: registration.refund_address,
@@ -208,13 +211,19 @@ fn spent_requests(application_policy: PolicyId, tx: Transaction) -> List<Spent> 
   )
 }
 
-/// The lovelace the outputs pay to `address`.
-fn paid_to(outputs: List<Output>, address: Address) -> Int {
+/// The lovelace the outputs pay to `address` in outputs whose repayment datum
+/// names `reference` (Lean `paidToNaming`): the payments one request's return may
+/// count. An output that names another input, or none, is not counted.
+fn paid_to_naming(
+  outputs: List<Output>,
+  address: Address,
+  reference: OutputReference,
+) -> Int {
   list.foldr(
     outputs,
     0,
     fn(output, total) {
-      if output.address == address {
+      if output.address == address && repays(output, reference) {
         total + lovelace_of(output.value)
       } else {
         total
@@ -280,9 +289,11 @@ fn at_least_zero(amount: Int) -> Int {
   }
 }
 
-/// Model `moneyRouted`: refunds are paid in full per address, and the treasury
-/// donation covers the registration costs of the folded requests and the
-/// termination donations of the terminating folds.
+/// Model `moneyRouted`: the returns of one request are paid, to the refund address
+/// that request names, at least what they owe together, and only outputs whose
+/// repayment datum names that request count. The treasury donation covers the
+/// registration costs of the folded requests and the termination donations of
+/// the terminating folds.
 pub fn money_routed(application_policy: PolicyId, tx: Transaction) -> Bool {
   let spent = spent_requests(application_policy, tx)
   let returns = list.filter(spent, fn(s) { s.returned })
@@ -294,13 +305,13 @@ pub fn money_routed(application_policy: PolicyId, tx: Transaction) -> Bool {
           returns,
           0,
           fn(other, total) {
-            if other.refund_address == entry.refund_address {
+            if other.reference == entry.reference {
               total + owed(other)
             } else {
               total
             }
           },
-        ) <= paid_to(tx.outputs, entry.refund_address)
+        ) <= paid_to_naming(tx.outputs, entry.refund_address, entry.reference)
       },
     ),
     list.foldr(

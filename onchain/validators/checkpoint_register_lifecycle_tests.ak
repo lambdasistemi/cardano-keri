@@ -58,7 +58,7 @@ use cardano_keri/testing/registry_fixture.{
   representative, staked, state_policy, with_input_token, with_successor_address,
   with_successor_token,
 }
-use cardano_keri/testing/repayment_fixture.{pays_naming, pays_plain}
+use cardano_keri/testing/repayment_fixture.{pays_naming, pays_plain, repays}
 use checkpoint_observer
 use checkpoint_register
 use keri_application
@@ -430,19 +430,23 @@ test advance_pays_the_premium_when_the_pool_covers_it() {
   rotate_unfrozen(
     3_000_000,
     floor_unfrozen + 1_000_000,
-    [paid(hunter_pkh, premium)],
+    [paid_naming(hunter_pkh, premium, adv_ref())],
   )
 }
 
 test advance_pays_the_premium_when_the_pool_equals_it() {
-  rotate_unfrozen(premium, floor_unfrozen, [paid(hunter_pkh, premium)])
+  rotate_unfrozen(
+    premium,
+    floor_unfrozen,
+    [paid_naming(hunter_pkh, premium, adv_ref())],
+  )
 }
 
 test advance_pays_more_than_the_premium_to_the_payee() {
   rotate_unfrozen(
     3_000_000,
     floor_unfrozen + 1_000_000,
-    [paid(hunter_pkh, premium + 5)],
+    [paid_naming(hunter_pkh, premium + 5, adv_ref())],
   )
 }
 
@@ -462,7 +466,7 @@ test advance_clears_the_poison() {
       v2_data(adv_new(False)),
       floor_unfrozen + 3_000_000,
       floor_unfrozen + 1_000_000,
-      [paid(hunter_pkh, premium)],
+      [paid_naming(hunter_pkh, premium, adv_ref())],
     ),
   )
 }
@@ -475,7 +479,7 @@ test advance_of_a_frozen_checkpoint_keeps_it_frozen_and_holds_no_bond() {
       v2_data(adv_new(True)),
       floor_frozen + 3_000_000,
       floor_frozen + 1_000_000,
-      [paid(hunter_pkh, premium)],
+      [paid_naming(hunter_pkh, premium, adv_ref())],
     ),
   )
 }
@@ -484,7 +488,7 @@ test advance_refuses_a_premium_paid_one_lovelace_short() fail {
   rotate_unfrozen(
     3_000_000,
     floor_unfrozen + 1_000_000,
-    [paid(hunter_pkh, premium - 1)],
+    [paid_naming(hunter_pkh, premium - 1, adv_ref())],
   )
 }
 
@@ -492,7 +496,7 @@ test advance_refuses_a_paid_rotation_that_does_not_debit_the_pool() fail {
   rotate_unfrozen(
     3_000_000,
     floor_unfrozen + 3_000_000,
-    [paid(hunter_pkh, premium)],
+    [paid_naming(hunter_pkh, premium, adv_ref())],
   )
 }
 
@@ -505,7 +509,7 @@ test advance_refuses_a_successor_one_lovelace_above() fail {
   rotate_unfrozen(
     3_000_000,
     floor_unfrozen + 1_000_001,
-    [paid(hunter_pkh, premium)],
+    [paid_naming(hunter_pkh, premium, adv_ref())],
   )
 }
 
@@ -513,7 +517,7 @@ test advance_refuses_a_successor_one_lovelace_below() fail {
   rotate_unfrozen(
     3_000_000,
     floor_unfrozen + 999_999,
-    [paid(hunter_pkh, premium)],
+    [paid_naming(hunter_pkh, premium, adv_ref())],
   )
 }
 
@@ -551,7 +555,7 @@ test advance_refuses_a_paid_rotation_with_no_payee_output() fail {
       v2_data(adv_new(False)),
       floor_unfrozen + 3_000_000,
       floor_unfrozen + 1_000_000,
-      [paid(hunter_pkh, premium)],
+      [paid_naming(hunter_pkh, premium, adv_ref())],
     ),
   )
 }
@@ -564,7 +568,7 @@ fn rotate_into(new: CheckpointDatumV2) -> Bool {
       v2_data(new),
       floor_unfrozen + 3_000_000,
       floor_unfrozen + 1_000_000,
-      [paid(hunter_pkh, premium)],
+      [paid_naming(hunter_pkh, premium, adv_ref())],
     ),
   )
 }
@@ -607,7 +611,7 @@ test advance_refuses_a_changed_frozen_flag() fail {
       v2_data(from_parts(Parts { ..base, frozen: True })),
       floor_unfrozen + 3_000_000,
       floor_frozen + 1_000_000,
-      [paid(hunter_pkh, premium)],
+      [paid_naming(hunter_pkh, premium, adv_ref())],
     ),
   )
 }
@@ -639,7 +643,7 @@ test advance_refuses_a_version_1_successor() fail {
       v1_data(created),
       floor_unfrozen + 3_000_000,
       floor_unfrozen + 1_000_000,
-      [paid(hunter_pkh, premium)],
+      [paid_naming(hunter_pkh, premium, adv_ref())],
     ),
   )
 }
@@ -654,7 +658,7 @@ test advance_refuses_a_version_1_input() fail {
       v2_data(adv_new(False)),
       floor_unfrozen + 3_000_000,
       floor_unfrozen + 1_000_000,
-      [paid(hunter_pkh, premium)],
+      [paid_naming(hunter_pkh, premium, adv_ref())],
     ),
   )
 }
@@ -669,7 +673,7 @@ test advance_refuses_a_termination_pending_input() fail {
       v2_data(adv_new(False)),
       floor_unfrozen + 3_000_000,
       floor_unfrozen + 1_000_000,
-      [paid(hunter_pkh, premium)],
+      [paid_naming(hunter_pkh, premium, adv_ref())],
     ),
   )
 }
@@ -680,7 +684,7 @@ test advance_refuses_a_missing_change_attestation() fail {
     v2_data(adv_new(False)),
     floor_unfrozen + 3_000_000,
     floor_unfrozen + 1_000_000,
-    [paid(hunter_pkh, premium)],
+    [paid_naming(hunter_pkh, premium, adv_ref())],
   )
   run_spend(advance_redeemer(1), adv_ref(), Transaction { ..tx, mint: zero })
 }
@@ -971,7 +975,10 @@ fn honest_pending() -> Data {
 }
 
 fn honest_payouts() -> List<Output> {
-  [paid(convictor, d_reg), paid(refund_pkh, freeze_bond + convict_pool)]
+  [
+    paid_naming(convictor, d_reg, convict_ref()),
+    paid_naming(refund_pkh, freeze_bond + convict_pool, convict_ref()),
+  ]
 }
 
 test convict_writes_termination_pending_and_pays_both_parties() {
@@ -981,7 +988,10 @@ test convict_writes_termination_pending_and_pays_both_parties() {
 test convict_refunds_the_surplus_to_the_refund_address() {
   convict_unfrozen(
     honest_pending(),
-    [paid(convictor, d_reg), paid(refund_pkh, freeze_bond + convict_pool + 9)],
+    [
+      paid_naming(convictor, d_reg, convict_ref()),
+      paid_naming(refund_pkh, freeze_bond + convict_pool + 9, convict_ref()),
+    ],
   )
 }
 
@@ -993,8 +1003,8 @@ test convict_of_a_frozen_checkpoint_refunds_only_the_pool() {
       floor_frozen + convict_pool,
       [
         pending_output(honest_pending(), mc, tip_name()),
-        paid(convictor, d_reg),
-        paid(refund_pkh, convict_pool),
+        paid_naming(convictor, d_reg, convict_ref()),
+        paid_naming(refund_pkh, convict_pool, convict_ref()),
       ],
       zero,
     ),
@@ -1027,11 +1037,11 @@ test convict_refunds_a_script_base_address_by_its_ledger_bytes() {
       floor_unfrozen + convict_pool,
       [
         pending_output(honest_pending(), mc, tip_name()),
-        paid(convictor, d_reg),
+        paid_naming(convictor, d_reg, convict_ref()),
         Output {
           address: refund_address,
           value: from_lovelace(freeze_bond + convict_pool),
-          datum: NoDatum,
+          datum: InlineDatum(repays(convict_ref())),
           reference_script: None,
         },
       ],
@@ -1053,11 +1063,11 @@ test convict_refunds_a_key_base_address_by_its_ledger_bytes() {
       floor_unfrozen + convict_pool,
       [
         pending_output(honest_pending(), mc, tip_name()),
-        paid(convictor, d_reg),
+        paid_naming(convictor, d_reg, convict_ref()),
         Output {
           address: refund_address,
           value: from_lovelace(freeze_bond + convict_pool),
-          datum: NoDatum,
+          datum: InlineDatum(repays(convict_ref())),
           reference_script: None,
         },
       ],
@@ -1184,33 +1194,48 @@ test convict_refuses_a_version_1_datum_on_the_output() fail {
 test convict_refuses_a_convictor_paid_one_lovelace_short() fail {
   convict_unfrozen(
     honest_pending(),
-    [paid(convictor, d_reg - 1), paid(refund_pkh, freeze_bond + convict_pool)],
+    [
+      paid_naming(convictor, d_reg - 1, convict_ref()),
+      paid_naming(refund_pkh, freeze_bond + convict_pool, convict_ref()),
+    ],
   )
 }
 
 test convict_refuses_a_convictor_paid_one_lovelace_over() fail {
   convict_unfrozen(
     honest_pending(),
-    [paid(convictor, d_reg + 1), paid(refund_pkh, freeze_bond + convict_pool)],
+    [
+      paid_naming(convictor, d_reg + 1, convict_ref()),
+      paid_naming(refund_pkh, freeze_bond + convict_pool, convict_ref()),
+    ],
   )
 }
 
 test convict_refuses_a_refund_one_lovelace_short() fail {
   convict_unfrozen(
     honest_pending(),
-    [paid(convictor, d_reg), paid(refund_pkh, freeze_bond + convict_pool - 1)],
+    [
+      paid_naming(convictor, d_reg, convict_ref()),
+      paid_naming(refund_pkh, freeze_bond + convict_pool - 1, convict_ref()),
+    ],
   )
 }
 
 test convict_refuses_a_refund_to_another_address() fail {
   convict_unfrozen(
     honest_pending(),
-    [paid(convictor, d_reg), paid(other_recipient, freeze_bond + convict_pool)],
+    [
+      paid_naming(convictor, d_reg, convict_ref()),
+      paid_naming(other_recipient, freeze_bond + convict_pool, convict_ref()),
+    ],
   )
 }
 
 test convict_refuses_a_missing_refund() fail {
-  convict_unfrozen(honest_pending(), [paid(convictor, d_reg)])
+  convict_unfrozen(
+    honest_pending(),
+    [paid_naming(convictor, d_reg, convict_ref())],
+  )
 }
 
 test convict_refuses_to_pay_the_refund_from_the_convictors_output() fail {
@@ -1223,7 +1248,10 @@ test convict_refuses_to_pay_the_refund_from_the_convictors_output() fail {
     convict_tx(
       v2_data(live(tip, False, False, refund_to)),
       floor_unfrozen + convict_pool,
-      [pending_output(honest_pending(), mc, tip_name()), paid(convictor, d_reg)],
+      [
+        pending_output(honest_pending(), mc, tip_name()),
+        paid_naming(convictor, d_reg, convict_ref()),
+      ],
       zero,
     ),
   )
@@ -1250,7 +1278,7 @@ test advance_refuses_a_mint_of_the_checkpoints_token() fail {
     v2_data(adv_new(False)),
     floor_unfrozen + 3_000_000,
     floor_unfrozen + 1_000_000,
-    [paid(hunter_pkh, premium)],
+    [paid_naming(hunter_pkh, premium, adv_ref())],
   )
   run_advance(
     1,
@@ -1337,7 +1365,11 @@ test two_rotations_cannot_share_one_payee_output() fail {
   let tx = Transaction {
     ..base,
     inputs: [input_a, input_b],
-    outputs: [successor_a, successor_b, paid(hunter_pkh, premium)],
+    outputs: [
+      successor_a,
+      successor_b,
+      paid_naming(hunter_pkh, premium, adv_ref()),
+    ],
   }
   run_spend(advance_redeemer(2), adv_ref(), tx) && run_spend(
     advance_redeemer(2),
@@ -1364,9 +1396,9 @@ test two_convictions_cannot_share_one_refund_output() fail {
     [
       pending_output(honest_pending(), mc, tip_name()),
       pending_output(v2_data(pending(tip_b)), mc, name_b),
-      paid(convictor, d_reg),
-      paid(convictor, d_reg),
-      paid(refund_pkh, freeze_bond + convict_pool),
+      paid_naming(convictor, d_reg, convict_ref()),
+      paid_naming(convictor, d_reg, convict_ref()),
+      paid_naming(refund_pkh, freeze_bond + convict_pool, convict_ref()),
     ],
     zero,
   )
@@ -1591,7 +1623,10 @@ test convict_of_a_frozen_checkpoint_with_an_empty_pool_needs_no_refund_output() 
     convict_tx(
       v2_data(live(tip, False, True, refund_enterprise_key())),
       floor_frozen,
-      [pending_output(honest_pending(), mc, tip_name()), paid(convictor, d_reg)],
+      [
+        pending_output(honest_pending(), mc, tip_name()),
+        paid_naming(convictor, d_reg, convict_ref()),
+      ],
       zero,
     ),
   )
@@ -1637,7 +1672,7 @@ fn decoy_context() -> (Transaction, ObserverEnvelope) {
     v2_data(adv_new(False)),
     floor_unfrozen + 3_000_000,
     floor_unfrozen + 1_000_000,
-    [paid(hunter_pkh, premium)],
+    [paid_naming(hunter_pkh, premium, adv_ref())],
   )
   (
     Transaction { ..base, inputs: [decoy, ..base.inputs] },
@@ -1943,7 +1978,7 @@ fn rotate_from(old: KeyStateView) -> Bool {
       v2_data(adv_new(False)),
       floor_unfrozen + 3_000_000,
       floor_unfrozen + 1_000_000,
-      [paid(hunter_pkh, premium)],
+      [paid_naming(hunter_pkh, premium, adv_ref())],
     ),
   )
 }
@@ -2102,64 +2137,128 @@ test the_full_sum_with_each_output_naming_its_input_is_accepted() {
 
 /// The transaction the first stage reproduced: the conviction's refund and the
 /// return's refund to one address, paid by one output of the larger amount,
-/// no datum on any payout. Accepted by the earlier validators.
-test the_reproduced_transaction_is_refused() {
+/// no datum on any payout. Accepted by the earlier validators; refused by the
+/// checkpoint validator now (it refuses by failing, as every `expect` guard
+/// of the validator does).
+test the_reproduced_transaction_is_refused() fail {
   let tx = reproduced(
     convictor_untagged(),
     [pays_plain(shared_address(), conviction_refund)],
   )
-  !(checkpoint_accepts(tx) && application_accepts(tx))
+  checkpoint_accepts(tx) && application_accepts(tx)
 }
 
-/// The single output now names the request: the return is paid, the
-/// conviction is not.
-test one_output_naming_the_request_does_not_pay_the_conviction() {
-  let tx = reproduced(
-    convictor_tagged(),
-    [pays_naming(shared_address(), conviction_refund, request_ref())],
+/// The single output names the request: the return is paid.
+test one_output_naming_the_request_pays_the_return() {
+  application_accepts(
+    reproduced(
+      convictor_tagged(),
+      [pays_naming(shared_address(), conviction_refund, request_ref())],
+    ),
   )
-  application_accepts(tx) && !checkpoint_accepts(tx)
 }
 
-/// The single output now names the checkpoint: the conviction is paid, the
-/// return is not.
+/// The single output names the request: the conviction is not paid.
+test one_output_naming_the_request_does_not_pay_the_conviction() fail {
+  checkpoint_accepts(
+    reproduced(
+      convictor_tagged(),
+      [pays_naming(shared_address(), conviction_refund, request_ref())],
+    ),
+  )
+}
+
+/// The single output names the checkpoint: the conviction is paid.
+test one_output_naming_the_checkpoint_pays_the_conviction() {
+  checkpoint_accepts(
+    reproduced(
+      convictor_tagged(),
+      [pays_naming(shared_address(), conviction_refund, convict_ref())],
+    ),
+  )
+}
+
+/// The single output names the checkpoint: the return is not paid.
 test one_output_naming_the_checkpoint_does_not_pay_the_return() {
+  !application_accepts(
+    reproduced(
+      convictor_tagged(),
+      [pays_naming(shared_address(), conviction_refund, convict_ref())],
+    ),
+  )
+}
+
+/// One output of the sum of both owed amounts pays only the input it names:
+/// naming the checkpoint, the conviction is paid and the return is not.
+test one_output_of_the_sum_naming_the_checkpoint_pays_only_the_conviction() {
   let tx = reproduced(
     convictor_tagged(),
-    [pays_naming(shared_address(), conviction_refund, convict_ref())],
+    [
+      pays_naming(
+        shared_address(),
+        conviction_refund + return_refund,
+        convict_ref(),
+      ),
+    ],
   )
   checkpoint_accepts(tx) && !application_accepts(tx)
 }
 
-/// One output of the sum of both owed amounts pays only the input it names.
-test one_output_of_the_sum_pays_only_the_input_it_names() {
-  let total = conviction_refund + return_refund
-  let by_checkpoint = reproduced(
-    convictor_tagged(),
-    [pays_naming(shared_address(), total, convict_ref())],
+/// Naming the request, the return is paid and the conviction is not.
+test one_output_of_the_sum_naming_the_request_pays_only_the_return() {
+  application_accepts(
+    reproduced(
+      convictor_tagged(),
+      [
+        pays_naming(
+          shared_address(),
+          conviction_refund + return_refund,
+          request_ref(),
+        ),
+      ],
+    ),
   )
-  let by_request = reproduced(
-    convictor_tagged(),
-    [pays_naming(shared_address(), total, request_ref())],
-  )
-  and {
-    checkpoint_accepts(by_checkpoint),
-    !application_accepts(by_checkpoint),
-    application_accepts(by_request),
-    !checkpoint_accepts(by_request),
-  }
 }
 
-/// Untagged payments in full pay neither input.
-test untagged_payments_in_full_pay_neither_input() {
-  let tx = reproduced(
-    convictor_untagged(),
-    [
-      pays_plain(shared_address(), conviction_refund),
-      pays_plain(shared_address(), return_refund),
-    ],
+test one_output_of_the_sum_naming_the_request_does_not_pay_the_conviction() fail {
+  checkpoint_accepts(
+    reproduced(
+      convictor_tagged(),
+      [
+        pays_naming(
+          shared_address(),
+          conviction_refund + return_refund,
+          request_ref(),
+        ),
+      ],
+    ),
   )
-  !checkpoint_accepts(tx) && !application_accepts(tx)
+}
+
+/// Untagged payments in full pay neither input: the conviction is refused.
+test untagged_payments_in_full_do_not_pay_the_conviction() fail {
+  checkpoint_accepts(
+    reproduced(
+      convictor_untagged(),
+      [
+        pays_plain(shared_address(), conviction_refund),
+        pays_plain(shared_address(), return_refund),
+      ],
+    ),
+  )
+}
+
+/// Untagged payments in full pay neither input: the return is refused.
+test untagged_payments_in_full_do_not_pay_the_return() {
+  !application_accepts(
+    reproduced(
+      convictor_untagged(),
+      [
+        pays_plain(shared_address(), conviction_refund),
+        pays_plain(shared_address(), return_refund),
+      ],
+    ),
+  )
 }
 
 // ---------------------------------------------------------------------

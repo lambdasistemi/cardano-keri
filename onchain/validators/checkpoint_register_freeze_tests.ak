@@ -38,7 +38,7 @@ use cardano_keri/testing/registry_fixture.{
   representative, staked, state_policy, with_input_token, with_successor_address,
   with_successor_token,
 }
-use cardano_keri/testing/repayment_fixture.{pays_naming}
+use cardano_keri/testing/repayment_fixture.{pays_naming, pays_plain}
 use checkpoint_observer
 use checkpoint_register
 use event_attestation
@@ -1061,7 +1061,7 @@ test freeze_accepts_a_tagged_hunter_paid_more_than_the_bond() {
 }
 
 test freeze_refuses_a_hunter_payout_that_names_nothing() fail {
-  freeze_paying(1, [paid(hunter_pkh, freeze_bond)])
+  freeze_paying(1, [pays_plain(from_verification_key(hunter_pkh), freeze_bond)])
 }
 
 test freeze_refuses_a_hunter_payout_that_names_another_input() fail {

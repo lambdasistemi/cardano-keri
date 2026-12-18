@@ -48,6 +48,27 @@ theorem le_address_sum {l : List (Nat × Nat)} {x : Nat × Nat} (hx : x ∈ l) :
     x.2 ≤ ((l.filter fun other => other.1 == x.1).map (·.2)).sum :=
   le_sum_of_mem' (List.mem_map_of_mem (List.mem_filter.mpr ⟨hx, by simp⟩))
 
+/-- A return owes at most what all the returns of its request owe together. -/
+theorem le_request_sum {l : List (OutRef × Nat × Nat)} {x : OutRef × Nat × Nat} (hx : x ∈ l) :
+    x.2.2 ≤ ((l.filter fun other => other.1 == x.1).map (·.2.2)).sum :=
+  le_sum_of_mem' (List.mem_map_of_mem (List.mem_filter.mpr ⟨hx, by simp⟩))
+
+/-- Outputs naming a reference are some of the outputs paying the address. -/
+theorem paidToNaming_le_paidTo (i : Interpretation) (outputs : List ObservedOutput)
+    (address : Nat) (ref : OutRef) : paidToNaming i outputs address ref ≤ paidTo outputs address := by
+  induction outputs with
+  | nil => simp [paidToNaming, paidTo]
+  | cons x rest ih =>
+    unfold paidToNaming paidTo at *
+    by_cases credential : x.credential = address
+    · by_cases names : i.repays x = some ref
+      · simp [List.filter_cons, credential, names]
+        omega
+      · simp [List.filter_cons, credential, names]
+        omega
+    · simp [List.filter_cons, credential]
+      omega
+
 theorem application_beq_empty (raw : Nat) :
     (OutputDatum.application raw == OutputDatum.empty) = false := rfl
 
@@ -162,10 +183,12 @@ theorem registration_spend_is_fold_or_return (i : Interpretation) (env : Env)
         obtain ⟨⟨⟨valid, _⟩, burned⟩, window⟩ := aok
         refine ⟨p, hp, valid, burned, Or.inr ⟨amem, window, ?_⟩⟩
         simp only [moneyRouted, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq] at money
-        have entry : (data.refundAddress, x.lovelace - p.parameters.minimumTip) ∈ requiredRefunds i release o :=
-          List.mem_filterMap.mpr ⟨.returnRegistration x.reference, amem,
+        have entry : (x.reference, data.refundAddress, x.lovelace - p.parameters.minimumTip) ∈
+            requiredReturns i release o :=
+          List.mem_filterMap.mpr ⟨Action.returnRegistration x.reference, amem,
             by simp [spentRequest_of named hd hp]⟩
-        exact Nat.le_trans (le_address_sum entry) (money.1 _ entry)
+        exact Nat.le_trans (Nat.le_trans (le_request_sum entry) (money.1 _ entry))
+          (paidToNaming_le_paidTo ..)
     · contradiction
 
 /-- **Until its deadline a request is spent only by a fold.**
@@ -216,10 +239,38 @@ theorem return_pays_refund_address (i : Interpretation) (env : Env)
   simp only [returnWindow, Bool.and_eq_true, decide_eq_true_eq] at aok
   refine ⟨aok.2.2, ?_⟩
   simp only [moneyRouted, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq] at money
-  have entry : (data.refundAddress, input.lovelace - c.parameters.minimumTip) ∈ requiredRefunds i release o :=
-    List.mem_filterMap.mpr ⟨.returnRegistration input.reference, returned,
+  have entry : (input.reference, data.refundAddress, input.lovelace - c.parameters.minimumTip) ∈
+      requiredReturns i release o :=
+    List.mem_filterMap.mpr ⟨Action.returnRegistration input.reference, returned,
       by simp [spentRequest_of named hd hc]⟩
-  exact Nat.le_trans (le_address_sum entry) (money.1 _ entry)
+  exact Nat.le_trans (Nat.le_trans (le_request_sum entry) (money.1 _ entry))
+    (paidToNaming_le_paidTo ..)
+
+/-- **A return is paid by outputs that name the request.**
+Given an accepted transaction that returns a booked registration request.
+When the request is spent by the return.
+Then the refund address is paid, by outputs whose repayment datum names that very request, at
+least what all the returns of that request owe: the request's lovelace less the registry's minimum
+tip (once for each return that names it). No other output counts for this return. -/
+theorem return_is_paid_by_outputs_naming_request (i : Interpretation) (env : Env)
+    (rp : CardanoKeri.Registry.Params) (cp : CardanoKeri.Checkpoint.Params)
+    (release : PublishedRelease) (o : Observation)
+    (ok : accepted i env rp cp release o = true)
+    {input : ObservedOutput} {data : RegistrationData} {c : Configuration}
+    (named : namedInput o input.reference = some input)
+    (hd : decoded i.decode input = some (.registration data))
+    (hc : configurationOf i release data.registry o = some c)
+    (returned : Action.returnRegistration input.reference ∈ o.actions) :
+    input.lovelace - c.parameters.minimumTip ≤
+      paidToNaming i o.outputs data.refundAddress input.reference := by
+  simp only [accepted, Bool.and_eq_true] at ok
+  obtain ⟨⟨⟨⟨_, _⟩, money⟩, _⟩, _⟩ := ok
+  simp only [moneyRouted, Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq] at money
+  have entry : (input.reference, data.refundAddress, input.lovelace - c.parameters.minimumTip) ∈
+      requiredReturns i release o :=
+    List.mem_filterMap.mpr ⟨Action.returnRegistration input.reference, returned,
+      by simp [spentRequest_of named hd hc]⟩
+  exact Nat.le_trans (le_request_sum entry) (money.1 _ entry)
 
 /-- **A termination request is spent only by its terminating fold.**
 Given an accepted transaction and one of its inputs at the application address
@@ -2142,7 +2193,7 @@ theorem single_fold_accepted {i : Interpretation} {env : Env} {rp : CardanoKeri.
     simp [recordsUnspent, recordsUnspentBy, inputs, stateElsewhere, ordinaryElsewhere, notRecord]
   · simp [inputsCovered, inputs, actions, Action.input?, stateElsewhere, ordinaryElsewhere]
   · simp [actions, action, named, hd, spend]
-  · simp [moneyRouted, requiredRefunds, requiredTreasury, Action.treasuryDue, actions,
+  · simp [moneyRouted, requiredReturns, requiredTreasury, Action.treasuryDue, actions,
       spentRequest_of named hd hc, donated]
   · have activePolicy : ((activeAsset i.hash i.code data.registry data.key).policy ==
         release.applicationPolicy) = false := by

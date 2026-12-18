@@ -37,7 +37,8 @@ fold or a return moves. This module states KERI's application `A_keri` against
   takes all of it from the request's data on chain: the address, the datum and
   the deposit. It is the fold the upstream client builds
   (`SingularApplicationHeld.buildFold`, `public_fold_accepted`). From the deadline anyone may
-  return it, paying its refund address everything but the tip.
+  return it, paying its refund address everything but the tip, in outputs whose inline repayment
+  datum names the request (`paidToNaming`): an output that names another input does not count.
 * A fold's treasury donation is at least the registration costs of the
   requests it folds.
 * A conviction leaves the checkpoint's pending output at the checkpoint
@@ -120,6 +121,20 @@ structure Interpretation where
   recognises a record by the same datum. The record is therefore never an input that a
   request decoder also accepts. -/
   decodersDisjoint : ∀ raw, decode raw ≠ none → decodeConfiguration raw = none
+  /-- The output reference a repayment datum names: the datum a refund output carries inline,
+  naming the output the refund repays (the checkpoint a conviction spends, the request a return
+  spends). A payment counts for a check only when it is made by an output whose datum names the
+  input that check repays (`paidToNaming`), so one output cannot satisfy the checks of two inputs. -/
+  decodeRepayment : Nat → Option OutRef
+  /-- A repayment datum is a constructor of its own: it is never also a registration request, a
+  configuration record or a checkpoint datum. This is the model's statement of what the datum
+  types guarantee on chain, as `decodersDisjoint` is for the application's own datums. -/
+  repaymentDisjoint : ∀ raw, decodeRepayment raw ≠ none →
+    decode raw = none ∧ decodeConfiguration raw = none ∧ decodeCheckpoint raw = none
+  /-- A registration request is never also a checkpoint datum: the two are datums of different
+  validators' types. A request returned and a checkpoint convicted in one transaction are
+  therefore two different outputs, and so two different references. -/
+  requestNotCheckpoint : ∀ raw, decode raw ≠ none → decodeCheckpoint raw = none
 
 /-- The booking application is configured with the inception policy and the
 claim digest. Signature and receipt verification belong to that policy in the
@@ -519,13 +534,19 @@ def spentRequest (i : Interpretation) (release : PublishedRelease) (o : Observat
   let c ← configurationOf i release data.registry o
   return (input, data, c.parameters)
 
+/-- Every return, with the request it spends, the refund address that request names and
+everything it owes that address: the request's lovelace less the tip. -/
+def requiredReturns (i : Interpretation) (release : PublishedRelease) (o : Observation) :
+    List (OutRef × Nat × Nat) :=
+  o.actions.filterMap fun a => match a with
+    | .returnRegistration ref => (spentRequest i release o ref).map fun (input, data, p) =>
+        (ref, data.refundAddress, input.lovelace - p.minimumTip)
+    | _ => none
+
 /-- Every return pays its refund address everything but the tip. -/
 def requiredRefunds (i : Interpretation) (release : PublishedRelease) (o : Observation) :
     List (Nat × Nat) :=
-  o.actions.filterMap fun a => match a with
-    | .returnRegistration ref => (spentRequest i release o ref).map fun (input, data, p) =>
-        (data.refundAddress, input.lovelace - p.minimumTip)
-    | _ => none
+  (requiredReturns i release o).map (·.2)
 
 /-- What a terminating fold owes the treasury: the request's lovelace less the
 registry's minimum tip (the economic termination donation). -/
@@ -552,12 +573,26 @@ def requiredTreasury (i : Interpretation) (release : PublishedRelease) (o : Obse
 def paidTo (outputs : List ObservedOutput) (address : Nat) : Nat :=
   ((outputs.filter fun x => x.credential == address).map (·.lovelace)).sum
 
-/-- Refunds are paid in full per address, and the treasury donation covers
-the registration costs and the termination donations. -/
+/-- The output reference an output's repayment datum names; `none` for an output whose datum is
+not a repayment datum. -/
+def Interpretation.repays (i : Interpretation) (output : ObservedOutput) : Option OutRef :=
+  match output.datum with | .application raw => i.decodeRepayment raw | _ => none
+
+/-- The lovelace the transaction's outputs pay to `address` in outputs whose repayment datum names
+`ref`: the payments one input's check may count. -/
+def paidToNaming (i : Interpretation) (outputs : List ObservedOutput) (address : Nat)
+    (ref : OutRef) : Nat :=
+  ((outputs.filter fun x => x.credential == address && i.repays x == some ref).map (·.lovelace)).sum
+
+/-- Refunds are paid in full: the returns of one request are paid, to the refund address that
+request names, at least what they owe together, and only outputs whose repayment datum names that
+request count. The treasury donation covers the registration costs and the termination
+donations. -/
 def moneyRouted (i : Interpretation) (release : PublishedRelease) (o : Observation) : Bool :=
-  let refunds := requiredRefunds i release o
-  refunds.all (fun entry =>
-    ((refunds.filter fun other => other.1 == entry.1).map (·.2)).sum ≤ paidTo o.outputs entry.1) &&
+  let returns := requiredReturns i release o
+  returns.all (fun entry =>
+    ((returns.filter fun other => other.1 == entry.1).map (·.2.2)).sum ≤
+      paidToNaming i o.outputs entry.2.1 entry.1) &&
   requiredTreasury i release o ≤ o.donation
 
 /-! ## The application's mint -/

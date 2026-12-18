@@ -1261,7 +1261,8 @@
    "validity": {"upper": 20, "lower": 15},
    "referenced": 1,
    "outputs":
-   [{"lovelace": 17,
+   [{"repaysInput": 0,
+     "lovelace": 17,
      "address":
      "d8799fd8799f581c4d52575c61666b70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4ffd87a80ff"},
     {"lovelace": 1,
@@ -1285,7 +1286,8 @@
    "validity": {"upper": 20, "lower": 15},
    "referenced": 1,
    "outputs":
-   [{"lovelace": 17,
+   [{"repaysInput": 0,
+     "lovelace": 17,
      "address":
      "d8799fd8799f581c4d52575c61666b70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4ffd87a80ff"},
     {"lovelace": 1,
@@ -1308,7 +1310,8 @@
    "validity": {"upper": 20, "lower": 14},
    "referenced": 1,
    "outputs":
-   [{"lovelace": 17,
+   [{"repaysInput": 0,
+     "lovelace": 17,
      "address":
      "d8799fd8799f581c4d52575c61666b70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4ffd87a80ff"},
     {"lovelace": 1,
@@ -1332,7 +1335,8 @@
    "validity": {"upper": 20, "lower": 15},
    "referenced": 1,
    "outputs":
-   [{"lovelace": 16,
+   [{"repaysInput": 0,
+     "lovelace": 16,
      "address":
      "d8799fd8799f581c4d52575c61666b70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4ffd87a80ff"},
     {"lovelace": 2,
@@ -1356,7 +1360,8 @@
    "validity": {"upper": 20, "lower": 15},
    "referenced": 1,
    "outputs":
-   [{"lovelace": 17,
+   [{"repaysInput": 0,
+     "lovelace": 17,
      "address":
      "d8799fd8799f581c72777c81868b90959a9fa4a9aeb3b8bdc2c7ccd1d6dbe0e5eaeff4f9ffd87a80ff"},
     {"lovelace": 1,
@@ -1374,6 +1379,83 @@
      "address":
      "d8799fd87a9f581c282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaafffd87a80ff"}],
    "id": "return-refund-redirected",
+   "donation": 0},
+  {"verdict": "refused",
+   "validity": {"upper": 20, "lower": 15},
+   "referenced": 1,
+   "outputs":
+   [{"lovelace": 17,
+     "address":
+     "d8799fd8799f581c4d52575c61666b70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4ffd87a80ff"},
+    {"lovelace": 1,
+     "address":
+     "d8799fd8799f581c979ca1a6abb0b5babfc4c9ced3d8dde2e7ecf1f6fb00050a0f14191effd87a80ff"}],
+   "note":
+   "the refund address is paid the request less the tip by an output with no repayment datum: refused",
+   "mint":
+   [{"quantity": -1,
+     "policy": "282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf",
+     "name":
+     "1ba56cda311fa61aff3101d3e1229e2edea3eb072bb2a35b055118dd516602ad"}],
+   "kind": "return",
+   "inputs":
+   [{"lovelace": 18,
+     "address":
+     "d8799fd87a9f581c282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaafffd87a80ff"}],
+   "id": "return-refund-untagged",
+   "donation": 0},
+  {"verdict": "refused",
+   "validity": {"upper": 20, "lower": 15},
+   "referenced": 1,
+   "outputs":
+   [{"repaysInput": null,
+     "lovelace": 17,
+     "address":
+     "d8799fd8799f581c4d52575c61666b70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4ffd87a80ff"},
+    {"lovelace": 1,
+     "address":
+     "d8799fd8799f581c979ca1a6abb0b5babfc4c9ced3d8dde2e7ecf1f6fb00050a0f14191effd87a80ff"}],
+   "note":
+   "the refund output names another input than the request it repays: refused",
+   "mint":
+   [{"quantity": -1,
+     "policy": "282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf",
+     "name":
+     "1ba56cda311fa61aff3101d3e1229e2edea3eb072bb2a35b055118dd516602ad"}],
+   "kind": "return",
+   "inputs":
+   [{"lovelace": 18,
+     "address":
+     "d8799fd87a9f581c282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaafffd87a80ff"}],
+   "id": "return-refund-names-other-input",
+   "donation": 0},
+  {"verdict": "refused",
+   "validity": {"upper": 20, "lower": 15},
+   "referenced": 1,
+   "outputs":
+   [{"repaysInput": 0,
+     "lovelace": 9,
+     "address":
+     "d8799fd8799f581c4d52575c61666b70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4ffd87a80ff"},
+    {"lovelace": 8,
+     "address":
+     "d8799fd8799f581c4d52575c61666b70757a7f84898e93989da2a7acb1b6bbc0c5cacfd4ffd87a80ff"},
+    {"lovelace": 1,
+     "address":
+     "d8799fd8799f581c979ca1a6abb0b5babfc4c9ced3d8dde2e7ecf1f6fb00050a0f14191effd87a80ff"}],
+   "note":
+   "half of the refund is paid by the tagged output and the rest by an untagged one: refused",
+   "mint":
+   [{"quantity": -1,
+     "policy": "282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf",
+     "name":
+     "1ba56cda311fa61aff3101d3e1229e2edea3eb072bb2a35b055118dd516602ad"}],
+   "kind": "return",
+   "inputs":
+   [{"lovelace": 18,
+     "address":
+     "d8799fd87a9f581c282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaafffd87a80ff"}],
+   "id": "return-refund-split-across-tagged-and-untagged",
    "donation": 0},
   {"verdict": "accepted",
    "validity": {"upper": 15, "lower": 12},

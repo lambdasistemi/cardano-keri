@@ -242,10 +242,50 @@ theorem decoders_disjoint : ∀ raw, decode raw ≠ none → decodeConfiguration
     simp only [beq_iff_eq] at same
     exact absurd (List.mem_map.mpr ⟨entry, member, same⟩) (keys raw inRequests)
 
+/-- Fixture repayment datums: the number a refund output carries inline, and the output reference
+it names. The model reads a repayment datum as that reference; its byte form on chain is the
+validator's. -/
+def repayments : List (Nat × OutRef) := [(9501, ⟨60, 0⟩), (9502, ⟨70, 0⟩), (9503, ⟨65, 0⟩)]
+
+def decodeRepayment (raw : Nat) : Option OutRef :=
+  (repayments.find? (·.1 == raw)).map (·.2)
+
+/-- A fixture repayment datum is none of a request, a configuration record or a checkpoint datum. -/
+theorem repayment_disjoint : ∀ raw, decodeRepayment raw ≠ none →
+    decode raw = none ∧ decodeConfiguration raw = none ∧ CheckpointDatum.decode release raw = none := by
+  intro raw h
+  have inRepayments : raw ∈ repayments.map (·.1) := by
+    unfold decodeRepayment at h
+    cases found : repayments.find? (·.1 == raw) with
+    | none => simp [found] at h
+    | some entry =>
+      have member := List.mem_of_find?_eq_some found
+      have same := List.find?_some found
+      simp only [beq_iff_eq] at same
+      exact List.mem_map.mpr ⟨entry, member, same⟩
+  have cases : raw = 9501 ∨ raw = 9502 ∨ raw = 9503 := by simpa [repayments] using inRepayments
+  rcases cases with rfl | rfl | rfl <;> decide +kernel
+
+/-- A fixture request is not a checkpoint datum. -/
+theorem request_not_checkpoint : ∀ raw, decode raw ≠ none → CheckpointDatum.decode release raw = none := by
+  have keys : ∀ r ∈ requests.map (·.1), CheckpointDatum.decode release r = none := by decide +kernel
+  intro raw h
+  have inRequests : raw ∈ requests.map (·.1) := by
+    unfold decode at h
+    cases found : requests.find? (·.1 == raw) with
+    | none => simp [found] at h
+    | some entry =>
+      have member := List.mem_of_find?_eq_some found
+      have same := List.find?_some found
+      simp only [beq_iff_eq] at same
+      exact List.mem_map.mpr ⟨entry, member, same⟩
+  exact keys raw inRequests
+
 def interpretation : Interpretation :=
   ⟨CardanoKeri.ConsumerIdentity.Bytes.hash, approvalCode,
    CardanoKeri.ConsumerIdentity.Bytes.keyOf, decode, decodeConfiguration,
-   CheckpointDatum.decode release, refundTo, economicsOf, decoders_disjoint⟩
+   CheckpointDatum.decode release, refundTo, economicsOf, decoders_disjoint,
+   decodeRepayment, repayment_disjoint, request_not_checkpoint⟩
 
 def i : Interpretation := interpretation
 
@@ -267,6 +307,10 @@ def holding (lovelace datum : Nat) (address : Nat := checkpointCredential) : Obs
   ⟨⟨70, 0⟩, address, lovelace, .application datum, [(active, 1)], none⟩
 
 def pay (address lovelace : Nat) : ObservedOutput := ⟨⟨70, 1⟩, address, lovelace, .empty, [], none⟩
+
+/-- A refund output: it carries the repayment datum `raw`, which names the input it repays. -/
+def payNaming (raw address lovelace : Nat) : ObservedOutput :=
+  ⟨⟨70, 1⟩, address, lovelace, .application raw, [], none⟩
 
 def view (spent : List OutRef) (mint : List (TokenId × Int)) (invoked : List Nat) :
     SingularApplicationHeld.Assets.TxView :=
@@ -355,10 +399,11 @@ def checkpointSpend (address : Nat) : Observation :=
     outputs := [holding 15 (initialRaw aidE) address], referenceInputs := [], referenceOutputs := [],
     interval := ⟨16, 17⟩, donation := 0, actions := [] }
 
-def return_ (refund : Nat) (interval : Interval := ⟨15, 20⟩) (address : Nat := refundAddress) :
-    Observation :=
+def return_ (refund : Nat) (interval : Interval := ⟨15, 20⟩) (address : Nat := refundAddress)
+    (repayment : Nat := 9501) : Observation :=
   { assets := view [⟨60, 0⟩] [(approvalOf 9001, -1)] [],
-    inputs := [request 9001 18], outputs := [pay address refund, pay spenderAddress (18 - refund)],
+    inputs := [request 9001 18],
+    outputs := [payNaming repayment address refund, pay spenderAddress (18 - refund)],
     referenceInputs := [⟨50, 0⟩], referenceOutputs := [configuration registry],
     interval, donation := 0, actions := [.returnRegistration ⟨60, 0⟩] }
 
@@ -605,6 +650,12 @@ def cases : List Case := [
     "return", return_ 16⟩,
   ⟨"return-refund-redirected", "the refund is paid to another address: refused",
     "return", return_ 17 (address := otherAddress)⟩,
+  ⟨"return-refund-untagged", "the refund address is paid the request less the tip by an output with no repayment datum: refused",
+    "return", { return_ 17 with outputs := [pay refundAddress 17, pay spenderAddress 1] }⟩,
+  ⟨"return-refund-names-other-input", "the refund output names another input than the request it repays: refused",
+    "return", return_ 17 (repayment := 9502)⟩,
+  ⟨"return-refund-split-across-tagged-and-untagged", "half of the refund is paid by the tagged output and the rest by an untagged one: refused",
+    "return", { return_ 17 with outputs := [payNaming 9501 refundAddress 9, pay refundAddress 8, pay spenderAddress 1] }⟩,
   ⟨"termination-booking", "anyone books the termination of a convicted checkpoint: the pending output (4 lovelace, the active token, a pending-termination datum) is spent, one termination approval is minted, the request holds 3 (Mr 2 plus the tip 1) at the application address, the booker keeps 1: accepted",
     "termination-booking", terminationBooking⟩,
   ⟨"termination-booking-live-checkpoint", "the spent output carries the live datum of the AID: no conviction, refused",
@@ -692,11 +743,21 @@ def intervalJson (x : Interval) : Json :=
   Json.mkObj [("lower", toJson x.lower), ("upper", toJson x.upper)]
 
 /-- An output: its payment credential and ADA, and its stake credential when it has one. -/
-def outputJson (x : ObservedOutput) : Json :=
+def outputJson (x : ObservedOutput) (extra : List (String × Json) := []) : Json :=
   Json.mkObj ([("address", toJson (hexOf x.credential)), ("lovelace", toJson x.lovelace)] ++
     (match x.stakingCredential with
       | some stake => [("stakeCredential", toJson (hexOf stake))]
-      | none => []))
+      | none => []) ++ extra)
+
+/-- What an output's repayment datum names, as the transaction's own inputs show it: the index among
+the inputs of the input it repays, `null` when the datum names an output that is not among the
+inputs. An output with no repayment datum has no field. -/
+def repaysJson (o : Observation) (x : ObservedOutput) : List (String × Json) :=
+  match i.repays x with
+  | some ref => [("repaysInput", match o.inputs.findIdx? (·.reference == ref) with
+      | some index => toJson index
+      | none => Json.null)]
+  | none => []
 
 /-- The creation actions a transaction lists. -/
 def creationCount (o : Observation) : Nat :=
@@ -711,7 +772,7 @@ def row (c : Case) : Json :=
   Json.mkObj ([("id", toJson c.id), ("note", toJson c.note), ("kind", toJson c.kind),
     ("validity", intervalJson o.interval), ("donation", toJson o.donation),
     ("inputs", Json.arr (o.inputs.map outputJson).toArray),
-    ("outputs", Json.arr (o.outputs.map outputJson).toArray),
+    ("outputs", Json.arr (o.outputs.map fun x => outputJson x (repaysJson o x)).toArray),
     ("referenced", toJson (o.referenceInputs.length)),
     ("mint", mintJson o)] ++
     (if c.kind == "configuration" then [("creations", toJson (creationCount o))] else []) ++

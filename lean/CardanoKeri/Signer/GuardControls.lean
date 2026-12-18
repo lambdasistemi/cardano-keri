@@ -14,8 +14,9 @@ for a guard of the flow, accepts), or the reason that no transaction can tell th
   another credential that carries the same marker, deposit and datum; the guards on its assets
   and its lovelace are implied by the opening's own check, which fixes the one output at the
   script and is stated in `opening_script_output_is_exact`.
-* The guard of the spent commitment's credential in a reveal is exercised by an input at another
-  credential. -/
+* The guards of the spent commitment's credential and of its datum in a reveal and a sweep are
+  exercised by an input at another credential and by an input whose datum the program does not
+  decode. -/
 
 set_option autoImplicit false
 
@@ -111,6 +112,36 @@ def revealInputElsewhere : Observation :=
 
 theorem reveal_spends_the_program_output :
     commitmentRevealAccepts commitmentTerms commitmentInput.reference 0 revealInputElsewhere =
+      false := by
+  sorry
+
+/-- The reveal of the run with the spent commitment carrying a datum the program does not
+decode. -/
+def revealInputUndecodable : Observation :=
+  {revealObs with inputs := [{commitmentInput with datum := .application 801}, payeeFunds]}
+
+theorem reveal_reads_the_commitment_datum :
+    commitmentRevealAccepts commitmentTerms commitmentInput.reference 0 revealInputUndecodable =
+      false := by
+  sorry
+
+/-- The sweep of the run with the spent commitment held at a credential other than the
+program's. -/
+def sweepInputElsewhere : Observation :=
+  {sweepObs with inputs := [{commitmentInput with credential := 901}, payeeFunds]}
+
+theorem sweep_spends_the_program_output :
+    commitmentSweepAccepts commitmentTerms commitmentInput.reference 0 9 sweepInputElsewhere =
+      false := by
+  sorry
+
+/-- The sweep of the run with the spent commitment carrying a datum the program does not
+decode. -/
+def sweepInputUndecodable : Observation :=
+  {sweepObs with inputs := [{commitmentInput with datum := .application 801}, payeeFunds]}
+
+theorem sweep_reads_the_commitment_datum :
+    commitmentSweepAccepts commitmentTerms commitmentInput.reference 0 9 sweepInputUndecodable =
       false := by
   sorry
 

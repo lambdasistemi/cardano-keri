@@ -6,6 +6,107 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
+## 0.10.0
+
+### Added
+
+- convict a checkpoint under a claim, returning the stake to the claimant
+- build and read the suspension moves of a checkpoint
+- suspend a checkpoint on a bonded claim, settle or refute it
+- a rule that a transaction burns only the attestation its signer chose
+- ckeri registry overlay names a registry's scripts for a rule checker
+- read claimed and suspended datums and attest a missing-quorum claim
+- prove the statements of the claimed and suspended datums
+- state the datums of a claimed and a suspended checkpoint
+- prove the guarantees of the suspension with an earlier rotation refuting a claim
+- fold the refutation by an earlier confirmed rotation into the suspension machine
+- prove the guarantees of a refutation by an earlier confirmed rotation
+- state the guarantees of a refutation by an earlier confirmed rotation
+- raise the checkpoint minimum to 5 ADA and the minimum tip to 1.5 ADA
+- fix the treasury amount of a refuted stake and give the refuter the rest
+- prove the refuted stake split guarantees
+- split a refuted claim's stake between the refuter and the treasury
+- prove the checkpoint suspension guarantees with conviction during a claim
+- make the checkpoint suspension part of the checkpoint machine
+- convict a claimed checkpoint and return the claim stake
+
+### Fixed
+
+- walk the claim moves in the installed writer and refuse contradictory earlier refutations
+- refuse negative numbers in a claimed or suspended datum
+- an attestation name with a character outside ASCII is refused
+- emit the suspended datum rows as the formatter lays them out
+- state what a self-refuting claimant receives against no claim
+
+### Documentation
+
+- the freshness bound is stated in words without theorem names
+- the two refutation routes are told apart case by case, the unwilling-controller limit is exact, and the suspension text carries no library, file or theorem names
+- state the claim rule as exact statements and remove the published freshness simulator
+- the page states the claim rule once, marks the earlier rulings and stories as superseded where they differ, and the simulator says it plays the earlier rule
+- a claim names any later signed rotation, an earlier rotation refutes it, the refuted stake is split, with the release values and the limits
+- the seven days are the wait before a claim settles, a claim may name any later signed rotation, and the lift posts the freeze bond again
+- state the new generation of the checkpoint and that older registries are not served
+- state the moved Lean revision identity
+- every task of the signer's rule checking is done
+- a burn is checked as one transaction, and a bundle with more is refused
+- how a signer checks a transaction before signing it
+- the order of the overlay's entities is not part of its contract
+- a refusal of the overlay command ends with the client refusal's status
+- the overlay settings carry the trace request like the other commands
+- state the moved change policy, checkpoint validator and Lean revision identities
+- say how each refusal of the overlay command is printed
+- the overlay is written in the Turtle form
+- plan the signer's rule checking for ckeri transactions
+- state the Lean model revision of the isolated transition rows
+- state the Lean model revision of the datum vectors
+- state the Lean model revision of the datum proofs
+- state the Lean model revision of the added transition rows
+- state the Lean model revision of the claimed and suspended datums
+- state the Lean model revision of the ledger correction
+- correct the row count and one mutant entry in the suspension ledger
+- state the Lean model revision of the earlier-rotation refutation
+- state what the release terms fix and when a claim may settle
+- state the Lean model revision of the transition rows
+- state the Lean model revision of the treasury amount
+- state the Lean model revision of the refuted stake split
+- state the Lean model revision of the suspension proofs
+
+### Testing
+
+- bind the booking journeys' deposit assertion to the registry's initial floor
+- thread each step's successor into the next step of the generated histories of claims
+- drop an unused language pragma from the protected refutation spec
+- evaluate the refutation of an open claim on the protected scripts
+- conserve the lovelace of a checkpoint across generated histories of claims, through the builders
+- the lift attempt keeps the ordinary successor, the freeze of a claimed checkpoint runs on an empty pool and names the two scripts that refuse it, and two more consumer reads
+- refusals of a lift, a freeze and a settlement on the wrong state, consumer reads at every state, and the conviction under a claim on a protected registry
+- rotations of the checkpoint stories on a protected registry carry the configuration input and the receipts they hold
+- refuse to plan the earlier refutation of a claim by a rotation at the checkpoint's own sequence number
+- attribute each refusal of the suspension journeys to the one script that makes it
+- journeys of the suspension of a checkpoint on a bonded claim
+- open the claim at the event the checkpoint already sits at
+- present the claimed event in the rotation row that reuses keys, and refuse an empty policy coverage
+- run each policy-decided suspension row on the policy that decides it
+- run the rows the policies decide on the policies, and the signed deposit
+- expect the claim policy's size in the signed publication sizes
+- assert the reader's own refusal of a pending live record
+- a character outside ASCII in an attestation name is refused
+- the devnet journey runs the rule over bytes, whatever the locale
+- keep the hand-written joint tests above the generated cases
+- overlay checks follow each name to its identifier and refuse an unread overlay
+- count the claim policy's applied artifact in the script census
+- count the claim policy's checkpoint version use in the script census
+- ckeri registry overlay and the attestation burn rule, not yet there
+- isolate the strict interval, signature and commitment of the earlier refutation in the transition rows
+- export vectors of the claimed and suspended datums with their fresh comparison
+- export transition rows for the strict interval and the actions after settlement
+- export the suspended checkpoint's transition rows
+
+### Maintenance
+
+- regenerate the validator conformance fingerprint and theorem stories
+
 
 ### Breaking Changes
 

@@ -1,0 +1,95 @@
+N19-credential SURVIVED edits=1 secs=84
+N17-state-stake KILLED edits=1 secs=78 syntaxerrors=0 by:  Controls.registry_outputs_have_no_stake_credential_and_termination_is_placed  
+N18-state-credential KILLED edits=1 secs=78 syntaxerrors=0 by:  Controls.registry_outputs_are_exact  
+N18-state-assets KILLED edits=1 secs=73 syntaxerrors=0 by:  Controls.registry_state_holds_only_the_registry_token  
+N18-state-datum KILLED edits=1 secs=72 syntaxerrors=0 by:  Controls.registry_outputs_are_exact  
+N17-locator-stake KILLED edits=1 secs=68 syntaxerrors=0 by:  Controls.registry_outputs_have_no_stake_credential_and_termination_is_placed  
+N18-locator-credential KILLED edits=1 secs=67 syntaxerrors=0 by:  Controls.registry_outputs_are_exact  
+N18-locator-assets KILLED edits=1 secs=66 syntaxerrors=0 by:  Controls.registry_outputs_are_exact  
+N18-locator-datum KILLED edits=1 secs=68 syntaxerrors=0 by:  Controls.registry_outputs_are_exact  
+N3-shape KILLED edits=1 secs=69 syntaxerrors=0 by:  GuardControls.creation_record_shape_is_binding  
+N16-state-amount KILLED edits=1 secs=49 syntaxerrors=0 by:  Refusals.createConfiguration_diverted_refused Refusals.createConfiguration_foreignMint_refused Refusals.createConfiguration_foreignRun_refused Refusals.createConfiguration_foreignSpend_refused  
+N16-locator-amount KILLED edits=1 secs=51 syntaxerrors=0 by:  Refusals.createConfiguration_diverted_refused Refusals.createConfiguration_foreignMint_refused Refusals.createConfiguration_foreignRun_refused Refusals.createConfiguration_foreignSpend_refused  
+N16-state-branch KILLED edits=1 secs=50 syntaxerrors=0 by:  Refusals.createConfiguration_diverted_refused Refusals.createConfiguration_foreignMint_refused Refusals.createConfiguration_foreignRun_refused Refusals.createConfiguration_foreignSpend_refused  
+N16-locator-branch KILLED edits=1 secs=52 syntaxerrors=0 by:  Refusals.createConfiguration_diverted_refused Refusals.createConfiguration_foreignMint_refused Refusals.createConfiguration_foreignRun_refused Refusals.createConfiguration_foreignSpend_refused  
+N4-shape KILLED edits=1 secs=70 syntaxerrors=0 by:  GuardControls.booking_request_shape_is_binding  
+N12-booking-amount KILLED edits=1 secs=51 syntaxerrors=0 by:  Refusals.bookRegistration_diverted_refused Refusals.bookRegistration_foreignMint_refused Refusals.bookRegistration_foreignRun_refused Refusals.bookRegistration_foreignSpend_refused  
+N5-index KILLED edits=1 secs=69 syntaxerrors=0 by:  GuardControls.fold_holding_index_is_binding  
+N13-amount KILLED edits=1 secs=51 syntaxerrors=0 by:  Refusals.fold_diverted_refused Refusals.fold_foreignMint_refused Refusals.fold_foreignRun_refused Refusals.fold_foreignSpend_refused  
+N14-state-branch KILLED edits=1 secs=50 syntaxerrors=0 by:  Refusals.fold_diverted_refused Refusals.fold_foreignMint_refused Refusals.fold_foreignRun_refused Refusals.fold_foreignSpend_refused  
+N14-fold-termination-branch KILLED edits=1 secs=50 syntaxerrors=0 by:  Refusals.terminatingFold_diverted_refused Refusals.terminatingFold_foreignMint_refused Refusals.terminatingFold_foreignRun_refused Refusals.terminatingFold_foreignSpend_refused  
+N14-fold-termination-amount KILLED edits=1 secs=50 syntaxerrors=0 by:  Refusals.terminatingFold_diverted_refused Refusals.terminatingFold_foreignMint_refused Refusals.terminatingFold_foreignRun_refused Refusals.terminatingFold_foreignSpend_refused  
+N15-shape KILLED edits=1 secs=65 syntaxerrors=0 by:  GuardControls.termination_request_shape_is_binding  
+N15-amount KILLED edits=1 secs=48 syntaxerrors=0 by:  Refusals.bookTermination_diverted_refused Refusals.bookTermination_foreignMint_refused Refusals.bookTermination_foreignRun_refused Refusals.bookTermination_foreignSpend_refused  
+C-flow-convictor KILLED edits=1 secs=65 syntaxerrors=0 by:  GuardControls.convictor_is_paid_what_the_flow_owes  
+C-flow-hunter KILLED edits=1 secs=63 syntaxerrors=0 by:  Controls.checkpoint_successor_and_flow_are_exact  
+C-flow-refund KILLED edits=1 secs=61 syntaxerrors=0 by:  CheckpointRefusals.convict_diverted_refused CheckpointRefusals.convict_foreignMint_refused CheckpointRefusals.convict_foreignRun_refused CheckpointRefusals.convict_foreignSpend_refused  
+C-payer-excluded KILLED edits=1 secs=61 syntaxerrors=0 by:  CheckpointRefusals.convict_diverted_refused CheckpointRefusals.convict_foreignMint_refused CheckpointRefusals.convict_foreignRun_refused CheckpointRefusals.convict_foreignSpend_refused CheckpointRefusals.freeze_diverted_refused CheckpointRefusals.freeze_foreignMint_refused CheckpointRefusals.freeze_foreignRun_refused CheckpointRefusals.freeze_foreignSpend_refused CheckpointRefusals.rotateDeposit_diverted_refused CheckpointRefusals.rotateDeposit_foreignMint_refused CheckpointRefusals.rotateDeposit_foreignRun_refused CheckpointRefusals.rotateDeposit_foreignSpend_refused  Protection.checkpoint_protection 
+C-successor-excluded KILLED edits=1 secs=61 syntaxerrors=0 by:  CheckpointRefusals.convict_diverted_refused CheckpointRefusals.convict_foreignMint_refused CheckpointRefusals.convict_foreignRun_refused CheckpointRefusals.convict_foreignSpend_refused CheckpointRefusals.freeze_diverted_refused CheckpointRefusals.freeze_foreignMint_refused CheckpointRefusals.freeze_foreignRun_refused CheckpointRefusals.freeze_foreignSpend_refused CheckpointRefusals.rotateDeposit_diverted_refused CheckpointRefusals.rotateDeposit_foreignMint_refused CheckpointRefusals.rotateDeposit_foreignRun_refused CheckpointRefusals.rotateDeposit_foreignSpend_refused  Protection.checkpoint_protection 
+N-refunds-payer-test KILLED edits=1 secs=64 syntaxerrors=0 by:  Controls.payer_is_not_owed_itself  
+O8-decode KILLED edits=1 secs=63 syntaxerrors=0 by:  Controls.opening_guards_each_refuse  
+O6-other KILLED edits=1 secs=62 syntaxerrors=0 by:  Controls.opening_guards_each_refuse  
+O7-assets KILLED edits=1 secs=62 syntaxerrors=0 by:  Controls.opening_guards_each_refuse  
+O-script-outputs KILLED edits=1 secs=59 syntaxerrors=0 by:  ShapeRefusals.opening_diverted_refused ShapeRefusals.opening_foreignMint_refused ShapeRefusals.opening_foreignRun_refused ShapeRefusals.opening_foreignSpend_refused  
+O-mint-policy KILLED edits=1 secs=59 syntaxerrors=0 by:  ShapeRefusals.attestationBurn_foreignMint_refused ShapeRefusals.attestationMint_foreignMint_refused ShapeRefusals.opening_foreignMint_refused ShapeRefusals.reveal_foreignMint_refused ShapeRefusals.sweep_diverted_refused ShapeRefusals.sweep_foreignMint_refused ShapeRefusals.sweep_foreignRun_refused ShapeRefusals.sweep_foreignSpend_refused  
+O3-nonEmpty-lower KILLED edits=1 secs=62 syntaxerrors=0 by:  Controls.opening_guards_each_refuse Controls.reveal_guards_each_refuse Controls.sweep_guards_each_refuse  
+O-placed-credential KILLED edits=1 secs=64 syntaxerrors=0 by:  GuardControls.opening_commitment_credential_is_binding  
+O-placed-assets SURVIVED edits=1 secs=66
+O-placed-lovelace SURVIVED edits=1 secs=64
+O-placed-decode SURVIVED edits=1 secs=64
+R6-credential KILLED edits=1 secs=59 syntaxerrors=0 by:  ShapeRefusals.payout_unplaced  
+R6-stake KILLED edits=1 secs=62 syntaxerrors=0 by:  Controls.reveal_guards_each_refuse  
+R6-assets KILLED edits=1 secs=63 syntaxerrors=0 by:  Controls.reveal_and_sweep_guards_each_refuse_alone  
+R6-datum KILLED edits=1 secs=61 syntaxerrors=0 by:  Controls.reveal_and_sweep_guards_each_refuse_alone Controls.reveal_guards_each_refuse  
+R6-lovelace KILLED edits=1 secs=62 syntaxerrors=0 by:  Controls.reveal_and_sweep_guards_each_refuse_alone Controls.reveal_guards_each_refuse  
+R-credential KILLED edits=1 secs=65 syntaxerrors=0 by:  GuardControls.reveal_spends_the_program_output  
+R7-assets KILLED edits=1 secs=62 syntaxerrors=0 by:  Controls.reveal_and_sweep_guards_each_refuse_alone  
+R-mint-dropped KILLED edits=1 secs=62 syntaxerrors=0 by:  Controls.each_family_needs_its_step Controls.reveal_and_sweep_guards_each_refuse_alone Controls.reveal_guards_each_refuse  
+R-payout-missing KILLED edits=1 secs=61 syntaxerrors=0 by:  Controls.reveal_guards_each_refuse  
+R-decode KILLED edits=1 secs=65 syntaxerrors=0 by:  GuardControls.reveal_reads_the_commitment_datum  
+R-input-missing KILLED edits=1 secs=125 syntaxerrors=0 by:  Controls.reveal_guards_each_refuse  
+W-credential KILLED edits=1 secs=101 syntaxerrors=0 by:  GuardControls.sweep_spends_the_program_output  
+W7-assets KILLED edits=1 secs=62 syntaxerrors=0 by:  Controls.reveal_and_sweep_guards_each_refuse_alone  
+W-nonEmpty KILLED edits=1 secs=62 syntaxerrors=0 by:  Controls.sweep_guards_each_refuse  
+W-mint-dropped KILLED edits=1 secs=61 syntaxerrors=0 by:  Controls.each_family_needs_its_step Controls.reveal_and_sweep_guards_each_refuse_alone  
+W-payout-missing KILLED edits=1 secs=61 syntaxerrors=0 by:  Controls.sweep_deposit_reference_and_index_each_refuse  
+W-decode KILLED edits=1 secs=64 syntaxerrors=0 by:  GuardControls.sweep_reads_the_commitment_datum  
+W-input-missing KILLED edits=1 secs=61 syntaxerrors=0 by:  Controls.sweep_deposit_reference_and_index_each_refuse  
+W-index-reveal-reference KILLED edits=1 secs=61 syntaxerrors=0 by:  Controls.sweep_deposit_reference_and_index_each_refuse  
+M-quantity-sign KILLED edits=1 secs=62 syntaxerrors=0 by:  Controls.attestation_guards_each_refuse Controls.each_family_needs_its_step  
+A2-open KILLED edits=2 secs=61 syntaxerrors=0 by:  ShapeRefusals.opening_diverted_refused  Protection.commitmentOpen_protection 
+A3-open KILLED edits=2 secs=59 syntaxerrors=0 by:  ShapeRefusals.opening_foreignMint_refused ShapeRefusals.opening_foreignRun_refused ShapeRefusals.opening_foreignSpend_refused  Protection.commitmentOpen_protection 
+A2-reveal KILLED edits=2 secs=57 syntaxerrors=0 by:  ShapeRefusals.reveal_diverted_refused  Protection.commitmentReveal_protection 
+A3-reveal KILLED edits=2 secs=57 syntaxerrors=0 by:  ShapeRefusals.reveal_foreignMint_refused ShapeRefusals.reveal_foreignRun_refused ShapeRefusals.reveal_foreignSpend_refused  Protection.commitmentReveal_protection 
+A2-sweep KILLED edits=2 secs=57 syntaxerrors=0 by:  ShapeRefusals.sweep_diverted_refused  Protection.commitmentSweep_protection 
+A3-sweep KILLED edits=2 secs=57 syntaxerrors=0 by:  ShapeRefusals.sweep_foreignMint_refused ShapeRefusals.sweep_foreignRun_refused ShapeRefusals.sweep_foreignSpend_refused  Protection.commitmentSweep_protection 
+A2-mint KILLED edits=2 secs=57 syntaxerrors=0 by:  ShapeRefusals.attestationMint_diverted_refused  Protection.attestationMint_protection 
+A3-mint KILLED edits=2 secs=58 syntaxerrors=0 by:  ShapeRefusals.attestationMint_foreignMint_refused ShapeRefusals.attestationMint_foreignRun_refused ShapeRefusals.attestationMint_foreignSpend_refused  Protection.attestationMint_protection 
+A2-burn KILLED edits=2 secs=57 syntaxerrors=0 by:  ShapeRefusals.attestationBurn_diverted_refused  Protection.attestationBurn_protection 
+A3-burn KILLED edits=2 secs=58 syntaxerrors=0 by:  ShapeRefusals.attestationBurn_foreignMint_refused ShapeRefusals.attestationBurn_foreignRun_refused ShapeRefusals.attestationBurn_foreignSpend_refused  Protection.attestationBurn_protection 
+A2-checkpoint KILLED edits=1 secs=57 syntaxerrors=2 by:  CheckpointRefusals.payment_row CheckpointRefusals.script_row  Protection.checkpoint_protection 
+A3-checkpoint KILLED edits=1 secs=57 syntaxerrors=0 by:  CheckpointRefusals.payment_row CheckpointRefusals.script_row  Protection.checkpoint_protection 
+A4-nbp-outputs KILLED edits=1 secs=9 syntaxerrors=0 by:  Statements.nothingButPaymentsB_iff 
+A4-nbp-returns KILLED edits=1 secs=8 syntaxerrors=0 by:  Statements.nothingButPaymentsB_iff 
+A4-nbp-placed KILLED edits=1 secs=9 syntaxerrors=0 by:  Statements.nothingButPaymentsB_iff 
+A4-nbp-refunds KILLED edits=1 secs=9 syntaxerrors=0 by:  Statements.nothingButPaymentsB_iff 
+A4-checkpoint-successor KILLED edits=1 secs=9 syntaxerrors=0 by:  Statements.checkpointNothingButPaymentsB_iff 
+A4-scripts-mint KILLED edits=1 secs=8 syntaxerrors=0 by:  Statements.onlyDeploymentScriptsB_iff 
+A4-scripts-spent KILLED edits=1 secs=9 syntaxerrors=0 by:  Statements.onlyDeploymentScriptsB_iff 
+A4-application-nothing KILLED edits=1 secs=11 syntaxerrors=0 by:  Acceptance.applicationSignerAcceptsB_iff 
+A4-application-scripts KILLED edits=1 secs=8 syntaxerrors=0 by:  Acceptance.applicationSignerAcceptsB_iff 
+A4-open-nothing KILLED edits=1 secs=9 syntaxerrors=0 by:  Acceptance.commitmentOpenSignerAcceptsB_iff 
+A4-open-scripts KILLED edits=1 secs=8 syntaxerrors=0 by:  Acceptance.commitmentOpenSignerAcceptsB_iff 
+A4-reveal-step KILLED edits=1 secs=9 syntaxerrors=0 by:  Acceptance.commitmentRevealSignerAcceptsB_iff 
+A4-reveal-nothing KILLED edits=1 secs=8 syntaxerrors=0 by:  Acceptance.commitmentRevealSignerAcceptsB_iff 
+A4-reveal-scripts KILLED edits=1 secs=8 syntaxerrors=0 by:  Acceptance.commitmentRevealSignerAcceptsB_iff 
+A4-sweep-step KILLED edits=1 secs=8 syntaxerrors=0 by:  Acceptance.commitmentSweepSignerAcceptsB_iff 
+A4-sweep-nothing KILLED edits=1 secs=8 syntaxerrors=0 by:  Acceptance.commitmentSweepSignerAcceptsB_iff 
+A4-sweep-scripts KILLED edits=1 secs=9 syntaxerrors=0 by:  Acceptance.commitmentSweepSignerAcceptsB_iff 
+A4-mint-step KILLED edits=1 secs=8 syntaxerrors=0 by:  Acceptance.attestationMintSignerAcceptsB_iff 
+A4-mint-nothing KILLED edits=1 secs=9 syntaxerrors=0 by:  Acceptance.attestationMintSignerAcceptsB_iff 
+A4-mint-scripts KILLED edits=1 secs=8 syntaxerrors=0 by:  Acceptance.attestationMintSignerAcceptsB_iff 
+A4-burn-chosen KILLED edits=1 secs=8 syntaxerrors=0 by:  Acceptance.attestationBurnSignerAcceptsB_iff 
+A4-burn-nothing KILLED edits=1 secs=9 syntaxerrors=0 by:  Acceptance.attestationBurnSignerAcceptsB_iff 
+A4-burn-scripts KILLED edits=1 secs=8 syntaxerrors=0 by:  Acceptance.attestationBurnSignerAcceptsB_iff 
+A4-balance-conjunct KILLED edits=1 secs=17 syntaxerrors=0 by:  Protection.tokensBalancedB_iff 

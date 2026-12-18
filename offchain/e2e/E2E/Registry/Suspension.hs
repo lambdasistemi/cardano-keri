@@ -24,10 +24,13 @@ module E2E.Registry.Suspension (
     earlierAtClaimJourney,
 ) where
 
+import Cardano.Crypto.Hash (hashToBytes)
 import Cardano.KERI.AID.Application (RegistrationData (..))
+import Cardano.KERI.AID.Application qualified as App
 import Cardano.KERI.AID.Checkpoint.Advance (AdvanceEvidence (..))
-import Cardano.KERI.AID.Checkpoint.Datum (CheckpointDatum (..), CheckpointDatumV2 (..), KeyStateView (..), blake2b_256, rotatedLive)
+import Cardano.KERI.AID.Checkpoint.Datum (CheckpointDatum (..), CheckpointDatumV2 (..), KeyStateView (..), blake2b_256, keyMaterialOf, rotatedLive)
 import Cardano.KERI.AID.Checkpoint.Deposit (BondOption (..))
+import Cardano.KERI.AID.Checkpoint.Freeze (FreezeEvidence (..), frozenLive)
 import Cardano.KERI.AID.Checkpoint.Registration (RegistrationEvidence (..))
 import Cardano.KERI.AID.Checkpoint.Suspension (
     RecordedDatum (..),
@@ -38,15 +41,27 @@ import Cardano.KERI.AID.Checkpoint.Suspension (
     recordedLive,
  )
 import Cardano.KERI.AID.Checkpoint.TopUp (markedLive)
-import Cardano.KERI.AID.Checkpoint.Wire (advanceEvidenceData, asPlcData)
+import Cardano.KERI.AID.Checkpoint.Wire (advanceEvidenceData, asPlcData, freezeEvidenceData)
+import Cardano.KERI.AID.Consumer (
+    Clause (..),
+    Context (..),
+    Environment (..),
+    ObservedOutput (..),
+    OutputDatum (..),
+    Release (..),
+    consumableAnchorHolding,
+    consumableHolding,
+ )
 import Cardano.KERI.AID.E2E.DevnetTerms (checkpointJourneyTerms, checkpointValiditySlots)
 import Cardano.KERI.AID.E2E.Script (loadBlueprint)
+import Cardano.KERI.AID.Migration.Types (canonicalCborData)
 import Cardano.KERI.AID.Release (ClaimTerms (..))
 import Cardano.KERI.AID.Release qualified as Rel
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
 import Cardano.KERI.Deployment.KEL (InceptionExport (..), RotationExport (..), jointRotationOverWriter, parseInceptionExport, rotationOverWriter)
 import Cardano.KERI.Deployment.KelFixtures qualified as KelFixtures
 import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosOpened (..), openKoios, renderKoiosStartFailure)
+import Cardano.KERI.Deployment.RefusalAt (Verdict (..), requireRefusedAt, verdictAt)
 import Cardano.KERI.Deployment.Registry (RegistryScripts (..), RegistryTerms (..))
 import Cardano.KERI.Deployment.Registry.Advance (planAdvanceFor)
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..))
@@ -61,12 +76,14 @@ import Cardano.Ledger.Address (Addr (..), serialiseAddr)
 import Cardano.Ledger.Alonzo.Scripts (AsIx (..))
 import Cardano.Ledger.Api.Tx (bodyTxL)
 import Cardano.Ledger.Api.Tx.Body (inputsTxBodyL, mintTxBodyL, outputsTxBodyL, treasuryDonationTxBodyL)
-import Cardano.Ledger.Api.Tx.Out (TxOut, addrTxOutL, coinTxOutL)
+import Cardano.Ledger.Api.Tx.Out (TxOut, addrTxOutL, coinTxOutL, datumTxOutL, valueTxOutL)
 import Cardano.Ledger.Coin (Coin (..))
 import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.Conway.Scripts (ConwayPlutusPurpose (..))
 import Cardano.Ledger.Core (PParams)
-import Cardano.Ledger.Mary.Value (MultiAsset (..), PolicyID (..))
+import Cardano.Ledger.Credential (Credential (..))
+import Cardano.Ledger.Keys (KeyHash (..))
+import Cardano.Ledger.Mary.Value (AssetName (..), MaryValue (..), MultiAsset (..), PolicyID (..))
 import Cardano.Ledger.TxIn (TxIn (..))
 import Cardano.Node.Client.E2E.Setup (addKeyWitness, genesisAddr, genesisSignKey)
 import Cardano.Node.Client.Ledger (ConwayTx)
@@ -80,11 +97,14 @@ import Cardano.Node.Client.Provider (
  )
 import Control.Monad (unless)
 import Data.ByteString (ByteString)
+import Data.ByteString qualified as BS
+import Data.ByteString.Short qualified as SBS
 import Data.Either (isLeft, isRight)
 import Data.Foldable (toList)
 import Data.IORef (IORef, modifyIORef, newIORef, readIORef)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (listToMaybe)
+import Data.Sequence.Strict qualified as StrictSeq
 import Data.Set qualified as Set
 import Data.Text qualified as Text
 import Data.Word (Word8)
@@ -92,9 +112,10 @@ import E2E.Checkpoint.Builders
 import E2E.Checkpoint.Devnet
 import E2E.Checkpoint.Scenarios
 import E2E.Registry.InstalledDeploy
-import Lens.Micro ((^.))
+import Lens.Micro ((%~), (&), (.~), (^.))
 import PlutusCore.Data qualified as PLC
 import Singular.CLI.FlagGroup (Signer (..))
+import Singular.Registry.TxBuilder.Internal (mkInlineDatum, scriptHashBytes)
 import Singular.State.Assemble (inlineDatumOf)
 import System.FilePath ((</>))
 
@@ -445,6 +466,86 @@ expectRotated before after view label = do
     expected <- requireJust (label <> ": the rotation cannot be applied") (rotatedLive (recordedLive old) view)
     expect (new == OrdinaryDatum expected) (label <> ": the successor is not the rotated facts as an ordinary checkpoint")
 
+{- | A refutation of a claim written as the lift of a suspension is: nothing is donated to the treasury, the refuter is paid no share of the
+stake, and the stake stays in the checkpoint.
+-}
+asLift :: Integer -> ConwayTx -> ConwayTx
+asLift stake tx =
+    tx
+        & bodyTxL . treasuryDonationTxBodyL .~ Coin 0
+        & bodyTxL . outputsTxBodyL %~ (StrictSeq.fromList . keepStake . toList)
+  where
+    keepStake (kept : paid : rest) = (kept & coinTxOutL %~ (\(Coin c) -> Coin (c + stake))) : (paid & coinTxOutL .~ Coin 1_000_000) : rest
+    keepStake outputs = outputs
+
+-- ---------------------------------------------------------------------
+-- What a consumer reads
+-- ---------------------------------------------------------------------
+
+-- | What a consumer is served of a checkpoint.
+data Served
+    = -- | keys and anchored content
+      ServedWhole
+    | -- | anchored content alone: a claim is open
+      ServedAnchorsOnly
+    | -- | nothing: the claim settled
+      ServedNothing
+    deriving stock (Eq, Show)
+
+{- | The library's consumer predicates over the output the chain holds, as a consumer of the registry reads it: the keys of a checkpoint
+are served only when it is ordinary, its anchored content also while a claim is open, and neither once the claim has settled. The
+maturity window is nil and the time past every birth, so the failed clauses are those of the record alone.
+-}
+expectServed :: Scene -> String -> (TxIn, TxOut ConwayEra) -> Served -> IO ()
+expectServed sc label (_, out) served = do
+    let env = sceneEnv sc
+    recorded <- recordedAt out
+    let aid = lvAid (recordedLive recorded)
+        cx =
+            Context
+                { cxNetwork = 0
+                , cxRelease =
+                    Release
+                        { rlApplicationPolicy = scriptHashBytes (envApplicationHash env)
+                        , rlApplicationCredential = scriptHashBytes (envApplicationHash env)
+                        , rlStateProgram = scriptHashBytes (envStateHash env)
+                        , rlStatePolicy = scriptHashBytes (envStateHash env)
+                        }
+                , cxSeed = registrySeed env
+                , cxAid = aid
+                , cxCheckpointCredential = App.ScriptCredential (scriptHashBytes (envCheckpointHash env))
+                }
+        environment =
+            Environment
+                { envNetwork = cxNetwork cx
+                , envRelease = Just (cxRelease cx)
+                , envCheckpointCredential = Just (cxCheckpointCredential cx)
+                }
+        observed =
+            ObservedOutput
+                { ooCredential = case out ^. addrTxOutL of
+                    Addr _ (ScriptHashObj h) _ -> App.ScriptCredential (scriptHashBytes h)
+                    Addr _ (KeyHashObj (KeyHash h)) _ -> App.KeyCredential (hashToBytes h)
+                    _ -> App.KeyCredential BS.empty
+                , ooAssets = case out ^. valueTxOutL of
+                    MaryValue _ (MultiAsset assets) ->
+                        [ (scriptHashBytes policy, SBS.fromShort name, quantity)
+                        | (PolicyID policy, byName) <- Map.toList assets
+                        , (AssetName name, quantity) <- Map.toList byName
+                        ]
+                , ooDatum = maybe DatumAbsent (DatumInline . canonicalCborData) (inlineDatumOf out)
+                }
+        farFuture = 10 ^ (18 :: Int)
+        keys = consumableHolding 0 farFuture environment cx observed
+        anchors = consumableAnchorHolding 0 farFuture environment cx observed
+        (expectedKeys, expectedAnchors) = case served of
+            ServedWhole -> ([], [])
+            ServedAnchorsOnly -> ([CheckpointClaimOpen], [])
+            ServedNothing -> ([CheckpointSuspended], [CheckpointSuspended])
+    expect
+        (keys == expectedKeys && anchors == expectedAnchors)
+        (label <> ": a consumer is not served as " <> show served <> ": the keys fail " <> show keys <> ", the anchored content fails " <> show anchors)
+
 -- ---------------------------------------------------------------------
 -- J1
 -- ---------------------------------------------------------------------
@@ -461,29 +562,74 @@ claimRefutedJourney sc = do
         stream = KelFixtures.stream [icp, r1, r2]
         refuter = folderAddress
     registered <- register sc stream
+    expectServed sc "the registered checkpoint" (regCheckpoint registered) ServedWhole
     let opening = regOpening registered
         icpBytes = reEventBytes (inceptionEvidence opening)
     -- the first rotation is claimed from the inception and refuted by itself, with the receipts it carries, by a wallet that is not the claimant's
     rx1 <- either (fail . show) pure (rotationOverWriter (inceptionDatum opening) [icpBytes] (KelFixtures.madeMessage r1))
     claimed1 <- claimRotation sc (const (pure ())) (regCheckpoint registered) (inceptionDatum opening) rx1 "claim of the first rotation"
+    expectServed sc "the first claim is open" (claimedOutput claimed1) ServedAnchorsOnly
     (move1, planned1) <- planAfter stream [icpBytes] refuter (claimedOutput claimed1)
     expect (rotationDatum planned1 == rotationDatum rx1) "the refutation does not plan the claimed rotation"
     refuted1 <- advanceBy sc move1 "refutation of the claim by its own rotation"
     expectRefuted sc (claimedOutput claimed1) refuted1 (claimedRecord claimed1) refuter True "refutation of the claim by its own rotation"
     tip1 <- successorOf sc refuted1 (rotationDatum planned1) "refutation of the claim by its own rotation"
     expectRotated (claimedOutput claimed1) tip1 (rotationDatum planned1) "refutation of the claim by its own rotation"
+    expectServed sc "the first claim is refuted" tip1 ServedWhole
     -- the second rotation is claimed from the first, its window passes, and the rotation still refutes the claim until it is settled, here by the claimant
     let writer = [icpBytes, aeEventBytes (rotationEvidence planned1)]
     rx2 <- either (fail . show) pure (rotationOverWriter (rotationDatum planned1) writer (KelFixtures.madeMessage r2))
     claimed2 <- claimRotation sc (const (pure ())) tip1 (rotationDatum planned1) rx2 "claim of the second rotation"
+    expectServed sc "the second claim is open" (claimedOutput claimed2) ServedAnchorsOnly
     awaitWindow sc claimed2 "window of the second claim"
     (move2, planned2) <- planAfter stream writer (envOwner (sceneEnv sc)) (claimedOutput claimed2)
     expect (rotationDatum planned2 == rotationDatum rx2) "the late refutation does not plan the claimed rotation"
+    -- what the claimed checkpoint refuses, in its own script: the refutation written as a lift (no donation, no payout, the stake kept), and a freeze
+    -- while the pool is below the premium
+    end <- endAfter sc
+    refuseSpendMutated sc "a lift of the claimed checkpoint: no donation, no payment of the stake" (claimedOutput claimed2) (asLift (scStake (claimedRecord claimed2))) $
+        \params payer budgets -> Tx.advanceAttestedUntil (Just end) params (sceneDeployment sc) (sceneReferences sc) payer move2 Keep budgets
+    claimedFacts <- recordedLive <$> recordedAt (snd (claimedOutput claimed2))
+    frozenFacts <- requireJust "the claimed checkpoint cannot be frozen" (frozenLive claimedFacts)
+    let rotated2 = rotationDatum planned2
+        freezeMove =
+            move2
+                { Tx.moveSuccessor = asPlcData (V2 frozenFacts)
+                , Tx.movePayload =
+                    freezeEvidenceData
+                        FreezeEvidence
+                            { feRotatedKeys = keyMaterialOf rotated2
+                            , feRotatedSn = cdNativeSn rotated2
+                            , feRotation = (rotationEvidence planned2){aeCtrlSigs = rotationEventSignatures planned2}
+                            }
+                , Tx.moveOutgoingReceipts = rotationOutgoingReceipts planned2
+                }
+    refuseSpendAndAttestations sc "a freeze of the claimed checkpoint whose pool is below the premium" (claimedOutput claimed2) $
+        \params payer budgets -> Tx.freezeAttested params (sceneDeployment sc) (sceneReferences sc) payer freezeMove budgets
     refuted2 <- advanceBy sc move2 "late refutation of the claim by its own rotation"
     -- the first refutation took the premium from the pool the registration left, which holds no second one
     expectRefuted sc (claimedOutput claimed2) refuted2 (claimedRecord claimed2) (envOwner (sceneEnv sc)) False "late refutation of the claim by its own rotation"
     tip2 <- successorOf sc refuted2 (rotationDatum planned2) "late refutation of the claim by its own rotation"
     expectRotated (claimedOutput claimed2) tip2 (rotationDatum planned2) "late refutation of the claim by its own rotation"
+    expectServed sc "the second claim is refuted" tip2 ServedWhole
+    -- the settlement presents the refuted claim's record to the ordinary checkpoint that replaced it: the checkpoint's script refuses
+    let record2 = claimedRecord claimed2
+        (tipIn, tipOut) = tip2
+    tipFacts <- recordedLive <$> recordedAt tipOut
+    let asClaimed =
+            tipOut
+                & datumTxOutL .~ mkInlineDatum (recordedDatumToData (ClaimedDatum tipFacts record2))
+                & coinTxOutL .~ Coin (lovelaceOf tipOut + scStake record2)
+        settleMove =
+            Tx.CheckpointMove
+                { Tx.moveSpent = (tipIn, asClaimed)
+                , Tx.moveSuccessor = recordedDatumToData (SuspendedDatum tipFacts (RecordedRotation (scSn record2) (scDigest record2)))
+                , Tx.movePayload = PLC.List []
+                , Tx.movePayee = envOwner (sceneEnv sc)
+                , Tx.moveOutgoingReceipts = []
+                }
+    refuseSpend sc "a settlement of the ordinary checkpoint a refutation wrote" tip2 $
+        \params payer budgets -> Tx.settleAttested params (sceneDeployment sc) (sceneReferences sc) payer settleMove (windowPassedAt claimed2) (Just end) budgets
     dbg "J1: both claims refuted by the rotation they claim, one before and one after the window"
 
 -- ---------------------------------------------------------------------
@@ -499,12 +645,25 @@ refuseSpend ::
     (TxIn, TxOut ConwayEra) ->
     (PParams ConwayEra -> Tx.Payer -> Tx.Budgets -> Either Tx.RegistryTransactionError Tx.BuiltTransaction) ->
     IO ()
-refuseSpend sc label (spentIn, _) construct = do
+refuseSpend sc label spent = refuseSpendMutated sc label spent id
+
+{- | The same, on the transaction the builder writes after an edit of it: what the builder would not write, a transaction that pays or
+keeps otherwise than the script asks.
+-}
+refuseSpendMutated ::
+    Scene ->
+    String ->
+    (TxIn, TxOut ConwayEra) ->
+    (ConwayTx -> ConwayTx) ->
+    (PParams ConwayEra -> Tx.Payer -> Tx.Budgets -> Either Tx.RegistryTransactionError Tx.BuiltTransaction) ->
+    IO ()
+refuseSpendMutated sc label (spentIn, _) edit construct = do
     let env = sceneEnv sc
     params <- withinSecs 30 (label <> ": protocol parameters") (queryProtocolParams (sceneProvider sc))
     payer <- payerOf env (ownerParty env)
-    (tx, _) <- either (fail . show) pure (construct params payer Map.empty)
-    let index = fromIntegral (Set.findIndex spentIn (tx ^. bodyTxL . inputsTxBodyL))
+    (built, _) <- either (fail . show) pure (construct params payer Map.empty)
+    let tx = edit built
+        index = fromIntegral (Set.findIndex spentIn (tx ^. bodyTxL . inputsTxBodyL))
     refusedOnlyAt env label (ownerParty env) (ConwaySpending (AsIx index)) tx
 
 {- | The node's evaluation of a lift refuses it in the change policy that checks the digest the checkpoint was settled on: the checkpoint's spend
@@ -524,6 +683,32 @@ refuseAtChangePolicy sc label construct = do
     let MultiAsset minted = tx ^. bodyTxL . mintTxBodyL
     index <- maybe (fail (label <> ": the transaction does not mint under the change policy")) (pure . fromIntegral) (Map.lookupIndex policy minted)
     refusedOnlyAt env label (ownerParty env) (ConwayMinting (AsIx index)) tx
+
+{- | The node's evaluation of a move the checkpoint's own script refuses, beside the attestations the same move mints: the script of the
+checkpoint ran and failed the spend, no purpose other than the spend and the mints of the change policy and of the fact policy failed,
+and the purposes that failed are reported. (The two attestation policies read the datum they are shown by the same reader.)
+-}
+refuseSpendAndAttestations ::
+    Scene ->
+    String ->
+    (TxIn, TxOut ConwayEra) ->
+    (PParams ConwayEra -> Tx.Payer -> Tx.Budgets -> Either Tx.RegistryTransactionError Tx.BuiltTransaction) ->
+    IO ()
+refuseSpendAndAttestations sc label (spentIn, _) construct = do
+    let env = sceneEnv sc
+        policies = [PolicyID (artifactScriptHash (attestationChange (envPolicies env))), PolicyID (artifactScriptHash (attestationFact (envPolicies env)))]
+    params <- withinSecs 30 (label <> ": protocol parameters") (queryProtocolParams (sceneProvider sc))
+    payer <- payerOf env (ownerParty env)
+    (tx, _) <- either (fail . show) pure (construct params payer Map.empty)
+    let spend = ConwaySpending (AsIx (fromIntegral (Set.findIndex spentIn (tx ^. bodyTxL . inputsTxBodyL))))
+        MultiAsset minted = tx ^. bodyTxL . mintTxBodyL
+        allowed = spend : [ConwayMinting (AsIx (fromIntegral index)) | policy <- policies, Just index <- [Map.lookupIndex policy minted]]
+    observed <- withinSecs 120 (label <> ": evaluate") (evaluateTx (sceneProvider sc) (addKeyWitness (partyKey (ownerParty env)) tx))
+    requireRefusedAt label observed spend
+    let failed = [purpose | purpose <- Map.keys observed, verdictAt observed purpose /= Accepted]
+    unless (all (`elem` allowed) failed) $
+        fail (label <> ": purposes other than the checkpoint's spend and its two attestations did not accept: " <> show [p | p <- failed, p `notElem` allowed])
+    dbg (label <> ": refused by the checkpoint's spend and by " <> show (filter (/= spend) failed) <> " of its attestation mints; accepted at every other purpose")
 
 -- | An earlier refutation the checkpoint's own script refuses alone, on the transaction the builder writes.
 refuseEarlier :: Scene -> String -> (TxIn, TxOut ConwayEra) -> Tx.CheckpointMove -> IO ()
@@ -586,6 +771,7 @@ unfollowableSettlesJourney sc = do
         "the rotation is followable: it carries the outgoing quorum"
     before <- recordedAt (snd (regCheckpoint registered))
     claimed <- claimRotation sc (const (pure ())) (regCheckpoint registered) view rx1 "claim of the rotation nobody confirmed"
+    expectServed sc "J2: the claim is open" (claimedOutput claimed) ServedAnchorsOnly
     -- the slot before the window has passed: the settlement is refused by the checkpoint
     let early = SlotNo (unSlotNo (windowPassedAt claimed) - 3)
     awaitTipPast (sceneEnv sc) "just before the window" early
@@ -606,6 +792,7 @@ unfollowableSettlesJourney sc = do
         Tx.settleAttested params (sceneDeployment sc) (sceneReferences sc) payer move (SlotNo (unSlotNo (claimedUpperSlot claimed) + 399)) Nothing budgets
     awaitWindow sc claimed "window of the claim"
     suspended <- settleClaim sc claimed view "settlement of the claim"
+    expectServed sc "J2: the claim is settled" suspended ServedNothing
     after <- recordedAt (snd suspended)
     expect (recordedLive after == recordedLive before) "the settlement changed a field of the checkpoint"
     expect (after == SuspendedDatum (recordedLive before) (RecordedRotation (scSn record) (scDigest record))) "the suspended checkpoint does not record the claimed rotation"
@@ -638,17 +825,21 @@ lateReceiptsJourney sc = do
     expect (isLeft (jointRotationOverWriter 1 viewA [icpBytesA] (KelFixtures.stream [icpA, earlyA]))) "A: the early rotation is followable"
     expect (isRight (jointRotationOverWriter 1 viewA [icpBytesA] lateStreamA)) "A: the late rotation is not followable"
     claimedA <- claimRotation sc (const (pure ())) (regCheckpoint registeredA) viewA rxA "A: claim"
+    expectServed sc "A: the claim is open" (claimedOutput claimedA) ServedAnchorsOnly
     toppedA <- topUp sc (claimedOutput claimedA) viewA "A: top-up of the claimed checkpoint"
+    expectServed sc "A: the topped-up claim is open" toppedA ServedAnchorsOnly
     recordedA <- recordedAt (snd toppedA)
     case recordedA of
         ClaimedDatum _ claim -> expect (claim == claimedRecord claimedA) "A: the top-up changed the claim"
         _ -> fail "A: the topped-up checkpoint holds no claim"
     awaitWindow sc claimedA "A: window"
     suspendedA <- settleClaim sc claimedA{claimedOutput = toppedA} viewA "A: settlement"
+    expectServed sc "A: the claim is settled" suspendedA ServedNothing
     (liftOfA, plannedA) <- planAfter lateStreamA [icpBytesA] (envOwner env) suspendedA
     liftedA <- advanceBy sc liftOfA "A: lift by the late receipts"
     tipA <- successorOf sc liftedA (rotationDatum plannedA) "A: lift by the late receipts"
     expectRotated suspendedA tipA (rotationDatum plannedA) "A: lift by the late receipts"
+    expectServed sc "A: the suspension is lifted" tipA ServedWhole
     -- B: the second rotation is claimed from the inception, while a followable first rotation exists
     let keyB = 4
         icpB = inceptionOfKey keyB
@@ -664,7 +855,9 @@ lateReceiptsJourney sc = do
     claimedB <- claimRotation sc (const (pure ())) (regCheckpoint registeredB) viewB rxB "B: claim"
     awaitWindow sc claimedB "B: window"
     suspendedB <- settleClaim sc claimedB viewB "B: settlement"
+    expectServed sc "B: the claim is settled" suspendedB ServedNothing
     toppedB <- topUp sc suspendedB viewB "B: top-up of the suspended checkpoint"
+    expectServed sc "B: the topped-up suspension" toppedB ServedNothing
     recordedB <- recordedAt (snd toppedB)
     case recordedB of
         SuspendedDatum _ rotation -> expect (rotation == RecordedRotation (scSn (claimedRecord claimedB)) (scDigest (claimedRecord claimedB))) "B: the top-up changed the recorded rotation"
@@ -684,6 +877,7 @@ lateReceiptsJourney sc = do
     liftedB <- advanceBy sc moveLate "B: lift by the late receipts"
     tipB <- successorOf sc liftedB (rotationDatum plannedB) "B: lift by the late receipts"
     expectRotated toppedB tipB (rotationDatum plannedB) "B: lift by the late receipts"
+    expectServed sc "B: the suspension is lifted" tipB ServedWhole
     dbg "J3: late receipts lifted both suspensions, the claimed and the suspended checkpoints keeping their records through a top-up"
 
 -- ---------------------------------------------------------------------
@@ -713,6 +907,7 @@ reusedKeysJourney sc = do
     -- claim the second rotation from the inception
     claimed <- claimRotation sc (const (pure ())) (regCheckpoint registered) view0 rx2 "claim of the second rotation from the inception"
     expect (scSn (claimedRecord claimed) == 2) "the claim does not record the second sequence number"
+    expectServed sc "J5: the claim is open" (claimedOutput claimed) ServedAnchorsOnly
     -- the first rotation, strictly earlier, refutes it
     (moveFirst, plannedFirst) <- planAfter stream [icpBytes] folderAddress (claimedOutput claimed)
     expect (rotationDatum plannedFirst == view1) "the earlier refutation does not plan the first rotation"
@@ -720,10 +915,12 @@ reusedKeysJourney sc = do
     expectRefuted sc (claimedOutput claimed) refuted (claimedRecord claimed) folderAddress True "refutation of the claim by the first rotation"
     tip1 <- successorOf sc refuted view1 "refutation of the claim by the first rotation"
     expectRotated (claimedOutput claimed) tip1 view1 "refutation of the claim by the first rotation"
+    expectServed sc "J5: the claim is refuted by the earlier rotation" tip1 ServedWhole
     -- the second rotation is claimed again, from the first, and settles
     claimedAgain <- claimRotation sc (const (pure ())) tip1 view1 rx2 "claim of the second rotation from the first"
     awaitWindow sc claimedAgain "window of the second claim"
     suspended <- settleClaim sc claimedAgain view1 "settlement of the second claim"
+    expectServed sc "J5: the second claim is settled" suspended ServedNothing
     after <- recordedAt (snd suspended)
     case after of
         SuspendedDatum _ rotation -> expect (rotation == RecordedRotation 2 (blake2b_256 (aeEventBytes (rotationEvidence rx2)))) "the suspended checkpoint does not record the second rotation"
@@ -821,10 +1018,14 @@ convictDuringClaimJourney env = do
     assertConvictSettlement env "CLAIMED" input convictor convictTxId
     dbg "J4: the claimed checkpoint was convicted and the stake returned to the claimant"
 
--- | The devnet of the conviction story, on a registry with the journeys' claim window.
+{- | The devnet of the conviction story, on a registry of the protected generation (the joint change policy reads the outgoing receipts of
+every rotation) with the journeys' claim window. The story's identifier has three witnesses and its rotations carry two receipts each, so the
+fault bound of this registry is none: the joint policy asks two of three, where a bound of one asks three.
+-}
 convictionDevnet :: (CheckpointEnv -> IO ()) -> IO ()
 convictionDevnet =
     stagedCheckpointDevnetWith
         checkpointJourneyTerms
-            { registryCheckpointTerms = (registryCheckpointTerms checkpointJourneyTerms){termsClaim = journeyClaimTerms}
+            { registryMaxEquivocators = Just 0
+            , registryCheckpointTerms = (registryCheckpointTerms checkpointJourneyTerms){termsClaim = journeyClaimTerms}
             }

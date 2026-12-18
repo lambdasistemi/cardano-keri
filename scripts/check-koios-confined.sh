@@ -6,12 +6,9 @@
 # else the file holds, and so does a covered line that is no longer there.
 #
 #   allowed          provider construction, or the --koios-url / --koios-token-file settings and their wiring
-#   waiting          a site that still reads or writes through Koios because the standard interface lacks the read, or the site waits for its
-#                    port to it; each entry names the reason. The lines go when their site is ported: the check fails when a covered line is
-#                    no longer in the file, so the list shrinks as sites are ported
-#   pending-removal  a file another change deletes (it covers all of its lines); the check fails when the file no longer exists, so the
-#                    entry is emptied by the commit that rebases onto that change
-#   pending-line     lines another change removes from a file that stays
+#
+# That is the only kind. An entry of any other kind (a site that waits for a port, a file or lines another change removes) is refused by the
+# check itself: nothing is allowed to wait, and no entry may be written whose removal is promised.
 #
 #   check-koios-confined.sh                     check the working tree this script is in
 #   check-koios-confined.sh --self-test         prove the check can fail, on a temporary copy, then that the clean copy passes
@@ -77,14 +74,14 @@ koios_lines() {
 # The headers of the list: kind|file|reason.
 headers() {
     local dir=$1
-    grep -E '^(allowed|waiting|pending-removal|pending-line)\|' "$dir/$list_name" || true
+    grep -E '^[a-z][a-z-]*\|' "$dir/$list_name" || true
 }
 
-# The lines the list covers in a file, sorted: the "> " lines under the entries of that file, none for a pending-removal entry.
+# The lines the list covers in a file, sorted: the "> " lines under the allowed entries of that file.
 covered_lines() {
     local dir=$1 file=$2
     awk -v f="$file" '
-        /^(allowed|waiting|pending-removal|pending-line)\|/ { split($0, a, "|"); cur = (a[2] == f && a[1] != "pending-removal"); next }
+        /^[a-z][a-z-]*\|/ { split($0, a, "|"); cur = (a[2] == f && a[1] == "allowed"); next }
         /^> / { if (cur) print substr($0, 3) }
     ' "$dir/$list_name" | sort
 }
@@ -95,15 +92,11 @@ check() {
         echo "FAIL: $list_name is missing" >&2
         return 1
     fi
-    local work product removed
+    local work product
     work=$(mktemp -d "${TMPDIR:-/tmp}/koios-check.XXXXXX")
     product=$(product_files "$dir")
-    removed=$(headers "$dir" | awk -F'|' '$1 == "pending-removal" { print $2 }' | sort -u)
     while IFS= read -r file; do
         [[ -n $file ]] || continue
-        if grep -qx -F -- "$file" <<<"$removed"; then
-            continue
-        fi
         koios_lines "$dir" "$file" >"$work/actual"
         covered_lines "$dir" "$file" >"$work/covered"
         while IFS= read -r line; do
@@ -117,6 +110,10 @@ check() {
     done <<<"$product"
     while IFS='|' read -r kind path rest; do
         [[ -n $kind ]] || continue
+        if [[ $kind != allowed ]]; then
+            echo "FAIL: $kind entry $path: the only kind of entry is allowed; no site may wait, and no line may be listed for a removal that is promised" >&2
+            failed=1
+        fi
         if [[ ! -f $dir/$path ]]; then
             echo "FAIL: $kind entry $path: the file no longer exists; remove the entry" >&2
             failed=1

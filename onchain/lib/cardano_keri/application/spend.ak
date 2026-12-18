@@ -7,7 +7,8 @@
 //// termination is spent only by the fold that burns its active token, a fold
 //// reads nothing of KERI's (the booking validated the registration), every
 //// spend burns the approval it consumes, the refunds of the returns are paid
-//// in full and the treasury donation covers the costs of the folds.
+//// in full by outputs that name the request they repay, and the treasury
+//// donation covers the costs of the folds.
 ////
 //// ## Dependencies
 //// `application/clock`, `application/configuration`, `application/held`

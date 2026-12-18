@@ -2360,7 +2360,7 @@ fn claimed_by(suspender: ByteArray) -> Data {
   )
 }
 
-fn returned(
+fn returning_stake(
   recipient: ByteArray,
   lovelace: Int,
   spent: OutputReference,
@@ -2415,7 +2415,7 @@ fn claimed_payouts(stake_output: Output) -> List<Output> {
 test convict_of_a_claimed_checkpoint_returns_the_stake_to_the_claimant() {
   convict_claimed(
     claimed_by(hunter_address()),
-    claimed_payouts(returned(hunter_pkh, claim_stake, convict_ref())),
+    claimed_payouts(returning_stake(hunter_pkh, claim_stake, convict_ref())),
     [],
   )
 }
@@ -2427,7 +2427,7 @@ test convict_of_a_claimed_checkpoint_refuses_a_missing_stake_output() fail {
 test convict_of_a_claimed_checkpoint_refuses_a_stake_one_lovelace_short() fail {
   convict_claimed(
     claimed_by(hunter_address()),
-    claimed_payouts(returned(hunter_pkh, claim_stake - 1, convict_ref())),
+    claimed_payouts(returning_stake(hunter_pkh, claim_stake - 1, convict_ref())),
     [],
   )
 }
@@ -2435,7 +2435,9 @@ test convict_of_a_claimed_checkpoint_refuses_a_stake_one_lovelace_short() fail {
 test convict_of_a_claimed_checkpoint_refuses_a_stake_paid_to_another() fail {
   convict_claimed(
     claimed_by(hunter_address()),
-    claimed_payouts(returned(other_recipient, claim_stake, convict_ref())),
+    claimed_payouts(
+      returning_stake(other_recipient, claim_stake, convict_ref()),
+    ),
     [],
   )
 }
@@ -2451,7 +2453,7 @@ test convict_of_a_claimed_checkpoint_refuses_a_stake_output_naming_nothing() fai
 test convict_of_a_claimed_checkpoint_refuses_a_stake_output_naming_another_spend() fail {
   convict_claimed(
     claimed_by(hunter_address()),
-    claimed_payouts(returned(hunter_pkh, claim_stake, commitment_ref)),
+    claimed_payouts(returning_stake(hunter_pkh, claim_stake, commitment_ref)),
     [],
   )
 }
@@ -2461,7 +2463,7 @@ test convict_of_a_claimed_checkpoint_does_not_count_the_stake_output_as_the_refu
     claimed_by(bytearray.concat(#"61", refund_pkh)),
     [
       paid_naming(convictor, d_reg, convict_ref()),
-      returned(
+      returning_stake(
         refund_pkh,
         claim_stake + freeze_bond + convict_pool,
         convict_ref(),
@@ -2474,7 +2476,7 @@ test convict_of_a_claimed_checkpoint_does_not_count_the_stake_output_as_the_refu
 test convict_of_a_claimed_checkpoint_pays_a_claimant_who_is_the_refund_address() {
   convict_claimed(
     claimed_by(bytearray.concat(#"61", refund_pkh)),
-    claimed_payouts(returned(refund_pkh, claim_stake, convict_ref())),
+    claimed_payouts(returning_stake(refund_pkh, claim_stake, convict_ref())),
     [],
   )
 }
@@ -2483,7 +2485,7 @@ test convict_of_a_claimed_checkpoint_refuses_a_sixth_script() fail {
   let nothing: Data = 0
   convict_claimed(
     claimed_by(hunter_address()),
-    claimed_payouts(returned(hunter_pkh, claim_stake, convict_ref())),
+    claimed_payouts(returning_stake(hunter_pkh, claim_stake, convict_ref())),
     [nothing],
   )
 }

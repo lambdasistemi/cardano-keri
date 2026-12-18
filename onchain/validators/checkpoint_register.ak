@@ -398,6 +398,11 @@ fn expect_exact_payout(
   True
 }
 
+/// Advance a live checkpoint (Lean `Step.advance`, and the refutation of a claim
+/// by an earlier rotation): the successor keeps the registration facts and takes
+/// the rotated keys. The premium, and the share of a refuted stake, go to the
+/// payee output, which names the spent checkpoint by the repayment datum: a
+/// payment made for another input, or for none, does not pay it.
 fn validate_advance(
   registry: RegistryIdentity,
   network_id: Int,
@@ -540,7 +545,8 @@ fn validate_advance(
 /// Freeze a live checkpoint (Lean `Step.freeze`): the pool is below the premium,
 /// the checkpoint is neither frozen nor poisoned, and the successor is the same
 /// datum with `frozen` set, holding the minimum ADA, the deposit and the pool.
-/// The freeze bond leaves to the hunter output. The rotation evidence is the
+/// The freeze bond leaves to the hunter output, which names the spent checkpoint
+/// by the repayment datum. The rotation evidence is the
 /// observer's, bound to this output by `ran_rotation_check`.
 fn validate_freeze(
   registry: RegistryIdentity,
@@ -612,7 +618,10 @@ fn validate_freeze(
 /// Convict a live checkpoint: the token stays at the checkpoint address in a
 /// pending termination that holds the minimum ADA, the convictor receives the
 /// registration deposit, and the refund address receives the bond (unless
-/// frozen) and the pool.
+/// frozen) and the pool. Each payment is made by outputs whose inline datum is
+/// the repayment datum naming the spent checkpoint (Lean `FlowPaid`); the
+/// stake of a claim returns to its claimant by an output naming the checkpoint
+/// by a bare reference, which no refund counts.
 fn validate_convict(
   registry: RegistryIdentity,
   network_id: Int,

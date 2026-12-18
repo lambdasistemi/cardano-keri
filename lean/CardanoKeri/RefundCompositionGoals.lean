@@ -26,8 +26,9 @@ only the outputs that name its own input:
 With that, the output of the reproduced transaction can name the request or the
 checkpoint, not both. `RefundExample.reproduced_transaction_refused` states that
 the transaction is refused for each datum the shared output may carry;
-`RefundExample.tagged_transaction_accepted` states that the transaction paying both
-refunds in full, each by its own output, is accepted and composed. -/
+`RefundExample.reproduced_shape_paid_exactly_is_accepted` states that the same shape, one
+conviction and one return sharing a refund address and each paid exactly what it owes in an output
+naming its own input, is accepted and composed. -/
 namespace CardanoKeri.Application.Custody
 
 open SingularApplicationHeld
@@ -169,7 +170,7 @@ theorem reproduced_steps_each_paid_alone :
 #print axioms composedRefundsPaidB_iff
 #print axioms refunds_composed_in_every_transaction
 #print axioms RefundExample.reproduced_transaction_refused
-#print axioms RefundExample.tagged_transaction_accepted
+#print axioms RefundExample.reproduced_shape_paid_exactly_is_accepted
 #print axioms reproduced_steps_each_paid_alone
 
 end CardanoKeri.Application.Custody

@@ -126,11 +126,6 @@ structure Interpretation where
   spends). A payment counts for a check only when it is made by an output whose datum names the
   input that check repays (`paidToNaming`), so one output cannot satisfy the checks of two inputs. -/
   decodeRepayment : Nat → Option OutRef
-  /-- A repayment datum is a constructor of its own: it is never also a registration request, a
-  configuration record or a checkpoint datum. This is the model's statement of what the datum
-  types guarantee on chain, as `decodersDisjoint` is for the application's own datums. -/
-  repaymentDisjoint : ∀ raw, decodeRepayment raw ≠ none →
-    decode raw = none ∧ decodeConfiguration raw = none ∧ decodeCheckpoint raw = none
   /-- A registration request is never also a checkpoint datum: the two are datums of different
   validators' types. A request returned and a checkpoint convicted in one transaction are
   therefore two different outputs, and so two different references. -/

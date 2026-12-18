@@ -50,17 +50,6 @@ private def i : Interpretation where
   refundTo := some
   decodeRepayment := fun raw =>
     if raw == 800 then some origin.carrierRef else if raw == 801 then some ⟨103, 0⟩ else none
-  repaymentDisjoint := by
-    intro raw h
-    by_cases h800 : raw == 800
-    · have : raw = 800 := by simpa using h800
-      subst this
-      decide
-    · by_cases h801 : raw == 801
-      · have : raw = 801 := by simpa using h801
-        subst this
-        decide
-      · simp [h800, h801] at h
   requestNotCheckpoint := by
     intro raw h
     by_cases h700 : raw == 700

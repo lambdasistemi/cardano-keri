@@ -84,21 +84,6 @@ private def i : Interpretation where
     if raw == 800 then some origin.carrierRef
     else if raw == 801 then some ⟨103, 0⟩
     else if raw == 802 then some ⟨101, 0⟩ else none
-  repaymentDisjoint := by
-    intro raw h
-    by_cases h800 : raw == 800
-    · have : raw = 800 := by simpa using h800
-      subst this
-      decide
-    · by_cases h801 : raw == 801
-      · have : raw = 801 := by simpa using h801
-        subst this
-        decide
-      · by_cases h802 : raw == 802
-        · have : raw = 802 := by simpa using h802
-          subst this
-          decide
-        · simp [h800, h801, h802] at h
   requestNotCheckpoint := by
     intro raw h
     by_cases h700 : raw == 700
@@ -204,15 +189,16 @@ private def reproducedObs (datum : OutputDatum) :=
 /-- The reproduced transaction with no repayment datum on the output that pays address 42. -/
 private def combinedObs := reproducedObs .empty
 
-/-- **The transaction that pays both refunds.** The same inputs, the same two steps and the same
-total; the output that pays address 42 is two outputs, the return's 16 naming the request and the
-conviction's refund 6, with the 1 left over, naming the checkpoint. Its outputs carry the same
-assets as the reproduced transaction's, position by position. -/
+/-- **The transaction that pays both refunds exactly.** The same inputs, the same two steps; the
+output that paid address 42 once is two outputs, the return's 16 naming the request and the
+conviction's refund 6 naming the checkpoint. Address 42 is paid exactly what its two steps owe it
+(22), nothing more; the lovelace left over (1) is the fee. Its outputs carry the same assets as the
+reproduced transaction's, position by position. -/
 private def fullObs :=
   observation [advanced, pledgeOut, request2]
     [convicted, {cash 105 1 42 16 with datum := .application 802},
      {cash 105 2 7 4 with datum := .application 801, assets := convictionMint.map fun entry => (entry.1, 1)},
-     {cash 105 3 42 7 with datum := .application 801}]
+     {cash 105 3 42 6 with datum := .application 801}]
     (convictionMint ++ [(approval2, -1)]) [.returnRegistration request2.reference] [record]
     [52, 53, approval2.policy] ⟨6, 7⟩
 
@@ -261,7 +247,7 @@ private def combinedTx : Transaction pledgeWorld convictionWorld :=
 private def fullWorld := advanceWorld pledgeWorld fullObs
 /-- The transaction that pays both refunds, as a ledger transaction of the world the pledge leaves. -/
 private def fullTx : Transaction pledgeWorld fullWorld :=
-  ⟨105, fullObs, 0, by constructor <;> first | rfl | decide⟩
+  ⟨105, fullObs, 1, by constructor <;> first | rfl | decide⟩
 
 #guard !accepted i aenv rp Checkpoint.Examples.p release combinedObs
 #guard accepted i aenv rp Checkpoint.Examples.p release fullObs
@@ -438,20 +424,34 @@ theorem reproduced_transaction_refused :
          FlowPaid i (reproducedObs datum).outputs advanced.reference convictionFlow) := by
   sorry
 
-/-- **The transaction that pays both refunds is accepted.** There is a transaction, in a world the
-public registry model reaches, carrying the conviction spend of a checkpoint registered and rotated
-through the model's steps, whose observation the application accepts (it returns an expired request
-naming the conviction's refund address) and whose outputs, naming the request and the checkpoint,
-pay that address in full what its two steps owe it. -/
-theorem tagged_transaction_accepted :
+/-- **The reproduced shape, paid exactly what each step owes, is accepted.** One transaction, in a
+world the public registry model reaches, convicts a checkpoint registered and rotated through the
+model's steps and returns an expired request, the two sharing the refund address `A`. The
+conviction owes `A` its refund (6) and the return owes `A` the request's lovelace less the tip (16);
+the transaction pays `A` exactly their sum (22) and nothing more, the conviction's refund in an
+output naming the checkpoint and the return's in an output naming the request. The application
+accepts the transaction and the composed refund holds. This is the case the double satisfaction
+exploited, with each step paid its own amount. -/
+theorem reproduced_shape_paid_exactly_is_accepted :
     ∃ (i : Interpretation) (aenv : Application.Env) (rp : Registry.Params)
       (cp : Checkpoint.Params) (release : PublishedRelease) (w w' : CandidateWorld)
-      (tx : Transaction w w') (spends : List (CarriedSpend i tx)) (commit : TrieCommit),
+      (tx : Transaction w w') (conviction : CarriedSpend i tx) (commit : TrieCommit)
+      (A : Checkpoint.Addr) (request : Singular.OutRef) (convictionRefund returnRefund : Nat),
       CandidateReachable i.hash i.code commit release w ∧
-      (spends.map CarriedSpend.spent).Nodup ∧ spends ≠ [] ∧
       accepted i aenv rp cp release tx.observation = true ∧
-      ComposedRefundsPaid i release tx.observation (spends.map CarriedSpend.flow) := by
-  sorry
+      (∃ payee c, conviction.action = .convict payee c) ∧
+      tx.observation.actions = [.returnRegistration request] ∧
+      0 < convictionRefund ∧ 0 < returnRefund ∧
+      flowOwed conviction.flow A = convictionRefund ∧
+      returnsOwed i release tx.observation A = returnRefund ∧
+      paidToAddressNaming i tx.observation.outputs A conviction.old.reference = convictionRefund ∧
+      paidToAddressNaming i tx.observation.outputs A request = returnRefund ∧
+      paidToAddress i tx.observation.outputs A = convictionRefund + returnRefund ∧
+      ComposedRefundsPaid i release tx.observation [conviction.flow] := by
+  refine ⟨RefundExample.i, RefundExample.aenv, RefundExample.rp, Checkpoint.Examples.p,
+    RefundExample.release, _, _, fullTx, fullConviction, RefundExample.commit, rotatedLive.refundTo,
+    request2.reference, 6, 16, world_reachable, by decide, ⟨7, commitment, rfl⟩, rfl,
+    by decide, by decide, by decide, by decide, by decide, by decide, by decide, sorry⟩
 
 /-- **The second request is booked, then returned expired.** The application accepts both
 bookings, the second request is unspent in the world the reproduced transaction runs in, the

@@ -1148,7 +1148,7 @@ registry's floor and the pool beyond it.
 registrationRecord ::
     CheckpointEnv -> InceptionExport -> ValidityPlan -> RegistrationData
 registrationRecord env =
-    Tx.registrationRecord (deploymentOf env) (envOwner env) (requestDeposit' env)
+    Tx.registrationRecord (deploymentOf env) (envRefund env) (requestDeposit' env)
 
 -- | A reference input holding the configuration record.
 configurationOf :: CheckpointEnv -> IO (TxIn, TxOut ConwayEra)

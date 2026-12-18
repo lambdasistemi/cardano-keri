@@ -238,6 +238,8 @@ data CheckpointEnv = CheckpointEnv
     , envProvider :: !(Provider IO)
     , envSubmitter :: !(Submitter IO)
     , envOwner :: !Addr
+    , envRefund :: !Addr
+    -- ^ the refund address a booking names and the checkpoint it registers commits: the owner's own, unless a journey sets another
     }
 
 data CheckpointInput = CheckpointInput
@@ -508,6 +510,7 @@ mkCheckpointEnvAttested registryTerms blueprintPath lsq ltxs seed = do
             , envProvider = mkN2CProvider lsq
             , envSubmitter = delayedSubmitter (mkN2CSubmitter ltxs)
             , envOwner = genesisAddr
+            , envRefund = genesisAddr
             }
 
 {- | Fault injection of the harness (#382): when @KERI_E2E_PRE_SUBMIT_DELAY_MS@ is set, wait that many

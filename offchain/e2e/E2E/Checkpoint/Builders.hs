@@ -28,6 +28,10 @@ module E2E.Checkpoint.Builders (
     advanceSpendExUnits,
     rejectConvictEvidence,
     submitTwoPassConvict,
+    ConvictBuild,
+    ConvictHook,
+    submitTwoPassConvictVia,
+    evaluateConvictVia,
     rejectRotateEvidence,
     rejectRotation,
     submitTwoPassAdvance,
@@ -615,7 +619,7 @@ the validity interval, refunding the registering wallet.
 registeredFacts :: CheckpointEnv -> InceptionExport -> ValidityPlan -> CheckpointDatumV2
 registeredFacts env fixture validity =
     liveOfInception
-        (serialiseAddr (envOwner env))
+        (serialiseAddr (envRefund env))
         (upperPosixMs validity)
         (inceptionDatum fixture)
         (inceptionQualified fixture)
@@ -912,7 +916,7 @@ buildConvictStoryTxWith budgets env checkpointRef enforcementRef reservation inp
                 (inject (Coin registrationBond))
         refundToOut =
             mkBasicTxOut
-                (envOwner env)
+                (envRefund env)
                 (inject (Coin refundLovelace))
         changeOut =
             mkBasicTxOut
@@ -1117,10 +1121,27 @@ submitTwoPassConvict ::
     EntitledEnforcementPlan ->
     IO TxId
 submitTwoPassConvict env label checkpointRef enforcementRef input convictor plan =
-    retryExpired label (submitTwoPassConvictOnce env label checkpointRef enforcementRef input convictor plan)
+    submitTwoPassConvictVia
+        (\_ plain -> smuggledBuild (envProvider env) (envOwner env) label plain)
+        env
+        label
+        checkpointRef
+        enforcementRef
+        input
+        convictor
+        plan
 
--- | One attempt of the conviction: it reads the reservation, plans its interval, builds and submits.
-submitTwoPassConvictOnce ::
+-- | The build of a conviction: the budgets of the purposes in, the transaction and the purposes it must run out.
+type ConvictBuild =
+    Map.Map (ConwayPlutusPurpose AsIx ConwayEra) ExUnits ->
+    IO (ConwayTx, Set.Set (ConwayPlutusPurpose AsIx ConwayEra))
+
+-- | What a journey does to the build of a conviction, given the interval the conviction is planned over.
+type ConvictHook = ValidityPlan -> ConvictBuild -> IO ConvictBuild
+
+-- | The conviction with its build changed by a hook, submitted with the two-pass budgets.
+submitTwoPassConvictVia ::
+    ConvictHook ->
     CheckpointEnv ->
     String ->
     (TxIn, TxOut ConwayEra) ->
@@ -1129,14 +1150,28 @@ submitTwoPassConvictOnce ::
     ByteString ->
     EntitledEnforcementPlan ->
     IO TxId
-submitTwoPassConvictOnce env label checkpointRef enforcementRef input convictor plan = do
+submitTwoPassConvictVia hook env label checkpointRef enforcementRef input convictor plan =
+    retryExpired label (submitTwoPassConvictOnce hook env label checkpointRef enforcementRef input convictor plan)
+
+-- | One attempt of the conviction: it reads the reservation, plans its interval, builds and submits.
+submitTwoPassConvictOnce ::
+    ConvictHook ->
+    CheckpointEnv ->
+    String ->
+    (TxIn, TxOut ConwayEra) ->
+    (TxIn, TxOut ConwayEra) ->
+    CheckpointInput ->
+    ByteString ->
+    EntitledEnforcementPlan ->
+    IO TxId
+submitTwoPassConvictOnce hook env label checkpointRef enforcementRef input convictor plan = do
     (reservation, resolved) <- liveReservation env label plan
     validity <- reservationSpanValidity env label resolved
     payeeKey <- beneficiarySignKey label (eepBountyPayee plan)
     let sign = addKeyWitness payeeKey . addKeyWitness genesisSignKey
     let plain budgets =
             buildConvictStoryTxWith budgets env checkpointRef enforcementRef reservation input convictor plan validity
-    build <- smuggledBuild (envProvider env) (envOwner env) label plain
+    build <- hook validity plain
     (discovery, expected) <-
         withinSecs 90 (label <> ": build discovery binding") $
             build Map.empty
@@ -1539,7 +1574,7 @@ assertConvictSettlement env row input convictor convictTxId = do
     -- address, with no token.
     refundToOut <- outputAt 3
     unless
-        ( refundToOut ^. addrTxOutL == envOwner env
+        ( refundToOut ^. addrTxOutL == envRefund env
             && not (hasAsset (statePolicyId env) aidName refundToOut)
             && unCoin (refundToOut ^. coinTxOutL)
                 == sourceCoin - checkpointMinAda - registrationBond
@@ -2185,3 +2220,37 @@ mintHashProof env party fixture = do
         [0, 1]
         (hasAsset (envHashProofPolicy env) (Tx.inceptionProofName fixture))
         >>= requireJust "hash-proof output did not settle"
+
+{- | The conviction with its build changed by a hook, built once with no budgets and evaluated by the node without submission:
+the signed candidate, the purposes it must run out and what the node answered for each.
+-}
+evaluateConvictVia ::
+    ConvictHook ->
+    CheckpointEnv ->
+    String ->
+    (TxIn, TxOut ConwayEra) ->
+    (TxIn, TxOut ConwayEra) ->
+    CheckpointInput ->
+    ByteString ->
+    EntitledEnforcementPlan ->
+    IO
+        ( ConwayTx
+        , Set.Set (ConwayPlutusPurpose AsIx ConwayEra)
+        , Map.Map (ConwayPlutusPurpose AsIx ConwayEra) (Either String ExUnits)
+        )
+evaluateConvictVia hook env label checkpointRef enforcementRef input convictor plan = do
+    (reservation, resolved) <- liveReservation env label plan
+    validity <- reservationSpanValidity env label resolved
+    awaitSpanOpen env label validity
+    payeeKey <- beneficiarySignKey label (eepBountyPayee plan)
+    let plain budgets =
+            buildConvictStoryTxWith budgets env checkpointRef enforcementRef reservation input convictor plan validity
+    build <- hook validity plain
+    (candidate, expected) <-
+        withinSecs 90 (label <> ": build evaluation-only candidate") $
+            build Map.empty
+    let signed = addKeyWitness payeeKey (addKeyWitness genesisSignKey candidate)
+    observed <-
+        withinSecs 120 (label <> ": evaluate without submission") $
+            evaluateTx (envProvider env) signed
+    pure (signed, expected, Map.map (either (Left . show) Right) observed)

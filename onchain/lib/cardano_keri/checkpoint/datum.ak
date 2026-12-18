@@ -12,6 +12,7 @@
 
 use aiken/builtin
 use aiken/collection/list
+use aiken/crypto.{blake2b_256}
 use aiken/primitive/bytearray
 use cardano_keri/checkpoint/qualified
 use cardano_keri/checkpoint/threshold.{
@@ -97,6 +98,102 @@ pub fn read(data: Data) -> CheckpointDatumV2 {
 pub fn write(datum: CheckpointDatumV2) -> Data {
   let inner: Data = datum
   builtin.constr_data(1, [inner])
+}
+
+// ---------------------------------------------------------
+// Claimed and suspended checkpoints
+// ---------------------------------------------------------
+
+/// The claim a claimed checkpoint carries (Lean `Claim`): who claimed, the sequence number and digest of the claimed
+/// rotation, the exclusive upper validity bound of the claim in POSIX milliseconds and the stake it posted.
+pub type SuspensionClaim {
+  suspender: ByteArray,
+  sn: Int,
+  digest: ByteArray,
+  opened_at: Int,
+  stake: Int,
+}
+
+/// The rotation a suspended checkpoint was settled on (Lean `Rotation`).
+pub type RecordedRotation {
+  sn: Int,
+  digest: ByteArray,
+}
+
+/// The two forms of the version 3 datum. The live record is the version 2 one.
+pub type SuspensionForm {
+  Claimed { live: CheckpointDatumV2, claim: SuspensionClaim }
+  Suspended { live: CheckpointDatumV2, rotation: RecordedRotation }
+}
+
+/// Write a claimed or suspended datum as an inline datum: `Constr 2 [<form>]`.
+pub fn write_suspension(form: SuspensionForm) -> Data {
+  let inner: Data = form
+  builtin.constr_data(2, [inner])
+}
+
+/// What a checkpoint datum records beside its live facts.
+pub type Recorded {
+  Unrecorded
+  ClaimRecorded(SuspensionClaim)
+  RotationRecorded(RecordedRotation)
+}
+
+/// Read any checkpoint datum: the version 2 datum, or a version 3 datum whose record is live. Every other datum
+/// aborts, as in `read`; so does a version 3 datum with a negative sequence number, epoch, birth slot, opening time or
+/// stake, which no step writes (the Lean layout holds them as naturals). Only the scripts that act on a claimed or suspended checkpoint read through this; the others
+/// keep `read` and so refuse both forms.
+pub fn read_recorded(data: Data) -> (CheckpointDatumV2, Recorded) {
+  let Pair(tag, fields) = builtin.un_constr_data(data)
+  if tag == 1 {
+    (read(data), Unrecorded)
+  } else {
+    expect tag == 2
+    expect [inner] = fields
+    expect form: SuspensionForm = inner
+    let (live, recorded) = when form is {
+      Claimed { live, claim } -> {
+        expect claim.sn >= 0 && claim.opened_at >= 0 && claim.stake >= 0
+        (live, ClaimRecorded(claim))
+      }
+      Suspended { live, rotation } -> {
+        expect rotation.sn >= 0
+        (live, RotationRecorded(rotation))
+      }
+    }
+    expect Live { sn, epoch, born_at, .. } = live
+    expect sn >= 0 && epoch >= 0 && born_at >= 0
+    (live, recorded)
+  }
+}
+
+/// The live record of an ordinary, claimed or suspended datum with the sequence number and digest it records, -1 and
+/// empty for an ordinary one. The other fields of a claim are not read.
+pub fn read_advance(data: Data) -> (CheckpointDatumV2, Int, ByteArray) {
+  let Pair(tag, fields) = builtin.un_constr_data(data)
+  expect [inner] = fields
+  let (live_data, sn, digest) = if tag == 1 {
+    (inner, -1, "")
+  } else {
+    expect tag == 2
+    let Pair(form, parts) = builtin.un_constr_data(inner)
+    expect [live_data, record_data] = parts
+    let record = builtin.snd_pair(builtin.un_constr_data(record_data))
+    // a claim lists its suspender before the sequence number; a suspended rotation starts with it
+    let at = if form == 0 {
+      builtin.tail_list(record)
+    } else {
+      expect form == 1
+      record
+    }
+    (
+      live_data,
+      builtin.un_i_data(builtin.head_list(at)),
+      builtin.un_b_data(builtin.head_list(builtin.tail_list(at))),
+    )
+  }
+  expect live: CheckpointDatumV2 = live_data
+  (live, sn, digest)
 }
 
 // ---------------------------------------------------------

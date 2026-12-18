@@ -1,32 +1,38 @@
-# id	find	replacement	probes
-ordinary	({ base := f }, .ordinary next)\n  | .suspend	({ base := f, stakeIn := 1 }, .ordinary next)\n  | .suspend	ordinary
-position	decide (l.sn < r.sn)	true	oldPosition
-following	e.follows l.epoch l.sn r	true	notFollowing
-commitment	e.opensNext l.epoch l.sn r	true	uncommitted
-signature	e.signed r	true	unsigned
-reservation	!l.frozen && e.committedRotation	e.committedRotation	open
-stake-in	stakeIn := p.stake	stakeIn := 0	open,balance
-stake-held	.claimed _ c => c.stake	.claimed _ c => 0	stake,balance
-refund	.claimed l ⟨who, r, t, p.stake⟩	.claimed { l with refundTo := who } ⟨who, r, t, p.stake⟩	open
-receipt-time	row.2 ≤ t	row.2 = t	confirmed,lateRefutation
-receipt-identity	row.1 == r.digest	true	confirmed,wrongAdvance,wrongRefutation,wrongLift
-advance-target	target == c.rotation.sn && e.names	e.names	wrongAdvance
-refute-event	if r = c.rotation then	if r.sn = c.rotation.sn then	wrongRefutation
-slash	some (payee, c.stake)	some (c.suspender, c.stake)	advanceRefutes,forgedSuspensionNeverSettles
-retain-claim	c.stake)⟩, .ordinary s	c.stake)⟩, .claimed l c	noReopen
-early	c.openedAt + p.window ≤ t	c.openedAt ≤ t	maturity
-late	c.openedAt + p.window ≤ t	c.openedAt + p.window < t	maturity
-payee	addr := c.suspender	addr := 0	maturity
-stake-return	some (c.suspender, c.stake)	some (c.suspender, 0)	maturity,balance
-bond-paid	b := p.base.B	b := 0	maturity,balance
-bond-held	.suspended .. => 0	.suspended .. => p.base.B	settledValue,balance
-lift-event	r == settled && e.names	e.names	wrongLift
-lift-bond	bIn := p.base.B	bIn := 0	lateLift,balance
-keys	| _ => false\n\ndef consumableAnchors	| .claimed l _ => consumableStateB p.base t (.present l)\n  | _ => false\n\ndef consumableAnchors	keys
-anchors	.suspended .. => false	.suspended l _ => consumableStateB p.base t (.present l)	keys
-topup	(.topUp x) (.claimed · c)	(.topUp x) (fun live => .ordinary (.present live))	maintenance
-poison	.poison (.suspended · r)	.poison (fun live => .ordinary (.present live))	maintenance
-double-refund	(.present { l with frozen := true })	(.present l)	duplicity,balance
-time	guard (t ≤ u)	guard (t < u)	ordered
-clock	(e.snapshot t) (.rotate target op payee)	e.env (.rotate target op payee)	refuteClock,advanceClock
-amount	(.topUp x) (.claimed · c)	(.topUp (max p.base.P x)) (.claimed · c)	topUpAmount
+# id	find	replacement	theorem	probes
+ordinary	({ base := f }, .ordinary next)\n  | .suspend	({ base := f, stakeIn := 1 }, .ordinary next)\n  | .suspend	ordinary_iff	ordinary
+position	decide (l.sn < r.sn)	true	suspend_iff	oldPosition
+following	decide (l.sn < r.sn) &&	decide (l.sn < r.sn) && e.follows l.epoch l.sn r &&	suspend_iff	followingUnread
+commitment	decide (l.sn < r.sn) && e.opensNext l.epoch l.sn r	decide (l.sn < r.sn)	suspend_iff	uncommitted
+signature	l.sn r && e.signed r\n\ndef SState.checkpoint	l.sn r\n\ndef SState.checkpoint	suspend_iff	unsigned
+reservation	!l.frozen && e.committedRotation	e.committedRotation	suspend_iff	open
+stake-in	stakeIn := p.stake	stakeIn := 0	suspend_iff	open,balance
+stake-held	.claimed _ c => c.stake	.claimed _ c => 0	stake_iff_claim	stake,balance
+refund	.claimed l ⟨who, r, t, p.stake⟩	.claimed { l with refundTo := who } ⟨who, r, t, p.stake⟩	suspend_iff	open
+receipt-time	row.2 ≤ t	row.2 = t	jointBy_iff	confirmed,lateRefutation
+receipt-identity	row.1 == r.digest	true	jointBy_iff	confirmed,wrongAdvance,wrongRefutation,wrongLift
+advance-target	target == c.rotation.sn && e.names	e.names	claimed_base_iff	wrongAdvance
+refute-event	if r = c.rotation then	if r.sn = c.rotation.sn then	refute_iff	wrongRefutation
+slash	some (payee, c.stake - p.treasuryAmount)	some (c.suspender, c.stake - p.treasuryAmount)	refute_iff	advanceRefutes,forgedSuspensionNeverSettles
+retain-claim	p.treasuryAmount⟩, .ordinary s	p.treasuryAmount⟩, .claimed l c	refute_iff	noReopen
+early	c.openedAt + p.window ≤ t	c.openedAt ≤ t	settle_iff	maturity
+late	c.openedAt + p.window ≤ t	c.openedAt + p.window < t	settle_iff	maturity
+payee	addr := c.suspender	addr := 0	settle_iff	maturity
+stake-return	some (c.suspender, c.stake) }, .suspended	some (c.suspender, 0) }, .suspended	settle_iff	maturity,balance
+bond-paid	b := p.base.B	b := 0	settle_iff	maturity,balance
+bond-held	.suspended .. => 0	.suspended .. => p.base.B	suspended_backed	settledValue,balance
+lift-event	r == settled && e.names	e.names	lift_iff	wrongLift
+lift-bond	bIn := p.base.B	bIn := 0	lift_iff	lateLift,balance
+keys	| _ => false\n\ndef consumableAnchors	| .claimed l _ => consumableStateB p.base t (.present l)\n  | _ => false\n\ndef consumableAnchors	consumers_iff	keys
+anchors	.suspended .. => false	.suspended l _ => consumableStateB p.base t (.present l)	consumers_iff	keys
+topup	(.topUp x) (.claimed · c)	(.topUp x) (fun live => .ordinary (.present live))	claimed_base_iff	maintenance
+poison	.poison (.suspended · r)	.poison (fun live => .ordinary (.present live))	suspended_base_iff	maintenance
+double-refund	(.present { l with frozen := true })	(.present l)	suspended_base_iff	duplicity,balance
+time	guard (t ≤ u)	guard (t < u)	replay_cons_iff	ordered
+clock	(e.snapshot t) (.rotate target op payee)	e.env (.rotate target op payee)	refute_iff	refuteClock,advanceClock
+amount	(.topUp x) (.claimed · c)	(.topUp (max p.base.P x)) (.claimed · c)	claimed_base_iff	topUpAmount
+conviction-drops-stake	stakeOut := some (c.suspender, c.stake) }, .ordinary next)	stakeOut := none }, .ordinary next)	conviction_during_claim_returns_stake	convictedWhileClaimed,convictionInstance,balance
+conviction-pays-convictor	stakeOut := some (c.suspender, c.stake) }, .ordinary next)	stakeOut := some (who, c.stake) }, .ordinary next)	conviction_during_claim_returns_stake	convictedWhileClaimed,convictionInstance
+conviction-refused	(.convict who commitment) t (.present l)).map	(.convict who commitment) t .absent).map	conviction_during_claim_returns_stake	convictedWhileClaimed,convictionInstance,balance
+refutation-pays-whole-stake	some (payee, c.stake - p.treasuryAmount), p.treasuryAmount⟩	some (payee, c.stake), 0⟩	refute_iff	advanceRefutes,forgedSuspensionNeverSettles,selfRefutation
+forfeit-returns-to-claimant	⟨f, 0, some (payee, c.stake - p.treasuryAmount), p.treasuryAmount⟩	⟨{ f with refund := some { addr := c.suspender, b := p.treasuryAmount } }, 0, some (payee, c.stake - p.treasuryAmount), 0⟩	refute_iff	advanceRefutes,forgedSuspensionNeverSettles,selfRefutation
+split-loses-value	some (payee, c.stake - p.treasuryAmount), p.treasuryAmount⟩	some (payee, c.stake - p.treasuryAmount), 0⟩	refute_iff	balance,advanceRefutes,selfRefutation

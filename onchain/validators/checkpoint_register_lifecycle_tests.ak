@@ -18,7 +18,7 @@ use cardano/address.{
 }
 use cardano/assets.{PolicyId, Value, from_asset, from_lovelace, merge, zero}
 use cardano/transaction.{
-  InlineDatum, Input, NoDatum, Output, OutputReference, ScriptPurpose,
+  InlineDatum, Input, NoDatum, Output, OutputReference, ScriptPurpose, Spend,
   Transaction, Withdraw,
 }
 use cardano_keri/bounty_commitment.{
@@ -31,7 +31,8 @@ use cardano_keri/checkpoint/advance.{AdvanceEvidence}
 use cardano_keri/checkpoint/advance_vectors as advance_vec
 use cardano_keri/checkpoint/attest_support.{change_mint}
 use cardano_keri/checkpoint/datum.{
-  CheckpointDatumV2, KeyMaterial, KeyStateView, Live, TerminationPending,
+  CheckpointDatumV2, Claimed, KeyMaterial, KeyStateView, Live, RecordedRotation,
+  Suspended, SuspensionClaim, TerminationPending,
 }
 use cardano_keri/checkpoint/enforcement.{EnforcementEvidence}
 use cardano_keri/checkpoint/enforcement_vectors as enforcement_vec
@@ -51,6 +52,7 @@ use cardano_keri/testing/registry_fixture.{
   representative, staked, state_policy, with_input_token, with_successor_address,
   with_successor_token,
 }
+use cardano_keri/testing/suspension_terms
 use checkpoint_observer
 use checkpoint_register
 
@@ -73,7 +75,7 @@ const entitlement_hash: PolicyId =
   #"ffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
 
 /// The Lean parameters, as lovelace.
-const mc: Int = 2_000_000
+const mc: Int = 5_000_000
 
 const d_reg: Int = 1_000_000_000
 
@@ -82,14 +84,14 @@ const freeze_bond: Int = 5_000_000
 const premium: Int = 2_000_000
 
 /// What a live, unfrozen checkpoint holds before its pool.
-const floor_unfrozen: Int = 1_007_000_000
+const floor_unfrozen: Int = 1_010_000_000
 
 /// What a live, frozen checkpoint holds before its pool.
-const floor_frozen: Int = 1_002_000_000
+const floor_frozen: Int = 1_005_000_000
 
 /// What a registration carrier holds when the first pool is exactly one
 /// premium, the least the Lean accepts (`p.P ≤ pool0`).
-const register_carrier: Int = 1_009_000_000
+const register_carrier: Int = 1_012_000_000
 
 /// The registration's upper validity bound, in POSIX milliseconds.
 const registered_at: Int = 1_800_000_000_000
@@ -160,6 +162,10 @@ fn run_spend(redeemer: Data, own_ref: OutputReference, tx: Transaction) -> Bool 
     freeze_bond,
     premium,
     application_policy(),
+    suspension_terms.window,
+    suspension_terms.stake,
+    suspension_terms.treasury_amount,
+    suspension_terms.claim_policy,
     None,
     redeemer,
     own_ref,
@@ -714,7 +720,8 @@ fn commitment_for(
   evidence: EnforcementEvidence,
 ) -> BountyCommitment {
   let marker = marker_name(commit_seed_ref)
-  expect Live { aid, epoch, sn, .. } = datum.read(spent_datum)
+  let (facts, _) = datum.read_recorded(spent_datum)
+  expect Live { aid, epoch, sn, .. } = facts
   let scope = BountyScope {
     domain: commitment_domain,
     schema: commitment_schema,
@@ -1966,4 +1973,198 @@ test advance_accepts_an_exact_width_prior_declaration() {
       next_threshold: whole_clauses(),
     },
   )
+}
+
+// ---------------------------------------------------------------------
+// Conviction of a claimed and of a suspended checkpoint
+// ---------------------------------------------------------------------
+
+const claim_stake: Int = 22_000_000
+
+fn claim_of(suspender: ByteArray) -> SuspensionClaim {
+  SuspensionClaim {
+    suspender,
+    sn: tip.native_sn + 1,
+    digest: #"0000000000000000000000000000000000000000000000000000000000000014",
+    opened_at: registered_at,
+    stake: claim_stake,
+  }
+}
+
+fn hunter_address() -> ByteArray {
+  bytearray.concat(#"61", hunter_pkh)
+}
+
+fn claimed_by(suspender: ByteArray) -> Data {
+  datum.write_suspension(
+    Claimed {
+      live: live(tip, False, False, refund_enterprise_key()),
+      claim: claim_of(suspender),
+    },
+  )
+}
+
+fn returned(
+  recipient: ByteArray,
+  lovelace: Int,
+  spent: OutputReference,
+) -> Output {
+  let reference: Data = spent
+  Output { ..paid(recipient, lovelace), datum: InlineDatum(reference) }
+}
+
+/// The same transaction naming every script it runs: this spend, the two
+/// observers, the reservation spend and the marker burn, and `more` besides.
+fn naming_scripts(base: Transaction, more: List<Data>) -> Transaction {
+  let nothing: Data = 0
+  Transaction {
+    ..base,
+    redeemers: list.concat(
+      base.redeemers,
+      [
+        Pair(Spend(convict_ref()), nothing),
+        Pair(Spend(commitment_ref), nothing),
+        Pair(transaction.Mint(commit_policy), nothing),
+        ..list.map(more, fn(m) { Pair(transaction.Mint(#"01"), m) })
+      ],
+    ),
+  }
+}
+
+/// A conviction of the claimed checkpoint, the outputs after the pending one
+/// given; `more` adds redeemers.
+fn convict_claimed(
+  input_datum: Data,
+  outputs: List<Output>,
+  more: List<Data>,
+) -> Bool {
+  run_convict(
+    1,
+    naming_scripts(
+      convict_tx(
+        input_datum,
+        floor_unfrozen + convict_pool + claim_stake,
+        [pending_output(honest_pending(), mc, tip_name()), ..outputs],
+        zero,
+      ),
+      more,
+    ),
+  )
+}
+
+fn claimed_payouts(stake_output: Output) -> List<Output> {
+  list.concat(honest_payouts(), [stake_output])
+}
+
+test convict_of_a_claimed_checkpoint_returns_the_stake_to_the_claimant() {
+  convict_claimed(
+    claimed_by(hunter_address()),
+    claimed_payouts(returned(hunter_pkh, claim_stake, convict_ref())),
+    [],
+  )
+}
+
+test convict_of_a_claimed_checkpoint_refuses_a_missing_stake_output() fail {
+  convict_claimed(claimed_by(hunter_address()), honest_payouts(), [])
+}
+
+test convict_of_a_claimed_checkpoint_refuses_a_stake_one_lovelace_short() fail {
+  convict_claimed(
+    claimed_by(hunter_address()),
+    claimed_payouts(returned(hunter_pkh, claim_stake - 1, convict_ref())),
+    [],
+  )
+}
+
+test convict_of_a_claimed_checkpoint_refuses_a_stake_paid_to_another() fail {
+  convict_claimed(
+    claimed_by(hunter_address()),
+    claimed_payouts(returned(other_recipient, claim_stake, convict_ref())),
+    [],
+  )
+}
+
+test convict_of_a_claimed_checkpoint_refuses_a_stake_output_naming_nothing() fail {
+  convict_claimed(
+    claimed_by(hunter_address()),
+    claimed_payouts(paid(hunter_pkh, claim_stake)),
+    [],
+  )
+}
+
+test convict_of_a_claimed_checkpoint_refuses_a_stake_output_naming_another_spend() fail {
+  convict_claimed(
+    claimed_by(hunter_address()),
+    claimed_payouts(returned(hunter_pkh, claim_stake, commitment_ref)),
+    [],
+  )
+}
+
+test convict_of_a_claimed_checkpoint_does_not_count_the_stake_output_as_the_refund() fail {
+  convict_claimed(
+    claimed_by(bytearray.concat(#"61", refund_pkh)),
+    [
+      paid(convictor, d_reg),
+      returned(
+        refund_pkh,
+        claim_stake + freeze_bond + convict_pool,
+        convict_ref(),
+      ),
+    ],
+    [],
+  )
+}
+
+test convict_of_a_claimed_checkpoint_pays_a_claimant_who_is_the_refund_address() {
+  convict_claimed(
+    claimed_by(bytearray.concat(#"61", refund_pkh)),
+    claimed_payouts(returned(refund_pkh, claim_stake, convict_ref())),
+    [],
+  )
+}
+
+test convict_of_a_claimed_checkpoint_refuses_a_sixth_script() fail {
+  let nothing: Data = 0
+  convict_claimed(
+    claimed_by(hunter_address()),
+    claimed_payouts(returned(hunter_pkh, claim_stake, convict_ref())),
+    [nothing],
+  )
+}
+
+fn suspended_tip() -> Data {
+  datum.write_suspension(
+    Suspended {
+      live: live(tip, False, False, refund_enterprise_key()),
+      rotation: RecordedRotation {
+        sn: tip.native_sn + 1,
+        digest: claim_of(hunter_address()).digest,
+      },
+    },
+  )
+}
+
+/// A conviction of the suspended checkpoint, which holds no freeze bond.
+fn convict_suspended(refund: Int) -> Bool {
+  run_convict(
+    1,
+    convict_tx(
+      suspended_tip(),
+      floor_frozen + convict_pool,
+      [
+        pending_output(honest_pending(), mc, tip_name()),
+        paid(convictor, d_reg),
+        paid(refund_pkh, refund),
+      ],
+      zero,
+    ),
+  )
+}
+
+test convict_of_a_suspended_checkpoint_refunds_only_the_pool() {
+  convict_suspended(convict_pool)
+}
+
+test convict_of_a_suspended_checkpoint_refuses_a_refund_below_the_pool() fail {
+  convict_suspended(convict_pool - 1)
 }

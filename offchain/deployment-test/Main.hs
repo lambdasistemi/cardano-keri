@@ -24,6 +24,7 @@ import Cardano.KERI.Deployment.RegistryBookingEvaluationSpec qualified as Regist
 import Cardano.KERI.Deployment.RegistryBookingShapeSpec qualified as RegistryBookingShapeSpec
 import Cardano.KERI.Deployment.RegistryBudgetSpec qualified as RegistryBudgetSpec
 import Cardano.KERI.Deployment.RegistryChunkCertificateSpec qualified as RegistryChunkCertificateSpec
+import Cardano.KERI.Deployment.RegistryClaimValueTraceSpec qualified as RegistryClaimValueTraceSpec
 import Cardano.KERI.Deployment.RegistryCollateralSpec qualified as RegistryCollateralSpec
 import Cardano.KERI.Deployment.RegistryCommandDumpSpec qualified as RegistryCommandDumpSpec
 import Cardano.KERI.Deployment.RegistryCommandLineBuiltSpec qualified as RegistryCommandLineBuiltSpec
@@ -44,6 +45,7 @@ import Cardano.KERI.Deployment.RegistryKoiosValidityEndSpec qualified as Registr
 import Cardano.KERI.Deployment.RegistryLegacyRecordCommandSpec qualified as RegistryLegacyRecordCommandSpec
 import Cardano.KERI.Deployment.RegistryOneOutputSpec qualified as RegistryOneOutputSpec
 import Cardano.KERI.Deployment.RegistryOverlayCommandSpec qualified as RegistryOverlayCommandSpec
+import Cardano.KERI.Deployment.RegistryProtectedRefutationSpec qualified as RegistryProtectedRefutationSpec
 import Cardano.KERI.Deployment.RegistryProviderRefusalSpec qualified as RegistryProviderRefusalSpec
 import Cardano.KERI.Deployment.RegistryProviderSpec qualified as RegistryProviderSpec
 import Cardano.KERI.Deployment.RegistryReadbackCommandSpec qualified as RegistryReadbackCommandSpec
@@ -57,6 +59,7 @@ import Cardano.KERI.Deployment.RegistryReturnSpec qualified as RegistryReturnSpe
 import Cardano.KERI.Deployment.RegistryScriptsSpec qualified as RegistryScriptsSpec
 import Cardano.KERI.Deployment.RegistryShortDepositSpec qualified as RegistryShortDepositSpec
 import Cardano.KERI.Deployment.RegistrySingularSignerSpec qualified as RegistrySingularSignerSpec
+import Cardano.KERI.Deployment.RegistrySuspensionEvaluationSpec qualified as RegistrySuspensionEvaluationSpec
 import Cardano.KERI.Deployment.RegistryTransactionDumpSpec qualified as RegistryTransactionDumpSpec
 import Cardano.KERI.Deployment.RegistryTransactionsSpec qualified as RegistryTransactionsSpec
 import Cardano.KERI.Deployment.RegistryVaultSpec qualified as RegistryVaultSpec
@@ -89,6 +92,7 @@ suite = hspec $ do
     AttestationBoundarySpec.spec
     AdvanceAttestationBoundarySpec.spec
     RegistryAdvanceEvaluationSpec.spec
+    RegistrySuspensionEvaluationSpec.spec
     RegistryAdvanceSelectionSpec.spec
     RegistryFoldDiscoverySpec.spec
     RegistryAdvanceSpec.spec
@@ -108,6 +112,7 @@ suite = hspec $ do
     RegistryShortDepositSpec.spec
     RegistryShortDepositSpec.groupSpec
     RegistryChunkCertificateSpec.spec
+    RegistryProtectedRefutationSpec.spec
     RegistryRegisterSpec.spec
     RegistryRegisterStagesSpec.spec
     WalletHoldingSpec.spec
@@ -120,6 +125,7 @@ suite = hspec $ do
     RegistryAttestationPublishSpec.spec
     RegistryAttestationSpec.spec
     RegistryOneOutputSpec.spec
+    RegistryClaimValueTraceSpec.spec
     RegistryCollateralSpec.spec
     RegistryCommandDumpSpec.spec
     RegistryGoldenReceiptSpec.spec

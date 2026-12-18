@@ -1367,6 +1367,12 @@
                   [ "#553 ckeri registry fold signed with a wallet vault" ];
                 protocol11 = wideWindowGenesis;
               };
+              suspension = {
+                # The suspension of a checkpoint on a bonded claim, on one registry deployed with a claim window of forty seconds: refutation, settlement, top-up and lift.
+                matches = [ "#734 the suspension of a checkpoint on a bonded claim" ];
+                genesis = "${checkpointGenesis}/genesis";
+                protocol11 = wideWindowGenesis;
+              };
               wallet-mount = {
                 # The wallet tree of cardano-wallet-tools through the installed command: send, then send --bundle, sign and submit, each found on the chain.
                 matches = [ "#740 ckeri wallet send, sign and submit" ];
@@ -1433,6 +1439,7 @@
               "registry-external-advance"
               "registry-attestation"
               "registry-vault-fold"
+              "suspension"
               "wallet-mount"
             ];
             # The local aggregate check: every shard check, so that building it runs the whole suite once. No hosted job builds it: each hosted job builds one shard check.

@@ -145,7 +145,7 @@ checkpointDatumOf export sequenceNumber =
 -- | An output at the checkpoint address that holds the active token of the identifier, with the datum.
 checkpointOutput :: World -> ByteString -> PLC.Data -> TxOut ConwayEra
 checkpointOutput world aid datum =
-    mkBasicTxOut (checkpointAddressOf world) (MaryValue (Coin 1_009_000_000) (MultiAsset (Map.singleton statePolicy (Map.singleton token 1))))
+    mkBasicTxOut (checkpointAddressOf world) (MaryValue (Coin 1_012_000_000) (MultiAsset (Map.singleton statePolicy (Map.singleton token 1))))
         & datumTxOutL .~ mkInlineDatum datum
   where
     registry = registryOf world

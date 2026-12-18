@@ -18,9 +18,13 @@ The document is one object:
 > , "amounts": { "deposit", "freeze_bond", "premium"
 >              , "minimum_ada", "termination_carrier" }
 > , "application_parameters": { "registration_cost", "minimum_tip"
->                             , "process_time", "booking_width" } }
+>                             , "process_time", "booking_width" }
+> , "claim_terms": { "window_milliseconds", "stake"
+>                  , "refuted_treasury_amount" } }
 
-Decoding refuses a document unless every field is present and of its type, and
+@claim_terms@ is written only for a registry that serves claims and may be
+absent. Decoding refuses a document unless every other field is present and of
+its type, a @claim_terms@ object that is present is complete, and
 answers one error per kind of problem, naming the field by its dotted path.
 -}
 module Cardano.KERI.ChainQuery.ReleaseIdentity (
@@ -35,7 +39,7 @@ import Cardano.KERI.AID.Application (
     OutputReference (..),
  )
 import Cardano.KERI.AID.Consumer (Release (..))
-import Cardano.KERI.AID.Release (ReleaseIdentity (..))
+import Cardano.KERI.AID.Release (ClaimTerms (..), ReleaseIdentity (..))
 import Control.Exception (IOException, try)
 import Data.Aeson (Value (..), object, (.=))
 import Data.Aeson qualified as Aeson
@@ -109,6 +113,14 @@ encodeReleaseIdentity ReleaseIdentity{..} =
                     ]
             ]
                 <> maybe [] (\bound -> ["max_equivocators" .= bound]) riMaxEquivocators
+                <> maybe [] (\claim -> ["claim_terms" .= claimObject claim]) riClaimTerms
+  where
+    claimObject ClaimTerms{..} =
+        object
+            [ "window_milliseconds" .= claimWindowMilliseconds
+            , "stake" .= claimStake
+            , "refuted_treasury_amount" .= claimRefutedTreasuryAmount
+            ]
 
 hex :: ByteString -> Text
 hex = TE.decodeUtf8 . convertToBase Base16
@@ -157,7 +169,21 @@ decodeReleaseIdentity bytes = do
                     riMaxEquivocators <- case version of
                         2 -> Just . fromInteger <$> amountAt [] root "max_equivocators"
                         _ -> pure Nothing
+                    riClaimTerms <- claimTermsAt root
                     pure ReleaseIdentity{..}
+
+-- | The claim terms of a document: absent, or all three.
+claimTermsAt :: Fields -> Either ReleaseIdentityError (Maybe ClaimTerms)
+claimTermsAt root
+    | not (KeyMap.member "claim_terms" root) = pure Nothing
+    | otherwise = do
+        claim <- objectAt [] root "claim_terms"
+        let amount = amountAt ["claim_terms"] claim
+        fmap Just $
+            ClaimTerms
+                <$> amount "window_milliseconds"
+                <*> amount "stake"
+                <*> amount "refuted_treasury_amount"
 
 type Fields = KeyMap.KeyMap Value
 

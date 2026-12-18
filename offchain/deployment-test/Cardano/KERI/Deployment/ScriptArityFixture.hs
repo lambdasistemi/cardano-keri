@@ -35,7 +35,7 @@ module Cardano.KERI.Deployment.ScriptArityFixture (
     isRight,
 ) where
 
-import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..), deriveAdvanceAttestation)
+import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..), deriveAdvanceAttestation, deriveSuspensionClaim)
 import Cardano.KERI.Deployment.RegistryFixture (fixtureApplicationPolicy, fixtureRegistry, releaseScripts)
 import Cardano.KERI.Deployment.Script (Blueprint (..), RegistryIdentity (..), ScriptArtifact (..), Validator (..), applyCommitmentParams, applyParams, deriveBoardScript, loadBlueprint, scriptHashBytes, scriptHashText, v1CheckpointVersion, v1CommitmentParameters, v1FreezeBond, v1NetworkDiscriminator, v1Premium, v1RegistrationBond)
 import Data.Aeson qualified as Aeson
@@ -80,6 +80,8 @@ data Fixture = Fixture
     -- ^ the parameter-free endpoint board, from its own derivation
     , fixtureChangePolicy :: ByteString
     -- ^ the hash of the change policy the checkpoint validator is applied to in the place of an observer
+    , fixtureClaimPolicy :: ByteString
+    -- ^ the hash of the claim policy, the last argument of the checkpoint validator
     }
 
 -- | The blueprint entry the whole slice is about.
@@ -98,6 +100,7 @@ withFixture = do
     blueprint <- loadBlueprint path >>= either fail pure
     artifacts <- either fail pure (releaseScripts fixtureRegistry fixtureApplicationPolicy blueprint)
     policies <- either fail pure (deriveAdvanceAttestation blueprint)
+    claimPolicy <- either fail pure (deriveSuspensionClaim policies blueprint)
     predecessor <- either fail pure (decodeHex deployedBoardPolicyId)
     board <-
         either
@@ -118,6 +121,7 @@ withFixture = do
             , fixtureArtifacts = artifacts
             , fixtureBoard = board
             , fixtureChangePolicy = scriptHashBytes (artifactScriptHash (attestationChange policies))
+            , fixtureClaimPolicy = scriptHashBytes (artifactScriptHash claimPolicy)
             }
 
 {- | The exact argument list an artifact carries, recovered from its bytes.
@@ -317,6 +321,10 @@ expectedRegisterArguments fixture = do
         , I v1FreezeBond
         , I v1Premium
         , B fixtureApplicationPolicy
+        , I 604_800_000
+        , I 22_000_000
+        , I 13_200_000
+        , B (fixtureClaimPolicy fixture)
         ]
   where
     policyOf name =
@@ -455,6 +463,10 @@ groupBoundaries =
         , Unapplied "the fact policy: applied by the registry derivation"
         )
     ,
+        ( "suspension_claim.suspension_claim"
+        , Unapplied "the claim policy: applied by the registry derivation"
+        )
+    ,
         ( "chunk_certificate.chunk_certificate"
         , Unapplied
             "the chunk-certificate policy: it takes no parameter, its hash is the argument the hash-proof policy is applied to by the registry derivation"
@@ -499,6 +511,7 @@ projectedInventory =
     , "advance_attestation.advance_attestation"
     , "advance_attestation.joint_advance"
     , "event_attestation.event_attestation"
+    , "suspension_claim.suspension_claim"
     , "chunk_certificate.chunk_certificate"
     , "singular_state.singular_state"
     , "consumer_identity_example.consumer_identity_example"

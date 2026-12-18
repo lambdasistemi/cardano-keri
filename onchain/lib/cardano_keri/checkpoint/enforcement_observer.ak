@@ -72,7 +72,8 @@ fn observe_convict_impl(
   expect Some(own_input) = find_input(tx.inputs, own_ref)
   expect InlineDatum(source_data) = own_input.output.datum
   expect own_input.output.address == role.address(policy_id, Active)
-  expect Live { aid, sn, epoch, keys, .. } = datum.read(source_data)
+  let (facts, _) = datum.read_recorded(source_data)
+  expect Live { aid, sn, epoch, keys, .. } = facts
   expect Some(digest) = aid_digest(aid)
   // The tip the conviction is about: the live checkpoint's key state, its
   // epoch and sequence number standing for the predicate's counter and

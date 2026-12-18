@@ -54,6 +54,7 @@ recordOf n =
         , recordCheckpoint = script 0x60 5
         , recordFactPolicy = Nothing
         , recordChangePolicy = Nothing
+        , recordClaimPolicy = Nothing
         , recordConfiguration = out 0x70 1
         , recordRegistryState = out 0x70 0
         , recordGenesis = BS.replicate 32 (n + 0x90)
@@ -69,6 +70,7 @@ attestedRecordOf n =
     (recordOf n)
         { recordFactPolicy = Just (ScriptReference (OutputReference (BS.replicate 32 (n + 0xa0)) 6) (BS.replicate 28 (n + 0xa1)))
         , recordChangePolicy = Just (ScriptReference (OutputReference (BS.replicate 32 (n + 0xb0)) 7) (BS.replicate 28 (n + 0xb1)))
+        , recordClaimPolicy = Just (ScriptReference (OutputReference (BS.replicate 32 (n + 0xc0)) 8) (BS.replicate 28 (n + 0xc1)))
         }
 
 -- | The identity a record agrees with.
@@ -88,7 +90,7 @@ identityOf record =
         , riDeposit = 1_000_000_000
         , riFreezeBond = 5_000_000
         , riPremium = 2_000_000
-        , riMinimumAda = 2_000_000
+        , riMinimumAda = 5_000_000
         , riTerminationCarrier = 1_500_000
         , riMaxEquivocators = Nothing
         , riApplicationParameters =
@@ -98,6 +100,7 @@ identityOf record =
                 , processTime = 90_000
                 , bookingWidth = 5_000
                 }
+        , riClaimTerms = Nothing
         }
 
 -- | Every leaf of the document, by dotted path: the whole schema of the record.

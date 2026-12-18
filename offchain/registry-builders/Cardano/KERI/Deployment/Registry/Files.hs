@@ -110,6 +110,8 @@ data ReferenceRecord = ReferenceRecord
     -- ^ the fact policy of the attested generation; absent in a record of the deployed generation
     , recordChangePolicy :: !(Maybe ScriptReference)
     -- ^ the change policy of the attested generation; absent exactly when the fact policy is
+    , recordClaimPolicy :: !(Maybe ScriptReference)
+    -- ^ the claim policy; absent from a record written before checkpoints could be claimed
     , recordConfiguration :: !OutputReference
     -- ^ the registry's configuration record
     , recordRegistryState :: !OutputReference
@@ -197,6 +199,7 @@ encodeReferenceRecord record =
             <> ["chunk_certificate" .= scriptValue reference | Just reference <- [recordChunkCertificate record]]
             <> ["fact_policy" .= scriptValue reference | Just reference <- [recordFactPolicy record]]
             <> ["change_policy" .= scriptValue reference | Just reference <- [recordChangePolicy record]]
+            <> ["claim_policy" .= scriptValue reference | Just reference <- [recordClaimPolicy record]]
   where
     outputValue (OutputReference transaction index) =
         object ["transaction_id" .= hex transaction, "index" .= index]
@@ -239,6 +242,7 @@ decodeStoredRecord bytes = do
                     <*> scriptAt root "checkpoint_validator"
                     <*> optionalScriptAt root "fact_policy"
                     <*> optionalScriptAt root "change_policy"
+                    <*> optionalScriptAt root "claim_policy"
                     <*> outputAt [] root "configuration"
                     <*> outputAt [] root "registry_state"
                     <*> hashAt [] root "genesis" 32

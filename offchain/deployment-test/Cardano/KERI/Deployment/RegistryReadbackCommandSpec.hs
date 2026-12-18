@@ -598,6 +598,7 @@ withFiles w use = do
                 , recordCheckpoint = ScriptReference (OutputReference (BS.replicate 32 0x66) 0) (riCheckpointValidator identity)
                 , recordFactPolicy = ScriptReference (OutputReference (BS.replicate 32 0x6a) 0) . scriptHashBytes . artifactScriptHash . attestationFact <$> deploymentPolicies registry
                 , recordChangePolicy = ScriptReference (OutputReference (BS.replicate 32 0x6b) 0) . scriptHashBytes . artifactScriptHash . attestationChange <$> deploymentPolicies registry
+                , recordClaimPolicy = Just (ScriptReference (OutputReference (BS.replicate 32 0x6d) 0) (Script.scriptHashBytes (artifactScriptHash (scriptsClaim (deploymentScripts registry)))))
                 , recordConfiguration = OutputReference (BS.replicate 32 0x67) 1
                 , recordRegistryState = OutputReference (BS.replicate 32 0x68) 0
                 , recordGenesis = BS.replicate 32 0x69

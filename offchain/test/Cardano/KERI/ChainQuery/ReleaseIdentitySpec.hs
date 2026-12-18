@@ -15,8 +15,8 @@ module Cardano.KERI.ChainQuery.ReleaseIdentitySpec (
     spec,
 ) where
 
-import Cardano.KERI.AID.Release (ReleaseIdentity (..))
-import Cardano.KERI.AID.ReleaseSpec (exampleIdentity, genReleaseIdentity)
+import Cardano.KERI.AID.Release (ReleaseIdentity (..), releaseClaimTerms)
+import Cardano.KERI.AID.ReleaseSpec (exampleIdentity, genClaimTerms, genReleaseIdentity)
 import Cardano.KERI.ChainQuery.ReleaseIdentity (
     ReleaseIdentityError (..),
     decodeReleaseIdentity,
@@ -192,6 +192,28 @@ spec = describe "Cardano.KERI.ChainQuery.ReleaseIdentity" $ do
                 `shouldBe` Left (NegativeAmount "max_equivocators")
         it "reads a document written by hand" $
             decodeReleaseIdentity handwritten `shouldBe` Right exampleIdentity
+    describe "claim terms" $ do
+        it "writes the window, the stake and the treasury amount under claim_terms" $ do
+            let v = encodedValue exampleIdentity{riClaimTerms = Just releaseClaimTerms}
+            map (\name -> at ["claim_terms", name] v) ["window_milliseconds", "stake", "refuted_treasury_amount"]
+                `shouldBe` map (Just . Number) [604_800_000, 22_000_000, 13_200_000]
+        it "writes no claim_terms for an identity without them" $
+            at ["claim_terms"] (encodedValue exampleIdentity) `shouldBe` Nothing
+        it "refuses claim terms with a field missing, negative or of another type, naming it" $
+            property $
+                forAll ((,) <$> genReleaseIdentity <*> genClaimTerms) $ \(ri, claim) ->
+                    let claimed = ri{riClaimTerms = Just claim}
+                        refused name change =
+                            decodeWith (modifyAt ["claim_terms", name] change) claimed
+                     in conjoin
+                            [ counterexample (T.unpack name) $
+                                conjoin
+                                    [ refused name (const Nothing) === Left (MissingField ("claim_terms." <> name))
+                                    , refused name (const (Just (Number (-1)))) === Left (NegativeAmount ("claim_terms." <> name))
+                                    , refused name (const (Just (Bool True))) === Left (WrongType ("claim_terms." <> name))
+                                    ]
+                            | name <- ["window_milliseconds", "stake", "refuted_treasury_amount"]
+                            ]
         it "preserves the creator's fault bound in a protected release identity" $ do
             let protected bound =
                     modifyAt ["max_equivocators"] (const (Just (Number bound))) $

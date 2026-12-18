@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
+
+### Breaking Changes
+
+- a registry created before this change is not served: the checkpoint's live datum gains a claimed form and a suspended form, the checkpoint validator and the change policy are new, and a registry deploys one more script, the claim policy; register new registries instead of reusing the old ones (#734)
+- a checkpoint can be suspended on a bonded claim that the authentic rotation after its establishment lacks the outgoing quorum: the claim posts a stake of 22 ADA and may name any later signed rotation that opens the checkpoint's commitment (there is no immediate-predecessor check); the seven days are the wait before a claim can settle, during which the claimed rotation or an earlier one refutes it, not a lock on the checkpoint; a refuted claim donates 13.2 ADA of its stake to the treasury and pays the refuter the rest; a settled claim pays the claimant the bond and the stake; every consumer refuses a suspended checkpoint until the quorum receipts lift it, and the lift posts the freeze bond again (#734)
+- the checkpoint minimum is 5 ADA and the minimum tip 1.5 ADA
+
 ## 0.9.0
 
 ### Breaking Changes

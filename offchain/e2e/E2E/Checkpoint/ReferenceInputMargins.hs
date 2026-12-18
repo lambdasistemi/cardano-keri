@@ -656,6 +656,7 @@ buildProtectedMoveTx env party checkpointRef references kind move budgets = do
                 , Tx.attestedFactScript = mrFact references
                 , Tx.attestedConfiguration = Just configuration
                 , Tx.attestedChangeScript = mrChange references
+                , Tx.attestedClaimScript = Nothing
                 }
     either (fail . show) pure $ case kind of
         ProtectedAdvance -> Tx.advanceAttested params (deploymentOf env) attested payer move Keep budgets

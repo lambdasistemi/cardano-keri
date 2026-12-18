@@ -577,7 +577,7 @@ declaredApplications =
     , CensusRow deploymentScriptPath "applyDataArgs" 3
     , CensusRow deploymentScriptPath "applyProgram" 1
     , CensusRow deploymentScriptPath "mkAppliedArtifact" 9
-    , CensusRow (registryBuildersModule "AdvanceAttestationScripts") "mkAppliedArtifact" 3
+    , CensusRow (registryBuildersModule "AdvanceAttestationScripts") "mkAppliedArtifact" 4
     , CensusRow (registryBuildersModule "Registry") "mkAppliedArtifact" 1
     , CensusRow (registryBuildersModule "Registry/Transaction/Attestation") "mkAppliedArtifact" 1
     , CensusRow cageBuilderPath "applyParams" 1
@@ -595,7 +595,7 @@ without amending this table fails the control.
 -}
 declaredVersions :: [CensusRow]
 declaredVersions =
-    [ CensusRow (registryBuildersModule "AdvanceAttestationScripts") "v1CheckpointVersion" 3
+    [ CensusRow (registryBuildersModule "AdvanceAttestationScripts") "v1CheckpointVersion" 4
     , CensusRow (registryBuildersModule "Registry/Attestation") "BadVersionString" 1
     , CensusRow (registryBuildersModule "Registry/Files") "RecordUnknownSchemaVersion" 3
     , CensusRow (registryBuildersModule "Registry/Files") "legacySchemaVersion" 4

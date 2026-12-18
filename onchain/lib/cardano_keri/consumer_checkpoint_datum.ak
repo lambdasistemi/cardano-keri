@@ -7,7 +7,12 @@
 //// -> threshold, keyMaterial? -> key_material, decodeData -> decode_data,
 //// decode -> decode.
 ////
-//// The datum is version 2 only: constructor 1 with one field, which is a live
+//// A claimed or suspended checkpoint carries version 3 (Lean
+//// `CardanoKeri.CheckpointSuspensionDatum`): `decode_recorded` reads every form,
+//// `decode_anchor` is the read of anchored content, which refuses a suspended
+//// checkpoint, and `decode_data`, the read of keys, refuses both new forms.
+////
+//// The ordinary datum is version 2 only: constructor 1 with one field, which is a live
 //// datum (constructor 0, eight fields) or a termination-pending datum
 //// (constructor 1, four fields). Every shape error anywhere in the datum,
 //// including inside the key material, is a refusal. The fields it reads are
@@ -312,4 +317,107 @@ pub fn decode_data(d: Data) -> Option<DecodedDatum> {
 /// release does not select the layout at this model revision.
 pub fn decode(_release: PublishedRelease, raw: Data) -> Option<DecodedDatum> {
   decode_data(raw)
+}
+
+/// What a checkpoint datum records beside the checkpoint's facts (the claim of
+/// Lean `SState.claimed`, the rotation of `SState.suspended`).
+pub type CheckpointRecord {
+  NoRecord
+  OpenClaim { suspender: Int, sn: Int, digest: Int, opened_at: Int, stake: Int }
+  SettledClaim { sn: Int, digest: Int }
+}
+
+/// Lean `claim?`: constructor 0 with five fields.
+fn claim_record(d: Data) -> Option<CheckpointRecord> {
+  when constr_fields(d, 0) is {
+    Some([suspender, sn, digest, opened_at, stake]) ->
+      when (byte_string(suspender), nat(sn), byte_string(digest)) is {
+        (Some(suspender), Some(sn), Some(digest)) ->
+          when (nat(opened_at), nat(stake)) is {
+            (Some(opened_at), Some(stake)) ->
+              Some(
+                OpenClaim {
+                  suspender: pack(suspender),
+                  sn,
+                  digest: pack(digest),
+                  opened_at,
+                  stake,
+                },
+              )
+            _ -> None
+          }
+        _ -> None
+      }
+    _ -> None
+  }
+}
+
+/// Lean `rotation?`: constructor 0 with two fields.
+fn rotation_record(d: Data) -> Option<CheckpointRecord> {
+  when constr_fields(d, 0) is {
+    Some([sn, digest]) ->
+      when (nat(sn), byte_string(digest)) is {
+        (Some(sn), Some(digest)) ->
+          Some(SettledClaim { sn, digest: pack(digest) })
+        _ -> None
+      }
+    _ -> None
+  }
+}
+
+/// Lean `live?` beside a record: the live record with exactly the checks of the
+/// version 2 decoder; a pending termination is refused.
+fn recorded_live(
+  facts: Data,
+  record: Option<CheckpointRecord>,
+) -> Option<(DecodedDatum, CheckpointRecord)> {
+  when constr_fields(facts, 0) is {
+    Some(fields) ->
+      when (live_datum(fields), record) is {
+        (Some(decoded), Some(record)) -> Some((decoded, record))
+        _ -> None
+      }
+    None -> None
+  }
+}
+
+/// Lean `decodeRecorded`: every form of a checkpoint datum.
+pub fn decode_recorded(d: Data) -> Option<(DecodedDatum, CheckpointRecord)> {
+  when constr_fields(d, 2) is {
+    Some([form]) ->
+      when constr_fields(form, 0) is {
+        Some([facts, claim]) -> recorded_live(facts, claim_record(claim))
+        Some(_) -> None
+        None ->
+          when constr_fields(form, 1) is {
+            Some([facts, rotation]) ->
+              recorded_live(facts, rotation_record(rotation))
+            _ -> None
+          }
+      }
+    Some(_) -> None
+    None ->
+      when decode_data(d) is {
+        Some(decoded) -> Some((decoded, NoRecord))
+        None -> None
+      }
+  }
+}
+
+/// Lean `decodeAnchorData`: ordinary and claimed checkpoints, never a
+/// suspended one.
+pub fn decode_anchor_data(d: Data) -> Option<DecodedDatum> {
+  when decode_recorded(d) is {
+    Some((_, SettledClaim { .. })) -> None
+    Some((decoded, _)) -> Some(decoded)
+    None -> None
+  }
+}
+
+/// The read of anchored content on a raw application datum.
+pub fn decode_anchor(
+  _release: PublishedRelease,
+  raw: Data,
+) -> Option<DecodedDatum> {
+  decode_anchor_data(raw)
 }

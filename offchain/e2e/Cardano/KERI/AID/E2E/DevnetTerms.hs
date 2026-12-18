@@ -20,12 +20,13 @@ import Cardano.KERI.Deployment.Registry (RegistryTerms (..))
 import Cardano.KERI.Deployment.ReleaseTerms (
     releaseCheckpointTerms,
     releaseMinimumAda,
+    releaseMinimumTip,
     releaseTerminationCarrier,
  )
 
 {- | The terms of the devnet's registry: the release's amounts and a short processing
-window. A termination request holds its carrier and the tip, the minimum ADA of a
-checkpoint output.
+window. A termination request holds its carrier and the tip, which together fit in
+the minimum ADA of a checkpoint output.
 -}
 devnetTerms :: RegistryTerms
 devnetTerms =
@@ -34,7 +35,7 @@ devnetTerms =
         , registryParameters =
             ApplicationParameters
                 { registrationCost = 1_000_000
-                , minimumTip = 500_000
+                , minimumTip = releaseMinimumTip
                 , processTime = 90_000
                 , bookingWidth = 5_000
                 }

@@ -12,6 +12,8 @@ module E2E.Registry.InstalledBookFold (
     registryBookingJourney,
     registryExternalJourney,
     registryExternalAdvanceJourney,
+    walletMountJourney,
+    walletMountGuardControl,
     registryGroupJourney,
     attestationCommandsJourney,
     bookingSettlementsJourney,
@@ -19,7 +21,7 @@ module E2E.Registry.InstalledBookFold (
     spellingExportJourney,
 ) where
 
-import Cardano.Crypto.DSIGN (SignKeyDSIGN)
+import Cardano.Crypto.DSIGN (SignKeyDSIGN, rawSerialiseSignKeyDSIGN)
 import Cardano.Crypto.DSIGN.Ed25519 (Ed25519DSIGN)
 import Cardano.Crypto.Hash (hashFromBytes)
 import Cardano.KERI.AID.Application (Action (..), ApplicationParameters (..), OutputReference (..), RegistrationData (..), actionData)
@@ -63,6 +65,7 @@ import Cardano.KERI.Deployment.Script (CheckpointTerms (..))
 import Cardano.KERI.Deployment.Script qualified as DeploymentScript
 import Cardano.KERI.Deployment.StagingWindow (postSubmitCountRefusals, preSigningCountRefusals, receiptStatedBodies, stagesLongBound, windowRefusals)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId)
+import Cardano.KERI.TestSupport.Overlay (identifierIri, overlayIdentifiers)
 import Cardano.Ledger.Address (Addr (..))
 import Cardano.Ledger.Alonzo.PParams (ppCostModelsL, ppMaxTxExUnitsL)
 import Cardano.Ledger.Alonzo.Scripts (AsIx (..), costModelsValid, getCostModelParams)
@@ -101,9 +104,15 @@ import Cardano.Node.Client.Provider (
  )
 import Cardano.Node.Client.Submitter (SubmitResult (..), Submitter (..))
 import Cardano.Tx.Balance (computeScriptIntegrity)
+import Cardano.Wallet.Tools.Ledger.Bundle (Bundle (..), BundleTransaction (..), checkBundle, decodeBundle)
+import Cardano.Wallet.Tools.Ledger.Envelope (decodeTransactionEnvelope)
+import Cardano.Wallet.Tools.Vault.File (VaultRefusal (..), createVaultFile, renderVaultRefusal)
+import Cardano.Wallet.Tools.Vault.Passphrase (mkPassphrase)
+import Cardano.Wallet.Tools.Vault.Payload (PaymentSigningKey, VaultPayloadRefusal, parseSigningKeyEnvelope)
+import Cardano.Wallet.Tools.Vault.Scrypt (sealVault, vaultWorkFactorCap)
 import Control.Concurrent (threadDelay)
 import Control.Exception (IOException, SomeException, try)
-import Control.Monad (forM, forM_, unless, when)
+import Control.Monad (forM, forM_, unless, when, (>=>))
 import Data.Aeson (Value (..), eitherDecodeFileStrict, eitherDecodeStrict', encode, object, (.=))
 import Data.Aeson.Key qualified as Key
 import Data.Aeson.KeyMap qualified as KeyMap
@@ -112,9 +121,9 @@ import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as B8
 import Data.ByteString.Lazy qualified as BSL
 import Data.ByteString.Short qualified as SBS
-import Data.Either (fromRight)
+import Data.Either (fromRight, isRight)
 import Data.Foldable (toList)
-import Data.List (intercalate, isInfixOf, isPrefixOf)
+import Data.List (intercalate, isInfixOf, isPrefixOf, sort)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, listToMaybe)
 import Data.Set qualified as Set
@@ -131,9 +140,6 @@ import Lens.Micro ((%~), (&), (.~), (^.))
 import Paths_cardano_keri (getDataFileName)
 import PlutusCore.Data (Data (..))
 import Singular.CLI.FlagGroup (Signer (..))
-import Singular.CLI.Passphrase (mkPassphrase)
-import Singular.CLI.Vault (VaultRefusal (..), createVaultFile, renderVaultRefusal, sealVault, vaultWorkFactor)
-import Singular.Registry.Bundle (Bundle (..), BundleTransaction (..), checkBundle, decodeBundle, decodeTransactionEnvelope)
 import Singular.Registry.StateToken (renderStateToken)
 import Singular.Registry.TxBuilder.Internal (scriptHashBytes)
 import Singular.State.Assemble (inlineDatumOf)
@@ -141,7 +147,8 @@ import Singular.State.Records (stateDatum)
 import System.Directory qualified as Dir
 import System.Environment (getEnvironment, lookupEnv)
 import System.Exit (ExitCode (..))
-import System.FilePath (takeDirectory, (</>))
+import System.FilePath (takeBaseName, takeDirectory, (</>))
+import System.IO (IOMode (ReadMode), withBinaryFile)
 import System.Process qualified as Proc
 
 {- | The terms of the registry the journey deploys: the demonstration terms, the
@@ -285,23 +292,23 @@ registryBookingJourney foldKey _startMs socket lsq ltxs = do
         deployArgs =
             ["registry", "deploy"]
                 <> node
-                <> ["--wallet-skey", payerKeyFile]
+                <> ["--signing-key", payerKeyFile]
                 <> term "--max-equivocators" 1
                 <> term "--registration-cost" (registrationCost params')
                 <> term "--minimum-tip" (minimumTip params')
                 <> term "--process-time" (processTime params')
                 <> term "--booking-width" (bookingWidth params')
                 <> term "--minimum-ada" (registryMinimumAda terms)
-        registerArgsForTok tok export_ = ["registry", "register"] <> node <> ["--wallet-skey", payerKeyFile] <> tokenFlags tok <> ["--kli-export", export_]
+        registerArgsForTok tok export_ = ["registry", "register"] <> node <> ["--signing-key", payerKeyFile] <> tokenFlags tok <> ["--kli-export", export_]
         returnArgsTok tok request =
             ["registry", "return"]
                 <> node
-                <> ["--wallet-skey", returnerKeyFile]
+                <> ["--signing-key", returnerKeyFile]
                 <> tokenFlags tok
                 <> ["--request", requestText request]
         foldKeyArguments = case foldKey of
-            FoldWithKeyFile -> ["--wallet-skey", folderKeyFile]
-            FoldWithVault -> ["--vault", folderVaultFile, "--passphrase-fd", "0"]
+            FoldWithKeyFile -> ["--signing-key", folderKeyFile]
+            FoldWithVault -> ["--signing-key-vault", folderVaultFile, "--passphrase-fd", "0"]
         -- the fold replays the registry's public history: it is told the booked request, and nothing else of the registry's state
         foldArgsTok tok request =
             ["registry", "fold"]
@@ -393,7 +400,7 @@ registryBookingJourney foldKey _startMs socket lsq ltxs = do
         refused
             "fold with a vault that the given passphrase does not open"
             (map (\argument -> if argument == folderVaultFile then otherVaultFile else argument) (foldArgs (requestText secondRef)))
-            [renderVaultRefusal VaultNotOpened, "refused by the command, before any transaction", "nothing was submitted; nothing was spent"]
+            [Text.unpack (renderVaultRefusal VaultNotOpened), "refused by the command, before any transaction", "nothing was submitted; nothing was spent"]
     -- a dedicated sentence per refusal, and nothing spent by any of them
     refused
         "fold of the second booking of a key the registry already holds"
@@ -727,15 +734,15 @@ externalStep run world lovelaceOf label args signer = do
         fail (label <> ": " <> Text.unpack (Text.intercalate "; " (preSigningCountRefusals sentBefore sentStaged sentSigning)) <> " (counts " <> show (sentBefore, sentStaged, sentSigning) <> ")")
     (signed, _, signErr) <-
         Proc.readProcessWithExitCode
-            (worldSingular world)
-            ["wallet", "sign", "--vault", offlineVault signer, "--passphrase-fd", "0", "--out", witnessDir, bundlePath]
+            "ckeri"
+            ["wallet", "sign", bundlePath, "--signing-key-vault", offlineVault signer, "--passphrase-fd", "0", "--out", witnessDir]
             (externalPassphrase <> "\n")
-    unless (signed == ExitSuccess) $ fail (label <> ": Singular's offline signing failed: " <> signErr)
-    (submitted, submitOut, submitErr) <- Proc.readProcessWithExitCode (worldSingular world) (["submit", "--witnesses", witnessDir] <> worldProvider world <> [bundlePath]) ""
+    unless (signed == ExitSuccess) $ fail (label <> ": ckeri wallet sign failed: " <> signErr)
+    (submitted, submitOut, submitErr) <- Proc.readProcessWithExitCode "ckeri" (["wallet", "submit", bundlePath, "--witnesses", witnessDir] <> worldProvider world) ""
     unless (submitted == ExitSuccess) $ do
         tipNow <- worldTipSlot world
         timeNow <- getPOSIXTime
-        fail (label <> ": Singular's submit failed at tip slot " <> show tipNow <> " (epoch seconds " <> show (round timeNow :: Integer) <> "), the validity upper bounds of the bundle " <> show (map snd (receiptStatedBodies receiptValue)) <> ": " <> take 600 submitErr <> take 600 submitOut)
+        fail (label <> ": ckeri wallet submit failed at tip slot " <> show tipNow <> " (epoch seconds " <> show (round timeNow :: Integer) <> "), the validity upper bounds of the bundle " <> show (map snd (receiptStatedBodies receiptValue)) <> ": " <> take 600 submitErr <> take 600 submitOut)
     sentAfter <- worldSubmissions world
     unless (null (postSubmitCountRefusals sentSigning sentAfter (length transactions))) $
         fail (label <> ": " <> Text.unpack (Text.intercalate "; " (postSubmitCountRefusals sentSigning sentAfter (length transactions))) <> " (counts " <> show (sentSigning, sentAfter, length transactions) <> ")")
@@ -747,7 +754,7 @@ externalStep run world lovelaceOf label args signer = do
         forM_ kept $ \(name, content) -> do
             when (B8.pack externalPassphrase `BS.isInfixOf` content) $ fail (label <> ": the evidence " <> name <> " holds a passphrase")
             BS.writeFile (directory <> "/" <> stem <> "." <> name) content
-    dbg (label <> ": signed offline and submitted by Singular; " <> show (length transactions) <> " transaction(s); provider submissions " <> show sentBefore <> " -> " <> show sentStaged <> " -> " <> show sentSigning <> " -> " <> show sentAfter)
+    dbg (label <> ": signed offline and submitted by ckeri wallet; " <> show (length transactions) <> " transaction(s); provider submissions " <> show sentBefore <> " -> " <> show sentStaged <> " -> " <> show sentSigning <> " -> " <> show sentAfter)
     pure transactions
 
 {- | How many submissions the provider has forwarded to the node, from the provider's own exchange record (the actual submissions to the node and the
@@ -832,7 +839,7 @@ externalSetup socket lsq ltxs = do
         deployArgs =
             ["registry", "deploy"]
                 <> node
-                <> ["--wallet-skey", payerKeyFile]
+                <> ["--signing-key", payerKeyFile]
                 <> term "--max-equivocators" 1
                 <> term "--registration-cost" (registrationCost params')
                 <> term "--minimum-tip" (minimumTip params')
@@ -1003,8 +1010,23 @@ registryExternalAdvanceJourney _startMs socket lsq ltxs = do
 sealVaultOf :: SignKeyDSIGN Ed25519DSIGN -> FilePath -> String -> IO ()
 sealVaultOf key path passphrase = do
     pass <- either (fail . show) pure (mkPassphrase (B8.pack passphrase))
-    bytes <- sealVault vaultWorkFactor pass key >>= either (fail . renderVaultRefusal) pure
-    createVaultFile path bytes >>= either (fail . renderVaultRefusal) pure
+    signingKey <- either (fail . show) pure (paymentSigningKeyOf key)
+    bytes <- sealVault vaultWorkFactorCap pass signingKey >>= either (fail . Text.unpack . renderVaultRefusal) pure
+    createVaultFile path bytes >>= either (fail . Text.unpack . renderVaultRefusal) pure
+
+-- | The signing key of the wallet library that a devnet key is, read from the text envelope of the key the way a key file is read.
+paymentSigningKeyOf :: SignKeyDSIGN Ed25519DSIGN -> Either VaultPayloadRefusal PaymentSigningKey
+paymentSigningKeyOf key =
+    parseSigningKeyEnvelope
+        ( BSL.toStrict
+            ( encode
+                ( object
+                    [ "type" .= ("PaymentSigningKeyShelley_ed25519" :: Text.Text)
+                    , "cborHex" .= ("5820" <> B8.unpack (convertToBase Base16 (rawSerialiseSignKeyDSIGN key)))
+                    ]
+                )
+            )
+        )
 
 {- | The lines that report a submitted transaction: its identifier, its serialized size in bytes and
 the units each purpose used, the purposes of a booking named for the policy that runs.
@@ -1439,12 +1461,12 @@ spellingExportJourney _startMs socket lsq ltxs = do
     providerFlags <- providerArgsFor socket
     inherited <- getEnvironment
     let node = providerFlags <> ["--blueprint", blueprintPath]
-        registerArgsForTok tok export_ = ["registry", "register"] <> node <> ["--wallet-skey", payerKeyFile] <> tokenFlags tok <> ["--kli-export", export_]
+        registerArgsForTok tok export_ = ["registry", "register"] <> node <> ["--signing-key", payerKeyFile] <> tokenFlags tok <> ["--kli-export", export_]
         -- the fold replays the registry's public history and is told the booked request
         foldArgsTok tok request =
             ["registry", "fold"]
                 <> node
-                <> ["--wallet-skey", folderKeyFile]
+                <> ["--signing-key", folderKeyFile]
                 <> tokenFlags tok
                 <> ["--pending", request]
         attempt label args = do
@@ -1934,6 +1956,26 @@ attestationCommandsJourney _startMs socket lsq ltxs = do
                     fail ("the burn of a unit nobody holds is not refused as nothing held: " <> show idleCode <> " " <> idleErr <> take 1500 idleOut)
                 idleStaged <- Dir.doesFileExist (scratch </> "idle-burn.bundle")
                 when idleStaged $ fail "the refused burn staged a bundle"
+                -- the signer's overlay of this deployment (#749), written before anything is signed: its identifiers are the deployed scripts' hashes, obtained here
+                -- from the deployment and the blueprint, and the attestation chosen to be burnt. A second overlay chooses a name nobody holds, for the rule below
+                let chosenOverlay = scratch </> "chosen.overlay.ttl"
+                    otherOverlay = scratch </> "other.overlay.ttl"
+                    overlayArgs chosen path = ["registry", "overlay"] <> node <> files <> ["--burn-attestation", chosen, "--overlay-out", path]
+                    hashHex = hexOf . scriptHashBytes
+                forM_ [(nameHex, chosenOverlay), (nobody, otherOverlay)] $ \(chosen, path) -> do
+                    (code, out, err) <- run "registry overlay" (overlayArgs chosen path)
+                    unless (code == ExitSuccess) $ fail ("registry overlay failed: " <> show code <> " " <> err <> take 1500 out)
+                -- read as the rule checker reads it: each name followed to the identifier it references
+                written <- overlayIdentifiers chosenOverlay
+                let deployed =
+                        [ ("ckeri.application", "PaymentScript", hashHex (envApplicationHash env0))
+                        , ("ckeri.state-program", "PaymentScript", hashHex (envStateHash env0))
+                        , ("ckeri.checkpoint", "PaymentScript", hashHex (envCheckpointHash env0))
+                        , ("ckeri.freshness-attestation-policy", "PaymentScript", hashHex (DeploymentScript.artifactScriptHash expected))
+                        , ("signer.burn-attestation", "AssetClass", hashHex (DeploymentScript.artifactScriptHash expected) <> nameHex)
+                        ]
+                let named = [(label, identifierIri kind bytes) | (label, kind, bytes) <- deployed]
+                unless (sort written == sort named) $ fail ("the overlay does not name the deployment: " <> show written <> ", the chain holds " <> show named)
                 burned <- step "attestation burn, external" (burnArgs nameHex) (setupPayer setup)
                 burnTx <- exactlyOne "the burn" burned
                 unless (TxIn (txIdTx published0) (TxIx (fromInteger referenceIx)) `Set.member` (burnTx ^. bodyTxL . referenceInputsTxBodyL)) $
@@ -1942,9 +1984,130 @@ attestationCommandsJourney _startMs socket lsq ltxs = do
                 let MultiAsset burnedAssets = burnTx ^. bodyTxL . mintTxBodyL
                 unless (Map.lookup policyId burnedAssets == Just (Map.singleton (AssetName (SBS.toShort name)) (-1))) $
                     fail ("the burn is not one unit of the attestation burnt: " <> show burnedAssets)
+                -- the shipped rule, run by cq-rdf over the burn as it was signed: it passes under the overlay that chose this attestation, and under the overlay
+                -- that chose another it reports a violation, so the pass comes from the two naming the same asset
+                rules <- requiredEnvironment "KERI_SIGNER_RULES"
+                (chosenCode, chosenReport) <- signerRulesOn scratch rules burnTx chosenOverlay
+                unless (chosenCode == ExitSuccess) $ fail ("the rule refuses the burn of the chosen attestation: " <> take 1500 chosenReport)
+                (otherCode, otherReport) <- signerRulesOn scratch rules burnTx otherOverlay
+                unless (otherCode == ExitFailure 1 && "sh:conforms  false" `isInfixOf` otherReport) $
+                    fail ("the rule accepts a burn of an attestation that was not chosen: " <> show otherCode <> " " <> take 1500 otherReport)
                 heldAfterBurn <- withinSecs 30 "query the payer after the burn" (queryUTxOs provider genesisAddr)
                 when (any (hasAsset policyId name . snd) heldAfterBurn) $ fail "the burnt token is still held"
                 (goneCode, goneOut, goneErr) <- run "attestation read, after the burn" readArgs
                 unless (goneCode == ExitSuccess) $ fail ("attestation read failed after the burn: " <> show goneCode <> " " <> goneErr <> take 1500 goneOut)
                 expectField "attestations" goneOut "0"
     Dir.removeDirectoryRecursive scratch
+
+{- | The rule files of a folder run by @cq-rdf@ over the body of a signed transaction and one overlay: the exit of the check and its report.
+The graphs and the report pass through files and are read as bytes: a body graph carries characters outside ASCII, and the suite's sandbox has no UTF-8 locale.
+-}
+signerRulesOn :: FilePath -> FilePath -> ConwayTx -> FilePath -> IO (ExitCode, String)
+signerRulesOn scratch rules tx overlayPath = do
+    let file suffix = scratch </> (takeBaseName overlayPath <> suffix)
+        convert args out = do
+            (code, _, err) <- Proc.readProcessWithExitCode "cq-rdf" (args <> ["--out", out]) ""
+            unless (code == ExitSuccess) $ fail ("cq-rdf " <> unwords args <> " failed: " <> show code <> " " <> take 1500 err)
+    BSL.writeFile (file ".tx.cbor") (serialize (eraProtVerLow @ConwayEra) tx)
+    convert ["body", "--in", file ".tx.cbor"] (file ".body.ttl")
+    convert ["overlay", "--in", overlayPath] (file ".names.ttl")
+    graph <- (<>) <$> BS.readFile (file ".body.ttl") <*> BS.readFile (file ".names.ttl")
+    BS.writeFile (file ".graph.ttl") graph
+    code <- withBinaryFile (file ".graph.ttl") ReadMode $ \input ->
+        Proc.withCreateProcess
+            (Proc.proc "cq-rdf" ["shacl", "--shapes", rules, "--out", file ".report.ttl"]){Proc.std_in = Proc.UseHandle input}
+            (\_ _ _ process -> Proc.waitForProcess process)
+    report <- BS.readFile (file ".report.ttl")
+    pure (code, B8.unpack report)
+
+{- | @ckeri wallet send@, @sign@ and @submit@ on a devnet, run through the mount of the installed command and read back from the chain (#740). The payer's vault holds the devnet's genesis
+key; the recipient is the folder's address. The payment is made twice: by @send@ alone, which signs from the vault and submits; and by @send --bundle@, which writes the bundle for the payer's
+address and opens no vault, then @sign@ from the vault, then @submit@. Each is found on the chain as the recipient's balance, and the second is found as the transaction the bundle names: the output
+the recipient holds is read from the node by the identity the bundle records, which is obtained from the command that wrote it.
+-}
+walletMountJourney :: Integer -> FilePath -> LSQChannel -> LTxSChannel -> IO ()
+walletMountJourney _startMs socket lsq _ltxs = do
+    let provider = mkN2CProvider lsq
+    scratch <- freshScratch "wallet-mount"
+    let vaultFile = scratch </> "payer.vault"
+        bundlePath = scratch </> "payment.bundle"
+        witnessDir = scratch </> "witnesses"
+    sealVaultOf genesisSignKey vaultFile externalPassphrase
+    providerFlags <- providerArgsFor socket
+    payerText <- either fail pure (testAddressText genesisAddr)
+    recipientText <- either fail pure (testAddressText folderAddress)
+    -- the tree is reached through ckeri alone: the program runs in an environment that holds neither Singular nor cwt by name (its PATH is a folder with ckeri in it) and none of the variables of the suite,
+    -- and each of the three steps is first shown to be refused by ckeri's own mount when a removed name is present, which a step handled elsewhere would not do
+    ckeriExe <- Dir.findExecutable "ckeri" >>= maybe (fail "ckeri is not on the PATH") pure
+    let binDirectory = scratch </> "bin"
+    Dir.createDirectory binDirectory
+    Dir.createFileLink ckeriExe (binDirectory </> "ckeri")
+    forM_ walletSteps (mountRefuses ckeriExe >=> either fail pure)
+    let ckeri label args input =
+            withinSecs 300 label $ do
+                (code, out, err) <-
+                    Proc.readCreateProcessWithExitCode
+                        (Proc.proc "ckeri" args){Proc.cwd = Just scratch, Proc.env = Just [("PATH", binDirectory), ("HOME", scratch), ("XDG_STATE_HOME", scratch </> "state")]}
+                        input
+                dbg (label <> " exit " <> show code <> "\nstdout:\n" <> out <> "\nstderr:\n" <> err)
+                unless (code == ExitSuccess) $ fail (label <> " exited " <> show code <> ": " <> take 600 err <> take 600 out)
+                pure out
+        held = sum . map (unCoin . (^. coinTxOutL) . snd) <$> withinSecs 30 "query the recipient" (queryUTxOs provider folderAddress)
+    before <- held
+    _ <- ckeri "ckeri wallet send" (["wallet", "send", "--to", recipientText <> " 5 ada", "--signing-key-vault", vaultFile, "--passphrase-fd", "0", "--yes"] <> providerFlags) (externalPassphrase <> "\n")
+    afterSend <- held
+    unless (afterSend - before == 5_000_000) $ fail ("ckeri wallet send: the recipient holds " <> show (afterSend - before) <> " lovelace more, not 5000000")
+    _ <- ckeri "ckeri wallet send --bundle" (["wallet", "send", "--bundle", bundlePath, "--from", payerText, "--to", recipientText <> " 7 ada", "--yes"] <> providerFlags) ""
+    unsigned <- BS.readFile bundlePath
+    bundle <- either (fail . ("the bundle ckeri wallet send wrote is refused: " <>) . show) pure (decodeBundle unsigned)
+    either (fail . ("the bundle ckeri wallet send wrote is not consistent: " <>) . show) pure (checkBundle bundle)
+    afterWrite <- held
+    unless (afterWrite == afterSend) $ fail "writing the bundle moved lovelace: it must send nothing"
+    _ <- ckeri "ckeri wallet sign" ["wallet", "sign", bundlePath, "--signing-key-vault", vaultFile, "--passphrase-fd", "0", "--out", witnessDir] (externalPassphrase <> "\n")
+    afterSign <- held
+    unless (afterSign == afterSend) $ fail "signing moved lovelace: it must send nothing"
+    _ <- ckeri "ckeri wallet submit" (["wallet", "submit", bundlePath, "--witnesses", witnessDir] <> providerFlags) ""
+    afterSubmit <- held
+    unless (afterSubmit - afterSend == 7_000_000) $ fail ("ckeri wallet submit: the recipient holds " <> show (afterSubmit - afterSend) <> " lovelace more, not 7000000")
+    -- the transaction the chain holds is the one the bundle names: the recipient's output of 7 ada is the output of a transaction under an identity the bundle records
+    outputs <- withinSecs 30 "query the recipient" (queryUTxOs provider folderAddress)
+    let identities = [Text.pack (hexOf (bundleTxIdentity entry)) | entry <- toList (bundleTransactions bundle)]
+        sevenAda = [txIn | (txIn@(TxIn txId _), out) <- outputs, unCoin (out ^. coinTxOutL) == 7_000_000, renderTransactionId txId `elem` identities]
+    unless (length sevenAda == 1) $ fail ("the chain holds " <> show (length sevenAda) <> " outputs of 7 ada under the bundle's identities, not one")
+    dbg ("wallet mount: send, sign and submit found on the chain; the bundle's transaction " <> show identities)
+
+-- | The three commands of the wallet tree the journey runs.
+walletSteps :: [String]
+walletSteps = ["send", "sign", "submit"]
+
+{- | Whether a step of the wallet tree is reached through the mount of the program: the removed variable CKERI_KOIOS_URL, alone in an environment with no PATH, is refused by the mount before the library
+reads anything, with the status of a refused line and the name in the first line. A step the program handles itself, or hands to another program, does not say it.
+-}
+mountRefuses :: FilePath -> String -> IO (Either String ())
+mountRefuses executable step = do
+    (code, _, err) <-
+        Proc.readCreateProcessWithExitCode
+            (Proc.proc executable ["wallet", step]){Proc.env = Just [("PATH", ""), ("CKERI_KOIOS_URL", "probe")]}
+            ""
+    pure $
+        if code == ExitFailure 2 && "ckeri: CKERI_KOIOS_URL was removed:" `isPrefixOf` takeWhile (/= '\n') err
+            then Right ()
+            else Left ("ckeri wallet " <> step <> " is not refused by the mount for a removed name: exit " <> show code <> ", standard error " <> show (take 200 err))
+
+{- | The control of the guard: with ckeri itself every step is found to go through the mount, and with a program that routes one step around it (it answers that step without the mount, and hands every
+other to ckeri) exactly that step is found out, each of the three in turn. Needs no chain.
+-}
+walletMountGuardControl :: IO ()
+walletMountGuardControl = do
+    ckeriExe <- Dir.findExecutable "ckeri" >>= maybe (fail "ckeri is not on the PATH") pure
+    scratch <- freshScratch "wallet-mount-guard"
+    through <- mapM (mountRefuses ckeriExe) walletSteps
+    unless (all isRight through) $ fail ("ckeri's own steps were not all found to go through the mount: " <> show through)
+    forM_ walletSteps $ \routed -> do
+        let wrapper = scratch </> ("around-" <> routed)
+        writeFile wrapper ("#!/bin/sh\nif [ \"$2\" = " <> routed <> " ]; then exit 0; fi\nexec " <> ckeriExe <> " \"$@\"\n")
+        permissions <- Dir.getPermissions wrapper
+        Dir.setPermissions wrapper (Dir.setOwnerExecutable True permissions)
+        found <- mapM (\step -> (,) step . isRight <$> mountRefuses wrapper step) walletSteps
+        unless (found == [(step, step /= routed) | step <- walletSteps]) $
+            fail ("a program routing " <> routed <> " around the mount was not found out by that step alone: " <> show found)

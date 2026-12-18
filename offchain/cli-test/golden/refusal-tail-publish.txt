@@ -1,8 +1,8 @@
-Usage: ckeri attestation publish [--config FILE] [--vault FILE
-       [--passphrase-fd N] | --wallet-address ADDR --bundle FILE |
-       --wallet-skey FILE] --koios-url URL --network-magic N
-       [--koios-token-file FILE] [--network-time DIR] [--blueprint FILE]
-       [--registry ADDRESS] [--state-token POLICY.NAME]
+Usage: ckeri attestation publish [--config FILE] [--signing-key-vault FILE
+       [--vault-identity LABEL] [--passphrase-fd N] | --wallet-address ADDR
+       --bundle FILE | --signing-key FILE] --koios-url URL --network-magic N
+       [--koios-token-file FILE] [--network-time DIR] [--wallet-config FILE]
+       [--blueprint FILE] [--registry ADDRESS] [--state-token POLICY.NAME]
        --attestation-reference-out VALUE [--trace LEVEL] [--trace-to SINK]
        [--trace-format FORMAT]
 Try 'ckeri attestation publish --help'.

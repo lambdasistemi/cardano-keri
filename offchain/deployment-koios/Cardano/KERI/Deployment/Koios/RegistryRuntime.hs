@@ -23,8 +23,6 @@ module Cardano.KERI.Deployment.Koios.RegistryRuntime (
     acquireLatest,
 ) where
 
-import Cardano.Crypto.DSIGN.Class (SignKeyDSIGN)
-import Cardano.Crypto.DSIGN.Ed25519 (Ed25519DSIGN)
 import Cardano.KERI.Deployment.Koios.Runtime (Acquire, SessionFailure (..), SessionReads (..), chainedOver, checkingAddresses, overlayReads, providerOutage, sessionReads, wholeAnswers)
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..), ValidityEnd (..))
 import Cardano.KERI.Deployment.Registry.Window (resolveTimeSource, validityEndIn)
@@ -32,7 +30,6 @@ import Cardano.KERI.Deployment.SingularFunding (singularFundingRules)
 import Cardano.KERI.Deployment.TransactionRuntime (
     TransactionRuntime (..),
     TransactionSigningError,
-    signWithSignKey,
  )
 import Cardano.Ledger.BaseTypes (Network (Testnet))
 import Cardano.Node.Client.Ledger (ConwayTx)
@@ -42,6 +39,7 @@ import Data.Text qualified as T
 import Data.Time.Clock.POSIX (getPOSIXTime)
 import Data.Word (Word32)
 import Singular.CLI.FlagGroup (OpenedVault (..), Signer (..))
+import Singular.CLI.Session (loadKeyFileWallet)
 import Singular.Provider.Koios.Client (FailureReason (..), Koios (..), defaultClientConfig)
 import Singular.Provider.Koios.Http (HttpConfig (..), defaultHttpConfig, newHttpTransport)
 import Singular.Provider.Koios.Provider (koiosProvider)
@@ -51,8 +49,9 @@ import Singular.Registry.Evidence (NoWitness)
 import Singular.Registry.LedgerProvider (AcquireFailure, Acquisition (..), LedgerProvider (..), Network (..), ReadFailure (..), Session)
 import Singular.Registry.LedgerProvider qualified as Provider (Network)
 import Singular.Registry.NetworkTime (NetworkTimeFailure (..), validateNetworkTime)
+import Singular.Registry.Signing (signTx, signedTx)
 import Singular.Registry.TimeSource (TimeSource (..))
-import Singular.Registry.Wallet (Wallet (..), loadWallet)
+import Singular.Registry.Wallet (Wallet)
 
 -- | How a command reaches Koios and who pays.
 data KoiosAccess = KoiosAccess
@@ -161,7 +160,7 @@ openKoios stagedNow access = do
                                         , partSign = \tx ->
                                             case koiosSigningKey access of
                                                 SignerExternal{} -> pure (Right tx)
-                                                signer -> signerKey (fromIntegral (koiosNetworkMagic access)) signer >>= \key -> pure (Right (signWithSignKey key tx))
+                                                signer -> signerWallet (fromIntegral (koiosNetworkMagic access)) signer >>= \wallet -> pure (Right (signedTx (signTx wallet tx)))
                                         , partClock = clock
                                         , partWindow = latest validityEndIn
                                         }
@@ -170,15 +169,15 @@ openKoios stagedNow access = do
   where
     clock = (\t -> floor (t * 1_000)) <$> getPOSIXTime
 
-{- | The key a signer signs with: a key file's wallet, or the wallet an opened vault holds. An unopened
+{- | The wallet a signer signs with: a key file's wallet, or the wallet an opened vault holds. An unopened
 vault never reaches the runtime, and an external signer signs elsewhere: the run writes the bundle for
 it, which this runtime does not.
 -}
-signerKey :: Word32 -> Signer -> IO (SignKeyDSIGN Ed25519DSIGN)
-signerKey magic = \case
-    SignerKeyFile path -> walletSignKey <$> loadWallet magic path
-    SignerVaultOpened (OpenedVault wallet) -> pure (walletSignKey wallet)
-    SignerVault _ _ -> ioError (userError "the vault was not opened before the run signed")
+signerWallet :: Word32 -> Signer -> IO Wallet
+signerWallet magic = \case
+    SignerKeyFile path -> loadKeyFileWallet magic path
+    SignerVaultOpened (OpenedVault wallet) -> pure wallet
+    SignerVault{} -> ioError (userError "the vault was not opened before the run signed")
     SignerExternal{} -> ioError (userError "an external signer signs elsewhere: the bundle it signs is written by the staged run, which this runtime does not carry")
 
 {- | The Koios provider over a client: Singular's provider, with the client's answers taken whole or refused. The answer of a call that is not paged

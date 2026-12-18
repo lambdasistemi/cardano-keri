@@ -89,14 +89,18 @@ under prefix base = take (length base - length apiRoot) base <> "/" <> prefix <>
 askedUnder :: String -> [Seen] -> Bool
 askedUnder prefix = any ((("/" <> prefix <> "/api/v1/") `isPrefixOf`) . T.unpack . seenPath)
 
--- | The settings every command of the demo shares, with a blueprint that is not a file, and a provider nobody listens on.
+-- | The registry every command of the demo shares, with a blueprint that is not a file: the file holds the registry alone, the chain is a shared wallet setting.
 sharedFile :: String -> String
 sharedFile blueprintPath =
-    "{\"koios-url\": \"http://127.0.0.1:9/api/v1\", \"network-magic\": 42, \"state-token\": \""
+    "{\"state-token\": \""
         <> fileToken
         <> "\", \"blueprint\": \""
         <> blueprintPath
-        <> "\", \"vault\": \"controller.vault\"}"
+        <> "\"}"
+
+-- | The shared wallet settings that name a provider nobody listens on and the network of the local chain, as the variables of the wallet library.
+chain :: [(String, String)]
+chain = [("CWT_KOIOS_URL", "http://127.0.0.1:9/api/v1"), ("CWT_NETWORK_MAGIC", "42")]
 
 -- | The two read commands, each with its line.
 commands :: [(String, [String])]
@@ -106,62 +110,72 @@ spec :: Spec
 spec = describe "#661 the built ckeri checkpoint and status read the settings the registry commands read" $ do
     forM_ commands $ \(name, line) -> describe ("ckeri " <> name) $ do
         it "reads the registry and the blueprint from singular.json in the working directory, with only --aid on the line" $ do
-            ran <- runIn [] (Just (sharedFile "from-the-file.json")) [] line
+            ran <- runIn chain (Just (sharedFile "from-the-file.json")) [] line
             check ("blueprint-unreadable: from-the-file.json" `isInfixOf` ranErr ran) ("it did not go to the blueprint of the file: " <> said ran)
 
         it "reads the file --config names, and the file SINGULAR_CONFIG names" $ do
-            byFlag <- runIn [] Nothing [("elsewhere.json", sharedFile "from-the-named-file.json")] (line <> ["--config", "elsewhere.json"])
+            byFlag <- runIn chain Nothing [("elsewhere.json", sharedFile "from-the-named-file.json")] (line <> ["--config", "elsewhere.json"])
             check ("blueprint-unreadable: from-the-named-file.json" `isInfixOf` ranErr byFlag) ("--config: " <> said byFlag)
-            byVariable <- runIn [("SINGULAR_CONFIG", "@/elsewhere.json")] Nothing [("elsewhere.json", sharedFile "from-the-variable-file.json")] line
+            byVariable <- runIn (chain <> [("SINGULAR_CONFIG", "@/elsewhere.json")]) Nothing [("elsewhere.json", sharedFile "from-the-variable-file.json")] line
             check ("blueprint-unreadable: from-the-variable-file.json" `isInfixOf` ranErr byVariable) ("SINGULAR_CONFIG: " <> said byVariable)
 
         it "gives the line its flag over the variable, and the variable over the file" $ do
-            byFlag <- runIn [("SINGULAR_BLUEPRINT", "from-the-variable.json")] (Just (sharedFile "from-the-file.json")) [] (line <> ["--blueprint", "from-the-line.json"])
+            byFlag <- runIn (chain <> [("SINGULAR_BLUEPRINT", "from-the-variable.json")]) (Just (sharedFile "from-the-file.json")) [] (line <> ["--blueprint", "from-the-line.json"])
             check ("blueprint-unreadable: from-the-line.json" `isInfixOf` ranErr byFlag) ("the line did not win: " <> said byFlag)
-            byVariable <- runIn [("SINGULAR_BLUEPRINT", "from-the-variable.json")] (Just (sharedFile "from-the-file.json")) [] line
+            byVariable <- runIn (chain <> [("SINGULAR_BLUEPRINT", "from-the-variable.json")]) (Just (sharedFile "from-the-file.json")) [] line
             check ("blueprint-unreadable: from-the-variable.json" `isInfixOf` ranErr byVariable) ("the variable did not win over the file: " <> said byVariable)
 
         it "takes CKERI_BLUEPRINT when nothing else names a blueprint, and the file over it" $ do
-            let noBlueprint = "{\"koios-url\": \"http://127.0.0.1:9/api/v1\", \"network-magic\": 42, \"state-token\": \"" <> fileToken <> "\"}"
-            fallback <- runIn [("CKERI_BLUEPRINT", "from-the-shell.json")] (Just noBlueprint) [] line
+            let noBlueprint = "{\"state-token\": \"" <> fileToken <> "\"}"
+            fallback <- runIn (chain <> [("CKERI_BLUEPRINT", "from-the-shell.json")]) (Just noBlueprint) [] line
             check ("blueprint-unreadable: from-the-shell.json" `isInfixOf` ranErr fallback) ("the shell's blueprint was not the last resort: " <> said fallback)
-            over <- runIn [("CKERI_BLUEPRINT", "from-the-shell.json")] (Just (sharedFile "from-the-file.json")) [] line
+            over <- runIn (chain <> [("CKERI_BLUEPRINT", "from-the-shell.json")]) (Just (sharedFile "from-the-file.json")) [] line
             check ("blueprint-unreadable: from-the-file.json" `isInfixOf` ranErr over) ("the file did not win over CKERI_BLUEPRINT: " <> said over)
 
         it "refuses a line that names no registry when CKERI_BLUEPRINT is set (the packaged command sets it)" $ do
-            ran <- runIn [("CKERI_BLUEPRINT", "from-the-shell.json")] Nothing [] line
+            ran <- runIn (chain <> [("CKERI_BLUEPRINT", "from-the-shell.json")]) Nothing [] line
             check ("registry-not-selected" `isInfixOf` ranErr ran && ranStatus ran /= ExitSuccess && not ("registry-incomplete" `isInfixOf` ranErr ran)) ("a line that names no registry was not refused for it, or the shell's blueprint turned it into a registry read: " <> said ran)
 
         it "refuses a file that names a passphrase, by name, and goes no further" $ do
-            ran <- runIn [] (Just "{\"koios-url\": \"http://127.0.0.1:9/api/v1\", \"passphrase\": \"x\"}") [] line
+            ran <- runIn chain (Just "{\"passphrase\": \"x\"}") [] line
             check ("passphrase" `isInfixOf` ranErr ran && ranStatus ran /= ExitSuccess) ("a file naming a passphrase was not refused by name: " <> said ran)
 
         it "refuses a file that is not JSON, naming the file" $ do
-            ran <- runIn [] (Just "koios-url: nothing") [] line
+            ran <- runIn chain (Just "koios-url: nothing") [] line
             check ("singular.json" `isInfixOf` ranErr ran && ranStatus ran /= ExitSuccess) ("a file that is not JSON was not refused naming it: " <> said ran)
 
-        it "keeps the old YAML file working: alone, it gives the command its koios URL (S3 kept)" $ withListener $ \base seen -> do
+        it "refuses the koios-url key of the old YAML file by name, with the shared setting that replaces it, and never reaches the provider" $ withListener $ \base seen -> do
             attested <- attestedBlueprint
             ran <- runIn [] Nothing [("ckeri.yaml", name <> ":\n  koios-url: " <> under "from-yaml" base <> "\n")] (["--config-file", "ckeri.yaml"] <> line <> legacyLine attested)
             asked <- seen
-            check (askedUnder "from-yaml" asked) ("the legacy file's koios URL was not the one the command used; the listener saw " <> show (map seenPath asked) <> ": " <> said ran)
+            check (" names koios-url, which was removed" `isInfixOf` ranErr ran && "CWT_KOIOS_URL" `isInfixOf` ranErr ran && ranStatus ran /= ExitSuccess) ("the retired key was not refused by name: " <> said ran)
+            check (null asked) ("the listener was reached after the retired key: " <> show (map seenPath asked))
 
-        it "keeps CKERI_KOIOS_URL working: alone, it gives the command its koios URL (S3 kept)" $ withListener $ \base seen -> do
+        it "refuses CKERI_KOIOS_URL by name, with the shared setting that replaces it, and never reaches the provider" $ withListener $ \base seen -> do
             attested <- attestedBlueprint
             ran <- runIn [("CKERI_KOIOS_URL", under "from-variable" base)] Nothing [] (line <> legacyLine attested)
             asked <- seen
-            check (askedUnder "from-variable" asked) ("the variable's koios URL was not the one the command used; the listener saw " <> show (map seenPath asked) <> ": " <> said ran)
+            check ("CKERI_KOIOS_URL was removed" `isInfixOf` ranErr ran && "CWT_KOIOS_URL" `isInfixOf` ranErr ran && ranStatus ran /= ExitSuccess) ("the retired variable was not refused by name: " <> said ran)
+            check (null asked) ("the listener was reached after the retired variable: " <> show (map seenPath asked))
 
-        it "control: with no koios URL from any legacy source the command does not go to that listener" $ withListener $ \_ seen -> do
+        it "takes the provider from CWT_KOIOS_URL, and from the wallet configuration file the variable CWT_CONFIG_FILE names" $ withListener $ \base seen -> do
+            attested <- attestedBlueprint
+            byVariable <- runIn [("CWT_KOIOS_URL", under "from-variable" base), ("CWT_NETWORK_MAGIC", "1")] Nothing [] (line <> ["--state-token", fileToken, "--blueprint", attested])
+            fromVariable <- seen
+            check (askedUnder "from-variable" fromVariable) ("the variable's koios URL was not the one the command used; the listener saw " <> show (map seenPath fromVariable) <> ": " <> said byVariable)
+            byFile <- runIn [("CWT_CONFIG_FILE", "@/wallet.yaml")] Nothing [("wallet.yaml", "koios-url: " <> under "from-wallet-file" base <> "\nnetwork-magic: 1\n")] (line <> ["--state-token", fileToken, "--blueprint", attested])
+            fromFile <- seen
+            check (askedUnder "from-wallet-file" fromFile) ("the wallet configuration file's koios URL was not the one the command used; the listener saw " <> show (map seenPath fromFile) <> ": " <> said byFile)
+
+        it "control: with no koios URL from any source the command does not go to that listener" $ withListener $ \_ seen -> do
             attested <- attestedBlueprint
             ran <- runIn [] Nothing [] (line <> legacyLine attested)
             asked <- seen
             check (null asked) ("a command with no koios URL reached the listener; it saw " <> show (map seenPath asked) <> ": " <> said ran)
 
-        it "combines the old YAML file with the new file: the YAML gives the URL, the file the registry and the blueprint" $ do
-            let onlyRegistry = "{\"state-token\": \"" <> fileToken <> "\", \"blueprint\": \"from-the-file.json\", \"network-magic\": 42}"
-            ran <- runIn [] (Just onlyRegistry) [("ckeri.yaml", name <> ":\n  koios-url: http://127.0.0.1:9/api/v1\n")] (["--config-file", "ckeri.yaml"] <> line)
-            check ("blueprint-unreadable: from-the-file.json" `isInfixOf` ranErr ran) ("the old file and the new one were not combined: " <> said ran)
+        it "combines the wallet configuration file with singular.json: the wallet file gives the chain, singular.json the registry and the blueprint" $ do
+            ran <- runIn [("CWT_CONFIG_FILE", "@/wallet.yaml")] (Just (sharedFile "from-the-file.json")) [("wallet.yaml", "koios-url: http://127.0.0.1:9/api/v1\nnetwork-magic: 42\n")] line
+            check ("blueprint-unreadable: from-the-file.json" `isInfixOf` ranErr ran) ("the wallet file and singular.json were not combined: " <> said ran)
 
     describe "the commands outside the set read none of those sources" $ do
         forM_ [("ckeri list", ["list"]), ("ckeri payer", ["payer", "--address", "addr_test1vqe0wce07yt5q3edyp68vnhlx66wmdn7d76ty65czxgn5uqgp0v7r"]), ("ckeri manifest verify", ["manifest", "verify"]), ("ckeri board list", ["board", "list"])] $ \(label, args) ->
@@ -175,8 +189,8 @@ spec = describe "#661 the built ckeri checkpoint and status read the settings th
                     check (sameAnswer clean ran) (label <> " with " <> what <> " answered differently from its answer with no file. With no file: " <> said clean <> ". With it: " <> said ran)
 
     describe "one file serves every command" $ do
-        it "is read by ckeri registry fold as it is by checkpoint and status: the vault of the file is the signer" $ do
-            ran <- runIn [] (Just (sharedFile "from-the-file.json")) [] ["registry", "fold", "--pending", concat (replicate 32 "aa") <> "#0"]
+        it "is read by ckeri registry fold as it is by checkpoint and status: the registry of the file, the vault of the line is the signer" $ do
+            ran <- runIn chain (Just (sharedFile "from-the-file.json")) [] ["registry", "fold", "--pending", concat (replicate 32 "aa") <> "#0", "--signing-key-vault", "controller.vault"]
             check ("controller.vault" `isInfixOf` ranErr ran || "controller.vault" `isInfixOf` ranOut ran) ("the registry command did not read the shared file: " <> said ran)
   where
     check ok message = if ok then pure () else expectationFailure message

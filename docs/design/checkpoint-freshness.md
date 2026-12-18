@@ -818,7 +818,7 @@ Koios provider; nothing runs on preprod.
 
 Four commands of `ckeri` put the policy on a chain and use it: `ckeri attestation publish`, `mint`, `read` and `burn`. They are read by Singular's reader as the registry
 commands are, and every one that spends leaves through Singular's write path: signed in the run, or staged in a bundle for an external signer who signs it with
-`singular wallet sign` and sends it with `singular submit`. The user's page is [Attest the freshness of a checkpoint](../user/attestation-journey.md).
+`ckeri wallet sign` and sends it with `ckeri wallet submit`. The user's page is [Attest the freshness of a checkpoint](../user/attestation-journey.md).
 
 ### Technical choices declared before the code relies on them
 

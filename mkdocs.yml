@@ -46,11 +46,13 @@ nav:
   - Use it:
       - Register, read and rotate: user/registry-journey.md
       - Attest the freshness of a checkpoint: user/attestation-journey.md
+      - Check a transaction before you sign it: user/signer-rules.md
       - Read a registry checkpoint: user/status-backends.md
       - Accept a checkpoint as a consumer: user/consumer-checklist.md
       - Registration and termination, step by step: user/register-on-a-local-devnet.md
       - No owner exit: user/reopen-revival.md
       - Install and verify a released CLI: user/releases.md
+      - Keep a key, sign and send bundles: wallet.md
   - How it works:
       - Architecture overview: architecture/overview.md
       - Follow one identity: architecture/follow-one-identity.md
@@ -63,6 +65,7 @@ nav:
       - Events over 1,024 bytes, costs: architecture/chunk-certificate-costs.md
       - Events over 1,024 bytes, preprod record: architecture/chunk-certificate-preprod-record.md
       - Freshness attestation, preprod record: architecture/attestation-preprod-record.md
+      - Wallet payment, preprod record: architecture/wallet-preprod-record.md
       - The identities of this generation: architecture/registry-identities.md
       - Building against the Singular package: design/singular-package-boundary.md
       - The project's words: design/words.md

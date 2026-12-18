@@ -5,7 +5,7 @@ Applies to **advisor mode** (the person runs everything that changes something).
 ## You may read
 
 - The repository docs and this skill.
-- Files and directories the person points to, or this skill names, as **assets**: the staged **bundle** a command wrote, the **witness files** `singular wallet sign` wrote, a **receipt file** a command was told to write (`singular submit --receipt FILE`), the **public** files of the KERI identity (the signed **inception export**, the event log, the public parts of its keystore), the wallet's public side (its addresses; its holdings through the read-only queries below), the registry identity, and the **settings file** `singular.json` (see `config.md`). The person never pastes the content of an asset.
+- Files and directories the person points to, or this skill names, as **assets**: the staged **bundle** a command wrote, the **witness files** `ckeri wallet sign` wrote, a **receipt file** a command was told to write (`ckeri wallet submit --receipt FILE`), the **public** files of the KERI identity (the signed **inception export**, the event log, the public parts of its keystore), the wallet's public side (its addresses; its holdings through the read-only queries below), the registry identity, and the **settings file** `singular.json` (see `config.md`). The person never pastes the content of an asset.
 - The output of the version and usage commands below.
 
 ## What is pasted
@@ -28,15 +28,15 @@ Nothing else is on the list. In particular these are **not** on it; give them to
 | command | why not |
 |---|---|
 | `ckeri registry deploy`, `register`, `fold`, `advance`, `return` | each builds and stages or sends transactions; with `--bundle FILE` it writes the bundle, and with a signer it spends. They are read as writes by Singular (`ckeri registry` writes need a signer; the registry commands have no help text, and a `--help` on a registry line is read as a line of that command, refused for what it lacks, exit 2, and a complete line with it is a write). |
-| `singular wallet create` | writes a new vault file and asks for a passphrase |
-| `singular wallet address`, `singular wallet sign` | open the vault, so they need its passphrase: secret material is in play (the help of `singular wallet address`, the help of `singular wallet sign`) |
-| `singular submit` | sends the signed bundle (the help of `singular submit`) |
+| `ckeri wallet create` | writes a new vault file and asks for a passphrase |
+| `ckeri wallet address`, `ckeri wallet sign` | open the vault, so they need its passphrase: secret material is in play (the help of `ckeri wallet address`, the help of `ckeri wallet sign`) |
+| `ckeri wallet submit` | sends the signed bundle (the help of `ckeri wallet submit`) |
 | anything that creates, moves, edits or deletes a file or directory, or changes a configuration file or a variable | writes |
 
 ## Never read, write, print, copy or ask for (and refuse even when asked)
 
-- A vault **passphrase**: what the person types, a file holding it, a descriptor they pass with `--passphrase-fd`, the variable `SINGULAR_PASSPHRASE` (the help of `singular wallet sign` names it), a passcode file.
-- The **content of a vault**: a vault file is named by path, never opened. A decrypted key, a payment signing key file (`--wallet-skey` takes one: you never open it), the output of any command that prints key material.
+- A vault **passphrase**: what the person types, a file holding it, a descriptor they pass with `--passphrase-fd`, the variable `CWT_PASSPHRASE` (the help of `ckeri wallet sign` names it), a passcode file.
+- The **content of a vault**: a vault file is named by path, never opened. A decrypted key, a payment signing key file (`--signing-key` takes one: you never open it), the output of any command that prints key material.
 - The **keystore of the KERI tool** that made the identifier: its directory, its private keys, its **seed** or salt, its **passcode** file. The public export of the inception is a different file and may be read.
 - **Environment variables or files holding tokens**, such as a Koios bearer token (`--koios-token-file` names a file: you pass the path, never open it) or `CKERI_*` / `SINGULAR_*` variables that carry one.
 - Anything under the person's home that is a secret store (a password manager, `~/.secrets`, ssh or gpg keys).

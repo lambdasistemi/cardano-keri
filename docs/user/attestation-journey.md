@@ -46,7 +46,7 @@ The policy is one script. It is applied to two constants of the registry's relea
 ```bash
 ckeri attestation publish --koios-url "$KOIOS_URL" --network-time "$NETWORK_TIME" --network-magic 42 \
   --blueprint "$BLUEPRINT" --state-token "$STATE_TOKEN" \
-  --vault "$VAULT" --passphrase-fd 3 \
+  --signing-key-vault "$VAULT" --passphrase-fd 3 \
   --attestation-reference-out attestation-reference.json 3<"$PASSPHRASE_FILE"
 ```
 
@@ -59,7 +59,7 @@ The identities page states the policy id and its size for the reference registry
 ```bash
 ckeri attestation mint --koios-url "$KOIOS_URL" --network-time "$NETWORK_TIME" --network-magic 42 \
   --blueprint "$BLUEPRINT" --state-token "$STATE_TOKEN" \
-  --vault "$VAULT" --passphrase-fd 3 \
+  --signing-key-vault "$VAULT" --passphrase-fd 3 \
   --aid "$AID" --replies replies.cesr --attestation-reference attestation-reference.json 3<"$PASSPHRASE_FILE"
 ```
 
@@ -93,15 +93,15 @@ ckeri attestation read --koios-url "$KOIOS_URL" --network-time "$NETWORK_TIME" -
 ```bash
 ckeri attestation burn --koios-url "$KOIOS_URL" --network-time "$NETWORK_TIME" --network-magic 42 \
   --blueprint "$BLUEPRINT" --state-token "$STATE_TOKEN" \
-  --vault "$VAULT" --passphrase-fd 3 \
+  --signing-key-vault "$VAULT" --passphrase-fd 3 \
   --token-name "$ATTESTATION_NAME" --attestation-reference attestation-reference.json 3<"$PASSPHRASE_FILE"
 ```
 
-The holder of the token burns it. One burn removes exactly one unit, as the model's burn removes one token: one output of the wallet that holds the unit is spent, one unit is burnt, and what becomes of everything else in that output depends on whether any unit of the policy is left in it. If one is (an output that held two units of the name, or units of two names), the output is paid back to the same address with the same datum and its other assets, so an attestation that is still held is still found by `read`. If none is left (the last attestation, burnt from an output that also holds an unrelated token), the output is not paid back: the lovelace and the unrelated token return to the wallet in a plain output with no datum. To burn two units, burn twice. A unit the wallet does not hold is refused by name (`nothing-held`) before anything is built. The policy checks nothing of a burn; the ledger's balance is what forbids burning a unit that the transaction's inputs do not hold.
+The holder of the token burns it. One burn removes exactly one unit, as the model's burn removes one token: one output of the wallet that holds the unit is spent, one unit is burnt, and what becomes of everything else in that output depends on whether any unit of the policy is left in it. If one is (an output that held two units of the name, or units of two names), the output is paid back to the same address with the same datum and its other assets, so an attestation that is still held is still found by `read`. If none is left (the last attestation, burnt from an output that also holds an unrelated token), the output is not paid back: the lovelace and the unrelated token return to the wallet in a plain output with no datum. To burn two units, burn twice. A unit the wallet does not hold is refused by name (`nothing-held`) before anything is built. The policy checks nothing of a burn; the ledger's balance is what forbids burning a unit that the transaction's inputs do not hold. Before signing a burn that someone else built, [check the transaction](signer-rules.md).
 
 ## Signing
 
-`publish`, `mint` and `burn` leave through the same route as every command that spends: signed in the run with `--vault` or `--wallet-skey`, or staged with `--wallet-address` and `--bundle` for a signer elsewhere, who inspects it, signs it with `singular wallet sign` and sends it with `singular submit`. No secret is ever the value of a flag. See [signing outside the run](registry-journey.md) in the registry journey.
+`publish`, `mint` and `burn` leave through the same route as every command that spends: signed in the run with `--signing-key-vault` or `--signing-key`, or staged with `--wallet-address` and `--bundle` for a signer elsewhere, who inspects it, signs it with `ckeri wallet sign` and sends it with `ckeri wallet submit`. No secret is ever the value of a flag. See [signing outside the run](registry-journey.md) in the registry journey.
 
 ## Not in this issue
 

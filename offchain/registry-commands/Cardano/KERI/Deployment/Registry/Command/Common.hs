@@ -12,7 +12,6 @@ parsers and the rendering of refusals and failures that the booking commands sha
 -}
 module Cardano.KERI.Deployment.Registry.Command.Common (
     nonEmptyDirectorySetting,
-    stringSetting,
     flagSetting,
     intSetting,
     RegistryWriter,
@@ -38,6 +37,9 @@ module Cardano.KERI.Deployment.Registry.Command.Common (
     renderTransition,
     loadPrimaryBlueprint,
     renderRegistryRefusal,
+    renderFilesError,
+    attestationNameOf,
+    notAnAttestationName,
 ) where
 
 import Cardano.Crypto.Hash (hashFromBytes)
@@ -70,8 +72,8 @@ import Cardano.KERI.Deployment.Registry.Derivation (
     koiosDerivationAccess,
     renderDerivationRefusal,
  )
-import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord)
-import Cardano.KERI.Deployment.Registry.KeySource (OpenedSigner, openSigner, renderSignerRefusal)
+import Cardano.KERI.Deployment.Registry.Files (FilesError (..), ReferenceRecord)
+import Cardano.KERI.Deployment.Registry.KeySource (OpenedSigner, openSigner)
 import Cardano.KERI.Deployment.Registry.Provider (
     evidence,
     nonEmptyDirectory,
@@ -97,9 +99,9 @@ import Data.ByteArray.Encoding (Base (Base16), convertFromBase)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as B8
-import Data.Char (toUpper)
 import Data.Text (Text)
 import Data.Text qualified as T
+import Data.Text.Encoding qualified as TE
 import OptEnvConf qualified as Opt
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Inspect qualified as Inspect
@@ -116,20 +118,6 @@ nonEmptyDirectorySetting name description =
         [ Opt.reader (Opt.eitherReader nonEmptyDirectory)
         , Opt.option
         , Opt.long name
-        , Opt.env (environmentOf name)
-        , Opt.conf name
-        , Opt.metavar "VALUE"
-        , Opt.help description
-        ]
-
-stringSetting :: String -> String -> Opt.Parser String
-stringSetting name description =
-    Opt.setting
-        [ Opt.reader Opt.str
-        , Opt.option
-        , Opt.long name
-        , Opt.env (environmentOf name)
-        , Opt.conf name
         , Opt.metavar "VALUE"
         , Opt.help description
         ]
@@ -154,14 +142,9 @@ intSetting name defaultValue description =
             [ Opt.reader Opt.auto
             , Opt.option
             , Opt.long name
-            , Opt.env (environmentOf name)
-            , Opt.conf name
             , Opt.metavar "VALUE"
             , Opt.help description
             ]
-
-environmentOf :: String -> String
-environmentOf name = "CKERI_" <> map (\c -> if c == '-' then '_' else toUpper c) name
 
 {- | The write a registry command is run through: the tracer of the command, the command's name, the signer opened, the provider and the confirmation time, the registry's token and
 the body, which is told whether the run is staged for an external signer, builds and sends the transactions over the runtime it is given, and answers the fields of the receipt.
@@ -370,7 +353,7 @@ the command, and nothing was submitted.
 openSignerFor :: String -> ProviderSettings -> Signer -> IO OpenedSigner
 openSignerFor verb provider signer =
     openSigner (providerMagic provider) signer
-        >>= either (\refusal -> refuse ("registry " <> verb <> " " <> phrase Command <> ": " <> renderSignerRefusal refusal)) pure
+        >>= either (\refusal -> refuse ("registry " <> verb <> " " <> phrase Command <> ": " <> refusal)) pure
 
 -- | What a transaction that moved the checkpoint after its fold printed as, by what its own evidence showed.
 renderTransition :: Transition -> [String]
@@ -416,3 +399,24 @@ renderRegistryRefusal :: RegistryRefusal -> String
 renderRegistryRefusal = \case
     RegistryMissing flag -> "registry-incomplete: missing " <> flag
     RegistryBad flag why -> "registry-incomplete: " <> flag <> " " <> why
+
+-- | What a command says of a file it could not write or read, by the cause's name.
+renderFilesError :: FilesError -> String
+renderFilesError = \case
+    FileExists path -> "file-exists: " <> path <> " is already there; it is not overwritten"
+    DirectoryMissing path -> "directory-missing: " <> path
+    DirectoryNotWritable path -> "directory-not-writable: " <> path
+    NotAFile path -> "not-a-file: " <> path
+    FileIo path message -> "file-error: " <> path <> ": " <> evidence message
+    RecordFileInvalid path why -> "attestation-reference-invalid: " <> path <> ": " <> show why
+    other -> "files: " <> show other
+
+-- | The name of a freshness attestation as a command line spells it: the hexadecimal digits of thirty-two bytes, or nothing.
+attestationNameOf :: Text -> Maybe ByteString
+attestationNameOf spelled = case convertFromBase Base16 (TE.encodeUtf8 spelled) of
+    Right bytes | BS.length bytes == 32 -> Just bytes
+    _ -> Nothing
+
+-- | What is said of a spelling that is not such a name.
+notAnAttestationName :: String
+notAnAttestationName = "is not the 64 hexadecimal digits of an attestation's name"

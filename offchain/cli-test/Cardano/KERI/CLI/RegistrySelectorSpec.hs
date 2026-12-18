@@ -18,7 +18,7 @@ import Cardano.KERI.Deployment.Registry.Command.Line (readRegistryLineIn)
 import Control.Exception (bracket)
 import Data.List (isInfixOf)
 import Data.Text qualified as T
-import Singular.CLI.Command (CLIError (..))
+import Singular.CLI.Command (renderCLIError)
 import Singular.Registry.Address (renderRegistryAddress)
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
 import Singular.Registry.StateToken (parseStateToken)
@@ -43,7 +43,7 @@ addressOn magic spelling = case parseStateToken (T.pack spelling) of
 
 -- | The rest of a fold line: the signer, the provider's URL and the blueprint and request the verb needs; the network is given or left to the registry.
 rest :: [String]
-rest = ["--wallet-skey", "payment.skey", "--koios-url", "http://koios.invalid", "--blueprint", "plutus.json", "--pending", "aa#1"]
+rest = ["--signing-key", "payment.skey", "--koios-url", "http://koios.invalid", "--blueprint", "plutus.json", "--pending", "aa#1"]
 
 fold :: [String] -> [String]
 fold extra = ["registry", "fold"] <> rest <> extra
@@ -79,18 +79,18 @@ spec = describe "#621 the registry of register, advance, fold and return, named 
             refusedWith (fold ["--state-token", "abc", "--network-magic", "42"]) >>= (`shouldSatisfy` isInfixOf "a state token is POLICY.NAME, each part in hex")
             refusedWith (fold ["--state-token", policyHex <> "." <> "bbbb", "--network-magic", "42"]) >>= (`shouldSatisfy` isInfixOf "the name is 2 bytes, not 32")
     describe "the address" $ do
-        it "gives the token and, with no network given, the network it is on" $
-            parsedFold (fold ["--registry", address]) >>= \case
+        it "gives the token; the network is the shared network setting, which the address is checked against" $
+            parsedFold (fold ["--registry", address, "--network-magic", "42"]) >>= \case
                 Right settings -> (rfRegistry settings, providerMagic (rfProvider settings)) `shouldBe` (token, 42)
                 Left why -> expectationFailure (unlines why)
         it "is accepted beside the token and the network it holds (the companion)" $
             parsedFold (fold ["--registry", address, "--state-token", tokenText, "--network-magic", "42"]) >>= (`shouldSatisfy` either (const False) (const True))
         it "is refused beside a token it does not hold, in Singular's words" $
-            refusedWith (fold ["--registry", address, "--state-token", otherTokenText]) >>= (`shouldSatisfy` (\m -> "--state-token names" `isInfixOf` m && "the address given to --registry holds" `isInfixOf` m))
+            refusedWith (fold ["--registry", address, "--state-token", otherTokenText, "--network-magic", "42"]) >>= (`shouldSatisfy` (\m -> "--state-token names" `isInfixOf` m && "the address given to --registry holds" `isInfixOf` m))
         it "is refused beside another network, in Singular's words" $
             refusedWith (fold ["--registry", address, "--network-magic", "1"]) >>= (`shouldSatisfy` isInfixOf "the address given to --registry is on the network")
         it "is refused when it is not an address, beside the line that parses" $
-            refusedWith (fold ["--registry", "addr_bad"]) >>= (`shouldSatisfy` isInfixOf "--registry is not an address")
+            refusedWith (fold ["--registry", "addr_bad", "--network-magic", "42"]) >>= (`shouldSatisfy` isInfixOf "--registry is not an address")
     describe "neither" $
         it "is refused as Singular's own missing --state-token, with the rest of the line intact" $
             refusedWith (fold ["--network-magic", "42"]) >>= (`shouldSatisfy` (\m -> "missing --state-token" `isInfixOf` m && "Usage: ckeri registry fold" `isInfixOf` m))
@@ -114,23 +114,18 @@ spec = describe "#621 the registry of register, advance, fold and return, named 
         it "is refused by name when the option is given empty, beside the line that parses" $ do
             refusedWith (fold ["--state-token", tokenText, "--network-magic", "42", "--network-time", ""]) >>= (`shouldSatisfy` ("--network-time needs a nonempty value" `isInfixOf`))
             parsedFold (fold ["--state-token", tokenText, "--network-magic", "42", "--network-time", "network-time-directory"]) >>= (`shouldSatisfy` either (const False) (const True))
-        it "is refused by name when SINGULAR_NETWORK_TIME is exported empty (an empty variable cannot be set in-process, so the environment is given to the reader as the process would), and a named directory beside it is the control" $ do
+        it "is read from CWT_NETWORK_TIME when the variable names a directory (the library takes an exported empty variable for no setting)" $ do
             let line = fold ["--state-token", tokenText, "--network-magic", "42"]
-            readRegistryLineIn [("SINGULAR_NETWORK_TIME", "")] line >>= \case
-                Left (BadValue name why) -> (name, why) `shouldBe` ("SINGULAR_NETWORK_TIME", "needs a nonempty value")
-                Left other -> expectationFailure ("refused as something else: " <> show other)
-                Right _ -> expectationFailure "an empty SINGULAR_NETWORK_TIME was accepted"
-            readRegistryLineIn [("SINGULAR_NETWORK_TIME", "network-time-directory")] line >>= \case
+            readRegistryLineIn [("CWT_NETWORK_TIME", "network-time-directory")] line >>= \case
                 Left other -> expectationFailure ("a named directory was refused: " <> show other)
                 Right _ -> pure ()
-        it "is refused by name when the key of the configuration file is empty" $
+        it "is refused by name when the key of the configuration file is given, which is a wallet setting now" $
             withSystemTempDirectory "network-time-config" $ \directory -> do
-                let file = directory <> "/empty-network-time.json"
-                writeFile file "{\"network-time\":\"\"}"
+                let file = directory <> "/network-time.json"
+                writeFile file "{\"network-time\":\"named\"}"
                 readRegistryLineIn [] (fold ["--state-token", tokenText, "--network-magic", "42", "--config", file]) >>= \case
-                    Left (BadValue name why) -> (name, why) `shouldBe` ("network-time", "needs a nonempty value")
-                    Left other -> expectationFailure ("refused as something else: " <> show other)
-                    Right _ -> expectationFailure "an empty network-time key was accepted"
+                    Left refusal -> renderCLIError refusal `shouldSatisfy` (\said -> "network-time" `isInfixOf` said && "CWT_NETWORK_TIME" `isInfixOf` said)
+                    Right _ -> expectationFailure "the network-time key was accepted"
     describe "the retired inputs" $
         mapM_
             ( \flag ->

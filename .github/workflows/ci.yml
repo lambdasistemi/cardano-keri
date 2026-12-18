@@ -548,9 +548,17 @@ jobs:
       - name: Run the chain query algebra tests
         working-directory: offchain
         run: nix build --quiet --no-write-lock-file .#checks.x86_64-linux.query-algebra
+      # #749: the shipped attestation burn rule, run by cq-rdf over its fixtures: the burn of the chosen attestation passes, any other burn is refused.
+      - name: The attestation burn rule passes the chosen burn and refuses any other
+        working-directory: offchain
+        run: nix run --quiet --no-write-lock-file .#attestation-burn-rule
       - name: Run the ckeri command-surface tests
         working-directory: offchain
         run: nix run --quiet --no-write-lock-file .#backend-check
+      # #740: `ckeri wallet <command> --help` is `cwt <command> --help` for every command of the mounted tree, `ckeri --version` names the wallet library at the commit the project pins, and the check refuses each planted difference.
+      - name: ckeri wallet help equals the shared tree's, and the version names the wallet library
+        working-directory: offchain
+        run: nix build --quiet --no-write-lock-file .#checks.x86_64-linux.wallet-help-equality
       - name: Check ckeri opt-env-conf surface and precedence
         run: |
           nix build --quiet --no-write-lock-file ./offchain#ckeri
@@ -679,6 +687,7 @@ jobs:
           - { check: e2e-registry-attestation, title: "attestation commands (#731)" }
           - { check: e2e-registry-vault-fold, title: "registry vault fold (#553)" }
           - { check: e2e-suspension, title: "checkpoint suspension (#734)" }
+          - { check: e2e-wallet-mount, title: "wallet send, sign and submit (#740)" }
     steps:
       - uses: actions/checkout@v6
       - uses: cachix/cachix-action@v15

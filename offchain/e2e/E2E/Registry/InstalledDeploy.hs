@@ -402,7 +402,7 @@ attestedDeployJourney _startedAt socket lsq ltxs = do
     inherited <- getEnvironment
     let term name value = [name, show (value :: Integer)]
         args =
-            ["registry", "deploy", "--blueprint", blueprintPath, "--wallet-skey", keyFile]
+            ["registry", "deploy", "--blueprint", blueprintPath, "--signing-key", keyFile]
                 <> providerFlags
                 <> term "--max-equivocators" 1
                 <> term "--registration-cost" (registrationCost params')
@@ -597,7 +597,7 @@ registryDeployJourney timing startedAt socket lsq ltxs = do
     inherited <- getEnvironment
     let term name value = [name, show (value :: Integer)]
         args =
-            ["registry", "deploy", "--blueprint", blueprintPath, "--wallet-skey", keyFile]
+            ["registry", "deploy", "--blueprint", blueprintPath, "--signing-key", keyFile]
                 <> providerFlags
                 <> term "--max-equivocators" 1
                 <> term "--registration-cost" (registrationCost params')

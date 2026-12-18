@@ -3,11 +3,11 @@
 #   journey-deploy-routes.sh DEVNET SINGULAR CKERI BLUEPRINT SINGULAR_BLUEPRINT
 # DEVNET is Singular's `devnet` launcher, SINGULAR its command, CKERI the packaged command, BLUEPRINT the compiled validators, SINGULAR_BLUEPRINT the one Singular ships (to have Singular write a native bundle for the controls).
 # The chain is started once and funds two wallets from their public addresses: one signs with a key file, the other with a vault made by
-# Singular's own `wallet create`.
+# `ckeri wallet create`.
 #   key file and vault: exit 0, exactly the two files, exactly ten distinct references named by the record, and for each of them the provider
 #     answers 200 with one row of exactly that transaction id and index that is not spent.
 #   external signer (an address and a new bundle file): Singular's native staged exit (19) and receipt (waiting for signatures, the eight bodies
-#     of the deployment in order), a bundle file whose eight identities are the receipt's in the same order and which Singular's own signing
+#     of the deployment in order), a bundle file whose eight identities are the receipt's in the same order and which ckeri wallet sign
 #     decodes (it refuses identities that are not those of the bodies), nothing sent (the provider's own exchange log holds no submission), no
 #     transaction of the bundle on the chain, no record files. The command's present refusal is baseline evidence only and satisfies none of it.
 # Controls, run first on the same chain: the checks refuse an empty bundle with exit 17, corrupt bytes with exit 0, unrelated text with exit 42
@@ -59,9 +59,9 @@ record_refs() {
 # The chain and the wallets
 # ---------------------------------------------------------------------------------------------------------------------------------------
 printf '{"type":"PaymentSigningKeyShelley_ed25519","description":"","cborHex":"5820%s"}\n' "$(printf '5a%.0s' {1..32})" >"$work/payment.skey"
-printf 'journey-passphrase\njourney-passphrase\n' | "$singular" wallet create --vault "$work/wallet.vault" --network-magic 42 --passphrase-fd 0 >"$work/vault.out" 2>"$work/vault.err" ||
+printf 'journey-passphrase\njourney-passphrase\n' | "$ckeri" wallet create --out "$work/wallet.vault" --network-magic 42 --passphrase-fd 0 >"$work/vault.out" 2>"$work/vault.err" ||
   {
-    fail "singular wallet create: $(head -c 200 "$work/vault.err")"
+    fail "ckeri wallet create: $(head -c 200 "$work/vault.err")"
     exit 1
   }
 vault_address=$(grep -o 'addr_test[0-9a-z]*' "$work/vault.out" | head -1)
@@ -335,10 +335,10 @@ external_acceptance() {
     inspection_controls "$bundle"
     req "every refusal control of the inspection is refused at its own check ($inspection_failure)" $?
   fi
-  # Singular's own signing decodes every body and refuses a bundle whose identities are not those of its bodies: one witness file per body
+  # ckeri wallet sign decodes every body and refuses a bundle whose identities are not those of its bodies: one witness file per body
   witness_dir=$dir.witnesses
   # the wallet signs the bundle: the one place the signer is invoked
-  sign_bundle() { printf 'journey-passphrase\n' | "$singular" wallet sign --vault "$work/wallet.vault" --passphrase-fd 0 --out "$witness_dir" "$bundle" >"$dir.sign.out" 2>"$dir.sign.err"; }
+  sign_bundle() { printf 'journey-passphrase\n' | "$ckeri" wallet sign "$bundle" --signing-key-vault "$work/wallet.vault" --passphrase-fd 0 --out "$witness_dir" >"$dir.sign.out" 2>"$dir.sign.err"; }
   if [[ -n ${inspect_real:-} ]]; then
     # immediately before signing, now that the inspection and its controls are done: the window is judged again from the receipt and the bundle, and the signer is not invoked when it does not hold
     guarded_sign "$receipt" "$bundle" "$signing_need" sign_bundle
@@ -352,7 +352,7 @@ external_acceptance() {
     sign_bundle
     sign_code=$?
   fi
-  req "Singular's signing decodes the bundle and its bodies carry the identities it names" $sign_code
+  req "ckeri wallet sign decodes the bundle and its bodies carry the identities it names" $sign_code
   witnessed=$(ls "$witness_dir" 2>/dev/null | sed 's/\.witness$//' | sort | tr '\n' ' ')
   [[ -n $identities && $witnessed == "$(printf '%s\n' "$identities" | sort | tr '\n' ' ')" ]]
   req "the witness files are named by exactly the eight identities" $?
@@ -415,8 +415,8 @@ control_envelopes() {
     fail "control: a wrong transaction count was accepted"
     c=1
   }
-  printf 'journey-passphrase\n' | "$singular" wallet sign --vault "$work/wallet.vault" --passphrase-fd 0 --out "$work/native-witnesses" "$real" >/dev/null 2>&1 || {
-    fail "control: Singular's own signing refused the native bundle"
+  printf 'journey-passphrase\n' | "$ckeri" wallet sign "$real" --signing-key-vault "$work/wallet.vault" --passphrase-fd 0 --out "$work/native-witnesses" >/dev/null 2>&1 || {
+    fail "control: ckeri wallet sign refused the native bundle"
     c=1
   }
   for variant in \
@@ -701,7 +701,7 @@ check() {
 }
 
 mkdir "$work/key" "$work/vault"
-( cd "$work/key" && "$ckeri" registry deploy --blueprint "$blueprint" --wallet-skey "$work/payment.skey" "${provider[@]}" "${terms[@]}" >"$work/key.out" 2>"$work/key.err" )
+( cd "$work/key" && "$ckeri" registry deploy --blueprint "$blueprint" --signing-key "$work/payment.skey" "${provider[@]}" "${terms[@]}" >"$work/key.out" 2>"$work/key.err" )
 code=$?
 if [[ $code -eq 0 ]]; then check "the key file route" "$work/key" "$work/key.out"; fresh_role_discovery "the key file route" "$work/key"; else fail "the key file route: exit $code: $(tail -c 300 "$work/key.err") $(jq -c "{outcome, reason}" "$work/key.out" 2>/dev/null | head -c 600)"; fi
 
@@ -739,7 +739,7 @@ fi
 
 # The next command of the controller reconciles the deployment from the chain, whoever sent it (Singular's lifecycle: the command that follows a staged
 # write reads the journal against the chain and builds nothing until it is resolved). Before the bundle is sent, a following deployment names the pending
-# bundle and stages nothing; after Singular's own submit sent it, the same command line reconciles it, says so in its receipt (the reconciled value of the write), and stages
+# bundle and stages nothing; after ckeri wallet submit sent it, the same command line reconciles it, says so in its receipt (the reconciled value of the write), and stages
 # its own deployment.
 if [[ $unmet -eq 0 ]]; then
   ( cd "$work" && "$ckeri" registry deploy --blueprint "$blueprint" --wallet-address "$vault_address" --bundle "$work/next-early.bundle" "${provider[@]}" "${terms[@]}" >"$work/next-early.out" 2>"$work/next-early.err" )
@@ -751,9 +751,9 @@ if [[ $unmet -eq 0 ]]; then
   else
     fail "next command before the bundle is sent: exit $early, $(head -c 300 "$work/next-early.out" | tr '\n' ' ')"
   fi
-  "$singular" submit --witnesses "$work/external.witnesses" --koios-url "$url" --network-magic 42 --network-time "$timedir" "$work/external.bundle" >"$work/submit.out" 2>"$work/submit.err"
+  "$ckeri" wallet submit "$work/external.bundle" --witnesses "$work/external.witnesses" --koios-url "$url" --network-magic 42 --network-time "$timedir" >"$work/submit.out" 2>"$work/submit.err"
   submitted=$?
-  if [[ $submitted -eq 0 ]]; then ok "Singular's own submit sent the staged bundle"; else fail "Singular's submit: exit $submitted: $(head -c 300 "$work/submit.err")"; fi
+  if [[ $submitted -eq 0 ]]; then ok "ckeri wallet submit sent the staged bundle"; else fail "ckeri wallet submit: exit $submitted: $(head -c 300 "$work/submit.err")"; fi
   mkdir -p "$work/next"
   sends_before_next=$(sends)
   ( cd "$work/next" && "$ckeri" registry deploy --blueprint "$blueprint" --wallet-address "$vault_address" --bundle "$work/next.bundle" "${provider[@]}" "${terms[@]}" >"$work/next.out" 2>"$work/next.err" )

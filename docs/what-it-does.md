@@ -13,7 +13,7 @@ flowchart TD
 
 ## What the commands do
 
-`ckeri` 0.7.0 has two read commands and five registry commands. The registry commands print `ckeri: not for mainnet` on standard error, also when they succeed. Each write can sign in the run with a Singular vault, or stage a bundle that is signed elsewhere with `singular wallet sign` and sent with `singular submit`.
+`ckeri` 0.7.0 has two read commands and five registry commands. The registry commands print `ckeri: not for mainnet` on standard error, also when they succeed. Each write can sign in the run with a vault of the wallet library, or stage a bundle that is signed elsewhere with `ckeri wallet sign` and sent with `ckeri wallet submit`.
 
 | Command | Who runs it | What it does |
 |---|---|---|

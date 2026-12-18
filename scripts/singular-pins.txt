@@ -7,7 +7,7 @@ lean       9607477bd9f70a24d04d847bb428f80e3c19f13b
 # The Aiken package consumer and the staged registry package are bound to this commit (aiken-singular-consumer/flake.nix, onchain/stage-dependencies.sh, offchain/flake.nix).
 aiken      e5562680587c098f6d3f82acfdde9f7078c5e05e
 # The Haskell code is built against this commit (offchain/cabal.project, offchain/flake.nix).
-haskell    e5562680587c098f6d3f82acfdde9f7078c5e05e
+haskell    f4064fa4eca95e86160568c78709e78890c8badf
 # Each commit contains the one before it: what the Lean model is bound to is part of what the Aiken side is bound to, and that is part of what the Haskell side is built against.
 relation   lean-is-an-ancestor-of-aiken
 relation   aiken-is-an-ancestor-of-haskell

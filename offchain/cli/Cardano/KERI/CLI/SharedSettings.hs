@@ -11,16 +11,23 @@ over the registry commands' program with the two read commands declared beside t
 the variables and the file give are added to the line as flags, and the line that results is read by opt-env-conf exactly as it was, so that its help,
 its refusals, its YAML file and its @CKERI_@ variables are untouched. A line that names a registry has the blueprint fall back to @CKERI_BLUEPRINT@, as for the registry commands; the packaged command always sets that variable, so a line that names none is refused by the command.
 
-The old sources keep a place below Singular's: a value the YAML file or a @CKERI_@ variable gave is replaced by one that a @SINGULAR_*@ variable or
-the file of this reading gives, because that is a flag by the time opt-env-conf reads the line; a flag typed on the line is never replaced.
+The network and the provider are the shared wallet settings, read here as Singular reads them: the flags of the line, the @CWT_@ variables and the wallet configuration file, and given to opt-env-conf as flags. The names ckeri read them from before, the variables @CKERI_KOIOS_URL@ and its neighbours and the keys of its own configuration file, are refused by name.
 -}
 module Cardano.KERI.CLI.SharedSettings (
     sharedSettingsArgs,
     readCommands,
+    retiredConfigurationKeys,
+    retiredKeyOfFile,
 ) where
 
 import Cardano.KERI.Deployment.Registry.Command.Line (ckeriBinary, ckeriProgram)
-import Data.List (isInfixOf, isPrefixOf)
+import Control.Exception (IOException, try)
+import Data.Aeson (Value (..))
+import Data.Aeson.Key qualified as Key
+import Data.Aeson.KeyMap qualified as KeyMap
+import Data.List (isInfixOf, isPrefixOf, stripPrefix)
+import Data.Maybe (listToMaybe)
+import Data.Yaml qualified as Yaml
 import Singular.CLI.Command (CLIError (..), InvocationBinary (..), loadInvocationSourcesFor, readInvocationFrom)
 import Singular.CLI.Declared (blueprint, nodeShape, registryShape)
 import Singular.CLI.Options (Leaf (..), Node (..), Program (..), Raw (..), Shape (..), valued)
@@ -56,9 +63,9 @@ readProgram = ckeriProgram{programNodes = programNodes ckeriProgram <> map (Runs
             , leafNotes = []
             }
 
--- | The binary the read commands are read as: the registry binary with the read commands' own flags, and no retired variable (the old ones still work).
+-- | The binary the read commands are read as: the registry binary with the read commands' own flags, and the same retired variables.
 readBinary :: InvocationBinary
-readBinary = ckeriBinary{binaryProgram = readProgram, binaryValued = binaryValued ckeriBinary <> ownFlags, binaryRetiredEnvironment = []}
+readBinary = ckeriBinary{binaryProgram = readProgram, binaryValued = binaryValued ckeriBinary <> ownFlags}
 
 {- | The arguments opt-env-conf reads for a line of @checkpoint@ or @status@: the line, without Singular's @--config@, and with the settings the
 environment and the file give added as flags where the line has none, in Singular's order, and, for a line that names a registry, the blueprint from @CKERI_BLUEPRINT@ last. Any other line,
@@ -68,7 +75,13 @@ it and a setting that conflicts are refused here, in Singular's words.
 sharedSettingsArgs :: [(String, String)] -> [String] -> IO (Either CLIError [String])
 sharedSettingsArgs environment args
     | any (`elem` ["--help", "--version", "-h"]) args = pure (Right args)
-    | otherwise = case readInvocationFrom readBinary decide (const False) (noSources environment) args of
+    | otherwise = do
+        retired <- maybe (pure Nothing) retiredKeyOfFile (configFileOf environment args)
+        maybe (readShared environment args) (pure . Left) retired
+
+readShared :: [(String, String)] -> [String] -> IO (Either CLIError [String])
+readShared environment args =
+    case readInvocationFrom readBinary{binaryRetiredEnvironment = []} decide (const False) (noSources environment) args of
         -- the command is found first, over no sources: a line of another command is none of this module's business, whatever the file and the variables hold
         Left _ -> pure (Right args)
         Right _ -> do
@@ -87,10 +100,52 @@ sharedSettingsArgs environment args
     namesRegistry filled = any (`elem` (typed <> map fst filled)) ["--state-token", "--registry"]
     rebuilt filled =
         withoutConfig args
-            <> concat [[flag] <> maybe [] pure value | (flag, value) <- filled, flag `notElem` typed, flag /= "--config"]
+            <> concat [[flag] <> maybe [] pure value | (flag, value) <- filled, flag `notElem` typed, flag `notElem` ["--config", "--wallet-config"]]
             <> concat [["--blueprint", path] | namesRegistry filled, "--blueprint" `notElem` (typed <> map fst filled), Just path <- [lookup "CKERI_BLUEPRINT" environment], not (null path)]
     withoutConfig = \case
-        "--config" : _ : rest -> withoutConfig rest
-        arg : rest | "--config=" `isPrefixOf` arg -> withoutConfig rest
+        flag : _ : rest | flag `elem` ["--config", "--wallet-config"] -> withoutConfig rest
+        arg : rest | any (`isPrefixOf` arg) ["--config=", "--wallet-config="] -> withoutConfig rest
         arg : rest -> arg : withoutConfig rest
         [] -> []
+
+{- | The keys ckeri's own configuration file used to carry for the network and the provider, each with the shared wallet setting that replaces it. The shared settings took them over, so a file
+that still names one is refused by name.
+-}
+retiredConfigurationKeys :: [(String, String)]
+retiredConfigurationKeys =
+    [ ("koios-url", "koios-url in the wallet configuration file, or CWT_KOIOS_URL")
+    , ("koios-token-file", "koios-token-file in the wallet configuration file, or CWT_KOIOS_TOKEN_FILE")
+    , ("network-magic", "network-magic in the wallet configuration file, or CWT_NETWORK_MAGIC")
+    , ("network-time", "network-time in the wallet configuration file, or CWT_NETWORK_TIME")
+    , ("vault", "signing-key-vault in the wallet configuration file, or CWT_SIGNING_KEY_VAULT")
+    , ("wallet-skey", "signing-key in the wallet configuration file, or CWT_SIGNING_KEY")
+    ]
+
+-- | The ckeri configuration file a line names: the flag @--config-file@, then the variable @CKERI_CONFIG_FILE@.
+configFileOf :: [(String, String)] -> [String] -> Maybe FilePath
+configFileOf environment args = case [value | (flag, value) <- zip args (drop 1 args), flag == "--config-file"] <> [value | arg <- args, Just value <- [stripPrefix "--config-file=" arg]] of
+    path : _ -> Just path
+    [] -> lookup "CKERI_CONFIG_FILE" environment
+
+{- | The refusal of a configuration file that still names a retired key, by name: the file is parsed as YAML, the parser the configuration reader of opt-env-conf
+uses, and every key of every mapping in it, at any depth and in any spelling (a block key, a quoted key, a key inside a flow mapping), is compared with the retired ones.
+A file that does not parse or cannot be read is not this check's to refuse: opt-env-conf refuses it, in its own words, when it reads the line.
+-}
+retiredKeyOfFile :: FilePath -> IO (Maybe CLIError)
+retiredKeyOfFile path = do
+    parsed <- try (Yaml.decodeFileEither path) :: IO (Either IOException (Either Yaml.ParseException Value))
+    pure $ case parsed of
+        Right (Right value) ->
+            listToMaybe
+                [ ConfigRefused ("the configuration file " <> path <> " names " <> key <> ", which was removed from it: the network, the provider and the signer are shared wallet settings, set " <> replacement)
+                | (key, replacement) <- retiredConfigurationKeys
+                , key `elem` keysOf value
+                ]
+        _ -> Nothing
+
+-- | Every key of every mapping in a YAML value, at any depth.
+keysOf :: Value -> [String]
+keysOf = \case
+    Object mapping -> [Key.toString key | key <- KeyMap.keys mapping] <> concatMap keysOf (KeyMap.elems mapping)
+    Array items -> concatMap keysOf items
+    _ -> []

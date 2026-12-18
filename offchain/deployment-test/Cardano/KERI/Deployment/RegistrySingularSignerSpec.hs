@@ -7,7 +7,7 @@ Module      : Cardano.KERI.Deployment.RegistrySingularSignerSpec
 Description : The five registry commands take Singular's signer and provider flags and hand Singular's typed Signer to the Koios opener
 
 The supplied-state fold is retired: no `--request`, `--snapshot` or `--snapshot-out` on fold, only `--pending`. The five commands take Singular's own spellings
-(@--wallet-skey@, @--wallet-address@ with @--bundle@, @--vault@ with @--passphrase-fd@, @--koios-url@,
+(@--signing-key@, @--wallet-address@ with @--bundle@, @--signing-key-vault@ with @--passphrase-fd@, @--koios-url@,
 @--network-magic@) directly, on the Koios provider only, and no alias of the old spellings.
 
 Every example goes through production parsing: the arguments are parsed by the production
@@ -57,6 +57,7 @@ import Cardano.KERI.Deployment.RegistryVaultSpec (
     vaultFileIn,
     withVariable,
  )
+import Cardano.Wallet.Tools.Wallet.Passphrase (passphraseVariable)
 import Control.Exception (IOException, bracket, try)
 import Control.Monad (forM_, void, when)
 import Data.Aeson (encode)
@@ -73,7 +74,6 @@ import OptEnvConf.Error (ParseError)
 import Paths_cardano_keri (getDataFileName)
 import Singular.CLI.Command (CLIError (..), renderCLIError)
 import Singular.CLI.FlagGroup (OpenedVault (..), Signer (..), signerAddress)
-import Singular.CLI.Passphrase (passphraseVariable)
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
 import Singular.Registry.StateToken (renderStateToken)
 import Singular.Registry.Wallet (bech32Address, walletAddr, walletFromSignKey)
@@ -165,8 +165,8 @@ data Route
 signerArgs :: Route -> [String]
 signerArgs = \case
     ByBundle address path -> ["--wallet-address", T.unpack address, "--bundle", path]
-    ByKeyFile path -> ["--wallet-skey", path]
-    ByVault path descriptor -> ["--vault", path, "--passphrase-fd", show descriptor]
+    ByKeyFile path -> ["--signing-key", path]
+    ByVault path descriptor -> ["--signing-key-vault", path, "--passphrase-fd", show descriptor]
 
 -- | A registry named by its state token, in Singular's spelling.
 registryArgs :: Fixture -> [String]
@@ -359,21 +359,21 @@ spec = describe "the five commands take Singular's flags and hand Singular's Sig
             castSigner (SignerExternal keyAAddress "p") `shouldNotBe` right
             castSigner (SignerExternal testnetPayer "q") `shouldNotBe` right
             castSigner (SignerKeyFile "p") `shouldNotBe` right
-            castSigner (SignerVault "p" (Just 3)) `shouldNotBe` castSigner (SignerVault "p" (Just 4))
-            castSigner (SignerVault "p" (Just 3)) `shouldNotBe` castSigner (SignerVault "q" (Just 3))
+            castSigner (SignerVault "p" (Just 3) Nothing Nothing) `shouldNotBe` castSigner (SignerVault "p" (Just 4) Nothing Nothing)
+            castSigner (SignerVault "p" (Just 3) Nothing Nothing) `shouldNotBe` castSigner (SignerVault "q" (Just 3) Nothing Nothing)
     forM_ entries $ \entry -> describe (entryName entry) $ do
         let line fx route = entryArgs entry fx <> signerArgs route <> providerArgs
             run fx route = runScripted (line fx route)
             external address path = Just (SignerExternal address path)
         describe "the typed signer the production parser produced, before anything is opened" $ do
-            it "RED: --wallet-skey: exactly SignerKeyFile <path>" $
+            it "RED: --signing-key: exactly SignerKeyFile <path>" $
                 withFixture $ \fx -> do
                     parsed <- parseInstructions (line fx (ByKeyFile (fxKeyFile fx))) >>= either (\e -> fail ("not parsed: " <> show e)) pure
                     signerParsed parsed `shouldBe` Just (SignerKeyFile (fxKeyFile fx))
             it "RED: --vault with --passphrase-fd: exactly SignerVault <path> (Just <fd>)" $
                 withFixture $ \fx -> withDescriptor $ \descriptor -> do
                     parsed <- parseInstructions (line fx (ByVault (fxVault fx) descriptor)) >>= either (\e -> fail ("not parsed: " <> show e)) pure
-                    signerParsed parsed `shouldBe` Just (SignerVault (fxVault fx) (Just descriptor))
+                    signerParsed parsed `shouldBe` Just (SignerVault (fxVault fx) (Just descriptor) Nothing Nothing)
             it "RED: --wallet-address with --bundle: exactly SignerExternal <address> <path>" $
                 withFixture $ \fx -> do
                     parsed <- parseInstructions (line fx (ByBundle testnetPayer (freshBundle fx))) >>= either (\e -> fail ("not parsed: " <> show e)) pure
@@ -395,7 +395,7 @@ spec = describe "the five commands take Singular's flags and hand Singular's Sig
                         fmap (isInfixOf "is not the fixture's") (receiptField "reason" (ranOut ran)) `shouldBe` Just True
                         ranErr ran `shouldSatisfy` (not . isInfixOf "registry-unresolved")
         describe "the typed signer at the Koios opener (production parsing, real boundary)" $ do
-            it "RED: --wallet-skey: Singular's Signer, SignerKeyFile <path>, with the provider inputs" $
+            it "RED: --signing-key: Singular's Signer, SignerKeyFile <path>, with the provider inputs" $
                 withFixture $ \fx -> do
                     ran <- run fx (ByKeyFile (fxKeyFile fx))
                     map seenSigner (ranSeen ran) `shouldBe` [Just (SignerKeyFile (fxKeyFile fx))]
@@ -403,7 +403,7 @@ spec = describe "the five commands take Singular's flags and hand Singular's Sig
             it "RED: --vault with --passphrase-fd: the vault and its descriptor as parsed, or the vault opened (corroboration only; the parse-stage equality above carries the path and the descriptor)" $
                 withFixture $ \fx -> withDescriptor $ \descriptor -> do
                     ran <- run fx (ByVault (fxVault fx) descriptor)
-                    let unopened = Just (SignerVault (fxVault fx) (Just descriptor))
+                    let unopened = Just (SignerVault (fxVault fx) (Just descriptor) Nothing Nothing)
                         opened = Just (SignerVaultOpened (OpenedVault (walletFromSignKey 42 keyA)))
                     map seenSigner (ranSeen ran) `shouldSatisfy` (\seen -> seen == [unopened] || seen == [opened])
             describe "--wallet-address with --bundle" $ do
@@ -443,26 +443,26 @@ spec = describe "the five commands take Singular's flags and hand Singular's Sig
                 refusedWith [] "partially configured write: no signer"
             it "RED: a key file and a vault" $
                 withFixture $ \fx ->
-                    parseInstructions (entryArgs entry fx <> ["--wallet-skey", fxKeyFile fx, "--vault", fxVault fx] <> providerArgs)
-                        >>= (`shouldSatisfy` isInfixOf "--vault cannot be combined with --wallet-skey: a write takes exactly one signer") . refusalText
+                    parseInstructions (entryArgs entry fx <> ["--signing-key", fxKeyFile fx, "--signing-key-vault", fxVault fx] <> providerArgs)
+                        >>= (`shouldSatisfy` isInfixOf "Unrecognised args: --signing-key-vault") . refusalText
             it "RED: a key file and an address" $
                 withFixture $ \fx ->
-                    parseInstructions (entryArgs entry fx <> ["--wallet-skey", fxKeyFile fx, "--wallet-address", T.unpack testnetPayer, "--bundle", freshBundle fx] <> providerArgs)
-                        >>= (`shouldSatisfy` isInfixOf "--wallet-address cannot be combined with --wallet-skey: a write takes exactly one signer") . refusalText
+                    parseInstructions (entryArgs entry fx <> ["--signing-key", fxKeyFile fx, "--wallet-address", T.unpack testnetPayer, "--bundle", freshBundle fx] <> providerArgs)
+                        >>= (`shouldSatisfy` isInfixOf "--wallet-address cannot be combined with --signing-key: a write takes exactly one signer") . refusalText
             it "RED: a vault and an address" $
                 withFixture $ \fx ->
-                    parseInstructions (entryArgs entry fx <> ["--vault", fxVault fx, "--wallet-address", T.unpack testnetPayer, "--bundle", freshBundle fx] <> providerArgs)
-                        >>= (`shouldSatisfy` isInfixOf "--vault cannot be combined with --wallet-address: a write takes exactly one signer") . refusalText
+                    parseInstructions (entryArgs entry fx <> ["--signing-key-vault", fxVault fx, "--wallet-address", T.unpack testnetPayer, "--bundle", freshBundle fx] <> providerArgs)
+                        >>= (`shouldSatisfy` isInfixOf "--signing-key-vault cannot be combined with --wallet-address: a write takes exactly one signer") . refusalText
             it "RED: a bundle beside a key file, or beside a vault, without the signer's address" $
                 withFixture $ \fx -> do
-                    withKey <- parseInstructions (entryArgs entry fx <> ["--wallet-skey", fxKeyFile fx, "--bundle", freshBundle fx] <> providerArgs)
+                    withKey <- parseInstructions (entryArgs entry fx <> ["--signing-key", fxKeyFile fx, "--bundle", freshBundle fx] <> providerArgs)
                     refusalText withKey `shouldSatisfy` isInfixOf "--bundle is meaningless without --wallet-address: name the signer too"
-                    withVault <- parseInstructions (entryArgs entry fx <> ["--vault", fxVault fx, "--bundle", freshBundle fx] <> providerArgs)
+                    withVault <- parseInstructions (entryArgs entry fx <> ["--signing-key-vault", fxVault fx, "--bundle", freshBundle fx] <> providerArgs)
                     refusalText withVault `shouldSatisfy` isInfixOf "--bundle is meaningless without --wallet-address: name the signer too"
             it "RED: a descriptor without a vault" $
                 withFixture $ \fx ->
-                    parseInstructions (entryArgs entry fx <> ["--wallet-skey", fxKeyFile fx, "--passphrase-fd", "3"] <> providerArgs)
-                        >>= (`shouldSatisfy` isInfixOf "--passphrase-fd is meaningless without --vault: name the vault too") . refusalText
+                    parseInstructions (entryArgs entry fx <> ["--signing-key", fxKeyFile fx, "--passphrase-fd", "3"] <> providerArgs)
+                        >>= (`shouldSatisfy` isInfixOf "Unrecognised args: --passphrase-fd 3") . refusalText
             it "RED: an address that pays a script is refused with signerAddress's own words" $
                 withFixture $ \fx -> do
                     let scriptAddress = "addr_test1wqxpdsfvar9xppev4h25t5fg9uraeya46g4pxnjyy564wdqhr6822"
@@ -472,8 +472,8 @@ spec = describe "the five commands take Singular's flags and hand Singular's Sig
                         >>= (`shouldSatisfy` isInfixOf words') . refusalText
             it "RED: a vault beside a key file is refused before the vault is opened: the descriptor's line is still on it" $
                 withFixture $ \fx -> withDescriptor $ \descriptor -> do
-                    refused <- parseInstructions (entryArgs entry fx <> ["--wallet-skey", fxKeyFile fx, "--vault", fxVault fx, "--passphrase-fd", show descriptor] <> providerArgs)
-                    refusalText refused `shouldSatisfy` isInfixOf "--vault cannot be combined with --wallet-skey"
+                    refused <- parseInstructions (entryArgs entry fx <> ["--signing-key", fxKeyFile fx, "--signing-key-vault", fxVault fx, "--passphrase-fd", show descriptor] <> providerArgs)
+                    refusalText refused `shouldSatisfy` isInfixOf "Unrecognised args: --signing-key-vault"
                     still <- try @IOException (lineOn descriptor)
                     either (const Nothing) Just still `shouldBe` Just rightPassphrase
             it "RED: a bundle path that exists is refused before the opener, its bytes kept and nothing else created" $

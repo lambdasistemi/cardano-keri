@@ -7,7 +7,7 @@ Sources: `docs/user/registry-journey.md`; `docs/user/register-on-a-local-devnet.
 ## Before
 
 - The folder has a vault of its own with funds; the controller's credentials are not used.
-- `singular.json` (written by `demo-settings` in the demo, or by hand from those keys elsewhere (`references/config.md`)): `koios-url`, `network-magic`, `state-token`, and `blueprint` only when it is not the demo shell's own. The person's own note, not a file of the skill: the folder's vault file (`--vault`).
+- the wallet configuration file (the chain: `koios-url`, `network-magic`) and `singular.json` (the registry: `state-token`, and `blueprint` only when it is not the demo shell's own). The person's own note, not a file of the skill: the folder's vault file (`--signing-key-vault`).
 - It is before the request's deadline. A fold after it is refused (`register-on-a-local-devnet.md`, "A late fold is refused").
 
 ## Command
@@ -15,7 +15,7 @@ Sources: `docs/user/registry-journey.md`; `docs/user/register-on-a-local-devnet.
 ```bash
 "$ckeri" registry fold --koios-url "$KOIOS_URL" --network-time "$NETWORK_TIME" --network-magic 42 \
   --blueprint "$BLUEPRINT" --state-token "$STATE_TOKEN" \
-  --vault "$FOLDER_VAULT" --passphrase-fd 3 \
+  --signing-key-vault "$FOLDER_VAULT" --passphrase-fd 3 \
   3<"$PASSPHRASE_FILE"
 ```
 

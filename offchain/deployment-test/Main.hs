@@ -43,6 +43,7 @@ import Cardano.KERI.Deployment.RegistryKoiosRecordedSpec qualified as RegistryKo
 import Cardano.KERI.Deployment.RegistryKoiosValidityEndSpec qualified as RegistryKoiosValidityEndSpec
 import Cardano.KERI.Deployment.RegistryLegacyRecordCommandSpec qualified as RegistryLegacyRecordCommandSpec
 import Cardano.KERI.Deployment.RegistryOneOutputSpec qualified as RegistryOneOutputSpec
+import Cardano.KERI.Deployment.RegistryOverlayCommandSpec qualified as RegistryOverlayCommandSpec
 import Cardano.KERI.Deployment.RegistryProviderRefusalSpec qualified as RegistryProviderRefusalSpec
 import Cardano.KERI.Deployment.RegistryProviderSpec qualified as RegistryProviderSpec
 import Cardano.KERI.Deployment.RegistryReadbackCommandSpec qualified as RegistryReadbackCommandSpec
@@ -116,6 +117,7 @@ suite = hspec $ do
     RegistryReplaySpec.spec
     RegistryApplicationSpec.spec
     RegistryAttestationCommandSpec.spec
+    RegistryOverlayCommandSpec.spec
     RegistryAttestationCommandsSpec.spec
     RegistryAttestationPublishSpec.spec
     RegistryAttestationSpec.spec

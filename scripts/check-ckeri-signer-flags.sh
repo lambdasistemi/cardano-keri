@@ -15,6 +15,26 @@
 # passed. A completed external bundle (status 19) belongs to the staged-success gate.
 set -uo pipefail
 
+# the environment variables the shared wallet settings replaced, each with the sentence that refuses it after the words "NAME was removed: " (the setting that replaces it is in the sentence)
+provider_sentence() { printf "give %s, set %s, or put the key in the wallet configuration file" "$1" "$2"; }
+retired_variables=(
+  "CKERI_NODE_SOCKET|ckeri reads the chain through Koios: $(provider_sentence --koios-url CWT_KOIOS_URL)"
+  "CKERI_KOIOS_URL|$(provider_sentence --koios-url CWT_KOIOS_URL)"
+  "CKERI_KOIOS_TOKEN_FILE|$(provider_sentence --koios-token-file CWT_KOIOS_TOKEN_FILE)"
+  "CKERI_NETWORK_MAGIC|$(provider_sentence --network-magic CWT_NETWORK_MAGIC)"
+  "CKERI_NETWORK_TIME|$(provider_sentence --network-time CWT_NETWORK_TIME)"
+  "CKERI_SIGNING_KEY_FILE|$(provider_sentence --signing-key CWT_SIGNING_KEY)"
+  "CKERI_VAULT|$(provider_sentence --signing-key-vault CWT_SIGNING_KEY_VAULT)"
+  "CKERI_FUNDING_ADDRESS|the address of the signing key pays; no address is named apart from it"
+  "SINGULAR_NODE_SOCKET|singular uses Koios through --koios-url and optional --koios-token-file"
+  "SINGULAR_KOIOS_URL|the network and the Koios provider come from the wallet settings, as --koios-url, --koios-token-file, --network-magic and --network-time, or CWT_KOIOS_URL, CWT_KOIOS_TOKEN_FILE, CWT_NETWORK_MAGIC and CWT_NETWORK_TIME, or the wallet configuration file"
+  "SINGULAR_VAULT|$(provider_sentence --signing-key-vault CWT_SIGNING_KEY_VAULT)"
+  "SINGULAR_PASSPHRASE|set CWT_PASSPHRASE (a development network only), or give --passphrase-fd"
+)
+# the fake command reads them as one text, one entry per line
+RETIRED_TEXT=$(printf "%s\n" "${retired_variables[@]}")
+export RETIRED_TEXT
+
 # the command group of a verb: the five registry commands, and the three attestation commands that spend
 group_of() { case $1 in publish|mint|burn) echo attestation ;; *) echo registry ;; esac; }
 
@@ -72,7 +92,7 @@ gate() {
     control() {
         local verb=$1 line
         mapfile -d '' line < <(native "$verb")
-        run "$ckeri" "${line[@]}" --wallet-skey payment.skey "${provider[@]}"
+        run "$ckeri" "${line[@]}" --signing-key payment.skey "${provider[@]}"
         if receipt_is_the_refusal "$verb"; then
             printf 'ok   %s: the valid native line gets past the reader to the blueprint read and ends as a client refusal receipt, exit 10\n' "$verb"
             return 0
@@ -157,12 +177,12 @@ gate() {
     for verb in deploy register advance fold return publish mint burn; do
         control "$verb" || continue
         [[ $verb == fold ]] && fold_ok=1
-        refused "$verb" "a key file and a vault" "--vault cannot be combined with --wallet-skey: a write takes exactly one signer" \
-            --wallet-skey payment.skey --vault w.vault "${provider[@]}"
-        refused "$verb" "a descriptor without a vault" "--passphrase-fd is meaningless without --vault: name the vault too" \
-            --wallet-skey payment.skey --passphrase-fd 3 "${provider[@]}"
+        refused "$verb" "a key file and a vault" "Unrecognised args: --signing-key-vault w.vault" \
+            --signing-key payment.skey --signing-key-vault w.vault "${provider[@]}"
+        refused "$verb" "a descriptor without a vault" "Unrecognised args: --passphrase-fd 3" \
+            --signing-key payment.skey --passphrase-fd 3 "${provider[@]}"
         refused "$verb" "the main network by magic" "mainnet is not supported" \
-            --wallet-skey payment.skey --koios-url http://koios.invalid --network-magic 764824073
+            --signing-key payment.skey --koios-url http://koios.invalid --network-magic 764824073
         refused "$verb" "a payer that pays a script" "--wallet-address $script_address pays a script, not a payment key: the bundle's signer must be a payment key" \
             --wallet-address "$script_address" --bundle "$work/new.bundle" "${provider[@]}"
         # the retained address-network refusal is the reader's class (2) and style, run right after the reader returns the external signer,
@@ -171,10 +191,10 @@ gate() {
         mainnet_probe "$verb" existing
         for spelling in --signing-key-file --funding-address --timeout-seconds; do
             refused "$verb" "$spelling is not a flag ckeri reads" "$spelling is not a flag ckeri reads" \
-                --wallet-skey payment.skey "${provider[@]}" "$spelling" value
+                --signing-key payment.skey "${provider[@]}" "$spelling" value
         done
         refused "$verb" "--node-socket was removed" "--node-socket was removed: singular uses Koios through --koios-url and optional --koios-token-file" \
-            --wallet-skey payment.skey "${provider[@]}" --node-socket node.socket
+            --signing-key payment.skey "${provider[@]}" --node-socket node.socket
         taken_locale_probe "$verb" C taken.bundle
         taken_locale_probe "$verb" C.UTF-8 taken.bundle
         taken_locale_probe "$verb" C $'b\xc3\xbc\xc3\xb1dle.bundle'
@@ -184,14 +204,19 @@ gate() {
     # --confirm-timeout is refused by name until the submit core carries it; the refusal is the reader class, standard output empty
     for verb in deploy register advance fold return publish mint burn; do
         refused "$verb" "--confirm-timeout is refused by name" "--confirm-timeout is not accepted by $(group_of "$verb") $verb" \
-            --wallet-skey payment.skey "${provider[@]}" --confirm-timeout 5
+            --signing-key payment.skey "${provider[@]}" --confirm-timeout 5
     done
     # each retired variable alone is refused by name, before the command, in the reader class
-    local variable
-    for variable in CKERI_NODE_SOCKET CKERI_KOIOS_URL CKERI_KOIOS_TOKEN_FILE CKERI_SIGNING_KEY_FILE CKERI_VAULT CKERI_FUNDING_ADDRESS SINGULAR_NODE_SOCKET; do
-        refused_env="$variable=x" refused return "$variable is refused by name" "$variable was removed: singular uses Koios through --koios-url and optional --koios-token-file" \
-            --wallet-skey payment.skey "${provider[@]}"
+    local variable sentence entry
+    for entry in "${retired_variables[@]}"; do
+        variable=${entry%%|*}
+        sentence=${entry#*|}
+        refused_env="$variable=x" refused return "$variable is refused by name, with what replaces it" "$variable was removed: $sentence" \
+            --signing-key payment.skey "${provider[@]}"
     done
+    # each removed flag is refused by name with the flag that replaces it
+    refused return "--wallet-skey is refused by name, with what replaces it" "--wallet-skey was removed: $(provider_sentence --signing-key CWT_SIGNING_KEY)" --wallet-skey payment.skey "${provider[@]}"
+    refused return "--vault is refused by name, with what replaces it" "--vault was removed: $(provider_sentence --signing-key-vault CWT_SIGNING_KEY_VAULT)" --vault w.vault "${provider[@]}"
     # the registry entry is listed in the top-level help
     run "$ckeri" --help
     grep -q "^  registry " "$cap/out" || fail "the top-level help does not list the registry command"
@@ -199,9 +224,9 @@ gate() {
     # the supplied-state fold is retired. Each retired option is isolated against the nominal fold line, and only after its control passed.
     if [[ $fold_ok -eq 1 ]]; then
         for option in --snapshot --snapshot-out; do
-            refused fold "$option is retired" "$option is not a flag ckeri reads" --wallet-skey payment.skey "${provider[@]}" "$option" "$work/snapshot.json"
+            refused fold "$option is retired" "$option is not a flag ckeri reads" --signing-key payment.skey "${provider[@]}" "$option" "$work/snapshot.json"
         done
-        refused fold "--request is retired (fold takes --pending)" "--request is not accepted by registry fold" --wallet-skey payment.skey "${provider[@]}" --request "$ref"
+        refused fold "--request is retired (fold takes --pending)" "--request is not accepted by registry fold" --signing-key payment.skey "${provider[@]}" --request "$ref"
     else
         fail "fold: the retirement probes are not run: the nominal fold control did not pass"
     fi
@@ -214,6 +239,7 @@ fake_ckeri() {
     cat <<'FAKE'
 #!/usr/bin/env bash
 mode=${FAKE_MODE:-good}
+mapfile -t RETIRED_ENTRIES <<<"$RETIRED_TEXT"
 verb=$2
 group=$1
 all=" $* "
@@ -239,9 +265,18 @@ for s in --signing-key-file --funding-address --timeout-seconds; do [[ $all == *
 if [[ $all == *" --confirm-timeout "* ]]; then
     [[ $mode == confirm-timeout-taken ]] || refuse "--confirm-timeout is not accepted by $group $verb"
 fi
-for v in CKERI_NODE_SOCKET CKERI_KOIOS_URL CKERI_KOIOS_TOKEN_FILE CKERI_SIGNING_KEY_FILE CKERI_VAULT CKERI_FUNDING_ADDRESS SINGULAR_NODE_SOCKET; do
+for entry in "${RETIRED_ENTRIES[@]}"; do
+    v=${entry%%|*}
     if [[ -n ${!v:-} ]]; then
-        [[ $mode == retired-variable-ignored ]] || refuse "$v was removed: singular uses Koios through --koios-url and optional --koios-token-file"
+        [[ $mode == retired-variable-ignored ]] || refuse "$v was removed: ${entry#*|}"
+    fi
+done
+for flag in --wallet-skey --vault; do
+    if [[ $all == *" $flag "* ]]; then
+        case $flag in
+            --wallet-skey) refuse "$flag was removed: give --signing-key, set CWT_SIGNING_KEY, or put the key in the wallet configuration file" ;;
+            *) refuse "$flag was removed: give --signing-key-vault, set CWT_SIGNING_KEY_VAULT, or put the key in the wallet configuration file" ;;
+        esac
     fi
 done
 if [[ ${1:-} == --help ]]; then
@@ -257,8 +292,8 @@ if [[ $verb == fold ]]; then
         refuse "--request is not accepted by registry fold"
     fi
 fi
-[[ $all == *" --wallet-skey "* && $all == *" --vault "* ]] && refuse "--vault cannot be combined with --wallet-skey: a write takes exactly one signer"
-[[ $all == *" --passphrase-fd "* && $all != *" --vault "* ]] && refuse "--passphrase-fd is meaningless without --vault: name the vault too"
+[[ $all == *" --signing-key "* && $all == *" --signing-key-vault "* ]] && refuse "Unrecognised args: --signing-key-vault w.vault"
+[[ $all == *" --passphrase-fd "* && $all != *" --signing-key-vault "* ]] && refuse "Unrecognised args: --passphrase-fd 3"
 [[ $all == *" 764824073 "* ]] && refuse "mainnet is not supported"
 for a in "$@"; do [[ $a == addr_test1wqxpdsfvar9xppev4h25t5fg9uraeya46g4pxnjyy564wdqhr6822 ]] && refuse "--wallet-address $a pays a script, not a payment key: the bundle's signer must be a payment key"; done
 for a in "$@"; do

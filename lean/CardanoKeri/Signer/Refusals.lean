@@ -358,7 +358,7 @@ The checkpoint's registration is the registry fold: the history starts at the ou
 creates, in the transaction the fold is. Each altered fold starts it too, in its own world, and
 the signer refuses the altered fold as it refuses any altered fold (the fold rows above). -/
 
-abbrev registrationEdges : List (Sys × Sys × ObservedOutput) := [(Sys.init deployment, registered, carrier)]
+private abbrev start : List (Sys × Sys × ObservedOutput) := [(Sys.init deployment, registered, carrier)]
 
 /-- The checkpoint register row for one altered registry fold: the history it starts is accepted,
 and the signer refuses it. -/
@@ -369,7 +369,7 @@ def RegisterRefused (clause : Acceptor → Observation → Prop) (edit : Edit) :
   accepted (releaseTerms i rp Checkpoint.Examples.p) aenv rp Checkpoint.Examples.p release
     (edit.apply foldedObs) = true ∧
   CarrierHistory Checkpoint.Examples.p Examples.env (releaseTerms i rp Checkpoint.Examples.p) active
-    11 registrationEdges registered (foldAfter requestWorld (edit.applyFold foldObs)) carrier ∧
+    11 start registered (foldAfter requestWorld (edit.applyFold foldObs)) carrier ∧
   clause appAccepts (edit.apply foldedObs)
 
 

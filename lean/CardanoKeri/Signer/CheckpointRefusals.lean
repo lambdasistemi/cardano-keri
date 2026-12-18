@@ -510,7 +510,7 @@ theorem registeredPathOf (f : FoldObservation) (o : Observation)
     (ledger : ValidLedger requestWorld (foldAfter requestWorld f) o 0)
     (created : o.outputs[1]? = some carrier) :
     CarrierHistory Checkpoint.Examples.p Examples.env (releaseTerms i rp Checkpoint.Examples.p)
-      active 11 registrationEdges registered (foldAfter requestWorld f) carrier :=
+      active 11 startEdges registered (foldAfter requestWorld f) carrier :=
   .register (.init Examples.deployment)
     (registrationEvent _ _ (by signer_decide) (by signer_decide) (by signer_decide)) rfl (origin := origin) rfl
     (live := live) rfl ⟨102, o, 0, ledger⟩ rfl ⟨created, rfl⟩ ⟨rfl, rfl⟩

@@ -188,7 +188,7 @@ planAdvanceFor bound export writer payee spent@(spentIn, spentOut) = do
     spentDatum <- maybe (Left (CheckpointNotLive spentIn)) Right (inlineDatumOf spentOut)
     -- a checkpoint under a claim, or suspended, is advanced on its live facts: the advance refutes the claim or lifts the
     -- suspension, which the validator judges
-    datum <- maybe (Left (CheckpointNotLive spentIn)) Right (V2 . recordedLive <$> recordedDatumFromData spentDatum)
+    datum <- maybe (Left (CheckpointNotLive spentIn)) (Right . V2 . recordedLive) (recordedDatumFromData spentDatum)
     facts <- case datum of
         V2 live@Live{} -> Right live
         _ -> Left (CheckpointNotLive spentIn)

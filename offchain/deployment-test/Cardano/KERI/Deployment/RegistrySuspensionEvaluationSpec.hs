@@ -67,6 +67,7 @@ import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.Foldable (toList)
 import Data.Map.Strict qualified as Map
+import Data.Maybe (fromMaybe)
 import Data.Sequence.Strict qualified as StrictSeq
 import Lens.Micro ((%~), (&), (.~), (^.))
 import PlutusCore.Data qualified as PLC
@@ -99,7 +100,7 @@ live datum = case recordedDatumFromData datum of
 
 -- | The unfrozen checkpoint's facts with the top-up mark set.
 markedOld :: World -> CheckpointDatumV2
-markedOld w = maybe (error "the vector's checkpoint cannot be marked") id (markedLive (live (vectorOld (worldVector w))))
+markedOld w = fromMaybe (error "the vector's checkpoint cannot be marked") (markedLive (live (vectorOld (worldVector w))))
 
 eventOf :: World -> ByteString
 eventOf w = case vectorEvidence (worldVector w) of
@@ -241,7 +242,7 @@ spec = describe "the suspension moves of the checkpoint, evaluated by the ledger
         out : _ -> let Coin c = out ^. coinTxOutL in Just c
         [] -> Nothing
     claimPolicyOf = PolicyID . artifactScriptHash . scriptsClaim . deploymentScripts . worldDeployment
-    coinOfOutput = \out -> let Coin c = out ^. coinTxOutL in c
+    coinOfOutput out = let Coin c = out ^. coinTxOutL in c
 
 buildSuspend :: World -> CheckpointMove -> IO ConwayTx
 buildSuspend w move =

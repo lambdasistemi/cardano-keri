@@ -21,15 +21,13 @@ module Cardano.KERI.Deployment.Registry.Derivation (
     blueprintFilePlaceholder,
     renderDerivationRefusal,
     deriveDeployment,
-    koiosDerivationAccess,
+    providerDerivationAccess,
 ) where
 
 import Cardano.Crypto.Hash (hashFromBytes, hashToBytes)
 import Cardano.KERI.AID.Application (ApplicationParameters (..), RegistryIdentity (..), configurationCheckpoint, configurationRecord)
 import Cardano.KERI.AID.Release (ReleaseIdentity)
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
-import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosOpened (..))
-import Cardano.KERI.Deployment.Koios.Runtime (ProviderUnreadable (..), providerOutage)
 import Cardano.KERI.Deployment.Registry (
     AttestedRegistry (..),
     RegistryScripts (..),
@@ -39,6 +37,8 @@ import Cardano.KERI.Deployment.Registry (
  )
 import Cardano.KERI.Deployment.Registry.Deploy (releaseIdentityOf)
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (..), ScriptReference (..))
+import Cardano.KERI.Deployment.Registry.ProviderRuntime (latestSessionOf)
+import Cardano.KERI.Deployment.Registry.SessionReads (ProviderUnreadable (..), providerOutage)
 import Cardano.KERI.Deployment.Registry.Transaction.Types (configurationTokenName, locatorTokenName, outputReferenceOf, stateTokenNameOfInput)
 import Cardano.KERI.Deployment.ReleaseTerms (releaseCheckpointTerms, releaseMinimumAda, releaseTerminationCarrier)
 import Cardano.KERI.Deployment.Script (Blueprint, CheckpointTerms (..), Observers (..), ScriptArtifact (..))
@@ -60,13 +60,14 @@ import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (isJust, listToMaybe)
 import Data.Text qualified as T
+import Data.Word (Word32)
 import Lens.Micro ((^.))
 import Numeric.Natural (Natural)
 import Singular.CLI.Inspect qualified as Inspect
 import Singular.Reader qualified as Reader
 import Singular.Registry.ContractTable qualified as Table
 import Singular.Registry.Evidence (Evidenced (..), NoWitness)
-import Singular.Registry.LedgerProvider (Asset, OutputQuery (..), ReadFailure, Session (..))
+import Singular.Registry.LedgerProvider (Asset, LedgerProvider, OutputQuery (..), ReadFailure, Session (..))
 import Singular.Registry.TrieState qualified as Trie
 import Singular.Registry.TxBuilder.Internal (scriptHashBytes)
 import Singular.State.Assemble (inlineDatumOf)
@@ -269,12 +270,12 @@ heldAssets :: TxOut ConwayEra -> Map PolicyID (Map AssetName Integer)
 heldAssets out = case out ^. valueTxOutL of
     MaryValue _ (MultiAsset assets) -> assets
 
-{- | The derivation's reads over the live provider of an opened instance: Singular's mint record and its outputs-carrying-a-script query through a
+{- | The derivation's reads over a ledger provider: Singular's mint record and its outputs-carrying-a-script query through a
 session of the latest chain state, a transaction through the provider's client, and the outputs under references through the runtime's own read. A
 failed read is a failure of the run, not an answer of the chain.
 -}
-koiosDerivationAccess :: KoiosOpened -> DerivationAccess
-koiosDerivationAccess opened =
+providerDerivationAccess :: Word32 -> LedgerProvider NoWitness IO -> DerivationAccess
+providerDerivationAccess magic provider =
     DerivationAccess
         { daHolding = \asset -> filter (holds asset . snd) <$> inSession (\session -> outputs session (HoldingAsset asset))
         , daCarrying = \hash -> inSession (\session -> outputs session (CarryingReferenceScript hash))
@@ -284,7 +285,7 @@ koiosDerivationAccess opened =
     holds (policy, name) out = Map.findWithDefault 0 name (Map.findWithDefault Map.empty policy (heldAssets out)) > 0
     inSession :: (Session NoWitness IO -> IO (Either ReadFailure (Evidenced NoWitness a))) -> IO a
     inSession read' =
-        openedAcquire opened read' >>= \case
+        latestSessionOf provider magic read' >>= \case
             Left failure -> unreadable failure
             Right (Left failure) -> unreadable failure
             Right (Right evidenced) -> pure (value evidenced)

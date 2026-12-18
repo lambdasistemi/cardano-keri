@@ -259,6 +259,7 @@ describeReadFailure = \case
     MissingOutput ref -> "the provider does not show the output " <> showRef ref
     ConflictingOutput ref -> "the provider shows two outputs for " <> showRef ref
     BackendReadFailure why -> T.unpack why
+    ProviderUnavailable _ -> "the provider could not be read"
     NetworkTimeRefusal _ -> "the network time could not be read"
   where
     showRef (TxIn txId (TxIx ix)) = B8.unpack (convertToBase Base16 (hashToBytes (extractHash (unTxId txId))) :: ByteString) <> "#" <> show ix

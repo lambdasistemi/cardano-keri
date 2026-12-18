@@ -41,7 +41,6 @@ import Cardano.KERI.Deployment.Registry.KeySource (refuseTakenBundleOf)
 import Cardano.KERI.Deployment.Registry.Provider (
     evidence,
     inProviderWords,
-    koiosAccessOf,
  )
 import Cardano.KERI.Deployment.Registry.Register (
     RegisterEvent (..),
@@ -94,7 +93,7 @@ runRegistryRegisterWith resolver writer settings = finishCommand (rgTrace settin
         hPutStrLn stderr "ckeri: not for mainnet"
         opened <- openSignerFor "register" (rgProvider settings) (rgSigner settings)
         primary <- loadPrimaryBlueprint (rgBlueprint settings) >>= orRefuse
-        (identity, record) <- resolveRegistryFor resolver "register" (rgBlueprint settings) (koiosAccessOf (rgProvider settings) opened) primary (rgRegistry settings) >>= orRefuse
+        (identity, record) <- resolveRegistryFor resolver "register" (rgBlueprint settings) (rgProvider settings) primary (rgRegistry settings) >>= orRefuse
         export <- readExport identity (rgKliExport settings)
         pure (opened, primary, identity, record, export)
     writer tracer "registry register" opened (rgProvider settings) (rgConfirmTimeout settings) (rgRegistry settings) $ \staged _ runtime payer -> do

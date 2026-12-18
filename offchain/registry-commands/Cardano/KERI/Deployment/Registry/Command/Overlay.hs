@@ -30,7 +30,6 @@ import Cardano.KERI.Deployment.Registry.Command.Common (
     resolveRegistryFor,
  )
 import Cardano.KERI.Deployment.Registry.Files (checkFileWritable, writeFileNew)
-import Cardano.KERI.Deployment.Registry.Provider (koiosReadAccessOf)
 import Cardano.KERI.Deployment.Registry.Transaction.Attestation (contextOfDeployment, deriveFreshnessPolicy)
 import Cardano.KERI.Deployment.Registry.Write (finishCommand, preflight, refuse, textFields)
 import Cardano.KERI.Deployment.Script (ScriptArtifact (..), scriptHashBytes)
@@ -69,7 +68,7 @@ runRegistryOverlayWith resolver settings = finishCommand (roTrace settings) "reg
     checkFileWritable out >>= either (refuse . renderFilesError) pure
     primary <- loadPrimaryBlueprint (roBlueprint settings) >>= either refuse pure
     (identity, record) <-
-        resolveRegistryFor resolver "registry overlay" (roBlueprint settings) (koiosReadAccessOf (roProvider settings)) primary (roRegistry settings)
+        resolveRegistryFor resolver "registry overlay" (roBlueprint settings) (roProvider settings) primary (roRegistry settings)
             >>= either refuse pure
     deployment <- either (refuse . ("deployment-refused: " <>) . renderRefusal) pure (deriveRecordedDeployment primary identity record)
     policy <- either (refuse . ("policy-not-derived: " <>)) pure (deriveFreshnessPolicy primary (contextOfDeployment deployment))

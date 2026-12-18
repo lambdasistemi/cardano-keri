@@ -18,7 +18,6 @@ when a link cannot be followed through the provider the stored state is
 returned marked not linked, naming the link that failed.
 -}
 module Cardano.KERI.Deployment.Registry.Readback (
-    Acquirer (..),
     Readback (..),
     Link (..),
     Linked (..),
@@ -49,10 +48,10 @@ import Cardano.KERI.AID.Checkpoint.EventDecoder (
  )
 import Cardano.KERI.AID.Checkpoint.Registration (proofTokenName)
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
-import Cardano.KERI.Deployment.Koios.Runtime (providerOutage)
 import Cardano.KERI.Deployment.Registry (RegistryScripts (..), RegistryTerms (registryMaxEquivocators))
 import Cardano.KERI.Deployment.Registry.Advance (WriterMissing (..))
 import Cardano.KERI.Deployment.Registry.Request (registrationOfOutput)
+import Cardano.KERI.Deployment.Registry.SessionReads (providerOutage)
 import Cardano.KERI.Deployment.Registry.Transaction.Deploy (matchesJointConfiguration)
 import Cardano.KERI.Deployment.Registry.Transaction.Registration (approval)
 import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..), activeTokenName, applicationPolicyId, attestationPolicyId, checkpointAddress, deploymentScripts, outputReferenceOf, statePolicyId)
@@ -81,7 +80,6 @@ import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Short qualified as SBS
 import Data.Either (lefts, rights)
-import Data.Foldable (toList)
 import Data.List (find)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, mapMaybe)
@@ -89,25 +87,19 @@ import Data.Set qualified as Set
 import KERI.CESR (Primitive (..), aidDigest, parsePrimitive)
 import Lens.Micro ((^.))
 import PlutusCore.Data qualified as PLC
-import Singular.Registry.Evidence (Evidenced (..), NoWitness)
+import Singular.Registry.Evidence (Evidenced (..))
 import Singular.Registry.LedgerProvider (
-    AcquireFailure,
     ChainPoint (..),
     HistoricalTransaction (..),
-    HistoryBlock (..),
     HistoryFailure,
-    HistoryRange (..),
-    HistoryStream (..),
     InclusionStatus (..),
     OutputQuery (..),
     ReadFailure (..),
     Session (..),
+    TokenPath (..),
  )
 import Singular.Registry.TxBuilder.Internal (scriptHashBytes)
 import Singular.State.Assemble (inlineDatumOf)
-
--- | A session of the latest chain state, for the length of an action.
-newtype Acquirer = Acquirer (forall a. (Session NoWitness IO -> IO a) -> IO (Either AcquireFailure a))
 
 -- | The links of the chain of evidence, in the order they are followed.
 data Link
@@ -303,26 +295,21 @@ follow deployment session identifier checkpoint@(TxIn creating _) activeAsset =
         EvidenceUndecodable -> (AtBookingEvidence, EvidenceUndecodable)
         failure -> (AtSignedIdentifier, failure)
 
--- | Every transaction the provider shows for an asset, in the order it gives them.
+-- | Every transaction on the path of a token that exists once, from its mint to the output holding it now, oldest first.
 transactionsOf ::
     Session w IO ->
     Link ->
     (PolicyID, AssetName) ->
     IO (Either (Link, LinkFailure) [HistoricalTransaction])
 transactionsOf session link asset =
-    history session asset (HistoryRange Nothing Nothing) >>= \case
-        Left failure -> pure (refused failure)
-        Right stream -> collect [] stream
+    tokenPath session asset [] >>= \case
+        Left failure -> pure (Left (refused failure))
+        Right path -> pure (Right (pathSteps path))
   where
-    refused :: HistoryFailure -> Either (Link, LinkFailure) a
+    refused :: HistoryFailure -> (Link, LinkFailure)
     refused failure
-        | Just said <- providerOutage (toException failure) = Left (link, ProviderUnreachable link said)
-        | otherwise = Left (link, ProviderRefused link (show failure))
-    collect acc stream =
-        nextBlock stream >>= \case
-            Left failure -> pure (refused failure)
-            Right Nothing -> pure (Right (reverse acc))
-            Right (Just (block, rest)) -> collect (reverse (toList (blockTransactions block)) <> acc) rest
+        | Just said <- providerOutage (toException failure) = (link, ProviderUnreachable link said)
+        | otherwise = (link, ProviderRefused link (show failure))
 
 {- | The signed bytes of the Issue evidence at an output index of a booking
 transaction: the redeemer of its attestation policy.

@@ -14,20 +14,14 @@ module Cardano.KERI.Deployment.Registry.Command.Read (
     RegistryReadMode (..),
     registryReadFlagsParser,
     registryReadMode,
-    KoiosReadOpener,
-    openRegistryKoiosRead,
+    ProviderReadOpener,
+    openRegistryProviderRead,
     runRegistryReadbackOver,
     renderReadback,
 ) where
 
 import Cardano.KERI.AID.Release (ReleaseIdentity (..))
 import Cardano.KERI.Deployment.KEL (replayJointExport)
-import Cardano.KERI.Deployment.Koios.RegistryRuntime (
-    KoiosAccess (..),
-    KoiosOpened (..),
-    openKoios,
-    renderKoiosStartFailure,
- )
 import Cardano.KERI.Deployment.Registry.Chain (deriveRecordedDeployment, txInOfReference)
 import Cardano.KERI.Deployment.Registry.Command.Common (
     RegistryResolver,
@@ -44,8 +38,9 @@ import Cardano.KERI.Deployment.Registry.Command.Common (
     zeroSpend,
  )
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (recordConfiguration))
+import Cardano.KERI.Deployment.Registry.Provider (renderProviderNotBuilt, withRegistryProvider)
+import Cardano.KERI.Deployment.Registry.ProviderRuntime (latestSessionOf)
 import Cardano.KERI.Deployment.Registry.Readback (
-    Acquirer (..),
     Link (..),
     LinkFailure (..),
     Linked (..),
@@ -61,15 +56,16 @@ import Data.Bifunctor (first)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as B8
-import Data.Maybe (fromMaybe, isJust)
+import Data.Maybe (isJust)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import KERI.CESR (Primitive (..), parsePrimitive, qb64Aid)
 import OptEnvConf qualified as Opt
-import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.RegistryReading (completeRegistry)
-import Singular.Registry.LedgerProvider (Asset)
+import Singular.Registry.Evidence (NoWitness)
+import Singular.Registry.LedgerProvider (Asset, LedgerProvider)
+import Singular.Registry.ProviderSettings (ProviderSettings (..))
 import Singular.Registry.StateToken (parseStateToken)
 import System.Exit (exitFailure)
 import System.IO (hFlush, hPutStrLn, stderr, stdout)
@@ -139,36 +135,31 @@ dieZero :: String -> IO a
 dieZero message = hPutStrLn stderr ("ckeri: " <> message) >> hPutStrLn stderr zeroSpend >> exitFailure
 
 -- | How the readback opens the provider: no key and no payer, since nothing is signed.
-type KoiosReadOpener = KoiosAccess -> (Acquirer -> IO ()) -> IO ()
+type ProviderReadOpener = ProviderSettings -> (LedgerProvider NoWitness IO -> IO ()) -> IO ()
 
--- | The opener the readback ships: the live Koios transport of the fold, without its key.
-openRegistryKoiosRead :: KoiosReadOpener
-openRegistryKoiosRead access use = do
-    opened <- openKoios (pure []) access
-    either (dieZero . renderKoiosStartFailure) (use . acquirerOf) opened
-  where
-    acquirerOf opened = Acquirer (openedAcquire opened)
+-- | The opener the readback ships: the ledger provider built from the settings.
+openRegistryProviderRead :: ProviderReadOpener
+openRegistryProviderRead settings use =
+    withRegistryProvider settings use >>= either (dieZero . renderProviderNotBuilt) pure
 
 {- | Read the checkpoint of an identifier, exactly as signed and booked, through the ledger provider, and print
 what the registry stores for it with the references that tie it to the booking.
 -}
-runRegistryReadbackOver :: RegistryResolver -> KoiosReadOpener -> RegistryReadFlags -> Asset -> FilePath -> Text -> Text -> IO ()
+runRegistryReadbackOver :: RegistryResolver -> ProviderReadOpener -> RegistryReadFlags -> Asset -> FilePath -> Text -> Text -> IO ()
 runRegistryReadbackOver resolver open flags token blueprintPath url aid = do
     identifier <- case parsePrimitive (TE.encodeUtf8 aid) of
         Right (Ed25519PublicKey _, rest) | B8.null rest -> pure (TE.encodeUtf8 aid)
         Right (SelfAddressing _, rest) | B8.null rest -> pure (TE.encodeUtf8 aid)
         _ -> dieZero "aid-invalid: the identifier must be one complete qualified B, D or E identifier, as it was signed"
     primary <- loadPrimaryBlueprint blueprintPath >>= either dieZero pure
-    let access =
-            KoiosAccess
-                { koiosUrl = url
-                , koiosTokenFile = rrKoiosTokenFile flags
-                , koiosNetworkMagic = fromMaybe 1 (rrNetworkMagic flags)
-                , koiosFundingAddress = ""
-                , koiosSigningKey = SignerKeyFile ""
-                , koiosNetworkTime = rrNetworkTime flags
+    let settings =
+            ProviderSettings
+                { providerUrl = T.unpack url
+                , providerMagic = maybe 1 fromIntegral (rrNetworkMagic flags)
+                , providerTokenFile = rrKoiosTokenFile flags
+                , providerTimeDirectory = rrNetworkTime flags
                 }
-    (identity, record) <- resolveRegistryFor resolver "status" blueprintPath access primary token >>= either dieZero pure
+    (identity, record) <- resolveRegistryFor resolver "status" blueprintPath settings primary token >>= either dieZero pure
     let blueprint = primary
     deployment <- either (dieZero . ("deployment-refused: " <>) . renderRefusal) pure (deriveRecordedDeployment blueprint identity record)
     proof <-
@@ -180,8 +171,10 @@ runRegistryReadbackOver resolver open flags token blueprintPath url aid = do
                 pure (writer, tip)
             )
             (rrQualifiedExport flags)
-    open access $ \(Acquirer acquire) ->
-        acquire
+    open settings $ \ledger ->
+        latestSessionOf
+            ledger
+            (providerMagic settings)
             ( \session -> do
                 observed <- readCheckpoint deployment session identifier
                 case (proof, observed) of

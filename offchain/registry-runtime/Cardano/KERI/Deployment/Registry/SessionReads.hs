@@ -2,7 +2,7 @@
 {-# LANGUAGE RankNTypes #-}
 
 {- |
-Module      : Cardano.KERI.Deployment.Koios.Runtime
+Module      : Cardano.KERI.Deployment.Registry.SessionReads
 Description : The read side of the registry runtime: every read through a session of the provider
 
 The reads of a registry runtime over a session of the latest chain state: the outputs at an address,
@@ -10,7 +10,7 @@ the outputs under exact references (one read of each), the protocol parameters, 
 the chain's time, and the evaluation of a transaction. Every read is the session's: the provider it
 is a session of decides what answers it and how it fails. Nothing here submits, signs or waits for a transaction.
 -}
-module Cardano.KERI.Deployment.Koios.Runtime (
+module Cardano.KERI.Deployment.Registry.SessionReads (
     SessionReads (..),
     SessionFailure (..),
     ProviderUnreadable (..),
@@ -18,7 +18,6 @@ module Cardano.KERI.Deployment.Koios.Runtime (
     providerOutage,
     sessionReads,
     overlayReads,
-    wholeAnswers,
     Acquire,
     chainedOver,
     checkingAddresses,
@@ -37,17 +36,13 @@ import Cardano.Node.Client.Ledger (ConwayTx)
 import Cardano.Node.Client.Provider (EvaluateTxResult)
 import Control.Exception (Exception, SomeException, fromException, throwIO)
 import Control.Monad (when, (>=>))
-import Data.Aeson (Value (..), decodeStrict')
-import Data.Char (isDigit)
 import Data.Foldable (toList)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (isJust, listToMaybe)
+import Data.Maybe (isJust)
 import Data.Set (Set)
 import Data.Set qualified as Set
-import Data.Text qualified as T
 import Lens.Micro ((^.))
-import Singular.Provider.Koios.Client qualified as Client
 import Singular.Registry.ChainedView (StagedTransaction, chainedSession)
 import Singular.Registry.Evidence (Evidenced (..), NoWitness)
 import Singular.Registry.LedgerProvider (AcquireFailure (..), HistoryFailure (..), OutputQuery (..), ReadFailure (..), Session (..), TipObservation (..))
@@ -97,8 +92,7 @@ instance Show ProviderUnreadable where
 instance Exception ProviderUnreadable
 
 {- | Whether the failure of a call is the provider being unreachable, failing at its backend or unable to give the session asked for, and the words that say it: Singular's own backend failure of a read, of
-the acquisition of a session or of a history, as it comes raw or through the failures of the sessions of this library, and the derivation's statement of it. A read
-the provider refused because of its request limit says so in plain words; every other failure is said as it is shown. Every other failure of a call, the chain's own
+the acquisition of a session or of a history, as it comes raw or through the failures of the sessions of this library, and the derivation's statement of it. A provider that refuses a read as unavailable is down; what the service said is withheld, so it is said as it is shown: without it. Every other failure of a call, the chain's own
 answers among them (an output that is not there, a conflicting output, a time that disagrees), is not the provider being down. The acquisition of a session that fails
 because the network differs from the one asked for, or because the provider does not support the point asked for, is the provider not giving the session: it is down
 for the command that asked, whatever the reason.
@@ -119,34 +113,13 @@ providerOutage failure
   where
     said = Just (show failure)
     backendRead = \case
-        BackendReadFailure reason
-            | requestLimited reason -> Just "the provider refused the read because of its request limit"
-            | otherwise -> said
+        BackendReadFailure _ -> said
+        ProviderUnavailable _ -> said
         _ -> Nothing
     backendAcquire = \case
         AcquisitionReadFailure read' -> backendRead read'
         WrongNetwork{} -> said
         PointNotSupported{} -> said
-
-{- | Whether the text of a backend failure is the client's failure whose reason is the request limit. Singular's provider hands a failed read over as text, the one rendering of the failure
-('Client.publicFailure': the call, the attempts and the reason), so the text is read as that rendering: it states the call and the attempts, and its reason is the
-rendering of the request limit, with or without the seconds the service asked to wait, and nothing else; a text that only quotes those words is not it.
--}
-requestLimited :: T.Text -> Bool
-requestLimited reason = case T.breakOn " reason=" reason of
-    (stated, rest)
-        | ["ClientFailure", call, attempts] <- T.words stated
-        , "call=" `T.isPrefixOf` call
-        , Just count <- T.stripPrefix "attempts=" attempts
-        , not (T.null count) && T.all isDigit count ->
-            limited (T.drop (T.length " reason=") rest)
-    _ -> False
-  where
-    limited said = said == Client.publicReason (Client.RateLimited Nothing) || maybe False (\seconds -> said == Client.publicReason (Client.RateLimited (Just seconds))) (waitOf said)
-    waitOf said =
-        T.stripPrefix (Client.publicReason (Client.RateLimited Nothing) <> " ") said >>= \digits -> case reads (T.unpack digits) of
-            [(seconds, "")] -> Just seconds
-            _ -> Nothing
 
 -- | Whether the failure of a call is the provider being down: 'providerOutage' says it.
 providerDown :: SomeException -> Bool
@@ -190,54 +163,6 @@ overlayReads staged base =
             ]
         , Set.fromList [ref | tx <- txs, ref <- toList (tx ^. bodyTxL . inputsTxBodyL)]
         )
-
-{- | An unpaged answer that signals it is partial is refused. The client checks
-the range of every page it asks for and no more, so a partial answer to a call it
-does not page would pass as a whole one. Signals: the status 206; a range that
-starts after the first row; a range that ends before the rows the answer holds,
-or after them; a total the answer states and does not hold. The refusal is the
-client's own for an answer cut off. A range that states no total is an ordinary
-complete answer.
--}
-wholeAnswers :: Client.Transport IO -> Client.Transport IO
-wholeAnswers transport = Client.Transport $ \raw -> do
-    exchanged <- Client.exchange transport raw
-    pure $ case Client.exchangeResult exchanged of
-        Right answer
-            | not (any ((== "offset") . fst) (Client.rawQuery raw))
-            , Just why <- partialBecause answer ->
-                exchanged{Client.exchangeResult = Left (Client.BodyCutOff why)}
-        _ -> exchanged
-
-partialBecause :: Client.Answer -> Maybe T.Text
-partialBecause answer = listToMaybe (status <> start <> end <> total)
-  where
-    status = ["the service answers 206, partial content" | Client.answerStatus answer == 206]
-    (spanText, totalText) =
-        maybe ("", "") (fmap (T.drop 1) . T.breakOn "/") (lookup "content-range" (Client.answerHeaders answer))
-    bounds = case T.breakOn "-" spanText of
-        (from, dash) | not (T.null dash) -> (,) <$> number from <*> number (T.drop 1 dash)
-        _ -> Nothing
-    held = case decodeStrict' (Client.answerBody answer) of
-        Just (Array rows) -> Just (toInteger (length rows))
-        _ -> Nothing
-    start = ["the range starts at row " <> shown from | Just (from, _) <- [bounds], from /= 0]
-    end =
-        [ "the range ends at row " <> shown to <> " and the answer holds " <> shown n <> " rows"
-        | Just (from, to) <- [bounds]
-        , Just n <- [held]
-        , to - from + 1 /= n
-        ]
-    total =
-        [ "the answer states " <> shown stated <> " rows and holds " <> shown n
-        | Just stated <- [number totalText]
-        , Just n <- [held]
-        , stated /= n
-        ]
-    number text = case reads (T.unpack (T.strip text)) of
-        [(n, "")] -> Just (n :: Integer)
-        _ -> Nothing
-    shown = T.pack . show
 
 {- | Every output at an address, as the session answers: sorted by output reference. The answer is the session's own: the check that every output is at
 the address asked is made where the provider answers ('checkingAddresses'), so it sees every row, including one an earlier staged transaction spends.

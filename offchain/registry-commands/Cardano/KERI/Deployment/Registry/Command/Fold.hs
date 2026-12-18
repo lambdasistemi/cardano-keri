@@ -16,7 +16,6 @@ module Cardano.KERI.Deployment.Registry.Command.Fold (
     renderNamedStop,
 ) where
 
-import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosOpened (..))
 import Cardano.KERI.Deployment.Registry.Chain (
     Attempt (..),
     AttemptStatus (..),
@@ -52,7 +51,6 @@ import Cardano.KERI.Deployment.Registry.FoldNamed (
 import Cardano.KERI.Deployment.Registry.KeySource (refuseTakenBundleOf)
 import Cardano.KERI.Deployment.Registry.Provider (
     inProviderWords,
-    koiosAccessOf,
  )
 import Cardano.KERI.Deployment.Registry.Write (finishCommand, preflight, refuse, stopClass)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId, transactionId)
@@ -101,12 +99,14 @@ runRegistryFoldWith resolver writer settings = finishCommand (rfTrace settings) 
         pendings <- either refuse pure (traverse (parseRequestReference . T.unpack) (rfPending settings))
         opened <- openSignerFor "fold" (rfProvider settings) (rfSigner settings)
         primary <- loadPrimaryBlueprint (rfBlueprint settings) >>= orRefuse
-        (identity, record) <- resolveRegistryFor resolver "fold" (rfBlueprint settings) (koiosAccessOf (rfProvider settings) opened) primary (rfRegistry settings) >>= orRefuse
+        (identity, record) <- resolveRegistryFor resolver "fold" (rfBlueprint settings) (rfProvider settings) primary (rfRegistry settings) >>= orRefuse
         pure (opened, primary, identity, record, pendings)
-    writer tracer "registry fold" opened (rfProvider settings) (rfConfirmTimeout settings) (rfRegistry settings) $ \staged koios runtime payer -> do
+    writer tracer "registry fold" opened (rfProvider settings) (rfConfirmTimeout settings) (rfRegistry settings) $ \staged ledger runtime payer -> do
         outcome <-
             foldNamed
-                koios{openedRuntime = runtime}
+                ledger
+                (providerMagic (rfProvider settings))
+                runtime
                 (\_ -> pure ())
                 NamedFoldInput
                     { namedBlueprint = blueprint

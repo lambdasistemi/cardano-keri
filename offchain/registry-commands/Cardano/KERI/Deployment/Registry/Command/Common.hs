@@ -45,12 +45,6 @@ module Cardano.KERI.Deployment.Registry.Command.Common (
 import Cardano.Crypto.Hash (hashFromBytes)
 import Cardano.KERI.AID.Release (ReleaseIdentity (..))
 import Cardano.KERI.Deployment.KEL (InceptionExport (..), parseInceptionExport, replayJointExport)
-import Cardano.KERI.Deployment.Koios.RegistryRuntime (
-    KoiosAccess (..),
-    KoiosOpened (..),
-    openKoios,
-    renderKoiosStartFailure,
- )
 import Cardano.KERI.Deployment.Registry (DepositFloor (..), depositFloorTotal)
 import Cardano.KERI.Deployment.Registry.Chain (
     Attempt (..),
@@ -69,7 +63,7 @@ import Cardano.KERI.Deployment.Registry.Derivation (
     DerivationAccess,
     blueprintFilePlaceholder,
     deriveDeployment,
-    koiosDerivationAccess,
+    providerDerivationAccess,
     renderDerivationRefusal,
  )
 import Cardano.KERI.Deployment.Registry.Files (FilesError (..), ReferenceRecord)
@@ -77,6 +71,8 @@ import Cardano.KERI.Deployment.Registry.KeySource (OpenedSigner, openSigner)
 import Cardano.KERI.Deployment.Registry.Provider (
     evidence,
     nonEmptyDirectory,
+    renderProviderNotBuilt,
+    withRegistryProvider,
  )
 import Cardano.KERI.Deployment.Registry.Readback (
     Transition (..),
@@ -107,7 +103,8 @@ import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Inspect qualified as Inspect
 import Singular.CLI.RegistryReading (RegistryRefusal (..))
 import Singular.CLI.Trace (Trace)
-import Singular.Registry.LedgerProvider (Asset)
+import Singular.Registry.Evidence (NoWitness)
+import Singular.Registry.LedgerProvider (Asset, LedgerProvider)
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
 import System.IO.Error (ioeGetErrorString, isDoesNotExistError, isPermissionError)
 
@@ -150,7 +147,7 @@ intSetting name defaultValue description =
 the body, which is told whether the run is staged for an external signer, builds and sends the transactions over the runtime it is given, and answers the fields of the receipt.
 The packaged command's is Singular's write; a test hands in one that gives the body a runtime of its own. Either answers the receipt as a value: the command ends it.
 -}
-type RegistryWriter = Tracer IO Trace -> Text -> OpenedSigner -> ProviderSettings -> Maybe Int -> Asset -> (Bool -> KoiosOpened -> RegistryRuntime -> Addr -> IO [(Text, Value)]) -> IO Value
+type RegistryWriter = Tracer IO Trace -> Text -> OpenedSigner -> ProviderSettings -> Maybe Int -> Asset -> (Bool -> LedgerProvider NoWitness IO -> RegistryRuntime -> Addr -> IO [(Text, Value)]) -> IO Value
 
 -- | Singular's write of the registry the token names.
 productionWriter :: RegistryWriter
@@ -291,12 +288,12 @@ hex = T.unpack . Inspect.hex
 {- | How a command that acts on a registry gets the deployment its token names: the release identity and the references, from the primary blueprint
 and the token alone. The production resolver reads the chain; a test hands in the registry it knows.
 -}
-type RegistryResolver = KoiosAccess -> Blueprint -> Asset -> IO (Either String (ReleaseIdentity, ReferenceRecord))
+type RegistryResolver = ProviderSettings -> LedgerProvider NoWitness IO -> Blueprint -> Asset -> IO (Either String (ReleaseIdentity, ReferenceRecord))
 
 -- | The deployment the token names, or the refusal by name that stops the command before anything is read or spent.
-resolveRegistryFor :: RegistryResolver -> String -> FilePath -> KoiosAccess -> Blueprint -> Asset -> IO (Either String (ReleaseIdentity, ReferenceRecord))
-resolveRegistryFor resolver operation blueprintPath access blueprint token =
-    first (\why -> operation <> ": " <> replaceFile why) <$> resolver access blueprint token
+resolveRegistryFor :: RegistryResolver -> String -> FilePath -> ProviderSettings -> Blueprint -> Asset -> IO (Either String (ReleaseIdentity, ReferenceRecord))
+resolveRegistryFor resolver operation blueprintPath settings blueprint token =
+    first (\why -> operation <> ": " <> replaceFile why) . either (Left . renderProviderNotBuilt) id <$> withRegistryProvider settings (\ledger -> resolver settings ledger blueprint token)
   where
     replaceFile = T.unpack . T.replace (T.pack blueprintFilePlaceholder) (T.pack blueprintPath) . T.pack
 
@@ -304,14 +301,11 @@ resolveRegistryFor resolver operation blueprintPath access blueprint token =
 resolve, or a registry of an earlier generation, is refused by name before anything is built or spent.
 -}
 productionResolver :: RegistryResolver
-productionResolver access blueprint token =
-    openKoios (pure []) access >>= \case
-        Left failure -> pure (Left (renderKoiosStartFailure failure))
-        Right opened -> resolverOverAccess (koiosDerivationAccess opened) access blueprint token
+productionResolver settings ledger = resolverOverAccess (providerDerivationAccess (providerMagic settings) ledger) settings ledger
 
 -- | The resolver over what the chain answers: the derivation of the deployment from the blueprint and the token, its refusals in the words the commands print.
 resolverOverAccess :: DerivationAccess -> RegistryResolver
-resolverOverAccess chain _access blueprint token =
+resolverOverAccess chain _settings _ledger blueprint token =
     either (Left . renderDerivationRefusal) Right <$> deriveDeployment chain blueprint token
 
 readExport :: ReleaseIdentity -> FilePath -> IO InceptionExport

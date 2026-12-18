@@ -5,7 +5,7 @@
 Module      : Cardano.KERI.Deployment.Registry.Command.Deploy
 Description : @ckeri registry deploy@: create a fresh registry
 
-The command reads chain state only through the Koios provider its command line names: the wallet's outputs, the
+The command reads chain state only through the ledger provider its command line names: the wallet's outputs, the
 protocol parameters, the outputs a transaction created. It opens no follower
 store and reads no manifest of the first deployment. The registry's amounts are the
 release's ("Cardano.KERI.Deployment.ReleaseTerms"); the command line gives the

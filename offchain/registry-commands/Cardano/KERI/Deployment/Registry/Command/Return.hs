@@ -47,7 +47,6 @@ import Cardano.KERI.Deployment.Registry.KeySource (refuseTakenBundleOf)
 import Cardano.KERI.Deployment.Registry.Provider (
     evidence,
     inProviderWords,
-    koiosAccessOf,
  )
 import Cardano.KERI.Deployment.Registry.Return (
     ReturnCause (..),
@@ -96,7 +95,7 @@ runRegistryReturnWith resolver writer settings = finishCommand (rnTrace settings
         hPutStrLn stderr "ckeri: not for mainnet"
         opened <- openSignerFor "return" (rnProvider settings) (rnSigner settings)
         primary <- loadPrimaryBlueprint (rnBlueprint settings) >>= orRefuse
-        (identity, record) <- resolveRegistryFor resolver "return" (rnBlueprint settings) (koiosAccessOf (rnProvider settings) opened) primary (rnRegistry settings) >>= orRefuse
+        (identity, record) <- resolveRegistryFor resolver "return" (rnBlueprint settings) (rnProvider settings) primary (rnRegistry settings) >>= orRefuse
         request <- either refuse pure (parseRequestReference (T.unpack (rnRequest settings)))
         pure (opened, primary, identity, record, request)
     writer tracer "registry return" opened (rnProvider settings) (rnConfirmTimeout settings) (rnRegistry settings) $ \staged _ runtime payer -> do

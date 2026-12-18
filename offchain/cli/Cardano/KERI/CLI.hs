@@ -45,7 +45,7 @@ import Cardano.KERI.Deployment.Registry.Command.Line (
     retiredRefusal,
  )
 import Cardano.KERI.Deployment.Registry.Command.Overlay (RegistryOverlaySettings, runRegistryOverlayWith)
-import Cardano.KERI.Deployment.Registry.Command.Read (KoiosReadOpener, RegistryReadFlags (..), RegistryReadMode (..), openRegistryKoiosRead, registryReadFlagsParser, registryReadMode, runRegistryReadbackOver)
+import Cardano.KERI.Deployment.Registry.Command.Read (ProviderReadOpener, RegistryReadFlags (..), RegistryReadMode (..), openRegistryProviderRead, registryReadFlagsParser, registryReadMode, runRegistryReadbackOver)
 import Cardano.KERI.Deployment.Registry.Command.Register (RegistryRegisterSettings, runRegistryRegister)
 import Cardano.KERI.Deployment.Registry.Command.Return (RegistryReturnSettings, runRegistryReturn)
 import Data.List (intercalate)
@@ -114,10 +114,10 @@ instance Opt.HasParser Instructions where
                 ]
 
 runInstructions :: Instructions -> IO ()
-runInstructions = runInstructionsWith openRegistryKoiosRead productionResolver
+runInstructions = runInstructionsWith openRegistryProviderRead productionResolver
 
 -- | The commands, with the way the registry's provider is opened and the way its deployment is derived from the chain given.
-runInstructionsWith :: KoiosReadOpener -> RegistryResolver -> Instructions -> IO ()
+runInstructionsWith :: ProviderReadOpener -> RegistryResolver -> Instructions -> IO ()
 runInstructionsWith opener resolver = \case
     Status settings flags -> readRegistry opener resolver flags settings
     Checkpoint settings flags -> readRegistry opener resolver flags settings
@@ -137,7 +137,7 @@ runInstructionsWith opener resolver = \case
 signed. Both entry points, @status@ and @checkpoint@, come here. A line that
 names no registry is refused by 'registryReadMode'.
 -}
-readRegistry :: KoiosReadOpener -> RegistryResolver -> RegistryReadFlags -> ReadSettings -> IO ()
+readRegistry :: ProviderReadOpener -> RegistryResolver -> RegistryReadFlags -> ReadSettings -> IO ()
 readRegistry opener resolver flags settings =
     case registryReadMode flags of
         Left refusal -> dieConcisely refusal

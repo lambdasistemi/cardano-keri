@@ -22,8 +22,6 @@ module Cardano.KERI.Deployment.Registry.FoldNamed (
 ) where
 
 import Cardano.KERI.AID.Release (ReleaseIdentity)
-import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosOpened (..))
-import Cardano.KERI.Deployment.Koios.Runtime (providerOutage)
 import Cardano.KERI.Deployment.Registry (RegistryScripts (..))
 import Cardano.KERI.Deployment.Registry.Application (keriApplication)
 import Cardano.KERI.Deployment.Registry.Chain (
@@ -37,6 +35,8 @@ import Cardano.KERI.Deployment.Registry.Chain (
     tryNode,
  )
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord)
+import Cardano.KERI.Deployment.Registry.ProviderRuntime (latestSessionOf)
+import Cardano.KERI.Deployment.Registry.SessionReads (providerOutage)
 import Control.Exception (toException)
 
 import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..), RegistryReferences (..), singularIdentity)
@@ -47,9 +47,10 @@ import Cardano.Node.Client.Ledger (ConwayTx)
 import Data.Bifunctor (first)
 import Data.ByteString (ByteString)
 import Data.IORef (newIORef, readIORef, writeIORef)
+import Data.Word (Word32)
 import Singular.CLI.Steps (renderRefusal)
 import Singular.Registry.Evidence (NoWitness)
-import Singular.Registry.LedgerProvider (Session)
+import Singular.Registry.LedgerProvider (LedgerProvider, Session)
 import Singular.Registry.TxBuilder.Internal (scriptFromBytes)
 import Singular.State.Fold (
     FoldFailure (..),
@@ -110,19 +111,18 @@ data NamedFoldStop
 and observe. The attempt callback is told of every step of the handoff, as the other commands' are.
 -}
 foldNamed ::
-    KoiosOpened ->
+    LedgerProvider NoWitness IO ->
+    Word32 ->
+    RegistryRuntime ->
     (Attempt -> IO ()) ->
     NamedFoldInput ->
     IO (Either NamedFoldStop NamedFoldDone)
-foldNamed opened onAttempt input =
+foldNamed provider magic runtime onAttempt input =
     tryNode (loadDeployment runtime (namedBlueprint input) (namedIdentity input) (namedRecord input)) >>= \case
         Left failure -> pure (Left (readFailed failure))
         Right (Left refusal) -> pure (Left (NamedFilesRefused refusal))
         Right (Right loaded) -> built loaded
   where
-    runtime :: RegistryRuntime
-    runtime = openedRuntime opened
-
     -- a read that failed: the provider that cannot be used is told apart from every other failure of the read
     readFailed failure
         | Just said <- providerOutage failure = NamedProviderDown said
@@ -132,7 +132,7 @@ foldNamed opened onAttempt input =
         let deployment = loadedDeployment loaded
             references = loadedReferences loaded
         outcome <-
-            tryNode . openedAcquire opened $ \session ->
+            tryNode . latestSessionOf provider magic $ \session ->
                 attemptKeriFold session deployment references (namedPending input) (namedPayer input)
         case outcome of
             Left failure -> pure (Left (readFailed failure))

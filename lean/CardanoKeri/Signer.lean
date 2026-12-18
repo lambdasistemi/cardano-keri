@@ -7,6 +7,7 @@ import CardanoKeri.Signer.ShapeRun
 import CardanoKeri.Signer.Protection
 import CardanoKeri.Signer.CheckpointRun
 import CardanoKeri.Signer.Refusals
+import CardanoKeri.Signer.CheckpointRefusals
 import CardanoKeri.Signer.ShapeRefusals
 import CardanoKeri.Signer.Burn
 import CardanoKeri.Signer.Controls

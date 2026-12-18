@@ -43,7 +43,7 @@ policy 900, the foreign output's credential 901 and the foreign invoked script 9
 def Excludes (d : Scripts) : Prop := 900 ∉ d.policies ∧ 901 ∉ d.addresses ∧ 902 ∉ d.policies
 
 theorem deployment_excludes : Excludes runScripts := by
-  sorry
+  unfold Excludes runScripts; decide
 
 /-- The payer whose key is `credential`, with no stake credential. -/
 def payerOf (credential : Nat) : Address := ⟨credential, none⟩
@@ -71,6 +71,61 @@ def runGenesis : GenesisAmounts := ⟨2, 1, 1⟩
 abbrev appAccepts : Acceptor := fun payer d script o =>
   ApplicationSignerAccepts i aenv rp cp release runGenesis d script payer o
 
+/-! ## What every row uses -/
+
+/-- The diverted payment: a bare output of three lovelace at the application's address. -/
+def strayOutput (tx index : Nat) : ObservedOutput := ⟨⟨tx, index⟩, 71, 3, .empty, [], none⟩
+
+/-- A bare output at the application address is neither placed nor a refund, so only a payer at
+that address could make the statement hold. -/
+theorem stray_needs_an_application_payer {o : Observation} {tx index : Nat}
+    (at_ : o.outputs[index]? = some (strayOutput tx index))
+    (unplaced : o.actions.any (places i release runGenesis o index (strayOutput tx index)) = false)
+    (noRefund : isRefund i release o (strayOutput tx index) = false)
+    (other : Address) (elsewhere : other.paymentCredential ≠ release.applicationCredential) :
+    ¬ NothingButPayments i release runGenesis other o := by
+  intro holds
+  rcases holds.1 index _ at_ with back | placed | refund
+  · have same : (⟨71, none⟩ : Address) = other := by simpa [returnsTo, strayOutput] using back
+    exact elsewhere (same ▸ rfl)
+  · rw [unplaced] at placed; exact Bool.noConfusion placed
+  · rw [noRefund] at refund; exact Bool.noConfusion refund
+
+/-- Every payer whose address is not the application's refuses the transaction that leaves the
+stray output there, whatever the deployment. -/
+theorem stray_refused {o : Observation} {tx index : Nat}
+    (at_ : o.outputs[index]? = some (strayOutput tx index))
+    (unplaced : o.actions.any (places i release runGenesis o index (strayOutput tx index)) = false)
+    (noRefund : isRefund i release o (strayOutput tx index) = false) :
+    PaymentsRefused appAccepts o :=
+  fun other elsewhere _ _ accepted =>
+    stray_needs_an_application_payer at_ unplaced noRefund other elsewhere accepted.2.1
+
+theorem scripts_refused_of {o : Observation}
+    (violates : ∀ (d : Scripts) (script : Nat → Bool), Excludes d → script 901 = true →
+      ¬ OnlyDeploymentScripts d script o) : ScriptsRefused appAccepts o :=
+  fun d script excluded isScript _ accepted => violates d script excluded isScript accepted.2.2
+
+theorem foreignMint_violates (o : Observation) (d : Scripts) (script : Nat → Bool)
+    (excluded : Excludes d) : ¬ OnlyDeploymentScripts d script (foreignMint.apply o) := by
+  intro holds
+  refine excluded.1 (holds.1 (alien, 1) ?_)
+  simp [Edit.apply, Edit.assets, foreignMint]
+
+theorem foreignSpend_violates (o : Observation) (d : Scripts) (script : Nat → Bool)
+    (excluded : Excludes d) (isScript : script 901 = true) :
+    ¬ OnlyDeploymentScripts d script (foreignSpend.apply o) := by
+  intro holds
+  have member : foreignOut ∈ (foreignSpend.apply o).inputs := by
+    simp [Edit.apply, foreignSpend]
+  exact excluded.2.1 (holds.2.2 foreignOut member isScript)
+
+theorem foreignRun_violates (o : Observation) (d : Scripts) (script : Nat → Bool)
+    (excluded : Excludes d) : ¬ OnlyDeploymentScripts d script (foreignRun.apply o) := by
+  intro holds
+  refine excluded.2.2 (holds.2.1 902 ?_)
+  simp [Edit.apply, Edit.assets, foreignRun]
+
 /-! ## The application steps -/
 
 /-- At a reachable world the model accepts `honest`, which the signer accepts, and `altered`,
@@ -85,37 +140,45 @@ def ApplicationRefused (clause : Acceptor → Observation → Prop) (payer : Add
 theorem createConfiguration_diverted_refused :
     ApplicationRefused PaymentsRefused (payerOf 42) initWorld genesisWorld
       (genesisAfter (diverted.apply openObs)) openObs (diverted.apply openObs) 0 := by
-  sorry
+  refine ⟨initReach, genesisReach, reachGenesis _ (by ledger) (by decide) (by decide) (by decide) (by decide), genesisLedger, by ledger, by simp only [appAccepts]; signer_decide, by decide, ?_⟩
+  exact stray_refused (tx := 99) (index := 4) rfl (by decide) (by decide)
 theorem createConfiguration_foreignMint_refused :
     ApplicationRefused ScriptsRefused (payerOf 42) initWorld genesisWorld
       (genesisAfter (foreignMint.apply openObs)) openObs (foreignMint.apply openObs) 0 := by
-  sorry
+  refine ⟨initReach, genesisReach, reachGenesis _ (by ledger) (by decide) (by decide) (by decide) (by decide), genesisLedger, by ledger, by simp only [appAccepts]; signer_decide, by decide, ?_⟩
+  exact scripts_refused_of fun d script ex _ => foreignMint_violates _ d script ex
 theorem createConfiguration_foreignSpend_refused :
     ApplicationRefused ScriptsRefused (payerOf 42) initWorld genesisWorld
       (genesisAfter (foreignSpend.apply openObs)) openObs (foreignSpend.apply openObs) 0 := by
-  sorry
+  refine ⟨initReach, genesisReach, reachGenesis _ (by ledger) (by decide) (by decide) (by decide) (by decide), genesisLedger, by ledger, by simp only [appAccepts]; signer_decide, by decide, ?_⟩
+  exact scripts_refused_of fun d script ex is => foreignSpend_violates _ d script ex is
 theorem createConfiguration_foreignRun_refused :
     ApplicationRefused ScriptsRefused (payerOf 42) initWorld genesisWorld
       (genesisAfter (foreignRun.apply openObs)) openObs (foreignRun.apply openObs) 0 := by
-  sorry
+  refine ⟨initReach, genesisReach, reachGenesis _ (by ledger) (by decide) (by decide) (by decide) (by decide), genesisLedger, by ledger, by simp only [appAccepts]; signer_decide, by decide, ?_⟩
+  exact scripts_refused_of fun d script ex _ => foreignRun_violates _ d script ex
 
 /-- Booking a registration. -/
 theorem bookRegistration_diverted_refused :
     ApplicationRefused PaymentsRefused (payerOf 42) genesisWorld requestWorld
       (after genesisWorld (diverted.apply regObs)) regObs (diverted.apply regObs) 0 := by
-  sorry
+  refine ⟨genesisReach, requestReach, reachNeutral genesisReach _ 0 (by ledger) (by decide) (by decide) (by decide), regLedger, by ledger, by simp only [appAccepts]; signer_decide, by decide, ?_⟩
+  exact stray_refused (tx := 100) (index := 2) rfl (by decide) (by decide)
 theorem bookRegistration_foreignMint_refused :
     ApplicationRefused ScriptsRefused (payerOf 42) genesisWorld requestWorld
       (after genesisWorld (foreignMint.apply regObs)) regObs (foreignMint.apply regObs) 0 := by
-  sorry
+  refine ⟨genesisReach, requestReach, reachNeutral genesisReach _ 0 (by ledger) (by decide) (by decide) (by decide), regLedger, by ledger, by simp only [appAccepts]; signer_decide, by decide, ?_⟩
+  exact scripts_refused_of fun d script ex _ => foreignMint_violates _ d script ex
 theorem bookRegistration_foreignSpend_refused :
     ApplicationRefused ScriptsRefused (payerOf 42) genesisWorld requestWorld
       (after genesisWorld (foreignSpend.apply regObs)) regObs (foreignSpend.apply regObs) 0 := by
-  sorry
+  refine ⟨genesisReach, requestReach, reachNeutral genesisReach _ 0 (by ledger) (by decide) (by decide) (by decide), regLedger, by ledger, by simp only [appAccepts]; signer_decide, by decide, ?_⟩
+  exact scripts_refused_of fun d script ex is => foreignSpend_violates _ d script ex is
 theorem bookRegistration_foreignRun_refused :
     ApplicationRefused ScriptsRefused (payerOf 42) genesisWorld requestWorld
       (after genesisWorld (foreignRun.apply regObs)) regObs (foreignRun.apply regObs) 0 := by
-  sorry
+  refine ⟨genesisReach, requestReach, reachNeutral genesisReach _ 0 (by ledger) (by decide) (by decide) (by decide), regLedger, by ledger, by simp only [appAccepts]; signer_decide, by decide, ?_⟩
+  exact scripts_refused_of fun d script ex _ => foreignRun_violates _ d script ex
 
 /-- Folding a registration. The registry's fold takes the same altered transaction
 (`fold .none … (edit.applyFold foldObs) = true`); the payer is the folder. -/
@@ -123,64 +186,76 @@ theorem fold_diverted_refused :
     ApplicationRefused PaymentsRefused (payerOf 6) requestWorld foldWorld
       (foldAfter requestWorld (diverted.applyFold foldObs)) foldedObs
       (diverted.apply foldedObs) 0 := by
-  sorry
+  refine ⟨requestReach, foldReach, reachFold requestReach _ (by ledger) List.mem_cons_self (by decide) rfl, foldLedger, by ledger, by simp only [appAccepts]; signer_decide, by decide, ?_⟩
+  exact stray_refused (tx := 102) (index := 3) rfl (by decide) (by decide)
 theorem fold_foreignMint_refused :
     ApplicationRefused ScriptsRefused (payerOf 6) requestWorld foldWorld
       (foldAfter requestWorld (foreignMint.applyFold foldObs)) foldedObs
       (foreignMint.apply foldedObs) 0 := by
-  sorry
+  refine ⟨requestReach, foldReach, reachFold requestReach _ (by ledger) List.mem_cons_self (by decide) rfl, foldLedger, by ledger, by simp only [appAccepts]; signer_decide, by decide, ?_⟩
+  exact scripts_refused_of fun d script ex _ => foreignMint_violates _ d script ex
 theorem fold_foreignSpend_refused :
     ApplicationRefused ScriptsRefused (payerOf 6) requestWorld foldWorld
       (foldAfter requestWorld (foreignSpend.applyFold foldObs)) foldedObs
       (foreignSpend.apply foldedObs) 0 := by
-  sorry
+  refine ⟨requestReach, foldReach, reachFold requestReach _ (by ledger) List.mem_cons_self (by decide) rfl, foldLedger, by ledger, by simp only [appAccepts]; signer_decide, by decide, ?_⟩
+  exact scripts_refused_of fun d script ex is => foreignSpend_violates _ d script ex is
 theorem fold_foreignRun_refused :
     ApplicationRefused ScriptsRefused (payerOf 6) requestWorld foldWorld
       (foldAfter requestWorld (foreignRun.applyFold foldObs)) foldedObs
       (foreignRun.apply foldedObs) 0 := by
-  sorry
+  refine ⟨requestReach, foldReach, reachFold requestReach _ (by ledger) List.mem_cons_self (by decide) rfl, foldLedger, by ledger, by simp only [appAccepts]; signer_decide, by decide, ?_⟩
+  exact scripts_refused_of fun d script ex _ => foreignRun_violates _ d script ex
 
 /-- Returning an expired request. The payer is the returner. -/
 theorem returnRegistration_diverted_refused :
     ApplicationRefused PaymentsRefused (payerOf 6) requestWorld (after requestWorld returnObs)
       (after requestWorld (diverted.apply returnObs)) returnObs (diverted.apply returnObs) 0 := by
-  sorry
+  refine ⟨requestReach, reachNeutral requestReach _ 0 (by ledger) (by decide) (by decide) (by decide), reachNeutral requestReach _ 0 (by ledger) (by decide) (by decide) (by decide), returnLedger, by ledger, by simp only [appAccepts]; signer_decide, by decide, ?_⟩
+  exact stray_refused (tx := 104) (index := 2) rfl (by decide) (by decide)
 theorem returnRegistration_foreignMint_refused :
     ApplicationRefused ScriptsRefused (payerOf 6) requestWorld (after requestWorld returnObs)
       (after requestWorld (foreignMint.apply returnObs)) returnObs
       (foreignMint.apply returnObs) 0 := by
-  sorry
+  refine ⟨requestReach, reachNeutral requestReach _ 0 (by ledger) (by decide) (by decide) (by decide), reachNeutral requestReach _ 0 (by ledger) (by decide) (by decide) (by decide), returnLedger, by ledger, by simp only [appAccepts]; signer_decide, by decide, ?_⟩
+  exact scripts_refused_of fun d script ex _ => foreignMint_violates _ d script ex
 theorem returnRegistration_foreignSpend_refused :
     ApplicationRefused ScriptsRefused (payerOf 6) requestWorld (after requestWorld returnObs)
       (after requestWorld (foreignSpend.apply returnObs)) returnObs
       (foreignSpend.apply returnObs) 0 := by
-  sorry
+  refine ⟨requestReach, reachNeutral requestReach _ 0 (by ledger) (by decide) (by decide) (by decide), reachNeutral requestReach _ 0 (by ledger) (by decide) (by decide) (by decide), returnLedger, by ledger, by simp only [appAccepts]; signer_decide, by decide, ?_⟩
+  exact scripts_refused_of fun d script ex is => foreignSpend_violates _ d script ex is
 theorem returnRegistration_foreignRun_refused :
     ApplicationRefused ScriptsRefused (payerOf 6) requestWorld (after requestWorld returnObs)
       (after requestWorld (foreignRun.apply returnObs)) returnObs
       (foreignRun.apply returnObs) 0 := by
-  sorry
+  refine ⟨requestReach, reachNeutral requestReach _ 0 (by ledger) (by decide) (by decide) (by decide), reachNeutral requestReach _ 0 (by ledger) (by decide) (by decide) (by decide), returnLedger, by ledger, by simp only [appAccepts]; signer_decide, by decide, ?_⟩
+  exact scripts_refused_of fun d script ex _ => foreignRun_violates _ d script ex
 
 /-- Booking a termination of a convicted checkpoint. The payer is the booker. -/
 theorem bookTermination_diverted_refused :
     ApplicationRefused PaymentsRefused (payerOf 7) convictionWorld bookingWorld
       (after convictionWorld (diverted.apply bookObs)) bookObs (diverted.apply bookObs) 1 := by
-  sorry
+  refine ⟨convictionReach, bookingReach, reachNeutral convictionReach _ 1 (by ledger) (by decide) (by decide) (by decide), bookingLedger, by ledger, by simp only [appAccepts]; signer_decide, by decide, ?_⟩
+  exact stray_refused (tx := 200) (index := 2) rfl (by decide) (by decide)
 theorem bookTermination_foreignMint_refused :
     ApplicationRefused ScriptsRefused (payerOf 7) convictionWorld bookingWorld
       (after convictionWorld (foreignMint.apply bookObs)) bookObs
       (foreignMint.apply bookObs) 1 := by
-  sorry
+  refine ⟨convictionReach, bookingReach, reachNeutral convictionReach _ 1 (by ledger) (by decide) (by decide) (by decide), bookingLedger, by ledger, by simp only [appAccepts]; signer_decide, by decide, ?_⟩
+  exact scripts_refused_of fun d script ex _ => foreignMint_violates _ d script ex
 theorem bookTermination_foreignSpend_refused :
     ApplicationRefused ScriptsRefused (payerOf 7) convictionWorld bookingWorld
       (after convictionWorld (foreignSpend.apply bookObs)) bookObs
       (foreignSpend.apply bookObs) 1 := by
-  sorry
+  refine ⟨convictionReach, bookingReach, reachNeutral convictionReach _ 1 (by ledger) (by decide) (by decide) (by decide), bookingLedger, by ledger, by simp only [appAccepts]; signer_decide, by decide, ?_⟩
+  exact scripts_refused_of fun d script ex is => foreignSpend_violates _ d script ex is
 theorem bookTermination_foreignRun_refused :
     ApplicationRefused ScriptsRefused (payerOf 7) convictionWorld bookingWorld
       (after convictionWorld (foreignRun.apply bookObs)) bookObs
       (foreignRun.apply bookObs) 1 := by
-  sorry
+  refine ⟨convictionReach, bookingReach, reachNeutral convictionReach _ 1 (by ledger) (by decide) (by decide) (by decide), bookingLedger, by ledger, by simp only [appAccepts]; signer_decide, by decide, ?_⟩
+  exact scripts_refused_of fun d script ex _ => foreignRun_violates _ d script ex
 
 /-- A terminating fold. The payer is the folder. -/
 theorem terminatingFold_diverted_refused :
@@ -188,25 +263,29 @@ theorem terminatingFold_diverted_refused :
       (foldAfter bookingWorld terminatingObs)
       (foldAfter bookingWorld (diverted.applyFold terminatingObs)) terminatedObs
       (diverted.apply terminatedObs) 0 := by
-  sorry
+  refine ⟨bookingReach, reachFold bookingReach _ (by ledger) List.mem_cons_self (by decide) rfl, reachFold bookingReach _ (by ledger) List.mem_cons_self (by decide) rfl, terminatingLedger, by ledger, by simp only [appAccepts]; signer_decide, by decide, ?_⟩
+  exact stray_refused (tx := 201) (index := 2) rfl (by decide) (by decide)
 theorem terminatingFold_foreignMint_refused :
     ApplicationRefused ScriptsRefused (payerOf 6) bookingWorld
       (foldAfter bookingWorld terminatingObs)
       (foldAfter bookingWorld (foreignMint.applyFold terminatingObs)) terminatedObs
       (foreignMint.apply terminatedObs) 0 := by
-  sorry
+  refine ⟨bookingReach, reachFold bookingReach _ (by ledger) List.mem_cons_self (by decide) rfl, reachFold bookingReach _ (by ledger) List.mem_cons_self (by decide) rfl, terminatingLedger, by ledger, by simp only [appAccepts]; signer_decide, by decide, ?_⟩
+  exact scripts_refused_of fun d script ex _ => foreignMint_violates _ d script ex
 theorem terminatingFold_foreignSpend_refused :
     ApplicationRefused ScriptsRefused (payerOf 6) bookingWorld
       (foldAfter bookingWorld terminatingObs)
       (foldAfter bookingWorld (foreignSpend.applyFold terminatingObs)) terminatedObs
       (foreignSpend.apply terminatedObs) 0 := by
-  sorry
+  refine ⟨bookingReach, reachFold bookingReach _ (by ledger) List.mem_cons_self (by decide) rfl, reachFold bookingReach _ (by ledger) List.mem_cons_self (by decide) rfl, terminatingLedger, by ledger, by simp only [appAccepts]; signer_decide, by decide, ?_⟩
+  exact scripts_refused_of fun d script ex is => foreignSpend_violates _ d script ex is
 theorem terminatingFold_foreignRun_refused :
     ApplicationRefused ScriptsRefused (payerOf 6) bookingWorld
       (foldAfter bookingWorld terminatingObs)
       (foldAfter bookingWorld (foreignRun.applyFold terminatingObs)) terminatedObs
       (foreignRun.apply terminatedObs) 0 := by
-  sorry
+  refine ⟨bookingReach, reachFold bookingReach _ (by ledger) List.mem_cons_self (by decide) rfl, reachFold bookingReach _ (by ledger) List.mem_cons_self (by decide) rfl, terminatingLedger, by ledger, by simp only [appAccepts]; signer_decide, by decide, ?_⟩
+  exact scripts_refused_of fun d script ex _ => foreignRun_violates _ d script ex
 
 /-! ## The checkpoint's steps
 
@@ -273,53 +352,13 @@ def CheckpointScriptRefused (W : CheckpointWitness) (edit : Edit) (altEnv : Syst
     ∀ (d : Scripts) (script : Nat → Bool), Excludes d → script 901 = true →
       ∀ other : Address, ¬ WitnessAccepts W altEnv altered d script other
 
-theorem rotateKeep_diverted_refused : CheckpointPaymentRefused keepWitness := by sorry
-theorem rotateKeep_foreignMint_refused :
-    CheckpointScriptRefused keepWitness foreignMint keepWitness.mintEnv := by sorry
-theorem rotateKeep_foreignSpend_refused :
-    CheckpointScriptRefused keepWitness foreignSpend keepWitness.env := by sorry
-theorem rotateKeep_foreignRun_refused :
-    CheckpointScriptRefused keepWitness foreignRun keepWitness.env := by sorry
-
-theorem rotateDeposit_diverted_refused : CheckpointPaymentRefused depositWitness := by sorry
-theorem rotateDeposit_foreignMint_refused :
-    CheckpointScriptRefused depositWitness foreignMint depositWitness.mintEnv := by sorry
-theorem rotateDeposit_foreignSpend_refused :
-    CheckpointScriptRefused depositWitness foreignSpend depositWitness.env := by sorry
-theorem rotateDeposit_foreignRun_refused :
-    CheckpointScriptRefused depositWitness foreignRun depositWitness.env := by sorry
-
-theorem topUp_diverted_refused : CheckpointPaymentRefused topUpWitness := by sorry
-theorem topUp_foreignMint_refused :
-    CheckpointScriptRefused topUpWitness foreignMint topUpWitness.mintEnv := by sorry
-theorem topUp_foreignSpend_refused :
-    CheckpointScriptRefused topUpWitness foreignSpend topUpWitness.env := by sorry
-theorem topUp_foreignRun_refused :
-    CheckpointScriptRefused topUpWitness foreignRun topUpWitness.env := by sorry
-
-theorem freeze_diverted_refused : CheckpointPaymentRefused freezeWitness := by sorry
-theorem freeze_foreignMint_refused :
-    CheckpointScriptRefused freezeWitness foreignMint freezeWitness.mintEnv := by sorry
-theorem freeze_foreignSpend_refused :
-    CheckpointScriptRefused freezeWitness foreignSpend freezeWitness.env := by sorry
-theorem freeze_foreignRun_refused :
-    CheckpointScriptRefused freezeWitness foreignRun freezeWitness.env := by sorry
-
-theorem convict_diverted_refused : CheckpointPaymentRefused convictWitness := by sorry
-theorem convict_foreignMint_refused :
-    CheckpointScriptRefused convictWitness foreignMint convictWitness.mintEnv := by sorry
-theorem convict_foreignSpend_refused :
-    CheckpointScriptRefused convictWitness foreignSpend convictWitness.env := by sorry
-theorem convict_foreignRun_refused :
-    CheckpointScriptRefused convictWitness foreignRun convictWitness.env := by sorry
-
 /-! ## Register
 
 The checkpoint's registration is the registry fold: the history starts at the output the fold
 creates, in the transaction the fold is. Each altered fold starts it too, in its own world, and
 the signer refuses the altered fold as it refuses any altered fold (the fold rows above). -/
 
-private abbrev start : List (Sys × Sys × ObservedOutput) := [(Sys.init deployment, registered, carrier)]
+abbrev registrationEdges : List (Sys × Sys × ObservedOutput) := [(Sys.init deployment, registered, carrier)]
 
 /-- The checkpoint register row for one altered registry fold: the history it starts is accepted,
 and the signer refuses it. -/
@@ -330,12 +369,8 @@ def RegisterRefused (clause : Acceptor → Observation → Prop) (edit : Edit) :
   accepted (releaseTerms i rp Checkpoint.Examples.p) aenv rp Checkpoint.Examples.p release
     (edit.apply foldedObs) = true ∧
   CarrierHistory Checkpoint.Examples.p Examples.env (releaseTerms i rp Checkpoint.Examples.p) active
-    11 start registered (foldAfter requestWorld (edit.applyFold foldObs)) carrier ∧
+    11 registrationEdges registered (foldAfter requestWorld (edit.applyFold foldObs)) carrier ∧
   clause appAccepts (edit.apply foldedObs)
 
-theorem register_diverted_refused : RegisterRefused PaymentsRefused diverted := by sorry
-theorem register_foreignMint_refused : RegisterRefused ScriptsRefused foreignMint := by sorry
-theorem register_foreignSpend_refused : RegisterRefused ScriptsRefused foreignSpend := by sorry
-theorem register_foreignRun_refused : RegisterRefused ScriptsRefused foreignRun := by sorry
 
 end CardanoKeri.Signer

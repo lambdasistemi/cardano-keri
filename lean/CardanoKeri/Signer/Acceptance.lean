@@ -53,7 +53,8 @@ theorem applicationSignerAcceptsB_iff (i : Interpretation) (env : Application.En
     (script : Nat → Bool) (payer : Address) (o : Observation) :
     applicationSignerAcceptsB i env rp cp release genesis d script payer o = true ↔
       ApplicationSignerAccepts i env rp cp release genesis d script payer o := by
-  sorry
+  unfold applicationSignerAcceptsB ApplicationSignerAccepts
+  rw [Bool.and_eq_true, Bool.and_eq_true, nothingButPaymentsB_iff, onlyDeploymentScriptsB_iff, and_assoc]
 
 /-! ## Checkpoint steps
 
@@ -95,7 +96,8 @@ theorem SpendAccepted.extend {i rp p env token aid w w' old out action now flow 
     (accepted_ : SpendAccepted i rp p env token aid tx s old out action now flow state)
     (path : CarrierHistory p env (releaseTerms i rp p) token aid edges s w old) :
     ∃ s', CarrierHistory p env (releaseTerms i rp p) token aid ((s, s', out) :: edges) s' w' out := by
-  sorry
+  obtain ⟨input, created, datum, ordinary, executed, opened, writer⟩ := accepted_
+  exact ⟨_, .spend path tx input created datum ordinary executed opened writer rfl⟩
 
 /-- The signer accepts a checkpoint spend. -/
 def CheckpointSignerAccepts (i : Interpretation) (rp : CardanoKeri.Registry.Params)
@@ -133,7 +135,8 @@ theorem commitmentOpenSignerAcceptsB_iff (t : CommitmentTerms) (d : Scripts)
     (script : Nat → Bool) (payer : Address) (seed : OutRef) (o : Observation) :
     commitmentOpenSignerAcceptsB t d script payer seed o = true ↔
       CommitmentOpenSignerAccepts t d script payer seed o := by
-  sorry
+  unfold commitmentOpenSignerAcceptsB CommitmentOpenSignerAccepts
+  rw [Bool.and_eq_true, Bool.and_eq_true, nothingButPaymentsOfB_iff, onlyDeploymentScriptsB_iff, and_assoc]
 
 /-- The signer accepts the reveal of a commitment. The payee signs and is the payer; the step
 places the payout. -/
@@ -154,7 +157,8 @@ theorem commitmentRevealSignerAcceptsB_iff (t : CommitmentTerms) (d : Scripts)
     (script : Nat → Bool) (payer : Address) (own : OutRef) (index : Nat) (o : Observation) :
     commitmentRevealSignerAcceptsB t d script payer own index o = true ↔
       CommitmentRevealSignerAccepts t d script payer own index o := by
-  sorry
+  unfold commitmentRevealSignerAcceptsB CommitmentRevealSignerAccepts
+  rw [Bool.and_eq_true, Bool.and_eq_true, nothingButPaymentsOfB_iff, onlyDeploymentScriptsB_iff, and_assoc]
 
 /-- The signer accepts the sweep of an expired commitment. The recipient signs and is the payer;
 the step places the payout. -/
@@ -175,7 +179,8 @@ theorem commitmentSweepSignerAcceptsB_iff (t : CommitmentTerms) (d : Scripts)
     (script : Nat → Bool) (payer : Address) (own : OutRef) (index : Nat) (o : Observation) :
     commitmentSweepSignerAcceptsB t d script payer own index o = true ↔
       CommitmentSweepSignerAccepts t d script payer own index o := by
-  sorry
+  unfold commitmentSweepSignerAcceptsB CommitmentSweepSignerAccepts
+  rw [Bool.and_eq_true, Bool.and_eq_true, nothingButPaymentsOfB_iff, onlyDeploymentScriptsB_iff, and_assoc]
 
 /-! ## Attestation steps -/
 
@@ -196,7 +201,8 @@ theorem attestationMintSignerAcceptsB_iff (t : AttestationTerms) (d : Scripts)
     (script : Nat → Bool) (payer : Address) (o : Observation) :
     attestationMintSignerAcceptsB t d script payer o = true ↔
       AttestationMintSignerAccepts t d script payer o := by
-  sorry
+  unfold attestationMintSignerAcceptsB AttestationMintSignerAccepts
+  rw [Bool.and_eq_true, Bool.and_eq_true, nothingButPaymentsOfB_iff, onlyDeploymentScriptsB_iff, and_assoc]
 
 /-- The signer accepts the burn of the attestation it chose, and of that one only. -/
 def AttestationBurnSignerAccepts (t : AttestationTerms) (d : Scripts) (script : Nat → Bool)
@@ -214,6 +220,16 @@ theorem attestationBurnSignerAcceptsB_iff (t : AttestationTerms) (d : Scripts)
     (script : Nat → Bool) (payer : Address) (chosen : Nat) (o : Observation) :
     attestationBurnSignerAcceptsB t d script payer chosen o = true ↔
       AttestationBurnSignerAccepts t d script payer chosen o := by
-  sorry
+  unfold attestationBurnSignerAcceptsB AttestationBurnSignerAccepts
+  simp only [Bool.and_eq_true, burnsOnlyChosenB_iff, nothingButPaymentsOfB_iff,
+    onlyDeploymentScriptsB_iff, and_assoc]
+
+/-- Evaluate a statement about a concrete transaction through the Bool mirrors. -/
+macro "signer_decide" : tactic =>
+  `(tactic| first | decide | (simp only [← nothingButPaymentsB_iff, ← nothingButPaymentsOfB_iff,
+      ← onlyDeploymentScriptsB_iff, ← checkpointNothingButPaymentsB_iff, ← burnsOnlyChosenB_iff,
+      ← applicationSignerAcceptsB_iff, ← commitmentOpenSignerAcceptsB_iff,
+      ← commitmentRevealSignerAcceptsB_iff, ← commitmentSweepSignerAcceptsB_iff,
+      ← attestationMintSignerAcceptsB_iff, ← attestationBurnSignerAcceptsB_iff]; decide))
 
 end CardanoKeri.Signer

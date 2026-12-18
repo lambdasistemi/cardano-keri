@@ -146,6 +146,18 @@ def NothingButPayments (i : Interpretation) (release : PublishedRelease)
     paidTo (o.outputs.filter (isRefund i release o)) entry.1 =
       owed (requiredRefunds i release o) entry.1)
 
+/-- A list of outputs all pass a test that reads their position: the same as the test passing at
+each position. -/
+theorem zipIdx_all_iff {α : Type} (l : List α) (p : α → Nat → Bool) :
+    (l.zipIdx.all fun (x, k) => p x k) = true ↔ ∀ k x, l[k]? = some x → p x k = true := by
+  simp only [List.all_eq_true]
+  constructor
+  · intro h k x hx
+    exact h (x, k) (List.mem_zipIdx_iff_getElem?.mpr (by simpa using hx))
+  · rintro h ⟨x, k⟩ hm
+    have := List.mem_zipIdx_iff_getElem?.mp hm
+    exact h k x (by simpa using this)
+
 def nothingButPaymentsB (i : Interpretation) (release : PublishedRelease)
     (genesis : GenesisAmounts) (payer : Address) (o : Observation) : Bool :=
   (o.outputs.zipIdx.all fun (x, index) =>
@@ -161,7 +173,33 @@ theorem nothingButPaymentsB_iff (i : Interpretation) (release : PublishedRelease
     (genesis : GenesisAmounts) (payer : Address) (o : Observation) :
     nothingButPaymentsB i release genesis payer o = true ↔
       NothingButPayments i release genesis payer o := by
-  sorry
+  unfold nothingButPaymentsB NothingButPayments
+  rw [Bool.and_eq_true]
+  refine and_congr ?_ ?_
+  · rw [zipIdx_all_iff o.outputs (fun x index => returnsTo payer x ||
+      o.actions.any (places i release genesis o index x) || isRefund i release o x)]
+    simp only [Bool.or_eq_true]
+    constructor
+    · intro h index x hx
+      rcases h index x hx with (a | b) | c
+      · exact Or.inl a
+      · exact Or.inr (Or.inl b)
+      · exact Or.inr (Or.inr c)
+    · intro h index x hx
+      rcases h index x hx with a | b | c
+      · exact Or.inl (Or.inl a)
+      · exact Or.inl (Or.inr b)
+      · exact Or.inr c
+  · simp only [List.all_eq_true, Bool.or_eq_true, beq_iff_eq]
+    constructor
+    · intro h entry hm ne
+      rcases h entry hm with e | e
+      · exact absurd e ne
+      · exact e
+    · intro h entry hm
+      by_cases e : entry.1 = payer.paymentCredential
+      · exact Or.inl e
+      · exact Or.inr (h entry hm e)
 
 /-! ## Nothing but the step's payments: the checkpoint's steps
 
@@ -218,7 +256,8 @@ theorem checkpointNothingButPaymentsB_iff (i : Interpretation) (release : Publis
     (state : Checkpoint.State) (o : Observation) :
     checkpointNothingButPaymentsB i release token aid payer old flow state o = true ↔
       CheckpointNothingButPayments i release token aid payer old flow state o := by
-  sorry
+  unfold checkpointNothingButPaymentsB CheckpointNothingButPayments
+  simp only [Bool.and_eq_true, decide_eq_true_eq, List.isEmpty_iff]
 
 /-! ## Only the deployment's scripts
 
@@ -247,6 +286,19 @@ def onlyDeploymentScriptsB (d : Scripts) (script : Nat → Bool) (o : Observatio
 /-- The Bool mirror of `OnlyDeploymentScripts` agrees with it. -/
 theorem onlyDeploymentScriptsB_iff (d : Scripts) (script : Nat → Bool) (o : Observation) :
     onlyDeploymentScriptsB d script o = true ↔ OnlyDeploymentScripts d script o := by
-  sorry
+  unfold onlyDeploymentScriptsB OnlyDeploymentScripts
+  simp only [Bool.and_eq_true, List.all_eq_true, Bool.or_eq_true, Bool.not_eq_true',
+    List.contains_iff_mem]
+  constructor
+  · rintro ⟨⟨hm, hi⟩, hx⟩
+    refine ⟨fun entry h => hm entry h, fun run h => hi run h, fun x h s => ?_⟩
+    rcases hx x h with h1 | h1
+    · simp [s] at h1
+    · exact h1
+  · rintro ⟨hm, hi, hx⟩
+    refine ⟨⟨hm, hi⟩, fun x h => ?_⟩
+    by_cases s : script x.credential = true
+    · exact Or.inr (hx x h s)
+    · exact Or.inl (by simpa using s)
 
 end CardanoKeri.Signer

@@ -72,9 +72,76 @@ def tokensBalancedB (o : Observation) : Bool :=
     Int.ofNat (quantityOf o.inputs asset) + SingularApplicationHeld.Assets.mintQty o.assets asset ==
       Int.ofNat (quantityOf o.outputs asset)
 
+theorem sum_split {α : Type} (f : α → Nat) (p : α → Bool) (l : List α) :
+    (l.map f).sum = ((l.filter p).map f).sum + ((l.filter fun x => !p x).map f).sum := by
+  induction l with
+  | nil => simp
+  | cons a l ih =>
+    cases h : p a <;> simp [List.filter, h, ih] <;> omega
+
+theorem sum_zero (l : List Nat) (h : ∀ n ∈ l, n = 0) : l.sum = 0 := by
+  induction l with
+  | nil => rfl
+  | cons a l ih =>
+    simp [h a (List.mem_cons_self ..), ih fun n hn => h n (List.mem_cons_of_mem _ hn)]
+
+theorem quantity_eq_zero {x : ObservedOutput} {asset : TokenId}
+    (h : ∀ e ∈ x.assets, e.1 ≠ asset) : quantity x asset = 0 := by
+  unfold quantity
+  have : x.assets.filter (fun entry => entry.1 == asset) = [] :=
+    List.filter_eq_nil_iff.mpr fun e he => by simpa using h e he
+  simp [this]
+
+theorem mintQty_eq_zero {v : SingularApplicationHeld.Assets.TxView} {asset : TokenId}
+    (h : ∀ e ∈ v.mint, e.1 ≠ asset) : SingularApplicationHeld.Assets.mintQty v asset = 0 := by
+  unfold SingularApplicationHeld.Assets.mintQty
+  have : v.mint.filter (fun entry => entry.1 == asset) = [] :=
+    List.filter_eq_nil_iff.mpr fun e he => by simpa using h e he
+  simp [this]
+
 /-- The Bool mirror of `TokensBalanced` agrees with it. -/
 theorem tokensBalancedB_iff (o : Observation) : tokensBalancedB o = true ↔ TokensBalanced o := by
-  sorry
+  unfold tokensBalancedB TokensBalanced
+  simp only [List.all_eq_true, beq_iff_eq]
+  constructor
+  · intro h asset
+    by_cases hn : asset ∈ namedTokens o
+    · exact h asset hn
+    · have hin : ∀ x ∈ o.inputs, ∀ e ∈ x.assets, e.1 ≠ asset := by
+        intro x hx e he heq
+        exact hn (by
+          unfold namedTokens
+          simp only [List.mem_append, List.mem_flatMap, List.mem_map]
+          exact Or.inl ⟨x, Or.inl hx, e, he, heq⟩)
+      have hout : ∀ x ∈ o.outputs, ∀ e ∈ x.assets, e.1 ≠ asset := by
+        intro x hx e he heq
+        exact hn (by
+          unfold namedTokens
+          simp only [List.mem_append, List.mem_flatMap, List.mem_map]
+          exact Or.inl ⟨x, Or.inr hx, e, he, heq⟩)
+      have hmint : ∀ e ∈ o.assets.mint, e.1 ≠ asset := by
+        intro e he heq
+        exact hn (by
+          unfold namedTokens
+          simp only [List.mem_append, List.mem_flatMap, List.mem_map]
+          exact Or.inr ⟨e, he, heq⟩)
+      have z1 : quantityOf o.inputs asset = 0 := by
+        unfold quantityOf
+        apply sum_zero
+        intro n hn'
+        obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hn'
+        exact quantity_eq_zero (hin x hx)
+      have z2 : quantityOf o.outputs asset = 0 := by
+        unfold quantityOf
+        apply sum_zero
+        intro n hn'
+        obtain ⟨x, hx, rfl⟩ := List.mem_map.mp hn'
+        exact quantity_eq_zero (hout x hx)
+      rw [z1, z2, mintQty_eq_zero hmint]
+      rfl
+  · intro h asset _
+    exact h asset
+
 
 /-- The transaction balances: its lovelace (inputs equal outputs, fee and donation) and its
 tokens. -/
@@ -85,7 +152,24 @@ def balancedB (o : Observation) (fee : Nat) : Bool :=
 theorem payerKeepsTheRest_of_balanced (payer : Address) (o : Observation) (fee : Nat)
     (balanced : balancedB o fee = true) :
     PayerKeepsTheRest payer o fee ∧ PayerKeepsTheTokens payer o := by
-  sorry
+  unfold balancedB at balanced
+  rw [Bool.and_eq_true] at balanced
+  obtain ⟨hl, ht⟩ := balanced
+  have hl' : lovelaceOf o.inputs = lovelaceOf o.outputs + fee + o.donation := by
+    unfold observedBalance at hl
+    simpa [lovelaceOf] using hl
+  constructor
+  · have split := sum_split (fun x : ObservedOutput => x.lovelace) (returnsTo payer) o.outputs
+    unfold PayerKeepsTheRest toPayer placedAway
+    unfold lovelaceOf at *
+    omega
+  · intro asset
+    have h := (tokensBalancedB_iff o).mp ht asset
+    have s := sum_split (fun x : ObservedOutput => quantity x asset) (returnsTo payer) o.outputs
+    unfold toPayer placedAway
+    unfold quantityOf at *
+    simp only [Int.ofNat_eq_natCast] at *
+    omega
 
 /-- **Protection, application steps.** If the signer accepts an application transaction on a
 balanced ledger, then every output that leaves the payer is placed by an action of the step
@@ -104,7 +188,34 @@ theorem application_protection (i : Interpretation) (env : Application.Env)
         owed (requiredRefunds i release o) entry.1) ∧
     PayerKeepsTheRest payer o fee ∧ PayerKeepsTheTokens payer o ∧
     OnlyDeploymentScripts d script o := by
-  sorry
+  obtain ⟨_, ⟨hp1, hp2⟩, hs⟩ := accepts
+  obtain ⟨k, k'⟩ := payerKeepsTheRest_of_balanced payer o fee balanced
+  refine ⟨?_, hp2, k, k', hs⟩
+  intro index x hx hret
+  rcases hp1 index x hx with h | h | h
+  · rw [h] at hret
+    exact absurd hret (by simp)
+  · left
+    obtain ⟨a, ha, hpl⟩ := List.any_eq_true.mp h
+    exact ⟨a, ha, x.lovelace, beq_iff_eq.mp hpl, rfl⟩
+  · exact Or.inr h
+
+/-- If erasing one occurrence of each payment leaves nothing, every entry was one of the payments. -/
+theorem erase_foldl_nil {α : Type} [BEq α] [LawfulBEq α] (qs : List α) :
+    ∀ (rest : List (Option α)), qs.foldl (fun rest q => rest.erase (some q)) rest = [] →
+      ∀ e ∈ rest, ∃ q ∈ qs, e = some q := by
+  induction qs with
+  | nil =>
+    intro rest h e he
+    simp at h
+    simp [h] at he
+  | cons q qs ih =>
+    intro rest h e he
+    by_cases eq : e = some q
+    · exact ⟨q, List.mem_cons_self .., eq⟩
+    · have : e ∈ rest.erase (some q) := (List.mem_erase_of_ne eq).mpr he
+      obtain ⟨q', hq', e'⟩ := ih (rest.erase (some q)) h e this
+      exact ⟨q', List.mem_cons_of_mem _ hq', e'⟩
 
 /-- **Protection, checkpoint steps.** If the signer accepts a checkpoint spend on a balanced
 ledger, then there is at most one successor, and every output that leaves the payer is that
@@ -128,7 +239,30 @@ theorem checkpoint_protection (i : Interpretation) (rp : CardanoKeri.Registry.Pa
       ∃ q ∈ flowPayments flow, paymentOf (releaseTerms i rp p) x = some q ∧ x.lovelace = q.2) ∧
     PayerKeepsTheRest payer tx.observation fee ∧ PayerKeepsTheTokens payer tx.observation ∧
     OnlyDeploymentScripts d script tx.observation := by
-  sorry
+  obtain ⟨_, ⟨hone, hnone⟩, hs⟩ := accepts
+  obtain ⟨k, k'⟩ := payerKeepsTheRest_of_balanced payer tx.observation fee balanced
+  refine ⟨hone, ?_, k, k', hs⟩
+  intro x hx hret
+  by_cases hsucc : successor (releaseTerms i rp p) release token aid old state x = true
+  · left
+    refine ⟨hsucc, ?_⟩
+    unfold successor at hsucc
+    simp only [Bool.and_eq_true, beq_iff_eq] at hsucc
+    exact hsucc.2
+  · right
+    have hmem : paymentOf (releaseTerms i rp p) x ∈
+        (tx.observation.outputs.filter fun x => !returnsTo payer x &&
+          !successor (releaseTerms i rp p) release token aid old state x).map
+          (paymentOf (releaseTerms i rp p)) :=
+      List.mem_map.mpr ⟨x, List.mem_filter.mpr ⟨hx, by simp [hret, hsucc]⟩, rfl⟩
+    obtain ⟨q, hq, e⟩ := erase_foldl_nil (flowPayments flow) _ hnone _ hmem
+    refine ⟨q, hq, e, ?_⟩
+    unfold paymentOf at e
+    split at e
+    · simp at e
+      obtain ⟨a, _, rfl⟩ := e
+      rfl
+    · simp at e
 
 /-- **Protection, steps with a declared shape.** If every output either returns to the payer or
 is one the step places, the payer keeps exactly the rest. Stated once for the commitment and
@@ -138,7 +272,13 @@ theorem placed_protection (placed : ObservedOutput → Bool) (payer : Address) (
     (payments : NothingButPaymentsOf placed payer o) :
     (∀ x ∈ placedAway payer o, placed x = true) ∧ PayerKeepsTheRest payer o fee ∧
       PayerKeepsTheTokens payer o := by
-  sorry
+  obtain ⟨k, k'⟩ := payerKeepsTheRest_of_balanced payer o fee balanced
+  refine ⟨fun x hx => ?_, k, k'⟩
+  obtain ⟨hm, hn⟩ := List.mem_filter.mp hx
+  rcases payments x hm with h | h
+  · rw [h] at hn
+    exact absurd hn (by simp)
+  · exact h
 
 /-- **Protection, opening a commitment.** The only output that leaves the payer is the one
 commitment output, holding exactly the marker and the deposit. -/
@@ -150,7 +290,15 @@ theorem commitmentOpen_protection (t : CommitmentTerms) (d : Scripts) (script : 
       placedCommitment t facts x = true) ∧
     PayerKeepsTheRest payer o fee ∧ PayerKeepsTheTokens payer o ∧
     OnlyDeploymentScripts d script o := by
-  sorry
+  obtain ⟨_, hp, hs⟩ := accepts
+  obtain ⟨hplaced, k, k'⟩ := placed_protection _ payer o fee balanced hp
+  refine ⟨fun x hx => ?_, k, k', hs⟩
+  have h := hplaced x hx
+  cases hd : t.decode x.datum with
+  | none => simp [hd] at h
+  | some facts =>
+    simp only [hd] at h
+    exact ⟨facts, rfl, h⟩
 
 /-- **Protection, revealing a commitment.** The only output that leaves the payer is the exact
 payout. -/
@@ -161,7 +309,9 @@ theorem commitmentReveal_protection (t : CommitmentTerms) (d : Scripts) (script 
     (∀ x ∈ placedAway payer o, placedPayout t payer.paymentCredential x = true) ∧
     PayerKeepsTheRest payer o fee ∧ PayerKeepsTheTokens payer o ∧
     OnlyDeploymentScripts d script o := by
-  sorry
+  obtain ⟨_, hp, hs⟩ := accepts
+  obtain ⟨hplaced, k, k'⟩ := placed_protection _ payer o fee balanced hp
+  exact ⟨hplaced, k, k', hs⟩
 
 /-- **Protection, sweeping a commitment.** The only output that leaves the payer is the exact
 payout. -/
@@ -172,7 +322,9 @@ theorem commitmentSweep_protection (t : CommitmentTerms) (d : Scripts) (script :
     (∀ x ∈ placedAway payer o, placedPayout t payer.paymentCredential x = true) ∧
     PayerKeepsTheRest payer o fee ∧ PayerKeepsTheTokens payer o ∧
     OnlyDeploymentScripts d script o := by
-  sorry
+  obtain ⟨_, hp, hs⟩ := accepts
+  obtain ⟨hplaced, k, k'⟩ := placed_protection _ payer o fee balanced hp
+  exact ⟨hplaced, k, k', hs⟩
 
 /-- **Protection, minting an attestation.** Nothing leaves the payer: the attestation and the
 change all return to the payer. -/
@@ -181,7 +333,14 @@ theorem attestationMint_protection (t : AttestationTerms) (d : Scripts) (script 
     (accepts : AttestationMintSignerAccepts t d script payer o) :
     placedAway payer o = [] ∧ PayerKeepsTheRest payer o fee ∧ PayerKeepsTheTokens payer o ∧
     OnlyDeploymentScripts d script o := by
-  sorry
+  obtain ⟨_, hp, hs⟩ := accepts
+  obtain ⟨hplaced, k, k'⟩ := placed_protection _ payer o fee balanced hp
+  refine ⟨?_, k, k', hs⟩
+  cases hl : placedAway payer o with
+  | nil => rfl
+  | cons x rest =>
+    have := hplaced x (by rw [hl]; exact List.mem_cons_self ..)
+    simp [placesNothing] at this
 
 /-- **Protection, burning an attestation.** Nothing leaves the payer, and the one attestation the
 signer chose is the only asset burnt: the payer keeps every other token it held. -/
@@ -192,6 +351,13 @@ theorem attestationBurn_protection (t : AttestationTerms) (d : Scripts) (script 
     placedAway payer o = [] ∧ o.assets.mint = [(⟨t.policy, chosen⟩, -1)] ∧
     PayerKeepsTheRest payer o fee ∧ PayerKeepsTheTokens payer o ∧
     OnlyDeploymentScripts d script o := by
-  sorry
+  obtain ⟨_, hb, hp, hs⟩ := accepts
+  obtain ⟨hplaced, k, k'⟩ := placed_protection _ payer o fee balanced hp
+  refine ⟨?_, hb, k, k', hs⟩
+  cases hl : placedAway payer o with
+  | nil => rfl
+  | cons x rest =>
+    have := hplaced x (by rw [hl]; exact List.mem_cons_self ..)
+    simp [placesNothing] at this
 
 end CardanoKeri.Signer

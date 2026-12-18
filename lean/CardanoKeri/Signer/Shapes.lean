@@ -201,7 +201,8 @@ def burnsOnlyChosenB (t : AttestationTerms) (chosen : Nat) (o : Observation) : B
 /-- The Bool mirror of `BurnsOnlyChosen` agrees with it. -/
 theorem burnsOnlyChosenB_iff (t : AttestationTerms) (chosen : Nat) (o : Observation) :
     burnsOnlyChosenB t chosen o = true ↔ BurnsOnlyChosen t chosen o := by
-  sorry
+  unfold burnsOnlyChosenB BurnsOnlyChosen
+  exact beq_iff_eq
 
 /-! ## Nothing but the step's payments, for the steps with a shape -/
 
@@ -218,7 +219,8 @@ def nothingButPaymentsOfB (placed : ObservedOutput → Bool) (payer : Address) (
 theorem nothingButPaymentsOfB_iff (placed : ObservedOutput → Bool) (payer : Address)
     (o : Observation) :
     nothingButPaymentsOfB placed payer o = true ↔ NothingButPaymentsOf placed payer o := by
-  sorry
+  unfold nothingButPaymentsOfB NothingButPaymentsOf
+  simp only [List.all_eq_true, Bool.or_eq_true]
 
 /-- An attestation step places no output: the minted token and the change all return to the
 payer. -/

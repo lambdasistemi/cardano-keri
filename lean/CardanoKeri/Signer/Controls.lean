@@ -1,4 +1,5 @@
 import CardanoKeri.Signer.ShapeRefusals
+import CardanoKeri.Signer.CheckpointRefusals
 
 /-! # Controls: each guard has a transaction only it refuses
 
@@ -37,7 +38,7 @@ theorem return_refund_exactness :
     ¬ NothingButPayments i release runGenesis (payerOf 6) returnOverpaid ∧
     ¬ NothingButPayments i release runGenesis (payerOf 6) returnUnderpaid ∧
     ¬ NothingButPayments i release runGenesis (payerOf 6) returnWithToken := by
-  sorry
+  signer_decide
 
 /-- The booking's request output moved from the index its action names. -/
 def bookingMisplaced : Observation :=
@@ -45,7 +46,7 @@ def bookingMisplaced : Observation :=
 
 /-- An output is placed at the index the action names, not elsewhere. -/
 theorem booking_index_is_binding : ¬ NothingButPayments i release runGenesis (payerOf 42) bookingMisplaced := by
-  sorry
+  signer_decide
 
 /-- The fold's holding carries a datum other than the one its approval commits. -/
 def foldMisdelivered : Observation :=
@@ -53,7 +54,7 @@ def foldMisdelivered : Observation :=
 
 /-- The holding a fold places is the one its request commits. -/
 theorem fold_holding_is_delivered : ¬ NothingButPayments i release runGenesis (payerOf 6) foldMisdelivered := by
-  sorry
+  signer_decide
 
 /-- A transaction of the run that also spends a second key input: no script runs for it. -/
 def withKeyInput : Observation :=
@@ -61,7 +62,7 @@ def withKeyInput : Observation :=
 
 /-- A key input is not a script: the scripts statement does not judge it. -/
 theorem key_input_runs_no_script : OnlyDeploymentScripts runScripts runScript withKeyInput := by
-  sorry
+  signer_decide
 
 /-- The run's rotation with a payer (5) other than the hunter (6), so that the hunter's payment
 is not the payer's own change: the successor, the hunter's payment, the payer's change. -/
@@ -90,7 +91,7 @@ theorem checkpoint_successor_and_flow_are_exact :
         carrier rotatedFlow (.present rotatedLive) paymentTwice ∧
     ¬ CheckpointNothingButPayments (releaseTerms i rp Checkpoint.Examples.p) release active 11 (payerOf 5)
         carrier rotatedFlow (.present rotatedLive) paymentOver := by
-  sorry
+  signer_decide
 
 /-- The return's change at the payer's payment credential, with a stake credential the payer does
 not hold. -/
@@ -101,7 +102,7 @@ def returnChangeStaked : Observation :=
 theorem payer_means_the_full_address :
     NothingButPayments i release runGenesis (payerOf 6) returnObs ∧
     ¬ NothingButPayments i release runGenesis (payerOf 6) returnChangeStaked := by
-  sorry
+  signer_decide
 
 /-- The creation's configuration record at an index its action does not name. -/
 def createMisplaced : Observation :=
@@ -110,7 +111,7 @@ def createMisplaced : Observation :=
 /-- The configuration the creation places is at the index the creation names. -/
 theorem creation_index_is_binding :
     ¬ NothingButPayments i release runGenesis (payerOf 42) createMisplaced := by
-  sorry
+  signer_decide
 
 /-- A return whose payer is the refund address itself: the refund and more go to the payer, and
 the change returns to the payer too. -/
@@ -120,7 +121,7 @@ def returnToSelf : Observation :=
 /-- What the payer is paid at its own address is not an owed refund to be matched exactly: it is
 the payer's own. -/
 theorem payer_is_not_owed_itself : NothingButPayments i release runGenesis (payerOf 42) returnToSelf := by
-  sorry
+  signer_decide
 
 /-- A fold of the run that donates nothing to the treasury, though it folds a registration. The
 statements hold of it; the application refuses it. -/
@@ -132,7 +133,7 @@ theorem signer_needs_the_step :
     NothingButPayments i release runGenesis (payerOf 6) foldWithoutDonation ∧
     OnlyDeploymentScripts runScripts runScript foldWithoutDonation ∧
     ¬ appAccepts (payerOf 6) runScripts runScript foldWithoutDonation := by
-  sorry
+  signer_decide
 
 /-- The rotation's successor at another address, holding a further token, or with another datum:
 none of these is the successor the state describes. -/
@@ -159,7 +160,7 @@ theorem checkpoint_successor_and_payment_are_exact :
         carrier rotatedFlow (.present rotatedLive) successorWrongDatum ∧
     ¬ CheckpointNothingButPayments (releaseTerms i rp Checkpoint.Examples.p) release active 11 (payerOf 5)
         carrier rotatedFlow (.present rotatedLive) paymentWithToken := by
-  sorry
+  signer_decide
 
 /-- A release whose ledger form of an address differs from the form outputs are read in. -/
 def converting : Interpretation := { i with refundTo := fun address => some (address + 1000) }
@@ -173,7 +174,7 @@ theorem refund_is_read_in_the_flow_form :
     ¬ CheckpointNothingButPayments converting release active 11 ⟨7, none⟩ advanced
       { refund := some { addr := 1042, pool := 4 } } .absent
       (observation [advanced] [cash 1 0 1042 4] []) := by
-  sorry
+  signer_decide
 
 /-- A checkpoint spend whose payments and scripts are those of the run's honest deposit rotation,
 under an environment where the controller has not authorised the deposit: the model's step
@@ -189,7 +190,23 @@ def CheckpointStepRequired : Prop :=
     ¬ CheckpointSignerAccepts i rp p env active 11 tx s old out (.rotate sn .deposit payee) now flow
       state release runScripts runScript payer
 
-theorem signer_needs_the_checkpoint_step : CheckpointStepRequired := by sorry
+/-- Without the controller's authorisation the deposit rotation is no step of the checkpoint. -/
+theorem unauthorised_deposit_is_no_step :
+    ¬ SpendAccepted i rp Checkpoint.Examples.p Examples.env active 11
+      (⟨103, advanceObs, 0, advanceLedger⟩ : Transaction foldWorld (after foldWorld advanceObs))
+      registered carrier advanced (.rotate 1 .deposit 6) 3 depositFlow (.present rotatedLive) := by
+  intro h
+  have step := h.2.2.2.2.1
+  cases step <;> contradiction
+
+theorem signer_needs_the_checkpoint_step : CheckpointStepRequired :=
+  ⟨Checkpoint.Examples.p, Examples.env, registered, foldWorld, _, carrier, advanced, 1, 6, 3,
+    depositFlow, .present rotatedLive, ⟨103, advanceObs, 0, advanceLedger⟩, ⟨6, none⟩,
+    journey_run, foldReach,
+    reachNeutral foldReach advanceObs 0 advanceLedger (by signer_decide) (by signer_decide)
+      (by signer_decide),
+    unauthorised_deposit_is_no_step, by signer_decide, by signer_decide,
+    fun h => unauthorised_deposit_is_no_step h.1⟩
 
 /-! ## Shape controls: opening -/
 
@@ -228,14 +245,14 @@ theorem opening_guards_each_refuse :
     commitmentOpenAccepts commitmentTerms openSeed openingWrongDeposit = false ∧
     commitmentOpenAccepts commitmentTerms openSeed openingTwoOutputs = false ∧
     commitmentOpenAccepts commitmentTerms openSeed openingBadDatum = false := by
-  sorry
+  signer_decide
 
 /-- The validator leaves the stake credential of the commitment output free; the signer does
 not (`placedCommitment`). -/
 theorem opening_stake_credential_is_the_signers :
     commitmentOpenAccepts commitmentTerms openSeed openingStaked = true ∧
     ¬ CommitmentOpenSignerAccepts commitmentTerms scripts isScript p42 openSeed openingStaked := by
-  sorry
+  signer_decide
 
 /-! ## Shape controls: reveal and sweep -/
 
@@ -269,7 +286,7 @@ theorem reveal_guards_each_refuse :
     commitmentRevealAccepts commitmentTerms commitmentInput.reference 0 revealInputShort = false ∧
     commitmentRevealAccepts commitmentTerms commitmentInput.reference 7 revealObs = false ∧
     commitmentRevealAccepts commitmentTerms ⟨99, 0⟩ 0 revealObs = false := by
-  sorry
+  signer_decide
 
 def sweepInterval (lower upper : Nat) : Observation := {sweepObs with interval := ⟨lower, upper⟩}
 def sweepCheckpointMint : Observation := withMint sweepObs [(markerToken, -1), (⟨52, 1⟩, 1)]
@@ -279,7 +296,7 @@ theorem sweep_guards_each_refuse :
     commitmentSweepAccepts commitmentTerms commitmentInput.reference 0 9 (sweepInterval 22 22) = false ∧
     commitmentSweepAccepts commitmentTerms commitmentInput.reference 0 9 sweepCheckpointMint = false ∧
     commitmentSweepAccepts commitmentTerms commitmentInput.reference 0 8 sweepObs = false := by
-  sorry
+  signer_decide
 
 /-! ## Shape controls: attestations -/
 
@@ -300,7 +317,7 @@ theorem attestation_guards_each_refuse :
     attestationMintAccepts attestationTerms mintTwoNames = false ∧
     attestationBurnAccepts attestationTerms burnMixed = false ∧
     attestationBurnAccepts attestationTerms burnNothing = false := by
-  sorry
+  signer_decide
 
 
 /-! ## Statement controls: a placed output holds exactly the amount the step places
@@ -360,7 +377,7 @@ theorem application_amounts_are_exact :
     ¬ NothingButPayments i release runGenesis (payerOf 42) recordOver ∧
     ¬ NothingButPayments i release runGenesis (payerOf 42) genesisStateOver ∧
     ¬ NothingButPayments i release runGenesis (payerOf 42) locatorOver := by
-  sorry
+  signer_decide
 
 /-- The registry's own outputs have no stake credential, and each branch of the termination
 places its own output at its own index. -/
@@ -370,7 +387,7 @@ theorem registry_outputs_have_no_stake_credential_and_termination_is_placed :
     ¬ NothingButPayments i release runGenesis (payerOf 7) terminationMisplaced ∧
     NothingButPayments i release runGenesis (payerOf 7) bookObs ∧
     NothingButPayments i release runGenesis (payerOf 6) terminatedObs := by
-  sorry
+  signer_decide
 
 /-! ## Statement controls: a checkpoint's successor holds exactly what its state holds
 
@@ -390,7 +407,7 @@ theorem checkpoint_successor_value_is_exact :
       topUpWitness.payer topUpWitness.old topUpWitness.flow topUpWitness.state topUpOver ∧
     ¬ CheckpointNothingButPayments (releaseTerms i topUpWitness.rp topUpWitness.p) release active 11
       topUpWitness.payer topUpWitness.old topUpWitness.flow topUpWitness.state topUpUnder := by
-  sorry
+  signer_decide
 
 /-! ## Script controls: each leg refuses alone
 
@@ -412,7 +429,7 @@ theorem each_script_leg_refuses_alone :
     ¬ OnlyDeploymentScripts runScripts runScript mintAlone ∧
     ¬ OnlyDeploymentScripts runScripts runScript invokedAlone ∧
     ¬ OnlyDeploymentScripts runScripts runScript spentAlone := by
-  sorry
+  signer_decide
 
 /-! ## Shape controls: the guards the first controls leave to the others -/
 
@@ -455,7 +472,7 @@ theorem reveal_and_sweep_guards_each_refuse_alone :
     commitmentSweepAccepts commitmentTerms commitmentInput.reference 0 9 sweepInputWithToken = false ∧
     commitmentSweepAccepts commitmentTerms commitmentInput.reference 0 9 sweepPayoutShort = false ∧
     commitmentSweepAccepts commitmentTerms commitmentInput.reference 0 9 sweepPayoutWithDatum = false := by
-  sorry
+  signer_decide
 
 /-! ## Acceptance controls: each family's signer acceptance needs the step's own check
 
@@ -489,12 +506,14 @@ theorem each_family_needs_its_step :
     (StatementsHold scripts isScript placesNothing p42 mintTwice ∧
       attestationMintAccepts attestationTerms mintTwice = false ∧
       ¬ AttestationMintSignerAccepts attestationTerms scripts isScript p42 mintTwice) := by
-  sorry
+  unfold StatementsHold
+  signer_decide
 
 /-- The burn's two statements and `BurnsOnlyChosen` imply the validator's check. -/
 theorem burns_only_chosen_implies_the_validator (t : AttestationTerms) (chosen : Nat)
     (o : Observation) (h : BurnsOnlyChosen t chosen o) : attestationBurnAccepts t o = true := by
-  sorry
+  unfold BurnsOnlyChosen at h
+  simp [attestationBurnAccepts, mintUnder, allBurns, h]
 
 /-- A foreign mint beside a burn is refused by `BurnsOnlyChosen` already: the mint leg of the
 scripts statement is redundant on a burn. The invoked and spent legs are not: the rows
@@ -504,7 +523,7 @@ def burnWithForeignMint : Observation := withMint burnChosenObs [(attestationTok
 theorem burn_mint_leg_is_redundant :
     ¬ BurnsOnlyChosen attestationTerms 700 burnWithForeignMint ∧
     ¬ OnlyDeploymentScripts scripts isScript burnWithForeignMint := by
-  sorry
+  signer_decide
 
 
 /-! ## The honest transactions of the shapes balance, tokens included
@@ -517,7 +536,7 @@ theorem honest_shape_transactions_balance :
     balancedB openingObs 0 = true ∧ balancedB revealObs 0 = true ∧ balancedB sweepObs 0 = true ∧
     balancedB mintObs 0 = true ∧ balancedB burnChosenObs 0 = true ∧
     balancedB burnOtherObs 0 = true ∧ balancedB burnBothObs 0 = true := by
-  sorry
+  signer_decide
 
 
 /-! ## Statement controls: the registry's own outputs are the registry's -/
@@ -544,7 +563,7 @@ theorem registry_outputs_are_exact :
     ¬ NothingButPayments i release runGenesis (payerOf 42) locatorElsewhere ∧
     ¬ NothingButPayments i release runGenesis (payerOf 42) locatorWrongDatum ∧
     ¬ NothingButPayments i release runGenesis (payerOf 42) locatorWithToken := by
-  sorry
+  signer_decide
 
 
 /-! ## Statement controls: the economics are the release's own, and the fold counts its own tokens
@@ -573,7 +592,7 @@ theorem checkpoint_amounts_are_the_releases_own :
       topUpWitness.payer carrierOfThree topUpWitness.flow topUpWitness.state topUpOfThreeAtFour ∧
     ¬ CheckpointNothingButPayments (releaseTerms i threeLovelaceRegistry topUpWitness.p) release active 11
       topUpWitness.payer carrierOfThree topUpWitness.flow topUpWitness.state topUpWitness.obs := by
-  sorry
+  signer_decide
 
 /-- A token of no policy of the deployment, carried in from the folder's funding input. -/
 def unrelatedToken : TokenId := ⟨33, 1⟩
@@ -599,7 +618,7 @@ brings in is the folder's, and stays the folder's when it returns to the folder.
 theorem fold_holding_carries_only_its_own_token :
     ¬ NothingButPayments i release runGenesis (payerOf 6) foldHoldingWithToken ∧
     NothingButPayments i release runGenesis (payerOf 6) foldChangeWithToken := by
-  sorry
+  signer_decide
 
 /-- A state output that is not the registry's: one at the state credential holding another
 registry's token and a different amount, spent first; and one holding the registry's token at
@@ -614,7 +633,7 @@ def foldWithTokenElsewhere : Observation :=
 theorem registry_state_is_selected_by_credential_and_token :
     NothingButPayments i release runGenesis (payerOf 6) foldWithDecoyToken ∧
     NothingButPayments i release runGenesis (payerOf 6) foldWithTokenElsewhere := by
-  sorry
+  signer_decide
 
 /-- The creation's state output carries a token besides the registry's. -/
 def genesisStateWithToken : Observation :=
@@ -623,7 +642,7 @@ def genesisStateWithToken : Observation :=
 
 theorem registry_state_holds_only_the_registry_token :
     ¬ NothingButPayments i release runGenesis (payerOf 42) genesisStateWithToken := by
-  sorry
+  signer_decide
 
 /-! ## Shape controls: the sweep's deposit, reference and payout index -/
 
@@ -635,6 +654,6 @@ theorem sweep_deposit_reference_and_index_each_refuse :
     commitmentSweepAccepts commitmentTerms commitmentInput.reference 0 9 sweepInputShort = false ∧
     commitmentSweepAccepts commitmentTerms ⟨99, 0⟩ 0 9 sweepObs = false ∧
     commitmentSweepAccepts commitmentTerms commitmentInput.reference 7 9 sweepObs = false := by
-  sorry
+  signer_decide
 
 end CardanoKeri.Signer

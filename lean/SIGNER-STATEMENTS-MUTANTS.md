@@ -1,10 +1,9 @@
 # The signer's statements: mutant ledger
 
-Draft for the statements checkpoint (issue 754). The ledger names, for each guard of the
-declarations under `lean/CardanoKeri/Signer/`, one change to that guard and the theorem that is
-expected to fail without it. **Nothing here has been run.** The mutant campaign belongs to the
-proofs checkpoint; until then every "killed by" cell is a claim for the statement audit to
-interrogate, not a result.
+The ledger names, for each guard of the declarations under `lean/CardanoKeri/Signer/`, one change to
+that guard and the theorem expected to fail without it. The tables below are the claims; the
+**campaign results** at the end are what running one mutant per row produced (89 mutants), and
+where a result differs from a claim the result stands.
 
 A mutant is one edit to one guard of one definition. A theorem kills it when the theorem no
 longer holds, or no longer builds, on the edited definition. Theorems are named without their
@@ -125,7 +124,7 @@ application address), `foreignMint`, `foreignSpend`, `foreignRun`.
 
 ## Open items at the statements checkpoint
 
-* Every "killed by" cell is a claim; none has been run. The Bool mirrors (`*B`) are mutated by a Bool-only edit, which only their `*_iff` theorem sees; every such mutant is attributed to its mirror theorem.
+* Every "killed by" cell above is a claim; the campaign results below are the run. The Bool mirrors (`*B`) are mutated by a Bool-only edit, which only their `*_iff` theorem sees; every such mutant is attributed to its mirror theorem.
 * Amounts the model leaves free, stated by the signer: the lovelace of the registry's state output, locator and configuration record at creation (`GenesisAmounts`), and the state output after a fold (what the spent one held). The model fixes the validator's lower bound only (`Core.lean:367`, `Conditions.lean`); the signer asks for equality.
 * `Excludes` of a deployment fixes the three foreign scripts, so rows are over deployments that exclude them; no row speaks for a deployment that contains one.
 * The reference script of an output and the signatories of a transaction are absent from the
@@ -134,3 +133,145 @@ application address), `foreignMint`, `foreignSpend`, `foreignRun`.
 * The shape controls build each variant by editing an honest transaction of
   `Signer/ShapeRun.lean`; the claim that each variant differs from the honest one in exactly one
   guard is for the audit to check against the definitions.
+
+## Campaign results
+
+Each mutant is one edit (two for a statement and its Bool mirror, made together) applied to a
+scratch copy of `lean/CardanoKeri/Signer/`, with the rest of the tree unchanged. A mutant is
+**killed** when a declaration of the library no longer builds, **survived** when the whole
+library builds. Per mutant, the library is built in two phases so that a broken proof upstream
+does not hide the theorem the ledger names:
+
+* phase B keeps every proof and builds `Signer.Protection` (which also builds the statements,
+  the shapes and the acceptance with their mirror theorems);
+* phase A replaces the proofs of the `*_iff` mirror theorems and of the `*_protection` theorems
+  by `sorry` (statements kept) and builds `Signer.Controls` and `Signer.Burn`, which build the
+  refusal rows and the controls.
+
+The `*_iff` proofs are replaced because a mutant is made to a statement and its mirror together,
+and the mirror theorem is then a statement about the mutant that is expected to keep holding; the
+mirror mutants (`A4-*`) are the exception: they edit the Bool side only, nothing is replaced, and
+the mirror theorem is what kills them.
+
+"Killed by" lists the declarations that failed to build, from the first failing module of each
+phase (a failing module stops the modules that import it). A killer that is a helper lemma
+(`stray_needs_an_application_payer`, `foreignMint_violates`, `payout_unplaced` and the like) is a
+kill by the helper that every row of its kind goes through, so the rows are not reached in that
+run: the mutant is detected, the individual row is not shown to fail on its own.
+
+| mutant | edits | result | killed by |
+|---|---|---|---|
+| N1 | 2 | KILLED | Refusals.stray_needs_an_application_payer, Protection.application_protection |
+| N2 | 1 | KILLED | Refusals.stray_needs_an_application_payer |
+| N3 | 1 | KILLED | Controls.creation_index_is_binding |
+| N4 | 1 | KILLED | Controls.booking_index_is_binding |
+| N5 | 1 | KILLED | Controls.fold_holding_is_delivered |
+| N6 | 1 | KILLED | Refusals.returnRegistration_diverted_refused |
+| N7 | 1 | KILLED | Controls.return_refund_exactness |
+| N8 | 1 | KILLED | Refusals.returnRegistration_diverted_refused |
+| N9 | 2 | KILLED | Controls.return_refund_exactness, Protection.application_protection |
+| N10 | 2 | KILLED | Controls.return_refund_exactness, Protection.application_protection |
+| N11 | 2 | KILLED | Controls.payer_is_not_owed_itself, Protection.application_protection |
+| N12 | 1 | KILLED | Controls.application_amounts_are_exact, Protection.application_protection |
+| N13 | 1 | KILLED | Controls.fold_holding_carries_only_its_own_token |
+| N14 | 1 | KILLED | Refusals.fold_diverted_refused, Refusals.fold_foreignMint_refused, Refusals.fold_foreignRun_refused, Refusals.fold_foreignSpend_refused |
+| N15 | 1 | KILLED | Controls.registry_outputs_have_no_stake_credential_and_termination_is_placed |
+| N16 | 1 | KILLED | Refusals.createConfiguration_diverted_refused, Refusals.createConfiguration_foreignMint_refused, Refusals.createConfiguration_foreignRun_refused, Refusals.createConfiguration_foreignSpend_refused |
+| N17 | 1 | KILLED | Controls.registry_outputs_have_no_stake_credential_and_termination_is_placed |
+| N18 | 1 | KILLED | Controls.registry_outputs_are_exact |
+| N19 | 1 | KILLED | Controls.registry_state_is_selected_by_credential_and_token |
+| C1 | 2 | KILLED | Controls.checkpoint_successor_and_flow_are_exact, Protection.checkpoint_protection |
+| C2 | 1 | KILLED | CheckpointRefusals.stray_unaccounted |
+| C3 | 1 | KILLED | Controls.checkpoint_successor_and_payment_are_exact |
+| C4 | 1 | KILLED | Controls.checkpoint_successor_and_payment_are_exact |
+| C5 | 1 | KILLED | CheckpointRefusals.stray_unaccounted, Protection.checkpoint_protection |
+| C6 | 1 | KILLED | CheckpointRefusals.stray_is_a_payment |
+| C7 | 1 | KILLED | CheckpointRefusals.stray_is_a_payment |
+| C8 | 2 | KILLED | CheckpointRefusals.stray_is_a_payment, Protection.checkpoint_protection |
+| C9 | 2 | KILLED | CheckpointRefusals.stray_unaccounted, Protection.checkpoint_protection |
+| C10 | 1 | KILLED | Controls.checkpoint_amounts_are_the_releases_own, Controls.checkpoint_successor_value_is_exact, Protection.checkpoint_protection |
+| S1 | 2 | KILLED | Refusals.foreignMint_violates |
+| S2 | 2 | KILLED | Refusals.foreignRun_violates |
+| S3 | 2 | KILLED | Refusals.foreignSpend_violates |
+| S4 | 2 | KILLED | Refusals.bookRegistration_diverted_refused, Refusals.bookRegistration_foreignMint_refused, Refusals.bookRegistration_foreignRun_refused, Refusals.bookRegistration_foreignSpend_refused, Refusals.bookTermination_diverted_refused, Refusals.bookTermination_foreignMint_refused, Refusals.bookTermination_foreignRun_refused, Refusals.bookTermination_foreignSpend_refused, Refusals.createConfiguration_diverted_refused, Refusals.createConfiguration_foreignMint_refused, Refusals.createConfiguration_foreignRun_refused, Refusals.createConfiguration_foreignSpend_refused |
+| S5 | 2 | KILLED | Refusals.bookTermination_diverted_refused, Refusals.bookTermination_foreignMint_refused, Refusals.bookTermination_foreignRun_refused, Refusals.bookTermination_foreignSpend_refused, Refusals.fold_diverted_refused, Refusals.fold_foreignMint_refused, Refusals.fold_foreignRun_refused, Refusals.fold_foreignSpend_refused, Refusals.foreignSpend_violates, Refusals.returnRegistration_diverted_refused, Refusals.returnRegistration_foreignMint_refused, Refusals.returnRegistration_foreignRun_refused |
+| A1-application | 2 | KILLED | Controls.signer_needs_the_step |
+| A1-open | 2 | KILLED | Controls.each_family_needs_its_step |
+| A1-reveal | 2 | KILLED | Controls.each_family_needs_its_step |
+| A1-sweep | 2 | KILLED | Controls.each_family_needs_its_step |
+| A1-mint | 2 | KILLED | Controls.each_family_needs_its_step |
+| A1-burn | 2 | SURVIVED | nothing (see the notes) |
+| A2-application | 2 | KILLED | Refusals.stray_refused, Protection.application_protection |
+| A3-application | 2 | KILLED | Refusals.scripts_refused_of, Protection.application_protection |
+| A5 | 1 | KILLED | CheckpointRefusals.payment_row, CheckpointRefusals.script_row |
+| O1 | 1 | KILLED | Controls.opening_guards_each_refuse |
+| O2 | 1 | KILLED | Controls.opening_guards_each_refuse |
+| O3 | 1 | KILLED | Controls.opening_guards_each_refuse |
+| O4 | 1 | KILLED | Controls.opening_guards_each_refuse |
+| O5 | 1 | KILLED | Controls.opening_guards_each_refuse |
+| O6 | 1 | KILLED | Controls.opening_guards_each_refuse |
+| O7 | 1 | KILLED | Controls.opening_guards_each_refuse |
+| O9 | 1 | KILLED | Controls.opening_stake_credential_is_the_signers |
+| R1 | 1 | KILLED | Controls.reveal_guards_each_refuse |
+| R2 | 1 | KILLED | Controls.reveal_guards_each_refuse |
+| R3 | 1 | KILLED | Controls.reveal_guards_each_refuse |
+| R4 | 1 | KILLED | Controls.reveal_and_sweep_guards_each_refuse_alone |
+| R5 | 1 | KILLED | Controls.reveal_guards_each_refuse |
+| R6 | 1 | KILLED | Controls.reveal_and_sweep_guards_each_refuse_alone, Controls.reveal_guards_each_refuse |
+| R7 | 1 | KILLED | Controls.reveal_guards_each_refuse |
+| R8 | 1 | KILLED | Controls.reveal_guards_each_refuse |
+| R9 | 1 | KILLED | Controls.reveal_guards_each_refuse |
+| W1 | 1 | KILLED | Controls.sweep_guards_each_refuse |
+| W2 | 1 | KILLED | Controls.sweep_guards_each_refuse |
+| W3 | 1 | KILLED | Controls.sweep_guards_each_refuse |
+| W4 | 1 | KILLED | Controls.reveal_and_sweep_guards_each_refuse_alone |
+| W5 | 1 | KILLED | Controls.reveal_and_sweep_guards_each_refuse_alone |
+| W6 | 1 | KILLED | Controls.reveal_and_sweep_guards_each_refuse_alone |
+| W7 | 1 | KILLED | Controls.sweep_deposit_reference_and_index_each_refuse |
+| W8 | 1 | KILLED | Controls.sweep_deposit_reference_and_index_each_refuse |
+| M1 | 1 | KILLED | Controls.attestation_guards_each_refuse |
+| M2 | 1 | KILLED | Controls.attestation_guards_each_refuse |
+| M3 | 1 | KILLED | Controls.attestation_guards_each_refuse, Controls.each_family_needs_its_step |
+| B1 | 1 | KILLED | Controls.attestation_guards_each_refuse |
+| B2 | 1 | KILLED | Controls.attestation_guards_each_refuse |
+| B3 | 2 | KILLED | ShapeRefusals.attestationBurn_another_refused, ShapeRefusals.attestationBurn_both_refused, Protection.attestationBurn_protection |
+| P1 | 1 | KILLED | ShapeRefusals.attestationBurn_diverted_refused, ShapeRefusals.attestationMint_diverted_refused, Protection.attestationBurn_protection, Protection.attestationMint_protection |
+| P2 | 1 | KILLED | ShapeRefusals.payout_unplaced |
+| T1 | 1 | KILLED | Protection.payerKeepsTheRest_of_balanced |
+| T3 | 1 | KILLED | Protection.payerKeepsTheRest_of_balanced |
+| T2 | 1 | KILLED | Protection.application_protection, Protection.checkpoint_protection, Protection.payerKeepsTheRest_of_balanced, Protection.placed_protection |
+| A4-nothingButPaymentsB | 1 | KILLED | Statements.nothingButPaymentsB_iff |
+| A4-checkpoint | 1 | KILLED | Statements.checkpointNothingButPaymentsB_iff |
+| A4-scripts | 1 | KILLED | Statements.onlyDeploymentScriptsB_iff |
+| A4-of | 1 | KILLED | Shapes.nothingButPaymentsOfB_iff |
+| A4-burns | 1 | KILLED | Shapes.burnsOnlyChosenB_iff |
+| A4-application | 1 | KILLED | Acceptance.applicationSignerAcceptsB_iff |
+| A4-open | 1 | KILLED | Acceptance.commitmentOpenSignerAcceptsB_iff |
+| A4-burn | 1 | KILLED | Acceptance.attestationBurnSignerAcceptsB_iff |
+| A4-balance | 1 | KILLED | Protection.tokensBalancedB_iff |
+| N20 | 1 | KILLED | Controls.checkpoint_amounts_are_the_releases_own |
+
+### Reading the results
+
+* **Survived: `A1-burn`.** Dropping the validator's own acceptance from the burn's signer
+  acceptance changes nothing, because `BurnsOnlyChosen` (the whole mint is one negative entry)
+  implies it (`burns_only_chosen_implies_the_validator`). This is the equivalent mutant the
+  ledger row A1 already records; the conjunct stays as the transcription of the validator.
+* **Not mutated: `O8`** (the commitment's datum decode). The marker and the payee are read from
+  the decoded datum, so a guard-free decode is not a program of this model; a mutant would have
+  to replace the datum by an invented one. No row claims a kill for it beyond
+  `opening_guards_each_refuse`'s bad-datum case.
+* **`A6`** has no mutant: the rows quantify over nothing but the worlds the ledger fixes.
+* **`T2`** is not a mutant of a guard: the theorem is stated without its balance premise, and
+  its proof, which reads the premise, no longer builds. That shows the proof uses the premise;
+  the statement's need for it is argued by the arithmetic (the payer's money is the inputs less
+  everything else only when the ledger balances), not shown by a counterexample.
+* **`N20`** was run twice: the first edit named a module the statements do not import and failed
+  to parse (two unknown-identifier errors), so it killed nothing for the right reason and is not
+  counted; the result above is the edit to the release terms (`releaseTerms` taking the
+  registry terms from the interpretation instead of the release).
+* **Kills by a helper.** `N1`, `N2`, `N6`, `N8`, `S1`, `S2`, `S3`, `C2` and `C5`-`C9` and
+  `A2-application`, `A3-application`, `P2`, `A5` are detected by the helper lemma or assembly
+  that their rows use; their ledger cells name the rows, which are downstream of the helper.
+* **Counts.** 89 mutants: 88 killed, 1 survived (equivalent). Of the killed, 9 are mirror
+  mutants killed by their `*_iff` theorem alone.

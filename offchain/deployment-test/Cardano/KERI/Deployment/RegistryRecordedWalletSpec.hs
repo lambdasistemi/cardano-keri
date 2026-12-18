@@ -14,7 +14,7 @@ recorded reads, and the first transaction it hands over is read: it spends
 outputs of the wallet, and none of the six. The control is a wallet of those six
 with their scripts taken off, from which the command does spend.
 -}
-module Cardano.KERI.Deployment.RegistryRecordedWalletSpec (spec, replayed, recordedDirectory, recordedWalletRows, walletAddress) where
+module Cardano.KERI.Deployment.RegistryRecordedWalletSpec (spec, replayed, recordedDirectory, recordedTipStart, recordedWalletRows, walletAddress) where
 
 import Cardano.Crypto.Hash (hashFromBytes)
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..), ValidityEnd (..))

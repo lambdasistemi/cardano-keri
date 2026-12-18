@@ -20,12 +20,14 @@ import Cardano.KERI.Deployment.Registry.Chain (
     Observation (..),
     Refusal (..),
     RegistryRuntime (..),
+    bookingWindow,
     txInOfReference,
  )
 import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..))
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (..), ScriptReference (..))
 import Cardano.KERI.Deployment.Registry.Register (RegisterFailure (..), registerRegistration)
 import Cardano.KERI.Deployment.Registry.SessionReads (Acquire, SessionFailure (..), SessionReads (..), chainedOver, checkingAddresses, sessionReads)
+import Cardano.KERI.Deployment.Registry.Transaction.Types (ValidityPlan (..))
 import Cardano.KERI.Deployment.RegistryBookingChain (
     World (..),
     loadExport,
@@ -446,11 +448,13 @@ observationSpec = describe "the observation" $ do
         (_, outcome) <- observeAt shortEpochs clock 100 (`div` 1_000)
         readIORef readings >>= (`shouldBe` 1)
         fmap obsClockMs outcome `shouldBe` Right 1_790_000_001_000
-    it "carries a clock beyond the horizon as it is" $ do
+    it "carries a clock beyond the horizon as it is, and the booking window follows the tip" $ do
         let clock = 1_790_000_000_000 + 500_000_000
         (_, outcome) <- observeAt shortEpochs (pure clock) 100 (`div` 1_000)
         fmap obsClockMs outcome `shouldBe` Right clock
         fmap obsHorizonSlot outcome `shouldBe` Right (SlotNo 499)
+        -- the booking window follows the tip (slot 100, slots a second long), not the clock that is beyond the horizon
+        fmap (fmap upperSlot . (`bookingWindow` 5_000)) outcome `shouldBe` Right (Just (SlotNo 105))
     forM_ [100 .. 109 :: Integer] $ \slot ->
         it ("takes the tip of slot " <> show slot <> " of slots a tenth of a second long, which starts " <> show ((slot - 100) * 100) <> " ms into its second, as the second the provider states") $ do
             (start, outcome) <- observeAt tenthSecondSlots (pure 1_790_000_000_000) slot (`div` 1_000)

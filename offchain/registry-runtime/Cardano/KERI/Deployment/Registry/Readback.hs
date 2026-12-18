@@ -53,8 +53,7 @@ import Cardano.KERI.Deployment.Registry.Advance (WriterMissing (..))
 import Cardano.KERI.Deployment.Registry.Request (registrationOfOutput)
 import Cardano.KERI.Deployment.Registry.SessionReads (providerOutage)
 import Cardano.KERI.Deployment.Registry.Transaction.Deploy (matchesJointConfiguration)
-import Cardano.KERI.Deployment.Registry.Transaction.Registration (approval)
-import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..), activeTokenName, applicationPolicyId, attestationPolicyId, checkpointAddress, deploymentScripts, outputReferenceOf, statePolicyId)
+import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..), activeTokenName, attestationPolicyId, checkpointAddress, deploymentScripts, outputReferenceOf, statePolicyId)
 import Cardano.KERI.Deployment.Script (Observers (..), ScriptArtifact (..))
 import Cardano.Ledger.Alonzo.Scripts (AsIx (..))
 import Cardano.Ledger.Alonzo.TxWits (Redeemers (..))
@@ -80,7 +79,9 @@ import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Short qualified as SBS
 import Data.Either (lefts, rights)
-import Data.List (find)
+import Data.List (find, nub)
+import Data.List.NonEmpty (NonEmpty (..))
+import Data.List.NonEmpty qualified as NE
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, mapMaybe)
 import Data.Set qualified as Set
@@ -89,14 +90,19 @@ import Lens.Micro ((^.))
 import PlutusCore.Data qualified as PLC
 import Singular.Registry.Evidence (Evidenced (..))
 import Singular.Registry.LedgerProvider (
+    ArchivedTransaction (..),
     ChainPoint (..),
     HistoricalTransaction (..),
     HistoryFailure,
     InclusionStatus (..),
     OutputQuery (..),
+    Outputs,
     ReadFailure (..),
     Session (..),
     TokenPath (..),
+    TransactionLookup (..),
+    createdOutputsOf,
+    spentInputsOf,
  )
 import Singular.Registry.TxBuilder.Internal (scriptHashBytes)
 import Singular.State.Assemble (inlineDatumOf)
@@ -262,31 +268,28 @@ follow deployment session identifier checkpoint@(TxIn creating _) activeAsset =
                 _ -> pure (Left (AtPendingOutput, NotShown AtPendingOutput))
             Just (pendingIn, pendingOut) -> case registrationOfOutput pendingOut of
                 Nothing -> pure (Left (AtPendingOutput, NotShown AtPendingOutput))
-                Just record -> linkBooking txId advances pendingIn record
-    linkBooking foldId advances pendingIn record = do
+                Just _ -> linkBooking txId advances pendingIn
+    linkBooking foldId advances pendingIn = do
         let TxIn bookingId ix = pendingIn
             index = txIxToInt ix
-            approvalAsset = (applicationPolicyId deployment, AssetName (SBS.toShort (approval record)))
-        transactionsOf session AtBookingTransaction approvalAsset >>= \case
+        bookingTransaction session bookingId >>= \case
             Left failure -> pure (Left failure)
-            Right bookings -> pure $ case find ((== bookingId) . historicalId) bookings of
-                Nothing -> Left (AtBookingTransaction, NotShown AtBookingTransaction)
-                Just bookingTx -> do
-                    event <-
-                        maybe
-                            (Left (AtBookingEvidence, NotShown AtBookingEvidence))
-                            Right
-                            (issueEvidence deployment (historicalTx bookingTx) (fromIntegral index))
-                    digest <- first atLink (signedDigest identifier event)
-                    Right
-                        Linked
-                            { linkedFold = foldId
-                            , linkedTransitions = advances
-                            , linkedPending = pendingIn
-                            , linkedBooking = bookingId
-                            , linkedIndex = fromIntegral index
-                            , linkedDigest = digest
-                            }
+            Right bookingTx -> pure $ do
+                event <-
+                    maybe
+                        (Left (AtBookingEvidence, NotShown AtBookingEvidence))
+                        Right
+                        (issueEvidence deployment (historicalTx bookingTx) (fromIntegral index))
+                digest <- first atLink (signedDigest identifier event)
+                Right
+                    Linked
+                        { linkedFold = foldId
+                        , linkedTransitions = advances
+                        , linkedPending = pendingIn
+                        , linkedBooking = bookingId
+                        , linkedIndex = fromIntegral index
+                        , linkedDigest = digest
+                        }
     isRequestOf aid (_, out) = maybe False ((== aid) . requestKey) (registrationOfOutput out)
     holdsActive out = case out ^. valueTxOutL of
         MaryValue _ (MultiAsset assets) -> (Map.lookup (fst activeAsset) assets >>= Map.lookup (snd activeAsset)) == Just 1
@@ -294,6 +297,66 @@ follow deployment session identifier checkpoint@(TxIn creating _) activeAsset =
     atLink = \case
         EvidenceUndecodable -> (AtBookingEvidence, EvidenceUndecodable)
         failure -> (AtSignedIdentifier, failure)
+
+{- | The booking transaction, read by the id the request output names. The archive of the provider holds what the chain holds; an id it does not hold is the archive not holding it, never the absence of the
+transaction, so that answer is a refusal that names the transaction, and nothing else stands in for the read. The inputs it spends are not resolved here: see 'withSpentOutputs'.
+-}
+bookingTransaction :: Session w IO -> TxId -> IO (Either (Link, LinkFailure) HistoricalTransaction)
+bookingTransaction session bookingId =
+    transactions session (bookingId :| []) >>= \case
+        Left failure -> pure (Left (refused failure))
+        Right (HeldByArchive archived :| []) -> pure (Right (historical archived []))
+        Right (NotHeldByArchive missing :| []) -> pure (Left (AtBookingTransaction, ProviderRefused AtBookingTransaction (notHeld missing)))
+        Right _ -> pure (Left (AtBookingTransaction, ProviderRefused AtBookingTransaction "the provider answered for another number of transactions than the one asked"))
+  where
+    refused failure
+        | Just said <- providerOutage (toException failure) = (AtBookingTransaction, ProviderUnreachable AtBookingTransaction said)
+        | otherwise = (AtBookingTransaction, ProviderRefused AtBookingTransaction (show failure))
+
+{- | The booking transaction with the outputs it spends: each is read from the transaction that made it, by that transaction's id, as the archive of the provider holds it. An id the archive does not hold
+refuses the read and names the transaction.
+-}
+withSpentOutputs :: Session w IO -> HistoricalTransaction -> IO (Either (Link, LinkFailure) HistoricalTransaction)
+withSpentOutputs session tx = case NE.nonEmpty (nub [made | TxIn made _ <- spentInputsOf (historicalTx tx)]) of
+    Nothing -> pure (Right tx)
+    Just makers ->
+        transactions session makers >>= \case
+            Left failure -> pure (Left (refused failure))
+            Right found
+                | length found /= length makers -> pure (Left (AtBookingEvidence, ProviderRefused AtBookingEvidence "the provider answered for another number of transactions than the ones asked"))
+                | otherwise -> case traverse (uncurry held) (NE.zip makers found) of
+                    Left missing -> pure (Left (AtBookingEvidence, ProviderRefused AtBookingEvidence (notHeld missing)))
+                    Right archived -> pure $ case traverse (spentAt archived) (spentInputsOf (historicalTx tx)) of
+                        Nothing -> Left (AtBookingEvidence, NotShown AtBookingEvidence)
+                        Just spent -> Right tx{spentOutputs = spent}
+  where
+    refused failure
+        | Just said <- providerOutage (toException failure) = (AtBookingEvidence, ProviderUnreachable AtBookingEvidence said)
+        | otherwise = (AtBookingEvidence, ProviderRefused AtBookingEvidence (show failure))
+    held made = \case
+        HeldByArchive archived -> Right archived
+        NotHeldByArchive _ -> Left made
+    spentAt archived ref@(TxIn made index) = do
+        maker <- find ((== made) . archivedId) archived
+        out <- lookup index [(at, created) | (TxIn _ at, created) <- createdOutputsOf (archivedTx maker)]
+        pure (ref, out)
+
+-- | The transaction as a historical one, with the outputs it spends as given.
+historical :: ArchivedTransaction -> Outputs -> HistoricalTransaction
+historical archived spent =
+    HistoricalTransaction
+        { historicalId = archivedId archived
+        , historicalCbor = archivedCbor archived
+        , historicalTx = archivedTx archived
+        , spentOutputs = spent
+        , referenceOutputs = []
+        , createdOutputs = createdOutputsOf (archivedTx archived)
+        , scriptValid = archivedScriptValid archived
+        }
+
+-- | The words of an id the archive does not hold.
+notHeld :: TxId -> String
+notHeld missing = "the archive of the provider does not hold the transaction " <> show missing <> "; that does not show it does not exist"
 
 -- | Every transaction on the path of a token that exists once, from its mint to the output holding it now, oldest first.
 transactionsOf ::
@@ -537,7 +600,7 @@ writerOf deployment session identifier checkpoint@(TxIn creating _) =
                     Just _
                         | not (any (\(ref, out) -> ref == successor && holdsActive out) (createdOutputs tx)) ->
                             pure (Left (WriterEvidenceAbsent "the fold that consumed the request does not create the checkpoint output the walk reached"))
-                    Just record -> fmap (: events) <$> bookingEvent pendingIn record
+                    Just _ -> fmap (: events) <$> bookingEvent pendingIn
                 Nothing -> case find (holdsActive . snd) (spentOutputs tx) of
                     Just moved@(movedIn@(TxIn previous _), _) -> case classify (generationOf deployment) holdsActive tx moved successor of
                         (AdvanceMove, _) ->
@@ -548,18 +611,15 @@ writerOf deployment session identifier checkpoint@(TxIn creating _) =
                         (TopUpMove, _) -> walk history previous movedIn events
                         (kind, _) -> pure (Left (WriterEvidenceAbsent ("a move of the checkpoint is not classified: " <> show kind)))
                     Nothing -> pure (Left (NoProducingTransaction "the transaction spends neither the request nor a checkpoint of the identifier"))
-    bookingEvent pendingIn record = do
+    bookingEvent pendingIn = do
         let TxIn bookingId ix = pendingIn
-            approvalAsset = (applicationPolicyId deployment, AssetName (SBS.toShort (approval record)))
-        transactionsOf session AtBookingTransaction approvalAsset >>= \case
+        bookingTransaction session bookingId >>= \case
             Left (link, failure) -> pure (Left (missingFor link failure))
-            Right bookings -> case find ((== bookingId) . historicalId) bookings of
-                Nothing -> pure (Left (NoProducingTransaction "the provider shows no booking transaction of the registration"))
-                Just bookingTx -> case issueEvidence deployment (historicalTx bookingTx) (fromIntegral (txIxToInt ix)) of
-                    Just bytes | not (BS.null bytes) -> pure (Right bytes)
-                    -- an Issue entry that names no bytes relies on an earlier proof; no entry at the index claims nothing
-                    Just _ -> openingOf bookingTx
-                    Nothing -> pure (Left (WriterEvidenceAbsent "the booking carries no Issue entry at the output index of the request: nothing is claimed, so no earlier proof is relied on"))
+            Right bookingTx -> case issueEvidence deployment (historicalTx bookingTx) (fromIntegral (txIxToInt ix)) of
+                Just bytes | not (BS.null bytes) -> pure (Right bytes)
+                -- an Issue entry that names no bytes relies on an earlier proof; no entry at the index claims nothing
+                Just _ -> withSpentOutputs session bookingTx >>= either (\(link, failure) -> pure (Left (missingFor link failure))) openingOf
+                Nothing -> pure (Left (WriterEvidenceAbsent "the booking carries no Issue entry at the output index of the request: nothing is claimed, so no earlier proof is relied on"))
     -- the signed bytes of the rotation an advance carries: the evidence of the change attestation's claim that is the Advance
     -- of the checkpoint validator, names the output spent and continues at the output the walk reached
     rotationBytes tx (spentIn, _) (TxIn _ successorIx) = case claimsOf tx of

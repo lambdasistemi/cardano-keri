@@ -30,6 +30,7 @@ import Cardano.KERI.Deployment.RegistryReadbackSpec (
     Form (..),
     World (..),
     advanceTo,
+    archiveKey,
     attestedOf,
     historical,
     movedTx,
@@ -229,7 +230,7 @@ spec = describe "the signed bytes that wrote a checkpoint, from the chain, bound
                         DownAndAnotherIdentifier -> [consumedProof, otherProof]
                         _ -> [consumedProof]
                     booking0 = blanked (historicalTx (wBooking w))
-                    booking' = (wBooking w){historicalTx = if variation == MissingClaim then unclaimed (historicalTx (wBooking w)) else booking0, spentOutputs = spentProofs}
+                    booking' = (wBooking w){historicalTx = (if variation == MissingClaim then unclaimed (historicalTx (wBooking w)) else booking0) & bodyTxL . inputsTxBodyL .~ Set.fromList (map fst spentProofs), spentOutputs = spentProofs}
                     minters = case variation of
                         UnshownMaker -> [historical other []]
                         NoHistory -> []
@@ -241,7 +242,12 @@ spec = describe "the signed bytes that wrote a checkpoint, from the chain, bound
                         Cycle -> cycleEntries refA
                         CycleControl -> cycleEntries (fst (outputAt made 0))
                         _ -> [historical made []]
+                    -- the archive holds every transaction shown, and a maker of each output the booking spends, in the place its reference names
+                    producer (TxIn identity (TxIx at), out) =
+                        let padded = mkBasicTx (mkBasicTxBody & outputsTxBodyL .~ StrictSeq.fromList (replicate (fromIntegral at) out <> [out])) :: ConwayTx
+                         in (historical padded []){historicalId = identity}
                     shown asset
+                        | asset == archiveKey = ((map producer spentProofs <> minters) <>) <$> shownBy w [wFold w] [booking', wFold w] asset
                         | variation == ProviderDown && asset == (proofPolicy deployment, name) = Left (HistoryReadFailure (BackendReadFailure "the provider is down"))
                         | variation `elem` [OneDownAfter, OneDownBefore, BothDown, DownAndAnotherIdentifier] && asset == (proofPolicy deployment, name2) = Left (HistoryReadFailure (BackendReadFailure "the provider is down"))
                         | variation == BothDown && asset == (proofPolicy deployment, name) = Left (HistoryReadFailure (BackendReadFailure "the provider is down"))
@@ -358,7 +364,7 @@ spec = describe "the signed bytes that wrote a checkpoint, from the chain, bound
         it "is refused when the booking spends no hash proof" $ do
             w <- worldOf "reference:I02"
             deployment <- attestedOf w
-            let emptiedBooking = (wBooking w){historicalTx = blanked (historicalTx (wBooking w))}
+            let emptiedBooking = (wBooking w){historicalTx = blanked (historicalTx (wBooking w)) & bodyTxL . inputsTxBodyL .~ Set.empty}
             writerOf deployment (providerOf [wHolding w] (shownBy w [wFold w] [emptiedBooking, wFold w])) identifier (fst (wHolding w))
                 >>= (`shouldSatisfy` absent)
 

@@ -19,6 +19,7 @@ with those bytes; it is not the connected journey.
 module Cardano.KERI.Deployment.RecordedHistory (
     recordedSteps,
     recordedSession,
+    archiveOf,
     failingSession,
     refusing,
     countingPaths,
@@ -47,7 +48,7 @@ import Cardano.Ledger.Conway.Scripts (ConwayPlutusPurpose (..))
 import Cardano.Ledger.Core (eraProtVerHigh)
 import Cardano.Ledger.Mary.Value (AssetName (..), MaryValue (..), MultiAsset (..))
 import Cardano.Ledger.Plutus.ExUnits (ExUnits (..))
-import Cardano.Ledger.TxIn (TxIn (..))
+import Cardano.Ledger.TxIn (TxId, TxIn (..))
 import Cardano.Node.Client.Ledger (ConwayTx)
 import Control.Tracer (nullTracer)
 import Data.ByteString (ByteString)
@@ -107,11 +108,28 @@ recordedSteps start = go start []
 -- | A session whose path read answers as the provider does: the steps that touch the token, from its mint or from the newest checkpoint asked for that is on the path, and nothing else; a token that no live output holds (a burned one) is refused, as the provider refuses to start its walk.
 recordedSession :: [HistoricalTransaction] -> Session NoWitness IO
 recordedSession steps =
-    refusing{tokenPath = pathRead}
+    refusing{tokenPath = pathRead, transactions = archiveOf steps}
   where
     pathRead asset checkpoints
         | liveHolders asset steps = pure (Right (pathOf checkpoints (filter (touches asset) steps)))
         | otherwise = pure (Left (HistoryWalkRefused "no live output holds the token"))
+
+{- | What the archive of a provider answers for ids: each transaction of the steps by its exact id, and an id
+the steps do not hold as not held, as the archive does.
+-}
+archiveOf :: [HistoricalTransaction] -> NE.NonEmpty TxId -> IO (Either HistoryFailure (NE.NonEmpty TransactionLookup))
+archiveOf steps asked = pure (Right (NE.map lookupOne asked))
+  where
+    lookupOne made = case [step | step <- steps, historicalId step == made] of
+        step : _ ->
+            HeldByArchive
+                ArchivedTransaction
+                    { archivedId = made
+                    , archivedCbor = historicalCbor step
+                    , archivedTx = historicalTx step
+                    , archivedScriptValid = scriptValid step
+                    }
+        [] -> NotHeldByArchive made
 
 -- | Whether an output the steps create holds the asset and no step spends it.
 liveHolders :: Asset -> [HistoricalTransaction] -> Bool
@@ -153,6 +171,7 @@ refusing =
         , mintRecord = \_ -> refused "mint record"
         , tokenPath = \_ _ -> pure (Left (HistoryReadFailure (BackendReadFailure "the recorded session serves no path")))
         , inclusion = \_ -> refused "inclusion"
+        , transactions = \_ -> pure (Left (HistoryReadFailure (BackendReadFailure "the recorded session serves no transactions by id")))
         , referencedOutputs = \_ -> refused "referenced outputs"
         }
   where
@@ -238,7 +257,7 @@ delivers: the material of one registry handed to a replay that asks for another'
 deliveringRegardless :: [HistoricalTransaction] -> IO (Session NoWitness IO, IO Int)
 deliveringRegardless steps = do
     delivered <- newIORef 0
-    pure (refusing{tokenPath = \_ _ -> modifyIORef' delivered (+ length steps) >> pure (Right TokenPath{pathEnd = MintReached, pathSteps = steps})}, readIORef delivered)
+    pure (refusing{tokenPath = \_ _ -> modifyIORef' delivered (+ length steps) >> pure (Right TokenPath{pathEnd = MintReached, pathSteps = steps}), transactions = archiveOf steps}, readIORef delivered)
 
 {- | A session that answers output queries from the outputs it is given, as a provider answers them
 from its live set: by policy, by asset, by address and by reference. Nothing else is served.

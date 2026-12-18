@@ -23,7 +23,7 @@ and behaves like the Singular command line it builds on (constitution, principle
 - **no-lost-assertion**: every deleted Koios-only test is replaced by a test through the provider (Singular's
   `lockness-ledger-provider:test-support` recorded exchanges, or the development network) that fails whenever the old
   one would have failed. A mapping deleted-test → replacement is recorded in `evidence/test-mapping.md`.
-- **singular-release-pin**: the Haskell Singular pin is v3.0.0 (`a2f4545c3ee4a5f26379e55b0db81c8f10ba07bd`) in every
+- **singular-release-pin**: the Haskell Singular pin is v3.1.0 (`668b7ac3cbee5afc4bc845b486d0529efaad0d1f`, which adds the read of a transaction by its id that the booking link needs) in every
   place `scripts/singular-pins.txt` lists; the Lean and Aiken pins do not move. haskell-lockness stays at
   `e53b1be890f8d980b26065ea82b6a697a9ee9dc5`, the revision Singular 3.0.0 pins; every other shared dependency pin
   follows Singular 3.0.0 where the build needs one build plan.

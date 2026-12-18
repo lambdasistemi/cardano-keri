@@ -2,7 +2,7 @@
 
 ## Slice switch-to-lockness-provider
 
-- [ ] pin-singular-v3: Haskell Singular pin at v3.0.0 in every listed place; haskell-lockness and shared pins agree with Singular 3.0.0
+- [ ] pin-singular-v3: Haskell Singular pin at v3.1.0 in every listed place; haskell-lockness and shared pins agree with Singular 3.1.0
 - [ ] construct-through-singular: one construction module calls Singular's lockness Koios construction; commands take the provider
 - [ ] delete-deployment-koios: the library and its Koios modules deleted; provider-neutral modules moved
 - [ ] replace-koios-tests: Koios-only tests replaced through the provider; mapping in evidence/test-mapping.md

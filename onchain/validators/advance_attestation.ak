@@ -137,7 +137,8 @@ fn confirm(
   expect Some(ref) = envelope.claim.own_ref
   expect Some(input) = find_input(tx.inputs, ref)
   expect InlineDatum(raw) = input.output.datum
-  expect Live { keys, .. } = datum.read(raw)
+  let (facts, _, _) = datum.read_advance(raw)
+  expect Live { keys, .. } = facts
   let rotation = if envelope.claim.action == observe_freeze {
     expect evidence: FreezeEvidence = envelope.payload
     evidence.rotation

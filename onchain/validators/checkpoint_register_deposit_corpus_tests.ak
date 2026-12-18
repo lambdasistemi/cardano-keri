@@ -34,6 +34,7 @@ use cardano_keri/checkpoint/attest_support.{
 use cardano_keri/testing/registry_fixture.{
   application_policy, registry_name, state_policy,
 }
+use cardano_keri/testing/suspension_terms
 use checkpoint_register
 use deposit_fixture.{Case, corpus_deposit, corpus_deposit_pending}
 use event_attestation
@@ -53,6 +54,10 @@ fn run_spend(c: Case) -> Bool {
     freeze_bond,
     premium,
     application_policy(),
+    suspension_terms.window,
+    suspension_terms.stake,
+    suspension_terms.treasury_amount,
+    suspension_terms.claim_policy,
     None,
     c.redeemer,
     c.own_ref,

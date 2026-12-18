@@ -115,8 +115,8 @@ provider=(--koios-url "$URL" --network-time "$TIME_DIR")
 cd "$WORK"
 "$CKERI" registry deploy --max-equivocators 1 "${common[@]}" "${provider[@]}" --funding-address "$BOOKER" --vault "$WORK/booker.vault" \
     --release-identity-out "$WORK/release-identity.json" --reference-record-out "$WORK/reference-outputs.json" \
-    --registration-cost 1000000 --minimum-tip 500000 --process-time 90000 --booking-width 5000 \
-    --deposit 1000000000 --freeze-bond 5000000 --premium 2000000 --minimum-ada 2000000 --termination-carrier 1500000 \
+    --registration-cost 1000000 --minimum-tip 1500000 --process-time 90000 --booking-width 5000 \
+    --deposit 1000000000 --freeze-bond 5000000 --premium 2000000 --minimum-ada 5000000 --termination-carrier 1500000 \
     >"$WORK/deploy.out" 2>"$WORK/deploy.err" || fail "registry deploy (see deploy.err)"
 GENESIS=$(sed -n 's/^create-registry: \([0-9a-f]\{64\}\).*/\1/p' "$WORK/deploy.out")
 [[ -n "$GENESIS" ]] || fail "deploy reported no create-registry transaction"
@@ -221,8 +221,8 @@ log "ok: exclusion control: a transaction the node refused is not in the public 
 # holds the request, so that no key of the first registry stands in the way of the window being what refuses it.
 "$CKERI" registry deploy --max-equivocators 1 "${common[@]}" "${provider[@]}" --funding-address "$BOOKER" --vault "$WORK/booker.vault" \
     --release-identity-out "$WORK/release-identity-2.json" --reference-record-out "$WORK/reference-outputs-2.json" \
-    --registration-cost 1000000 --minimum-tip 500000 --process-time 90000 --booking-width 5000 \
-    --deposit 1000000000 --freeze-bond 5000000 --premium 2000000 --minimum-ada 2000000 --termination-carrier 1500000 \
+    --registration-cost 1000000 --minimum-tip 1500000 --process-time 90000 --booking-width 5000 \
+    --deposit 1000000000 --freeze-bond 5000000 --premium 2000000 --minimum-ada 5000000 --termination-carrier 1500000 \
     >"$WORK/deploy-2.out" 2>"$WORK/deploy-2.err" || fail "the second registry's deploy (deploy-2.err)"
 "$CKERI" registry register "${common[@]}" "${provider[@]}" --funding-address "$BOOKER" --vault "$WORK/booker.vault" \
     --release-identity "$WORK/release-identity-2.json" --reference-record "$WORK/reference-outputs-2.json" \

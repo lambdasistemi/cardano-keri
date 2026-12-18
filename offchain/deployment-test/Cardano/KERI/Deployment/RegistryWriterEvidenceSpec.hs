@@ -28,6 +28,7 @@ import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (.
 import Cardano.KERI.Deployment.RegistryBookingShapeSpec (Scenario (..))
 import Cardano.KERI.Deployment.RegistryReadbackSpec (
     Form (..),
+    Move,
     World (..),
     advanceTo,
     archiveKey,
@@ -35,7 +36,11 @@ import Cardano.KERI.Deployment.RegistryReadbackSpec (
     historical,
     movedTx,
     providerOf,
+    refutesEarlierBy,
+    resolvesBy,
+    settles,
     shownBy,
+    suspends,
     worldOf,
  )
 import Cardano.KERI.Deployment.RegistryTransactionsSpec (outputAt, walletOf)
@@ -83,8 +88,12 @@ data Claim = Claim Integer ByteString TxIn ByteString Integer
 
 -- | The advance that spends a checkpoint output under the claims given: its change attestation carries them as its Issue.
 advanceWith :: RegistryDeployment -> [Claim] -> (TxIn, TxOut ConwayEra) -> ConwayTx
-advanceWith deployment claims spent@(_, out) =
-    movedTx (liveOf out) (advanceTo Attested 1) spent
+advanceWith deployment claims spent@(_, out) = attesting deployment claims (movedTx (liveOf out) (advanceTo Attested 1) spent)
+
+-- | The transaction under the change attestation that carries the claims given as its Issue.
+attesting :: RegistryDeployment -> [Claim] -> ConwayTx -> ConwayTx
+attesting deployment claims tx =
+    tx
         & bodyTxL . mintTxBodyL .~ MultiAsset (Map.singleton (changePolicyOf deployment) (Map.singleton (AssetName "claim") 1))
         & witsTxL . rdmrsTxWitsL %~ (\(Redeemers m) -> Redeemers (Map.insert (ConwayMinting (AsIx 0)) (Data issue, ExUnits 0 0) m))
   where
@@ -107,6 +116,26 @@ writerAfter w deployment claims = do
     let advance = advanceWith deployment claims (wHolding w)
         latest = outputAt advance 0
     writerOf deployment (providerOf [latest] (shownBy w [wFold w, historical advance [wHolding w]] [wBooking w, wFold w])) identifier (fst latest)
+
+-- | One move of the history of a checkpoint: it keeps the key state, or installs the rotation whose bytes its change attestation carries.
+data Step = Keeps Move | Installs Move [ByteString]
+
+-- | The transactions of the moves made of the checkpoint the fold delivered, one after the other, and the output they leave.
+historyOf :: RegistryDeployment -> World -> [Step] -> ([HistoricalTransaction], (TxIn, TxOut ConwayEra))
+historyOf deployment w = foldl' step ([], wHolding w)
+  where
+    base = liveOf (snd (wHolding w))
+    step (shown, spent@(ref, _)) = \case
+        Keeps move -> let tx = movedTx base move spent in (shown <> [historical tx [spent]], outputAt tx 0)
+        Installs move bytes ->
+            let tx = attesting deployment [Claim 1 (checkpointPolicyOf deployment) ref b 0 | b <- bytes] (movedTx base move spent)
+             in (shown <> [historical tx [spent]], outputAt tx 0)
+
+-- | The writer of the checkpoint the moves leave.
+writerThrough :: World -> RegistryDeployment -> [Step] -> IO (Either WriterMissing [ByteString])
+writerThrough w deployment steps = do
+    let (shown, latest) = historyOf deployment w steps
+    writerOf deployment (providerOf [latest] (shownBy w (wFold w : shown) [wBooking w, wFold w])) identifier (fst latest)
 
 absent :: Either WriterMissing a -> Bool
 absent = \case
@@ -156,6 +185,29 @@ spec = describe "the signed bytes that wrote a checkpoint, from the chain, bound
                 latest = outputAt advance 0
             writerOf bare (providerOf [latest] (shownBy w [wFold w, historical advance [wHolding w]] [wBooking w, wFold w])) identifier (fst latest)
                 >>= (`shouldSatisfy` absent)
+    describe "the installed writer through a claim" $ do
+        let through steps = do
+                w <- worldOf "reference:I02"
+                deployment <- attestedOf w
+                writerThrough w deployment steps
+            installed = fmap (drop 1)
+        it "walks through the opening of a claim and its settlement, and the lift that installs the settled rotation" $ do
+            through [Keeps suspends, Keeps settles, Installs (resolvesBy 2) ["R2"]] >>= (`shouldBe` Right ["R2"]) . installed
+        it "walks through the opening of a claim and its refutation by the claimed rotation itself" $
+            through [Keeps suspends, Installs (resolvesBy 2) ["R2"]] >>= (`shouldBe` Right ["R2"]) . installed
+        it "installs the earlier rotation that refutes a claim, and never the claimed one: the history holds the inception and R1 once" $ do
+            written <- through [Keeps suspends, Installs (refutesEarlierBy 1) ["R1"]]
+            installed written `shouldBe` Right ["R1"]
+            fmap length written `shouldBe` Right 2
+            fmap (elem "R2") written `shouldBe` Right False
+        it "walks on through every move: the next ordinary advance after a settlement, a claim refutation and an earlier refutation succeeds" $ do
+            through [Keeps suspends, Keeps settles, Installs (resolvesBy 2) ["R2"], Installs (resolvesBy 1) ["R3"]] >>= (`shouldBe` Right ["R2", "R3"]) . installed
+            through [Keeps suspends, Installs (resolvesBy 2) ["R2"], Installs (resolvesBy 1) ["R3"]] >>= (`shouldBe` Right ["R2", "R3"]) . installed
+            through [Keeps suspends, Installs (refutesEarlierBy 1) ["R1"], Installs (resolvesBy 1) ["R2"]] >>= (`shouldBe` Right ["R1", "R2"]) . installed
+        it "refuses an earlier refutation whose change attestation is absent or contradicts itself" $ do
+            through [Keeps suspends, Keeps (refutesEarlierBy 1)] >>= (`shouldSatisfy` absent)
+            through [Keeps suspends, Installs (refutesEarlierBy 1) ["R1", "R1 but another"]] >>= (`shouldSatisfy` absent)
+            through [Keeps suspends, Installs (refutesEarlierBy 1) ["R1", "R1"]] >>= (`shouldBe` Right ["R1"]) . installed
     describe "the fold" $
         it "must create the checkpoint output the walk reached, not another output of its own" $ do
             w <- worldOf "reference:I02"

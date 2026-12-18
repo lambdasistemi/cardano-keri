@@ -1,10 +1,10 @@
-import CardanoKeri.CheckpointSuspension.Scenarios
+import CardanoKeri.CheckpointSuspensionScenarios
 
 /-! JSON trace probe for the suspension examples. Run with --examples to emit
 inputs, or supply one JSON input on stdin. All traces begin absent. -/
 open Lean (Json toJson fromJson?)
-open CardanoKeri.CheckpointSuspension
-open CardanoKeri.CheckpointSuspension.Scenarios
+open CardanoKeri.Checkpoint.Suspension
+open CardanoKeri.Checkpoint.Suspension.Scenarios
 
 deriving instance Lean.ToJson, Lean.FromJson for Rotation
 deriving instance Lean.ToJson, Lean.FromJson for Claim
@@ -19,11 +19,13 @@ structure Input where
 
 def examples : List Input := [
   ⟨healthy, claimed ++ [(3, .refute first 2), (5, .settle)]⟩,
+  ⟨reusedKeys, reusedClaim ++ [(3, .refuteEarlier first 2), (5, .settle)]⟩,
   ⟨healthy, claimed ++ [(8, .base (.rotate 2 .keep 2))]⟩,
   ⟨missing, settled⟩,
   ⟨late, settled ++ [(9, .lift first 3)]⟩,
   ⟨{ signature := false }, claimed⟩,
-  ⟨healthy, emptySettled ++ [(6, .base (.convict 7 conviction))]⟩]
+  ⟨healthy, emptySettled ++ [(6, .base (.convict 7 conviction))]⟩,
+  ⟨healthy, emptyClaim ++ [(5, .base (.convict 7 conviction))]⟩]
 
 def observe (t : Nat) (s : SState) : Json := Json.mkObj [
   ("state", toJson s), ("held", toJson (s.held p)), ("stake", toJson s.stakeHeld),
@@ -37,7 +39,6 @@ def execute (input : Input) : Except String Json := do
   let mut rows := #[]
   for (t, a) in input.steps do
     if t < previous then throw "decreasing slot"
-    unless inScope a state do throw "outside the stated domain"
     let before := observe t state
     let mut result := Json.null
     if let some (f, next) := stepFn p input.evidence.read a t state then

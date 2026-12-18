@@ -224,6 +224,7 @@ deriveDeployment access blueprint (PolicyID statePolicyHash, AssetName tokenName
                     <> [("chunk certificate", artifactScriptHash certificate) | Just certificate <- [observerChunkCertificate (scriptsObservers scripts)]]
                     <> [("fact policy", artifactScriptHash (attestationFact attested)) | Just attested <- [policies]]
                     <> [("change policy", artifactScriptHash (attestationChange attested)) | Just attested <- [policies]]
+                    <> [("claim policy", artifactScriptHash (scriptsClaim scripts))]
         carried <- traverse (\(role, hash) -> (,) role . fmap fst . listToMaybe . sort' . filter (carries hash . snd) <$> daCarrying access hash) wanted
         pure $ case [role | (role, Nothing) <- carried] of
             missing : _ -> Left (ReferenceMissing ("the published script of the " <> missing <> " is not found among the outputs that carry it"))
@@ -245,6 +246,7 @@ deriveDeployment access blueprint (PolicyID statePolicyHash, AssetName tokenName
             , recordCheckpoint = published "checkpoint validator" (artifactScriptHash (scriptsCheckpoint scripts))
             , recordFactPolicy = published "fact policy" . artifactScriptHash . attestationFact <$> policies
             , recordChangePolicy = published "change policy" . artifactScriptHash . attestationChange <$> policies
+            , recordClaimPolicy = Just (published "claim policy" (artifactScriptHash (scriptsClaim scripts)))
             , recordConfiguration = outputReferenceOf (TxIn genesisId (TxIx (fromInteger configurationIx)))
             , recordRegistryState = outputReferenceOf stateRef
             , recordGenesis = hashToBytes (extractHash (unTxId genesisId))

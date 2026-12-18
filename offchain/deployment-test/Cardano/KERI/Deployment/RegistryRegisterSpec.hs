@@ -116,7 +116,7 @@ spec = describe "#351 booking a registration" $ around_ withinOneMinute $ do
             toList (booking ^. bodyTxL . inputsTxBodyL) `shouldSatisfy` elem proofOutput
             registeredOutput result `shouldBe` TxIn (transactionId booking) (TxIx 0)
             -- the output the booking names is the request, at the application's address
-            request ^. coinTxOutL `shouldBe` Coin 1_010_500_000
+            request ^. coinTxOutL `shouldBe` Coin 1_013_500_000
             registrationOfOutput request `shouldBe` Just record
             -- the record is what the export and the payer commit, spelled here
             requestKey record `shouldBe` keyOf export
@@ -124,7 +124,7 @@ spec = describe "#351 booking a registration" $ around_ withinOneMinute $ do
             requestController record `shouldBe` BS.replicate 28 0x11
             requestHoldingAddress record
                 `shouldBe` PlutusAddress (ScriptCredential (riCheckpointValidator identity)) Nothing
-            requestDeposit record `shouldBe` 1_009_000_000
+            requestDeposit record `shouldBe` 1_012_000_000
             registryStatePolicy (requestRegistry record) `shouldBe` rlStatePolicy (riRelease identity)
             -- the clock: booked at the interval's upper bound, due the processing time later
             let plan = registeredPlan result

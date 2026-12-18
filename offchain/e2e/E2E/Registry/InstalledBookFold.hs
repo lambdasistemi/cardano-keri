@@ -38,6 +38,7 @@ import Cardano.KERI.AID.E2E.Rejection (refuseExpiry)
 import Cardano.KERI.AID.E2E.Script (loadBlueprint)
 import Cardano.KERI.AID.Freshness (Keys (..), Position (..), livePosition)
 import Cardano.KERI.AID.Migration.Types (canonicalCborData)
+import Cardano.KERI.AID.Release (releaseClaimTerms)
 import Cardano.KERI.AID.Release qualified as Rel
 import Cardano.KERI.Deployment.AttestationReplies qualified as Replies
 import Cardano.KERI.Deployment.KEL (InceptionExport (..), RotationExport (..), parseInceptionExport, parseRotationExport)
@@ -163,15 +164,16 @@ bookingJourneyTerms =
                 , termsDeposit = 50_000_000
                 , termsFreezeBond = 5_000_000
                 , termsPremium = 2_000_000
+                , termsClaim = releaseClaimTerms
                 }
         , registryParameters =
             ApplicationParameters
                 { registrationCost = 1_000_000
-                , minimumTip = 500_000
+                , minimumTip = 1_500_000
                 , processTime = 180_000
                 , bookingWidth = 100_000
                 }
-        , registryMinimumAda = 2_000_000
+        , registryMinimumAda = 5_000_000
         , registryMaxEquivocators = Nothing
         , registryTerminationCarrier = 1_500_000
         }
@@ -374,7 +376,7 @@ registryBookingJourney foldKey _startMs socket lsq ltxs = do
             booking <- requireJust (label <> ": the output is not a booked request") (registrationOfOutput output)
             unless (requestKey booking == key && requestBookedAt booking == upper && requestProcessDeadline booking == read deadline) $
                 fail (label <> ": the booked request is not the one the export and the interval name")
-            unless (requestDeposit booking == 59_000_000) $
+            unless (requestDeposit booking == registryInitialFloor terms) $
                 fail (label <> ": the deposit is not the registry's initial floor")
             pure (ref, booking)
     (firstRef, firstBooking) <- booked "first booking"
@@ -916,7 +918,7 @@ registryExternalJourney _startMs socket lsq ltxs = do
             onChain <- read' ref
             unless (registrationOfOutput onChain == Just booking) $ fail (label <> ": the chain holds another output than the bundle's booking")
             unless (requestKey booking == key) $ fail (label <> ": the booked request is not the one the export names")
-            unless (requestDeposit booking == 59_000_000) $ fail (label <> ": the deposit is not the registry's initial floor")
+            unless (requestDeposit booking == registryInitialFloor (envTerms env0)) $ fail (label <> ": the deposit is not the registry's initial floor")
             pure (ref, booking)
     (firstRef, firstBooking) <- booked "first booking, external"
     (secondRef, _) <- booked "second booking of the same identity, external"
@@ -1559,6 +1561,7 @@ spellingExportJourney _startMs socket lsq ltxs = do
                         , Tx.attestedFactScript = factOut
                         , Tx.attestedConfiguration = Nothing
                         , Tx.attestedChangeScript = changeOut
+                        , Tx.attestedClaimScript = Nothing
                         }
                 move =
                     Tx.CheckpointMove

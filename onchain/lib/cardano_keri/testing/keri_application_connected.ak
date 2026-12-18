@@ -36,13 +36,13 @@ pub const freeze_bond: Int = 5_000_000
 
 pub const premium: Int = 2_000_000
 
-pub const checkpoint_min_ada: Int = 2_000_000
+pub const checkpoint_min_ada: Int = 5_000_000
 
-pub const observer_floor: Int = 1_002_000_000
+pub const observer_floor: Int = 1_005_000_000
 
-pub const booking_floor: Int = 1_007_000_000
+pub const booking_floor: Int = 1_010_000_000
 
-pub const floor: Int = 1_009_000_000
+pub const floor: Int = 1_012_000_000
 
 pub fn live_datum() -> Data {
   live_datum_of(vec.pos_2key_datum)

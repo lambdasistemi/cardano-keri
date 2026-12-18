@@ -13,7 +13,23 @@ validator, the fact policy and the change policy. The transaction is handed to t
 Each accepted transaction stands beside refused neighbours that differ from it by one thing and are refused at the
 purpose whose script judges it, by the ledger's typed failure.
 -}
-module Cardano.KERI.Deployment.RegistryAdvanceEvaluationSpec (spec) where
+module Cardano.KERI.Deployment.RegistryAdvanceEvaluationSpec (
+    spec,
+    World (..),
+    world,
+    checkpointTerms,
+    checkpointOutput,
+    floorOf,
+    payeeAddress,
+    rotationMove,
+    chainOf,
+    answers,
+    changePolicy,
+    factPolicy,
+    atField,
+    withNextKeys,
+    flipFirstByte,
+) where
 
 import Cardano.KERI.AID.Application (OutputReference (..))
 import Cardano.KERI.AID.Checkpoint.AdvanceAttestation (
@@ -93,7 +109,7 @@ import Data.ByteString.Short qualified as SBS
 import Data.Foldable (toList)
 import Data.List (isInfixOf)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromMaybe)
+import Data.Maybe (catMaybes, fromMaybe)
 import Data.Maybe.Strict (StrictMaybe (SJust))
 import Data.Sequence.Strict qualified as StrictSeq
 import Data.Set qualified as Set
@@ -152,6 +168,7 @@ worldWith vector registryTerms = do
                     (carrying 0x92 (artifactProgram (attestationFact policies)))
                     (carrying 0x93 (artifactProgram (attestationChange policies)))
                     Nothing
+                    (Just (carrying 0x94 (artifactProgram (scriptsClaim scripts))))
             , worldVector = vector
             , worldSeeds = seeds
             , worldParameters = params
@@ -269,6 +286,7 @@ chainOf w move =
         , attestedChangeScript references
         , moveSpent move
         ]
+            <> catMaybes [attestedClaimScript references]
             <> payerFunds (worldPayer w)
   where
     references = worldReferences w

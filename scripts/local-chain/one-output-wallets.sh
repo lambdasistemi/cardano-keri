@@ -68,7 +68,7 @@ log "ok: the deployer, booker, folder, named-folder and returner wallets each ho
 
 common=(--network-magic $MAGIC --blueprint "$BLUEPRINT" --timeout-seconds 300)
 provider=(--koios-url "$URL" --network-time "$TIME_DIR")
-terms=(--registration-cost 1000000 --minimum-tip 500000 --process-time 90000 --booking-width 5000 --deposit 1000000000 --freeze-bond 5000000 --premium 2000000 --minimum-ada 2000000 --termination-carrier 1500000)
+terms=(--registration-cost 1000000 --minimum-tip 1500000 --process-time 90000 --booking-width 5000 --deposit 1000000000 --freeze-bond 5000000 --premium 2000000 --minimum-ada 5000000 --termination-carrier 1500000)
 cd "$WORK"
 
 payer_utxos() { # payer_utxos <label> <address>: the wallet's outputs, as the facade holds them, right now

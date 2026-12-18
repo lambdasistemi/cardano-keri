@@ -107,7 +107,7 @@ registryTermsOf settings =
         }
 
 {- | Deploy a registry through Singular's write path, whichever way it is signed: the key file and the vault sign and send each
-transaction and wait for it, the external signer's run stages the nine bodies and ends waiting for signatures. The journal is under
+transaction and wait for it, the external signer's run stages the ten bodies and ends waiting for signatures. The journal is under
 the state policy of the release with no asset name (the registry's own token does not exist before its seed is chosen), the run
 reconciles an earlier one first, and the command's one output is Singular's receipt with its exit status.
 -}
@@ -123,7 +123,7 @@ runRegistryDeployWith writer settings = finishCommand (rdTrace settings) "regist
         openSignerFor "deploy" (rdProvider settings) (rdSigner settings)
     writeDeployment writer tracer opened settings
 
--- | The deployment as a write: the journal's token, the nine steps through the write context, and the receipt.
+-- | The deployment as a write: the journal's token, the ten steps through the write context, and the receipt.
 writeDeployment :: DeployWriter -> Tracer IO Trace -> OpenedSigner -> RegistryDeploySettings -> IO Value
 writeDeployment writer tracer opened settings = do
     blueprint <- loadPrimaryBlueprint (rdBlueprint settings) >>= orRefuse
@@ -253,6 +253,7 @@ renderRefusal = \case
     FreezeBondBelowFloor -> "freeze-bond-below-floor"
     NetworkDiscriminatorNotZeroOrOne -> "network-discriminator-not-zero-or-one"
     MinimumAdaNotTheCheckpoints -> "minimum-ada-not-the-checkpoints"
+    ClaimTermsNotAdmitted -> "claim-terms-not-admitted"
     TerminationCarrierExceedsMinimumAda -> "termination-carrier-exceeds-minimum-ada"
     PremiumBelowOutputMinimum supplied required ->
         "premium-below-output-minimum (premium " <> show supplied <> " lovelace, the output that pays it needs at least " <> show required <> ")"

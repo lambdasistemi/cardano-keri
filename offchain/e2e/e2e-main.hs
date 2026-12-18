@@ -9,6 +9,7 @@ import CheckpointE2ESpec qualified
 import ConsumerE2ESpec qualified
 import ReferenceInputMarginsE2ESpec qualified
 import RegistryDeployE2ESpec qualified
+import SuspensionE2ESpec qualified
 
 main :: IO ()
 main = hspec $ do
@@ -18,3 +19,4 @@ main = hspec $ do
     ConsumerE2ESpec.spec
     ReferenceInputMarginsE2ESpec.spec
     RegistryDeployE2ESpec.spec
+    SuspensionE2ESpec.spec

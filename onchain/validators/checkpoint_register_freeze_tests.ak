@@ -38,6 +38,7 @@ use cardano_keri/testing/registry_fixture.{
   representative, staked, state_policy, with_input_token, with_successor_address,
   with_successor_token,
 }
+use cardano_keri/testing/suspension_terms
 use checkpoint_observer
 use checkpoint_register
 use event_attestation
@@ -66,6 +67,10 @@ fn run_spend(redeemer: Data, tx: Transaction) -> Bool {
     freeze_bond,
     premium,
     application_policy(),
+    suspension_terms.window,
+    suspension_terms.stake,
+    suspension_terms.treasury_amount,
+    suspension_terms.claim_policy,
     None,
     redeemer,
     spent_ref(),

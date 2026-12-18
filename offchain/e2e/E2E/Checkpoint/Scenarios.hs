@@ -27,6 +27,7 @@ module E2E.Checkpoint.Scenarios (
     freezeThenDepositJourney,
     folderParty,
     requestDeposit',
+    bookRegistrationWithPool,
     stateAddress,
     holdsRegistrationToken,
     holdsCheckpointToken,
@@ -1112,8 +1113,12 @@ folderParty = Party folderAddress folderKey
 
 -- | The deposit a request commits: the fold's floor and the pool beyond it.
 requestDeposit' :: CheckpointEnv -> Integer
-requestDeposit' env =
-    registryInitialFloor (envTerms env) + (initialPool - premium)
+requestDeposit' env = depositForPool env initialPool
+
+-- | The deposit a request commits for a pool the registration funds beyond the checkpoint's floor, which is at least the premium.
+depositForPool :: CheckpointEnv -> Integer -> Integer
+depositForPool env pool =
+    registryInitialFloor (envTerms env) + (pool - premium)
 
 stateAddress :: CheckpointEnv -> Addr
 stateAddress = Tx.stateAddress . deploymentOf
@@ -1147,8 +1152,12 @@ registry's floor and the pool beyond it.
 -}
 registrationRecord ::
     CheckpointEnv -> InceptionExport -> ValidityPlan -> RegistrationData
-registrationRecord env =
-    Tx.registrationRecord (deploymentOf env) (envOwner env) (requestDeposit' env)
+registrationRecord env = registrationRecordWithPool env initialPool
+
+registrationRecordWithPool ::
+    CheckpointEnv -> Integer -> InceptionExport -> ValidityPlan -> RegistrationData
+registrationRecordWithPool env pool =
+    Tx.registrationRecord (deploymentOf env) (envOwner env) (depositForPool env pool)
 
 -- | A reference input holding the configuration record.
 configurationOf :: CheckpointEnv -> IO (TxIn, TxOut ConwayEra)
@@ -1177,12 +1186,16 @@ the booking spends and burns the proof, the application mints its approval and t
 attestation policy mints the attestation, which returns in change.
 -}
 bookRegistration :: CheckpointEnv -> InceptionExport -> IO Booking
-bookRegistration env fixture = do
+bookRegistration env = bookRegistrationWithPool env initialPool
+
+-- | The booking of a request whose pool, beyond the checkpoint's floor, is the given one.
+bookRegistrationWithPool :: CheckpointEnv -> Integer -> InceptionExport -> IO Booking
+bookRegistrationWithPool env pool fixture = do
     let label = "registration booking"
     proof <- mintHashProof env (ownerParty env) fixture
     retryExpired label $ do
         (validity, plannedAt) <- wideValidity env Nothing label
-        let record = registrationRecord env fixture validity
+        let record = registrationRecordWithPool env pool fixture validity
             approval = Tx.approval record
         txId <- submissionId <$> submitTwoPassPlanned (Just plannedAt) (ownerParty env) env label (bookingTx env fixture proof record validity 0)
         booked <-

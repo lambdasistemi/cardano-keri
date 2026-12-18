@@ -115,3 +115,15 @@ The groups of the provider refusal spec that stop a deploy and a register after 
 | mutant (in production code, restored after the run) | checks that went red |
 |---|---|
 | the one place the commands say a provider outage prints the withheld text beside the failure | 2 (deploy and register, the provider unavailable, after a send); the four cases whose failure carries no service text stay green |
+
+## Merge of the checkpoint-suspension work (main at 281160f1)
+
+The branch main carried changes to three specs this branch had replaced, and to the readback and derivation modules this branch moved. Each change lands in its replacement:
+
+| change on main | where it lands here |
+|---|---|
+| the minimum ada of a deployment is 5 ADA in the command spec over Koios | the same value in the provider command spec (`RegistryLedgerCommandSpec`, already merged) |
+| the same value in the recorded-wallet deployment spec over Koios | `RegistryRecordedWalletSpec` |
+| a deployment hands over ten transactions, not nine | `RegistryValidityEndSpec`, every count and range |
+| the claim policy is derived and published, the readback and the writer walk know the suspend, settle and refute moves | `registry-runtime` derivation and readback modules; the booking transaction is still read by its id |
+| the suspension journey deploys a registry in process | `E2E.Registry.Suspension` opens the provider as the other journeys do (`withRegistryProvider`, `providerRuntimeOf`); no Koios outside construction (`scripts/check-koios-confined.sh`) |

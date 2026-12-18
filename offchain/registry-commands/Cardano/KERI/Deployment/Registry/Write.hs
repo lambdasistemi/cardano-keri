@@ -241,7 +241,7 @@ data DeployRun = DeployRun
     }
 
 {- | The write a deployment is run through: the tracer, the signer opened, the provider, the confirmation time, the token the journal is kept under, and the body, which builds
-and sends the nine transactions and answers the receipt. The packaged command's is Singular's write; a test hands in one that gives the body a runtime of its own.
+and sends the ten transactions and answers the receipt. The packaged command's is Singular's write; a test hands in one that gives the body a runtime of its own.
 -}
 type DeployWriter = Tracer IO Trace -> OpenedSigner -> ProviderSettings -> Maybe Int -> Asset -> (DeployRun -> IO Value) -> IO Value
 

@@ -105,7 +105,8 @@ def placement (i : Interpretation) (release : PublishedRelease) (genesis : Genes
     match namedInput o input with
     | some request => match decoded i.decode request with
       | some (.registration data) =>
-        if index == holding && delivered i data x o then some data.deposit
+        if index == holding && delivered i data x o &&
+            exactAssets x [(activeAsset i.hash i.code data.registry data.key, 1)] then some data.deposit
         else if registryState release data.registry x then spentState release data.registry o
         else none
       | _ => none

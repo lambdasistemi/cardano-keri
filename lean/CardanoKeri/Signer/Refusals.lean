@@ -221,21 +221,21 @@ ledger's correspondence fixes. -/
 /-- A checkpoint row is a journey of one release: the run's genesis, booking and registration
 fold are accepted at the terms `p`. -/
 def Journey (p : Checkpoint.Params) : Prop :=
-  accepted (releaseTerms i p) aenv rp p release openObs = true ∧
-  accepted (releaseTerms i p) aenv rp p release regObs = true ∧
-  accepted (releaseTerms i p) aenv rp p release foldedObs = true
+  accepted (releaseTerms i rp p) aenv rp p release openObs = true ∧
+  accepted (releaseTerms i rp p) aenv rp p release regObs = true ∧
+  accepted (releaseTerms i rp p) aenv rp p release foldedObs = true
 
 /-- The signer's acceptance of the witness's step, in the environment `env`, for one deployment
 and one payer. -/
 def WitnessAccepts (W : CheckpointWitness) (env : SystemEnv) {w w' : CandidateWorld}
     (tx : Transaction w w') (d : Scripts) (script : Nat → Bool) (payer : Address) : Prop :=
-  CheckpointSignerAccepts i W.p env active 11 tx W.s W.old W.out W.action W.now W.flow W.state
+  CheckpointSignerAccepts i W.rp W.p env active 11 tx W.s W.old W.out W.action W.now W.flow W.state
     release d script payer
 
 /-- The model's acceptance of the witness's spend, in the environment `env`. -/
 def WitnessSpends (W : CheckpointWitness) (env : SystemEnv) {w w' : CandidateWorld}
     (tx : Transaction w w') : Prop :=
-  SpendAccepted i W.p env active 11 tx W.s W.old W.out W.action W.now W.flow W.state
+  SpendAccepted i W.rp W.p env active 11 tx W.s W.old W.out W.action W.now W.flow W.state
 
 /-- A transaction of the witness's world with the given observation. -/
 def IsTransaction (W : CheckpointWitness) {w' : CandidateWorld} (tx : Transaction W.w w')
@@ -245,7 +245,7 @@ def IsTransaction (W : CheckpointWitness) {w' : CandidateWorld} (tx : Transactio
 /-- The witness is reachable: its journey is accepted, its history is the carrier history that
 reaches the spent checkpoint, and its world is reachable. -/
 def WitnessReaches (W : CheckpointWitness) (env : SystemEnv) : Prop :=
-  Journey W.p ∧ CarrierHistory W.p env (releaseTerms i W.p) active 11 W.edges W.s W.w W.old ∧
+  Journey W.p ∧ CarrierHistory W.p env (releaseTerms i W.rp W.p) active 11 W.edges W.s W.w W.old ∧
     Reach W.w
 
 /-- The signer accepts the witness's transaction, and the model accepts it with three lovelace of
@@ -264,7 +264,7 @@ def CheckpointPaymentRefused (W : CheckpointWitness) : Prop :=
 addition, read in `altEnv` (which sees the foreign mint where the edit adds one); the signer
 refuses that for every deployment that does not contain the foreign scripts, whoever pays. -/
 def CheckpointScriptRefused (W : CheckpointWitness) (edit : Edit) (altEnv : SystemEnv) : Prop :=
-  WitnessReaches W W.env ∧ CarrierHistory W.p altEnv (releaseTerms i W.p) active 11 W.edges W.s W.w
+  WitnessReaches W W.env ∧ CarrierHistory W.p altEnv (releaseTerms i W.rp W.p) active 11 W.edges W.s W.w
     W.old ∧
   ∃ (next next0 : CandidateWorld) (altered : Transaction W.w next) (honest : Transaction W.w next0),
     IsTransaction W honest W.obs ∧ IsTransaction W altered (edit.apply W.obs) ∧
@@ -327,9 +327,9 @@ def RegisterRefused (clause : Acceptor → Observation → Prop) (edit : Edit) :
   Journey Checkpoint.Examples.p ∧
   Reach (foldAfter requestWorld (edit.applyFold foldObs)) ∧
   fold .none i.hash i.code commit release (edit.applyFold foldObs) = true ∧
-  accepted (releaseTerms i Checkpoint.Examples.p) aenv rp Checkpoint.Examples.p release
+  accepted (releaseTerms i rp Checkpoint.Examples.p) aenv rp Checkpoint.Examples.p release
     (edit.apply foldedObs) = true ∧
-  CarrierHistory Checkpoint.Examples.p Examples.env (releaseTerms i Checkpoint.Examples.p) active
+  CarrierHistory Checkpoint.Examples.p Examples.env (releaseTerms i rp Checkpoint.Examples.p) active
     11 start registered (foldAfter requestWorld (edit.applyFold foldObs)) carrier ∧
   clause appAccepts (edit.apply foldedObs)
 

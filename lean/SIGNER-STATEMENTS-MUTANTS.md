@@ -31,13 +31,14 @@ application address), `foreignMint`, `foreignSpend`, `foreignRun`.
 | N10 | the same, from below | the equality becomes `≤` | `return_refund_exactness` (underpaid) |
 | N11 | the payer's own refund is not matched against what is owed | the payer test is dropped | `payer_is_not_owed_itself` |
 | N12 | `places` for booking: the request holds exactly `requestLovelace` | `==` becomes `≤` | `application_amounts_are_exact` (request over and under) |
-| N13 | `places` for fold: the holding holds exactly the deposit | `==` becomes `≤` | `application_amounts_are_exact` (holding over) |
+| N13 | `places` for fold: the holding holds exactly the deposit, carries the active token and nothing else | the token test is dropped | `fold_holding_carries_only_its_own_token` (a token the folder brings in, carried into the holding, is refused; carried back into the folder's change, accepted). **The amount equality of `placement` for the holding and the deposit equality inside `delivered` (`Application.lean:354`) cover each other**: relaxing either one alone leaves `holdingOver` refused by the other, so each single relaxation is an equivalent mutant and is recorded as such; both together are killed by `application_amounts_are_exact` (`holdingOver`) |
 | N14 | `places` for fold and terminating fold: the new state output holds exactly what the spent one holds (`spentState`) | `==` becomes `≤` | `application_amounts_are_exact` (state over, terminating state over) |
 | N15 | `places` for book termination: the request holds exactly `terminationLovelace`, at the action's index | the amount test or the index test is dropped | `application_amounts_are_exact`, `registry_outputs_have_no_stake_credential_and_termination_is_placed` (misplaced) |
 | N16 | `places` for create: record, state and locator hold exactly the creation's stated amounts | `==` becomes `≤` | `application_amounts_are_exact` (record, state, locator over) |
 | N17 | `registryState` and `registryLocator`: no stake credential | the test is dropped | `registry_outputs_have_no_stake_credential_and_termination_is_placed` (staked locator and state) |
-| N18 | `registryState` and `registryLocator`: credential, exact assets, datum | each test dropped in turn | `registry_outputs_are_exact` |
-| N19 | `places` for fold and terminating fold names the registry of the request, resp. the action | `spentState` finds no state input (returns `none`) | every honest fold and terminating fold of the run is accepted by `appAccepts` in the fold rows; a mutant that places no state output refuses them |
+| N18 | `registryState` and `registryLocator`: credential, exact assets, datum | each test dropped in turn | `registry_outputs_are_exact` (credential, datum, locator token), `registry_state_holds_only_the_registry_token` (the state output's own exact-assets test) |
+| N19 | `spentState` selects the registry's own state input by credential and by holding the registry token | either test is dropped | `registry_state_is_selected_by_credential_and_token` (`foldWithDecoyToken`: an earlier input at the state credential holding another token and amount, kills dropping the token test; `foldWithTokenElsewhere`: an earlier input holding the registry token at another credential, kills dropping the credential test); the honest folds kill a `spentState` that selects nothing |
+| N20 | the economics every checkpoint amount is read from are the release's own (`releaseTerms i rp p`) | the registry terms are replaced by the example's | `checkpoint_amounts_are_the_releases_own` (a release with `Mc = 3`: successor 15 with change 8 accepted, the example's 16 refused) |
 
 ## Nothing but the step's payments: checkpoint (`Statements.lean`)
 
@@ -103,7 +104,8 @@ application address), `foreignMint`, `foreignSpend`, `foreignRun`.
 | W4 | sweep: the whole mint under the policy is the marker burnt once (`:545`) | the equality becomes containment, or the leg is dropped | `reveal_and_sweep_guards_each_refuse_alone` (`sweepNoBurn`, `sweepBurnTwo`, `sweepBurnTwoNames`) |
 | W5 | sweep: no output holds an asset of the policy (`:549`) | the leg is dropped | `reveal_and_sweep_guards_each_refuse_alone` (`sweepMarkerKept`) |
 | W6 | sweep: the payout is exact | each test is dropped in turn | `reveal_and_sweep_guards_each_refuse_alone` (`sweepPayoutShort`, `sweepPayoutWithToken`, `sweepPayoutWithDatum`) |
-| W7 | sweep: the spent commitment holds exactly its marker and the deposit | the test is dropped | `reveal_and_sweep_guards_each_refuse_alone` (`sweepInputWithToken`) |
+| W7 | sweep: the spent commitment holds exactly its marker and the deposit | the asset test or the deposit test is dropped | `reveal_and_sweep_guards_each_refuse_alone` (`sweepInputWithToken`: the assets), `sweep_deposit_reference_and_index_each_refuse` (`sweepInputShort`: the deposit) |
+| W8 | sweep: the spent output is the named one, the payout is at the named index | each is ignored | `sweep_deposit_reference_and_index_each_refuse` |
 | M1 | mint: the verdict is a mint (`attestation:44`) | `none` is accepted | `attestation_guards_each_refuse` |
 | M2 | mint: the name is the attested name (`:46`) | the name is ignored | `attestation_guards_each_refuse` |
 | M3 | mint: exactly one unit (`:45`) | the quantity is ignored | `attestation_guards_each_refuse` |

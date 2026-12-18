@@ -64,13 +64,15 @@ spent checkpoint, the successor output and, for rotation, freeze and conviction,
 field as the attestation read sees it. It constrains no other output, no other input and no
 script run: that is what the two statements add. -/
 
-/-- A checkpoint row is a journey of one release. `releaseTerms p` is the interpretation `i` with
-the checkpoint terms `p`. -/
-def releaseTerms (i : Interpretation) (p : Checkpoint.Params) : Interpretation :=
-  { i with economicsOf := fun _ => ⟨CardanoKeri.Registry.Examples.p, p⟩ }
+/-- A checkpoint row is a journey of one release. `releaseTerms i rp p` is the interpretation `i` with
+the terms of the registry `rp` and of the checkpoint `p`: the economics every checkpoint amount is
+read from are those of the release being checked, not an example's. -/
+def releaseTerms (i : Interpretation) (rp : CardanoKeri.Registry.Params) (p : Checkpoint.Params) :
+    Interpretation :=
+  { i with economicsOf := fun _ => ⟨rp, p⟩ }
 
 /-- The premises of `CarrierHistory.spend`, for one transaction. -/
-def SpendAccepted (i : Interpretation) (p : Checkpoint.Params) (env : SystemEnv)
+def SpendAccepted (i : Interpretation) (rp : CardanoKeri.Registry.Params) (p : Checkpoint.Params) (env : SystemEnv)
     (token : TokenId) (aid : AID) {w w' : CandidateWorld} (tx : Transaction w w') (s : Sys)
     (old out : ObservedOutput) (action : Checkpoint.Action) (now : Slot) (flow : Flow)
     (state : Checkpoint.State) : Prop :=
@@ -81,28 +83,29 @@ def SpendAccepted (i : Interpretation) (p : Checkpoint.Params) (env : SystemEnv)
         some out.reference ∧
       (env aid).convictionReads.corresponds old.reference out.reference old.credential
         tx.observation.assets) ∧
-  Carries (releaseTerms i p) token aid out state ∧
+  Carries (releaseTerms i rp p) token aid out state ∧
   (∀ refund pool, action ≠ .register refund pool) ∧
   Step p (env aid) action now (s.states aid) flow state ∧
   s.revealOpen aid action ∧
   (s.localWriter (env aid) aid action).isSome = true
 
 /-- An accepted spend extends the carrier history: `SpendAccepted` asks for nothing less. -/
-theorem SpendAccepted.extend {i p env token aid w w' old out action now flow state} {s : Sys}
+theorem SpendAccepted.extend {i rp p env token aid w w' old out action now flow state} {s : Sys}
     {tx : Transaction w w'} {edges}
-    (accepted_ : SpendAccepted i p env token aid tx s old out action now flow state)
-    (path : CarrierHistory p env (releaseTerms i p) token aid edges s w old) :
-    ∃ s', CarrierHistory p env (releaseTerms i p) token aid ((s, s', out) :: edges) s' w' out := by
+    (accepted_ : SpendAccepted i rp p env token aid tx s old out action now flow state)
+    (path : CarrierHistory p env (releaseTerms i rp p) token aid edges s w old) :
+    ∃ s', CarrierHistory p env (releaseTerms i rp p) token aid ((s, s', out) :: edges) s' w' out := by
   sorry
 
 /-- The signer accepts a checkpoint spend. -/
-def CheckpointSignerAccepts (i : Interpretation) (p : Checkpoint.Params) (env : SystemEnv)
+def CheckpointSignerAccepts (i : Interpretation) (rp : CardanoKeri.Registry.Params)
+    (p : Checkpoint.Params) (env : SystemEnv)
     (token : TokenId) (aid : AID) {w w' : CandidateWorld} (tx : Transaction w w') (s : Sys)
     (old out : ObservedOutput) (action : Checkpoint.Action) (now : Slot) (flow : Flow)
     (state : Checkpoint.State) (release : PublishedRelease) (d : Scripts) (script : Nat → Bool)
     (payer : Address) : Prop :=
-  SpendAccepted i p env token aid tx s old out action now flow state ∧
-  CheckpointNothingButPayments (releaseTerms i p) release token aid payer old flow state
+  SpendAccepted i rp p env token aid tx s old out action now flow state ∧
+  CheckpointNothingButPayments (releaseTerms i rp p) release token aid payer old flow state
     tx.observation ∧
   OnlyDeploymentScripts d script tx.observation
 

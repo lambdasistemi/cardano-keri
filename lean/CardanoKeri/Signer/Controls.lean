@@ -82,13 +82,13 @@ def paymentOver : Observation :=
 /-- A checkpoint spend places one successor, and each payment of its flow accounts for one
 output of exactly the flow's amount. The first conjunct is the unaltered spend. -/
 theorem checkpoint_successor_and_flow_are_exact :
-    CheckpointNothingButPayments (releaseTerms i Checkpoint.Examples.p) release active 11 (payerOf 5)
+    CheckpointNothingButPayments (releaseTerms i rp Checkpoint.Examples.p) release active 11 (payerOf 5)
         carrier rotatedFlow (.present rotatedLive) rotationOfFive ∧
-    ¬ CheckpointNothingButPayments (releaseTerms i Checkpoint.Examples.p) release active 11 (payerOf 5)
+    ¬ CheckpointNothingButPayments (releaseTerms i rp Checkpoint.Examples.p) release active 11 (payerOf 5)
         carrier rotatedFlow (.present rotatedLive) twoSuccessors ∧
-    ¬ CheckpointNothingButPayments (releaseTerms i Checkpoint.Examples.p) release active 11 (payerOf 5)
+    ¬ CheckpointNothingButPayments (releaseTerms i rp Checkpoint.Examples.p) release active 11 (payerOf 5)
         carrier rotatedFlow (.present rotatedLive) paymentTwice ∧
-    ¬ CheckpointNothingButPayments (releaseTerms i Checkpoint.Examples.p) release active 11 (payerOf 5)
+    ¬ CheckpointNothingButPayments (releaseTerms i rp Checkpoint.Examples.p) release active 11 (payerOf 5)
         carrier rotatedFlow (.present rotatedLive) paymentOver := by
   sorry
 
@@ -151,13 +151,13 @@ def paymentWithToken : Observation :=
 
 /-- The successor is the one the step's state describes, and a payment is a bare output. -/
 theorem checkpoint_successor_and_payment_are_exact :
-    ¬ CheckpointNothingButPayments (releaseTerms i Checkpoint.Examples.p) release active 11 (payerOf 5)
+    ¬ CheckpointNothingButPayments (releaseTerms i rp Checkpoint.Examples.p) release active 11 (payerOf 5)
         carrier rotatedFlow (.present rotatedLive) successorElsewhere ∧
-    ¬ CheckpointNothingButPayments (releaseTerms i Checkpoint.Examples.p) release active 11 (payerOf 5)
+    ¬ CheckpointNothingButPayments (releaseTerms i rp Checkpoint.Examples.p) release active 11 (payerOf 5)
         carrier rotatedFlow (.present rotatedLive) successorWithToken ∧
-    ¬ CheckpointNothingButPayments (releaseTerms i Checkpoint.Examples.p) release active 11 (payerOf 5)
+    ¬ CheckpointNothingButPayments (releaseTerms i rp Checkpoint.Examples.p) release active 11 (payerOf 5)
         carrier rotatedFlow (.present rotatedLive) successorWrongDatum ∧
-    ¬ CheckpointNothingButPayments (releaseTerms i Checkpoint.Examples.p) release active 11 (payerOf 5)
+    ¬ CheckpointNothingButPayments (releaseTerms i rp Checkpoint.Examples.p) release active 11 (payerOf 5)
         carrier rotatedFlow (.present rotatedLive) paymentWithToken := by
   sorry
 
@@ -183,10 +183,10 @@ def CheckpointStepRequired : Prop :=
     (old out : ObservedOutput) (sn : Nat) (payee : Addr) (now : Slot) (flow : Flow)
     (state : Checkpoint.State) (tx : Transaction w next) (payer : Address),
     Journey p ∧ Reach w ∧ Reach next ∧
-    ¬ SpendAccepted i p env active 11 tx s old out (.rotate sn .deposit payee) now flow state ∧
-    CheckpointNothingButPayments (releaseTerms i p) release active 11 payer old flow state tx.observation ∧
+    ¬ SpendAccepted i rp p env active 11 tx s old out (.rotate sn .deposit payee) now flow state ∧
+    CheckpointNothingButPayments (releaseTerms i rp p) release active 11 payer old flow state tx.observation ∧
     OnlyDeploymentScripts runScripts runScript tx.observation ∧
-    ¬ CheckpointSignerAccepts i p env active 11 tx s old out (.rotate sn .deposit payee) now flow
+    ¬ CheckpointSignerAccepts i rp p env active 11 tx s old out (.rotate sn .deposit payee) now flow
       state release runScripts runScript payer
 
 theorem signer_needs_the_checkpoint_step : CheckpointStepRequired := by sorry
@@ -384,11 +384,11 @@ def topUpUnder : Observation :=
   {topUpObs with outputs := [{toppedUp with lovelace := 15}, cash 103 1 6 9]}
 
 theorem checkpoint_successor_value_is_exact :
-    CheckpointNothingButPayments (releaseTerms i topUpWitness.p) release active 11 topUpWitness.payer
+    CheckpointNothingButPayments (releaseTerms i topUpWitness.rp topUpWitness.p) release active 11 topUpWitness.payer
       topUpWitness.old topUpWitness.flow topUpWitness.state topUpWitness.obs ∧
-    ¬ CheckpointNothingButPayments (releaseTerms i topUpWitness.p) release active 11
+    ¬ CheckpointNothingButPayments (releaseTerms i topUpWitness.rp topUpWitness.p) release active 11
       topUpWitness.payer topUpWitness.old topUpWitness.flow topUpWitness.state topUpOver ∧
-    ¬ CheckpointNothingButPayments (releaseTerms i topUpWitness.p) release active 11
+    ¬ CheckpointNothingButPayments (releaseTerms i topUpWitness.rp topUpWitness.p) release active 11
       topUpWitness.payer topUpWitness.old topUpWitness.flow topUpWitness.state topUpUnder := by
   sorry
 
@@ -544,6 +544,97 @@ theorem registry_outputs_are_exact :
     ¬ NothingButPayments i release runGenesis (payerOf 42) locatorElsewhere ∧
     ¬ NothingButPayments i release runGenesis (payerOf 42) locatorWrongDatum ∧
     ¬ NothingButPayments i release runGenesis (payerOf 42) locatorWithToken := by
+  sorry
+
+
+/-! ## Statement controls: the economics are the release's own, and the fold counts its own tokens
+
+A release whose registry holds three lovelace of checkpoint carrier (`Mc = 3`) and not the
+example's four: a top-up of two from ten leaves 15 in the successor and returns 8; the example's
+16 with change 7 is refused, and so is the example's honest 16 with change 8. -/
+
+/-- The registry terms of a release whose checkpoint carrier is three lovelace. -/
+def threeLovelaceRegistry : CardanoKeri.Registry.Params := {CardanoKeri.Registry.Examples.p with Mc := 3}
+
+/-- The spent checkpoint of that release holds 13: carrier 3, deposit 3, bond 2, pool 5. -/
+def carrierOfThree : ObservedOutput := {carrier with lovelace := 13}
+
+/-- The top-up of two from ten: successor 15, change 8. -/
+def topUpOfThree : Observation :=
+  observation [carrierOfThree, relayerFunds] [{toppedUp with lovelace := 15}, cash 103 1 6 8] []
+/-- ... the example's amounts: successor 16, change 8, and successor 16, change 7. -/
+def topUpOfThreeAtFour : Observation :=
+  observation [carrierOfThree, relayerFunds] [toppedUp, cash 103 1 6 7] []
+
+theorem checkpoint_amounts_are_the_releases_own :
+    CheckpointNothingButPayments (releaseTerms i threeLovelaceRegistry topUpWitness.p) release active 11
+      topUpWitness.payer carrierOfThree topUpWitness.flow topUpWitness.state topUpOfThree ∧
+    ¬ CheckpointNothingButPayments (releaseTerms i threeLovelaceRegistry topUpWitness.p) release active 11
+      topUpWitness.payer carrierOfThree topUpWitness.flow topUpWitness.state topUpOfThreeAtFour ∧
+    ¬ CheckpointNothingButPayments (releaseTerms i threeLovelaceRegistry topUpWitness.p) release active 11
+      topUpWitness.payer carrierOfThree topUpWitness.flow topUpWitness.state topUpWitness.obs := by
+  sorry
+
+/-- A token of no policy of the deployment, carried in from the folder's funding input. -/
+def unrelatedToken : TokenId := ⟨33, 1⟩
+
+/-- The fold whose funding input carries the unrelated token, which the folder takes into the
+holding beside the active token. -/
+def foldHoldingWithToken : Observation :=
+  {foldedObs with
+    inputs := foldedObs.inputs.map fun x =>
+      if x.reference == folderFunds.reference then {x with assets := [(unrelatedToken, 1)]} else x,
+    outputs := foldedObs.outputs.zipIdx.map fun (x, k) =>
+      if k == 1 then {x with assets := x.assets ++ [(unrelatedToken, 1)]} else x}
+/-- ... which the folder takes back into its own change. -/
+def foldChangeWithToken : Observation :=
+  {foldedObs with
+    inputs := foldedObs.inputs.map fun x =>
+      if x.reference == folderFunds.reference then {x with assets := [(unrelatedToken, 1)]} else x,
+    outputs := foldedObs.outputs.zipIdx.map fun (x, k) =>
+      if k == 2 then {x with assets := [(unrelatedToken, 1)]} else x}
+
+/-- The holding a fold places carries the active token and nothing else: a token the folder
+brings in is the folder's, and stays the folder's when it returns to the folder. -/
+theorem fold_holding_carries_only_its_own_token :
+    ¬ NothingButPayments i release runGenesis (payerOf 6) foldHoldingWithToken ∧
+    NothingButPayments i release runGenesis (payerOf 6) foldChangeWithToken := by
+  sorry
+
+/-- A state output that is not the registry's: one at the state credential holding another
+registry's token and a different amount, spent first; and one holding the registry's token at
+another credential. The fold's new state output holds what the registry's own state output held. -/
+def decoyState (credential : Nat) (assets : List (TokenId × Nat)) (lovelace : Nat) : ObservedOutput :=
+  ⟨⟨77, 0⟩, credential, lovelace, .root 0, assets, none⟩
+def foldWithDecoyToken : Observation :=
+  {foldedObs with inputs := decoyState 8 [(unrelatedToken, 1)] 9 :: foldedObs.inputs}
+def foldWithTokenElsewhere : Observation :=
+  {foldedObs with inputs := decoyState 9 [(rid, 1)] 9 :: foldedObs.inputs}
+
+theorem registry_state_is_selected_by_credential_and_token :
+    NothingButPayments i release runGenesis (payerOf 6) foldWithDecoyToken ∧
+    NothingButPayments i release runGenesis (payerOf 6) foldWithTokenElsewhere := by
+  sorry
+
+/-- The creation's state output carries a token besides the registry's. -/
+def genesisStateWithToken : Observation :=
+  {openObs with outputs := [{genesisState with assets := genesisState.assets ++ [(alien, 1)]}, record,
+    locatorOut, cash 99 3 42 6]}
+
+theorem registry_state_holds_only_the_registry_token :
+    ¬ NothingButPayments i release runGenesis (payerOf 42) genesisStateWithToken := by
+  sorry
+
+/-! ## Shape controls: the sweep's deposit, reference and payout index -/
+
+def sweepInputShort : Observation :=
+  {sweepObs with inputs := [{commitmentInput with lovelace := 4}, payeeFunds]}
+
+theorem sweep_deposit_reference_and_index_each_refuse :
+    commitmentSweepAccepts commitmentTerms commitmentInput.reference 0 9 sweepObs = true ∧
+    commitmentSweepAccepts commitmentTerms commitmentInput.reference 0 9 sweepInputShort = false ∧
+    commitmentSweepAccepts commitmentTerms ⟨99, 0⟩ 0 9 sweepObs = false ∧
+    commitmentSweepAccepts commitmentTerms commitmentInput.reference 7 9 sweepObs = false := by
   sorry
 
 end CardanoKeri.Signer

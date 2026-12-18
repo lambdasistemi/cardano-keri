@@ -111,20 +111,21 @@ ledger, then there is at most one successor, and every output that leaves the pa
 successor holding exactly what its state holds, or exactly one payment of the step's flow, each
 payment of the flow accounting for one output, of exactly its amount; the payer keeps exactly the
 rest; and only the deployment's scripts run. -/
-theorem checkpoint_protection (i : Interpretation) (p : Checkpoint.Params) (env : SystemEnv)
+theorem checkpoint_protection (i : Interpretation) (rp : CardanoKeri.Registry.Params)
+    (p : Checkpoint.Params) (env : SystemEnv)
     (token : TokenId) (aid : AID) {w w' : CandidateWorld} (tx : Transaction w w') (s : Sys)
     (old out : ObservedOutput) (action : Checkpoint.Action) (now : Slot) (flow : Flow)
     (state : Checkpoint.State) (release : PublishedRelease) (d : Scripts) (script : Nat → Bool)
     (payer : Address) (fee : Nat) (balanced : balancedB tx.observation fee = true)
-    (accepts : CheckpointSignerAccepts i p env token aid tx s old out action now flow state
+    (accepts : CheckpointSignerAccepts i rp p env token aid tx s old out action now flow state
       release d script payer) :
     (tx.observation.outputs.filter
-      (successor (releaseTerms i p) release token aid old state)).length ≤ 1 ∧
+      (successor (releaseTerms i rp p) release token aid old state)).length ≤ 1 ∧
     (∀ x ∈ tx.observation.outputs, returnsTo payer x = false →
-      (successor (releaseTerms i p) release token aid old state x = true ∧
-        x.lovelace = state.heldValue ((releaseTerms i p).economicsOf release).checkpoint
-          ((releaseTerms i p).economicsOf release).registry) ∨
-      ∃ q ∈ flowPayments flow, paymentOf (releaseTerms i p) x = some q ∧ x.lovelace = q.2) ∧
+      (successor (releaseTerms i rp p) release token aid old state x = true ∧
+        x.lovelace = state.heldValue ((releaseTerms i rp p).economicsOf release).checkpoint
+          ((releaseTerms i rp p).economicsOf release).registry) ∨
+      ∃ q ∈ flowPayments flow, paymentOf (releaseTerms i rp p) x = some q ∧ x.lovelace = q.2) ∧
     PayerKeepsTheRest payer tx.observation fee ∧ PayerKeepsTheTokens payer tx.observation ∧
     OnlyDeploymentScripts d script tx.observation := by
   sorry

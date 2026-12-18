@@ -90,6 +90,7 @@ def drainedEdges : List (Sys × Sys × ObservedOutput) :=
 history behind it and the payer are. `env` is the environment the spend is read in, `mintEnv` the one the
 spend is read in when it also carries a foreign mint (the attestation read must see it). -/
 structure CheckpointWitness where
+  rp : CardanoKeri.Registry.Params
   p : Checkpoint.Params
   env : SystemEnv
   mintEnv : SystemEnv
@@ -109,6 +110,7 @@ structure CheckpointWitness where
 
 /-- The run's rotation keeping the bond. -/
 def keepWitness : CheckpointWitness where
+  rp := Run.rp
   p := Checkpoint.Examples.p
   env := Examples.env
   mintEnv := readsMint .advance [(alien, 1)] Examples.env

@@ -30,6 +30,14 @@ application address), `foreignMint`, `foreignSpend`, `foreignRun`.
 | N9 | refunds to others are paid exactly what is owed | the equality becomes `≥` | `return_refund_exactness` (overpaid) |
 | N10 | the same, from below | the equality becomes `≤` | `return_refund_exactness` (underpaid) |
 | N11 | the payer's own refund is not matched against what is owed | the payer test is dropped | `payer_is_not_owed_itself` |
+| N12 | `places` for booking: the request holds exactly `requestLovelace` | `==` becomes `≤` | `application_amounts_are_exact` (request over and under) |
+| N13 | `places` for fold: the holding holds exactly the deposit | `==` becomes `≤` | `application_amounts_are_exact` (holding over) |
+| N14 | `places` for fold and terminating fold: the new state output holds exactly what the spent one holds (`spentState`) | `==` becomes `≤` | `application_amounts_are_exact` (state over, terminating state over) |
+| N15 | `places` for book termination: the request holds exactly `terminationLovelace`, at the action's index | the amount test or the index test is dropped | `application_amounts_are_exact`, `registry_outputs_have_no_stake_credential_and_termination_is_placed` (misplaced) |
+| N16 | `places` for create: record, state and locator hold exactly the creation's stated amounts | `==` becomes `≤` | `application_amounts_are_exact` (record, state, locator over) |
+| N17 | `registryState` and `registryLocator`: no stake credential | the test is dropped | `registry_outputs_have_no_stake_credential_and_termination_is_placed` (staked locator and state) |
+| N18 | `registryState` and `registryLocator`: credential, exact assets, datum | each test dropped in turn | `registry_outputs_are_exact` |
+| N19 | `places` for fold and terminating fold names the registry of the request, resp. the action | `spentState` finds no state input (returns `none`) | every honest fold and terminating fold of the run is accepted by `appAccepts` in the fold rows; a mutant that places no state output refuses them |
 
 ## Nothing but the step's payments: checkpoint (`Statements.lean`)
 
@@ -43,15 +51,16 @@ application address), `foreignMint`, `foreignSpend`, `foreignRun`.
 | C6 | a payment is read in the flow's address form | `refundTo` is ignored | `refund_is_read_in_the_flow_form` |
 | C7 | a payment is a bare output | `plain` is dropped | `checkpoint_successor_and_payment_are_exact` (payment with a token) |
 | C8 | the payment's amount is the flow's | the amount test is dropped | `checkpoint_successor_and_flow_are_exact` (payment over) |
-| C9 | whatever is left over is empty | `isEmpty` becomes `true` | every `rotateKeep`, `rotateDeposit`, `topUp`, `freeze`, `convict` `_diverted_refused` |
+| C9 | whatever is left over is empty | `isEmpty` becomes `true` | every `rotateKeep`, `rotateDeposit`, `topUp`, `freeze`, `convict` `_diverted_refused` (Prop side) and `checkpointNothingButPaymentsB_iff` (the mirror: a Bool-only edit is the mirror's mutant, killed by the mirror theorem alone) |
+| C10 | the successor holds exactly `State.heldValue` of the release terms | the test is dropped or becomes `≤` | `checkpoint_successor_value_is_exact` (a top-up of two from ten: successor 17 with change 7, and 15 with change 9, are refused; 16 with change 8 is accepted) |
 
 ## Only the deployment's scripts (`Statements.lean`)
 
 | id | guard | mutant | killed by |
 |---|---|---|---|
-| S1 | every minted policy is the deployment's | the leg is dropped | every `*_foreignMint_refused` |
-| S2 | every invoked script is the deployment's | the leg is dropped | every `*_foreignRun_refused` |
-| S3 | every spent script output is at the deployment's | the leg is dropped | every `*_foreignSpend_refused` |
+| S1 | every minted policy is the deployment's | the leg is dropped | `each_script_leg_refuses_alone` (`mintAlone`: a foreign mint whose policy is not among the invoked scripts; the `foreignMint` rows add the policy to both, so the invoked leg alone also refuses them) |
+| S2 | every invoked script is the deployment's | the leg is dropped | `each_script_leg_refuses_alone` (`invokedAlone`), every `*_foreignRun_refused` |
+| S3 | every spent script output is at the deployment's | the leg is dropped | `each_script_leg_refuses_alone` (`spentAlone`), every `*_foreignSpend_refused` |
 | S4 | a key input is not judged | every input is judged | `key_input_runs_no_script` and every honest acceptance |
 | S5 | the deployment's policies and addresses are two lists | one list serves both | the honest fold of every application row (its request input is at 71, an address and not a policy) |
 
@@ -59,11 +68,12 @@ application address), `foreignMint`, `foreignSpend`, `foreignRun`.
 
 | id | guard | mutant | killed by |
 |---|---|---|---|
-| A1 | the step's own acceptance is a conjunct | the conjunct is dropped | `signer_needs_the_step` |
+| A1 | the step's own acceptance is a conjunct | the conjunct is dropped | application: `signer_needs_the_step`; commitment open, reveal, sweep and attestation mint: `each_family_needs_its_step` (the statements hold, the step's check refuses). Attestation burn: **redundant**, `BurnsOnlyChosen` (the whole mint is one negative entry) implies `attestationBurnAccepts` (`burns_only_chosen_implies_the_validator`); the conjunct stays as the transcription of the validator |
 | A2 | nothing but payments is a conjunct | the conjunct is dropped | every `*_diverted_refused` |
-| A3 | only the deployment's scripts is a conjunct | the conjunct is dropped | every `*_foreign*_refused` |
+| A3 | only the deployment's scripts is a conjunct | the conjunct is dropped | every `*_foreign*_refused`. On a burn the mint leg is masked by `BurnsOnlyChosen` (`burn_mint_leg_is_redundant`); the invoked and spent legs are not (`attestationBurn_foreignRun_refused`, `attestationBurn_foreignSpend_refused`) |
 | A4 | the Bool mirrors | each mirror differs from its `Prop` in one conjunct | the `*_iff` theorems |
 | A5 | the checkpoint spend premises | `SpendAccepted` is replaced by `True` | `signer_needs_the_checkpoint_step` |
+| A6 | each checkpoint row binds one named witness of `CheckpointRun.lean` and one exact alteration | the row is existential over the witness | none needed: the rows quantify over nothing but the worlds the ledger fixes; the witness fields are the necessity study's (`keepWitness`, `depositWitness`, `topUpWitness`, `freezeWitness`, `convictWitness`) |
 
 ## The declared shapes (`Shapes.lean`)
 
@@ -81,15 +91,19 @@ application address), `foreignMint`, `foreignSpend`, `foreignRun`.
 | R1 | reveal: eligible from the opening slot (`:677`) | the bound is dropped | `reveal_guards_each_refuse` |
 | R2 | reveal: unexpired (`:679`) | the bound is dropped | `reveal_guards_each_refuse` |
 | R3 | reveal: the interval denotes a slot (`:434`) | `nonEmpty` is dropped | `reveal_guards_each_refuse` |
-| R4 | one marker is burnt, and nothing else under the policy (`:545`) | the equality becomes containment | `reveal_guards_each_refuse` (no burn, burn two) |
+| R4 | one marker is burnt, and nothing else under the policy (`:545`) | the equality becomes containment | `reveal_guards_each_refuse` (no burn, burn two), `reveal_and_sweep_guards_each_refuse_alone` (`revealBurnTwoNames`: the marker and a second name burnt together) |
 | R5 | no output holds an asset of the policy (`:549`) | the leg is dropped | `reveal_guards_each_refuse` (marker kept) |
-| R6 | the payout is exact: amount, key, no datum, no stake credential (`:518`) | each test is dropped in turn | `reveal_guards_each_refuse` |
-| R7 | the spent commitment holds exactly its marker and the deposit (`:583`) | the test is dropped | `reveal_guards_each_refuse` (short input) |
+| R6 | the payout is exact: amount, key, no datum, no stake credential, no token (`:518`) | each test is dropped in turn | `reveal_guards_each_refuse`, `reveal_and_sweep_guards_each_refuse_alone` (`revealPayoutWithToken`) |
+| R7 | the spent commitment holds exactly its marker and the deposit (`:583`) | the asset test or the deposit test is dropped | `reveal_guards_each_refuse` (short input: the deposit), `reveal_and_sweep_guards_each_refuse_alone` (`revealInputWithToken`: the assets) |
 | R8 | the payout is at the named index | the index is ignored | `reveal_guards_each_refuse` |
 | R9 | the spent output is the named one | the reference is ignored | `reveal_guards_each_refuse` |
 | W1 | sweep: strictly after the expiry (`:711`) | `<` becomes `≤` | `sweep_guards_each_refuse` |
 | W2 | sweep: nothing minted under the checkpoint policy (`:722`) | the leg is dropped | `sweep_guards_each_refuse` |
 | W3 | sweep: the payout is to the recipient the redeemer names (`:714`) | the key test is dropped | `sweep_guards_each_refuse` |
+| W4 | sweep: the whole mint under the policy is the marker burnt once (`:545`) | the equality becomes containment, or the leg is dropped | `reveal_and_sweep_guards_each_refuse_alone` (`sweepNoBurn`, `sweepBurnTwo`, `sweepBurnTwoNames`) |
+| W5 | sweep: no output holds an asset of the policy (`:549`) | the leg is dropped | `reveal_and_sweep_guards_each_refuse_alone` (`sweepMarkerKept`) |
+| W6 | sweep: the payout is exact | each test is dropped in turn | `reveal_and_sweep_guards_each_refuse_alone` (`sweepPayoutShort`, `sweepPayoutWithToken`, `sweepPayoutWithDatum`) |
+| W7 | sweep: the spent commitment holds exactly its marker and the deposit | the test is dropped | `reveal_and_sweep_guards_each_refuse_alone` (`sweepInputWithToken`) |
 | M1 | mint: the verdict is a mint (`attestation:44`) | `none` is accepted | `attestation_guards_each_refuse` |
 | M2 | mint: the name is the attested name (`:46`) | the name is ignored | `attestation_guards_each_refuse` |
 | M3 | mint: exactly one unit (`:45`) | the quantity is ignored | `attestation_guards_each_refuse` |
@@ -103,12 +117,15 @@ application address), `foreignMint`, `foreignSpend`, `foreignRun`.
 
 | id | guard | mutant | killed by |
 |---|---|---|---|
-| T1 | `PayerKeepsTheRest` splits the inputs into the payer's, the placed and the fee and donation | the donation is dropped from the sum | `payerKeepsTheRest_of_balanced` on any transaction with a donation (the run's fold) |
+| T1 | `PayerKeepsTheRest` splits the inputs into the payer's, the placed and the fee and donation; every placed output holds exactly the step's amount, so what the payer receives is exactly what the step does not place | the donation is dropped from the sum | `payerKeepsTheRest_of_balanced` on any transaction with a donation (the run's fold) |
+| T3 | `PayerKeepsTheTokens`: the payer keeps every token the step does not place (a burn returns the attestations it does not burn) | the token balance is dropped | `payerKeepsTheRest_of_balanced`, `honest_shape_transactions_balance` (the burn of one of two attestations balances) |
 | T2 | each protection theorem needs the ledger's balance | the balance premise is dropped | `payerKeepsTheRest_of_balanced` |
 
 ## Open items at the statements checkpoint
 
-* Every "killed by" cell is a claim; none has been run.
+* Every "killed by" cell is a claim; none has been run. The Bool mirrors (`*B`) are mutated by a Bool-only edit, which only their `*_iff` theorem sees; every such mutant is attributed to its mirror theorem.
+* Amounts the model leaves free, stated by the signer: the lovelace of the registry's state output, locator and configuration record at creation (`GenesisAmounts`), and the state output after a fold (what the spent one held). The model fixes the validator's lower bound only (`Core.lean:367`, `Conditions.lean`); the signer asks for equality.
+* `Excludes` of a deployment fixes the three foreign scripts, so rows are over deployments that exclude them; no row speaks for a deployment that contains one.
 * The reference script of an output and the signatories of a transaction are absent from the
   observation, so no mutant of a guard on them can exist. The statements are silent on them, and
   the shape of each step names what it does not transcribe.

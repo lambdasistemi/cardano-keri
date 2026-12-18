@@ -34,6 +34,36 @@ def returnsTo (payer : Address) (x : ObservedOutput) : Bool := x.address == paye
 def plain (x : ObservedOutput) : Bool :=
   x.assets == [] && x.datum == .empty && x.stakingCredential == none
 
+/-! ## Amounts
+
+The model fixes the lovelace of almost every output a step places: a booked request holds exactly
+`requestLovelace`, a delivered holding exactly the deposit, a termination request exactly
+`terminationLovelace`, a checkpoint successor exactly what its state holds
+(`State.heldValue`), a refund exactly what the return owes. **A placed output holds exactly that
+amount, not at least it**: a surplus left in a placed output is value that left the payer's hands
+and that the step did not place.
+
+Three amounts the model leaves free, and the signer states:
+
+* the registry's state output at its creation, its locator and the configuration record
+  (`GenesisAmounts`): what the deployer's step builds;
+* the registry's state output after a fold: the validator only asks that it does not shrink
+  (`SingularApplicationHeld.Core:367`); the signer asks that it keeps exactly what the spent
+  state output held. -/
+
+/-- The lovelace the creation of a registry leaves in the registry's state output, its locator
+and its configuration record. The model fixes none of them; the signer states them. -/
+structure GenesisAmounts where
+  state : Nat
+  locator : Nat
+  record : Nat
+  deriving Repr, DecidableEq
+
+/-- The lovelace of the registry's state output the transaction spends. -/
+def spentState (release : PublishedRelease) (registry : TokenId) (o : Observation) : Option Nat :=
+  (o.inputs.find? fun x => x.credential == release.statePolicy && quantity x registry == 1).map
+    (·.lovelace)
+
 /-! ## What the registry places
 
 The registry script's own outputs: the successor of its state output and, at creation, the
@@ -51,29 +81,48 @@ def registryLocator (i : Interpretation) (release : PublishedRelease) (registry 
 
 /-! ## Nothing but the step's payments: the application's steps -/
 
-/-- The output at `index` is one the action places, by address, token and datum. A return
+/-- What an action places in the output `x` at `index`: the exact lovelace the step puts there,
+when `x` has the shape the step places (address, token and datum), and nothing otherwise. A return
 places payments only (`isRefund`). -/
-def places (i : Interpretation) (release : PublishedRelease) (o : Observation) (index : Nat)
-    (x : ObservedOutput) : Application.Action → Bool
+def placement (i : Interpretation) (release : PublishedRelease) (genesis : GenesisAmounts)
+    (o : Observation) (index : Nat) (x : ObservedOutput) : Application.Action → Option Nat
   | .createConfiguration seed at_ =>
     let registry := openedRegistry i release seed
-    (index == at_ && configurationShape i release registry x) ||
-      registryState release registry x || registryLocator i release registry seed x
+    if index == at_ && configurationShape i release registry x then some genesis.record
+    else if registryState release registry x then some genesis.state
+    else if registryLocator i release registry seed x then some genesis.locator
+    else none
   | .bookRegistration at_ =>
-    index == at_ && (match decoded i.decode x with
-      | some (.registration data) => registrationShape .none i.hash i.code release x data
-      | _ => false)
+    if index == at_ then
+      match decoded i.decode x with
+      | some (.registration data) =>
+        if registrationShape .none i.hash i.code release x data then
+          (configurationOf i release data.registry o).map fun c => requestLovelace c.parameters data
+        else none
+      | _ => none
+    else none
   | .foldRegistration input holding =>
-    (match namedInput o input with
+    match namedInput o input with
     | some request => match decoded i.decode request with
       | some (.registration data) =>
-        (index == holding && delivered i data x o) || registryState release data.registry x
-      | _ => false
-    | none => false)
-  | .returnRegistration _ => false
-  | .foldTermination _ registry _ => registryState release registry x
+        if index == holding && delivered i data x o then some data.deposit
+        else if registryState release data.registry x then spentState release data.registry o
+        else none
+      | _ => none
+    | none => none
+  | .returnRegistration _ => none
+  | .foldTermination _ registry _ =>
+    if registryState release registry x then spentState release registry o else none
   | .bookTermination _ at_ registry key =>
-    index == at_ && terminationShape .none i.hash i.code release x registry key
+    if index == at_ && terminationShape .none i.hash i.code release x registry key then
+      (configurationOf i release registry o).map fun c =>
+        terminationLovelace (i.economicsOf release).registry c.parameters
+    else none
+
+/-- The output at `index` is placed by the action, holding exactly what the action places. -/
+def places (i : Interpretation) (release : PublishedRelease) (genesis : GenesisAmounts)
+    (o : Observation) (index : Nat) (x : ObservedOutput) (a : Application.Action) : Bool :=
+  placement i release genesis o index x a == some x.lovelace
 
 /-- A payment to a refund address a return owes (`requiredRefunds`). -/
 def isRefund (i : Interpretation) (release : PublishedRelease) (o : Observation)
@@ -85,21 +134,22 @@ def owed (refunds : List (Nat × Nat)) (address : Nat) : Nat :=
   ((refunds.filter fun other => other.1 == address).map (·.2)).sum
 
 /-- **Nothing but the step's payments**, over the application's observation. Every output is
-placed by an action, returns to the payer, or is a refund; and the refunds to an address other
-than the payer's are exactly what the returns owe it. -/
-def NothingButPayments (i : Interpretation) (release : PublishedRelease) (payer : Address)
-    (o : Observation) : Prop :=
+placed by an action with exactly the amount it places, returns to the payer, or is a refund; and
+the refunds to an address other than the payer's are exactly what the returns owe it. -/
+def NothingButPayments (i : Interpretation) (release : PublishedRelease)
+    (genesis : GenesisAmounts) (payer : Address) (o : Observation) : Prop :=
   (∀ index x, o.outputs[index]? = some x →
-    returnsTo payer x = true ∨ o.actions.any (places i release o index x) = true ∨
+    returnsTo payer x = true ∨ o.actions.any (places i release genesis o index x) = true ∨
       isRefund i release o x = true) ∧
   (∀ entry ∈ requiredRefunds i release o, entry.1 ≠ payer.paymentCredential →
     paidTo (o.outputs.filter (isRefund i release o)) entry.1 =
       owed (requiredRefunds i release o) entry.1)
 
-def nothingButPaymentsB (i : Interpretation) (release : PublishedRelease) (payer : Address)
-    (o : Observation) : Bool :=
+def nothingButPaymentsB (i : Interpretation) (release : PublishedRelease)
+    (genesis : GenesisAmounts) (payer : Address) (o : Observation) : Bool :=
   (o.outputs.zipIdx.all fun (x, index) =>
-    returnsTo payer x || o.actions.any (places i release o index x) || isRefund i release o x) &&
+    returnsTo payer x || o.actions.any (places i release genesis o index x) ||
+      isRefund i release o x) &&
   ((requiredRefunds i release o).all fun entry =>
     entry.1 == payer.paymentCredential ||
       paidTo (o.outputs.filter (isRefund i release o)) entry.1 ==
@@ -107,8 +157,9 @@ def nothingButPaymentsB (i : Interpretation) (release : PublishedRelease) (payer
 
 /-- The Bool mirror of `NothingButPayments` agrees with it. -/
 theorem nothingButPaymentsB_iff (i : Interpretation) (release : PublishedRelease)
-    (payer : Address) (o : Observation) :
-    nothingButPaymentsB i release payer o = true ↔ NothingButPayments i release payer o := by
+    (genesis : GenesisAmounts) (payer : Address) (o : Observation) :
+    nothingButPaymentsB i release genesis payer o = true ↔
+      NothingButPayments i release genesis payer o := by
   sorry
 
 /-! ## Nothing but the step's payments: the checkpoint's steps
@@ -116,14 +167,16 @@ theorem nothingButPaymentsB_iff (i : Interpretation) (release : PublishedRelease
 The checkpoint model states the money of a step as its `Flow` (refund, hunter, convictor) and
 its successor state. The custody history (`CarrierHistory.spend`) gives the step a transaction
 with the successor output; the statement over that transaction is: every output returns to the
-payer, is the successor, or is one of the flow's payments. -/
+payer, is the successor holding exactly what its state holds, or is one of the flow's payments. -/
 
 /-- The successor of a checkpoint spend: at the spent output's own address, holding the
-checkpoint's one token, with the successor state's datum. -/
-def successor (i : Interpretation) (token : TokenId) (aid : AID) (old : ObservedOutput)
-    (state : Checkpoint.State) (x : ObservedOutput) : Bool :=
+checkpoint's one token, with the successor state's datum, and exactly the lovelace the state
+holds (`State.heldValue` at the release's terms). -/
+def successor (i : Interpretation) (release : PublishedRelease) (token : TokenId) (aid : AID)
+    (old : ObservedOutput) (state : Checkpoint.State) (x : ObservedOutput) : Bool :=
   x.address == old.address && exactAssets x [(token, 1)] &&
-    checkpointDatum i x == some ⟨aid, state.datumFacts⟩
+    checkpointDatum i x == some ⟨aid, state.datumFacts⟩ &&
+    x.lovelace == state.heldValue (i.economicsOf release).checkpoint (i.economicsOf release).registry
 
 /-- The payments a flow owes, as address and amount. -/
 def flowPayments (flow : Flow) : List (Nat × Nat) :=
@@ -138,32 +191,32 @@ def paymentOf (i : Interpretation) (x : ObservedOutput) : Option (Nat × Nat) :=
 
 /-- What a checkpoint spend's outputs hold beyond the payer, the successor and the payments of
 its flow. Each payment of the flow accounts for one output. -/
-def unaccounted (i : Interpretation) (token : TokenId) (aid : AID) (payer : Address)
-    (old : ObservedOutput) (flow : Flow) (state : Checkpoint.State) (o : Observation) :
-    List (Option (Nat × Nat)) :=
+def unaccounted (i : Interpretation) (release : PublishedRelease) (token : TokenId) (aid : AID)
+    (payer : Address) (old : ObservedOutput) (flow : Flow) (state : Checkpoint.State)
+    (o : Observation) : List (Option (Nat × Nat)) :=
   (flowPayments flow).foldl (fun rest q => rest.erase (some q))
-    ((o.outputs.filter fun x => !returnsTo payer x && !successor i token aid old state x).map
-      (paymentOf i))
+    ((o.outputs.filter fun x =>
+      !returnsTo payer x && !successor i release token aid old state x).map (paymentOf i))
 
 /-- **Nothing but the step's payments**, over a checkpoint spend's transaction. -/
-def CheckpointNothingButPayments (i : Interpretation) (token : TokenId) (aid : AID)
-    (payer : Address) (old : ObservedOutput) (flow : Flow) (state : Checkpoint.State)
-    (o : Observation) : Prop :=
-  (o.outputs.filter (successor i token aid old state)).length ≤ 1 ∧
-  unaccounted i token aid payer old flow state o = []
+def CheckpointNothingButPayments (i : Interpretation) (release : PublishedRelease)
+    (token : TokenId) (aid : AID) (payer : Address) (old : ObservedOutput) (flow : Flow)
+    (state : Checkpoint.State) (o : Observation) : Prop :=
+  (o.outputs.filter (successor i release token aid old state)).length ≤ 1 ∧
+  unaccounted i release token aid payer old flow state o = []
 
-def checkpointNothingButPaymentsB (i : Interpretation) (token : TokenId) (aid : AID)
-    (payer : Address) (old : ObservedOutput) (flow : Flow) (state : Checkpoint.State)
-    (o : Observation) : Bool :=
-  decide ((o.outputs.filter (successor i token aid old state)).length ≤ 1) &&
-  (unaccounted i token aid payer old flow state o).isEmpty
+def checkpointNothingButPaymentsB (i : Interpretation) (release : PublishedRelease)
+    (token : TokenId) (aid : AID) (payer : Address) (old : ObservedOutput) (flow : Flow)
+    (state : Checkpoint.State) (o : Observation) : Bool :=
+  decide ((o.outputs.filter (successor i release token aid old state)).length ≤ 1) &&
+  (unaccounted i release token aid payer old flow state o).isEmpty
 
 /-- The Bool mirror of `CheckpointNothingButPayments` agrees with it. -/
-theorem checkpointNothingButPaymentsB_iff (i : Interpretation) (token : TokenId) (aid : AID)
-    (payer : Address) (old : ObservedOutput) (flow : Flow) (state : Checkpoint.State)
-    (o : Observation) :
-    checkpointNothingButPaymentsB i token aid payer old flow state o = true ↔
-      CheckpointNothingButPayments i token aid payer old flow state o := by
+theorem checkpointNothingButPaymentsB_iff (i : Interpretation) (release : PublishedRelease)
+    (token : TokenId) (aid : AID) (payer : Address) (old : ObservedOutput) (flow : Flow)
+    (state : Checkpoint.State) (o : Observation) :
+    checkpointNothingButPaymentsB i release token aid payer old flow state o = true ↔
+      CheckpointNothingButPayments i release token aid payer old flow state o := by
   sorry
 
 /-! ## Only the deployment's scripts

@@ -1,4 +1,4 @@
-import CardanoKeri.Signer.Protection
+import CardanoKeri.Signer.CheckpointRun
 
 /-! # The signer refuses every necessity witness, and accepts the honest transaction
 
@@ -63,9 +63,13 @@ def ScriptsRefused (accepts : Acceptor) (altered : Observation) : Prop :=
   ∀ (d : Scripts) (script : Nat → Bool), Excludes d → script 901 = true →
     ∀ payer : Address, ¬ accepts payer d script altered
 
+/-- What the run's creation leaves in the registry state (2), the locator (1) and the
+configuration record (1). -/
+def runGenesis : GenesisAmounts := ⟨2, 1, 1⟩
+
 /-- The application steps' signer acceptance at the run's release. -/
 abbrev appAccepts : Acceptor := fun payer d script o =>
-  ApplicationSignerAccepts i aenv rp cp release d script payer o
+  ApplicationSignerAccepts i aenv rp cp release runGenesis d script payer o
 
 /-! ## The application steps -/
 
@@ -207,8 +211,12 @@ theorem terminatingFold_foreignRun_refused :
 /-! ## The checkpoint's steps
 
 A checkpoint step is tied to a transaction only by the custody history's
-`CarrierHistory.spend`: `SpendAccepted` is its premises. Each row has the same form as the
-application's, over a spend that the history accepts at a reachable world. -/
+`CarrierHistory.spend`: `SpendAccepted` is its premises. Each row is about one named witness of
+`Signer/CheckpointRun.lean`, the transaction the necessity study built for that step, and one
+exact alteration of it: the same edit the application's rows use. The row names the transaction
+(identity, observation, fee), the spent checkpoint, the successor, the action, the flow, the
+state, the history behind it and the payer; nothing is existential but the worlds, which the
+ledger's correspondence fixes. -/
 
 /-- A checkpoint row is a journey of one release: the run's genesis, booking and registration
 fold are accepted at the terms `p`. -/
@@ -217,80 +225,93 @@ def Journey (p : Checkpoint.Params) : Prop :=
   accepted (releaseTerms i p) aenv rp p release regObs = true ∧
   accepted (releaseTerms i p) aenv rp p release foldedObs = true
 
-/-- At a reachable world with a reachable carrier history, the signer accepts a checkpoint spend
-(`honest`), and the model accepts the same spend with part of the payer's change left at the
-application address (`altered`), which the signer refuses for every payer but that address. -/
-def CheckpointPaymentRefused (kind : Checkpoint.Action → Prop) : Prop :=
-  ∃ (p : Checkpoint.Params) (env : SystemEnv) (s : Sys)
-    (edges : List (Sys × Sys × ObservedOutput)) (w next next' : CandidateWorld)
-    (old out : ObservedOutput) (action : Checkpoint.Action) (now : Slot) (flow : Flow)
-    (state : Checkpoint.State) (honest : Transaction w next) (altered : Transaction w next')
-    (payer : Address) (stray : ObservedOutput),
-    kind action ∧ Journey p ∧ CarrierHistory p env (releaseTerms i p) active 11 edges s w old ∧
-    Reach w ∧ Reach next ∧ Reach next' ∧
-    CheckpointSignerAccepts i p env active 11 honest s old out action now flow state
-      runScripts runScript payer ∧
-    SpendAccepted i p env active 11 altered s old out action now flow state ∧
-    altered.observation.inputs = honest.observation.inputs ∧
-    (∃ funding ∈ altered.observation.inputs, funding.address = payer) ∧
-    stray ∈ altered.observation.outputs ∧ stray ∈ next'.unspent ∧ stray.address ≠ payer ∧
-    plain stray = true ∧ 0 < stray.lovelace ∧
-    (∀ other : Address, other.paymentCredential ≠ release.applicationCredential →
-      ∀ (d : Scripts) (script : Nat → Bool),
-        ¬ CheckpointSignerAccepts i p env active 11 altered s old out action now flow state
-          d script other)
+/-- The signer's acceptance of the witness's step, in the environment `env`, for one deployment
+and one payer. -/
+def WitnessAccepts (W : CheckpointWitness) (env : SystemEnv) {w w' : CandidateWorld}
+    (tx : Transaction w w') (d : Scripts) (script : Nat → Bool) (payer : Address) : Prop :=
+  CheckpointSignerAccepts i W.p env active 11 tx W.s W.old W.out W.action W.now W.flow W.state
+    release d script payer
 
-/-- The same for the scripts: the model accepts a spend that also carries a foreign addition,
-and the signer refuses it for every deployment without the foreign script. The unaltered
-observation is the observation of a spend the signer accepts, in an environment `env0` that reads
-no foreign mint. -/
-def CheckpointScriptRefused (kind : Checkpoint.Action → Prop) (edit : Edit) : Prop :=
-  ∃ (p : Checkpoint.Params) (env env0 : SystemEnv) (s : Sys)
-    (edges : List (Sys × Sys × ObservedOutput)) (w next next0 : CandidateWorld)
-    (old out : ObservedOutput) (action : Checkpoint.Action) (now : Slot) (flow : Flow)
-    (state : Checkpoint.State) (altered : Transaction w next) (honest : Transaction w next0)
-    (payer : Address),
-    kind action ∧ Journey p ∧ CarrierHistory p env (releaseTerms i p) active 11 edges s w old ∧
-    Reach w ∧ Reach next ∧
-    SpendAccepted i p env active 11 altered s old out action now flow state ∧
-    altered.observation = edit.apply honest.observation ∧
-    CheckpointSignerAccepts i p env0 active 11 honest s old out action now flow state
-      runScripts runScript payer ∧
-    (∀ (d : Scripts) (script : Nat → Bool), Excludes d → script 901 = true →
-      ∀ other : Address,
-        ¬ CheckpointSignerAccepts i p env active 11 altered s old out action now flow state
-          d script other)
+/-- The model's acceptance of the witness's spend, in the environment `env`. -/
+def WitnessSpends (W : CheckpointWitness) (env : SystemEnv) {w w' : CandidateWorld}
+    (tx : Transaction w w') : Prop :=
+  SpendAccepted i W.p env active 11 tx W.s W.old W.out W.action W.now W.flow W.state
 
-def isKeep : Checkpoint.Action → Prop := fun a => ∃ sn payee, a = .rotate sn .keep payee
-def isDeposit : Checkpoint.Action → Prop := fun a => ∃ sn payee, a = .rotate sn .deposit payee
-def isTopUp : Checkpoint.Action → Prop := fun a => ∃ x, a = .topUp x
-def isFreeze : Checkpoint.Action → Prop := fun a => ∃ sn payee, a = .freeze sn payee
-def isConvict : Checkpoint.Action → Prop := fun a => ∃ payee c, a = .convict payee c
+/-- A transaction of the witness's world with the given observation. -/
+def IsTransaction (W : CheckpointWitness) {w' : CandidateWorld} (tx : Transaction W.w w')
+    (obs : Observation) : Prop :=
+  tx.identity = W.identity ∧ tx.observation = obs ∧ tx.fee = W.fee
 
-theorem rotateKeep_diverted_refused : CheckpointPaymentRefused isKeep := by sorry
-theorem rotateKeep_foreignMint_refused : CheckpointScriptRefused isKeep foreignMint := by sorry
-theorem rotateKeep_foreignSpend_refused : CheckpointScriptRefused isKeep foreignSpend := by sorry
-theorem rotateKeep_foreignRun_refused : CheckpointScriptRefused isKeep foreignRun := by sorry
+/-- The witness is reachable: its journey is accepted, its history is the carrier history that
+reaches the spent checkpoint, and its world is reachable. -/
+def WitnessReaches (W : CheckpointWitness) (env : SystemEnv) : Prop :=
+  Journey W.p ∧ CarrierHistory W.p env (releaseTerms i W.p) active 11 W.edges W.s W.w W.old ∧
+    Reach W.w
 
-theorem rotateDeposit_diverted_refused : CheckpointPaymentRefused isDeposit := by sorry
-theorem rotateDeposit_foreignMint_refused : CheckpointScriptRefused isDeposit foreignMint := by sorry
-theorem rotateDeposit_foreignSpend_refused : CheckpointScriptRefused isDeposit foreignSpend := by sorry
-theorem rotateDeposit_foreignRun_refused : CheckpointScriptRefused isDeposit foreignRun := by sorry
+/-- The signer accepts the witness's transaction, and the model accepts it with three lovelace of
+the payer's change left at the application address, in a bare output no step placed; the signer
+refuses that for every payer whose address is not the application's, under every deployment. -/
+def CheckpointPaymentRefused (W : CheckpointWitness) : Prop :=
+  WitnessReaches W W.env ∧
+  ∃ (next next' : CandidateWorld) (honest : Transaction W.w next) (altered : Transaction W.w next'),
+    IsTransaction W honest W.obs ∧ IsTransaction W altered (diverted.apply W.obs) ∧
+    Reach next ∧ Reach next' ∧
+    WitnessAccepts W W.env honest runScripts runScript W.payer ∧ WitnessSpends W W.env altered ∧
+    ∀ other : Address, other.paymentCredential ≠ release.applicationCredential →
+      ∀ (d : Scripts) (script : Nat → Bool), ¬ WitnessAccepts W W.env altered d script other
 
-theorem topUp_diverted_refused : CheckpointPaymentRefused isTopUp := by sorry
-theorem topUp_foreignMint_refused : CheckpointScriptRefused isTopUp foreignMint := by sorry
-theorem topUp_foreignSpend_refused : CheckpointScriptRefused isTopUp foreignSpend := by sorry
-theorem topUp_foreignRun_refused : CheckpointScriptRefused isTopUp foreignRun := by sorry
+/-- The signer accepts the witness's transaction, and the model accepts it with the edit's foreign
+addition, read in `altEnv` (which sees the foreign mint where the edit adds one); the signer
+refuses that for every deployment that does not contain the foreign scripts, whoever pays. -/
+def CheckpointScriptRefused (W : CheckpointWitness) (edit : Edit) (altEnv : SystemEnv) : Prop :=
+  WitnessReaches W W.env ∧ CarrierHistory W.p altEnv (releaseTerms i W.p) active 11 W.edges W.s W.w
+    W.old ∧
+  ∃ (next next0 : CandidateWorld) (altered : Transaction W.w next) (honest : Transaction W.w next0),
+    IsTransaction W honest W.obs ∧ IsTransaction W altered (edit.apply W.obs) ∧
+    Reach next ∧ WitnessSpends W altEnv altered ∧
+    WitnessAccepts W W.env honest runScripts runScript W.payer ∧
+    ∀ (d : Scripts) (script : Nat → Bool), Excludes d → script 901 = true →
+      ∀ other : Address, ¬ WitnessAccepts W altEnv altered d script other
 
-theorem freeze_diverted_refused : CheckpointPaymentRefused isFreeze := by sorry
-theorem freeze_foreignMint_refused : CheckpointScriptRefused isFreeze foreignMint := by sorry
-theorem freeze_foreignSpend_refused : CheckpointScriptRefused isFreeze foreignSpend := by sorry
-theorem freeze_foreignRun_refused : CheckpointScriptRefused isFreeze foreignRun := by sorry
+theorem rotateKeep_diverted_refused : CheckpointPaymentRefused keepWitness := by sorry
+theorem rotateKeep_foreignMint_refused :
+    CheckpointScriptRefused keepWitness foreignMint keepWitness.mintEnv := by sorry
+theorem rotateKeep_foreignSpend_refused :
+    CheckpointScriptRefused keepWitness foreignSpend keepWitness.env := by sorry
+theorem rotateKeep_foreignRun_refused :
+    CheckpointScriptRefused keepWitness foreignRun keepWitness.env := by sorry
 
-theorem convict_diverted_refused : CheckpointPaymentRefused isConvict := by sorry
-theorem convict_foreignMint_refused : CheckpointScriptRefused isConvict foreignMint := by sorry
-theorem convict_foreignSpend_refused : CheckpointScriptRefused isConvict foreignSpend := by sorry
-theorem convict_foreignRun_refused : CheckpointScriptRefused isConvict foreignRun := by sorry
+theorem rotateDeposit_diverted_refused : CheckpointPaymentRefused depositWitness := by sorry
+theorem rotateDeposit_foreignMint_refused :
+    CheckpointScriptRefused depositWitness foreignMint depositWitness.mintEnv := by sorry
+theorem rotateDeposit_foreignSpend_refused :
+    CheckpointScriptRefused depositWitness foreignSpend depositWitness.env := by sorry
+theorem rotateDeposit_foreignRun_refused :
+    CheckpointScriptRefused depositWitness foreignRun depositWitness.env := by sorry
+
+theorem topUp_diverted_refused : CheckpointPaymentRefused topUpWitness := by sorry
+theorem topUp_foreignMint_refused :
+    CheckpointScriptRefused topUpWitness foreignMint topUpWitness.mintEnv := by sorry
+theorem topUp_foreignSpend_refused :
+    CheckpointScriptRefused topUpWitness foreignSpend topUpWitness.env := by sorry
+theorem topUp_foreignRun_refused :
+    CheckpointScriptRefused topUpWitness foreignRun topUpWitness.env := by sorry
+
+theorem freeze_diverted_refused : CheckpointPaymentRefused freezeWitness := by sorry
+theorem freeze_foreignMint_refused :
+    CheckpointScriptRefused freezeWitness foreignMint freezeWitness.mintEnv := by sorry
+theorem freeze_foreignSpend_refused :
+    CheckpointScriptRefused freezeWitness foreignSpend freezeWitness.env := by sorry
+theorem freeze_foreignRun_refused :
+    CheckpointScriptRefused freezeWitness foreignRun freezeWitness.env := by sorry
+
+theorem convict_diverted_refused : CheckpointPaymentRefused convictWitness := by sorry
+theorem convict_foreignMint_refused :
+    CheckpointScriptRefused convictWitness foreignMint convictWitness.mintEnv := by sorry
+theorem convict_foreignSpend_refused :
+    CheckpointScriptRefused convictWitness foreignSpend convictWitness.env := by sorry
+theorem convict_foreignRun_refused :
+    CheckpointScriptRefused convictWitness foreignRun convictWitness.env := by sorry
 
 /-! ## Register
 

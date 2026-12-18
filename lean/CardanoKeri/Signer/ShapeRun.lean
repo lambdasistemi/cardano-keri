@@ -91,9 +91,13 @@ def holding (names : List Nat) : List ObservedOutput :=
   [{cash 70 0 42 2 with assets := names.map fun name => (attestationToken name, 1)},
     cash 70 1 42 10]
 
-/-- A burn of the attestations `names`, the change returning to the payer. -/
+/-- A burn of the attestations `names` out of the two the holder has: the attestations not burnt
+return to the holder with the change, so that every token is conserved. -/
 def burnOf (names : List Nat) : Observation :=
-  observation (holding [700, 701]) [cash 71 0 42 12]
+  observation (holding [700, 701])
+    [{cash 71 0 42 12 with assets :=
+      ([700, 701].filter fun name => !names.contains name).map fun name =>
+        (attestationToken name, 1)}]
     (names.map fun name => (attestationToken name, -1)) (invoked := [62])
 
 /-- The attestation the signer chose is 700; the other one the controller holds is 701. -/

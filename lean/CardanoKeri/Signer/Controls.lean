@@ -34,9 +34,9 @@ def returnWithToken : Observation :=
 
 /-- A refund the return owes must be paid exactly, in bare payments. -/
 theorem return_refund_exactness :
-    ¬ NothingButPayments i release (payerOf 6) returnOverpaid ∧
-    ¬ NothingButPayments i release (payerOf 6) returnUnderpaid ∧
-    ¬ NothingButPayments i release (payerOf 6) returnWithToken := by
+    ¬ NothingButPayments i release runGenesis (payerOf 6) returnOverpaid ∧
+    ¬ NothingButPayments i release runGenesis (payerOf 6) returnUnderpaid ∧
+    ¬ NothingButPayments i release runGenesis (payerOf 6) returnWithToken := by
   sorry
 
 /-- The booking's request output moved from the index its action names. -/
@@ -44,7 +44,7 @@ def bookingMisplaced : Observation :=
   {regObs with outputs := regObs.outputs.reverse}
 
 /-- An output is placed at the index the action names, not elsewhere. -/
-theorem booking_index_is_binding : ¬ NothingButPayments i release (payerOf 42) bookingMisplaced := by
+theorem booking_index_is_binding : ¬ NothingButPayments i release runGenesis (payerOf 42) bookingMisplaced := by
   sorry
 
 /-- The fold's holding carries a datum other than the one its approval commits. -/
@@ -52,7 +52,7 @@ def foldMisdelivered : Observation :=
   {foldedObs with outputs := foldedObs.outputs.set 1 {carrier with datum := .application 778}}
 
 /-- The holding a fold places is the one its request commits. -/
-theorem fold_holding_is_delivered : ¬ NothingButPayments i release (payerOf 6) foldMisdelivered := by
+theorem fold_holding_is_delivered : ¬ NothingButPayments i release runGenesis (payerOf 6) foldMisdelivered := by
   sorry
 
 /-- A transaction of the run that also spends a second key input: no script runs for it. -/
@@ -62,9 +62,6 @@ def withKeyInput : Observation :=
 /-- A key input is not a script: the scripts statement does not judge it. -/
 theorem key_input_runs_no_script : OnlyDeploymentScripts runScripts runScript withKeyInput := by
   sorry
-
-/-- The money flow of the run's rotation: the hunter is paid one lovelace of the pool. -/
-def rotatedFlow : Flow := { hunter := some { addr := 6, pool := 1 } }
 
 /-- The run's rotation with a payer (5) other than the hunter (6), so that the hunter's payment
 is not the payer's own change: the successor, the hunter's payment, the payer's change. -/
@@ -85,13 +82,13 @@ def paymentOver : Observation :=
 /-- A checkpoint spend places one successor, and each payment of its flow accounts for one
 output of exactly the flow's amount. The first conjunct is the unaltered spend. -/
 theorem checkpoint_successor_and_flow_are_exact :
-    CheckpointNothingButPayments (releaseTerms i Checkpoint.Examples.p) active 11 (payerOf 5)
+    CheckpointNothingButPayments (releaseTerms i Checkpoint.Examples.p) release active 11 (payerOf 5)
         carrier rotatedFlow (.present rotatedLive) rotationOfFive ∧
-    ¬ CheckpointNothingButPayments (releaseTerms i Checkpoint.Examples.p) active 11 (payerOf 5)
+    ¬ CheckpointNothingButPayments (releaseTerms i Checkpoint.Examples.p) release active 11 (payerOf 5)
         carrier rotatedFlow (.present rotatedLive) twoSuccessors ∧
-    ¬ CheckpointNothingButPayments (releaseTerms i Checkpoint.Examples.p) active 11 (payerOf 5)
+    ¬ CheckpointNothingButPayments (releaseTerms i Checkpoint.Examples.p) release active 11 (payerOf 5)
         carrier rotatedFlow (.present rotatedLive) paymentTwice ∧
-    ¬ CheckpointNothingButPayments (releaseTerms i Checkpoint.Examples.p) active 11 (payerOf 5)
+    ¬ CheckpointNothingButPayments (releaseTerms i Checkpoint.Examples.p) release active 11 (payerOf 5)
         carrier rotatedFlow (.present rotatedLive) paymentOver := by
   sorry
 
@@ -102,8 +99,8 @@ def returnChangeStaked : Observation :=
 
 /-- An output returns to the payer only at the payer's full address. -/
 theorem payer_means_the_full_address :
-    NothingButPayments i release (payerOf 6) returnObs ∧
-    ¬ NothingButPayments i release (payerOf 6) returnChangeStaked := by
+    NothingButPayments i release runGenesis (payerOf 6) returnObs ∧
+    ¬ NothingButPayments i release runGenesis (payerOf 6) returnChangeStaked := by
   sorry
 
 /-- The creation's configuration record at an index its action does not name. -/
@@ -112,7 +109,7 @@ def createMisplaced : Observation :=
 
 /-- The configuration the creation places is at the index the creation names. -/
 theorem creation_index_is_binding :
-    ¬ NothingButPayments i release (payerOf 42) createMisplaced := by
+    ¬ NothingButPayments i release runGenesis (payerOf 42) createMisplaced := by
   sorry
 
 /-- A return whose payer is the refund address itself: the refund and more go to the payer, and
@@ -122,7 +119,7 @@ def returnToSelf : Observation :=
 
 /-- What the payer is paid at its own address is not an owed refund to be matched exactly: it is
 the payer's own. -/
-theorem payer_is_not_owed_itself : NothingButPayments i release (payerOf 42) returnToSelf := by
+theorem payer_is_not_owed_itself : NothingButPayments i release runGenesis (payerOf 42) returnToSelf := by
   sorry
 
 /-- A fold of the run that donates nothing to the treasury, though it folds a registration. The
@@ -132,7 +129,7 @@ def foldWithoutDonation : Observation := {foldedObs with donation := 0}
 /-- The signer needs the step's own acceptance: the statements alone accept a transaction the
 step refuses. -/
 theorem signer_needs_the_step :
-    NothingButPayments i release (payerOf 6) foldWithoutDonation ∧
+    NothingButPayments i release runGenesis (payerOf 6) foldWithoutDonation ∧
     OnlyDeploymentScripts runScripts runScript foldWithoutDonation ∧
     ¬ appAccepts (payerOf 6) runScripts runScript foldWithoutDonation := by
   sorry
@@ -154,13 +151,13 @@ def paymentWithToken : Observation :=
 
 /-- The successor is the one the step's state describes, and a payment is a bare output. -/
 theorem checkpoint_successor_and_payment_are_exact :
-    ¬ CheckpointNothingButPayments (releaseTerms i Checkpoint.Examples.p) active 11 (payerOf 5)
+    ¬ CheckpointNothingButPayments (releaseTerms i Checkpoint.Examples.p) release active 11 (payerOf 5)
         carrier rotatedFlow (.present rotatedLive) successorElsewhere ∧
-    ¬ CheckpointNothingButPayments (releaseTerms i Checkpoint.Examples.p) active 11 (payerOf 5)
+    ¬ CheckpointNothingButPayments (releaseTerms i Checkpoint.Examples.p) release active 11 (payerOf 5)
         carrier rotatedFlow (.present rotatedLive) successorWithToken ∧
-    ¬ CheckpointNothingButPayments (releaseTerms i Checkpoint.Examples.p) active 11 (payerOf 5)
+    ¬ CheckpointNothingButPayments (releaseTerms i Checkpoint.Examples.p) release active 11 (payerOf 5)
         carrier rotatedFlow (.present rotatedLive) successorWrongDatum ∧
-    ¬ CheckpointNothingButPayments (releaseTerms i Checkpoint.Examples.p) active 11 (payerOf 5)
+    ¬ CheckpointNothingButPayments (releaseTerms i Checkpoint.Examples.p) release active 11 (payerOf 5)
         carrier rotatedFlow (.present rotatedLive) paymentWithToken := by
   sorry
 
@@ -170,10 +167,10 @@ def converting : Interpretation := { i with refundTo := fun address => some (add
 /-- A refund paid to the address whose converted form the checkpoint records is accounted, and
 the same refund paid to the unconverted number is not. -/
 theorem refund_is_read_in_the_flow_form :
-    CheckpointNothingButPayments converting active 11 ⟨7, none⟩ advanced
+    CheckpointNothingButPayments converting release active 11 ⟨7, none⟩ advanced
       { refund := some { addr := 1042, pool := 4 } } .absent
       (observation [advanced] [cash 1 0 42 4] []) ∧
-    ¬ CheckpointNothingButPayments converting active 11 ⟨7, none⟩ advanced
+    ¬ CheckpointNothingButPayments converting release active 11 ⟨7, none⟩ advanced
       { refund := some { addr := 1042, pool := 4 } } .absent
       (observation [advanced] [cash 1 0 1042 4] []) := by
   sorry
@@ -187,10 +184,10 @@ def CheckpointStepRequired : Prop :=
     (state : Checkpoint.State) (tx : Transaction w next) (payer : Address),
     Journey p ∧ Reach w ∧ Reach next ∧
     ¬ SpendAccepted i p env active 11 tx s old out (.rotate sn .deposit payee) now flow state ∧
-    CheckpointNothingButPayments (releaseTerms i p) active 11 payer old flow state tx.observation ∧
+    CheckpointNothingButPayments (releaseTerms i p) release active 11 payer old flow state tx.observation ∧
     OnlyDeploymentScripts runScripts runScript tx.observation ∧
     ¬ CheckpointSignerAccepts i p env active 11 tx s old out (.rotate sn .deposit payee) now flow
-      state runScripts runScript payer
+      state release runScripts runScript payer
 
 theorem signer_needs_the_checkpoint_step : CheckpointStepRequired := by sorry
 
@@ -303,6 +300,250 @@ theorem attestation_guards_each_refuse :
     attestationMintAccepts attestationTerms mintTwoNames = false ∧
     attestationBurnAccepts attestationTerms burnMixed = false ∧
     attestationBurnAccepts attestationTerms burnNothing = false := by
+  sorry
+
+
+/-! ## Statement controls: a placed output holds exactly the amount the step places
+
+A surplus left in a placed output is value that left the payer's hands and that the step did not
+place. Each variant below moves one lovelace between a placed output and the payer's change, so
+that the ledger's balance is unchanged: the statements must tell it apart from the honest one. -/
+
+
+/-- The lovelace of the output at `index` set to `lovelace`. -/
+def withLovelace (o : Observation) (index lovelace : Nat) : Observation :=
+  {o with outputs := o.outputs.zipIdx.map fun (x, k) => if k == index then {x with lovelace} else x}
+
+/-- The booking's request holds one lovelace more than the booking places, the change one less. -/
+def requestOver : Observation :=
+  {regObs with outputs := [{request with lovelace := 18}, {cash 100 1 42 12 with assets := [(bookingAttestation, 1)]}]}
+/-- ... one lovelace less. -/
+def requestUnder : Observation :=
+  {regObs with outputs := [{request with lovelace := 16}, {cash 100 1 42 14 with assets := [(bookingAttestation, 1)]}]}
+/-- The fold's holding holds one lovelace more than the deposit. -/
+def holdingOver : Observation := withLovelace (withLovelace foldedObs 1 15) 2 10
+/-- The fold's new state output holds one lovelace more than the state output it spends. -/
+def stateOver : Observation := withLovelace (withLovelace foldedObs 0 3) 2 10
+/-- The termination's request holds one lovelace more than the booking places. -/
+def terminationRequestOver : Observation :=
+  {bookObs with outputs := [{bookedRequest with lovelace := 4}, cash 200 1 7 9]}
+/-- The terminating fold's new state output holds one lovelace more than the one it spends. -/
+def terminatingStateOver : Observation := withLovelace (withLovelace terminatedObs 0 3) 1 10
+/-- The termination's request at an index its action does not name. -/
+def terminationMisplaced : Observation :=
+  {bookObs with actions := [.bookTermination convicted.reference 1 rid 11]}
+/-- The creation's configuration record, state output and locator each hold one lovelace more than
+the creation states. -/
+def recordOver : Observation :=
+  {openObs with outputs := [genesisState, {record with lovelace := 2}, locatorOut, cash 99 3 42 5]}
+def genesisStateOver : Observation :=
+  {openObs with outputs := [{genesisState with lovelace := 3}, record, locatorOut, cash 99 3 42 5]}
+def locatorOver : Observation :=
+  {openObs with outputs := [genesisState, record, {locatorOut with lovelace := 2}, cash 99 3 42 5]}
+/-- The creation's locator carries a stake credential. -/
+def locatorStaked : Observation :=
+  {openObs with outputs := [genesisState, record, {locatorOut with stakingCredential := some 77},
+    cash 99 3 42 6]}
+/-- The creation's state output carries a stake credential. -/
+def genesisStateStaked : Observation :=
+  {openObs with outputs := [{genesisState with stakingCredential := some 77}, record, locatorOut,
+    cash 99 3 42 6]}
+
+/-- A placed output holds exactly the lovelace its step places. -/
+theorem application_amounts_are_exact :
+    ¬ NothingButPayments i release runGenesis (payerOf 42) requestOver ∧
+    ¬ NothingButPayments i release runGenesis (payerOf 42) requestUnder ∧
+    ¬ NothingButPayments i release runGenesis (payerOf 6) holdingOver ∧
+    ¬ NothingButPayments i release runGenesis (payerOf 6) stateOver ∧
+    ¬ NothingButPayments i release runGenesis (payerOf 7) terminationRequestOver ∧
+    ¬ NothingButPayments i release runGenesis (payerOf 6) terminatingStateOver ∧
+    ¬ NothingButPayments i release runGenesis (payerOf 42) recordOver ∧
+    ¬ NothingButPayments i release runGenesis (payerOf 42) genesisStateOver ∧
+    ¬ NothingButPayments i release runGenesis (payerOf 42) locatorOver := by
+  sorry
+
+/-- The registry's own outputs have no stake credential, and each branch of the termination
+places its own output at its own index. -/
+theorem registry_outputs_have_no_stake_credential_and_termination_is_placed :
+    ¬ NothingButPayments i release runGenesis (payerOf 42) locatorStaked ∧
+    ¬ NothingButPayments i release runGenesis (payerOf 42) genesisStateStaked ∧
+    ¬ NothingButPayments i release runGenesis (payerOf 7) terminationMisplaced ∧
+    NothingButPayments i release runGenesis (payerOf 7) bookObs ∧
+    NothingButPayments i release runGenesis (payerOf 6) terminatedObs := by
+  sorry
+
+/-! ## Statement controls: a checkpoint's successor holds exactly what its state holds
+
+The top-up of two lovelace from ten: the successor holds 16 (the state's `heldValue`) and the
+payer gets 8 back. A successor of 17 with change 7 is the same ledger and the payer is short one
+lovelace. -/
+
+def topUpOver : Observation :=
+  {topUpObs with outputs := [{toppedUp with lovelace := 17}, cash 103 1 6 7]}
+def topUpUnder : Observation :=
+  {topUpObs with outputs := [{toppedUp with lovelace := 15}, cash 103 1 6 9]}
+
+theorem checkpoint_successor_value_is_exact :
+    CheckpointNothingButPayments (releaseTerms i topUpWitness.p) release active 11 topUpWitness.payer
+      topUpWitness.old topUpWitness.flow topUpWitness.state topUpWitness.obs ∧
+    ¬ CheckpointNothingButPayments (releaseTerms i topUpWitness.p) release active 11
+      topUpWitness.payer topUpWitness.old topUpWitness.flow topUpWitness.state topUpOver ∧
+    ¬ CheckpointNothingButPayments (releaseTerms i topUpWitness.p) release active 11
+      topUpWitness.payer topUpWitness.old topUpWitness.flow topUpWitness.state topUpUnder := by
+  sorry
+
+/-! ## Script controls: each leg refuses alone
+
+`foreignMint` adds the foreign policy to the mint and to the invoked scripts together, so the
+invoked leg also refuses it. These add one leg at a time. -/
+
+/-- A foreign token minted, its policy not among the invoked scripts. -/
+def mintAlone : Observation :=
+  {advanceObs with assets := {advanceObs.assets with mint := advanceObs.assets.mint ++ [(alien, 1)]}}
+/-- A foreign script invoked, nothing minted. -/
+def invokedAlone : Observation :=
+  {advanceObs with assets := {advanceObs.assets with invoked := advanceObs.assets.invoked ++ [902]}}
+/-- A foreign script output spent, nothing else. -/
+def spentAlone : Observation :=
+  {advanceObs with inputs := advanceObs.inputs ++ [foreignOut]}
+
+theorem each_script_leg_refuses_alone :
+    OnlyDeploymentScripts runScripts runScript advanceObs ∧
+    ¬ OnlyDeploymentScripts runScripts runScript mintAlone ∧
+    ¬ OnlyDeploymentScripts runScripts runScript invokedAlone ∧
+    ¬ OnlyDeploymentScripts runScripts runScript spentAlone := by
+  sorry
+
+/-! ## Shape controls: the guards the first controls leave to the others -/
+
+def secondMarker : TokenId := ⟨61, 531⟩
+
+/-- Reveal: a second marker name burnt with the first (the whole mint is the one marker, not a
+mint that contains it). -/
+def revealBurnTwoNames : Observation := withMint revealObs [(markerToken, -1), (secondMarker, -1)]
+/-- Reveal: the payout carries a token that is not the marker. -/
+def revealPayoutWithToken : Observation :=
+  {revealObs with outputs := [{cash 50 0 9 5 with assets := [(alien, 1)]}, cash 50 1 9 3]}
+/-- Reveal: the spent commitment holds a token besides its marker. -/
+def revealInputWithToken : Observation :=
+  {revealObs with inputs := [{commitmentInput with assets := [(markerToken, 1), (alien, 1)]}, payeeFunds]}
+
+/-- Sweep: no burn; two burnt; a second name burnt; the marker kept in an output; a payout
+carrying a token; the spent commitment holding a token besides its marker. -/
+def sweepNoBurn : Observation := withMint sweepObs []
+def sweepBurnTwo : Observation := withMint sweepObs [(markerToken, -2)]
+def sweepBurnTwoNames : Observation := withMint sweepObs [(markerToken, -1), (secondMarker, -1)]
+def sweepMarkerKept : Observation :=
+  {sweepObs with outputs := [cash 51 0 9 5, {cash 51 1 9 3 with assets := [(markerToken, 1)]}]}
+def sweepPayoutWithToken : Observation :=
+  {sweepObs with outputs := [{cash 51 0 9 5 with assets := [(alien, 1)]}, cash 51 1 9 3]}
+def sweepInputWithToken : Observation :=
+  {sweepObs with inputs := [{commitmentInput with assets := [(markerToken, 1), (alien, 1)]}, payeeFunds]}
+def sweepPayoutShort : Observation := {sweepObs with outputs := [cash 51 0 9 4, cash 51 1 9 4]}
+def sweepPayoutWithDatum : Observation :=
+  {sweepObs with outputs := [{cash 51 0 9 5 with datum := .application 1}, cash 51 1 9 3]}
+
+theorem reveal_and_sweep_guards_each_refuse_alone :
+    commitmentRevealAccepts commitmentTerms commitmentInput.reference 0 revealBurnTwoNames = false ∧
+    commitmentRevealAccepts commitmentTerms commitmentInput.reference 0 revealPayoutWithToken = false ∧
+    commitmentRevealAccepts commitmentTerms commitmentInput.reference 0 revealInputWithToken = false ∧
+    commitmentSweepAccepts commitmentTerms commitmentInput.reference 0 9 sweepNoBurn = false ∧
+    commitmentSweepAccepts commitmentTerms commitmentInput.reference 0 9 sweepBurnTwo = false ∧
+    commitmentSweepAccepts commitmentTerms commitmentInput.reference 0 9 sweepBurnTwoNames = false ∧
+    commitmentSweepAccepts commitmentTerms commitmentInput.reference 0 9 sweepMarkerKept = false ∧
+    commitmentSweepAccepts commitmentTerms commitmentInput.reference 0 9 sweepPayoutWithToken = false ∧
+    commitmentSweepAccepts commitmentTerms commitmentInput.reference 0 9 sweepInputWithToken = false ∧
+    commitmentSweepAccepts commitmentTerms commitmentInput.reference 0 9 sweepPayoutShort = false ∧
+    commitmentSweepAccepts commitmentTerms commitmentInput.reference 0 9 sweepPayoutWithDatum = false := by
+  sorry
+
+/-! ## Acceptance controls: each family's signer acceptance needs the step's own check
+
+For each family a transaction the two statements accept and the step's own check refuses, so that
+a signer acceptance without the step's conjunct would accept it. The attestation burn has no such
+transaction: `BurnsOnlyChosen` (the whole mint is the one negative entry) implies the validator's
+check (`attestationBurnAccepts`), so the step's conjunct is redundant there and kept as the
+transcription of the validator. -/
+
+/-- Both statements hold of `o` for the family whose placement is `placed`. -/
+def StatementsHold (d : Scripts) (script : Nat → Bool) (placed : ObservedOutput → Bool)
+    (payer : Address) (o : Observation) : Prop :=
+  NothingButPaymentsOf placed payer o ∧ OnlyDeploymentScripts d script o
+
+def openingPlaced : ObservedOutput → Bool := fun x => match commitmentTerms.decode x.datum with
+  | some facts => placedCommitment commitmentTerms facts x
+  | none => false
+
+theorem each_family_needs_its_step :
+    (StatementsHold scripts isScript openingPlaced p42 openingTwoMarkers ∧
+      commitmentOpenAccepts commitmentTerms openSeed openingTwoMarkers = false ∧
+      ¬ CommitmentOpenSignerAccepts commitmentTerms scripts isScript p42 openSeed openingTwoMarkers) ∧
+    (StatementsHold scripts isScript (placedPayout commitmentTerms 9) p9 revealNoBurn ∧
+      commitmentRevealAccepts commitmentTerms commitmentInput.reference 0 revealNoBurn = false ∧
+      ¬ CommitmentRevealSignerAccepts commitmentTerms scripts isScript p9
+        commitmentInput.reference 0 revealNoBurn) ∧
+    (StatementsHold scripts isScript (placedPayout commitmentTerms 9) p9 sweepNoBurn ∧
+      commitmentSweepAccepts commitmentTerms commitmentInput.reference 0 9 sweepNoBurn = false ∧
+      ¬ CommitmentSweepSignerAccepts commitmentTerms scripts isScript p9
+        commitmentInput.reference 0 sweepNoBurn) ∧
+    (StatementsHold scripts isScript placesNothing p42 mintTwice ∧
+      attestationMintAccepts attestationTerms mintTwice = false ∧
+      ¬ AttestationMintSignerAccepts attestationTerms scripts isScript p42 mintTwice) := by
+  sorry
+
+/-- The burn's two statements and `BurnsOnlyChosen` imply the validator's check. -/
+theorem burns_only_chosen_implies_the_validator (t : AttestationTerms) (chosen : Nat)
+    (o : Observation) (h : BurnsOnlyChosen t chosen o) : attestationBurnAccepts t o = true := by
+  sorry
+
+/-- A foreign mint beside a burn is refused by `BurnsOnlyChosen` already: the mint leg of the
+scripts statement is redundant on a burn. The invoked and spent legs are not: the rows
+`attestationBurn_foreignRun_refused` and `attestationBurn_foreignSpend_refused` need them. -/
+def burnWithForeignMint : Observation := withMint burnChosenObs [(attestationToken 700, -1), (alien, 1)]
+
+theorem burn_mint_leg_is_redundant :
+    ¬ BurnsOnlyChosen attestationTerms 700 burnWithForeignMint ∧
+    ¬ OnlyDeploymentScripts scripts isScript burnWithForeignMint := by
+  sorry
+
+
+/-! ## The honest transactions of the shapes balance, tokens included
+
+A burn of one attestation out of two returns the other to its holder: every token is conserved
+(the model's `Burn.trace`, and Singular's `History` conservation). A signer that refuses every
+genuine chosen-only burn would otherwise pass the refusal rows for the wrong reason. -/
+
+theorem honest_shape_transactions_balance :
+    balancedB openingObs 0 = true ∧ balancedB revealObs 0 = true ∧ balancedB sweepObs 0 = true ∧
+    balancedB mintObs 0 = true ∧ balancedB burnChosenObs 0 = true ∧
+    balancedB burnOtherObs 0 = true ∧ balancedB burnBothObs 0 = true := by
+  sorry
+
+
+/-! ## Statement controls: the registry's own outputs are the registry's -/
+
+/-- The creation's state output at another script, with another datum; the locator with another
+datum, at another script, carrying a further token. -/
+def genesisStateElsewhere : Observation :=
+  {openObs with outputs := [{genesisState with credential := 9}, record, locatorOut, cash 99 3 42 6]}
+def genesisStateWrongDatum : Observation :=
+  {openObs with outputs := [{genesisState with datum := .application 5}, record, locatorOut,
+    cash 99 3 42 6]}
+def locatorElsewhere : Observation :=
+  {openObs with outputs := [genesisState, record, {locatorOut with credential := 9}, cash 99 3 42 6]}
+def locatorWrongDatum : Observation :=
+  {openObs with outputs := [genesisState, record, {locatorOut with datum := .locator ⟨1, 1⟩ 7},
+    cash 99 3 42 6]}
+def locatorWithToken : Observation :=
+  {openObs with outputs := [genesisState, record,
+    {locatorOut with assets := locatorOut.assets ++ [(alien, 1)]}, cash 99 3 42 6]}
+
+theorem registry_outputs_are_exact :
+    ¬ NothingButPayments i release runGenesis (payerOf 42) genesisStateElsewhere ∧
+    ¬ NothingButPayments i release runGenesis (payerOf 42) genesisStateWrongDatum ∧
+    ¬ NothingButPayments i release runGenesis (payerOf 42) locatorElsewhere ∧
+    ¬ NothingButPayments i release runGenesis (payerOf 42) locatorWrongDatum ∧
+    ¬ NothingButPayments i release runGenesis (payerOf 42) locatorWithToken := by
   sorry
 
 end CardanoKeri.Signer

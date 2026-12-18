@@ -33,24 +33,26 @@ open CardanoKeri.Checkpoint CardanoKeri.Checkpoint.Examples
 
 /-- The signer accepts an application transaction. -/
 def ApplicationSignerAccepts (i : Interpretation) (env : Application.Env) (rp : CardanoKeri.Registry.Params)
-    (cp : CardanoKeri.Checkpoint.Params) (release : PublishedRelease) (d : Scripts)
+    (cp : CardanoKeri.Checkpoint.Params) (release : PublishedRelease) (genesis : GenesisAmounts)
+    (d : Scripts)
     (script : Nat → Bool) (payer : Address) (o : Observation) : Prop :=
-  accepted i env rp cp release o = true ∧ NothingButPayments i release payer o ∧
+  accepted i env rp cp release o = true ∧ NothingButPayments i release genesis payer o ∧
     OnlyDeploymentScripts d script o
 
 def applicationSignerAcceptsB (i : Interpretation) (env : Application.Env) (rp : CardanoKeri.Registry.Params)
-    (cp : CardanoKeri.Checkpoint.Params) (release : PublishedRelease) (d : Scripts)
+    (cp : CardanoKeri.Checkpoint.Params) (release : PublishedRelease) (genesis : GenesisAmounts)
+    (d : Scripts)
     (script : Nat → Bool) (payer : Address) (o : Observation) : Bool :=
-  accepted i env rp cp release o && nothingButPaymentsB i release payer o &&
+  accepted i env rp cp release o && nothingButPaymentsB i release genesis payer o &&
     onlyDeploymentScriptsB d script o
 
 /-- The Bool mirror of `ApplicationSignerAccepts` agrees with it. -/
 theorem applicationSignerAcceptsB_iff (i : Interpretation) (env : Application.Env)
     (rp : CardanoKeri.Registry.Params) (cp : CardanoKeri.Checkpoint.Params)
-    (release : PublishedRelease) (d : Scripts) (script : Nat → Bool) (payer : Address)
-    (o : Observation) :
-    applicationSignerAcceptsB i env rp cp release d script payer o = true ↔
-      ApplicationSignerAccepts i env rp cp release d script payer o := by
+    (release : PublishedRelease) (genesis : GenesisAmounts) (d : Scripts)
+    (script : Nat → Bool) (payer : Address) (o : Observation) :
+    applicationSignerAcceptsB i env rp cp release genesis d script payer o = true ↔
+      ApplicationSignerAccepts i env rp cp release genesis d script payer o := by
   sorry
 
 /-! ## Checkpoint steps
@@ -97,9 +99,11 @@ theorem SpendAccepted.extend {i p env token aid w w' old out action now flow sta
 def CheckpointSignerAccepts (i : Interpretation) (p : Checkpoint.Params) (env : SystemEnv)
     (token : TokenId) (aid : AID) {w w' : CandidateWorld} (tx : Transaction w w') (s : Sys)
     (old out : ObservedOutput) (action : Checkpoint.Action) (now : Slot) (flow : Flow)
-    (state : Checkpoint.State) (d : Scripts) (script : Nat → Bool) (payer : Address) : Prop :=
+    (state : Checkpoint.State) (release : PublishedRelease) (d : Scripts) (script : Nat → Bool)
+    (payer : Address) : Prop :=
   SpendAccepted i p env token aid tx s old out action now flow state ∧
-  CheckpointNothingButPayments (releaseTerms i p) token aid payer old flow state tx.observation ∧
+  CheckpointNothingButPayments (releaseTerms i p) release token aid payer old flow state
+    tx.observation ∧
   OnlyDeploymentScripts d script tx.observation
 
 /-! ## Commitment steps -/

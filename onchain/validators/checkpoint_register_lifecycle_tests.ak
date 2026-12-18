@@ -21,11 +21,14 @@ use cardano/transaction.{
   InlineDatum, Input, NoDatum, Output, OutputReference, ScriptPurpose,
   Transaction, Withdraw,
 }
+use cardano_keri/application/action.{Action, SpendAction}
+use cardano_keri/application/configuration_vectors as cfg
+use cardano_keri/application/row_vectors as rows
 use cardano_keri/bounty_commitment.{
   BountyAction, BountyCommitment, BountyCommitmentV1, BountyRevealV1,
   BountyScope, CommitmentFamily, CommitmentParameters, ConvictEntitlement,
   commitment_domain, commitment_hash, commitment_preimage, commitment_schema,
-  marker_name,
+  exact_payout, marker_name,
 }
 use cardano_keri/checkpoint/advance.{AdvanceEvidence}
 use cardano_keri/checkpoint/advance_vectors as advance_vec
@@ -42,17 +45,23 @@ use cardano_keri/checkpoint/message.{SpentCheckpoint, qb64_aid}
 use cardano_keri/checkpoint/observer.{
   ObserverClaim, ObserverEnvelope, observe_advance, observe_convict,
 }
+use cardano_keri/checkpoint/refund
 use cardano_keri/checkpoint/retired_layout.{retired_layout}
 use cardano_keri/checkpoint/spelling_fixture.{qualified_keys}
 use cardano_keri/checkpoint/threshold.{Threshold, Unweighted, Weight, Weighted}
+use cardano_keri/testing/keri_application_requests.{
+  application, reference, return_tx, returned,
+}
 use cardano_keri/testing/registry_fixture.{
   Nothing, OtherKey, OtherRegistryName, OtherStatePolicy, QuantityTwo,
   RetiredRegisterToken, active_name, application_policy, holding, registry_name,
   representative, staked, state_policy, with_input_token, with_successor_address,
   with_successor_token,
 }
+use cardano_keri/testing/repayment_fixture.{pays_naming, pays_plain}
 use checkpoint_observer
 use checkpoint_register
+use keri_application
 
 // ---------------------------------------------------------------------
 // The deployment these fixtures run under
@@ -1966,4 +1975,389 @@ test advance_accepts_an_exact_width_prior_declaration() {
       next_threshold: whole_clauses(),
     },
   )
+}
+
+// ---------------------------------------------------------------------
+// #757 — one output cannot pay the refund of two spent inputs
+//
+// The reproduced transaction convicts a checkpoint and returns an expired
+// request whose refund addresses are the same address. Before the repayment
+// datum, one output to that address of the larger amount satisfied both
+// checks. With it a refund is paid by outputs whose inline datum names the
+// spent input it repays, and each check counts only its own. The two
+// validators are run over one transaction, the way the ledger runs them: the
+// checkpoint validator for the convicted input, the application validator for
+// the returned request. The verdicts come from the Lean (`FlowPaid`,
+// `moneyRouted`); the datum is spelled in `repayment_fixture`, byte for byte.
+// ---------------------------------------------------------------------
+
+fn app_run_mint(actions: List<Action>, tx: Transaction) -> Bool {
+  keri_application.keri_application.mint(
+    cfg.state_hash,
+    rows.attestation_hash,
+    rows.minimum_deposit,
+    rows.initial_floor,
+    rows.network_id,
+    rows.checkpoint_minimum_ada,
+    rows.termination_carrier,
+    actions,
+    application(),
+    tx,
+  )
+}
+
+fn app_run_spend(
+  action: SpendAction,
+  input: OutputReference,
+  tx: Transaction,
+) -> Bool {
+  keri_application.keri_application.spend(
+    cfg.state_hash,
+    rows.attestation_hash,
+    rows.minimum_deposit,
+    rows.initial_floor,
+    rows.network_id,
+    rows.checkpoint_minimum_ada,
+    rows.termination_carrier,
+    None,
+    action,
+    input,
+    tx,
+  )
+}
+
+fn application_accepts(tx: Transaction) -> Bool {
+  keri_application_requests.accepts(app_run_mint, app_run_spend, tx)
+}
+
+/// The refund address of both the conviction and the return.
+fn shared_address() -> Address {
+  rows.refund_address
+}
+
+fn request_ref() -> OutputReference {
+  reference(60)
+}
+
+/// What the conviction owes the refund address: the freeze bond and the pool.
+const conviction_refund: Int = 8_000_000
+
+/// What the return owes the same address: the request less its tip.
+const return_refund: Int = 17
+
+/// The conviction of the checkpoint (whose refund address is the shared
+/// address) and the return of the expired request in one transaction: the
+/// pending output, the convictor's output, then `payouts`.
+fn reproduced(convictor_output: Output, payouts: List<Output>) -> Transaction {
+  expect Some(refund_to) = refund.ledger_bytes(network_id, shared_address())
+  let convict = convict_tx(
+    v2_data(live(tip, False, False, refund_to)),
+    floor_unfrozen + convict_pool,
+    [
+      pending_output(honest_pending(), mc, tip_name()),
+      convictor_output,
+      ..payouts
+    ],
+    zero,
+  )
+  let ret = return_tx(returned())
+  Transaction {
+    ..convict,
+    inputs: list.concat(convict.inputs, ret.inputs),
+    mint: merge(convict.mint, ret.mint),
+    reference_inputs: list.concat(
+      convict.reference_inputs,
+      ret.reference_inputs,
+    ),
+    validity_range: ret.validity_range,
+    redeemers: list.concat(convict.redeemers, ret.redeemers),
+  }
+}
+
+fn convictor_untagged() -> Output {
+  pays_plain(from_verification_key(convictor), d_reg)
+}
+
+fn convictor_tagged() -> Output {
+  pays_naming(from_verification_key(convictor), d_reg, convict_ref())
+}
+
+fn checkpoint_accepts(tx: Transaction) -> Bool {
+  run_convict(1, tx)
+}
+
+/// The control: the repair does not refuse everything. The conviction and the
+/// return each paid by an output naming its own input are accepted by both
+/// validators.
+test the_full_sum_with_each_output_naming_its_input_is_accepted() {
+  let tx = reproduced(
+    convictor_tagged(),
+    [
+      pays_naming(shared_address(), conviction_refund, convict_ref()),
+      pays_naming(shared_address(), return_refund, request_ref()),
+    ],
+  )
+  checkpoint_accepts(tx) && application_accepts(tx)
+}
+
+/// The transaction the first stage reproduced: the conviction's refund and the
+/// return's refund to one address, paid by one output of the larger amount,
+/// no datum on any payout. Accepted by the earlier validators.
+test the_reproduced_transaction_is_refused() {
+  let tx = reproduced(
+    convictor_untagged(),
+    [pays_plain(shared_address(), conviction_refund)],
+  )
+  !(checkpoint_accepts(tx) && application_accepts(tx))
+}
+
+/// The single output now names the request: the return is paid, the
+/// conviction is not.
+test one_output_naming_the_request_does_not_pay_the_conviction() {
+  let tx = reproduced(
+    convictor_tagged(),
+    [pays_naming(shared_address(), conviction_refund, request_ref())],
+  )
+  application_accepts(tx) && !checkpoint_accepts(tx)
+}
+
+/// The single output now names the checkpoint: the conviction is paid, the
+/// return is not.
+test one_output_naming_the_checkpoint_does_not_pay_the_return() {
+  let tx = reproduced(
+    convictor_tagged(),
+    [pays_naming(shared_address(), conviction_refund, convict_ref())],
+  )
+  checkpoint_accepts(tx) && !application_accepts(tx)
+}
+
+/// One output of the sum of both owed amounts pays only the input it names.
+test one_output_of_the_sum_pays_only_the_input_it_names() {
+  let total = conviction_refund + return_refund
+  let by_checkpoint = reproduced(
+    convictor_tagged(),
+    [pays_naming(shared_address(), total, convict_ref())],
+  )
+  let by_request = reproduced(
+    convictor_tagged(),
+    [pays_naming(shared_address(), total, request_ref())],
+  )
+  and {
+    checkpoint_accepts(by_checkpoint),
+    !application_accepts(by_checkpoint),
+    application_accepts(by_request),
+    !checkpoint_accepts(by_request),
+  }
+}
+
+/// Untagged payments in full pay neither input.
+test untagged_payments_in_full_pay_neither_input() {
+  let tx = reproduced(
+    convictor_untagged(),
+    [
+      pays_plain(shared_address(), conviction_refund),
+      pays_plain(shared_address(), return_refund),
+    ],
+  )
+  !checkpoint_accepts(tx) && !application_accepts(tx)
+}
+
+// ---------------------------------------------------------------------
+// #757 — every payment of a checkpoint spend names the checkpoint it repays
+// ---------------------------------------------------------------------
+
+/// An output paying the key `recipient` that names `ref`.
+fn paid_naming(
+  recipient: ByteArray,
+  lovelace: Int,
+  ref: OutputReference,
+) -> Output {
+  pays_naming(from_verification_key(recipient), lovelace, ref)
+}
+
+/// The honest payouts of the conviction, each naming the convicted checkpoint:
+/// the convictor receives `D`, the refund address `B` and the pool.
+fn tagged_payouts() -> List<Output> {
+  [
+    paid_naming(convictor, d_reg, convict_ref()),
+    paid_naming(refund_pkh, freeze_bond + convict_pool, convict_ref()),
+  ]
+}
+
+test convict_pays_by_outputs_naming_the_checkpoint() {
+  convict_unfrozen(honest_pending(), tagged_payouts())
+}
+
+test convict_refunds_the_surplus_by_an_output_naming_the_checkpoint() {
+  convict_unfrozen(
+    honest_pending(),
+    [
+      paid_naming(convictor, d_reg, convict_ref()),
+      paid_naming(refund_pkh, freeze_bond + convict_pool + 9, convict_ref()),
+    ],
+  )
+}
+
+test convict_accepts_a_refund_split_over_outputs_naming_the_checkpoint() {
+  convict_unfrozen(
+    honest_pending(),
+    [
+      paid_naming(convictor, d_reg, convict_ref()),
+      paid_naming(refund_pkh, freeze_bond, convict_ref()),
+      paid_naming(refund_pkh, convict_pool, convict_ref()),
+    ],
+  )
+}
+
+test convict_of_a_frozen_checkpoint_pays_the_pool_by_an_output_naming_it() {
+  run_convict(
+    1,
+    convict_tx(
+      v2_data(live(tip, False, True, refund_enterprise_key())),
+      floor_frozen + convict_pool,
+      [
+        pending_output(honest_pending(), mc, tip_name()),
+        paid_naming(convictor, d_reg, convict_ref()),
+        paid_naming(refund_pkh, convict_pool, convict_ref()),
+      ],
+      zero,
+    ),
+  )
+}
+
+/// The payouts of the earlier validators: no datum on any of them.
+test convict_refuses_payouts_that_name_nothing() fail {
+  convict_unfrozen(honest_pending(), honest_payouts())
+}
+
+test convict_refuses_a_convictor_payout_that_names_nothing() fail {
+  convict_unfrozen(
+    honest_pending(),
+    [
+      paid(convictor, d_reg),
+      paid_naming(refund_pkh, freeze_bond + convict_pool, convict_ref()),
+    ],
+  )
+}
+
+test convict_refuses_a_refund_that_names_nothing() fail {
+  convict_unfrozen(
+    honest_pending(),
+    [
+      paid_naming(convictor, d_reg, convict_ref()),
+      paid(refund_pkh, freeze_bond + convict_pool),
+    ],
+  )
+}
+
+test convict_refuses_a_refund_that_names_another_input() fail {
+  convict_unfrozen(
+    honest_pending(),
+    [
+      paid_naming(convictor, d_reg, convict_ref()),
+      paid_naming(refund_pkh, freeze_bond + convict_pool, request_ref()),
+    ],
+  )
+}
+
+test convict_refuses_a_convictor_payout_that_names_another_input() fail {
+  convict_unfrozen(
+    honest_pending(),
+    [
+      paid_naming(convictor, d_reg, request_ref()),
+      paid_naming(refund_pkh, freeze_bond + convict_pool, convict_ref()),
+    ],
+  )
+}
+
+/// Half of the refund by an output naming the checkpoint, the rest by an
+/// output that names nothing: only the first half counts.
+test convict_refuses_a_refund_half_of_which_names_nothing() fail {
+  convict_unfrozen(
+    honest_pending(),
+    [
+      paid_naming(convictor, d_reg, convict_ref()),
+      paid_naming(refund_pkh, freeze_bond, convict_ref()),
+      paid(refund_pkh, convict_pool),
+    ],
+  )
+}
+
+/// The refund of the earlier validators, split over outputs naming the request
+/// and the checkpoint: the output naming the request does not count.
+test convict_refuses_a_refund_half_of_which_names_the_request() fail {
+  convict_unfrozen(
+    honest_pending(),
+    [
+      paid_naming(convictor, d_reg, convict_ref()),
+      paid_naming(refund_pkh, freeze_bond, convict_ref()),
+      paid_naming(refund_pkh, convict_pool, request_ref()),
+    ],
+  )
+}
+
+/// A refund of nothing needs no output: the frozen checkpoint with an empty
+/// pool owes the refund address nothing, and the convictor's payout names the
+/// checkpoint.
+test convict_of_a_frozen_empty_pool_owes_no_refund_and_names_the_checkpoint() {
+  run_convict(
+    1,
+    convict_tx(
+      v2_data(live(tip, False, True, refund_enterprise_key())),
+      floor_frozen,
+      [
+        pending_output(honest_pending(), mc, tip_name()),
+        paid_naming(convictor, d_reg, convict_ref()),
+      ],
+      zero,
+    ),
+  )
+}
+
+test advance_pays_the_premium_to_an_output_naming_the_checkpoint() {
+  rotate_unfrozen(
+    3_000_000,
+    floor_unfrozen + 1_000_000,
+    [paid_naming(hunter_pkh, premium, adv_ref())],
+  )
+}
+
+test advance_refuses_a_premium_payee_that_names_nothing() fail {
+  rotate_unfrozen(
+    3_000_000,
+    floor_unfrozen + 1_000_000,
+    [paid(hunter_pkh, premium)],
+  )
+}
+
+test advance_refuses_a_premium_payee_that_names_another_input() fail {
+  rotate_unfrozen(
+    3_000_000,
+    floor_unfrozen + 1_000_000,
+    [paid_naming(hunter_pkh, premium, request_ref())],
+  )
+}
+
+/// The bounty commitment's own refund is an exact, datum-free payout to its
+/// payee (`exact_payout`). The convictor's payout names the checkpoint, so one
+/// output cannot be both the convictor's payout and the commitment's refund,
+/// even when the two amounts are equal: the control is the same output with no
+/// datum, which the commitment's check accepts.
+test a_tagged_convictor_payout_is_not_the_commitments_refund() {
+  let plain = convict_tx(
+    v2_data(live(tip, False, False, refund_enterprise_key())),
+    floor_unfrozen + convict_pool,
+    [paid(convictor, d_reg)],
+    zero,
+  )
+  let tagged = Transaction {
+    ..plain,
+    outputs: [paid_naming(convictor, d_reg, convict_ref())],
+  }
+  exact_payout(
+    Transaction { ..plain, outputs: [paid(convictor, d_reg)] },
+    0,
+    convictor,
+    d_reg,
+  ) && !exact_payout(tagged, 0, convictor, d_reg)
 }

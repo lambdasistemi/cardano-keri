@@ -36,6 +36,7 @@ use cardano_keri/application/held.{
 use cardano_keri/application/row_vectors as rows
 use cardano_keri/checkpoint/datum as checkpoint_datum
 use cardano_keri/checkpoint/datum.{TerminationPending}
+use cardano_keri/testing/repayment_fixture.{repays}
 use singular_state/preimage.{
   RegistryIdentity, active_token_name, approval_name, configuration_token_name,
   initial_datum_hash, registration_preimage, termination_preimage,
@@ -629,6 +630,9 @@ pub type Return {
   data: RegistrationData,
   request_lovelace: Int,
   pays: List<(Address, Int)>,
+  /// The input each output names, by position (Lean `repaysInput`); empty names
+  /// the request in every output except the one to the spender.
+  tags: List<Option<OutputReference>>,
   burn: Int,
   lower: Int,
   upper: Int,
@@ -640,10 +644,39 @@ pub fn returned() -> Return {
     data: rows.request_data(9001),
     request_lovelace: 18,
     pays: [(rows.refund_address, 17), (rows.spender_address, 1)],
+    tags: [],
     burn: -1,
     lower: 15,
     upper: 20,
   }
+}
+
+/// The input the output at `index` of a return names: as the Lean row says when
+/// the return carries its tags, otherwise the request, except the change to the
+/// spender, which repays nothing.
+fn returned_naming(
+  r: Return,
+  index: Int,
+  address: Address,
+) -> Option<OutputReference> {
+  when r.tags is {
+    [] ->
+      if address == rows.spender_address {
+        None
+      } else {
+        Some(reference(60))
+      }
+    _ ->
+      when list.at(r.tags, index) is {
+        Some(named) -> named
+        None -> None
+      }
+  }
+}
+
+/// An input of no transaction here: what a refund that names another input names.
+pub fn other_input() -> OutputReference {
+  OutputReference { transaction_id: #"0e0f1011", output_index: 3 }
 }
 
 pub fn return_tx(r: Return) -> Transaction {
@@ -651,13 +684,16 @@ pub fn return_tx(r: Return) -> Transaction {
   Transaction {
     ..placeholder,
     inputs: [request_input(0, r.data, r.request_lovelace)],
-    outputs: list.map(
+    outputs: list.indexed_map(
       r.pays,
-      fn((address, lovelace)) {
+      fn(index, (address, lovelace)) {
         Output {
           address,
           value: from_lovelace(lovelace),
-          datum: NoDatum,
+          datum: when returned_naming(r, index, address) is {
+            Some(named) -> InlineDatum(repays(named))
+            None -> NoDatum
+          },
           reference_script: None,
         }
       },

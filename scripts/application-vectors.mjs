@@ -294,6 +294,9 @@ const generate = () => {
   add('return-straddling-deadline', 'return', `${R}lower: 14 }`, retShape([[17, 'refund'], [1, 'spender']], { validity: [14, 20] }));
   add('return-refund-reduced', 'return', `${R}pays: [(rows.refund_address, 16), (rows.spender_address, 2)] }`, retShape([[16, 'refund'], [2, 'spender']]));
   add('return-refund-redirected', 'return', `${R}pays: [(rows.other_address, 17), (rows.spender_address, 1)] }`, retShape([[17, 'other'], [1, 'spender']]));
+  add('return-refund-untagged', 'return', `${R}pays: [(rows.refund_address, 17), (rows.spender_address, 1)] }`, retShape([[17, 'refund'], [1, 'spender']]));
+  add('return-refund-names-other-input', 'return', `${R}pays: [(rows.refund_address, 17), (rows.spender_address, 1)] }`, retShape([[17, 'refund'], [1, 'spender']]));
+  add('return-refund-split-across-tagged-and-untagged', 'return', `${R}pays: [(rows.refund_address, 9), (rows.refund_address, 8), (rows.spender_address, 1)] }`, retShape([[9, 'refund'], [8, 'refund'], [1, 'spender']]));
   const T = 'Termination { ..requests.termination(), ';
   const termShape = (extra = {}) => ({ validity: [12, 15], referenced: 1, donation: 2, inputs: [[3, 'app']], outputs: [], ...extra });
   add('termination-fold', 'termination', 'requests.termination()', termShape());
@@ -648,8 +651,13 @@ pub const lean_registry_name: ByteArray = #"${a0.registryName}"
     let body;
     if (['booking', 'booking-floor', 'fold', 'return'].includes(s.kind)) {
       const txKind = s.kind === 'booking-floor' ? 'booking' : s.kind;
+      // A return names, in each output, the input the Lean row says it repays (`repaysInput`: an index among the
+      // inputs, `null` for an input that is not one of them, absent for no repayment datum).
+      const call = s.kind === 'return'
+        ? `Return { ..${s.call}, tags: [${r.outputs.map((o) => (!('repaysInput' in o) ? 'None' : o.repaysInput === null ? 'Some(requests.other_input())' : `Some(requests.reference(${60 + o.repaysInput}))`)).join(', ')}] }`
+        : s.call;
       const items = r.mint.map(m => `(#"${m.policy}", #"${m.name}", ${m.quantity})`);
-      const setup = `let fixture = ${s.call}
+      const setup = `let fixture = ${call}
   let tx = requests.${txKind}_tx(fixture)
   let mint = row_mint(fixture.data, [${items.join(', ')}])`;
       if (s.kind === 'booking-floor') {

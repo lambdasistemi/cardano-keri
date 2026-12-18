@@ -1263,7 +1263,10 @@ test row_checkpoint_spent_at_application_address() {
 
 /// Lean row `return-at-deadline`: a return starting at the deadline paying the refund address 17, the request less the tip: accepted.
 test row_return_at_deadline() {
-  let fixture = requests.returned()
+  let fixture = Return {
+    ..requests.returned(),
+    tags: [Some(requests.reference(60)), None],
+  }
   let tx = requests.return_tx(fixture)
   let mint = row_mint(
     fixture.data,
@@ -1280,7 +1283,10 @@ test row_return_at_deadline() {
 
 /// Lean row `return-without-inception-evidence`: the return carries no fresh booking attestation and accepts.
 test row_return_without_inception_evidence() {
-  let fixture = requests.returned()
+  let fixture = Return {
+    ..requests.returned(),
+    tags: [Some(requests.reference(60)), None],
+  }
   let tx = requests.return_tx(fixture)
   let mint = row_mint(
     fixture.data,
@@ -1297,7 +1303,10 @@ test row_return_without_inception_evidence() {
 
 /// Lean row `return-straddling-deadline`: a return whose validity interval starts one slot before the deadline: refused.
 test row_return_straddling_deadline() {
-  let fixture = Return { ..requests.returned(), lower: 14 }
+  let fixture = Return {
+    ..Return { ..requests.returned(), lower: 14 },
+    tags: [Some(requests.reference(60)), None],
+  }
   let tx = requests.return_tx(fixture)
   let mint = row_mint(
     fixture.data,
@@ -1315,8 +1324,11 @@ test row_return_straddling_deadline() {
 /// Lean row `return-refund-reduced`: the refund address is paid one lovelace less than the request less the tip: refused.
 test row_return_refund_reduced() {
   let fixture = Return {
-    ..requests.returned(),
-    pays: [(rows.refund_address, 16), (rows.spender_address, 2)],
+    ..Return {
+      ..requests.returned(),
+      pays: [(rows.refund_address, 16), (rows.spender_address, 2)],
+    },
+    tags: [Some(requests.reference(60)), None],
   }
   let tx = requests.return_tx(fixture)
   let mint = row_mint(
@@ -1335,8 +1347,84 @@ test row_return_refund_reduced() {
 /// Lean row `return-refund-redirected`: the refund is paid to another address: refused.
 test row_return_refund_redirected() {
   let fixture = Return {
-    ..requests.returned(),
-    pays: [(rows.other_address, 17), (rows.spender_address, 1)],
+    ..Return {
+      ..requests.returned(),
+      pays: [(rows.other_address, 17), (rows.spender_address, 1)],
+    },
+    tags: [Some(requests.reference(60)), None],
+  }
+  let tx = requests.return_tx(fixture)
+  let mint = row_mint(
+    fixture.data,
+    [
+      (
+        #"282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf",
+        #"1ba56cda311fa61aff3101d3e1229e2edea3eb072bb2a35b055118dd516602ad",
+        -1,
+      ),
+    ],
+  )
+  accepts_at(rows.initial_floor, Transaction { ..tx, mint }) == False
+}
+
+/// Lean row `return-refund-untagged`: the refund address is paid the request less the tip by an output with no repayment datum: refused.
+test row_return_refund_untagged() {
+  let fixture = Return {
+    ..Return {
+      ..requests.returned(),
+      pays: [(rows.refund_address, 17), (rows.spender_address, 1)],
+    },
+    tags: [None, None],
+  }
+  let tx = requests.return_tx(fixture)
+  let mint = row_mint(
+    fixture.data,
+    [
+      (
+        #"282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf",
+        #"1ba56cda311fa61aff3101d3e1229e2edea3eb072bb2a35b055118dd516602ad",
+        -1,
+      ),
+    ],
+  )
+  accepts_at(rows.initial_floor, Transaction { ..tx, mint }) == False
+}
+
+/// Lean row `return-refund-names-other-input`: the refund output names another input than the request it repays: refused.
+test row_return_refund_names_other_input() {
+  let fixture = Return {
+    ..Return {
+      ..requests.returned(),
+      pays: [(rows.refund_address, 17), (rows.spender_address, 1)],
+    },
+    tags: [Some(requests.other_input()), None],
+  }
+  let tx = requests.return_tx(fixture)
+  let mint = row_mint(
+    fixture.data,
+    [
+      (
+        #"282d32373c41464b50555a5f64696e73787d82878c91969ba0a5aaaf",
+        #"1ba56cda311fa61aff3101d3e1229e2edea3eb072bb2a35b055118dd516602ad",
+        -1,
+      ),
+    ],
+  )
+  accepts_at(rows.initial_floor, Transaction { ..tx, mint }) == False
+}
+
+/// Lean row `return-refund-split-across-tagged-and-untagged`: half of the refund is paid by the tagged output and the rest by an untagged one: refused.
+test row_return_refund_split_across_tagged_and_untagged() {
+  let fixture = Return {
+    ..Return {
+      ..requests.returned(),
+      pays: [
+        (rows.refund_address, 9),
+        (rows.refund_address, 8),
+        (rows.spender_address, 1),
+      ],
+    },
+    tags: [Some(requests.reference(60)), None, None],
   }
   let tx = requests.return_tx(fixture)
   let mint = row_mint(

@@ -38,6 +38,7 @@ use cardano_keri/testing/registry_fixture.{
   representative, staked, state_policy, with_input_token, with_successor_address,
   with_successor_token,
 }
+use cardano_keri/testing/repayment_fixture.{pays_naming}
 use checkpoint_observer
 use checkpoint_register
 use event_attestation
@@ -1040,5 +1041,37 @@ test freeze_refuses_a_successor_at_another_address_alone() fail {
         hunter,
       ],
     },
+  )
+}
+
+// ---------------------------------------------------------------------
+// #757 — the hunter's freeze bond is paid by an output naming the checkpoint
+// ---------------------------------------------------------------------
+
+fn hunter_naming(lovelace: Int, ref: OutputReference) -> Output {
+  pays_naming(from_verification_key(hunter_pkh), lovelace, ref)
+}
+
+test freeze_pays_the_bond_to_an_output_naming_the_checkpoint() {
+  freeze_paying(1, [hunter_naming(freeze_bond, spent_ref())])
+}
+
+test freeze_accepts_a_tagged_hunter_paid_more_than_the_bond() {
+  freeze_paying(1, [hunter_naming(freeze_bond + 7, spent_ref())])
+}
+
+test freeze_refuses_a_hunter_payout_that_names_nothing() fail {
+  freeze_paying(1, [paid(hunter_pkh, freeze_bond)])
+}
+
+test freeze_refuses_a_hunter_payout_that_names_another_input() fail {
+  freeze_paying(
+    1,
+    [
+      hunter_naming(
+        freeze_bond,
+        OutputReference { transaction_id: #"0a0b0c0d", output_index: 60 },
+      ),
+    ],
   )
 }

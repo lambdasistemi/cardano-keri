@@ -2460,7 +2460,7 @@ test convict_of_a_claimed_checkpoint_does_not_count_the_stake_output_as_the_refu
   convict_claimed(
     claimed_by(bytearray.concat(#"61", refund_pkh)),
     [
-      paid(convictor, d_reg),
+      paid_naming(convictor, d_reg, convict_ref()),
       returned(
         refund_pkh,
         claim_stake + freeze_bond + convict_pool,
@@ -2509,8 +2509,8 @@ fn convict_suspended(refund: Int) -> Bool {
       floor_frozen + convict_pool,
       [
         pending_output(honest_pending(), mc, tip_name()),
-        paid(convictor, d_reg),
-        paid(refund_pkh, refund),
+        paid_naming(convictor, d_reg, convict_ref()),
+        paid_naming(refund_pkh, refund, convict_ref()),
       ],
       zero,
     ),
@@ -2519,7 +2519,10 @@ fn convict_suspended(refund: Int) -> Bool {
 
 /// The payouts of the earlier validators: no datum on any of them.
 test convict_refuses_payouts_that_name_nothing() fail {
-  convict_unfrozen(honest_pending(), honest_payouts())
+  convict_unfrozen(
+    honest_pending(),
+    [paid(convictor, d_reg), paid(refund_pkh, freeze_bond + convict_pool)],
+  )
 }
 
 test convict_refuses_a_convictor_payout_that_names_nothing() fail {

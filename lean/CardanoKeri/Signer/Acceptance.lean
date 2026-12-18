@@ -1,0 +1,212 @@
+import CardanoKeri.Signer.Shapes
+import CardanoKeri.ApplicationCustodyExample
+
+/-! # The signer's acceptance
+
+The signer signs a transaction only when three things hold together: the step itself accepts it,
+nothing but the step's payments leaves the payer's hands, and only the deployment's scripts run.
+These are checks on the signer's side. No step's own acceptance changes and no validator
+changes: every definition below is a conjunction around an acceptance that already exists, or
+around the declared shape of `Signer/Shapes.lean`.
+
+| step | the step's own acceptance |
+|---|---|
+| application steps (create configuration, book registration, fold, return, book termination, terminating fold) | `Application.accepted` |
+| checkpoint register | the registry fold, so `Application.accepted` of the fold |
+| checkpoint rotate (keep and deposit), freeze, top-up and convict | `SpendAccepted`, the premises of the custody history's `CarrierHistory.spend` |
+| commitment open, reveal, sweep | the declared shapes `commitmentOpenAccepts`, `commitmentRevealAccepts`, `commitmentSweepAccepts` |
+| attestation mint and burn | the declared shapes `attestationMintAccepts`, `attestationBurnAccepts` |
+
+The burn of an attestation carries one more statement of the signer's own, `BurnsOnlyChosen`:
+the validator accepts any all-negative mint under its policy, and the signer's step is to burn
+the attestation it chose. -/
+
+set_option autoImplicit false
+
+namespace CardanoKeri.Signer
+
+open Singular SingularApplicationHeld
+open CardanoKeri.Application CardanoKeri.Application.Custody
+open CardanoKeri.Checkpoint CardanoKeri.Checkpoint.Examples
+
+/-! ## Application steps (and the checkpoint's register, which is the registry fold) -/
+
+/-- The signer accepts an application transaction. -/
+def ApplicationSignerAccepts (i : Interpretation) (env : Application.Env) (rp : CardanoKeri.Registry.Params)
+    (cp : CardanoKeri.Checkpoint.Params) (release : PublishedRelease) (d : Scripts)
+    (script : Nat → Bool) (payer : Address) (o : Observation) : Prop :=
+  accepted i env rp cp release o = true ∧ NothingButPayments i release payer o ∧
+    OnlyDeploymentScripts d script o
+
+def applicationSignerAcceptsB (i : Interpretation) (env : Application.Env) (rp : CardanoKeri.Registry.Params)
+    (cp : CardanoKeri.Checkpoint.Params) (release : PublishedRelease) (d : Scripts)
+    (script : Nat → Bool) (payer : Address) (o : Observation) : Bool :=
+  accepted i env rp cp release o && nothingButPaymentsB i release payer o &&
+    onlyDeploymentScriptsB d script o
+
+/-- The Bool mirror of `ApplicationSignerAccepts` agrees with it. -/
+theorem applicationSignerAcceptsB_iff (i : Interpretation) (env : Application.Env)
+    (rp : CardanoKeri.Registry.Params) (cp : CardanoKeri.Checkpoint.Params)
+    (release : PublishedRelease) (d : Scripts) (script : Nat → Bool) (payer : Address)
+    (o : Observation) :
+    applicationSignerAcceptsB i env rp cp release d script payer o = true ↔
+      ApplicationSignerAccepts i env rp cp release d script payer o := by
+  sorry
+
+/-! ## Checkpoint steps
+
+The checkpoint model has a successor state and a money flow, and no transaction. The only
+relation between a checkpoint step and a ledger transaction is the custody history's
+`CarrierHistory.spend`. `SpendAccepted` is exactly the premises of that constructor. It names the
+spent checkpoint, the successor output and, for rotation, freeze and conviction, the whole mint
+field as the attestation read sees it. It constrains no other output, no other input and no
+script run: that is what the two statements add. -/
+
+/-- A checkpoint row is a journey of one release. `releaseTerms p` is the interpretation `i` with
+the checkpoint terms `p`. -/
+def releaseTerms (i : Interpretation) (p : Checkpoint.Params) : Interpretation :=
+  { i with economicsOf := fun _ => ⟨CardanoKeri.Registry.Examples.p, p⟩ }
+
+/-- The premises of `CarrierHistory.spend`, for one transaction. -/
+def SpendAccepted (i : Interpretation) (p : Checkpoint.Params) (env : SystemEnv)
+    (token : TokenId) (aid : AID) {w w' : CandidateWorld} (tx : Transaction w w') (s : Sys)
+    (old out : ObservedOutput) (action : Checkpoint.Action) (now : Slot) (flow : Flow)
+    (state : Checkpoint.State) : Prop :=
+  namedInput tx.observation old.reference = some old ∧
+  (tx.creates out ∧ AdvanceCorrespondence (env aid) action (s.states aid) old tx.observation ∧
+    ∀ key, state = .terminationPending key →
+      ((env aid).convictionSpend key.epoch key.sn).map Registry.Conviction.output =
+        some out.reference ∧
+      (env aid).convictionReads.corresponds old.reference out.reference old.credential
+        tx.observation.assets) ∧
+  Carries (releaseTerms i p) token aid out state ∧
+  (∀ refund pool, action ≠ .register refund pool) ∧
+  Step p (env aid) action now (s.states aid) flow state ∧
+  s.revealOpen aid action ∧
+  (s.localWriter (env aid) aid action).isSome = true
+
+/-- An accepted spend extends the carrier history: `SpendAccepted` asks for nothing less. -/
+theorem SpendAccepted.extend {i p env token aid w w' old out action now flow state} {s : Sys}
+    {tx : Transaction w w'} {edges}
+    (accepted_ : SpendAccepted i p env token aid tx s old out action now flow state)
+    (path : CarrierHistory p env (releaseTerms i p) token aid edges s w old) :
+    ∃ s', CarrierHistory p env (releaseTerms i p) token aid ((s, s', out) :: edges) s' w' out := by
+  sorry
+
+/-- The signer accepts a checkpoint spend. -/
+def CheckpointSignerAccepts (i : Interpretation) (p : Checkpoint.Params) (env : SystemEnv)
+    (token : TokenId) (aid : AID) {w w' : CandidateWorld} (tx : Transaction w w') (s : Sys)
+    (old out : ObservedOutput) (action : Checkpoint.Action) (now : Slot) (flow : Flow)
+    (state : Checkpoint.State) (d : Scripts) (script : Nat → Bool) (payer : Address) : Prop :=
+  SpendAccepted i p env token aid tx s old out action now flow state ∧
+  CheckpointNothingButPayments (releaseTerms i p) token aid payer old flow state tx.observation ∧
+  OnlyDeploymentScripts d script tx.observation
+
+/-! ## Commitment steps -/
+
+/-- The signer accepts the opening of a commitment. The step places the one commitment output. -/
+def CommitmentOpenSignerAccepts (t : CommitmentTerms) (d : Scripts) (script : Nat → Bool)
+    (payer : Address) (seed : OutRef) (o : Observation) : Prop :=
+  commitmentOpenAccepts t seed o = true ∧
+  NothingButPaymentsOf (fun x => match t.decode x.datum with
+    | some facts => placedCommitment t facts x
+    | none => false) payer o ∧
+  OnlyDeploymentScripts d script o
+
+def commitmentOpenSignerAcceptsB (t : CommitmentTerms) (d : Scripts) (script : Nat → Bool)
+    (payer : Address) (seed : OutRef) (o : Observation) : Bool :=
+  commitmentOpenAccepts t seed o &&
+  nothingButPaymentsOfB (fun x => match t.decode x.datum with
+    | some facts => placedCommitment t facts x
+    | none => false) payer o &&
+  onlyDeploymentScriptsB d script o
+
+/-- The Bool mirror of `CommitmentOpenSignerAccepts` agrees with it. -/
+theorem commitmentOpenSignerAcceptsB_iff (t : CommitmentTerms) (d : Scripts)
+    (script : Nat → Bool) (payer : Address) (seed : OutRef) (o : Observation) :
+    commitmentOpenSignerAcceptsB t d script payer seed o = true ↔
+      CommitmentOpenSignerAccepts t d script payer seed o := by
+  sorry
+
+/-- The signer accepts the reveal of a commitment. The payee signs and is the payer; the step
+places the payout. -/
+def CommitmentRevealSignerAccepts (t : CommitmentTerms) (d : Scripts) (script : Nat → Bool)
+    (payer : Address) (own : OutRef) (index : Nat) (o : Observation) : Prop :=
+  commitmentRevealAccepts t own index o = true ∧
+  NothingButPaymentsOf (placedPayout t payer.paymentCredential) payer o ∧
+  OnlyDeploymentScripts d script o
+
+def commitmentRevealSignerAcceptsB (t : CommitmentTerms) (d : Scripts) (script : Nat → Bool)
+    (payer : Address) (own : OutRef) (index : Nat) (o : Observation) : Bool :=
+  commitmentRevealAccepts t own index o &&
+  nothingButPaymentsOfB (placedPayout t payer.paymentCredential) payer o &&
+  onlyDeploymentScriptsB d script o
+
+/-- The Bool mirror of `CommitmentRevealSignerAccepts` agrees with it. -/
+theorem commitmentRevealSignerAcceptsB_iff (t : CommitmentTerms) (d : Scripts)
+    (script : Nat → Bool) (payer : Address) (own : OutRef) (index : Nat) (o : Observation) :
+    commitmentRevealSignerAcceptsB t d script payer own index o = true ↔
+      CommitmentRevealSignerAccepts t d script payer own index o := by
+  sorry
+
+/-- The signer accepts the sweep of an expired commitment. The recipient signs and is the payer;
+the step places the payout. -/
+def CommitmentSweepSignerAccepts (t : CommitmentTerms) (d : Scripts) (script : Nat → Bool)
+    (payer : Address) (own : OutRef) (index : Nat) (o : Observation) : Prop :=
+  commitmentSweepAccepts t own index payer.paymentCredential o = true ∧
+  NothingButPaymentsOf (placedPayout t payer.paymentCredential) payer o ∧
+  OnlyDeploymentScripts d script o
+
+def commitmentSweepSignerAcceptsB (t : CommitmentTerms) (d : Scripts) (script : Nat → Bool)
+    (payer : Address) (own : OutRef) (index : Nat) (o : Observation) : Bool :=
+  commitmentSweepAccepts t own index payer.paymentCredential o &&
+  nothingButPaymentsOfB (placedPayout t payer.paymentCredential) payer o &&
+  onlyDeploymentScriptsB d script o
+
+/-- The Bool mirror of `CommitmentSweepSignerAccepts` agrees with it. -/
+theorem commitmentSweepSignerAcceptsB_iff (t : CommitmentTerms) (d : Scripts)
+    (script : Nat → Bool) (payer : Address) (own : OutRef) (index : Nat) (o : Observation) :
+    commitmentSweepSignerAcceptsB t d script payer own index o = true ↔
+      CommitmentSweepSignerAccepts t d script payer own index o := by
+  sorry
+
+/-! ## Attestation steps -/
+
+/-- The signer accepts the mint of an attestation. The step places no output: the attestation
+and the change all return to the payer. -/
+def AttestationMintSignerAccepts (t : AttestationTerms) (d : Scripts) (script : Nat → Bool)
+    (payer : Address) (o : Observation) : Prop :=
+  attestationMintAccepts t o = true ∧ NothingButPaymentsOf placesNothing payer o ∧
+    OnlyDeploymentScripts d script o
+
+def attestationMintSignerAcceptsB (t : AttestationTerms) (d : Scripts) (script : Nat → Bool)
+    (payer : Address) (o : Observation) : Bool :=
+  attestationMintAccepts t o && nothingButPaymentsOfB placesNothing payer o &&
+    onlyDeploymentScriptsB d script o
+
+/-- The Bool mirror of `AttestationMintSignerAccepts` agrees with it. -/
+theorem attestationMintSignerAcceptsB_iff (t : AttestationTerms) (d : Scripts)
+    (script : Nat → Bool) (payer : Address) (o : Observation) :
+    attestationMintSignerAcceptsB t d script payer o = true ↔
+      AttestationMintSignerAccepts t d script payer o := by
+  sorry
+
+/-- The signer accepts the burn of the attestation it chose, and of that one only. -/
+def AttestationBurnSignerAccepts (t : AttestationTerms) (d : Scripts) (script : Nat → Bool)
+    (payer : Address) (chosen : Nat) (o : Observation) : Prop :=
+  attestationBurnAccepts t o = true ∧ BurnsOnlyChosen t chosen o ∧
+    NothingButPaymentsOf placesNothing payer o ∧ OnlyDeploymentScripts d script o
+
+def attestationBurnSignerAcceptsB (t : AttestationTerms) (d : Scripts) (script : Nat → Bool)
+    (payer : Address) (chosen : Nat) (o : Observation) : Bool :=
+  attestationBurnAccepts t o && burnsOnlyChosenB t chosen o &&
+    nothingButPaymentsOfB placesNothing payer o && onlyDeploymentScriptsB d script o
+
+/-- The Bool mirror of `AttestationBurnSignerAccepts` agrees with it. -/
+theorem attestationBurnSignerAcceptsB_iff (t : AttestationTerms) (d : Scripts)
+    (script : Nat → Bool) (payer : Address) (chosen : Nat) (o : Observation) :
+    attestationBurnSignerAcceptsB t d script payer chosen o = true ↔
+      AttestationBurnSignerAccepts t d script payer chosen o := by
+  sorry
+
+end CardanoKeri.Signer

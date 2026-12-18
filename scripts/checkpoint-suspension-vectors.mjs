@@ -51,18 +51,23 @@ const formOf = (state) => {
   throw new Error(`unknown state: ${JSON.stringify(state)}`);
 };
 
-const liveExpr = (l) => {
+// A deposit is signed by the keys of the successor, over an intent that names the spent output, the sequence number and
+// the epoch of the rotation. Its rows run on the signed fixture (suspension_fixture.signed_old, signed_new, signed_sn):
+// the spent state and its successor stand for the Lean's, and the claim names the signed rotation's number. `role` is
+// `old` or `new` for such a row.
+const liveExpr = (l, role) => {
+  if (role) return `signed_${role}()`;
   assert(l.bornAt === 0 && l.refundTo === 6, `the fixture assumes born at 0 and refund to 6: ${JSON.stringify(l)}`);
   return `live(${l.sn}, ${l.epoch}, ${bool(l.poisoned)}, ${bool(l.frozen)}, ${bool(l.toppedUp)})`;
 };
-const claimExpr = (c) => {
+const claimExpr = (c, role) => {
   assert(c.stake === stake, `a claim with another stake than the parameter: ${JSON.stringify(c)}`);
-  return `claim(${c.suspender}, ${c.rotation.sn}, ${c.rotation.digest}, ${c.openedAt})`;
+  return `claim(${c.suspender}, ${role ? 'signed_sn()' : c.rotation.sn}, ${c.rotation.digest}, ${c.openedAt})`;
 };
-const dataExpr = (s) => {
-  if (s.form === 'ordinary') return `ordinary(${liveExpr(s.l)})`;
-  if (s.form === 'claimed') return `claimed(${liveExpr(s.l)}, ${claimExpr(s.claim)})`;
-  return `suspended(${liveExpr(s.l)}, ${s.rotation.sn}, ${s.rotation.digest})`;
+const dataExpr = (s, role) => {
+  if (s.form === 'ordinary') return `ordinary(${liveExpr(s.l, role)})`;
+  if (s.form === 'claimed') return `claimed(${liveExpr(s.l, role)}, ${claimExpr(s.claim, role)})`;
+  return `suspended(${liveExpr(s.l, role)}, ${s.rotation.sn}, ${s.rotation.digest})`;
 };
 const bondHeld = (s) => (s.form === 'suspended' || s.l.frozen ? 0 : B);
 const stakeHeld = (s) => (s.form === 'claimed' ? stake : 0);
@@ -98,12 +103,12 @@ const rotatedLive = (l, sn, deposit) => {
 };
 
 // What the validator itself decides, from the state, the action and the slot.
-const decidedHere = (s, a, slot) => {
+const decidedHere = (s, a, slot, evidence) => {
   switch (a.name) {
     case 'suspend':
       return s.form === 'ordinary' && !s.l.frozen;
     case 'rotate':
-      if (a.op === 'deposit') return false; // the authorization is a signature the validator verifies, and no row carries one
+      if (a.op === 'deposit' && !evidence.deposit) return false; // the signature of the new keys the validator verifies is absent
       if (s.form === 'claimed') return a["sn'"] === s.claim.rotation.sn;
       return s.form === 'ordinary';
     case 'refute':
@@ -141,13 +146,15 @@ const transaction = (row, s, a) => {
   const next = accepted ? formOf(row.result.state) : null;
   const input = lovelace(heldOf(s));
   assert(heldOf(s) === row.held, `the held amount of row ${JSON.stringify(row.state)} is ${row.held}, the form holds ${heldOf(s)}`);
-  const own = (form, units) => `checkpoint_output(${dataExpr(form)}, ${lovelace(units)})`;
+  const own = (form, units) => `checkpoint_output(${dataExpr(form, signed)}, ${lovelace(units)})`;
   const payTo = (payments, more = []) => `[${[...payments.map(([address, value]) => `paid(${address}, ${value} * unit)`), ...more].join(', ')}]`;
   const donated = accepted ? row.result.flow.donation : (s.form === 'claimed' && ['rotate', 'refute', 'refuteEarlier'].includes(a.name) ? treasuryAmount : 0);
   const wrap = (tx) => (donated > 0 ? `donating(${tx}, ${donated} * unit)` : tx);
   const spend = (successor, others, mint, redeemers) =>
-    `spending(${dataExpr(s)}, ${input}, ${successor}, ${others}, ${mint}, ${redeemers})`;
+    `spending(${dataExpr(s, signed && 'old')}, ${input}, ${successor}, ${others}, ${mint}, ${redeemers})`;
   const redeemers = s.form === 'claimed' ? 3 : 2;
+  const signed = a.op === 'deposit' ? 'new' : null;
+  assert(a.op !== 'deposit' || s.form === 'claimed', `row ${JSON.stringify(row.state)}: a deposit on a state the signed fixture does not model`);
 
   switch (a.name) {
     case 'suspend': {
@@ -184,9 +191,10 @@ const transaction = (row, s, a) => {
         payments = due > 0 ? [[payee, due]] : [];
       }
       return {
-        redeemer: a.name === 'refuteEarlier' ? 'refute_earlier(1)' : `advance(1, ${bool(deposit)})`,
+        redeemer: a.name === 'refuteEarlier' ? 'refute_earlier(1)' : (deposit ? (accepted ? 'signed_deposit()' : 'unsigned_deposit()') : 'advance(1, False)'),
         attestation: 'rotation_attested()',
-        tx: (mint) => wrap(spend(own(form, units), payTo(payments), mint, redeemers)),
+        // a rotation is booked from the slot of its row: no refutation, advance or lift has a deadline
+        tx: (mint) => `from_slot(${wrap(spend(own(form, units), payTo(payments), mint, redeemers))}, ${slot})`,
       };
     }
     case 'settle': {
@@ -251,11 +259,8 @@ rows.forEach((row, index) => {
   }
   const s = formOf(row.state);
   const accepted = row.result !== null;
-  if (accepted && a.op === 'deposit') {
-    skipped.push(`row ${line} (${row.check}, deposit): the deposit tests verify the authorization`);
-    return;
-  }
-  const own = decidedHere(s, a, row.slot);
+  assert(a.op !== 'deposit' || row.evidence.deposit === accepted, `row ${line}: a deposit is accepted exactly when the new keys signed it`);
+  const own = decidedHere(s, a, row.slot, row.evidence);
   assert(!accepted || own, `row ${line} is accepted and breaks a condition the validator decides`);
   const { redeemer, attestation, tx } = transaction(row, s, a);
   const byPolicy = !accepted && own;
@@ -304,6 +309,54 @@ rows.forEach((row, index) => {
   const call = `joint_row(${bool(receipted)}, ${bool(recorded)}, ${bool(e.mint)})`;
   jointTests.push(row.holds ? `test ${name}() {\n  ${call}\n}` : `test ${name}() fail {\n  ${call}\n}`);
 });
+
+// The rows of an earlier refutation that only the change policy, the fact policy and the joint confirmation decide run
+// on those policies with the evidence the row carries, beside the spend that lacks their attestation. They sit with the
+// policies' own tests, whose helpers build the signed rotation. A row is one evidence table and one earlier rotation:
+//   - the receipts of the outgoing quorum, the event they are over and the mint of the fact (earlierRefused, the keys
+//     reused, the rotation at 2): the joint confirmation of the claim at 4;
+//   - the rotation at the tip's own sequence number: the change policy's strict bound;
+//   - the rotation at 1 unsigned or uncommitted: the fact policy.
+const policyRows = { joint: 0, tip: 0, fact: 0 };
+rows.forEach((row, index) => {
+  if (row.kind !== 'step' || row.check !== 'earlierRefused') return;
+  const a = actionOf(row.action);
+  if (a.name !== 'refuteEarlier') return;
+  const s = formOf(row.state);
+  const e = row.evidence;
+  const accepted = row.result !== null;
+  if (s.form !== 'claimed') return;
+  if (e.reused && e.signature && e.commitment && e.following && !e.permissive && a.rotation.sn === 2 && a.rotation.digest === 20 && s.claim.rotation.sn === 4) {
+    const receipted = e.receipts !== null && e.receipts <= row.slot;
+    const sameEvent = e.digest === a.rotation.digest;
+    assert(accepted === (receipted && sameEvent && e.mint), `row ${index + 1}: the receipts, the event they are over and the mint do not decide it`);
+    const receipts = !receipted ? '[]' : (sameEvent ? 'handover_receipts()' : 'receipts_of_another_event()');
+    const call = `joint_earlier(${receipts}, ${bool(e.mint)})`;
+    const name = testName('row', index + 1, row.check, a.name, 'joint', accepted ? 'holds' : 'refused');
+    jointTests.push(accepted ? `test ${name}() {\n  ${call}\n}` : `test ${name}() fail {\n  ${call}\n}`);
+    policyRows.joint += 1;
+  } else if (e.permissive && a.rotation.sn === s.l.sn && s.claim.rotation.sn > a.rotation.sn) {
+    assert(!accepted, `row ${index + 1}: a rotation at the tip's own sequence number is accepted`);
+    const name = testName('row', index + 1, row.check, a.name, 'tip');
+    jointTests.push(`test ${name}_refused() {\n  !advance_from(recorded_over(at_the_tip(), 0, ${s.claim.rotation.sn}, sv.two_key_fact_name))\n}`);
+    jointTests.push(`test ${name}_one_above_holds() {\n  advance_from(recorded_at(0, ${s.claim.rotation.sn}, sv.two_key_fact_name))\n}`);
+    policyRows.tip += 1;
+  }
+});
+rows.forEach((row, index) => {
+  if (row.kind !== 'step') return;
+  const a = actionOf(row.action);
+  if (a.name !== 'refuteEarlier' || a.rotation.sn !== 1 || ![10, 11, 12].includes(a.rotation.digest)) return;
+  const s = formOf(row.state);
+  if (s.form !== 'claimed' || s.claim.rotation.sn !== 4 || !row.evidence.reused) return;
+  const accepted = row.result !== null;
+  assert(accepted === (a.rotation.digest === 10), `row ${index + 1}: the earlier rotation at 1 is refused exactly when it is unsigned or uncommitted`);
+  const edit = { 10: 'as_it_is', 11: 'flipped_signature', 12: 'uncommitted_keys' }[a.rotation.digest];
+  const name = testName('row', index + 1, row.check, a.name, 'policies', accepted ? 'hold' : 'refused');
+  jointTests.push(accepted ? `test ${name}() {\n  earlier_policies(${edit})\n}` : `test ${name}() {\n  !earlier_policies(${edit})\n}`);
+  policyRows.fact += 1;
+});
+assert(policyRows.joint >= 4 && policyRows.tip >= 1 && policyRows.fact >= 3, `policy rows are missing: ${JSON.stringify(policyRows)}`);
 
 // A replay row: the history in the order of its slots, each spend of it run as the step row of the same history and
 // action runs it. The registration is the application's mint. The order of the slots is the ledger's on chain (an
@@ -362,8 +415,9 @@ use suspension_fixture.{
   advance, change_policy, checkpoint_output, claim, claim_attested, claim_policy,
   claimed, d_reg, donating, freeze, freeze_attested, freeze_bond, from_slot,
   live, mc, network_id, nothing, opening, ordinary, paid, premium, refute_earlier,
-  rotation_attested, settle, spending, spent_ref, stake, start, suspend,
-  suspended, terminated, top_up, treasury_amount, unit, window,
+  rotation_attested, settle, signed_deposit, signed_new, signed_old, signed_sn,
+  spending, spent_ref, stake, start, suspend, suspended, terminated, top_up,
+  treasury_amount, unit, unsigned_deposit, window,
 }`;
 
 const helpers = `/// Whether the two consumer decoders serve of this datum, at slot \`at\`, what the row says.

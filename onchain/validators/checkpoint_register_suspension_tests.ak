@@ -14,9 +14,9 @@ use checkpoint_register
 use suspension_fixture.{
   advance, change_policy, checkpoint_output, claim, claim_attested, claim_policy,
   claimed, d_reg, donating, freeze_bond, from_slot, key_of, live, mc, network_id,
-  nothing, opening, ordinary, paid, premium, rotation_attested, settle, spending,
-  spent_ref, stake, suspend, suspended, time, top_up, treasury_amount, unit,
-  window,
+  nothing, opening, ordinary, paid, premium, refute_earlier, rotation_attested,
+  settle, spending, spent_ref, stake, suspend, suspended, time, top_up,
+  treasury_amount, unit, window,
 }
 
 fn run_spend(redeemer: Data, tx: Transaction) -> Bool {
@@ -397,6 +397,86 @@ test a_refutation_of_an_unfunded_checkpoint_still_pays_the_share() {
       treasury_amount,
     ),
   )
+}
+
+// ---------------------------------------------------------------------
+// Refuting a claim by an earlier rotation
+// ---------------------------------------------------------------------
+
+/// The claim at sequence number 4, refuted by the rotation at 2 that precedes it: the successor is the rotation's.
+fn refuting_earlier(others: List<Output>, redeemers: Int) -> Transaction {
+  spending(
+    claimed(before(), claim(claimant, 4, 40, 2)),
+    held + stake,
+    checkpoint_output(
+      ordinary(live(2, 1, False, False, False)),
+      after_refutation,
+    ),
+    others,
+    rotation_attested(),
+    redeemers,
+  )
+}
+
+fn refuted_earlier(others: List<Output>) -> Transaction {
+  donating(refuting_earlier(others, 3), treasury_amount)
+}
+
+test an_earlier_refutation_pays_the_refuter_and_donates_the_treasury_amount() {
+  run_spend(refute_earlier(1), refuted_earlier([paid(refuter, refuter_due)]))
+}
+
+test an_earlier_refutation_refuses_a_refuter_paid_one_lovelace_short() fail {
+  run_spend(
+    refute_earlier(1),
+    refuted_earlier([paid(refuter, refuter_due - 1)]),
+  )
+}
+
+test an_earlier_refutation_refuses_a_missing_payee_output() fail {
+  run_spend(refute_earlier(1), refuted_earlier([]))
+}
+
+test an_earlier_refutation_refuses_the_successor_as_its_payee() fail {
+  run_spend(refute_earlier(0), refuted_earlier([paid(refuter, refuter_due)]))
+}
+
+test an_earlier_refutation_refuses_no_donation() fail {
+  run_spend(
+    refute_earlier(1),
+    refuting_earlier([paid(refuter, refuter_due + treasury_amount)], 3),
+  )
+}
+
+test an_earlier_refutation_refuses_a_donation_one_lovelace_short() fail {
+  run_spend(
+    refute_earlier(1),
+    donating(
+      refuting_earlier([paid(refuter, refuter_due + 1)], 3),
+      treasury_amount - 1,
+    ),
+  )
+}
+
+test an_earlier_refutation_refuses_a_donation_one_lovelace_over() fail {
+  run_spend(
+    refute_earlier(1),
+    donating(
+      refuting_earlier([paid(refuter, refuter_due)], 3),
+      treasury_amount + 1,
+    ),
+  )
+}
+
+test an_earlier_refutation_refuses_a_fourth_script_in_its_transaction() fail {
+  run_spend(
+    refute_earlier(1),
+    donating(refuting_earlier([paid(refuter, refuter_due)], 4), treasury_amount),
+  )
+}
+
+test an_earlier_refutation_refuses_the_refuter_paid_only_the_premium() fail {
+  run_spend(refute_earlier(1), refuted_earlier([paid(refuter, premium)]))
 }
 
 // ---------------------------------------------------------------------

@@ -23,6 +23,7 @@ use cardano_keri/checkpoint/datum.{
   TerminationPending,
 }
 use cardano_keri/testing/registry_fixture.{representative}
+use deposit_fixture
 use freeze_fixture
 
 // ---------------------------------------------------------------------
@@ -325,4 +326,37 @@ pub fn refute_earlier(payee_output_index: Int) -> Data {
 /// Nothing is minted.
 pub fn nothing() -> Value {
   zero
+}
+
+// ---------------------------------------------------------------------
+// A deposit signed by the new keys
+// ---------------------------------------------------------------------
+
+/// The checkpoint a signed deposit rotation spends: the signed vector's spent state, live and unfrozen.
+pub fn signed_old() -> CheckpointDatumV2 {
+  deposit_fixture.old_datum(False, False)
+}
+
+/// The successor of the signed rotation: its keys are the ones that signed the deposit intent.
+pub fn signed_new() -> CheckpointDatumV2 {
+  deposit_fixture.new_datum(False)
+}
+
+/// The sequence number the signed rotation reaches. A claim refuted by this rotation names it.
+pub fn signed_sn() -> Int {
+  expect Live { sn, .. } = signed_new()
+  sn
+}
+
+/// `Advance` with the signatures of the new keys over the intent of this spend: the unfrozen checkpoint, nothing moves.
+pub fn signed_deposit() -> Data {
+  deposit_fixture.advance_redeemer(
+    1,
+    deposit_fixture.bond_deposit(deposit_fixture.signed(@"unfrozen")),
+  )
+}
+
+/// `Advance` for the same rotation with a deposit that carries no signature.
+pub fn unsigned_deposit() -> Data {
+  deposit_fixture.advance_redeemer(1, deposit_fixture.bond_deposit([]))
 }

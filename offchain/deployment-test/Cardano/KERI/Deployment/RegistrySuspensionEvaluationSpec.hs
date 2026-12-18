@@ -268,10 +268,16 @@ spec = describe "the suspension moves of the checkpoint, evaluated by the ledger
                 spent = checkpointOutput w (txIn 0xbb) False 3_000_000 uncommitted
                 move = (suspendMove w){moveSpent = spent, moveSuccessor = recordedDatumToData (ClaimedDatum (live uncommitted) (claimOf w))}
             refusedBy w move (Minting (factPolicy w)) >>= (`shouldBe` True)
-        it "refuses a claim of a sequence number that is not later than the checkpoint's, at the claim policy" $ do
+        it "refuses a claim of the event the checkpoint already sits at, the event and its record unchanged, at the claim policy" $ do
             w <- world
-            let old = (claimOf w){scSn = lvSn (live (facts w))}
-                move = (suspendMove w){moveSuccessor = claimed w old}
+            -- the tip is at the claimed event's own sequence number, still committing to its keys: the claimed number equals the
+            -- request's and the record's digest is the event's, so only the strict comparison with the tip's number refuses
+            let claim = claimOf w
+                atTip = (live (facts w)){lvSn = scSn claim}
+                spent = checkpointOutput w (txIn 0xbf) False 3_000_000 (recordedDatumToData (OrdinaryDatum atTip))
+                move = (suspendMove w){moveSpent = spent, moveSuccessor = recordedDatumToData (ClaimedDatum atTip claim)}
+            lvSn atTip `shouldBe` scSn claim
+            lvSn (live (facts w)) `shouldSatisfy` (< scSn claim)
             refusedBy w move (Minting (claimPolicyOf w)) >>= (`shouldBe` True)
         it "refuses a claim on a frozen checkpoint, at the checkpoint's spend" $ do
             w <- world

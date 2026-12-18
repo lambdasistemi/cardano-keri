@@ -49,10 +49,17 @@ refunds. The declarations that decide it:
   (`Attestation.ConvictionReads.corresponds`: the read mint field equals the
   transaction's own, and the claim names this spent input). No clause counts
   conviction spends of a transaction.
-* A second spend of the same identifier cannot be carried: its spent output
-  would have to be the first spend's successor, which the transaction creates
-  and so does not spend (`namedInput` finds only inputs). Convictions of two
-  identifiers are two independent histories (`CarriedSpend.past`).
+* Spends of the same identifier. Along one carrier history a second spend
+  cannot be carried: its spent output would be the first spend's successor,
+  which the transaction creates and so does not spend (`namedInput` finds only
+  inputs). The same identifier registered in two registries or deployments has
+  two current carriers, each its own history (`CarriedSpend.past`) with its own
+  spent output, neither the other's successor, so two such spends pass the
+  distinct-spent-outputs test and are in the domain (a commitment convicts at
+  its own deployment and at no other, `sys_conviction_only_at_commitment_deployment`,
+  so each carrier is convicted under its own commitment). Convictions of two
+  identifiers are two independent histories likewise. The statement names no
+  exclusion by identifier.
 * Releases differ only in the parameters and system environment each carried
   spend names (`CarriedSpend.p`, `CarriedSpend.env`); the model carries no
   clause that links the releases of two spends of one transaction.

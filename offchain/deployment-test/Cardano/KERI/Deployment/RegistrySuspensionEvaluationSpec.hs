@@ -13,7 +13,20 @@ a suspension, and the top-up that keeps the record byte for byte. A claim whose 
 settlement before the window has passed, a lift that deposits the bond and a top-up that changes the record are
 refused by the script that owns the rule.
 -}
-module Cardano.KERI.Deployment.RegistrySuspensionEvaluationSpec (spec) where
+module Cardano.KERI.Deployment.RegistrySuspensionEvaluationSpec (
+    spec,
+    claimTerms',
+    claimOf,
+    claimed,
+    suspended,
+    settleSlot,
+    claimSlots,
+    buildSuspend,
+    buildSettle,
+    buildAdvanceOn,
+    buildRefuteEarlier,
+    buildTopUp,
+) where
 
 import Cardano.KERI.AID.Checkpoint.Datum (CheckpointDatumV2 (..), blake2b_256)
 import Cardano.KERI.AID.Checkpoint.Deposit (BondOption (..))

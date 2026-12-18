@@ -557,6 +557,7 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RegistryBookingShapeSpec
     Cardano.KERI.Deployment.RegistryBudgetSpec
     Cardano.KERI.Deployment.RegistryChunkCertificateSpec
+    Cardano.KERI.Deployment.RegistryClaimValueTraceSpec
     Cardano.KERI.Deployment.RegistryCollateralSpec
     Cardano.KERI.Deployment.RegistryCommandDumpSpec
     Cardano.KERI.Deployment.RegistryCommandLineBuiltSpec
@@ -666,6 +667,7 @@ test-suite deployment-tests
     , plutus-ledger-api:plutus-ledger-api-testlib
     , plutus-tx
     , process
+    , QuickCheck
     , serialise
     , singular-ledger-provider
     , singular-registry

@@ -11,7 +11,9 @@ A history starts at an ordinary checkpoint with a pool of any size, from nothing
 checkpoint's phase allows: a claim is opened, an ordinary rotation advances, a claim is refuted by its own rotation or by an
 earlier one, a claim is settled, a suspension is lifted, a checkpoint is topped up. Every step is written by the builder of
 that move, and the checkpoint the next step spends is the successor the builder wrote, so what one step leaves is what the
-next one holds.
+next one holds. The steps a checkpoint allows are read from the datum the
+previous step wrote: a claim is opened on the rotation itself or on a later one, a refutation by the claimed rotation needs a claim on
+it and one by an earlier rotation needs a claim on a later one, and a top-up needs the top-up mark unset, which a rotation clears.
 
 At every step what the checkpoint held, plus what the move is declared to fund (the stake of an opening, the bond posted
 again at a lift, the premium of a top-up), is what the successor retains plus what is paid to the payee plus what is donated
@@ -24,8 +26,16 @@ of each kind it reached.
 -}
 module Cardano.KERI.Deployment.RegistryClaimValueTraceSpec (spec) where
 
+import Cardano.KERI.AID.Checkpoint.Datum (CheckpointDatumV2 (..))
 import Cardano.KERI.AID.Checkpoint.Deposit (BondOption (..))
-import Cardano.KERI.AID.Checkpoint.Suspension (SuspensionClaim (..))
+import Cardano.KERI.AID.Checkpoint.Suspension (
+    RecordedDatum (..),
+    RecordedRotation (..),
+    SuspensionClaim (..),
+    recordedDatumFromData,
+    recordedDatumToData,
+    recordedLive,
+ )
 import Cardano.KERI.AID.Release (ClaimTerms (..))
 import Cardano.KERI.Deployment.AdvanceVectors (Vector (..))
 import Cardano.KERI.Deployment.Registry.Transaction.Checkpoint (CheckpointMove (..))
@@ -46,24 +56,26 @@ import Cardano.KERI.Deployment.RegistrySuspensionEvaluationSpec (
     buildTopUp,
     claimOf,
     claimTerms',
-    claimed,
     settleSlot,
-    suspended,
  )
 import Cardano.KERI.Deployment.RegistryTransactionsSpec (txIn)
 import Cardano.KERI.Deployment.Script (CheckpointTerms (..))
-import Cardano.Ledger.Api.Tx (bodyTxL)
+import Cardano.Ledger.Api.Tx (bodyTxL, txIdTx)
 import Cardano.Ledger.Api.Tx.Body (outputsTxBodyL, treasuryDonationTxBodyL)
 import Cardano.Ledger.Api.Tx.Out (TxOut, addrTxOutL, coinTxOutL)
+import Cardano.Ledger.BaseTypes (TxIx (..))
 import Cardano.Ledger.Coin (Coin (..))
 import Cardano.Ledger.Conway (ConwayEra)
-import Cardano.Ledger.TxIn (TxIn)
+import Cardano.Ledger.TxIn (TxIn (..))
 import Control.Monad (foldM)
 import Data.Foldable (toList)
 import Data.IORef (IORef, modifyIORef', newIORef, readIORef)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
-import Lens.Micro ((&), (.~), (^.))
+import Data.Maybe (fromMaybe)
+import Lens.Micro ((^.))
+import PlutusCore.Data qualified as PLC
+import Singular.State.Assemble (inlineDatumOf)
 import Test.Hspec (Spec, describe, expectationFailure, it, shouldSatisfy)
 import Test.QuickCheck (
     Args (..),
@@ -86,27 +98,11 @@ import Test.QuickCheck.Random (mkQCGen)
 data Phase = Ordinary | Claimed | Suspended
     deriving stock (Eq, Show)
 
--- | A step of a history.
-data Kind = Open | Rotate | RefuteOwn | RefuteEarlier | Settle | Lift | TopUp
+{- | A step of a history. A claim is opened on the rotation itself or on a later one, which a rotation at a lower sequence
+number then refutes.
+-}
+data Kind = Open | OpenLater | Rotate | RefuteOwn | RefuteEarlier | Settle | Lift | TopUp
     deriving stock (Eq, Ord, Show)
-
--- | The steps the phase allows.
-allowed :: Phase -> [Kind]
-allowed = \case
-    Ordinary -> [Open, Rotate, TopUp]
-    Claimed -> [RefuteOwn, RefuteEarlier, Settle, TopUp]
-    Suspended -> [Lift, TopUp]
-
--- | The phase a step leaves.
-after :: Phase -> Kind -> Phase
-after phase = \case
-    Open -> Claimed
-    Rotate -> Ordinary
-    RefuteOwn -> Ordinary
-    RefuteEarlier -> Ordinary
-    Settle -> Suspended
-    Lift -> Ordinary
-    TopUp -> phase
 
 -- | The pools a history starts from: none, just short of the premium, the premium, and more than it.
 startingPool :: Gen Integer
@@ -125,9 +121,9 @@ stake = claimStake claimTerms'
 bond = termsFreezeBond checkpointTerms
 treasuryAmount = claimRefutedTreasuryAmount claimTerms'
 
--- | The history: the pool it starts from and the choices of its steps, each a position among the steps the phase allows.
+-- | The history: the pool it starts from and the choices of its steps, each a position among the steps the checkpoint allows.
 history :: Gen (Integer, [Int])
-history = (,) <$> startingPool <*> listOf1 (elements [0 .. 5])
+history = (,) <$> startingPool <*> listOf1 (elements [0 .. 7])
 
 -- | What one step read from its transaction.
 data Observed = Observed
@@ -145,34 +141,79 @@ data Observed = Observed
 funded :: Kind -> Integer
 funded = \case
     Open -> stake
+    OpenLater -> stake
     Lift -> bond
     TopUp -> premium
     _ -> 0
 
--- | The checkpoint output of a phase holding a given amount: the datum of the phase, the amount in place of the floor and the pool.
-spentOf :: World -> Phase -> Kind -> TxIn -> Integer -> (TxIn, TxOut ConwayEra)
-spentOf w phase kind ref held = (ref, out & coinTxOutL .~ Coin held)
-  where
-    (_, out) = checkpointOutput w ref (phase == Suspended) 0 datum
-    datum = case phase of
-        Ordinary -> vectorOld (worldVector w)
-        Claimed -> claimed w (if kind == RefuteEarlier then later else claimOf w)
-        Suspended -> suspended w
-    later = (claimOf w){scSn = scSn (claimOf w) + 3}
+{- | The checkpoint a step spends: the output the step before it wrote, with its datum and its value as written, at the
+reference its transaction gave it.
+-}
+type Spent = (TxIn, TxOut ConwayEra)
 
--- | The step, written by its builder, and what its transaction holds.
-step :: World -> Phase -> Kind -> TxIn -> Integer -> IO (Observed, TxOut ConwayEra)
-step w phase kind ref held = do
-    let spent = spentOf w phase kind ref held
+-- | The datum a checkpoint output records.
+recordedOf :: TxOut ConwayEra -> RecordedDatum
+recordedOf out =
+    fromMaybe (error "a checkpoint output of the history holds no checkpoint datum") $
+        inlineDatumOf out >>= recordedDatumFromData
+
+-- | The phase the datum records.
+phaseOf :: RecordedDatum -> Phase
+phaseOf = \case
+    OrdinaryDatum _ -> Ordinary
+    ClaimedDatum _ _ -> Claimed
+    SuspendedDatum _ _ -> Suspended
+
+-- | The steps the checkpoint allows, read from its datum: a top-up only while the top-up mark is not set, a refutation by the claimed rotation itself only for a claim on it, one by an earlier rotation only for a claim on a later one.
+allowed :: World -> TxOut ConwayEra -> [Kind]
+allowed w out = case recorded of
+    OrdinaryDatum facts -> [Open, OpenLater, Rotate] <> topUp facts
+    ClaimedDatum facts claim ->
+        [Settle]
+            <> [RefuteOwn | scSn claim == rotatedSn]
+            <> [RefuteEarlier | scSn claim > rotatedSn]
+            <> topUp facts
+    SuspendedDatum facts _ -> Lift : topUp facts
+  where
+    recorded = recordedOf out
+    rotatedSn = lvSn (live' (vectorNew (worldVector w)))
+    topUp facts = [TopUp | not (lvToppedUp facts)]
+
+-- | The facts the vector's datum carries.
+live' :: PLC.Data -> CheckpointDatumV2
+live' datum = case recordedDatumFromData datum of
+    Just (OrdinaryDatum facts) -> facts
+    other -> error ("the vector's datum is not an ordinary live checkpoint: " <> show other)
+
+{- | The step, written by its builder over the checkpoint it spends, and what its transaction holds. The successor the
+builder wrote is the checkpoint of the next step.
+-}
+step :: World -> Kind -> Spent -> IO (Observed, Spent)
+step w kind spent@(_, spentOut) = do
+    let recorded = recordedOf spentOut
+        phase = phaseOf recorded
+        facts = recordedLive recorded
+        held = let Coin c = spentOut ^. coinTxOutL in c
         move = (rotationMove w){moveSpent = spent, movePayee = payeeAddress}
         stakeHeld = if phase == Claimed then stake else 0
         pool = held - floorOf (phase == Suspended) - stakeHeld
+        claim = case recorded of
+            ClaimedDatum _ c -> c
+            _ -> claimOf w
+        opened later =
+            recordedDatumToData
+                (ClaimedDatum facts (if later then (claimOf w){scSn = scSn (claimOf w) + 3} else claimOf w))
     tx <- case kind of
-        Open -> buildSuspend w move{moveSuccessor = claimed w (claimOf w)}
+        Open -> buildSuspend w move{moveSuccessor = opened False}
+        OpenLater -> buildSuspend w move{moveSuccessor = opened True}
         Rotate -> buildAdvanceOn w move Keep
         RefuteOwn -> buildAdvanceOn w move Keep
         RefuteEarlier -> buildRefuteEarlier w move
-        Settle -> buildSettle w move{moveSuccessor = suspended w} settleSlot
+        Settle ->
+            buildSettle
+                w
+                move{moveSuccessor = recordedDatumToData (SuspendedDatum facts (RecordedRotation (scSn claim) (scDigest claim)))}
+                settleSlot
         Lift -> buildAdvanceOn w move Keep
         TopUp -> buildTopUp w move
     let outs = toList (tx ^. bodyTxL . outputsTxBodyL)
@@ -192,7 +233,7 @@ step w phase kind ref held = do
                         _ -> sum [coinOf out | out <- paidOut, out ^. addrTxOutL == payeeAddress]
                     , observedDonated = let Coin donated = tx ^. bodyTxL . treasuryDonationTxBodyL in donated
                     }
-                , successor
+                , (TxIn (txIdTx tx) (TxIx 0), successor)
                 )
         [] -> fail "a move was written with no successor"
 
@@ -212,19 +253,18 @@ lawful Observed{observedKind, observedPool, observedHeld, observedRetained, obse
         observedDonated == treasuryAmount
             && observedPaid == stake - treasuryAmount + premiumPaid
 
--- | Run a history and say what each step observed, in order.
+-- | Run a history from an ordinary checkpoint with the pool, and say what each step observed, in order.
 run :: World -> Integer -> [Int] -> IO [Observed]
 run w pool0 choices = do
-    let start = floorOf False + pool0
-    (_, observed) <- foldM go ((Ordinary, start, 0 :: Int), []) choices
+    let start = checkpointOutput w (txIn 0x80) False pool0 (vectorOld (worldVector w))
+    (_, observed) <- foldM go (start, []) choices
     pure (reverse observed)
   where
-    go ((phase, held, n), seen) choice = do
-        let kinds = allowed phase
+    go (spent, seen) choice = do
+        let kinds = allowed w (snd spent)
             kind = kinds !! (choice `mod` length kinds)
-        (observed, successor) <- step w phase kind (txIn (fromIntegral (0x80 + n))) held
-        let Coin retained = successor ^. coinTxOutL
-        pure ((after phase kind, retained, n + 1), observed : seen)
+        (observed, successor) <- step w kind spent
+        pure (successor, observed : seen)
 
 -- | How many steps of each shape a run reached.
 type Reached = IORef (Map String Int)

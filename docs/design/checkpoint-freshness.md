@@ -403,13 +403,11 @@ the whole stake to the refuter); the rule the checkpoint follows is in
   A consumer whose minimum exceeds `N - M` plus the witness keys compromised
   accepts a spend only by a key that was the controller's current key within
   its maximum age, unless the rotation retiring that key was made earlier and
-  still lacked the outgoing quorum at that age: the suspension's case
-  (`fresh_spend_signer_was_current`, `joint_rotation_lag_bounded`). The bound is
+  still lacked the outgoing quorum at that age: the suspension's case.
+  The bound is
   computable from the checkpoint and the registry alone. Four lagging
-  witnesses of twelve satisfy a minimum of four and not of five
-  (`lagging_witnesses_satisfy_a_low_minimum`); a rotation that replaces the
-  roster can leave every listed witness behind, and lacks the quorum
-  (`replaced_roster_satisfies_any_minimum`). A consumer that requires none
+  witnesses of twelve satisfy a minimum of four and not of five; a rotation that replaces the
+  roster can leave every listed witness behind, and lacks the quorum. A consumer that requires none
   accepts a leaked old key (`leaked_key_spends_without_freshness`).
 - The attestation is minted only when the replies equal the checkpoint's state,
   its witness list and threshold included (`minted_attestation_witnessed`). One

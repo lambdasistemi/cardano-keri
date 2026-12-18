@@ -1,5 +1,6 @@
 {-# LANGUAGE DataKinds #-}
 {-# LANGUAGE OverloadedStrings #-}
+{-# OPTIONS_GHC -Wno-incomplete-record-updates #-}
 
 {- |
 Module      : Cardano.KERI.Deployment.RegistrySuspensionEvaluationSpec
@@ -33,47 +34,68 @@ import Cardano.KERI.Deployment.LedgerEvaluation (
     refusedAt,
  )
 import Cardano.KERI.Deployment.Registry (RegistryScripts (..))
+import Cardano.KERI.Deployment.Registry.Chain (deriveRecordedDeployment, txInOfReference)
+import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..))
+import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (..))
 import Cardano.KERI.Deployment.Registry.Transaction.Checkpoint (
+    AttestedReferences (..),
     CheckpointMove (..),
     advanceAttested,
+    advanceAttestedUntil,
     refuteEarlierAttested,
     settleAttested,
     suspendAttested,
     topUpCheckpoint,
  )
-import Cardano.KERI.Deployment.Registry.Transaction.Types (Payer (..), RegistryDeployment (..))
+import Cardano.KERI.Deployment.Registry.Transaction.Types (Payer (..), RegistryDeployment (..), RegistryTransactionError (..))
 import Cardano.KERI.Deployment.RegistryAdvanceEvaluationSpec (
     World (..),
     answers,
+    atField,
     chainOf,
+    changePolicy,
     checkpointOutput,
     checkpointTerms,
+    factPolicy,
+    flipFirstByte,
     payeeAddress,
     rotationMove,
+    withNextKeys,
     world,
  )
+import Cardano.KERI.Deployment.RegistryBookingChain qualified as Chain
+import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..))
 import Cardano.KERI.Deployment.RegistryTransactionsSpec (built, txIn)
 import Cardano.KERI.Deployment.Script (CheckpointTerms (..), ScriptArtifact (..))
 import Cardano.Ledger.Address (serialiseAddr)
-import Cardano.Ledger.Api.Tx (bodyTxL)
-import Cardano.Ledger.Api.Tx.Body (outputsTxBodyL, treasuryDonationTxBodyL)
+import Cardano.Ledger.Allegra.Scripts (ValidityInterval (..))
+import Cardano.Ledger.Alonzo.TxWits (Redeemers (..))
+import Cardano.Ledger.Api.Scripts.Data (Data (..))
+import Cardano.Ledger.Api.Tx (bodyTxL, witsTxL)
+import Cardano.Ledger.Api.Tx.Body (outputsTxBodyL, referenceInputsTxBodyL, treasuryDonationTxBodyL, vldtTxBodyL)
 import Cardano.Ledger.Api.Tx.Out (coinTxOutL, datumTxOutL)
+import Cardano.Ledger.Api.Tx.Wits (rdmrsTxWitsL)
 import Cardano.Ledger.Coin (Coin (..))
 import Cardano.Ledger.Mary.Value (PolicyID (..))
 import Cardano.Ledger.TxIn (TxIn)
 import Cardano.Node.Client.Ledger (ConwayTx)
 import Cardano.Node.Client.Provider (SlotNo (..))
+import Control.Monad (forM_)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.Foldable (toList)
+import Data.IORef (readIORef)
+import Data.List (isInfixOf)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe)
+import Data.Maybe.Strict (StrictMaybe (..))
 import Data.Sequence.Strict qualified as StrictSeq
+import Data.Set qualified as Set
 import Lens.Micro ((%~), (&), (.~), (^.))
 import PlutusCore.Data qualified as PLC
 import Singular.Registry.TxBuilder.Internal (mkInlineDatum)
 import Singular.State.Assemble (inlineDatumOf)
-import Test.Hspec (Spec, describe, it, shouldBe)
+import Test.Hspec (Spec, describe, it, shouldBe, shouldSatisfy)
 
 -- | The instant a slot stands for, in POSIX milliseconds: slot 1,000 is the second 1,700,000,000.
 slotMs :: Integer -> Integer
@@ -201,6 +223,120 @@ spec = describe "the suspension moves of the checkpoint, evaluated by the ledger
             `shouldBe` Just (coinOfOutput (snd (moveSpent move)) + termsFreezeBond checkpointTerms - termsPremium checkpointTerms)
         deposit <- buildAdvanceOn w move (Deposit [])
         refusedAt deposit (answers w move deposit) (SpendingOf (fst (moveSpent move))) `shouldBe` True
+    describe "the order of the history the builders write" $ do
+        it "places the same valid refutation before or at the opening of the claim, and only the order of the replay refuses the earlier one" $ do
+            w <- world
+            let opened = 2 :: Integer
+                claim = (claimOf w){scOpenedAt = slotMs opened}
+                opening = (suspendMove w){moveSuccessor = claimed w claim}
+                refutation = (claimedMove w (txIn 0xba) claim){movePayee = payeeAddress}
+            -- the common prefix: the registration at slot 0 and the claim, opened at slot 2
+            claimTx <- buildSuspendAt w opening (SlotNo 1, SlotNo (fromInteger opened))
+            accepts (answers w opening claimTx) `shouldBe` True
+            slotOf claimTx `shouldBe` Just opened
+            -- the same refutation, planned to end at slot 1 and at slot 2: each is accepted by the ledger's evaluation alone
+            before <- buildAdvanceUntil w refutation (SlotNo 1)
+            at <- buildAdvanceUntil w refutation (SlotNo (fromInteger opened))
+            accepts (answers w refutation before) `shouldBe` True
+            accepts (answers w refutation at) `shouldBe` True
+            slotOf before `shouldBe` Just 1
+            slotOf at `shouldBe` Just opened
+            -- the replay refuses the history in which the refutation precedes the claim, and takes the one in which it is level with it
+            inOrder (0 : map slotOrZero [claimTx, before]) `shouldBe` False
+            inOrder (0 : map slotOrZero [claimTx, at]) `shouldBe` True
+    describe "the opening of a claim the builder refuses or the policies refuse" $ do
+        let attempt w move = case suspendAttested (worldParameters w) (worldDeployment w) (worldReferences w) (worldPayer w) move (vectorNew (worldVector w)) claimSlots Map.empty of
+                Left refusal -> pure (Left (show refusal))
+                Right (tx, _) -> pure (Right (tx, answers w move tx))
+            refusedBy w move purpose =
+                attempt w move >>= \case
+                    Right (tx, verdict) -> pure (refusedAt tx verdict purpose)
+                    Left _ -> pure False
+            facts w = vectorOld (worldVector w)
+        it "accepts the opening the control builds, so that each refusal below is of the one fault it names" $ do
+            w <- world
+            attempt w (suspendMove w) >>= \case
+                Right (_, verdict) -> accepts verdict `shouldBe` True
+                Left refusal -> fail refusal
+        it "refuses a claim of a rotation that carries no signatures, at the fact policy" $ do
+            w <- world
+            let move = (suspendMove w){movePayload = atField 3 (const (PLC.List [])) (vectorEvidence (worldVector w))}
+            refusedBy w move (Minting (factPolicy w)) >>= (`shouldBe` True)
+        it "refuses a claim of a rotation whose keys the checkpoint did not commit to, at the fact policy" $ do
+            w <- world
+            let uncommitted = withNextKeys (map flipFirstByte) (facts w)
+                spent = checkpointOutput w (txIn 0xbb) False 3_000_000 uncommitted
+                move = (suspendMove w){moveSpent = spent, moveSuccessor = recordedDatumToData (ClaimedDatum (live uncommitted) (claimOf w))}
+            refusedBy w move (Minting (factPolicy w)) >>= (`shouldBe` True)
+        it "refuses a claim of a sequence number that is not later than the checkpoint's, at the claim policy" $ do
+            w <- world
+            let old = (claimOf w){scSn = lvSn (live (facts w))}
+                move = (suspendMove w){moveSuccessor = claimed w old}
+            refusedBy w move (Minting (claimPolicyOf w)) >>= (`shouldBe` True)
+        it "refuses a claim on a frozen checkpoint, at the checkpoint's spend" $ do
+            w <- world
+            let spent = checkpointOutput w (txIn 0xbc) True 3_000_000 (vectorFrozen (worldVector w))
+                move = (suspendMove w){moveSpent = spent, moveSuccessor = recordedDatumToData (ClaimedDatum (live (vectorFrozen (worldVector w))) (claimOf w))}
+            refusedBy w move (SpendingOf (fst spent)) >>= (`shouldBe` True)
+        it "refuses a second claim on a checkpoint that already records one, and a claim on a suspended one, at the checkpoint's spend" $ do
+            w <- world
+            forM_ [claimedMove w (txIn 0xbd) (claimOf w), suspendedMove w (txIn 0xbe)] $ \spentMove -> do
+                let move = spentMove{moveSuccessor = claimed w (claimOf w)}
+                outcome <- attempt w move
+                case outcome of
+                    Left refusal -> fail ("the builder refused, not the spend: " <> refusal)
+                    Right (tx, verdict) -> refusedAt tx verdict (SpendingOf (fst (moveSpent move))) `shouldBe` True
+    describe "the earlier refutation on a protected registry" $ do
+        it "does not build without the registry's configuration, and carries the outgoing receipts it is given verbatim beside it" $ do
+            joint <- Chain.newJointWorld 1 1_000
+            let deployed = Chain.worldDeployed joint
+            deployment <- either (fail . show) pure (deriveRecordedDeployment (Chain.worldBlueprint joint) (deployedIdentity deployed) (deployedRecord deployed))
+            ledger <- readIORef (Chain.worldChain joint)
+            let configurationRef = txInOfReference (recordConfiguration (deployedRecord deployed))
+            configuration <- maybe (fail "the deployed registry holds no configuration record") (pure . (,) configurationRef) (Map.lookup configurationRef (chainOutputs ledger))
+            base <- world
+            let w = base{worldDeployment = deployment}
+                claim = (claimOf w){scSn = scSn (claimOf w) + 3}
+                move receipts = (claimedMove w (txIn 0xbf) claim){moveOutgoingReceipts = receipts}
+                withConfiguration = (worldReferences w){attestedConfiguration = Just configuration}
+                build references receipts = refuteEarlierAttested (worldParameters w) deployment references (worldPayer w) (move receipts) Keep Map.empty
+                sig = BS.replicate 64
+                -- the receipts of the earlier rotation at the first and the last position of the roster, and one beyond it
+                receiptSets = [[], [(0, sig 1)], [(4, sig 2)], [(0, sig 1), (1, sig 3), (2, sig 4), (3, sig 5), (4, sig 2)], [(7, sig 6)]]
+                carried tx =
+                    [ receipts
+                    | (Data (PLC.Constr 0 [PLC.List [PLC.Constr 0 [PLC.Constr 0 [_, PLC.I 0], PLC.List receipts]]]), _) <- Map.elems (let Redeemers m = tx ^. witsTxL . rdmrsTxWitsL in m)
+                    ]
+            case build (worldReferences w) [] of
+                Left (CheckpointMoveRefused why) -> why `shouldSatisfy` isInfixOf "authenticated configuration"
+                other -> fail ("the protected refutation built without its configuration: " <> either show (const "built") other)
+            forM_ receiptSets $ \receipts -> do
+                (tx, _) <- built (build withConfiguration receipts)
+                carried tx `shouldBe` [[PLC.List [PLC.I (toInteger i), PLC.B s] | (i, s) <- receipts]]
+                Set.member (fst configuration) (tx ^. bodyTxL . referenceInputsTxBodyL) `shouldBe` True
+    describe "the earlier refutation, in the sequence numbers around the claim and the tip" $ do
+        it "refuses a successor that is not strictly below the claimed sequence number (at the spend) or not strictly above the checkpoint's (at the change policy)" $ do
+            w <- world
+            let newSn = lvSn (live (vectorNew (worldVector w)))
+                oldSn = lvSn (live (vectorOld (worldVector w)))
+                refutedAt claimSn spentSn = do
+                    let claim = (claimOf w){scSn = claimSn}
+                        spent = checkpointOutput w (txIn 0xc1) False (3_000_000 + claimStake claimTerms') (recordedDatumToData (ClaimedDatum (live (vectorOld (worldVector w))){lvSn = spentSn} claim))
+                        move = (claimedMove w (txIn 0xc1) claim){moveSpent = spent}
+                    tx <- buildRefuteEarlier w move
+                    let verdict = answers w move tx
+                    pure
+                        ( refusedAt tx verdict (SpendingOf (fst spent))
+                        , refusedAt tx verdict (Minting (changePolicy w))
+                        , accepts verdict
+                        )
+            -- the successor sits one below the claim and above the checkpoint: accepted
+            refutedAt (newSn + 1) oldSn >>= (`shouldBe` (False, False, True))
+            -- at the claimed number, and above it: the checkpoint's spend refuses
+            refutedAt newSn oldSn >>= (`shouldBe` (True, False, False))
+            refutedAt (newSn - 1) oldSn >>= (`shouldBe` (True, False, False))
+            -- at the checkpoint's own number the successor moves nothing: the change policy refuses
+            refutedAt (newSn + 1) newSn >>= (`shouldBe` (False, True, False))
     describe "the top-up of a checkpoint that records a claim or a settled rotation" $ do
         it "keeps the claim byte for byte, setting only the top-up mark" $ do
             w <- world
@@ -242,11 +378,26 @@ spec = describe "the suspension moves of the checkpoint, evaluated by the ledger
         out : _ -> let Coin c = out ^. coinTxOutL in Just c
         [] -> Nothing
     claimPolicyOf = PolicyID . artifactScriptHash . scriptsClaim . deploymentScripts . worldDeployment
+    -- the slot a transaction ends at: the slot its place in a history is read from
+    slotOf tx = case invalidHereafter (tx ^. bodyTxL . vldtTxBodyL) of
+        SJust (SlotNo slot) -> Just (toInteger slot)
+        SNothing -> Nothing
+    slotOrZero = fromMaybe 0 . slotOf
+    -- the replay of a history is in the order of its slots: a step does not come before the one it follows
+    inOrder slots = and (zipWith (<=) slots (drop 1 slots))
     coinOfOutput out = let Coin c = out ^. coinTxOutL in c
 
 buildSuspend :: World -> CheckpointMove -> IO ConwayTx
 buildSuspend w move =
     fst <$> built (suspendAttested (worldParameters w) (worldDeployment w) (worldReferences w) (worldPayer w) move (vectorNew (worldVector w)) claimSlots Map.empty)
+
+buildSuspendAt :: World -> CheckpointMove -> (SlotNo, SlotNo) -> IO ConwayTx
+buildSuspendAt w move slots =
+    fst <$> built (suspendAttested (worldParameters w) (worldDeployment w) (worldReferences w) (worldPayer w) move (vectorNew (worldVector w)) slots Map.empty)
+
+buildAdvanceUntil :: World -> CheckpointMove -> SlotNo -> IO ConwayTx
+buildAdvanceUntil w move end =
+    fst <$> built (advanceAttestedUntil (Just end) (worldParameters w) (worldDeployment w) (worldReferences w) (worldPayer w) move Keep Map.empty)
 
 buildSettle :: World -> CheckpointMove -> SlotNo -> IO ConwayTx
 buildSettle w move from =

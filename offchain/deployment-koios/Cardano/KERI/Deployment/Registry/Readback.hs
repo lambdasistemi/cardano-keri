@@ -551,6 +551,10 @@ classify generation holds tx (spentIn, spentOut) successorRef = case spendRedeem
                 | lvSn new >= scSn claim -> Just "the RefuteEarlier does not move to a sequence earlier than the claimed one"
                 | lvSn new <= lvSn old -> Just "the RefuteEarlier does not move to a later native sequence"
                 | lvEpoch new /= lvEpoch old + 1 -> Just "the RefuteEarlier does not move to the next epoch"
+                | lvPoisoned new || lvToppedUp new -> Just "the RefuteEarlier leaves the poison or the top-up mark set"
+                | lvAid new /= lvAid old || lvBornAt new /= lvBornAt old || lvRefundTo new /= lvRefundTo old ->
+                    Just "the RefuteEarlier changes the identifier, the birth time or the refund address"
+                | lvFrozen new /= lvFrozen old -> Just "the RefuteEarlier changes the frozen flag"
                 | not (ordinary newRecord) -> Just "the RefuteEarlier leaves the checkpoint under a claim or suspended"
                 | otherwise -> Nothing
             _ -> Just "the RefuteEarlier is of a checkpoint that records no claim"
@@ -626,14 +630,20 @@ writerOf deployment session identifier checkpoint@(TxIn creating _) =
                     Just record -> fmap (: events) <$> bookingEvent pendingIn record
                 Nothing -> case find (holdsActive . snd) (spentOutputs tx) of
                     Just moved@(movedIn@(TxIn previous _), _) -> case classify (generationOf deployment) holdsActive tx moved successor of
-                        (AdvanceMove, _) ->
-                            rotationBytes tx moved successor >>= \case
-                                Right bytes -> walk history previous movedIn (bytes : events)
-                                Left missing -> pure (Left missing)
+                        (AdvanceMove, _) -> installing history tx moved successor previous movedIn events
+                        -- the earlier rotation that refutes a claim installs its own event: the claimed one was never installed
+                        (RefuteEarlierMove, _) -> installing history tx moved successor previous movedIn events
                         (FreezeMove, _) -> walk history previous movedIn events
                         (TopUpMove, _) -> walk history previous movedIn events
+                        -- opening a claim and settling it keep the tip: no event is installed or removed
+                        (SuspendMove, _) -> walk history previous movedIn events
+                        (SettleMove, _) -> walk history previous movedIn events
                         (kind, _) -> pure (Left (WriterEvidenceAbsent ("a move of the checkpoint is not classified: " <> show kind)))
                     Nothing -> pure (Left (NoProducingTransaction "the transaction spends neither the request nor a checkpoint of the identifier"))
+    installing history tx moved successor previous movedIn events =
+        rotationBytes tx moved successor >>= \case
+            Right bytes -> walk history previous movedIn (bytes : events)
+            Left missing -> pure (Left missing)
     bookingEvent pendingIn record = do
         let TxIn bookingId ix = pendingIn
             approvalAsset = (applicationPolicyId deployment, AssetName (SBS.toShort (approval record)))

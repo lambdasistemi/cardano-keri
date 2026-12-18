@@ -26,6 +26,9 @@ module Cardano.KERI.Deployment.RegistryAdvanceEvaluationSpec (
     answers,
     changePolicy,
     factPolicy,
+    atField,
+    withNextKeys,
+    flipFirstByte,
 ) where
 
 import Cardano.KERI.AID.Application (OutputReference (..))

@@ -28,6 +28,10 @@ module Cardano.KERI.Deployment.RegistryReadbackSpec (
     Form (..),
     freezes,
     topsUp,
+    suspends,
+    settles,
+    resolvesBy,
+    refutesEarlierBy,
     Move (..),
     Leaves (..),
     advanceAction,
@@ -85,6 +89,7 @@ import Cardano.Ledger.Mary.Value (AssetName (..), MaryValue (..), MultiAsset (..
 import Cardano.Ledger.Plutus.Data (Datum (NoDatum))
 import Cardano.Ledger.TxIn (TxIn (..))
 import Cardano.Node.Client.Ledger (ConwayTx)
+import Control.Monad (forM_)
 import Control.Tracer (nullTracer)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
@@ -318,6 +323,10 @@ spec = describe "the checkpoint of a booked identifier, read through a ledger pr
                     (UnclassifiedMove why, _) -> reason `isInfixOf` why
                     _ -> False
                 _ -> False
+            -- the second move of the history is the one left unclassified
+            secondUnclassifiedAs reason = \case
+                Right (_ : (UnclassifiedMove why, _) : _) -> reason `isInfixOf` why
+                _ -> False
             allInvalidEvidence = \case
                 Right found -> not (null found) && all (\(kind, basis) -> basis == InvalidEvidence && case kind of UnclassifiedMove _ -> True; _ -> False) found
                 _ -> False
@@ -355,6 +364,26 @@ spec = describe "the checkpoint of a booked identifier, read through a ledger pr
             kinds [suspends, refutesEarlierBy 1]
                 `shouldReturn` Right [(SuspendMove, RedeemerAndDatums), (RefuteEarlierMove, RedeemerAndDatums)]
             kinds [suspends, refutesEarlierBy 2] >>= (`shouldSatisfy` lastUnclassifiedAs "earlier than the claimed one")
+        it "leaves an earlier refutation or an advance of a claimed checkpoint unclassified when its successor changes the identifier, the birth time or the refund address"
+            $ forM_
+                [ \l -> l{lvAid = "another identifier"}
+                , \l -> l{lvBornAt = lvBornAt l + 1}
+                , \l -> l{lvRefundTo = BS.replicate 29 4}
+                ]
+            $ \change -> do
+                -- a last move puts the identifier back, so that the holder still shows the identifier the readback reads
+                let restores = Move (Just (topUpAction 5)) (Rewrite (\r -> withFacts r (\l -> l{lvAid = aid})))
+                kinds [suspends, Move (Just (refuteEarlierSpendRedeemerData 1 0)) (Rewrite (\r -> withFacts (rotatedBy 1 r) change)), restores]
+                    >>= (`shouldSatisfy` secondUnclassifiedAs "changes the identifier, the birth time or the refund address")
+                kinds [suspends, Move (Just (advanceAction Attested 0)) (Rewrite (\r -> withFacts (rotatedBy 2 r) change)), restores]
+                    >>= (`shouldSatisfy` secondUnclassifiedAs "changes the identifier, the birth time or the refund address")
+        it "leaves an earlier refutation unclassified when its successor flips the frozen flag or keeps the top-up mark or the poison" $ do
+            let refutes edit = Move (Just (refuteEarlierSpendRedeemerData 1 0)) (Rewrite (\r -> withFacts (rotatedBy 1 r) edit))
+            kinds [suspends, refutes (\l -> l{lvFrozen = True})] >>= (`shouldSatisfy` lastUnclassifiedAs "changes the frozen flag")
+            kinds [suspends, refutes (\l -> l{lvToppedUp = True})] >>= (`shouldSatisfy` lastUnclassifiedAs "poison or the top-up mark set")
+            kinds [suspends, refutes (\l -> l{lvPoisoned = True})] >>= (`shouldSatisfy` lastUnclassifiedAs "poison or the top-up mark set")
+            kinds [suspends, Move (Just (advanceAction Attested 0)) (Rewrite (\r -> withFacts (rotatedBy 2 r) (\l -> l{lvToppedUp = True})))]
+                >>= (`shouldSatisfy` lastUnclassifiedAs "poison or the top-up mark set")
         it "leaves a Suspend or a Settle unclassified when it changes the facts or records another rotation" $ do
             kinds [Move (Just (suspendSpendRedeemerData 0)) (Rewrite (\r -> ClaimedDatum (recordedLive r){lvEpoch = lvEpoch (recordedLive r) + 1} (SuspensionClaim "x" 5 "y" 1 1)))]
                 >>= (`shouldSatisfy` unclassifiedAs "changes the facts")

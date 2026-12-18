@@ -2,12 +2,13 @@
 
 Issue: https://github.com/lambdasistemi/cardano-keri/issues/757
 
-Model position: Outside. The accepted model states each step's payments on its
-own and no statement composes the steps of one transaction, so it is silent on
-the reproduced transaction. This change first states the composed guarantee in
-the model and shows the current model refutes it; the repair mechanism is a
-design decision taken before any model repair, validator, builder or document
-changes.
+Model position: Outside until the model repair lands, then Inside
+(`CardanoKeri.RefundsComposedInEveryTransaction`). The accepted model stated each
+step's payments on its own and no statement composed the steps of one
+transaction. The first stage stated the composed guarantee and proved that the
+model refuted it. The decision (2026-12-18) is that every refund output names,
+in an inline datum, the output reference of the spent input it repays, and each
+check counts only its own output.
 
 ## User stories
 
@@ -21,9 +22,13 @@ refund address is also A and whose process deadline has passed, when one
 transaction convicts the checkpoint and returns the request, then A is paid at
 least the conviction's refund plus the request's refund.
 
-Reproduced on a private devnet against the current validators: owed 6,000,000
+Reproduced on a private devnet against the earlier validators: owed 6,000,000
 (conviction) plus 61,000,000 (return); one output of 61,000,000 to A was
 accepted and 6,000,000 went to the builder's change.
+
+**Consumer of refunds.** A refund now arrives as an output carrying a small
+inline datum (the reference of the input it repays), and several returns to one
+address arrive as several outputs.
 
 ## Requirements
 
@@ -33,25 +38,32 @@ accepted and 6,000,000 went to the builder's change.
   address. Steps are the application's actions (a request return owes its
   refund address the request's value less the tip) and every checkpoint spend
   the transaction carries (its flow's refund, hunter and convictor payments).
-- **composition-refuted-today**: the current model accepts a transaction that
-  violates composed-refunds-paid, shown by a constructive reachable witness
-  that is the reproduced transaction: one conviction and one expired request
-  return, one shared refund address, paid only the larger amount.
-- **several-convictions-covered**: the composed statement quantifies over
-  transactions carrying any number of checkpoint spends, of any release. Two
-  convictions sharing a refund address are inside its domain. Whether the
-  model admits two conviction spends in one transaction, within one release
-  and across releases, is stated in writing beside the statement.
+  Proved, not narrowed: two convictions at any registries or releases and
+  several returns to one address are in its domain.
+- **refund-names-its-input**: a refund output carries an inline datum naming
+  the output reference of the spent input it repays: the checkpoint for a
+  conviction, the request for a return. A check counts only outputs naming its
+  own input.
+- **reproduced-transaction-refused**: the transaction the first stage used to
+  refute the guarantee is refused by the repaired model, by the validators and
+  on a devnet; the full sum with tagged outputs is accepted.
+- **budgets-reported**: the execution budget of the checkpoint and application
+  validators on the conviction and return is measured before and after.
 
-## Observable success of the first stage
+## Observable success
 
-- The Lean project builds with no `sorry`: the composed guarantee is a named
-  proposition and its refutation is a proved theorem whose axioms are the
-  standard ones.
-- The witness is reachable through the model's own steps; nothing is seeded
-  in a final state.
+- The Lean project builds with no `sorry`; `RefundsComposedInEveryTransaction`
+  is a proved theorem with standard axioms only.
+- A new script generation of the checkpoint and application validators enforces
+  refund-names-its-input; the builders and `ckeri` return and convict produce
+  tagged refunds.
+- On a devnet: the reproduced transaction is refused, the full sum with tagged
+  outputs is accepted, the existing controls still discriminate, and two
+  convictions across two deployments sharing a refund address are paid both
+  refunds.
+- The documents say how a refund arrives.
 
-## Out of scope until the repair mechanism is decided
+## Downstream
 
-The model repair, the proof of the composed guarantee, the validators (a new
-script generation), the builders, the devnet regression and the documents.
+The signer's wallet rules (issue 754, its second part) follow the new refund
+shape there; they are not changed here.

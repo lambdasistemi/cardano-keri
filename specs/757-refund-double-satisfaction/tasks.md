@@ -9,3 +9,28 @@
 - [x] reachable-variant-a-witness: the reproduced transaction built through the model's steps
 - [x] refutation-proved: no `sorry`, standard axioms only
 - [x] identities-revision: Lean revision on the identities page follows the commit
+
+## refund-tag-model
+- [ ] repayment-datum-form: observed output datum names the input it repays
+- [ ] application-returns-own-output: each return counts only outputs naming its request
+- [ ] checkpoint-flow-tied-to-outputs: a checkpoint spend's payments are paid by its own outputs
+- [ ] reproduced-transaction-refused-in-model: the first stage's witness is not accepted
+- [ ] statements-rereviewed
+
+## composed-refunds-proof
+- [ ] composed-guarantee-proved: no `sorry`, standard axioms only
+
+## validators
+- [ ] checkpoint-refund-tag
+- [ ] application-refund-tag
+- [ ] validator-budgets-before-after
+
+## builders-and-devnet
+- [ ] return-and-conviction-builders-tag
+- [ ] ckeri-return-and-convict
+- [ ] devnet-reproduced-refused-and-controls
+- [ ] devnet-two-convictions-two-deployments
+
+## documents
+- [ ] refund-shape-documented
+- [ ] correspondence-register-row

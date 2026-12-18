@@ -1,35 +1,42 @@
 # Plan
 
-## Stage 1: state and refute (this stage)
+## Stage 1: state and refute (done)
 
-1. **composed-refund-statement**: a new Lean module beside the custody
-   history that defines what a transaction owes each address across all its
-   steps, what its outputs pay that address, and the composed guarantee as a
-   proposition over every reachable transaction the model accepts. The
-   positive theorem and its refutation are first written with `sorry` and the
-   statements reviewed for completeness before any proof.
-2. **composed-refund-refutation**: the refutation proved by a concrete
-   reachable witness, built from the model's registration, booking, fold,
-   commitment and conviction steps and the application's acceptance of the
-   request return, with the shared refund address paid only the larger
-   amount. The positive theorem stays a stated proposition (it is false in
-   this model); only its refutation is a theorem.
+`lean/CardanoKeri/RefundComposition.lean` (what one transaction owes and pays an
+address), `RefundCompositionGoals.lean` (`RefundsComposedInEveryTransaction`,
+`refunds_composed_refuted`) and `RefundCompositionExample.lean` (the reproduced
+transaction, reached through the model's steps).
 
-Each Lean commit updates the Lean revision on
-`docs/architecture/registry-identities.md`. A change to `lean/lakefile.lean`
-may move the consumer model bindings; both have hosted checks.
+## Stage 2: repair the model and prove
 
-## Stage 2 and later: after the repair mechanism is decided
+1. **refund-tag-model**: the observed output datum gains the repayment form
+   naming an output reference; the application's money routing counts, for
+   each return, only outputs naming its request; a checkpoint spend's flow
+   payments are tied to the transaction's outputs, its refund counted only from
+   outputs naming the spent checkpoint. Statements re-reviewed for completeness
+   before any proof. The refutation is retired with the witness kept as a
+   refusal: the reproduced transaction is not accepted.
+2. **composed-refunds-proof**: `RefundsComposedInEveryTransaction` proved.
 
-Candidates under consideration, with their costs, are recorded on the issue's
-decision; none is chosen here. After the decision: repair the model and prove
-the composed guarantee; then the validators as a new script generation (the
-census sweep, census inventories and registry deployment checks move with
-it); then the builders; then the devnet regression (the reproduced
-transaction refused, the full sum accepted, the existing controls); then the
-documents and the Lean correspondence register row.
+## Stage 3: validators
 
-## Gate for stage 1
+A new script generation of the checkpoint and application validators enforcing
+refund-names-its-input; budgets before and after on the conviction and the
+return. The census sweep, census inventories and registry deployment checks move
+with it.
 
-The hosted Lean job (`lake build` with no `sorry`, the vendored theorems, the
-retirement ledger, the consumer model) and the identities check.
+## Stage 4: builders, command line, devnet
+
+The return and conviction builders and `ckeri` return and convict produce tagged
+refunds. Devnet: the reproduced transaction refused, the full sum accepted, the
+existing controls, two convictions across two deployments.
+
+## Stage 5: documents
+
+How a refund arrives; the Lean correspondence register row.
+
+## Gates
+
+Each stage adds the hosted commands it can break: the Lean job and identities
+check (stages 1-2); the on-chain build, census and deployment checks (3); the
+offchain build and the end-to-end shards it touches (4); the docs build (5).

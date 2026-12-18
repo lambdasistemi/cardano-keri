@@ -62,13 +62,14 @@ structure CarriedSpend (i : Interpretation) {w w' : CandidateWorld} (tx : Transa
   writer : (before.localWriter (env aid) aid action).isSome = true
   updated : after = (before.set aid state (before.localWriter (env aid) aid action).join
     (state.producingSpend (env aid))).retireRevealed action
+  paid : FlowPaid i tx.observation.outputs old.reference flow
 
 /-- A carried spend is a `CarrierHistory.spend` edge: its history, extended by
 this transaction, is a carrier history of the successor output. -/
 theorem CarriedSpend.history {i : Interpretation} {w w' : CandidateWorld} {tx : Transaction w w'}
     (s : CarriedSpend i tx) :
     CarrierHistory s.p s.env i s.token s.aid ((s.before, s.after, s.out) :: s.edges) s.after w' s.out :=
-  .spend s.past tx s.input s.created s.datum s.ordinary s.executed s.openMarker s.writer s.updated
+  .spend s.past tx s.input s.created s.datum s.ordinary s.executed s.openMarker s.writer s.updated s.paid
 
 /-- The system a carried spend leaves is reachable from the deployment. -/
 theorem CarriedSpend.reachable {i : Interpretation} {w w' : CandidateWorld} {tx : Transaction w w'}
@@ -81,18 +82,6 @@ def CarriedSpend.spent {i : Interpretation} {w w' : CandidateWorld} {tx : Transa
   s.old.reference
 
 /-! ## What a transaction owes an address -/
-
-/-- What one payment carries, all three components together. -/
-def paymentTotal (q : Checkpoint.Payment) : Nat := q.dreg + q.b + q.pool
-
-/-- The payments a flow makes, to the refund address, the hunter and the
-convictor. -/
-def flowPayments (flow : Checkpoint.Flow) : List Checkpoint.Payment :=
-  [flow.refund, flow.hunter, flow.convictor].filterMap id
-
-/-- What one checkpoint spend's flow owes an address. -/
-def flowOwed (flow : Checkpoint.Flow) (address : Checkpoint.Addr) : Nat :=
-  (((flowPayments flow).filter fun q => q.addr == address).map paymentTotal).sum
 
 /-- What the application's return actions owe an address, the address a request
 names read in the form a checkpoint flow names it (`requiredRefunds` lists, for

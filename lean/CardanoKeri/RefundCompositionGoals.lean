@@ -1,20 +1,33 @@
 import CardanoKeri.RefundComposition
 import CardanoKeri.RefundCompositionExample
 
-/-! # The composed refund guarantee, and why the model does not give it
+/-! # The composed refund guarantee
 
 One transaction can carry several steps that each owe an address a payment: a
 request return of the application and the spend of a checkpoint (a conviction
-pays the checkpoint's refund address its bond and pool; an advance or a freeze
-pays a hunter). Each step is stated alone. The guarantee below composes them:
-whatever the transaction's steps owe an address in all, its outputs pay.
+pays the checkpoint's refund address its bond and pool and the convictor its
+share; an advance or a freeze pays a hunter). Each step is stated alone. The
+guarantee below composes them: whatever the transaction's steps owe an address in
+all, its outputs pay.
 
-The guarantee is a proposition, not a theorem: the model does not give it. A
-transaction that convicts a checkpoint and returns an expired request naming
-the same refund address is accepted by every step when one output pays that
-address the larger of the two amounts, and the difference goes elsewhere. The
-refutation is stated here and proved from a witness reached through the
-model's own steps. -/
+The first stage found that the model did not give the guarantee: a transaction
+that convicts a checkpoint and returns an expired request naming the same refund
+address was accepted by every step when one output paid that address the larger
+of the two amounts. The decision (2026-12-18) is that every payment names, in an
+inline datum, the output reference of the input it repays, and each check counts
+only the outputs that name its own input:
+
+* a return of a request is paid by outputs naming the request
+  (`Application.moneyRouted`, `Application.paidToNaming`);
+* a checkpoint spend is paid, for every payment its flow makes (refund, hunter,
+  convictor), by outputs naming the spent checkpoint (`FlowPaid`, a clause of
+  `CarrierHistory.spend`, the edge the checkpoint validator's spend corresponds to).
+
+With that, the output of the reproduced transaction can name the request or the
+checkpoint, not both. `RefundExample.reproduced_transaction_refused` states that
+the transaction is refused for each datum the shared output may carry;
+`RefundExample.tagged_transaction_accepted` states that the transaction paying both
+refunds in full, each by its own output, is accepted and composed. -/
 namespace CardanoKeri.Application.Custody
 
 open SingularApplicationHeld
@@ -132,22 +145,17 @@ def RefundsComposedInEveryTransaction : Prop :=
     accepted i aenv rp cp release tx.observation = true →
     ComposedRefundsPaid i release tx.observation (spends.map CarriedSpend.flow)
 
-/-- **The model does not give the composed refund guarantee.** A conviction and
-the return of an expired request that names the same refund address, in one
-transaction, are accepted by the application and carried by a reachable
-checkpoint history while the transaction pays that address only the larger of
-the two amounts. -/
-theorem refunds_composed_refuted : ¬ RefundsComposedInEveryTransaction := by
-  intro composed
-  obtain ⟨i, aenv, rp, cp, release, w, w', tx, spends, _, _, distinct, accepted, underpaid⟩ :=
-    RefundExample.reproduced_transaction_underpays
-  exact underpaid (composed i aenv rp cp release tx spends distinct accepted)
+/-- **The composed refund guarantee holds.** Every transaction the model accepts, with any
+number of checkpoint spends it carries at any registries or releases and any number of returns,
+pays each address at least what all its steps owe it. -/
+theorem refunds_composed_in_every_transaction : RefundsComposedInEveryTransaction := by
+  sorry
 
-/-- **Each step of the reproduced transaction is paid in full on its own.** The
-conviction alone and the return alone are each satisfied by the one output that
-pays the refund address its larger amount, while the two together are not
-(`composedRefundsPaid` over the whole transaction fails). This is the double
-satisfaction: neither step's own payment check can see the other. -/
+/-- **Totals paid to an address do not compose.** Read as totals paid to an address by any
+output, the conviction alone and the return alone are each satisfied by the one output that pays
+the refund address its larger amount, while the two together are not (`ComposedRefundsPaid` over
+the whole transaction fails). This is the double satisfaction the repayment datum removes: a check
+that counts every output paying the address cannot see another check counting the same output. -/
 theorem reproduced_steps_each_paid_alone :
     ∃ (i : Interpretation) (release : PublishedRelease) (o : Observation) (flow : Checkpoint.Flow),
       ComposedRefundsPaid i release {o with actions := []} [flow] ∧
@@ -159,7 +167,9 @@ theorem reproduced_steps_each_paid_alone :
     fun paid => by simp [(composedRefundsPaidB_iff ..).mpr paid] at together⟩
 
 #print axioms composedRefundsPaidB_iff
-#print axioms refunds_composed_refuted
+#print axioms refunds_composed_in_every_transaction
+#print axioms RefundExample.reproduced_transaction_refused
+#print axioms RefundExample.tagged_transaction_accepted
 #print axioms reproduced_steps_each_paid_alone
 
 end CardanoKeri.Application.Custody

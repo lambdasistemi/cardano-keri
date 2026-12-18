@@ -48,6 +48,26 @@ private def i : Interpretation where
     | 779 => some ⟨11, .terminationPending rotatedLive.hash⟩
     | _ => none
   refundTo := some
+  decodeRepayment := fun raw =>
+    if raw == 800 then some origin.carrierRef else if raw == 801 then some ⟨103, 0⟩ else none
+  repaymentDisjoint := by
+    intro raw h
+    by_cases h800 : raw == 800
+    · have : raw = 800 := by simpa using h800
+      subst this
+      decide
+    · by_cases h801 : raw == 801
+      · have : raw = 801 := by simpa using h801
+        subst this
+        decide
+      · simp [h800, h801] at h
+  requestNotCheckpoint := by
+    intro raw h
+    by_cases h700 : raw == 700
+    · have : raw = 700 := by simpa using h700
+      subst this
+      decide
+    · simp [h700] at h
 
 private def active := activeAsset i.hash i.code rid 11
 private def approval := registrationAsset i.hash i.code release data
@@ -249,13 +269,14 @@ private def foldObs : FoldObservation :=
   let view := (observation ins outs [(approval, -1), (active, 1)]).assets
   ⟨registry0, registry1, view, ins, outs, [.register request.reference 11 1 14], [], ⟨2, 3⟩, 0, 2⟩
 private def advanceAsset := Attestation.Fixtures.advancePolicy.asset (.spend .advance carrier.credential carrier.reference)
-private def advanceObs := observation [carrier] [advanced, {cash 103 1 6 1 with assets := [(advanceAsset, 1)]}]
+private def advanceObs := observation [carrier] [advanced, {cash 103 1 6 1 with datum := .application 800, assets := [(advanceAsset, 1)]}]
   [(advanceAsset, 1)] (invoked := [advanceAsset.policy])
 private def pledgeOut := cash 104 0 7 1
 private def pledgeObs := observation [pledgeFunds] [pledgeOut] [] (interval := ⟨3, 4⟩)
 private def convictionMint := Attestation.Fixtures.convictionMint advanced.reference
 private def convictionObs := observation [advanced, pledgeOut]
-  [convicted, cash 105 1 42 6, {cash 105 2 7 4 with assets := convictionMint.map fun entry => (entry.1, 1)}]
+  [convicted, {cash 105 1 42 6 with datum := .application 801},
+   {cash 105 2 7 4 with datum := .application 801, assets := convictionMint.map fun entry => (entry.1, 1)}]
   convictionMint (invoked := [52, 53]) (interval := ⟨5, 6⟩)
 private def bookObs := observation [convicted, bookingFeeFunds] [bookedRequest, cash 200 1 7 1]
   [(terminationToken, 1)] [.bookTermination convicted.reference 0 rid 11] [record] [] ⟨6, 7⟩
@@ -385,6 +406,12 @@ private theorem rotatedPath : CarrierHistory p env i active 11 rotationEdges rot
     (state := .present rotatedLive) rfl ⟨⟨rfl,rfl⟩, ⟨rfl, _, rfl, rfl, rfl⟩, by intro key h; cases h⟩ ⟨rfl,rfl⟩
     (by intro refund pool equal; cases equal)
     (Step.rotateKeepPaid 3 1 6 (by decide) (by decide) (by decide)) rfl (by decide) rfl
+    (by
+      intro a
+      by_cases h : a = 6
+      · subst h; decide
+      · have h' : ¬ (6 = a) := fun e => h e.symm
+        simp [flowOwed, flowPayments, h'])
 
 /-- Given the rotated holding, when the commitment opens and its conviction spends the holding, then the carrier history ends at the pending output. -/
 private theorem pendingPath : CarrierHistory p env i active 11 convictionEdges pending convictionWorld convicted := by
@@ -393,6 +420,15 @@ private theorem pendingPath : CarrierHistory p env i active 11 convictionEdges p
     (state := .terminationPending rotatedLive.hash) rfl ⟨⟨rfl,rfl⟩, trivial, by intro key h; cases h; exact ⟨rfl, rfl, _, rfl, rfl, rfl⟩⟩ ⟨rfl,rfl⟩
     (by intro refund pool equal; cases equal)
     (Step.convict 5 7 commitment (by decide) (by decide)) (by rfl) rfl rfl
+    (by
+      intro a
+      by_cases h42 : a = 42
+      · subst h42; decide
+      · by_cases h7 : a = 7
+        · subst h7; decide
+        · have h42' : ¬ (42 = a) := fun e => h42 e.symm
+          have h7' : ¬ (7 = a) := fun e => h7 e.symm
+          simp [flowOwed, flowPayments, rotatedLive, Checkpoint.Examples.live, h42', h7'])
 
 /-- Given the public genesis, registration, rotation, commitment and conviction
 above, when the application mints the termination approval, then it spends

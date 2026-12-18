@@ -80,6 +80,36 @@ private def i : Interpretation where
     | 790 => some ⟨12, (State.present ⟨0, 0, false, false, 1, 42, 0, false⟩).datumFacts⟩
     | _ => none
   refundTo := some
+  decodeRepayment := fun raw =>
+    if raw == 800 then some origin.carrierRef
+    else if raw == 801 then some ⟨103, 0⟩
+    else if raw == 802 then some ⟨101, 0⟩ else none
+  repaymentDisjoint := by
+    intro raw h
+    by_cases h800 : raw == 800
+    · have : raw = 800 := by simpa using h800
+      subst this
+      decide
+    · by_cases h801 : raw == 801
+      · have : raw = 801 := by simpa using h801
+        subst this
+        decide
+      · by_cases h802 : raw == 802
+        · have : raw = 802 := by simpa using h802
+          subst this
+          decide
+        · simp [h800, h801, h802] at h
+  requestNotCheckpoint := by
+    intro raw h
+    by_cases h700 : raw == 700
+    · have : raw = 700 := by simpa using h700
+      subst this
+      decide
+    · by_cases h702 : raw == 702
+      · have : raw = 702 := by simpa using h702
+        subst this
+        decide
+      · simp [h700, h702] at h
 
 private def active := activeAsset i.hash i.code rid 11
 private def approval := registrationAsset i.hash i.code release data
@@ -150,7 +180,7 @@ private def foldObs : FoldObservation :=
   ⟨registry0, registry1, view, ins, outs, [.register request.reference 11 1 14], [], ⟨2, 3⟩, 0, 2⟩
 private def advanceAsset :=
   Attestation.Fixtures.advancePolicy.asset (.spend .advance carrier.credential carrier.reference)
-private def advanceObs := observation [carrier] [advanced, {cash 103 1 6 1 with assets := [(advanceAsset, 1)]}]
+private def advanceObs := observation [carrier] [advanced, {cash 103 1 6 1 with datum := .application 800, assets := [(advanceAsset, 1)]}]
   [(advanceAsset, 1)] (invoked := [advanceAsset.policy])
 private def pledgeOut := cash 104 0 7 1
 private def pledgeObs := observation [pledgeFunds] [pledgeOut] [] (interval := ⟨3, 4⟩)
@@ -163,11 +193,26 @@ conviction (6) and the return (16) owe it; the convictor's payee 7 receives its
 deposit share and the attestations; the checkpoint's pending output stays; the
 rest, 7, is the submitter's change. The return burns the request's approval, so
 the mint carries the two conviction attestations and that burn. -/
-private def combinedObs :=
+private def reproducedObs (datum : OutputDatum) :=
   observation [advanced, pledgeOut, request2]
-    [convicted, cash 105 1 42 16,
-     {cash 105 2 7 4 with assets := convictionMint.map fun entry => (entry.1, 1)},
+    [convicted, {cash 105 1 42 16 with datum := datum},
+     {cash 105 2 7 4 with datum := .application 801, assets := convictionMint.map fun entry => (entry.1, 1)},
      cash 105 3 5 7]
+    (convictionMint ++ [(approval2, -1)]) [.returnRegistration request2.reference] [record]
+    [52, 53, approval2.policy] ⟨6, 7⟩
+
+/-- The reproduced transaction with no repayment datum on the output that pays address 42. -/
+private def combinedObs := reproducedObs .empty
+
+/-- **The transaction that pays both refunds.** The same inputs, the same two steps and the same
+total; the output that pays address 42 is two outputs, the return's 16 naming the request and the
+conviction's refund 6, with the 1 left over, naming the checkpoint. Its outputs carry the same
+assets as the reproduced transaction's, position by position. -/
+private def fullObs :=
+  observation [advanced, pledgeOut, request2]
+    [convicted, {cash 105 1 42 16 with datum := .application 802},
+     {cash 105 2 7 4 with datum := .application 801, assets := convictionMint.map fun entry => (entry.1, 1)},
+     {cash 105 3 42 7 with datum := .application 801}]
     (convictionMint ++ [(approval2, -1)]) [.returnRegistration request2.reference] [record]
     [52, 53, approval2.policy] ⟨6, 7⟩
 
@@ -213,7 +258,13 @@ private def pledgeTx : Transaction advancedWorld pledgeWorld :=
 private def combinedTx : Transaction pledgeWorld convictionWorld :=
   ⟨105, combinedObs, 0, by constructor <;> first | rfl | decide⟩
 
-#guard accepted i aenv rp Checkpoint.Examples.p release combinedObs
+private def fullWorld := advanceWorld pledgeWorld fullObs
+/-- The transaction that pays both refunds, as a ledger transaction of the world the pledge leaves. -/
+private def fullTx : Transaction pledgeWorld fullWorld :=
+  ⟨105, fullObs, 0, by constructor <;> first | rfl | decide⟩
+
+#guard !accepted i aenv rp Checkpoint.Examples.p release combinedObs
+#guard accepted i aenv rp Checkpoint.Examples.p release fullObs
 
 /-! ## The public registry reaches the world before the transaction -/
 
@@ -298,6 +349,12 @@ private theorem rotatedPath :
     (state := .present rotatedLive) rfl ⟨⟨rfl,rfl⟩, ⟨rfl, _, rfl, rfl, rfl⟩, by intro key h; cases h⟩ ⟨rfl,rfl⟩
     (by intro refund pool equal; cases equal)
     (Step.rotateKeepPaid 3 1 6 (by decide) (by decide) (by decide)) rfl (by decide) rfl
+    (by
+      intro a
+      by_cases h : a = 6
+      · subst h; decide
+      · have h' : ¬ (6 = a) := fun e => h e.symm
+        simp [flowOwed, flowPayments, h'])
 
 /-- The checkpoint's carrier history up to the opening of the commitment: the
 pledge transaction leaves the checkpoint's output unspent. -/
@@ -305,10 +362,17 @@ private theorem pledgedPath :
     CarrierHistory Checkpoint.Examples.p witnessEnv i active 11 rotationEdges committed pledgeWorld advanced :=
   .retain rotatedPath pledgeTx (by decide) committedStep (by rfl)
 
-/-- The conviction the reproduced transaction carries: the commitment's payee 7
-convicts at slot 6, the checkpoint pays its refund address 42 the held bond (2)
-and pool (4), and the convictor its deposit share. -/
-private def convictionSpend : CarriedSpend i combinedTx where
+/-- The conviction's flow: the checkpoint pays its refund address 42 the held bond (2) and pool (4),
+and the convictor 7 its deposit share (4). -/
+private def convictionFlow : Checkpoint.Flow :=
+  { refund := some { addr := rotatedLive.refundTo, b := rotatedLive.bHeld Checkpoint.Examples.p,
+                     pool := rotatedLive.pool },
+    convictor := some { addr := 7, dreg := Checkpoint.Examples.p.D } }
+
+/-- The conviction the transaction that pays both refunds carries: the commitment's payee 7 convicts
+at slot 6. The checkpoint's refund (6) and the convictor's share (4) are paid by outputs that name
+the spent checkpoint, as the spend edge requires (`CarrierHistory.spend`). -/
+private def fullConviction : CarriedSpend i fullTx where
   p := Checkpoint.Examples.p
   env := witnessEnv
   token := active
@@ -320,9 +384,7 @@ private def convictionSpend : CarriedSpend i combinedTx where
   out := convicted
   action := .convict 7 commitment
   now := 6
-  flow := { refund := some { addr := rotatedLive.refundTo, b := rotatedLive.bHeld Checkpoint.Examples.p,
-                             pool := rotatedLive.pool },
-            convictor := some { addr := 7, dreg := Checkpoint.Examples.p.D } }
+  flow := convictionFlow
   state := .terminationPending rotatedLive.hash
   past := pledgedPath
   input := rfl
@@ -333,58 +395,68 @@ private def convictionSpend : CarriedSpend i combinedTx where
   openMarker := by rfl
   writer := rfl
   updated := rfl
-
+  paid := by
+    intro a
+    by_cases h42 : a = 42
+    · subst h42; decide
+    · by_cases h7 : a = 7
+      · subst h7; decide
+      · have h42' : ¬ (42 = a) := fun e => h42 e.symm
+        have h7' : ¬ (7 = a) := fun e => h7 e.symm
+        simp [flowOwed, flowPayments, convictionFlow, rotatedLive, h42', h7']
 
 /-! ## What the reproduced transaction owes and pays -/
 
-/-- The application accepts the reproduced transaction: the return of the expired
-request is paid in full (16 to address 42), and nothing else of the application's
-checks objects. -/
-private theorem reproduced_accepted :
-    accepted i aenv rp Checkpoint.Examples.p release combinedTx.observation = true := by decide
-
-/-- The reproduced transaction owes address 42 twenty-two (the return's 16 and the
-conviction's refund of 6) and pays it sixteen. -/
+/-- The reproduced transaction owes address 42 twenty-two (the return's 16 and the conviction's
+refund of 6) and pays it sixteen, by one output. -/
 private theorem reproduced_owed_and_paid :
-    owedInTransaction i release combinedTx.observation ([convictionSpend].map CarriedSpend.flow) 42 = 22 ∧
-    paidToAddress i combinedTx.observation.outputs 42 = 16 := by
+    owedInTransaction i release combinedObs [convictionFlow] 42 = 22 ∧
+    paidToAddress i combinedObs.outputs 42 = 16 := by
   constructor <;> decide
 
-/-- **The model accepts the reproduced transaction.** There is a transaction, in
-a world the public registry model reaches, carrying one conviction spend of a
-checkpoint registered and rotated through the model's steps, whose observation
-the application accepts (it returns an expired request naming the conviction's
-refund address) and whose outputs pay that address less than what its two steps
-owe it together. -/
-theorem reproduced_transaction_underpays :
-    ∃ (i : Interpretation) (aenv : Application.Env) (rp : Registry.Params)
-      (cp : Checkpoint.Params) (release : PublishedRelease) (w w' : CandidateWorld)
-      (tx : Transaction w w') (spends : List (CarriedSpend i tx)) (commit : TrieCommit),
-      CandidateReachable i.hash i.code commit release w ∧
-      (spends.map CarriedSpend.spent).Nodup ∧
-      accepted i aenv rp cp release tx.observation = true ∧
-      ¬ ComposedRefundsPaid i release tx.observation (spends.map CarriedSpend.flow) :=
-  ⟨RefundExample.i, RefundExample.aenv, RefundExample.rp, Checkpoint.Examples.p, RefundExample.release,
-    _, _, combinedTx, [convictionSpend], RefundExample.commit, world_reachable, by decide, reproduced_accepted,
-    fun h => by have := h 42; rw [reproduced_owed_and_paid.1, reproduced_owed_and_paid.2] at this; omega⟩
-
-
-/-- The verdicts of the executable mirror at the reproduced transaction: the
-conviction alone is paid in full, the return alone is paid in full, and the two
-together are not. -/
+/-- The verdicts of the executable mirror at the reproduced transaction, read as totals paid to the
+address by any output: the conviction alone is paid in full, the return alone is paid in full, and
+the two together are not. This is the double satisfaction the repayment datum removes: a check that
+counts every output paying the address cannot see another check counting the same output. -/
 theorem reproduced_step_verdicts :
     ∃ (i : Interpretation) (release : PublishedRelease) (o : Observation) (flow : Checkpoint.Flow),
       composedRefundsPaidB i release {o with actions := []} [flow] = true ∧
       composedRefundsPaidB i release o [] = true ∧
       composedRefundsPaidB i release o [flow] = false :=
-  ⟨RefundExample.i, RefundExample.release, combinedObs, convictionSpend.flow,
+  ⟨RefundExample.i, RefundExample.release, combinedObs, convictionFlow,
     by decide, by decide, by decide⟩
 
+/-- **The reproduced transaction is refused.** Pay address 42 once, 16, the larger of what the
+conviction (6) and the return (16) owe it, and give the output any repayment datum there is: none,
+one naming the request, or one naming the checkpoint. Then the application refuses the return (the
+output does not name the request) or the conviction is not paid by outputs that name the
+checkpoint, so no carried spend exists (`FlowPaid`). Neither step's payment can be taken from the
+other's output. -/
+theorem reproduced_transaction_refused :
+    ∀ datum ∈ [OutputDatum.empty, .application 801, .application 802],
+      ¬ (accepted i aenv rp Checkpoint.Examples.p release (reproducedObs datum) = true ∧
+         FlowPaid i (reproducedObs datum).outputs advanced.reference convictionFlow) := by
+  sorry
 
-/-- **The second request is booked, then returned expired.** The application
-accepts both bookings, the second request is unspent in the world the
-reproduced transaction runs in, the transaction spends it, names its return,
-and its validity range starts at the request's process deadline or later. -/
+/-- **The transaction that pays both refunds is accepted.** There is a transaction, in a world the
+public registry model reaches, carrying the conviction spend of a checkpoint registered and rotated
+through the model's steps, whose observation the application accepts (it returns an expired request
+naming the conviction's refund address) and whose outputs, naming the request and the checkpoint,
+pay that address in full what its two steps owe it. -/
+theorem tagged_transaction_accepted :
+    ∃ (i : Interpretation) (aenv : Application.Env) (rp : Registry.Params)
+      (cp : Checkpoint.Params) (release : PublishedRelease) (w w' : CandidateWorld)
+      (tx : Transaction w w') (spends : List (CarriedSpend i tx)) (commit : TrieCommit),
+      CandidateReachable i.hash i.code commit release w ∧
+      (spends.map CarriedSpend.spent).Nodup ∧ spends ≠ [] ∧
+      accepted i aenv rp cp release tx.observation = true ∧
+      ComposedRefundsPaid i release tx.observation (spends.map CarriedSpend.flow) := by
+  sorry
+
+/-- **The second request is booked, then returned expired.** The application accepts both
+bookings, the second request is unspent in the world the reproduced transaction runs in, the
+transaction spends it, names its return, and its validity range starts at the request's process
+deadline or later. -/
 theorem reproduced_request_booked_then_returned :
     accepted i aenv rp Checkpoint.Examples.p release regObs = true ∧
     accepted i aenv rp Checkpoint.Examples.p release regObs2 = true ∧

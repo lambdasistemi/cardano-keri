@@ -1505,7 +1505,7 @@ test row_21_earlier_refutation_refute_joint_refused() fail {
 }
 
 test row_22_earlier_refutation_rotate_joint_refused() fail {
-  joint_run(0, handover_receipts(), False, True)
+  joint_run(0, receipts_over_another_event(), True, True)
 }
 
 test row_38_earlier_refused_lift_joint_refused() fail {

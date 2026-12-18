@@ -295,9 +295,13 @@ const counts = { accepted: 0, refusedHere: 0, refusedByPolicy: 0 };
 const jointTests = [receiptsOverAnotherEvent()];
 const claimTests = [];
 const decidedBy = new Map();
+// `--without-policy-test=<row>` leaves the policy tests of that row out: the completeness check below must then fail
+// (the instrument's own control; the output is not written).
+const withoutRow = Number((process.argv.find((arg) => arg.startsWith('--without-policy-test=')) ?? '').split('=')[1]) || null;
 const policyTest = (line, section, text) => {
+  if (line === withoutRow) return;
   (section === 'claim' ? claimTests : jointTests).push(text);
-  decidedBy.set(line, [...(decidedBy.get(line) ?? []), section]);
+  decidedBy.set(line, [...(decidedBy.get(line) ?? []), text.match(/^test (\w+)\(/)[1]]);
 };
 const refusedTest = (name, call) => `test ${name}() fail {\n  ${call}\n}`;
 const heldTest = (name, call) => `test ${name}() {\n  ${call}\n}`;
@@ -308,7 +312,9 @@ const joint = (row, line, a, s, name) => {
   const e = row.evidence;
   assert(e.signature && e.commitment && e.following && !e.permissive, `row ${line}: a policy row whose rotation is not signed, committed, following`);
   const recorded = s.form === 'claimed' ? s.claim.rotation.digest : (s.form === 'suspended' ? s.rotation.digest : null);
-  const presented = a.rotation ? a.rotation.digest : e.digest;
+  // the rotation presented: a refutation or lift names it; a rotation on a claimed checkpoint is the claimed event when the
+  // receipts in the evidence are those of an earlier one (reused keys), and otherwise the event the evidence describes
+  const presented = a.rotation ? a.rotation.digest : (e.reused && recorded !== null ? recorded : e.digest);
   const receipted = e.receipts !== null && e.receipts <= row.slot;
   const sameEvent = e.digest === presented;
   const matches = recorded === null || presented === recorded;
@@ -361,8 +367,8 @@ rows.forEach((row, index) => {
   if (byPolicy) {
     const policyName = testName('row', line, row.check, a.name);
     if (a.name === 'suspend') claim(row, line, a, s, policyName);
-    else if (a.name === 'refuteEarlier') decidedBy.set(line, decidedBy.get(line) ?? []); // below
-    else jointForms.add(joint(row, line, a, s, policyName));
+    // the rows of an earlier refutation are run on their policies below
+    else if (a.name !== 'refuteEarlier') jointForms.add(joint(row, line, a, s, policyName));
   }
   if (accepted) counts.accepted += 1;
   else if (byPolicy) counts.refusedByPolicy += 1;
@@ -471,7 +477,7 @@ rows.forEach((row, index) => {
   if (elsewhere[a.name]) return;
   const s = formOf(row.state);
   if (!decidedHere(s, a, row.slot, row.evidence)) return;
-  assert(decidedBy.has(index + 1), `row ${index + 1} is refused by a policy and no test runs it there`);
+  assert((decidedBy.get(index + 1) ?? []).length > 0, `row ${index + 1} is refused by a policy and no named test runs it there`);
 });
 for (const form of [...jointForms].sort()) {
   jointTests.push(heldTest(`joint_run_form_${form}_control_holds`, `joint_run(${form}, handover_receipts(), True, True)`));

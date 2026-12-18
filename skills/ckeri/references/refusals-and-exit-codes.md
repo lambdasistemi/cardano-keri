@@ -31,7 +31,7 @@ The commands of `ckeri wallet` end with the library's own statuses (the table "E
 |---|---|---|---|
 | `ckeri: missing --state-token` + usage | any registry command | the flag was left out and `singular.json` has no `state-token` key; give the flag, or add the key | exit 2 |
 | `cannot read the vault file PATH: it does not exist` | any write with `--signing-key-vault` | wrong path; check the vault file the person noted for that role (it is on the command line) | before any transaction, exit 10 |
-| `koios-network-not-pinned: network magic 42 has no pinned network time; Koios is used on preprod, network magic 1` | `ckeri checkpoint` / `status` | `--network-time DIR` was left out on the local chain | exit 1 |
+| `provider-not-built: …`, or a refusal naming the network time | `ckeri checkpoint` / `status` | the provider could not be built (a token file that cannot be read, a URL that is none), or the network (magic 42 on the local chain) has no pinned network time: give `--network-time DIR`; the path of the token file is never shown | exit 1 |
 | `kli-export-invalid: PATH: joint-witness: inception requires a witnessed tally and enough verified receipts` | register | the inception export has no witnessed tally or too few verified receipts: use the export with its receipts | before any transaction |
 | `already registered in this registry: the active token of KEY stands at the checkpoint validator's address` | register | the identifier is registered; nothing to book | before any transaction, exit 10 |
 | `deposit-below-floor: the requested deposit of N lovelace is below the registry's initial floor of M lovelace (minimum ADA … + checkpoint deposit … + freeze bond … + one premium …); nothing was staged, signed or sent` | register | `--deposit` is under the floor: omit it (the default is the floor) or give at least M | before any transaction, exit 10 |
@@ -48,6 +48,8 @@ The commands of `ckeri wallet` end with the library's own statuses (the table "E
 | a body "the tip has expired" (`ckeri wallet submit`) | submit | the bundle's window ended: rebuild (stage again) | before the first send |
 
 ## The provider's request limit (`RateLimited`)
+
+From Singular 3.0.0 the provider withholds the text of a service answer (it reads `<not published>`), so the request limit is no longer named in the reason: the stop is the `node-unavailable` form below, exit 12, and the advice is the same. The three forms below were observed before that change.
 
 Source: a preprod run of 8 December, where from the evening on the reads of the public Koios stopped this way (its answers were HTTP 429 with the text `Exceeded Tier Limit`, a used-up daily allowance), and the code of `deployment-koios` that raises it.
 

@@ -1,0 +1,63 @@
+# Where each test of the removed Koios read path went
+
+Every test of the three removed Koios specs and the Koios test stand-in is
+accounted for. "Moved upstream" means the assertion is about the client that
+Singular and haskell-lockness own (paging, wire decoding, recorded-body
+hashes, network-time pinning of the client); it is exercised by their own
+suites and cannot be asked of ckeri any more because ckeri holds no client.
+Everything ckeri decides itself stays in this repository, over the
+provider interface.
+
+## The reads of a registry runtime (removed: the Koios reads spec)
+
+| removed assertion | now |
+|---|---|
+| outputs at an address are the rows of every page | moved upstream (the provider pages) |
+| an empty answer is an empty list | moved upstream |
+| incomplete page, undecodable body, unrecorded request are refused | moved upstream |
+| an output at another address than the one asked is refused by name | registry session reads spec (address check over the provider session) |
+| the same, for an output an earlier staged transaction spends | registry session reads spec, staged view laid over the checked answer |
+| exact references: one read of each, no other query, live ones only | registry session reads spec |
+| no references: no session acquired | registry session reads spec |
+| a missing reference is left out; another failure is refused by name | registry session reads spec |
+| a booking is refused as reference-outputs-missing and nothing is sent | registry session reads spec, over a session that does not hold the published output |
+| protocol parameters read from the node's JSON form; undecodable; unrecorded | moved upstream |
+| a tip stated in another second than its slot; clock read once; clock beyond horizon; slot zero; undecodable tip; unrecorded tip | moved upstream (the provider validates the tip against the pinned network time); the window ckeri derives from the tip is in the validity end spec |
+| network time refuses bytes other than the pinned ones | moved upstream |
+| evaluation answers each purpose with positive units inside the maximum | registry session reads spec |
+| evaluation equals the ledger's own evaluator over an independent era history | registry session reads spec |
+| evaluation refuses an input the session does not hold, by the session's name | registry session reads spec |
+| evaluation refuses protocol parameters of another major than the pinned one | registry session reads spec |
+| evaluation reads its inputs through the session; no scripts means no purpose | registry session reads spec |
+| nine recordings load under one schema revision; request, revision, time and hash kept; one changed byte is refused | moved upstream (the recordings loader is the provider test support's); the recordings kept here are listed with their provenance |
+| tip from Koios, slot start and horizon from the pinned time | moved upstream |
+| outputs of the recorded wallet addresses, with the reference script of the first output | recorded wallet spec: fifteen outputs, six carrying a reference script, read through the provider over the recording |
+| the references of the other spent-or-not answer are unspent | moved upstream |
+
+## The registry runtime over Koios (removed: the Koios registry runtime spec)
+
+| removed assertion | now |
+|---|---|
+| the runtime reaches the part that reads it and no other | provider-runtime parts are exercised by every command spec over the provider |
+| reads over the transport with the token from its file, shown nowhere | command spec over a provider: the token file is passed to construction and its content never appears in the output |
+| a network whose time is not pinned is refused before any request | refused by Singular's construction; ckeri shows its refusal text (see behaviour changes) |
+| an unreadable token file is refused before any request | same |
+| an answer marked partial is a named failure | moved upstream |
+
+## Other specs
+
+| spec | change |
+|---|---|
+| derivation from recorded Koios answers through the wire decoders | removed: the decoders are upstream; derivation stays covered over provider sessions in the derivation spec |
+| validity end | the tip is served by a loopback provider service; a refused or unavailable service is a node-unavailable refusal |
+| replay, fold discovery, booking shape, golden receipt, readback | histories are served through the token path of a session |
+
+## The recorded provider refuses a burned token
+
+The recorded session of the specs answers `tokenPath` the way the provider does: a token that no
+live output holds is refused as "no live output holds the token". An earlier version answered from
+the whole recorded history and so showed the readback of a booked identifier working over the
+approval token, which the fold burns; the development-network shard of registry register and fold
+showed the provider refusing it. The readback specs that follow the booking through the approval
+token are therefore red until the provider offers a read of a transaction by its id (open question to
+the desk); they are not weakened to pass.

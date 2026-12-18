@@ -45,7 +45,7 @@ import Cardano.Ledger.BaseTypes (TxIx (..))
 import Cardano.Ledger.Hashes (unsafeMakeSafeHash)
 import Cardano.Ledger.TxIn (TxId (..), TxIn (..))
 import Control.Exception (IOException, SomeException, finally, fromException, throwIO, toException, try)
-import Control.Monad (forM_)
+import Control.Monad (forM_, when)
 import Data.Aeson (Value (..))
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as BC
@@ -120,7 +120,7 @@ the receipt says that it was withheld, as the commands that stop before a send d
 keepsServiceTextOut :: Bool -> Ran -> Expectation
 keepsServiceTextOut carriesServiceText ran = do
     (ranSaid ran <> ranOut ran <> ranErr ran) `shouldSatisfy` (not . (serviceWords `isInfixOf`))
-    if carriesServiceText then ranSaid ran `shouldSatisfy` (withheldWords `isInfixOf`) else pure ()
+    when carriesServiceText (ranSaid ran `shouldSatisfy` (withheldWords `isInfixOf`))
 
 doesNotSayUnavailable :: Ran -> Expectation
 doesNotSayUnavailable ran = ranSaid ran `shouldSatisfy` (not . ("ProviderUnavailable" `isInfixOf`))

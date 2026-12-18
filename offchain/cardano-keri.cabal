@@ -1052,10 +1052,12 @@ test-suite e2e-tests
     E2E.Registry.InstalledBookFold
     E2E.Registry.InstalledDeploy
     E2E.Registry.Library
+    E2E.Registry.Suspension
     E2E.Registry.Termination
     Paths_cardano_keri
     ReferenceInputMarginsE2ESpec
     RegistryDeployE2ESpec
+    SuspensionE2ESpec
 
   build-depends:
     , aeson

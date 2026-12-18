@@ -678,6 +678,7 @@ jobs:
           - { check: e2e-registry-external-advance, title: "registry external advance (#621)" }
           - { check: e2e-registry-attestation, title: "attestation commands (#731)" }
           - { check: e2e-registry-vault-fold, title: "registry vault fold (#553)" }
+          - { check: e2e-suspension, title: "checkpoint suspension (#734)" }
     steps:
       - uses: actions/checkout@v6
       - uses: cachix/cachix-action@v15

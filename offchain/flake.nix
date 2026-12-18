@@ -1279,6 +1279,12 @@
                   [ "#553 ckeri registry fold signed with a wallet vault" ];
                 protocol11 = wideWindowGenesis;
               };
+              suspension = {
+                # The suspension of a checkpoint on a bonded claim, on one registry deployed with a claim window of forty seconds: refutation, settlement, top-up and lift.
+                matches = [ "#734 the suspension of a checkpoint on a bonded claim" ];
+                genesis = "${checkpointGenesis}/genesis";
+                protocol11 = wideWindowGenesis;
+              };
               cage-smokes = {
                 cage = true;
                 matches = [ "#99 cage withDevnet Phase-2 smoke" ];
@@ -1339,6 +1345,7 @@
               "registry-external-advance"
               "registry-attestation"
               "registry-vault-fold"
+              "suspension"
             ];
             # The local aggregate check: every shard check, so that building it runs the whole suite once. No hosted job builds it: each hosted job builds one shard check.
             check = pkgs.linkFarm "e2e-check"

@@ -45,6 +45,7 @@ import Cardano.KERI.Deployment.RegistryKoiosValidityEndSpec qualified as Registr
 import Cardano.KERI.Deployment.RegistryLegacyRecordCommandSpec qualified as RegistryLegacyRecordCommandSpec
 import Cardano.KERI.Deployment.RegistryOneOutputSpec qualified as RegistryOneOutputSpec
 import Cardano.KERI.Deployment.RegistryOverlayCommandSpec qualified as RegistryOverlayCommandSpec
+import Cardano.KERI.Deployment.RegistryProtectedRefutationSpec qualified as RegistryProtectedRefutationSpec
 import Cardano.KERI.Deployment.RegistryProviderRefusalSpec qualified as RegistryProviderRefusalSpec
 import Cardano.KERI.Deployment.RegistryProviderSpec qualified as RegistryProviderSpec
 import Cardano.KERI.Deployment.RegistryReadbackCommandSpec qualified as RegistryReadbackCommandSpec
@@ -111,6 +112,7 @@ suite = hspec $ do
     RegistryShortDepositSpec.spec
     RegistryShortDepositSpec.groupSpec
     RegistryChunkCertificateSpec.spec
+    RegistryProtectedRefutationSpec.spec
     RegistryRegisterSpec.spec
     RegistryRegisterStagesSpec.spec
     WalletHoldingSpec.spec

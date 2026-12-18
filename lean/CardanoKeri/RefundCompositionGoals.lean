@@ -1,4 +1,5 @@
 import CardanoKeri.RefundComposition
+import CardanoKeri.RefundCompositionExample
 
 /-! # The composed refund guarantee, and why the model does not give it
 
@@ -19,11 +20,63 @@ namespace CardanoKeri.Application.Custody
 open SingularApplicationHeld
 open Checkpoint
 
+/-- A sum of zeros is zero. -/
+private theorem sum_of_zeros (l : List Nat) (zeros : ∀ n ∈ l, n = 0) : l.sum = 0 := by
+  induction l with
+  | nil => rfl
+  | cons head tail ih =>
+    simp [ih fun n member => zeros n (List.mem_cons_of_mem _ member), zeros head List.mem_cons_self]
+
+/-- An address no return names (read as a checkpoint address) is owed nothing by
+the application's returns. -/
+private theorem returnsOwed_of_unnamed (i : Interpretation) (release : PublishedRelease)
+    (o : Observation) (address : Checkpoint.Addr)
+    (unnamed : address ∉ (requiredRefunds i release o).filterMap fun entry => i.refundTo entry.1) :
+    returnsOwed i release o address = 0 := by
+  have none : ((requiredRefunds i release o).filter fun entry => i.refundTo entry.1 == some address) = [] := by
+    rw [List.filter_eq_nil_iff]
+    intro entry named equal
+    exact unnamed (List.mem_filterMap.mpr ⟨entry, named, by simpa using equal⟩)
+  simp [returnsOwed, none]
+
+/-- An address no payment of a flow names is owed nothing by that flow. -/
+private theorem flowOwed_of_unnamed (flow : Checkpoint.Flow) (address : Checkpoint.Addr)
+    (unnamed : address ∉ (flowPayments flow).map (·.addr)) : flowOwed flow address = 0 := by
+  have none : ((flowPayments flow).filter fun q => q.addr == address) = [] := by
+    rw [List.filter_eq_nil_iff]
+    intro q named equal
+    exact unnamed (List.mem_map.mpr ⟨q, named, by simpa using equal⟩)
+  simp [flowOwed, none]
+
+/-- An address no step names is owed nothing by the transaction. -/
+private theorem owed_of_unnamed (i : Interpretation) (release : PublishedRelease)
+    (o : Observation) (flows : List Checkpoint.Flow) (address : Checkpoint.Addr)
+    (unnamed : address ∉ owedAddresses i release o flows) :
+    owedInTransaction i release o flows address = 0 := by
+  unfold owedAddresses at unnamed
+  rw [List.mem_append, not_or] at unnamed
+  unfold owedInTransaction
+  rw [returnsOwed_of_unnamed i release o address unnamed.2, Nat.zero_add]
+  apply sum_of_zeros
+  intro n named
+  obtain ⟨flow, member, rfl⟩ := List.mem_map.mp named
+  exact flowOwed_of_unnamed flow address fun found =>
+    unnamed.1 (List.mem_flatMap.mpr ⟨flow, member, found⟩)
+
 /-- The executable mirror of `ComposedRefundsPaid` decides it. -/
 theorem composedRefundsPaidB_iff (i : Interpretation) (release : PublishedRelease)
     (o : Observation) (flows : List Checkpoint.Flow) :
     composedRefundsPaidB i release o flows = true ↔ ComposedRefundsPaid i release o flows := by
-  sorry
+  unfold composedRefundsPaidB ComposedRefundsPaid
+  rw [List.all_eq_true]
+  constructor
+  · intro checked address
+    by_cases named : address ∈ owedAddresses i release o flows
+    · simpa using checked address named
+    · rw [owed_of_unnamed i release o flows address named]
+      exact Nat.zero_le _
+  · intro paid address _
+    simpa using paid address
 
 /-- **The composed refund guarantee over every reachable transaction.**
 
@@ -85,6 +138,28 @@ transaction, are accepted by the application and carried by a reachable
 checkpoint history while the transaction pays that address only the larger of
 the two amounts. -/
 theorem refunds_composed_refuted : ¬ RefundsComposedInEveryTransaction := by
-  sorry
+  intro composed
+  obtain ⟨i, aenv, rp, cp, release, w, w', tx, spends, _, _, distinct, accepted, underpaid⟩ :=
+    RefundExample.reproduced_transaction_underpays
+  exact underpaid (composed i aenv rp cp release tx spends distinct accepted)
+
+/-- **Each step of the reproduced transaction is paid in full on its own.** The
+conviction alone and the return alone are each satisfied by the one output that
+pays the refund address its larger amount, while the two together are not
+(`composedRefundsPaid` over the whole transaction fails). This is the double
+satisfaction: neither step's own payment check can see the other. -/
+theorem reproduced_steps_each_paid_alone :
+    ∃ (i : Interpretation) (release : PublishedRelease) (o : Observation) (flow : Checkpoint.Flow),
+      ComposedRefundsPaid i release {o with actions := []} [flow] ∧
+      ComposedRefundsPaid i release o [] ∧
+      ¬ ComposedRefundsPaid i release o [flow] := by
+  obtain ⟨i, release, o, flow, conviction, returned, together⟩ := RefundExample.reproduced_step_verdicts
+  exact ⟨i, release, o, flow, (composedRefundsPaidB_iff ..).mp conviction,
+    (composedRefundsPaidB_iff ..).mp returned,
+    fun paid => by simp [(composedRefundsPaidB_iff ..).mpr paid] at together⟩
+
+#print axioms composedRefundsPaidB_iff
+#print axioms refunds_composed_refuted
+#print axioms reproduced_steps_each_paid_alone
 
 end CardanoKeri.Application.Custody

@@ -41,8 +41,8 @@ import Cardano.KERI.Deployment.RegistryLedgerCommandSpec qualified as RegistryLe
 import Cardano.KERI.Deployment.RegistryLegacyRecordCommandSpec qualified as RegistryLegacyRecordCommandSpec
 import Cardano.KERI.Deployment.RegistryOneOutputSpec qualified as RegistryOneOutputSpec
 import Cardano.KERI.Deployment.RegistryOverlayCommandSpec qualified as RegistryOverlayCommandSpec
-import Cardano.KERI.Deployment.RegistryProviderOpenerSpec qualified as RegistryProviderOpenerSpec
 import Cardano.KERI.Deployment.RegistryProtectedRefutationSpec qualified as RegistryProtectedRefutationSpec
+import Cardano.KERI.Deployment.RegistryProviderOpenerSpec qualified as RegistryProviderOpenerSpec
 import Cardano.KERI.Deployment.RegistryProviderRefusalSpec qualified as RegistryProviderRefusalSpec
 import Cardano.KERI.Deployment.RegistryProviderSpec qualified as RegistryProviderSpec
 import Cardano.KERI.Deployment.RegistryProviderTraceSpec qualified as RegistryProviderTraceSpec

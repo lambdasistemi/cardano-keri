@@ -573,8 +573,8 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RegistryLegacyRecordCommandSpec
     Cardano.KERI.Deployment.RegistryOneOutputSpec
     Cardano.KERI.Deployment.RegistryOverlayCommandSpec
-    Cardano.KERI.Deployment.RegistryProviderOpenerSpec
     Cardano.KERI.Deployment.RegistryProtectedRefutationSpec
+    Cardano.KERI.Deployment.RegistryProviderOpenerSpec
     Cardano.KERI.Deployment.RegistryProviderRefusalSpec
     Cardano.KERI.Deployment.RegistryProviderSpec
     Cardano.KERI.Deployment.RegistryProviderTraceSpec

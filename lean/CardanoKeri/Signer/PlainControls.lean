@@ -30,12 +30,12 @@ def paymentWithStake : Observation :=
 theorem checkpoint_payment_carries_no_datum :
     ¬ CheckpointNothingButPayments (releaseTerms i rp Checkpoint.Examples.p) release active 11
         (payerOf 5) carrier rotatedFlow (.present rotatedLive) paymentWithDatum := by
-  sorry
+  signer_decide
 
 /-- A payment the flow owes carries no stake credential. -/
 theorem checkpoint_payment_carries_no_stake_credential :
     ¬ CheckpointNothingButPayments (releaseTerms i rp Checkpoint.Examples.p) release active 11
         (payerOf 5) carrier rotatedFlow (.present rotatedLive) paymentWithStake := by
-  sorry
+  signer_decide
 
 end CardanoKeri.Signer

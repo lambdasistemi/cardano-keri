@@ -375,7 +375,7 @@ registryBookingJourney foldKey _startMs socket lsq ltxs = do
             booking <- requireJust (label <> ": the output is not a booked request") (registrationOfOutput output)
             unless (requestKey booking == key && requestBookedAt booking == upper && requestProcessDeadline booking == read deadline) $
                 fail (label <> ": the booked request is not the one the export and the interval name")
-            unless (requestDeposit booking == 59_000_000) $
+            unless (requestDeposit booking == registryInitialFloor terms) $
                 fail (label <> ": the deposit is not the registry's initial floor")
             pure (ref, booking)
     (firstRef, firstBooking) <- booked "first booking"
@@ -917,7 +917,7 @@ registryExternalJourney _startMs socket lsq ltxs = do
             onChain <- read' ref
             unless (registrationOfOutput onChain == Just booking) $ fail (label <> ": the chain holds another output than the bundle's booking")
             unless (requestKey booking == key) $ fail (label <> ": the booked request is not the one the export names")
-            unless (requestDeposit booking == 59_000_000) $ fail (label <> ": the deposit is not the registry's initial floor")
+            unless (requestDeposit booking == registryInitialFloor (envTerms env0)) $ fail (label <> ": the deposit is not the registry's initial floor")
             pure (ref, booking)
     (firstRef, firstBooking) <- booked "first booking, external"
     (secondRef, _) <- booked "second booking of the same identity, external"

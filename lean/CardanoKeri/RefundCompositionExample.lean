@@ -1,4 +1,4 @@
-import CardanoKeri.RefundComposition
+import CardanoKeri.RefundCompositionProof
 import CardanoKeri.InceptionPrefix
 import CardanoKeri.CheckpointLifecycleExamples
 
@@ -422,7 +422,16 @@ theorem reproduced_transaction_refused :
     ∀ datum ∈ [OutputDatum.empty, .application 801, .application 802],
       ¬ (accepted i aenv rp Checkpoint.Examples.p release (reproducedObs datum) = true ∧
          FlowPaid i (reproducedObs datum).outputs advanced.reference convictionFlow) := by
-  sorry
+  intro datum member ⟨ok, paid⟩
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at member
+  rcases member with rfl | rfl | rfl
+  · exact absurd ok (by decide)
+  · exact absurd ok (by decide)
+  · have owed : flowOwed convictionFlow 42 = 6 := by decide
+    have paidNaming : paidToAddressNaming i (reproducedObs (.application 802)).outputs 42
+        advanced.reference = 0 := by decide
+    have := paid 42
+    omega
 
 /-- **The reproduced shape, paid exactly what each step owes, is accepted.** One transaction, in a
 world the public registry model reaches, convicts a checkpoint registered and rotated through the
@@ -451,7 +460,10 @@ theorem reproduced_shape_paid_exactly_is_accepted :
   refine ⟨RefundExample.i, RefundExample.aenv, RefundExample.rp, Checkpoint.Examples.p,
     RefundExample.release, _, _, fullTx, fullConviction, RefundExample.commit, rotatedLive.refundTo,
     request2.reference, 6, 16, world_reachable, by decide, ⟨7, commitment, rfl⟩, rfl,
-    by decide, by decide, by decide, by decide, by decide, by decide, by decide, sorry⟩
+    by decide, by decide, by decide, by decide, by decide, by decide, by decide, ?_⟩
+  exact composed_refunds_paid (aenv := aenv) (rp := rp) (cp := Checkpoint.Examples.p)
+    (release := release) fullTx [fullConviction] (by simp [CarriedSpend.spent, fullConviction])
+    (by decide)
 
 /-- **The second request is booked, then returned expired.** The application accepts both
 bookings, the second request is unspent in the world the reproduced transaction runs in, the

@@ -212,7 +212,7 @@ theorem pending_output_producer {p env i token aid edges s w out key}
   obtain ⟨before, after, member, edge, _⟩ := pending_output_observation path pending
   exact ⟨before, after, member, edge⟩
 
-private theorem carrier_datum {p env i token aid edges s w out}
+theorem carrier_datum {p env i token aid edges s w out}
     (path : CarrierHistory p env i token aid edges s w out) :
     checkpointDatum i out = some ⟨aid, (s.states aid).datumFacts⟩ := by
   induction path with

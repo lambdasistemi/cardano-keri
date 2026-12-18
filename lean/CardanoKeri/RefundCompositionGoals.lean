@@ -1,4 +1,4 @@
-import CardanoKeri.RefundComposition
+import CardanoKeri.RefundCompositionProof
 import CardanoKeri.RefundCompositionExample
 
 /-! # The composed refund guarantee
@@ -149,8 +149,8 @@ def RefundsComposedInEveryTransaction : Prop :=
 /-- **The composed refund guarantee holds.** Every transaction the model accepts, with any
 number of checkpoint spends it carries at any registries or releases and any number of returns,
 pays each address at least what all its steps owe it. -/
-theorem refunds_composed_in_every_transaction : RefundsComposedInEveryTransaction := by
-  sorry
+theorem refunds_composed_in_every_transaction : RefundsComposedInEveryTransaction :=
+  fun _ _ _ _ _ _ _ tx spends distinct ok => composed_refunds_paid tx spends distinct ok
 
 /-- **Totals paid to an address do not compose.** Read as totals paid to an address by any
 output, the conviction alone and the return alone are each satisfied by the one output that pays

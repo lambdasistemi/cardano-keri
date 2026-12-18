@@ -29,6 +29,7 @@ import Cardano.KERI.AID.Checkpoint.Datum (
  )
 import Cardano.KERI.AID.Checkpoint.Deposit (BondOption (..))
 import Cardano.KERI.AID.Checkpoint.Registration (EventType (..), validateInceptionDatum)
+import Cardano.KERI.AID.Checkpoint.Suspension (RecordedDatum (..), SuspensionClaim (..), recordedDatumToData)
 import Cardano.KERI.AID.Checkpoint.Threshold (Threshold (..), Weight (..), evaluate, parseThresholdSpelling, spans)
 import Cardano.KERI.AID.Ed25519 (verifyEd25519)
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
@@ -405,6 +406,21 @@ spec = describe "#602 the live checkpoint is advanced by the rotation of its sig
             live <- liveOfStream (stream [base])
             refusalOf (planOver world live (writtenBy [base]) (stream [base, rotates base 0 [0x20, 0x21] [0x20, 0x21] [0x30 .. 0x34]])) `shouldBe` Just (NoLaterRotation 0)
             refusalOf (planOver world live (writtenBy [base]) (stream [base])) `shouldBe` Just (NoLaterRotation 0)
+        it "refuses to plan the earlier refutation of a claim by a rotation at the checkpoint's own sequence number, as it refuses an advance" $ do
+            world <- attestedWorld
+            live <- liveOfStream (stream [base])
+            let claim =
+                    SuspensionClaim
+                        { scSuspender = BS.replicate 29 0x61
+                        , scSn = 2
+                        , scDigest = BS.replicate 32 0x62
+                        , scOpenedAt = 1
+                        , scStake = 22_000_000
+                        }
+                claimedOutput = outputWith world live & datumTxOutL .~ mkInlineDatum (recordedDatumToData (ClaimedDatum live claim))
+                plannedOver export = planAdvance export (writtenBy [base]) walletAddress (spentRef, claimedOutput)
+            refusalOf (plannedOver (stream [base, rotates base 0 [0x20, 0x21] [0x20, 0x21] [0x30 .. 0x34]])) `shouldBe` Just (NoLaterRotation 0)
+            refusalOf (plannedOver (stream [base])) `shouldBe` Just (NoLaterRotation 0)
         it "refuses an export of another identifier and an output that holds no live datum" $ do
             world <- attestedWorld
             exported <- matched

@@ -1,15 +1,15 @@
 # Tasks (issue 754)
 
 ## statements
-- [ ] statements-and-shapes-stated
-- [ ] statement-audit-ready-to-prove
+- [x] statements-and-shapes-stated
+- [x] statement-audit-ready-to-prove
 
 ## proofs
-- [ ] mirror-correctness-proved
-- [ ] protection-proved
-- [ ] witnesses-refused-proved
-- [ ] non-vacuity-proved
-- [ ] mutant-ledger-complete
+- [x] mirror-correctness-proved
+- [x] protection-proved
+- [x] witnesses-refused-proved
+- [x] non-vacuity-proved
+- [x] mutant-ledger-complete
 
 ## rules
 - [ ] rule-files-with-lean-citations

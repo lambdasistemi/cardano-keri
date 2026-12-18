@@ -11,14 +11,14 @@
 - [x] identities-revision: Lean revision on the identities page follows the commit
 
 ## refund-tag-model
-- [ ] repayment-datum-form: observed output datum names the input it repays
-- [ ] application-returns-own-output: each return counts only outputs naming its request
-- [ ] checkpoint-flow-tied-to-outputs: a checkpoint spend's payments are paid by its own outputs
-- [ ] reproduced-transaction-refused-in-model: the first stage's witness is not accepted
-- [ ] statements-rereviewed
+- [x] repayment-datum-form: observed output datum names the input it repays
+- [x] application-returns-own-output: each return counts only outputs naming its request
+- [x] checkpoint-flow-tied-to-outputs: a checkpoint spend's payments are paid by its own outputs
+- [x] reproduced-transaction-refused-in-model: the first stage's witness is not accepted
+- [x] statements-rereviewed
 
 ## composed-refunds-proof
-- [ ] composed-guarantee-proved: no `sorry`, standard axioms only
+- [x] composed-guarantee-proved: no `sorry`, standard axioms only
 
 ## validators
 - [ ] checkpoint-refund-tag

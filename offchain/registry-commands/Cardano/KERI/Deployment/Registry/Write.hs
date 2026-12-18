@@ -39,7 +39,7 @@ import Cardano.KERI.Deployment.LiveRuntime (decodePaymentAddress)
 import Cardano.KERI.Deployment.Registry (stateTokenName)
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..))
 import Cardano.KERI.Deployment.Registry.KeySource (OpenedSigner (..))
-import Cardano.KERI.Deployment.Registry.Provider (renderProviderNotBuilt, withRegistryProvider)
+import Cardano.KERI.Deployment.Registry.Provider (renderProviderNotBuilt, withTracedRegistryProvider)
 import Cardano.KERI.Deployment.Registry.ProviderRuntime (providerRuntimeOf)
 import Cardano.KERI.Deployment.Registry.SessionReads (ProviderUnreadable (..), providerOutage)
 import Cardano.Ledger.Address (Addr)
@@ -126,7 +126,7 @@ writeRegistry ::
 writeRegistry tracer command opened provider confirmTimeout token body = do
     let writeSettings = WriteSettings provider (openedSigner opened) confirmTimeout
     stateWrite (serviceEnv tracer) Nothing token command writeSettings $ \wc reconciled -> do
-        built <- withRegistryProvider provider $ \ledger -> do
+        built <- withTracedRegistryProvider tracer provider $ \ledger -> do
             runtime <- providerRuntimeOf (providerMagic provider) (openedSigner opened) (stagedSoFar wc) ledger
             counter <- newIORef 1
             payer <- either (failWith ClientRefusal) pure (decodePaymentAddress (openedPayer opened))
@@ -249,7 +249,7 @@ type DeployWriter = Tracer IO Trace -> OpenedSigner -> ProviderSettings -> Maybe
 productionDeployWriter :: DeployWriter
 productionDeployWriter tracer opened provider confirmTimeout token body =
     stateWrite (serviceEnv tracer) Nothing token "registry deploy" (WriteSettings provider (openedSigner opened) confirmTimeout) $ \wc reconciled -> do
-        built <- withRegistryProvider provider $ \ledger -> do
+        built <- withTracedRegistryProvider tracer provider $ \ledger -> do
             runtime <- providerRuntimeOf (providerMagic provider) (openedSigner opened) (stagedSoFar wc) ledger
             counter <- newIORef 1
             payer <- either (failWith ClientRefusal) pure (decodePaymentAddress (openedPayer opened))

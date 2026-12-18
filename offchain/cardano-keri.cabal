@@ -574,6 +574,7 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RegistryProviderOpenerSpec
     Cardano.KERI.Deployment.RegistryProviderRefusalSpec
     Cardano.KERI.Deployment.RegistryProviderSpec
+    Cardano.KERI.Deployment.RegistryProviderTraceSpec
     Cardano.KERI.Deployment.RegistryReadbackCommandSpec
     Cardano.KERI.Deployment.RegistryReadbackSpec
     Cardano.KERI.Deployment.RegistryRecordedWalletSpec

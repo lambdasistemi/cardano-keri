@@ -81,3 +81,13 @@ the desk); they are not weakened to pass.
 | both filters that keep an output carrying a reference script out of the payer's funds switched off | 4 |
 | the runtime's clock field routed through another part | 1 |
 | the booking window refusing when the clock is far past the tip | 1 |
+
+## Repair after the second review: the provider's operations are in the command's trace
+
+| removed or missing check | replacement (module, group) | fails when |
+|---|---|---|
+| each operation of the former request-by-request evidence appears in the command's own trace | trace spec, "the operations a command asks of the provider are in its trace": for none, one and three sessions of reads, the trace holds the profile, the network time and the outputs read of each session in order, one opening and one closing for each session, and each operation answered | the provider drops its events (the opener built without the command's trace), loses one operation, or reports an operation nobody asked for |
+
+| mutant (in production code, restored after the run) | checks that went red |
+|---|---|
+| the opener that reports the provider's events to the trace of the command replaced by one that reports to no trace | 2 (the one-session and three-session cases; the none case stays green, which is the control that the count is of operations asked) |

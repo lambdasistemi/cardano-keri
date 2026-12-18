@@ -11,8 +11,8 @@ allowed|offchain/cardano-keri.cabal|provider construction: the Singular componen
 >     , singular-registry:koios-http
 
 allowed|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Provider.hs|provider construction: the one module that builds the provider from the settings
-> withRegistryProvider = withLocknessKoios
-> import Singular.Registry.LocknessKoios (withLocknessKoios)
+> import Singular.Registry.LocknessKoios (withLocknessKoiosObserved)
+> withTracedRegistryProvider tracer = withLocknessKoiosObserved (mapM_ (traceWith (backendUnder tracer)) . serviceBackendEvent)
 
 allowed|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Command/Line.hs|the --koios-url and --koios-token-file settings the registry commands take, shared wallet settings
 >     , "--koios-token-file"

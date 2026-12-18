@@ -40,12 +40,12 @@ import Cardano.KERI.Deployment.RegistryLedgerCommandSpec qualified as RegistryLe
 import Cardano.KERI.Deployment.RegistryLegacyRecordCommandSpec qualified as RegistryLegacyRecordCommandSpec
 import Cardano.KERI.Deployment.RegistryOneOutputSpec qualified as RegistryOneOutputSpec
 import Cardano.KERI.Deployment.RegistryOverlayCommandSpec qualified as RegistryOverlayCommandSpec
+import Cardano.KERI.Deployment.RegistryProviderOpenerSpec qualified as RegistryProviderOpenerSpec
 import Cardano.KERI.Deployment.RegistryProviderRefusalSpec qualified as RegistryProviderRefusalSpec
 import Cardano.KERI.Deployment.RegistryProviderSpec qualified as RegistryProviderSpec
 import Cardano.KERI.Deployment.RegistryReadbackCommandSpec qualified as RegistryReadbackCommandSpec
 import Cardano.KERI.Deployment.RegistryReadbackSpec qualified as RegistryReadbackSpec
 import Cardano.KERI.Deployment.RegistryRecordedWalletSpec qualified as RegistryRecordedWalletSpec
-import Cardano.KERI.Deployment.RegistrySessionReadsSpec qualified as RegistrySessionReadsSpec
 import Cardano.KERI.Deployment.RegistryRegisterSpec qualified as RegistryRegisterSpec
 import Cardano.KERI.Deployment.RegistryRegisterStagesSpec qualified as RegistryRegisterStagesSpec
 import Cardano.KERI.Deployment.RegistryReplaySpec qualified as RegistryReplaySpec
@@ -53,6 +53,7 @@ import Cardano.KERI.Deployment.RegistryRequestSpec qualified as RegistryRequestS
 import Cardano.KERI.Deployment.RegistryReturnCommandSpec qualified as RegistryReturnCommandSpec
 import Cardano.KERI.Deployment.RegistryReturnSpec qualified as RegistryReturnSpec
 import Cardano.KERI.Deployment.RegistryScriptsSpec qualified as RegistryScriptsSpec
+import Cardano.KERI.Deployment.RegistrySessionReadsSpec qualified as RegistrySessionReadsSpec
 import Cardano.KERI.Deployment.RegistryShortDepositSpec qualified as RegistryShortDepositSpec
 import Cardano.KERI.Deployment.RegistrySingularSignerSpec qualified as RegistrySingularSignerSpec
 import Cardano.KERI.Deployment.RegistryTransactionDumpSpec qualified as RegistryTransactionDumpSpec
@@ -92,6 +93,7 @@ suite = hspec $ do
     RegistryAdvanceSpec.boundSpec
     RegistryWriterEvidenceSpec.spec
     RegistryFilesSpec.spec
+    RegistryProviderOpenerSpec.spec
     RegistryProviderRefusalSpec.spec
     RegistryProviderSpec.spec
     RegistryLedgerCommandSpec.spec

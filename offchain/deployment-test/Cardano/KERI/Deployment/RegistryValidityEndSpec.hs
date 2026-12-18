@@ -336,6 +336,8 @@ partialTipSpec = describe "a tip the provider does not give" $ do
     partialTips =
         [ ("the service is unavailable (status 503)", (503, []))
         , ("the service refuses the request (status 400)", (400, []))
+        , ("the status 206", (206, []))
+        , ("a range that starts after the first row", (200, [("content-range", "5-5/10")]))
         ]
 
 -- | The end of a transaction built now over the provider the settings name: the window of a session of its latest chain state.

@@ -35,6 +35,7 @@ import Cardano.KERI.Deployment.RegistryBookingChain (
     submissionsMade,
  )
 import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), noFaults)
+import Cardano.KERI.Deployment.TestNetworkTime (TestNetwork (..), testNetworkTime)
 import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..), transactionId)
 import Cardano.Ledger.Address (Addr (..))
 import Cardano.Ledger.Alonzo.Plutus.Evaluate (evalTxExUnits)
@@ -62,6 +63,7 @@ import Cardano.Slotting.EpochInfo (fixedEpochInfo)
 import Cardano.Slotting.Slot (EpochSize (..))
 import Cardano.Slotting.Time (SystemStart (..), mkSlotLength)
 import Control.Exception (try)
+import Control.Monad (forM_)
 import Data.ByteString qualified as BS
 import Data.ByteString.Short qualified as SBS
 import Data.Foldable (toList)
@@ -79,11 +81,12 @@ import Lens.Micro ((.~), (^.))
 import Paths_cardano_keri (getDataFileName)
 import Singular.Registry.ChainedView (StagedTransaction (..))
 import Singular.Registry.Evidence (Evidenced (..), NoWitness)
-import Singular.Registry.LedgerProvider (OutputQuery (..), Session (..))
+import Singular.Registry.LedgerProvider (OutputQuery (..), Session (..), TipObservation (..))
 import Singular.Registry.LedgerProvider qualified as Provider (Network (..), ReadFailure (..))
 import Singular.Registry.NetworkTime (
     NetworkTime,
     NetworkTimeFailure (..),
+    slotStartMs,
     validateNetworkTime,
  )
 import Singular.Registry.TimeSource (TimeSource (..), loadPinnedSource)
@@ -93,6 +96,7 @@ spec :: Spec
 spec = describe "what a registry command takes from a provider session" $ do
     outputsAtAddressSpec
     outputsUnderReferencesSpec
+    observationSpec
     evaluationSpec
 
 -- ---------------------------------------------------------------------
@@ -370,3 +374,91 @@ stubSession parameters time answer =
         , protocolParameters = pure (Right (Evidenced parameters Nothing))
         , networkTime = pure (Right (Evidenced time Nothing))
         }
+
+-- ---------------------------------------------------------------------
+-- The observation
+-- ---------------------------------------------------------------------
+
+-- | A network of the shape of preprod: a slot a second, a horizon far beyond an hour.
+oneSecondSlots :: TestNetwork
+oneSecondSlots = TestNetwork{slotSeconds = 1, epochLength = 432_000, securityParam = 2_160, activeSlotsCoeff = 0.05, zeroMs = 1_790_000_000_000, laterEra = Nothing}
+
+-- | A network whose epochs are five hundred slots, so that the horizon is near.
+shortEpochs :: TestNetwork
+shortEpochs = oneSecondSlots{epochLength = 500, securityParam = 10, activeSlotsCoeff = 1.0}
+
+-- | A network whose slots last a tenth of a second, as the local test chain's do.
+tenthSecondSlots :: TestNetwork
+tenthSecondSlots = oneSecondSlots{slotSeconds = 1 / 10}
+
+-- | A session that holds only the pinned time of a network and a tip.
+observing :: NetworkTime -> TipObservation -> Session NoWitness IO
+observing time tip =
+    refusing
+        { networkTime = pure (Right (Evidenced time Nothing))
+        , tipObservation = pure (Right (Evidenced tip Nothing))
+        }
+
+{- | The observation of a tip at a slot of a network, over a clock, the provider stating the time of its tip as the
+function of the true start of the slot says: the start of the slot as the pinned time gives it, and the outcome.
+-}
+observeAt :: TestNetwork -> IO Integer -> Integer -> (Integer -> Integer) -> IO (Integer, Either SessionFailure Observation)
+observeAt network clock slot stated = do
+    time <- testNetworkTime network
+    start <- either (fail . show) pure (slotStartMs time (SlotNo (fromInteger slot)))
+    let tip = TipObservation{observedSlot = SlotNo (fromInteger slot), observedHash = BS.replicate 32 0xab, observedHeight = 1, observedBlockTime = fromInteger (stated start)}
+        reads' = sessionReads (\body -> body (observing time tip)) clock
+    outcome <- try @SessionFailure (readObservation reads')
+    pure (start, outcome)
+
+{- | The observation takes the tip from the provider and every slot start and the horizon from the pinned network
+time, and refuses a tip whose stated second is not the one its slot starts in.
+-}
+observationSpec :: Spec
+observationSpec = describe "the observation" $ do
+    forM_ [(100, 499), (480, 999)] $ \(slot, horizon) ->
+        it ("takes the tip from the provider, the slot starts and the horizon from the pinned network time: slot " <> show slot <> " of epochs of five hundred slots") $ do
+            (start, outcome) <- observeAt shortEpochs (pure 1_790_000_000_500) slot (`div` 1_000)
+            outcome
+                `shouldBe` Right
+                    Observation
+                        { obsTipSlot = SlotNo (fromInteger slot)
+                        , obsTipStartMs = start
+                        , obsSlotLengthMs = 1_000
+                        , obsClockMs = 1_790_000_000_500
+                        , obsHorizonSlot = SlotNo horizon
+                        }
+    it "reads slot zero as a slot of the first era, with the length of its own" $ do
+        (start, outcome) <- observeAt oneSecondSlots{slotSeconds = 20} (pure 1_790_000_000_000) 0 (`div` 1_000)
+        start `shouldBe` 1_790_000_000_000
+        outcome
+            `shouldBe` Right
+                Observation
+                    { obsTipSlot = SlotNo 0
+                    , obsTipStartMs = 1_790_000_000_000
+                    , obsSlotLengthMs = 20_000
+                    , obsClockMs = 1_790_000_000_000
+                    , obsHorizonSlot = SlotNo 431_999
+                    }
+    it "reads the machine's clock once, whatever the clock then says" $ do
+        readings <- newIORef (0 :: Integer)
+        let clock = modifyIORef' readings (+ 1) >> ((1_790_000_000_000 +) . (* 1_000) <$> readIORef readings)
+        (_, outcome) <- observeAt shortEpochs clock 100 (`div` 1_000)
+        readIORef readings >>= (`shouldBe` 1)
+        fmap obsClockMs outcome `shouldBe` Right 1_790_000_001_000
+    it "carries a clock beyond the horizon as it is" $ do
+        let clock = 1_790_000_000_000 + 500_000_000
+        (_, outcome) <- observeAt shortEpochs (pure clock) 100 (`div` 1_000)
+        fmap obsClockMs outcome `shouldBe` Right clock
+        fmap obsHorizonSlot outcome `shouldBe` Right (SlotNo 499)
+    forM_ [100 .. 109 :: Integer] $ \slot ->
+        it ("takes the tip of slot " <> show slot <> " of slots a tenth of a second long, which starts " <> show ((slot - 100) * 100) <> " ms into its second, as the second the provider states") $ do
+            (start, outcome) <- observeAt tenthSecondSlots (pure 1_790_000_000_000) slot (`div` 1_000)
+            fmap obsTipStartMs outcome `shouldBe` Right start
+            fmap obsSlotLengthMs outcome `shouldBe` Right 100
+    it "refuses a tip the provider states in another second than the one its slot starts in" $ do
+        (start, outcome) <- observeAt tenthSecondSlots (pure 1_790_000_000_000) 105 ((+ 1) . (`div` 1_000))
+        outcome `shouldBe` Left (TipTimeDisagrees ((start `div` 1_000 + 1) * 1_000) start)
+    it "refuses a tip stated one second off, on slots a second long" $ do
+        (start, outcome) <- observeAt shortEpochs (pure 1_790_000_000_000) 100 (subtract 1 . (`div` 1_000))
+        outcome `shouldBe` Left (TipTimeDisagrees (start - 1_000) start)

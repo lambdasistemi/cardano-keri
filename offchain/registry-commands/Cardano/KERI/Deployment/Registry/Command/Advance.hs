@@ -96,7 +96,7 @@ runRegistryAdvanceWith resolver writer settings = finishCommand (raTrace setting
         hPutStrLn stderr "ckeri: not for mainnet"
         opened <- openSignerFor "advance" (raProvider settings) (raSigner settings)
         primary <- loadPrimaryBlueprint (raBlueprint settings) >>= orRefuse
-        (identity, record) <- resolveRegistryFor resolver "advance" (raBlueprint settings) (raProvider settings) primary (raRegistry settings) >>= orRefuse
+        (identity, record) <- resolveRegistryFor tracer resolver "advance" (raBlueprint settings) (raProvider settings) primary (raRegistry settings) >>= orRefuse
         export <-
             try @IOException (BS.readFile (raRotationExport settings)) >>= \case
                 Left failure -> refuse ("rotation-export-invalid: " <> raRotationExport settings <> ": " <> show failure)

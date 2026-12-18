@@ -91,3 +91,15 @@ the desk); they are not weakened to pass.
 | mutant (in production code, restored after the run) | checks that went red |
 |---|---|
 | the opener that reports the provider's events to the trace of the command replaced by one that reports to no trace | 2 (the one-session and three-session cases; the none case stays green, which is the control that the count is of operations asked) |
+
+## Repair after the third review: the read that finds the registry is in the command's trace
+
+The read that finds the registry a command acts on (the locator, configuration and state outputs, read by asset) was made over a provider built with no trace, in every command that resolves before its write. Every provider the commands build is now built with the command's trace, except the read-only commands (status, checkpoint, attestation read), which keep no trace.
+
+| removed or missing check | replacement (module, group) | fails when |
+|---|---|---|
+| the read of the registry appears in the command's own trace, for each command that makes it | trace spec, "the read that finds the registry a command acts on is in the command's trace": register, fold, return, advance, overlay, attestation publish, mint and burn are each run to the end of that read, over a service that replays the wallet's outputs, with the trace written to a file; the file holds the profile, the network time and the outputs read, in that order | a command resolves the registry over a provider built with no trace, or reports to another trace than the command's |
+
+| mutant (the production code of the previous head, with the new group run over it) | checks that went red |
+|---|---|
+| the resolving read built with no trace (the state of the head before this repair) | 8 of 8 (each command expected the three operations and got none); the three provider-level cases stay green |

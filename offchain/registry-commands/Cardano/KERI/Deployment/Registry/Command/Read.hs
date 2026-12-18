@@ -52,6 +52,7 @@ import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId)
 import Cardano.Node.Client.Provider (SlotNo (..))
 import Control.Applicative ((<|>))
 import Control.Exception (IOException, try)
+import Control.Tracer (nullTracer)
 import Data.Bifunctor (first)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
@@ -159,7 +160,7 @@ runRegistryReadbackOver resolver open flags token blueprintPath url aid = do
                 , providerTokenFile = rrKoiosTokenFile flags
                 , providerTimeDirectory = rrNetworkTime flags
                 }
-    (identity, record) <- resolveRegistryFor resolver "status" blueprintPath settings primary token >>= either dieZero pure
+    (identity, record) <- resolveRegistryFor nullTracer resolver "status" blueprintPath settings primary token >>= either dieZero pure
     let blueprint = primary
     deployment <- either (dieZero . ("deployment-refused: " <>) . renderRefusal) pure (deriveRecordedDeployment blueprint identity record)
     proof <-

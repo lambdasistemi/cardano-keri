@@ -72,7 +72,7 @@ import Cardano.KERI.Deployment.Registry.Provider (
     evidence,
     nonEmptyDirectory,
     renderProviderNotBuilt,
-    withRegistryProvider,
+    withTracedRegistryProvider,
  )
 import Cardano.KERI.Deployment.Registry.Readback (
     Transition (..),
@@ -291,9 +291,9 @@ and the token alone. The production resolver reads the chain; a test hands in th
 type RegistryResolver = ProviderSettings -> LedgerProvider NoWitness IO -> Blueprint -> Asset -> IO (Either String (ReleaseIdentity, ReferenceRecord))
 
 -- | The deployment the token names, or the refusal by name that stops the command before anything is read or spent.
-resolveRegistryFor :: RegistryResolver -> String -> FilePath -> ProviderSettings -> Blueprint -> Asset -> IO (Either String (ReleaseIdentity, ReferenceRecord))
-resolveRegistryFor resolver operation blueprintPath settings blueprint token =
-    first (\why -> operation <> ": " <> replaceFile why) . either (Left . renderProviderNotBuilt) id <$> withRegistryProvider settings (\ledger -> resolver settings ledger blueprint token)
+resolveRegistryFor :: Tracer IO Trace -> RegistryResolver -> String -> FilePath -> ProviderSettings -> Blueprint -> Asset -> IO (Either String (ReleaseIdentity, ReferenceRecord))
+resolveRegistryFor tracer resolver operation blueprintPath settings blueprint token =
+    first (\why -> operation <> ": " <> replaceFile why) . either (Left . renderProviderNotBuilt) id <$> withTracedRegistryProvider tracer settings (\ledger -> resolver settings ledger blueprint token)
   where
     replaceFile = T.unpack . T.replace (T.pack blueprintFilePlaceholder) (T.pack blueprintPath) . T.pack
 

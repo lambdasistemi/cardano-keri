@@ -99,7 +99,7 @@ runRegistryFoldWith resolver writer settings = finishCommand (rfTrace settings) 
         pendings <- either refuse pure (traverse (parseRequestReference . T.unpack) (rfPending settings))
         opened <- openSignerFor "fold" (rfProvider settings) (rfSigner settings)
         primary <- loadPrimaryBlueprint (rfBlueprint settings) >>= orRefuse
-        (identity, record) <- resolveRegistryFor resolver "fold" (rfBlueprint settings) (rfProvider settings) primary (rfRegistry settings) >>= orRefuse
+        (identity, record) <- resolveRegistryFor tracer resolver "fold" (rfBlueprint settings) (rfProvider settings) primary (rfRegistry settings) >>= orRefuse
         pure (opened, primary, identity, record, pendings)
     writer tracer "registry fold" opened (rfProvider settings) (rfConfirmTimeout settings) (rfRegistry settings) $ \staged ledger runtime payer -> do
         outcome <-

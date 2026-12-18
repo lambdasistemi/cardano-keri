@@ -63,12 +63,12 @@ runRegistryOverlay = runRegistryOverlayWith productionResolver
 resolve and a registry of an earlier generation are refused in the resolver's words, with nothing written.
 -}
 runRegistryOverlayWith :: RegistryResolver -> RegistryOverlaySettings -> IO ()
-runRegistryOverlayWith resolver settings = finishCommand (roTrace settings) "registry overlay" $ \_ -> preflight $ do
+runRegistryOverlayWith resolver settings = finishCommand (roTrace settings) "registry overlay" $ \tracer -> preflight $ do
     let out = roOverlayOut settings
     checkFileWritable out >>= either (refuse . renderFilesError) pure
     primary <- loadPrimaryBlueprint (roBlueprint settings) >>= either refuse pure
     (identity, record) <-
-        resolveRegistryFor resolver "registry overlay" (roBlueprint settings) (roProvider settings) primary (roRegistry settings)
+        resolveRegistryFor tracer resolver "registry overlay" (roBlueprint settings) (roProvider settings) primary (roRegistry settings)
             >>= either refuse pure
     deployment <- either (refuse . ("deployment-refused: " <>) . renderRefusal) pure (deriveRecordedDeployment primary identity record)
     policy <- either (refuse . ("policy-not-derived: " <>)) pure (deriveFreshnessPolicy primary (contextOfDeployment deployment))

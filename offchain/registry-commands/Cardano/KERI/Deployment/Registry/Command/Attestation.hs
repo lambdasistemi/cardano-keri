@@ -81,6 +81,7 @@ import Cardano.KERI.Deployment.Registry.Write (finishCommand, preflight, refuse,
 import Cardano.KERI.Deployment.Script (Blueprint, ScriptArtifact (..), scriptHashBytes)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId)
 import Control.Exception (IOException, try)
+import Control.Tracer (Tracer, nullTracer)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as B8
@@ -90,7 +91,7 @@ import Data.Text.Encoding qualified as TE
 import KERI.CESR (Primitive (..), parsePrimitive)
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Receipt (OutcomeClass (..))
-import Singular.CLI.Trace (TraceRequest)
+import Singular.CLI.Trace (Trace, TraceRequest)
 import Singular.Registry.Evidence (Evidenced (..))
 import Singular.Registry.LedgerProvider (Asset, Session (..), TipObservation (..))
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
@@ -169,7 +170,7 @@ runAttestationPublishWith resolver writer settings = finishCommand (apTrace sett
         primary <- loadPrimaryBlueprint (apBlueprint settings) >>= orRefuse
         written <- checkFileWritable (apReferenceOut settings)
         either (refuse . renderFilesError) pure written
-        deployment <- deploymentOf resolver "publish" (apBlueprint settings) (apProvider settings) primary (apRegistry settings)
+        deployment <- deploymentOf tracer resolver "publish" (apBlueprint settings) (apProvider settings) primary (apRegistry settings)
         pure (opened, primary, deployment)
     writer tracer "attestation publish" opened (apProvider settings) (apConfirmTimeout settings) (apRegistry settings) $ \staged _ runtime payer -> do
         outcome <- publishPolicy runtime (\_ -> pure ()) PublishRequest{publishBlueprint = blueprint, publishDeployment = deployment, publishPayer = payer}
@@ -220,7 +221,7 @@ runAttestationMintWith resolver writer settings = finishCommand (amTrace setting
             try @IOException (BS.readFile (amReplies settings)) >>= \case
                 Left failure -> refuse ("replies-unreadable: " <> amReplies settings <> ": " <> show failure)
                 Right stream -> pure stream
-        deployment <- deploymentOf resolver "mint" (amBlueprint settings) (amProvider settings) primary (amRegistry settings)
+        deployment <- deploymentOf tracer resolver "mint" (amBlueprint settings) (amProvider settings) primary (amRegistry settings)
         pure (opened, primary, deployment, record, aid, replies)
     writer tracer "attestation mint" opened (amProvider settings) (amConfirmTimeout settings) (amRegistry settings) $ \_ _ runtime payer -> do
         outcome <-
@@ -261,7 +262,7 @@ runAttestationBurnWith resolver writer settings = finishCommand (abTrace setting
         primary <- loadPrimaryBlueprint (abBlueprint settings) >>= orRefuse
         name <- tokenNameOf (abTokenName settings) >>= orRefuse
         record <- readRecord (abReference settings)
-        deployment <- deploymentOf resolver "burn" (abBlueprint settings) (abProvider settings) primary (abRegistry settings)
+        deployment <- deploymentOf tracer resolver "burn" (abBlueprint settings) (abProvider settings) primary (abRegistry settings)
         pure (opened, primary, deployment, record, name)
     writer tracer "attestation burn" opened (abProvider settings) (abConfirmTimeout settings) (abRegistry settings) $ \_ _ runtime payer -> do
         outcome <-
@@ -295,7 +296,7 @@ runAttestationReadWith resolver open settings = do
     aid <- identifierOf (arAid settings) >>= either dieZero pure
     primary <- loadPrimaryBlueprint (arBlueprint settings) >>= either dieZero pure
     let provider = arProvider settings
-    (identity, registryRecord) <- resolveRegistryFor resolver "attestation read" (arBlueprint settings) provider primary (arRegistry settings) >>= either dieZero pure
+    (identity, registryRecord) <- resolveRegistryFor nullTracer resolver "attestation read" (arBlueprint settings) provider primary (arRegistry settings) >>= either dieZero pure
     deployment <- either (dieZero . ("deployment-refused: " <>) . renderRefusal) pure (deriveRecordedDeployment primary identity registryRecord)
     let context = contextOfDeployment deployment
     artifact <- either (dieZero . ("policy-not-derived: " <>)) pure (deriveFreshnessPolicy primary context)
@@ -359,9 +360,9 @@ renderObserved url aid policy observed =
 -- ---------------------------------------------------------------------
 
 -- | The deployment of the registry the token names, resolved as the other commands resolve it: refused by name, with nothing spent, when it cannot be.
-deploymentOf :: RegistryResolver -> String -> FilePath -> ProviderSettings -> Blueprint -> Asset -> IO RegistryDeployment
-deploymentOf resolver operation blueprintPath provider primary token = do
-    (identity, record) <- resolveRegistryFor resolver operation blueprintPath provider primary token >>= orRefuse
+deploymentOf :: Tracer IO Trace -> RegistryResolver -> String -> FilePath -> ProviderSettings -> Blueprint -> Asset -> IO RegistryDeployment
+deploymentOf tracer resolver operation blueprintPath provider primary token = do
+    (identity, record) <- resolveRegistryFor tracer resolver operation blueprintPath provider primary token >>= orRefuse
     either (refuse . ("deployment-refused: " <>) . renderRefusal) pure (deriveRecordedDeployment primary identity record)
 
 -- | The record of a publication a command is told to read: refused by name, with nothing spent, when it cannot be read.

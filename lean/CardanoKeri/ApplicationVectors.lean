@@ -245,10 +245,26 @@ theorem decoders_disjoint : ∀ raw, decode raw ≠ none → decodeConfiguration
 /-- Fixture repayment datums: the number a refund output carries inline, and the output reference
 it names. The model reads a repayment datum as that reference; its byte form on chain is the
 validator's. -/
-def repayments : List (Nat × OutRef) := [(9501, ⟨60, 0⟩), (9502, ⟨70, 0⟩)]
+def repayments : List (Nat × OutRef) := [(9501, ⟨60, 0⟩), (9502, ⟨70, 0⟩), (9503, ⟨65, 0⟩)]
 
 def decodeRepayment (raw : Nat) : Option OutRef :=
   (repayments.find? (·.1 == raw)).map (·.2)
+
+/-- A fixture repayment datum is none of a request, a configuration record or a checkpoint datum. -/
+theorem repayment_disjoint : ∀ raw, decodeRepayment raw ≠ none →
+    decode raw = none ∧ decodeConfiguration raw = none ∧ CheckpointDatum.decode release raw = none := by
+  intro raw h
+  have inRepayments : raw ∈ repayments.map (·.1) := by
+    unfold decodeRepayment at h
+    cases found : repayments.find? (·.1 == raw) with
+    | none => simp [found] at h
+    | some entry =>
+      have member := List.mem_of_find?_eq_some found
+      have same := List.find?_some found
+      simp only [beq_iff_eq] at same
+      exact List.mem_map.mpr ⟨entry, member, same⟩
+  have cases : raw = 9501 ∨ raw = 9502 ∨ raw = 9503 := by simpa [repayments] using inRepayments
+  rcases cases with rfl | rfl | rfl <;> decide +kernel
 
 /-- A fixture request is not a checkpoint datum. -/
 theorem request_not_checkpoint : ∀ raw, decode raw ≠ none → CheckpointDatum.decode release raw = none := by
@@ -269,7 +285,7 @@ def interpretation : Interpretation :=
   ⟨CardanoKeri.ConsumerIdentity.Bytes.hash, approvalCode,
    CardanoKeri.ConsumerIdentity.Bytes.keyOf, decode, decodeConfiguration,
    CheckpointDatum.decode release, refundTo, economicsOf, decoders_disjoint,
-   decodeRepayment, request_not_checkpoint⟩
+   decodeRepayment, repayment_disjoint, request_not_checkpoint⟩
 
 def i : Interpretation := interpretation
 

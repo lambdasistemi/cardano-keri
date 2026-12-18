@@ -386,9 +386,9 @@ library registry-commands
     , cardano-crypto-class
     , cardano-keri
     , cardano-keri:deployment
-    , cardano-keri:registry-runtime
     , cardano-keri:key-source
     , cardano-keri:registry-builders
+    , cardano-keri:registry-runtime
     , cardano-ledger-api
     , cardano-ledger-core
     , cardano-ledger-mary
@@ -568,9 +568,6 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RegistryFutureDatumSpec
     Cardano.KERI.Deployment.RegistryGoldenReceiptSpec
     Cardano.KERI.Deployment.RegistryLedgerCommandSpec
-    Cardano.KERI.Deployment.RegistryRecordedWalletSpec
-    Cardano.KERI.Deployment.RegistrySessionReadsSpec
-    Cardano.KERI.Deployment.RegistryValidityEndSpec
     Cardano.KERI.Deployment.RegistryLegacyRecordCommandSpec
     Cardano.KERI.Deployment.RegistryOneOutputSpec
     Cardano.KERI.Deployment.RegistryOverlayCommandSpec
@@ -579,6 +576,7 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RegistryProviderSpec
     Cardano.KERI.Deployment.RegistryReadbackCommandSpec
     Cardano.KERI.Deployment.RegistryReadbackSpec
+    Cardano.KERI.Deployment.RegistryRecordedWalletSpec
     Cardano.KERI.Deployment.RegistryRegisterSpec
     Cardano.KERI.Deployment.RegistryRegisterStagesSpec
     Cardano.KERI.Deployment.RegistryReplaySpec
@@ -586,6 +584,7 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RegistryReturnCommandSpec
     Cardano.KERI.Deployment.RegistryReturnSpec
     Cardano.KERI.Deployment.RegistryScriptsSpec
+    Cardano.KERI.Deployment.RegistrySessionReadsSpec
     Cardano.KERI.Deployment.RegistryShortDepositSpec
     Cardano.KERI.Deployment.RegistrySingularFold
     Cardano.KERI.Deployment.RegistrySingularSignerSpec
@@ -593,6 +592,7 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RegistryTokenFixture
     Cardano.KERI.Deployment.RegistryTransactionDumpSpec
     Cardano.KERI.Deployment.RegistryTransactionsSpec
+    Cardano.KERI.Deployment.RegistryValidityEndSpec
     Cardano.KERI.Deployment.RegistryVaultSpec
     Cardano.KERI.Deployment.RegistryWriterEvidenceSpec
     Cardano.KERI.Deployment.ReleaseTermsSpec
@@ -619,10 +619,10 @@ test-suite deployment-tests
     , cardano-keri:chain-query
     , cardano-keri:cli
     , cardano-keri:deployment
-    , cardano-keri:registry-runtime
     , cardano-keri:key-source
     , cardano-keri:registry-builders
     , cardano-keri:registry-commands
+    , cardano-keri:registry-runtime
     , cardano-keri:test-support
     , cardano-ledger-allegra
     , cardano-ledger-alonzo
@@ -1078,9 +1078,9 @@ test-suite e2e-tests
     , cardano-keri
     , cardano-keri:bundle-staging
     , cardano-keri:deployment
-    , cardano-keri:registry-runtime
     , cardano-keri:registry-builders
     , cardano-keri:registry-commands
+    , cardano-keri:registry-runtime
     , cardano-keri:test-support
     , cardano-ledger-allegra
     , cardano-ledger-alonzo

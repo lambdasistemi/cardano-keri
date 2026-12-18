@@ -13,6 +13,7 @@ use cardano/assets.{Value, from_asset, from_lovelace, merge}
 use cardano/transaction.{InlineDatum, Input, Output, Transaction, placeholder}
 use cardano_keri/application/row_vectors as rows
 use cardano_keri/checkpoint/datum
+use cardano_keri/testing/suspension_terms
 use checkpoint_register
 use freeze_fixture.{
   advance_hash, d_reg, enforcement_hash, entitlement_hash, freeze_bond,
@@ -78,6 +79,10 @@ fn released(minted: Value, applied_policy: ByteArray) -> Bool {
     freeze_bond,
     premium,
     applied_policy,
+    suspension_terms.window,
+    suspension_terms.stake,
+    suspension_terms.treasury_amount,
+    suspension_terms.claim_policy,
     None,
     builtin.constr_data(5, []),
     spent_ref(),

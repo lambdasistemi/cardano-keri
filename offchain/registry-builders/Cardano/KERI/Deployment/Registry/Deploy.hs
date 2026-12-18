@@ -58,7 +58,7 @@ import Cardano.KERI.AID.Checkpoint.FreezeBond (freezeBondValid)
 import Cardano.KERI.AID.Checkpoint.Registration (validRegistrationDeposit)
 import Cardano.KERI.AID.Checkpoint.Value (checkpointMinAda)
 import Cardano.KERI.AID.Consumer (Release (..))
-import Cardano.KERI.AID.Release (ReleaseIdentity (..))
+import Cardano.KERI.AID.Release (ReleaseIdentity (..), claimTermsAdmitted)
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
 import Cardano.KERI.Deployment.Registry (
     AttestedRegistry (..),
@@ -151,6 +151,7 @@ stepName = \case
     PublishChunkCertificate -> "publish-chunk-certificate"
     PublishFactPolicy -> "publish-fact-policy"
     PublishChangePolicy -> "publish-change-policy"
+    PublishClaimPolicy -> "publish-claim-policy"
     PublishCheckpoint -> "publish-checkpoint-validator"
     CreateRegistry -> "create-registry"
 
@@ -176,6 +177,8 @@ data Step
       PublishFactPolicy
     | -- | the change policy of the attested generation
       PublishChangePolicy
+    | -- | the policy that attests a suspension claim
+      PublishClaimPolicy
     | PublishCheckpoint
     | CreateRegistry
     deriving stock (Eq, Show, Enum, Bounded)
@@ -192,6 +195,7 @@ allSteps =
     , PublishHashProof
     , PublishFactPolicy
     , PublishChangePolicy
+    , PublishClaimPolicy
     , PublishCheckpoint
     , CreateRegistry
     ]
@@ -293,6 +297,8 @@ data TermRefusal
       MinimumAdaNotTheCheckpoints
     | -- | the termination carrier and the tip exceed the minimum ADA
       TerminationCarrierExceedsMinimumAda
+    | -- | the claim window is not positive, or the treasury amount of a refuted claim is not between one lovelace and the stake
+      ClaimTermsNotAdmitted
     | -- | the premium cannot fund the output that pays it: the premium supplied, then the ledger's minimum for that output
       PremiumBelowOutputMinimum !Integer !Integer
     deriving stock (Eq, Show)
@@ -322,6 +328,7 @@ refuseTerms terms =
         <> [FreezeBondBelowFloor | not (freezeBondValid (termsFreezeBond checkpoint))]
         <> [NetworkDiscriminatorNotZeroOrOne | termsNetwork checkpoint `notElem` [0, 1]]
         <> [MinimumAdaNotTheCheckpoints | registryMinimumAda terms /= checkpointMinAda]
+        <> [ClaimTermsNotAdmitted | not (claimTermsAdmitted (termsClaim checkpoint))]
         <> [ TerminationCarrierExceedsMinimumAda
            | registryTerminationCarrier terms >= 0
            , registryTerminationCarrier terms + minimumTip' > registryMinimumAda terms
@@ -366,6 +373,7 @@ releaseIdentityOf terms scripts =
         , riTerminationCarrier = registryTerminationCarrier terms
         , riMaxEquivocators = registryMaxEquivocators terms
         , riApplicationParameters = registryParameters terms
+        , riClaimTerms = Just (termsClaim checkpoint)
         }
   where
     checkpoint = registryCheckpointTerms terms
@@ -534,7 +542,7 @@ deployRegistry runtime onLanded request = do
         let observers0 = scriptsObservers scripts0
             lovelace = requestReferenceLovelace request
         -- the publications are paid from outputs that carry nothing but lovelace and assets: if those hold
-        -- less than the six published outputs must hold, nothing is submitted
+        -- less than the published outputs must hold, nothing is submitted
         checkParams <- onNode Nothing (trQueryProtocolParams transactions)
         let holders =
                 [ scriptHolder payerAddress' script
@@ -544,6 +552,7 @@ deployRegistry runtime onLanded request = do
                     , scriptOfProgram (scriptsStateProgram scripts0)
                     , scriptOfProgram (artifactProgram (observerHashProof observers0))
                     , scriptOfProgram (artifactProgram (scriptsCheckpoint scripts0))
+                    , scriptOfProgram (artifactProgram (scriptsClaim scripts0))
                     ]
                         <> [ scriptOfProgram (artifactProgram certificate)
                            | Just certificate <- [observerChunkCertificate observers0]
@@ -609,6 +618,9 @@ deployRegistry runtime onLanded request = do
                 factIn <- publishedScript PublishFactPolicy (scriptOfProgram (artifactProgram (attestationFact attested)))
                 changeIn <- publishedScript PublishChangePolicy (scriptOfProgram (artifactProgram (attestationChange attested)))
                 pure (Just (factIn, changeIn))
+        claimIn <-
+            publishedScript PublishClaimPolicy $
+                scriptOfProgram (artifactProgram (scriptsClaim scripts))
         checkpointIn <-
             publishedScript PublishCheckpoint $
                 scriptOfProgram (artifactProgram (scriptsCheckpoint scripts))
@@ -670,6 +682,8 @@ deployRegistry runtime onLanded request = do
                         (\(factIn, _) -> published factIn (maybe (error "policies") (artifactScriptHash . attestationFact) policies)) <$> policyIns
                     , recordChangePolicy =
                         (\(_, changeIn) -> published changeIn (maybe (error "policies") (artifactScriptHash . attestationChange) policies)) <$> policyIns
+                    , recordClaimPolicy =
+                        Just (published claimIn (artifactScriptHash (scriptsClaim scripts)))
                     , recordConfiguration =
                         outputReferenceOf (TxIn genesisId (TxIx (fromInteger configuration)))
                     , recordRegistryState = outputReferenceOf (TxIn genesisId (TxIx 0))

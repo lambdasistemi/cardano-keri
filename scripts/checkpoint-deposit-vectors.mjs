@@ -799,6 +799,7 @@ use cardano_keri/checkpoint/threshold.{Unweighted}
 use cardano_keri/testing/registry_fixture.{
   application_policy, registry_name, state_policy,
 }
+use cardano_keri/testing/suspension_terms
 use checkpoint_register
 use deposit_fixture.{Case, vector_case}
 use freeze_fixture.{
@@ -817,6 +818,10 @@ fn run_spend(c: Case) -> Bool {
     freeze_bond,
     premium,
     application_policy(),
+    suspension_terms.window,
+    suspension_terms.stake,
+    suspension_terms.treasury_amount,
+    suspension_terms.claim_policy,
     None,
     c.redeemer,
     c.own_ref,

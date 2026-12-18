@@ -21,6 +21,9 @@ module Cardano.KERI.AID.Checkpoint.Wire (
     freezeAttestedSpendRedeemerData,
     topUpSpendRedeemerData,
     releaseSpendRedeemerData,
+    suspendSpendRedeemerData,
+    settleSpendRedeemerData,
+    refuteEarlierSpendRedeemerData,
     bookingAttestationBurnData,
     bookingAttestationClaimData,
     bookingAttestationIssueData,
@@ -179,6 +182,26 @@ nothing renumbers; it carries no field.
 -}
 releaseSpendRedeemerData :: Data
 releaseSpendRedeemerData = Constr 5 []
+
+{- | The Suspend spend: a claim of a missing outgoing quorum on an ordinary checkpoint. Constructor six, after
+Release; it carries the index of the output that is the claimed successor, which the claim attestation names too.
+-}
+suspendSpendRedeemerData :: Integer -> Data
+suspendSpendRedeemerData successorIndex = Constr 6 [I successorIndex]
+
+{- | The Settle spend: a claim whose window has passed. Constructor seven; it carries the index of the output
+that pays the claimant the freeze bond and the stake, and the index of the suspended successor.
+-}
+settleSpendRedeemerData :: Integer -> Integer -> Data
+settleSpendRedeemerData suspenderOutputIndex successorIndex =
+    Constr 7 [I suspenderOutputIndex, I successorIndex]
+
+{- | The RefuteEarlier spend: a claim refuted by a confirmed rotation strictly earlier than the claimed one.
+Constructor eight; it carries the payee output index and the successor index, as an advance does.
+-}
+refuteEarlierSpendRedeemerData :: Integer -> Integer -> Data
+refuteEarlierSpendRedeemerData payeeOutputIndex successorIndex =
+    Constr 8 [I payeeOutputIndex, I successorIndex]
 
 {- | The Freeze observer envelope: action two, checkpoint policy, the named
 spent output reference, and the freeze evidence.

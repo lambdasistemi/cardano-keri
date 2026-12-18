@@ -20,7 +20,11 @@ use cardano/transaction.{
   Transaction, Withdraw, find_input,
 }
 use cardano_keri/application/repayment.{repays}
-use cardano_keri/checkpoint/datum.{Live, TerminationPending, pending_aid}
+use cardano_keri/checkpoint/claim.{claim_name}
+use cardano_keri/checkpoint/datum.{
+  ClaimRecorded, Live, RecordedRotation, RotationRecorded, TerminationPending,
+  Unrecorded, pending_aid,
+}
 use cardano_keri/checkpoint/deposit.{deposit_authorized, required_intent}
 use cardano_keri/checkpoint/enforcement_observer.{authorized_payee}
 use cardano_keri/checkpoint/freeze_bond.{freeze_bond_valid}
@@ -31,11 +35,19 @@ use cardano_keri/checkpoint/qualified
 use cardano_keri/checkpoint/refund
 use cardano_keri/checkpoint/registration.{valid_registration_deposit}
 use cardano_keri/checkpoint/role.{Active}
+use cardano_keri/checkpoint/suspension.{
+  bond_of, opening_time, pays, stake_of, stake_returned, window_passed,
+  write_form,
+}
 use cardano_keri/checkpoint/value.{held_value, with_value}
 use singular_state/preimage.{
   RegistryIdentity, active_token_name, approval_name, termination_preimage,
 }
 
+///
+/// A checkpoint is ordinary, claimed or suspended (Lean `Suspension.SState`). A
+/// bonded claim that a rotation lacks its outgoing quorum suspends it unless a
+/// refutation spends the claim before settlement does.
 /// The bond option of an Advance (Lean `BondOp`): keep the bond state, or
 /// deposit the bond. Constructor indices are wire surface.
 pub type BondOp {
@@ -69,9 +81,20 @@ pub type SpendRedeemer {
   /// Release the pending output of a convicted checkpoint into the booking of its
   /// termination (Lean `pendingReleased`). Appended after `TopUp`.
   Release
+  /// Open a claim on an ordinary, unfrozen checkpoint (Lean `suspend`): the
+  /// claimed datum is at `successor_index`. Appended after `Release`, as are
+  /// the next two.
+  Suspend { successor_index: Int }
+  /// Settle a claim whose window has passed (Lean `settle`):
+  /// `suspender_output_index` names the output that receives the freeze bond and
+  /// the stake.
+  Settle { suspender_output_index: Int, successor_index: Int }
+  /// Refute a claim with a confirmed rotation strictly earlier than the claimed
+  /// one (Lean `refuteEarlier`).
+  RefuteEarlier { payee_output_index: Int, successor_index: Int }
 }
 
-pub const checkpoint_min_ada: Int = 2_000_000
+pub const checkpoint_min_ada: Int = 5_000_000
 
 validator checkpoint_register(
   /// The state policy of the registry whose checkpoints these are (the hash of
@@ -93,6 +116,16 @@ validator checkpoint_register(
   premium: Int,
   /// The application policy the termination approvals are minted under.
   application_policy: PolicyId,
+  /// How long after its opening a claim can first be settled, in milliseconds
+  /// (Lean `SParams.window`).
+  window: Int,
+  /// The stake a claim locks (Lean `SParams.stake`).
+  stake: Int,
+  /// What a refuted stake donates to the treasury (Lean
+  /// `SParams.treasuryAmount`); the refuter gets the rest.
+  treasury_amount: Int,
+  /// The claim policy, which attests a claim's signed rotation.
+  claim_hash: PolicyId,
 ) {
   spend(
     _datum: Option<Data>,
@@ -103,6 +136,7 @@ validator checkpoint_register(
     expect valid_registration_deposit(d_reg)
     expect freeze_bond_valid(freeze_bond)
     expect premium >= 0
+    expect window > 0 && 0 < treasury_amount && treasury_amount <= stake
     expect spend_redeemer: SpendRedeemer = redeemer
     let registry = RegistryIdentity {
       policy: state_policy,
@@ -125,6 +159,8 @@ validator checkpoint_register(
           d_reg,
           freeze_bond,
           premium,
+          treasury_amount,
+          False,
           payee_output_index,
           bond,
           successor_index,
@@ -186,6 +222,53 @@ validator checkpoint_register(
           tx,
         )
       Release -> validate_release(registry, application_policy, own_ref, tx)
+      Suspend { successor_index } ->
+        validate_suspend(
+          registry,
+          network_id,
+          window,
+          stake,
+          claim_hash,
+          successor_index,
+          own_ref,
+          tx,
+        )
+      Settle { suspender_output_index, successor_index } ->
+        validate_settle(
+          registry,
+          network_id,
+          freeze_bond,
+          window,
+          suspender_output_index,
+          successor_index,
+          own_ref,
+          tx,
+        )
+      RefuteEarlier { payee_output_index, successor_index } -> {
+        expect
+          ran_rotation_check(
+            advance_hash,
+            own_hash(tx, own_ref),
+            observe_advance,
+            own_ref,
+            successor_index,
+            tx,
+          )
+        validate_advance(
+          registry,
+          network_id,
+          d_reg,
+          freeze_bond,
+          premium,
+          treasury_amount,
+          True,
+          payee_output_index,
+          Keep,
+          successor_index,
+          own_ref,
+          tx,
+        )
+      }
     }
   }
 
@@ -321,6 +404,8 @@ fn validate_advance(
   d_reg: Int,
   freeze_bond: Int,
   premium: Int,
+  treasury_amount: Int,
+  earlier: Bool,
   payee_output_index: Int,
   bond: BondOp,
   successor_index: Int,
@@ -332,7 +417,7 @@ fn validate_advance(
   expect Script(own_hash) = own_input.output.address.payment_credential
   expect own_input.output.address == role.address(own_hash, Active)
   expect InlineDatum(old_data) = own_input.output.datum
-  let old = datum.read(old_data)
+  let (old, recorded) = datum.read_recorded(old_data)
   expect Live { aid, frozen, born_at, refund_to, .. } = old
   let aid_name = active_token_name(registry, aid)
   expect quantity_of(own_input.output.value, registry.policy, aid_name) == 1
@@ -356,6 +441,21 @@ fn validate_advance(
   expect and {
       new_born_at == born_at,
       new_refund_to == refund_to,
+    }
+  // A claim is refuted by its own rotation, or by one strictly earlier; a
+  // suspension is lifted by the rotation it was settled on, keeping the bond
+  // option. Which event sits at that number is the change policy's to check.
+  expect
+    when recorded is {
+      Unrecorded -> !earlier
+      ClaimRecorded(claim) ->
+        if earlier {
+          new_sn < claim.sn
+        } else {
+          new_sn == claim.sn
+        }
+      RotationRecorded(rotation) ->
+        !earlier && new_sn == rotation.sn && bond == Keep
     }
   // The bond option (Lean `Env.bondOpOk`). Keep leaves the frozen flag as it
   // was. Deposit unfreezes, and the keys the rotation reveals (the successor's
@@ -390,9 +490,9 @@ fn validate_advance(
   expect Some(pool) = with_value(
     checkpoint_min_ada,
     d_reg,
-    freeze_bond,
+    bond_of(recorded, freeze_bond),
     old,
-    lovelace_of(own_input.output.value),
+    lovelace_of(own_input.output.value) - stake_of(recorded),
   )
   let paid = premium <= pool
   let pool_after = if paid {
@@ -407,11 +507,31 @@ fn validate_advance(
       )
         |> merge(from_asset(registry.policy, aid_name, 1))
     )
-  if paid {
+  // A refuted stake is split: the treasury amount is donated and the rest goes
+  // to the refuter with the premium. The three redeemers are this spend and
+  // the two attestations, so no other spend counts the same payment.
+  expect
+    when recorded is {
+      ClaimRecorded(_) ->
+        tx.treasury_donation == Some(treasury_amount) && list.length(
+          tx.redeemers,
+        ) == 3
+      _ -> True
+    }
+  let share = when recorded is {
+    ClaimRecorded(claim) -> claim.stake - treasury_amount
+    _ -> 0
+  }
+  let due = if paid {
+    premium + share
+  } else {
+    share
+  }
+  if paid || share > 0 {
     expect Some(payee) = list.at(outputs, payee_output_index)
     quantity_of(payee.value, registry.policy, aid_name) == 0 && lovelace_of(
       payee.value,
-    ) >= premium && repays(payee, own_ref)
+    ) >= due && repays(payee, own_ref)
   } else {
     True
   }
@@ -508,16 +628,16 @@ fn validate_convict(
   expect Script(own_hash) = own_input.output.address.payment_credential
   expect own_input.output.address == role.address(own_hash, Active)
   expect InlineDatum(source_data) = own_input.output.datum
-  let live = datum.read(source_data)
+  let (live, recorded) = datum.read_recorded(source_data)
   expect Live { aid, sn, epoch, frozen, refund_to, .. } = live
   let aid_name = active_token_name(registry, aid)
   expect quantity_of(own_input.output.value, registry.policy, aid_name) == 1
   expect Some(pool) = with_value(
     checkpoint_min_ada,
     d_reg,
-    freeze_bond,
+    bond_of(recorded, freeze_bond),
     live,
-    lovelace_of(own_input.output.value),
+    lovelace_of(own_input.output.value) - stake_of(recorded),
   )
   expect quantity_of(mint, registry.policy, aid_name) == 0
   let terminated = TerminationPending { aid, sn, epoch }
@@ -539,8 +659,23 @@ fn validate_convict(
   let bond_held = if frozen {
     0
   } else {
-    freeze_bond
+    bond_of(recorded, freeze_bond)
   }
+  // A claim ends with its whole stake back to the claimant, in an output that
+  // names this spend. The five redeemers are this spend, the two observers, the
+  // commitment spend and the marker burn.
+  expect
+    when recorded is {
+      ClaimRecorded(claim) ->
+        list.length(tx.redeemers) == 5 && stake_returned(
+          network_id,
+          outputs,
+          own_ref,
+          claim.suspender,
+          claim.stake,
+        )
+      _ -> True
+    }
   expect_exact_payout(
     outputs,
     convictor_output_index,
@@ -560,7 +695,8 @@ fn validate_convict(
 /// The outputs other than the convictor's that name `own_ref` pay at least
 /// `required` lovelace together to the refund address, whose ledger bytes the
 /// datum carries (Lean `FlowPaid`, `paidToAddressNaming`). An output that names
-/// another input, or none, is not counted. A refund of nothing needs no output.
+/// another input, or none, is not counted: the output returning a claim's stake
+/// names the spend by a bare reference, so it is not a refund. A refund of nothing needs no output.
 fn refund_paid(
   network_id: Int,
   outputs: List<Output>,
@@ -584,6 +720,103 @@ fn refund_paid(
   )
 }
 
+/// Open a claim (Lean `Step.suspend`): an ordinary, unfrozen checkpoint keeps
+/// its facts and gains the claim, its output gains exactly the stake. The claim
+/// policy attests the signed rotation the claim records; the opening time is
+/// the exclusive upper bound of the validity range.
+fn validate_suspend(
+  registry: RegistryIdentity,
+  network_id: Int,
+  window: Int,
+  stake: Int,
+  claim_hash: PolicyId,
+  successor_index: Int,
+  own_ref: OutputReference,
+  tx: Transaction,
+) -> Bool {
+  let Transaction { inputs, outputs, mint, validity_range, .. } = tx
+  expect Some(own_input) = find_input(inputs, own_ref)
+  expect Script(own_hash) = own_input.output.address.payment_credential
+  expect own_input.output.address == role.address(own_hash, Active)
+  expect InlineDatum(old_data) = own_input.output.datum
+  let old = datum.read(old_data)
+  expect Live { aid, frozen: False, .. } = old
+  let aid_name = active_token_name(registry, aid)
+  expect quantity_of(own_input.output.value, registry.policy, aid_name) == 1
+  expect quantity_of(mint, registry.policy, aid_name) == 0
+  expect Some(state_output) = list.at(outputs, successor_index)
+  expect state_output.address == from_script(own_hash)
+  expect InlineDatum(new_data) = state_output.datum
+  let (_, recorded) = datum.read_recorded(new_data)
+  expect ClaimRecorded(claim) = recorded
+  expect Some(opened_at) = opening_time(validity_range, window)
+  expect and {
+      new_data == write_form(old, recorded),
+      claim.stake == stake,
+      claim.opened_at == opened_at,
+      refund.payable(network_id, claim.suspender),
+      quantity_of(
+        mint,
+        claim_hash,
+        claim_name(own_hash, own_ref, successor_index),
+      ) == 1,
+    }
+  state_output.value == (
+    from_lovelace(lovelace_of(own_input.output.value) + stake)
+      |> merge(from_asset(registry.policy, aid_name, 1))
+  )
+}
+
+/// Settle a claim (Lean `Step.settle`): once its window has passed, the freeze
+/// bond and the stake go to the claimant and the checkpoint is suspended on the
+/// claimed rotation. The one redeemer is this spend, so no other spend counts
+/// the same payment.
+fn validate_settle(
+  registry: RegistryIdentity,
+  network_id: Int,
+  freeze_bond: Int,
+  window: Int,
+  suspender_output_index: Int,
+  successor_index: Int,
+  own_ref: OutputReference,
+  tx: Transaction,
+) -> Bool {
+  let Transaction { inputs, outputs, mint, validity_range, .. } = tx
+  expect Some(own_input) = find_input(inputs, own_ref)
+  expect Script(own_hash) = own_input.output.address.payment_credential
+  expect own_input.output.address == role.address(own_hash, Active)
+  expect InlineDatum(old_data) = own_input.output.datum
+  let (old, recorded) = datum.read_recorded(old_data)
+  expect ClaimRecorded(claim) = recorded
+  expect Live { aid, .. } = old
+  let aid_name = active_token_name(registry, aid)
+  expect quantity_of(own_input.output.value, registry.policy, aid_name) == 1
+  expect quantity_of(mint, registry.policy, aid_name) == 0
+  expect window_passed(validity_range, claim.opened_at, window)
+  expect list.length(tx.redeemers) == 1
+  expect Some(state_output) = list.at(outputs, successor_index)
+  expect state_output.address == from_script(own_hash)
+  let settled = write_form(
+    old,
+    RotationRecorded(RecordedRotation { sn: claim.sn, digest: claim.digest }),
+  )
+  expect state_output.datum == InlineDatum(settled)
+  expect
+    state_output.value == (
+      from_lovelace(
+        lovelace_of(own_input.output.value) - freeze_bond - claim.stake,
+      )
+        |> merge(from_asset(registry.policy, aid_name, 1))
+    )
+  expect Some(claimant) = list.at(outputs, suspender_output_index)
+  quantity_of(claimant.value, registry.policy, aid_name) == 0 && pays(
+    network_id,
+    claimant,
+    claim.suspender,
+    freeze_bond + claim.stake,
+  )
+}
+
 /// Top up a live checkpoint (Lean `Step.topUp`): anyone adds at least one
 /// premium to the pool, once per key state. The successor is the spent datum
 /// with the top-up mark set and holds exactly the amount more; nothing is
@@ -603,7 +836,7 @@ fn validate_top_up(
   expect Script(own_hash) = own_input.output.address.payment_credential
   expect own_input.output.address == role.address(own_hash, Active)
   expect InlineDatum(old_data) = own_input.output.datum
-  let old = datum.read(old_data)
+  let (old, recorded) = datum.read_recorded(old_data)
   expect  
       Live {
         aid,
@@ -623,9 +856,9 @@ fn validate_top_up(
   expect Some(pool) = with_value(
     checkpoint_min_ada,
     d_reg,
-    freeze_bond,
+    bond_of(recorded, freeze_bond),
     old,
-    lovelace_of(own_input.output.value),
+    lovelace_of(own_input.output.value) - stake_of(recorded),
   )
   expect quantity_of(mint, registry.policy, aid_name) == 0
   expect
@@ -652,14 +885,14 @@ fn validate_top_up(
     outputs,
     fn(output) { output.address == from_script(own_hash) },
   )
-  expect state_output.datum == InlineDatum(datum.write(marked))
+  expect state_output.datum == InlineDatum(write_form(marked, recorded))
   let held = held_value(
     checkpoint_min_ada,
     d_reg,
-    freeze_bond,
+    bond_of(recorded, freeze_bond),
     marked,
     pool + amount,
-  )
+  ) + stake_of(recorded)
   state_output.value == (
     from_lovelace(held) |> merge(from_asset(registry.policy, aid_name, 1))
   )

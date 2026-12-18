@@ -758,6 +758,7 @@ use cardano/address.{from_script}
 use cardano/assets.{Value, add, from_lovelace}
 use cardano/transaction.{InlineDatum, Input, Output, Transaction, placeholder}
 use cardano_keri/application/row_vectors as rows
+use cardano_keri/testing/suspension_terms
 use checkpoint_register
 use freeze_fixture.{
   advance_hash, d_reg, enforcement_hash, entitlement_hash, freeze_bond,
@@ -804,6 +805,10 @@ fn released(k: Int) -> Bool {
     freeze_bond,
     premium,
     rows.lean_application_policy,
+    suspension_terms.window,
+    suspension_terms.stake,
+    suspension_terms.treasury_amount,
+    suspension_terms.claim_policy,
     None,
     release_redeemer(),
     spent_ref(),

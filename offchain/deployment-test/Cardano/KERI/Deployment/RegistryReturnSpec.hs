@@ -131,20 +131,20 @@ spec = describe "#351 returning a booked request" $ around_ withinOneMinute $ do
             length transactions `shouldBe` base + 1
             let returnTx = last transactions
                 outputs = toList (returnTx ^. bodyTxL . outputsTxBodyL)
-            -- the request held 1_009_000_000 + 1_000_000 + 500_000; the refund is all but the 500_000 tip
-            requestRecordLovelace record `shouldBe` 1_010_500_000
+            -- the request held 1_012_000_000 + 1_000_000 + 500_000; the refund is all but the 500_000 tip
+            requestRecordLovelace record `shouldBe` 1_013_500_000
             case outputs of
                 refund : _ -> do
                     refund ^. addrTxOutL `shouldBe` walletAddress
-                    refund ^. coinTxOutL `shouldBe` Coin 1_010_000_000
+                    refund ^. coinTxOutL `shouldBe` Coin 1_013_000_000
                 [] -> expectationFailure "the return has no output"
             doneReturn done `shouldBe` transactionId returnTx
             doneRefundOutput done `shouldBe` TxIn (transactionId returnTx) (TxIx 0)
-            doneRefundLovelace done `shouldBe` 1_010_000_000
+            doneRefundLovelace done `shouldBe` 1_013_000_000
             doneFee done `shouldBe` feeOf returnTx
             -- the refund address received exactly the refund; the returner gained the tip less the fee
             refundAfter <- lovelaceAt world walletAddress
-            refundAfter - refundBefore `shouldBe` 1_010_000_000
+            refundAfter - refundBefore `shouldBe` 1_013_000_000
             returnerAfter <- lovelaceAt world folderAddress
             returnerAfter - returnerBefore `shouldBe` 500_000 - feeOf returnTx
             -- the request is spent, and its approval is burned: one asset, minus one
@@ -165,7 +165,7 @@ spec = describe "#351 returning a booked request" $ around_ withinOneMinute $ do
                     ] -> do
                         ref `shouldBe` request
                         refund `shouldBe` walletAddress
-                        paid `shouldBe` 1_010_000_000
+                        paid `shouldBe` 1_013_000_000
                         tip `shouldBe` 500_000
                         deadline `shouldBe` requestProcessDeadline record
                         lowerSlot plan `shouldBe` SlotNo (fromInteger (eligibleSlot world record))
@@ -197,7 +197,7 @@ spec = describe "#351 returning a booked request" $ around_ withinOneMinute $ do
             case toList (last transactions ^. bodyTxL . outputsTxBodyL) of
                 refund : _ -> refund ^. addrTxOutL `shouldBe` named
                 [] -> expectationFailure "the return has no output"
-            lovelaceAt world named >>= (`shouldBe` 1_010_000_000)
+            lovelaceAt world named >>= (`shouldBe` 1_013_000_000)
         it "is a return that settled whatever happens to the node client after it settled: it ends while the settlement is reported" $ do
             (world, request, record) <- booking 1_000
             setTip world (eligibleSlot world record)

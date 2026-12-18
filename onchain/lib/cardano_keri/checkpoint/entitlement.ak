@@ -214,7 +214,8 @@ pub fn validate_entitlement_observation(
   expect Script(deployment) = own_input.output.address.payment_credential
   expect deployment == claim.checkpoint_policy
   expect InlineDatum(spent) = own_input.output.datum
-  expect Live { aid, epoch, sn, .. } = checkpoint_datum.read(spent)
+  let (facts, _) = checkpoint_datum.read_recorded(spent)
+  expect Live { aid, epoch, sn, .. } = facts
   let target = ConvictionTarget {
     checkpoint_policy: deployment,
     aid,

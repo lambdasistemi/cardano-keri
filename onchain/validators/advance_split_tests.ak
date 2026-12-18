@@ -7,6 +7,7 @@
 use advance_attestation
 use aiken/builtin
 use aiken/collection/list
+use aiken/crypto.{blake2b_256}
 use booking_attestation
 use cardano/address.{Script, from_script, from_verification_key}
 use cardano/assets.{PolicyId, add, from_asset, from_lovelace, merge, zero}
@@ -17,7 +18,10 @@ use cardano_keri/application/configuration_vectors as cfg
 use cardano_keri/checkpoint/advance.{AdvanceEvidence}
 use cardano_keri/checkpoint/advance_split_vectors as sv
 use cardano_keri/checkpoint/advance_vectors as receipts
-use cardano_keri/checkpoint/datum.{KeyMaterial, KeyStateView, Live}
+use cardano_keri/checkpoint/datum.{
+  Claimed, KeyMaterial, KeyStateView, Live, RecordedRotation, Suspended,
+  SuspensionClaim,
+}
 use cardano_keri/checkpoint/message.{aid_digest, qb64_verkey}
 use cardano_keri/checkpoint/registration.{RegistrationEvidence}
 use cardano_keri/checkpoint/split.{SignedFact, signed_name}
@@ -30,6 +34,7 @@ use cardano_keri/testing/keri_application_requests as requests
 use cardano_keri/testing/keri_application_requests.{
   application, joint_config_input,
 }
+use cardano_keri/testing/suspension_terms
 use checkpoint_register
 use event_attestation
 use singular_state/preimage.{RegistryIdentity, active_token_name}
@@ -46,7 +51,7 @@ const freeze_bond: Int = 5_000_000
 
 const premium: Int = 2_000_000
 
-const min_ada: Int = 2_000_000
+const min_ada: Int = 5_000_000
 
 const pool: Int = 3_000_000
 
@@ -340,6 +345,10 @@ fn spend_of(c: Case, tx: Transaction) -> Bool {
     freeze_bond,
     premium,
     #"",
+    suspension_terms.window,
+    suspension_terms.stake,
+    suspension_terms.treasury_amount,
+    suspension_terms.claim_policy,
     None,
     kind,
     c.own_ref,
@@ -1218,6 +1227,440 @@ fn witness_booking(event: WitnessEvent) -> Bool {
     tx,
   )
 }
+
+/// The two-key checkpoint as claimed or suspended on a rotation at `sn` with `digest`; the advance is to sn 1.
+fn recorded_at(form: Int, sn: Int, digest: ByteArray) -> Scenario {
+  recorded_over(two_key(), form, sn, digest)
+}
+
+/// The same, over a checkpoint other than the two-key one at its start.
+fn recorded_over(s: Scenario, form: Int, sn: Int, digest: ByteArray) -> Scenario {
+  let live = datum.read(s.old_datum)
+  let old_datum = if form == 0 {
+    datum.write_suspension(
+      Claimed {
+        live,
+        claim: SuspensionClaim {
+          suspender: #"60bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          sn,
+          digest,
+          opened_at: 1_800_000_000_000,
+          stake: 22_000_000,
+        },
+      },
+    )
+  } else {
+    datum.write_suspension(
+      Suspended { live, rotation: RecordedRotation { sn, digest } },
+    )
+  }
+  Scenario { ..s, old_datum }
+}
+
+fn advanced_event_digest() -> ByteArray {
+  expect e: AdvanceEvidence = sv.two_key_evidence()
+  blake2b_256(e.event_bytes)
+}
+
+fn advance_from(s: Scenario) -> Bool {
+  let cases = [case_of(s, 1, 0, 1)]
+  change_policy_runs(cases, tx_of(cases))
+}
+
+test claimed_advance_with_the_recorded_event_accepts() {
+  advance_from(recorded_at(0, 1, advanced_event_digest()))
+}
+
+test claimed_advance_with_another_event_at_the_recorded_number_is_refused() {
+  !advance_from(recorded_at(0, 1, sv.two_key_fact_name))
+}
+
+test claimed_advance_at_another_number_is_not_compared() {
+  advance_from(recorded_at(0, 2, sv.two_key_fact_name))
+}
+
+test suspended_advance_with_the_recorded_event_accepts() {
+  advance_from(recorded_at(1, 1, advanced_event_digest()))
+}
+
+test suspended_advance_with_another_event_at_the_recorded_number_is_refused() {
+  !advance_from(recorded_at(1, 1, sv.two_key_fact_name))
+}
+
+test claimed_fact_accepts() {
+  let cases = [case_of(recorded_at(0, 1, advanced_event_digest()), 1, 0, 1)]
+  fact_policy(cases, tx_of(cases))
+}
+
+/// The mint without what the fact policy mints: the transaction as built by a submitter that never got the fact.
+fn without_fact(mint: assets.Value) -> assets.Value {
+  list.foldl(
+    assets.flatten(mint),
+    zero,
+    fn(entry, kept) {
+      let (policy, name, quantity) = entry
+      if policy == event_policy {
+        kept
+      } else {
+        add(kept, policy, name, quantity)
+      }
+    },
+  )
+}
+
+/// A protected advance of the two-key checkpoint by its rotation, the checkpoint in the form `form` (0 claimed, 1
+/// suspended on the rotation's sequence number, 2 ordinary), given the outgoing receipts presented, whether the
+/// recorded digest is that of the rotation and whether the fact asset is in the mint. Every transaction is the honest
+/// one but for the arguments.
+fn joint_run(
+  form: Int,
+  receipts: List<(Int, ByteArray)>,
+  recorded: Bool,
+  minted: Bool,
+) -> Bool {
+  let digest = if recorded {
+    advanced_event_digest()
+  } else {
+    sv.two_key_fact_name
+  }
+  let s = if form == 2 {
+    two_key()
+  } else {
+    recorded_at(form, 1, digest)
+  }
+  let cases = [case_of(s, 1, 0, 1)]
+  let base = joint_tx(cases, 0)
+  let mint = if minted {
+    base.mint
+  } else {
+    without_fact(base.mint)
+  }
+  joint_change(cases, receipts, Transaction { ..base, mint })
+}
+
+/// A Lean joint confirmation of a claimed checkpoint's rotation: with or without the outgoing receipts, with the
+/// claimed digest that of the confirmed event or another, with or without the fact asset in the mint.
+fn joint_row(receipted: Bool, recorded: Bool, minted: Bool) -> Bool {
+  let receipts = if receipted {
+    handover_receipts()
+  } else {
+    []
+  }
+  joint_run(0, receipts, recorded, minted)
+}
+
+/// A claim on the rotation at 4 refuted by the rotation at 1 that precedes it, the keys reused: the protected change
+/// policy over a claimed checkpoint, given the receipts of the outgoing quorum and whether the fact asset is minted.
+fn joint_earlier(receipts: List<(Int, ByteArray)>, minted: Bool) -> Bool {
+  let cases = [case_of(recorded_at(0, 4, sv.two_key_fact_name), 1, 0, 1)]
+  let base = joint_tx(cases, 0)
+  let mint = if minted {
+    base.mint
+  } else {
+    without_fact(base.mint)
+  }
+  joint_change(cases, receipts, Transaction { ..base, mint })
+}
+
+/// The protected change policy over the rotation, with the receipts of the outgoing quorum, from the checkpoint `s`.
+fn joint_at(s: Scenario) -> Bool {
+  let cases = [case_of(s, 1, 0, 1)]
+  joint_change(cases, handover_receipts(), joint_tx(cases, 0))
+}
+
+/// The checkpoint already at the rotation's own sequence number: the tip, with nothing earlier to refute.
+fn at_the_tip() -> Scenario {
+  let s = two_key()
+  expect  
+      Live {
+        aid,
+        epoch,
+        poisoned,
+        frozen,
+        born_at,
+        refund_to,
+        topped_up,
+        keys,
+        ..
+      }
+    = datum.read(s.old_datum)
+  Scenario {
+    ..s,
+    old_datum: datum.write(
+      Live {
+        aid,
+        sn: 1,
+        epoch,
+        poisoned,
+        frozen,
+        born_at,
+        refund_to,
+        topped_up,
+        keys,
+      },
+    ),
+  }
+}
+
+/// A key that opens none of the commitments of the two-key log.
+const unopened: ByteArray =
+  #"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+
+/// The two-key checkpoint committing to next keys that the rotation's signers do not open.
+fn committing_to_unopened_keys() -> Scenario {
+  let s = two_key()
+  expect  
+      Live {
+        aid,
+        sn,
+        epoch,
+        poisoned,
+        frozen,
+        born_at,
+        refund_to,
+        topped_up,
+        keys,
+      }
+    = datum.read(s.old_datum)
+  let next_keys = list.map(keys.next_keys, fn(_) { unopened })
+  Scenario {
+    ..s,
+    old_datum: datum.write(
+      Live {
+        aid,
+        sn,
+        epoch,
+        poisoned,
+        frozen,
+        born_at,
+        refund_to,
+        topped_up,
+        keys: KeyMaterial { ..keys, next_keys },
+      },
+    ),
+  }
+}
+
+/// A rotation earlier than the claim at 4. The edit is the one difference from the honest rotation.
+fn earlier_case(s: Scenario, edit: fn(Case) -> Case) -> List<Case> {
+  [edit(case_of(recorded_over(s, 0, 4, sv.two_key_fact_name), 1, 0, 1))]
+}
+
+/// The fact policy over that rotation and the mint of its fact.
+fn earlier_fact(s: Scenario, edit: fn(Case) -> Case) -> Bool {
+  let cs = earlier_case(s, edit)
+  fact_policy(cs, tx_of(cs))
+}
+
+/// The change policy over that rotation, its fact and its attestation in the mint.
+fn earlier_change(s: Scenario, edit: fn(Case) -> Case) -> Bool {
+  let cs = earlier_case(s, edit)
+  change_policy_runs(cs, tx_of(cs))
+}
+
+fn flipped_signature(c: Case) -> Case {
+  Case { ..c, fact: flip_first_signature(c.fact) }
+}
+
+/// The fact reveals the keys the checkpoint commits to, which the signers do not open: the fact is over the same
+/// checkpoint, and its name is the one derived from the spent keys.
+fn revealing_unopened_keys(c: Case) -> Case {
+  with_facts(
+    c,
+    fn(f) {
+      SignedFact {
+        ..f,
+        spent_next_keys: list.map(f.spent_next_keys, fn(_) { unopened }),
+      }
+    },
+  )
+}
+
+fn as_it_is(c: Case) -> Case {
+  c
+}
+
+// Joint confirmation rows generated by scripts/checkpoint-suspension-vectors.mjs from the Lean suspension rows.
+
+/// Receipts of the outgoing quorum that its witnesses signed over the bytes of another event.
+fn receipts_over_another_event() -> List<(Int, ByteArray)> {
+  [
+    (
+      0,
+      #"dd9bb0d057116b8c306526ac1511ede618cc5f0724ed0baf0a0faed5e372c1751403044dcde1f90338b36665b22bd5817fb9e646a0c0a3542cc1be301839c40f",
+    ),
+    (
+      1,
+      #"adedd196a2a6cb824f68fd9a5e508256e779f43dd4c51f81001033af401810b940b68e17867bd74967b468a0098ae7c2b7290c6ecf76d36fdbac2e32d673f701",
+    ),
+  ]
+}
+
+test row_10_ordinary_rotate_joint_refused() fail {
+  joint_run(2, [], True, True)
+}
+
+test row_21_earlier_refutation_refute_joint_refused() fail {
+  joint_run(0, receipts_over_another_event(), True, True)
+}
+
+test row_22_earlier_refutation_rotate_joint_refused() fail {
+  joint_run(0, receipts_over_another_event(), True, True)
+}
+
+test row_38_earlier_refused_lift_joint_refused() fail {
+  joint_run(1, receipts_over_another_event(), True, True)
+}
+
+test row_74_wrong_advance_rotate_joint_refused() fail {
+  joint_run(0, handover_receipts(), False, True)
+}
+
+test row_75_wrong_refutation_refute_joint_refused() fail {
+  joint_run(0, receipts_over_another_event(), False, True)
+}
+
+test row_76_wrong_refutation_refute_joint_refused() fail {
+  joint_run(0, receipts_over_another_event(), True, True)
+}
+
+test row_77_wrong_refutation_refute_joint_refused() fail {
+  joint_run(0, [], True, True)
+}
+
+test row_78_wrong_refutation_refute_joint_refused() fail {
+  joint_run(0, handover_receipts(), True, False)
+}
+
+test row_89_late_lift_lift_joint_refused() fail {
+  joint_run(1, [], True, True)
+}
+
+test row_95_wrong_lift_lift_joint_refused() fail {
+  joint_run(1, handover_receipts(), False, True)
+}
+
+test row_96_wrong_lift_lift_joint_refused() fail {
+  joint_run(1, receipts_over_another_event(), False, True)
+}
+
+test row_97_wrong_lift_lift_joint_refused() fail {
+  joint_run(1, receipts_over_another_event(), True, True)
+}
+
+test row_98_wrong_lift_lift_joint_refused() fail {
+  joint_run(1, [], True, True)
+}
+
+test row_109_refute_clock_refute_joint_refused() fail {
+  joint_run(0, [], True, True)
+}
+
+test row_113_advance_clock_rotate_joint_refused() fail {
+  joint_run(0, [], True, True)
+}
+
+test row_84_confirmed_joint_refused() fail {
+  joint_row(False, True, True)
+}
+
+test row_85_confirmed_joint_holds() {
+  joint_row(True, True, True)
+}
+
+test row_86_confirmed_joint_holds() {
+  joint_row(True, True, True)
+}
+
+test row_87_confirmed_joint_refused() fail {
+  joint_row(True, False, True)
+}
+
+test row_88_confirmed_joint_refused() fail {
+  joint_row(True, True, False)
+}
+
+test row_107_refute_clock_joint_refused() fail {
+  joint_row(False, True, True)
+}
+
+test row_108_refute_clock_joint_holds() {
+  joint_row(True, True, True)
+}
+
+test row_111_advance_clock_joint_refused() fail {
+  joint_row(False, True, True)
+}
+
+test row_112_advance_clock_joint_holds() {
+  joint_row(True, True, True)
+}
+
+test row_27_earlier_refused_refute_earlier_joint_refused() fail {
+  joint_earlier([], True)
+}
+
+test row_28_earlier_refused_refute_earlier_joint_refused() fail {
+  joint_earlier([], True)
+}
+
+test row_29_earlier_refused_refute_earlier_joint_holds() {
+  joint_earlier(handover_receipts(), True)
+}
+
+test row_30_earlier_refused_refute_earlier_joint_refused() fail {
+  joint_earlier(receipts_over_another_event(), True)
+}
+
+test row_31_earlier_refused_refute_earlier_joint_refused() fail {
+  joint_earlier(handover_receipts(), False)
+}
+
+test row_39_earlier_refused_refute_earlier_tip_refused() {
+  !joint_at(recorded_over(at_the_tip(), 0, 2, sv.two_key_fact_name))
+}
+
+test row_39_earlier_refused_refute_earlier_tip_one_above_holds() {
+  joint_at(recorded_at(0, 2, sv.two_key_fact_name))
+}
+
+test row_43_earlier_refused_refute_earlier_fact_refused() {
+  !earlier_fact(two_key(), flipped_signature)
+}
+
+test row_43_earlier_refused_refute_earlier_change_holds() {
+  earlier_change(two_key(), flipped_signature)
+}
+
+test row_44_earlier_refused_refute_earlier_fact_refused() {
+  !earlier_fact(committing_to_unopened_keys(), revealing_unopened_keys)
+}
+
+test row_44_earlier_refused_refute_earlier_change_holds() {
+  earlier_change(committing_to_unopened_keys(), revealing_unopened_keys)
+}
+
+test row_45_earlier_refutation_refute_earlier_fact_holds() {
+  earlier_fact(two_key(), as_it_is)
+}
+
+test row_45_earlier_refutation_refute_earlier_change_holds() {
+  earlier_change(two_key(), as_it_is)
+}
+
+test joint_run_form_0_control_holds() {
+  joint_run(0, handover_receipts(), True, True)
+}
+
+test joint_run_form_1_control_holds() {
+  joint_run(1, handover_receipts(), True, True)
+}
+
+test joint_run_form_2_control_holds() {
+  joint_run(2, handover_receipts(), True, True)
+}
+
+// End of the generated joint confirmation rows.
 
 // Cases generated by scripts/joint-witness-vectors.mjs from the signed Lean histories.
 

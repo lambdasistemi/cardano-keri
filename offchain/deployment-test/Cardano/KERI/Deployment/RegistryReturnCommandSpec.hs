@@ -130,7 +130,7 @@ spec = describe "#351 ckeri registry return" $ around_ withinOneMinute $ do
                     wanted =
                         [ ("return-request", requestText request)
                         , ("refund-address", bech32Of walletAddress)
-                        , ("refund-lovelace", "1010000000")
+                        , ("refund-lovelace", "1013000000")
                         , ("tip-lovelace", "500000")
                         , ("validity-interval-slots", "10095..10100")
                         , ("validity-interval-ms", "1800010095000..1800010100000")
@@ -171,7 +171,7 @@ spec = describe "#351 ckeri registry return" $ around_ withinOneMinute $ do
                     case toList (last transactions ^. bodyTxL . outputsTxBodyL) of
                         refund : _ -> do
                             refund ^. addrTxOutL `shouldBe` named
-                            refund ^. coinTxOutL `shouldBe` Coin 1_010_000_000
+                            refund ^. coinTxOutL `shouldBe` Coin 1_013_000_000
                         [] -> expectationFailure "the return has no output"
     describe "a return it refuses by name before any transaction, as the command's refusal" $ do
         let refuses label prepare needles = it label $ do

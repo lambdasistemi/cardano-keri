@@ -66,7 +66,7 @@ pub const entitlement_hash: PolicyId =
 pub const unit: Int = 1_000_000
 
 /// The Lean parameters, as lovelace (`Mc` is the registry's minimum ADA).
-pub const mc: Int = 2_000_000
+pub const mc: Int = 5_000_000
 
 pub const d_reg: Int = 1_000_000_000
 
@@ -75,10 +75,10 @@ pub const freeze_bond: Int = 5_000_000
 pub const premium: Int = 2_000_000
 
 /// What a live, unfrozen checkpoint holds before its pool.
-pub const floor_unfrozen: Int = 1_007_000_000
+pub const floor_unfrozen: Int = 1_010_000_000
 
 /// What a live, frozen checkpoint holds before its pool.
-pub const floor_frozen: Int = 1_002_000_000
+pub const floor_frozen: Int = 1_005_000_000
 
 pub const registered_at: Int = 1_800_000_000_000
 

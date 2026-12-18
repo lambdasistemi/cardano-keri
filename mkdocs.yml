@@ -84,7 +84,6 @@ nav:
           - Implementation gaps: offered-api/gaps.md
       - Simulation of the checkpoint: simulator/index.html
       - Simulation of the registry: simulator/registry/index.html
-      - Simulation of checkpoint freshness: simulator/freshness/index.html
   - Background:
       - KERI primer: keri-primer.md
       - ACDC primer: acdc-primer.md

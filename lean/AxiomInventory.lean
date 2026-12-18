@@ -2,8 +2,6 @@ import CardanoKeri
 import CardanoKeri.RegistryTraceWire
 import CardanoKeri.Statements
 import CardanoKeri.Freshness
-import CardanoKeri.CheckpointSuspension.Goals
-import CardanoKeri.CheckpointSuspension.Scenarios
 import CardanoKeri.RefundCompositionGoals
 import Lean
 

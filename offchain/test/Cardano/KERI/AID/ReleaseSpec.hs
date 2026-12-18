@@ -21,6 +21,7 @@ module Cardano.KERI.AID.ReleaseSpec (
 
     -- * Shared with the codec specification
     genReleaseIdentity,
+    genClaimTerms,
     exampleIdentity,
 ) where
 
@@ -43,6 +44,7 @@ import Cardano.KERI.AID.Consumer (
     representativeAsset,
  )
 import Cardano.KERI.AID.Release (
+    ClaimTerms (..),
     ReleaseIdentity (..),
     registryIdentityOf,
     releaseContext,
@@ -57,6 +59,7 @@ import Test.QuickCheck (
     chooseInteger,
     elements,
     forAll,
+    oneof,
     property,
     vectorOf,
     (===),
@@ -67,6 +70,9 @@ genBytes n = BS.pack <$> vectorOf n (fromIntegral <$> choose (0 :: Int, 255))
 
 genAmount :: Gen Integer
 genAmount = chooseInteger (0, 50_000_000)
+
+genClaimTerms :: Gen ClaimTerms
+genClaimTerms = ClaimTerms <$> genAmount <*> genAmount <*> genAmount
 
 -- | An identity with hashes of the lengths the chain uses, at n > 1 sizes.
 genReleaseIdentity :: Gen ReleaseIdentity
@@ -92,6 +98,7 @@ genReleaseIdentity = do
             <*> genAmount
             <*> genAmount
             <*> genAmount
+    riClaimTerms <- oneof [pure Nothing, Just <$> genClaimTerms]
     pure ReleaseIdentity{..}
 
 -- | A fixed identity, written out by hand: the shape of a deployer's file.
@@ -121,6 +128,7 @@ exampleIdentity =
                 , processTime = 90_000
                 , bookingWidth = 5_000
                 }
+        , riClaimTerms = Nothing
         }
 
 genAid :: Gen ByteString

@@ -8,7 +8,8 @@ the registry: the network, the release of the application (the Lean
 state script and its policy), the seed that created the registry, the script
 hash of the checkpoint validator and the amounts the registry was created with
 (the checkpoint deposit, the freeze bond, the premium, the minimum ADA of a
-checkpoint output, the termination carrier and the application's parameters).
+checkpoint output, the termination carrier, the application's parameters and the
+terms of a suspension claim).
 
 The deployment that creates a registry and the readers that follow it share
 this type; a reader has no field of its own. From it the consumer's relying
@@ -21,6 +22,9 @@ The type has no JSON instance; the file format is
 -}
 module Cardano.KERI.AID.Release (
     ReleaseIdentity (..),
+    ClaimTerms (..),
+    releaseClaimTerms,
+    claimTermsAdmitted,
     releaseContext,
     releaseEnvironment,
     registryIdentityOf,
@@ -40,6 +44,39 @@ import Cardano.KERI.AID.Consumer (
  )
 import Data.ByteString (ByteString)
 import Numeric.Natural (Natural)
+
+{- | The terms of a suspension claim (Lean @SParams@ without the base
+amounts), which the checkpoint validator is applied to.
+-}
+data ClaimTerms = ClaimTerms
+    { claimWindowMilliseconds :: !Integer
+    -- ^ how long after its opening a claim can first be settled
+    , claimStake :: !Integer
+    -- ^ what a claim locks, in lovelace
+    , claimRefutedTreasuryAmount :: !Integer
+    {- ^ what a refuted stake donates to the treasury, in lovelace; the
+    refuter receives the rest
+    -}
+    }
+    deriving stock (Eq, Show)
+
+{- | The claim terms of the release: a window of seven days, a stake of 22 ADA
+of which 13.2 ADA go to the treasury when the claim is refuted.
+-}
+releaseClaimTerms :: ClaimTerms
+releaseClaimTerms =
+    ClaimTerms
+        { claimWindowMilliseconds = 604_800_000
+        , claimStake = 22_000_000
+        , claimRefutedTreasuryAmount = 13_200_000
+        }
+
+{- | Whether the checkpoint validator admits the terms: a positive window, and a
+treasury amount of at least one lovelace and at most the stake.
+-}
+claimTermsAdmitted :: ClaimTerms -> Bool
+claimTermsAdmitted (ClaimTerms window stake treasury) =
+    window > 0 && treasury > 0 && treasury <= stake
 
 {- | One release of the registry. The hashes are of the lengths of the chain's
 script hashes (28 bytes) and the seed's transaction id (32 bytes); the file
@@ -68,6 +105,10 @@ data ReleaseIdentity = ReleaseIdentity
     -- ^ the immutable fault bound of a joint-witness registry
     , riApplicationParameters :: !ApplicationParameters
     -- ^ the application's registration cost, minimum tip, process time and booking width
+    , riClaimTerms :: !(Maybe ClaimTerms)
+    {- ^ the terms of a suspension claim; absent for a registry whose
+    checkpoints cannot be claimed
+    -}
     }
     deriving stock (Eq, Show)
 

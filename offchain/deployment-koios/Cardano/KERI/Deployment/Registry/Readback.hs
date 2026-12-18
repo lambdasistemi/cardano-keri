@@ -40,7 +40,6 @@ import Cardano.KERI.AID.Checkpoint.Datum (
     CheckpointDatumV2 (..),
     KeyMaterial (..),
     KeyStateView,
-    checkpointDatumFromData,
     datumKeyState,
  )
 import Cardano.KERI.AID.Checkpoint.EventDecoder (
@@ -48,6 +47,13 @@ import Cardano.KERI.AID.Checkpoint.EventDecoder (
     decodeEstablishmentEvent,
  )
 import Cardano.KERI.AID.Checkpoint.Registration (proofTokenName)
+import Cardano.KERI.AID.Checkpoint.Suspension (
+    RecordedDatum (..),
+    RecordedRotation (..),
+    SuspensionClaim (..),
+    recordedDatumFromData,
+    recordedLive,
+ )
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
 import Cardano.KERI.Deployment.Koios.Runtime (providerOutage)
 import Cardano.KERI.Deployment.Registry (RegistryScripts (..), RegistryTerms (registryMaxEquivocators))
@@ -158,6 +164,12 @@ data TransitionKind
       FreezeMove
     | -- | the spend redeemer is a TopUp
       TopUpMove
+    | -- | the spend redeemer is a Suspend and the successor is the same facts under the claim
+      SuspendMove
+    | -- | the spend redeemer is a Settle and the successor is the same facts, suspended on the claimed rotation
+      SettleMove
+    | -- | the spend redeemer is a RefuteEarlier and the successor is a rotation earlier than the claimed one
+      RefuteEarlierMove
     | -- | a spend redeemer of another constructor
       OtherMove !Integer
     | -- | the evidence the provider shows does not say, or its parts disagree: why
@@ -211,8 +223,8 @@ readCheckpoint deployment session identifier =
         Left failure -> pure (Left failure)
         Right Evidenced{value = held} -> case held of
             [] -> pure (Right Nothing)
-            [(out, txOut)] -> case inlineDatumOf txOut >>= checkpointDatumFromData of
-                Just (V2 Live{lvAid, lvKeys}) | lvAid == identifier -> case checkedToken (statePolicyId deployment) (snd activeAsset) txOut of
+            [(out, txOut)] -> case recordedLive <$> (inlineDatumOf txOut >>= recordedDatumFromData) of
+                Just Live{lvAid, lvKeys} | lvAid == identifier -> case checkedToken (statePolicyId deployment) (snd activeAsset) txOut of
                     Left failure ->
                         pure (Right (Just (Readback lvAid (kmCurKeys lvKeys) out (Left (AtCheckpointToken, failure)) (Left "the output does not hold the identifier's registry-bound token") (Left "the checkpoint is not linked"))))
                     Right token -> do
@@ -375,6 +387,12 @@ data SpendAction
       ActionFreeze !(Maybe Integer)
     | -- | @TopUp { amount }@
       ActionTopUp !Integer
+    | -- | @Suspend { successor_index }@, of the attested generation
+      ActionSuspend !Integer
+    | -- | @Settle { suspender_output_index, successor_index }@, of the attested generation
+      ActionSettle !Integer
+    | -- | @RefuteEarlier { payee_output_index, successor_index }@, of the attested generation
+      ActionRefuteEarlier !Integer
     | -- | an action of another constructor, which this reader names and does not read
       ActionOther !Integer
 
@@ -399,6 +417,15 @@ decodeAction generation = \case
         _ -> Left "the spend action of constructor 3 does not have the fields of that action"
     PLC.Constr 4 [PLC.I amount] | amount > 0 -> Right (ActionTopUp amount)
     PLC.Constr 4 _ -> Left "the spend action of constructor 4 does not have the fields of that action"
+    PLC.Constr 6 fields | AttestedGeneration <- generation -> case fields of
+        [PLC.I successor] -> Right (ActionSuspend successor)
+        _ -> Left "the spend action of constructor 6 does not have the fields of that action"
+    PLC.Constr 7 fields | AttestedGeneration <- generation -> case fields of
+        [PLC.I _, PLC.I successor] -> Right (ActionSettle successor)
+        _ -> Left "the spend action of constructor 7 does not have the fields of that action"
+    PLC.Constr 8 fields | AttestedGeneration <- generation -> case fields of
+        [PLC.I _, PLC.I successor] -> Right (ActionRefuteEarlier successor)
+        _ -> Left "the spend action of constructor 8 does not have the fields of that action"
     PLC.Constr tag _ -> Right (ActionOther (toInteger tag))
     _ -> Left "the spend redeemer is not a constructor"
   where
@@ -414,14 +441,15 @@ decodeAction generation = \case
         _ -> False
 
 -- | What a datum of the move shows: not at all, a live datum, or something that is not one.
-data Shown = Unavailable | Shown !CheckpointDatumV2 | Unreadable !String
+data Shown = Unavailable | Shown !RecordedDatum | Unreadable !String
 
 shownOf :: TxOut ConwayEra -> Shown
 shownOf out = case inlineDatumOf out of
     Nothing -> Unavailable
-    Just datum -> case checkpointDatumFromData datum of
-        Just (V2 live@Live{}) -> Shown live
-        Just (V2 TerminationPending{}) -> Unreadable "a pending-termination datum is no live checkpoint"
+    Just datum -> case recordedDatumFromData datum of
+        Just recorded -> case recordedLive recorded of
+            Live{} -> Shown recorded
+            TerminationPending{} -> Unreadable "a pending-termination datum is no live checkpoint"
         Nothing -> Unreadable "the inline datum is not a checkpoint datum"
 
 {- | What the transaction did to the checkpoint, from the complete spend action of the checkpoint input (found in the
@@ -458,11 +486,17 @@ classify generation holds tx (spentIn, spentOut) successorRef = case spendRedeem
     namedSuccessor = \case
         ActionAdvance _ named -> named
         ActionFreeze named -> named
+        ActionSuspend named -> Just named
+        ActionSettle named -> Just named
+        ActionRefuteEarlier named -> Just named
         _ -> Nothing
     kindOf = \case
         ActionAdvance{} -> AdvanceMove
         ActionFreeze{} -> FreezeMove
         ActionTopUp{} -> TopUpMove
+        ActionSuspend{} -> SuspendMove
+        ActionSettle{} -> SettleMove
+        ActionRefuteEarlier{} -> RefuteEarlierMove
         ActionOther constructor -> OtherMove constructor
     judge action before after = case (action, before, after) of
         (ActionOther _, _, _) -> (kindOf action, RedeemerOnly)
@@ -472,29 +506,72 @@ classify generation holds tx (spentIn, spentOut) successorRef = case spendRedeem
             Just why -> (UnclassifiedMove why, RedeemerAndDatums)
             Nothing -> (kindOf action, RedeemerAndDatums)
         -- the supplied predecessor alone contradicts a Freeze, whether or not the successor datum is available
-        (ActionFreeze _, Shown old, _) | lvPoisoned old -> (UnclassifiedMove "the Freeze is of a poisoned checkpoint: a Freeze needs a clean predecessor", InvalidEvidence)
+        (ActionFreeze _, Shown old, _) | lvPoisoned (recordedLive old) -> (UnclassifiedMove "the Freeze is of a poisoned checkpoint: a Freeze needs a clean predecessor", InvalidEvidence)
         _ -> (kindOf action, RedeemerOnly)
-    contradiction action old new = case action of
+    contradiction action oldRecord newRecord = case action of
         ActionAdvance bond _
             | lvSn new <= lvSn old -> Just "the Advance does not move to a later native sequence"
             | lvEpoch new /= lvEpoch old + 1 -> Just "the Advance does not move to the next epoch"
             | lvPoisoned new || lvToppedUp new -> Just "the Advance leaves the poison or the top-up mark set"
             | lvAid new /= lvAid old || lvBornAt new /= lvBornAt old || lvRefundTo new /= lvRefundTo old ->
                 Just "the Advance changes the identifier, the birth time or the refund address"
-            | otherwise -> case bond of
-                BondKeep | lvFrozen new /= lvFrozen old -> Just "the Advance under Keep changes the frozen flag"
-                BondDeposit | lvFrozen new -> Just "the Advance under Deposit leaves the checkpoint frozen"
+            | not (ordinary newRecord) -> Just "the Advance leaves the checkpoint under a claim or suspended"
+            | otherwise -> case (bond, oldRecord) of
+                (BondDeposit, SuspendedDatum{}) -> Just "the Advance that lifts a suspension deposits a bond: the bond option is Keep"
+                (_, ClaimedDatum _ claim) | lvSn new /= scSn claim -> Just "the Advance of a claimed checkpoint does not reach the claimed sequence"
+                (_, SuspendedDatum _ rotation) | lvSn new /= rrSn rotation -> Just "the Advance of a suspended checkpoint does not reach the settled sequence"
+                (BondKeep, _) | lvFrozen new /= lvFrozen old -> Just "the Advance under Keep changes the frozen flag"
+                (BondDeposit, _) | lvFrozen new -> Just "the Advance under Deposit leaves the checkpoint frozen"
                 _ -> Nothing
         ActionFreeze _
             | lvPoisoned old -> Just "the Freeze is of a poisoned checkpoint: a Freeze needs a clean predecessor"
             | lvFrozen old -> Just "the Freeze is of a checkpoint already frozen"
+            | not (ordinary oldRecord && ordinary newRecord) -> Just "the Freeze is of a checkpoint under a claim or suspended"
             | new /= frozenOf old -> Just "the Freeze changes more than the frozen flag"
             | otherwise -> Nothing
         ActionTopUp _
             | lvToppedUp old -> Just "the TopUp is of a checkpoint already marked"
-            | new /= markedOf old -> Just "the TopUp changes more than the top-up mark"
+            | newRecord /= withLive (markedOf old) oldRecord -> Just "the TopUp changes more than the top-up mark"
             | otherwise -> Nothing
+        ActionSuspend _ -> case (oldRecord, newRecord) of
+            (OrdinaryDatum _, ClaimedDatum _ claim)
+                | lvFrozen old || lvPoisoned old -> Just "the Suspend is of a frozen or poisoned checkpoint"
+                | new /= old -> Just "the Suspend changes the facts of the checkpoint"
+                | scSn claim <= lvSn old -> Just "the Suspend claims a sequence that is not later than the checkpoint's"
+                | otherwise -> Nothing
+            _ -> Just "the Suspend does not leave a claimed checkpoint of an ordinary one"
+        ActionSettle _ -> case (oldRecord, newRecord) of
+            (ClaimedDatum _ claim, SuspendedDatum _ rotation)
+                | new /= old -> Just "the Settle changes the facts of the checkpoint"
+                | rotation /= RecordedRotation (scSn claim) (scDigest claim) -> Just "the Settle records another rotation than the claimed one"
+                | otherwise -> Nothing
+            _ -> Just "the Settle does not leave a suspended checkpoint of a claimed one"
+        ActionRefuteEarlier _ -> case oldRecord of
+            ClaimedDatum _ claim
+                | lvSn new >= scSn claim -> Just "the RefuteEarlier does not move to a sequence earlier than the claimed one"
+                | lvSn new <= lvSn old -> Just "the RefuteEarlier does not move to a later native sequence"
+                | lvEpoch new /= lvEpoch old + 1 -> Just "the RefuteEarlier does not move to the next epoch"
+                | lvPoisoned new || lvToppedUp new -> Just "the RefuteEarlier leaves the poison or the top-up mark set"
+                | lvAid new /= lvAid old || lvBornAt new /= lvBornAt old || lvRefundTo new /= lvRefundTo old ->
+                    Just "the RefuteEarlier changes the identifier, the birth time or the refund address"
+                | lvFrozen new /= lvFrozen old -> Just "the RefuteEarlier changes the frozen flag"
+                | not (ordinary newRecord) -> Just "the RefuteEarlier leaves the checkpoint under a claim or suspended"
+                | otherwise -> Nothing
+            _ -> Just "the RefuteEarlier is of a checkpoint that records no claim"
         ActionOther _ -> Nothing
+      where
+        old = recordedLive oldRecord
+        new = recordedLive newRecord
+        ordinary = \case
+            OrdinaryDatum _ -> True
+            _ -> False
+
+-- | The record with other live facts: the claim or the settled rotation kept.
+withLive :: CheckpointDatumV2 -> RecordedDatum -> RecordedDatum
+withLive facts = \case
+    OrdinaryDatum _ -> OrdinaryDatum facts
+    ClaimedDatum _ claim -> ClaimedDatum facts claim
+    SuspendedDatum _ rotation -> SuspendedDatum facts rotation
 
 -- | Bind replay evidence to the live genesis configuration, checkpoint datum and the transactions that wrote it.
 verifyInstalledWriter :: RegistryDeployment -> Session w IO -> TxIn -> Readback -> [ByteString] -> KeyStateView -> IO (Either String ())
@@ -511,7 +588,7 @@ verifyInstalledWriter deployment session configuration readback claimed tip = ru
     checkpoint <- at ref
     unless (either (const False) (const True) (checkedToken (statePolicyId deployment) (AssetName (SBS.toShort (activeTokenName (scriptsRegistry (deploymentScripts deployment)) (readbackIdentifier readback)))) checkpoint)) $
         throwE "the live checkpoint output does not hold the identifier's registry-bound token"
-    unless (checkpoint ^. addrTxOutL == checkpointAddress deployment && (inlineDatumOf checkpoint >>= checkpointDatumFromData >>= datumKeyState) == Just tip) $
+    unless (checkpoint ^. addrTxOutL == checkpointAddress deployment && (inlineDatumOf checkpoint >>= recordedDatumFromData >>= datumKeyState . V2 . recordedLive) == Just tip) $
         throwE "the replayed writer differs from the installed checkpoint datum"
     installed <- lift (writerOf deployment session (readbackIdentifier readback) ref) >>= either (throwE . readText) pure
     unless (installed == claimed) (throwE "the claimed event bytes differ from the installed writer")
@@ -553,14 +630,20 @@ writerOf deployment session identifier checkpoint@(TxIn creating _) =
                     Just record -> fmap (: events) <$> bookingEvent pendingIn record
                 Nothing -> case find (holdsActive . snd) (spentOutputs tx) of
                     Just moved@(movedIn@(TxIn previous _), _) -> case classify (generationOf deployment) holdsActive tx moved successor of
-                        (AdvanceMove, _) ->
-                            rotationBytes tx moved successor >>= \case
-                                Right bytes -> walk history previous movedIn (bytes : events)
-                                Left missing -> pure (Left missing)
+                        (AdvanceMove, _) -> installing history tx moved successor previous movedIn events
+                        -- the earlier rotation that refutes a claim installs its own event: the claimed one was never installed
+                        (RefuteEarlierMove, _) -> installing history tx moved successor previous movedIn events
                         (FreezeMove, _) -> walk history previous movedIn events
                         (TopUpMove, _) -> walk history previous movedIn events
+                        -- opening a claim and settling it keep the tip: no event is installed or removed
+                        (SuspendMove, _) -> walk history previous movedIn events
+                        (SettleMove, _) -> walk history previous movedIn events
                         (kind, _) -> pure (Left (WriterEvidenceAbsent ("a move of the checkpoint is not classified: " <> show kind)))
                     Nothing -> pure (Left (NoProducingTransaction "the transaction spends neither the request nor a checkpoint of the identifier"))
+    installing history tx moved successor previous movedIn events =
+        rotationBytes tx moved successor >>= \case
+            Right bytes -> walk history previous movedIn (bytes : events)
+            Left missing -> pure (Left missing)
     bookingEvent pendingIn record = do
         let TxIn bookingId ix = pendingIn
             approvalAsset = (applicationPolicyId deployment, AssetName (SBS.toShort (approval record)))

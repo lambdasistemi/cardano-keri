@@ -426,7 +426,7 @@ plantCheckpoint world key = do
         PolicyID policy = PolicyID (ScriptHash (fromJust (hashFromBytes (registryStatePolicy registry))))
         value =
             MaryValue
-                (Coin 1_009_000_000)
+                (Coin 1_012_000_000)
                 ( MultiAsset
                     (Map.singleton (PolicyID policy) (Map.singleton (AssetName (SBS.toShort (activeTokenName registry key))) 1))
                 )

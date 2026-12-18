@@ -263,6 +263,8 @@ jobs:
         run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs --command node scripts/january-591-vectors.mjs --check
       - name: Checkpoint datum vectors drift
         run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs --command node scripts/checkpoint-datum-vectors.mjs --check
+      - name: Checkpoint suspension rows on the validator drift
+        run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#aiken github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs --command node scripts/checkpoint-suspension-vectors.mjs --check
       - name: Checkpoint writer vectors drift
         run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs --command node scripts/checkpoint-writer-vectors.mjs --check
       - name: Application configuration vectors drift
@@ -463,6 +465,16 @@ jobs:
           set -o pipefail
           nix shell --no-write-lock-file .#lean --command lake build 2>&1 | tee build.log
           ! grep -q "uses 'sorry'" build.log
+      # Each literal edit of the checkpoint suspension must turn every probe its
+      # ledger row names false and fail the theorem that row names.
+      - name: Checkpoint suspension mutants are killed by their named probes
+        working-directory: lean
+        run: nix shell --no-write-lock-file .#lean github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#diffutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gawk github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#git github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnugrep github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnused github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#perl --command lake env bash checkpoint-suspension-mutants/run.sh
+      # The faults of the refutation by an earlier rotation, on the same machine and under
+      # the same kill rule.
+      - name: Earlier-refutation mutants are killed by their named theorems
+        working-directory: lean
+        run: nix shell --no-write-lock-file .#lean github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#diffutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gawk github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnugrep github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnused github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#perl --command lake env bash earlier-refutation-mutants/run.sh
       # The old-model theorems the registry layer imports are vendored from Singular at the
       # revision that still carried them; each file must equal upstream's under the module-prefix
       # rename, and the check refuses a one-byte mutant and a missing file.
@@ -477,6 +489,10 @@ jobs:
 
       - name: Exact consumer model and simulator
         run: nix shell --no-write-lock-file path:./lean#lean nixpkgs#nodejs --command bash scripts/check-consumer-design.sh
+
+      # The transition rows of the suspended machine equal a fresh run of the Lean driver.
+      - name: Checkpoint suspension rows equal the Lean
+        run: nix shell --no-write-lock-file path:./lean#lean github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#diffutils --command bash scripts/check-checkpoint-suspension-rows.sh
 
   lean-singular-dependency:
     name: Lean Singular dependency (clean full roots + controls)
@@ -670,6 +686,7 @@ jobs:
           - { check: e2e-registry-external-advance, title: "registry external advance (#621)" }
           - { check: e2e-registry-attestation, title: "attestation commands (#731)" }
           - { check: e2e-registry-vault-fold, title: "registry vault fold (#553)" }
+          - { check: e2e-suspension, title: "checkpoint suspension (#734)" }
           - { check: e2e-wallet-mount, title: "wallet send, sign and submit (#740)" }
     steps:
       - uses: actions/checkout@v6

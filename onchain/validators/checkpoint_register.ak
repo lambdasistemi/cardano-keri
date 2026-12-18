@@ -36,8 +36,8 @@ use cardano_keri/checkpoint/refund
 use cardano_keri/checkpoint/registration.{valid_registration_deposit}
 use cardano_keri/checkpoint/role.{Active}
 use cardano_keri/checkpoint/suspension.{
-  bond_of, opening_time, pays, stake_of, stake_returned, window_passed,
-  write_form,
+  bond_of, opening_time, pays, returns_stake, stake_of, stake_returned,
+  window_passed, write_form,
 }
 use cardano_keri/checkpoint/value.{held_value, with_value}
 use singular_state/preimage.{
@@ -695,21 +695,27 @@ fn validate_convict(
     network_id,
     outputs,
     convictor_output_index,
+    if stake_of(recorded) == 0 {
+      None
+    } else {
+      Some(own_ref)
+    },
     refund_to,
     bond_held + pool,
     own_ref,
   )
 }
 
-/// The outputs other than the convictor's that name `own_ref` pay at least
-/// `required` lovelace together to the refund address, whose ledger bytes the
-/// datum carries (Lean `FlowPaid`, `paidToAddressNaming`). An output that names
-/// another input, or none, is not counted: the output returning a claim's stake
-/// names the spend by a bare reference, so it is not a refund. A refund of nothing needs no output.
+/// The outputs other than the convictor's, and other than the one returning a
+/// claim's stake, that name `own_ref` pay at least `required` lovelace together
+/// to the refund address, whose ledger bytes the datum carries (Lean
+/// `FlowPaid`, `paidToAddressNaming`). An output that names another input, or
+/// none, is not counted. A refund of nothing needs no output.
 fn refund_paid(
   network_id: Int,
   outputs: List<Output>,
   skip_index: Int,
+  stake_spend: Option<OutputReference>,
   refund_to: ByteArray,
   required: Int,
   own_ref: OutputReference,
@@ -718,15 +724,28 @@ fn refund_paid(
     outputs,
     0,
     fn(index, output, paid) {
-      if index != skip_index && refund.ledger_bytes(network_id, output.address) == Some(
-        refund_to,
-      ) && repays(output, own_ref) {
+      if index != skip_index && !returns_claim_stake(stake_spend, output) && refund.ledger_bytes(
+        network_id,
+        output.address,
+      ) == Some(refund_to) && repays(output, own_ref) {
         paid + lovelace_of(output.value)
       } else {
         paid
       }
     },
   )
+}
+
+/// Whether the output returns the stake of the claim on the spend named, if one
+/// is named.
+fn returns_claim_stake(
+  stake_spend: Option<OutputReference>,
+  output: Output,
+) -> Bool {
+  when stake_spend is {
+    Some(spent) -> returns_stake(spent, output)
+    None -> False
+  }
 }
 
 /// Open a claim (Lean `Step.suspend`): an ordinary, unfrozen checkpoint keeps

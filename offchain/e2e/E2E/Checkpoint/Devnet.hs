@@ -18,6 +18,7 @@ module E2E.Checkpoint.Devnet (
     scriptFee,
     pollAttempts,
     stagedCheckpointDevnet,
+    stagedCheckpointDevnetWith,
     stagedProtectedCheckpointDevnet,
     registerObserverStakeCredential,
     resolveAttestedBlueprintPath,

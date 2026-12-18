@@ -101,6 +101,7 @@ import Cardano.KERI.AID.Checkpoint.Message (
     SpentCheckpoint (..),
     deriveAidAssetName,
  )
+import Cardano.KERI.AID.Checkpoint.Suspension (RecordedDatum (..), SuspensionClaim (..), recordedDatumFromData)
 import Cardano.KERI.AID.Checkpoint.Threshold (Threshold (..))
 import Cardano.KERI.AID.Checkpoint.Value (
     RotationSettlement (..),
@@ -125,6 +126,7 @@ import Cardano.Ledger.Address (
     AccountId (..),
     Addr (..),
     Withdrawals (..),
+    decodeAddr,
     serialiseAddr,
  )
 import Cardano.Ledger.Allegra.Scripts (ValidityInterval (..))
@@ -166,7 +168,7 @@ import Cardano.Tx.Balance (
     computeScriptIntegrity,
  )
 import Control.Concurrent (threadDelay)
-import Control.Monad (unless, when)
+import Control.Monad (forM_, unless, when)
 import Data.Aeson (Value (..), eitherDecodeFileStrict, object, (.=))
 import Data.Aeson.Key qualified as Key
 import Data.Aeson.KeyMap qualified as KeyMap
@@ -193,6 +195,7 @@ import Lens.Micro ((&), (.~), (^.))
 import Paths_cardano_keri (getDataFileName)
 import PlutusCore.Data qualified as PLC
 import Singular.Registry.TxBuilder.Internal (mkInlineDatum, scriptHashBytes)
+import Singular.State.Assemble (inlineDatumOf)
 
 roleAddress :: CheckpointEnv -> Role -> Addr
 roleAddress env Active =
@@ -211,6 +214,10 @@ data ConvictStoryFixture = ConvictStoryFixture
     , fsConflictEvidence :: !EnforcementEvidence
     , fsRecordedEvidence :: !EnforcementEvidence
     , fsResponseRotation :: !RotateStoryFixture
+    , fsClaimedSiblingEvidence :: !EnforcementEvidence
+    -- ^ the sibling of the claimed rotation: another event at its sequence number, one above the checkpoint's
+    , fsClaimedRotation :: !RotateStoryFixture
+    -- ^ the rotation after the recorded one: signed by the keys the recorded one committed to, the rotation a claim on the ACTIVE checkpoint names
     }
 
 {- | Use one committed KEL lineage for both the permissionless inception and
@@ -340,6 +347,8 @@ loadConvictStoryFixture = do
     seeds <- either fail pure (atKey "signer_seeds" root)
     inceptionSigners <-
         either fail pure (seedSignersAt "inception_current" seeds)
+    claimSigners <-
+        either fail pure (seedSignersAt "rotation_3_current" seeds)
     firstSigners <-
         either fail pure (seedSignersAt "rotation_1_current" seeds)
     responseSigners <-
@@ -386,12 +395,33 @@ loadConvictStoryFixture = do
                 responseRecord
                 responseSigners
                 firstSigners
+    claimRecord <- either fail pure (atKey "rot_3_recorded" root)
+    claimed <-
+        either fail pure $
+            rotateStoryFrom
+                registration
+                (rsCreated response)
+                claimRecord
+                claimSigners
+                responseSigners
+    siblingRecord <- either fail pure (atKey "rot_3_conflict" root)
+    siblingEvent <- either fail pure (atKey "event" siblingRecord)
+    siblingWithOffsets <- either fail pure (withDerivedOffsets siblingEvent)
+    siblingSignatures <-
+        either fail pure (indexedSignaturesAt "controller_sigs" siblingRecord)
+    siblingReceipts <-
+        either fail pure (indexedSignaturesAt "witness_receipts" siblingRecord)
+    unsignedSibling <-
+        either fail pure $
+            enforcementEvidenceFrom siblingWithOffsets siblingSignatures
     pure
         ConvictStoryFixture
-            { fsFirstRotation = first
+            { fsClaimedSiblingEvidence = unsignedSibling{eneWitSigs = siblingReceipts}
+            , fsFirstRotation = first
             , fsConflictEvidence = conflictEvidence
             , fsRecordedEvidence = recordedEvidence
             , fsResponseRotation = response
+            , fsClaimedRotation = claimed
             }
 
 rotateStoryFrom ::
@@ -846,6 +876,16 @@ buildConvictStoryTxWith budgets env checkpointRef enforcementRef reservation inp
         requireJust
             "Convict: the checkpoint is not live"
             (convictedOf (checkpointFacts input))
+    -- a checkpoint under a claim returns the stake to the claimant, in an output that names the spend; the pool the refund address
+    -- receives is what the stake leaves
+    claim <- case inlineDatumOf (snd (checkpointUtxo input)) >>= recordedDatumFromData of
+        Just (ClaimedDatum _ held) -> pure (Just held)
+        Just _ -> pure Nothing
+        Nothing -> fail "Convict: the checkpoint holds no checkpoint datum"
+    claimant <- case claim of
+        Nothing -> pure Nothing
+        Just held -> maybe (fail "Convict: the claim records no address") (pure . Just) (decodeAddr (scSuspender held))
+    let stakeHeld = maybe 0 scStake claim
     _ <-
         requireJust
             "Convict: the checkpoint holds less than its floor"
@@ -854,7 +894,7 @@ buildConvictStoryTxWith budgets env checkpointRef enforcementRef reservation inp
                 registrationBond
                 freezeBond
                 (checkpointFacts input)
-                (unCoin (snd (checkpointUtxo input) ^. coinTxOutL))
+                (unCoin (snd (checkpointUtxo input) ^. coinTxOutL) - stakeHeld)
             )
     let (feeIn, feeOut) = feeUtxo
         collateralIn = fst collateralUtxo
@@ -894,6 +934,7 @@ buildConvictStoryTxWith budgets env checkpointRef enforcementRef reservation inp
             unCoin (snd (checkpointUtxo input) ^. coinTxOutL)
                 - checkpointMinAda
                 - registrationBond
+                - stakeHeld
         -- The pending termination keeps the token at the checkpoint address and
         -- holds the minimum ADA; the convictor receives the deposit; the bond
         -- and the pool go to the refund address the datum committed.
@@ -918,7 +959,14 @@ buildConvictStoryTxWith budgets env checkpointRef enforcementRef reservation inp
             mkBasicTxOut
                 (envOwner env)
                 (addLovelace (-scriptFee) (feeOut ^. valueTxOutL))
-        outputs = [refundOut, convictorOut, pendingOut, refundToOut, changeOut]
+        stakeOuts =
+            [ mkBasicTxOut address (inject (Coin (scStake held)))
+                & datumTxOutL .~ mkInlineDatum (PLC.Constr 0 [PLC.B (hashToBytes (extractHash txid)), PLC.I (fromIntegral spentIx)])
+            | let TxIn (TxId txid) (TxIx spentIx) = stateIn
+            , Just held <- [claim]
+            , Just address <- [claimant]
+            ]
+        outputs = [refundOut, convictorOut, pendingOut, refundToOut] <> stakeOuts <> [changeOut]
         observerRedeemer =
             ledgerData
                 ( convictObserverRedeemerData
@@ -1483,7 +1531,12 @@ assertConvictSettlement ::
     TxId ->
     IO ()
 assertConvictSettlement env row input convictor convictTxId = do
-    let outputIndexes = [0, 1, 2, 3]
+    -- a checkpoint under a claim has its stake returned to the claimant, in a fifth output that names the spent output
+    claim <- case inlineDatumOf (snd (checkpointUtxo input)) >>= recordedDatumFromData of
+        Just (ClaimedDatum _ held) -> pure (Just held)
+        _ -> pure Nothing
+    let stakeHeld = maybe 0 scStake claim
+        outputIndexes = [0, 1, 2, 3] <> [4 | Just _ <- [claim]]
         outputRefs =
             Set.fromList
                 [ TxIn convictTxId (TxIx (fromIntegral outputIndex))
@@ -1557,9 +1610,19 @@ assertConvictSettlement env row input convictor convictTxId = do
         ( refundToOut ^. addrTxOutL == envOwner env
             && not (hasAsset (statePolicyId env) aidName refundToOut)
             && unCoin (refundToOut ^. coinTxOutL)
-                == sourceCoin - checkpointMinAda - registrationBond
+                == sourceCoin - checkpointMinAda - registrationBond - stakeHeld
         )
         (fail ("Convict " <> row <> " output 3 is not the refund of the bond and the pool"))
+    forM_ claim $ \held -> do
+        stakeOut <- outputAt 4
+        let TxIn (TxId spentTxId) (TxIx spentIx) = fst (checkpointUtxo input)
+            reference = PLC.Constr 0 [PLC.B (hashToBytes (extractHash spentTxId)), PLC.I (fromIntegral spentIx)]
+        unless
+            ( Just (stakeOut ^. addrTxOutL) == decodeAddr (scSuspender held)
+                && unCoin (stakeOut ^. coinTxOutL) == scStake held
+                && inlineDatumOf stakeOut == Just reference
+            )
+            (fail ("Convict " <> row <> " output 4 does not return the whole stake to the claimant, naming the spent output"))
     remaining <-
         withinSecs 30 ("query Convict " <> row <> " source input") $
             queryUTxOByTxIn
@@ -1577,7 +1640,7 @@ assertConvictSettlement env row input convictor convictTxId = do
             <> "; convictor-output=1:"
             <> show registrationBond
             <> "; pending-output=2; refund-output=3:"
-            <> show (sourceCoin - checkpointMinAda - registrationBond)
+            <> show (sourceCoin - checkpointMinAda - registrationBond - stakeHeld)
         )
 
 isExactKeyPayout :: ByteString -> Integer -> TxOut ConwayEra -> Bool

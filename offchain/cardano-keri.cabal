@@ -24,9 +24,8 @@ data-files:
   deployment-test/fixtures/compiled/*.cesr
   deployment-test/fixtures/compiled/SHA256SUMS
   deployment-test/fixtures/golden-receipts/*.json
-  deployment-test/fixtures/koios/*.cbor
-  deployment-test/fixtures/koios/*.json
-  deployment-test/fixtures/koios-recorded/*.json
+  deployment-test/fixtures/preprod-protocol-parameters.cbor
+  deployment-test/fixtures/preprod-recordings/*.json
   deployment-test/fixtures/registry-v1/*.json
   deployment-test/fixtures/spelling-exports.sha256
   test/keri-fixtures/fixtures/*.cesr
@@ -530,9 +529,6 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.ChunkCertificateDeploymentSpec
     Cardano.KERI.Deployment.KelFixtures
     Cardano.KERI.Deployment.KELSpec
-    Cardano.KERI.Deployment.KoiosReadsSpec
-    Cardano.KERI.Deployment.KoiosRegistryRuntimeSpec
-    Cardano.KERI.Deployment.KoiosStandIn
     Cardano.KERI.Deployment.LedgerContext
     Cardano.KERI.Deployment.LedgerEvaluation
     Cardano.KERI.Deployment.ParityOracle.Capture
@@ -571,9 +567,10 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RegistryFoldV3Spec
     Cardano.KERI.Deployment.RegistryFutureDatumSpec
     Cardano.KERI.Deployment.RegistryGoldenReceiptSpec
-    Cardano.KERI.Deployment.RegistryKoiosCommandSpec
-    Cardano.KERI.Deployment.RegistryKoiosRecordedSpec
-    Cardano.KERI.Deployment.RegistryKoiosValidityEndSpec
+    Cardano.KERI.Deployment.RegistryLedgerCommandSpec
+    Cardano.KERI.Deployment.RegistryRecordedWalletSpec
+    Cardano.KERI.Deployment.RegistrySessionReadsSpec
+    Cardano.KERI.Deployment.RegistryValidityEndSpec
     Cardano.KERI.Deployment.RegistryLegacyRecordCommandSpec
     Cardano.KERI.Deployment.RegistryOneOutputSpec
     Cardano.KERI.Deployment.RegistryOverlayCommandSpec
@@ -639,7 +636,6 @@ test-suite deployment-tests
     , cardano-tx-tools:tx-build
     , cardano-wallet-tools
     , cardano-wallet-tools:wallet
-    , case-insensitive
     , cborg
     , containers
     , contra-tracer
@@ -648,14 +644,11 @@ test-suite deployment-tests
     , filepath
     , hinotify
     , hspec                                        >=2.11 && <2.12
-    , http-types
     , keri-event-log
-    , koios-ledger-provider
-    , koios-ledger-provider:test-support
+    , lockness-ledger-provider:test-support
     , memory                                       >=0.18 && <0.19
     , microlens
     , mtl
-    , network
     , opt-env-conf                                 >=0.13 && <0.16
     , ouroboros-consensus
     , ouroboros-network:protocols
@@ -672,8 +665,6 @@ test-suite deployment-tests
     , text
     , time
     , unix
-    , wai
-    , warp
 
   ghc-options:      -threaded
   autogen-modules:  Paths_cardano_keri

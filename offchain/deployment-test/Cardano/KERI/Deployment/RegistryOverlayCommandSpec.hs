@@ -13,6 +13,7 @@ that registry.
 -}
 module Cardano.KERI.Deployment.RegistryOverlayCommandSpec (spec) where
 
+import Cardano.Crypto.Hash (hashToBytes)
 import Cardano.KERI.AID.Consumer (Release (..))
 import Cardano.KERI.AID.Release (ReleaseIdentity (..))
 import Cardano.KERI.CLI (parseInstructionsFor, registryRefusalOutcome, runInstructionsWith)
@@ -28,14 +29,14 @@ import Cardano.KERI.Deployment.RegistryTestSupport (receiptField, scriptedWriter
 import Cardano.KERI.Deployment.RegistryTokenFixture (trapResolver, trapToken, worldResolver, worldToken)
 import Cardano.KERI.TestSupport.Capture (runCaptured)
 import Cardano.KERI.TestSupport.Overlay (identifierIri, overlayIdentifiers)
-import Cardano.Ledger.Mary.Value (AssetName (..))
+import Cardano.Ledger.Hashes (ScriptHash (..))
+import Cardano.Ledger.Mary.Value (AssetName (..), PolicyID (..))
 import Control.Monad (forM_)
 import Data.ByteString qualified as BS
 import Data.ByteString.Short qualified as SBS
 import Data.List (isInfixOf, sort)
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Receipt (OutcomeClass (..), exitCodeOf)
-import Singular.Provider.Koios.Wire (assetNameHex, policyHex)
 import Singular.Registry.LedgerProvider (Asset)
 import System.Directory (listDirectory)
 import System.Environment (getEnv)
@@ -52,9 +53,7 @@ chosen :: String
 chosen = concat (replicate 32 "5a")
 
 tokenText :: Asset -> String
-tokenText (policy, name) = show' (policyHex policy) <> "." <> show' (assetNameHex name)
-  where
-    show' = filter (/= '"') . show
+tokenText (PolicyID (ScriptHash policy), AssetName name) = hex (hashToBytes policy) <> "." <> hex (SBS.fromShort name)
 
 -- | The line a signer types, without the burn and the output.
 overlayLine :: String -> Asset -> [String]
@@ -161,7 +160,7 @@ spec = describe "#749 ckeri registry overlay, run whole" $ around_ withinOneMinu
         world <- newAttestedWorld 1_000
         blueprint <- getEnv "KERI_ATTESTED_BLUEPRINT"
         let earlier = renderDerivationRefusal (RegistryPredatesAttestation (Right (BS.replicate 28 0x11)) Nothing (BS.replicate 28 0x22))
-            resolver _ _ _ = pure (Left earlier)
+            resolver _ _ _ _ = pure (Left earlier)
         withSystemTempDirectory "overlay-command" $ \work -> do
             (code, out, _) <- runLine resolver (overlayLine blueprint (worldToken world) <> ["--overlay-out", work </> "out"])
             code `shouldBe` exitCodeOf ClientRefusal

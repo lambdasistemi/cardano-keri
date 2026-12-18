@@ -54,7 +54,7 @@ import Cardano.KERI.AID.Checkpoint.Wire (
 import Cardano.KERI.AID.E2E.MpfProof (prove)
 import Cardano.KERI.AID.E2E.MpfTrie qualified as Trie
 import Cardano.KERI.Deployment.KEL (InceptionExport (..))
-import Cardano.KERI.Deployment.RecordedHistory (outputsSession, recordedBlocks, recordedSession)
+import Cardano.KERI.Deployment.RecordedHistory (outputsSession, recordedSession, recordedSteps)
 import Cardano.KERI.Deployment.Registry (RegistryScripts (..), RegistryTerms (..))
 import Cardano.KERI.Deployment.Registry.FoldNamed (attemptKeriFold)
 import Cardano.KERI.Deployment.Registry.Transaction.Balance (mintingIndex)
@@ -634,7 +634,7 @@ scenarioSession :: Scenario -> IO (Session NoWitness IO)
 scenarioSession s = do
     time <- testNetworkTime network
     pure
-        (recordedSession (recordedBlocks (scSpent s <> foldChain s) (scHistory s)))
+        (recordedSession (recordedSteps (scSpent s <> foldChain s) (scHistory s)))
             { outputs = outputs (outputsSession live)
             , protocolParameters = pure (Right (Evidenced (pricedParameters & ppProtocolVersionL .~ ProtVer (natVersion @11) 0) Nothing))
             , tipObservation = pure (Right (Evidenced (TipObservation tip (BS.replicate 32 0xaa) 1 tipSeconds) Nothing))

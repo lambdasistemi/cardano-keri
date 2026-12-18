@@ -2,7 +2,7 @@
 {-# LANGUAGE OverloadedStrings #-}
 
 {- |
-Module      : Cardano.KERI.Deployment.RegistryKoiosValidityEndSpec
+Module      : Cardano.KERI.Deployment.RegistryValidityEndSpec
 Description : Every transaction of @ckeri registry deploy@ carries public Singular's finite validity end
 
 The command is run whole over a scripted write with the production window: public Singular's window from the
@@ -10,23 +10,23 @@ tip over its usual span, over a network time the test chooses, read through the 
 thing the test moves is the tip: from one hand-over to the next. What is checked is what the command hands
 over (the bodies of the signed transactions), how far it gets, and what it says where it stops.
 -}
-module Cardano.KERI.Deployment.RegistryKoiosValidityEndSpec (spec) where
+module Cardano.KERI.Deployment.RegistryValidityEndSpec (spec) where
 
-import Cardano.KERI.Deployment.Koios.RegistryRuntime (acquireLatest, openProvider)
-import Cardano.KERI.Deployment.KoiosReadsSpec (jsonBytes, okJson)
 import Cardano.KERI.Deployment.Registry.Chain (ValidityEnd (..))
+import Cardano.KERI.Deployment.Registry.Provider (withRegistryProvider)
+import Cardano.KERI.Deployment.Registry.ProviderRuntime (latestSessionOf)
 import Cardano.KERI.Deployment.Registry.Window (resolveTimeSource, validityEndIn)
-import Cardano.KERI.Deployment.RegistryKoiosCommandSpec (
+import Cardano.KERI.Deployment.RegistryLedgerCommandSpec (
     Case (..),
     Hooks (..),
     Wired (..),
     idText,
-    koiosAt,
     plainHooks,
+    providerAt,
     wireWith,
     withDeploy,
  )
-import Cardano.KERI.Deployment.TestNetworkTime (TestNetwork (..), testNetworkTime, testTimeSource, writeTimeSource)
+import Cardano.KERI.Deployment.TestNetworkTime (TestNetwork (..), testNetworkTime, writeTimeSource)
 import Cardano.Ledger.Allegra.Scripts (ValidityInterval (..))
 import Cardano.Ledger.Api.Tx (bodyTxL)
 import Cardano.Ledger.Api.Tx.Body (vldtTxBodyL)
@@ -35,17 +35,18 @@ import Cardano.Node.Client.Ledger (ConwayTx)
 import Cardano.Node.Client.Provider (SlotNo (..))
 import Control.Exception (SomeException, bracket, try)
 import Control.Monad (forM_)
-import Data.Aeson (object, (.=))
+import Data.Aeson (encode, object, (.=))
+import Data.ByteString.Lazy qualified as BSL
 import Data.IORef (IORef, modifyIORef', newIORef, readIORef)
 import Data.List (isInfixOf, isPrefixOf, tails)
 import Data.Text qualified as T
 import Lens.Micro ((^.))
 import Singular.CLI.Receipt (OutcomeClass (..), exitCodeOf)
-import Singular.Provider.Koios.Client qualified as Client
-import Singular.Provider.Koios.Wire qualified as Wire
-import Singular.Registry.LedgerProvider (Network (..), ReadFailure (..))
+import Singular.Registry.LedgerProvider (ReadFailure (..))
 import Singular.Registry.NetworkTime (NetworkTime, NetworkTimeFailure (..), NetworkTimeManifest (..), slotStartMs)
+import Singular.Registry.ProviderSettings (ProviderSettings (..))
 import Singular.Registry.TimeSource (TimeSource (..))
+import Singular.Testing.FakeService (Scene, Seen (..), respond, withFakeService)
 import System.Directory (doesFileExist)
 import System.Environment (lookupEnv, setEnv, unsetEnv)
 import System.Exit (ExitCode (..))
@@ -93,29 +94,34 @@ data Env = Env
     -- ^ the status and the headers of the provider's answer to the tip
     }
 
--- | The answers of the service: the tip where the test put it, and no answer to a question the window has no reason to ask.
-transport :: Env -> Client.RawRequest -> IO Client.Exchange
-transport env request = do
+-- | The answers of the service: the tip where the test put it, and nothing for a question the window has no reason to ask.
+service :: Env -> Scene
+service env seen _ = do
     slot <- readIORef (envTip env)
-    pure $ case Client.rawCall request of
-        Wire.CallTip ->
+    case seenPath seen of
+        "/tip" ->
             case slotStartMs (envTime env) (SlotNo (fromInteger slot)) of
                 Right start ->
                     uncurry
-                        okJson
+                        respond
                         (envTipShape env)
-                        ( jsonBytes
-                            [ object
-                                [ "abs_slot" .= slot
-                                , "hash" .= tipHash
-                                , "block_height" .= (1 :: Int)
-                                , "epoch_no" .= (0 :: Int)
-                                , "block_time" .= (start `div` 1_000)
+                        ( BSL.toStrict
+                            ( encode
+                                [ object
+                                    [ "abs_slot" .= slot
+                                    , "hash" .= tipHash
+                                    , "block_height" .= (1 :: Int)
+                                    , "block_no" .= (1 :: Int)
+                                    , "epoch_no" .= (0 :: Int)
+                                    , "epoch_slot" .= (0 :: Int)
+                                    , "era" .= ("Conway" :: T.Text)
+                                    , "block_time" .= (start `div` 1_000)
+                                    ]
                                 ]
-                            ]
+                            )
                         )
-                Left failure -> Client.singleExchange (Left (Client.NoRecording (T.pack (show failure))))
-        _ -> Client.singleExchange (Left (Client.NoRecording "an endpoint the test does not serve"))
+                Left _ -> respond 500 [] ""
+        _ -> respond 404 [] ""
 
 -- ---------------------------------------------------------------------
 -- A run
@@ -138,7 +144,7 @@ standard =
         { setNetwork = longNetwork
         , setStartSlot = 100_000
         , setStep = 10
-        , setTipShape = (200, [])
+        , setTipShape = (200, [("content-type", "application/json"), ("content-range", "0-0/*")])
         , setNoWindowFrom = Nothing
         }
 
@@ -180,20 +186,21 @@ run setup = withDeploy $ \c -> do
     time <- testNetworkTime (setNetwork setup)
     tip <- newIORef (setStartSlot setup)
     let env = Env{envTime = time, envTip = tip, envTipShape = setTipShape setup}
-        source = testTimeSource (setNetwork setup)
-        client = Client.Koios Client.defaultClientConfig (Client.Transport (transport env))
     builds <- newIORef (0 :: Int)
-    let hooks =
-            plainHooks
-                { hookWindow = limited setup builds (windowOver client source)
-                , hookAfterHandoff = modifyIORef' tip (+ setStep setup)
-                }
-    wired <- wireWith hooks (caseRuntime c) (casePayer c)
-    (code, out, _) <- caseRun c (wiredScript wired) (koiosAt "http://koios.invalid")
-    handed <- wiredHanded wired
-    accepted <- caseLanded c
-    files <- filesOf c
-    pure Ran{ranCode = code, ranOut = out, ranHanded = handed, ranAccepted = accepted, ranFiles = files}
+    withSystemTempDirectory "network-time" $ \timeDirectory -> do
+        writeTimeSource timeDirectory (setNetwork setup)
+        withFakeService (service env) $ \base _ -> do
+            let hooks =
+                    plainHooks
+                        { hookWindow = limited setup builds (windowOver (T.unpack base) timeDirectory)
+                        , hookAfterHandoff = modifyIORef' tip (+ setStep setup)
+                        }
+            wired <- wireWith hooks (caseRuntime c) (casePayer c)
+            (code, out, _) <- caseRun c (wiredScript wired) (providerAt base)
+            handed <- wiredHanded wired
+            accepted <- caseLanded c
+            files <- filesOf c
+            pure Ran{ranCode = code, ranOut = out, ranHanded = handed, ranAccepted = accepted, ranFiles = files}
 
 -- | The tip each build saw: the start, and a step further for each transaction handed over before it.
 tipOfBuild :: Setup -> Int -> Integer
@@ -301,36 +308,49 @@ withTimeVariable wanted action =
 whatever else the service answers whole.
 -}
 partialTipSpec :: Spec
-partialTipSpec = describe "a tip the provider answers partially" $ do
+partialTipSpec = describe "a tip the provider does not give" $ do
     forM_ partialTips $ \(name, shape) -> do
         it ("is refused by the window itself, and no end is made of it: " <> name) $ do
             time <- testNetworkTime longNetwork
             tip <- newIORef standardSlot
             let env = Env{envTime = time, envTip = tip, envTipShape = shape}
-                client = Client.Koios Client.defaultClientConfig (Client.Transport (transport env))
-            outcome <- try (windowOver client (testTimeSource longNetwork))
-            case outcome of
-                Right end -> expectationFailure ("a window was made of a partial tip: " <> show end)
-                Left failure -> show (failure :: SomeException) `shouldSatisfy` (not . null)
+            withSystemTempDirectory "network-time" $ \timeDirectory -> do
+                writeTimeSource timeDirectory longNetwork
+                withFakeService (service env) $ \base _ -> do
+                    outcome <- try (windowOver (T.unpack base) timeDirectory)
+                    case outcome of
+                        Right end -> expectationFailure ("a window was made of a tip not given: " <> show end)
+                        Left failure -> show (failure :: SomeException) `shouldSatisfy` (not . null)
         it ("stops the deployment at its first publication by name, before anything is handed over: " <> name) $ do
             ran <- run standard{setTipShape = shape}
             ranCode ran `shouldBe` exitCodeOf NodeUnavailable
             ranOut ran `shouldSatisfy` ("stopped at: publish-booking-attestation" `isInfixOf`)
             length (ranHanded ran) `shouldBe` 0
             length (ranAccepted ran) `shouldBe` 0
-    it "answers a whole tip as it did: the same run with the status 200 hands over its nine transactions" $ do
+    it "answers a tip that is given: the same run with the status 200 hands over its nine transactions" $ do
         ran <- run standard
         ranCode ran `shouldBe` ExitSuccess
         length (ranHanded ran) `shouldBe` 9
   where
     standardSlot = setStartSlot standard
     partialTips =
-        [ ("the status 206", (206, []))
-        , ("a range that starts after the first row", (200, [("content-range", "5-5/10")]))
+        [ ("the service is unavailable (status 503)", (503, []))
+        , ("the service refuses the request (status 400)", (400, []))
         ]
 
--- | The end of a transaction built now over a client's provider: the window of a session of its latest chain state.
-windowOver :: Client.Koios IO -> TimeSource -> IO ValidityEnd
-windowOver client source = do
-    provider <- openProvider client source (Network 42)
-    acquireLatest provider (Network 42) validityEndIn
+-- | The end of a transaction built now over the provider the settings name: the window of a session of its latest chain state.
+windowOver :: String -> FilePath -> IO ValidityEnd
+windowOver url timeDirectory = do
+    built <-
+        withRegistryProvider
+            ProviderSettings
+                { providerUrl = url
+                , providerMagic = 42
+                , providerTokenFile = Nothing
+                , providerTimeDirectory = Just timeDirectory
+                }
+            $ \ledger -> latestSessionOf ledger 42 validityEndIn
+    case built of
+        Left refusal -> fail (T.unpack refusal)
+        Right (Left failure) -> fail (show failure)
+        Right (Right end) -> pure end

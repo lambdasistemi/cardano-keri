@@ -208,8 +208,8 @@ run_self_test() {
     applied "a Koios call added to $victim" "$before" "$after"
     expect "a Koios call added to a file in no list" "$clone" fail "$victim"
 
-    # a new Koios occurrence in a file that already has an entry, for each kind of entry that covers lines
-    for kind in allowed waiting pending-line; do
+    # a new Koios occurrence in a file that already has an entry
+    for kind in allowed; do
         path=$(file_of_kind "$clean" "$kind")
         [[ -n $path ]] || continue
         clone=$work/new-in-$kind
@@ -225,7 +225,7 @@ run_self_test() {
     done
 
     # a covered line that is no longer there
-    for kind in allowed waiting pending-line; do
+    for kind in allowed; do
         path=$(file_of_kind "$clean" "$kind")
         [[ -n $path ]] || continue
         clone=$work/stale-$kind
@@ -239,18 +239,17 @@ run_self_test() {
         expect "an entry of kind $kind that covers a line no longer there" "$clone" fail "no longer there"
     done
 
-    # a pending-removal entry whose file is gone
-    path=$(file_of_kind "$clean" pending-removal)
-    if [[ -n $path ]]; then
-        clone=$work/removed
+    # an entry of a kind that is not allowed, whatever its file: each retired kind and one that never existed is refused by name
+    path=$(file_of_kind "$clean" allowed)
+    for kind in waiting pending-removal pending-line tolerated; do
+        clone=$work/kind-$kind
         cp -r "$clean" "$clone"
-        rm "$clone/$path"
-        if [[ -e $clone/$path ]]; then
-            echo "SELF-TEST FAIL: the file was not removed" >&2
-            exit 1
-        fi
-        expect "a pending-removal file that is gone" "$clone" fail "$path"
-    fi
+        before=$(cksum <"$clone/$list_name")
+        printf '\n%s|%s|a site that is promised to go\n' "$kind" "$path" >>"$clone/$list_name"
+        after=$(cksum <"$clone/$list_name")
+        applied "an entry of kind $kind added to the list" "$before" "$after"
+        expect "an entry of the kind $kind" "$clone" fail "$kind entry"
+    done
 
     echo "self-test passed"
 }

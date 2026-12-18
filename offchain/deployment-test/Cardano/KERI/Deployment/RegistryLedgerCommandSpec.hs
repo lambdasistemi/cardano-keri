@@ -3,7 +3,7 @@
 {-# LANGUAGE RankNTypes #-}
 
 {- |
-Module      : Cardano.KERI.Deployment.RegistryKoiosCommandSpec
+Module      : Cardano.KERI.Deployment.RegistryLedgerCommandSpec
 Description : @ckeri registry deploy@, @register@ and @return@ on a provider, over a scripted write
 
 Each command is run whole, over the chain the node journeys run over, through a scripted write that gives the
@@ -12,7 +12,7 @@ hand-over of a signed transaction to the chain. What is observed is what the wri
 settings and the signer, as told), what the commands refuse before reading anything, and the words of the
 stops that need the chain's clock or its evaluation.
 -}
-module Cardano.KERI.Deployment.RegistryKoiosCommandSpec (
+module Cardano.KERI.Deployment.RegistryLedgerCommandSpec (
     spec,
     Case (..),
     Wired (..),
@@ -21,7 +21,7 @@ module Cardano.KERI.Deployment.RegistryKoiosCommandSpec (
     wireWith,
     withDeploy,
     idText,
-    koiosAt,
+    providerAt,
 ) where
 
 import Cardano.Crypto.Hash (hashFromBytes)
@@ -274,8 +274,8 @@ requestText (TxIn txId (TxIx ix)) = T.unpack (renderTransactionId txId) <> "#" <
 -- Choices
 -- ---------------------------------------------------------------------
 
-koiosAt :: Text -> ProviderSettings
-koiosAt url = (testProvider 42){providerUrl = T.unpack url}
+providerAt :: Text -> ProviderSettings
+providerAt url = (testProvider 42){providerUrl = T.unpack url}
 
 -- | The three commands, each with a case of its own.
 commands :: [(String, Scenario)]
@@ -310,28 +310,32 @@ choiceSpec = describe "the provider a command is given" $
     forM_ commands $ \(name, scenario) -> do
         it (name <> " reaches its write once, with the provider and the signer as told") $
             withScenario scenario $ \c -> do
-                (wired, (code, _, _)) <- run c (koiosAt "http://koios.invalid")
+                (wired, (code, _, _)) <- run c (providerAt "http://provider.invalid")
                 code `shouldBe` ExitSuccess
                 reached <- wiredReached wired
                 map (providerMagic . reachedProvider) reached `shouldBe` [42]
                 map reachedPayer reached `shouldBe` [testPayer]
                 map reachedSigner reached `shouldBe` [SignerKeyFile testKeyFile]
                 map (providerTokenFile . reachedProvider) reached `shouldBe` [Nothing]
-        it (name <> " passes the token file the choice names to its write, unread") $
-            withScenario scenario $ \c -> do
-                (wired, _) <- run c (koiosAt "http://koios.invalid"){providerTokenFile = Just "a-token-file"}
-                reached <- wiredReached wired
-                map (providerTokenFile . reachedProvider) reached `shouldBe` [Just "a-token-file"]
+        it (name <> " passes the token file the choice names to its write, the file readable and its content never shown") $
+            withSystemTempDirectory "token-file" $ \directory -> do
+                let tokenFile = directory <> "/token"
+                writeFile tokenFile "a-secret-token\n"
+                withScenario scenario $ \c -> do
+                    (wired, (_, out, err)) <- run c (providerAt "http://provider.invalid"){providerTokenFile = Just tokenFile}
+                    reached <- wiredReached wired
+                    map (providerTokenFile . reachedProvider) reached `shouldBe` [Just tokenFile]
+                    (out <> err) `shouldNotSatisfy` isInfixOf "a-secret-token"
         it (name <> " passes the network time directory the choice names to its write, unread") $
             withScenario scenario $ \c -> do
-                (wired, _) <- run c (koiosAt "http://koios.invalid"){providerTimeDirectory = Just "a-time-directory"}
+                (wired, _) <- run c (providerAt "http://provider.invalid"){providerTimeDirectory = Just "a-time-directory"}
                 reached <- wiredReached wired
                 map (providerTimeDirectory . reachedProvider) reached `shouldBe` [Just "a-time-directory"]
         it (name <> " refuses, in the provider's words and with nothing landed, when the provider cannot be read") $
             withScenario scenario $ \c -> do
                 let broken = (caseRuntime c){rtUtxosAt = \_ -> ioError (userError "provider unreachable")}
                 wired <- wireWith plainHooks broken (casePayer c)
-                (code, out, _) <- caseRun c (wiredScript wired) (koiosAt "http://koios.invalid")
+                (code, out, _) <- caseRun c (wiredScript wired) (providerAt "http://provider.invalid")
                 code `shouldBe` exitCodeOf ClientRefusal
                 out `shouldSatisfy` ("provider unreachable" `isInfixOf`)
                 out `shouldSatisfy` (not . ("the node" `isInfixOf`))
@@ -346,7 +350,7 @@ returnWindowSpec = describe "the window of a return on a provider" $
     it "refuses by name when the clock reads the deadline as reached and the chain's tip does not, before any transaction" $
         withReturn False $ \world c -> do
             advanceClock world 1_000
-            (wired, (code, out, _)) <- run c (koiosAt "http://koios.invalid")
+            (wired, (code, out, _)) <- run c (providerAt "http://provider.invalid")
             code `shouldBe` exitCodeOf ClientRefusal
             wiredReached wired >>= (`shouldBe` 1) . length
             out `shouldSatisfy` ("time-evidence-conflicts" `isInfixOf`)
@@ -373,7 +377,7 @@ evaluationSpec = describe "an evaluation that refuses a booking on a provider" $
                                 }
                         }
             wired <- wireWith plainHooks refusing' (casePayer c)
-            (code, out, _) <- caseRun c (wiredScript wired) (koiosAt "http://koios.invalid")
+            (code, out, _) <- caseRun c (wiredScript wired) (providerAt "http://provider.invalid")
             code `shouldBe` exitCodeOf ClientRefusal
             out `shouldSatisfy` ("refused by the local evaluation of the transaction" `isInfixOf`)
             out `shouldSatisfy` ("the local evaluation refused the booking" `isInfixOf`)

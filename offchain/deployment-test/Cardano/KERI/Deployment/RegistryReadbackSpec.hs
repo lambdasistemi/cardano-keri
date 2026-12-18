@@ -89,7 +89,6 @@ import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Short qualified as SBS
 import Data.List (isInfixOf)
-import Data.List.NonEmpty (NonEmpty (..))
 import Data.Map.Strict qualified as Map
 import Data.Sequence.Strict qualified as StrictSeq
 import Data.Set qualified as Set
@@ -100,13 +99,13 @@ import PlutusCore.Data qualified as PLC
 import Singular.Registry.Evidence (Evidenced (..), NoWitness, SessionBinding (..), SessionId (..))
 import Singular.Registry.LedgerProvider (
     HistoricalTransaction (..),
-    HistoryBlock (..),
     HistoryFailure (..),
-    HistoryStream (..),
     Network (..),
     OutputQuery (..),
+    PathEnd (..),
     ReadFailure (..),
     Session (..),
+    TokenPath (..),
  )
 import Singular.Registry.TxBuilder.Internal (mkInlineDatum)
 import Singular.State.Assemble (inlineDatumOf)
@@ -192,15 +191,12 @@ providerOf holders shown =
         , networkTime = unavailable
         , scriptRegistered = const unavailable
         , mintRecord = const unavailable
-        , history = \asset _ -> pure (stream <$> shown asset)
+        , tokenPath = \asset _ -> pure ((\steps -> TokenPath{pathEnd = MintReached, pathSteps = steps}) <$> shown asset)
         , inclusion = const unavailable
         , referencedOutputs = const unavailable
         }
   where
     unavailable = pure (Left (BackendReadFailure "not served by this provider"))
-    stream = \case
-        [] -> HistoryStream (pure (Right Nothing))
-        tx : rest -> HistoryStream (pure (Right (Just (HistoryBlock 1 (tx :| []), stream rest))))
 
 -- | The honest provider of a world: every transaction the chain holds for the two tokens.
 honest :: World -> Session NoWitness IO

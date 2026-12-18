@@ -42,7 +42,6 @@ import Cardano.KERI.AID.Release qualified as Rel
 import Cardano.KERI.Deployment.AttestationReplies qualified as Replies
 import Cardano.KERI.Deployment.KEL (InceptionExport (..), RotationExport (..), parseInceptionExport, parseRotationExport)
 import Cardano.KERI.Deployment.KelFixtures qualified as KelFixtures
-import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosOpened (..), openKoios, renderKoiosStartFailure)
 import Cardano.KERI.Deployment.RefusalAt (Verdict (..), purposeName, requireRefusedAt, verdictAt)
 import Cardano.KERI.Deployment.Registry (RegistryTerms (..), registryInitialFloor, registryMinimumDeposit)
 import Cardano.KERI.Deployment.Registry.Advance (planAdvanceFor)
@@ -51,6 +50,8 @@ import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..))
 import Cardano.KERI.Deployment.Registry.Command.Common (renderTxIn)
 import Cardano.KERI.Deployment.Registry.Deploy qualified as Deploy
 import Cardano.KERI.Deployment.Registry.Files qualified as Files
+import Cardano.KERI.Deployment.Registry.Provider (withRegistryProvider)
+import Cardano.KERI.Deployment.Registry.ProviderRuntime (providerRuntimeOf)
 import Cardano.KERI.Deployment.Registry.Request (registrationOfOutput)
 import Cardano.KERI.Deployment.Registry.Transaction.Attestation (AttestationContext (..), deriveFreshnessPolicy)
 import Cardano.KERI.Deployment.Registry.Transaction.Balance (mintingIndex)
@@ -1487,9 +1488,7 @@ spellingExportJourney _startMs socket lsq ltxs = do
     -- their original generation through the builder, then run each public
     -- register/fold/read operation on that historical identity.
     historicalBlueprint <- loadBlueprint blueprintPath >>= either fail pure
-    payerText <- either fail pure (testAddressText genesisAddr)
-    access <- facadeKoiosAccess socket payerText (SignerKeyFile payerKeyFile)
-    opened <- openKoios (pure []) access >>= either (fail . renderKoiosStartFailure) pure
+    providerSettings <- facadeProviderSettings socket
     -- Test support, built by the Build Gate and run by no hosted job (the journey is excluded in flake.nix, issue 642): the commands write through Singular's submit core, and this journey deploys the witnessless
     -- historical generation in process (the command deploys joint-witness registries only). Each transaction is signed with the payer's key, submitted
     -- through the journey's node channel and refused, not passed, unless its first output is seen on the node within the journey's usual wait.
@@ -1498,8 +1497,10 @@ spellingExportJourney _startMs socket lsq ltxs = do
             txId <- submitWith (mkN2CSubmitter ltxs) genesisSignKey step tx
             seen <- pollOutput provider txId [0] (const True)
             maybe (fail (step <> ": the transaction " <> show txId <> " was not seen on the node")) (const (pure (addKeyWitness genesisSignKey tx))) seen
-        runtime = (openedRuntime opened){rtSettle = settleOnDevnet}
-    deployed <- Deploy.deployRegistry runtime (const (pure ())) (Deploy.DeployRequest terms historicalBlueprint genesisAddr Nothing) >>= either (fail . show) pure
+    deployedOver <- withRegistryProvider providerSettings $ \ledger -> do
+        base <- providerRuntimeOf 42 (SignerKeyFile payerKeyFile) (pure []) ledger
+        Deploy.deployRegistry base{rtSettle = settleOnDevnet} (const (pure ())) (Deploy.DeployRequest terms historicalBlueprint genesisAddr Nothing)
+    deployed <- either (fail . Text.unpack) pure deployedOver >>= either (fail . show) pure
     Files.writeDeploymentFiles identityFile recordFile (Deploy.deployedIdentity deployed) (Deploy.deployedRecord deployed) >>= either (fail . show) pure
     tok <- either fail (pure . Text.unpack . renderStateToken) (registryToken (Deploy.deployedIdentity deployed))
     let registerArgsFor = registerArgsForTok tok

@@ -4,12 +4,12 @@
 
 {- |
 Module      : Cardano.KERI.Deployment.RecordedHistory
-Description : The transactions a chain accepted, served as the public history of an asset
+Description : The transactions a chain accepted, served as the path of a token
 
-A ledger-provider session whose only answer is the history of an asset. It is
+A ledger-provider session whose only answer is the path of a token. It is
 made from the transactions a test chain accepted, each resolved against the
-outputs live before it and placed in a block of its own, so the replay reads
-what a provider's history read gives it: complete transaction bytes, the
+outputs live before it, so the replay reads what a provider's path read gives
+it: complete transaction bytes, the
 outputs they spent and created, and their validity. Every other read refuses
 by name: a replay that asked for more than the history would say so.
 
@@ -17,11 +17,11 @@ This is a component fixture. It establishes what the replay and its caller do
 with those bytes; it is not the connected journey.
 -}
 module Cardano.KERI.Deployment.RecordedHistory (
-    recordedBlocks,
+    recordedSteps,
     recordedSession,
-    streamFailingAfter,
     failingSession,
-    countingHistory,
+    refusing,
+    countingPaths,
     deliveringRegardless,
     outputsSession,
     singularIdentityOf,
@@ -55,14 +55,12 @@ import Data.ByteString.Lazy qualified as BL
 import Data.ByteString.Short qualified as SBS
 import Data.Foldable (toList)
 import Data.IORef (modifyIORef', newIORef, readIORef)
-import Data.List.NonEmpty (NonEmpty (..))
 import Data.List.NonEmpty qualified as NE
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Sequence.Strict qualified as StrictSeq
 import Data.Set qualified as Set
 import Data.Text (Text)
-import Data.Word (Word64)
 import Lens.Micro ((&), (.~), (^.))
 import Singular.Registry.Evidence (Evidenced (..), NoWitness, SessionBinding (..), SessionId (..))
 import Singular.Registry.LedgerProvider
@@ -75,16 +73,16 @@ singularIdentityOf :: RegistryIdentity -> Singular.RegistryIdentity
 singularIdentityOf (RegistryIdentity policy name) =
     Singular.RegistryIdentity (Singular.StatePolicyId policy) (AssetName (SBS.toShort name))
 
-{- | One block per transaction, in the order given, each transaction resolved against the
+{- | One record per transaction, in the order given, each transaction resolved against the
 outputs live before it (the first argument is what was live at the start). An input that
 nothing resolves is left out of the record, as a provider does for funding it does not know.
 -}
-recordedBlocks :: Map TxIn (TxOut ConwayEra) -> [ConwayTx] -> [HistoryBlock]
-recordedBlocks start = go start 1 []
+recordedSteps :: Map TxIn (TxOut ConwayEra) -> [ConwayTx] -> [HistoricalTransaction]
+recordedSteps start = go start []
   where
-    go :: Map TxIn (TxOut ConwayEra) -> Word64 -> [HistoryBlock] -> [ConwayTx] -> [HistoryBlock]
-    go _ _ done [] = reverse done
-    go live height done (tx : rest) =
+    go :: Map TxIn (TxOut ConwayEra) -> [HistoricalTransaction] -> [ConwayTx] -> [HistoricalTransaction]
+    go _ done [] = reverse done
+    go live done (tx : rest) =
         let txid = txIdTx tx
             inputs = tx ^. bodyTxL . inputsTxBodyL
             resolved ins = [(i, out) | i <- Set.toList ins, Just out <- [Map.lookup i live]]
@@ -104,33 +102,39 @@ recordedBlocks start = go start 1 []
                     , scriptValid = tx ^. isValidTxL == IsValid True
                     }
             live' = foldr (uncurry Map.insert) (foldr Map.delete live (Set.toList inputs)) created
-         in go live' (height + 1) (HistoryBlock height (record :| []) : done) rest
+         in go live' (record : done) rest
 
--- | A session whose history answers with the blocks that touch the asset, and nothing else.
-recordedSession :: [HistoryBlock] -> Session NoWitness IO
-recordedSession blocks =
-    refusing{history = \asset _ -> pure (Right (streamOf (filter (touches asset) blocks)))}
-
-{- | A session whose history serves the first blocks that touch the asset and then fails on the
-next read, as a provider's later page would.
--}
-streamFailingAfter :: Int -> Text -> [HistoryBlock] -> Session NoWitness IO
-streamFailingAfter served why blocks =
-    refusing
-        { history = \asset _ ->
-            pure (Right (cut served (filter (touches asset) blocks)))
-        }
+-- | A session whose path read answers as the provider does: the steps that touch the token, from its mint or from the newest checkpoint asked for that is on the path, and nothing else; a token that no live output holds (a burned one) is refused, as the provider refuses to start its walk.
+recordedSession :: [HistoricalTransaction] -> Session NoWitness IO
+recordedSession steps =
+    refusing{tokenPath = pathRead}
   where
-    cut n bs
-        | n <= 0 = HistoryStream (pure (Left (HistoryReadFailure (BackendReadFailure why))))
-        | otherwise = case bs of
-            [] -> HistoryStream (pure (Right Nothing))
-            b : more -> HistoryStream (pure (Right (Just (b, cut (n - 1) more))))
+    pathRead asset checkpoints
+        | liveHolders asset steps = pure (Right (pathOf checkpoints (filter (touches asset) steps)))
+        | otherwise = pure (Left (HistoryWalkRefused "no live output holds the token"))
 
--- | A session whose first history read fails, as the provider's would.
+-- | Whether an output the steps create holds the asset and no step spends it.
+liveHolders :: Asset -> [HistoricalTransaction] -> Bool
+liveHolders asset steps = any (\(ref, out) -> holdsAsset asset out && ref `Set.notMember` spent) created
+  where
+    created = concatMap createdOutputs steps
+    spent = Set.fromList (concatMap (map fst . spentOutputs) steps)
+
+-- | The path a provider gives: the steps after the newest checkpoint that is on it, or all of them when the walk reaches the mint.
+pathOf :: [TxIn] -> [HistoricalTransaction] -> TokenPath
+pathOf checkpoints steps = case [(at, cp) | cp <- checkpoints, Just at <- [position cp]] of
+    [] -> TokenPath{pathEnd = MintReached, pathSteps = steps}
+    met -> let (at, cp) = maximum met in TokenPath{pathEnd = CheckpointMet cp, pathSteps = drop at steps}
+  where
+    position cp = case [i | (i, step) <- zip [0 ..] steps, cp `elem` map fst (spentOutputs step)] of
+        i : _ -> Just i
+        [] | not (null steps), cp `elem` map fst (createdOutputs (last steps)) -> Just (length steps)
+        [] -> Nothing
+
+-- | A session whose path read fails, as the provider's would.
 failingSession :: Text -> Session NoWitness IO
 failingSession why =
-    refusing{history = \_ _ -> pure (Left (HistoryReadFailure (BackendReadFailure why)))}
+    refusing{tokenPath = \_ _ -> pure (Left (HistoryReadFailure (BackendReadFailure why)))}
 
 refusing :: Session NoWitness IO
 refusing =
@@ -147,32 +151,33 @@ refusing =
         , networkTime = refused "network time"
         , scriptRegistered = \_ -> refused "script registration"
         , mintRecord = \_ -> refused "mint record"
-        , history = \_ _ -> pure (Left (HistoryReadFailure (BackendReadFailure "the recorded session serves no history")))
+        , tokenPath = \_ _ -> pure (Left (HistoryReadFailure (BackendReadFailure "the recorded session serves no path")))
         , inclusion = \_ -> refused "inclusion"
         , referencedOutputs = \_ -> refused "referenced outputs"
         }
   where
     refused what = pure (Left (BackendReadFailure ("the recorded session serves no " <> what)))
 
-streamOf :: [HistoryBlock] -> HistoryStream IO
-streamOf = \case
-    [] -> HistoryStream (pure (Right Nothing))
-    b : more -> HistoryStream (pure (Right (Just (b, streamOf more))))
-
 -- | Whether a recorded block's transaction spends, references, creates, mints or burns the asset.
-touches :: Asset -> HistoryBlock -> Bool
-touches (policy, name) block = any involved (NE.toList (blockTransactions block))
+touches :: Asset -> HistoricalTransaction -> Bool
+touches (policy, name) record = involved
   where
-    involved record =
+    involved =
         any (holds . snd) (spentOutputs record <> referenceOutputs record <> createdOutputs record)
             || minted (historicalTx record ^. bodyTxL . mintTxBodyL)
-    holds out = let MaryValue _ assets = out ^. valueTxOutL in minted assets
+    holds = holdsAsset (policy, name)
     minted (MultiAsset assets) =
         maybe False ((/= 0) . Map.findWithDefault 0 name) (Map.lookup policy assets)
 
+-- | Whether an output holds some of the asset.
+holdsAsset :: Asset -> TxOut ConwayEra -> Bool
+holdsAsset (policy, name) out =
+    let MaryValue _ (MultiAsset assets) = out ^. valueTxOutL
+     in maybe False ((> 0) . Map.findWithDefault 0 name) (Map.lookup policy assets)
+
 -- | Whether a transaction touches the asset: spends, creates or mints it.
 touchesToken :: Asset -> ConwayTx -> Bool
-touchesToken asset tx = any (touches asset) (recordedBlocks Map.empty [tx])
+touchesToken asset tx = any (touches asset) (recordedSteps Map.empty [tx])
 
 {- | The same transaction with the changes of its fold redeemer replaced. Only the witness set
 changes, so the transaction keeps its identity and its bytes stay consistent with it.
@@ -218,25 +223,22 @@ terminatingFold seed application (stateIn, stateOut) request key root =
   where
     inline = mkInlineDatum (stateDatum root)
 
-{- | The session with a count of the history reads it was asked for, so a caller that stopped
-before reading history can be told from one that read it.
+{- | The session with a count of the path reads it was asked for, so a caller that stopped
+before reading a path can be told from one that read it.
 -}
-countingHistory :: Session NoWitness IO -> IO (Session NoWitness IO, IO Int)
-countingHistory session = do
+countingPaths :: Session NoWitness IO -> IO (Session NoWitness IO, IO Int)
+countingPaths session = do
     reads' <- newIORef 0
-    let counted asset range = modifyIORef' reads' (+ 1) >> history session asset range
-    pure (session{history = counted}, readIORef reads')
+    let counted asset checkpoints = modifyIORef' reads' (+ 1) >> tokenPath session asset checkpoints
+    pure (session{tokenPath = counted}, readIORef reads')
 
-{- | A session that serves the given blocks whatever asset is asked for, and counts the blocks it
+{- | A session that serves the given steps whatever token is asked for, and counts the steps it
 delivers: the material of one registry handed to a replay that asks for another's.
 -}
-deliveringRegardless :: [HistoryBlock] -> IO (Session NoWitness IO, IO Int)
-deliveringRegardless blocks = do
+deliveringRegardless :: [HistoricalTransaction] -> IO (Session NoWitness IO, IO Int)
+deliveringRegardless steps = do
     delivered <- newIORef 0
-    let serve = \case
-            [] -> HistoryStream (pure (Right Nothing))
-            b : more -> HistoryStream (modifyIORef' delivered (+ 1) >> pure (Right (Just (b, serve more))))
-    pure (refusing{history = \_ _ -> pure (Right (serve blocks))}, readIORef delivered)
+    pure (refusing{tokenPath = \_ _ -> modifyIORef' delivered (+ length steps) >> pure (Right TokenPath{pathEnd = MintReached, pathSteps = steps})}, readIORef delivered)
 
 {- | A session that answers output queries from the outputs it is given, as a provider answers them
 from its live set: by policy, by asset, by address and by reference. Nothing else is served.
@@ -246,7 +248,7 @@ outputsSession live = refusing{outputs = \query -> pure (Right (Evidenced (selec
   where
     select = \case
         HoldingPolicy policy -> [held | held@(_, out) <- Map.toList live, holdsUnder policy out]
-        HoldingAsset (policy, name) -> [held | held@(_, out) <- Map.toList live, holdsAsset policy name out]
+        HoldingAsset (policy, name) -> [held | held@(_, out) <- Map.toList live, holdsAsset (policy, name) out]
         AtAddress address -> [held | held@(_, out) <- Map.toList live, out ^. addrTxOutL == address]
         AtTxIn ref -> [held | held@(r, _) <- Map.toList live, r == ref]
         AnyOf queries -> dedupe (concatMap select (NE.toList queries))
@@ -255,7 +257,4 @@ outputsSession live = refusing{outputs = \query -> pure (Right (Evidenced (selec
             first' : rest -> [held | held <- first', all (held `elem`) rest]
         CarryingReferenceScript _ -> []
     holdsUnder policy out = let MaryValue _ (MultiAsset assets) = out ^. valueTxOutL in Map.member policy assets
-    holdsAsset policy name out =
-        let MaryValue _ (MultiAsset assets) = out ^. valueTxOutL
-         in maybe False ((> 0) . Map.findWithDefault 0 name) (Map.lookup policy assets)
     dedupe = Map.toList . Map.fromList

@@ -17,28 +17,17 @@ module Cardano.KERI.Deployment.RegistryTokenFixture (
     worldDerivationAccess,
     worldDerivedResolver,
     holdsAsset,
-    recordedAnswers,
     releaseWorld,
 ) where
 
 import Cardano.Crypto.Hash (hashFromBytes)
-import Cardano.KERI.AID.Application (RegistryIdentity (..))
-import Cardano.KERI.AID.Consumer (Release (..))
-import Cardano.KERI.AID.Migration.Types (canonicalCborData)
-import Cardano.KERI.AID.Release (ReleaseIdentity (..))
 import Cardano.KERI.Deployment.Registry (RegistryTerms (..))
-import Cardano.KERI.Deployment.Registry.Transaction.Types (configurationTokenName, locatorTokenName)
 import Cardano.KERI.Deployment.RegistryDeploySpec (testTerms)
 import Cardano.KERI.Deployment.ReleaseTerms (releaseCheckpointTerms, releaseMinimumAda, releaseTerminationCarrier)
-import Cardano.KERI.Deployment.Script (loadBlueprint, scriptHashBytes)
-import Cardano.Ledger.Coin (Coin (..))
+import Cardano.KERI.Deployment.Script (loadBlueprint)
 import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.TxIn (TxIn (..))
-import Data.Aeson (Value, object, (.=))
-import Data.ByteArray.Encoding (Base (Base16), convertToBase)
-import Data.Text.Encoding qualified as TE
 import Numeric.Natural (Natural)
-import Singular.State.Assemble (inlineDatumOf)
 import System.Environment (getEnv)
 
 import Cardano.KERI.Deployment.Registry.Command.Common (RegistryResolver, resolverOverAccess)
@@ -49,7 +38,7 @@ import Cardano.KERI.Deployment.Registry.Write (registryToken)
 import Cardano.KERI.Deployment.RegistryBookingChain (World (..), accepted, newWorldWith)
 import Cardano.Ledger.Api.Tx (bodyTxL, txIdTx)
 import Cardano.Ledger.Api.Tx.Body (inputsTxBodyL, outputsTxBodyL)
-import Cardano.Ledger.Api.Tx.Out (TxOut, addrTxOutL, referenceScriptTxOutL, valueTxOutL)
+import Cardano.Ledger.Api.Tx.Out (TxOut, referenceScriptTxOutL, valueTxOutL)
 import Cardano.Ledger.BaseTypes (StrictMaybe (..), TxIx (..))
 import Cardano.Ledger.Core (hashScript)
 import Cardano.Ledger.Hashes (ScriptHash (..))
@@ -61,7 +50,6 @@ import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe)
 import Data.Set qualified as Set
 import Lens.Micro ((^.))
-import Singular.Provider.Koios.Wire (assetNameHex, policyHex, renderAddress, txIdHex)
 import Singular.Registry.LedgerProvider (Asset)
 import Test.Hspec (expectationFailure)
 
@@ -73,7 +61,7 @@ worldToken world = either error id (registryToken (deployedIdentity (worldDeploy
 shows that the token the command was given is the one it resolved.
 -}
 worldResolver :: World -> RegistryResolver
-worldResolver world _access _blueprint token
+worldResolver world _settings _ledger _blueprint token
     | token == worldToken world = pure (Right (deployedIdentity (worldDeployed world), deployedRecord (worldDeployed world)))
     | otherwise = pure (Left "registry-unresolved: the registry the command names is not the world's")
 
@@ -81,13 +69,13 @@ worldResolver world _access _blueprint token
 names hand it a record that pairs wrongly with the blueprint.
 -}
 worldResolverWith :: (ReferenceRecord -> ReferenceRecord) -> World -> RegistryResolver
-worldResolverWith alter world _access _blueprint token
+worldResolverWith alter world _settings _ledger _blueprint token
     | token == worldToken world = pure (Right (deployedIdentity (worldDeployed world), alter (deployedRecord (worldDeployed world))))
     | otherwise = pure (Left "registry-unresolved: the registry the command names is not the world's")
 
 -- | A resolver that fails the example when it is called, with the reason the example gives.
 trapResolver :: String -> RegistryResolver
-trapResolver reason _access _blueprint _token = expectationFailure reason >> pure (Left reason)
+trapResolver reason _settings _ledger _blueprint _token = expectationFailure reason >> pure (Left reason)
 
 -- | A registry token that names no registry of any world: for the examples that end before the registry is resolved, and whose resolver is a trap.
 trapToken :: Asset
@@ -122,40 +110,6 @@ holdsAsset (policy, name) out =
 -- | The resolver the commands have in production, over what the world's chain answers: the real derivation, not a stand-in that names the registry.
 worldDerivedResolver :: World -> IO RegistryResolver
 worldDerivedResolver world = resolverOverAccess <$> worldDerivationAccess world
-
-{- | What the chain answers to the two reads that tell which generation the registry of a world is of, in Koios's own wire form: @ of the
-registry's locator and of its configuration token (the outputs that hold them, with their addresses, assets and inline datums). The recorded answer
-of the endpoint is the one body both reads are given, so the derivation keeps from it the outputs that hold the asset it asked for.
--}
-recordedAnswers :: World -> IO Value
-recordedAnswers world = do
-    access <- worldDerivationAccess world
-    let (PolicyID statePolicy, _) = worldToken world
-        registry = RegistryIdentity (scriptHashBytes statePolicy) (let (_, AssetName name) = worldToken world in SBS.fromShort name)
-        applicationPolicy = PolicyID (ScriptHash (fromMaybe (error "the application policy") (hashFromBytes (rlApplicationPolicy (riRelease (deployedIdentity (worldDeployed world)))))))
-    locator <- daHolding access (PolicyID statePolicy, AssetName (SBS.toShort (locatorTokenName registry)))
-    configuration <- daHolding access (applicationPolicy, AssetName (SBS.toShort (configurationTokenName registry)))
-    state <- daHolding access (worldToken world)
-    pure (object ["asset_utxos" .= map (uncurry row) (locator <> configuration <> state)])
-  where
-    hex bytes = TE.decodeUtf8 (convertToBase Base16 (bytes :: BS.ByteString))
-    row (TxIn txid (TxIx ix)) out =
-        let MaryValue (Coin lovelace) (MultiAsset assets) = out ^. valueTxOutL
-         in object
-                ( [ "tx_hash" .= txIdHex txid
-                  , "tx_index" .= (fromIntegral ix :: Integer)
-                  , "address" .= renderAddress (out ^. addrTxOutL)
-                  , "value" .= show lovelace
-                  , "asset_list"
-                        .= [ object ["policy_id" .= policyHex policy, "asset_name" .= assetNameHex name, "quantity" .= show quantity]
-                           | (policy, names) <- Map.toList assets
-                           , (name, quantity) <- Map.toList names
-                           ]
-                  ]
-                    <> [ "inline_datum" .= object ["bytes" .= hex (canonicalCborData datum)]
-                       | Just datum <- [inlineDatumOf out]
-                       ]
-                )
 
 {- | A registry deployed on the mock chain with the terms the deploy command can give it: the release fixes the checkpoint amounts, the minimum ADA and the
 termination carrier, and only the application parameters and the bound F are the deployer's. The derivation reads exactly these. The blueprint is the file

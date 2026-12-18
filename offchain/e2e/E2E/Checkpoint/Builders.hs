@@ -116,6 +116,7 @@ import Cardano.KERI.AID.E2E.Rejection (ledgerRejection, refuseSpentInterval)
 import Cardano.KERI.AID.Migration.Types (OutputRef (..))
 import Cardano.KERI.Deployment.KEL (InceptionExport (..), inceptionFromEvent)
 import Cardano.KERI.Deployment.RefusalAt (Verdict (..), purposeName, verdictAt)
+import Cardano.KERI.Deployment.Registry (RegistryTerms (..))
 import Cardano.KERI.Deployment.Registry.Transaction.Balance (mintingIndex, scriptExUnits)
 import Cardano.KERI.Deployment.Registry.Transaction.Checkpoint qualified as Tx
 import Cardano.KERI.Deployment.Registry.Transaction.Register qualified as Tx
@@ -181,7 +182,7 @@ import Data.ByteString.Short qualified as SBS
 import Data.Functor ((<&>))
 import Data.List (elemIndex, find)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromMaybe)
+import Data.Maybe (fromMaybe, isJust)
 import Data.Sequence.Strict qualified as StrictSeq
 import Data.Set qualified as Set
 import Data.Text (Text)
@@ -665,6 +666,10 @@ data RotationOp = RotationOp
     -- ^ which move of the attested generation the operation is
     , roPayload :: PLC.Data
     -- ^ the evidence the move carries
+    , roOutgoingReceipts :: [(Int, ByteString)]
+    {- ^ the receipts of the witnesses the rotation leaves, which the joint change policy of a protected registry reads: the
+    stories' rotations change no witness, so these are the receipts the rotation carries. An unprotected registry ignores them.
+    -}
     }
 
 -- | The two moves of a key state: an advance with its bond option, or a freeze.
@@ -702,6 +707,7 @@ advanceOp evidence =
                 )
         , roMove = MoveAdvance Keep
         , roPayload = advanceEvidenceData evidence
+        , roOutgoingReceipts = aeWitReceipts evidence
         }
 
 -- | The Freeze of a checkpoint on this rotated key state and its evidence.
@@ -733,6 +739,7 @@ freezeOp rotated evidence =
                     , feRotatedSn = cdNativeSn rotated
                     , feRotation = evidence
                     }
+        , roOutgoingReceipts = aeWitReceipts evidence
         }
 
 {- | The Deposit of a frozen checkpoint on this rotation evidence, with the
@@ -774,6 +781,7 @@ depositOp evidence signatures =
                 )
         , roMove = MoveAdvance (Deposit signatures)
         , roPayload = advanceEvidenceData evidence
+        , roOutgoingReceipts = aeWitReceipts evidence
         }
 
 freezeParams :: FreezeParams
@@ -810,7 +818,7 @@ buildRotationTxWith op budgets env checkpointRef references input successor = do
             Tx.AttestedReferences
                 { Tx.attestedCheckpointScript = checkpointRef
                 , Tx.attestedFactScript = mrFact references
-                , Tx.attestedConfiguration = Nothing
+                , Tx.attestedConfiguration = if isJust (registryMaxEquivocators (envTerms env)) then envConfiguration env else Nothing
                 , Tx.attestedChangeScript = mrChange references
                 , Tx.attestedClaimScript = Nothing
                 }
@@ -819,7 +827,7 @@ buildRotationTxWith op budgets env checkpointRef references input successor = do
                 { Tx.moveSpent = checkpointUtxo input
                 , Tx.moveSuccessor = asPlcData (V2 successorFacts)
                 , Tx.movePayload = roPayload op
-                , Tx.moveOutgoingReceipts = []
+                , Tx.moveOutgoingReceipts = roOutgoingReceipts op
                 , Tx.movePayee = envOwner env
                 }
     either (fail . show) pure $ case roMove op of

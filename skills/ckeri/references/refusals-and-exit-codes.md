@@ -49,7 +49,15 @@ The commands of `ckeri wallet` end with the library's own statuses (the table "E
 
 ## The provider's request limit (`RateLimited`)
 
-From Singular 3.0.0 the provider withholds the text of a service answer (it reads `<not published>`), so the request limit is no longer named in the reason: the stop is the `node-unavailable` form below, exit 12, and the advice is the same. The three forms below were observed before that change.
+From Singular 3.0.0 the provider withholds the text of a service answer (it reads `<not published>`), so the request limit is no longer named in the reason, and the class of the stop depends on where the command was when the limit came:
+
+| where the command was | what the person sees | exit |
+|---|---|---|
+| before it sent any transaction | `node-unavailable`, then `nothing was submitted; nothing was spent` | 12 |
+| after a transaction of the run was sent (a later read is refused) | `partial`, the reason says `this command sent <transaction ids> before it stopped, and nothing is resubmitted`, and the receipt lists them under `submitted` | 15 |
+| `ckeri status` and `ckeri checkpoint` | `provider-not-built` for a token file that cannot be read, otherwise an uncaught exception naming `ProviderUnavailable <not published>` | 1 |
+
+The advice is the same in every row, and an exit 15 is the row where it matters most: something was sent, so the recovery is the one for a partial run (read the chain for the listed transactions), never the same command again. The three forms below were observed before that change.
 
 Source: a preprod run of 8 December, where from the evening on the reads of the public Koios stopped this way (its answers were HTTP 429 with the text `Exceeded Tier Limit`, a used-up daily allowance), and the code of `deployment-koios` that raises it.
 

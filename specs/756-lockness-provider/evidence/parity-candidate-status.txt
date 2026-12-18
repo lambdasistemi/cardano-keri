@@ -1,0 +1,11 @@
+source: https://preprod.koios.rest/api/v1
+identifier: EH-hcFEj5MszDti6VyERbYrgGd5HO4D9c2u2u9yh0wqJ
+current-key: DIqqcdgzF8vt3QqBPVO7NaTIfPmdpIxqMdP9Rga-is8O
+checkpoint-output: 7798182a7b8389dd0963dc4a7929516b8ed0635fe4bc43f0bdb4ebca7f3d8d2d#0
+checkpoint-token-policy: f2eda709c815f04752ac946de58c53fe40801a34cfff99c6614b687a
+checkpoint-token-name: 900117b3f3baf2adec78dfdf74c08614c346a9c6ea6c6e49b48980bc0064542f
+links: not linked
+failed-link: booking-transaction
+reason: the provider refused the read of the booking-transaction: HistoryWalkRefused "no live output holds the token"
+fold-chain-point: not linked (the provider refused the read of the booking-transaction: HistoryWalkRefused "no live output holds the token")
+inception-digest: not established

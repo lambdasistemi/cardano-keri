@@ -27,8 +27,10 @@ and behaves like the Singular command line it builds on (constitution, principle
   place `scripts/singular-pins.txt` lists; the Lean and Aiken pins do not move. haskell-lockness stays at
   `e53b1be890f8d980b26065ea82b6a697a9ee9dc5`, the revision Singular 3.0.0 pins; every other shared dependency pin
   follows Singular 3.0.0 where the build needs one build plan.
-- **no-service-text-in-public-output**: no text a service sent reaches a receipt, refusal or trace `ckeri` writes
-  (Singular's rule). A token file is never named by its path.
+- **no-service-text-in-public-output**: Singular's rule as Singular 3.x applies it. A refused read publishes its kind
+  only, never the text the service sent, before and after a send (asserted on both sides). A submission rejection's
+  reason is published as Singular publishes it (haskell-lockness `Rejected` body, Singular `SubmitRefused`, the
+  receipt), listed as a behaviour change (ruling of 2026-12-18). A token file is never named by its path.
 - **journeys-through-the-provider**: the development-network journeys pass, including a write submitted through the
   provider: registry deploy, register, fold, return, advance, checkpoint, status, the attestation journey, the wallet
   mount, the end-to-end registry deploy census.

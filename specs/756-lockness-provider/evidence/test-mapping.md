@@ -66,7 +66,17 @@ the desk); they are not weakened to pass.
 
 | class | removed check | replacement (module, group) | each fails when |
 |---|---|---|---|
-| partial answers | validity end spec: a tip with status 206, and a range that starts after the first row, refused; the address page marked partial and the page that says more rows exist refused | `RegistryValidityEndSpec` "a tip the provider does not give": the four shapes (503, 400, 206, partial range), over the real provider; `RegistryProviderOpenerSpec` "an address page the service marks as partial": 206 and a range that says more rows exist than arrived | the provider reads a partial answer as whole. The two tip shapes do (open question to the desk): four checks are red and named |
+| partial answers | validity end spec: a tip with status 206, and a range that starts after the first row, refused; the address page marked partial and the page that says more rows exist refused | `RegistryValidityEndSpec` "a tip the provider does not give, and a tip it gives with a partial marker": 503 and 400 refused, 206 and the partial range read as the tip, over the real provider; `RegistryProviderOpenerSpec` "an address page the service marks as partial": 206 and a range that says more rows exist than arrived | an address page answered partially is read as the whole wallet. The tip is one whole row, so a partial marker on the tip is not a refusal: those two shapes assert that the tip is read and the deployment goes on |
 | observation | the tip, the slot starts, the horizon, the clock read once, the second of a tip, slot zero, slots of a tenth of a second | `RegistrySessionReadsSpec` "the observation": slots 100 to 109 of a tenth of a second, a tip one second off on both slot lengths, two tips on five-hundred-slot epochs with their horizons, slot zero with slots of twenty seconds, the clock read once, a clock beyond the horizon | the check of the second is off, the clock is read twice, or the horizon is not the last slot the ledger converts (mutants recorded below) |
 | wallet | the six references that carry a script, a publication they do not pay, the refusal of a 980,000,000 lovelace publication, and the control without scripts | `RegistryRecordedWalletSpec` "the wallet outputs that carry a reference script": the six references are written down, read again from the rows of the recording without the provider, and checked against the provider's read; the three publications are run over the provider's outputs and over outputs built from the rows | a script is moved to another reference, or a scripted output is spent when the others do not cover the payment (mutant recorded below) |
 | runtime | each field of the runtime reaches its own part and no other; the token is sent with every request; a provider that cannot be built asks the service nothing; an unpinned network is refused | `RegistryProviderOpenerSpec`: the sentinel parts, then the real provider over the recordings with a counted service | a field reaches another part, the token is not sent, or a request is made before the refusal |
+
+### Mutants each repaired class was seen to fail on
+
+| mutant (in production code, restored after the run) | checks that went red |
+|---|---|
+| the check that a tip is stated in the second its slot starts in, switched off | 2 |
+| the machine's clock read twice for one observation | 1 |
+| the horizon taken as the first slot the ledger cannot convert, not the last one it can | 4 |
+| both filters that keep an output carrying a reference script out of the payer's funds switched off | 4 |
+| the runtime's clock field routed through another part | 1 |

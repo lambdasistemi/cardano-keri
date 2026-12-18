@@ -14,4 +14,4 @@ Singular 3.0.0 builds from the provider settings (`--koios-url`, `--network-magi
 | a read the provider reports as unavailable | no such class | treated as node-unavailable, exit class unchanged |
 | exit codes, receipts, flag names | — | unchanged |
 | a network whose time is not pinned and for which no directory of the time is given | refused by name before any request | refused (the provider's reason), after one read of the service; nothing is submitted before the refusal |
-| a tip the service answers partially (status 206, or a range that starts after the first row) | refused as a partial answer, exit 12, nothing handed over | accepted by the provider: a validity end is made and the deployment goes on (open question to the desk; four checks stay red) |
+| a tip the service answers with a partial marker (status 206, or a range that starts after the first row) | refused as a partial answer, exit 12, nothing handed over | the tip, which is one whole row, is read: the window is made of it and the deployment goes on; a tip not given (status 503, 400) is still refused, exit 12, nothing handed over |

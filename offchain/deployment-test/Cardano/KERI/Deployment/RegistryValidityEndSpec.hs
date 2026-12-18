@@ -1,5 +1,6 @@
 {-# LANGUAGE NumericUnderscores #-}
 {-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE TypeApplications #-}
 
 {- |
 Module      : Cardano.KERI.Deployment.RegistryValidityEndSpec
@@ -304,39 +305,53 @@ withTimeVariable wanted action =
   where
     name = "SINGULAR_NETWORK_TIME"
 
-{- | The tip the window reads, when the provider says it is partial: the window is built only from a complete answer,
-whatever else the service answers whole.
+{- | The tip the window reads. A tip that is not given, because the service is unavailable or refuses the request, makes no
+end. A tip that is one whole row is the tip, whatever partial marker the reply carries: the window is made of it.
 -}
 partialTipSpec :: Spec
-partialTipSpec = describe "a tip the provider does not give" $ do
-    forM_ partialTips $ \(name, shape) -> do
+partialTipSpec = describe "a tip the provider does not give, and a tip it gives with a partial marker" $ do
+    forM_ ungivenTips $ \(name, shape) -> do
         it ("is refused by the window itself, and no end is made of it: " <> name) $ do
-            time <- testNetworkTime longNetwork
-            tip <- newIORef standardSlot
-            let env = Env{envTime = time, envTip = tip, envTipShape = shape}
-            withSystemTempDirectory "network-time" $ \timeDirectory -> do
-                writeTimeSource timeDirectory longNetwork
-                withFakeService (service env) $ \base _ -> do
-                    outcome <- try (windowOver (T.unpack base) timeDirectory)
-                    case outcome of
-                        Right end -> expectationFailure ("a window was made of a tip not given: " <> show end)
-                        Left failure -> show (failure :: SomeException) `shouldSatisfy` (not . null)
+            outcome <- windowWith shape
+            case outcome of
+                Right end -> expectationFailure ("a window was made of a tip not given: " <> show end)
+                Left failure -> show failure `shouldSatisfy` (not . null)
         it ("stops the deployment at its first publication by name, before anything is handed over: " <> name) $ do
             ran <- run standard{setTipShape = shape}
             ranCode ran `shouldBe` exitCodeOf NodeUnavailable
             ranOut ran `shouldSatisfy` ("stopped at: publish-booking-attestation" `isInfixOf`)
             length (ranHanded ran) `shouldBe` 0
             length (ranAccepted ran) `shouldBe` 0
+    forM_ markedTips $ \(name, shape) -> do
+        it ("is the tip, and the window is made of it, as of a whole reply: " <> name) $ do
+            whole <- windowWith (200, [])
+            marked <- windowWith shape
+            whole `shouldSatisfy` either (const False) (const True)
+            either (const "refused") show marked `shouldBe` either (const "refused") show whole
+        it ("lets the deployment hand over its nine transactions, each valid until one hour after the tip of its own build: " <> name) $ do
+            ran <- run standard{setTipShape = shape}
+            ranCode ran `shouldBe` ExitSuccess
+            length (ranHanded ran) `shouldBe` 9
+            map upperOf (ranHanded ran) `shouldBe` [Just (tipOfBuild standard n + 3_600) | n <- [0 .. 8]]
     it "answers a tip that is given: the same run with the status 200 hands over its nine transactions" $ do
         ran <- run standard
         ranCode ran `shouldBe` ExitSuccess
         length (ranHanded ran) `shouldBe` 9
   where
     standardSlot = setStartSlot standard
-    partialTips =
+    windowWith shape = do
+        time <- testNetworkTime longNetwork
+        tip <- newIORef standardSlot
+        let env = Env{envTime = time, envTip = tip, envTipShape = shape}
+        withSystemTempDirectory "network-time" $ \timeDirectory -> do
+            writeTimeSource timeDirectory longNetwork
+            withFakeService (service env) $ \base _ -> try @SomeException (windowOver (T.unpack base) timeDirectory)
+    ungivenTips =
         [ ("the service is unavailable (status 503)", (503, []))
         , ("the service refuses the request (status 400)", (400, []))
-        , ("the status 206", (206, []))
+        ]
+    markedTips =
+        [ ("the status 206", (206, []))
         , ("a range that starts after the first row", (200, [("content-range", "5-5/10")]))
         ]
 

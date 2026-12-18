@@ -29,3 +29,5 @@
 .slotbar b { overflow-wrap: anywhere; max-width: 17ch; font-size: .95rem; }
 .slotbar input { width: 19ch; min-width: 8ch; }
 #datum .v { overflow-wrap: anywhere; font-size: .95rem; }
+
+.notice { margin: .5rem 1rem; padding: .5rem .75rem; border-left: 3px solid var(--warn); background: var(--warn-bg); font-size: .85rem; }

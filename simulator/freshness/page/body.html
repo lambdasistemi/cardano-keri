@@ -12,6 +12,7 @@
     <button type="button" class="ghost danger" id="btn-reset" title="start this story again: forget every branch you tried">Reset</button>
   </div>
 </header>
+<p class="notice" id="rule-notice" role="note">This simulator plays the earlier claim rule: only the first rotation after the checkpoint can be claimed, and a refuted claim pays the whole stake to the refuter. The checkpoint now admits a claim on any later rotation that opens the committed next keys, refutable by an earlier jointly confirmed rotation, and splits a refuted stake: 13.2 ADA to the registry treasury, the rest to the refuter. Tracked in https://github.com/lambdasistemi/cardano-keri/issues/753.</p>
 <div id="hud" aria-live="polite"></div>
 <div id="toast" role="status"></div>
 <main>
@@ -92,6 +93,7 @@
 
     <details class="card" id="money-drawer">
       <summary>Who holds what <small>value, by party; every payment named</small></summary>
+      <p class="notice" id="rule-notice-money" role="note">This simulator plays the earlier claim rule: only the first rotation after the checkpoint can be claimed, and a refuted claim pays the whole stake to the refuter. The checkpoint now admits a claim on any later rotation that opens the committed next keys, refutable by an earlier jointly confirmed rotation, and splits a refuted stake: 13.2 ADA to the registry treasury, the rest to the refuter. Tracked in https://github.com/lambdasistemi/cardano-keri/issues/753.</p>
       <div id="balances"></div>
       <div class="flows" id="flows"></div>
     </details>

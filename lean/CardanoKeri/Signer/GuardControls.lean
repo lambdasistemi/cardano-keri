@@ -35,7 +35,7 @@ def recordStranger : Observation :=
 
 theorem creation_record_shape_is_binding :
     ¬ NothingButPayments i release runGenesis (payerOf 42) recordStranger := by
-  sorry
+  signer_decide
 
 /-- The registration's request at the index the booking names, holding the request's lovelace,
 but at a script outside the deployment. -/
@@ -44,7 +44,7 @@ def requestStranger : Observation :=
 
 theorem booking_request_shape_is_binding :
     ¬ NothingButPayments i release runGenesis (payerOf 42) requestStranger := by
-  sorry
+  signer_decide
 
 /-- The termination's booked request at the index the booking names, holding its lovelace, but
 at a script outside the deployment. -/
@@ -53,7 +53,7 @@ def bookedStranger : Observation :=
 
 theorem termination_request_shape_is_binding :
     ¬ NothingButPayments i release runGenesis (payerOf 7) bookedStranger := by
-  sorry
+  signer_decide
 
 /-- The fold's holding, delivered and holding the deposit, but at an index other than the one
 the fold names: the holding and the change exchange places. -/
@@ -63,7 +63,7 @@ def holdingMoved : Observation :=
 
 theorem fold_holding_index_is_binding :
     ¬ NothingButPayments i release runGenesis (payerOf 6) holdingMoved := by
-  sorry
+  signer_decide
 
 /-! ## The checkpoint's conviction -/
 
@@ -79,7 +79,7 @@ theorem convictor_is_paid_what_the_flow_owes :
     CheckpointNothingButPayments (releaseTerms i rp Checkpoint.Examples.p) release active 11
       (payerOf 8) advanced convictFlow (.terminationPending rotatedLive.hash)
       convictionByAnother := by
-  sorry
+  signer_decide
 
 /-! ## The commitment steps -/
 
@@ -93,7 +93,7 @@ def openingStranger : Observation :=
 theorem opening_commitment_credential_is_binding :
     commitmentOpenAccepts commitmentTerms openSeed openingStranger = true ∧
     ¬ CommitmentOpenSignerAccepts commitmentTerms scripts isScript p42 openSeed openingStranger := by
-  sorry
+  signer_decide
 
 /-- An opening the validator accepts places at the program's credential one output, and that
 output holds exactly the marker and the deposit, with the datum it decodes: the guards on the
@@ -103,7 +103,21 @@ theorem opening_script_output_is_exact (t : CommitmentTerms) (seed : OutRef) (o 
     (member : x ∈ o.outputs) (atScript : x.credential = t.policy) :
     ∃ d, t.decode x.datum = some d ∧ exactAssets x [(⟨t.policy, d.marker⟩, 1)] = true ∧
       x.lovelace = t.deposit := by
-  sorry
+  unfold commitmentOpenAccepts at accepts
+  have inScript : x ∈ scriptOutputs o t.policy :=
+    List.mem_filter.mpr ⟨member, by simpa using atScript⟩
+  generalize hs : scriptOutputs o t.policy = outs at accepts inScript
+  match outs, accepts, inScript with
+  | [out], accepts, inScript =>
+    have hx : x = out := List.mem_singleton.mp inScript
+    subst hx
+    dsimp only at accepts
+    cases hd : t.decode x.datum with
+    | none => rw [hd] at accepts; exact absurd accepts (by simp)
+    | some d =>
+      rw [hd] at accepts
+      simp only [Bool.and_eq_true, beq_iff_eq, decide_eq_true_eq] at accepts
+      exact ⟨d, rfl, accepts.1.2, accepts.2⟩
 
 /-- The reveal of the run with the spent commitment held at a credential other than the
 program's. -/
@@ -113,7 +127,7 @@ def revealInputElsewhere : Observation :=
 theorem reveal_spends_the_program_output :
     commitmentRevealAccepts commitmentTerms commitmentInput.reference 0 revealInputElsewhere =
       false := by
-  sorry
+  signer_decide
 
 /-- The reveal of the run with the spent commitment carrying a datum the program does not
 decode. -/
@@ -123,7 +137,7 @@ def revealInputUndecodable : Observation :=
 theorem reveal_reads_the_commitment_datum :
     commitmentRevealAccepts commitmentTerms commitmentInput.reference 0 revealInputUndecodable =
       false := by
-  sorry
+  signer_decide
 
 /-- The sweep of the run with the spent commitment held at a credential other than the
 program's. -/
@@ -133,7 +147,7 @@ def sweepInputElsewhere : Observation :=
 theorem sweep_spends_the_program_output :
     commitmentSweepAccepts commitmentTerms commitmentInput.reference 0 9 sweepInputElsewhere =
       false := by
-  sorry
+  signer_decide
 
 /-- The sweep of the run with the spent commitment carrying a datum the program does not
 decode. -/
@@ -143,6 +157,6 @@ def sweepInputUndecodable : Observation :=
 theorem sweep_reads_the_commitment_datum :
     commitmentSweepAccepts commitmentTerms commitmentInput.reference 0 9 sweepInputUndecodable =
       false := by
-  sorry
+  signer_decide
 
 end CardanoKeri.Signer

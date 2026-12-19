@@ -14,6 +14,7 @@ module Cardano.KERI.Deployment.LedgerContext (
     bool,
     nothing,
     just,
+    repaymentDatum,
     value,
     address,
     output,
@@ -79,6 +80,11 @@ nothing = Constr 1 []
 -- | @Some@ of a value.
 just :: Data -> Data
 just x = Constr 0 [x]
+
+-- | The datum an output carries to name the input it repays: the fourth constructor of the application's datum sum
+-- holding the standard output reference (Aiken `application/repayment`, Lean `Interpretation.repays`).
+repaymentDatum :: Data -> Data
+repaymentDatum reference = Constr 3 [reference]
 
 {- | A value as the ledger passes it: policies and names in ascending order, which
 the validators' value lookups rely on.

@@ -135,6 +135,16 @@ structure Interpretation where
   validators' types. A request returned and a checkpoint convicted in one transaction are
   therefore two different outputs, and so two different references. -/
   requestNotCheckpoint : ∀ raw, decode raw ≠ none → decodeCheckpoint raw = none
+  /-- The state of the suspended machine a checkpoint datum records, with the identifier it
+  names: an ordinary, claimed or suspended checkpoint (`CardanoKeri.CheckpointSuspensionDatum`).
+  A claimed or suspended checkpoint carries a version constructor the ordinary reader refuses, so
+  this is the reader that sees every spend of the suspended machine. -/
+  decodeRecorded : Nat →
+    Option (CardanoKeri.Checkpoint.AID × CardanoKeri.Checkpoint.Suspension.SState)
+  /-- A registration request is never also a recorded checkpoint datum, as it is never an
+  ordinary one (`requestNotCheckpoint`). A request returned and a checkpoint settled or convicted
+  in one transaction are therefore two different outputs. -/
+  requestNotRecorded : ∀ raw, decode raw ≠ none → decodeRecorded raw = none
 
 /-- The booking application is configured with the inception policy and the
 claim digest. Signature and receipt verification belong to that policy in the

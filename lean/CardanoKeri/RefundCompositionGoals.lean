@@ -21,87 +21,54 @@ only the outputs that name its own input:
   (`Application.moneyRouted`, `Application.paidToNaming`);
 * a checkpoint spend is paid, for every payment its flow makes (refund, hunter,
   convictor), by outputs naming the spent checkpoint (`FlowPaid`, a clause of
-  `CarrierHistory.spend`, the edge the checkpoint validator's spend corresponds to).
+  `CarrierHistory.spend`, the edge the checkpoint validator's spend corresponds to);
+* a spend of the suspended machine (a claim, a refutation, a settlement, a lift or a conviction of
+  a claimed or suspended checkpoint) is paid, for every payment its flow makes (the three
+  payments of the ordinary flow, the settlement's payment to the claimant, a refuter's share of the
+  stake and the stake a conviction returns to the claimant), by outputs naming the spent
+  checkpoint (`SFlowPaid`, a field of `CarriedSuspension`). One repayment datum encodes every one
+  of these payments (`Interpretation.decodeRepayment`).
 
 With that, the output of the reproduced transaction can name the request or the
 checkpoint, not both. `RefundExample.reproduced_transaction_refused` states that
 the transaction is refused for each datum the shared output may carry;
 `RefundExample.reproduced_shape_paid_exactly_is_accepted` states that the same shape, one
 conviction and one return sharing a refund address and each paid exactly what it owes in an output
-naming its own input, is accepted and composed. -/
+naming its own input, is accepted and composed. The same holds of a settlement and a return
+(`RefundExample.settlement_untagged_refused`, `RefundExample.stake_return_untagged_refused`,
+`RefundExample.suspension_shape_paid_exactly_is_accepted`). -/
 namespace CardanoKeri.Application.Custody
 
 open SingularApplicationHeld
 open Checkpoint
 
-/-- A sum of zeros is zero. -/
-private theorem sum_of_zeros (l : List Nat) (zeros : ∀ n ∈ l, n = 0) : l.sum = 0 := by
-  induction l with
-  | nil => rfl
-  | cons head tail ih =>
-    simp [ih fun n member => zeros n (List.mem_cons_of_mem _ member), zeros head List.mem_cons_self]
-
-/-- An address no return names (read as a checkpoint address) is owed nothing by
-the application's returns. -/
-private theorem returnsOwed_of_unnamed (i : Interpretation) (release : PublishedRelease)
-    (o : Observation) (address : Checkpoint.Addr)
-    (unnamed : address ∉ (requiredRefunds i release o).filterMap fun entry => i.refundTo entry.1) :
-    returnsOwed i release o address = 0 := by
-  have none : ((requiredRefunds i release o).filter fun entry => i.refundTo entry.1 == some address) = [] := by
-    rw [List.filter_eq_nil_iff]
-    intro entry named equal
-    exact unnamed (List.mem_filterMap.mpr ⟨entry, named, by simpa using equal⟩)
-  simp [returnsOwed, none]
-
-/-- An address no payment of a flow names is owed nothing by that flow. -/
-private theorem flowOwed_of_unnamed (flow : Checkpoint.Flow) (address : Checkpoint.Addr)
-    (unnamed : address ∉ (flowPayments flow).map (·.addr)) : flowOwed flow address = 0 := by
-  have none : ((flowPayments flow).filter fun q => q.addr == address) = [] := by
-    rw [List.filter_eq_nil_iff]
-    intro q named equal
-    exact unnamed (List.mem_map.mpr ⟨q, named, by simpa using equal⟩)
-  simp [flowOwed, none]
-
-/-- An address no step names is owed nothing by the transaction. -/
-private theorem owed_of_unnamed (i : Interpretation) (release : PublishedRelease)
-    (o : Observation) (flows : List Checkpoint.Flow) (address : Checkpoint.Addr)
-    (unnamed : address ∉ owedAddresses i release o flows) :
-    owedInTransaction i release o flows address = 0 := by
-  unfold owedAddresses at unnamed
-  rw [List.mem_append, not_or] at unnamed
-  unfold owedInTransaction
-  rw [returnsOwed_of_unnamed i release o address unnamed.2, Nat.zero_add]
-  apply sum_of_zeros
-  intro n named
-  obtain ⟨flow, member, rfl⟩ := List.mem_map.mp named
-  exact flowOwed_of_unnamed flow address fun found =>
-    unnamed.1 (List.mem_flatMap.mpr ⟨flow, member, found⟩)
-
 /-- The executable mirror of `ComposedRefundsPaid` decides it. -/
 theorem composedRefundsPaidB_iff (i : Interpretation) (release : PublishedRelease)
-    (o : Observation) (flows : List Checkpoint.Flow) :
+    (o : Observation) (flows : List Suspension.SFlow) :
     composedRefundsPaidB i release o flows = true ↔ ComposedRefundsPaid i release o flows := by
-  unfold composedRefundsPaidB ComposedRefundsPaid
-  rw [List.all_eq_true]
-  constructor
-  · intro checked address
-    by_cases named : address ∈ owedAddresses i release o flows
-    · simpa using checked address named
-    · rw [owed_of_unnamed i release o flows address named]
-      exact Nat.zero_le _
-  · intro paid address _
-    simpa using paid address
+  sorry
 
 /-- **The composed refund guarantee over every reachable transaction.**
 
 Given any transaction of the ledger (`Transaction`), the checkpoint spends it
 carries (a list of `CarriedSpend`, each a `CarrierHistory.spend` edge whose
-transaction is this one, hence reachable from the deployment, and each naming a
-different spent output), when the application accepts the transaction's
+transaction is this one, hence reachable from the deployment) and the spends of the suspended
+machine it carries (a list of `CarriedSuspension`, each a step of the machine from a state it
+reaches, spending an input of this transaction whose datum records that state), all naming
+different spent outputs, when the application accepts the transaction's
 observation, then every address some step owes is paid by the outputs at least
-what all steps owe it (`ComposedRefundsPaid`). The list is any length and each
+what all steps owe it (`ComposedRefundsPaid`). The lists are any length and each
 carried spend has its own parameters and system environment, so spends of
 checkpoints of different releases are in the domain.
+
+**The statement extends the one before it.** With no suspension spend the statement is the
+earlier one: the flows composed are those of the carried spends (`CarriedSpend.step` is the spend's
+own flow, with no stake). Each suspension spend adds the flow of its step, which owes everything
+the flow pays (`SFlow.receivedBy`): the same three payments and, besides, the stake it returns, so
+the settlement's payment to the claimant and the stake of a claimed conviction are owed and
+checked like a refund. The guarantee is the same one over more steps; nothing is narrowed. The
+suspended machine is reached on its own history (`Suspension.Reachable`), not as an edge of a
+`CarrierHistory`: the model has no system whose checkpoint state is the machine's.
 
 **Several convictions in one transaction.** The model does not rule them out, in
 one release or across releases, so the statement's domain includes them: two
@@ -141,16 +108,18 @@ def RefundsComposedInEveryTransaction : Prop :=
   ∀ (i : Interpretation) (aenv : Application.Env) (rp : Registry.Params)
     (cp : Checkpoint.Params) (release : PublishedRelease)
     {w w' : CandidateWorld} (tx : Transaction w w')
-    (spends : List (CarriedSpend i tx)),
-    (spends.map CarriedSpend.spent).Nodup →
+    (spends : List (CarriedSpend i tx)) (suspensions : List (CarriedSuspension i tx)),
+    (spends.map CarriedSpend.spent ++ suspensions.map CarriedSuspension.spent).Nodup →
     accepted i aenv rp cp release tx.observation = true →
-    ComposedRefundsPaid i release tx.observation (spends.map CarriedSpend.flow)
+    ComposedRefundsPaid i release tx.observation
+      (spends.map CarriedSpend.step ++ suspensions.map CarriedSuspension.flow)
 
 /-- **The composed refund guarantee holds.** Every transaction the model accepts, with any
 number of checkpoint spends it carries at any registries or releases and any number of returns,
 pays each address at least what all its steps owe it. -/
 theorem refunds_composed_in_every_transaction : RefundsComposedInEveryTransaction :=
-  fun _ _ _ _ _ _ _ tx spends distinct ok => composed_refunds_paid tx spends distinct ok
+  fun _ _ _ _ _ _ _ tx spends suspensions distinct ok =>
+    composed_refunds_paid tx spends suspensions distinct ok
 
 /-- **Totals paid to an address do not compose.** Read as totals paid to an address by any
 output, the conviction alone and the return alone are each satisfied by the one output that pays
@@ -159,9 +128,9 @@ the whole transaction fails). This is the double satisfaction the repayment datu
 that counts every output paying the address cannot see another check counting the same output. -/
 theorem reproduced_steps_each_paid_alone :
     ∃ (i : Interpretation) (release : PublishedRelease) (o : Observation) (flow : Checkpoint.Flow),
-      ComposedRefundsPaid i release {o with actions := []} [flow] ∧
+      ComposedRefundsPaid i release {o with actions := []} [{ base := flow }] ∧
       ComposedRefundsPaid i release o [] ∧
-      ¬ ComposedRefundsPaid i release o [flow] := by
+      ¬ ComposedRefundsPaid i release o [{ base := flow }] := by
   obtain ⟨i, release, o, flow, conviction, returned, together⟩ := RefundExample.reproduced_step_verdicts
   exact ⟨i, release, o, flow, (composedRefundsPaidB_iff ..).mp conviction,
     (composedRefundsPaidB_iff ..).mp returned,

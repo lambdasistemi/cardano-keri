@@ -71,6 +71,20 @@ def FlowPaid (i : Interpretation) (outputs : List ObservedOutput) (checkpoint : 
     (flow : Checkpoint.Flow) : Prop :=
   ∀ address, flowOwed flow address ≤ paidToAddressNaming i outputs address checkpoint
 
+/-- What one flow of the suspended machine owes an address: the flow's own payments and its stake
+return (`Suspension.SFlow.receivedBy`). A treasury donation has no address. -/
+abbrev sflowOwed (flow : Suspension.SFlow) (address : Checkpoint.Addr) : Nat :=
+  flow.receivedBy address
+
+/-- **The payments of a suspended-machine spend are made by outputs that name the checkpoint.**
+Every address the spend's flow pays (its refund, hunter and convictor payments, the settlement's
+payment to the claimant, a refuter's share of the stake and the stake returned to the claimant by a
+conviction) is paid at least that much by outputs whose repayment datum names the spent
+checkpoint. The same encoding is the one of `FlowPaid`. -/
+def SFlowPaid (i : Interpretation) (outputs : List ObservedOutput) (checkpoint : Singular.OutRef)
+    (flow : Suspension.SFlow) : Prop :=
+  ∀ address, sflowOwed flow address ≤ paidToAddressNaming i outputs address checkpoint
+
 /-- An observation of the life of one active token. Its registration starts at
 the exact public fold output. A checkpoint spend names the previous output
 and installs its indexed successor. An intervening system step keeps that

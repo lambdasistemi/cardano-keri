@@ -19,8 +19,11 @@ the comparison; the application's own per-credential check still binds it.
 
 The steps a transaction carries are the application's actions
 (`Application.requiredRefunds`: a request return owes its refund address the
-request's value less the tip) and every checkpoint spend it carries, each a
-`CarrierHistory.spend` edge whose transaction is this one (`CarriedSpend`). -/
+request's value less the tip), every checkpoint spend it carries, each a
+`CarrierHistory.spend` edge whose transaction is this one (`CarriedSpend`), and every spend of
+the suspended machine it carries (`CarriedSuspension`): a claim, a refutation, a settlement, a
+lift or a conviction of a claimed or suspended checkpoint. A suspension step owes what its flow
+pays, including the settlement's payment to the claimant and the stake it returns. -/
 namespace CardanoKeri.Application.Custody
 
 open SingularApplicationHeld
@@ -81,6 +84,39 @@ def CarriedSpend.spent {i : Interpretation} {w w' : CandidateWorld} {tx : Transa
     (s : CarriedSpend i tx) : Singular.OutRef :=
   s.old.reference
 
+/-- One spend of the suspended machine a transaction carries (`Checkpoint.Suspension.stepFn`).
+The state it spends is reachable in the machine, the output it spends is an input of this
+transaction whose datum records that state, and `flow` is what the step pays. The machine is
+reachable on its own history (`Suspension.Reachable`): the model has no system whose checkpoint
+state is the suspended machine's, so a suspension spend is not an edge of `CarrierHistory`. -/
+structure CarriedSuspension (i : Interpretation) {w w' : CandidateWorld}
+    (tx : Transaction w w') where
+  p : Suspension.SParams
+  e : Suspension.SEnv
+  aid : AID
+  before : Suspension.SState
+  old : ObservedOutput
+  action : Suspension.SAction
+  now : Slot
+  flow : Suspension.SFlow
+  after : Suspension.SState
+  past : Suspension.Reachable p e before
+  input : namedInput tx.observation old.reference = some old
+  datum : ∃ raw, old.datum = OutputDatum.application raw ∧ i.decodeRecorded raw = some (aid, before)
+  executed : Suspension.stepFn p e action now before = some (flow, after)
+  paid : SFlowPaid i tx.observation.outputs old.reference flow
+
+/-- The output reference a carried suspension spend consumes. -/
+def CarriedSuspension.spent {i : Interpretation} {w w' : CandidateWorld} {tx : Transaction w w'}
+    (s : CarriedSuspension i tx) : Singular.OutRef :=
+  s.old.reference
+
+/-- The flow a carried ordinary spend contributes to the composed guarantee: its own flow, with no
+stake. -/
+def CarriedSpend.step {i : Interpretation} {w w' : CandidateWorld} {tx : Transaction w w'}
+    (s : CarriedSpend i tx) : Suspension.SFlow :=
+  { base := s.flow }
+
 /-! ## What a transaction owes an address -/
 
 /-- What the application's return actions owe an address, the address a request
@@ -92,10 +128,10 @@ def returnsOwed (i : Interpretation) (release : PublishedRelease) (o : Observati
 
 /-- What the whole transaction owes an address over all its steps: every
 return action of the application and the flow of every checkpoint spend it
-carries. -/
+carries, ordinary or of the suspended machine. -/
 def owedInTransaction (i : Interpretation) (release : PublishedRelease) (o : Observation)
-    (flows : List Checkpoint.Flow) (address : Checkpoint.Addr) : Nat :=
-  returnsOwed i release o address + (flows.map (flowOwed · address)).sum
+    (flows : List Suspension.SFlow) (address : Checkpoint.Addr) : Nat :=
+  returnsOwed i release o address + (flows.map (sflowOwed · address)).sum
 
 /-- What the transaction's outputs pay an address: the lovelace of every output
 whose credential reads, through the interpretation, as that address. For a
@@ -105,10 +141,15 @@ def paidToAddress (i : Interpretation) (outputs : List ObservedOutput)
     (address : Checkpoint.Addr) : Nat :=
   ((outputs.filter fun x => i.refundTo x.credential == some address).map (·.lovelace)).sum
 
+/-- The addresses a flow of the suspended machine pays: its three payments and the stake it
+returns. -/
+def sflowAddresses (flow : Suspension.SFlow) : List Checkpoint.Addr :=
+  (flowPayments flow.base).map (·.addr) ++ (flow.stakeOut.map (·.1)).toList
+
 /-- The addresses some step of the transaction owes a payment. -/
 def owedAddresses (i : Interpretation) (release : PublishedRelease) (o : Observation)
-    (flows : List Checkpoint.Flow) : List Checkpoint.Addr :=
-  (flows.flatMap fun flow => (flowPayments flow).map (·.addr)) ++
+    (flows : List Suspension.SFlow) : List Checkpoint.Addr :=
+  (flows.flatMap sflowAddresses) ++
     (requiredRefunds i release o).filterMap fun entry => i.refundTo entry.1
 
 /-! ## The composed guarantee -/
@@ -116,15 +157,15 @@ def owedAddresses (i : Interpretation) (release : PublishedRelease) (o : Observa
 /-- **composed-refunds-paid.** Every address some step of the transaction owes a
 payment is paid, by the transaction's outputs, at least the sum of what all its
 steps owe it: the returns the application names and the flow of every
-checkpoint spend, together. -/
+checkpoint spend, ordinary or of the suspended machine, together. -/
 def ComposedRefundsPaid (i : Interpretation) (release : PublishedRelease) (o : Observation)
-    (flows : List Checkpoint.Flow) : Prop :=
+    (flows : List Suspension.SFlow) : Prop :=
   ∀ address, owedInTransaction i release o flows address ≤ paidToAddress i o.outputs address
 
 /-- The executable mirror of `ComposedRefundsPaid`, checked at the addresses some
 step owes (every other address is owed nothing). -/
 def composedRefundsPaidB (i : Interpretation) (release : PublishedRelease) (o : Observation)
-    (flows : List Checkpoint.Flow) : Bool :=
+    (flows : List Suspension.SFlow) : Bool :=
   (owedAddresses i release o flows).all fun address =>
     decide (owedInTransaction i release o flows address ≤ paidToAddress i o.outputs address)
 

@@ -68,6 +68,8 @@ private def i : Interpretation where
       subst this
       decide
     · simp [h700] at h
+  decodeRecorded := fun _ => none
+  requestNotRecorded := fun _ _ => rfl
 
 private def active := activeAsset i.hash i.code rid 11
 private def approval := registrationAsset i.hash i.code release data

@@ -2360,7 +2360,18 @@ fn claimed_by(suspender: ByteArray) -> Data {
   )
 }
 
+/// The stake of a claim returned: an output naming the spent checkpoint by the repayment datum, as every payment of
+/// the conviction does (Lean `SFlowPaid`).
 fn returned(
+  recipient: ByteArray,
+  lovelace: Int,
+  spent: OutputReference,
+) -> Output {
+  paid_naming(recipient, lovelace, spent)
+}
+
+/// The stake returned in the bare reference datum the checkpoint validator once accepted.
+fn returned_bare(
   recipient: ByteArray,
   lovelace: Int,
   spent: OutputReference,
@@ -2456,14 +2467,39 @@ test convict_of_a_claimed_checkpoint_refuses_a_stake_output_naming_another_spend
   )
 }
 
-test convict_of_a_claimed_checkpoint_does_not_count_the_stake_output_as_the_refund() fail {
+test convict_of_a_claimed_checkpoint_refuses_a_stake_in_the_bare_reference_datum() fail {
+  convict_claimed(
+    claimed_by(hunter_address()),
+    claimed_payouts(returned_bare(hunter_pkh, claim_stake, convict_ref())),
+    [],
+  )
+}
+
+/// A claimant who is the refund address is owed the stake and the refund together (Lean `SFlowPaid` sums what an
+/// address is owed): one output naming the checkpoint can pay both.
+test convict_of_a_claimed_checkpoint_pays_a_claimant_who_is_the_refund_address_in_one_output() {
   convict_claimed(
     claimed_by(bytearray.concat(#"61", refund_pkh)),
     [
       paid_naming(convictor, d_reg, convict_ref()),
-      returned(
+      paid_naming(
         refund_pkh,
         claim_stake + freeze_bond + convict_pool,
+        convict_ref(),
+      ),
+    ],
+    [],
+  )
+}
+
+test convict_of_a_claimed_checkpoint_refuses_a_claimant_who_is_the_refund_address_paid_one_lovelace_short() fail {
+  convict_claimed(
+    claimed_by(bytearray.concat(#"61", refund_pkh)),
+    [
+      paid_naming(convictor, d_reg, convict_ref()),
+      paid_naming(
+        refund_pkh,
+        claim_stake + freeze_bond + convict_pool - 1,
         convict_ref(),
       ),
     ],

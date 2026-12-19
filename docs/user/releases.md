@@ -50,13 +50,22 @@ rpm2cpio ckeri-*.rpm | cpio -idmv
 ```
 
 `--version` prints two rows. The first names the release and the commit the
-executable was built from, `ckeri 0.11.0 (commit <40 hexadecimal digits>)`; the
-commit is the git commit of the tree that was built, followed by `-dirty` when
-that tree had uncommitted changes. The second names the wallet library the
-program embeds and the commit it is pinned at. Every executable that ships
-carries both rows: the Nix package, the AppImage, the DEB, the RPM and the
-`ckeri` of the demo shell. Only a bare `cabal build`, which Nix did not package,
-prints `unknown` in place of the commit.
+executable was built from, `ckeri 0.11.0 (commit <40 hexadecimal digits>)`. Nix
+reads the commit from git when it builds the package, so the row depends on how
+the tree was handed to Nix:
+
+| the tree built | the commit the row names |
+|---|---|
+| a clean git checkout, or a `github:` or `git+` reference to a commit | that commit |
+| a git checkout with uncommitted changes | the commit followed by `-dirty` |
+| a tree with no git metadata, such as an unpacked source archive handed to Nix as `path:<directory>?dir=offchain` | `unknown` |
+| a bare `cabal build`, which Nix did not package | `unknown` |
+
+The second row names the wallet library the program embeds and the commit it is
+pinned at. The packages the release workflow builds, the AppImage, the DEB and
+the RPM, come from a git checkout of the tagged commit and name it. The Nix
+package and the `ckeri` of the demo shell are the same executable, so they follow
+the table.
 
 ## Release process
 

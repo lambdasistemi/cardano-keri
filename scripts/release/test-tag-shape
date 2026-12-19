@@ -98,10 +98,17 @@ seen() {
   } | grep -v ' v0\.0\.1$' || true
 }
 
-# created_tags ROOT: print "<source> <tag>" for every tag the machinery of ROOT creates, the planner and each step in a fixture of its own;
-# status 2 when what a step creates could not be seen
+# interpolate EVENT REF : the expressions of a step body that name the run (the event, the ref, a token, an earlier step's output) given a value, as the runner does
+interpolate() {
+  sed -E -e "s/[$][{][{] *github[.]event_name *[}][}]/$1/g" -e "s|[$][{][{] *github[.]ref *[}][}]|$2|g" \
+    -e 's/[$][{][{] *(github[.]token|github[.]sha|steps[.][A-Za-z0-9_.-]+|secrets[.][A-Za-z0-9_]+|vars[.][A-Za-z0-9_]+) *[}][}]/x/g'
+}
+
+# created_tags ROOT: print "<source> <tag>" for every tag the machinery of ROOT creates: the planner, and each step of the release workflows in each way the release workflow
+# runs (the push of a version tag, which publishes, and a manual run, which does not), each in a fixture of its own; status 2 when what a step creates could not be seen
 created_tags() {
-  local root=$1 n=0 body workflow name step
+  local root=$1 n=0 body workflow name step scenario event ref publish version
+  version="$("$root/scripts/release/version")"
   fixture "$root"
   if ! (cd "$F" && PATH="$BIN:$PATH" scripts/release/plan >"$scratch/plan.out" 2>&1); then
     echo "setup: the planner could not run in the fixture: $(tail -3 "$scratch/plan.out" | tr '\n' ' ')" >&2
@@ -111,20 +118,23 @@ created_tags() {
   for workflow in "$root"/.github/workflows/release*.yml; do
     [ -f "$workflow" ] || continue
     name="$(basename "$workflow")"
-    while IFS= read -r step; do
-      n=$((n + 1))
-      body="$scratch/step-$n.sh"
-      jq -r '.run' <<<"$step" >"$body"
-      fixture "$root"
-      # as the runner runs it (bash -e), whatever the words of the step
-      if ! (cd "$F" && PATH="$BIN:$PATH" GH_TOKEN=x GITHUB_TOKEN=x GITHUB_ENV=/dev/null GITHUB_OUTPUT=/dev/null bash -e "$body" >"$scratch/step.out" 2>&1); then
-        if can_create_tag "$F" "$body"; then
-          echo "setup: the step '$(jq -r '.name // "unnamed"' <<<"$step")' of $name can create a tag and could not run in the fixture, so what it creates was not seen: $(tail -2 "$scratch/step.out" | tr '\n' ' ')" >&2
-          return 2
+    for scenario in "push refs/tags/v$version true" "workflow_dispatch refs/heads/main false"; do
+      read -r event ref publish <<<"$scenario"
+      while IFS= read -r step; do
+        n=$((n + 1))
+        body="$scratch/step-$n.sh"
+        jq -r '.run' <<<"$step" | interpolate "$event" "$ref" >"$body"
+        fixture "$root"
+        # as the runner runs it (bash -e), whatever the words of the step
+        if ! (cd "$F" && PATH="$BIN:$PATH" publish=$publish GITHUB_EVENT_NAME=$event GITHUB_REF=$ref GH_TOKEN=x GITHUB_TOKEN=x GITHUB_ENV=/dev/null GITHUB_OUTPUT=/dev/null bash -e "$body" >"$scratch/step.out" 2>&1); then
+          if can_create_tag "$F" "$body"; then
+            echo "setup: the step '$(jq -r '.name // "unnamed"' <<<"$step")' of $name ($event) can create a tag and could not run in the fixture, so what it creates was not seen: $(tail -2 "$scratch/step.out" | tr '\n' ' ')" >&2
+            return 2
+          fi
         fi
-      fi
-      seen git >>"$scratch/created"
-    done < <(yq -o=json -I=0 '.jobs[].steps[] | select(.run)' "$workflow")
+        seen git >>"$scratch/created"
+      done < <(yq -o=json -I=0 '.jobs[].steps[] | select(.run)' "$workflow")
+    done
   done
   sort -u "$scratch/created"
 }
@@ -181,6 +191,14 @@ plant_publish() {
   printf 'name: nightly\non: workflow_dispatch\njobs:\n  nightly:\n    runs-on: ubuntu-latest\n    steps:\n      - name: Publish\n        run: |\n%s\n' "$lines" >"$root/.github/workflows/release-nightly.yml"
 }
 
+# plant_tagging_helper ROOT COMMENT : a helper that tags and pushes nightly, called from the branch of the build step of release.yml that the comment opens
+plant_tagging_helper() {
+  local root=$1 comment=$2
+  printf '#!/usr/bin/env bash\ngit tag nightly\ngit push -q origin nightly\n' >"$root/scripts/release/publish"
+  chmod +x "$root/scripts/release/publish"
+  must_change "$root/.github/workflows/release.yml" "^\( *\)\($comment.*\)\$" '\1\2\n\1scripts/release/publish'
+}
+
 # expect_refused NAME STATUS NEEDLE: the alteration NAME ends the check with STATUS and a diagnostic holding NEEDLE
 expect_refused() {
   local name=$1 want=$2 needle=$3 root out status=0
@@ -193,6 +211,8 @@ expect_refused() {
       ;;
     step-calls-a-script-that-creates-a-tag) plant_publish "$root" '          scripts/release/publish' ;;
     cabal-version-with-a-fourth-number) must_change "$root/offchain/cardano-keri.cabal" '^version:\( *\)\([0-9]*\.[0-9]*\.[0-9]*\)$' 'version:\1\2.1' ;;
+    publishing-branch-calls-a-helper-that-tags) plant_tagging_helper "$root" '# Tag-push: build the staged release artifacts' ;;
+    dev-branch-calls-a-helper-that-tags) plant_tagging_helper "$root" '# PR / manual dispatch: build the staged dev artifacts' ;;
     unrun-step-whose-script-creates-a-tag) plant_publish "$root" '          false
           scripts/release/publish' ;;
   esac
@@ -211,6 +231,8 @@ expect_refused step-names-another-tag 1 "creates the tag 'nightly'"
 expect_refused new-workflow-creates-a-tag 1 "creates the tag 'rolling-build'"
 expect_refused step-calls-a-script-that-creates-a-tag 1 "creates the tag 'nightly'"
 expect_refused cabal-version-with-a-fourth-number 1 "creates the tag 'v$version.1'"
+expect_refused publishing-branch-calls-a-helper-that-tags 1 "creates the tag 'nightly'"
+expect_refused dev-branch-calls-a-helper-that-tags 1 "creates the tag 'nightly'"
 expect_refused unrun-step-whose-script-creates-a-tag 2 "can create a tag and could not run in the fixture"
 
 status=0

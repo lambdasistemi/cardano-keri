@@ -21,6 +21,7 @@ module E2E.Checkpoint.Scenarios (
     rejectionReachedProductionScript,
     expectProductionScriptRejection,
     prepareLiveEntitlement,
+    prepareLiveEntitlementAt,
     settledAdvance,
     Stage (..),
     Observer,
@@ -745,7 +746,20 @@ prepareLiveEntitlement ::
     ByteString ->
     ByteString ->
     IO EntitledEnforcementPlan
-prepareLiveEntitlement env checkpointInput evidence payee nonce = do
+prepareLiveEntitlement = prepareLiveEntitlementAt settlementRefundIndex
+
+{- | The same for a settlement whose deposit refund is the output at the given index: a transaction that settles two convictions
+places the refund of the second after the outputs of the first.
+-}
+prepareLiveEntitlementAt ::
+    Integer ->
+    CheckpointEnv ->
+    CheckpointInput ->
+    EnforcementEvidence ->
+    ByteString ->
+    ByteString ->
+    IO EntitledEnforcementPlan
+prepareLiveEntitlementAt refundIndex env checkpointInput evidence payee nonce = do
     resolved <-
         openLiveReservation env label checkpointInput evidence payee nonce
     validity <- reservationSpanValidity env label resolved
@@ -761,7 +775,7 @@ prepareLiveEntitlement env checkpointInput evidence payee nonce = do
                 (outputRefOf (fst (checkpointUtxo checkpointInput)))
                 target
                 nonce
-                settlementRefundIndex
+                refundIndex
                 (declaredSlotRange validity)
             )
     dbg
@@ -1157,7 +1171,7 @@ registrationRecord env = registrationRecordWithPool env initialPool
 registrationRecordWithPool ::
     CheckpointEnv -> Integer -> InceptionExport -> ValidityPlan -> RegistrationData
 registrationRecordWithPool env pool =
-    Tx.registrationRecord (deploymentOf env) (envOwner env) (depositForPool env pool)
+    Tx.registrationRecord (deploymentOf env) (envRefund env) (depositForPool env pool)
 
 -- | A reference input holding the configuration record.
 configurationOf :: CheckpointEnv -> IO (TxIn, TxOut ConwayEra)

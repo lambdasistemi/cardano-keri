@@ -31,7 +31,7 @@ module Cardano.KERI.Deployment.RegistryAdvanceEvaluationSpec (
     flipFirstByte,
 ) where
 
-import Cardano.KERI.AID.Application (OutputReference (..))
+import Cardano.KERI.AID.Application (OutputReference (..), outputReferenceData)
 import Cardano.KERI.AID.Checkpoint.AdvanceAttestation (
     advanceAttestationName,
     advanceEnvelopeData,
@@ -64,6 +64,7 @@ import Cardano.KERI.Deployment.AdvanceVectors (
     loadVectorNamed,
     signedBy,
  )
+import Cardano.KERI.Deployment.LedgerContext (repaymentDatum)
 import Cardano.KERI.Deployment.LedgerEvaluation (
     Purpose (..),
     accepts,
@@ -472,10 +473,13 @@ spec = describe "#576 the checkpoint's moves of the attested generation, evaluat
             unCoinOf (out ^. coinTxOutL) `shouldSatisfy` (>= unCoinOf (getMinCoinTxOut (worldParameters w) out))
     it "refuses a premium below what the ledger asks of the recipient's output, naming both, instead of making it up from the payer" $ do
         probe <- world
-        let settle coin =
-                let Coin least = getMinCoinTxOut (worldParameters probe) (mkBasicTxOut payeeAddress (inject (Coin coin)) :: TxOut ConwayEra)
+        let settle spentRef coin =
+                -- the premium is paid by an output that carries the repayment datum naming the spent checkpoint
+                let tagged = mkBasicTxOut payeeAddress (inject (Coin coin)) & datumTxOutL .~ mkInlineDatum (repaymentDatum (outputReferenceData (outputReferenceOf spentRef))) :: TxOut ConwayEra
+                    Coin least = getMinCoinTxOut (worldParameters probe) tagged
                  in max coin least
-            required = settle (settle (settle 0))
+            spentIn = fst (moveSpent (rotationMove probe))
+            required = settle spentIn (settle spentIn (settle spentIn 0))
             supplied = required - 1
         w <- worldFor terms{registryCheckpointTerms = checkpointTerms{termsPremium = supplied}}
         case advanceAttested (worldParameters w) (worldDeployment w) (worldReferences w) (worldPayer w) (rotationMove w) Keep Map.empty of

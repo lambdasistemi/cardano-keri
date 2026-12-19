@@ -19,6 +19,7 @@ module E2E.Checkpoint.Devnet (
     pollAttempts,
     stagedCheckpointDevnet,
     stagedCheckpointDevnetWith,
+    stagedCheckpointDevnetPair,
     stagedProtectedCheckpointDevnet,
     registerObserverStakeCredential,
     resolveAttestedBlueprintPath,
@@ -239,6 +240,8 @@ data CheckpointEnv = CheckpointEnv
     , envProvider :: !(Provider IO)
     , envSubmitter :: !(Submitter IO)
     , envOwner :: !Addr
+    , envRefund :: !Addr
+    -- ^ the refund address a booking names and the checkpoint it registers commits: the owner's own, unless a journey sets another
     }
 
 data CheckpointInput = CheckpointInput
@@ -344,7 +347,34 @@ setupCheckpointEnv terms blueprintPath lsq ltxs action = do
     let provider = mkN2CProvider lsq
     assertPV11Enacted provider
     assertLivePv11Boundary provider
-    prepareWallet provider (mkN2CSubmitter ltxs) genesisAddr
+    prepareWalletWith 1 provider (mkN2CSubmitter ltxs) genesisAddr
+    deployCheckpointEnv terms blueprintPath lsq ltxs >>= action
+
+{- | The chain of the checkpoint journeys with two registries deployed on it, each from its own seed: the second journey of the
+double-satisfaction regression runs two convictions of two deployments in one transaction.
+-}
+stagedCheckpointDevnetPair :: ((CheckpointEnv, CheckpointEnv) -> IO ()) -> IO ()
+stagedCheckpointDevnetPair action = do
+    hSetBuffering stdout LineBuffering
+    hSetBuffering stderr LineBuffering
+    blueprintPath <- resolveAttestedBlueprintPath
+    assertPinnedPv11Fixture
+    withinSecs 900 "checkpoint pair withDevnet"
+        $ withDevnetConfig
+            defaultDevnetConfig{devnetTargetPV = PV11}
+        $ \lsq ltxs -> do
+            let provider = mkN2CProvider lsq
+            assertPV11Enacted provider
+            assertLivePv11Boundary provider
+            prepareWalletWith 2 provider (mkN2CSubmitter ltxs) genesisAddr
+            first <- deployCheckpointEnv checkpointJourneyTerms blueprintPath lsq ltxs
+            second <- deployCheckpointEnv checkpointJourneyTerms blueprintPath lsq ltxs
+            action (first, second)
+
+-- | One registry of the attested generation deployed on the chain from the first seed output the wallet holds, with every script it reads published.
+deployCheckpointEnv :: RegistryTerms -> FilePath -> LSQChannel -> LTxSChannel -> IO CheckpointEnv
+deployCheckpointEnv terms blueprintPath lsq ltxs = do
+    let provider = mkN2CProvider lsq
     seedUtxos <-
         withinSecs 30 "query the registry seed" $
             queryUTxOs provider (seedAddress genesisAddr)
@@ -393,7 +423,6 @@ setupCheckpointEnv terms blueprintPath lsq ltxs action = do
             , envEntitlementReference = Just entitlementRef
             , envCommitmentReference = Just commitmentRef
             }
-        >>= action
 
 -- | The environment of a registry of the attested generation: the scripts its derivation gives, the checkpoint among them.
 mkCheckpointEnvAttested :: RegistryTerms -> FilePath -> LSQChannel -> LTxSChannel -> TxIn -> IO CheckpointEnv
@@ -509,6 +538,7 @@ mkCheckpointEnvAttested registryTerms blueprintPath lsq ltxs seed = do
             , envProvider = mkN2CProvider lsq
             , envSubmitter = delayedSubmitter (mkN2CSubmitter ltxs)
             , envOwner = genesisAddr
+            , envRefund = genesisAddr
             }
 
 {- | Fault injection of the harness (#382): when @KERI_E2E_PRE_SUBMIT_DELAY_MS@ is set, wait that many
@@ -829,15 +859,19 @@ deployReferenceScript env label script = do
 the registry's seed output, and the funds of the party that folds.
 -}
 prepareWallet :: Provider IO -> Submitter IO -> Addr -> IO ()
-prepareWallet provider submitter owner = do
+prepareWallet = prepareWalletWith 1
+
+-- | The same with the given number of seed outputs: one for each registry the journey deploys.
+prepareWalletWith :: Int -> Provider IO -> Submitter IO -> Addr -> IO ()
+prepareWalletWith seeds provider submitter owner = do
     _ <- awaitWalletCount provider owner 1
-    splitTx <- withinSecs 60 "build checkpoint wallet split" (buildSplitTx provider owner)
+    splitTx <- withinSecs 60 "build checkpoint wallet split" (buildSplitTx seeds provider owner)
     _ <- submitWith submitter genesisSignKey "checkpoint wallet split" splitTx
     _ <- awaitWalletCount provider owner 5
     pure ()
 
-buildSplitTx :: Provider IO -> Addr -> IO ConwayTx
-buildSplitTx provider owner = do
+buildSplitTx :: Int -> Provider IO -> Addr -> IO ConwayTx
+buildSplitTx seeds provider owner = do
     params <- withinSecs 30 "query protocol parameters" (queryProtocolParams provider)
     wallet <- withinSecs 30 "query wallet for split" (queryUTxOs provider owner)
     input <- requireJust "buildSplitTx: no wallet UTxO" (listToMaybe wallet)
@@ -850,19 +884,10 @@ buildSplitTx provider owner = do
             mkBasicTxBody
                 & outputsTxBodyL
                     .~ StrictSeq.fromList
-                        [ small
-                        , small
-                        , small
-                        , small
-                        , seedOut
-                        , folderOut
-                        , folderOut
-                        , folderOut
-                        , folderOut
-                        , terminationFolderOut
-                        , terminationFolderOut
-                        , consumerOut
-                        ]
+                        ( [small, small, small, small]
+                            <> replicate seeds seedOut
+                            <> [folderOut, folderOut, folderOut, folderOut, terminationFolderOut, terminationFolderOut, consumerOut]
+                        )
     either
         (fail . ("buildSplitTx: balance failed: " <>) . show)
         (pure . balancedTx)

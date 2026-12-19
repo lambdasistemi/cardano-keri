@@ -28,6 +28,17 @@ module E2E.Checkpoint.Builders (
     advanceSpendExUnits,
     rejectConvictEvidence,
     submitTwoPassConvict,
+    ConvictBuild,
+    ConvictHook,
+    submitTwoPassConvictVia,
+    evaluateConvictVia,
+    buildConvictStoryTxWith,
+    buildConvictStoryTxAt,
+    BuiltConviction (..),
+    ConvictSharing (..),
+    mergeConvictions,
+    liveReservation,
+    beneficiarySignKey,
     rejectRotateEvidence,
     rejectRotation,
     submitTwoPassAdvance,
@@ -144,7 +155,7 @@ import Cardano.Ledger.Binary (serialize)
 import Cardano.Ledger.Coin (Coin (..), unCoin)
 import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.Conway.Scripts (ConwayPlutusPurpose (..))
-import Cardano.Ledger.Core (eraProtVerLow)
+import Cardano.Ledger.Core (PParams, bodyTxL, eraProtVerLow)
 import Cardano.Ledger.Credential (Credential (..), StakeReference (..))
 import Cardano.Ledger.Hashes (extractHash)
 import Cardano.Ledger.Keys (KeyHash (..))
@@ -180,6 +191,7 @@ import Data.ByteString.Char8 qualified as B8
 import Data.ByteString.Lazy qualified as BSL
 import Data.ByteString.Short qualified as SBS
 import Data.Functor ((<&>))
+import Data.Foldable (toList)
 import Data.List (elemIndex, find)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust)
@@ -645,7 +657,7 @@ the validity interval, refunding the registering wallet.
 registeredFacts :: CheckpointEnv -> InceptionExport -> ValidityPlan -> CheckpointDatumV2
 registeredFacts env fixture validity =
     liveOfInception
-        (serialiseAddr (envOwner env))
+        (serialiseAddr (envRefund env))
         (upperPosixMs validity)
         (inceptionDatum fixture)
         (inceptionQualified fixture)
@@ -851,7 +863,29 @@ buildConvictStoryTxWith ::
         ( ConwayTx
         , Set.Set (ConwayPlutusPurpose AsIx ConwayEra)
         )
-buildConvictStoryTxWith budgets env checkpointRef enforcementRef reservation input convictor plan validity = do
+buildConvictStoryTxWith = buildConvictStoryTxAt settlementRefundIndex []
+
+{- | The conviction as the output at the given index being its deposit refund: the outputs it owes follow it, and the fee and
+collateral inputs are chosen among the wallet outputs the given references leave. A transaction that settles two convictions builds
+the second this way, so that its indexes name its own outputs.
+-}
+buildConvictStoryTxAt ::
+    Integer ->
+    [TxIn] ->
+    Map.Map (ConwayPlutusPurpose AsIx ConwayEra) ExUnits ->
+    CheckpointEnv ->
+    (TxIn, TxOut ConwayEra) ->
+    (TxIn, TxOut ConwayEra) ->
+    (TxIn, TxOut ConwayEra) ->
+    CheckpointInput ->
+    ByteString ->
+    EntitledEnforcementPlan ->
+    ValidityPlan ->
+    IO
+        ( ConwayTx
+        , Set.Set (ConwayPlutusPurpose AsIx ConwayEra)
+        )
+buildConvictStoryTxAt base avoid budgets env checkpointRef enforcementRef reservation input convictor plan validity = do
     entitlementRef <-
         requireJust
             "observer_entitlement reference was not deployed during setup"
@@ -862,7 +896,7 @@ buildConvictStoryTxWith budgets env checkpointRef enforcementRef reservation inp
             (envCommitmentReference env)
     unless (eepBountyPayee plan == convictor) $
         fail "Convict envelope does not name the convictor this settlement pays"
-    unless (cpoIndex (eepRefund plan) == settlementRefundIndex) $
+    unless (cpoIndex (eepRefund plan) == base) $
         fail "Convict reservation refund is not planned at the settlement index"
     params <-
         withinSecs 30 "query Convict protocol parameters" $
@@ -873,13 +907,15 @@ buildConvictStoryTxWith budgets env checkpointRef enforcementRef reservation inp
     (feeUtxo, collateralUtxo) <-
         pickDisjoint
             wallet
-            [ stateIn
-            , reservationIn
-            , fst checkpointRef
-            , fst enforcementRef
-            , fst entitlementRef
-            , fst commitmentRef
-            ]
+            ( [ stateIn
+              , reservationIn
+              , fst checkpointRef
+              , fst enforcementRef
+              , fst entitlementRef
+              , fst commitmentRef
+              ]
+                <> avoid
+            )
     pendingFacts <-
         requireJust
             "Convict: the checkpoint is not live"
@@ -935,7 +971,7 @@ buildConvictStoryTxWith budgets env checkpointRef enforcementRef reservation inp
             mkBasicTxOut
                 (keyAddress (cpoRecipientPkh (eepRefund plan)))
                 (inject (Coin (cpoLovelace (eepRefund plan))))
-        convictorOutputIndex = 1
+        convictorOutputIndex = base + 1
         -- What the pending termination and the convictor do not take: the
         -- bond (unless frozen) and the pool.
         refundLovelace =
@@ -961,7 +997,7 @@ buildConvictStoryTxWith budgets env checkpointRef enforcementRef reservation inp
                 (inject (Coin registrationBond))
         refundToOut =
             mkBasicTxOut
-                (envOwner env)
+                (envRefund env)
                 (inject (Coin refundLovelace))
         changeOut =
             mkBasicTxOut
@@ -1172,11 +1208,19 @@ submitTwoPassConvict ::
     ByteString ->
     EntitledEnforcementPlan ->
     IO TxId
-submitTwoPassConvict env label checkpointRef enforcementRef input convictor plan =
-    retryExpired label (submitTwoPassConvictOnce env label checkpointRef enforcementRef input convictor plan)
+submitTwoPassConvict = submitTwoPassConvictVia (\_ plain -> pure plain)
 
--- | One attempt of the conviction: it reads the reservation, plans its interval, builds and submits.
-submitTwoPassConvictOnce ::
+-- | The build of a conviction: the budgets of the purposes in, the transaction and the purposes it must run out.
+type ConvictBuild =
+    Map.Map (ConwayPlutusPurpose AsIx ConwayEra) ExUnits ->
+    IO (ConwayTx, Set.Set (ConwayPlutusPurpose AsIx ConwayEra))
+
+-- | What a journey does to the build of a conviction, given the interval the conviction is planned over.
+type ConvictHook = ValidityPlan -> ConvictBuild -> IO ConvictBuild
+
+-- | The conviction with its build changed by a hook, submitted with the two-pass budgets.
+submitTwoPassConvictVia ::
+    ConvictHook ->
     CheckpointEnv ->
     String ->
     (TxIn, TxOut ConwayEra) ->
@@ -1185,23 +1229,31 @@ submitTwoPassConvictOnce ::
     ByteString ->
     EntitledEnforcementPlan ->
     IO TxId
-submitTwoPassConvictOnce env label checkpointRef enforcementRef input convictor plan = do
+submitTwoPassConvictVia hook env label checkpointRef enforcementRef input convictor plan =
+    retryExpired label (submitTwoPassConvictOnce hook env label checkpointRef enforcementRef input convictor plan)
+
+-- | One attempt of the conviction: it reads the reservation, plans its interval, builds and submits.
+submitTwoPassConvictOnce ::
+    ConvictHook ->
+    CheckpointEnv ->
+    String ->
+    (TxIn, TxOut ConwayEra) ->
+    (TxIn, TxOut ConwayEra) ->
+    CheckpointInput ->
+    ByteString ->
+    EntitledEnforcementPlan ->
+    IO TxId
+submitTwoPassConvictOnce hook env label checkpointRef enforcementRef input convictor plan = do
     (reservation, resolved) <- liveReservation env label plan
     validity <- reservationSpanValidity env label resolved
     payeeKey <- beneficiarySignKey label (eepBountyPayee plan)
     let sign = addKeyWitness payeeKey . addKeyWitness genesisSignKey
+        plain budgets =
+            buildConvictStoryTxWith budgets env checkpointRef enforcementRef reservation input convictor plan validity
+    build <- hook validity plain
     (discovery, expected) <-
         withinSecs 90 (label <> ": build discovery binding") $
-            buildConvictStoryTxWith
-                Map.empty
-                env
-                checkpointRef
-                enforcementRef
-                reservation
-                input
-                convictor
-                plan
-                validity
+            build Map.empty
     discoveryObserved <-
         withinSecs 120 (label <> ": evaluate discovery binding") $
             evaluateTx (envProvider env) (sign discovery)
@@ -1210,16 +1262,7 @@ submitTwoPassConvictOnce env label checkpointRef enforcementRef input convictor 
     let finalBudgets = Map.map deterministicMargin discoveryUnits
     (final, finalExpected) <-
         withinSecs 90 (label <> ": rebuild final binding") $
-            buildConvictStoryTxWith
-                finalBudgets
-                env
-                checkpointRef
-                enforcementRef
-                reservation
-                input
-                convictor
-                plan
-                validity
+            build finalBudgets
     unless (finalExpected == expected) $
         fail (label <> ": final purpose set changed after budget binding")
     let signedFinal = sign final
@@ -1615,7 +1658,7 @@ assertConvictSettlement env row input convictor convictTxId = do
     -- address, with no token.
     refundToOut <- outputAt 3
     unless
-        ( refundToOut ^. addrTxOutL == envOwner env
+        ( refundToOut ^. addrTxOutL == envRefund env
             && not (hasAsset (statePolicyId env) aidName refundToOut)
             && unCoin (refundToOut ^. coinTxOutL)
                 == sourceCoin - checkpointMinAda - registrationBond - stakeHeld
@@ -2269,3 +2312,138 @@ mintHashProof env party fixture = do
         [0, 1]
         (hasAsset (envHashProofPolicy env) (Tx.inceptionProofName fixture))
         >>= requireJust "hash-proof output did not settle"
+
+{- | The conviction with its build changed by a hook, built once with no budgets and evaluated by the node without submission:
+the signed candidate, the purposes it must run out and what the node answered for each.
+-}
+evaluateConvictVia ::
+    ConvictHook ->
+    CheckpointEnv ->
+    String ->
+    (TxIn, TxOut ConwayEra) ->
+    (TxIn, TxOut ConwayEra) ->
+    CheckpointInput ->
+    ByteString ->
+    EntitledEnforcementPlan ->
+    IO
+        ( ConwayTx
+        , Set.Set (ConwayPlutusPurpose AsIx ConwayEra)
+        , Map.Map (ConwayPlutusPurpose AsIx ConwayEra) (Either String ExUnits)
+        )
+evaluateConvictVia hook env label checkpointRef enforcementRef input convictor plan = do
+    (reservation, resolved) <- liveReservation env label plan
+    validity <- reservationSpanValidity env label resolved
+    awaitSpanOpen env label validity
+    payeeKey <- beneficiarySignKey label (eepBountyPayee plan)
+    let plain budgets =
+            buildConvictStoryTxWith budgets env checkpointRef enforcementRef reservation input convictor plan validity
+    build <- hook validity plain
+    (candidate, expected) <-
+        withinSecs 90 (label <> ": build evaluation-only candidate") $
+            build Map.empty
+    let signed = addKeyWitness payeeKey (addKeyWitness genesisSignKey candidate)
+    observed <-
+        withinSecs 120 (label <> ": evaluate without submission") $
+            evaluateTx (envProvider env) signed
+    pure (signed, expected, Map.map (either (Left . show) Right) observed)
+
+-- | One conviction built over its own deployment, to be settled in one transaction with another.
+data BuiltConviction = BuiltConviction
+    { bcEnv :: !CheckpointEnv
+    , bcStateIn :: !TxIn
+    -- ^ the checkpoint the conviction spends
+    , bcReservationIn :: !TxIn
+    -- ^ the reservation it reveals
+    , bcTx :: !ConwayTx
+    , bcExpected :: !(Set.Set (ConwayPlutusPurpose AsIx ConwayEra))
+    }
+
+{- | What the second conviction of a transaction shares with the first: nothing (each pays its own convictor output and its own
+refund output), the first one's convictor output (the second names it by its index), or the first one's refund output (which pays both
+refunds and the second pays none).
+-}
+data ConvictSharing = ShareNothing | ShareConvictorOutput | ShareRefundOutput
+    deriving stock (Eq, Show)
+
+{- | Two convictions of two deployments as one transaction: the union of their inputs, outputs, mints, withdrawals, reference inputs, collateral
+and required signers, the fees added, the redeemers renumbered to the places their purposes take in the union. The second conviction is built
+with its outputs at the places the union gives them ('buildConvictStoryTxAt' with the first's output count). Returns the transaction, the
+purposes it must run out, and a name for each of them.
+-}
+mergeConvictions ::
+    PParams ConwayEra ->
+    ByteString ->
+    ConvictSharing ->
+    BuiltConviction ->
+    BuiltConviction ->
+    ( ConwayTx
+    , Set.Set (ConwayPlutusPurpose AsIx ConwayEra)
+    , Map.Map (ConwayPlutusPurpose AsIx ConwayEra) String
+    )
+mergeConvictions params convictor sharing first second = (merged, expected, roles)
+  where
+    body one = bcTx one ^. bodyTxL
+    inputsOf one = body one ^. inputsTxBodyL
+    mintOf one = let MultiAsset assets = body one ^. mintTxBodyL in assets
+    withdrawalsOf one = let Withdrawals accounts = body one ^. withdrawalsTxBodyL in accounts
+    redeemersOf one = let Redeemers entries = bcTx one ^. witsTxL . rdmrsTxWitsL in entries
+    inputs = inputsOf first <> inputsOf second
+    mint = body first ^. mintTxBodyL <> body second ^. mintTxBodyL
+    MultiAsset mintMap = mint
+    withdrawals = Map.union (withdrawalsOf first) (withdrawalsOf second)
+    forward one = \case
+        ConwaySpending (AsIx i) ->
+            ConwaySpending (AsIx (fromIntegral (Set.findIndex (Set.elemAt (fromIntegral i) (inputsOf one)) inputs)))
+        ConwayMinting (AsIx i) ->
+            ConwayMinting (AsIx (fromIntegral (Map.findIndex (fst (Map.elemAt (fromIntegral i) (mintOf one))) mintMap)))
+        ConwayRewarding (AsIx i) ->
+            ConwayRewarding (AsIx (fromIntegral (Map.findIndex (fst (Map.elemAt (fromIntegral i) (withdrawalsOf one))) withdrawals)))
+        other -> other
+    firstOutputs = toList (body first ^. outputsTxBodyL)
+    secondOutputs = toList (body second ^. outputsTxBodyL)
+    refundIndex = 3
+    refundOf outputs = outputs !! refundIndex
+    (outputsFirst, outputsSecond) = case sharing of
+        ShareRefundOutput ->
+            let pooled = (refundOf firstOutputs) & coinTxOutL .~ Coin (unCoin (refundOf firstOutputs ^. coinTxOutL) + unCoin (refundOf secondOutputs ^. coinTxOutL))
+             in ( take refundIndex firstOutputs <> [pooled] <> drop (refundIndex + 1) firstOutputs
+                , take refundIndex secondOutputs <> drop (refundIndex + 1) secondOutputs
+                )
+        _ -> (firstOutputs, secondOutputs)
+    spendPurposeOf one = ConwaySpending (AsIx (spendingIndex (bcStateIn one) (inputsOf one)))
+    secondSpend = spendPurposeOf second
+    reissued purpose (datum, units)
+        | sharing == ShareConvictorOutput && purpose == secondSpend =
+            (ledgerData (convictSpendRedeemerData convictor 1), units)
+        | otherwise = (datum, units)
+    redeemers =
+        Redeemers $
+            Map.union
+                (Map.mapKeys (forward first) (redeemersOf first))
+                (Map.mapKeys (forward second) (Map.mapWithKey reissued (redeemersOf second)))
+    Coin feeFirst = body first ^. feeTxBodyL
+    Coin feeSecond = body second ^. feeTxBodyL
+    merged =
+        bcTx first
+            & bodyTxL . inputsTxBodyL .~ inputs
+            & bodyTxL . outputsTxBodyL .~ StrictSeq.fromList (outputsFirst <> outputsSecond)
+            & bodyTxL . mintTxBodyL .~ mint
+            & bodyTxL . withdrawalsTxBodyL .~ Withdrawals withdrawals
+            & bodyTxL . referenceInputsTxBodyL .~ (body first ^. referenceInputsTxBodyL <> body second ^. referenceInputsTxBodyL)
+            & bodyTxL . collateralInputsTxBodyL .~ (body first ^. collateralInputsTxBodyL <> body second ^. collateralInputsTxBodyL)
+            & bodyTxL . reqSignerHashesTxBodyL .~ (body first ^. reqSignerHashesTxBodyL <> body second ^. reqSignerHashesTxBodyL)
+            & bodyTxL . feeTxBodyL .~ Coin (feeFirst + feeSecond)
+            & bodyTxL . scriptIntegrityHashTxBodyL .~ computeScriptIntegrity (Set.singleton PlutusV3) params redeemers (TxDats mempty)
+            & witsTxL . rdmrsTxWitsL .~ redeemers
+    expected = Set.map (forward first) (bcExpected first) <> Set.map (forward second) (bcExpected second)
+    roles =
+        Map.fromList . concat $
+            [ [ (forward one (spendPurposeOf one), "checkpoint-spend-" <> tag)
+              , (forward one (ConwaySpending (AsIx (spendingIndex (bcReservationIn one) (inputsOf one)))), "reservation-spend-" <> tag)
+              , (forward one enforcement, "enforcement-observer-" <> tag)
+              , (forward one entitlement, "entitlement-observer-" <> tag)
+              ]
+            | (tag, one) <- [("1", first), ("2", second)]
+            , let (_, enforcement, entitlement) = observerWithdrawals (bcEnv one)
+            ]
+            <> [[(purpose, "commitment-mint") | purpose@(ConwayMinting _) <- Set.toList expected]]

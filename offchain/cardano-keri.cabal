@@ -1069,6 +1069,7 @@ test-suite e2e-tests
     CheckpointE2ESpec
     CheckpointTxBuilder
     ConsumerE2ESpec
+    DoubleSatisfactionE2ESpec
     E2E.Checkpoint.Builders
     E2E.Checkpoint.Devnet
     E2E.Checkpoint.ReferenceInputMargins

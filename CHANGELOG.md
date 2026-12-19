@@ -6,6 +6,37 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
+## 0.11.0
+
+### Added
+
+- the mutant harness isolates helper failures and tells an evaluation that is false from a proof that breaks
+- prove the controls for the datum and the stake credential of a bare payment
+- controls for the datum and the stake credential of a bare payment, stated
+- prove the controls for the guards the first controls did not reach
+- controls for the spent commitment's credential and datum in a reveal and a sweep, stated
+- controls for the guards the first controls did not reach, stated
+- prove the signer's statements, refusals and protection
+- state the signer's two statements for every ckeri step
+
+### Fixed
+
+- the register refusal row reads its start history as frozen
+- checkpoint amounts read from the release being checked; the fold counts only its own tokens
+- placed outputs hold exactly the step's amounts; checkpoint rows name their witnesses
+
+### Documentation
+
+- registry identities page names the current Lean model revision
+- the burn mirror mutant is an equivalent edit
+- registry identities page names the current Lean model revision
+- the signer's mutant campaigns re-run with each failing declaration isolated, and every kill classified from its evidence
+- stamp the statements and proofs tasks of 754
+- registry identities page names the current Lean model revision
+- per-guard mutant campaign of the signer's statements, with its harness and results
+- record the signer mutant campaign
+- plan the signer statements for every ckeri step
+
 ## 0.10.0
 
 ### Added

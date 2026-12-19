@@ -86,8 +86,8 @@ version: only registries created by this deployment are.
 | Termination request carrier (lovelace) | `1500000` |
 | Booking attestation policy hash | `c58c4e7aa20683405c8b572d22b56be184872ca06d82cb2ad9b62d31` |
 | Booking attestation program bytes | `15822` |
-| Application script hash | `cd8c9e1cd0945a919c7f827d53acb058b06d43189649d136bd5abec1` |
-| Application program bytes | `11533` |
+| Application script hash | `001802176cb5533f8d31e1cf072dd45166c2c11123ae69ef8d243cf3` |
+| Application program bytes | `11597` |
 | State script hash | `f2eda709c815f04752ac946de58c53fe40801a34cfff99c6614b687a` |
 | State script program bytes | `8281` |
 | Application and state script across two seeds | `the same` |
@@ -95,11 +95,11 @@ version: only registries created by this deployment are.
 | Fact policy program bytes | `11461` |
 | Change policy hash | `d68e7877bcd55715258be8f2eb65fc9ca1e6f2ceb98d530e928055a8` |
 | Change policy program bytes | `13800` |
-| Freshness attestation policy hash (registry created by ckeri registry deploy) | `0dcb4345d91b3e0abd63c73771ce28d57c22cd7b62599817686cbca4` |
+| Freshness attestation policy hash (registry created by ckeri registry deploy) | `da66211d379a1ba060b37f9562529331a80dfee9f920ec8c08995a68` |
 | Freshness attestation policy program bytes (registry created by ckeri registry deploy) | `9879` |
-| Checkpoint validator script hash | `04171b787aad067ccd86e14de0f9e4bdffa15eb03afb076cff44da4a` |
-| Checkpoint validator program bytes | `14048` |
-| Reference registry name | `e474b318ac0a7471641e2c4fac8b0131be597091ff0857283042c968d6bf86bb` |
+| Checkpoint validator script hash | `60905f228adbd63d6fef4ec97f9f9ea3b0168e4107f81bd864547089` |
+| Checkpoint validator program bytes | `14109` |
+| Reference registry name | `01390599453a67694cc94df30ddf4acf07096db5ed62b7e43dac55fda66fe8ad` |
 <!-- identities:end -->
 
 

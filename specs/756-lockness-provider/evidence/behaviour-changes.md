@@ -1,7 +1,7 @@
 # Public behaviour that changes with the switch to Singular's provider
 
 Every ckeri command now reads and submits through the ledger provider
-Singular 3.0.0 builds from the provider settings (`--koios-url`, `--network-magic`,
+Singular 3.1.0 builds from the provider settings (`--koios-url`, `--network-magic`,
 `--koios-token-file`, `--network-time`). The flag names are unchanged.
 
 | what a user sees | before | after |
@@ -35,4 +35,4 @@ Only the words of a reason, and the path no longer being printed, differ. No com
 
 ## Dependencies
 
-The Singular pin moves to release 3.0.0. `cardano-node-clients` and `cardano-tx-tools` stay at the revisions this repository already pinned; they differ from the ones Singular 3.0.0's own project file names, because this slice changes only Singular's revision, and the whole project builds with them. At this head its checks pass except two advance tests, which fail because they wait for the provider's read of a transaction by its id (Singular 3.1.0).
+The Singular pin moves to release 3.1.0, which adds the read of a transaction by its id that the booking link uses. `cardano-node-clients` and `cardano-tx-tools` stay at the revisions this repository already pinned; they differ from the ones Singular 3.1.0's own project file names, because this slice changes only Singular's revision, and the whole project builds with them. At this head every check passes, the two advance tests included.

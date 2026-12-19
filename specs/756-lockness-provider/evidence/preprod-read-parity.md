@@ -34,6 +34,6 @@ archive does not hold is a refusal that names the transaction; the readback spec
 Main's checkpoint-suspension work changed how the application is derived (a claim policy is part of it). Against this registry, deployed
 before that change, main's own program (`281160f1`) and the merged candidate both refuse with the same message under the older and the
 current blueprint: `registry-refused: the locator records another application than the one the blueprint derives for this registry`. Both
-exit 1 with identical output (`parity-merged-<head>.txt`, `parity-merged-oldblueprint-<head>.txt`). The merged head cannot read this
+exit 1 with identical output (`parity-merged-708b3fa7.txt`, `parity-merged-oldblueprint-708b3fa7.txt` in the runtime evidence). The merged head cannot read this
 registry for the reason main cannot; the provider switch changes nothing about it. A registry deployed under the current application is read
 by the end-to-end journeys, not by preprod.

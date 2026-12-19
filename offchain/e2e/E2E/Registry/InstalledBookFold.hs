@@ -396,6 +396,17 @@ registryBookingJourney foldKey _startMs socket lsq ltxs = do
     stateOutputs <- withinSecs 30 "query the registry state" (queryUTxOs provider (Tx.stateAddress (deploymentOf env0)))
     unless (any (\(_, out) -> inlineDatumOf out == Just (stateDatum (registryRoot [key]))) stateOutputs) $
         fail "the registry's root is not the root of the one registered key"
+    -- the readers, through the provider, on the registry the installed commands just deployed, booked and folded: the checkpoint is found and its link to the
+    -- booking transaction is read by the id the fold holds, so the readers do not report a failed link on a valid registry
+    forM_ ["status", "checkpoint"] $ \reader -> do
+        let label = "ckeri " <> reader <> " of the delivered checkpoint"
+        (readerCode, readerOut, readerErr) <- runCkeri label ([reader] <> node <> tokenFlags tok <> ["--aid", Text.unpack (inceptionAid export)])
+        unless (readerCode == ExitSuccess) $ fail (label <> " failed: " <> show readerCode <> " " <> readerErr)
+        unless ("links: complete" `isInfixOf` readerOut) $ fail (label <> " does not report links: complete: " <> readerOut)
+        shownCheckpoint <- lineValue "checkpoint-output" readerOut & requireJust (label <> " prints no checkpoint output") >>= outputReferenceText
+        unless (shownCheckpoint == holding) $ fail (label <> " names another checkpoint output than the one the fold delivered")
+        shownBooking <- lineValue "pending-output" readerOut & requireJust (label <> " prints no booking output") >>= outputReferenceText
+        unless (shownBooking == firstRef) $ fail (label <> " names another booking output than the first booking")
     -- a vault the passphrase on descriptor 0 does not open: Singular's own refusal, before any transaction
     when (foldKey == FoldWithVault) $
         refused

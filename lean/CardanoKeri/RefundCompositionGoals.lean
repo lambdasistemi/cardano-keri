@@ -42,11 +42,90 @@ namespace CardanoKeri.Application.Custody
 open SingularApplicationHeld
 open Checkpoint
 
+/-- A sum of zeros is zero. -/
+private theorem sum_of_zeros (l : List Nat) (zeros : ∀ n ∈ l, n = 0) : l.sum = 0 := by
+  induction l with
+  | nil => rfl
+  | cons head tail ih =>
+    simp [ih fun n member => zeros n (List.mem_cons_of_mem _ member), zeros head List.mem_cons_self]
+
+/-- An address no return names (read as a checkpoint address) is owed nothing by
+the application's returns. -/
+private theorem returnsOwed_of_unnamed (i : Interpretation) (release : PublishedRelease)
+    (o : Observation) (address : Checkpoint.Addr)
+    (unnamed : address ∉ (requiredRefunds i release o).filterMap fun entry => i.refundTo entry.1) :
+    returnsOwed i release o address = 0 := by
+  have none : ((requiredRefunds i release o).filter fun entry => i.refundTo entry.1 == some address) = [] := by
+    rw [List.filter_eq_nil_iff]
+    intro entry named equal
+    exact unnamed (List.mem_filterMap.mpr ⟨entry, named, by simpa using equal⟩)
+  simp [returnsOwed, none]
+
+/-- A payment that is not to `address` pays it nothing. -/
+private theorem paymentTo_of_other (address : Checkpoint.Addr) (q : Option Payment)
+    (other : ∀ p, q = some p → p.addr ≠ address) : Suspension.paymentTo address q = 0 := by
+  cases q with
+  | none => rfl
+  | some p => simp [Suspension.paymentTo, other p rfl]
+
+/-- An address no payment of a flow of the suspended machine names, and no stake it returns, is
+owed nothing by that flow. -/
+private theorem sflowOwed_of_unnamed (flow : Suspension.SFlow) (address : Checkpoint.Addr)
+    (unnamed : address ∉ sflowAddresses flow) : sflowOwed flow address = 0 := by
+  unfold sflowAddresses at unnamed
+  rw [List.mem_append, not_or] at unnamed
+  obtain ⟨payments, stake⟩ := unnamed
+  have named : ∀ q : Payment, q ∈ flowPayments flow.base → q.addr ≠ address := by
+    intro q member equal
+    exact payments (List.mem_map.mpr ⟨q, member, equal⟩)
+  have refund : Suspension.paymentTo address flow.base.refund = 0 :=
+    paymentTo_of_other address _ fun p h =>
+      named p (by simp [flowPayments, h])
+  have hunter : Suspension.paymentTo address flow.base.hunter = 0 :=
+    paymentTo_of_other address _ fun p h =>
+      named p (by simp [flowPayments, h])
+  have convictor : Suspension.paymentTo address flow.base.convictor = 0 :=
+    paymentTo_of_other address _ fun p h =>
+      named p (by simp [flowPayments, h])
+  have returned : ((flow.stakeOut.map fun (to, v) => if to = address then v else 0).getD 0) = 0 := by
+    cases h : flow.stakeOut with
+    | none => rfl
+    | some pair =>
+      obtain ⟨to, v⟩ := pair
+      have : to ≠ address := fun equal => stake (by simp [h, equal])
+      simp [this]
+  unfold sflowOwed Suspension.SFlow.receivedBy
+  rw [refund, hunter, convictor, returned]
+
+/-- An address no step names is owed nothing by the transaction. -/
+private theorem owed_of_unnamed (i : Interpretation) (release : PublishedRelease)
+    (o : Observation) (flows : List Suspension.SFlow) (address : Checkpoint.Addr)
+    (unnamed : address ∉ owedAddresses i release o flows) :
+    owedInTransaction i release o flows address = 0 := by
+  unfold owedAddresses at unnamed
+  rw [List.mem_append, not_or] at unnamed
+  unfold owedInTransaction
+  rw [returnsOwed_of_unnamed i release o address unnamed.2, Nat.zero_add]
+  apply sum_of_zeros
+  intro n named
+  obtain ⟨flow, member, rfl⟩ := List.mem_map.mp named
+  exact sflowOwed_of_unnamed flow address fun found =>
+    unnamed.1 (List.mem_flatMap.mpr ⟨flow, member, found⟩)
+
 /-- The executable mirror of `ComposedRefundsPaid` decides it. -/
 theorem composedRefundsPaidB_iff (i : Interpretation) (release : PublishedRelease)
     (o : Observation) (flows : List Suspension.SFlow) :
     composedRefundsPaidB i release o flows = true ↔ ComposedRefundsPaid i release o flows := by
-  sorry
+  unfold composedRefundsPaidB ComposedRefundsPaid
+  rw [List.all_eq_true]
+  constructor
+  · intro checked address
+    by_cases named : address ∈ owedAddresses i release o flows
+    · simpa using checked address named
+    · rw [owed_of_unnamed i release o flows address named]
+      exact Nat.zero_le _
+  · intro paid address _
+    simpa using paid address
 
 /-- **The composed refund guarantee over every reachable transaction.**
 
@@ -140,6 +219,9 @@ theorem reproduced_steps_each_paid_alone :
 #print axioms refunds_composed_in_every_transaction
 #print axioms RefundExample.reproduced_transaction_refused
 #print axioms RefundExample.reproduced_shape_paid_exactly_is_accepted
+#print axioms RefundExample.settlement_untagged_refused
+#print axioms RefundExample.stake_return_untagged_refused
+#print axioms RefundExample.suspension_shape_paid_exactly_is_accepted
 #print axioms reproduced_steps_each_paid_alone
 
 end CardanoKeri.Application.Custody

@@ -3,13 +3,14 @@ import CardanoKeri.RefundComposition
 /-! # The proof of the composed refund guarantee
 
 What the transaction owes an address is the sum of what its returns owe it and
-what each checkpoint spend's flow owes it. Each of those owes is bounded by what
-the outputs naming one input pay the address: a return by the outputs naming its
-request (`moneyRouted`, summed over the returns of one request), a spend by the
-outputs naming its checkpoint (`FlowPaid`). Outputs that name different inputs
+what each checkpoint spend's flow owes it, ordinary or of the suspended machine. Each of those
+owes is bounded by what the outputs naming one input pay the address: a return by the outputs
+naming its request (`moneyRouted`, summed over the returns of one request), a spend by the
+outputs naming its checkpoint (`FlowPaid`, `SFlowPaid`). Outputs that name different inputs
 are different outputs, so the bounds add up to at most what all the outputs pay
 the address, provided the inputs are different: the spent checkpoints are
-(hypothesis), and a request is never a checkpoint (`requestNotCheckpoint`). -/
+(hypothesis), and a request is never a checkpoint (`requestNotCheckpoint`) nor a recorded
+checkpoint of the suspended machine (`requestNotRecorded`). -/
 namespace CardanoKeri.Application.Custody
 
 open SingularApplicationHeld
@@ -311,7 +312,34 @@ theorem return_not_suspended {i : Interpretation} {release : PublishedRelease}
     {w w' : CandidateWorld} {tx : Transaction w w'} (s : CarriedSuspension i tx)
     (e : OutRef × Nat × Nat) (member : e ∈ requiredReturns i release tx.observation) :
     e.1 ≠ s.spent := by
-  sorry
+  intro same
+  obtain ⟨input, data, p, found⟩ := mem_requiredReturns member
+  obtain ⟨named, decodes⟩ := spentRequest_inv found
+  have named' := s.input
+  have spentEq : s.old.reference = e.1 := same.symm
+  rw [spentEq, named] at named'
+  have equal : input = s.old := Option.some.inj named'
+  subst equal
+  have request : ∃ raw, s.old.datum = OutputDatum.application raw ∧ i.decode raw ≠ none := by
+    unfold decoded at decodes
+    cases hd : s.old.datum <;> simp [hd] at decodes
+    case application raw => exact ⟨raw, rfl, by simp [decodes]⟩
+  obtain ⟨raw, datum, isRequest⟩ := request
+  obtain ⟨raw', datum', recorded⟩ := s.datum
+  rw [datum] at datum'
+  cases datum'
+  rw [i.requestNotRecorded raw isRequest] at recorded
+  cases recorded
+
+/-- A carried ordinary spend contributes the flow it pays, no stake: what it owes an address is what
+the ordinary flow owes it. -/
+theorem sflowOwed_step (flow : Checkpoint.Flow) (address : Checkpoint.Addr) :
+    sflowOwed { base := flow } address = flowOwed flow address := by
+  unfold sflowOwed Suspension.SFlow.receivedBy flowOwed flowPayments paymentTotal
+  cases flow.refund <;> cases flow.hunter <;> cases flow.convictor <;>
+    simp [Suspension.paymentTo, Suspension.paymentValue, Payment?.dreg, Payment?.b, Payment?.pool,
+      List.filter_cons] <;>
+    (repeat' split) <;> simp_all <;> omega
 
 /-- **The composed refund guarantee.** Every address is owed by the transaction's steps (its
 returns, the flows of its carried spends and the flows of its carried suspension spends) at most
@@ -324,6 +352,59 @@ theorem composed_refunds_paid {i : Interpretation} {aenv : Application.Env} {rp 
     (ok : accepted i aenv rp cp release tx.observation = true) :
     ComposedRefundsPaid i release tx.observation
       (spends.map CarriedSpend.step ++ suspensions.map CarriedSuspension.flow) := by
-  sorry
+  intro address
+  unfold owedInTransaction
+  -- The carried steps: each flow is paid by the outputs naming its checkpoint.
+  have spendsLe : ((spends.map CarriedSpend.step).map (sflowOwed · address)).sum ≤
+      ((spends.map CarriedSpend.spent).map
+        (paidToAddressNaming i tx.observation.outputs address)).sum := by
+    rw [List.map_map, List.map_map]
+    apply sum_map_le
+    intro s _
+    exact Nat.le_trans (Nat.le_of_eq (sflowOwed_step s.flow address)) (s.paid address)
+  have suspensionsLe : ((suspensions.map CarriedSuspension.flow).map (sflowOwed · address)).sum ≤
+      ((suspensions.map CarriedSuspension.spent).map
+        (paidToAddressNaming i tx.observation.outputs address)).sum := by
+    rw [List.map_map, List.map_map]
+    apply sum_map_le
+    intro s _
+    exact s.paid address
+  -- The returns of the address, grouped by request.
+  let returns := requiredReturns i release tx.observation
+  let owedHere := returns.filter fun e => i.refundTo e.2.1 == some address
+  have bound : ∀ e ∈ owedHere, ((owedHere.filter fun e' => e'.1 == e.1).map (·.2.2)).sum ≤
+      paidToAddressNaming i tx.observation.outputs address e.1 := by
+    intro e member
+    obtain ⟨inReturns, readBool⟩ := List.mem_filter.mp member
+    have read : i.refundTo e.2.1 = some address := by simpa using readBool
+    calc ((owedHere.filter fun e' => e'.1 == e.1).map (·.2.2)).sum
+        ≤ ((returns.filter fun other => other.1 == e.1).map (·.2.2)).sum := by
+          simp only [owedHere, List.filter_filter]
+          apply sum_filter_mono
+          intro x hx
+          simp only [Bool.and_eq_true] at hx
+          exact hx.1
+      _ ≤ paidToNaming i tx.observation.outputs e.2.1 e.1 := return_paid_by_naming ok e inReturns
+      _ ≤ _ := paidToNaming_le_named i tx.observation.outputs e.2.1 address read e.1
+  obtain ⟨refs, nodup, source, total⟩ :=
+    group_bound (fun e => e.1) (fun e => e.2.2)
+      (paidToAddressNaming i tx.observation.outputs address) owedHere.length owedHere (Nat.le_refl _) bound
+  have apart : ∀ r ∈ refs,
+      ∀ r' ∈ spends.map CarriedSpend.spent ++ suspensions.map CarriedSuspension.spent, r ≠ r' := by
+    intro r inRefs r' inSpent same
+    obtain ⟨e, member, key⟩ := source r inRefs
+    have returned := (List.mem_filter.mp member).1
+    rcases List.mem_append.mp inSpent with ordinary | suspended
+    · obtain ⟨s, _, rfl⟩ := List.mem_map.mp ordinary
+      exact return_not_spend s e returned (key.trans same)
+    · obtain ⟨s, _, rfl⟩ := List.mem_map.mp suspended
+      exact return_not_suspended s e returned (key.trans same)
+  have different : (refs ++ (spends.map CarriedSpend.spent ++ suspensions.map CarriedSuspension.spent)).Nodup :=
+    List.nodup_append.mpr ⟨nodup, distinct, apart⟩
+  have outputsPay := sum_naming_le i address _ different tx.observation.outputs
+  simp only [List.map_append, List.sum_append_nat] at outputsPay ⊢
+  have owedEq : returnsOwed i release tx.observation address = (owedHere.map (·.2.2)).sum :=
+    returnsOwed_eq i release tx.observation address
+  omega
 
 end CardanoKeri.Application.Custody

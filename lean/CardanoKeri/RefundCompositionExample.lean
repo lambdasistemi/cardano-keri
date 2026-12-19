@@ -577,8 +577,9 @@ private theorem settlement_is_the_machines_step :
       (.claimed Suspension.Scenarios.tip claim) ∧
     Suspension.stepFn Suspension.Scenarios.p Suspension.Witnesses.reuse .settle 6
         (.claimed Suspension.Scenarios.tip claim) =
-      some (settleFlow, .suspended Suspension.Scenarios.tip Suspension.Scenarios.second) := by
-  sorry
+      some (settleFlow, .suspended Suspension.Scenarios.tip Suspension.Scenarios.second) :=
+  ⟨⟨Suspension.Scenarios.booked ++ [(2, .suspend Suspension.Scenarios.second 42)], by decide⟩,
+    by decide⟩
 
 /-- What the conviction of a claimed checkpoint pays: the ordinary conviction's refund to the
 registered address and deposit share to the convictor, and the claimant's stake back (`stakeOut`). -/
@@ -591,8 +592,10 @@ the stake to the claimant. -/
 private theorem stake_return_is_the_machines_step :
     ∃ s, Suspension.Reachable Suspension.Scenarios.p Suspension.Scenarios.healthy.read s ∧
       ∃ next, Suspension.stepFn Suspension.Scenarios.p Suspension.Scenarios.healthy.read
-        (Suspension.Scenarios.convictAt 5).2 5 s = some (stakeReturnFlow, next) := by
-  sorry
+        (Suspension.Scenarios.convictAt 5).2 5 s = some (stakeReturnFlow, next) :=
+  ⟨.claimed Suspension.Scenarios.moved ⟨4, Suspension.Scenarios.second, 2, 11⟩,
+    ⟨Suspension.Scenarios.emptyClaim, by decide⟩,
+    .ordinary (.terminationPending Suspension.Scenarios.moved.hash), by decide⟩
 
 /-- **A settlement paid by an untagged output is refused.** The transaction pays address 42 once,
 16, the larger of what the settlement and the return owe it, in one output, whatever repayment datum
@@ -604,7 +607,16 @@ theorem settlement_untagged_refused :
     ∀ datum ∈ [OutputDatum.empty, .application 802, .application 803],
       ¬ (accepted i aenv rp Checkpoint.Examples.p release (sharedSettlementObs datum) = true ∧
          SFlowPaid i (sharedSettlementObs datum).outputs claimedOut.reference settleFlow) := by
-  sorry
+  intro datum member ⟨ok, paid⟩
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at member
+  rcases member with rfl | rfl | rfl
+  · exact absurd ok (by decide)
+  · have owed : sflowOwed settleFlow 42 = 16 := by decide
+    have paidNaming : paidToAddressNaming i (sharedSettlementObs (.application 802)).outputs 42
+        claimedOut.reference = 0 := by decide
+    have := paid 42
+    omega
+  · exact absurd ok (by decide)
 
 /-- **A stake return paid by an untagged output is refused.** Every payment of the conviction of a
 claimed checkpoint is made by an output naming the checkpoint (803) except the claimant's stake
@@ -621,7 +633,36 @@ theorem stake_return_untagged_refused :
       [{cash 108 0 6 5 with datum := .application 803},
        {cash 108 1 7 100 with datum := .application 803},
        {cash 108 2 4 11 with datum := .application 803}] claimedOut.reference stakeReturnFlow := by
-  sorry
+  constructor
+  · intro datum member paid
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at member
+    rcases member with rfl | rfl
+    · have owed : sflowOwed stakeReturnFlow 4 = 11 := by decide
+      have paidNaming : paidToAddressNaming i
+          [{cash 108 0 6 5 with datum := .application 803},
+           {cash 108 1 7 100 with datum := .application 803},
+           {cash 108 2 4 11 with datum := .empty}] 4 claimedOut.reference = 0 := by decide
+      have := paid 4
+      omega
+    · have owed : sflowOwed stakeReturnFlow 4 = 11 := by decide
+      have paidNaming : paidToAddressNaming i
+          [{cash 108 0 6 5 with datum := .application 803},
+           {cash 108 1 7 100 with datum := .application 803},
+           {cash 108 2 4 11 with datum := .application 802}] 4 claimedOut.reference = 0 := by decide
+      have := paid 4
+      omega
+  · intro a
+    by_cases h6 : a = 6
+    · subst h6; decide
+    · by_cases h7 : a = 7
+      · subst h7; decide
+      · by_cases h4 : a = 4
+        · subst h4; decide
+        · have h6' : ¬ (6 = a) := fun e => h6 e.symm
+          have h7' : ¬ (7 = a) := fun e => h7 e.symm
+          have h4' : ¬ (4 = a) := fun e => h4 e.symm
+          simp [sflowOwed, Suspension.SFlow.receivedBy, Suspension.paymentTo, stakeReturnFlow,
+            Suspension.Scenarios.convictionPays, h6', h7', h4']
 
 /-- The settlement the transaction that pays both steps exactly carries: its payment to the
 claimant, 16, is made by the output naming the checkpoint. -/
@@ -640,7 +681,17 @@ private def settlement : CarriedSuspension i settleTx where
   datum := ⟨900, rfl, rfl⟩
   executed := settlement_is_the_machines_step.2
   paid := by
-    sorry
+    intro a
+    by_cases h42 : a = 42
+    · subst h42; decide
+    · have h42' : ¬ (42 = a) := fun e => h42 e.symm
+      simp [sflowOwed, Suspension.SFlow.receivedBy, Suspension.paymentTo, settleFlow, h42']
+
+/-- Given the funded initial world, when genesis, the two bookings, the fold, the advance, the
+pledge and the claim run, then the world the settlement runs in is reachable under the public
+registry model. -/
+private theorem claim_world_reachable : Reach claimWorld :=
+  neutral world_reachable claimTx (by decide) (by decide) (by decide) rfl rfl rfl
 
 /-- **The shared address, paid exactly what each step owes, is accepted.** One transaction, in a
 world the public registry model reaches, settles a claimed checkpoint and returns an expired
@@ -664,6 +715,12 @@ theorem suspension_shape_paid_exactly_is_accepted :
       paidToAddressNaming i tx.observation.outputs A request = returnRefund ∧
       paidToAddress i tx.observation.outputs A = settlementPaid + returnRefund ∧
       ComposedRefundsPaid i release tx.observation [settlement.flow] := by
-  sorry
+  refine ⟨RefundExample.i, RefundExample.aenv, RefundExample.rp, Checkpoint.Examples.p,
+    RefundExample.release, _, _, settleTx, settlement, RefundExample.commit, 42,
+    request2.reference, 16, 16, claim_world_reachable, by decide, rfl, rfl,
+    by decide, by decide, by decide, by decide, by decide, by decide, by decide, ?_⟩
+  simpa using composed_refunds_paid (aenv := aenv) (rp := rp) (cp := Checkpoint.Examples.p)
+    (release := release) settleTx [] [settlement] (by simp [CarriedSuspension.spent, settlement])
+    (by decide)
 
 end CardanoKeri.Application.Custody.RefundExample

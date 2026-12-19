@@ -3,7 +3,7 @@
 # rules/fixtures/signer: each fixture is a transaction the step built (NAME.unaltered.ttl), the same transaction after a stranger output, a foreign output
 # and a foreign script were added to it (NAME.altered.ttl), and the overlay `ckeri registry overlay` writes for its deployment and payer
 # (NAME.overlay.ttl). A step that pays a payee needs an input the command does not have yet; its fixture carries a NAME.held file naming the reason, and
-# its transaction as built is expected to be reported, which is the refusing side (the held ones are flow payments that wait on PR 758), and its altered body must report the added outputs as well (the outputs a report names are compared).
+# its transaction as built is expected to be reported, which is the refusing side (the held ones are flow payments that wait on PR 758, tracked in #762), and its altered body must report the added outputs as well (the outputs a report names are compared).
 #
 # Every unaltered transaction must pass both rules (a held one must be reported) and every altered one must be reported by each rule. Controls: a folder with
 # no rule reports nothing; the altered transaction passes when what it adds is named in the overlay; an overlay without the payer, its address, or any one of the four

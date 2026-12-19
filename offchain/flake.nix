@@ -525,6 +525,7 @@
               pkgs.bash
               pkgs.coreutils
               pkgs.diffutils
+              pkgs.gawk
               pkgs.gnugrep
               pkgs.gnused
               # the wrapper of Apache Jena's shacl finds java with which

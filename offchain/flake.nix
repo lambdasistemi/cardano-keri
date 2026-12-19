@@ -208,6 +208,10 @@
             import ./nix/wallet-pin.nix { inherit (pkgs) lib; } ./cabal.project;
           stampWallet = import ./nix/stamp-wallet-commit.nix { inherit pkgs; };
 
+          # The commit this tree stands at, which `ckeri --version` names: the revision of the git checkout, marked dirty when it has uncommitted changes, else unknown.
+          # Read only when a stamped executable is built, so a commit never rebuilds the Haskell package.
+          commit = self.rev or (self.dirtyRev or "unknown");
+
           project = pkgs.haskell-nix.cabalProject' {
             name = "cardano-keri";
             src = ./.;
@@ -339,6 +343,23 @@
             bash ${
               ../scripts/check-wallet-help-equality.sh
             } ${ckeri-exe}/bin/ckeri ${cwt}/bin/cwt ${walletCommit}
+            touch "$out"
+          '';
+          # #732: `ckeri --version` names its version and the commit the executable was built from, and the check refuses each planted defect.
+          ckeri-version-commit-check = pkgs.runCommand "ckeri-version-commit" {
+            nativeBuildInputs = [
+              pkgs.bash
+              pkgs.coreutils
+              pkgs.gnused
+              pkgs.gnugrep
+            ];
+          } ''
+            bash ${
+              ../scripts/check-ckeri-version.sh
+            } --self-test ${ckeri-exe}/bin/ckeri ${cabalVersion} ${commit}
+            bash ${
+              ../scripts/check-ckeri-version.sh
+            } ${ckeri-exe}/bin/ckeri ${cabalVersion} ${commit}
             touch "$out"
           '';
           # #740: docs/wallet.md is the page of the mounted wallet tree, and the check refuses a page that differs.
@@ -2382,6 +2403,7 @@
             query-algebra = query-algebra-check;
             singular-pin-agreement = singular-pin-agreement-check;
             wallet-help-equality = wallet-help-equality-check;
+            ckeri-version-commit = ckeri-version-commit-check;
             wallet-docs = wallet-docs-check;
           } // pkgs.lib.optionalAttrs (e2eWiring ? check) {
             deployment-tests = e2eWiring.deploymentTestsCheck;

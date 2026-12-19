@@ -563,6 +563,10 @@ jobs:
       - name: ckeri wallet help equals the shared tree's, and the version names the wallet library
         working-directory: offchain
         run: nix build --quiet --no-write-lock-file .#checks.x86_64-linux.wallet-help-equality
+      # #732: `ckeri --version` names its version and the commit the executable was built from; the check refuses a version with no commit, a placeholder, a stale commit and another version.
+      - name: ckeri --version names the commit the executable was built from
+        working-directory: offchain
+        run: nix build --quiet --no-write-lock-file .#checks.x86_64-linux.ckeri-version-commit
       - name: Check ckeri opt-env-conf surface and precedence
         run: |
           nix build --quiet --no-write-lock-file ./offchain#ckeri

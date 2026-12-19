@@ -73,10 +73,11 @@ jobs:
           # the dev -<shortRev> suffix lives only in the artifact *filename* (which
           # smoke-linux.sh locates by glob), never in the --version output. This
           # matches the frozen gate, which passes --expected-version "$version".
+          # The first row of --version names the commit the artifact was built from: the commit this run checked out.
           version="$(scripts/release/version)"
           nix shell --extra-experimental-features 'nix-command flakes' \
             nixpkgs#dpkg nixpkgs#rpm nixpkgs#cpio --command \
-            scripts/release/smoke-linux.sh dist "$version"
+            scripts/release/smoke-linux.sh dist "$version" "$(git rev-parse HEAD)"
 
       - name: Create GitHub release (tag-push only)
         if: env.publish == 'true' && github.event_name == 'push'

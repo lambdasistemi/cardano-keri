@@ -2,9 +2,9 @@
 
 The ledger names, for each guard of the declarations under `lean/CardanoKeri/Signer/`, one change to
 that guard and the theorem expected to fail without it. The tables below are the claims; the
-**campaign results** at the end are what running one mutant per row produced (89 mutants: 80
+**campaign results** at the end are what running one mutant per row produced (89 mutants: 79
 killed, 8 killed by the theorem that states the edited guard only, 1 survived as an equivalent
-edit), followed by a second campaign of one mutant per independent guard (97 mutants: 83 killed,
+edit, 1 equivalent edit whose build broke), followed by a second campaign of one mutant per independent guard (97 mutants: 83 killed,
 11 killed by the theorem that states the edited guard only, 3 survived as equivalent edits). Where a
 result differs from a claim the result stands.
 
@@ -164,7 +164,7 @@ protection theorem of a step, the theorem proving a payer's accounting) and thei
 longer go through: that is a weaker kill (the proof reads the guard; no transaction is shown to
 be judged the other way), and the table says so. A failure of a helper or of a leaf by proof
 break is listed in the last column and is not counted. A mutant none of whose recorded failures
-is a kill would be "not independently killed"; none is. A mutant is **survived** when the whole
+is a kill would be "not independently killed"; none is. An edit argued equivalent is listed as such, whatever its build did. A mutant is **survived** when the whole
 library builds; each survivor is argued equivalent below.
 
 Per mutant, the library is built in two stages. Stage B replaces the proofs of the `*_iff`
@@ -181,8 +181,9 @@ was run again.
 
 ### First campaign: one mutant per ledger row (89)
 
-89 mutants: 80 killed, 8 killed by the theorem that states the edited guard only (`A2-application`,
-`A3-application`, `A5`, `B3`, `P1`, `T1`, `T2`, `T3`), 1 survived.
+89 mutants: 79 killed, 8 killed by the theorem that states the edited guard only (`A2-application`,
+`A3-application`, `A5`, `B3`, `P1`, `T1`, `T2`, `T3`), 1 survived (`A1-burn`), 1 equivalent edit whose
+build broke without the statement changing (`A4-burn`).
 
 | id | the edit | result | independent kill | other failures, not counted |
 |---|---|---|---|---|
@@ -273,8 +274,9 @@ was run again.
 | A4-burns | `o.assets.mint == [(⟨t.policy, chosen⟩, -1)]` → `o.assets.mint.length == 1` | killed | `Shapes.burnsOnlyChosenB_iff` (mirror theorem) |  |
 | A4-application | `accepted i env rp cp release o` → `true` | killed | `Acceptance.applicationSignerAcceptsB_iff` (mirror theorem), `Controls.signer_needs_the_step` (control) |  |
 | A4-open | `commitmentOpenAccepts t seed o` → `true` | killed | `Acceptance.commitmentOpenSignerAcceptsB_iff` (mirror theorem), `Controls.each_family_needs_its_step` (control) |  |
-| A4-burn | `attestationBurnAccepts t o` → `true` | killed | `Acceptance.attestationBurnSignerAcceptsB_iff` (mirror theorem) |  |
+| A4-burn | `attestationBurnAccepts t o` → `true` | equivalent edit; only the build broke | | Acceptance.attestationBurnSignerAcceptsB_iff |
 | A4-balance | `.all` → `.any` | killed | `Protection.tokensBalancedB_iff` (mirror theorem) |  |
+
 
 ### Reading the first campaign
 
@@ -282,6 +284,14 @@ was run again.
   acceptance changes nothing, because `BurnsOnlyChosen` (the whole mint is one negative entry)
   implies it (`burns_only_chosen_implies_the_validator`). This is the equivalent mutant the
   ledger row A1 already records; the conjunct stays as the transcription of the validator.
+* **Equivalent, though its build broke: `A4-burn`.** The edit replaces `attestationBurnAccepts t o`
+  by `true` on the Bool side only, and keeps `burnsOnlyChosenB t chosen o`. When that conjunct is
+  false both versions reject; when it is true, `BurnsOnlyChosen` (`Shapes.lean`, `BurnsOnlyChosen`)
+  and `burns_only_chosen_implies_the_validator` (`Controls.lean`) give
+  `attestationBurnAccepts t o = true`. Either way the edited Bool equals the original, the `Prop`
+  is untouched, and `attestationBurnSignerAcceptsB_iff` still holds; only its `simp` proof, which
+  lacks that implication, no longer builds. The failure is recorded in the table and is not a kill:
+  it is the same implication as for `A1-burn`.
 * **Killed by the theorem that states the edited guard only.** `A2-application`, `A3-application`,
   `B3`, `P1` and the eleven like them of the second campaign (`A2-*` and `A3-*` of the commitment, attestation and checkpoint steps) edit a conjunct of a step's
   protection statement (or the `placesNothing` definition it states): the protection theorem

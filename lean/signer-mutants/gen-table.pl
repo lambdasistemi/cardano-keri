@@ -8,6 +8,8 @@
 use strict; use warnings; use utf8;
 binmode(STDOUT, ':utf8');
 my $script = shift; my %res;
+# Edits argued equivalent whose build nevertheless broke: the evidence records a failure, the argument says the statement is unchanged.
+my %equivalent = ('A4-burn' => 1);
 for my $f (@ARGV) { open my $h, '<:utf8', $f or die "$f: $!"; while (<$h>) { chomp; my ($id) = split ' '; $res{$id} = $_ if $id } close $h }
 open my $s, '<:utf8', $script or die;
 print "| id | the edit | result | independent kill | other failures, not counted |\n|---|---|---|---|---|\n";
@@ -32,6 +34,7 @@ while (my $line = <$s>) {
   unless (defined $r) { print "| $id | $edit | NO RESULT | | |\n"; $count{'no result'}++; next }
   my ($state) = $r =~ /^\S+ (\S+)/;
   if ($state eq 'SURVIVED') { print "| $id | $edit | survived | | |\n"; $count{survived}++; next }
+  if ($equivalent{$id}) { my ($ev0) = $r =~ /evidence:\s*(.*)$/; $ev0 //= ''; $ev0 =~ s/ \[[\w,.-]+\]//g; print "| $id | $edit | equivalent edit; only the build broke | | $ev0 |\n"; $count{'equivalent edit (build broke only)'}++; next }
   my ($ev) = $r =~ /evidence:\s*(.*)$/; $ev //= '';
   my (@indep, @headline, @other);
   while ($ev =~ /(\S+) \[([\w-]+),(\w+),(\w)\.(\d+)\]/g) {

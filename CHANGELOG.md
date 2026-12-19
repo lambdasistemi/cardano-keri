@@ -6,6 +6,83 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
+## 0.11.0
+
+### Added
+
+- the payment rule names the offending output, and a held transaction's altered body must report more
+- signer rules for nothing but payments and only the deployment's scripts
+- ckeri registry overlay takes the payer's address
+- read the booking transaction by the id the request names
+- the mutant harness isolates helper failures and tells an evaluation that is false from a proof that breaks
+- prove the controls for the datum and the stake credential of a bare payment
+- controls for the datum and the stake credential of a bare payment, stated
+- prove the controls for the guards the first controls did not reach
+- controls for the spent commitment's credential and datum in a reveal and a sweep, stated
+- controls for the guards the first controls did not reach, stated
+- registry commands read and submit through Singular's ledger provider
+- prove the signer's statements, refusals and protection
+- state the signer's two statements for every ckeri step
+
+### Fixed
+
+- the signer rules check declares the tools it calls
+- the read that finds the registry runs over the provider traced by the command
+- the provider a write runs over reports every operation to the command's trace
+- the register refusal row reads its start history as frozen
+- checkpoint amounts read from the release being checked; the fold counts only its own tokens
+- placed outputs hold exactly the step's amounts; checkpoint rows name their witnesses
+
+### Documentation
+
+- the overlay command reaches the provider to find the registry
+- the test mapping covers the merge of the signer rules
+- mark the provider switch tasks done
+- the payment datum rows are tracked in #762
+- the held fixtures wait on the amended payment shape
+- the payment datum rows wait for the amended payment shape
+- stamp the rules, rule-check and docs tasks of the signer statements
+- the signer rules page describes the payer's address, the change check and what waits for the graph
+- the preprod read parity line covers both sides of the checkpoint generation change
+- the behaviour list names Singular 3.1.0 and the passing advance tests
+- name the merged-head parity receipts
+- the payment rule header lists only the cases the graph cannot judge
+- change returns to the payer's full address, as the model defines it
+- the decisions for the signer rules of issue 754
+- the preprod parity record reads the booking link by id and states the merged head's limit
+- registry identities page names the current Lean model revision
+- the burn mirror mutant is an equivalent edit
+- registry identities page names the current Lean model revision
+- the signer's mutant campaigns re-run with each failing declaration isolated, and every kill classified from its evidence
+- the behaviour list reads the booking link by the transaction's id
+- the mandate pins Singular 3.1.0, which reads a transaction by its id
+- the service-text requirement follows Singular's rule for reads and submissions
+- the reader rows say which command links and how a refused lookup ends
+- the reader row of the exit-code guide gives both outcomes of a provider failure
+- the behaviour list's summary lines say what the table shows
+- the behaviour list states each command's refusals as the built command gives them
+- stamp the statements and proofs tasks of 754
+- the behaviour list and the recovery guidance state the exits the built ckeri gives
+- registry identities page names the current Lean model revision
+- per-guard mutant campaign of the signer's statements, with its harness and results
+- list the booking link among the public behaviour changes
+- record the preprod read of status and checkpoint before and after the provider switch
+- the checkpoint and status pages and the ckeri skill match the provider
+- record the signer mutant campaign
+- plan ckeri's switch to Singular 3.0.0's ledger provider
+- plan the signer statements for every ckeri step
+
+### Testing
+
+- the provider trace of the overlay command names no payer
+- the attestation journey writes its overlays with the payer
+- the installed readers find the checkpoint of a registry just booked and folded
+- a stop after a send keeps the text a service sent out of the output
+- incomplete pages, the unpinned network and the booking window are checked against their own cause
+- a tip carrying a partial marker is the tip, a tip not given still stops the deployment
+- replacement checks keep the partial-answer, observation, wallet and runtime assertions
+- registry commands read and submit through Singular's ledger provider
+
 ## 0.10.0
 
 ### Added

@@ -66,6 +66,18 @@ the RPM, come from a git checkout of the tagged commit and name it. The Nix
 package and the `ckeri` of the demo shell are the same executable, so they follow
 the table.
 
+## Upstreams a release is built on
+
+Every program and library a release is built from that belongs to `lambdasistemi` or `paolino` is pinned at the commit of a published release of its own: a tag
+`vMAJOR.MINOR.PATCH` (optionally with a fourth number) that has a GitHub release. The hosted check `scripts/check-release-pinned-upstreams.sh` finds the pins
+itself, in every tracked `flake.lock` (the inputs of its root) and every `source-repository-package` of every tracked `cabal.project*`, and refuses a pin that no
+published release names, a tag with no published release, and an answer from the releases service that cannot be read.
+
+A pin whose upstream has no release yet is named in `scripts/unreleased-pins.txt`, one line each (`<owner>/<repository> <commit> no release yet`). The list only
+shrinks: the check also refuses an entry whose commit is a published release now, or that nothing pins any more, so the list is exactly the set of pins still waiting
+for a release. Singular keeps its own check (`scripts/check-singular-release.sh`), which requires a three-number tag; both use the same release lookup,
+`scripts/release-lookup.sh`. Pins of other owners and what an upstream pins in its own lock are not read.
+
 ## Release process
 
 Releases are driven by the Cabal version in `offchain/cardano-keri.cabal`

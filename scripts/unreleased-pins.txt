@@ -1,0 +1,15 @@
+# Pins of lambdasistemi and paolino repositories whose pinned commit is not the commit of a published release.
+# One line each: <owner>/<repository> <commit> no release yet
+# scripts/check-release-pinned-upstreams.sh refuses a pin that is neither a published release nor named here, and refuses an entry here
+# whose commit is a published release now or that no tracked flake.lock or cabal.project pins any more. The list only shrinks.
+lambdasistemi/cardano-node-clients a10cdb73317a2b6d5375b216f72f40b71736e648 no release yet
+lambdasistemi/cardano-tx-tools 53c76a47a301a304c751ca3de4189c0f13918092 no release yet
+lambdasistemi/chain-follower d592a5015f8d7edb2d6022936a67a054dfe5329f no release yet
+lambdasistemi/contra-tracer-contrib f0518e871391133efa10dab5b20a36da7b673389 no release yet
+lambdasistemi/github-release-check d90131112a4d6c048d1809adaffdefed92e8e841 no release yet
+lambdasistemi/haskell-lockness e53b1be890f8d980b26065ea82b6a697a9ee9dc5 no release yet
+lambdasistemi/rocksdb-haskell a3e86b39f9510fea54abf734ee84aec33d0d683f no release yet
+lambdasistemi/rocksdb-kv-transactions e2e77579888ebbd832ea750ebf2635dfc3307025 no release yet
+lambdasistemi/singular 9607477bd9f70a24d04d847bb428f80e3c19f13b no release yet
+paolino/Lean-blaster 62d2d59abda37e90097e655b40e27545bba16f3c no release yet
+paolino/aiken-codegen 74f364c10e930ce2bf47e64b755ede4424733325 no release yet

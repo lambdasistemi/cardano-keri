@@ -195,7 +195,14 @@ theorem application_acceptance_pays_every_payee (i : Interpretation) (env : Appl
     ∀ entry ∈ requiredReturns i release o,
       owedNaming (requiredReturns i release o) entry.1 ≤
         paidToNaming i o.outputs entry.2.1 entry.1 := by
-  sorry
+  have routed := accepts.1
+  unfold accepted at routed
+  simp only [Bool.and_eq_true] at routed
+  have money := routed.1.1.2
+  unfold moneyRouted at money
+  simp only [Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq] at money
+  intro entry member
+  exact money.1 entry member
 
 /-- **The signer's acceptance of a checkpoint spend pays every payee of its flow, the payer's own
 included.** The refund, the hunter and the convictor are each paid, at least what the flow owes
@@ -209,8 +216,8 @@ theorem checkpoint_acceptance_pays_every_payee (i : Interpretation)
     (payer : Address)
     (accepts : CheckpointSignerAccepts i rp p env token aid tx s old out action now flow state
       release d script payer) :
-    FlowPaid (releaseTerms i rp p) tx.observation.outputs old.reference flow := by
-  sorry
+    FlowPaid (releaseTerms i rp p) tx.observation.outputs old.reference flow :=
+  accepts.1.2.2.2.2.2.2.2
 
 /-! ## The checkpoint spends' payments -/
 

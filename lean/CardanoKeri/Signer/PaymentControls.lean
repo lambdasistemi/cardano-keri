@@ -164,7 +164,7 @@ theorem refund_to_the_payer_needs_the_tag :
     NothingButPayments i release runGenesis (payerOf 42) returnToPayerUntagged ∧
     OnlyDeploymentScripts runScripts runScript returnToPayerUntagged ∧
     ¬ appAccepts (payerOf 42) runScripts runScript returnToPayerUntagged := by
-  sorry
+  signer_decide
 
 /-- The run's rotation with the hunter's payment, to the payer (6), made without a datum. -/
 def hunterToPayerUntagged : Observation :=
@@ -181,7 +181,11 @@ theorem hunter_who_is_the_payer_needs_the_tag :
       (payerOf 6) carrier rotatedFlow (.present rotatedLive) hunterToPayerUntagged ∧
     ¬ FlowPaid (releaseTerms i rp Checkpoint.Examples.p) hunterToPayerUntagged.outputs
       carrier.reference rotatedFlow := by
-  sorry
+  refine ⟨by signer_decide, flowPaid_of_payments (by signer_decide), by signer_decide, ?_⟩
+  intro paid
+  have := paid 6
+  revert this
+  decide
 
 /-- The run's conviction with the convictor's payment, to the payer (7), made without a datum. -/
 def convictorToPayerUntagged : Observation :=
@@ -200,7 +204,11 @@ theorem convictor_who_is_the_payer_needs_the_tag :
       convictorToPayerUntagged ∧
     ¬ FlowPaid (releaseTerms i rp Checkpoint.Examples.p) convictorToPayerUntagged.outputs
       advanced.reference convictFlow := by
-  sorry
+  refine ⟨by signer_decide, flowPaid_of_payments (by signer_decide), by signer_decide, ?_⟩
+  intro paid
+  have := paid 7
+  revert this
+  decide
 
 /-- The run's conviction paid by the refund address (42): the refund, the convictor's payment
 and the change, which holds the minted attestation, back to 42. -/
@@ -227,6 +235,10 @@ theorem conviction_refund_to_the_payer_needs_the_tag :
       convictionRefundeeUntagged ∧
     ¬ FlowPaid (releaseTerms i rp Checkpoint.Examples.p) convictionRefundeeUntagged.outputs
       advanced.reference convictFlow := by
-  sorry
+  refine ⟨by signer_decide, flowPaid_of_payments (by signer_decide), by signer_decide, ?_⟩
+  intro paid
+  have := paid 42
+  revert this
+  decide
 
 end CardanoKeri.Signer

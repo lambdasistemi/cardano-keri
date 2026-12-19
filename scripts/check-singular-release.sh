@@ -27,6 +27,8 @@ groups=(aiken haskell)
 tmpdirs=()
 trap '[[ ${#tmpdirs[@]} -eq 0 ]] || rm -rf -- "${tmpdirs[@]}"' EXIT
 hex='[0-9a-f]{40}'
+# a Singular release tag has three components: a commit tagged only vMAJOR.MINOR.PATCH.N is not a Singular release
+tag_shape='v[0-9]+\.[0-9]+\.[0-9]+'
 api=https://api.github.com/repos/lambdasistemi/singular
 
 fail() {
@@ -63,7 +65,7 @@ pins() {
 run_check() {
   local root=$1 repository=$2 releases what revision tag refused=0 pin_list published candidate
   [[ -f "$root/$statement_name" ]] || fail "$statement_name is missing"
-  releases=$(release_commits "$repository")
+  releases=$(release_commits "$repository" "$tag_shape")
   [[ -n "$releases" ]] || fail "$repository has no release tag (vMAJOR.MINOR.PATCH)"
   pin_list=$(pins "$root") || exit 1
   while read -r what revision; do
@@ -97,10 +99,10 @@ self_test() {
   latest_commit=
   while read -r candidate_commit candidate_tag; do
     if published_release "$api" "$candidate_tag"; then latest_commit=$candidate_commit latest_tag=$candidate_tag; break; fi
-  done < <(release_commits "$repository" | tac)
+  done < <(release_commits "$repository" "$tag_shape" | tac)
   [[ "$latest_commit" =~ ^$hex$ ]] || fail "no tag of $repository has a published release at $api"
   # The Lean pin is the commit of an unreleased Singular: the controls need a commit that is on no tag.
-  ! release_commits "$repository" | grep -q "^$stated_lean " || fail "the lean revision $stated_lean is on a release tag now; the controls need a pin that is on none: name another untagged commit here"
+  ! release_commits "$repository" "$tag_shape" | grep -q "^$stated_lean " || fail "the lean revision $stated_lean is on a release tag now; the controls need a pin that is on none: name another untagged commit here"
 
   fresh_copy() {
     copy=$work/$1
@@ -164,14 +166,14 @@ self_test() {
   accepted "the Lean revision changed (not read)"
 
   # Each shape of tag, in a repository of our own, with a Releases API of our own (a folder of answers): an annotated release, a lightweight release, a tag whose release job
-  # failed (no release), a draft, a pre-release, a pre-release tag, a tag that is no version, a branch.
+  # failed (no release), a draft, a pre-release, a pre-release tag, a tag of four components, a tag that is no version, a branch.
   local own=$work/singular.git api_dir=$work/api
   git init -q --bare "$own"
   local workdir=$work/singular-work
   git init -q "$workdir"
   git_in() { git -C "$workdir" -c commit.gpgsign=false -c tag.gpgsign=false -c user.name=control -c user.email=control@example.invalid "$@"; }
-  local annotated lightweight prerelease word branch untagged tagonly draft preflagged
-  for n in annotated lightweight prerelease word branch untagged tagonly draft preflagged; do
+  local annotated lightweight prerelease word branch untagged tagonly draft preflagged fourpart truncated emptied bare
+  for n in annotated lightweight prerelease word branch untagged tagonly draft preflagged fourpart truncated emptied bare; do
     git_in commit -q --allow-empty -m "$n"
     printf -v "$n" '%s' "$(git_in rev-parse HEAD)"
   done
@@ -183,6 +185,10 @@ self_test() {
   git_in tag v1.4.0 "$tagonly"
   git_in tag v1.5.0 "$draft"
   git_in tag v1.6.0 "$preflagged"
+  git_in tag v1.7.0.1 "$fourpart"
+  git_in tag v1.8.0 "$truncated"
+  git_in tag v1.9.0 "$emptied"
+  git_in tag v1.10.0 "$bare"
   git_in push -q "$own" 'refs/tags/*:refs/tags/*' 'refs/heads/*:refs/heads/*'
   mkdir -p "$api_dir/releases/tags"
   release_answer() { jq -n --arg tag "$1" --argjson draft "$2" --argjson prerelease "$3" '{tag_name: $tag, draft: $draft, prerelease: $prerelease}' > "$api_dir/releases/tags/$1"; }
@@ -190,12 +196,17 @@ self_test() {
   release_answer v1.1.0 false false
   release_answer v1.5.0 true false
   release_answer v1.6.0 false true
+  release_answer v1.7.0.1 false false
+  # answers that are no release of the tag, with a good status: truncated JSON, an empty body, an object without a tag name
+  printf '{"tag_name": "v1.8' > "$api_dir/releases/tags/v1.8.0"
+  : > "$api_dir/releases/tags/v1.9.0"
+  echo '{}' > "$api_dir/releases/tags/v1.10.0"
   # v1.4.0 has a tag and no release: the answer of the API is a missing file, as the real one is a 404.
   local expected actual
-  actual=$(release_commits "$own" | awk '{ print $2 }' | paste -sd, -)
-  expected=v1.0.0,v1.1.0,v1.4.0,v1.5.0,v1.6.0
+  actual=$(release_commits "$own" "$tag_shape" | awk '{ print $2 }' | paste -sd, -)
+  expected=v1.0.0,v1.1.0,v1.4.0,v1.5.0,v1.6.0,v1.8.0,v1.9.0,v1.10.0
   [[ "$actual" == "$expected" ]] || fail "control: the release tags of a repository holding each shape of tag are '$actual', not '$expected'"
-  [[ "$(release_commits "$own" | awk '$2 == "v1.0.0" { print $1 }')" == "$annotated" ]] || fail "control: an annotated tag does not name its commit"
+  [[ "$(release_commits "$own" "$tag_shape" | awk '$2 == "v1.0.0" { print $1 }')" == "$annotated" ]] || fail "control: an annotated tag does not name its commit"
   echo "ok   control the version tags are the annotated and the lightweight vMAJOR.MINOR.PATCH tags, by the commit each names (not a pre-release tag, not a word, not a branch)"
   local from
   api="file://$api_dir"
@@ -206,7 +217,7 @@ self_test() {
     (run_check "$copy" "$own") > "$work/own.log" 2>&1 || { cat "$work/own.log" >&2; fail "control: the $from release was refused"; }
     echo "ok   control the $from release tag with a published release is accepted"
   done
-  for from in prerelease word branch untagged; do
+  for from in prerelease word branch untagged fourpart; do
     fresh_copy "own-$from"
     sed -i -E "s/^(haskell[[:space:]]+)[0-9a-f]{40}/\\1${!from}/" "$copy/$statement_name"
     if (run_check "$copy" "$own") > "$work/own.log" 2>&1; then
@@ -224,6 +235,16 @@ self_test() {
     fi
     grep -Fq "statement:haskell is at ${!from}, the commit of the tag" "$work/own.log" && grep -Fq "has no published release" "$work/own.log" || { cat "$work/own.log" >&2; fail "control: the $from case was refused for another reason"; }
     echo "ok   control a pin at a tag with no published release ($from) is refused"
+  done
+  # A good status with an answer that is no release of the tag is a failure, never an absence: truncated JSON, an empty body, an object without a tag name.
+  for from in truncated emptied bare; do
+    fresh_copy "own-$from"
+    sed -i -E "s/^(haskell[[:space:]]+)[0-9a-f]{40}/\\1${!from}/" "$copy/$statement_name"
+    if (run_check "$copy" "$own") > "$work/own.log" 2>&1; then
+      fail "control: a pin at the $from case, whose release answer cannot be read, was accepted"
+    fi
+    grep -Fq "the answer is not the release of that tag" "$work/own.log" || { cat "$work/own.log" >&2; fail "control: the $from case was refused for another reason"; }
+    echo "ok   control a release answer that is $from is a failure"
   done
   # The API cannot be read: that is a failure, never a pass.
   fresh_copy own-api-down

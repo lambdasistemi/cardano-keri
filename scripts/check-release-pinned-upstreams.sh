@@ -20,8 +20,10 @@ set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 default_root=$(cd "$here/.." && pwd)
 list_name=scripts/unreleased-pins.txt
-owners='^(lambdasistemi|paolino)$'
+owners_case='^([Ll][Aa][Mm][Bb][Dd][Aa][Ss][Ii][Ss][Tt][Ee][Mm][Ii]|[Pp][Aa][Oo][Ll][Ii][Nn][Oo])$'
 hex='^[0-9a-f]{40}$'
+# a release tag of any upstream: vMAJOR.MINOR.PATCH, with an optional fourth component
+tag_shape='v[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?'
 github=https://github.com
 api=https://api.github.com/repos
 tmpdirs=()
@@ -36,32 +38,45 @@ fail() {
 # shellcheck source=release-lookup.sh
 source "$here/release-lookup.sh"
 
-# pins <root> : "<place> <owner>/<repository> <commit>", one per pin of an owner in scope, one per place.
+# github_repository <url> : the owner/repository a GitHub address names (https, ssh and scp forms, with or without .git), nothing for any other address.
+github_repository() {
+  sed -nE 's#^(git\+)?([a-z]+://)?([^@/]+@)?github\.com[:/]+([^/]+/[^/]+)/?$#\4#p' <<<"$1" | sed -E 's#[.]git$##'
+}
+
+# pins <root> : "<place> TAB <owner>/<repository> TAB <commit>", one per pin of an owner in scope, one per place. The files are the tracked ones (git ls-files), whatever their
+# path; every input of a lock's root node that is pinned to a git address and every source-repository-package is read; an address that names one of the owners and cannot be
+# read as a GitHub repository stops the check, so no pin in scope is skipped silently.
 pins() {
-  local root=$1 file
-  while IFS= read -r file; do
+  local root=$1 file place kind value rev repository
+  while IFS= read -r -d '' file; do
     case "$(basename "$file")" in
       flake.lock)
         jq -r --arg place "$file" '
-          . as $lock | ($lock.nodes.root.inputs // {}) | to_entries[] | select(.value | type == "string")
-          | $lock.nodes[.value].locked as $locked | select($locked != null)
-          | (if $locked.type == "github" then "\($locked.owner)/\($locked.repo)"
-             elif $locked.type == "git" and ($locked.url | test("^https://github.com/")) then ($locked.url | sub("^https://github.com/"; "") | sub("/$"; "") | sub("[.]git$"; ""))
-             else empty end) as $repository
-          | "\($place) \($repository) \($locked.rev // "none")"' "$root/$file" || fail "$file is not a lock this check can read"
+          . as $lock | ($lock.nodes[$lock.root].inputs // {}) | to_entries[] | select(.value | type == "string")
+          | $lock.nodes[.value].locked as $locked | select($locked != null and $locked.type != "path")
+          | [$place, ($locked.type // ""), (if $locked.type == "github" then "\($locked.owner)/\($locked.repo)" else ($locked.url // "") end), ($locked.rev // "none")] | @tsv' "$root/$file" ||
+          fail "$file is not a lock this check can read"
         ;;
       cabal.project*)
         awk -v place="$file" '
-          function flush() { if (location != "") print place, location, (tag == "" ? "none" : tag); location = ""; tag = "" }
-          /^source-repository-package/ { flush(); inside = 1; next }
+          function flush() { if (location != "") printf "%s\tsource\t%s\t%s\n", place, location, (tag == "" ? "none" : tag); location = ""; tag = "" }
+          function value(line) { sub(/^[[:space:]]*[A-Za-z-]+:[[:space:]]*/, "", line); sub(/[[:space:]]+$/, "", line); return line }
+          /^[Ss]ource-repository-package/ { flush(); inside = 1; next }
           inside && /^[^[:space:]-]/ { flush(); inside = 0 }
-          inside && $1 == "location:" { location = $2; sub(/^https:\/\/github.com\//, "", location); sub(/\/$/, "", location); sub(/[.]git$/, "", location) }
-          inside && $1 == "tag:" { tag = $2 }
+          inside && tolower($0) ~ /^[[:space:]]+location:/ { location = value($0) }
+          inside && tolower($0) ~ /^[[:space:]]+tag:/ { tag = value($0) }
           END { if (inside) flush() }' "$root/$file"
         ;;
     esac
-  done < <(git -C "$root" ls-files -- '*flake.lock' '*cabal.project*' | LC_ALL=C sort) |
-    awk -v owners="$owners" '{ split($2, part, "/"); if (tolower(part[1]) ~ owners && NF == 3) print }'
+  done < <(git -C "$root" ls-files -z -- '*flake.lock' '*cabal.project*') |
+    while IFS=$'\t' read -r place kind value rev; do
+      if [[ $kind == github ]]; then repository=$value; else repository=$(github_repository "$value"); fi
+      if [[ -z "$repository" ]]; then
+        if grep -qiE 'lambdasistemi|paolino' <<<"$value"; then fail "$place pins '$value' ($kind), which names a repository of lambdasistemi or paolino that this check cannot read as a GitHub address"; fi
+        continue
+      fi
+      if [[ "${repository%%/*}" =~ $owners_case ]]; then printf '%s\t%s\t%s\n' "$place" "$repository" "$rev"; fi
+    done
 }
 
 # run_check <root> <list>
@@ -72,13 +87,13 @@ run_check() {
   pin_list=$(pins "$root") || exit 1
   [[ -n "$pin_list" ]] || fail "no pin of lambdasistemi or paolino was found in the tracked flake.lock and cabal.project files of $root"
 
-  while read -r place repository commit; do
+  while IFS=$'\t' read -r place repository commit; do
     key="$repository $commit"
     [[ ", ${pinned_at[$key]:-}," == *", $place,"* ]] || pinned_at[$key]+="${pinned_at[$key]:+, }$place"
     [[ -n "${status[$key]:-}" ]] && continue
     if [[ ! "$commit" =~ $hex ]]; then status[$key]="not-a-commit"; continue; fi
     if [[ -z "${tags[$repository]+set}" ]]; then
-      tags[$repository]=$(release_commits "$github/$repository")
+      tags[$repository]=$(release_commits "$github/$repository" "$tag_shape")
     fi
     tag=$(awk -v commit="$commit" '$1 == commit { print $2 }' <<<"${tags[$repository]}" | paste -sd, -)
     published=
@@ -94,7 +109,7 @@ run_check() {
   # the list of pins that have no release yet
   if [[ -f "$list" ]]; then
     count=0
-    while IFS= read -r line; do
+    while IFS= read -r line || [[ -n "$line" ]]; do
       count=$((count + 1))
       [[ -z "${line//[[:space:]]/}" || "$line" =~ ^[[:space:]]*# ]] && continue
       read -r repository commit rest <<<"$line"
@@ -144,7 +159,7 @@ self_test() {
     local repository=$1 dir=$work/make/$1 n
     mkdir -p "$dir" "$apis/$repository/releases/tags"
     git init -q "$dir"
-    for n in released four tagonly draft untagged; do
+    for n in released four tagonly draft untagged truncated emptied bare; do
       git_in "$dir" commit -q --allow-empty -m "$repository $n"
       printf -v "$n" '%s' "$(git_in "$dir" rev-parse HEAD)"
     done
@@ -152,15 +167,22 @@ self_test() {
     git_in "$dir" tag v1.2.0.1 "$four"
     git_in "$dir" tag v1.1.0 "$tagonly"
     git_in "$dir" tag v1.3.0 "$draft"
+    git_in "$dir" tag v1.4.0 "$truncated"
+    git_in "$dir" tag v1.5.0 "$emptied"
+    git_in "$dir" tag v1.6.0 "$bare"
     mkdir -p "$base/$repository"
     git init -q --bare "$base/$repository"
     git_in "$dir" push -q "$base/$repository" 'refs/tags/*:refs/tags/*'
     jq -n '{tag_name: "v1.0.0", draft: false, prerelease: false}' > "$apis/$repository/releases/tags/v1.0.0"
     jq -n '{tag_name: "v1.2.0.1", draft: false, prerelease: false}' > "$apis/$repository/releases/tags/v1.2.0.1"
     jq -n '{tag_name: "v1.3.0", draft: true, prerelease: false}' > "$apis/$repository/releases/tags/v1.3.0"
+    # answers that are no release of the tag, with a good status: truncated JSON, an empty body, an object without a tag name
+    printf '{"tag_name": "v1.4' > "$apis/$repository/releases/tags/v1.4.0"
+    : > "$apis/$repository/releases/tags/v1.5.0"
+    echo '{}' > "$apis/$repository/releases/tags/v1.6.0"
   }
-  local alpha_released alpha_four alpha_tagonly alpha_draft alpha_untagged beta_released beta_untagged other_untagged
-  make_upstream lambdasistemi/alpha; alpha_released=$released alpha_four=$four alpha_tagonly=$tagonly alpha_draft=$draft alpha_untagged=$untagged
+  local alpha_released alpha_four alpha_tagonly alpha_draft alpha_untagged alpha_truncated alpha_emptied alpha_bare beta_released beta_untagged other_untagged
+  make_upstream lambdasistemi/alpha; alpha_released=$released alpha_four=$four alpha_tagonly=$tagonly alpha_draft=$draft alpha_untagged=$untagged alpha_truncated=$truncated alpha_emptied=$emptied alpha_bare=$bare
   make_upstream paolino/beta; beta_released=$released beta_untagged=$untagged
   make_upstream someone/other; other_untagged=$untagged
   github=$base
@@ -184,6 +206,17 @@ self_test() {
         printf 'source-repository-package\n  type: git\n  location: https://github.com/%s.git\n  tag: %s\n  --sha256: x\n\n' "$1" "$2"; shift 2
       done
       printf 'allow-newer: all\n'; } > "$file"
+  }
+  # write_lock_with <file> <root node name> <type> <address> <commit> : a lock whose root node has another name, with one input pinned to a git address of another form
+  write_lock_with() {
+    mkdir -p "$(dirname "$1")"
+    jq -n --arg root "$2" --arg type "$3" --arg url "$4" --arg rev "$5" '{
+      version: 7, root: $root,
+      nodes: {($root): {inputs: {dep: "dep"}}, dep: {locked: {type: $type, url: $url, rev: $rev}}}}' > "$1"
+  }
+  # write_cabal_location <file> <location field as written> <commit> : one stanza whose location is written as given
+  write_cabal_location() {
+    printf 'packages: .\n\nsource-repository-package\n  type: git\n  %s\n  tag: %s\n' "$2" "$3" > "$1"
   }
   # fixture <name> : a tracked repository holding released pins in every kind of file, and an empty list
   fixture() {
@@ -246,6 +279,25 @@ self_test() {
   refused "$dir" "a pin listed twice" "lists lambdasistemi/alpha $alpha_untagged twice"
   dir=$(fixture no-pins); rm -rf "$dir/sub" "$dir/foreign" "$dir/flake.lock" "$dir/cabal.project" "$dir/cabal.project.devshell"; printf 'unrelated\n' > "$dir/README"
   refused "$dir" "no flake.lock or cabal.project pins anything of an owner in scope" "no pin of lambdasistemi or paolino was found"
+  dir=$(fixture spaced-path); write_lock "$dir/new package/flake.lock" lambdasistemi/alpha "$alpha_untagged"
+  refused "$dir" "a lock in a tracked path with a space" "new package/flake.lock: lambdasistemi/alpha is pinned at $alpha_untagged"
+  dir=$(fixture other-root); write_lock_with "$dir/flake.lock" project git "https://github.com/lambdasistemi/alpha.git" "$alpha_untagged"
+  refused "$dir" "a lock whose root node is not named root" "flake.lock: lambdasistemi/alpha is pinned at $alpha_untagged"
+  dir=$(fixture ssh-lock); write_lock_with "$dir/flake.lock" root git "ssh://git@github.com/paolino/beta.git" "$beta_untagged"
+  refused "$dir" "a flake input at an ssh address" "flake.lock: paolino/beta is pinned at $beta_untagged"
+  dir=$(fixture ssh-cabal); write_cabal_location "$dir/cabal.project" "location: git@github.com:paolino/beta.git" "$beta_untagged"
+  refused "$dir" "a source-repository-package at an scp-style address" "cabal.project: paolino/beta is pinned at $beta_untagged"
+  dir=$(fixture unspaced-location); write_cabal_location "$dir/cabal.project" "location:https://github.com/paolino/beta" "$beta_untagged"
+  refused "$dir" "a location field written without a space" "cabal.project: paolino/beta is pinned at $beta_untagged"
+  dir=$(fixture unreadable-address); write_lock_with "$dir/flake.lock" root tarball "https://example.invalid/lambdasistemi/alpha/archive/$alpha_untagged.tar.gz" "$alpha_untagged"
+  refused "$dir" "an input of an owner in scope at an address that is no GitHub repository" "which names a repository of lambdasistemi or paolino that this check cannot read as a GitHub address"
+  for from in truncated emptied bare; do
+    local pinned=alpha_$from
+    dir=$(fixture "answer-$from"); write_lock "$dir/flake.lock" lambdasistemi/alpha "${!pinned}"
+    refused "$dir" "a release answer that is $from, with a good status" "the answer is not the release of that tag"
+  done
+  dir=$(fixture list-without-newline); printf 'lambdasistemi/alpha %s no release yet' "$alpha_untagged" >> "$dir/$list_name"
+  refused "$dir" "a stale last list row with no newline after it" "which no tracked flake.lock or cabal.project pins any more; remove the entry"
   dir=$(fixture api-down); track "$dir"
   api=http://127.0.0.1:9
   refused "$dir" "a Releases API that cannot be read" "cannot be read from http://127.0.0.1:9"

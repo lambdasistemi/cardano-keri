@@ -524,8 +524,9 @@ deployment whose premium is below it cannot pay a premium output from the premiu
 premiumOutputMinimum :: PParams ConwayEra -> Integer
 premiumOutputMinimum parameters = max 1 (outputMinimum parameters largestPayee repaymentProbe)
   where
-    -- the premium is paid by an output that carries the repayment datum, which is as long for every input
-    repaymentProbe = PLC.Constr 3 [PLC.Constr 0 [PLC.B (BS.replicate 32 0), PLC.I 0]]
+    -- the premium is paid by an output that carries the repayment datum; the datum is longest at the largest output index the
+    -- ledger allows (an index of 24 or more takes one more byte of the number than a small one, and 256 or more another)
+    repaymentProbe = PLC.Constr 3 [PLC.Constr 0 [PLC.B (BS.replicate 32 0), PLC.I 65535]]
     largestPayee = Addr Testnet (ScriptHashObj payeeScript) (StakeRefBase (ScriptHashObj payeeScript))
     payeeScript = ScriptHash (fromMaybe (error "28 bytes form a script hash") (hashFromBytes (BS.replicate 28 0)))
 

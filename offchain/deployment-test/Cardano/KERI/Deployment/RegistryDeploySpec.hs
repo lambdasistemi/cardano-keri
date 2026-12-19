@@ -1166,7 +1166,7 @@ moreFunds =
 -- ---------------------------------------------------------------------
 
 {- | The ledger's minimum for an output that pays a premium to the payee that makes it largest: a base address of two
-script credentials, holding lovelace alone and the repayment datum that names the spent checkpoint. Found here from the fixture parameters by settling the size the minimum
+script credentials, holding lovelace alone and the repayment datum that names a spent checkpoint at the largest output index. Found here from the fixture parameters by settling the size the minimum
 itself makes the output.
 -}
 largestPremiumOutputMinimum :: Integer
@@ -1174,7 +1174,7 @@ largestPremiumOutputMinimum = settle (settle (settle 0))
   where
     largest = Addr Testnet (ScriptHashObj (scriptHashOf 0x01)) (StakeRefBase (ScriptHashObj (scriptHashOf 0x02)))
     settle coin =
-        let tagged = mkBasicTxOut largest (inject (Coin coin)) & datumTxOutL .~ mkInlineDatum (repaymentDatum (PLC.Constr 0 [PLC.B (BS.replicate 32 0), PLC.I 0])) :: TxOut ConwayEra
+        let tagged = mkBasicTxOut largest (inject (Coin coin)) & datumTxOutL .~ mkInlineDatum (repaymentDatum (PLC.Constr 0 [PLC.B (BS.replicate 32 0), PLC.I 65535])) :: TxOut ConwayEra
             Coin least = getMinCoinTxOut pricedParameters tagged
          in max coin least
 

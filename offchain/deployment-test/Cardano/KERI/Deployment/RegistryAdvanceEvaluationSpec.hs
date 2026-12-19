@@ -87,7 +87,10 @@ import Cardano.KERI.Deployment.Registry.Transaction.Checkpoint (AttestedReferenc
 import Cardano.KERI.Deployment.Registry.Transaction.Types (Payer (..), RegistryDeployment (..), RegistryTransactionError (..), activeTokenName, checkpointAddress, outputReferenceOf, scriptOfProgram, statePolicyId)
 import Cardano.KERI.Deployment.RegistryTransactionsSpec (built, terms, txIn, walletAddress, walletOf)
 import Cardano.KERI.Deployment.Script (CheckpointTerms (..), ScriptArtifact (..), blueprintIsAttested, loadBlueprint)
-import Cardano.Ledger.Address (Addr, Withdrawals (..))
+import Cardano.Crypto.Hash (hashFromBytes)
+import Cardano.Ledger.Address (Addr (..), Withdrawals (..))
+import Cardano.Ledger.Credential (Credential (KeyHashObj), StakeReference (StakeRefBase))
+import Cardano.Ledger.Hashes (KeyHash (..))
 import Cardano.Ledger.Alonzo.PParams (ppMaxTxExUnitsL)
 import Cardano.Ledger.Alonzo.TxWits (Redeemers (..))
 import Cardano.Ledger.Api.Scripts.Data qualified as Ledger
@@ -95,13 +98,13 @@ import Cardano.Ledger.Api.Tx (bodyTxL, witsTxL)
 import Cardano.Ledger.Api.Tx.Body (feeTxBodyL, inputsTxBodyL, outputsTxBodyL, referenceInputsTxBodyL, withdrawalsTxBodyL)
 import Cardano.Ledger.Api.Tx.Out (TxOut, addrTxOutL, coinTxOutL, datumTxOutL, getMinCoinTxOut, mkBasicTxOut, referenceScriptTxOutL, valueTxOutL)
 import Cardano.Ledger.Api.Tx.Wits (rdmrsTxWitsL)
-import Cardano.Ledger.BaseTypes (Inject (..), Network (..))
+import Cardano.Ledger.BaseTypes (Inject (..), Network (..), TxIx (..))
 import Cardano.Ledger.Coin (Coin (..))
 import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.Core (PParams, ppMaxTxSizeL, sizeTxF)
 import Cardano.Ledger.Mary.Value (AssetName (..), MaryValue (..), MultiAsset (..), PolicyID (..))
 import Cardano.Ledger.Plutus.ExUnits (ExUnits (..))
-import Cardano.Ledger.TxIn (TxIn)
+import Cardano.Ledger.TxIn (TxIn (..))
 import Cardano.Node.Client.Ledger (ConwayTx)
 import Control.Monad (forM_)
 import Data.Bifunctor (first)
@@ -471,6 +474,22 @@ spec = describe "#576 the checkpoint's moves of the attested generation, evaluat
         -- every output is legal under the protocol parameters
         forM_ (toList (tx ^. bodyTxL . outputsTxBodyL)) $ \out ->
             unCoinOf (out ^. coinTxOutL) `shouldSatisfy` (>= unCoinOf (getMinCoinTxOut (worldParameters w) out))
+    it "pays a premium at the least a deployment admits whatever output index the spent checkpoint has, one byte of the index or three" $ do
+        probe <- world
+        let least = premiumOutputMinimum (worldParameters probe)
+        forM_ [0, 23, 24, 255, 256, 65535] $ \index -> do
+            w <- worldFor terms{registryCheckpointTerms = checkpointTerms{termsPremium = least}}
+            let TxIn spentId _ = txIn 0xa1
+                spentAt = TxIn spentId (TxIx index)
+                -- the payee whose address makes the output largest, which the floor of a premium is computed for
+                largestPayee = let holder = KeyHashObj (KeyHash (fromMaybe (error "28 bytes form a key hash") (hashFromBytes (BS.replicate 28 0x21)))) in Addr Testnet holder (StakeRefBase holder)
+                move = (rotationMove w){moveSpent = checkpointOutput w spentAt False 3_000_000 (vectorOld (worldVector w)), movePayee = largestPayee}
+            tx <- buildAdvance w move Keep
+            case toList (tx ^. bodyTxL . outputsTxBodyL) of
+                _ : payment : _ -> do
+                    unCoinOf (payment ^. coinTxOutL) `shouldBe` least
+                    unCoinOf (payment ^. coinTxOutL) `shouldSatisfy` (>= unCoinOf (getMinCoinTxOut (worldParameters w) payment))
+                _ -> fail "the transaction has fewer than two outputs"
     it "refuses a premium below what the ledger asks of the recipient's output, naming both, instead of making it up from the payer" $ do
         probe <- world
         let settle spentRef coin =

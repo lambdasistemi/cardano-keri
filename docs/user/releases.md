@@ -68,15 +68,21 @@ the table.
 
 ## Upstreams a release is built on
 
-Every program and library a release is built from that belongs to `lambdasistemi` or `paolino` is pinned at the commit of a published release of its own: a tag
-`vMAJOR.MINOR.PATCH` (optionally with a fourth number) that has a GitHub release. The hosted check `scripts/check-release-pinned-upstreams.sh` finds the pins
-itself, in every tracked `flake.lock` (the inputs of its root) and every `source-repository-package` of every tracked `cabal.project*`, and refuses a pin that no
-published release names, a tag with no published release, and an answer from the releases service that cannot be read.
+Every program and library a release is built from that belongs to `lambdasistemi` or `paolino` is pinned at the commit of a published release of its own (a tag
+`vMAJOR.MINOR.PATCH`, optionally with a fourth number, that has a GitHub release), or is named in `scripts/unreleased-pins.txt` with "no release yet". The list
+is the exception, and today it is not empty: some pinned upstreams have not published a release at the pinned commit, and they pass because they are listed.
 
-A pin whose upstream has no release yet is named in `scripts/unreleased-pins.txt`, one line each (`<owner>/<repository> <commit> no release yet`). The list only
-shrinks: the check also refuses an entry whose commit is a published release now, or that nothing pins any more, so the list is exactly the set of pins still waiting
-for a release. Singular keeps its own check (`scripts/check-singular-release.sh`), which requires a three-number tag; both use the same release lookup,
-`scripts/release-lookup.sh`. Pins of other owners and what an upstream pins in its own lock are not read.
+The hosted check `scripts/check-release-pinned-upstreams.sh` finds the pins itself, in every tracked `flake.lock` (the inputs of its root) and every
+`source-repository-package` of every tracked `cabal.project*`. It refuses:
+
+- a pin that is neither a published release nor named on the list;
+- a tag with no published release (none, a draft or a pre-release);
+- a list entry whose commit is a published release now, or that nothing pins any more;
+- an answer from the releases service that cannot be read as a release.
+
+Each list line reads `<owner>/<repository> <commit> no release yet`. A new line is a change to that file and is reviewed as one; the check does not compare with
+earlier versions of the list. Singular keeps its own check (`scripts/check-singular-release.sh`), which requires a three-number tag; both use the same release
+lookup, `scripts/release-lookup.sh`. Pins of other owners and what an upstream pins in its own lock are not read.
 
 ## Release process
 

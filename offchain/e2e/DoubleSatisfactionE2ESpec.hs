@@ -766,6 +766,8 @@ data PairObservation = PairObservation
     { poTagged :: Verdicts
     , poUntagged :: Verdicts
     , poAlone :: [(String, Verdicts)]
+    , poAtMergedOffsets :: Verdicts
+    -- ^ the second conviction as built for the merged transaction, evaluated alone: a control
     }
 
 evaluatePair :: Deployment -> Deployment -> ConvictStoryFixture -> String -> IO PairObservation
@@ -852,20 +854,46 @@ evaluatePair first second fixture label = go (3 :: Int)
                                 }
                 payeeKey <- beneficiarySignKey label (eepBountyPayee plan1)
                 let sign = addKeyWitness payeeKey . addKeyWitness genesisSignKey
+                    -- one verdict for each purpose, under a name that no other purpose of the transaction has
+                    namesOf tag purposes = Map.fromList [(purpose, tag <> ":" <> show purpose) | purpose <- Set.toList purposes]
                     evaluated name tx names expectedSet = do
                         observed <- withinSecs 120 (label <> ": evaluate " <> name) $ evaluateTx (envProvider (dpEnv first)) (sign tx)
                         unless (Map.keysSet observed == expectedSet) $
                             fail (label <> ": " <> name <> ": unexpected purpose set: " <> show (Map.keysSet observed))
-                        pure (Map.fromList [(Map.findWithDefault (show purpose) purpose names, either (Left . show) Right verdict) | (purpose, verdict) <- Map.toList observed])
-                    stripped = merged & bodyTxL . outputsTxBodyL %~ fmap (datumTxOutL .~ Ledger.NoDatum)
-                    nameOf one tag = Map.fromList [(purpose, tag) | purpose <- Set.toList (bcExpected one)]
+                        let verdicts = [(Map.findWithDefault (show purpose) purpose names, either (Left . show) Right verdict) | (purpose, verdict) <- Map.toList observed]
+                        unless (length verdicts == Map.size (Map.fromList verdicts)) $
+                            fail (label <> ": " <> name <> ": two purposes share a name, a verdict would be lost")
+                        pure (Map.fromList verdicts)
+                    -- only the datums of the payments: a repayment datum is the fourth constructor; the successor datums stay
+                    isRepayment output = case inlineDatumOf output of
+                        Just (Constr 3 _) -> True
+                        _ -> False
+                    withoutRepaymentDatums = merged & bodyTxL . outputsTxBodyL %~ fmap (\output -> if isRepayment output then output & datumTxOutL .~ Ledger.NoDatum else output)
+                    paymentCount = length (filter isRepayment (toList (merged ^. bodyTxL . outputsTxBodyL)))
+                unless (paymentCount >= 2 * 2) $
+                    fail (label <> ": expected at least the convictor and the refund output of both convictions to carry repayment datums, found " <> show paymentCount)
                 unless (Map.keysSet roles == expected) $
                     fail (label <> ": a purpose has no name: " <> show (Set.difference expected (Map.keysSet roles)))
                 tagged <- evaluated "tagged payments" merged roles expected
-                untagged <- evaluated "payments without the datum" stripped roles expected
-                aloneFirst <- evaluated "first conviction alone" txFirst (nameOf (BuiltConviction (dpEnv first) (fst (checkpointUtxo (dpActive first))) (fst reservation1) txFirst expectedFirst) "") expectedFirst
-                aloneSecond <- evaluated "second conviction alone" txSecond (nameOf (BuiltConviction (dpEnv second) (fst (checkpointUtxo (dpActive second))) (fst reservation2) txSecond expectedSecond) "") expectedSecond
-                pure PairObservation{poTagged = tagged, poUntagged = untagged, poAlone = [("first", aloneFirst), ("second", aloneSecond)]}
+                untagged <- evaluated "payments without the datum" withoutRepaymentDatums roles expected
+                aloneFirst <- evaluated "first conviction alone" txFirst (namesOf "first" expectedFirst) expectedFirst
+                -- control: the second conviction as built for the merged transaction (its outputs at 5 and 6) does not stand alone
+                atMergedOffsets <- evaluated "second conviction alone at the merged offsets" txSecond (namesOf "second-at-merged-offsets" expectedSecond) expectedSecond
+                -- the second conviction alone, with a reservation committed to the refund index of its own outputs
+                plan3 <-
+                    prepareLiveEntitlementAt 0 (dpEnv second) (dpActive second) (fsConflictEvidence fixture) convictor (commitmentNonce (label <> "-3-" <> show attempts))
+                (reservation3, resolved3) <- liveReservation (dpEnv second) label plan3
+                validity3 <- reservationSpanValidity (dpEnv second) label resolved3
+                (txThird, expectedThird) <-
+                    buildConvictStoryTxAt 0 [] Map.empty (dpEnv second) (dpCheckpointRef second) (dpEnforcementRef second) reservation3 (dpActive second) convictor plan3 validity3
+                aloneSecond <- evaluated "second conviction alone" txThird (namesOf "second" expectedThird) expectedThird
+                pure
+                    PairObservation
+                        { poTagged = tagged
+                        , poUntagged = untagged
+                        , poAlone = [("first", aloneFirst), ("second", aloneSecond)]
+                        , poAtMergedOffsets = atMergedOffsets
+                        }
 
 twoDeploymentsJourney :: (CheckpointEnv, CheckpointEnv) -> IO ()
 twoDeploymentsJourney (env1, env2) = do
@@ -881,10 +909,15 @@ twoDeploymentsJourney (env1, env2) = do
         passingCheckpoints = Set.filter isCheckpointSpend (Map.keysSet (poTagged observation)) Set.\\ failing
         failingUntagged = failingOf (poUntagged observation)
     say ("PAIR tagged failing=" <> show (Set.toList failing) <> " untagged failing=" <> show (Set.toList failingUntagged) <> " verdicts=" <> show (poTagged observation))
-    -- the payments are right: each conviction alone, with its own envelope, passes every purpose except the commitment family it shares
-    forM_ (poAlone observation) $ \(which, verdicts) ->
-        unless (Set.null (Set.filter (not . commitmentFamily) (failingOf verdicts))) $
+    -- the payments are right: each conviction alone, built with its own output indexes and its own envelope, passes every purpose
+    forM_ (poAlone observation) $ \(which, verdicts) -> do
+        when (Map.null verdicts) $ fail ("the " <> which <> " conviction alone was not evaluated")
+        unless (Set.null (failingOf verdicts)) $
             fail ("the " <> which <> " conviction alone is refused: " <> show (Set.toList (failingOf verdicts)))
+    -- control: the second conviction as built for the merged transaction does not stand alone, so the check above would show a refusal
+    when (Set.null (failingOf (poAtMergedOffsets observation))) $
+        fail "the second conviction built for the merged offsets passes alone: the standalone check cannot tell a wrong build"
+    say ("PAIR control at merged offsets failing=" <> show (Set.toList (failingOf (poAtMergedOffsets observation))))
     -- at most one checkpoint spend fails (the one the shared envelope does not name), and the other passes
     unless (Set.size failingCheckpoints <= 1 && Set.size passingCheckpoints >= 1) $
         fail ("expected one checkpoint spend to pass and at most one to fail, observed failing " <> show (Set.toList failingCheckpoints))

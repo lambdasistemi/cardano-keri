@@ -44,7 +44,7 @@ def refundWithStake : Observation :=
 theorem tagged_refund_is_a_payment :
     isRefund i release returnObs refundOutput = true ∧
     NothingButPayments i release runGenesis (payerOf 6) returnObs := by
-  sorry
+  signer_decide
 
 /-- A refund made without a datum, with another input's repayment datum, or with a stake
 credential is not the return's payment. (The refund with a token is `returnWithToken`.) -/
@@ -52,14 +52,14 @@ theorem refund_needs_its_request_tag :
     isRefund i release refundNoDatum (cash 104 0 42 16) = false ∧
     isRefund i release refundOtherDatum {cash 104 0 42 16 with datum := .application 800} = false ∧
     isRefund i release refundWithStake {refundOutput with stakingCredential := some 77} = false := by
-  sorry
+  signer_decide
 
 /-- The transactions that pay the refund so are refused. -/
 theorem refund_without_its_tag_is_refused :
     ¬ NothingButPayments i release runGenesis (payerOf 6) refundNoDatum ∧
     ¬ NothingButPayments i release runGenesis (payerOf 6) refundOtherDatum ∧
     ¬ NothingButPayments i release runGenesis (payerOf 6) refundWithStake := by
-  sorry
+  signer_decide
 
 /-! ## The hunter's payment of a rotation -/
 
@@ -86,7 +86,7 @@ theorem tagged_payment_is_a_payment :
       some (6, 1) ∧
     CheckpointNothingButPayments (releaseTerms i rp Checkpoint.Examples.p) release active 11
       (payerOf 5) carrier rotatedFlow (.present rotatedLive) rotationOfFive := by
-  sorry
+  signer_decide
 
 /-- A payment made without a datum, with another input's repayment datum, with a token or with a
 stake credential reads as no payment of the carrier. -/
@@ -98,7 +98,7 @@ theorem payment_needs_its_checkpoint_tag :
       {hunterPayment with assets := [(alien, 1)]} = none ∧
     paymentOf (releaseTerms i rp Checkpoint.Examples.p) carrier.reference
       {hunterPayment with stakingCredential := some 77} = none := by
-  sorry
+  signer_decide
 
 /-- The transactions that pay the hunter so are not nothing but the step's payments. -/
 theorem checkpoint_payment_without_its_tag_is_refused :
@@ -108,7 +108,7 @@ theorem checkpoint_payment_without_its_tag_is_refused :
         (payerOf 5) carrier rotatedFlow (.present rotatedLive) paymentWithOtherDatum ∧
     ¬ CheckpointNothingButPayments (releaseTerms i rp Checkpoint.Examples.p) release active 11
         (payerOf 5) carrier rotatedFlow (.present rotatedLive) paymentWithStake := by
-  sorry
+  signer_decide
 
 /-! ## The conviction's refund and convictor -/
 
@@ -139,6 +139,6 @@ theorem conviction_payments_need_their_checkpoint_tag :
     ¬ CheckpointNothingButPayments (releaseTerms i rp Checkpoint.Examples.p) release active 11
         (payerOf 8) advanced convictFlow (.terminationPending rotatedLive.hash)
         convictorPaymentOtherDatum := by
-  sorry
+  signer_decide
 
 end CardanoKeri.Signer

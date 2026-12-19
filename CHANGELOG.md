@@ -6,6 +6,36 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
+## 0.12.0
+
+### Added
+
+- the pins that have no release yet are named, and the docs say what a release is built on
+- ckeri --version names the commit it was built from
+
+### Fixed
+
+- the release workflow no longer creates the dev-linux tag
+
+### Documentation
+
+- release coherence tasks done
+- the page on releases says which upstream pins are exceptions
+- ckeri --version names the commit by how the tree was handed to Nix
+- ckeri --version names the commit it was built from
+- mandate for release coherence (part of #732)
+
+### Testing
+
+- a release answer without a draft and pre-release flag is no release and no absence
+- the pin check reads every tracked lock and cabal file, and a release answer that is no release fails
+- the tag check runs the release workflow both when a version tag is pushed and when it is run by hand
+- every pinned upstream is a published release or named as having none
+- the tag check sees every tag the release machinery can create
+- the release machinery creates only version tags
+- the release smoke runs the executable the artifact ships
+- ckeri --version names the commit it was built from
+
 ## 0.11.0
 
 ### Added

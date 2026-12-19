@@ -277,4 +277,15 @@ theorem refund_is_counted_at_its_address :
     ¬ NothingButPayments i release runGenesis (payerOf 5) refundPaidAtThePayer := by
   signer_decide
 
+/-- The return's refund, and a second payment that names the same request at an address that is
+neither the return's nor the payer's. -/
+def refundNamedAtAStranger : Observation :=
+  {returnObs with outputs := [refundOutput, {cash 104 1 9 11 with datum := .application 802}]}
+
+/-- A payment that names the request but sits at another address is no payment of the return: it
+is placed by nothing and returns to nobody. -/
+theorem tagged_output_elsewhere_is_refused :
+    ¬ NothingButPayments i release runGenesis (payerOf 6) refundNamedAtAStranger := by
+  signer_decide
+
 end CardanoKeri.Signer

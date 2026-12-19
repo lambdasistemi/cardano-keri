@@ -12,13 +12,13 @@
 - [x] mutant-ledger-complete
 
 ## rules
-- [ ] rule-files-with-lean-citations
-- [ ] burn-rule-header-citations
-- [ ] rule-fixtures-from-devnet-receipts
+- [x] rule-files-with-lean-citations
+- [x] burn-rule-header-citations
+- [x] rule-fixtures-from-devnet-receipts
 
 ## rule-checks-in-ci
-- [ ] rule-check-hosted-step
+- [x] rule-check-hosted-step
 
 ## identities-and-docs
 - [ ] identities-and-fingerprint
-- [ ] signer-rules-page
+- [x] signer-rules-page

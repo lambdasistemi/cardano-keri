@@ -1,0 +1,245 @@
+#!/usr/bin/env bash
+# scripts/release/test-tag-shape — the release machinery creates only version tags: exactly vMAJOR.MINOR.PATCH.
+#
+# The machinery is the planner (scripts/release/plan) and every `run:` step of the release workflows (.github/workflows/release*.yml). Each is run for real
+# in a throwaway repository at the state in which a tag is created (the release PR of the real Cabal version has just been merged), with a recording `gh`,
+# and the tags that appear (in the repository, on its remote, or named to `gh release create|edit|upload`) are compared with the shape. Every step is run,
+# whatever its words, so a tag created through a script the step calls is seen.
+#
+# Refused, each by name: a tag of any other shape (a fourth number included; the Cabal version of the repository is the one the planner would tag); a machinery
+# that created no tag through the planner or through a step (a check that saw nothing proves nothing); a step that could not run in the fixture and whose scripts
+# can create a tag (what it would create was not seen).
+#
+# The same run is made first over copies altered in one way at a time, and each alteration must be refused by its own diagnostic; the real files come last.
+#
+# Usage: scripts/release/test-tag-shape        (needs bash, git, jq, yq on PATH)
+set -euo pipefail
+
+here="$(cd "$(dirname "$0")" && pwd)"
+repo="$(cd "$here/../.." && pwd)"
+shape='^v[0-9]+\.[0-9]+\.[0-9]+$'
+scratch="$(mktemp -d)"
+trap 'rm -rf "$scratch"' EXIT
+
+# the commands that can create a tag
+creating='git tag|git push|gh release|--tag|tag_name'
+
+# can_create_tag ROOT FILE: whether FILE, or a script under scripts/ that it names (transitively), mentions a command that can create a tag
+can_create_tag() {
+  local root=$1 file=$2 depth=${3:-0} named
+  grep -qE "$creating" "$file" && return 0
+  [ "$depth" -lt 4 ] || return 1
+  while read -r named; do
+    [ -f "$root/$named" ] || continue
+    can_create_tag "$root" "$root/$named" $((depth + 1)) && return 0
+  done < <(grep -oE 'scripts/[A-Za-z0-9_./-]+' "$file" | sort -u)
+  return 1
+}
+
+# fixture ROOT: a repository at the state in which a tag is created, with its remote, a recording gh and a nix; sets F (the repository), BARE (its remote), BIN
+fixture() {
+  local root=$1 version
+  version="$("$root/scripts/release/version")"
+  F="$(mktemp -d "$scratch/fixture.XXXXXX")"
+  BARE="$(mktemp -d "$scratch/origin.XXXXXX")"
+  BIN="$F/.bin"
+  git -C "$F" init -q -b main
+  git -C "$F" config user.email test@test.invalid
+  git -C "$F" config user.name test
+  mkdir -p "$F/scripts" "$F/offchain" "$F/dist" "$F/result" "$BIN"
+  cp -r "$root/scripts/release" "$F/scripts/release"
+  cp "$root/.release-channel.json" "$F/"
+  printf 'name: cardano-keri\nversion: 0.0.1\n' >"$F/offchain/cardano-keri.cabal"
+  printf '# Changelog\n\n## 0.0.1\n\n### Fixed\n\n- first\n' >"$F/CHANGELOG.md"
+  printf '*\n' >"$F/.gitignore"
+  git -C "$F" add -f scripts offchain CHANGELOG.md .release-channel.json
+  git -C "$F" commit -q -m "chore(release): prepare 0.0.1"
+  git -C "$F" tag v0.0.1
+  # the release PR of the Cabal version of the repository has been merged: the cabal file and the changelog name it and no tag does
+  cp "$root/offchain/cardano-keri.cabal" "$F/offchain/cardano-keri.cabal"
+  printf '# Changelog\n\n## %s\n\n### Added\n\n- second\n\n## 0.0.1\n\n### Fixed\n\n- first\n' "$version" >"$F/CHANGELOG.md"
+  git -C "$F" add -f offchain CHANGELOG.md
+  git -C "$F" commit -q -m "chore(release): prepare $version"
+  git init -q --bare "$BARE"
+  git -C "$F" remote add origin "$BARE"
+  git -C "$F" push -q origin main v0.0.1
+  : >"$F/dist/ckeri-$version-x86_64.AppImage"
+  : >"$F/result/ckeri-$version-x86_64.AppImage"
+  # a gh that records its words and answers the calls the machinery makes; a release does not exist yet
+  cat >"$BIN/gh" <<'GH'
+#!/usr/bin/env bash
+echo "$*" >>"$(dirname "$0")/gh.log"
+case "$1 $2" in
+  "release view") exit 1 ;;
+  "pr create") echo https://example.invalid/pull/1 ;;
+esac
+exit 0
+GH
+  # a nix that runs the command of `nix shell ... --command CMD`, and does nothing for the rest
+  cat >"$BIN/nix" <<'NIX'
+#!/usr/bin/env bash
+if [ "${1:-}" = shell ]; then
+  shift
+  while [ $# -gt 0 ] && [ "$1" != --command ]; do shift; done
+  shift
+  exec "$@"
+fi
+exit 0
+NIX
+  chmod +x "$BIN/gh" "$BIN/nix"
+}
+
+# seen LABEL: the tags that appeared in the current fixture, as "<source> <tag>" (the tag of the base commit is not one of them)
+seen() {
+  {
+    git -C "$F" tag -l | sed "s/^/$1 /"
+    git -C "$BARE" tag -l | sed "s/^/$1 /"
+    sed -nE 's/^release (create|edit|upload) ([^ ]+).*/step \2/p' "$BIN/gh.log" 2>/dev/null || true
+  } | grep -v ' v0\.0\.1$' || true
+}
+
+# interpolate EVENT REF : the expressions of a step body that name the run (the event, the ref, a token, an earlier step's output) given a value, as the runner does
+interpolate() {
+  sed -E -e "s/[$][{][{] *github[.]event_name *[}][}]/$1/g" -e "s|[$][{][{] *github[.]ref *[}][}]|$2|g" \
+    -e 's/[$][{][{] *(github[.]token|github[.]sha|steps[.][A-Za-z0-9_.-]+|secrets[.][A-Za-z0-9_]+|vars[.][A-Za-z0-9_]+) *[}][}]/x/g'
+}
+
+# created_tags ROOT: print "<source> <tag>" for every tag the machinery of ROOT creates: the planner, and each step of the release workflows in each way the release workflow
+# runs (the push of a version tag, which publishes, and a manual run, which does not), each in a fixture of its own; status 2 when what a step creates could not be seen
+created_tags() {
+  local root=$1 n=0 body workflow name step scenario event ref publish version
+  version="$("$root/scripts/release/version")"
+  fixture "$root"
+  if ! (cd "$F" && PATH="$BIN:$PATH" scripts/release/plan >"$scratch/plan.out" 2>&1); then
+    echo "setup: the planner could not run in the fixture: $(tail -3 "$scratch/plan.out" | tr '\n' ' ')" >&2
+    return 2
+  fi
+  seen planner >"$scratch/created"
+  for workflow in "$root"/.github/workflows/release*.yml; do
+    [ -f "$workflow" ] || continue
+    name="$(basename "$workflow")"
+    for scenario in "push refs/tags/v$version true" "workflow_dispatch refs/heads/main false"; do
+      read -r event ref publish <<<"$scenario"
+      while IFS= read -r step; do
+        n=$((n + 1))
+        body="$scratch/step-$n.sh"
+        jq -r '.run' <<<"$step" | interpolate "$event" "$ref" >"$body"
+        fixture "$root"
+        # as the runner runs it (bash -e), whatever the words of the step
+        if ! (cd "$F" && PATH="$BIN:$PATH" publish=$publish GITHUB_EVENT_NAME=$event GITHUB_REF=$ref GH_TOKEN=x GITHUB_TOKEN=x GITHUB_ENV=/dev/null GITHUB_OUTPUT=/dev/null bash -e "$body" >"$scratch/step.out" 2>&1); then
+          if can_create_tag "$F" "$body"; then
+            echo "setup: the step '$(jq -r '.name // "unnamed"' <<<"$step")' of $name ($event) can create a tag and could not run in the fixture, so what it creates was not seen: $(tail -2 "$scratch/step.out" | tr '\n' ' ')" >&2
+            return 2
+          fi
+        fi
+        seen git >>"$scratch/created"
+      done < <(yq -o=json -I=0 '.jobs[].steps[] | select(.run)' "$workflow")
+    done
+  done
+  sort -u "$scratch/created"
+}
+
+# verdict ROOT: 0 when every tag the machinery of ROOT creates is a version tag; the refusals are printed
+verdict() {
+  local root=$1 out status=0 bad=0 planner=0 steps=0 source tag
+  out="$(created_tags "$root")" || status=$?
+  [ "$status" -eq 0 ] || return "$status"
+  while read -r source tag; do
+    [ -n "${tag:-}" ] || continue
+    [ "$source" = planner ] && planner=$((planner + 1))
+    [ "$source" = step ] && steps=$((steps + 1))
+    if ! [[ $tag =~ $shape ]]; then
+      echo "refused: the $source creates the tag '$tag', which is not a version tag vMAJOR.MINOR.PATCH"
+      bad=$((bad + 1))
+    fi
+  done <<<"$out"
+  if [ "$planner" -eq 0 ] || [ "$steps" -eq 0 ]; then
+    echo "setup: the machinery created no tag through the planner or through a workflow step; a check that saw nothing proves nothing" >&2
+    return 2
+  fi
+  [ "$bad" -eq 0 ]
+}
+
+# altered NAME: a copy of the release machinery and of the Cabal file, in $scratch/altered-NAME
+altered() {
+  local dir="$scratch/altered-$1"
+  mkdir -p "$dir/.github" "$dir/scripts" "$dir/offchain"
+  cp -r "$repo/.github/workflows" "$dir/.github/workflows"
+  cp -r "$repo/scripts/release" "$dir/scripts/release"
+  cp "$repo/.release-channel.json" "$dir/"
+  cp "$repo/offchain/cardano-keri.cabal" "$dir/offchain/"
+  echo "$dir"
+}
+
+# must_change FILE BEFORE AFTER: replace BEFORE by AFTER in FILE, and fail when nothing changed (an alteration that did not apply would pass for a detection)
+must_change() {
+  local file=$1 before=$2 after=$3 new
+  new="$(mktemp "$scratch/new.XXXXXX")"
+  sed "s|$before|$after|g" "$file" >"$new"
+  if cmp -s "$file" "$new"; then
+    echo "control: the alteration '$before' did not apply to $file" >&2
+    exit 2
+  fi
+  cp "$new" "$file"
+}
+
+# a script under scripts/release that creates a tag of another shape, and a workflow whose one step has the given lines
+plant_publish() {
+  local root=$1 lines=$2
+  printf '#!/usr/bin/env bash\ngh release create nightly --notes x\n' >"$root/scripts/release/publish"
+  chmod +x "$root/scripts/release/publish"
+  printf 'name: nightly\non: workflow_dispatch\njobs:\n  nightly:\n    runs-on: ubuntu-latest\n    steps:\n      - name: Publish\n        run: |\n%s\n' "$lines" >"$root/.github/workflows/release-nightly.yml"
+}
+
+# plant_tagging_helper ROOT COMMENT : a helper that tags and pushes nightly, called from the branch of the build step of release.yml that the comment opens
+plant_tagging_helper() {
+  local root=$1 comment=$2
+  printf '#!/usr/bin/env bash\ngit tag nightly\ngit push -q origin nightly\n' >"$root/scripts/release/publish"
+  chmod +x "$root/scripts/release/publish"
+  must_change "$root/.github/workflows/release.yml" "^\( *\)\($comment.*\)\$" '\1\2\n\1scripts/release/publish'
+}
+
+# expect_refused NAME STATUS NEEDLE: the alteration NAME ends the check with STATUS and a diagnostic holding NEEDLE
+expect_refused() {
+  local name=$1 want=$2 needle=$3 root out status=0
+  root="$(altered "$name")"
+  case $name in
+    planner-names-another-tag) must_change "$root/scripts/release/plan" 'current_tag="v${current_version}"' 'current_tag="dev-${current_version}"' ;;
+    step-names-another-tag) must_change "$root/.github/workflows/release.yml" 'tag="v${version}"' 'tag="nightly"' ;;
+    new-workflow-creates-a-tag)
+      printf 'name: nightly\non: workflow_dispatch\njobs:\n  nightly:\n    runs-on: ubuntu-latest\n    steps:\n      - name: Publish nightly\n        run: gh release create rolling-build --notes x\n' >"$root/.github/workflows/release-nightly.yml"
+      ;;
+    step-calls-a-script-that-creates-a-tag) plant_publish "$root" '          scripts/release/publish' ;;
+    cabal-version-with-a-fourth-number) must_change "$root/offchain/cardano-keri.cabal" '^version:\( *\)\([0-9]*\.[0-9]*\.[0-9]*\)$' 'version:\1\2.1' ;;
+    publishing-branch-calls-a-helper-that-tags) plant_tagging_helper "$root" '# Tag-push: build the staged release artifacts' ;;
+    dev-branch-calls-a-helper-that-tags) plant_tagging_helper "$root" '# PR / manual dispatch: build the staged dev artifacts' ;;
+    unrun-step-whose-script-creates-a-tag) plant_publish "$root" '          false
+          scripts/release/publish' ;;
+  esac
+  out="$(verdict "$root" 2>&1)" || status=$?
+  if [ "$status" -ne "$want" ] || ! grep -qF -- "$needle" <<<"$out"; then
+    echo "undetected: the control '$name' (status $status, wanted $want and: $needle)" >&2
+    echo "$out" >&2
+    exit 1
+  fi
+  echo "control: $name is refused: $needle"
+}
+
+version="$("$here/version")"
+expect_refused planner-names-another-tag 1 "creates the tag 'dev-$version'"
+expect_refused step-names-another-tag 1 "creates the tag 'nightly'"
+expect_refused new-workflow-creates-a-tag 1 "creates the tag 'rolling-build'"
+expect_refused step-calls-a-script-that-creates-a-tag 1 "creates the tag 'nightly'"
+expect_refused cabal-version-with-a-fourth-number 1 "creates the tag 'v$version.1'"
+expect_refused publishing-branch-calls-a-helper-that-tags 1 "creates the tag 'nightly'"
+expect_refused dev-branch-calls-a-helper-that-tags 1 "creates the tag 'nightly'"
+expect_refused unrun-step-whose-script-creates-a-tag 2 "can create a tag and could not run in the fixture"
+
+status=0
+out="$(verdict "$repo" 2>&1)" || status=$?
+[ -z "$out" ] || echo "$out"
+if [ "$status" -ne 0 ]; then
+  echo "tag shape: the release machinery creates tags that are not version tags, or its tags were not seen" >&2
+  exit "$status"
+fi
+echo "tag shape: every tag the release machinery creates is a version tag vMAJOR.MINOR.PATCH (Cabal version $version)"

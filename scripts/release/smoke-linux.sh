@@ -2,7 +2,7 @@
 # scripts/release/smoke-linux.sh — smoke-test Linux release artifacts.
 #
 # Usage:
-#   scripts/release/smoke-linux.sh <artifact-dir> <expected-version>
+#   scripts/release/smoke-linux.sh <artifact-dir> <expected-version> <expected-commit>
 #
 # For each artifact found in <artifact-dir>:
 #   - AppImage: extract with --appimage-extract (no FUSE), run the binary
@@ -11,16 +11,40 @@
 #
 # Checks:
 #   1. The binary runs and prints a version string
-#   2. The version string contains <expected-version>
+#   2. The version string contains <expected-version>, and its first row names <expected-commit>
+#      (scripts/check-ckeri-version.sh: the commit the artifact was built from)
 #   3. The CA bundle (SSL_CERT_FILE target) is present in the closure
 set -euo pipefail
 
-artifact_dir="${1:?usage: smoke-linux.sh <artifact-dir> <expected-version>}"
-expected_version="${2:?usage: smoke-linux.sh <artifact-dir> <expected-version>}"
+artifact_dir="${1:?usage: smoke-linux.sh <artifact-dir> <expected-version> <expected-commit>}"
+expected_version="${2:?usage: smoke-linux.sh <artifact-dir> <expected-version> <expected-commit>}"
+expected_commit="${3:?usage: smoke-linux.sh <artifact-dir> <expected-version> <expected-commit>}"
+here="$(cd "$(dirname "$0")" && pwd)"
 
 FAIL=0
 fail() { echo "SMOKE FAIL: $*" >&2; FAIL=1; }
 pass() { echo "SMOKE PASS: $*"; }
+
+# shipped_exe ROOT ENTRY: the executable the artifact's own command runs. ENTRY is the command the format installs (the AppImage's entrypoint, the package's
+# bin/ckeri): a link, or a wrapper whose exec line names the executable. The closure also holds the executable before it was stamped, which nobody runs, so the
+# file is not looked up by name; it is read from the wrapper, inside ROOT and never on the host, so the bytes checked are the artifact's.
+shipped_exe() {
+  local root=$1 entry=$2 wrapper target
+  wrapper="$entry"
+  if [[ -L "$entry" ]]; then wrapper="$root$(readlink "$entry")"; fi
+  [[ -f "$wrapper" ]] || return 0
+  target="$(grep -oE '^exec /nix/store/[^ ]+' "$wrapper" | head -1 | cut -d' ' -f2 || true)"
+  if [[ -n "$target" && -f "$root$target" ]]; then echo "$root$target"; fi
+}
+
+# commit_named LABEL BINARY: the binary's --version names the commit the artifact was built from
+commit_named() {
+  if out="$(bash "$here/../check-ckeri-version.sh" "$2" "$expected_version" "$expected_commit" 2>&1)"; then
+    pass "$1 --version names commit $expected_commit"
+  else
+    fail "$1 --version does not name commit $expected_commit: $out"
+  fi
+}
 
 # ── AppImage ───────────────────────────────────────────────────────────
 appimage="$(find "$artifact_dir" -name '*.AppImage' -type f | head -1 || true)"
@@ -33,12 +57,13 @@ if [[ -n "$appimage" ]]; then
   # --appimage-extract unpacks into squashfs-root/ without mounting via FUSE,
   # which the CI runner does not have. Mirrors offchain/nix/linux-artifact-smoke.sh.
   if (cd "$extract_dir" && "$appimage" --appimage-extract >/dev/null 2>&1); then
-    bin="$(find "$extract_dir/squashfs-root" -name ckeri -type f | head -1 || true)"
+    bin="$(shipped_exe "$extract_dir/squashfs-root" "$extract_dir/squashfs-root/entrypoint")"
     if [[ -n "$bin" ]]; then
       chmod +x "$bin"
       if output="$("$bin" --version 2>&1)"; then
         if echo "$output" | grep -q "$expected_version"; then
           pass "AppImage --version contains $expected_version"
+          commit_named AppImage "$bin"
         else
           fail "AppImage --version output '$output' does not contain $expected_version"
         fi
@@ -62,12 +87,13 @@ if [[ -n "$deb" ]]; then
   echo "--- DEB: $(basename "$deb")"
   extract_dir="$(mktemp -d)"
   dpkg-deb -x "$deb" "$extract_dir"
-  bin="$(find "$extract_dir" -name ckeri -type f | head -1 || true)"
+  bin="$(shipped_exe "$extract_dir" "$extract_dir/bin/ckeri")"
   if [[ -n "$bin" ]]; then
     chmod +x "$bin"
     if output="$("$bin" --version 2>&1)"; then
       if echo "$output" | grep -q "$expected_version"; then
         pass "DEB ckeri --version contains $expected_version"
+        commit_named DEB "$bin"
       else
         fail "DEB ckeri --version output '$output' does not contain $expected_version"
       fi
@@ -99,12 +125,13 @@ if [[ -n "$rpm" ]]; then
   rpm="$(cd "$(dirname "$rpm")" && pwd)/$(basename "$rpm")"
   extract_dir="$(mktemp -d)"
   (cd "$extract_dir" && rpm2cpio "$rpm" | cpio -idm 2>/dev/null)
-  bin="$(find "$extract_dir" -name ckeri -type f | head -1 || true)"
+  bin="$(shipped_exe "$extract_dir" "$extract_dir/bin/ckeri")"
   if [[ -n "$bin" ]]; then
     chmod +x "$bin"
     if output="$("$bin" --version 2>&1)"; then
       if echo "$output" | grep -q "$expected_version"; then
         pass "RPM ckeri --version contains $expected_version"
+        commit_named RPM "$bin"
       else
         fail "RPM ckeri --version output '$output' does not contain $expected_version"
       fi

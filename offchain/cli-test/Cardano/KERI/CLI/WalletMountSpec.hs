@@ -11,8 +11,9 @@ module Cardano.KERI.CLI.WalletMountSpec (spec) where
 import Cardano.KERI.CLI (runWalletMount, versionRows)
 import Cardano.KERI.TestSupport.Capture (runCaptured)
 import Control.Monad (forM_)
-import Data.List (isInfixOf, isPrefixOf)
+import Data.List (isInfixOf, isPrefixOf, isSuffixOf)
 import Data.Version (makeVersion)
+import Singular.CLI.Version (builtCommit)
 import System.Exit (ExitCode (..), exitWith)
 import Test.Hspec
 
@@ -67,15 +68,22 @@ spec = describe "ckeri wallet is the wallet command tree of cardano-wallet-tools
                 (status, out, err) <- mounted [] ["wallet", "send", flag, "k"]
                 (flag, status, out) `shouldBe` (flag, ExitFailure 2, "")
                 (flag, err) `shouldSatisfy` \(_, said) -> removed flag (head' (lines said)) && replacement `isInfixOf` said
-    describe "ckeri --version names the wallet library" $ do
-        it "prints the release of ckeri, then the wallet library's release and the commit it was built from" $ do
+    describe "ckeri --version names its version, the commit it was built from, and the wallet library" $ do
+        it "prints, first, the release of ckeri and the commit stamped into the executable, then the wallet library's release and the commit it was built from" $ do
             let rows = versionRows (makeVersion [0, 8, 0])
             length rows `shouldBe` 2
-            take 1 rows `shouldBe` ["ckeri 0.8.0"]
+            take 1 rows `shouldBe` ["ckeri 0.8.0 (commit " <> builtCommit <> ")"]
             drop 1 rows `shouldSatisfy` \case
                 [row] -> "cardano-wallet-tools " `isPrefixOf` row && "-commit-" `isInfixOf` row
                 _ -> False
+        it "names a commit and never a placeholder: the commit of the build, marked dirty or unknown, or the 40 digits of a commit, and never an empty or a padded one" $ do
+            let row = head' (versionRows (makeVersion [0, 8, 0]))
+                named = takeWhile (/= ')') (drop (length ("ckeri 0.8.0 (commit " :: String)) row)
+            ("ckeri 0.8.0 (commit " `isPrefixOf` row, ")" `isSuffixOf` row) `shouldBe` (True, True)
+            named `shouldSatisfy` \commit -> commit == "unknown" || isCommit commit
   where
+    isCommit commit = case break (== '-') commit of
+        (digits, rest) -> length digits == 40 && all (`elem` ['0' .. '9'] <> ['a' .. 'f']) digits && rest `elem` ["", "-dirty"]
     head' = \case
         first : _ -> first
         [] -> ""

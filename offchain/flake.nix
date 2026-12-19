@@ -203,10 +203,15 @@
               "cp ${inputs.singularDevnet}/LICENSE ../LICENSE";
           };
 
-          # The commit of cardano-wallet-tools the project pins, read from the project file, and the stamp that writes it into the packaged program: `ckeri --version` names the wallet library and the commit it was built from.
+          # The commit of cardano-wallet-tools the project pins, read from the project file: `ckeri --version` names the wallet library and the commit it was built from.
           walletCommit =
             import ./nix/wallet-pin.nix { inherit (pkgs) lib; } ./cabal.project;
-          stampWallet = import ./nix/stamp-wallet-commit.nix { inherit pkgs; };
+          # Singular's stamp step, from the pinned Singular input: it writes the commit into the slot of Singular.CLI.Version and the wallet commit into the wallet library's slot, in a copy of the built executable.
+          stamp = import "${inputs.singularDevnet}/nix/stamp-commit.nix" { inherit pkgs; };
+
+          # The commit this tree stands at, which `ckeri --version` names: the revision of the git checkout, marked dirty when it has uncommitted changes, else unknown.
+          # Read only when a stamped executable is built, so a commit never rebuilds the Haskell package.
+          commit = self.rev or (self.dirtyRev or "unknown");
 
           project = pkgs.haskell-nix.cabalProject' {
             name = "cardano-keri";
@@ -341,6 +346,23 @@
             } ${ckeri-exe}/bin/ckeri ${cwt}/bin/cwt ${walletCommit}
             touch "$out"
           '';
+          # #732: `ckeri --version` names its version and the commit the executable was built from, and the check refuses each planted defect.
+          ckeri-version-commit-check = pkgs.runCommand "ckeri-version-commit" {
+            nativeBuildInputs = [
+              pkgs.bash
+              pkgs.coreutils
+              pkgs.gnused
+              pkgs.gnugrep
+            ];
+          } ''
+            bash ${
+              ../scripts/check-ckeri-version.sh
+            } --self-test ${ckeri-exe}/bin/ckeri ${cabalVersion} ${commit}
+            bash ${
+              ../scripts/check-ckeri-version.sh
+            } ${ckeri-exe}/bin/ckeri ${cabalVersion} ${commit}
+            touch "$out"
+          '';
           # #740: docs/wallet.md is the page of the mounted wallet tree, and the check refuses a page that differs.
           wallet-docs-check = pkgs.runCommand "wallet-docs" {
             nativeBuildInputs = [
@@ -356,10 +378,10 @@
             } ${wallet-docs-exe}/bin/wallet-docs ${../docs/wallet.md}
             touch "$out"
           '';
-          ckeri-exe = stampWallet {
+          ckeri-exe = stamp {
             exe = project.hsPkgs.cardano-keri.components.exes.ckeri;
             program = "ckeri";
-            inherit walletCommit;
+            inherit commit walletCommit;
           };
           cli-tests-exe =
             project.hsPkgs.cardano-keri.components.tests.cli-tests;
@@ -2382,6 +2404,7 @@
             query-algebra = query-algebra-check;
             singular-pin-agreement = singular-pin-agreement-check;
             wallet-help-equality = wallet-help-equality-check;
+            ckeri-version-commit = ckeri-version-commit-check;
             wallet-docs = wallet-docs-check;
           } // pkgs.lib.optionalAttrs (e2eWiring ? check) {
             deployment-tests = e2eWiring.deploymentTestsCheck;

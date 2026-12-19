@@ -74,6 +74,8 @@ import Cardano.KERI.Deployment.Registry.Transaction.Types (
     checkpointAddress,
     endOnly,
     outputReferenceOf,
+    repaymentDatumOf,
+    repaymentOutput,
  )
 import Cardano.KERI.Deployment.Script (CheckpointTerms (..), ScriptArtifact (..))
 import Cardano.Ledger.Address (Addr (..), decodeAddr)
@@ -278,7 +280,7 @@ checkpointMove end parameters deployment references payer move kind budgets = do
                 & datumTxOutL .~ mkInlineDatum (moveSuccessor move)
         -- the recipient is paid exactly what the checkpoint is debited, the premium, the share of a refuted stake or the
         -- freeze bond: nothing of it comes from the payer
-        payeeOuts = [mkBasicTxOut (movePayee move) (inject (Coin amount)) | Just amount <- [payeeAmount]]
+        payeeOuts = [repaymentOutput (movePayee move) amount spentIn | Just amount <- [payeeAmount]]
         resolved = [attestedCheckpointScript references, attestedFactScript references, attestedChangeScript references] <> configurationInputs
         spendRedeemer = case kind of
             MoveAdvance bond -> advanceAttestedSpendRedeemerData 1 bond 0
@@ -288,7 +290,7 @@ checkpointMove end parameters deployment references payer move kind budgets = do
         Left (CheckpointMoveRefused "the spent output holds less than the checkpoint's floor")
     -- a payment the ledger would refuse is no payment: it is never made up from the payer's funds
     forM_ payeeAmount $ \amount ->
-        let least = outputMinimum parameters (movePayee move)
+        let least = outputMinimum parameters (movePayee move) (repaymentDatumOf spentIn)
          in when (amount < least) $
                 Left
                     ( CheckpointMoveRefused
@@ -406,11 +408,11 @@ settleAttested parameters deployment references payer move from end budgets = do
         successorOut =
             mkBasicTxOut (checkpointAddress deployment) (MaryValue (Coin (coinOf spentOut - payment)) (assetsOf spentOut))
                 & datumTxOutL .~ mkInlineDatum (moveSuccessor move)
-        payeeOut = mkBasicTxOut claimant (inject (Coin payment))
+        payeeOut = repaymentOutput claimant payment spentIn
         resolved = [attestedCheckpointScript references]
     unless (coinOf spentOut >= payment) $
         Left (CheckpointMoveRefused "the spent output holds less than the freeze bond and the stake")
-    let least = outputMinimum parameters claimant
+    let least = outputMinimum parameters claimant (repaymentDatumOf spentIn)
     when (payment < least) $
         Left (CheckpointMoveRefused ("the payment of " <> show payment <> " lovelace is below the " <> show least <> " lovelace the ledger asks of the output that pays it"))
     assemble
@@ -514,20 +516,31 @@ assemble parameters validity donation resolved payer spentPair fixed minted purp
         pure (built, purposeSet purposes)
 
 {- | The least lovelace a premium of the registry can be: the ledger's minimum for the output that pays it, as large
-as an address of a payee can make it (a base address of two script credentials, holding lovelace alone), and never
+as an address of a payee can make it (a base address of two script credentials, holding lovelace alone and the
+repayment datum that names the spent checkpoint), and never
 less than one lovelace, since a premium of nothing pays nothing also where the ledger asks nothing of an output. A
 deployment whose premium is below it cannot pay a premium output from the premium alone, and is refused.
 -}
 premiumOutputMinimum :: PParams ConwayEra -> Integer
-premiumOutputMinimum parameters = max 1 (outputMinimum parameters largestPayee)
+premiumOutputMinimum parameters = max 1 (outputMinimum parameters largestPayee repaymentProbe)
   where
+    -- the premium is paid by an output that carries the repayment datum, which is as long for every input
+    repaymentProbe = PLC.Constr 3 [PLC.Constr 0 [PLC.B (BS.replicate 32 0), PLC.I 0]]
     largestPayee = Addr Testnet (ScriptHashObj payeeScript) (StakeRefBase (ScriptHashObj payeeScript))
     payeeScript = ScriptHash (fromMaybe (error "28 bytes form a script hash") (hashFromBytes (BS.replicate 28 0)))
 
-{- | The lovelace the ledger asks of an output at an address that holds lovelace alone, found again for the size the
-minimum itself makes the output.
+{- | The lovelace the ledger asks of an output at an address that holds lovelace alone and the given inline datum, found again
+for the size the minimum itself makes the output.
 -}
-outputMinimum :: PParams ConwayEra -> Addr -> Integer
-outputMinimum parameters address = settle (settle (settle 0))
+outputMinimum :: PParams ConwayEra -> Addr -> PLC.Data -> Integer
+outputMinimum parameters address datum = settle (settle (settle 0))
   where
-    settle coin = max coin (unCoin (getMinCoinTxOut parameters (mkBasicTxOut address (inject (Coin coin)) :: TxOut ConwayEra)))
+    settle coin =
+        max
+            coin
+            ( unCoin
+                ( getMinCoinTxOut
+                    parameters
+                    (mkBasicTxOut address (inject (Coin coin)) & datumTxOutL .~ mkInlineDatum datum :: TxOut ConwayEra)
+                )
+            )

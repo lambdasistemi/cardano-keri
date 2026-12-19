@@ -132,7 +132,7 @@ import Cardano.KERI.Deployment.Registry.Transaction.Balance (mintingIndex, scrip
 import Cardano.KERI.Deployment.Registry.Transaction.Checkpoint qualified as Tx
 import Cardano.KERI.Deployment.Registry.Transaction.Register qualified as Tx
 import Cardano.KERI.Deployment.Registry.Transaction.Registration qualified as Tx
-import Cardano.KERI.Deployment.Registry.Transaction.Types (ValidityPlan (..), activeTokenName)
+import Cardano.KERI.Deployment.Registry.Transaction.Types (ValidityPlan (..), activeTokenName, repaymentDatumOf, repaymentOutput)
 import Cardano.Ledger.Address (
     AccountAddress (..),
     AccountId (..),
@@ -991,23 +991,16 @@ buildConvictStoryTxAt base avoid budgets env checkpointRef enforcementRef reserv
                     (let MaryValue _ assets = snd (checkpointUtxo input) ^. valueTxOutL in assets)
                 )
                 (asPlcData (V2 pendingFacts))
-        convictorOut =
-            mkBasicTxOut
-                (keyAddress convictor)
-                (inject (Coin registrationBond))
-        refundToOut =
-            mkBasicTxOut
-                (envRefund env)
-                (inject (Coin refundLovelace))
+        -- every payment the conviction owes is made by an output that names the spent checkpoint, one output for each payee
+        convictorOut = repaymentOutput (keyAddress convictor) registrationBond stateIn
+        refundToOut = repaymentOutput (envRefund env) refundLovelace stateIn
         changeOut =
             mkBasicTxOut
                 (envOwner env)
                 (addLovelace (-scriptFee) (feeOut ^. valueTxOutL))
         stakeOuts =
-            [ mkBasicTxOut address (inject (Coin (scStake held)))
-                & datumTxOutL .~ mkInlineDatum (PLC.Constr 0 [PLC.B (hashToBytes (extractHash txid)), PLC.I (fromIntegral spentIx)])
-            | let TxIn (TxId txid) (TxIx spentIx) = stateIn
-            , Just held <- [claim]
+            [ repaymentOutput address (scStake held) stateIn
+            | Just held <- [claim]
             , Just address <- [claimant]
             ]
         outputs = [refundOut, convictorOut, pendingOut, refundToOut] <> stakeOuts <> [changeOut]
@@ -1639,8 +1632,8 @@ assertConvictSettlement env row input convictor convictTxId = do
         )
     convictorOut <- outputAt 1
     unless
-        (isExactKeyPayout convictor registrationBond convictorOut)
-        (fail ("Convict " <> row <> " output 1 is not the exact convictor payout"))
+        (isExactKeyPayout convictor registrationBond convictorOut && namesRepaid (fst (checkpointUtxo input)) convictorOut)
+        (fail ("Convict " <> row <> " output 1 is not the exact convictor payout naming the spent checkpoint"))
     -- The token stays: the pending termination holds the minimum ADA, the
     -- AID token and the datum the Lean conviction writes.
     pendingOut <- outputAt 2
@@ -1659,6 +1652,7 @@ assertConvictSettlement env row input convictor convictTxId = do
     refundToOut <- outputAt 3
     unless
         ( refundToOut ^. addrTxOutL == envRefund env
+            && namesRepaid (fst (checkpointUtxo input)) refundToOut
             && not (hasAsset (statePolicyId env) aidName refundToOut)
             && unCoin (refundToOut ^. coinTxOutL)
                 == sourceCoin - checkpointMinAda - registrationBond - stakeHeld
@@ -1666,12 +1660,10 @@ assertConvictSettlement env row input convictor convictTxId = do
         (fail ("Convict " <> row <> " output 3 is not the refund of the bond and the pool"))
     forM_ claim $ \held -> do
         stakeOut <- outputAt 4
-        let TxIn (TxId spentTxId) (TxIx spentIx) = fst (checkpointUtxo input)
-            reference = PLC.Constr 0 [PLC.B (hashToBytes (extractHash spentTxId)), PLC.I (fromIntegral spentIx)]
         unless
             ( Just (stakeOut ^. addrTxOutL) == decodeAddr (scSuspender held)
                 && unCoin (stakeOut ^. coinTxOutL) == scStake held
-                && inlineDatumOf stakeOut == Just reference
+                && namesRepaid (fst (checkpointUtxo input)) stakeOut
             )
             (fail ("Convict " <> row <> " output 4 does not return the whole stake to the claimant, naming the spent output"))
     remaining <-
@@ -1693,6 +1685,10 @@ assertConvictSettlement env row input convictor convictTxId = do
             <> "; pending-output=2; refund-output=3:"
             <> show (sourceCoin - checkpointMinAda - registrationBond - stakeHeld)
         )
+
+-- | Whether the output carries exactly the repayment datum that names the spent input.
+namesRepaid :: TxIn -> TxOut ConwayEra -> Bool
+namesRepaid spent output = inlineDatumOf output == Just (repaymentDatumOf spent)
 
 isExactKeyPayout :: ByteString -> Integer -> TxOut ConwayEra -> Bool
 isExactKeyPayout recipient amount output =

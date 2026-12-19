@@ -41,6 +41,8 @@ module Cardano.KERI.Deployment.Registry.Transaction.Types (
     checkpointAddress,
     endOnly,
     outputReferenceOf,
+    repaymentDatumOf,
+    repaymentOutput,
     ledgerAddressOf,
     plutusAddressOf,
     validityOf,
@@ -54,6 +56,7 @@ import Cardano.KERI.AID.Application (
     PlutusAddress (..),
     RegistrationData (..),
     RegistryIdentity (..),
+    outputReferenceData,
  )
 import Cardano.KERI.AID.Cage.Types qualified as Cage
 import Cardano.KERI.AID.Checkpoint.Wire (bookingAttestationName)
@@ -67,8 +70,9 @@ import Cardano.KERI.Deployment.Script (
 import Cardano.Ledger.Address (Addr (..))
 import Cardano.Ledger.Allegra.Scripts (ValidityInterval (..))
 import Cardano.Ledger.Alonzo.Scripts (AsIx (..))
-import Cardano.Ledger.Api.Tx.Out (TxOut)
-import Cardano.Ledger.BaseTypes (Network, StrictMaybe (SJust, SNothing), TxIx (..))
+import Cardano.Ledger.Api.Tx.Out (TxOut, datumTxOutL, mkBasicTxOut)
+import Cardano.Ledger.BaseTypes (Inject (..), Network, StrictMaybe (SJust, SNothing), TxIx (..))
+import Cardano.Ledger.Coin (Coin (..))
 import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.Conway.Scripts (ConwayPlutusPurpose (..))
 import Cardano.Ledger.Core (Script)
@@ -84,11 +88,12 @@ import Data.ByteString (ByteString)
 import Data.ByteString.Short qualified as SBS
 import Data.Map.Strict (Map)
 import Data.Set (Set)
+import Lens.Micro ((&), (.~))
 import PlutusCore.Data qualified as PlutusCore
 import PlutusLedgerApi.V3 qualified as V3
 import PlutusTx.Builtins (toBuiltin)
 import Singular.Registry.TrieState qualified as Singular
-import Singular.Registry.TxBuilder.Internal (scriptFromBytes)
+import Singular.Registry.TxBuilder.Internal (mkInlineDatum, scriptFromBytes)
 import Singular.Registry.Types qualified as Singular
 import Singular.State.Preimage qualified as Singular
 import Singular.State.Script qualified as Singular
@@ -251,6 +256,20 @@ if it has one.
 -}
 endOnly :: Maybe SlotNo -> ValidityInterval
 endOnly = ValidityInterval SNothing . maybe SNothing SJust
+
+{- | The datum that names the input a payment repays: the fourth constructor of the application's datum sum, holding the
+standard output reference (Aiken `application/repayment`, Lean `Interpretation.repays`).
+-}
+repaymentDatumOf :: TxIn -> PlutusCore.Data
+repaymentDatumOf spent = PlutusCore.Constr 3 [outputReferenceData (outputReferenceOf spent)]
+
+{- | A payment a step owes for the input it spends: lovelace alone and exactly the repayment datum naming the spent input
+inline. Two steps never share one output, and several payments to one address are several of these.
+-}
+repaymentOutput :: Addr -> Integer -> TxIn -> TxOut ConwayEra
+repaymentOutput payee lovelace spent =
+    mkBasicTxOut payee (inject (Coin lovelace))
+        & datumTxOutL .~ mkInlineDatum (repaymentDatumOf spent)
 
 -- | The ledger reference as the registry's wire reference.
 outputReferenceOf :: TxIn -> OutputReference

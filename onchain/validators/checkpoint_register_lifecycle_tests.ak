@@ -2524,6 +2524,22 @@ test convict_of_a_claimed_checkpoint_refuses_a_sixth_script() fail {
   )
 }
 
+test convict_refuses_one_output_paying_the_convictor_and_a_refund_address_that_is_the_convictor() fail {
+  convict_unfrozen_from(
+    v2_data(live(tip, False, False, bytearray.concat(#"61", convictor))),
+    honest_pending(),
+    [paid_naming(convictor, d_reg, convict_ref())],
+  )
+}
+
+test convict_of_a_claimed_checkpoint_refuses_a_stake_that_the_convictor_output_would_pay() fail {
+  convict_claimed(
+    claimed_by(bytearray.concat(#"61", convictor)),
+    honest_payouts(),
+    [],
+  )
+}
+
 fn suspended_tip() -> Data {
   datum.write_suspension(
     Suspended {

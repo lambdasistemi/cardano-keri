@@ -1,0 +1,1 @@
+the step pays a payee (the convictor's key), a flow payment that waits on PR 758 (issue 757; tracked in #762) and its repayment datum, and the command has no input to place it

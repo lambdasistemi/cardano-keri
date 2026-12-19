@@ -1,0 +1,304 @@
+import CardanoKeri.ApplicationCustodyHistory
+import CardanoKeri.CheckpointValue
+
+/-! # What a signer checks before signing: the two statements
+
+A wallet about to sign a transaction that a ckeri command built for one step checks two
+statements about the whole transaction. Neither one is part of any step's own acceptance: the
+step's validators accept what they accept, and these statements are checks on the signer's side.
+
+* **Nothing but the step's payments** (`NothingButPayments`, `CheckpointNothingButPayments`):
+  every output is placed by the step, or it is change returning to the payer.
+* **Only the deployment's scripts** (`OnlyDeploymentScripts`): every minting policy, every
+  invoked script and every spent script output belongs to the ckeri deployment.
+
+Each statement is a `Prop` with a `Bool` mirror and a theorem stating that the two agree. The
+mirror is what a rule engine executes.
+
+What the model's observation does not carry is not stated: it has no field for a reference
+script carried by an output, no signatories, and a withdrawal shows only as an invoked script.
+The statements are silent on those; `Signer/Shapes.lean` lists them per step. -/
+
+set_option autoImplicit false
+
+namespace CardanoKeri.Signer
+
+open Singular SingularApplicationHeld CardanoKeri.Application CardanoKeri.Checkpoint
+
+/-! ## Common shapes -/
+
+/-- An output that returns to the payer: the payer's full address. -/
+def returnsTo (payer : Address) (x : ObservedOutput) : Bool := x.address == payer
+
+/-- A bare payment output: no token, no datum and no stake credential. -/
+def plain (x : ObservedOutput) : Bool :=
+  x.assets == [] && x.datum == .empty && x.stakingCredential == none
+
+/-! ## Amounts
+
+The model fixes the lovelace of almost every output a step places: a booked request holds exactly
+`requestLovelace`, a delivered holding exactly the deposit, a termination request exactly
+`terminationLovelace`, a checkpoint successor exactly what its state holds
+(`State.heldValue`), a refund exactly what the return owes. **A placed output holds exactly that
+amount, not at least it**: a surplus left in a placed output is value that left the payer's hands
+and that the step did not place.
+
+Three amounts the model leaves free, and the signer states:
+
+* the registry's state output at its creation, its locator and the configuration record
+  (`GenesisAmounts`): what the deployer's step builds;
+* the registry's state output after a fold: the validator only asks that it does not shrink
+  (`SingularApplicationHeld.Core:367`); the signer asks that it keeps exactly what the spent
+  state output held. -/
+
+/-- The lovelace the creation of a registry leaves in the registry's state output, its locator
+and its configuration record. The model fixes none of them; the signer states them. -/
+structure GenesisAmounts where
+  state : Nat
+  locator : Nat
+  record : Nat
+  deriving Repr, DecidableEq
+
+/-- The lovelace of the registry's state output the transaction spends. -/
+def spentState (release : PublishedRelease) (registry : TokenId) (o : Observation) : Option Nat :=
+  (o.inputs.find? fun x => x.credential == release.statePolicy && quantity x registry == 1).map
+    (·.lovelace)
+
+/-! ## What the registry places
+
+The registry script's own outputs: the successor of its state output and, at creation, the
+locator. They are the registry's, not the application's, and the registry places them. -/
+
+def registryState (release : PublishedRelease) (registry : TokenId) (x : ObservedOutput) : Bool :=
+  x.credential == release.statePolicy && x.stakingCredential == none &&
+    exactAssets x [(registry, 1)] && (match x.datum with | .root _ => true | _ => false)
+
+def registryLocator (i : Interpretation) (release : PublishedRelease) (registry : TokenId)
+    (seed : OutRef) (x : ObservedOutput) : Bool :=
+  x.credential == release.statePolicy && x.stakingCredential == none &&
+    exactAssets x [(locatorAsset i.hash i.code registry, 1)] &&
+    x.datum == .locator seed release.applicationPolicy
+
+/-! ## Nothing but the step's payments: the application's steps -/
+
+/-- What an action places in the output `x` at `index`: the exact lovelace the step puts there,
+when `x` has the shape the step places (address, token and datum), and nothing otherwise. A return
+places payments only (`isRefund`). -/
+def placement (i : Interpretation) (release : PublishedRelease) (genesis : GenesisAmounts)
+    (o : Observation) (index : Nat) (x : ObservedOutput) : Application.Action → Option Nat
+  | .createConfiguration seed at_ =>
+    let registry := openedRegistry i release seed
+    if index == at_ && configurationShape i release registry x then some genesis.record
+    else if registryState release registry x then some genesis.state
+    else if registryLocator i release registry seed x then some genesis.locator
+    else none
+  | .bookRegistration at_ =>
+    if index == at_ then
+      match decoded i.decode x with
+      | some (.registration data) =>
+        if registrationShape .none i.hash i.code release x data then
+          (configurationOf i release data.registry o).map fun c => requestLovelace c.parameters data
+        else none
+      | _ => none
+    else none
+  | .foldRegistration input holding =>
+    match namedInput o input with
+    | some request => match decoded i.decode request with
+      | some (.registration data) =>
+        if index == holding && delivered i data x o &&
+            exactAssets x [(activeAsset i.hash i.code data.registry data.key, 1)] then some data.deposit
+        else if registryState release data.registry x then spentState release data.registry o
+        else none
+      | _ => none
+    | none => none
+  | .returnRegistration _ => none
+  | .foldTermination _ registry _ =>
+    if registryState release registry x then spentState release registry o else none
+  | .bookTermination _ at_ registry key =>
+    if index == at_ && terminationShape .none i.hash i.code release x registry key then
+      (configurationOf i release registry o).map fun c =>
+        terminationLovelace (i.economicsOf release).registry c.parameters
+    else none
+
+/-- The output at `index` is placed by the action, holding exactly what the action places. -/
+def places (i : Interpretation) (release : PublishedRelease) (genesis : GenesisAmounts)
+    (o : Observation) (index : Nat) (x : ObservedOutput) (a : Application.Action) : Bool :=
+  placement i release genesis o index x a == some x.lovelace
+
+/-- A payment to a refund address a return owes (`requiredRefunds`). -/
+def isRefund (i : Interpretation) (release : PublishedRelease) (o : Observation)
+    (x : ObservedOutput) : Bool :=
+  plain x && (requiredRefunds i release o).any (·.1 == x.credential)
+
+/-- What the returns of the transaction owe one address. -/
+def owed (refunds : List (Nat × Nat)) (address : Nat) : Nat :=
+  ((refunds.filter fun other => other.1 == address).map (·.2)).sum
+
+/-- **Nothing but the step's payments**, over the application's observation. Every output is
+placed by an action with exactly the amount it places, returns to the payer, or is a refund; and
+the refunds to an address other than the payer's are exactly what the returns owe it. -/
+def NothingButPayments (i : Interpretation) (release : PublishedRelease)
+    (genesis : GenesisAmounts) (payer : Address) (o : Observation) : Prop :=
+  (∀ index x, o.outputs[index]? = some x →
+    returnsTo payer x = true ∨ o.actions.any (places i release genesis o index x) = true ∨
+      isRefund i release o x = true) ∧
+  (∀ entry ∈ requiredRefunds i release o, entry.1 ≠ payer.paymentCredential →
+    paidTo (o.outputs.filter (isRefund i release o)) entry.1 =
+      owed (requiredRefunds i release o) entry.1)
+
+/-- A list of outputs all pass a test that reads their position: the same as the test passing at
+each position. -/
+theorem zipIdx_all_iff {α : Type} (l : List α) (p : α → Nat → Bool) :
+    (l.zipIdx.all fun (x, k) => p x k) = true ↔ ∀ k x, l[k]? = some x → p x k = true := by
+  simp only [List.all_eq_true]
+  constructor
+  · intro h k x hx
+    exact h (x, k) (List.mem_zipIdx_iff_getElem?.mpr (by simpa using hx))
+  · rintro h ⟨x, k⟩ hm
+    have := List.mem_zipIdx_iff_getElem?.mp hm
+    exact h k x (by simpa using this)
+
+def nothingButPaymentsB (i : Interpretation) (release : PublishedRelease)
+    (genesis : GenesisAmounts) (payer : Address) (o : Observation) : Bool :=
+  (o.outputs.zipIdx.all fun (x, index) =>
+    returnsTo payer x || o.actions.any (places i release genesis o index x) ||
+      isRefund i release o x) &&
+  ((requiredRefunds i release o).all fun entry =>
+    entry.1 == payer.paymentCredential ||
+      paidTo (o.outputs.filter (isRefund i release o)) entry.1 ==
+        owed (requiredRefunds i release o) entry.1)
+
+/-- The Bool mirror of `NothingButPayments` agrees with it. -/
+theorem nothingButPaymentsB_iff (i : Interpretation) (release : PublishedRelease)
+    (genesis : GenesisAmounts) (payer : Address) (o : Observation) :
+    nothingButPaymentsB i release genesis payer o = true ↔
+      NothingButPayments i release genesis payer o := by
+  unfold nothingButPaymentsB NothingButPayments
+  rw [Bool.and_eq_true]
+  refine and_congr ?_ ?_
+  · rw [zipIdx_all_iff o.outputs (fun x index => returnsTo payer x ||
+      o.actions.any (places i release genesis o index x) || isRefund i release o x)]
+    simp only [Bool.or_eq_true]
+    constructor
+    · intro h index x hx
+      rcases h index x hx with (a | b) | c
+      · exact Or.inl a
+      · exact Or.inr (Or.inl b)
+      · exact Or.inr (Or.inr c)
+    · intro h index x hx
+      rcases h index x hx with a | b | c
+      · exact Or.inl (Or.inl a)
+      · exact Or.inl (Or.inr b)
+      · exact Or.inr c
+  · simp only [List.all_eq_true, Bool.or_eq_true, beq_iff_eq]
+    constructor
+    · intro h entry hm ne
+      rcases h entry hm with e | e
+      · exact absurd e ne
+      · exact e
+    · intro h entry hm
+      by_cases e : entry.1 = payer.paymentCredential
+      · exact Or.inl e
+      · exact Or.inr (h entry hm e)
+
+/-! ## Nothing but the step's payments: the checkpoint's steps
+
+The checkpoint model states the money of a step as its `Flow` (refund, hunter, convictor) and
+its successor state. The custody history (`CarrierHistory.spend`) gives the step a transaction
+with the successor output; the statement over that transaction is: every output returns to the
+payer, is the successor holding exactly what its state holds, or is one of the flow's payments. -/
+
+/-- The successor of a checkpoint spend: at the spent output's own address, holding the
+checkpoint's one token, with the successor state's datum, and exactly the lovelace the state
+holds (`State.heldValue` at the release's terms). -/
+def successor (i : Interpretation) (release : PublishedRelease) (token : TokenId) (aid : AID)
+    (old : ObservedOutput) (state : Checkpoint.State) (x : ObservedOutput) : Bool :=
+  x.address == old.address && exactAssets x [(token, 1)] &&
+    checkpointDatum i x == some ⟨aid, state.datumFacts⟩ &&
+    x.lovelace == state.heldValue (i.economicsOf release).checkpoint (i.economicsOf release).registry
+
+/-- The payments a flow owes, as address and amount. -/
+def flowPayments (flow : Flow) : List (Nat × Nat) :=
+  ([flow.refund, flow.hunter, flow.convictor].filterMap id).map fun q =>
+    (q.addr, q.dreg + q.b + q.pool)
+
+/-- A bare payment read as address and amount, in the address form a checkpoint flow names: the
+interpretation's `refundTo` of the output's credential. An output that is not a bare payment, or
+whose address has no such form, reads as nothing. -/
+def paymentOf (i : Interpretation) (x : ObservedOutput) : Option (Nat × Nat) :=
+  if plain x then (i.refundTo x.credential).map fun address => (address, x.lovelace) else none
+
+/-- What a checkpoint spend's outputs hold beyond the payer, the successor and the payments of
+its flow. Each payment of the flow accounts for one output. -/
+def unaccounted (i : Interpretation) (release : PublishedRelease) (token : TokenId) (aid : AID)
+    (payer : Address) (old : ObservedOutput) (flow : Flow) (state : Checkpoint.State)
+    (o : Observation) : List (Option (Nat × Nat)) :=
+  (flowPayments flow).foldl (fun rest q => rest.erase (some q))
+    ((o.outputs.filter fun x =>
+      !returnsTo payer x && !successor i release token aid old state x).map (paymentOf i))
+
+/-- **Nothing but the step's payments**, over a checkpoint spend's transaction. -/
+def CheckpointNothingButPayments (i : Interpretation) (release : PublishedRelease)
+    (token : TokenId) (aid : AID) (payer : Address) (old : ObservedOutput) (flow : Flow)
+    (state : Checkpoint.State) (o : Observation) : Prop :=
+  (o.outputs.filter (successor i release token aid old state)).length ≤ 1 ∧
+  unaccounted i release token aid payer old flow state o = []
+
+def checkpointNothingButPaymentsB (i : Interpretation) (release : PublishedRelease)
+    (token : TokenId) (aid : AID) (payer : Address) (old : ObservedOutput) (flow : Flow)
+    (state : Checkpoint.State) (o : Observation) : Bool :=
+  decide ((o.outputs.filter (successor i release token aid old state)).length ≤ 1) &&
+  (unaccounted i release token aid payer old flow state o).isEmpty
+
+/-- The Bool mirror of `CheckpointNothingButPayments` agrees with it. -/
+theorem checkpointNothingButPaymentsB_iff (i : Interpretation) (release : PublishedRelease)
+    (token : TokenId) (aid : AID) (payer : Address) (old : ObservedOutput) (flow : Flow)
+    (state : Checkpoint.State) (o : Observation) :
+    checkpointNothingButPaymentsB i release token aid payer old flow state o = true ↔
+      CheckpointNothingButPayments i release token aid payer old flow state o := by
+  unfold checkpointNothingButPaymentsB CheckpointNothingButPayments
+  simp only [Bool.and_eq_true, decide_eq_true_eq, List.isEmpty_iff]
+
+/-! ## Only the deployment's scripts
+
+Only scripts that run are judged: minting policies, invoked scripts and spent script outputs.
+The observation's credential is a number that does not say whether it is a key or a script, so
+that fact is an input (`script`); the wallet reads it from the address of each input. -/
+
+/-- The deployment's minting and withdrawal scripts, and the credentials of the outputs its
+scripts guard. -/
+structure Scripts where
+  policies : List Nat
+  addresses : List Nat
+
+/-- **Only the deployment's scripts**: every minted policy and every invoked script is the
+deployment's, and every spent script output sits at one of the deployment's scripts. -/
+def OnlyDeploymentScripts (d : Scripts) (script : Nat → Bool) (o : Observation) : Prop :=
+  (∀ entry ∈ o.assets.mint, entry.1.policy ∈ d.policies) ∧
+  (∀ run ∈ o.assets.invoked, run ∈ d.policies) ∧
+  (∀ x ∈ o.inputs, script x.credential = true → x.credential ∈ d.addresses)
+
+def onlyDeploymentScriptsB (d : Scripts) (script : Nat → Bool) (o : Observation) : Bool :=
+  (o.assets.mint.all fun entry => d.policies.contains entry.1.policy) &&
+  (o.assets.invoked.all fun run => d.policies.contains run) &&
+  (o.inputs.all fun x => !script x.credential || d.addresses.contains x.credential)
+
+/-- The Bool mirror of `OnlyDeploymentScripts` agrees with it. -/
+theorem onlyDeploymentScriptsB_iff (d : Scripts) (script : Nat → Bool) (o : Observation) :
+    onlyDeploymentScriptsB d script o = true ↔ OnlyDeploymentScripts d script o := by
+  unfold onlyDeploymentScriptsB OnlyDeploymentScripts
+  simp only [Bool.and_eq_true, List.all_eq_true, Bool.or_eq_true, Bool.not_eq_true',
+    List.contains_iff_mem]
+  constructor
+  · rintro ⟨⟨hm, hi⟩, hx⟩
+    refine ⟨fun entry h => hm entry h, fun run h => hi run h, fun x h s => ?_⟩
+    rcases hx x h with h1 | h1
+    · simp [s] at h1
+    · exact h1
+  · rintro ⟨hm, hi, hx⟩
+    refine ⟨⟨hm, hi⟩, fun x h => ?_⟩
+    by_cases s : script x.credential = true
+    · exact Or.inr (hx x h s)
+    · exact Or.inl (by simpa using s)
+
+end CardanoKeri.Signer

@@ -110,6 +110,13 @@ structure Interpretation where
   decode : DecodeApplication
   decodeConfiguration : Nat → Option Configuration
   decodeCheckpoint : Nat → Option CardanoKeri.ConsumerIdentity.DecodedDatum
+  /-- The state of the suspended machine a checkpoint datum records, with the identifier it
+  names: an ordinary, claimed or suspended checkpoint (`CardanoKeri.CheckpointSuspensionDatum`).
+  A claimed or suspended checkpoint carries a version constructor the ordinary reader refuses, so
+  this is the reader that sees every spend of the suspended machine. It returns the datum facts of
+  the state (`CheckpointSuspensionDatum.datumFacts`): the pool is held in the value, not recorded. -/
+  decodeRecorded : Nat →
+    Option (CardanoKeri.Checkpoint.AID × CardanoKeri.Checkpoint.Suspension.SState)
   refundTo : Nat → Option CardanoKeri.Checkpoint.Addr
   /-- At registration and termination booking, the application mint checks the terms
   used in the transaction against the economics of the release it runs. -/
@@ -127,20 +134,16 @@ structure Interpretation where
   input that check repays (`paidToNaming`), so one output cannot satisfy the checks of two inputs. -/
   decodeRepayment : Nat → Option OutRef
   /-- A repayment datum is a constructor of its own: it is never also a registration request, a
-  configuration record or a checkpoint datum. This is the model's statement of what the datum
-  types guarantee on chain, as `decodersDisjoint` is for the application's own datums. -/
+  configuration record, an ordinary checkpoint datum or a recorded checkpoint of the suspended
+  machine. This is the model's statement of what the datum types guarantee on chain, as
+  `decodersDisjoint` is for the application's own datums. -/
   repaymentDisjoint : ∀ raw, decodeRepayment raw ≠ none →
-    decode raw = none ∧ decodeConfiguration raw = none ∧ decodeCheckpoint raw = none
+    decode raw = none ∧ decodeConfiguration raw = none ∧ decodeCheckpoint raw = none ∧
+      decodeRecorded raw = none
   /-- A registration request is never also a checkpoint datum: the two are datums of different
   validators' types. A request returned and a checkpoint convicted in one transaction are
   therefore two different outputs, and so two different references. -/
   requestNotCheckpoint : ∀ raw, decode raw ≠ none → decodeCheckpoint raw = none
-  /-- The state of the suspended machine a checkpoint datum records, with the identifier it
-  names: an ordinary, claimed or suspended checkpoint (`CardanoKeri.CheckpointSuspensionDatum`).
-  A claimed or suspended checkpoint carries a version constructor the ordinary reader refuses, so
-  this is the reader that sees every spend of the suspended machine. -/
-  decodeRecorded : Nat →
-    Option (CardanoKeri.Checkpoint.AID × CardanoKeri.Checkpoint.Suspension.SState)
   /-- A registration request is never also a recorded checkpoint datum, as it is never an
   ordinary one (`requestNotCheckpoint`). A request returned and a checkpoint settled or convicted
   in one transaction are therefore two different outputs. -/

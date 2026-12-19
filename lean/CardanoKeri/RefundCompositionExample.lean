@@ -2,6 +2,7 @@ import CardanoKeri.RefundCompositionProof
 import CardanoKeri.InceptionPrefix
 import CardanoKeri.CheckpointLifecycleExamples
 import CardanoKeri.CheckpointSuspensionWitnesses
+import CardanoKeri.CheckpointSuspensionDatumProofs
 
 /-! # The reproduced double satisfaction, reached through the model's own steps
 
@@ -121,8 +122,11 @@ private def i : Interpretation where
         decide
       · simp [h700, h702] at h
   decodeRecorded := fun raw =>
-    if raw == 900 then some (11, .claimed Suspension.Scenarios.tip claim)
-    else if raw == 901 then some (11, .suspended Suspension.Scenarios.tip Suspension.Scenarios.second)
+    if raw == 900 then
+      some (11, CheckpointSuspensionDatum.datumFacts (.claimed Suspension.Scenarios.tip claim))
+    else if raw == 901 then
+      some (11, CheckpointSuspensionDatum.datumFacts
+        (.suspended Suspension.Scenarios.tip Suspension.Scenarios.second))
     else none
   requestNotRecorded := by
     intro raw h
@@ -316,20 +320,25 @@ private def sharedSettlementObs (datum : OutputDatum) :=
     [suspendedOut, {cash 107 1 42 16 with datum := datum}, cash 107 2 5 16]
     [(approval2, -1)] [.returnRegistration request2.reference] [record] [approval2.policy] ⟨6, 7⟩
 
-/-- **The transaction that pays both steps exactly.** The settlement's 16 is paid by an output
-naming the claimed checkpoint (803) and the return's 16 by an output naming the request (802); the
-lovelace left over (1) is the fee. -/
-private def paidSettlementObs :=
+/-- The same two steps, each paid in an output of its own: the return's 16 by an output naming the
+request (802), always; the settlement's 16 by an output carrying `datum`. The lovelace left over
+(1) is the fee. -/
+private def settlementObs (datum : OutputDatum) :=
   observation [claimedOut, request2]
-    [suspendedOut, {cash 107 1 42 16 with datum := .application 803},
+    [suspendedOut, {cash 107 1 42 16 with datum := datum},
      {cash 107 2 42 16 with datum := .application 802}]
     [(approval2, -1)] [.returnRegistration request2.reference] [record] [approval2.policy] ⟨6, 7⟩
+
+/-- **The transaction that pays both steps exactly.** The settlement's 16 is paid by an output
+naming the claimed checkpoint (803) and the return's 16 by an output naming the request (802). -/
+private def paidSettlementObs := settlementObs (.application 803)
 
 private def settleWorld := advanceWorld claimWorld paidSettlementObs
 private def settleTx : Transaction claimWorld settleWorld :=
   ⟨107, paidSettlementObs, 1, by constructor <;> first | rfl | decide⟩
 
 #guard !accepted i aenv rp Checkpoint.Examples.p release (sharedSettlementObs .empty)
+#guard accepted i aenv rp Checkpoint.Examples.p release (settlementObs .empty)
 #guard accepted i aenv rp Checkpoint.Examples.p release paidSettlementObs
 
 /-! ## The public registry reaches the world before the transaction -/
@@ -597,13 +606,43 @@ private theorem stake_return_is_the_machines_step :
     ⟨Suspension.Scenarios.emptyClaim, by decide⟩,
     .ordinary (.terminationPending Suspension.Scenarios.moved.hash), by decide⟩
 
-/-- **A settlement paid by an untagged output is refused.** The transaction pays address 42 once,
-16, the larger of what the settlement and the return owe it, in one output, whatever repayment datum
-it carries: none, one naming the claimed checkpoint (803) or one naming the request (802). Then the
-application refuses the return (the output does not name the request) or the settlement is not paid
-by outputs that name the checkpoint, so no carried suspension spend exists (`SFlowPaid`). Neither
-step's payment can be taken from the other's output. -/
+/-- **A settlement paid by an untagged output is refused, on its own.** The return is paid exactly,
+in an output naming the request, so the application accepts the transaction; the settlement's 16 is
+paid by an output that carries no repayment datum, or one naming another output (801), or one naming
+the request (802): none names the claimed checkpoint, so the settlement is not paid by outputs
+naming the checkpoint (`SFlowPaid`) and no carried suspension spend exists. Only the settlement's
+payment is at fault. -/
 theorem settlement_untagged_refused :
+    ∀ datum ∈ [OutputDatum.empty, .application 801, .application 802],
+      accepted i aenv rp Checkpoint.Examples.p release (settlementObs datum) = true ∧
+      ¬ SFlowPaid i (settlementObs datum).outputs claimedOut.reference settleFlow := by
+  intro datum member
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at member
+  have owed : sflowOwed settleFlow 42 = 16 := by decide
+  rcases member with rfl | rfl | rfl
+  · refine ⟨by decide, fun paid => ?_⟩
+    have paidNaming : paidToAddressNaming i (settlementObs .empty).outputs 42
+        claimedOut.reference = 0 := by decide
+    have := paid 42
+    omega
+  · refine ⟨by decide, fun paid => ?_⟩
+    have paidNaming : paidToAddressNaming i (settlementObs (.application 801)).outputs 42
+        claimedOut.reference = 0 := by decide
+    have := paid 42
+    omega
+  · refine ⟨by decide, fun paid => ?_⟩
+    have paidNaming : paidToAddressNaming i (settlementObs (.application 802)).outputs 42
+        claimedOut.reference = 0 := by decide
+    have := paid 42
+    omega
+
+/-- **One output cannot pay a settlement and a return.** The transaction pays address 42 once, 16,
+the larger of what the settlement and the return owe it, in one output, whatever repayment datum it
+carries: none, one naming the claimed checkpoint (803) or one naming the request (802). Then the
+application refuses the return (the output does not name the request) or the settlement is not paid
+by outputs that name the checkpoint (`SFlowPaid`). Neither step's payment can be taken from the
+other's output. -/
+theorem settlement_and_return_sharing_one_output_refused :
     ∀ datum ∈ [OutputDatum.empty, .application 802, .application 803],
       ¬ (accepted i aenv rp Checkpoint.Examples.p release (sharedSettlementObs datum) = true ∧
          SFlowPaid i (sharedSettlementObs datum).outputs claimedOut.reference settleFlow) := by
@@ -617,6 +656,18 @@ theorem settlement_untagged_refused :
     have := paid 42
     omega
   · exact absurd ok (by decide)
+
+/-- **The fixture's recorded datums are the model's reader's.** The claimed checkpoint of the
+fixture reads, from its datum, as the datum facts of the claimed state (the pool is held in the
+value): exactly what `CheckpointSuspensionDatum.decodeRecorded` returns on the datum the model
+writes for that state, for any key material. The fixture's checkpoint is funded (`Scenarios.tip`
+holds a pool of 2), and its spend is inside the guarantee. -/
+theorem recorded_fixture_is_the_models_reader (k : CardanoKeri.CheckpointDatum.KeyMaterial) :
+    ∃ d, CheckpointSuspensionDatum.suspensionDatum 11 k
+        (.claimed Suspension.Scenarios.tip claim) = some d ∧
+      CheckpointSuspensionDatum.decodeRecorded d = i.decodeRecorded 900 ∧
+      Suspension.Scenarios.tip.pool ≠ 0 := by
+  refine ⟨_, rfl, CheckpointSuspensionDatum.writtenDecodes_holds 11 k _ _ rfl, by decide⟩
 
 /-- **A stake return paid by an untagged output is refused.** Every payment of the conviction of a
 claimed checkpoint is made by an output naming the checkpoint (803) except the claimant's stake

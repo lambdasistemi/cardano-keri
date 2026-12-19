@@ -250,9 +250,14 @@ def repayments : List (Nat × OutRef) := [(9501, ⟨60, 0⟩), (9502, ⟨70, 0�
 def decodeRepayment (raw : Nat) : Option OutRef :=
   (repayments.find? (·.1 == raw)).map (·.2)
 
+/-- The vectors place no claimed or suspended checkpoint: no raw datum records one. -/
+def decodeRecorded : Nat → Option (CardanoKeri.Checkpoint.AID × CardanoKeri.Checkpoint.Suspension.SState) :=
+  fun _ => none
+
 /-- A fixture repayment datum is none of a request, a configuration record or a checkpoint datum. -/
 theorem repayment_disjoint : ∀ raw, decodeRepayment raw ≠ none →
-    decode raw = none ∧ decodeConfiguration raw = none ∧ CheckpointDatum.decode release raw = none := by
+    decode raw = none ∧ decodeConfiguration raw = none ∧ CheckpointDatum.decode release raw = none ∧
+      decodeRecorded raw = none := by
   intro raw h
   have inRepayments : raw ∈ repayments.map (·.1) := by
     unfold decodeRepayment at h
@@ -284,9 +289,8 @@ theorem request_not_checkpoint : ∀ raw, decode raw ≠ none → CheckpointDatu
 def interpretation : Interpretation :=
   ⟨CardanoKeri.ConsumerIdentity.Bytes.hash, approvalCode,
    CardanoKeri.ConsumerIdentity.Bytes.keyOf, decode, decodeConfiguration,
-   CheckpointDatum.decode release, refundTo, economicsOf, decoders_disjoint,
-   decodeRepayment, repayment_disjoint, request_not_checkpoint,
-   fun _ => none, fun _ _ => rfl⟩
+   CheckpointDatum.decode release, decodeRecorded, refundTo, economicsOf, decoders_disjoint,
+   decodeRepayment, repayment_disjoint, request_not_checkpoint, fun _ _ => rfl⟩
 
 def i : Interpretation := interpretation
 

@@ -1,4 +1,5 @@
 import CardanoKeri.ApplicationCustodyHistory
+import CardanoKeri.CheckpointSuspensionDatum
 
 /-! # What one transaction owes an address across all its steps
 
@@ -86,7 +87,9 @@ def CarriedSpend.spent {i : Interpretation} {w w' : CandidateWorld} {tx : Transa
 
 /-- One spend of the suspended machine a transaction carries (`Checkpoint.Suspension.stepFn`).
 The state it spends is reachable in the machine, the output it spends is an input of this
-transaction whose datum records that state, and `flow` is what the step pays. The machine is
+transaction whose datum records the datum facts of that state
+(`CheckpointSuspensionDatum.datumFacts`: the pool is held in the value, not recorded), and `flow`
+is what the step pays. The machine is
 reachable on its own history (`Suspension.Reachable`): the model has no system whose checkpoint
 state is the suspended machine's, so a suspension spend is not an edge of `CarrierHistory`. -/
 structure CarriedSuspension (i : Interpretation) {w w' : CandidateWorld}
@@ -102,7 +105,8 @@ structure CarriedSuspension (i : Interpretation) {w w' : CandidateWorld}
   after : Suspension.SState
   past : Suspension.Reachable p e before
   input : namedInput tx.observation old.reference = some old
-  datum : ∃ raw, old.datum = OutputDatum.application raw ∧ i.decodeRecorded raw = some (aid, before)
+  datum : ∃ raw, old.datum = OutputDatum.application raw ∧
+    i.decodeRecorded raw = some (aid, CheckpointSuspensionDatum.datumFacts before)
   executed : Suspension.stepFn p e action now before = some (flow, after)
   paid : SFlowPaid i tx.observation.outputs old.reference flow
 

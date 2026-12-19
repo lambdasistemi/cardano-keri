@@ -35,7 +35,9 @@ the transaction is refused for each datum the shared output may carry;
 `RefundExample.reproduced_shape_paid_exactly_is_accepted` states that the same shape, one
 conviction and one return sharing a refund address and each paid exactly what it owes in an output
 naming its own input, is accepted and composed. The same holds of a settlement and a return
-(`RefundExample.settlement_untagged_refused`, `RefundExample.stake_return_untagged_refused`,
+(`RefundExample.settlement_untagged_refused`,
+`RefundExample.settlement_and_return_sharing_one_output_refused`,
+`RefundExample.stake_return_untagged_refused`,
 `RefundExample.suspension_shape_paid_exactly_is_accepted`). -/
 namespace CardanoKeri.Application.Custody
 
@@ -220,6 +222,7 @@ theorem reproduced_steps_each_paid_alone :
 #print axioms RefundExample.reproduced_transaction_refused
 #print axioms RefundExample.reproduced_shape_paid_exactly_is_accepted
 #print axioms RefundExample.settlement_untagged_refused
+#print axioms RefundExample.settlement_and_return_sharing_one_output_refused
 #print axioms RefundExample.stake_return_untagged_refused
 #print axioms RefundExample.suspension_shape_paid_exactly_is_accepted
 #print axioms reproduced_steps_each_paid_alone

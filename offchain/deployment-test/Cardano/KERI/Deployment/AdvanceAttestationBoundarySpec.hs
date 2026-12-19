@@ -236,8 +236,9 @@ checkpointOutputAt credential w lovelace datum =
 checkpointOutput :: World -> Integer -> Data -> Data
 checkpointOutput w = checkpointOutputAt (ScriptCredential (checkpointPolicy w)) w
 
--- | A payment of the spend of the checkpoint of the world: the output names it by the repayment datum, as the
--- model's `FlowPaid` requires of every payment of a checkpoint spend.
+{- | A payment of the spend of the checkpoint of the world: the output names it by the repayment datum, as the
+model's `FlowPaid` requires of every payment of a checkpoint spend.
+-}
 paid :: World -> ByteString -> Integer -> Data
 paid w key lovelace = output (KeyCredential key) (value (ada lovelace)) (Just (repaymentDatum (spentData w)))
 

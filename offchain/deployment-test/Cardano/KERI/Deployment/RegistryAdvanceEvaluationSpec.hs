@@ -31,6 +31,7 @@ module Cardano.KERI.Deployment.RegistryAdvanceEvaluationSpec (
     flipFirstByte,
 ) where
 
+import Cardano.Crypto.Hash (hashFromBytes)
 import Cardano.KERI.AID.Application (OutputReference (..), outputReferenceData)
 import Cardano.KERI.AID.Checkpoint.AdvanceAttestation (
     advanceAttestationName,
@@ -87,10 +88,7 @@ import Cardano.KERI.Deployment.Registry.Transaction.Checkpoint (AttestedReferenc
 import Cardano.KERI.Deployment.Registry.Transaction.Types (Payer (..), RegistryDeployment (..), RegistryTransactionError (..), activeTokenName, checkpointAddress, outputReferenceOf, scriptOfProgram, statePolicyId)
 import Cardano.KERI.Deployment.RegistryTransactionsSpec (built, terms, txIn, walletAddress, walletOf)
 import Cardano.KERI.Deployment.Script (CheckpointTerms (..), ScriptArtifact (..), blueprintIsAttested, loadBlueprint)
-import Cardano.Crypto.Hash (hashFromBytes)
 import Cardano.Ledger.Address (Addr (..), Withdrawals (..))
-import Cardano.Ledger.Credential (Credential (KeyHashObj), StakeReference (StakeRefBase))
-import Cardano.Ledger.Hashes (KeyHash (..))
 import Cardano.Ledger.Alonzo.PParams (ppMaxTxExUnitsL)
 import Cardano.Ledger.Alonzo.TxWits (Redeemers (..))
 import Cardano.Ledger.Api.Scripts.Data qualified as Ledger
@@ -102,6 +100,8 @@ import Cardano.Ledger.BaseTypes (Inject (..), Network (..), TxIx (..))
 import Cardano.Ledger.Coin (Coin (..))
 import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.Core (PParams, ppMaxTxSizeL, sizeTxF)
+import Cardano.Ledger.Credential (Credential (KeyHashObj), StakeReference (StakeRefBase))
+import Cardano.Ledger.Hashes (KeyHash (..))
 import Cardano.Ledger.Mary.Value (AssetName (..), MaryValue (..), MultiAsset (..), PolicyID (..))
 import Cardano.Ledger.Plutus.ExUnits (ExUnits (..))
 import Cardano.Ledger.TxIn (TxIn (..))

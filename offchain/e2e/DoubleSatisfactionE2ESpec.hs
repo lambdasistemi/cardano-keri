@@ -48,7 +48,6 @@ import Cardano.KERI.Deployment.Registry.Transaction.Types (
     ValidityPlan (..),
     plutusAddressOf,
  )
-import Cardano.Node.Client.E2E.Setup (addKeyWitness, genesisSignKey)
 import Cardano.Ledger.Address (Addr (..), serialiseAddr)
 import Cardano.Ledger.Alonzo.PParams (ppMaxTxExUnitsL)
 import Cardano.Ledger.Alonzo.Scripts (AsIx (..))
@@ -57,8 +56,8 @@ import Cardano.Ledger.Alonzo.TxWits (Redeemers (..))
 import Cardano.Ledger.Api.Scripts.Data qualified as Ledger
 import Cardano.Ledger.Api.Tx (txIdTx, witsTxL)
 import Cardano.Ledger.Api.Tx.Body (
-    feeTxBodyL,
     collateralInputsTxBodyL,
+    feeTxBodyL,
     inputsTxBodyL,
     mintTxBodyL,
     outputsTxBodyL,
@@ -71,13 +70,13 @@ import Cardano.Ledger.Coin (Coin (..), unCoin)
 import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.Conway.Scripts (ConwayPlutusPurpose (..))
 import Cardano.Ledger.Core (bodyTxL)
-import Cardano.Ledger.Hashes (extractHash)
 import Cardano.Ledger.Credential (Credential (..), StakeReference (..))
+import Cardano.Ledger.Hashes (extractHash)
 import Cardano.Ledger.Mary.Value (MaryValue (..), MultiAsset (..))
 import Cardano.Ledger.Plutus.ExUnits (ExUnits (..))
 import Cardano.Ledger.Plutus.Language (Language (PlutusV3))
 import Cardano.Ledger.TxIn (TxId (..), TxIn (..))
-import Cardano.Node.Client.E2E.Setup (keyHashFromSignKey, mkSignKey)
+import Cardano.Node.Client.E2E.Setup (addKeyWitness, genesisSignKey, keyHashFromSignKey, mkSignKey)
 import Cardano.Node.Client.Ledger (ConwayTx)
 import Cardano.Node.Client.Provider (Provider (..))
 import Cardano.Node.Client.Submitter (SubmitResult (..), Submitter (..))
@@ -99,9 +98,9 @@ import E2E.Checkpoint.Scenarios
 import E2E.Registry.Library (awaitChainTime)
 import Lens.Micro ((%~), (&), (.~), (^.))
 import PlutusCore.Data (Data (..))
-import System.IO (hFlush, hPutStrLn, stderr)
 import Singular.Registry.TxBuilder.Internal (mkInlineDatum)
 import Singular.State.Assemble (inlineDatumOf)
+import System.IO (hFlush, hPutStrLn, stderr)
 import Test.Hspec
 
 type Purpose = ConwayPlutusPurpose AsIx ConwayEra
@@ -521,8 +520,9 @@ readBackCombinedTx setup label txId payments = do
         unless
             ( out ^. addrTxOutL == envRefund env
                 && unCoin (out ^. coinTxOutL) == amount
-                && let MaryValue _ ma = out ^. valueTxOutL in ma == mempty
-                && inlineDatumOf out == (repaymentDatumOf <$> namedInput names)
+                && let MaryValue _ ma = out ^. valueTxOutL
+                    in ma == mempty
+                        && inlineDatumOf out == (repaymentDatumOf <$> namedInput names)
             )
             $ fail
                 ( label
@@ -658,7 +658,6 @@ runRefusedControl setup label nonceLabel payments baseRoleBudgets expectedFailRo
                     <> reason
                 )
 
-
 {- | The journey: a conviction and an expired request return to one refund address, refused when the payments are not
 one output each, accepted when they are.
 -}
@@ -758,6 +757,7 @@ prepareDeployment label fixture baseEnv = do
 by the name the merge gives it. The transaction is built from two reservations opened one after the other, over the interval both
 allow; when the reservations do not overlap the attempt is made again.
 -}
+
 -- | What the node answered, by the name of the purpose.
 type Verdicts = Map.Map String (Either String ExUnits)
 

@@ -81,8 +81,9 @@ nothing = Constr 1 []
 just :: Data -> Data
 just x = Constr 0 [x]
 
--- | The datum an output carries to name the input it repays: the fourth constructor of the application's datum sum
--- holding the standard output reference (Aiken `application/repayment`, Lean `Interpretation.repays`).
+{- | The datum an output carries to name the input it repays: the fourth constructor of the application's datum sum
+holding the standard output reference (Aiken `application/repayment`, Lean `Interpretation.repays`).
+-}
 repaymentDatum :: Data -> Data
 repaymentDatum reference = Constr 3 [reference]
 

@@ -190,8 +190,8 @@ import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as B8
 import Data.ByteString.Lazy qualified as BSL
 import Data.ByteString.Short qualified as SBS
-import Data.Functor ((<&>))
 import Data.Foldable (toList)
+import Data.Functor ((<&>))
 import Data.List (elemIndex, find)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust)
@@ -2442,4 +2442,4 @@ mergeConvictions params convictor sharing first second = (merged, expected, role
             | (tag, one) <- [("1", first), ("2", second)]
             , let (_, enforcement, entitlement) = observerWithdrawals (bcEnv one)
             ]
-            <> [[(purpose, "commitment-mint") | purpose@(ConwayMinting _) <- Set.toList expected]]
+                <> [[(purpose, "commitment-mint") | purpose@(ConwayMinting _) <- Set.toList expected]]

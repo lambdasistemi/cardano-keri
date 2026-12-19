@@ -36,8 +36,7 @@ use cardano_keri/checkpoint/refund
 use cardano_keri/checkpoint/registration.{valid_registration_deposit}
 use cardano_keri/checkpoint/role.{Active}
 use cardano_keri/checkpoint/suspension.{
-  bond_of, opening_time, pays, returns_stake, stake_of, stake_returned,
-  window_passed, write_form,
+  bond_of, opening_time, pays, stake_of, window_passed, write_form,
 }
 use cardano_keri/checkpoint/value.{held_value, with_value}
 use singular_state/preimage.{
@@ -619,9 +618,10 @@ fn validate_freeze(
 /// pending termination that holds the minimum ADA, the convictor receives the
 /// registration deposit, and the refund address receives the bond (unless
 /// frozen) and the pool. Each payment is made by outputs whose inline datum is
-/// the repayment datum naming the spent checkpoint (Lean `FlowPaid`); the
-/// stake of a claim returns to its claimant by an output naming the checkpoint
-/// by a bare reference, which no refund counts.
+/// the repayment datum naming the spent checkpoint (Lean `FlowPaid`); so is the
+/// stake of a claim, returned to its claimant (Lean `SFlowPaid`). An address
+/// owed both, a claimant who is the refund address, is paid both by the outputs
+/// naming the checkpoint together.
 fn validate_convict(
   registry: RegistryIdentity,
   network_id: Int,
@@ -670,53 +670,61 @@ fn validate_convict(
   } else {
     bond_of(recorded, freeze_bond)
   }
-  // A claim ends with its whole stake back to the claimant, in an output that
-  // names this spend. The five redeemers are this spend, the two observers, the
+  // A claim ends with its whole stake back to the claimant, in outputs that
+  // name this spend. The five redeemers are this spend, the two observers, the
   // commitment spend and the marker burn.
   expect
     when recorded is {
-      ClaimRecorded(claim) ->
-        list.length(tx.redeemers) == 5 && stake_returned(
-          network_id,
-          outputs,
-          own_ref,
-          claim.suspender,
-          claim.stake,
-        )
+      ClaimRecorded(_) -> list.length(tx.redeemers) == 5
       _ -> True
     }
-  expect_exact_payout(
-    outputs,
-    convictor_output_index,
-    convictor_pkh,
-    d_reg,
-    own_ref,
-  ) && refund_paid(
+  let refund_owed = bond_held + pool
+  let stake_owed = stake_of(recorded)
+  let claimant = when recorded is {
+    ClaimRecorded(claim) -> claim.suspender
+    _ -> refund_to
+  }
+  let refund_due = if stake_owed > 0 && claimant == refund_to {
+    refund_owed + stake_owed
+  } else {
+    refund_owed
+  }
+  expect
+    expect_exact_payout(
+      outputs,
+      convictor_output_index,
+      convictor_pkh,
+      d_reg,
+      own_ref,
+    )
+  expect
+    paid_naming(
+      network_id,
+      outputs,
+      convictor_output_index,
+      refund_to,
+      refund_due,
+      own_ref,
+    )
+  stake_owed == 0 || claimant == refund_to || paid_naming(
     network_id,
     outputs,
     convictor_output_index,
-    if stake_of(recorded) == 0 {
-      None
-    } else {
-      Some(own_ref)
-    },
-    refund_to,
-    bond_held + pool,
+    claimant,
+    stake_owed,
     own_ref,
   )
 }
 
-/// The outputs other than the convictor's, and other than the one returning a
-/// claim's stake, that name `own_ref` pay at least `required` lovelace together
-/// to the refund address, whose ledger bytes the datum carries (Lean
-/// `FlowPaid`, `paidToAddressNaming`). An output that names another input, or
-/// none, is not counted. A refund of nothing needs no output.
-fn refund_paid(
+/// The outputs other than the convictor's that name `own_ref` pay at least
+/// `required` lovelace together to the address whose ledger bytes are given
+/// (Lean `SFlowPaid`, `paidToAddressNaming`). An output that names another
+/// input, or none, is not counted. A payment of nothing needs no output.
+fn paid_naming(
   network_id: Int,
   outputs: List<Output>,
   skip_index: Int,
-  stake_spend: Option<OutputReference>,
-  refund_to: ByteArray,
+  address: ByteArray,
   required: Int,
   own_ref: OutputReference,
 ) -> Bool {
@@ -724,28 +732,15 @@ fn refund_paid(
     outputs,
     0,
     fn(index, output, paid) {
-      if index != skip_index && !returns_claim_stake(stake_spend, output) && refund.ledger_bytes(
-        network_id,
-        output.address,
-      ) == Some(refund_to) && repays(output, own_ref) {
+      if index != skip_index && refund.ledger_bytes(network_id, output.address) == Some(
+        address,
+      ) && repays(output, own_ref) {
         paid + lovelace_of(output.value)
       } else {
         paid
       }
     },
   )
-}
-
-/// Whether the output returns the stake of the claim on the spend named, if one
-/// is named.
-fn returns_claim_stake(
-  stake_spend: Option<OutputReference>,
-  output: Output,
-) -> Bool {
-  when stake_spend is {
-    Some(spent) -> returns_stake(spent, output)
-    None -> False
-  }
 }
 
 /// Open a claim (Lean `Step.suspend`): an ordinary, unfrozen checkpoint keeps
@@ -796,9 +791,9 @@ fn validate_suspend(
 }
 
 /// Settle a claim (Lean `Step.settle`): once its window has passed, the freeze
-/// bond and the stake go to the claimant and the checkpoint is suspended on the
-/// claimed rotation. The one redeemer is this spend, so no other spend counts
-/// the same payment.
+/// bond and the stake go to the claimant, in an output naming the spent
+/// checkpoint by the repayment datum (Lean `SFlowPaid`), and the checkpoint is
+/// suspended on the claimed rotation. The one redeemer is this spend.
 fn validate_settle(
   registry: RegistryIdentity,
   network_id: Int,
@@ -842,7 +837,7 @@ fn validate_settle(
     claimant,
     claim.suspender,
     freeze_bond + claim.stake,
-  )
+  ) && repays(claimant, own_ref)
 }
 
 /// Top up a live checkpoint (Lean `Step.topUp`): anyone adds at least one

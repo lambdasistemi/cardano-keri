@@ -1,11 +1,9 @@
 //// The amounts and times of the claimed and suspended checkpoint (Lean `Suspension`): what the output of each form
 //// holds beside the version 2 facts, when a claim was opened and when its window has passed, and who must be paid.
 
-use aiken/collection/list
 use aiken/interval.{Finite, Interval, IntervalBound}
-use cardano/address.{Address}
 use cardano/assets.{lovelace_of}
-use cardano/transaction.{InlineDatum, Output, OutputReference, ValidityRange}
+use cardano/transaction.{Output, ValidityRange}
 use cardano_keri/checkpoint/datum.{
   CheckpointDatumV2, ClaimRecorded, Claimed, Recorded, RotationRecorded,
   Suspended, Unrecorded,
@@ -78,27 +76,4 @@ pub fn pays(
   refund.ledger_bytes(network_id, output.address) == Some(recipient) && lovelace_of(
     output.value,
   ) >= required
-}
-
-/// An output returning the stake of a claim on the checkpoint spent at `spent`: it carries that reference as its
-/// inline datum, so it answers no other checkpoint of the transaction.
-pub fn returns_stake(spent: OutputReference, output: Output) -> Bool {
-  let reference: Data = spent
-  output.datum == InlineDatum(reference)
-}
-
-/// Some output returns the whole stake to the claimant.
-pub fn stake_returned(
-  network_id: Int,
-  outputs: List<Output>,
-  spent: OutputReference,
-  suspender: ByteArray,
-  stake: Int,
-) -> Bool {
-  list.any(
-    outputs,
-    fn(output) {
-      returns_stake(spent, output) && pays(network_id, output, suspender, stake)
-    },
-  )
 }

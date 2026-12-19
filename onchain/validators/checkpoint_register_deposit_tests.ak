@@ -24,10 +24,10 @@ use cardano_keri/checkpoint/attest_support.{
 }
 use cardano_keri/checkpoint/datum.{CheckpointDatumV2}
 use cardano_keri/checkpoint/observer.{ObserverClaim, ObserverEnvelope}
-use cardano_keri/testing/repayment_fixture.{repays}
 use cardano_keri/testing/registry_fixture.{
   application_policy, registry_name, representative, state_policy,
 }
+use cardano_keri/testing/repayment_fixture.{repays}
 use cardano_keri/testing/suspension_terms
 use checkpoint_register
 use deposit_fixture.{

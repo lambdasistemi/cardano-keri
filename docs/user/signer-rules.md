@@ -2,13 +2,15 @@
 
 Alice holds several freshness attestations of her identifier and wants to burn one of them. She does not build the transaction herself: someone, or some program, hands her an unsigned [bundle](../wallet.md) and asks for her signature. A burn needs no evidence on chain, so the validators accept a transaction that burns every attestation she holds as readily as one that burns the one she chose. What protects the others is what Alice checks before she signs.
 
-`ckeri` ships a rule for that check, and a command that writes the file the rule needs:
+`ckeri` ships rules for that check, and a command that writes the file the rules need:
 
 - as a holder of attestations, Alice names the attestation she chose to burn and refuses any transaction that burns another one, or more than that one;
+- as a payer, she names the address she pays from and refuses any transaction that places an output at a credential that is neither hers nor one of the registry's scripts, or that sends her change to a different address;
+- as a signer, she refuses a transaction that carries a script of the registry's that is not one of its own;
 - as a signer, she gets the hashes of a registry's scripts from the registry's state token alone, without working out any hash herself;
 - as a reader, you learn below which other checks are not covered yet, and why.
 
-The rule is checked by `cq-rdf` of [cardano-ledger-rdf](https://github.com/lambdasistemi/cardano-ledger-rdf), release 0.4.0.0, which you run yourself before signing (`nix shell github:lambdasistemi/cardano-ledger-rdf/v0.4.0.0#cq-rdf`; the commands below also use `jq`). `ckeri wallet sign` does not run rule files: it signs what it is given. `ckeri registry overlay` is not in the releases up to 0.9.0; this page describes `ckeri` built from the main branch.
+the rules are checked by `cq-rdf` of [cardano-ledger-rdf](https://github.com/lambdasistemi/cardano-ledger-rdf), release 0.4.0.0, which you run yourself before signing (`nix shell github:lambdasistemi/cardano-ledger-rdf/v0.4.0.0#cq-rdf`; the commands below also use `jq`). `ckeri wallet sign` does not run rule files: it signs what it is given. `ckeri registry overlay` is not in the releases up to 0.9.0; this page describes `ckeri` built from the main branch.
 
 ## The signing flow
 
@@ -49,10 +51,20 @@ The file holds these entities. The names are stable: rule files find the hashes 
 | `ckeri.checkpoint` | the checkpoint validator |
 | `ckeri.freshness-attestation-policy` | the policy that mints and burns attestations |
 | `signer.burn-attestation` | the attestation you chose: the policy and the token name; present only with `--burn-attestation` |
+| `signer.payer` | the payment key of the address you pay from; present only with `--payer` |
+| the address text of the payer | an entity of the payer's key whose name is the whole address you pay from (for example `addr_test1v…`); present only with `--payer`. The reader of an overlay keeps names and identifiers and drops any other property of an entity, so the address travels as a name |
 
 Write the overlay with `--burn-attestation` only for the burn you are about to sign. While it names an attestation, the rule refuses every transaction that does not burn it.
 
-## The rule
+The payer is the address you pay from, which is also the address your change returns to:
+
+```bash
+ckeri registry overlay ... --payer "$ADDRESS" --overlay-out signer.overlay.ttl
+```
+
+The command reads a key address of a test network, as `--wallet-address` does, and refuses an address of the main network with the same words; an address with a stake credential, and a script address, are refused for now. The overlay then holds `signer.payer`, the payment key of that address, and the whole address as the name of a second entity of that key. **Write the overlay with `--payer`: without it the payment rule has no payer and reports every transaction.**
+
+## The burn rule
 
 The file `rules/attestation-burn-only-chosen.shacl.ttl` of the repository reports a violation when the overlay names a chosen attestation and the transaction does not burn exactly that one:
 
@@ -65,11 +77,29 @@ With no chosen attestation in the overlay it reports nothing. It does not judge 
 --8<-- "rules/attestation-burn-only-chosen.shacl.ttl"
 ```
 
+The rule judges the burn side of the statement the model makes of a burn (`BurnsOnlyChosen`: the whole mint is exactly the chosen burn). A transaction that burns the chosen attestation and also mints another asset passes it; that row is not checked.
+
+## The payment rule
+
+The file `rules/nothing-but-payments.shacl.ttl` reports a violation when an output is placed at a payment credential that is neither the payer's nor the key of one of the registry's four scripts, and when an output at the payer's key is at any address other than the payer's own. The change is judged by the whole address text, as the model's `returnsTo` is (`x.address == payer`): the same key on the other network, with another stake credential, with none when the payer's has one, and with a pointer stake reference are all reported. It reports, and does not pass, an overlay that holds no payer, no address of the payer, or lacks any one of the four scripts. It states `NothingButPaymentsOf` and the change part of `NothingButPayments` of the model. The whole file:
+
+```turtle
+--8<-- "rules/nothing-but-payments.shacl.ttl"
+```
+
+## The rule on carried scripts
+
+The file `rules/no-foreign-script-carried.shacl.ttl` reports a violation when the transaction carries a script, in its witness set or as a reference script on an output, that is not one of the registry's four. It is a signing policy beside the model's `OnlyDeploymentScripts`, which is about the policies a transaction mints, the scripts it runs and the script credentials it spends: the graph shows none of the three, so no row of that statement is checked. The whole file:
+
+```turtle
+--8<-- "rules/no-foreign-script-carried.shacl.ttl"
+```
+
 ## Run the check
 
 A burn you decided on is one transaction. The rule judges one transaction at a time and does not add two up: if you hold two attestations of the same name, two transactions that each burn one of them both pass. So the check below refuses a bundle that does not hold exactly one transaction, before it looks at it.
 
-Copy the rule file into a folder of your own, here `my-rules`. Save these lines as `check.sh` and run `bash check.sh`:
+Copy the rule files you want into a folder of your own, here `my-rules`. Save these lines as `check.sh` and run `bash check.sh`:
 
 ```bash
 count=$(jq '.transactions | length' burn.bundle) || exit 1
@@ -98,6 +128,12 @@ The transaction graph does not yet read the fields inside `ckeri`'s datums and r
 | register | the deposit you chose, the refund address, the identifier and the registry |
 | fold, return | that the registry named is the one you meant |
 | advance | which output gets the premium, and whether the freeze bond is funded |
+| every step that pays a payee (a refund, a payout, a hunter, a convictor) | the payment rule reports such an output, because the command has no way to name it: the signer cannot yet state a placement |
+| the stake reference of an output at a registry script | that output is judged by its payment credential, and the graph reads a pointer stake reference and no stake reference alike (cardano-ledger-rdf gives both no stake credential), so the payment rule cannot tell them apart |
+| the network of an output at a registry script | the graph shows an address's network only inside its text, and the text of a script's address is not in the overlay, so an output at a script of the registry on the other network passes the payment rule |
+| an output at a registry script | its amount, its index and its datum; the overlay cannot name an output by index and the graph does not type the datum |
+| every transaction | the policies it mints (the policy of an asset is not a separate node), the scripts it runs (a redeemer names a purpose and an index) and the script credentials it spends (the spent outputs are not in the graph) |
+| a burn | that nothing is minted beside it |
 
 No rule checks these fields yet; a pass says nothing about them.
 
@@ -120,6 +156,11 @@ The model says nothing about the following, so no rule can claim to enforce it. 
 | the refusals, with nothing written | `RegistryOverlayCommandSpec` and `RegistryOverlayLineSpec` |
 | the rule passes a burn of the chosen attestation and refuses a burn of another one | the check `attestation-burn-rule` on example graphs, and `e2e-registry-attestation` on a burn signed and submitted on a devnet |
 | the rule refuses a burn of two attestations, a quantity of two and a mint of the chosen one | the check `attestation-burn-rule` |
+| the payer is read from `--payer` and written as `signer.payer` and as its whole address; a script address, an address with a stake credential and an address of the main network are refused | `RegistryOverlayLineSpec` and `RegistryOverlayCommandSpec` |
+| the payment rule and the rule on carried scripts report each altered transaction and report an overlay that lacks one of their inputs; the rule on carried scripts passes each of the 13 transactions as built, and the payment rule passes 11: the sweep and the conviction pay a payee, which the signer cannot yet name, so the payment rule reports them and the check expects that report | the check `signer-rules` on the transactions of `rules/fixtures/signer`, with controls that remove each input of the overlay in turn, and one that removes a file of a fixture |
+| the change at the payer's key is refused on the other network, with a stake credential, and with a pointer stake reference the payer does not have, and passes at the payer's own base address and own pointer address | the check `signer-rules`, on the first fixture with its change address text replaced |
 | the script of this page | no check of this repository runs it |
 
 These checks run the rule on particular transactions. They do not prove that it judges every transaction as the model's burn step does.
+
+The transactions of `rules/fixtures/signer` come from the end-to-end harness: its registries are assembled by the harness from the same applied scripts, not deployed by `ckeri registry deploy`, and the overlay beside each is written by hand in the layout of the command's renderer (`renderOverlay`) with the hashes the harness holds for that registry, the payment key the harness pays from, and the address text of the change output of the transaction as built. The layout the renderer writes is checked apart, in `RegistryOverlayCommandSpec`; the fixture files are not generated by it. They show that the rules judge those transactions as built and altered; they do not show the command resolving a registry the chain holds, which `RegistryOverlayCommandSpec` checks apart.

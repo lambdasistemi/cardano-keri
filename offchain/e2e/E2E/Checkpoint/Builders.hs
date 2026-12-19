@@ -2425,7 +2425,7 @@ mergeConvictions params convictor sharing first second = (merged, expected, role
             & bodyTxL . outputsTxBodyL .~ StrictSeq.fromList (outputsFirst <> outputsSecond)
             & bodyTxL . mintTxBodyL .~ mint
             & bodyTxL . withdrawalsTxBodyL .~ Withdrawals withdrawals
-            & bodyTxL . referenceInputsTxBodyL .~ (body first ^. referenceInputsTxBodyL <> body second ^. referenceInputsTxBodyL)
+            & bodyTxL . referenceInputsTxBodyL .~ Set.difference (body first ^. referenceInputsTxBodyL <> body second ^. referenceInputsTxBodyL) inputs
             & bodyTxL . collateralInputsTxBodyL .~ (body first ^. collateralInputsTxBodyL <> body second ^. collateralInputsTxBodyL)
             & bodyTxL . reqSignerHashesTxBodyL .~ (body first ^. reqSignerHashesTxBodyL <> body second ^. reqSignerHashesTxBodyL)
             & bodyTxL . feeTxBodyL .~ Coin (feeFirst + feeSecond)

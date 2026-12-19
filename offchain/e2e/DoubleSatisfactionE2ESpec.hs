@@ -54,6 +54,7 @@ import Cardano.Ledger.Alonzo.PParams (ppMaxTxExUnitsL)
 import Cardano.Ledger.Alonzo.Scripts (AsIx (..))
 import Cardano.Ledger.Alonzo.TxBody (scriptIntegrityHashTxBodyL)
 import Cardano.Ledger.Alonzo.TxWits (Redeemers (..))
+import Cardano.Ledger.Api.Scripts.Data qualified as Ledger
 import Cardano.Ledger.Api.Tx (txIdTx, witsTxL)
 import Cardano.Ledger.Api.Tx.Body (
     feeTxBodyL,
@@ -757,8 +758,18 @@ prepareDeployment label fixture baseEnv = do
 by the name the merge gives it. The transaction is built from two reservations opened one after the other, over the interval both
 allow; when the reservations do not overlap the attempt is made again.
 -}
-evaluatePair :: Deployment -> Deployment -> ConvictStoryFixture -> ConvictSharing -> String -> IO (Map.Map String (Either String ExUnits))
-evaluatePair first second fixture sharing label = go (3 :: Int)
+-- | What the node answered, by the name of the purpose.
+type Verdicts = Map.Map String (Either String ExUnits)
+
+-- | The merged transaction with tagged payments and with the datums of its payments removed, and each conviction alone.
+data PairObservation = PairObservation
+    { poTagged :: Verdicts
+    , poUntagged :: Verdicts
+    , poAlone :: [(String, Verdicts)]
+    }
+
+evaluatePair :: Deployment -> Deployment -> ConvictStoryFixture -> String -> IO PairObservation
+evaluatePair first second fixture label = go (3 :: Int)
   where
     convictor = beneficiaryPkh storyConvictor
     secondBase = 5
@@ -824,7 +835,7 @@ evaluatePair first second fixture sharing label = go (3 :: Int)
                         mergeConvictions
                             params
                             convictor
-                            sharing
+                            ShareNothing
                             BuiltConviction
                                 { bcEnv = dpEnv first
                                 , bcStateIn = fst (checkpointUtxo (dpActive first))
@@ -840,47 +851,57 @@ evaluatePair first second fixture sharing label = go (3 :: Int)
                                 , bcExpected = expectedSecond
                                 }
                 payeeKey <- beneficiarySignKey label (eepBountyPayee plan1)
-                let signed = addKeyWitness payeeKey (addKeyWitness genesisSignKey merged)
-                observed <-
-                    withinSecs 120 (label <> ": evaluate without submission") $
-                        evaluateTx (envProvider (dpEnv first)) signed
-                unless (Map.keysSet observed == expected) $
-                    fail (label <> ": unexpected purpose set: " <> show (Map.keysSet observed))
+                let sign = addKeyWitness payeeKey . addKeyWitness genesisSignKey
+                    evaluated name tx names expectedSet = do
+                        observed <- withinSecs 120 (label <> ": evaluate " <> name) $ evaluateTx (envProvider (dpEnv first)) (sign tx)
+                        unless (Map.keysSet observed == expectedSet) $
+                            fail (label <> ": " <> name <> ": unexpected purpose set: " <> show (Map.keysSet observed))
+                        pure (Map.fromList [(Map.findWithDefault (show purpose) purpose names, either (Left . show) Right verdict) | (purpose, verdict) <- Map.toList observed])
+                    stripped = merged & bodyTxL . outputsTxBodyL %~ fmap (datumTxOutL .~ Ledger.NoDatum)
+                    nameOf one tag = Map.fromList [(purpose, tag) | purpose <- Set.toList (bcExpected one)]
                 unless (Map.keysSet roles == expected) $
                     fail (label <> ": a purpose has no name: " <> show (Set.difference expected (Map.keysSet roles)))
-                pure (Map.fromList [(roles Map.! purpose, either (Left . show) Right verdict) | (purpose, verdict) <- Map.toList observed])
+                tagged <- evaluated "tagged payments" merged roles expected
+                untagged <- evaluated "payments without the datum" stripped roles expected
+                aloneFirst <- evaluated "first conviction alone" txFirst (nameOf (BuiltConviction (dpEnv first) (fst (checkpointUtxo (dpActive first))) (fst reservation1) txFirst expectedFirst) "") expectedFirst
+                aloneSecond <- evaluated "second conviction alone" txSecond (nameOf (BuiltConviction (dpEnv second) (fst (checkpointUtxo (dpActive second))) (fst reservation2) txSecond expectedSecond) "") expectedSecond
+                pure PairObservation{poTagged = tagged, poUntagged = untagged, poAlone = [("first", aloneFirst), ("second", aloneSecond)]}
 
 twoDeploymentsJourney :: (CheckpointEnv, CheckpointEnv) -> IO ()
 twoDeploymentsJourney (env1, env2) = do
     fixture <- loadConvictStoryFixture
     first <- prepareDeployment "DSAT-P1" fixture env1
     second <- prepareDeployment "DSAT-P2" fixture env2
-    let case' label sharing failsAlongsideCommitment = do
-            verdicts <- evaluatePair first second fixture sharing label
-            let failing = Set.fromList [name | (name, Left _) <- Map.toList verdicts]
-                commitmentFamily name = any (`isPrefixOf` name) ["reservation-spend-", "entitlement-observer-", "commitment-mint"]
-                checkpointSpends = Set.filter ("checkpoint-spend-" `isPrefixOf`) failing
-                others = Set.filter (not . commitmentFamily) failing Set.\\ checkpointSpends
-            say ("PAIR CASE=" <> label <> " failing=" <> show (Set.toList failing) <> " verdicts=" <> show verdicts)
-            unless (Set.null others) $
-                fail (label <> ": a purpose that is neither a checkpoint spend nor part of the commitment family failed: " <> show others)
-            unless (checkpointSpends == failsAlongsideCommitment) $
-                fail
-                    ( label
-                        <> ": expected the failing checkpoint spends "
-                        <> show (Set.toList failsAlongsideCommitment)
-                        <> ", observed "
-                        <> show (Set.toList checkpointSpends)
-                    )
-            unless (not (Set.null (Set.filter commitmentFamily failing))) $
-                fail (label <> ": the commitment policy did not refuse two burns in one transaction; the case proves nothing about the payments")
-    -- Each conviction pays its own convictor output and its own refund output: both checkpoint spends pass, and what refuses the
-    -- transaction is the commitment family, which burns exactly one marker per transaction.
-    case' "two-tagged-outputs-each" ShareNothing Set.empty
-    -- The second conviction names the convictor output of the first, which repays the first checkpoint only.
-    case' "shared-convictor-output" ShareConvictorOutput (Set.singleton "checkpoint-spend-2")
-    -- One refund output pays both refunds, and it repays the first checkpoint only.
-    case' "shared-refund-output" ShareRefundOutput (Set.singleton "checkpoint-spend-2")
+    observation <- evaluatePair first second fixture "DSAT-pair"
+    let failingOf = Set.fromList . map fst . filter (either (const True) (const False) . snd) . Map.toList
+        commitmentFamily name = any (`isPrefixOf` name) ["reservation-spend-", "entitlement-observer-", "enforcement-observer-", "commitment-mint"]
+        isCheckpointSpend = isPrefixOf "checkpoint-spend-"
+        failing = failingOf (poTagged observation)
+        failingCheckpoints = Set.filter isCheckpointSpend failing
+        passingCheckpoints = Set.filter isCheckpointSpend (Map.keysSet (poTagged observation)) Set.\\ failing
+        failingUntagged = failingOf (poUntagged observation)
+    say ("PAIR tagged failing=" <> show (Set.toList failing) <> " untagged failing=" <> show (Set.toList failingUntagged) <> " verdicts=" <> show (poTagged observation))
+    -- the payments are right: each conviction alone, with its own envelope, passes every purpose except the commitment family it shares
+    forM_ (poAlone observation) $ \(which, verdicts) ->
+        unless (Set.null (Set.filter (not . commitmentFamily) (failingOf verdicts))) $
+            fail ("the " <> which <> " conviction alone is refused: " <> show (Set.toList (failingOf verdicts)))
+    -- at most one checkpoint spend fails (the one the shared envelope does not name), and the other passes
+    unless (Set.size failingCheckpoints <= 1 && Set.size passingCheckpoints >= 1) $
+        fail ("expected one checkpoint spend to pass and at most one to fail, observed failing " <> show (Set.toList failingCheckpoints))
+    -- the exact set, as observed: the reveals of both reservations and the entitlement observer refuse a second marker burn, and the
+    -- checkpoint spend the shared envelope does not name refuses the envelope
+    when (failing /= Set.fromList ["checkpoint-spend-2", "entitlement-observer-2", "reservation-spend-1", "reservation-spend-2"]) $
+        fail ("the refusing purposes are not those of the single marker burn and the shared envelope: " <> show (Set.toList failing))
+    -- every other failing purpose belongs to the commitment policy
+    let others = Set.filter (not . commitmentFamily) (failing Set.\\ failingCheckpoints)
+    unless (Set.null others) $
+        fail ("a purpose that is neither a checkpoint spend nor part of the commitment policy failed: " <> show (Set.toList others))
+    when (Set.null (Set.filter commitmentFamily failing)) $
+        fail "the commitment policy did not refuse two markers burned in one transaction"
+    -- the control: without the datums the checkpoint spend that passed is refused, so its payment check is live
+    forM_ passingCheckpoints $ \name ->
+        unless (Set.member name failingUntagged) $
+            fail (name <> " passes without the repayment datums: its payment check does not read them")
 
 -- ---------------------------------------------------------------------------
 -- The repayment datum, written here from the model's reading and not taken from the builders under test

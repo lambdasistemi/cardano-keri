@@ -152,7 +152,7 @@ import Cardano.Tx.Balance (
     computeScriptIntegrity,
  )
 import Control.Concurrent (threadDelay)
-import Control.Monad (unless, when)
+import Control.Monad (unless, void, when)
 import Data.Aeson (Value (..), eitherDecodeFileStrict)
 import Data.Aeson.Key qualified as Key
 import Data.Aeson.KeyMap qualified as KeyMap
@@ -348,7 +348,7 @@ setupCheckpointEnv terms blueprintPath lsq ltxs action = do
     assertPV11Enacted provider
     assertLivePv11Boundary provider
     prepareWalletWith 1 provider (mkN2CSubmitter ltxs) genesisAddr
-    deployCheckpointEnv terms blueprintPath lsq ltxs >>= action
+    deployCheckpointEnv False terms blueprintPath lsq ltxs >>= action
 
 {- | The chain of the checkpoint journeys with two registries deployed on it, each from its own seed: the second journey of the
 double-satisfaction regression runs two convictions of two deployments in one transaction.
@@ -367,13 +367,16 @@ stagedCheckpointDevnetPair action = do
             assertPV11Enacted provider
             assertLivePv11Boundary provider
             prepareWalletWith 2 provider (mkN2CSubmitter ltxs) genesisAddr
-            first <- deployCheckpointEnv checkpointJourneyTerms blueprintPath lsq ltxs
-            second <- deployCheckpointEnv checkpointJourneyTerms blueprintPath lsq ltxs
+            first <- deployCheckpointEnv False checkpointJourneyTerms blueprintPath lsq ltxs
+            second <- deployCheckpointEnv True checkpointJourneyTerms blueprintPath lsq ltxs
             action (first, second)
 
--- | One registry of the attested generation deployed on the chain from the first seed output the wallet holds, with every script it reads published.
-deployCheckpointEnv :: RegistryTerms -> FilePath -> LSQChannel -> LTxSChannel -> IO CheckpointEnv
-deployCheckpointEnv terms blueprintPath lsq ltxs = do
+{- | One registry of the attested generation deployed on the chain from the first seed output the wallet holds, with every script it reads published.
+The observer credentials are those of the blueprint, the same for every deployment of it: the flag says that an earlier deployment on this
+chain has registered them already.
+-}
+deployCheckpointEnv :: Bool -> RegistryTerms -> FilePath -> LSQChannel -> LTxSChannel -> IO CheckpointEnv
+deployCheckpointEnv observersRegistered terms blueprintPath lsq ltxs = do
     let provider = mkN2CProvider lsq
     seedUtxos <-
         withinSecs 30 "query the registry seed" $
@@ -383,7 +386,7 @@ deployCheckpointEnv terms blueprintPath lsq ltxs = do
     attested <- mkCheckpointEnvAttested terms blueprintPath lsq ltxs (fst seed)
     let env = attested{envWideValiditySlots = checkpointValiditySlots}
     verifyRegisterScriptSizes env
-    _ <- registerLifecycleStakeCredential env
+    unless observersRegistered $ void (registerLifecycleStakeCredential env)
     -- the attested generation moves a key state through the fact policy and the change policy, published here; the
     -- advance and freeze observer of the earlier design is above the reference script budget and is not published (#601)
     factRef <-
@@ -401,13 +404,13 @@ deployCheckpointEnv terms blueprintPath lsq ltxs = do
             env
             "observer_enforcement reference deployment"
             (envEnforcementScript env)
-    _ <- registerEnforcementStakeCredential env enforcementRef
+    unless observersRegistered $ void (registerEnforcementStakeCredential env enforcementRef)
     entitlementRef <-
         deployReferenceScript
             env
             "observer_entitlement reference deployment"
             (envEntitlementScript env)
-    _ <- registerEntitlementStakeCredential env entitlementRef
+    unless observersRegistered $ void (registerEntitlementStakeCredential env entitlementRef)
     -- #280: the commitment program is a spend-and-mint validator, so it needs a
     -- published reference script but no stake credential of its own.
     commitmentRef <-

@@ -288,4 +288,16 @@ theorem tagged_output_elsewhere_is_refused :
     ¬ NothingButPayments i release runGenesis (payerOf 6) refundNamedAtAStranger := by
   signer_decide
 
+/-- The run's return, with the payer's change carrying the request's repayment datum too. -/
+def changeNamingTheRequest : Observation :=
+  {returnObs with outputs := [refundOutput, {cash 104 1 6 11 with datum := .application 802}]}
+
+/-- A payment that names the request counts toward the refund address only where it sits: the
+payer's change (6) carries the request's datum, still returns to the payer, and the refund address
+(42) is paid its 16, not 27. -/
+theorem payers_change_naming_the_request_is_not_counted_at_the_refund_address :
+    NothingButPayments i release runGenesis (payerOf 6) changeNamingTheRequest ∧
+    paidNaming i changeNamingTheRequest.outputs 42 request.reference = 16 := by
+  signer_decide
+
 end CardanoKeri.Signer

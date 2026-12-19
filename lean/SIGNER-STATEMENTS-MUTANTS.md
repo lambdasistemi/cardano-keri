@@ -4,8 +4,8 @@ The ledger names, for each guard of the declarations under `lean/CardanoKeri/Sig
 that guard and the theorem expected to fail without it. The tables below are the claims; the
 **campaign results** at the end are what running one mutant per row produced (89 mutants: 79
 killed, 8 killed by the theorem that states the edited guard only, 1 survived as an equivalent
-edit, 1 equivalent edit whose build broke), followed by a second campaign of one mutant per independent guard (108 mutants: 90 killed,
-15 killed by the theorem that states the edited guard only, 3 survived as equivalent edits). Where a
+edit, 1 equivalent edit whose build broke), followed by a second campaign of one mutant per independent guard (108 mutants: 91 killed,
+14 killed by the theorem that states the edited guard only, 3 survived as equivalent edits). Where a
 result differs from a claim the result stands.
 
 A mutant is one edit to one guard of one definition. A theorem kills it when the theorem no
@@ -42,7 +42,7 @@ application address), `foreignMint`, `foreignSpend`, `foreignRun`.
 | N19 | `spentState` selects the registry's own state input by credential and by holding the registry token | either test is dropped | `registry_state_is_selected_by_credential_and_token` (`foldWithDecoyToken`: an earlier input at the state credential holding another token and amount, kills dropping the token test; `foldWithTokenElsewhere`: an earlier input holding the registry token at another credential, kills dropping the credential test); the honest folds kill a `spentState` that selects nothing |
 | N20 | the economics every checkpoint amount is read from are the release's own (`releaseTerms i rp p`) | the registry terms are replaced by the example's | `checkpoint_amounts_are_the_releases_own` (a release with `Mc = 3`: successor 15 with change 8 accepted, the example's 16 refused) |
 | N21 | a refund names the request of its own return, not another's | `paymentNaming` accepts any repayment datum (`isSome`) | `refund_needs_its_request_tag` (the carrier's datum on a refund), `refund_payments_are_counted_by_the_return` |
-| N22 | what is owed and what is paid are counted per request | the owed total sums every return, or the paid total counts payments at every address | `returns_to_one_address_are_paid_request_by_request` (two returns to one address, a payment of 16 naming the first request twice); the paid-at-every-address edit is an equivalent edit of the statement: the classification clause already refuses a payment naming the request elsewhere, so only `refund_payments_are_counted_by_the_return` reads it |
+| N22 | what is owed and what is paid are counted per request | the owed total sums every return, or the paid total counts payments at every address | `returns_to_one_address_are_paid_request_by_request` (two returns to one address, a payment of 16 naming the first request twice); `payers_change_naming_the_request_is_not_counted_at_the_refund_address` (the payer's change carries the request's datum: it returns to the payer, and the refund address is still paid 16, not 27) |
 | N23 | the signer's whole acceptance pays every return, the payer's own included | `moneyRouted` is not read | `application_acceptance_pays_every_payee` |
 
 ## Nothing but the step's payments: checkpoint (`Statements.lean`)
@@ -183,8 +183,10 @@ nothing is replaced, and the mirror theorem is what kills them.
 `GuardControls.lean` and `PaymentControls.lean` (`PaymentControls` proves that a payment is read
 only when it carries no token, no stake credential and exactly the repayment datum of the input it
 repays, and that a payer who is also a payee is paid by the step's own check, not by the
-statement), on the tree of the commit that introduced the last control (`005c9dc1`); the ledger
-text was written after, and `lean/CardanoKeri` did not change since. Each result line is the last run of its
+statement), on the tree of the commit `005c9dc1`; one control was added after
+(`payers_change_naming_the_request_is_not_counted_at_the_refund_address`, a new theorem that
+changes no existing declaration), and the one mutant it concerns (`N-paid-at-address`) was run
+again on the tree with it. Each result line is the last run of its
 mutant with the final harness; a mutant that had been run with an earlier version of the harness
 was run again.
 
@@ -361,7 +363,7 @@ The campaign first left 13 guards alive. Each got a transaction only it refuses 
 for its equivalence); the controls are `Signer/GuardControls.lean`. A later reading found that
 the datum and the stake credential of a bare payment had no control of their own; the controls of the payment, as the signer now reads it, are in
 `Signer/PaymentControls.lean`. The whole campaign was run again on the tree with them, which is the
-table: 108 mutants, 90 killed, 15 killed by the theorem that states the edited guard only, 3
+table: 108 mutants, 91 killed, 14 killed by the theorem that states the edited guard only, 3
 survived.
 
 | id | the edit | result | independent kill | other failures, not counted |
@@ -470,7 +472,7 @@ survived.
 | C-payment-another-checkpoint | `paymentNaming i ref x` → `x.assets == [] && x.stakingCredential ==…` | killed | `PaymentControls.payment_needs_its_checkpoint_tag` (control), `PaymentControls.checkpoint_payment_without_its_tag_is_refused` (control), `PaymentControls.conviction_payments_need_their_checkpoint_tag` (control) |  |
 | N-owed-per-request | `entry.1 == ref` → `true` | killed | `PaymentControls.returns_to_one_address_are_paid_request_by_request` (control) |  |
 | N-paid-per-request | `paymentNaming i ref x` → `x.assets == [] && x.stakingCredential ==…` | killed | `PaymentControls.returns_to_one_address_are_paid_request_by_request` (control) |  |
-| N-paid-at-address | `x.credential == address &&` → (nothing) | killed by the theorem that states the edited guard only | `Composition.refund_payments_are_counted_by_the_return` (states the edited guard; its proof no longer goes through) |  |
+| N-paid-at-address | `x.credential == address &&` → (nothing) | killed | `PaymentControls.payers_change_naming_the_request_is_not_counted_at_the_refund_address` (control) |  |
 | S-stake-dropped | `++ (flow.stakeOut.map fun entry => (entry.1, entry.2)).toList` → (nothing) | killed by the theorem that states the edited guard only | `Composition.sflowPayments_owe_what_the_flow_owes` (states the edited guard; its proof no longer goes through) |  |
 | S-base-dropped | `Signer.flowPayments flow.base ++` → (nothing) | killed by the theorem that states the edited guard only | `Composition.sflowPayments_owe_what_the_flow_owes` (states the edited guard; its proof no longer goes through) |  |
 | A-flowpaid-dropped | `∧ FlowPaid i tx.observation.outputs old.reference flow` → (nothing) | killed by the theorem that states the edited guard only | `CheckpointRefusals.keepSpend` (states the edited guard; its proof no longer goes through), `CheckpointRefusals.depositSpend` (states the edited guard; its proof no longer goes through), `CheckpointRefusals.topUpSpend` (states the edited guard; its proof no longer goes through), … |  |
@@ -505,11 +507,13 @@ survived.
   request's own, and is killed by `returns_to_one_address_are_paid_request_by_request` (two
   returns to one address, each paid in an output of its own). `N-paid-per-request` counts every
   payment naming any request at the address, killed by the same control.
-* **`N-paid-at-address` is an equivalent edit of the statement.** Counting a payment at every
-  address, not at the refund address only, changes no judgment: an output that names a request and
-  sits at another address is already refused by the classification clause (`isRefund` needs the
-  entry's own address; `tagged_output_elsewhere_is_refused` kills `N8` on that). Only
-  `refund_payments_are_counted_by_the_return`, whose proof reads the filter, no longer builds.
+* **`N-paid-at-address`.** Counting a payment at every address, not at the refund address only,
+  is killed by `payers_change_naming_the_request_is_not_counted_at_the_refund_address` (an output
+  that names the request and sits at the payer's address returns to the payer, so the statement
+  admits it, and it must not count toward the refund address: 16 paid there, not 27). An earlier
+  reading of this row called it an equivalent edit, arguing that the classification clause refuses
+  such an output; it does not when the output returns to the payer. The edit was killed only by
+  the proof of `refund_payments_are_counted_by_the_return` until this control was added.
 * **The suspended machine's payments.** `S-stake-dropped` and `S-base-dropped` edit
   `sflowPayments` (`Composition.lean`), the payments of a suspended checkpoint's flow with its stake
   return. The signer accepts no suspended spend yet (a follow-up of issue 754 tracks it), so no

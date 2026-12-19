@@ -26,6 +26,9 @@
 #   - the outputs a step places at a payee (a refund address, a payout, a hunter, a convictor): the command has no placement input, so such an output is
 #     reported, which is the refusing side. A refund output carries an inline datum naming the input it repays (issue 757); the rule does not read datums, so
 #     that datum is no reason to report an output;
+#   - PENDING on PR 758 (issue 757), which amends the signer statements in the Lean first: the rows that read the datum of a payment. A refund or flow payment
+#     (refund, hunter, convictor, suspension settlement, stake return) becomes an output with no token, no stake credential and exactly the repayment datum
+#     naming the spent input it repays. This rule encodes no datum shape until that change is merged;
 #   - an output at a deployment script whose amount, index or datum is not the step's (the Lean edit `diverted`, three lovelace to the application): the
 #     overlay cannot name an output by index and the graph cannot type a datum.
 #

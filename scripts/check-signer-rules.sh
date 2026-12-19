@@ -3,7 +3,7 @@
 # rules/fixtures/signer: each fixture is a transaction the step built (NAME.unaltered.ttl), the same transaction after a stranger output, a foreign output
 # and a foreign script were added to it (NAME.altered.ttl), and the overlay `ckeri registry overlay` writes for its deployment and payer
 # (NAME.overlay.ttl). A step that pays a payee needs an input the command does not have yet; its fixture carries a NAME.held file naming the reason, and
-# its transaction as built is expected to be reported, which is the refusing side.
+# its transaction as built is expected to be reported, which is the refusing side, and its altered body must report the added outputs as well (the outputs a report names are compared).
 #
 # Every unaltered transaction must pass both rules (a held one must be reported) and every altered one must be reported by each rule. Controls: a folder with
 # no rule reports nothing; the altered transaction passes when what it adds is named in the overlay; an overlay without the payer, its address, or any one of the four
@@ -113,6 +113,38 @@ without() {
     ' "$overlay" >"$out"
 }
 
+# output_indexes: the indexes of the outputs the last report in $work/report names as offending (sh:value of a result), sorted.
+output_indexes() {
+    grep -o 'sh:value  *<urn:cardano:utxo:[0-9a-f]*:[0-9]*>' "$work/report" | sed 's/.*://; s/>$//' | sort -n -u
+}
+
+# held_reports SHAPES OVERLAY GRAPH OUT: the payment rule over a graph, ending in OUT the indexes of the outputs it reports; it must report at least one.
+held_reports() {
+    local status=0
+    run_case "$1" "$2" "$3" || status=$?
+    if [ "$status" -ne 1 ]; then
+        echo "FAIL a held transaction ($3) was not reported: cq-rdf shacl ended $status" >&2
+        failures=$((failures + 1))
+    fi
+    output_indexes >"$4"
+    if [ ! -s "$4" ]; then
+        echo "FAIL the report on $3 names no offending output" >&2
+        failures=$((failures + 1))
+    fi
+}
+
+# held_discriminates LABEL AS_BUILT ALTERED: a held transaction is reported as built (it pays a payee the signer cannot name), so the report on the altered
+# body must name outputs the report as built does not, and keep the ones it does.
+held_discriminates() {
+    local label=$1 built=$2 altered=$3
+    if [ -s "$built" ] && [ -s "$altered" ] && [ -z "$(comm -23 "$built" "$altered")" ] && [ -n "$(comm -13 "$built" "$altered")" ]; then
+        echo "ok   $label: the altered body reports outputs the transaction as built does not: $(comm -13 "$built" "$altered" | tr '\n' ' ')"
+    else
+        echo "FAIL $label: the report on the altered body does not add to the report as built (as built: $(tr '\n' ' ' <"$built"); altered: $(tr '\n' ' ' <"$altered"))" >&2
+        failures=$((failures + 1))
+    fi
+}
+
 names=$(matched "$fixtures")
 
 # One folder per rule, so that each rule is judged alone.
@@ -126,10 +158,9 @@ for name in $names; do
     overlay=$fixtures/$name.overlay.ttl
     for rule in nothing-but-payments no-foreign-script-carried; do
         if [ -e "$fixtures/$name.held" ] && [ "$rule" = nothing-but-payments ]; then
-            expect "$name (held: $(head -1 "$fixtures/$name.held")), $rule, as built" reports "$work/$rule" "$overlay" "$fixtures/$name.unaltered.ttl"
-        else
-            expect "$name, $rule, as built" passes "$work/$rule" "$overlay" "$fixtures/$name.unaltered.ttl"
+            continue
         fi
+        expect "$name, $rule, as built" passes "$work/$rule" "$overlay" "$fixtures/$name.unaltered.ttl"
         expect "$name, $rule, altered" reports "$work/$rule" "$overlay" "$fixtures/$name.altered.ttl"
     done
     expect "$name, no rule, altered (control)" passes "$work/no-rules" "$overlay" "$fixtures/$name.altered.ttl"
@@ -138,6 +169,28 @@ for name in $names; do
         for rule in nothing-but-payments no-foreign-script-carried; do
             expect "$name, $rule, altered, the additions named in the overlay (control)" passes "$work/$rule" "$work/$name.widened.ttl" "$fixtures/$name.altered.ttl"
         done
+    else
+        # A held transaction pays a payee the signer cannot name, so the payment rule reports it as built. What the alteration adds is judged by the outputs the
+        # report names: the altered body reports the same output and the added ones, and with the added ones named in the overlay it reports the same output as built again.
+        label="$name (held: $(head -1 "$fixtures/$name.held")), nothing-but-payments"
+        held_reports "$work/nothing-but-payments" "$overlay" "$fixtures/$name.unaltered.ttl" "$work/$name.built.outputs"
+        held_reports "$work/nothing-but-payments" "$overlay" "$fixtures/$name.altered.ttl" "$work/$name.altered.outputs"
+        held_discriminates "$label, altered against as built" "$work/$name.built.outputs" "$work/$name.altered.outputs"
+        widen "$name" "$overlay"
+        held_reports "$work/nothing-but-payments" "$work/$name.widened.ttl" "$fixtures/$name.altered.ttl" "$work/$name.widened.outputs"
+        if cmp -s "$work/$name.built.outputs" "$work/$name.widened.outputs"; then
+            echo "ok   $label, the additions named in the overlay (control): the report is the one as built"
+        else
+            echo "FAIL $label, the additions named in the overlay: the report is not the one as built ($(tr '\n' ' ' <"$work/$name.widened.outputs"))" >&2
+            failures=$((failures + 1))
+        fi
+        # the discriminator itself: a report that adds nothing to itself is refused
+        if [ "$(held_discriminates "control" "$work/$name.built.outputs" "$work/$name.built.outputs" 2>&1 | grep -c '^FAIL')" -eq 1 ]; then
+            echo "ok   $label: a report that adds nothing to the one as built is refused (control)"
+        else
+            echo "FAIL $label: the comparison accepted a report that adds nothing" >&2
+            failures=$((failures + 1))
+        fi
     fi
 done
 

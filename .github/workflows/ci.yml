@@ -552,8 +552,8 @@ jobs:
       - name: The attestation burn rule passes the chosen burn and refuses any other
         working-directory: offchain
         run: nix run --quiet --no-write-lock-file .#attestation-burn-rule
-      # #754: the signer's two statements as rules, run by cq-rdf over devnet transactions as built and as altered: each altered transaction is reported by each rule, none as built.
-      - name: The signer rules pass the transactions as built and refuse the altered ones
+      # #754: the signer's two statements as rules, run by cq-rdf over devnet transactions as built and as altered: each altered transaction is reported by each rule; as built, the rule on carried scripts passes all thirteen and the payment rule passes eleven; the other two (the sweep and the conviction, which pay a payee) it reports as built, and when altered it must report the added outputs as well.
+      - name: The signer rules refuse every altered transaction, pass the transactions as built that pay no payee, and report the two that do
         working-directory: offchain
         run: nix run --quiet --no-write-lock-file .#signer-rules
       - name: Run the ckeri command-surface tests

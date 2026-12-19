@@ -108,9 +108,9 @@
     sh:select """
       PREFIX cardano: <https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano#>
       PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
-      SELECT $this WHERE {
-        $this cardano:hasOutput ?output .
-        ?output cardano:atAddress ?address .
+      SELECT $this ?value WHERE {
+        $this cardano:hasOutput ?value .
+        ?value cardano:atAddress ?address .
         ?address cardano:hasPaymentCredential ?credential .
         ?credential cardano:hasIdentifier ?id .
         FILTER NOT EXISTS {
@@ -143,10 +143,10 @@
     sh:select """
       PREFIX cardano: <https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano#>
       PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
-      SELECT $this WHERE {
+      SELECT $this ?value WHERE {
         ?payer a cardano:Entity ; rdfs:label "signer.payer" ; cardano:hasIdentifier ?id .
-        $this cardano:hasOutput ?output .
-        ?output cardano:atAddress ?address .
+        $this cardano:hasOutput ?value .
+        ?value cardano:atAddress ?address .
         ?address cardano:hasPaymentCredential ?credential ; cardano:bech32 ?text .
         ?credential cardano:hasIdentifier ?id .
         FILTER NOT EXISTS { ?named a cardano:Entity ; rdfs:label ?text ; cardano:hasIdentifier ?id }

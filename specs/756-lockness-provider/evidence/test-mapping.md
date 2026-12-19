@@ -135,3 +135,14 @@ The branch main carried changes to three specs this branch had replaced, and to 
 | the booking transaction is read by the id the request names, even when the history of the approval token cannot be read at all | `RegistryReadbackSpec` "the booking transaction is read by the id the request names"; red on the previous readback (`ProviderUnreachable AtBookingTransaction`), green on this one |
 | an id the provider's archive does not hold is a refusal naming the transaction, never its absence | `RegistryReadbackSpec` "the archive of the provider does not hold the booking transaction: the read is refused and names the transaction" |
 | the outputs a booking spends, when its evidence is not inline, are read from the producing transactions by id | `RegistryWriterEvidenceSpec` (archive fixture serves the producing transactions) |
+
+## Merge of the signer rules (main at bd9cb1b8)
+
+Main added the payer's address to the overlay command and rules that judge the transactions the signer builds. One spec changed on both sides.
+
+| change on main | where it lands here |
+|---|---|
+| `ckeri registry overlay` takes `--payer`, the address the burn pays from, and writes it into the overlay | `Command/Overlay.hs` and `Command/Line.hs` as merged; the command makes no chain read of its own, so the provider is not reached and nothing outside provider construction names Koios |
+| the overlay command spec reads the token text and the payer's key hashes | `RegistryOverlayCommandSpec` keeps this branch's token text (from the ledger's own hash types, not the Koios wire module) and main's payer checks; the imports of both are joined |
+| the attestation journey writes its overlays with the payer and refuses an overlay without one | `E2E.Registry.InstalledBookFold` as merged; it runs in the attestation commands shard |
+| the signer rules run over the devnet transactions as built and as altered | the `signer-rules` check main added, run at the merge head |

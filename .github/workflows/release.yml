@@ -3,13 +3,6 @@ name: Linux Release
 on:
   pull_request:
   workflow_dispatch:
-    inputs:
-      publish:
-        description: "Publish to the dev-linux release channel"
-        required: false
-        default: "no"
-        type: choice
-        options: ["no", "yes"]
   push:
     tags: ["v*"]
 
@@ -24,12 +17,10 @@ jobs:
   linux-release:
     runs-on: nixos
     env:
-      # Publication is gated: only tag-push and explicit publish=yes dispatch
-      # may mutate the GitHub release. PR mode always builds smoke-only.
-      publish: >-
-        ${{ (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) && 'true'
-            || (github.event_name == 'workflow_dispatch' && inputs.publish == 'yes' && 'true'
-            || 'false') }}
+      # Publication is gated: only a push of a version tag may create or change a
+      # GitHub release. Pull requests and manual dispatch build and smoke-test
+      # the dev artifacts and keep them as workflow artifacts.
+      publish: ${{ (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')) && 'true' || 'false' }}
     steps:
       - uses: actions/checkout@v6
 
@@ -125,19 +116,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
 
-      - name: Upload to dev-linux channel (manual dispatch only)
-        if: env.publish == 'true' && github.event_name == 'workflow_dispatch'
-        run: |
-          tag="dev-linux"
-
-          if ! gh release view "$tag" >/dev/null 2>&1; then
-            gh release create "$tag" \
-              --title "Development builds (Linux)" \
-              --notes "Continuous development builds. Not for production use."
-          fi
-
-          for f in dist/*; do
-            [ -f "$f" ] && gh release upload "$tag" "$f" --clobber
-          done
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Keep the dev artifacts (pull request and manual dispatch)
+        if: env.publish != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ckeri-dev-linux-${{ github.sha }}
+          path: dist/
+          retention-days: 14

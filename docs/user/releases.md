@@ -13,7 +13,6 @@ A person who wants `ckeri` without building it downloads a release package and c
 | Channel | Source | Stability |
 |---------|--------|-----------|
 | `latest` | Tagged releases (`v*`) | Released, for test networks |
-| `dev-linux` | Manual dispatch builds | Development snapshots |
 
 The active channel is declared in `.release-channel.json` at the repository
 root.
@@ -81,9 +80,10 @@ Releases are driven by the Cabal version in `offchain/cardano-keri.cabal`
 
 2. **Linux Release** (`release.yml`) — triggered by `v*` tag pushes,
    pull requests, and manual dispatch. Tag pushes build release artifacts
-   and publish them to the GitHub release. PRs build dev
-   artifacts and smoke-test them without publishing; a manual dispatch does the
-   same unless it sets `publish=yes`, which publishes to the `dev-linux` channel.
+   and publish them to the GitHub release. PRs and manual dispatches build dev
+   artifacts and smoke-test them without publishing; the dev artifacts are kept
+   as workflow artifacts for 14 days, never as a release, so the only tags the
+   release machinery creates are version tags (`v<version>`).
 
 Merging a release PR does **not** publish. The next planner run on `main`
 creates the tag, and the tag-push workflow publishes.

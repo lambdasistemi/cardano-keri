@@ -58,6 +58,7 @@ import OptEnvConf.EnvMap qualified as EnvMap
 import OptEnvConf.Error (ParseError (..), ParseErrorMessage (..))
 import OptEnvConf.Run (runParserOn)
 import Singular.CLI.Command (CLIError, refuseRetiredSettings, renderCLIError)
+import Singular.CLI.Version (builtCommit)
 import Singular.CLI.WalletMount (runWalletTree, walletIdentityLine)
 import System.Environment (getEnvironment)
 import System.Exit (ExitCode, exitFailure)
@@ -231,6 +232,6 @@ runWalletMount environment args = case retiredRefusal environment args of
   where
     refused sentence = hPutStrLn stderr ("ckeri: " <> sentence) >> pure refusalExit
 
--- | What @ckeri --version@ prints: the version of ckeri, then the wallet library the program embeds, its release and the commit it was built from, as Singular's own @--version@ does.
+-- | What @ckeri --version@ prints: the version of ckeri and the commit it was built from (the commit the packaging stamped into the executable, @unknown@ for a build nobody stamped), then the wallet library the program embeds, its release and the commit it was built from, as Singular's own @--version@ does.
 versionRows :: Version -> [String]
-versionRows version = ["ckeri " <> showVersion version, walletIdentityLine]
+versionRows version = ["ckeri " <> showVersion version <> " (commit " <> builtCommit <> ")", walletIdentityLine]

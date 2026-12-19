@@ -25,15 +25,17 @@ open CardanoKeri.Checkpoint.Examples
 
 /-- The first output of a return pays the refund address one lovelace more than it owes. -/
 def returnOverpaid : Observation :=
-  {returnObs with outputs := [cash 104 0 42 17, cash 104 1 6 10]}
+  {returnObs with outputs := [{cash 104 0 42 17 with datum := .application 802}, cash 104 1 6 10]}
 /-- ... one lovelace less than it owes. -/
 def returnUnderpaid : Observation :=
-  {returnObs with outputs := [cash 104 0 42 15, cash 104 1 6 12]}
+  {returnObs with outputs := [{cash 104 0 42 15 with datum := .application 802}, cash 104 1 6 12]}
 /-- ... carries a token as well. -/
 def returnWithToken : Observation :=
-  {returnObs with outputs := [{cash 104 0 42 16 with assets := [(alien, 1)]}, cash 104 1 6 11]}
+  {returnObs with outputs := [{cash 104 0 42 16 with datum := .application 802, assets := [(alien, 1)]},
+    cash 104 1 6 11]}
 
-/-- A refund the return owes must be paid exactly, in bare payments. -/
+/-- A refund the return owes must be paid exactly, in a payment naming the request that carries no
+token. -/
 theorem return_refund_exactness :
     ¬ NothingButPayments i release runGenesis (payerOf 6) returnOverpaid ∧
     ¬ NothingButPayments i release runGenesis (payerOf 6) returnUnderpaid ∧
@@ -67,17 +69,17 @@ theorem key_input_runs_no_script : OnlyDeploymentScripts runScripts runScript wi
 /-- The run's rotation with a payer (5) other than the hunter (6), so that the hunter's payment
 is not the payer's own change: the successor, the hunter's payment, the payer's change. -/
 def rotationOfFive : Observation :=
-  {advanceObs with outputs := [advanced, cash 103 1 6 1,
+  {advanceObs with outputs := [advanced, {cash 103 1 6 1 with datum := .application 800},
     {cash 103 2 5 10 with assets := [(advanceAsset, 1)]}]}
 /-- ... with a second output shaped as its successor. -/
 def twoSuccessors : Observation :=
   {rotationOfFive with outputs := rotationOfFive.outputs ++ [{advanced with reference := ⟨103, 9⟩}]}
 /-- ... with the hunter's payment made twice. -/
 def paymentTwice : Observation :=
-  {rotationOfFive with outputs := rotationOfFive.outputs ++ [cash 103 8 6 1]}
+  {rotationOfFive with outputs := rotationOfFive.outputs ++ [{cash 103 8 6 1 with datum := .application 800}]}
 /-- ... with the hunter's payment one lovelace more than the flow. -/
 def paymentOver : Observation :=
-  {rotationOfFive with outputs := [advanced, cash 103 1 6 2,
+  {rotationOfFive with outputs := [advanced, {cash 103 1 6 2 with datum := .application 800},
     {cash 103 2 5 9 with assets := [(advanceAsset, 1)]}]}
 
 /-- A checkpoint spend places one successor, and each payment of its flow accounts for one
@@ -96,7 +98,8 @@ theorem checkpoint_successor_and_flow_are_exact :
 /-- The return's change at the payer's payment credential, with a stake credential the payer does
 not hold. -/
 def returnChangeStaked : Observation :=
-  {returnObs with outputs := [cash 104 0 42 16, {cash 104 1 6 11 with stakingCredential := some 77}]}
+  {returnObs with outputs := [{cash 104 0 42 16 with datum := .application 802},
+    {cash 104 1 6 11 with stakingCredential := some 77}]}
 
 /-- An output returns to the payer only at the payer's full address. -/
 theorem payer_means_the_full_address :
@@ -147,10 +150,11 @@ def successorWrongDatum : Observation :=
     rotationOfFive.outputs.drop 1}
 /-- The hunter's payment carrying a token. -/
 def paymentWithToken : Observation :=
-  {rotationOfFive with outputs := [advanced, {cash 103 1 6 1 with assets := [(alien, 1)]},
+  {rotationOfFive with outputs := [advanced,
+    {cash 103 1 6 1 with datum := .application 800, assets := [(alien, 1)]},
     {cash 103 2 5 10 with assets := [(advanceAsset, 1)]}]}
 
-/-- The successor is the one the step's state describes, and a payment is a bare output. -/
+/-- The successor is the one the step's state describes, and a payment carries no token. -/
 theorem checkpoint_successor_and_payment_are_exact :
     ¬ CheckpointNothingButPayments (releaseTerms i rp Checkpoint.Examples.p) release active 11 (payerOf 5)
         carrier rotatedFlow (.present rotatedLive) successorElsewhere ∧
@@ -170,10 +174,10 @@ the same refund paid to the unconverted number is not. -/
 theorem refund_is_read_in_the_flow_form :
     CheckpointNothingButPayments converting release active 11 ⟨7, none⟩ advanced
       { refund := some { addr := 1042, pool := 4 } } .absent
-      (observation [advanced] [cash 1 0 42 4] []) ∧
+      (observation [advanced] [{cash 1 0 42 4 with datum := .application 801}] []) ∧
     ¬ CheckpointNothingButPayments converting release active 11 ⟨7, none⟩ advanced
       { refund := some { addr := 1042, pool := 4 } } .absent
-      (observation [advanced] [cash 1 0 1042 4] []) := by
+      (observation [advanced] [{cash 1 0 1042 4 with datum := .application 801}] []) := by
   signer_decide
 
 /-- A checkpoint spend whose payments and scripts are those of the run's honest deposit rotation,

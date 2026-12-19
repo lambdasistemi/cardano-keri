@@ -68,6 +68,33 @@ def i : Interpretation where
     · simp [h700] at h
   decodeCheckpoint := checkpointDatums
   refundTo := some
+  decodeRepayment := fun raw =>
+    if raw == 800 then some origin.carrierRef else if raw == 801 then some ⟨103, 0⟩
+    else if raw == 802 then some registration.request.reference else none
+  repaymentDisjoint := by
+    intro raw h
+    by_cases h800 : raw == 800
+    · have : raw = 800 := by simpa using h800
+      subst this
+      decide
+    · by_cases h801 : raw == 801
+      · have : raw = 801 := by simpa using h801
+        subst this
+        decide
+      · by_cases h802 : raw == 802
+        · have : raw = 802 := by simpa using h802
+          subst this
+          decide
+        · simp [h800, h801, h802] at h
+  requestNotCheckpoint := by
+    intro raw h
+    by_cases h700 : raw == 700
+    · have : raw = 700 := by simpa using h700
+      subst this
+      decide
+    · simp [h700] at h
+  decodeRecorded := fun _ => none
+  requestNotRecorded := fun _ _ => rfl
 
 abbrev rp := Registry.Examples.p
 abbrev cp := Checkpoint.Examples.p
@@ -158,17 +185,19 @@ def foldObs : FoldObservation :=
     [.register request.reference 11 1 14], [], ⟨2, 3⟩, 0, 2⟩
 def foldedObs := adapted foldObs record 2
 
-def returnObs := observation [request, returnFunds] [cash 104 0 42 16, cash 104 1 6 11]
+def returnObs := observation [request, returnFunds] [{cash 104 0 42 16 with datum := .application 802}, cash 104 1 6 11]
   [(approval, -1)] [.returnRegistration request.reference] [record] [7] ⟨6, 8⟩
 
 def advanceObs := observation [carrier, relayerFunds]
-  [advanced, cash 103 1 6 1, {cash 103 2 6 10 with assets := [(advanceAsset, 1)]}]
+  [advanced, {cash 103 1 6 1 with datum := .application 800},
+    {cash 103 2 6 10 with assets := [(advanceAsset, 1)]}]
   [(advanceAsset, 1)] (invoked := [54])
 
 def pledgeObs := observation [pledgeFunds] [cash 110 0 7 5] [] (interval := ⟨3, 4⟩)
 
 def convictionObs := observation [advanced, cash 110 0 7 5]
-  [convicted, cash 105 1 42 6, cash 105 2 7 3,
+  [convicted, {cash 105 1 42 6 with datum := .application 801},
+    {cash 105 2 7 3 with datum := .application 801},
     {cash 105 3 7 5 with assets := convictionMint.map fun entry => (entry.1, 1)}]
   convictionMint (invoked := [52, 53]) (interval := ⟨5, 6⟩)
 

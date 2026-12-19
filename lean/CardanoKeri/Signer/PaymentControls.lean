@@ -1,0 +1,144 @@
+import CardanoKeri.Signer.Controls
+
+/-! # Controls for the fields of a payment
+
+A payment of a step repays one input: it carries no token, no stake credential and exactly the
+repayment datum that names that input (`paymentNaming`, `Statements.lean`). Each field has its
+own control on the same transactions, so that a signer that relaxed one test still refuses
+by another's: the payment is made without a datum, with the repayment datum of another input,
+with a token, or with a stake credential. The payment is then not the one the step owes, and the
+transaction is not nothing but the step's payments.
+
+Three kinds of payment, each on the transaction of the run that pays it:
+
+* a refund of a return (`returnObs`: the request, 802, owes its refund address 16);
+* the hunter's payment of a rotation (`rotationOfFive`: the carrier, 800, owes the hunter 1);
+* the conviction's refund and the convictor's payment (`convictionObs`: the advanced
+  checkpoint, 801, owes address 42 six and the convictor three).
+
+Each tagged payment of the right amount is the payment (`isRefund`, `paymentOf`). -/
+
+set_option autoImplicit false
+
+namespace CardanoKeri.Signer
+
+open Singular SingularApplicationHeld CardanoKeri.Application CardanoKeri.Checkpoint
+open CardanoKeri.Application.Custody CardanoKeri.Signer.Run CardanoKeri.Signer.Shapes
+open CardanoKeri.Checkpoint.Examples
+
+/-! ## A return's refund -/
+
+/-- The refund output of the run's return, naming the request. -/
+def refundOutput : ObservedOutput := {cash 104 0 42 16 with datum := .application 802}
+
+/-- The refund without a datum. -/
+def refundNoDatum : Observation := {returnObs with outputs := [cash 104 0 42 16, cash 104 1 6 11]}
+/-- The refund carrying the repayment datum of another input: the carrier (800). -/
+def refundOtherDatum : Observation :=
+  {returnObs with outputs := [{cash 104 0 42 16 with datum := .application 800}, cash 104 1 6 11]}
+/-- The refund at an address with a stake credential. -/
+def refundWithStake : Observation :=
+  {returnObs with outputs := [{refundOutput with stakingCredential := some 77}, cash 104 1 6 11]}
+
+/-- A refund output of the right amount that names the request is the return's payment. -/
+theorem tagged_refund_is_a_payment :
+    isRefund i release returnObs refundOutput = true ∧
+    NothingButPayments i release runGenesis (payerOf 6) returnObs := by
+  sorry
+
+/-- A refund made without a datum, with another input's repayment datum, or with a stake
+credential is not the return's payment. (The refund with a token is `returnWithToken`.) -/
+theorem refund_needs_its_request_tag :
+    isRefund i release refundNoDatum (cash 104 0 42 16) = false ∧
+    isRefund i release refundOtherDatum {cash 104 0 42 16 with datum := .application 800} = false ∧
+    isRefund i release refundWithStake {refundOutput with stakingCredential := some 77} = false := by
+  sorry
+
+/-- The transactions that pay the refund so are refused. -/
+theorem refund_without_its_tag_is_refused :
+    ¬ NothingButPayments i release runGenesis (payerOf 6) refundNoDatum ∧
+    ¬ NothingButPayments i release runGenesis (payerOf 6) refundOtherDatum ∧
+    ¬ NothingButPayments i release runGenesis (payerOf 6) refundWithStake := by
+  sorry
+
+/-! ## The hunter's payment of a rotation -/
+
+/-- The hunter's payment of the run's rotation, naming the carrier it spends. -/
+def hunterPayment : ObservedOutput := {cash 103 1 6 1 with datum := .application 800}
+
+/-- The hunter's payment without a datum. -/
+def paymentWithoutDatum : Observation :=
+  {rotationOfFive with outputs := [advanced, cash 103 1 6 1,
+    {cash 103 2 5 10 with assets := [(advanceAsset, 1)]}]}
+/-- The hunter's payment carrying the repayment datum of another input: the advanced checkpoint
+(801), which the rotation does not spend. -/
+def paymentWithOtherDatum : Observation :=
+  {rotationOfFive with outputs := [advanced, {cash 103 1 6 1 with datum := .application 801},
+    {cash 103 2 5 10 with assets := [(advanceAsset, 1)]}]}
+/-- The hunter's payment at an address with a stake credential. -/
+def paymentWithStake : Observation :=
+  {rotationOfFive with outputs := [advanced, {hunterPayment with stakingCredential := some 77},
+    {cash 103 2 5 10 with assets := [(advanceAsset, 1)]}]}
+
+/-- A hunter's payment of the right amount that names the carrier is the flow's payment. -/
+theorem tagged_payment_is_a_payment :
+    paymentOf (releaseTerms i rp Checkpoint.Examples.p) carrier.reference hunterPayment =
+      some (6, 1) ∧
+    CheckpointNothingButPayments (releaseTerms i rp Checkpoint.Examples.p) release active 11
+      (payerOf 5) carrier rotatedFlow (.present rotatedLive) rotationOfFive := by
+  sorry
+
+/-- A payment made without a datum, with another input's repayment datum, with a token or with a
+stake credential reads as no payment of the carrier. -/
+theorem payment_needs_its_checkpoint_tag :
+    paymentOf (releaseTerms i rp Checkpoint.Examples.p) carrier.reference (cash 103 1 6 1) = none ∧
+    paymentOf (releaseTerms i rp Checkpoint.Examples.p) carrier.reference
+      {cash 103 1 6 1 with datum := .application 801} = none ∧
+    paymentOf (releaseTerms i rp Checkpoint.Examples.p) carrier.reference
+      {hunterPayment with assets := [(alien, 1)]} = none ∧
+    paymentOf (releaseTerms i rp Checkpoint.Examples.p) carrier.reference
+      {hunterPayment with stakingCredential := some 77} = none := by
+  sorry
+
+/-- The transactions that pay the hunter so are not nothing but the step's payments. -/
+theorem checkpoint_payment_without_its_tag_is_refused :
+    ¬ CheckpointNothingButPayments (releaseTerms i rp Checkpoint.Examples.p) release active 11
+        (payerOf 5) carrier rotatedFlow (.present rotatedLive) paymentWithoutDatum ∧
+    ¬ CheckpointNothingButPayments (releaseTerms i rp Checkpoint.Examples.p) release active 11
+        (payerOf 5) carrier rotatedFlow (.present rotatedLive) paymentWithOtherDatum ∧
+    ¬ CheckpointNothingButPayments (releaseTerms i rp Checkpoint.Examples.p) release active 11
+        (payerOf 5) carrier rotatedFlow (.present rotatedLive) paymentWithStake := by
+  sorry
+
+/-! ## The conviction's refund and convictor -/
+
+/-- The conviction with the refund made without a datum. -/
+def convictionRefundWithoutDatum : Observation :=
+  {convictionObs with outputs := [convicted, cash 105 1 42 6,
+    {cash 105 2 7 3 with datum := .application 801},
+    {cash 105 3 7 5 with assets := convictionMint.map fun entry => (entry.1, 1)}]}
+/-- The conviction paid by another payer (8), with the convictor's payment made without a datum. -/
+def convictorPaymentWithoutDatum : Observation :=
+  {convictionObs with outputs := [convicted, {cash 105 1 42 6 with datum := .application 801},
+    cash 105 2 7 3, {cash 105 3 8 5 with assets := convictionMint.map fun entry => (entry.1, 1)}]}
+/-- The same, with the convictor's payment naming the carrier it did not spend (800). -/
+def convictorPaymentOtherDatum : Observation :=
+  {convictionObs with outputs := [convicted, {cash 105 1 42 6 with datum := .application 801},
+    {cash 105 2 7 3 with datum := .application 800},
+    {cash 105 3 8 5 with assets := convictionMint.map fun entry => (entry.1, 1)}]}
+
+/-- The conviction's refund and the convictor's payment each need the tag naming the checkpoint
+the conviction spends. -/
+theorem conviction_payments_need_their_checkpoint_tag :
+    ¬ CheckpointNothingButPayments (releaseTerms i rp Checkpoint.Examples.p) release active 11
+        (payerOf 7) advanced convictFlow (.terminationPending rotatedLive.hash)
+        convictionRefundWithoutDatum ∧
+    ¬ CheckpointNothingButPayments (releaseTerms i rp Checkpoint.Examples.p) release active 11
+        (payerOf 8) advanced convictFlow (.terminationPending rotatedLive.hash)
+        convictorPaymentWithoutDatum ∧
+    ¬ CheckpointNothingButPayments (releaseTerms i rp Checkpoint.Examples.p) release active 11
+        (payerOf 8) advanced convictFlow (.terminationPending rotatedLive.hash)
+        convictorPaymentOtherDatum := by
+  sorry
+
+end CardanoKeri.Signer

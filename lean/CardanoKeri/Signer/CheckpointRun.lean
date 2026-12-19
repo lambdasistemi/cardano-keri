@@ -49,12 +49,12 @@ def depositing (env : SystemEnv) : SystemEnv := fun aid =>
 /-- The rotation when the premium is five: the whole pool goes to the relayer. -/
 def drained : ObservedOutput := { advanced with lovelace := 9 }
 def drainObs : Observation := observation [carrier, relayerFunds]
-  [drained, cash 103 1 6 5, { cash 103 2 6 10 with assets := [(advanceAsset, 1)] }]
+  [drained, { cash 103 1 6 5 with datum := .application 800 }, { cash 103 2 6 10 with assets := [(advanceAsset, 1)] }]
   [(advanceAsset, 1)] (invoked := [54])
 
 def frozen : ObservedOutput := ⟨⟨106, 0⟩, 111, 7, .application 782, [(active, 1)], none⟩
 def freezeObs : Observation := observation [drained, hunterFunds]
-  [frozen, cash 106 1 6 2, { cash 106 2 6 10 with assets := [(freezeAsset, 1)] }]
+  [frozen, { cash 106 1 6 2 with datum := .application 801 }, { cash 106 2 6 10 with assets := [(freezeAsset, 1)] }]
   [(freezeAsset, 1)] (invoked := [54])
 
 def toppedUp : ObservedOutput := ⟨⟨103, 0⟩, 111, 16, .application 780, [(active, 1)], none⟩

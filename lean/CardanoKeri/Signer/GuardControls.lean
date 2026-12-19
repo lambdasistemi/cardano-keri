@@ -70,7 +70,8 @@ theorem fold_holding_index_is_binding :
 /-- The conviction with the committed payee as the payer's neighbour: the payer is address 8, the
 mint's holder returns to it, and the convictor at address 7 is paid what the flow owes it. -/
 def convictionByAnother : Observation :=
-  {convictionObs with outputs := [convicted, cash 105 1 42 6, cash 105 2 7 3,
+  {convictionObs with outputs := [convicted, {cash 105 1 42 6 with datum := .application 801},
+    {cash 105 2 7 3 with datum := .application 801},
     {cash 105 3 8 5 with assets := convictionMint.map fun entry => (entry.1, 1)}]}
 
 /-- The payment a conviction owes the convictor is the convictor's, whoever pays: a payer other

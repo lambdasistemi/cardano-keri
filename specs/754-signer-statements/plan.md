@@ -18,3 +18,10 @@ Constraints:
   - no `OPTIONAL`, `UNION`, property paths, aggregates, arithmetic or string functions;
   - targets only `sh:targetClass`, `sh:targetSubjectsOf` or `sh:targetNode`.
 - Jena is used only in tests and checks.
+
+Decisions for the rules slice (slices 3 to 5, a second pull request after the statements and proofs merged):
+
+- **The overlay carries the network.** `ckeri registry overlay` writes the network of the payer's address into the overlay, and the payment rule compares each output's network with it. A check on the address text is not a substitute: it tests an encoding, not the network. The checks include a control: an output at the payer's own key on the other network is refused.
+- **The payment rule's header states only what the graph represents.** It names the fields the rule reads. Where the transaction graph cannot tell two cases apart, the header lists the gap as waiting on the graph rather than claiming the whole address. The known gap: a pointer stake reference and no stake reference project to the same graph.
+- **Refunds carry a datum.** Every refund output carries an inline datum naming the input it repays (issue 757). The rules accept that shape. A rule that depends on the exact encoding waits for the change that fixes it to merge.
+- **The `--payer` option refuses a main-network address** with a message that names it.

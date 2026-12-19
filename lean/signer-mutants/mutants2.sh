@@ -39,10 +39,10 @@ mu N15-amount $S 'terminationLovelace (i.economicsOf release).registry c.paramet
 mu C-flow-convictor $S '([flow.refund, flow.hunter, flow.convictor].filterMap id)' '([flow.refund, flow.hunter].filterMap id)'
 mu C-flow-hunter $S '([flow.refund, flow.hunter, flow.convictor].filterMap id)' '([flow.refund, flow.convictor].filterMap id)'
 mu C-flow-refund $S '([flow.refund, flow.hunter, flow.convictor].filterMap id)' '([flow.hunter, flow.convictor].filterMap id)'
-mu C-payer-excluded $S '    ((o.outputs.filter fun x =>¶      !returnsTo payer x && !successor i release token aid old state x).map (paymentOf i))' '    ((o.outputs.filter fun x =>¶      !successor i release token aid old state x).map (paymentOf i))'
-mu C-successor-excluded $S '      !returnsTo payer x && !successor i release token aid old state x).map (paymentOf i))' '      !returnsTo payer x).map (paymentOf i))'
+mu C-payer-excluded $S '((o.outputs.filter fun x => !returnsTo payer x && !isSuccessor x).map (paymentOf i ref))' '((o.outputs.filter fun x => !isSuccessor x).map (paymentOf i ref))'
+mu C-successor-excluded $S '((o.outputs.filter fun x => !returnsTo payer x && !isSuccessor x).map (paymentOf i ref))' '((o.outputs.filter fun x => !returnsTo payer x).map (paymentOf i ref))'
 # --- the second conjunct of the application statement
-mu N-refunds-payer-test $S '  ((requiredRefunds i release o).all fun entry =>¶    entry.1 == payer.paymentCredential ||' '  ((requiredRefunds i release o).all fun entry =>¶    false ||'
+mu N-refunds-payer-test $S '  ((requiredReturns i release o).all fun entry =>¶    entry.2.1 == payer.paymentCredential ||' '  ((requiredReturns i release o).all fun entry =>¶    false ||'
 # --- the shapes (Shapes.lean)
 mu O8-decode $H '    | none => false¶  | _ => false' '    | none => true¶  | _ => false'
 mu O6-other $H '    | none => false¶  | _ => false' '    | none => false¶  | _ => true'
@@ -102,7 +102,7 @@ mu A3-checkpoint $A "$CP" '  CheckpointNothingButPayments (releaseTerms i rp p) 
 mi A4-nbp-outputs $S '  (o.outputs.zipIdx.all fun (x, index) =>' '  (true || o.outputs.zipIdx.all fun (x, index) =>'
 mi A4-nbp-returns $S '    returnsTo payer x || o.actions.any (places i release genesis o index x) ||¶      isRefund i release o x) &&' '    false || o.actions.any (places i release genesis o index x) ||¶      isRefund i release o x) &&'
 mi A4-nbp-placed $S '    returnsTo payer x || o.actions.any (places i release genesis o index x) ||¶      isRefund i release o x) &&' '    returnsTo payer x || false ||¶      isRefund i release o x) &&'
-mi A4-nbp-refunds $S '  ((requiredRefunds i release o).all fun entry =>¶    entry.1 == payer.paymentCredential ||' '  ((requiredRefunds i release o).all fun entry =>¶    true ||'
+mi A4-nbp-refunds $S '  ((requiredReturns i release o).all fun entry =>¶    entry.2.1 == payer.paymentCredential ||' '  ((requiredReturns i release o).all fun entry =>¶    true ||'
 mi A4-checkpoint-successor $S '  decide ((o.outputs.filter (successor i release token aid old state)).length ≤ 1) &&' '  true &&'
 mi A4-scripts-mint $S '  (o.assets.mint.all fun entry => d.policies.contains entry.1.policy) &&' '  true &&'
 mi A4-scripts-spent $S '  (o.inputs.all fun x => !script x.credential || d.addresses.contains x.credential)' '  true'
@@ -124,6 +124,17 @@ mi A4-burn-nothing $A '    nothingButPaymentsOfB placesNothing payer o && onlyDe
 mi A4-burn-scripts $A '    nothingButPaymentsOfB placesNothing payer o && onlyDeploymentScriptsB d script o' '    nothingButPaymentsOfB placesNothing payer o && true'
 mi A4-balance-conjunct Protection.lean '    Int.ofNat (quantityOf o.inputs asset) + SingularApplicationHeld.Assets.mintQty o.assets asset ==' '    Int.ofNat (quantityOf o.inputs asset) =='
 
-# --- the fields of a bare payment (Statements.lean, `plain`)
-mu P-plain-datum $S '  x.assets == [] && x.datum == .empty && x.stakingCredential == none' '  x.assets == [] && x.stakingCredential == none'
-mu P-plain-stake $S '  x.assets == [] && x.datum == .empty && x.stakingCredential == none' '  x.assets == [] && x.datum == .empty'
+# --- the fields of a payment (Statements.lean, `paymentNaming`), the payments of the suspended machine and the acceptance's lower bound
+mu P-repays-any $S '  x.assets == [] && x.stakingCredential == none && i.repays x == some ref' '  x.assets == [] && x.stakingCredential == none && (i.repays x).isSome'
+mu P-repays-or-none $S '  x.assets == [] && x.stakingCredential == none && i.repays x == some ref' '  x.assets == [] && x.stakingCredential == none && (i.repays x == some ref || i.repays x == none)'
+mu P-reject-tagged $S '  x.assets == [] && x.stakingCredential == none && i.repays x == some ref' '  x.assets == [] && x.stakingCredential == none && false'
+mu P-token $S '  x.assets == [] && x.stakingCredential == none && i.repays x == some ref' '  x.stakingCredential == none && i.repays x == some ref'
+mu P-stake $S '  x.assets == [] && x.stakingCredential == none && i.repays x == some ref' '  x.assets == [] && i.repays x == some ref'
+mu N7-another-request $S '  (requiredReturns i release o).any fun entry => entry.2.1 == x.credential && paymentNaming i entry.1 x' '  (requiredReturns i release o).any fun entry => entry.2.1 == x.credential && x.assets == [] && x.stakingCredential == none && (i.repays x).isSome'
+mu C-payment-another-checkpoint $S '  if paymentNaming i ref x then (i.refundTo' '  if x.assets == [] && x.stakingCredential == none && (i.repays x).isSome then (i.refundTo'
+mu N-owed-per-request $S '  ((returns.filter fun entry => entry.1 == ref).map (·.2.2)).sum' '  ((returns.filter fun entry => true).map (·.2.2)).sum'
+mu N-paid-per-request $S '  ((outputs.filter fun x => x.credential == address && paymentNaming i ref x).map (·.lovelace)).sum' '  ((outputs.filter fun x => x.credential == address && x.assets == [] && x.stakingCredential == none && (i.repays x).isSome).map (·.lovelace)).sum'
+mu N-paid-at-address $S '  ((outputs.filter fun x => x.credential == address && paymentNaming i ref x).map (·.lovelace)).sum' '  ((outputs.filter fun x => paymentNaming i ref x).map (·.lovelace)).sum'
+mu S-stake-dropped Composition.lean '  Signer.flowPayments flow.base ++ (flow.stakeOut.map fun entry => (entry.1, entry.2)).toList' '  Signer.flowPayments flow.base'
+mu S-base-dropped Composition.lean '  Signer.flowPayments flow.base ++ (flow.stakeOut.map fun entry => (entry.1, entry.2)).toList' '  (flow.stakeOut.map fun entry => (entry.1, entry.2)).toList'
+mu A-flowpaid-dropped $A '  (s.localWriter (env aid) aid action).isSome = true ∧¶  FlowPaid i tx.observation.outputs old.reference flow' '  (s.localWriter (env aid) aid action).isSome = true' $A 'obtain ⟨input, created, datum, ordinary, executed, opened, writer, paid⟩ := accepted_¶  exact ⟨_, .spend path tx input created datum ordinary executed opened writer rfl paid⟩' 'obtain ⟨input, created, datum, ordinary, executed, opened, writer⟩ := accepted_¶  exact ⟨_, .spend path tx input created datum ordinary executed opened writer rfl sorry⟩'

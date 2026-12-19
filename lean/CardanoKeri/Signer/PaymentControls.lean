@@ -241,4 +241,40 @@ theorem conviction_refund_to_the_payer_needs_the_tag :
   revert this
   decide
 
+/-! ## Two returns to one address, and a payment at another address -/
+
+/-- A second request of the same registration, held by the same funds. -/
+def secondRequest : ObservedOutput := {request with reference := ⟨95, 3⟩}
+
+/-- Two returns, to the same refund address (42), each paid 16 in an output of its own, naming its
+own request (802 and 803). -/
+def twoReturnsPaidEach : Observation :=
+  observation [request, secondRequest, returnFunds]
+    [{cash 104 0 42 16 with datum := .application 802},
+      {cash 104 1 42 16 with datum := .application 803}, cash 104 2 6 10]
+    [(approval, -2)] [.returnRegistration request.reference, .returnRegistration secondRequest.reference]
+    [record] [7] ⟨6, 8⟩
+/-- ... the second request's 16 paid in an output that names the first. -/
+def twoReturnsPaidOnce : Observation :=
+  {twoReturnsPaidEach with outputs := [{cash 104 0 42 16 with datum := .application 802},
+    {cash 104 1 42 16 with datum := .application 802}, cash 104 2 6 10]}
+
+/-- Each return is paid what it owes through outputs naming its own request: two payments of 16
+that both name the first request pay the first 32 and the second nothing. -/
+theorem returns_to_one_address_are_paid_request_by_request :
+    NothingButPayments i release runGenesis (payerOf 6) twoReturnsPaidEach ∧
+    ¬ NothingButPayments i release runGenesis (payerOf 6) twoReturnsPaidOnce := by
+  signer_decide
+
+/-- The refund address 42 is paid nothing by a payment that names the request and sits at the
+payer's address (5): the return is not paid at its address. -/
+def refundPaidAtThePayer : Observation :=
+  {returnObs with outputs := [{cash 104 0 42 0 with datum := .application 802},
+    {cash 104 1 5 27 with datum := .application 802}]}
+
+/-- A payment that names the request counts at the address it sits at. -/
+theorem refund_is_counted_at_its_address :
+    ¬ NothingButPayments i release runGenesis (payerOf 5) refundPaidAtThePayer := by
+  signer_decide
+
 end CardanoKeri.Signer

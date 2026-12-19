@@ -159,7 +159,7 @@ self_test() {
     local repository=$1 dir=$work/make/$1 n
     mkdir -p "$dir" "$apis/$repository/releases/tags"
     git init -q "$dir"
-    for n in released four tagonly draft untagged truncated emptied bare; do
+    for n in released four tagonly draft untagged truncated emptied bare incomplete stringy; do
       git_in "$dir" commit -q --allow-empty -m "$repository $n"
       printf -v "$n" '%s' "$(git_in "$dir" rev-parse HEAD)"
     done
@@ -170,6 +170,8 @@ self_test() {
     git_in "$dir" tag v1.4.0 "$truncated"
     git_in "$dir" tag v1.5.0 "$emptied"
     git_in "$dir" tag v1.6.0 "$bare"
+    git_in "$dir" tag v1.7.0 "$incomplete"
+    git_in "$dir" tag v1.8.0 "$stringy"
     mkdir -p "$base/$repository"
     git init -q --bare "$base/$repository"
     git_in "$dir" push -q "$base/$repository" 'refs/tags/*:refs/tags/*'
@@ -180,9 +182,12 @@ self_test() {
     printf '{"tag_name": "v1.4' > "$apis/$repository/releases/tags/v1.4.0"
     : > "$apis/$repository/releases/tags/v1.5.0"
     echo '{}' > "$apis/$repository/releases/tags/v1.6.0"
+    # an answer with the tag name and no draft or pre-release flag, and one whose flag is a string
+    echo '{"tag_name": "v1.7.0"}' > "$apis/$repository/releases/tags/v1.7.0"
+    echo '{"tag_name": "v1.8.0", "draft": "false", "prerelease": false}' > "$apis/$repository/releases/tags/v1.8.0"
   }
-  local alpha_released alpha_four alpha_tagonly alpha_draft alpha_untagged alpha_truncated alpha_emptied alpha_bare beta_released beta_untagged other_untagged
-  make_upstream lambdasistemi/alpha; alpha_released=$released alpha_four=$four alpha_tagonly=$tagonly alpha_draft=$draft alpha_untagged=$untagged alpha_truncated=$truncated alpha_emptied=$emptied alpha_bare=$bare
+  local alpha_released alpha_four alpha_tagonly alpha_draft alpha_untagged alpha_truncated alpha_emptied alpha_bare alpha_incomplete alpha_stringy beta_released beta_untagged other_untagged
+  make_upstream lambdasistemi/alpha; alpha_released=$released alpha_four=$four alpha_tagonly=$tagonly alpha_draft=$draft alpha_untagged=$untagged alpha_truncated=$truncated alpha_emptied=$emptied alpha_bare=$bare alpha_incomplete=$incomplete alpha_stringy=$stringy
   make_upstream paolino/beta; beta_released=$released beta_untagged=$untagged
   make_upstream someone/other; other_untagged=$untagged
   github=$base
@@ -295,6 +300,14 @@ self_test() {
     local pinned=alpha_$from
     dir=$(fixture "answer-$from"); write_lock "$dir/flake.lock" lambdasistemi/alpha "${!pinned}"
     refused "$dir" "a release answer that is $from, with a good status" "the answer is not the release of that tag"
+  done
+  # an answer that names the tag but lacks a true or false draft or pre-release flag is no release and no absence: it fails the check for an unlisted pin and for a listed pin alike
+  for from in incomplete stringy; do
+    local pinned=alpha_$from
+    dir=$(fixture "answer-$from"); write_lock "$dir/flake.lock" lambdasistemi/alpha "${!pinned}"
+    refused "$dir" "a release answer that is $from, for an unlisted pin" "the answer is not the release of that tag"
+    dir=$(fixture "answer-$from-listed"); write_lock "$dir/flake.lock" lambdasistemi/alpha "${!pinned}"; echo "lambdasistemi/alpha ${!pinned} no release yet" >> "$dir/$list_name"
+    refused "$dir" "a release answer that is $from, for a listed pin (not read as having no release yet)" "the answer is not the release of that tag"
   done
   dir=$(fixture list-without-newline); printf 'lambdasistemi/alpha %s no release yet' "$alpha_untagged" >> "$dir/$list_name"
   refused "$dir" "a stale last list row with no newline after it" "which no tracked flake.lock or cabal.project pins any more; remove the entry"

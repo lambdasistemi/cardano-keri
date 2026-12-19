@@ -172,8 +172,8 @@ self_test() {
   local workdir=$work/singular-work
   git init -q "$workdir"
   git_in() { git -C "$workdir" -c commit.gpgsign=false -c tag.gpgsign=false -c user.name=control -c user.email=control@example.invalid "$@"; }
-  local annotated lightweight prerelease word branch untagged tagonly draft preflagged fourpart truncated emptied bare
-  for n in annotated lightweight prerelease word branch untagged tagonly draft preflagged fourpart truncated emptied bare; do
+  local annotated lightweight prerelease word branch untagged tagonly draft preflagged fourpart truncated emptied bare incomplete stringy
+  for n in annotated lightweight prerelease word branch untagged tagonly draft preflagged fourpart truncated emptied bare incomplete stringy; do
     git_in commit -q --allow-empty -m "$n"
     printf -v "$n" '%s' "$(git_in rev-parse HEAD)"
   done
@@ -189,6 +189,8 @@ self_test() {
   git_in tag v1.8.0 "$truncated"
   git_in tag v1.9.0 "$emptied"
   git_in tag v1.10.0 "$bare"
+  git_in tag v1.11.0 "$incomplete"
+  git_in tag v1.12.0 "$stringy"
   git_in push -q "$own" 'refs/tags/*:refs/tags/*' 'refs/heads/*:refs/heads/*'
   mkdir -p "$api_dir/releases/tags"
   release_answer() { jq -n --arg tag "$1" --argjson draft "$2" --argjson prerelease "$3" '{tag_name: $tag, draft: $draft, prerelease: $prerelease}' > "$api_dir/releases/tags/$1"; }
@@ -201,10 +203,12 @@ self_test() {
   printf '{"tag_name": "v1.8' > "$api_dir/releases/tags/v1.8.0"
   : > "$api_dir/releases/tags/v1.9.0"
   echo '{}' > "$api_dir/releases/tags/v1.10.0"
+  echo '{"tag_name": "v1.11.0"}' > "$api_dir/releases/tags/v1.11.0"
+  echo '{"tag_name": "v1.12.0", "draft": "false", "prerelease": false}' > "$api_dir/releases/tags/v1.12.0"
   # v1.4.0 has a tag and no release: the answer of the API is a missing file, as the real one is a 404.
   local expected actual
   actual=$(release_commits "$own" "$tag_shape" | awk '{ print $2 }' | paste -sd, -)
-  expected=v1.0.0,v1.1.0,v1.4.0,v1.5.0,v1.6.0,v1.8.0,v1.9.0,v1.10.0
+  expected=v1.0.0,v1.1.0,v1.4.0,v1.5.0,v1.6.0,v1.8.0,v1.9.0,v1.10.0,v1.11.0,v1.12.0
   [[ "$actual" == "$expected" ]] || fail "control: the release tags of a repository holding each shape of tag are '$actual', not '$expected'"
   [[ "$(release_commits "$own" "$tag_shape" | awk '$2 == "v1.0.0" { print $1 }')" == "$annotated" ]] || fail "control: an annotated tag does not name its commit"
   echo "ok   control the version tags are the annotated and the lightweight vMAJOR.MINOR.PATCH tags, by the commit each names (not a pre-release tag, not a word, not a branch)"
@@ -236,8 +240,8 @@ self_test() {
     grep -Fq "statement:haskell is at ${!from}, the commit of the tag" "$work/own.log" && grep -Fq "has no published release" "$work/own.log" || { cat "$work/own.log" >&2; fail "control: the $from case was refused for another reason"; }
     echo "ok   control a pin at a tag with no published release ($from) is refused"
   done
-  # A good status with an answer that is no release of the tag is a failure, never an absence: truncated JSON, an empty body, an object without a tag name.
-  for from in truncated emptied bare; do
+  # A good status with an answer that is no release of the tag is a failure, never an absence: truncated JSON, an empty body, an object without a tag name, an object without a draft flag, a draft flag that is a string.
+  for from in truncated emptied bare incomplete stringy; do
     fresh_copy "own-$from"
     sed -i -E "s/^(haskell[[:space:]]+)[0-9a-f]{40}/\\1${!from}/" "$copy/$statement_name"
     if (run_check "$copy" "$own") > "$work/own.log" 2>&1; then

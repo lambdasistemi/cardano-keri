@@ -21,7 +21,7 @@ release_commits() {
 
 # published_release <api> <tag> : whether the Releases API has a published release (not a draft, not a pre-release) for the tag. Returns 1 for "no such release" (HTTP 404, or
 # a missing file) and stops the check for any other answer (a rate limit, a server error, no connection, and an answer that is not the release of that tag: truncated or empty
-# JSON, an object without a tag name, another tag's release).
+# JSON, an object without a tag name or without a true or false draft and pre-release flag, another tag's release).
 published_release() {
   local api=$1 tag=$2 body status code=0
   body=$(mktemp)
@@ -30,7 +30,7 @@ published_release() {
   [[ $code -eq 0 ]] || { rm -f "$body"; fail "the release of the tag $tag cannot be read from $api (curl exit $code)"; }
   # 200 from the API; 000 is what curl reports for a file: URL
   [[ $status == 200 || $status == 000 ]] || { rm -f "$body"; fail "the release of the tag $tag cannot be read from $api (it answered $status)"; }
-  jq -e --arg tag "$tag" '.tag_name == $tag' "$body" > /dev/null 2>&1 || { rm -f "$body"; fail "the release of the tag $tag cannot be read from $api (the answer is not the release of that tag)"; }
+  jq -e --arg tag "$tag" '.tag_name == $tag and (.draft | type) == "boolean" and (.prerelease | type) == "boolean"' "$body" > /dev/null 2>&1 || { rm -f "$body"; fail "the release of the tag $tag cannot be read from $api (the answer is not the release of that tag: it needs the tag name and a draft and a pre-release flag that are true or false)"; }
   code=0
   jq -e '.draft == false and .prerelease == false' "$body" > /dev/null || code=1
   rm -f "$body"

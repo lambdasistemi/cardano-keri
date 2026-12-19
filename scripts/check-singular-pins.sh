@@ -104,13 +104,14 @@ check_places() {
     done <<<"$found"
     echo "ok   $group  $want  $file"
   done
-  # A place nobody listed that carries one of the two revisions: a pin the check does not read.
+  # A place nobody listed that carries one of the three revisions: a pin the check does not read. The files that only state or name them are not places: the statement, the list of
+  # pins with no release yet (read by scripts/check-release-pinned-upstreams.sh) and this script.
   local listed unlisted
   listed=$(printf '%s\n' "${locations[@]}" | cut -d'@' -f2 | LC_ALL=C sort -u)
   unlisted=$(
     cd "$root"
     { grep -rlIE -e "$lean" -e "$aiken" -e "$haskell" --exclude-dir=.git --exclude-dir=dist-newstyle --exclude-dir=build --exclude-dir=.lake --exclude-dir=node_modules . || true; } \
-      | sed 's|^\./||' | grep -vE '\.md$|^scripts/singular-pins\.txt$|^scripts/check-singular-pins\.sh$' | LC_ALL=C sort -u \
+      | sed 's|^\./||' | grep -vE '\.md$|^scripts/singular-pins\.txt$|^scripts/unreleased-pins\.txt$|^scripts/check-singular-pins\.sh$' | LC_ALL=C sort -u \
       | LC_ALL=C comm -23 - <(printf '%s\n' "$listed")
   )
   [[ -z "$unlisted" ]] || fail "a file carries a Singular revision and is not listed in $(basename "$0"): $(tr '\n' ' ' <<<"$unlisted")"

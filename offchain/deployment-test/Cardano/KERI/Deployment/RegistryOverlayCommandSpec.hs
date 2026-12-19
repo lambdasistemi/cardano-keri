@@ -14,11 +14,13 @@ that registry.
 module Cardano.KERI.Deployment.RegistryOverlayCommandSpec (spec) where
 
 import Cardano.Crypto.Hash (hashToBytes)
+import Cardano.Crypto.Hash.Class (hashFromBytes)
 import Cardano.KERI.AID.Consumer (Release (..))
 import Cardano.KERI.AID.Release (ReleaseIdentity (..))
 import Cardano.KERI.CLI (parseInstructionsFor, registryRefusalOutcome, runInstructionsWith)
 import Cardano.KERI.Deployment.Registry.Command.Attestation (runAttestationPublishWith)
-import Cardano.KERI.Deployment.Registry.Command.Common (RegistryResolver, hex)
+import Cardano.KERI.Deployment.Registry.Command.Common (RegistryResolver, hex, renderAddress)
+import Cardano.KERI.Deployment.Registry.Command.Overlay (OverlayScripts (..), renderOverlay)
 import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..))
 import Cardano.KERI.Deployment.Registry.Derivation (DerivationRefusal (..), renderDerivationRefusal)
 import Cardano.KERI.Deployment.Registry.Files (AttestationPolicyRecord (..), readAttestationPolicyRecord)
@@ -29,12 +31,19 @@ import Cardano.KERI.Deployment.RegistryTestSupport (receiptField, scriptedWriter
 import Cardano.KERI.Deployment.RegistryTokenFixture (trapResolver, trapToken, worldResolver, worldToken)
 import Cardano.KERI.TestSupport.Capture (runCaptured)
 import Cardano.KERI.TestSupport.Overlay (identifierIri, overlayIdentifiers)
+import Cardano.Ledger.Address (Addr (..))
+import Cardano.Ledger.BaseTypes (Network (..))
+import Cardano.Ledger.Credential (Credential (..), StakeReference (..))
 import Cardano.Ledger.Hashes (ScriptHash (..))
+import Cardano.Ledger.Keys (KeyHash (..))
 import Cardano.Ledger.Mary.Value (AssetName (..), PolicyID (..))
 import Control.Monad (forM_)
 import Data.ByteString qualified as BS
 import Data.ByteString.Short qualified as SBS
+import Data.Char (digitToInt)
 import Data.List (isInfixOf, sort)
+import Data.Maybe (fromMaybe)
+import Data.Text.IO qualified as TIO
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Receipt (OutcomeClass (..), exitCodeOf)
 import Singular.Registry.LedgerProvider (Asset)
@@ -44,6 +53,24 @@ import System.Exit (ExitCode (..))
 import System.FilePath ((</>))
 import System.IO.Temp (withSystemTempDirectory)
 import Test.Hspec
+
+-- | The address a payer is given as and the credentials it and a stake credential hold; the key hash of a hexadecimal string.
+payerEnterprise :: String
+payerEnterprise = "addr_test1vzyg8ndhzscnk7krsfrvrhvddlplsp8320qlr3x28ptphgqlxnx9d"
+
+payerBase :: String
+payerBase = "addr_test1qzyg8ndhzscnk7krsfrvrhvddlplsp8320qlr3x28ptphgy5jvc4ekfwkhvvgvzwv7m7z6hrd4sax3gzd9r90qg69j8q8mlcsz"
+
+keyHashOf :: String -> KeyHash r
+keyHashOf = KeyHash . fromMaybe (error "a key hash is 28 bytes") . hashFromBytes . unhex
+
+unhex :: String -> BS.ByteString
+unhex (a : b : rest) = BS.cons (fromIntegral (digitToInt a * 16 + digitToInt b)) (unhex rest)
+unhex _ = BS.empty
+
+payerKey, payerStakeKey :: String
+payerKey = "8883cdb714313b7ac38246c1dd8d6fc3f804f153c1f1c4ca38561ba0"
+payerStakeKey = "9493315cd92eb5d8c4304e67b7e16ae36d61d34502694657811a2c8e"
 
 zeroLine :: String
 zeroLine = "nothing was submitted; nothing was spent"
@@ -144,6 +171,41 @@ spec = describe "#749 ckeri registry overlay, run whole" $ around_ withinOneMinu
             (code, _, err) <- runLine (worldResolver world) (overlayLine blueprint (worldToken world) <> ["--burn-attestation", chosen, "--overlay-out", out])
             (code, err) `shouldSatisfy` ((== ExitSuccess) . fst)
             overlayIdentifiers out >>= (`shouldMatchList` (expected <> [("signer.burn-attestation", identifierIri "AssetClass" (policy <> chosen))]))
+    it "names the payer by the payment key of the address it is given, and by the whole address as an entity of that key" $ do
+        world <- newAttestedWorld 1_000
+        blueprint <- getEnv "KERI_ATTESTED_BLUEPRINT"
+        withSystemTempDirectory "overlay-command" $ \work -> do
+            (expected, _) <- deploymentIdentifiers world work
+            let out = work </> "payer.ttl"
+            (code, _, err) <- runLine (worldResolver world) (overlayLine blueprint (worldToken world) <> ["--payer", payerEnterprise, "--overlay-out", out])
+            (code, err) `shouldSatisfy` ((== ExitSuccess) . fst)
+            overlayIdentifiers out >>= (`shouldMatchList` (expected <> [("signer.payer", identifierIri "PaymentKey" payerKey), (payerEnterprise, identifierIri "PaymentKey" payerKey)]))
+    it "names the payment key and the whole address text of a payer, whatever stake reference the address has" $
+        withSystemTempDirectory "overlay-render" $ \work -> do
+            let scripts = OverlayScripts (BS.replicate 28 1) (BS.replicate 28 2) (BS.replicate 28 3) (BS.replicate 28 4)
+                address = Addr Testnet (KeyHashObj (keyHashOf payerKey))
+                render stake = do
+                    let out = work </> "rendered.ttl"
+                    TIO.writeFile out (renderOverlay scripts Nothing (Just (address stake)))
+                    overlayIdentifiers out
+                scriptEntities =
+                    [ ("ckeri.application", identifierIri "PaymentScript" (hex (BS.replicate 28 1)))
+                    , ("ckeri.state-program", identifierIri "PaymentScript" (hex (BS.replicate 28 2)))
+                    , ("ckeri.checkpoint", identifierIri "PaymentScript" (hex (BS.replicate 28 3)))
+                    , ("ckeri.freshness-attestation-policy", identifierIri "PaymentScript" (hex (BS.replicate 28 4)))
+                    ]
+                payer = ("signer.payer", identifierIri "PaymentKey" payerKey)
+                addressNamed text = (text, identifierIri "PaymentKey" payerKey)
+                scriptStake = StakeRefBase (ScriptHashObj (ScriptHash (fromMaybe (error "hash") (hashFromBytes (BS.replicate 28 7)))))
+            render StakeRefNull >>= (`shouldMatchList` (scriptEntities <> [payer, addressNamed payerEnterprise]))
+            render (StakeRefBase (KeyHashObj (keyHashOf payerStakeKey))) >>= (`shouldMatchList` (scriptEntities <> [payer, addressNamed payerBase]))
+            render scriptStake >>= (`shouldMatchList` (scriptEntities <> [payer, addressNamed (renderAddress (address scriptStake))]))
+    it "names no payer when the overlay is written without one" $
+        withSystemTempDirectory "overlay-render" $ \work -> do
+            let out = work </> "rendered.ttl"
+            TIO.writeFile out (renderOverlay (OverlayScripts (BS.replicate 28 1) (BS.replicate 28 2) (BS.replicate 28 3) (BS.replicate 28 4)) Nothing Nothing)
+            named <- overlayIdentifiers out
+            map fst named `shouldMatchList` ["ckeri.application", "ckeri.state-program", "ckeri.checkpoint", "ckeri.freshness-attestation-policy"]
     it "refuses a state token the chain does not resolve, with nothing spent and nothing written" $ do
         world <- newAttestedWorld 1_000
         blueprint <- getEnv "KERI_ATTESTED_BLUEPRINT"

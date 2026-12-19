@@ -5,7 +5,8 @@ Module      : Cardano.KERI.Deployment.Registry.Command.Overlay
 Description : @ckeri registry overlay@ (#749)
 
 The overlay a signer gives the rule checker of a wallet: the cardano-ledger-rdf overlay document, in its Turtle form, that names the deployed scripts of one
-registry by the hashes the chain resolves for its state token, and the attestation the signer chose to burn. Rule files join on the names written here. The
+registry by the hashes the chain resolves for its state token, the address the signer pays from (the payer, whose change must return to it) and the attestation
+the signer chose to burn. Rule files join on the names written here. The
 command reads the chain through the provider and writes one file; it takes no signer and submits nothing.
 
 The Turtle form is written because the document's YAML form cannot name a token whose name is raw bytes, which an attestation's name is.
@@ -14,9 +15,12 @@ module Cardano.KERI.Deployment.Registry.Command.Overlay (
     RegistryOverlaySettings (..),
     runRegistryOverlay,
     runRegistryOverlayWith,
+    OverlayScripts (..),
+    overlayScriptsOf,
     renderOverlay,
 ) where
 
+import Cardano.Crypto.Hash.Class (hashToBytes)
 import Cardano.KERI.AID.Consumer (Release (..))
 import Cardano.KERI.AID.Release (ReleaseIdentity (..))
 import Cardano.KERI.Deployment.Registry.Chain (deriveRecordedDeployment)
@@ -25,6 +29,7 @@ import Cardano.KERI.Deployment.Registry.Command.Common (
     hex,
     loadPrimaryBlueprint,
     productionResolver,
+    renderAddress,
     renderFilesError,
     renderRefusal,
     resolveRegistryFor,
@@ -33,6 +38,9 @@ import Cardano.KERI.Deployment.Registry.Files (checkFileWritable, writeFileNew)
 import Cardano.KERI.Deployment.Registry.Transaction.Attestation (contextOfDeployment, deriveFreshnessPolicy)
 import Cardano.KERI.Deployment.Registry.Write (finishCommand, preflight, refuse, textFields)
 import Cardano.KERI.Deployment.Script (ScriptArtifact (..), scriptHashBytes)
+import Cardano.Ledger.Address (Addr (..))
+import Cardano.Ledger.Credential (Credential (..))
+import Cardano.Ledger.Keys (KeyHash (..))
 import Data.ByteString (ByteString)
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -51,6 +59,8 @@ data RegistryOverlaySettings = RegistryOverlaySettings
     , roRegistry :: !Asset
     , roBurnAttestation :: !(Maybe ByteString)
     -- ^ the name of the attestation the signer chose to burn, when one is chosen
+    , roPayer :: !(Maybe Addr)
+    -- ^ the address the signer pays from and takes the change at, when the signer names it; without it the overlay holds no payer and the rule refuses
     , roOverlayOut :: !FilePath
     }
     deriving stock (Show, Eq)
@@ -72,39 +82,64 @@ runRegistryOverlayWith resolver settings = finishCommand (roTrace settings) "reg
             >>= either refuse pure
     deployment <- either (refuse . ("deployment-refused: " <>) . renderRefusal) pure (deriveRecordedDeployment primary identity record)
     policy <- either (refuse . ("policy-not-derived: " <>)) pure (deriveFreshnessPolicy primary (contextOfDeployment deployment))
-    let overlay = renderOverlay identity (scriptHashBytes (artifactScriptHash policy)) (roBurnAttestation settings)
+    let overlay = renderOverlay (overlayScriptsOf identity (scriptHashBytes (artifactScriptHash policy))) (roBurnAttestation settings) (roPayer settings)
     writeFileNew out (TE.encodeUtf8 overlay) >>= either (refuse . renderFilesError) pure
     pure (receipt "registry overlay" Success (textFields [("overlay", T.pack out)]))
+
+-- | The four scripts an overlay names, by their hashes.
+data OverlayScripts = OverlayScripts
+    { osApplication :: !ByteString
+    , osStateProgram :: !ByteString
+    , osCheckpoint :: !ByteString
+    , osAttestationPolicy :: !ByteString
+    }
+    deriving stock (Show, Eq)
+
+-- | The scripts of a registry: those of its release identity, and the attestation policy derived for it.
+overlayScriptsOf :: ReleaseIdentity -> ByteString -> OverlayScripts
+overlayScriptsOf identity = OverlayScripts (rlApplicationPolicy release) (rlStateProgram release) (riCheckpointValidator identity)
+  where
+    release = riRelease identity
 
 {- | The overlay of a registry: its application, state program, checkpoint validator and freshness attestation policy, each a script identifier, and, when a
 burn is chosen, the attestation as an asset identifier: the policy followed by the token's name, as the graph of a transaction spells an asset. Each entity
 is named by its label, which rule files join on.
+
+The payer is written as two entities of one payment key: @signer.payer@, and an entity whose label is the whole address text the payer pays from, as the graph
+of a transaction writes the address of an output (network, payment and stake part together). The reader of an overlay keeps a label and its identifiers and
+drops any other property of an entity, so the address travels as a label: a rule compares it with the text of an output's address, which is how it tells the
+payer's own address from the same key on another network or with another stake reference.
 -}
-renderOverlay :: ReleaseIdentity -> ByteString -> Maybe ByteString -> Text
-renderOverlay identity attestationPolicy burnTokenName =
-    T.unlines (prefixes <> concatMap entity (scripts <> burn))
+renderOverlay :: OverlayScripts -> Maybe ByteString -> Maybe Addr -> Text
+renderOverlay scripts burnTokenName payer =
+    T.unlines (prefixes <> concatMap entity (named <> burn <> payerEntities))
   where
-    release = riRelease identity
     prefixes =
         [ "@prefix cardano: <https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano#> ."
         , "@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> ."
         , "@prefix : <urn:ckeri:overlay#> ."
         ]
-    scripts =
-        [ ("ckeri.application", "PaymentScript", rlApplicationPolicy release)
-        , ("ckeri.state-program", "PaymentScript", rlStateProgram release)
-        , ("ckeri.checkpoint", "PaymentScript", riCheckpointValidator identity)
-        , ("ckeri.freshness-attestation-policy", "PaymentScript", attestationPolicy)
+    named =
+        [ (nodeOf "ckeri.application", "ckeri.application", "PaymentScript", osApplication scripts)
+        , (nodeOf "ckeri.state-program", "ckeri.state-program", "PaymentScript", osStateProgram scripts)
+        , (nodeOf "ckeri.checkpoint", "ckeri.checkpoint", "PaymentScript", osCheckpoint scripts)
+        , (nodeOf "ckeri.freshness-attestation-policy", "ckeri.freshness-attestation-policy", "PaymentScript", osAttestationPolicy scripts)
         ]
-    burn = [("signer.burn-attestation", "AssetClass", attestationPolicy <> name) | Just name <- [burnTokenName]]
-    entity (label, leafType, bytes) =
-        let node = T.map (\c -> if c `elem` (".-" :: String) then '_' else c) label
-         in [ ""
-            , ":" <> node <> " a cardano:Entity ;"
-            , "  rdfs:label \"" <> label <> "\" ;"
-            , "  cardano:hasIdentifier _:" <> node <> " ."
-            , ""
-            , "_:" <> node <> " a cardano:Identifier ;"
-            , "  cardano:leafType \"" <> leafType <> "\" ;"
-            , "  cardano:bytesHex \"" <> T.pack (hex bytes) <> "\" ."
+    burn = [(nodeOf "signer.burn-attestation", "signer.burn-attestation", "AssetClass", osAttestationPolicy scripts <> name) | Just name <- [burnTokenName]]
+    payerEntities = case payer of
+        Just address@(Addr _ (KeyHashObj (KeyHash key)) _) ->
+            [ (nodeOf "signer.payer", "signer.payer", "PaymentKey", hashToBytes key)
+            , (nodeOf "signer.payer-address", T.pack (renderAddress address), "PaymentKey", hashToBytes key)
             ]
+        _ -> []
+    nodeOf = T.map (\c -> if c `elem` (".-" :: String) then '_' else c)
+    entity (node, label, leafType, bytes) =
+        [ ""
+        , ":" <> node <> " a cardano:Entity ;"
+        , "  rdfs:label \"" <> label <> "\" ;"
+        , "  cardano:hasIdentifier _:" <> node <> " ."
+        , ""
+        , "_:" <> node <> " a cardano:Identifier ;"
+        , "  cardano:leafType \"" <> leafType <> "\" ;"
+        , "  cardano:bytesHex \"" <> T.pack (hex bytes) <> "\" ."
+        ]

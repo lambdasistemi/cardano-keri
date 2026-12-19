@@ -7,6 +7,11 @@
 # Enforces `CardanoKeri.Freshness.Action.burn` as `CardanoKeri.Freshness.burn_ok_iff` states its effect (the named token is removed, no other), at model
 # revision ff51de7c65bf8a372e7afeadc612c48adf2b7d87.
 #
+# Statement and witnesses: `CardanoKeri.Signer.BurnsOnlyChosen` (lean/CardanoKeri/Signer/Shapes.lean) requires the whole mint to be exactly the chosen burn.
+# This rule covers the burn side of it: the chosen attestation is burnt at -1 and no other asset is burnt, so that the validator-accepted burns of another
+# attestation (`CardanoKeri.Signer.Burn.another_may_be_burnt_instead`) and of both (`CardanoKeri.Signer.Burn.both_may_be_burnt`) are refused. It does not
+# cover the mint side: a positive mint entry beside the chosen burn passes this rule, while the statement is false for it. That row is not checked here.
+#
 # Features used: sh:NodeShape, sh:targetClass, sh:sparql with sh:SPARQLConstraint, sh:message, sh:severity, sh:select; SPARQL SELECT with `$this`
 # pre-bound, PREFIX, basic graph patterns with `a` and `;`, FILTER with `<`, FILTER NOT EXISTS.
 

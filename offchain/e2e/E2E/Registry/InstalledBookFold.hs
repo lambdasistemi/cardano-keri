@@ -23,7 +23,7 @@ module E2E.Registry.InstalledBookFold (
 
 import Cardano.Crypto.DSIGN (SignKeyDSIGN, rawSerialiseSignKeyDSIGN)
 import Cardano.Crypto.DSIGN.Ed25519 (Ed25519DSIGN)
-import Cardano.Crypto.Hash (hashFromBytes)
+import Cardano.Crypto.Hash (hashFromBytes, hashToBytes)
 import Cardano.KERI.AID.Application (Action (..), ApplicationParameters (..), OutputReference (..), RegistrationData (..), actionData)
 import Cardano.KERI.AID.Checkpoint.Advance (AdvanceEvidence (..))
 import Cardano.KERI.AID.Checkpoint.Datum (CheckpointDatum (..), KeyStateView (..), datumKeyState, rotatedLive)
@@ -83,7 +83,9 @@ import Cardano.Ledger.Coin (Coin (..), unCoin)
 import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.Conway.Scripts (ConwayPlutusPurpose (..))
 import Cardano.Ledger.Core (bodyTxL, eraProtVerLow, hashScript, ppMaxTxSizeL)
+import Cardano.Ledger.Credential (Credential (..))
 import Cardano.Ledger.Hashes (ScriptHash (..))
+import Cardano.Ledger.Keys (KeyHash (..))
 import Cardano.Ledger.Mary.Value (
     AssetName (..),
     MaryValue (..),
@@ -1972,11 +1974,19 @@ attestationCommandsJourney _startMs socket lsq ltxs = do
                 -- from the deployment and the blueprint, and the attestation chosen to be burnt. A second overlay chooses a name nobody holds, for the rule below
                 let chosenOverlay = scratch </> "chosen.overlay.ttl"
                     otherOverlay = scratch </> "other.overlay.ttl"
-                    overlayArgs chosen path = ["registry", "overlay"] <> node <> files <> ["--burn-attestation", chosen, "--overlay-out", path]
+                    unpaidOverlay = scratch </> "unpaid.overlay.ttl"
+                    -- the payer is the address the burn pays from and returns its change to, as a wallet writes the overlay
+                    overlayArgs chosen path = ["registry", "overlay"] <> node <> files <> ["--burn-attestation", chosen, "--payer", addressText, "--overlay-out", path]
                     hashHex = hexOf . scriptHashBytes
+                payerKeyHex <- case genesisAddr of
+                    Addr _ (KeyHashObj (KeyHash key)) _ -> pure (hexOf (hashToBytes key))
+                    _ -> fail "the payer of the journey is not a key address"
                 forM_ [(nameHex, chosenOverlay), (nobody, otherOverlay)] $ \(chosen, path) -> do
                     (code, out, err) <- run "registry overlay" (overlayArgs chosen path)
                     unless (code == ExitSuccess) $ fail ("registry overlay failed: " <> show code <> " " <> err <> take 1500 out)
+                -- the same overlay written without a payer: the payment rule has no payer to judge against
+                (unpaidCode, unpaidOut, unpaidErr) <- run "registry overlay without a payer" (["registry", "overlay"] <> node <> files <> ["--burn-attestation", nameHex, "--overlay-out", unpaidOverlay])
+                unless (unpaidCode == ExitSuccess) $ fail ("registry overlay without a payer failed: " <> show unpaidCode <> " " <> unpaidErr <> take 1500 unpaidOut)
                 -- read as the rule checker reads it: each name followed to the identifier it references
                 written <- overlayIdentifiers chosenOverlay
                 let deployed =
@@ -1985,6 +1995,8 @@ attestationCommandsJourney _startMs socket lsq ltxs = do
                         , ("ckeri.checkpoint", "PaymentScript", hashHex (envCheckpointHash env0))
                         , ("ckeri.freshness-attestation-policy", "PaymentScript", hashHex (DeploymentScript.artifactScriptHash expected))
                         , ("signer.burn-attestation", "AssetClass", hashHex (DeploymentScript.artifactScriptHash expected) <> nameHex)
+                        , ("signer.payer", "PaymentKey", payerKeyHex)
+                        , (addressText, "PaymentKey", payerKeyHex)
                         ]
                 let named = [(label, identifierIri kind bytes) | (label, kind, bytes) <- deployed]
                 unless (sort written == sort named) $ fail ("the overlay does not name the deployment: " <> show written <> ", the chain holds " <> show named)
@@ -2002,8 +2014,12 @@ attestationCommandsJourney _startMs socket lsq ltxs = do
                 (chosenCode, chosenReport) <- signerRulesOn scratch rules burnTx chosenOverlay
                 unless (chosenCode == ExitSuccess) $ fail ("the rule refuses the burn of the chosen attestation: " <> take 1500 chosenReport)
                 (otherCode, otherReport) <- signerRulesOn scratch rules burnTx otherOverlay
-                unless (otherCode == ExitFailure 1 && "sh:conforms  false" `isInfixOf` otherReport) $
-                    fail ("the rule accepts a burn of an attestation that was not chosen: " <> show otherCode <> " " <> take 1500 otherReport)
+                unless (otherCode == ExitFailure 1 && "sh:conforms  false" `isInfixOf` otherReport && "the chosen attestation is not burnt with quantity -1" `isInfixOf` otherReport) $
+                    fail ("the rule accepts a burn of an attestation that was not chosen, or reports it for another reason: " <> show otherCode <> " " <> take 1500 otherReport)
+                -- an overlay without a payer is not passed, whatever the burn: the payment rule reports that it has no payer to judge against
+                (unpaidRuleCode, unpaidReport) <- signerRulesOn scratch rules burnTx unpaidOverlay
+                unless (unpaidRuleCode == ExitFailure 1 && "the overlay names no payer" `isInfixOf` unpaidReport) $
+                    fail ("the rules pass the chosen burn under an overlay that names no payer: " <> show unpaidRuleCode <> " " <> take 1500 unpaidReport)
                 heldAfterBurn <- withinSecs 30 "query the payer after the burn" (queryUTxOs provider genesisAddr)
                 when (any (hasAsset policyId name . snd) heldAfterBurn) $ fail "the burnt token is still held"
                 (goneCode, goneOut, goneErr) <- run "attestation read, after the burn" readArgs

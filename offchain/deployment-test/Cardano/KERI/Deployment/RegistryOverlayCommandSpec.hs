@@ -13,6 +13,7 @@ that registry.
 -}
 module Cardano.KERI.Deployment.RegistryOverlayCommandSpec (spec) where
 
+import Cardano.Crypto.Hash (hashToBytes)
 import Cardano.Crypto.Hash.Class (hashFromBytes)
 import Cardano.KERI.AID.Consumer (Release (..))
 import Cardano.KERI.AID.Release (ReleaseIdentity (..))
@@ -35,7 +36,7 @@ import Cardano.Ledger.BaseTypes (Network (..))
 import Cardano.Ledger.Credential (Credential (..), StakeReference (..))
 import Cardano.Ledger.Hashes (ScriptHash (..))
 import Cardano.Ledger.Keys (KeyHash (..))
-import Cardano.Ledger.Mary.Value (AssetName (..))
+import Cardano.Ledger.Mary.Value (AssetName (..), PolicyID (..))
 import Control.Monad (forM_)
 import Data.ByteString qualified as BS
 import Data.ByteString.Short qualified as SBS
@@ -45,7 +46,6 @@ import Data.Maybe (fromMaybe)
 import Data.Text.IO qualified as TIO
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Receipt (OutcomeClass (..), exitCodeOf)
-import Singular.Provider.Koios.Wire (assetNameHex, policyHex)
 import Singular.Registry.LedgerProvider (Asset)
 import System.Directory (listDirectory)
 import System.Environment (getEnv)
@@ -80,9 +80,7 @@ chosen :: String
 chosen = concat (replicate 32 "5a")
 
 tokenText :: Asset -> String
-tokenText (policy, name) = show' (policyHex policy) <> "." <> show' (assetNameHex name)
-  where
-    show' = filter (/= '"') . show
+tokenText (PolicyID (ScriptHash policy), AssetName name) = hex (hashToBytes policy) <> "." <> hex (SBS.fromShort name)
 
 -- | The line a signer types, without the burn and the output.
 overlayLine :: String -> Asset -> [String]
@@ -224,7 +222,7 @@ spec = describe "#749 ckeri registry overlay, run whole" $ around_ withinOneMinu
         world <- newAttestedWorld 1_000
         blueprint <- getEnv "KERI_ATTESTED_BLUEPRINT"
         let earlier = renderDerivationRefusal (RegistryPredatesAttestation (Right (BS.replicate 28 0x11)) Nothing (BS.replicate 28 0x22))
-            resolver _ _ _ = pure (Left earlier)
+            resolver _ _ _ _ = pure (Left earlier)
         withSystemTempDirectory "overlay-command" $ \work -> do
             (code, out, _) <- runLine resolver (overlayLine blueprint (worldToken world) <> ["--overlay-out", work </> "out"])
             code `shouldBe` exitCodeOf ClientRefusal

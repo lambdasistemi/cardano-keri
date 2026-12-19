@@ -15,7 +15,6 @@ module Cardano.KERI.Deployment.RegistryShortDepositSpec (spec, groupSpec) where
 
 import Cardano.KERI.AID.Application (RegistrationData (..))
 import Cardano.KERI.Deployment.KelFixtures qualified as KelFixtures
-import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosOpened (..))
 import Cardano.KERI.Deployment.Registry (RegistryTerms (..), registryInitialFloor, registryMinimumDeposit)
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..))
 import Cardano.KERI.Deployment.Registry.Command.Common (RegistryWriter)
@@ -26,7 +25,7 @@ import Cardano.KERI.Deployment.Registry.Register
 import Cardano.KERI.Deployment.Registry.Write (resultKeysOf)
 import Cardano.KERI.Deployment.RegistryBookingChain
 import Cardano.KERI.Deployment.RegistryDeploySpec (Faults (..), noFaults, testTerms, walletAddress)
-import Cardano.KERI.Deployment.RegistryTestSupport (Scripted, scriptedWriter, testKeyFile, testProvider)
+import Cardano.KERI.Deployment.RegistryTestSupport (Scripted, noSessionProvider, scriptedWriter, testKeyFile, testProvider)
 import Cardano.KERI.Deployment.RegistryTokenFixture (worldResolver, worldToken)
 import Cardano.KERI.Deployment.RegistryVaultSpec (descriptorHolding, keyA, rightPassphrase, sealed, vaultFileIn)
 import Cardano.KERI.Deployment.Script (CheckpointTerms (..))
@@ -260,12 +259,7 @@ run's leave through the hook that keeps them, and the receipt is made, printed a
 countingWriter :: IORef Int -> RegistryRuntime -> RegistryWriter
 countingWriter staged runtime _tracer command _opened _provider _timeout _token body = do
     let counting = runtime{rtSettle = \_ tx -> modifyIORef' staged (+ 1) >> pure tx}
-        koios =
-            KoiosOpened
-                { openedRuntime = counting
-                , openedAcquire = \_ -> fail "a session was acquired"
-                }
-    fields <- body (rtStaged runtime) koios counting walletAddress
+    fields <- body (rtStaged runtime) noSessionProvider counting walletAddress
     pure (receipt command Success fields)
 
 {- | A registration of the 1,050-byte group whose booking the node's evaluation refuses, through the command as the package composes it: the

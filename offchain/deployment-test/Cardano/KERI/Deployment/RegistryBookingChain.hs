@@ -85,7 +85,7 @@ import Cardano.Crypto.Hash (hashFromBytes, hashToBytes)
 import Cardano.KERI.AID.Application (RegistrationData, RegistryIdentity (..))
 import Cardano.KERI.AID.Checkpoint.Datum (CheckpointDatumV2 (..), liveOfKeyState)
 import Cardano.KERI.AID.Consumer (Release (..))
-import Cardano.KERI.Deployment.Koios.Runtime (providerOutage)
+import Cardano.KERI.Deployment.Registry.SessionReads (providerOutage)
 
 import Cardano.KERI.AID.E2E.MpfTrie qualified as Trie
 import Cardano.KERI.AID.Release (ReleaseIdentity (..))

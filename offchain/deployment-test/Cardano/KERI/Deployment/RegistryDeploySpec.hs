@@ -46,7 +46,6 @@ import Cardano.KERI.AID.Application (
 import Cardano.KERI.AID.Consumer (Release (..))
 import Cardano.KERI.AID.Release (ReleaseIdentity (..), releaseClaimTerms)
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
-import Cardano.KERI.Deployment.Koios.Runtime (providerOutage)
 import Cardano.KERI.Deployment.Registry (
     AttestedRegistry (..),
     RegistryScripts (..),
@@ -57,6 +56,7 @@ import Cardano.KERI.Deployment.Registry.Chain (Loaded (..), Refusal (..), Regist
 import Cardano.KERI.Deployment.Registry.Command.Common (renderTxIn)
 import Cardano.KERI.Deployment.Registry.Deploy
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (..), ScriptReference (..))
+import Cardano.KERI.Deployment.Registry.SessionReads (providerOutage)
 import Cardano.KERI.Deployment.Registry.Transaction.Deploy (publishReferenceScript)
 import Cardano.KERI.Deployment.Registry.Transaction.Types (Payer (..), RegistryDeployment (..), configurationTokenName, locatorTokenName, outputReferenceOf, scriptOfProgram)
 import Cardano.KERI.Deployment.RegistryTestSupport (registryScriptsOf, seedName, settleByScript)

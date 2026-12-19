@@ -7,4 +7,6 @@ ckeri checkpoint --aid "$AID" --koios-url "$KOIOS_URL" --network-time "$NETWORK_
   --blueprint "$BLUEPRINT" --state-token "$STATE_TOKEN"
 ```
 
+Both commands read the chain through the ledger provider that Singular builds from `--koios-url`, `--network-magic`, `--koios-token-file` and `--network-time`. A provider that cannot be built is refused as `provider-not-built: …`, and the path of the token file is never shown. A service that answers a read with an error is reported as unavailable, without the service's own text.
+
 A complete result names the current output, keys and linked booking. An unlinked result identifies the missing link. Follow [the registry journey](registry-journey.md#read-the-checkpoint) for a before-and-after read on the same deployment.

@@ -19,7 +19,7 @@ module Cardano.KERI.Deployment.ReadSettingsBuiltSpec (spec) where
 import Control.Monad (forM_)
 import Data.List (isInfixOf, isPrefixOf)
 import Data.Text qualified as T
-import Singular.Provider.Koios.FakeServer (Seen (..), respond, withFakeKoios)
+import Singular.Testing.FakeService (Seen (..), respond, withFakeService)
 import System.Directory (createDirectoryIfMissing)
 import System.Environment (lookupEnv)
 import System.Exit (ExitCode (..))
@@ -77,7 +77,7 @@ prefix that only one source of a setting names, and the paths the server saw say
 v1.2.0 a transport failure is printed as @reason=Unreachable@ with no detail, the same for every address that cannot be reached.
 -}
 withListener :: (String -> IO [Seen] -> IO a) -> IO a
-withListener act = withFakeKoios (\_ _ -> respond 400 [] "") (act . T.unpack)
+withListener act = withFakeService (\_ _ -> respond 400 [] "") (act . T.unpack)
 
 -- | The URL of a listener under a path prefix: @http://127.0.0.1:PORT/PREFIX/api/v1@.
 under :: String -> String -> String

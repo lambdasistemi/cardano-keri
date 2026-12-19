@@ -1,0 +1,373 @@
+{-# LANGUAGE NumericUnderscores #-}
+{-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE TypeApplications #-}
+
+{- |
+Module      : Cardano.KERI.Deployment.RegistryValidityEndSpec
+Description : Every transaction of @ckeri registry deploy@ carries public Singular's finite validity end
+
+The command is run whole over a scripted write with the production window: public Singular's window from the
+tip over its usual span, over a network time the test chooses, read through the provider's own tip. The one
+thing the test moves is the tip: from one hand-over to the next. What is checked is what the command hands
+over (the bodies of the signed transactions), how far it gets, and what it says where it stops.
+-}
+module Cardano.KERI.Deployment.RegistryValidityEndSpec (spec) where
+
+import Cardano.KERI.Deployment.Registry.Chain (ValidityEnd (..))
+import Cardano.KERI.Deployment.Registry.Provider (withRegistryProvider)
+import Cardano.KERI.Deployment.Registry.ProviderRuntime (latestSessionOf)
+import Cardano.KERI.Deployment.Registry.Window (resolveTimeSource, validityEndIn)
+import Cardano.KERI.Deployment.RegistryLedgerCommandSpec (
+    Case (..),
+    Hooks (..),
+    Wired (..),
+    idText,
+    plainHooks,
+    providerAt,
+    wireWith,
+    withDeploy,
+ )
+import Cardano.KERI.Deployment.TestNetworkTime (TestNetwork (..), testNetworkTime, writeTimeSource)
+import Cardano.Ledger.Allegra.Scripts (ValidityInterval (..))
+import Cardano.Ledger.Api.Tx (bodyTxL)
+import Cardano.Ledger.Api.Tx.Body (vldtTxBodyL)
+import Cardano.Ledger.BaseTypes (StrictMaybe (..))
+import Cardano.Node.Client.Ledger (ConwayTx)
+import Cardano.Node.Client.Provider (SlotNo (..))
+import Control.Exception (SomeException, bracket, try)
+import Control.Monad (forM_)
+import Data.Aeson (encode, object, (.=))
+import Data.ByteString.Lazy qualified as BSL
+import Data.IORef (IORef, modifyIORef', newIORef, readIORef)
+import Data.List (isInfixOf, isPrefixOf, tails)
+import Data.Text qualified as T
+import Lens.Micro ((^.))
+import Singular.CLI.Receipt (OutcomeClass (..), exitCodeOf)
+import Singular.Registry.LedgerProvider (ReadFailure (..))
+import Singular.Registry.NetworkTime (NetworkTime, NetworkTimeFailure (..), NetworkTimeManifest (..), slotStartMs)
+import Singular.Registry.ProviderSettings (ProviderSettings (..))
+import Singular.Registry.TimeSource (TimeSource (..))
+import Singular.Testing.FakeService (Scene, Seen (..), respond, withFakeService)
+import System.Directory (doesFileExist)
+import System.Environment (lookupEnv, setEnv, unsetEnv)
+import System.Exit (ExitCode (..))
+import System.FilePath ((</>))
+import System.IO.Temp (withSystemTempDirectory)
+import Test.Hspec
+
+-- ---------------------------------------------------------------------
+-- The networks
+-- ---------------------------------------------------------------------
+
+-- | A network of the shape of preprod: a slot a second, a horizon far beyond an hour.
+longNetwork :: TestNetwork
+longNetwork = TestNetwork{slotSeconds = 1, epochLength = 432_000, securityParam = 2_160, activeSlotsCoeff = 0.05, zeroMs = 1_790_000_000_000, laterEra = Nothing}
+
+{- | A network whose horizon is near: the ledger converts only to the end of the epoch that holds the slot
+thirty after the tip, and an epoch is five hundred slots.
+-}
+shortNetwork :: TestNetwork
+shortNetwork = longNetwork{epochLength = 500, securityParam = 10, activeSlotsCoeff = 1.0}
+
+-- | A network whose slot is an hour long: an hour from the tip is the next slot, which is not usable.
+hourSlotNetwork :: TestNetwork
+hourSlotNetwork = longNetwork{slotSeconds = 3_600, zeroMs = 1_000_000_000_000}
+
+{- | A network whose slot length changes inside the hour: slots of a second until the end of the second epoch, slot
+two thousand, then slots of two seconds.
+-}
+changingNetwork :: TestNetwork
+changingNetwork = longNetwork{epochLength = 1_000, laterEra = Just (2, 2)}
+
+-- | The block hash the service gives its tip.
+tipHash :: T.Text
+tipHash = T.replicate 32 "ab"
+
+-- ---------------------------------------------------------------------
+-- The service: the provider's tip
+-- ---------------------------------------------------------------------
+
+data Env = Env
+    { envTime :: NetworkTime
+    , envTip :: IORef Integer
+    -- ^ the slot the provider's tip is at
+    , envTipShape :: (Int, [(T.Text, T.Text)])
+    -- ^ the status and the headers of the provider's answer to the tip
+    }
+
+-- | The answers of the service: the tip where the test put it, and nothing for a question the window has no reason to ask.
+service :: Env -> Scene
+service env seen _ = do
+    slot <- readIORef (envTip env)
+    case seenPath seen of
+        "/tip" ->
+            case slotStartMs (envTime env) (SlotNo (fromInteger slot)) of
+                Right start ->
+                    uncurry
+                        respond
+                        (envTipShape env)
+                        ( BSL.toStrict
+                            ( encode
+                                [ object
+                                    [ "abs_slot" .= slot
+                                    , "hash" .= tipHash
+                                    , "block_height" .= (1 :: Int)
+                                    , "block_no" .= (1 :: Int)
+                                    , "epoch_no" .= (0 :: Int)
+                                    , "epoch_slot" .= (0 :: Int)
+                                    , "era" .= ("Conway" :: T.Text)
+                                    , "block_time" .= (start `div` 1_000)
+                                    ]
+                                ]
+                            )
+                        )
+                Left _ -> respond 500 [] ""
+        _ -> respond 404 [] ""
+
+-- ---------------------------------------------------------------------
+-- A run
+-- ---------------------------------------------------------------------
+
+data Setup = Setup
+    { setNetwork :: TestNetwork
+    , setStartSlot :: Integer
+    , setStep :: Integer
+    -- ^ the slots the tip moves by as each transaction is handed over
+    , setTipShape :: (Int, [(T.Text, T.Text)])
+    -- ^ the status and the headers of the provider's answer to the tip
+    , setNoWindowFrom :: Maybe Int
+    -- ^ the build from which the window is not usable, whatever the tip
+    }
+
+standard :: Setup
+standard =
+    Setup
+        { setNetwork = longNetwork
+        , setStartSlot = 100_000
+        , setStep = 10
+        , setTipShape = (200, [("content-type", "application/json"), ("content-range", "0-0/*")])
+        , setNoWindowFrom = Nothing
+        }
+
+-- | What a run left.
+data Ran = Ran
+    { ranCode :: ExitCode
+    , ranOut :: String
+    , ranHanded :: [ConwayTx]
+    -- ^ what the write handed to the chain
+    , ranAccepted :: [ConwayTx]
+    -- ^ what the chain included
+    , ranFiles :: [FilePath]
+    -- ^ the deployment files that exist
+    }
+
+-- | The upper slot of a transaction's validity, if it has one.
+upperOf :: ConwayTx -> Maybe Integer
+upperOf tx = case invalidHereafter (tx ^. bodyTxL . vldtTxBodyL) of
+    SJust (SlotNo upper) -> Just (toInteger upper)
+    SNothing -> Nothing
+
+-- | The count of the calls so far, then one more.
+counted :: IORef Int -> IO Int
+counted ref = modifyIORef' ref (+ 1) >> subtract 1 <$> readIORef ref
+
+-- | The window of a build, unusable from the build the setup names.
+limited :: Setup -> IORef Int -> IO ValidityEnd -> IO ValidityEnd
+limited setup builds window = do
+    n <- counted builds
+    case setNoWindowFrom setup of
+        Just from | n >= from -> pure NoUsableWindow
+        _ -> window
+
+filesOf :: Case -> IO [FilePath]
+filesOf c = fmap concat . traverse (\path -> (\there -> [path | there]) <$> doesFileExist path) $ [caseDirectory c </> "release-identity.json", caseDirectory c </> "reference-outputs.json"]
+
+run :: Setup -> IO Ran
+run setup = withDeploy $ \c -> do
+    time <- testNetworkTime (setNetwork setup)
+    tip <- newIORef (setStartSlot setup)
+    let env = Env{envTime = time, envTip = tip, envTipShape = setTipShape setup}
+    builds <- newIORef (0 :: Int)
+    withSystemTempDirectory "network-time" $ \timeDirectory -> do
+        writeTimeSource timeDirectory (setNetwork setup)
+        withFakeService (service env) $ \base _ -> do
+            let hooks =
+                    plainHooks
+                        { hookWindow = limited setup builds (windowOver (T.unpack base) timeDirectory)
+                        , hookAfterHandoff = modifyIORef' tip (+ setStep setup)
+                        }
+            wired <- wireWith hooks (caseRuntime c) (casePayer c)
+            (code, out, _) <- caseRun c (wiredScript wired) (providerAt base)
+            handed <- wiredHanded wired
+            accepted <- caseLanded c
+            files <- filesOf c
+            pure Ran{ranCode = code, ranOut = out, ranHanded = handed, ranAccepted = accepted, ranFiles = files}
+
+-- | The tip each build saw: the start, and a step further for each transaction handed over before it.
+tipOfBuild :: Setup -> Int -> Integer
+tipOfBuild setup n = setStartSlot setup + setStep setup * toInteger n
+
+-- | How many times a text holds another.
+occurrences :: String -> String -> Int
+occurrences needle haystack = length [() | rest <- tails haystack, needle `isPrefixOf` rest]
+
+-- ---------------------------------------------------------------------
+-- The cases
+-- ---------------------------------------------------------------------
+
+spec :: Spec
+spec = describe "#546 registry deploy: every transaction carries public Singular's finite validity end" $ do
+    endsSpec
+    timeSourceSpec
+    partialTipSpec
+
+endsSpec :: Spec
+endsSpec = do
+    it "hands over all ten transactions, each valid until one hour after the tip of its own build, and creates the registry" $ do
+        ran <- run standard
+        ranOut ran `shouldSatisfy` (not . ("stopped" `isInfixOf`))
+        ranCode ran `shouldBe` ExitSuccess
+        length (ranHanded ran) `shouldBe` 10
+        map upperOf (ranHanded ran) `shouldBe` [Just (tipOfBuild standard n + 3_600) | n <- [0 .. 9]]
+        length (ranFiles ran) `shouldBe` 2
+    it "reads the window again at each build: the ends differ as the tip moves, and no two transactions share one" $ do
+        ran <- run standard{setStep = 25}
+        ranCode ran `shouldBe` ExitSuccess
+        let ends = map upperOf (ranHanded ran)
+        length ends `shouldBe` 10
+        length (distinct ends) `shouldBe` 10
+    it "is cut by the ledger's horizon where the horizon is near: the last slot the ledger converts, below one hour" $ do
+        ran <- run standard{setNetwork = shortNetwork, setStartSlot = 100}
+        ranCode ran `shouldBe` ExitSuccess
+        length (ranHanded ran) `shouldBe` 10
+        map upperOf (ranHanded ran) `shouldBe` replicate 10 (Just 499)
+    it "converts the instant an hour after the tip through the network's time: a slot that changes its length inside the hour is not extrapolated" $ do
+        ran <- run standard{setNetwork = changingNetwork, setStartSlot = 1_500}
+        ranCode ran `shouldBe` ExitSuccess
+        -- the first era ends at slot 2,000, the instant 2,000 s; the instant an hour after the tip's start is 5,100 s,
+        -- in the second era, whose slots last two seconds: slot 2,000 + (5,100 - 2,000) / 2
+        map upperOf (ranHanded ran) `shouldBe` [Just (3_550 + 5 * toInteger n) | n <- [0 .. 9 :: Int]]
+        map upperOf (ranHanded ran) `shouldNotBe` [Just (tipOfBuild standard{setStartSlot = 1_500} n + 3_600) | n <- [0 .. 9]]
+    it "refuses the first publication by name, and hands over nothing, when no window from the tip is usable" $ do
+        ran <- run standard{setNetwork = hourSlotNetwork, setStartSlot = 1_000}
+        ranCode ran `shouldBe` exitCodeOf ClientRefusal
+        ranOut ran `shouldSatisfy` ("no-usable-window" `isInfixOf`)
+        ranOut ran `shouldSatisfy` ("stopped at: publish-booking-attestation" `isInfixOf`)
+        length (ranHanded ran) `shouldBe` 0
+        length (ranAccepted ran) `shouldBe` 0
+    it "refuses a later step by name, before handing it over, and still reports what landed before it" $ do
+        ran <- run standard{setNoWindowFrom = Just 2}
+        ranCode ran `shouldBe` exitCodeOf ClientRefusal
+        ranOut ran `shouldSatisfy` ("no-usable-window" `isInfixOf`)
+        ranOut ran `shouldSatisfy` ("stopped at: publish-state-script" `isInfixOf`)
+        length (ranHanded ran) `shouldBe` 2
+        occurrences "\\nlanded: " (ranOut ran) `shouldBe` 2
+        mapM_ (\tx -> ranOut ran `shouldSatisfy` (idText tx `isInfixOf`)) (ranHanded ran)
+  where
+    distinct = foldr (\x seen -> if x `elem` seen then seen else x : seen) []
+
+{- | The network time a command is given: the directory the settings name (the option, else the variable, which the
+command line reads), else preprod's pinned package. Below the command line the directory is the only thing given.
+-}
+timeSourceSpec :: Spec
+timeSourceSpec = describe "the network time of a command" $ do
+    it "is the directory given, as public Singular reads it, whatever the variable holds" $
+        withSystemTempDirectory "network-time" $ \directory -> withSystemTempDirectory "other-time" $ \other -> do
+            writeTimeSource directory changingNetwork
+            writeTimeSource other hourSlotNetwork
+            withTimeVariable (Just other) $ do
+                resolved <- resolveTimeSource 42 (Just directory)
+                case resolved of
+                    Right (TimeSource manifest _ _) -> do
+                        timeNetworkMagic manifest `shouldBe` 42
+                        timeSystemStartMs manifest `shouldBe` zeroMs changingNetwork
+                    Left failure -> expectationFailure ("the source named was not read: " <> show failure)
+    it "is preprod's pinned package for preprod when no directory is given, whatever the variable holds" $
+        withSystemTempDirectory "other-time" $ \other -> do
+            writeTimeSource other hourSlotNetwork
+            withTimeVariable (Just other) $ do
+                resolved <- resolveTimeSource 1 Nothing
+                case resolved of
+                    Right (TimeSource manifest _ _) -> timeNetworkMagic manifest `shouldBe` 1
+                    Left failure -> expectationFailure ("preprod's package was not read: " <> show failure)
+    it "is refused for another network when no directory is given: no time is made up" $
+        withTimeVariable Nothing $ do
+            resolved <- resolveTimeSource 42 Nothing
+            either Just (const Nothing) resolved `shouldBe` Just (NetworkTimeRefusal (UnknownTimeNetwork 42))
+
+-- | An action with the variable set, or removed, and the variable as it was afterwards.
+withTimeVariable :: Maybe FilePath -> IO a -> IO a
+withTimeVariable wanted action =
+    bracket
+        (lookupEnv name <* maybe (unsetEnv name) (setEnv name) wanted)
+        (maybe (unsetEnv name) (setEnv name))
+        (const action)
+  where
+    name = "SINGULAR_NETWORK_TIME"
+
+{- | The tip the window reads. A tip that is not given, because the service is unavailable or refuses the request, makes no
+end. A tip that is one whole row is the tip, whatever partial marker the reply carries: the window is made of it.
+-}
+partialTipSpec :: Spec
+partialTipSpec = describe "a tip the provider does not give, and a tip it gives with a partial marker" $ do
+    forM_ ungivenTips $ \(name, shape) -> do
+        it ("is refused by the window itself, and no end is made of it: " <> name) $ do
+            outcome <- windowWith shape
+            case outcome of
+                Right end -> expectationFailure ("a window was made of a tip not given: " <> show end)
+                Left failure -> show failure `shouldSatisfy` (not . null)
+        it ("stops the deployment at its first publication by name, before anything is handed over: " <> name) $ do
+            ran <- run standard{setTipShape = shape}
+            ranCode ran `shouldBe` exitCodeOf NodeUnavailable
+            ranOut ran `shouldSatisfy` ("stopped at: publish-booking-attestation" `isInfixOf`)
+            length (ranHanded ran) `shouldBe` 0
+            length (ranAccepted ran) `shouldBe` 0
+    forM_ markedTips $ \(name, shape) -> do
+        it ("is the tip, and the window is made of it, as of a whole reply: " <> name) $ do
+            whole <- windowWith (200, [])
+            marked <- windowWith shape
+            whole `shouldSatisfy` either (const False) (const True)
+            either (const "refused") show marked `shouldBe` either (const "refused") show whole
+        it ("lets the deployment hand over its ten transactions, each valid until one hour after the tip of its own build: " <> name) $ do
+            ran <- run standard{setTipShape = shape}
+            ranCode ran `shouldBe` ExitSuccess
+            length (ranHanded ran) `shouldBe` 10
+            map upperOf (ranHanded ran) `shouldBe` [Just (tipOfBuild standard n + 3_600) | n <- [0 .. 9]]
+    it "answers a tip that is given: the same run with the status 200 hands over its ten transactions" $ do
+        ran <- run standard
+        ranCode ran `shouldBe` ExitSuccess
+        length (ranHanded ran) `shouldBe` 10
+  where
+    standardSlot = setStartSlot standard
+    windowWith shape = do
+        time <- testNetworkTime longNetwork
+        tip <- newIORef standardSlot
+        let env = Env{envTime = time, envTip = tip, envTipShape = shape}
+        withSystemTempDirectory "network-time" $ \timeDirectory -> do
+            writeTimeSource timeDirectory longNetwork
+            withFakeService (service env) $ \base _ -> try @SomeException (windowOver (T.unpack base) timeDirectory)
+    ungivenTips =
+        [ ("the service is unavailable (status 503)", (503, []))
+        , ("the service refuses the request (status 400)", (400, []))
+        ]
+    markedTips =
+        [ ("the status 206", (206, []))
+        , ("a range that starts after the first row", (200, [("content-range", "5-5/10")]))
+        ]
+
+-- | The end of a transaction built now over the provider the settings name: the window of a session of its latest chain state.
+windowOver :: String -> FilePath -> IO ValidityEnd
+windowOver url timeDirectory = do
+    built <-
+        withRegistryProvider
+            ProviderSettings
+                { providerUrl = url
+                , providerMagic = 42
+                , providerTokenFile = Nothing
+                , providerTimeDirectory = Just timeDirectory
+                }
+            $ \ledger -> latestSessionOf ledger 42 validityEndIn
+    case built of
+        Left refusal -> fail (T.unpack refusal)
+        Right (Left failure) -> fail (show failure)
+        Right (Right end) -> pure end

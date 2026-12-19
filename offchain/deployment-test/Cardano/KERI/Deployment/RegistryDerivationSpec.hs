@@ -24,7 +24,6 @@ import Cardano.Crypto.Hash (hashFromBytes, hashToBytes)
 import Cardano.KERI.AID.Application (RegistryIdentity (..), locatorDatumData)
 import Cardano.KERI.AID.Consumer (Release (..))
 import Cardano.KERI.AID.Release (ReleaseIdentity (..))
-import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosOpened (..))
 import Cardano.KERI.Deployment.Registry.Chain (txInOfReference)
 import Cardano.KERI.Deployment.Registry.Command.Advance (RegistryAdvanceSettings (..), runRegistryAdvanceWith)
 import Cardano.KERI.Deployment.Registry.Command.Common (RegistryResolver, RegistryWriter, resolverOverAccess)
@@ -32,14 +31,13 @@ import Cardano.KERI.Deployment.Registry.Command.Fold (RegistryFoldSettings (..),
 import Cardano.KERI.Deployment.Registry.Command.Register (RegistryRegisterSettings (..), runRegistryRegisterWith)
 import Cardano.KERI.Deployment.Registry.Command.Return (RegistryReturnSettings (..), runRegistryReturnWith)
 import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..))
-import Cardano.KERI.Deployment.Registry.Derivation (DerivationAccess (..), DerivationRefusal (..), deriveDeployment, koiosDerivationAccess)
+import Cardano.KERI.Deployment.Registry.Derivation (DerivationAccess (..), DerivationRefusal (..), deriveDeployment, providerDerivationAccess)
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (..), ScriptReference (..))
 import Cardano.KERI.Deployment.Registry.Transaction.Types (configurationTokenName, locatorTokenName, outputReferenceOf, stateTokenNameOfInput)
 import Cardano.KERI.Deployment.RegistryBookingChain
-import Cardano.KERI.Deployment.RegistryDeploySpec (noFaults)
 import Cardano.KERI.Deployment.RegistrySingularFold (foldedOrFail)
-import Cardano.KERI.Deployment.RegistryTestSupport (receiptField, scriptedFoldWriter, testKeyFile, testProvider)
-import Cardano.KERI.Deployment.RegistryTokenFixture (holdsAsset, recordedAnswers, releaseWorld, trapResolver, trapToken, worldDerivationAccess, worldToken)
+import Cardano.KERI.Deployment.RegistryTestSupport (receiptField, scriptedFoldWriter, testKeyFile, testProvider, unreadableProvider)
+import Cardano.KERI.Deployment.RegistryTokenFixture (holdsAsset, releaseWorld, trapResolver, trapToken, worldDerivationAccess, worldToken)
 import Cardano.KERI.Deployment.Script (Blueprint (..), Validator (..), loadBlueprint)
 import Cardano.KERI.TestSupport.Capture (capturing)
 import Cardano.Ledger.Address (Addr (..))
@@ -53,7 +51,6 @@ import Cardano.Ledger.Plutus.Data (Datum (NoDatum))
 import Cardano.Ledger.TxIn (TxId (..), TxIn (..))
 import Control.Exception (SomeException, fromException, try)
 import Control.Monad (forM_)
-import Data.Aeson (Value (..))
 import Data.Aeson qualified as Aeson
 import Data.Aeson.KeyMap qualified as KeyMap
 import Data.ByteArray.Encoding (Base (Base16), convertToBase)
@@ -73,7 +70,6 @@ import Paths_cardano_keri (getDataFileName)
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Receipt (OutcomeClass (..), exitCodeOf)
 import Singular.CLI.Trace (noTraceRequest)
-import Singular.Provider.Koios.Wire (decodeUtxos)
 import Singular.Registry.LedgerProvider (AcquireFailure (..), ReadFailure (..))
 import Singular.Registry.TxBuilder.Internal (mkInlineDatum)
 import System.Directory (createDirectory, getTemporaryDirectory, withCurrentDirectory)
@@ -233,17 +229,6 @@ spec = describe "#621 the deployment a registry's state token names is derived f
                 access <- worldDerivationAccess world
                 derived <- deriveDeployment access (worldBlueprint world) (worldToken world)
                 derived `shouldBe` Right (deployedIdentity (worldDeployed world), deployed{recordRegistryState = outputReferenceOf stateIn})
-            it "derives the same registry from the recorded Koios answers the packaged gate replays, read by Koios's own wire decoders" $ do
-                world <- newWorld'
-                chain <- worldDerivationAccess world
-                answers <- recordedAnswers world
-                let rows key decode = case answers of
-                        Object o | Just value <- KeyMap.lookup key o -> either (fail . show) pure (decode value)
-                        _ -> fail ("no recorded answer: " <> show key)
-                recorded <- rows "asset_utxos" decodeUtxos
-                let replayed = chain{daHolding = \asset -> pure [(reference, out) | (reference, out) <- recorded, holdsAsset asset out]}
-                derived <- deriveDeployment replayed (worldBlueprint world) (worldToken world)
-                derived `shouldBe` Right (deployedIdentity (worldDeployed world), deployedRecord (worldDeployed world))
             it "refuses a token the chain does not resolve, by name (R1: registry-unresolved)" $ do
                 world <- newWorld'
                 access <- worldDerivationAccess world
@@ -429,8 +414,8 @@ spec = describe "#621 the deployment a registry's state token names is derived f
             it (operation <> ": a provider that cannot be read while the registry is resolved is node-unavailable: a receipt and exit 12, with the provider never opened for the write") $ do
                 world <- releaseWorld Nothing "KERI_ATTESTED_BLUEPRINT"
                 path <- getEnv "KERI_ATTESTED_BLUEPRINT"
-                let unreachable = KoiosOpened{openedRuntime = runtimeOf noFaults world, openedAcquire = \_ -> pure (Left (AcquisitionReadFailure (BackendReadFailure "connection refused")))}
-                ran <- run (resolverOverAccess (koiosDerivationAccess unreachable)) world path
+                let unreachable = unreadableProvider (AcquisitionReadFailure (BackendReadFailure "connection refused"))
+                ran <- run (resolverOverAccess (providerDerivationAccess 42 unreachable)) world path
                 ranCode ran `shouldBe` exitCodeOf NodeUnavailable
                 receiptField "outcome" (ranOut ran) `shouldBe` Just "node-unavailable"
                 ranSaid ran `shouldSatisfy` ("connection refused" `isInfixOf`)

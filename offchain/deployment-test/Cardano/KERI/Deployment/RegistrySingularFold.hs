@@ -25,8 +25,7 @@ module Cardano.KERI.Deployment.RegistrySingularFold (
 ) where
 
 import Cardano.KERI.AID.Release (ReleaseIdentity)
-import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosOpened (..))
-import Cardano.KERI.Deployment.RecordedHistory (outputsSession, recordedBlocks, recordedSession)
+import Cardano.KERI.Deployment.RecordedHistory (outputsSession, recordedSession, recordedSteps)
 import Cardano.KERI.Deployment.Registry.Chain (Attempt, Observation (..), RegistryRuntime (..))
 import Cardano.KERI.Deployment.Registry.Command.Fold (renderNamedStop)
 import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..))
@@ -39,6 +38,7 @@ import Cardano.KERI.Deployment.RegistryBookingChain (
     runtimeOf,
  )
 import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), noFaults, walletOutputs)
+import Cardano.KERI.Deployment.RegistryTestSupport (providerOver)
 import Cardano.KERI.Deployment.TestNetworkTime (TestNetwork (..), testNetworkTime)
 import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..))
 import Cardano.Ledger.Address (Addr)
@@ -71,7 +71,7 @@ sessionOf runtime chain txs = do
             , networkTime = pure (Right (Evidenced time Nothing))
             }
   where
-    history = recordedSession (recordedBlocks (Map.fromList (walletOutputs <> folderOutputs)) txs)
+    history = recordedSession (recordedSteps (Map.fromList (walletOutputs <> folderOutputs)) txs)
     network = TestNetwork{slotSeconds = 1, epochLength = 432_000, securityParam = 2_160, activeSlotsCoeff = 0.05, zeroMs = 1_800_000_000_000, laterEra = Nothing}
 
 {- | Fold the named booked requests (none: the ones Singular discovers), paid by the given address, through a
@@ -86,7 +86,9 @@ foldedWithChainOver world runtime chain txs report payer named = do
 foldedThroughSession :: World -> RegistryRuntime -> Session NoWitness IO -> (Attempt -> IO ()) -> Addr -> [TxIn] -> IO (Either NamedFoldStop NamedFoldDone)
 foldedThroughSession world runtime session report payer named =
     foldNamed
-        (KoiosOpened runtime (\act -> Right <$> act session))
+        (providerOver session)
+        42
+        runtime
         report
         NamedFoldInput
             { namedBlueprint = worldBlueprint world
@@ -98,7 +100,7 @@ foldedThroughSession world runtime session report payer named =
 
 {- | The fold over the world as it is now, with the public history of the state token served by the given session: what
 a history that fails, stops short or lacks its genesis does to the fold. The caller
-wraps it with 'countingHistory' when it needs the reads.
+wraps it with 'countingPaths' when it needs the reads.
 -}
 foldedOnHistory :: World -> Session NoWitness IO -> TxIn -> IO (Either NamedFoldStop NamedFoldDone)
 foldedOnHistory world served request = do
@@ -106,7 +108,7 @@ foldedOnHistory world served request = do
     txs <- accepted world
     let runtime = runtimeOf noFaults world
     base <- sessionOf runtime chain txs
-    foldedThroughSession world runtime base{history = history served} (\_ -> pure ()) folderAddress [request]
+    foldedThroughSession world runtime base{tokenPath = tokenPath served} (\_ -> pure ()) folderAddress [request]
 
 -- | The same over a view of the chain the caller chose: a folder that read it before another fold landed.
 foldedWithChain :: World -> Chain -> [ConwayTx] -> Addr -> [TxIn] -> IO (Either NamedFoldStop NamedFoldDone)
@@ -158,7 +160,9 @@ foldedUnderIdentity world change request = do
     let runtime = runtimeOf noFaults world
     session <- sessionOf runtime chain txs
     foldNamed
-        (KoiosOpened runtime (\act -> Right <$> act session))
+        (providerOver session)
+        42
+        runtime
         (\_ -> pure ())
         NamedFoldInput
             { namedBlueprint = worldBlueprint world

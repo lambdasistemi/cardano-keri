@@ -53,11 +53,11 @@
     # Singular's own development chain, with the Koios-shaped provider in front of it (its `devnet` package): what the registry commands' write
     # journeys run against. The revision is the one of the cabal pin; the check `singular-pin-agreement` fails when the two differ.
     singularDevnet.url =
-      "github:lambdasistemi/singular/f4064fa4eca95e86160568c78709e78890c8badf?dir=offchain";
+      "github:lambdasistemi/singular/668b7ac3cbee5afc4bc845b486d0529efaad0d1f?dir=offchain";
     # The deployment blueprint (plutus.json) Singular ships for its registry commands, built from the same revision: what Singular's own
     # `registry create` is given when a journey needs a bundle Singular wrote. Same revision as the input above, checked by `singular-pin-agreement`.
     singularBlueprint.url =
-      "github:lambdasistemi/singular/f4064fa4eca95e86160568c78709e78890c8badf?dir=applications/open-datum/onchain";
+      "github:lambdasistemi/singular/668b7ac3cbee5afc4bc845b486d0529efaad0d1f?dir=applications/open-datum/onchain";
     # cardano-ledger-rdf at its release tag v0.4.0.0: its `cq-rdf` runs the shipped rule files (rules/) in checks and tests only; nothing the
     # packaged commands build depends on it.
     cardanoLedgerRdf.url =
@@ -191,15 +191,15 @@
                 lib.mkForce [ [ pkgs.liburing ] ];
             };
 
-          # Singular names `../LICENSE` in the cabal files of its two provider packages. In its repository that is `offchain/LICENSE`, the root of the `singularDevnet` input; a
+          # Singular names `../LICENSE` in the cabal files of its two provider packages (the interface and the adapter over haskell-lockness). In its repository that is `offchain/LICENSE`, the root of the `singularDevnet` input; a
           # package taken through a `subdir` is unpacked without its parent, so the file is copied to where the cabal file looks for it. Nothing
           # else of the package is touched. Own module: `fix-libs` below replaces `packages` whole on Linux.
           singular-license-file = { ... }: {
             packages.singular-ledger-provider.components.library.preConfigure =
               "cp ${inputs.singularDevnet}/LICENSE ../LICENSE";
-            packages.koios-ledger-provider.components.library.preConfigure =
+            packages.lockness-ledger-provider.components.library.preConfigure =
               "cp ${inputs.singularDevnet}/LICENSE ../LICENSE";
-            packages.koios-ledger-provider.components.sublibs.test-support.preConfigure =
+            packages.lockness-ledger-provider.components.sublibs.test-support.preConfigure =
               "cp ${inputs.singularDevnet}/LICENSE ../LICENSE";
           };
 

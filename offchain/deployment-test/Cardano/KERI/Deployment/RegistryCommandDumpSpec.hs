@@ -16,7 +16,6 @@ command built. Without the variable the example only checks that every command s
 -}
 module Cardano.KERI.Deployment.RegistryCommandDumpSpec (spec) where
 
-import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosOpened (..))
 import Cardano.KERI.Deployment.Registry.Command.Advance (RegistryAdvanceSettings (..), runRegistryAdvanceWith)
 import Cardano.KERI.Deployment.Registry.Command.Deploy (runRegistryDeployWith)
 import Cardano.KERI.Deployment.Registry.Command.Fold (RegistryFoldSettings (..), runRegistryFoldWith)
@@ -27,7 +26,7 @@ import Cardano.KERI.Deployment.RegistryBookingCommandSpec (Setup (..), openerOve
 import Cardano.KERI.Deployment.RegistryCommandSpec (settingsIn)
 import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), chainRuntime, chargedParameters, newChain, noFaults, pricedParameters, walletAddress, walletOutputs)
 import Cardano.KERI.Deployment.RegistrySingularFold (sessionOf)
-import Cardano.KERI.Deployment.RegistryTestSupport (receiptField, scriptedDeployWriter, scriptedFoldWriter, scriptedWriter)
+import Cardano.KERI.Deployment.RegistryTestSupport (Provided (..), providerOver, receiptField, scriptedDeployWriter, scriptedFoldWriter, scriptedWriter)
 import Cardano.KERI.Deployment.RegistryTokenFixture (worldResolver)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId, transactionId)
 import Cardano.Ledger.Address (Addr)
@@ -117,8 +116,8 @@ foldByCommand world directory settings payer requestRef = do
     history <- accepted world
     let runtime = runtimeOf noFaults world
     session <- sessionOf runtime chain history
-    let koios = KoiosOpened runtime (\act -> Right <$> act session)
-        script _ use = use koios payer
+    let provided = Provided runtime (providerOver session)
+        script _ use = use provided payer
     void . withCurrentDirectory directory $
         succeeds "fold" (runRegistryFoldWith (worldResolver world) (scriptedFoldWriter script) settings{rfPending = [T.pack requestRef]})
 
@@ -145,8 +144,8 @@ attestedLeg label parameters = do
         history <- accepted world
         let runtime = runtimeOf noFaults world
         session <- sessionOf runtime chain history
-        let koios = KoiosOpened runtime (\act -> Right <$> act session)
-            script _ use = use koios walletAddress
+        let provided = Provided runtime (providerOver session)
+            script _ use = use provided walletAddress
         _ <-
             marked world marks "advance" $
                 withCurrentDirectory (setupDirectory setup) $

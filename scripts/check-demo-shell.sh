@@ -405,10 +405,10 @@ deploy_line=(registry deploy --wallet-address addr_test1vp5d9e7k0xrqdeupuw6qsu9z
 form_default_blueprint() { # form_default_blueprint REFERENCE: the file the package's ckeri names as its default blueprint, empty when it names none
   "${shell_form[@]}" "$1" --command bash -c 'cat "$(command -v ckeri)"' 2>/dev/null | sed -n 's|.*CKERI_BLUEPRINT:-\(/[^}"]*\)}.*|\1|p' | head -n 1
 }
-form_outcome() { # form_outcome REFERENCE [ckeri-argument...]: the outcome the deploy line reaches inside the form, then ":" and the reason's first words
+form_outcome() { # form_outcome REFERENCE [ckeri-argument...]: the outcome the deploy line reaches inside the form (the receipt's own, not one nested in its session evidence), then ":" and the reason's first words
   local reference=$1
   shift
-  "${shell_form[@]}" "$reference" --command ckeri "${deploy_line[@]}" "$@" 2>/dev/null | sed -n 's/^ *"outcome": "\(.*\)",$/\1/p; s/^ *"reason": "\(scripts-refused: booking-attestation[^"]*\)".*$/ \1/p' | tr -d '\n' || true
+  "${shell_form[@]}" "$reference" --command ckeri "${deploy_line[@]}" "$@" 2>/dev/null | sed -n 's/^    "outcome": "\(.*\)",$/\1/p; s/^ *"reason": "\(scripts-refused: booking-attestation[^"]*\)".*$/ \1/p' | tr -d '\n' || true
 }
 named=$(form_default_blueprint "git+file://$repo?dir=offchain#demo")
 [ -f "$named" ] || die "probe 9: the default blueprint the package's ckeri names is '$named', not a file"

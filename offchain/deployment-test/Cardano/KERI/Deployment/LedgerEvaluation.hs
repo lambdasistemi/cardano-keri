@@ -66,7 +66,7 @@ import Test.Hspec (shouldBe)
 -- | The preprod protocol parameters of the node the protocol major 11 runs on.
 parameters :: IO (PParams ConwayEra)
 parameters = do
-    path <- getDataFileName "deployment-test/fixtures/koios/preprod-protocol-parameters.cbor"
+    path <- getDataFileName "deployment-test/fixtures/preprod-protocol-parameters.cbor"
     bytes <- BS.readFile path
     either (fail . show) pure (decodeFull' (natVersion @11) bytes)
 

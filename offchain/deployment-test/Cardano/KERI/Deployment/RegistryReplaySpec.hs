@@ -55,7 +55,7 @@ import PlutusCore.Data (Data (..))
 import PlutusLedgerApi.V3 qualified as PV3
 import Singular.Registry.Evidence (NoWitness)
 import Singular.Registry.Ledger (Root (..))
-import Singular.Registry.LedgerProvider (Asset, HistoryBlock, HistoryFailure (..), ReadFailure (..), Session)
+import Singular.Registry.LedgerProvider (Asset, HistoricalTransaction (..), HistoryFailure (..), ReadFailure (..), Session)
 import Singular.Registry.TrieState (Incomplete (..), Mismatch (..), Parting (..), Staleness (..), TrieFailure (..))
 import Singular.State.Assemble (inlineDatumOf)
 import Singular.State.Preimage qualified as Singular
@@ -119,8 +119,12 @@ foldBoth scene = do
 historyOf :: World -> IO [ConwayTx]
 historyOf = accepted
 
-blocksOf :: [ConwayTx] -> [HistoryBlock]
-blocksOf = recordedBlocks initialLive
+blocksOf :: [ConwayTx] -> [HistoricalTransaction]
+blocksOf = recordedSteps initialLive
+
+-- | The steps of the history that a provider serves when it serves only the transactions kept: each carries the outputs it spent as the chain resolves them, the transactions left out included.
+blocksKept :: [ConwayTx] -> (ConwayTx -> Bool) -> [HistoricalTransaction]
+blocksKept txs keep = [step | step <- blocksOf txs, historicalId step `elem` map txIdTx (filter keep txs)]
 
 rootOfOutput :: TxOut ConwayEra -> ByteString
 rootOfOutput out = case inlineDatumOf out of
@@ -207,14 +211,7 @@ spec = describe "#558 the registry's state rebuilt from the public history of it
             stopped = \case
                 Left (ReplayStop failure) -> pure failure
                 Right state -> expectationFailure ("the replay did not stop: " <> show state) >> fail "no stop"
-        it "a stream that fails after a successful prefix keeps the provider's cause" $ do
-            scene <- withBothFolded
-            let world = sceneWorld scene
-            txs <- historyOf world
-            (live, root) <- liveOf world
-            replayed <- replaying world (streamFailingAfter 2 "a later page failed" (blocksOf txs)) live root
-            stopped replayed >>= (`shouldBe` HistoryIncomplete (registryOfWorld world) Nothing (provider "a later page failed"))
-        it "a first read that fails keeps the provider's cause" $ do
+        it "a path read that fails keeps the provider's cause" $ do
             scene <- withBothFolded
             let world = sceneWorld scene
             (live, root) <- liveOf world
@@ -226,7 +223,7 @@ spec = describe "#558 the registry's state rebuilt from the public history of it
             txs <- historyOf world
             (live, root) <- liveOf world
             (genesis, _) <- genesisAndFolds world txs
-            replayed <- replaying world (recordedSession (blocksOf (filter (/= genesis) txs))) live root
+            replayed <- replaying world (recordedSession (blocksKept txs (/= genesis))) live root
             stopped replayed >>= (`shouldBe` HistoryIncomplete (registryOfWorld world) Nothing MissingTransaction)
         it "a history missing the middle fold stops at the fold after it, outside the lineage" $ do
             scene <- withBothFolded
@@ -234,7 +231,7 @@ spec = describe "#558 the registry's state rebuilt from the public history of it
             txs <- historyOf world
             (live, root) <- liveOf world
             (_, [firstFold, secondFold]) <- genesisAndFolds world txs
-            replayed <- replaying world (recordedSession (blocksOf (filter (/= firstFold) txs))) live root
+            replayed <- replaying world (recordedSession (blocksKept txs (/= firstFold))) live root
             stopped replayed >>= (`shouldBe` HistoryIncomplete (registryOfWorld world) (Just (txIdTx secondFold)) OutsideLineage)
         it "a fold whose redeemer disagrees with the root it wrote does not chain, at that fold, against the recorded root" $ do
             scene <- withBothFolded
@@ -276,7 +273,7 @@ spec = describe "#558 the registry's state rebuilt from the public history of it
                 other = (registryOf world){registryStatePolicy = BS.replicate 28 0x07}
             txs <- historyOf world
             (live, root) <- liveOf world
-            let otherBlocks = blocksOf (stateTransactions world txs)
+            let otherBlocks = blocksKept txs (`elem` stateTransactions world txs)
             (session, delivered) <- deliveringRegardless otherBlocks
             replayed <- replayRegistryState session (singularIdentityOf other) live root
             -- the otherBlocks blocks were delivered to the replay: genesis and both folds, not an empty stream
@@ -286,7 +283,7 @@ spec = describe "#558 the registry's state rebuilt from the public history of it
 
     describe "the fold takes the replayed state, and stops before it spends when the replay does" $ do
         let attempt world session request = do
-                (counted, readsMade) <- countingHistory session
+                (counted, readsMade) <- countingPaths session
                 sent0 <- submissionsMade world
                 outcome <- foldedOnHistory world counted request
                 sent1 <- submissionsMade world
@@ -314,22 +311,13 @@ spec = describe "#558 the registry's state rebuilt from the public history of it
             replayed <- historyOf world >>= \txsNow -> replaying world (recordedSession (blocksOf txsNow)) live (rootOfOutput liveOut)
             state <- either (fail . renderReplayStop) pure replayed
             replayActive state `shouldMatchList` [sceneFirstKey scene, sceneSecondKey scene]
-        it "stops before any submission when the provider fails after a prefix, with the provider's cause" $ do
-            scene <- withFirstFolded
-            let world = sceneWorld scene
-            txs <- historyOf world
-            refusedWith
-                (HistoryIncomplete (who world) Nothing (ProviderHistoryFailure (HistoryReadFailure (BackendReadFailure "a later page failed"))))
-                world
-                (streamFailingAfter 1 "a later page failed" (blocksOf txs))
-                (sceneSecondRequest scene)
         it "stops before any submission when the history lacks its genesis" $ do
             scene <- withFirstFolded
             let world = sceneWorld scene
             txs <- historyOf world
             (genesis, _) <- genesisAndFolds world txs
-            refusedWith (HistoryIncomplete (who world) Nothing MissingTransaction) world (recordedSession (blocksOf (filter (/= genesis) txs))) (sceneSecondRequest scene)
-        it "stops before any submission when the provider's first read fails, with its cause" $ do
+            refusedWith (HistoryIncomplete (who world) Nothing MissingTransaction) world (recordedSession (blocksKept txs (/= genesis))) (sceneSecondRequest scene)
+        it "stops before any submission when the provider's path read fails, with its cause" $ do
             scene <- withFirstFolded
             let world = sceneWorld scene
             refusedWith
@@ -347,7 +335,7 @@ spec = describe "#558 the registry's state rebuilt from the public history of it
             refusedWith
                 (HistoryIncomplete (who world) (Just (txIdTx secondFold)) OutsideLineage)
                 world
-                (recordedSession (blocksOf (filter (/= firstFold) txs)))
+                (recordedSession (blocksKept txs (/= firstFold)))
                 third
         it "stops before any submission when the root the node reports for its state output is not the one the history rebuilds" $ do
             scene <- withFirstFolded
@@ -389,7 +377,7 @@ spec = describe "#558 the registry's state rebuilt from the public history of it
             Just (live, _) <- stateOutputOf world
             live `shouldBe` stateRefOf world firstFold
             let TxIn selected _ = live
-            refusedWith (WrongRegistry (who world) (Just selected) SelectionNotState) world (recordedSession (blocksOf (filter (/= firstFold) txs))) (sceneSecondRequest scene)
+            refusedWith (WrongRegistry (who world) (Just selected) SelectionNotState) world (recordedSession (blocksKept txs (/= firstFold))) (sceneSecondRequest scene)
 
     describe "the names the replay and our builders agree on (each side derived apart)" $ do
         it "the state token, the active tokens and the registration approvals are the same assets in Singular's derivation and in the transactions" $ do

@@ -5,10 +5,10 @@
 Module      : Cardano.KERI.Deployment.RegistryTestSupport
 Description : What the specs of the five registry commands share (#621)
 
-The five commands run on Koios only and take Singular's typed signer. Their specs drive them over scripted chains: an opener that
+The five commands run over a ledger provider and take Singular's typed signer. Their specs drive them over scripted chains: an opener that
 hands the command a runtime over a simulated chain instead of reaching a provider. This module gives them the three things they
 need in common: provider settings, a signing-key file the command can really load (the signer is opened before the opener is
-reached), and the scripted node-style opener presented as the Koios opener the command takes.
+reached), and the scripted node-style opener presented as the writer the command takes.
 -}
 module Cardano.KERI.Deployment.RegistryTestSupport (
     testProvider,
@@ -19,6 +19,10 @@ module Cardano.KERI.Deployment.RegistryTestSupport (
     seedInputOf,
     Reached (..),
     Scripted,
+    Provided (..),
+    providerOver,
+    unreadableProvider,
+    noSessionProvider,
     scriptedWriter,
     scriptedFoldWriter,
     scriptedDeployWriter,
@@ -30,7 +34,6 @@ module Cardano.KERI.Deployment.RegistryTestSupport (
 import Cardano.Crypto.DSIGN (Ed25519DSIGN, SignKeyDSIGN)
 import Cardano.Crypto.DSIGN.Class (rawDeserialiseSignKeyDSIGN, rawSerialiseSignKeyDSIGN)
 import Cardano.KERI.AID.Application (OutputReference)
-import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosOpened (..))
 import Cardano.KERI.Deployment.Registry (AttestedRegistry (..), RegistryScripts, RegistryTerms, deriveAttestedRegistryScripts, seedInput, stateTokenName)
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..))
 import Cardano.KERI.Deployment.Registry.Command.Common (RegistryWriter)
@@ -41,7 +44,7 @@ import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..), rend
 import Cardano.Ledger.Address (Addr)
 import Cardano.Ledger.TxIn (TxIn)
 import Cardano.Node.Client.Ledger (ConwayTx)
-import Cardano.Node.Client.Submitter (SubmitResult (..))
+import Cardano.Node.Client.Submitter qualified as Submitter
 import Control.Exception (SomeAsyncException, SomeException, fromException, throwIO, try)
 import Data.Aeson (Value (..), decode, encode, object, (.=))
 import Data.Aeson.Key qualified as Key
@@ -62,7 +65,8 @@ import Singular.CLI.Failure (failWith)
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Live (receipt)
 import Singular.CLI.Receipt (OutcomeClass (..))
-import Singular.Registry.LedgerProvider (Asset)
+import Singular.Registry.Evidence (NoWitness)
+import Singular.Registry.LedgerProvider (AcquireFailure, Asset, LedgerProvider (..), Session)
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
 import Singular.Registry.Wallet (Wallet (..), bech32Address, walletFromSignKey)
 import System.Directory (getTemporaryDirectory)
@@ -77,7 +81,7 @@ seedName seed application = either (error . ("the seed of a test registry: " <>)
 seedInputOf :: OutputReference -> TxIn
 seedInputOf seed = either (error . ("the seed of a test registry: " <>)) id (seedInput seed)
 
--- | Provider settings of a network magic: a Koios URL no command connects to in these specs.
+-- | Provider settings of a network magic: a URL no command connects to in these specs.
 testProvider :: Int -> ProviderSettings
 testProvider magic =
     ProviderSettings
@@ -130,6 +134,24 @@ data Reached = Reached
     }
     deriving stock (Eq, Show)
 
+-- | What a scripted write hands a command: the runtime over a simulated chain and the ledger provider whose sessions the command acquires.
+data Provided = Provided
+    { providedRuntime :: RegistryRuntime
+    , providedProvider :: LedgerProvider NoWitness IO
+    }
+
+-- | A provider whose every acquisition runs the session it is given.
+providerOver :: Session NoWitness IO -> LedgerProvider NoWitness IO
+providerOver session = LedgerProvider{acquire = \_ use -> Right <$> use session, submitTx = \_ _ -> fail "a transaction was submitted through a provider the spec gave a session"}
+
+-- | A provider whose every acquisition is refused with the failure it is given.
+unreadableProvider :: AcquireFailure -> LedgerProvider NoWitness IO
+unreadableProvider failure = LedgerProvider{acquire = \_ _ -> pure (Left failure), submitTx = \_ _ -> fail "a transaction was submitted through an unreadable provider"}
+
+-- | A provider the command must never acquire a session from.
+noSessionProvider :: LedgerProvider NoWitness IO
+noSessionProvider = LedgerProvider{acquire = \_ _ -> fail "a session was acquired", submitTx = \_ _ -> fail "a transaction was submitted"}
+
 {- | How a spec hands a command a chain: what the write was handed, and the use the command makes of the runtime and the paying address it is given. The shape the specs
 scripted their openers in, now taken by 'scriptedWriter' and not by a command.
 -}
@@ -143,8 +165,8 @@ settleByScript transactions name tx = do
     signed <- trSign transactions tx >>= either (failWith ClientRefusal . ("signing-refused: " <>) . show) pure
     submitted <- trSubmit transactions signed
     case submitted of
-        Rejected reason -> failWith LedgerRefusal (T.unpack name <> " refused by the node: " <> show (decodeUtf8With lenientDecode reason))
-        Submitted _ ->
+        Submitter.Rejected reason -> failWith LedgerRefusal (T.unpack name <> " refused by the node: " <> show (decodeUtf8With lenientDecode reason))
+        Submitter.Submitted _ ->
             try @SomeException (trObserve transactions (transactionId signed)) >>= \case
                 Right () -> pure signed
                 Left failure
@@ -158,25 +180,19 @@ and exited with by Singular's own @finish@, from the failure or the fields the b
 write whose provider could not be opened does not reach the body.
 -}
 scriptedWriter :: Scripted -> RegistryWriter
-scriptedWriter script = scriptedFoldWriter (\reached use -> script reached (\(runtime, payer) -> use (withoutSession runtime) payer))
-  where
-    withoutSession runtime =
-        KoiosOpened
-            { openedRuntime = runtime
-            , openedAcquire = \_ -> fail "a session was acquired"
-            }
+scriptedWriter script = scriptedFoldWriter (\reached use -> script reached (\(runtime, payer) -> use (Provided runtime noSessionProvider) payer))
 
--- | The same for a command that reads the chain as a session too: the script gives the whole 'KoiosOpened'.
-scriptedFoldWriter :: (Reached -> (KoiosOpened -> Addr -> IO ()) -> IO ()) -> RegistryWriter
+-- | The same for a command that reads the chain as a session too: the script gives the whole 'Provided'.
+scriptedFoldWriter :: (Reached -> (Provided -> Addr -> IO ()) -> IO ()) -> RegistryWriter
 scriptedFoldWriter script _tracer command opened provider confirmTimeout token body = do
     answered <- newIORef Nothing
-    script (Reached command (openedSigner opened) provider (openedPayer opened) confirmTimeout token) $ \koios payer -> do
-        let settling = (openedRuntime koios){rtSettle = settleByScript (rtTransactions (openedRuntime koios))}
+    script (Reached command (openedSigner opened) provider (openedPayer opened) confirmTimeout token) $ \provided payer -> do
+        let settling = (providedRuntime provided){rtSettle = settleByScript (rtTransactions (providedRuntime provided))}
             -- a run signed by an external signer stages its transactions and sends none
             staged = case openedSigner opened of
                 SignerExternal{} -> True
                 _ -> False
-        fields <- body staged koios{openedRuntime = settling} settling payer
+        fields <- body staged (providedProvider provided) settling payer
         writeIORef answered (Just (receipt command Success fields))
     -- a script that does not run the use leaves the command at once, as a write whose provider could not be opened does not reach the body
     readIORef answered >>= maybe (pure (receipt command Success [])) pure

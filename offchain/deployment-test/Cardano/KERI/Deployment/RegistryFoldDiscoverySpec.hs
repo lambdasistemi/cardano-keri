@@ -20,8 +20,7 @@ is signed or sent: the provider refuses every read this example does not serve, 
 -}
 module Cardano.KERI.Deployment.RegistryFoldDiscoverySpec (spec) where
 
-import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosOpened (..))
-import Cardano.KERI.Deployment.RecordedHistory (outputsSession, recordedBlocks, recordedSession)
+import Cardano.KERI.Deployment.RecordedHistory (outputsSession, recordedSession, recordedSteps)
 import Cardano.KERI.Deployment.Registry.Application (keriApplication)
 import Cardano.KERI.Deployment.Registry.Command.Common (renderTxIn)
 import Cardano.KERI.Deployment.Registry.Command.Fold (RegistryFoldSettings (..), renderNamedStop, runRegistryFoldWith)
@@ -43,7 +42,7 @@ import Cardano.KERI.Deployment.RegistryBookingChain (
 import Cardano.KERI.Deployment.RegistryBookingCommandSpec (runCaptured)
 import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), noFaults, walletAddress, walletOutputs)
 import Cardano.KERI.Deployment.RegistrySingularFold (foldedOrFail, sessionOf)
-import Cardano.KERI.Deployment.RegistryTestSupport (scriptedFoldWriter, testKeyFile, testProvider)
+import Cardano.KERI.Deployment.RegistryTestSupport (Provided (..), providerOver, scriptedFoldWriter, testKeyFile, testProvider)
 import Cardano.KERI.Deployment.RegistryTokenFixture (worldResolver, worldToken)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId)
 import Cardano.Ledger.Address (Addr)
@@ -94,14 +93,14 @@ foldWith named = withSystemTempDirectory "fold-discovery" $ \scratch -> do
     chain <- readIORef (worldChain world)
     asked <- newIORef []
     let live = chainOutputs chain
-        history = recordedSession (recordedBlocks (Map.fromList (walletOutputs <> folderOutputs)) txs)
+        history = recordedSession (recordedSteps (Map.fromList (walletOutputs <> folderOutputs)) txs)
         served = outputsSession live
         recording =
             history
                 { outputs = \query -> modifyIORef' asked (<> [query]) >> outputs served query
                 }
         runtime = runtimeOf noFaults world
-        script _ use = use (KoiosOpened runtime (\act -> Right <$> act recording)) walletAddress
+        script _ use = use (Provided runtime (providerOver recording)) walletAddress
         wanted = named [first', second']
         settings =
             RegistryFoldSettings
@@ -253,8 +252,8 @@ foldCommandOver :: FilePath -> FilePath -> World -> Chain -> [ConwayTx] -> Addr 
 foldCommandOver scratch blueprint world chain txs payer named = do
     let runtime = runtimeOf noFaults world
     session <- sessionOf runtime chain txs
-    let koios = KoiosOpened runtime (\act -> Right <$> act session)
-        script _ use = use koios payer
+    let provided = Provided runtime (providerOver session)
+        script _ use = use provided payer
         settings =
             RegistryFoldSettings
                 { rfBlueprint = blueprint

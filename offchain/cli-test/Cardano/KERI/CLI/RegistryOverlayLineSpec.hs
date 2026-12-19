@@ -41,6 +41,13 @@ firstLine args = either (listToMaybe . refusalLines args) (const Nothing) (readR
 refusalOf :: [String] -> Maybe (ExitCode, [String])
 refusalOf args = either (Just . refusalOutcome args) (const Nothing) (readRegistryLine args >>= registrySettingsOf)
 
+-- | A key address, which is a payer, a base address (with a stake credential) and a script address, which are refused: the reader of an address that Singular shares reads neither.
+payerEnterprise, payerBase, payerScript, payerMainnet :: String
+payerEnterprise = "addr_test1vzyg8ndhzscnk7krsfrvrhvddlplsp8320qlr3x28ptphgqlxnx9d"
+payerBase = "addr_test1qzyg8ndhzscnk7krsfrvrhvddlplsp8320qlr3x28ptphgy5jvc4ekfwkhvvgvzwv7m7z6hrd4sax3gzd9r90qg69j8q8mlcsz"
+payerScript = "addr_test1wzyg8ndhzscnk7krsfrvrhvddlplsp8320qlr3x28ptphgqkw0xjd"
+payerMainnet = "addr1vx2fxv2umyhttkxyxp8x0dlpdt3k6cwng5pxj3jhsydzers66hrl8"
+
 spec :: Spec
 spec = describe "#749 registry overlay is read by Singular's reader" $ do
     it "is read with the provider, the registry and the file it writes, and takes no signer" $ do
@@ -49,6 +56,22 @@ spec = describe "#749 registry overlay is read by Singular's reader" $ do
         fmap (null . lineSigner) (readRegistryLine (overlay [])) `shouldBe` Right True
     it "takes the chosen attestation as the 64 hexadecimal digits of its name, or none" $
         firstLine (overlay ["--burn-attestation", burnName]) `shouldBe` Nothing
+    it "takes the address the signer pays from, as a payer of the overlay" $
+        firstLine (overlay ["--payer", payerEnterprise]) `shouldBe` Nothing
+    it "refuses a payer of the main network, as it refuses a wallet address of it" $
+        case refusalOf (overlay ["--payer", payerMainnet]) of
+            Nothing -> expectationFailure "accepted a main-network payer"
+            Just (code, printed) -> do
+                code `shouldBe` ExitFailure 2
+                take 1 printed `shouldBe` ["ckeri: --payer " <> payerMainnet <> " is a main-network address, but --network-magic 42 names a test network"]
+    it "refuses a payer that is not a key address of a bech32 string, with the usage and the hint, exit 2" $
+        forM_ ["", "not-an-address", payerEnterprise <> "x", payerBase, payerScript] $ \address -> case refusalOf (overlay ["--payer", address]) of
+            Nothing -> expectationFailure ("accepted: " <> show address)
+            Just (code, printed) -> do
+                code `shouldBe` ExitFailure 2
+                take 1 printed `shouldSatisfy` all ("ckeri: --payer " `isPrefixOf`)
+                printed `shouldSatisfy` any ("Usage: ckeri registry overlay" `isInfixOf`)
+                last printed `shouldBe` "Try 'ckeri registry overlay --help'."
     it "refuses a burn token name that is not 64 hexadecimal digits, with the usage and the hint, exit 2" $
         forM_ ["", "zz" <> drop 2 burnName, drop 1 burnName, drop 2 burnName, burnName <> "5a", take 63 burnName <> "\353"] $ \name -> case refusalOf (overlay ["--burn-attestation", name]) of
             Nothing -> expectationFailure ("accepted: " <> show name)
@@ -72,7 +95,7 @@ spec = describe "#749 registry overlay is read by Singular's reader" $ do
     it "offers a help page with the flags it takes and no signer" $
         readRegistryRequestIn [] ["registry", "overlay", "--help"] >>= \case
             Right (AskedHelp page) -> do
-                forM_ ["ckeri registry overlay", "--overlay-out", "--burn-attestation", "--state-token", "--koios-url"] $ \text ->
+                forM_ ["ckeri registry overlay", "--overlay-out", "--burn-attestation", "--payer", "--state-token", "--koios-url"] $ \text ->
                     page `shouldSatisfy` (text `isInfixOf`)
                 page `shouldSatisfy` (not . ("--signing-key" `isInfixOf`))
             other -> expectationFailure ("the line did not read to a page: " <> either renderRefusal show other)

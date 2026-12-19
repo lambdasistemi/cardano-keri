@@ -173,7 +173,7 @@ ownFlags = \case
     Mint -> ["--aid", "--replies", "--attestation-reference"]
     ReadAttestation -> ["--aid"]
     Burn -> ["--token-name", "--attestation-reference"]
-    Overlay -> ["--burn-attestation", "--overlay-out"]
+    Overlay -> ["--burn-attestation", "--payer", "--overlay-out"]
 
 -- | Every valued flag any command owns.
 allOwn :: [String]
@@ -437,7 +437,7 @@ ownShapes = \case
     Mint -> [(True, "--aid"), (True, "--replies"), (True, "--attestation-reference")]
     ReadAttestation -> [(True, "--aid")]
     Burn -> [(True, "--token-name"), (True, "--attestation-reference")]
-    Overlay -> [(True, "--overlay-out"), (False, "--burn-attestation")]
+    Overlay -> [(True, "--overlay-out"), (False, "--burn-attestation"), (False, "--payer")]
 
 {- | An external signer's address must belong to a test network, as the mainnet magic is refused by the shared reader: the refusal comes right after
 the reader returns the external signer, before any provider read, build or write, in the reader's class and words. Key-file and vault routes derive
@@ -598,9 +598,25 @@ registrySettingsOf line = case lineVerb line of
                 <*> pure (lineTrace line)
                 <*> lineRegistry line
                 <*> burnName
+                <*> payerAddress
                 <*> required "--overlay-out"
   where
     value name = join (lookup name (lineFlags line))
+    payerAddress = case value "--payer" of
+        Nothing -> Right Nothing
+        Just text -> case signerAddress (T.pack text) of
+            Left why -> Left (BadValue "--payer" why)
+            Right (Addr Mainnet _ _) ->
+                Left
+                    ( BadValue
+                        "--payer"
+                        ( text
+                            <> " is a main-network address, but --network-magic "
+                            <> show (providerMagic (lineProvider line))
+                            <> " names a test network"
+                        )
+                    )
+            Right address -> Right (Just address)
     burnName = case value "--burn-attestation" of
         Nothing -> Right Nothing
         Just text -> maybe (Left (BadValue "--burn-attestation" notAnAttestationName)) (Right . Just) (attestationNameOf (T.pack text))

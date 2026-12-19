@@ -1,0 +1,346 @@
+# registry creation, unaltered. Origin: a devnet run of the end-to-end tests of branch explore/rdf-nothing-but-payments (commit 2659e018), scenario "the checkpoint shard (e2e-checkpoint-3: examples #345, #522, #350)",
+# KERI_E2E_SMUGGLE=1; the body of transaction f588081feb60e40e45eb38ab1aa8c69374e632797efc381cb2c4dd7380a7b7c7 converted by `cq-rdf body` (cardano-ledger-rdf v0.4.0.0).
+@prefix cardano: <https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano#> .
+@prefix owl:     <http://www.w3.org/2002/07/owl#> .
+@prefix rdf:     <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs:    <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd:     <http://www.w3.org/2001/XMLSchema#> .
+@prefix :        <https://lambdasistemi.github.io/cardano-rdf/fixtures/tx#> .
+
+#
+# Transaction body.
+#
+
+<urn:cardano:tx:f588081feb60e40e45eb38ab1aa8c69374e632797efc381cb2c4dd7380a7b7c7> a cardano:Transaction ;
+  cardano:hasTxId <urn:cardano:id:TxId:f588081feb60e40e45eb38ab1aa8c69374e632797efc381cb2c4dd7380a7b7c7> ;
+  cardano:isValid "true"^^xsd:boolean ;
+  cardano:hasInput _:f588081f_input1 ;
+  cardano:hasInput _:f588081f_input2 ;
+  cardano:hasReferenceInput _:f588081f_refInput1 ;
+  cardano:hasReferenceInput _:f588081f_refInput2 ;
+  cardano:hasOutput <urn:cardano:utxo:f588081feb60e40e45eb38ab1aa8c69374e632797efc381cb2c4dd7380a7b7c7:0> ;
+  cardano:hasOutput <urn:cardano:utxo:f588081feb60e40e45eb38ab1aa8c69374e632797efc381cb2c4dd7380a7b7c7:1> ;
+  cardano:hasOutput <urn:cardano:utxo:f588081feb60e40e45eb38ab1aa8c69374e632797efc381cb2c4dd7380a7b7c7:2> ;
+  cardano:hasOutput <urn:cardano:utxo:f588081feb60e40e45eb38ab1aa8c69374e632797efc381cb2c4dd7380a7b7c7:3> ;
+  cardano:hasMint _:f588081f_mint1 ;
+  cardano:hasMint _:f588081f_mint2 ;
+  cardano:hasMint _:f588081f_mint3 ;
+  cardano:hasCollateralInput _:f588081f_collateral1 ;
+  cardano:hasFee 1180058 ;
+  cardano:scriptDataHash <urn:cardano:id:ScriptDataHash:c07448c3fddca8ed034434a408d1ea062995ee91752a166684e0757c69dd8d8b> ;
+  cardano:totalCollateral 1770087 ;
+  cardano:hasCollateralReturn _:f588081f_collateralReturn1 ;
+  cardano:hasRedeemer _:f588081f_redeemer1 ;
+  cardano:hasRedeemer _:f588081f_redeemer2 .
+
+<urn:cardano:id:TxId:f588081feb60e40e45eb38ab1aa8c69374e632797efc381cb2c4dd7380a7b7c7> a cardano:Identifier ;
+  cardano:leafType "TxId" ;
+  cardano:bytesHex "f588081feb60e40e45eb38ab1aa8c69374e632797efc381cb2c4dd7380a7b7c7" .
+
+<urn:cardano:id:ScriptDataHash:c07448c3fddca8ed034434a408d1ea062995ee91752a166684e0757c69dd8d8b> a cardano:Identifier ;
+  cardano:leafType "ScriptDataHash" ;
+  cardano:bytesHex "c07448c3fddca8ed034434a408d1ea062995ee91752a166684e0757c69dd8d8b" .
+
+#
+# Input 1
+#
+
+_:f588081f_input1 a cardano:Input ;
+  cardano:fromTxOutRef _:f588081f_inputTxOutRef1 .
+
+_:f588081f_inputTxOutRef1 a cardano:TxOutRef ;
+  cardano:hasTxId <urn:cardano:id:TxId:541bd3a4f6095a0ede2a07cd23cb34aabfd9fa67f32241af57d073b6dfa01b2d> ;
+  cardano:hasIndex 1 .
+
+<urn:cardano:id:TxId:541bd3a4f6095a0ede2a07cd23cb34aabfd9fa67f32241af57d073b6dfa01b2d> a cardano:Identifier ;
+  cardano:leafType "TxId" ;
+  cardano:bytesHex "541bd3a4f6095a0ede2a07cd23cb34aabfd9fa67f32241af57d073b6dfa01b2d" .
+
+#
+# Input 2
+#
+
+_:f588081f_input2 a cardano:Input ;
+  cardano:fromTxOutRef _:f588081f_inputTxOutRef2 .
+
+_:f588081f_inputTxOutRef2 a cardano:TxOutRef ;
+  cardano:hasTxId <urn:cardano:id:TxId:d537b16d5bbaca666cfb28d9b777a7a835291c91a646418c01f9925ef387331f> ;
+  cardano:hasIndex 4 .
+
+<urn:cardano:id:TxId:d537b16d5bbaca666cfb28d9b777a7a835291c91a646418c01f9925ef387331f> a cardano:Identifier ;
+  cardano:leafType "TxId" ;
+  cardano:bytesHex "d537b16d5bbaca666cfb28d9b777a7a835291c91a646418c01f9925ef387331f" .
+
+#
+# Reference input 1
+#
+
+_:f588081f_refInput1 a cardano:Input ;
+  cardano:fromTxOutRef _:f588081f_refInputTxOutRef1 .
+
+_:f588081f_refInputTxOutRef1 a cardano:TxOutRef ;
+  cardano:hasTxId <urn:cardano:id:TxId:bcdc3e1dc165ecd949c99f358257c42177fcf929278eeb6a17a5aa2e1d3858fc> ;
+  cardano:hasIndex 0 .
+
+<urn:cardano:id:TxId:bcdc3e1dc165ecd949c99f358257c42177fcf929278eeb6a17a5aa2e1d3858fc> a cardano:Identifier ;
+  cardano:leafType "TxId" ;
+  cardano:bytesHex "bcdc3e1dc165ecd949c99f358257c42177fcf929278eeb6a17a5aa2e1d3858fc" .
+
+#
+# Reference input 2
+#
+
+_:f588081f_refInput2 a cardano:Input ;
+  cardano:fromTxOutRef _:f588081f_refInputTxOutRef2 .
+
+_:f588081f_refInputTxOutRef2 a cardano:TxOutRef ;
+  cardano:hasTxId <urn:cardano:id:TxId:d789db34dd337816901cacf1343130f4c298869ce14242755f7d79008b6d7c12> ;
+  cardano:hasIndex 0 .
+
+<urn:cardano:id:TxId:d789db34dd337816901cacf1343130f4c298869ce14242755f7d79008b6d7c12> a cardano:Identifier ;
+  cardano:leafType "TxId" ;
+  cardano:bytesHex "d789db34dd337816901cacf1343130f4c298869ce14242755f7d79008b6d7c12" .
+
+#
+# Output 1
+#
+
+<urn:cardano:utxo:f588081feb60e40e45eb38ab1aa8c69374e632797efc381cb2c4dd7380a7b7c7:0> a cardano:Output ;
+  cardano:hasIndex 0 ;
+  cardano:atAddress _:f2eda709c815f04752ac946de58c53fe40801a34cfff99c6614b687aAddr ;
+  cardano:lovelace 3000000 ;
+  cardano:hasAssetValue _:f588081f_outputMultiAsset1 ;
+  cardano:hasDatum _:f588081f_outputDatum1 .
+
+<urn:cardano:id:AssetClass:f2eda709c815f04752ac946de58c53fe40801a34cfff99c6614b687a76cfc9c0627ff04a44365060358107e5a586ce4edc77c5498c3d4de0f9490ccb> a cardano:Identifier ;
+  cardano:leafType "AssetClass" ;
+  cardano:bytesHex "f2eda709c815f04752ac946de58c53fe40801a34cfff99c6614b687a76cfc9c0627ff04a44365060358107e5a586ce4edc77c5498c3d4de0f9490ccb" .
+
+_:f588081f_outputMultiAsset1 rdf:first _:f588081f_assetEntry_output1_1 ;
+  rdf:rest rdf:nil .
+
+_:f588081f_assetEntry_output1_1 a cardano:Asset ;
+  cardano:hasIdentifier <urn:cardano:id:AssetClass:f2eda709c815f04752ac946de58c53fe40801a34cfff99c6614b687a76cfc9c0627ff04a44365060358107e5a586ce4edc77c5498c3d4de0f9490ccb> ;
+  cardano:quantity 1 .
+
+_:f588081f_outputDatum1 a cardano:Datum ;
+  cardano:hasHash <urn:cardano:id:DatumHash:ddc3bf9e7cd7cca5ebeb1accc624cf26a527512421213ea1d2eb337ca7008a9f> ;
+  cardano:hasRawBytes "d8799f58200000000000000000000000000000000000000000000000000000000000000000ff" .
+
+<urn:cardano:id:DatumHash:ddc3bf9e7cd7cca5ebeb1accc624cf26a527512421213ea1d2eb337ca7008a9f> a cardano:Identifier ;
+  cardano:leafType "DatumHash" ;
+  cardano:bytesHex "ddc3bf9e7cd7cca5ebeb1accc624cf26a527512421213ea1d2eb337ca7008a9f" .
+
+#
+# Output 2
+#
+
+<urn:cardano:utxo:f588081feb60e40e45eb38ab1aa8c69374e632797efc381cb2c4dd7380a7b7c7:1> a cardano:Output ;
+  cardano:hasIndex 1 ;
+  cardano:atAddress _:f2eda709c815f04752ac946de58c53fe40801a34cfff99c6614b687aAddr ;
+  cardano:lovelace 3000000 ;
+  cardano:hasAssetValue _:f588081f_outputMultiAsset2 ;
+  cardano:hasDatum _:f588081f_outputDatum2 .
+
+<urn:cardano:id:AssetClass:f2eda709c815f04752ac946de58c53fe40801a34cfff99c6614b687a417fee2cb732b30b4da710f0293209ea7084cd2520016f4cc2c8b81ba4f1d740> a cardano:Identifier ;
+  cardano:leafType "AssetClass" ;
+  cardano:bytesHex "f2eda709c815f04752ac946de58c53fe40801a34cfff99c6614b687a417fee2cb732b30b4da710f0293209ea7084cd2520016f4cc2c8b81ba4f1d740" .
+
+_:f588081f_outputMultiAsset2 rdf:first _:f588081f_assetEntry_output2_1 ;
+  rdf:rest rdf:nil .
+
+_:f588081f_assetEntry_output2_1 a cardano:Asset ;
+  cardano:hasIdentifier <urn:cardano:id:AssetClass:f2eda709c815f04752ac946de58c53fe40801a34cfff99c6614b687a417fee2cb732b30b4da710f0293209ea7084cd2520016f4cc2c8b81ba4f1d740> ;
+  cardano:quantity 1 .
+
+_:f588081f_outputDatum2 a cardano:Datum ;
+  cardano:hasHash <urn:cardano:id:DatumHash:29634cc2047210ef54e76aaa4bbe799609f578589cb4dc2b254799e0a92f82b5> ;
+  cardano:hasRawBytes "d87a9fd8799f5820d537b16d5bbaca666cfb28d9b777a7a835291c91a646418c01f9925ef387331f04ff581ced4886fb366fa3171ad26aad950b72e89a24f5006546b7180b4b6e59ff" .
+
+<urn:cardano:id:DatumHash:29634cc2047210ef54e76aaa4bbe799609f578589cb4dc2b254799e0a92f82b5> a cardano:Identifier ;
+  cardano:leafType "DatumHash" ;
+  cardano:bytesHex "29634cc2047210ef54e76aaa4bbe799609f578589cb4dc2b254799e0a92f82b5" .
+
+#
+# Output 3
+#
+
+<urn:cardano:utxo:f588081feb60e40e45eb38ab1aa8c69374e632797efc381cb2c4dd7380a7b7c7:2> a cardano:Output ;
+  cardano:hasIndex 2 ;
+  cardano:atAddress _:ed4886fb366fa3171ad26aad950b72e89a24f5006546b7180b4b6e59Addr ;
+  cardano:lovelace 3000000 ;
+  cardano:hasAssetValue _:f588081f_outputMultiAsset3 ;
+  cardano:hasDatum _:f588081f_outputDatum3 .
+
+<urn:cardano:id:AssetClass:ed4886fb366fa3171ad26aad950b72e89a24f5006546b7180b4b6e59353801bcf013f3cc699ef1b7716eeb022a840ff73c39bf5d978decd8e6462e79> a cardano:Identifier ;
+  cardano:leafType "AssetClass" ;
+  cardano:bytesHex "ed4886fb366fa3171ad26aad950b72e89a24f5006546b7180b4b6e59353801bcf013f3cc699ef1b7716eeb022a840ff73c39bf5d978decd8e6462e79" .
+
+_:f588081f_outputMultiAsset3 rdf:first _:f588081f_assetEntry_output3_1 ;
+  rdf:rest rdf:nil .
+
+_:f588081f_assetEntry_output3_1 a cardano:Asset ;
+  cardano:hasIdentifier <urn:cardano:id:AssetClass:ed4886fb366fa3171ad26aad950b72e89a24f5006546b7180b4b6e59353801bcf013f3cc699ef1b7716eeb022a840ff73c39bf5d978decd8e6462e79> ;
+  cardano:quantity 1 .
+
+_:f588081f_outputDatum3 a cardano:Datum ;
+  cardano:hasHash <urn:cardano:id:DatumHash:2581e8b2ce793e9b5c96a1f5c7277e87b35c2f39d829375286fb38e0bdf0b905> ;
+  cardano:hasRawBytes "d8799fd8799f1a000f42401a0007a1201a00015f9000194268ffd87a9f581cf9020f8b41f379bd4a5956ecd7e418974522aaaf32f834dcd32bfc9fffff" .
+
+<urn:cardano:id:DatumHash:2581e8b2ce793e9b5c96a1f5c7277e87b35c2f39d829375286fb38e0bdf0b905> a cardano:Identifier ;
+  cardano:leafType "DatumHash" ;
+  cardano:bytesHex "2581e8b2ce793e9b5c96a1f5c7277e87b35c2f39d829375286fb38e0bdf0b905" .
+
+#
+# Output 4
+#
+
+<urn:cardano:utxo:f588081feb60e40e45eb38ab1aa8c69374e632797efc381cb2c4dd7380a7b7c7:3> a cardano:Output ;
+  cardano:hasIndex 3 ;
+  cardano:atAddress _:f92331d882d35e05978c558352a66c61f476838e1e2fd1c4ae7fc0d6Addr ;
+  cardano:lovelace 29999897567006741 .
+
+#
+# Mint 1
+#
+
+<urn:cardano:id:AssetClass:ed4886fb366fa3171ad26aad950b72e89a24f5006546b7180b4b6e59353801bcf013f3cc699ef1b7716eeb022a840ff73c39bf5d978decd8e6462e79> a cardano:Identifier ;
+  cardano:leafType "AssetClass" ;
+  cardano:bytesHex "ed4886fb366fa3171ad26aad950b72e89a24f5006546b7180b4b6e59353801bcf013f3cc699ef1b7716eeb022a840ff73c39bf5d978decd8e6462e79" .
+
+_:f588081f_mint1 a cardano:Mint ;
+  cardano:mintsAsset _:f588081f_asset1 ;
+  cardano:quantity 1 .
+
+_:f588081f_asset1 a cardano:Asset ;
+  cardano:hasIdentifier <urn:cardano:id:AssetClass:ed4886fb366fa3171ad26aad950b72e89a24f5006546b7180b4b6e59353801bcf013f3cc699ef1b7716eeb022a840ff73c39bf5d978decd8e6462e79> .
+
+#
+# Mint 2
+#
+
+<urn:cardano:id:AssetClass:f2eda709c815f04752ac946de58c53fe40801a34cfff99c6614b687a417fee2cb732b30b4da710f0293209ea7084cd2520016f4cc2c8b81ba4f1d740> a cardano:Identifier ;
+  cardano:leafType "AssetClass" ;
+  cardano:bytesHex "f2eda709c815f04752ac946de58c53fe40801a34cfff99c6614b687a417fee2cb732b30b4da710f0293209ea7084cd2520016f4cc2c8b81ba4f1d740" .
+
+_:f588081f_mint2 a cardano:Mint ;
+  cardano:mintsAsset _:f588081f_asset2 ;
+  cardano:quantity 1 .
+
+_:f588081f_asset2 a cardano:Asset ;
+  cardano:hasIdentifier <urn:cardano:id:AssetClass:f2eda709c815f04752ac946de58c53fe40801a34cfff99c6614b687a417fee2cb732b30b4da710f0293209ea7084cd2520016f4cc2c8b81ba4f1d740> .
+
+#
+# Mint 3
+#
+
+<urn:cardano:id:AssetClass:f2eda709c815f04752ac946de58c53fe40801a34cfff99c6614b687a76cfc9c0627ff04a44365060358107e5a586ce4edc77c5498c3d4de0f9490ccb> a cardano:Identifier ;
+  cardano:leafType "AssetClass" ;
+  cardano:bytesHex "f2eda709c815f04752ac946de58c53fe40801a34cfff99c6614b687a76cfc9c0627ff04a44365060358107e5a586ce4edc77c5498c3d4de0f9490ccb" .
+
+_:f588081f_mint3 a cardano:Mint ;
+  cardano:mintsAsset _:f588081f_asset3 ;
+  cardano:quantity 1 .
+
+_:f588081f_asset3 a cardano:Asset ;
+  cardano:hasIdentifier <urn:cardano:id:AssetClass:f2eda709c815f04752ac946de58c53fe40801a34cfff99c6614b687a76cfc9c0627ff04a44365060358107e5a586ce4edc77c5498c3d4de0f9490ccb> .
+
+#
+# Collateral 1
+#
+
+_:f588081f_collateral1 a cardano:Input ;
+  cardano:fromTxOutRef _:f588081f_collateralTxOutRef1 .
+
+_:f588081f_collateralTxOutRef1 a cardano:TxOutRef ;
+  cardano:hasTxId <urn:cardano:id:TxId:541bd3a4f6095a0ede2a07cd23cb34aabfd9fa67f32241af57d073b6dfa01b2d> ;
+  cardano:hasIndex 1 .
+
+<urn:cardano:id:TxId:541bd3a4f6095a0ede2a07cd23cb34aabfd9fa67f32241af57d073b6dfa01b2d> a cardano:Identifier ;
+  cardano:leafType "TxId" ;
+  cardano:bytesHex "541bd3a4f6095a0ede2a07cd23cb34aabfd9fa67f32241af57d073b6dfa01b2d" .
+
+#
+# Collateral return.
+#
+
+_:f588081f_collateralReturn1 a cardano:Output ;
+  cardano:atAddress _:f92331d882d35e05978c558352a66c61f476838e1e2fd1c4ae7fc0d6Addr ;
+  cardano:lovelace 29999897555416712 .
+
+#
+# Address decompositions — payment + stake credential per leaf.
+#
+
+_:f2eda709c815f04752ac946de58c53fe40801a34cfff99c6614b687aAddr a cardano:Address ;
+  cardano:bech32 "addr_test1wrewmfcfeq2lq36j4j2xmevv20lypqq6xn8llxwxv99ks7sn4pwvv" ;
+  cardano:hasPaymentCredential _:f2eda709c815f04752ac946de58c53fe40801a34cfff99c6614b687aCredPayment .
+
+<urn:cardano:id:PaymentScript:f2eda709c815f04752ac946de58c53fe40801a34cfff99c6614b687a> a cardano:Identifier ;
+  cardano:leafType "PaymentScript" ;
+  cardano:bytesHex "f2eda709c815f04752ac946de58c53fe40801a34cfff99c6614b687a" .
+
+_:f2eda709c815f04752ac946de58c53fe40801a34cfff99c6614b687aCredPayment a cardano:PaymentCredential ;
+  cardano:hasIdentifier <urn:cardano:id:PaymentScript:f2eda709c815f04752ac946de58c53fe40801a34cfff99c6614b687a> .
+
+_:ed4886fb366fa3171ad26aad950b72e89a24f5006546b7180b4b6e59Addr a cardano:Address ;
+  cardano:bech32 "addr_test1wrk53phmxeh6x9c66f42m9gtwt5f5f84qpj5ddccpd9kukgpcvyp9" ;
+  cardano:hasPaymentCredential _:ed4886fb366fa3171ad26aad950b72e89a24f5006546b7180b4b6e59CredPayment .
+
+<urn:cardano:id:PaymentScript:ed4886fb366fa3171ad26aad950b72e89a24f5006546b7180b4b6e59> a cardano:Identifier ;
+  cardano:leafType "PaymentScript" ;
+  cardano:bytesHex "ed4886fb366fa3171ad26aad950b72e89a24f5006546b7180b4b6e59" .
+
+_:ed4886fb366fa3171ad26aad950b72e89a24f5006546b7180b4b6e59CredPayment a cardano:PaymentCredential ;
+  cardano:hasIdentifier <urn:cardano:id:PaymentScript:ed4886fb366fa3171ad26aad950b72e89a24f5006546b7180b4b6e59> .
+
+_:f92331d882d35e05978c558352a66c61f476838e1e2fd1c4ae7fc0d6Addr a cardano:Address ;
+  cardano:bech32 "addr_test1vrujxvwcstf4upvh332cx54xd3slga5r3c0zl5wy4elup4s36t0ct" ;
+  cardano:hasPaymentCredential _:f92331d882d35e05978c558352a66c61f476838e1e2fd1c4ae7fc0d6CredPayment .
+
+<urn:cardano:id:PaymentKey:f92331d882d35e05978c558352a66c61f476838e1e2fd1c4ae7fc0d6> a cardano:Identifier ;
+  cardano:leafType "PaymentKey" ;
+  cardano:bytesHex "f92331d882d35e05978c558352a66c61f476838e1e2fd1c4ae7fc0d6" .
+
+_:f92331d882d35e05978c558352a66c61f476838e1e2fd1c4ae7fc0d6CredPayment a cardano:PaymentCredential ;
+  cardano:hasIdentifier <urn:cardano:id:PaymentKey:f92331d882d35e05978c558352a66c61f476838e1e2fd1c4ae7fc0d6> .
+
+#
+# Witness set.
+#
+
+_:f588081f_redeemer1 a cardano:Redeemer ;
+  cardano:hasPurpose "Mint" ;
+  cardano:hasIndex 0 ;
+  cardano:hasData _:f588081f_redeemerData1 ;
+  cardano:hasExUnits _:f588081f_exUnits1 .
+
+_:f588081f_redeemerData1 a cardano:Datum ;
+  cardano:hasHash <urn:cardano:id:DatumHash:992ea5522dafd0ab3be0c8c27663fec28e09bd4496b84e8b1aef5c47c8279b94> ;
+  cardano:hasRawBytes "9fd8799fd8799f5820d537b16d5bbaca666cfb28d9b777a7a835291c91a646418c01f9925ef387331f04ff02ffff" .
+
+<urn:cardano:id:DatumHash:992ea5522dafd0ab3be0c8c27663fec28e09bd4496b84e8b1aef5c47c8279b94> a cardano:Identifier ;
+  cardano:leafType "DatumHash" ;
+  cardano:bytesHex "992ea5522dafd0ab3be0c8c27663fec28e09bd4496b84e8b1aef5c47c8279b94" .
+
+_:f588081f_exUnits1 a cardano:ExUnits ;
+  cardano:memoryUnits 366050 ;
+  cardano:cpuUnits 152294966 .
+
+_:f588081f_redeemer2 a cardano:Redeemer ;
+  cardano:hasPurpose "Mint" ;
+  cardano:hasIndex 1 ;
+  cardano:hasData _:f588081f_redeemerData2 ;
+  cardano:hasExUnits _:f588081f_exUnits2 .
+
+_:f588081f_redeemerData2 a cardano:Datum ;
+  cardano:hasHash <urn:cardano:id:DatumHash:76cfc9c0627ff04a44365060358107e5a586ce4edc77c5498c3d4de0f9490ccb> ;
+  cardano:hasRawBytes "d8799fd8799f5820d537b16d5bbaca666cfb28d9b777a7a835291c91a646418c01f9925ef387331f04ff581ced4886fb366fa3171ad26aad950b72e89a24f5006546b7180b4b6e59ff" .
+
+<urn:cardano:id:DatumHash:76cfc9c0627ff04a44365060358107e5a586ce4edc77c5498c3d4de0f9490ccb> a cardano:Identifier ;
+  cardano:leafType "DatumHash" ;
+  cardano:bytesHex "76cfc9c0627ff04a44365060358107e5a586ce4edc77c5498c3d4de0f9490ccb" .
+
+_:f588081f_exUnits2 a cardano:ExUnits ;
+  cardano:memoryUnits 740777 ;
+  cardano:cpuUnits 306413191 .

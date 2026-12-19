@@ -1,0 +1,55 @@
+# The overlay of the registry the commitment sweep runs against, in the layout `ckeri registry overlay --payer` writes (the renderer `renderOverlay`), filled in by hand from
+# the hashes the harness holds by name for that registry (envApplicationHash, envStateHash, envCheckpointHash, and the attestation policy derived from the first two) and the
+# payment key the harness pays from (envOwner or the party's address) and the address text of the change output of the transaction as built, which is the payer's whole address. Origin: a devnet run of the end-to-end tests of branch
+# explore/rdf-nothing-but-payments (commit 2659e018), scenario "the attestation shard (e2e-attestation: necessity, the expired-commitment sweep)".
+@prefix cardano: <https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix : <urn:ckeri:overlay#> .
+
+:ckeri_application a cardano:Entity ;
+  rdfs:label "ckeri.application" ;
+  cardano:hasIdentifier _:ckeri_application .
+
+_:ckeri_application a cardano:Identifier ;
+  cardano:leafType "PaymentScript" ;
+  cardano:bytesHex "ed4886fb366fa3171ad26aad950b72e89a24f5006546b7180b4b6e59" .
+
+:ckeri_state_program a cardano:Entity ;
+  rdfs:label "ckeri.state-program" ;
+  cardano:hasIdentifier _:ckeri_state_program .
+
+_:ckeri_state_program a cardano:Identifier ;
+  cardano:leafType "PaymentScript" ;
+  cardano:bytesHex "f2eda709c815f04752ac946de58c53fe40801a34cfff99c6614b687a" .
+
+:ckeri_checkpoint a cardano:Entity ;
+  rdfs:label "ckeri.checkpoint" ;
+  cardano:hasIdentifier _:ckeri_checkpoint .
+
+_:ckeri_checkpoint a cardano:Identifier ;
+  cardano:leafType "PaymentScript" ;
+  cardano:bytesHex "f9020f8b41f379bd4a5956ecd7e418974522aaaf32f834dcd32bfc9f" .
+
+:ckeri_freshness_attestation_policy a cardano:Entity ;
+  rdfs:label "ckeri.freshness-attestation-policy" ;
+  cardano:hasIdentifier _:ckeri_freshness_attestation_policy .
+
+_:ckeri_freshness_attestation_policy a cardano:Identifier ;
+  cardano:leafType "PaymentScript" ;
+  cardano:bytesHex "ef3f65441f99657ffc4780ee4b3960ec5e1f8d966a5f43cc6792ffa5" .
+
+:signer_payer a cardano:Entity ;
+  rdfs:label "signer.payer" ;
+  cardano:hasIdentifier _:signer_payer .
+
+_:signer_payer a cardano:Identifier ;
+  cardano:leafType "PaymentKey" ;
+  cardano:bytesHex "f92331d882d35e05978c558352a66c61f476838e1e2fd1c4ae7fc0d6" .
+
+:signer_payer_address a cardano:Entity ;
+  rdfs:label "addr_test1vrujxvwcstf4upvh332cx54xd3slga5r3c0zl5wy4elup4s36t0ct" ;
+  cardano:hasIdentifier _:signer_payer_address .
+
+_:signer_payer_address a cardano:Identifier ;
+  cardano:leafType "PaymentKey" ;
+  cardano:bytesHex "f92331d882d35e05978c558352a66c61f476838e1e2fd1c4ae7fc0d6" .

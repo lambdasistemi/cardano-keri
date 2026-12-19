@@ -11,6 +11,9 @@ rules=${1:?usage: check-attestation-burn-rule.sh RULES_DIR}
 fixtures=$rules/fixtures
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
+# Only this rule is judged: the folder also holds the signer rules, which need an overlay this check does not write.
+mkdir "$work/burn-rule"
+cp "$rules/attestation-burn-only-chosen.shacl.ttl" "$work/burn-rule/"
 failures=0
 
 # A graph derived from the burn by one substitution that must change it.
@@ -46,7 +49,7 @@ run_case() {
 expect() {
     local name=$1 want=$2 status=0
     shift 2
-    run_case "$rules" "$@" || status=$?
+    run_case "$work/burn-rule" "$@" || status=$?
     case $want in
     passes)
         if [ "$status" -eq 0 ]; then echo "ok   $name: passes"; return; fi
@@ -88,7 +91,7 @@ done
 # The control of the conversion: an overlay that is not Turtle ends the check for that reason, and is not counted as a passing case.
 printf 'this is not turtle {\n' >"$work/malformed.overlay.ttl"
 status=0
-(run_case "$rules" "$work/malformed.overlay.ttl" "$fixtures/burn.ttl") >"$work/refused" 2>&1 || status=$?
+(run_case "$work/burn-rule" "$work/malformed.overlay.ttl" "$fixtures/burn.ttl") >"$work/refused" 2>&1 || status=$?
 if [ "$status" -eq 2 ] && grep -q 'was not converted' "$work/refused"; then
     echo "ok   control: a malformed overlay ends the check"
 else

@@ -211,6 +211,7 @@ commands =
                         , roTrace = trace
                         , roRegistry = worldToken (rgWorld r)
                         , roBurnAttestation = Nothing
+                        , roPayer = Nothing
                         , roOverlayOut = work </> "overlay.json"
                         }
         )

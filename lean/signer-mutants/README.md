@@ -5,7 +5,7 @@ The campaigns recorded in `../SIGNER-STATEMENTS-MUTANTS.md`: one edit to one gua
 
 * `mutants.sh`: the first campaign, one mutant per ledger row (89 mutants). `ONLY="id id"` runs a
   chosen few.
-* `mutants2.sh`: the second, one mutant per independent guard (97 mutants). `ONLY` as above.
+* `mutants2.sh`: the second, one mutant per independent guard (108 mutants). `ONLY` as above.
 * `one.sh ID < edits`: applies the edits (three lines each: the file, the text, its replacement; the
   text must occur exactly once or the mutant is reported as not applied), replaces the proofs the
   mutant is expected to break (`sorry_iff.pl`), builds, and prints one line:

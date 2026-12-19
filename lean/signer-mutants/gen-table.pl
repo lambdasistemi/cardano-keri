@@ -43,7 +43,7 @@ while (my $line = <$s>) {
     if ($decl =~ /_iff$/) { push @indep, "$short (mirror theorem)" }
     elsif ($role eq 'states') { push @headline, "$short (states the edited guard; its proof no longer goes through)" }
     elsif ($role eq 'leaf' && $kind eq 'evaluation-false') {
-      my $what = $decl =~ /^(Controls|GuardControls|PlainControls)\./ ? 'control' : $decl =~ /Refusals\./ ? 'refusal row' : 'theorem';
+      my $what = $decl =~ /^(Controls|GuardControls|PaymentControls)\./ ? 'control' : $decl =~ /Refusals\./ ? 'refusal row' : 'theorem';
       push @indep, "$short ($what)";
     } else { push @other, "$short ($kind, $role)" }
   }

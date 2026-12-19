@@ -14,7 +14,10 @@ and, when it is refused, which of its clauses failed. The words are the Lean's:
   (@CardanoKeri.CheckpointDatum.decode@): version 2 only, every shape checked,
   the read fields validated, nothing about the key material but its shape;
 * 'consumableHolding' lists the failed clauses, in the order of
-  @consumableHoldingB@; 'consumableHoldingB' is true exactly when none failed.
+  @consumableHoldingB@; 'consumableHoldingB' is true exactly when none failed;
+* 'consumableAnchorHolding' is the read of anchored content, which a claimed
+  checkpoint still serves (@decodeAnchorData@ of
+  @CardanoKeri.CheckpointSuspensionDatum@).
 
 The library is pure: the network, the release and the checkpoint credential
 are resolved by the caller, who supplies them as the 'Environment'; nothing
@@ -38,6 +41,9 @@ module Cardano.KERI.AID.Consumer (
     -- * The consumer's reading of a checkpoint datum
     DecodedCheckpoint (..),
     decodeCheckpoint,
+    CheckpointRecord (..),
+    decodeRecordedCheckpoint,
+    decodeAnchorCheckpoint,
 
     -- * The shape readers the freshness check shares
     bytesOf,
@@ -52,6 +58,7 @@ module Cardano.KERI.AID.Consumer (
     Clause (..),
     consumableHolding,
     consumableHoldingB,
+    consumableAnchorHolding,
 
     -- * The release's own reading
     releaseWaitingTimeMilliseconds,
@@ -66,6 +73,10 @@ import Cardano.KERI.AID.Application (
     RegistryIdentity (..),
     activeTokenName,
     stateTokenName,
+ )
+import Cardano.KERI.AID.Checkpoint.Suspension (
+    RecordedRotation (..),
+    SuspensionClaim (..),
  )
 import Codec.CBOR.Read (deserialiseFromBytes)
 import Codec.Serialise (decode)
@@ -170,10 +181,70 @@ field checked, including inside the key material, @sn@, @epoch@ and @born_at@
 non-negative. The key material's own validity is not read.
 -}
 decodeCheckpoint :: ByteString -> Maybe DecodedCheckpoint
-decodeCheckpoint bytes =
+decodeCheckpoint bytes = wholeData bytes >>= decodeData
+
+-- | Exactly one Plutus Data item with nothing left over.
+wholeData :: ByteString -> Maybe Data
+wholeData bytes =
     case deserialiseFromBytes decode (BL.fromStrict bytes) of
-        Right (rest, datum) | BL.null rest -> decodeData datum
+        Right (rest, datum) | BL.null rest -> Just datum
         _ -> Nothing
+
+-- | What a checkpoint datum records beside the checkpoint's facts.
+data CheckpointRecord
+    = NoRecord
+    | OpenClaim !SuspensionClaim
+    | SettledClaim !RecordedRotation
+    deriving stock (Eq, Show)
+
+{- | Every form of a checkpoint datum, read strictly: the version 2 datum, or
+a claimed or suspended live checkpoint with its record (@decodeRecorded@ of
+@CardanoKeri.CheckpointSuspensionDatum@).
+-}
+decodeRecordedCheckpoint ::
+    ByteString -> Maybe (DecodedCheckpoint, CheckpointRecord)
+decodeRecordedCheckpoint bytes = wholeData bytes >>= recordedData
+
+{- | The read of anchored content: ordinary and claimed checkpoints, never a
+suspended one.
+-}
+decodeAnchorCheckpoint :: ByteString -> Maybe DecodedCheckpoint
+decodeAnchorCheckpoint bytes =
+    decodeRecordedCheckpoint bytes >>= \case
+        (_, SettledClaim _) -> Nothing
+        (decoded, _) -> Just decoded
+
+recordedData :: Data -> Maybe (DecodedCheckpoint, CheckpointRecord)
+recordedData = \case
+    Constr 2 [Constr 0 [facts, claim]] ->
+        (,) <$> liveData facts <*> (OpenClaim <$> claimShape claim)
+    Constr 2 [Constr 1 [facts, rotation]] ->
+        (,)
+            <$> liveData facts
+            <*> (SettledClaim <$> rotationShape rotation)
+    other -> (,NoRecord) <$> decodeData other
+  where
+    liveData facts =
+        decodeData (Constr 1 [facts]) >>= \case
+            live@DecodedLive{} -> Just live
+            DecodedPending{} -> Nothing
+
+claimShape :: Data -> Maybe SuspensionClaim
+claimShape = \case
+    Constr 0 [suspender, sn, digest, openedAt, stake] ->
+        SuspensionClaim
+            <$> bytesOf suspender
+            <*> natOf sn
+            <*> bytesOf digest
+            <*> natOf openedAt
+            <*> natOf stake
+    _ -> Nothing
+
+rotationShape :: Data -> Maybe RecordedRotation
+rotationShape = \case
+    Constr 0 [sn, digest] ->
+        RecordedRotation <$> natOf sn <*> bytesOf digest
+    _ -> Nothing
 
 decodeData :: Data -> Maybe DecodedCheckpoint
 decodeData = \case
@@ -260,6 +331,12 @@ data Clause
     | -- | @born_at + W > now@.
       CheckpointJuvenile
     | CheckpointTerminationPending
+    | {- | A claim that the next rotation lacks its quorum is open: no keys
+      are served until it is refuted or settles.
+      -}
+      CheckpointClaimOpen
+    | -- | The claim settled: nothing is served until the quorum lifts it.
+      CheckpointSuspended
     deriving stock (Eq, Show, Enum, Bounded)
 
 {- | The quantity of the representative asset an output holds: the sum of
@@ -275,17 +352,43 @@ representativeQuantity cx out =
 -}
 consumableHolding ::
     Integer -> Integer -> Environment -> Context -> ObservedOutput -> [Clause]
-consumableHolding window now env cx out =
+consumableHolding window now =
+    holdingClauses window now $ \case
+        NoRecord -> []
+        OpenClaim _ -> [CheckpointClaimOpen]
+        SettledClaim _ -> [CheckpointSuspended]
+
+{- | The failed clauses of the read of anchored content: those of
+'consumableHolding', except that an open claim fails none.
+-}
+consumableAnchorHolding ::
+    Integer -> Integer -> Environment -> Context -> ObservedOutput -> [Clause]
+consumableAnchorHolding window now =
+    holdingClauses window now $ \case
+        NoRecord -> []
+        OpenClaim _ -> []
+        SettledClaim _ -> [CheckpointSuspended]
+
+holdingClauses ::
+    Integer ->
+    Integer ->
+    (CheckpointRecord -> [Clause]) ->
+    Environment ->
+    Context ->
+    ObservedOutput ->
+    [Clause]
+holdingClauses window now recordClauses env cx out =
     [ContextNotAuthenticated | not (authenticated env cx)]
         <> [ OutputNotAtCheckpointCredential
            | ooCredential out /= cxCheckpointCredential cx
            ]
         <> [RepresentativeQuantityNotOne | representativeQuantity cx out /= 1]
-        <> case inlineDatumBytes (ooDatum out) >>= decodeCheckpoint of
+        <> case inlineDatumBytes (ooDatum out) >>= decodeRecordedCheckpoint of
             Nothing -> [DatumNotDecodedForAid]
-            Just decoded ->
+            Just (decoded, record) ->
                 [DatumNotDecodedForAid | dcAid decoded /= cxAid cx]
                     <> stateClauses window now decoded
+                    <> recordClauses record
 
 {- | The clauses of the Lean @consumableStateB@ a decoded datum fails: frozen,
 poisoned and juvenile (@born_at + W > now@) for a live checkpoint, pending

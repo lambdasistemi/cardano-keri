@@ -45,6 +45,7 @@ use cardano_keri/testing/keri_application_requests.{
 use cardano_keri/testing/registry_fixture.{
   active_name_of_key, application_policy, registry_name, state_policy,
 }
+use cardano_keri/testing/suspension_terms
 use checkpoint_observer
 use checkpoint_register
 use freeze_fixture.{
@@ -159,6 +160,10 @@ test measure_release() {
     freeze_bond,
     premium,
     application_policy(),
+    suspension_terms.window,
+    suspension_terms.stake,
+    suspension_terms.treasury_amount,
+    suspension_terms.claim_policy,
     None,
     builtin.constr_data(5, []),
     pending_reference(),
@@ -301,6 +306,10 @@ fn run_checkpoint_spend(
     freeze_bond,
     premium,
     application_policy(),
+    suspension_terms.window,
+    suspension_terms.stake,
+    suspension_terms.treasury_amount,
+    suspension_terms.claim_policy,
     None,
     redeemer,
     own_ref,

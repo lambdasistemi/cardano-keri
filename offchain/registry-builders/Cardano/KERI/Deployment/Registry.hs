@@ -37,11 +37,13 @@ import Cardano.KERI.AID.Application (
 import Cardano.KERI.AID.Checkpoint.FreezeBond (freezeBondValid)
 import Cardano.KERI.AID.Checkpoint.Registration (validRegistrationDeposit)
 import Cardano.KERI.AID.Checkpoint.Value (checkpointMinAda)
+import Cardano.KERI.AID.Release (claimTermsAdmitted)
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (
     AdvanceAttestation (..),
     deriveAdvanceAttestation,
     deriveAttestedCheckpoint,
     deriveJointAdvanceAttestation,
+    deriveSuspensionClaim,
  )
 import Cardano.KERI.Deployment.Script (
     Blueprint,
@@ -100,6 +102,8 @@ data RegistryScripts = RegistryScripts
     , scriptsSeed :: !OutputReference
     , scriptsRegistry :: !RegistryIdentity
     , scriptsCheckpoint :: !ScriptArtifact
+    , scriptsClaim :: !ScriptArtifact
+    -- ^ the policy that attests a suspension claim, which the checkpoint is applied to
     }
     deriving stock (Eq, Show)
 
@@ -183,6 +187,7 @@ deriveAttestedRegistryScripts terms seed blueprint = do
     policies <- case registryMaxEquivocators terms of
         Nothing -> deriveAdvanceAttestation blueprint
         Just _ -> deriveJointAdvanceAttestation (foundationApplicationPolicy foundation) (foundationRegistry foundation) blueprint
+    claim <- deriveSuspensionClaim policies blueprint
     checkpoint <-
         deriveAttestedCheckpoint
             (registryCheckpointTerms terms)
@@ -191,7 +196,7 @@ deriveAttestedRegistryScripts terms seed blueprint = do
             policies
             (foundationObservers foundation)
             blueprint
-    pure AttestedRegistry{attestedScripts = withCheckpoint foundation checkpoint, attestedPolicies = policies}
+    pure AttestedRegistry{attestedScripts = withCheckpoint foundation checkpoint claim, attestedPolicies = policies}
 
 -- | The scripts of a registry but its checkpoint validator, which depend on the generation.
 data Foundation = Foundation
@@ -207,9 +212,9 @@ data Foundation = Foundation
 foundationApplicationPolicy :: Foundation -> ByteString
 foundationApplicationPolicy = scriptHashBytes . artifactScriptHash . foundationApplication
 
--- | The registry's scripts with the checkpoint validator of a generation.
-withCheckpoint :: Foundation -> ScriptArtifact -> RegistryScripts
-withCheckpoint foundation checkpoint =
+-- | The registry's scripts with the checkpoint validator and claim policy of a generation.
+withCheckpoint :: Foundation -> ScriptArtifact -> ScriptArtifact -> RegistryScripts
+withCheckpoint foundation checkpoint claim =
     RegistryScripts
         { scriptsObservers = foundationObservers foundation
         , scriptsAttestation = foundationAttestation foundation
@@ -219,6 +224,7 @@ withCheckpoint foundation checkpoint =
         , scriptsSeed = foundationSeed foundation
         , scriptsRegistry = foundationRegistry foundation
         , scriptsCheckpoint = checkpoint
+        , scriptsClaim = claim
         }
 
 {- | Everything of a registry's scripts but the checkpoint validator: the terms are
@@ -297,6 +303,8 @@ deriveFoundationBase terms blueprint = do
         Left "the freeze bond is below its floor: the checkpoint validator refuses every spend"
     unless (termsPremium checkpointTerms >= 0) $
         Left "the premium is negative: the checkpoint validator refuses every spend"
+    unless (claimTermsAdmitted (termsClaim checkpointTerms)) $
+        Left "the claim terms need a positive window and a treasury amount between one lovelace and the stake: the checkpoint validator refuses every spend otherwise"
     unless (termsNetwork checkpointTerms >= 0 && termsNetwork checkpointTerms <= 15) $
         Left "the network is not a nibble of an address header: no refund address can match"
     unless (registryMinimumAda terms == checkpointMinAda) $

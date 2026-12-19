@@ -49,6 +49,7 @@ import Cardano.KERI.AID.Checkpoint.Wire (
     advanceAttestedSpendRedeemerData,
     freezeAttestedSpendRedeemerData,
  )
+import Cardano.KERI.AID.Release (releaseClaimTerms)
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (
     AdvanceAttestation (..),
  )
@@ -115,6 +116,7 @@ terms =
                 , termsDeposit = 1_000_000_000
                 , termsFreezeBond = 5_000_000
                 , termsPremium = 2_000_000
+                , termsClaim = releaseClaimTerms
                 }
         , registryParameters =
             ApplicationParameters
@@ -123,7 +125,7 @@ terms =
                 , processTime = 5
                 , bookingWidth = 1
                 }
-        , registryMinimumAda = 2_000_000
+        , registryMinimumAda = 5_000_000
         , registryMaxEquivocators = Nothing
         , registryTerminationCarrier = 1_000_000
         }
@@ -178,7 +180,7 @@ advanceAction = 1
 freezeAction = 2
 
 minimumAda, deposit, freezeBond, premium :: Integer
-minimumAda = 2_000_000
+minimumAda = 5_000_000
 deposit = 1_000_000_000
 freezeBond = 5_000_000
 premium = 2_000_000
@@ -536,7 +538,7 @@ spec = describe "the two-policy advance, as the ledger evaluates it" $ do
         it "applies to programs of the measured sizes" $ do
             w <- world
             let size = SBS.length . artifactProgram
-            (size (worldFact w), size (worldChange w), size (worldCheckpoint w)) `shouldBe` (11_461, 13_403, 10_453)
+            (size (worldFact w), size (worldChange w), size (worldCheckpoint w)) `shouldBe` (11_461, 13_800, 14_048)
     describe "the names and the redeemers" $ do
         it "name a signed fact of exactly the nine-field record and no other shape" $ do
             v <- loadVector

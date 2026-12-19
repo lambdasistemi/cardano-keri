@@ -519,6 +519,7 @@ roleWorlds =
     policies =
         [ ("fact policy", fromMaybe (error "the attested record names a fact policy") . recordFactPolicy)
         , ("change policy", fromMaybe (error "the attested record names a change policy") . recordChangePolicy)
+        , ("claim policy", fromMaybe (error "the record names a claim policy") . recordClaimPolicy)
         ]
 
 -- | The checkpoint validator the configuration record of a world's registry names, in hex, as the refusals print it.

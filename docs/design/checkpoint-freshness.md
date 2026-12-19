@@ -7,10 +7,8 @@
     [consumer check library](#technical-choices-and-the-consumer-check-library) and the
     [minting policy](#the-minting-policy) with its keripy reply codec, in Haskell and in
     Aiken, and the [transaction builders](#the-transaction-builders-and-the-devnet-journey) with
-    an example consumer, run on a local chain, and the [commands](#the-commands-and-the-deployment) that publish the policy, mint, read and burn an attestation through the installed `ckeri`, run on a local chain. Nothing has been run on a public network and no release carries the commands yet. The stories are playable in
-    [the freshness simulation](../simulator/freshness/index.html).
-    The model is the library `CardanoKeriFreshness` under
-    `lean/CardanoKeri/Freshness/`; its ledger is `lean/FRESHNESS-MUTANTS.md`.
+    an example consumer, run on a local chain, and the [commands](#the-commands-and-the-deployment) that publish the policy, mint, read and burn an attestation through the installed `ckeri`, run on a local chain. Nothing has been run on a public network and no release carries the commands yet. A simulator of the new claim rule will follow: [#753](https://github.com/lambdasistemi/cardano-keri/issues/753).
+    The model is stated and proved in Lean, in the repository's freshness library, with its own ledger of mutations.
     Evidence and measurements: [#725](https://github.com/lambdasistemi/cardano-keri/issues/725).
 
 A checkpoint on Cardano carries no evidence that it is current. After a
@@ -21,7 +19,9 @@ consumes a checkpoint, and what it proves.
 ## The rulings (2026-12-12)
 
 The operator's words are quoted as spoken; the precision that follows each
-was added in the same conversation.
+was added in the same conversation. The later rule for the claim (any later signed rotation, the earlier
+refutation, the split stake) is stated in [the claim as the checkpoint enforces it](#the-claim-as-the-checkpoint-enforces-it);
+where a paragraph below differs from it, that section governs and the paragraph says so.
 
 **R1. The attack and who it is about.**
 > "Our attack is about a controller that doesn't even know that Cardano exists."
@@ -144,33 +144,36 @@ the checkpoint's establishment event, signed by the keys whose digest the
 checkpoint commits as next. Only the controller can produce it; it proves the
 checkpoint's keys are retired, joint or not. The checkpoint is convicted as
 superseded and every consumer refuses it, as keys and as anchors. An identity
-whose rotation is ineligible goes from stale to dead in that registry.
+whose rotation is ineligible goes from stale to dead in that registry. (Refined below: the
+checkpoint is suspended, not convicted, and the suspension can be lifted.)
 
 **R12. The superseded conviction is a bonded claim that can be refuted.**
 > "The goal is discovering a valid conviction, so that a [KEL] that cannot proceed on Cardano is always convictable." … "providing less witnesses. So, proving that the rotation is not joint. That's always possible, which means that this is adversarial, and so if it's proven false, the hunter has to be slashed alive."
 
 > "So the hunter will bet that this is a valid conviction, and the other hunters will try to get that bet by proving him wrong."
 
-The ground is any rotation following the checkpoint's establishment event,
-signed by the committed next keys, so every KEL that cannot proceed is
-convictable. Presenting it claims the rotation is not jointly confirmed; the
-chain cannot check that claim, because the convictor chooses which receipts to
-show. So the claim is bonded and refutable: the convictor commits the evidence
-with a bond; during the maturation window anyone refutes it by showing the
-outgoing-quorum receipts over that same rotation (equivalently, by advancing
-the checkpoint past it). A refuted conviction fails and the convictor's bond is
-slashed and paid to the refuter. An unrefuted one settles and the checkpoint is
-dead. Not ruled yet: the size of the bond, the window length, and the
-settlement of the checkpoint's own deposit.
+The ground is a rotation after the checkpoint, signed by the committed next
+keys, so every KEL that cannot proceed is convictable. Presenting it claims
+the rotation is not jointly confirmed; the chain cannot check that claim,
+because the convictor chooses which receipts to show. So the claim is bonded
+and refutable: the claimant commits the evidence with a stake; before it
+settles anyone refutes it by showing that same rotation with its joint confirmation
+(equivalently, by advancing the checkpoint to it), or by presenting an
+earlier jointly confirmed rotation. A refuted claim fails and its stake is split
+between the registry's treasury and the refuter. An unrefuted one settles and
+the checkpoint is suspended, not dead (see the ruling on suspension below). The
+stake, the window and the split are given at [release values](#the-suspension-claim-at-release-values).
 
 **R13. Consumers refuse the checkpoint's keys from the moment the rotation is shown.**
 > "Should consumers refuse the checkpoint's keys from the moment the rotation is shown, instead of waiting for the bet to settle?" — "Yes, I think that's correct."
 
-The rotation signed by the committed next keys proves the checkpoint's keys are
-retired, joint or not; only the claim "not joint" is a bet. From the commitment
+A funded claim makes the checkpoint refuse its keys from then on. A later rotation
+signed by the committed next keys does not by itself show that the checkpoint's log is retired: the chain
+checks neither that the rotation immediately follows the checkpoint nor which log it belongs to. Whether it
+is jointly confirmed is the bet. From the commitment
 of that evidence on chain, the checkpoint is refused as keys. The bet decides
-only the ending: an advance past the rotation (joint, refuted, convictor
-slashed) or death (unrefuted).
+only the ending: a refutation (an advance to the rotation, or an earlier jointly
+confirmed rotation; the claimant's stake split) or a suspension (unrefuted).
 
 **R14. A false conviction must be unbearably expensive.**
 > "trying to convict with a subset of the receipts has to be only unbearable expensive, both from the perspective of how much money you're going to lose, and both from the fact that it's virtually impossible to eclipse the missing receipts."
@@ -186,11 +189,11 @@ rotation is shown, the checkpoint is refused from the commitment on, so a long w
 > "Rollback is always possible. I mean, as long as the receipts exist, it should be possible. The point is that this is a costly rollback because you have to set up the bond again because it's gone."
 
 A settled superseded conviction is not terminal (this corrects "dead" in the ruling on the bonded claim).
-Whenever the outgoing-quorum receipts over the rotation are presented, before
+Whenever the rotation is presented with its joint confirmation, before
 or after settlement, the checkpoint follows the rotation. Before settlement
-this is the refutation of the bonded claim (the convictor's bond goes to the refuter). After
+this is the refutation of the bonded claim (the claimant's stake is split between the treasury and the refuter). After
 settlement the conviction has already paid out and stays paid; reviving the
-checkpoint requires posting its deposit again. This keeps principle XIV's
+checkpoint requires posting its freeze bond again. This keeps principle XIV's
 "Later evidence may complete a missing quorum". A false claim that nobody refutes before it
 settles is therefore profitable for the claimant: refutation stays possible
 until the settlement transaction, not only inside the window. The window and the
@@ -205,7 +208,7 @@ proven duplicity (final, the checkpoint retired from the registry). A suspended
 checkpoint is not burnt and stays in the registry: it is refused as keys from
 the commitment of the evidence; after the window unrefuted, the suspender
 is paid and the checkpoint stays suspended without its bond; presenting the
-outgoing-quorum receipts lifts the suspension at any time.
+settled rotation with its joint confirmation, and posting the freeze bond again, lifts the suspension at any time.
 
 **R17. The suspension uses the freeze bond.**
 > "So it will use the freeze bond." … "or it simply is another state."
@@ -222,11 +225,12 @@ checkpoint deposit `D` is not touched by a suspension.
 > "we need to fix the on-chain code again, because this is part of the economic system and it has to be described on the lean level and reflected on-chain. Even if there is a risk for the hunter to lose money when they declare some falsity, it has to be stored in the checkpoint, and that's it."
 
 The suspension is a state of the checkpoint machine and of the checkpoint
-validator. The suspender's stake is held in the checkpoint output for the length
-of the window, next to the deposit and the freeze bond; refutation pays it to
-the refuter, settlement returns it to the suspender with `B`. This slice states
-the freshness model and its correspondence; the checkpoint machine follows,
-then the validators and builders.
+validator. The suspender's stake is held in the checkpoint output while the claim is
+open, next to the deposit and the freeze bond; a refutation splits it between the
+registry's treasury and the refuter, settlement returns it to the suspender
+with `B`. The checkpoint machine, the validators and the builders implement it;
+[the claim as the checkpoint enforces it](#the-claim-as-the-checkpoint-enforces-it)
+states the rule they follow.
 
 **R19. Rotation delay is accepted; a forged suspension must never settle.**
 > "Delays in the effect of a rotation are expected anyway. What really counts is that attacker forged suspension doesn't end up in conviction if it is unprovable."
@@ -238,9 +242,56 @@ rotation, inside the consumer's maximum age: a rotation still short of its
 quorum is covered only once someone commits it as evidence. The guarantee that
 counts is the soundness of the suspension: no claim opens without a rotation
 signed by the keys the checkpoint commits as next; a claim against a jointly
-confirmed rotation is refutable, and a refutation submitted before settlement
-always defeats it; the suspension settles only when no refutation came before
+confirmed rotation is refutable, and a refutation that carries the receipts,
+submitted before settlement, defeats it; the suspension settles only when no refutation came before
 settlement; late receipts lift it even after settlement.
+
+## The claim as the checkpoint enforces it
+
+Someone holds a rotation that the checkpoint's committed next keys signed, and believes the registry
+cannot follow it because it lacks its receipts. They want the checkpoint refused from now on, and they are
+ready to put money behind the belief. This section says what the chain lets them do, how the claim ends, and
+what each ending pays. Every other statement on this page about a claim follows from it.
+
+**Opening.** Any party may open a claim by submitting a transaction that presents a rotation later than the
+checkpoint, signed by the keys the checkpoint commits as next, and funds the stake of 22 ADA. The checkpoint
+must be ordinary: no claim open, not suspended, and still holding its freeze bond. Only someone holding the
+committed next keys can produce the signed rotation; the party that submits it need not be that holder.
+Showing a rotation without that funded transaction changes nothing. The opening does not check that the
+rotation immediately follows the checkpoint.
+
+**Ways out.**
+
+- The claimed rotation refutes its own claim, by a refutation or by an advance to it, only with the matching
+  digest and joint confirmation, the receipts the registry requires from the outgoing witnesses and from the
+  incoming ones. The claimed rotation alone does not refute it.
+- The earlier route accepts a rotation only if it lies strictly between the checkpoint and the claimed
+  rotation, is jointly confirmed, is signed, and opens the committed next keys. At or past the claimed number
+  the earlier route refuses it.
+- A different rotation at the claimed number, a sibling of the claimed one, is refuted by neither route: it
+  lacks the claimed digest for the first, and the second refuses it at that number. A target past the claim
+  is refused too.
+- Otherwise anyone may settle the claim by a transaction once the window of seven days has elapsed.
+- Receipts do not submit themselves: a claim on a jointly confirmed rotation still settles if nobody submits
+  a refutation before the settlement lands.
+
+**What each ending pays.** A refutation moves the checkpoint to the refuting rotation. The registry donates
+13.2 ADA of the stake to its treasury and the refuter takes the rest, 8.8 ADA, with the premium when the pool
+covers it. A claimant who refutes its own claim recovers 8.8 ADA plus any premium earned, which is 13.2 ADA
+less than an ordinary advance would have left it. A settlement suspends the checkpoint on the claimed rotation
+and pays the freeze bond and the stake to the suspender.
+
+**Lift.** A suspended checkpoint is lifted only by the settled rotation, with joint confirmation, and the freeze
+bond posted again. The outgoing witnesses' receipts alone do not lift it, and neither does an earlier rotation.
+
+**After an earlier refutation.** The checkpoint now stands at the earlier rotation and commits that rotation's next keys.
+The rotation that was claimed can be claimed again only if it opens that new commitment, which in general it
+need not. One case where it does: two successive rotations that reuse the keys, the second following the first.
+There a fresh stake opens a new claim on the second rotation, and if a settlement is submitted after the window
+it settles. A missing receipt never submits anything.
+
+**Duplicity.** A claim shields nothing: a duplicity conviction submitted while a claim is open convicts as it
+would without the claim and returns the stake to the suspender.
 
 ## The machine
 
@@ -260,11 +311,12 @@ the minted tokens and every consumer's acceptances.
 | `leak`, `compromise` | attacker | a key of the log | the attacker holds it |
 | `query` | any party | a witness that has receipted some event; a willing controller always, a third party only while public | a reply dated now, reporting the log up to the last event that witness receipted |
 | `forge` | attacker | a compromised witness | any reply |
-| `advance` | any party | a later establishment event the party can obtain, every establishment event on the way carrying the outgoing quorum of the roster before it (principle XIV) | the checkpoint moves; an open claim is refuted and its bond paid to the advancing party |
-| `suspend` | any party | no claim open; the first establishment event after the checkpoint, whose key is the checkpoint's committed next key, obtainable by the party | a claim, with the registry's bond, opened now; the stake is held in the checkpoint |
-| `refute` | any party | an open claim naming the presented rotation, until it settles; that rotation carries the outgoing quorum; obtainable | the checkpoint advances to the rotation; the claim is gone; its bond is paid to the refuter |
-| `settle` | any party | an open claim whose window has elapsed | the checkpoint is suspended; the freeze bond `B` and the stake are paid to the suspender |
-| `lift` | any party | suspended; the settled rotation carries the outgoing quorum; obtainable | the checkpoint follows the rotation and is no longer suspended; the party re-posts `B` |
+| `advance` | any party | a later establishment event the party can obtain, every establishment event on the way carrying the outgoing quorum of the roster before it (principle XIV) | the checkpoint moves; with a claim open, an advance is accepted only to the claimed rotation, with its digest, and that refutes the claim: the stake is split between the treasury and the advancing party|
+| `suspend` | any party, in a transaction that funds the stake | an ordinary checkpoint (no claim open, not suspended, still holding its freeze bond); a rotation later than the checkpoint, signed by the committed next keys; showing it without the funded transaction changes nothing | a claim, with the registry's stake of 22 ADA, opened now; the stake is held in the checkpoint |
+| `refute` | any party | an open claim, until it settles; the claimed rotation with its matching digest and joint confirmation | the checkpoint advances to the rotation; the claim is gone; of its stake 13.2 ADA is donated to the treasury and the rest goes to the refuter |
+| `refute` by an earlier rotation | any party | an open claim, until it settles; a rotation strictly after the checkpoint and strictly before the claimed one, jointly confirmed, signed, opening the committed next keys; the earlier route refuses one at or past the claimed number | the checkpoint advances to that rotation; the claim is gone; the stake is split as above |
+| `settle` | any party, as a transaction | an open claim whose window of seven days has elapsed; a claim on a jointly confirmed rotation still settles if nobody submitted a refutation first | the checkpoint is suspended on the claimed rotation; the freeze bond `B` and the stake are paid to the suspender |
+| `lift` | any party | suspended; the settled rotation with joint confirmation; the freeze bond posted again | the checkpoint follows the settled rotation and is no longer suspended; the outgoing witnesses' receipts alone, or an earlier rotation, do not lift |
 | `mint` | any party | reads the checkpoint; held replies from distinct witnesses of the checkpoint's list, agreeing, naming the checkpoint's establishment event, its witness list and threshold, none dated after the upper bound | a token: `s`, `d`, `ee`, `k`, `n`, oldest date, count |
 | `burn` | the holder | holds it | the token is gone |
 | `spend` | a signer | not suspended; no claim open; can sign; the checkpoint's key; the consumer's freshness | an acceptance |
@@ -278,36 +330,84 @@ stateDiagram-v2
     Following: Following the log<br/>keys and anchors accepted, subject to each consumer's freshness
     Claimed: Claim open<br/>keys refused, anchors accepted
     Suspended: Suspended<br/>keys and anchors refused
+    Convicted: Convicted for duplicity<br/>retired from the registry
     [*] --> Following: registration
     Following --> Following: advance, every rotation on the way with the outgoing quorum
-    Following --> Claimed: suspend, with the rotation signed by the committed next keys, the stake is locked
-    Claimed --> Following: refute or advance, showing the outgoing quorum, the stake goes to that party
-    Claimed --> Suspended: settle, once the window has elapsed with no refutation, freeze bond and stake to the suspender
-    Suspended --> Following: lift, showing the outgoing quorum, the lifter re-posts the freeze bond
+    Following --> Claimed: suspend, a rotation later than the checkpoint signed by the committed next keys, 22 ADA stake locked
+    Claimed --> Following: refute by the claimed rotation, jointly confirmed, 13.2 ADA to the treasury and the rest to the refuter
+    Claimed --> Following: refute by an earlier rotation strictly between, jointly confirmed, the same split
+    Claimed --> Following: advance to the claimed rotation with its digest, the same split
+    Claimed --> Suspended: settle once the seven-day window has elapsed, freeze bond and stake to the suspender
+    Claimed --> Convicted: convict for duplicity, the stake returns to the suspender
+    Suspended --> Following: lift by the settled rotation with joint confirmation, the freeze bond posted again
 ```
 
-A consumer's freshness check, when it requires any: the presented attestation
-is a minted token, names the checkpoint's establishment event (and, for an
-anchor consumer comparing the latest event, the presented last event), counts
-at least the consumer's minimum, and is no older than the consumer's maximum
-at the transaction's upper validity bound.
+Reading the diagram: a claim opens when a funded transaction presents a rotation later than
+the checkpoint, signed by the committed next keys. From then the keys are refused and only the ending is open: the
+claimed rotation with joint confirmation, or an earlier jointly confirmed rotation strictly between the checkpoint
+and the claim, refutes the claim and the checkpoint follows whichever refuted it; otherwise anyone settles it
+once seven days have elapsed and the checkpoint is suspended. A duplicity conviction submitted while the claim is
+open convicts as it always does and returns the stake to the suspender. The seven days are the wait before
+the settlement can be submitted, not a lock, and a refutation is accepted until the settlement lands. A
+suspended checkpoint takes no new claim until it is lifted.
+
+### The suspension claim at release values
+
+| Term | Value |
+|---|---|
+| wait before a claim can settle | seven days (604,800,000 milliseconds) |
+| stake locked by a claim | 22 ADA |
+| donated to the registry treasury when a claim is refuted | 13.2 ADA |
+| paid to the refuter of a claim | the stake less the donation (8.8 ADA), with the premium when the pool covers it |
+| paid to the suspender at settlement | the freeze bond `B` and the stake |
+| minimum ADA of a checkpoint output | 5 ADA |
+| minimum tip of a request | 1.5 ADA |
+
+The checkpoint model's statements hold for any positive window and any donation that is positive and within the
+stake; these release values are one instance of them, not what is proved.
+
+### Limits of the suspension, in plain words
+
+- A suspension is not a conviction: the checkpoint stays in the registry and returns to following the log when
+  the settled rotation is shown with its joint confirmation and the freeze bond is posted again.
+- Only a holder of the committed next keys can produce the signed rotation a claim needs; the party that
+  submits it and funds the stake need not be that holder. The chain does not check that the claimed rotation
+  immediately follows the checkpoint.
+- Receipts do not submit themselves, and settlement is a transaction too. After the window has elapsed a
+  refutation and the settlement race: whichever the chain takes first decides, and a claim on a jointly
+  confirmed rotation settles if nobody submitted a refutation before the settlement landed.
+- If the claimed rotation's receipts can be obtained only from an unwilling controller, and no jointly
+  confirmed earlier rotation strictly between the checkpoint and the claim is available to anyone, nobody can
+  refute; the checkpoint cannot advance either, and once someone submits the settlement after the window the
+  suspension is true in effect. This does not prove that the receipts do not exist.
+- A settled false claim is not undone by an earlier rotation or by the outgoing witnesses' receipts alone;
+  only the settled rotation with joint confirmation lifts it.
+- After an earlier refutation the checkpoint stands at the earlier rotation and commits its next keys; the claimed
+  rotation can be claimed again only if it opens that new commitment, which in general it need not. Two
+  successive rotations that reuse the keys, the second following the first, are one case where it does.
+- A claimant who refutes its own claim recovers 8.8 ADA plus any premium earned and loses the 13.2 ADA
+  donation relative to an ordinary advance.
+- An earlier refutation moves the checkpoint no further than the same rotation could move it as an ordinary
+  advance without any claim.
 
 ## What the model proves
 
-Stated as theorems in `lean/CardanoKeri/Freshness/Goals.lean`:
+Stated as theorems in the freshness model. The bullets on the
+claim, its refutation, its stake and its settlement state what the freshness model
+proves under its earlier claim rule (the first rotation after the checkpoint,
+the whole stake to the refuter); the rule the checkpoint follows is in
+[the claim as the checkpoint enforces it](#the-claim-as-the-checkpoint-enforces-it).
 
 - Let `N` be the number of distinct witnesses the checkpoint lists and
   `M = floor((N + F) / 2) + 1` the registry's outgoing quorum (principle XIV).
   A consumer whose minimum exceeds `N - M` plus the witness keys compromised
   accepts a spend only by a key that was the controller's current key within
   its maximum age, unless the rotation retiring that key was made earlier and
-  still lacked the outgoing quorum at that age: the suspension's case
-  (`fresh_spend_signer_was_current`, `joint_rotation_lag_bounded`). The bound is
+  still lacked the outgoing quorum at that age: the suspension's case.
+  The bound is
   computable from the checkpoint and the registry alone. Four lagging
-  witnesses of twelve satisfy a minimum of four and not of five
-  (`lagging_witnesses_satisfy_a_low_minimum`); a rotation that replaces the
-  roster can leave every listed witness behind, and lacks the quorum
-  (`replaced_roster_satisfies_any_minimum`). A consumer that requires none
+  witnesses of twelve satisfy a minimum of four and not of five; a rotation that replaces the
+  roster can leave every listed witness behind, and lacks the quorum. A consumer that requires none
   accepts a leaked old key (`leaked_key_spends_without_freshness`).
 - The attestation is minted only when the replies equal the checkpoint's state,
   its witness list and threshold included (`minted_attestation_witnessed`). One
@@ -326,35 +426,27 @@ Stated as theorems in `lean/CardanoKeri/Freshness/Goals.lean`:
   a delegation made under newer keys
   (`stale_checkpoint_starves_a_later_delegation`).
 - From the moment a suspension claim is open the checkpoint's keys sign for
-  nobody (`no_spend_while_claimed`); the claim ends past the rotation or in a
-  suspension at it (`claim_ends_past_the_rotation_or_suspended`).
+  nobody; the claim ends past the rotation or in a suspension at it.
 - A claim on a jointly confirmed rotation fails if anyone refutes it naming
   that rotation before it settles, whether or not the window has elapsed
-  (`refuter_saves_a_followable_checkpoint`, `refutation_names_the_claim`); a
-  refuter distinct from the claimant takes the claimant's stake, and the
-  claimant receives nothing (`refuted_claimant_loses_its_stake`). A willing
+  ; a
+  refuter distinct from the claimant takes the claimant's stake (the whole of it in this model; the checkpoint splits it with the treasury), and the
+  claimant receives nothing. A willing
   controller can always refute a false claim, whatever its witnesses'
-  publicity (`willing_controller_refutes`,
-  `controller_refutes_when_the_endpoint_is_down`). Without a refuter the
-  healthy checkpoint is suspended
-  (`followable_checkpoint_suspended_without_a_refuter`).
+  publicity. Without a refuter the healthy checkpoint is suspended.
 - A rotation the registry cannot follow can always be suspended, and a claim
-  on it cannot be refuted (`unfollowable_rotation_is_suspendable`,
-  `committed_unfollowable_claim_settles`, `unfollowable_claim_stands`); the
-  settlement is enabled once the window has elapsed (`settlement_enabled`),
+  on it cannot be refuted by the claimed rotation (under the checkpoint's rule a jointly confirmed
+  earlier rotation can still refute it); the settlement is enabled once the window has elapsed,
   and that someone submits it is an external premise. Only a claim that
-  matured unrefuted suspends (`suspension_only_by_settlement`); the settlement
-  pays `B` and returns the stake (`settlement_pays_the_freeze_bond`).
-- No claim opens without the rotation signed by the committed next keys
-  (`open_claim_names_the_committed_rotation`), and a refuted claim never
-  settles (`refuted_claim_never_settles`).
+  matured unrefuted suspends; the settlement
+  pays `B` and returns the stake.
+- No claim opens without a rotation signed by the committed next keys, and a claim
+  refuted by its claimed rotation never settles.
 - While suspended, a checkpoint is refused by every consumer, as keys and as
   anchors, and does not advance, whatever attestation exists
-  (`no_spend_while_suspended`, `no_anchor_while_suspended`,
-  `no_advance_while_suspended`). Only the outgoing-quorum receipts lift it, at
+. Only the settled rotation with its receipts lifts it, at
   any time, late receipts included; the checkpoint follows the rotation and
-  the lifter re-posts `B` (`suspension_lifted_only_by_quorum_receipts`,
-  `late_receipts_lift_a_suspension`, `lifting_follows_the_rotation`).
+  the lifter re-posts `B`.
 - With public witnesses a hunter advances the checkpoint and obtains replies;
   with private witnesses no third party obtains a reply, and the drag has no
   bound (`private_witnesses_drag_without_bound`). A willing controller attests
@@ -362,7 +454,9 @@ Stated as theorems in `lean/CardanoKeri/Freshness/Goals.lean`:
 
 ## Stories
 
-`lean/CardanoKeri/Freshness/Scenarios.lean` replays them at build time:
+The freshness model replays them at build time. They state the earlier
+claim rule: the claim names the first rotation after the checkpoint and a refuter takes the whole
+stake; the checkpoint now splits it, and admits a claim on a later rotation that is not the first.
 
 | Story | What it shows |
 |---|---|
@@ -409,10 +503,11 @@ When a rotation replaces the witnesses without the outgoing quorum, the cut
 witnesses stay honest and stale and no minimum bounds them; the registry
 cannot follow that rotation, and a claim with it suspends the checkpoint.
 
-Open: the values of the bond and the window (security parameters of the
-registry's creation). A settlement returns the claimant's own stake with
-the freeze bond; it can be submitted once the window has elapsed, and until it
-is, a refutation remains possible and the two race.
+The values of the stake, the window and the donation are terms of the registry's
+creation; the release's are in [the table above](#the-suspension-claim-at-release-values).
+A settlement returns the claimant's own stake with the freeze bond; it can be
+submitted once the window has elapsed, and until it is, a refutation remains
+possible and the two race.
 
 ## Technical choices and the consumer check library
 
@@ -753,28 +848,25 @@ Fetching the replies through the signify client library, and through a mailbox s
 
 ## Composition with the checkpoint machine
 
-[The proposed checkpoint extension](https://github.com/lambdasistemi/cardano-keri/issues/734)
-lives in `lean/CardanoKeri/CheckpointSuspension.lean`. Its statements and
-examples build separately with `lake build CardanoKeriCheckpointSuspension`.
-The current validator and builders still use the original checkpoint.
-A later change will fold the extension into `Checkpoint.lean` together
-with the validator, builders and their conformance checks.
+The checkpoint machine carries the suspension: a checkpoint's live datum has an
+ordinary form, a claimed form and a suspended form. The checkpoint validator, the
+change policy and the transaction builders implement the rule of
+[the claim as the checkpoint enforces it](#the-claim-as-the-checkpoint-enforces-it),
+and the devnet journeys exercise it: a refutation by the claimed rotation, an earlier
+refutation, a settlement, a lift, and a conviction during a claim.
 
-The position here corresponds to `Live.sn`. Each checkpoint rotation installs
-one establishment event. If an advance covers several rotations, the first
-must refute the claim with receipts for the exact event, including its digest.
-The model records when those receipts become available. Someone must still
-present them before settlement to win the stake.
+The position here corresponds to the checkpoint's sequence number. While a claim is
+open, an advance is accepted only to the claimed rotation, with its digest; an earlier
+jointly confirmed rotation refutes through its own move; a target past the claim is refused.
+Someone must still present the receipts before settlement to win the refuter's share of the stake.
 
-A claim reserves the freeze bond `B` and adds the claimant's stake to the
-checkpoint. A checkpoint that already paid `B` for an ordinary freeze cannot
-reserve it again. The relay pool can be empty. While the claim is open,
-`consumableKeys` refuses the keys and `consumableAnchors` keeps the usual
-age, freeze and poison checks. Settlement pays the claimant both bonds,
-leaves the deposit `D` in place and blocks both uses. Anyone who brings the
-receipts and posts a new `B` can lift the suspension. The ordinary rotation
-premium still depends on the pool.
+A claim adds the claimant's stake to the checkpoint and is made on a checkpoint that has
+not paid its freeze bond. The relay pool can be empty. While the claim is open, a consumer
+refuses the keys and keeps the usual age, freeze and poison checks for anchors. Settlement
+pays the claimant the freeze bond and the stake, leaves the deposit `D` in place and blocks both
+uses. Anyone who brings the settled rotation's receipts and posts a new freeze bond can lift
+the suspension. The ordinary rotation premium still depends on the pool.
 
-A separate conviction for duplicity can retire a checkpoint after settlement.
-Its refund excludes the bond already paid. Conviction during an open claim
-remains outside these statements pending a decision on the stake.
+A separate conviction for duplicity can retire a checkpoint after settlement; its refund
+excludes the bond already paid. A conviction during an open claim convicts as it would
+without the claim and returns the stake to the suspender.

@@ -7,6 +7,7 @@
 //// checkpoint address.
 
 use aiken/collection/list
+use aiken/crypto.{blake2b_256}
 use cardano/address.{from_script}
 use cardano/assets.{PolicyId, quantity_of}
 use cardano/transaction.{InlineDatum, OutputReference, Transaction, find_input}
@@ -35,9 +36,8 @@ pub fn validate_advance_change(
   expect Some(own_input) = find_input(tx.inputs, own_ref)
   expect InlineDatum(old_data) = own_input.output.datum
   expect claim.action == observe_advance
-  expect Live { aid, sn: old_sn, epoch: old_epoch, keys: old_keys, .. } = datum.read(
-    old_data,
-  )
+  let (old_facts, at_sn, recorded) = datum.read_advance(old_data)
+  expect Live { aid, sn: old_sn, epoch: old_epoch, keys: old_keys, .. } = old_facts
   expect Some(state_output) = list.at(tx.outputs, successor_index)
   expect state_output.address == from_script(claim.checkpoint_policy)
   expect InlineDatum(new_data) = state_output.datum
@@ -66,6 +66,7 @@ pub fn validate_advance_change(
     old_sn,
   )
   and {
+    new_sn != at_sn || blake2b_256(evidence.event_bytes) == recorded,
     transition_ok(
       spent,
       new,

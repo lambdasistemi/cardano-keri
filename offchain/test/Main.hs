@@ -51,6 +51,7 @@ import Cardano.KERI.AID.Migration.TypesSpec qualified as MigrationTypesSpec
 import Cardano.KERI.AID.ReaderStatusSpec qualified as ReaderStatusSpec
 import Cardano.KERI.AID.ReleaseSpec qualified as ReleaseSpec
 import Cardano.KERI.AID.RequestShapeSpec qualified as RequestShapeSpec
+import Cardano.KERI.AID.SuspensionDatumSpec qualified as SuspensionDatumSpec
 import Cardano.KERI.ChainQuery.ReleaseIdentitySpec qualified as ReleaseIdentitySpec
 import Test.Hspec (hspec)
 
@@ -98,6 +99,7 @@ main = hspec $ do
     WireSpec.spec
     AttestationVectorsSpec.spec
     ConsumerVectorsSpec.spec
+    SuspensionDatumSpec.spec
     FreshnessVectorsSpec.spec
     FreshnessStoriesSpec.spec
     FreshnessMintVectorsSpec.spec

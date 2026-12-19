@@ -42,6 +42,7 @@ import Cardano.KERI.Deployment.AdvanceAttestationScripts (
     AdvanceAttestation (..),
     deriveAdvanceAttestation,
     deriveAttestedCheckpoint,
+    deriveSuspensionClaim,
  )
 import Cardano.KERI.Deployment.RegistryFixture (fixtureApplicationPolicy, fixtureRegistry, releaseScripts)
 import Cardano.KERI.Deployment.Script (Observers (..), ScriptArtifact (..), deployedCheckpointTerms, deriveBoardScript, deriveObserverScripts, extractCompiledCodeExact, loadBlueprint, mkAppliedArtifact, scriptHashBytes, v1CheckpointVersion)
@@ -134,6 +135,10 @@ attestedGenerationSpec =
             factArguments <- recovered "event_attestation.event_attestation" (attestationFact attestation)
             changeArguments <- recovered "advance_attestation.advance_attestation" (attestationChange attestation)
             checkpointArguments <- recovered "checkpoint_register.checkpoint_register" checkpoint
+            claimPolicy <- either fail pure (deriveSuspensionClaim attestation blueprint)
+            claimArguments <- recovered "suspension_claim.suspension_claim" claimPolicy
+            claimArguments `shouldBe` [I v1CheckpointVersion, B factHash]
+            length claimArguments `shouldBe` declaredFor' "suspension_claim.suspension_claim"
             factArguments `shouldBe` [I v1CheckpointVersion]
             changeArguments `shouldBe` [I v1CheckpointVersion, B factHash]
             length factArguments `shouldBe` declaredFor' "event_attestation.event_attestation"
@@ -143,6 +148,13 @@ attestedGenerationSpec =
             take 1 (drop 2 checkpointArguments) `shouldBe` [B changeHash]
             take 1 (drop 2 checkpointArguments)
                 `shouldNotBe` [B (scriptHashBytes (artifactScriptHash (observerAdvance observers)))]
+            -- after the application policy: the release's claim terms and the claim policy
+            drop 10 checkpointArguments
+                `shouldBe` [ I 604_800_000
+                           , I 22_000_000
+                           , I 13_200_000
+                           , B (scriptHashBytes (artifactScriptHash claimPolicy))
+                           ]
 
 registerAritySpec :: Spec
 registerAritySpec = beforeAll withFixture $
@@ -271,7 +283,7 @@ registerAritySpec = beforeAll withFixture $
         it "s254_r_register_version_argument_absent" $ \fixture -> do
             applied <- registerArguments fixture
             expected <- expectedRegisterArguments fixture
-            -- The exact nine-argument list, in order, built from the sibling
+            -- The exact argument list, in order, built from the sibling
             -- artifacts this same derivation produced.
             applied `shouldBe` expected
             -- Stated separately so a failure names the defect rather than

@@ -249,6 +249,14 @@ gen-checkpoint-freeze-vectors:
 check-checkpoint-freeze-vectors:
     nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs --command node scripts/checkpoint-freeze-vectors.mjs --check
 
+# Regenerate the checkpoint validator's tests of the Lean suspension rows.
+gen-checkpoint-suspension-vectors:
+    nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#aiken github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs --command node scripts/checkpoint-suspension-vectors.mjs
+
+# Drift check: the committed suspension tests equal what the Lean rows give.
+check-checkpoint-suspension-vectors:
+    nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#aiken github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs --command node scripts/checkpoint-suspension-vectors.mjs --check
+
 # One mutation control per premise of the freeze: each removed check must make
 # a freeze test fail, and the harness's own controls must behave.
 check-freeze-mutants: stage-onchain
@@ -617,7 +625,7 @@ check-flake-lock-guard:
 # --self-test) exercises the exact code this recipe runs, not a copy of it;
 # the guard's own INV-259-ASSERT caller-presence check requires this exact
 # invocation to remain in this recipe.
-ci: check-flake-lock-guard ci-release-scripts check-singular-lean check-singular-aiken check-consumer-vectors check-consumer-identity-vectors check-freshness-vectors check-freshness-mint-vectors check-reader-corpus-copy check-inv-bind-grammar-rows check-inv-bind-frozen-rows check-inv-bind-nested-weight-rows check-nested-weight-vectors check-threshold-spelling-rows check-rival-binder-rows check-largest-denominator-row check-rotation-width-vectors check-link9-exports check-link2-exports check-joint-witness-vectors check-empty-next-inceptions check-checkpoint-datum-vectors check-checkpoint-writer-vectors check-checkpoint-freeze-vectors check-freeze-mutants check-conviction-model-pin check-rival-vectors check-rival-mutants check-rival-bytes-vectors check-rival-evidence-mutants check-rival-label-tests check-deposit-mutants check-checkpoint-deposit-vectors check-checkpoint-deposit-corpus check-application-configuration-vectors check-application-vectors check-identities ci-onchain ci-blake3 mpf-proof-check ci-offchain check-offered-interface check-census-inventories check-january-591-vectors
+ci: check-flake-lock-guard ci-release-scripts check-singular-lean check-singular-aiken check-consumer-vectors check-consumer-identity-vectors check-freshness-vectors check-freshness-mint-vectors check-reader-corpus-copy check-inv-bind-grammar-rows check-inv-bind-frozen-rows check-inv-bind-nested-weight-rows check-nested-weight-vectors check-threshold-spelling-rows check-rival-binder-rows check-largest-denominator-row check-rotation-width-vectors check-link9-exports check-link2-exports check-joint-witness-vectors check-empty-next-inceptions check-checkpoint-datum-vectors check-checkpoint-suspension-rows check-checkpoint-suspension-vectors check-checkpoint-writer-vectors check-checkpoint-freeze-vectors check-freeze-mutants check-conviction-model-pin check-rival-vectors check-rival-mutants check-rival-bytes-vectors check-rival-evidence-mutants check-rival-label-tests check-deposit-mutants check-checkpoint-deposit-vectors check-checkpoint-deposit-corpus check-application-configuration-vectors check-application-vectors check-identities ci-onchain ci-blake3 mpf-proof-check ci-offchain check-offered-interface check-census-inventories check-january-591-vectors
     ./scripts/check-flake-lock-guard.sh --assert-lock-unchanged
 
 # #478: clean exact-compiler build and public proposition controls, identical to CI.
@@ -689,6 +697,13 @@ gen-freshness-mint-vectors:
 # #731: the committed mint vectors are exactly what the oracle and the real replies generate; identical to CI.
 check-freshness-mint-vectors:
     nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#aiken --command node scripts/freshness-mint-vectors.mjs --check
+
+# The transition rows of the suspended checkpoint machine, computed by the Lean; hosted by the lean job.
+gen-checkpoint-suspension-rows:
+    nix shell --no-write-lock-file path:./lean#lean github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash --command bash -c 'cd lean && lake build CardanoKeri.CheckpointSuspensionScenarios && lake env lean --run CheckpointSuspensionDriver.lean > checkpoint-suspension-rows.jsonl'
+
+check-checkpoint-suspension-rows:
+    nix shell --no-write-lock-file path:./lean#lean github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#diffutils --command bash scripts/check-checkpoint-suspension-rows.sh
 
 # #343: regenerate the checkpoint datum vectors from lean/checkpoint-datum-vectors.json.
 gen-checkpoint-datum-vectors:

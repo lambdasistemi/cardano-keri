@@ -242,6 +242,29 @@ const buildData = (d) => {
   return { stmts, root };
 };
 
+// The Data of a row with a tagged big number, built as Aiken statements; every
+// row that parses is first checked to serialise back to its committed bytes.
+const constructionOf = (r, id) => {
+  const bytes = bytesOfHex(r.datum);
+  const read = readData(bytes, 0);
+  if (!read || read[1] !== bytes.length) return { construction: 'None', constructionFn: '' };
+  if (hexOf(writeData(read[0])) !== r.datum) throw new Error(`${r.id}: the datum does not round-trip through the Lean serialisation`);
+  if (!hasBigNumber(read[0])) return { construction: 'None', constructionFn: '' };
+  const { stmts, root } = buildData(read[0]);
+  return {
+    construction: `Some(construction_${id}())`,
+    constructionFn: `/// The Data of vector \`${r.id}\`, built here because the standard library's
+/// reader panics on a tagged big number; the generator checked that it
+/// serialises back to the committed bytes.
+fn construction_${id}() -> Data {
+${stmts.map((x) => '  ' + x).join('\n')}
+  ${root}
+}
+
+`,
+  };
+};
+
 // The Lean theorems (lean/CardanoKeri/CheckpointDatumGoals.lean) each row
 // exhibits, named in the doc comment of its tests. Accepted rows exhibit the
 // written-datum theorems; a refused row exhibits the refusal theorem of its
@@ -302,28 +325,7 @@ const vectorFn = (r) => {
     if (r.consumer.accepted) throw new Error(`${r.id}: a refused row is accepted`);
     aid = refusedAid;
   }
-  let construction = 'None';
-  let constructionFn = '';
-  {
-    const bytes = bytesOfHex(r.datum);
-    const read = readData(bytes, 0);
-    if (read && read[1] === bytes.length) {
-      if (hexOf(writeData(read[0])) !== r.datum) throw new Error(`${r.id}: the datum does not round-trip through the Lean serialisation`);
-      if (hasBigNumber(read[0])) {
-        const { stmts, root } = buildData(read[0]);
-        constructionFn = `/// The Data of vector \`${r.id}\`, built here because the standard library's
-/// reader panics on a tagged big number; the generator checked that it
-/// serialises back to the committed bytes.
-fn construction_${id}() -> Data {
-${stmts.map((x) => '  ' + x).join('\n')}
-  ${root}
-}
-
-`;
-        construction = `Some(construction_${id}())`;
-      }
-    }
-  }
+  const { construction, constructionFn } = constructionOf(r, id);
   return {
     id,
     decodeTheorems: decodeTheorems(r),
@@ -390,15 +392,268 @@ use cardano_keri/consumer_checkpoint_datum_check.{
 `;
 
 const text = header + imports + body;
-if (process.argv.includes('--check')) {
-  let current = '';
-  try { current = readFileSync(outPath, 'utf8'); } catch { /* absent */ }
-  if (current !== text) {
-    console.error('checkpoint datum vectors drifted from lean/checkpoint-datum-vectors.json; run: node scripts/checkpoint-datum-vectors.mjs');
-    process.exit(1);
+
+// ---------------------------------------------------------------------
+// The claimed and suspended datums (lean/checkpoint-suspension-datum-vectors.json,
+// the vectors of `CardanoKeri.CheckpointSuspensionDatum`): the Aiken tests of
+// the recorded read, the two consumer verdicts and the writer, and the same
+// expected values as a Haskell table.
+// ---------------------------------------------------------------------
+const suspensionPath = resolve(root, 'lean/checkpoint-suspension-datum-vectors.json');
+const suspensionAiken = resolve(root, 'onchain/lib/cardano_keri/consumer_suspension_datum_vectors.ak');
+const suspensionHaskell = resolve(root, 'offchain/test/Cardano/KERI/AID/SuspensionDatumVectors.hs');
+const suspension = JSON.parse(readFileSync(suspensionPath, 'utf8'));
+if (!Array.isArray(suspension.accepted) || suspension.accepted.length !== 8) throw new Error(`expected 8 accepted suspension rows, found ${suspension.accepted && suspension.accepted.length}`);
+if (!Array.isArray(suspension.refused) || suspension.refused.length !== 23) throw new Error(`expected 23 refused suspension rows, found ${suspension.refused && suspension.refused.length}`);
+if (Object.keys(suspension.params).join() !== 'W' || suspension.params.W !== data.params.W) throw new Error('suspension params changed');
+
+const liveState = (id, s) => {
+  if (s.form !== 'live') throw new Error(`${id}: a live state expected, found ${s.form}`);
+  if (big(s.pool) !== 0n) throw new Error(`${id}: the decoder reads no pool`);
+  if (!isHex(s.refundTo)) throw new Error(`${id}: refund`);
+  return s;
+};
+
+// The state of a recorded read: the checkpoint facts and what is recorded
+// beside them. A pending termination has no record.
+const recorded = (id, d) => {
+  if (!isHex(d.aid)) throw new Error(`${id}: decoded aid`);
+  const s = d.state;
+  if (s.form === 'ordinary') return { aid: d.aid, state: s.state, record: null };
+  if (s.form === 'claimed') return { aid: d.aid, state: liveState(id, s.live), record: { form: 'claim', ...s.claim } };
+  if (s.form === 'suspended') return { aid: d.aid, state: liveState(id, s.live), record: { form: 'rotation', ...s.rotation } };
+  throw new Error(`${id}: unknown recorded form ${s.form}`);
+};
+
+const aikenRecord = (record) => {
+  if (record === null) return 'NoRecord';
+  if (record.form === 'rotation') {
+    return `SettledClaim {
+          sn: ${big(record.sn)},
+          digest: ${pack(bytesOfHex(record.digest))},
+        }`;
   }
-  console.log(`checkpoint datum vectors current (${vs.length} vectors, ${vs.length * 2} generated tests)`);
+  return `OpenClaim {
+          suspender: ${pack(bytesOfHex(record.suspender))},
+          sn: ${big(record.sn)},
+          digest: ${pack(bytesOfHex(record.digest))},
+          opened_at: ${big(record.openedAt)},
+          stake: ${big(record.stake)},
+        }`;
+};
+
+const aikenRecorded = (id, d) => {
+  if (d === null) return 'None';
+  const { aid, state, record } = recorded(id, d);
+  const s = liveState(id, state);
+  return `Some(
+      (
+        DecodedDatum {
+          aid: ${pack(bytesOfHex(aid))},
+          state: Present(
+            Live {
+              sn: ${big(s.sn)},
+              epoch: ${big(s.epoch)},
+              poisoned: ${bool(s.poisoned)},
+              frozen: ${bool(s.frozen)},
+              born_at: ${big(s.bornAt)},
+              refund_to: ${pack(bytesOfHex(s.refundTo))},
+              pool: 0,
+              topped_up: ${bool(s.toppedUp)},
+            },
+          ),
+        },
+        ${aikenRecord(record)},
+      ),
+    )`;
+};
+
+const suspensionRows = [
+  ...suspension.accepted.map((r) => ({ ...r, accepted: true })),
+  ...suspension.refused.map((r) => ({ ...r, accepted: false })),
+];
+const suspensionSeen = new Set();
+for (const r of suspensionRows) {
+  r.ident = ident(r.id);
+  if (suspensionSeen.has(r.ident)) throw new Error(`duplicate suspension vector id ${r.id}`);
+  suspensionSeen.add(r.ident);
+  if (!isHex(r.datum)) throw new Error(`${r.id}: datum`);
+  const c = r.consumer;
+  if (!Number.isSafeInteger(c.now) || c.now < 0 || typeof c.keys !== 'boolean' || typeof c.anchors !== 'boolean') throw new Error(`${r.id}: consumer`);
+  if (r.accepted) {
+    if (r.decoded.aid !== Buffer.from(utf8(r.input.aid)).toString('hex')) throw new Error(`${r.id}: decoded aid is not the UTF-8 bytes of the CESR text`);
+    r.aidText = r.input.aid;
+  } else {
+    if (r.decoded !== null || c.keys || c.anchors) throw new Error(`${r.id}: a refused row is read or accepted`);
+    r.aidText = first.input.aid;
+  }
+}
+
+const refusedSuspensionTheorem = (r) => (r.id === 'unknown-form' ? '`unknownFormRefused_holds`' : '`acceptsOnlyWritten_holds`');
+
+let suspensionBody = '';
+for (const r of suspensionRows) {
+  const { construction, constructionFn } = constructionOf(r, r.ident);
+  suspensionBody += `\n${constructionFn}/// Vector \`${r.id}\`: ${r.note}.
+pub fn vector_${r.ident}() -> SuspensionVector {
+  SuspensionVector {
+    datum: #"${r.datum}",
+    construction: ${construction},
+    decoded: ${aikenRecorded(r.id, r.decoded)},
+    aid: ${pack(utf8(r.aidText))},
+    now: ${r.consumer.now},
+    keys: ${bool(r.consumer.keys)},
+    anchors: ${bool(r.consumer.anchors)},
+  }
+}
+`;
+}
+for (const r of suspensionRows) {
+  const read = r.accepted ? '`writtenDecodes_holds`' : refusedSuspensionTheorem(r);
+  suspensionBody += `\n/// Lean ${read}: the recorded read returns the row's result.\ntest decode_${r.ident}() {\n  decode_ok(vector_${r.ident}())\n}\n`;
+  suspensionBody += `\n/// Lean \`keysRead_holds\`: the consumer's verdict on keys is the row's.\ntest keys_${r.ident}() {\n  keys_ok(vector_${r.ident}())\n}\n`;
+  suspensionBody += `\n/// Lean \`anchorsRead_holds\`: the consumer's verdict on anchored content is the row's.\ntest anchors_${r.ident}() {\n  anchors_ok(vector_${r.ident}())\n}\n`;
+  if (!r.accepted) suspensionBody += `\n/// Lean \`decodeRecorded\`: the scripts' full read refuses the row.\ntest full_read_${r.ident}() fail {\n  full_read(vector_${r.ident}())\n}\n`;
+  if (r.accepted) suspensionBody += `\n/// Lean \`suspensionDatum\`: what the scripts read, written back, is the row's datum.\ntest rewrite_${r.ident}() {\n  rewrite_ok(vector_${r.ident}())\n}\n`;
+}
+
+for (const [form, record] of [['claimed', 'OpenClaim'], ['suspended', 'SettledClaim']]) {
+  const r = suspensionRows.find((row) => row.accepted && aikenRecorded(row.id, row.decoded).includes(record));
+  if (!r) throw new Error(`no accepted ${form} row`);
+  suspensionBody += `\n/// The control of the negative reads below: the ${form} row rebuilt unchanged is read.\ntest full_read_${form}_rebuilt() {\n  full_read_rebuilt(vector_${r.ident}())\n}\n`;
+  for (const field of ['sn', 'epoch', 'born_at']) {
+    suspensionBody += `\n/// Lean \`live?\`: a negative \`${field}\` in the live record of a ${form} datum is refused.\ntest full_read_${form}_negative_${field}() fail {\n  full_read_negative_${field}(vector_${r.ident}())\n}\n`;
+  }
+}
+
+const suspensionText = `//// GENERATED by scripts/checkpoint-datum-vectors.mjs from
+//// lean/checkpoint-suspension-datum-vectors.json. DO NOT EDIT.
+//// \`just check-checkpoint-datum-vectors\` regenerates and rejects drift.
+////
+//// One function per vector of the claimed and suspended datums, with the tests
+//// of the recorded read, the consumer's two verdicts and, for an accepted row,
+//// the datum the scripts write back. The mapping of the Lean values is the one
+//// of \`consumer_checkpoint_datum_vectors.ak\`; a digest and a suspender are the
+//// Lean \`pack\` of their bytes.
+
+use aiken/builtin
+use cardano_keri/consumer.{DecodedDatum, Live, Present}
+use cardano_keri/consumer_checkpoint_datum.{NoRecord, OpenClaim, SettledClaim}
+use cardano_keri/consumer_suspension_datum_check.{
+  SuspensionVector, anchors_ok, decode_ok, full_read, full_read_negative_born_at,
+  full_read_negative_epoch, full_read_negative_sn, full_read_rebuilt, keys_ok,
+  rewrite_ok,
+}
+` + suspensionBody;
+
+const hsBool = (b) => (b ? 'True' : 'False');
+const hsBytes = (h) => `(unhex "${h}")`;
+
+// Laid out as fourmolu leaves it, so the formatter and the drift check agree.
+const hsRecorded = (id, d) => {
+  if (d === null) return 'Nothing';
+  const { aid, state, record } = recorded(id, d);
+  const s = liveState(id, state);
+  const rec =
+    record === null
+      ? 'NoRecord'
+      : record.form === 'rotation'
+        ? `SettledClaim $
+                RecordedRotation
+                    ${big(record.sn)}
+                    ${hsBytes(record.digest)}`
+        : `OpenClaim $
+                SuspensionClaim
+                    ${hsBytes(record.suspender)}
+                    ${big(record.sn)}
+                    ${hsBytes(record.digest)}
+                    ${big(record.openedAt)}
+                    ${big(record.stake)}`;
+  return `( Just
+            ( DecodedLive
+                ${hsBytes(aid)}
+                ${big(s.sn)}
+                ${big(s.epoch)}
+                ${hsBool(s.poisoned)}
+                ${hsBool(s.frozen)}
+                ${big(s.bornAt)}
+            , ${rec}
+            )
+        )`;
+};
+
+const hsRows = suspensionRows
+  .map(
+    (r) => `SuspensionRow
+        "${r.id}"
+        "${r.aidText}"
+        "${r.datum}"
+        ${hsRecorded(r.id, r.decoded)}
+        ${r.consumer.now}
+        ${hsBool(r.consumer.keys)}
+        ${hsBool(r.consumer.anchors)}`,
+  )
+  .join('\n    , ');
+
+const haskellText = `{- |
+Module      : Cardano.KERI.AID.SuspensionDatumVectors
+Description : The rows of the claimed and suspended datum vectors
+
+GENERATED by scripts/checkpoint-datum-vectors.mjs from
+@lean\\/checkpoint-suspension-datum-vectors.json@. DO NOT EDIT;
+@just check-checkpoint-datum-vectors@ regenerates and rejects drift. The unit
+tests' source holds only @offchain\\/@, so the rows are restated here.
+-}
+module Cardano.KERI.AID.SuspensionDatumVectors (
+    SuspensionRow (..),
+    suspensionRows,
+) where
+
+import Cardano.KERI.AID.Checkpoint.Suspension (
+    RecordedRotation (..),
+    SuspensionClaim (..),
+ )
+import Cardano.KERI.AID.Consumer (
+    CheckpointRecord (..),
+    DecodedCheckpoint (..),
+ )
+import Cardano.KERI.AID.ConsumerVectorsSpec (unhex)
+
+-- | One row: the datum, what the recorded read returns and the two verdicts.
+data SuspensionRow = SuspensionRow
+    { srId :: String
+    , srAid :: String
+    , srDatum :: String
+    , srDecoded :: Maybe (DecodedCheckpoint, CheckpointRecord)
+    , srNow :: Integer
+    , srKeys :: Bool
+    , srAnchors :: Bool
+    }
+
+-- | The accepted rows, then the refused rows, in file order.
+suspensionRows :: [SuspensionRow]
+suspensionRows =
+    [ ${hsRows}
+    ]
+`;
+
+const outputs = [
+  [outPath, text, 'lean/checkpoint-datum-vectors.json'],
+  [suspensionAiken, suspensionText, 'lean/checkpoint-suspension-datum-vectors.json'],
+  [suspensionHaskell, haskellText, 'lean/checkpoint-suspension-datum-vectors.json'],
+];
+const counts = `${vs.length} version 2 vectors, ${suspensionRows.length} suspension vectors`;
+if (process.argv.includes('--check')) {
+  for (const [path, expected, source] of outputs) {
+    let current = '';
+    try { current = readFileSync(path, 'utf8'); } catch { /* absent */ }
+    if (current !== expected) {
+      console.error(`${path} drifted from ${source}; run: node scripts/checkpoint-datum-vectors.mjs`);
+      process.exit(1);
+    }
+  }
+  console.log(`checkpoint datum vectors current (${counts})`);
 } else {
-  writeFileSync(outPath, text);
-  console.log(`wrote ${outPath} (${vs.length} vectors, ${vs.length * 2} generated tests)`);
+  for (const [path, expected] of outputs) writeFileSync(path, expected);
+  console.log(`wrote ${outputs.length} files (${counts})`);
 }

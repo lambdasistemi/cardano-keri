@@ -1,6 +1,6 @@
 cabal-version: 3.4
 name:          cardano-keri
-version:       0.9.0
+version:       0.10.0
 synopsis:
   Haskell library for KERI-AID identity operations and cage validator types
 
@@ -85,6 +85,7 @@ library
     Cardano.KERI.AID.Checkpoint.InceptionPrefix
     Cardano.KERI.AID.Checkpoint.Message
     Cardano.KERI.AID.Checkpoint.Registration
+    Cardano.KERI.AID.Checkpoint.Suspension
     Cardano.KERI.AID.Checkpoint.Threshold
     Cardano.KERI.AID.Checkpoint.ThresholdSpelling
     Cardano.KERI.AID.Checkpoint.TopUp
@@ -556,6 +557,7 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RegistryBookingShapeSpec
     Cardano.KERI.Deployment.RegistryBudgetSpec
     Cardano.KERI.Deployment.RegistryChunkCertificateSpec
+    Cardano.KERI.Deployment.RegistryClaimValueTraceSpec
     Cardano.KERI.Deployment.RegistryCollateralSpec
     Cardano.KERI.Deployment.RegistryCommandDumpSpec
     Cardano.KERI.Deployment.RegistryCommandLineBuiltSpec
@@ -577,6 +579,7 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RegistryLegacyRecordCommandSpec
     Cardano.KERI.Deployment.RegistryOneOutputSpec
     Cardano.KERI.Deployment.RegistryOverlayCommandSpec
+    Cardano.KERI.Deployment.RegistryProtectedRefutationSpec
     Cardano.KERI.Deployment.RegistryProviderRefusalSpec
     Cardano.KERI.Deployment.RegistryProviderSpec
     Cardano.KERI.Deployment.RegistryReadbackCommandSpec
@@ -591,6 +594,7 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RegistryShortDepositSpec
     Cardano.KERI.Deployment.RegistrySingularFold
     Cardano.KERI.Deployment.RegistrySingularSignerSpec
+    Cardano.KERI.Deployment.RegistrySuspensionEvaluationSpec
     Cardano.KERI.Deployment.RegistryTestSupport
     Cardano.KERI.Deployment.RegistryTokenFixture
     Cardano.KERI.Deployment.RegistryTransactionDumpSpec
@@ -664,6 +668,7 @@ test-suite deployment-tests
     , plutus-ledger-api:plutus-ledger-api-testlib
     , plutus-tx
     , process
+    , QuickCheck
     , serialise
     , singular-ledger-provider
     , singular-registry
@@ -858,6 +863,8 @@ test-suite unit-tests
     Cardano.KERI.AID.ReaderStatusSpec
     Cardano.KERI.AID.ReleaseSpec
     Cardano.KERI.AID.RequestShapeSpec
+    Cardano.KERI.AID.SuspensionDatumSpec
+    Cardano.KERI.AID.SuspensionDatumVectors
     Cardano.KERI.ChainQuery.ReleaseIdentitySpec
     Paths_cardano_keri
 
@@ -1071,10 +1078,12 @@ test-suite e2e-tests
     E2E.Registry.InstalledBookFold
     E2E.Registry.InstalledDeploy
     E2E.Registry.Library
+    E2E.Registry.Suspension
     E2E.Registry.Termination
     Paths_cardano_keri
     ReferenceInputMarginsE2ESpec
     RegistryDeployE2ESpec
+    SuspensionE2ESpec
 
   build-depends:
     , aeson

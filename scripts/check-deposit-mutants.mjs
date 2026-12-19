@@ -199,7 +199,7 @@ const mutants = [
   {
     name: 'premium-is-paid',
     premise: 'the payee receives at least the premium',
-    edits: [{ file: REGISTER, from: ') >= premium\n  } else {', to: ') >= 0\n  } else {' }],
+    edits: [{ file: REGISTER, from: ') >= due\n  } else {', to: ') >= 0\n  } else {' }],
     killers: t(CONNECTED, 'deposit_paying_the_premium_short_by_one_lovelace_is_refused'),
   },
   {
@@ -229,7 +229,7 @@ const mutants = [
   {
     name: 'mints-nothing',
     premise: 'a deposit mints and burns nothing under the checkpoint policy',
-    edits: [{ file: REGISTER, from: '  expect quantity_of(mint, registry.policy, aid_name) == 0\n  expect Some(pool) = with_value(\n    checkpoint_min_ada,\n    d_reg,\n    freeze_bond,\n    old,\n    lovelace_of(own_input.output.value),\n  )\n  let paid', to: '  expect Some(pool) = with_value(\n    checkpoint_min_ada,\n    d_reg,\n    freeze_bond,\n    old,\n    lovelace_of(own_input.output.value),\n  )\n  let paid' }],
+    edits: [{ file: REGISTER, from: '  expect quantity_of(mint, registry.policy, aid_name) == 0\n  expect Some(pool) = with_value(\n    checkpoint_min_ada,\n    d_reg,\n    bond_of(recorded, freeze_bond),\n    old,\n    lovelace_of(own_input.output.value) - stake_of(recorded),\n  )\n  let paid', to: '  expect Some(pool) = with_value(\n    checkpoint_min_ada,\n    d_reg,\n    bond_of(recorded, freeze_bond),\n    old,\n    lovelace_of(own_input.output.value) - stake_of(recorded),\n  )\n  let paid' }],
     killers: t(CONNECTED, 'deposit_that_mints_under_the_checkpoint_policy_is_refused'),
   },
   {

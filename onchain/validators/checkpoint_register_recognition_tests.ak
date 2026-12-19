@@ -26,6 +26,7 @@ use cardano_keri/testing/keri_application_connected.{
 use cardano_keri/testing/registry_fixture.{
   application_policy, registry_name, representative, state_policy,
 }
+use cardano_keri/testing/suspension_terms
 use checkpoint_register
 use freeze_fixture.{
   advance_hash, enforcement_hash, entitlement_hash, live, migration_hash,
@@ -45,6 +46,10 @@ fn run_spend(redeemer: Data, own_ref: OutputReference, tx: Transaction) -> Bool 
     freeze_bond,
     premium,
     application_policy(),
+    suspension_terms.window,
+    suspension_terms.stake,
+    suspension_terms.treasury_amount,
+    suspension_terms.claim_policy,
     None,
     redeemer,
     own_ref,
@@ -64,6 +69,10 @@ fn run_mint(redeemer: Data, tx: Transaction) -> Bool {
     freeze_bond,
     premium,
     application_policy(),
+    suspension_terms.window,
+    suspension_terms.stake,
+    suspension_terms.treasury_amount,
+    suspension_terms.claim_policy,
     ScriptContext { transaction: tx, redeemer, info: Minting(policy) },
   )
 }

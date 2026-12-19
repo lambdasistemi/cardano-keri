@@ -23,6 +23,7 @@ use cardano_keri/testing/keri_application_requests.{
 use cardano_keri/testing/registry_fixture.{
   application_policy, registry_name, state_policy,
 }
+use cardano_keri/testing/suspension_terms
 use checkpoint_register
 use freeze_fixture.{
   advance_hash, d_reg, enforcement_hash, entitlement_hash, freeze_bond,
@@ -189,6 +190,10 @@ fn released(tx: Transaction) -> Bool {
     freeze_bond,
     premium,
     application_policy(),
+    suspension_terms.window,
+    suspension_terms.stake,
+    suspension_terms.treasury_amount,
+    suspension_terms.claim_policy,
     None,
     builtin.constr_data(5, []),
     requests.pending_reference(),

@@ -34,9 +34,13 @@ and behaves like the Singular command line it builds on (constitution, principle
 - **journeys-through-the-provider**: the development-network journeys pass, including a write submitted through the
   provider: registry deploy, register, fold, return, advance, checkpoint, status, the attestation journey, the wallet
   mount, the end-to-end registry deploy census.
-- **preprod-read-parity**: `ckeri status` and `ckeri checkpoint` on the current preprod registry and checkpoint give
-  the same answer at the base (`52dbd45f`) and at the candidate, recorded with command, revision and output in
-  `evidence/preprod-read-parity.md`. Reads only: no preprod write, no key.
+- **preprod-read-parity**: the switch to the provider does not change what `ckeri status` and `ckeri checkpoint` print
+  on preprod, shown on both sides of the checkpoint generation change merged from main. Before that merge, the base
+  (`52dbd45f`) and the candidate give the same complete answer on the preprod registry of the 14 December record
+  (`evidence/parity-3.1.0-d9f75b4d.txt`); after it, main's own `ckeri` and the candidate refuse that older registry
+  identically (`evidence/parity-merged-708b3fa7.txt`). No current-generation registry exists on preprod, so the
+  complete-link read of the current generation is shown on the development network (journeys-through-the-provider).
+  Reads only: no preprod write, no key (revised 2026-12-19).
 - **behaviour-changes-listed**: every public behaviour change (refusal text, exit code, receipt field, flag) is listed
   in the pull request body; a removed flag is a breaking change.
 - **docs-and-skill-match**: user docs and `skills/ckeri` describe what ships.

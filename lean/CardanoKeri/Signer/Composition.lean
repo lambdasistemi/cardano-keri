@@ -32,7 +32,15 @@ open CardanoKeri.Application.Custody
 
 A spend of the suspended machine pays its flow's payments (refund, hunter, convictor: the
 settlement of a claim is the hunter's payment of the freeze bond to the claimant) and returns a
-stake (`stakeOut`). -/
+stake (`stakeOut`).
+
+**The signer accepts no suspended spend yet.** `SpendAccepted` is the premises of
+`CarrierHistory.spend`, an ordinary checkpoint step; the suspended machine's spends are not edges of
+that history, so no `*SignerAccepts` definition accepts a transaction that carries one. What is
+stated here is the bridge a signer statement for them will use: the payment reading is generic over
+the payment list and the successor test (`unaccountedBy`), and this list owes every address what
+`sflowOwed` owes it (`sflowPayments_owe_what_the_flow_owes`). A follow-up of issue 754 tracks the
+signer's acceptance of the suspended spends. -/
 
 /-- The payments a flow of the suspended machine owes, as address and amount. -/
 def sflowPayments (flow : Suspension.SFlow) : List (Nat × Nat) :=
@@ -169,6 +177,40 @@ theorem refund_payments_are_counted_by_the_return (i : Interpretation) (release 
   intro x tagged
   simp only [Bool.and_eq_true, paymentNaming] at tagged ⊢
   exact ⟨tagged.1, tagged.2.2⟩
+
+/-! ## The signer's full acceptance pays every payee
+
+The two theorems below are about the signer's *whole* acceptance, not its payment statement: the
+statement skips an output that returns to the payer, so a payer who is also a payee is paid by the
+step's own check, a conjunct of the acceptance. -/
+
+/-- **The signer's acceptance of a return pays every refund address, the payer's own included.**
+Every return of an accepted application transaction has what it owes paid in outputs naming its
+request: the `moneyRouted` check of the step, whoever the payer is. -/
+theorem application_acceptance_pays_every_payee (i : Interpretation) (env : Application.Env)
+    (rp : CardanoKeri.Registry.Params) (cp : CardanoKeri.Checkpoint.Params)
+    (release : PublishedRelease) (genesis : GenesisAmounts) (d : Scripts) (script : Nat → Bool)
+    (payer : Address) (o : Observation)
+    (accepts : ApplicationSignerAccepts i env rp cp release genesis d script payer o) :
+    ∀ entry ∈ requiredReturns i release o,
+      owedNaming (requiredReturns i release o) entry.1 ≤
+        paidToNaming i o.outputs entry.2.1 entry.1 := by
+  sorry
+
+/-- **The signer's acceptance of a checkpoint spend pays every payee of its flow, the payer's own
+included.** The refund, the hunter and the convictor are each paid, at least what the flow owes
+them, by outputs naming the spent checkpoint: the `FlowPaid` check of the step, whoever the payer
+is. -/
+theorem checkpoint_acceptance_pays_every_payee (i : Interpretation)
+    (rp : CardanoKeri.Registry.Params) (p : Checkpoint.Params) (env : SystemEnv)
+    (token : TokenId) (aid : AID) {w w' : CandidateWorld} (tx : Transaction w w') (s : Sys)
+    (old out : ObservedOutput) (action : Checkpoint.Action) (now : Slot) (flow : Flow)
+    (state : Checkpoint.State) (release : PublishedRelease) (d : Scripts) (script : Nat → Bool)
+    (payer : Address)
+    (accepts : CheckpointSignerAccepts i rp p env token aid tx s old out action now flow state
+      release d script payer) :
+    FlowPaid (releaseTerms i rp p) tx.observation.outputs old.reference flow := by
+  sorry
 
 /-! ## The checkpoint spends' payments -/
 

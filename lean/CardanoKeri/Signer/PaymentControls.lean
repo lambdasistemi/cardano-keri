@@ -141,4 +141,92 @@ theorem conviction_payments_need_their_checkpoint_tag :
         convictorPaymentOtherDatum := by
   signer_decide
 
+/-! ## The payer is a payee
+
+The payment statement does not judge an output that returns to the payer, so a payer who is also
+the payee of the step is paid by the step's own check alone. For each ordinary kind, on the run's
+transaction with the payer made the payee: tagged, the step's payment check holds and so does the
+statement; with the tag removed, the statement still holds and the step's check fails, so the
+signer's full acceptance (`application_acceptance_pays_every_payee`,
+`checkpoint_acceptance_pays_every_payee`) refuses it. -/
+
+/-- The return paid to its own payer: the refund and the change both at the refund address 42. -/
+def returnToPayerTagged : Observation :=
+  {returnObs with outputs := [refundOutput, cash 104 1 42 11]}
+/-- ... with the refund made without a datum. -/
+def returnToPayerUntagged : Observation :=
+  {returnObs with outputs := [cash 104 0 42 16, cash 104 1 42 11]}
+
+/-- A refund address that is the payer is paid by an output naming the request, or the signer
+refuses. -/
+theorem refund_to_the_payer_needs_the_tag :
+    appAccepts (payerOf 42) runScripts runScript returnToPayerTagged ∧
+    NothingButPayments i release runGenesis (payerOf 42) returnToPayerUntagged ∧
+    OnlyDeploymentScripts runScripts runScript returnToPayerUntagged ∧
+    ¬ appAccepts (payerOf 42) runScripts runScript returnToPayerUntagged := by
+  sorry
+
+/-- The run's rotation with the hunter's payment, to the payer (6), made without a datum. -/
+def hunterToPayerUntagged : Observation :=
+  {advanceObs with outputs := [advanced, cash 103 1 6 1,
+    {cash 103 2 6 10 with assets := [(advanceAsset, 1)]}]}
+
+/-- A hunter who is the payer is paid by an output naming the carrier, or the signer refuses. -/
+theorem hunter_who_is_the_payer_needs_the_tag :
+    CheckpointNothingButPayments (releaseTerms i rp Checkpoint.Examples.p) release active 11
+      (payerOf 6) carrier rotatedFlow (.present rotatedLive) advanceObs ∧
+    FlowPaid (releaseTerms i rp Checkpoint.Examples.p) advanceObs.outputs carrier.reference
+      rotatedFlow ∧
+    CheckpointNothingButPayments (releaseTerms i rp Checkpoint.Examples.p) release active 11
+      (payerOf 6) carrier rotatedFlow (.present rotatedLive) hunterToPayerUntagged ∧
+    ¬ FlowPaid (releaseTerms i rp Checkpoint.Examples.p) hunterToPayerUntagged.outputs
+      carrier.reference rotatedFlow := by
+  sorry
+
+/-- The run's conviction with the convictor's payment, to the payer (7), made without a datum. -/
+def convictorToPayerUntagged : Observation :=
+  {convictionObs with outputs := [convicted, {cash 105 1 42 6 with datum := .application 801},
+    cash 105 2 7 3, {cash 105 3 7 5 with assets := convictionMint.map fun entry => (entry.1, 1)}]}
+
+/-- A convictor who is the payer is paid by an output naming the checkpoint, or the signer
+refuses. -/
+theorem convictor_who_is_the_payer_needs_the_tag :
+    CheckpointNothingButPayments (releaseTerms i rp Checkpoint.Examples.p) release active 11
+      (payerOf 7) advanced convictFlow (.terminationPending rotatedLive.hash) convictionObs ∧
+    FlowPaid (releaseTerms i rp Checkpoint.Examples.p) convictionObs.outputs advanced.reference
+      convictFlow ∧
+    CheckpointNothingButPayments (releaseTerms i rp Checkpoint.Examples.p) release active 11
+      (payerOf 7) advanced convictFlow (.terminationPending rotatedLive.hash)
+      convictorToPayerUntagged ∧
+    ¬ FlowPaid (releaseTerms i rp Checkpoint.Examples.p) convictorToPayerUntagged.outputs
+      advanced.reference convictFlow := by
+  sorry
+
+/-- The run's conviction paid by the refund address (42): the refund, the convictor's payment
+and the change, which holds the minted attestation, back to 42. -/
+def convictionRefundeeTagged : Observation :=
+  {convictionObs with outputs := [convicted, {cash 105 1 42 6 with datum := .application 801},
+    {cash 105 2 7 3 with datum := .application 801},
+    {cash 105 3 42 5 with assets := convictionMint.map fun entry => (entry.1, 1)}]}
+/-- ... with the refund made without a datum. -/
+def convictionRefundeeUntagged : Observation :=
+  {convictionObs with outputs := [convicted, cash 105 1 42 6,
+    {cash 105 2 7 3 with datum := .application 801},
+    {cash 105 3 42 5 with assets := convictionMint.map fun entry => (entry.1, 1)}]}
+
+/-- A conviction's refund address that is the payer is paid by an output naming the checkpoint, or
+the signer refuses. -/
+theorem conviction_refund_to_the_payer_needs_the_tag :
+    CheckpointNothingButPayments (releaseTerms i rp Checkpoint.Examples.p) release active 11
+      (payerOf 42) advanced convictFlow (.terminationPending rotatedLive.hash)
+      convictionRefundeeTagged ∧
+    FlowPaid (releaseTerms i rp Checkpoint.Examples.p) convictionRefundeeTagged.outputs
+      advanced.reference convictFlow ∧
+    CheckpointNothingButPayments (releaseTerms i rp Checkpoint.Examples.p) release active 11
+      (payerOf 42) advanced convictFlow (.terminationPending rotatedLive.hash)
+      convictionRefundeeUntagged ∧
+    ¬ FlowPaid (releaseTerms i rp Checkpoint.Examples.p) convictionRefundeeUntagged.outputs
+      advanced.reference convictFlow := by
+  sorry
+
 end CardanoKeri.Signer

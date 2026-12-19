@@ -17,13 +17,14 @@ use aiken/primitive/bytearray
 use cage_context.{out_ref}
 use cardano/address.{from_verification_key}
 use cardano/assets.{zero}
-use cardano/transaction.{NoDatum, Output, Transaction}
+use cardano/transaction.{InlineDatum, Output, Transaction}
 use cardano_keri/checkpoint/advance.{AdvanceEvidence}
 use cardano_keri/checkpoint/attest_support.{
   advance_fact, event_policy, with_fact,
 }
 use cardano_keri/checkpoint/datum.{CheckpointDatumV2}
 use cardano_keri/checkpoint/observer.{ObserverClaim, ObserverEnvelope}
+use cardano_keri/testing/repayment_fixture.{repays}
 use cardano_keri/testing/registry_fixture.{
   application_policy, registry_name, representative, state_policy,
 }
@@ -438,7 +439,7 @@ test deposit_paying_the_premium_to_an_output_with_the_token_is_refused() fail {
         Output {
           address: from_verification_key(hunter_pkh),
           value: token_value(premium),
-          datum: NoDatum,
+          datum: InlineDatum(repays(freeze_fixture.spent_ref())),
           reference_script: None,
         },
       ],

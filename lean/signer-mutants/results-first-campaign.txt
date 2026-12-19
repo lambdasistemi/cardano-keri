@@ -1,89 +1,89 @@
-N1 KILLED edits=2 secs=49 syntaxerrors=0 by:  Refusals.stray_needs_an_application_payer  Protection.application_protection 
-N2 KILLED edits=1 secs=48 syntaxerrors=0 by:  Refusals.stray_needs_an_application_payer  
-N3 KILLED edits=1 secs=63 syntaxerrors=0 by:  Controls.creation_index_is_binding  
-N4 KILLED edits=1 secs=63 syntaxerrors=0 by:  Controls.booking_index_is_binding  
-N5 KILLED edits=1 secs=64 syntaxerrors=0 by:  Controls.fold_holding_is_delivered  
-N6 KILLED edits=1 secs=49 syntaxerrors=0 by:  Refusals.returnRegistration_diverted_refused  
-N7 KILLED edits=1 secs=81 syntaxerrors=0 by:  Controls.return_refund_exactness  
-N8 KILLED edits=1 secs=67 syntaxerrors=0 by:  Refusals.returnRegistration_diverted_refused  
-N9 KILLED edits=2 secs=64 syntaxerrors=0 by:  Controls.return_refund_exactness  Protection.application_protection 
-N10 KILLED edits=2 secs=63 syntaxerrors=0 by:  Controls.return_refund_exactness  Protection.application_protection 
-N11 KILLED edits=2 secs=62 syntaxerrors=0 by:  Controls.payer_is_not_owed_itself  Protection.application_protection 
-N12 KILLED edits=1 secs=63 syntaxerrors=0 by:  Controls.application_amounts_are_exact  Protection.application_protection 
-N13 KILLED edits=1 secs=63 syntaxerrors=0 by:  Controls.fold_holding_carries_only_its_own_token  
-N14 KILLED edits=1 secs=49 syntaxerrors=0 by:  Refusals.fold_diverted_refused Refusals.fold_foreignMint_refused Refusals.fold_foreignRun_refused Refusals.fold_foreignSpend_refused  
-N15 KILLED edits=1 secs=63 syntaxerrors=0 by:  Controls.registry_outputs_have_no_stake_credential_and_termination_is_placed  
-N16 KILLED edits=1 secs=48 syntaxerrors=0 by:  Refusals.createConfiguration_diverted_refused Refusals.createConfiguration_foreignMint_refused Refusals.createConfiguration_foreignRun_refused Refusals.createConfiguration_foreignSpend_refused  
-N17 KILLED edits=1 secs=63 syntaxerrors=0 by:  Controls.registry_outputs_have_no_stake_credential_and_termination_is_placed  
-N18 KILLED edits=1 secs=63 syntaxerrors=0 by:  Controls.registry_outputs_are_exact  
-N19 KILLED edits=1 secs=64 syntaxerrors=0 by:  Controls.registry_state_is_selected_by_credential_and_token  
-N20 KILLED edits=1 secs=62 syntaxerrors=0 by:  Controls.checkpoint_amounts_are_the_releases_own  
-C1 KILLED edits=2 secs=64 syntaxerrors=0 by:  Controls.checkpoint_successor_and_flow_are_exact  Protection.checkpoint_protection 
-C2 KILLED edits=1 secs=61 syntaxerrors=0 by:  CheckpointRefusals.stray_unaccounted  
-C3 KILLED edits=1 secs=63 syntaxerrors=0 by:  Controls.checkpoint_successor_and_payment_are_exact  
-C4 KILLED edits=1 secs=63 syntaxerrors=0 by:  Controls.checkpoint_successor_and_payment_are_exact  
-C5 KILLED edits=1 secs=60 syntaxerrors=0 by:  CheckpointRefusals.stray_unaccounted  Protection.checkpoint_protection 
-C6 KILLED edits=1 secs=63 syntaxerrors=0 by:  CheckpointRefusals.stray_is_a_payment  
-C7 KILLED edits=1 secs=61 syntaxerrors=0 by:  CheckpointRefusals.stray_is_a_payment  
-C8 KILLED edits=2 secs=62 syntaxerrors=0 by:  CheckpointRefusals.stray_is_a_payment  Protection.checkpoint_protection 
-C9 KILLED edits=2 secs=60 syntaxerrors=0 by:  CheckpointRefusals.stray_unaccounted  Protection.checkpoint_protection 
-C10 KILLED edits=1 secs=63 syntaxerrors=0 by:  Controls.checkpoint_amounts_are_the_releases_own Controls.checkpoint_successor_value_is_exact  Protection.checkpoint_protection 
-S1 KILLED edits=2 secs=49 syntaxerrors=0 by:  Refusals.foreignMint_violates  
-S2 KILLED edits=2 secs=49 syntaxerrors=0 by:  Refusals.foreignRun_violates  
-S3 KILLED edits=2 secs=49 syntaxerrors=0 by:  Refusals.foreignSpend_violates  
-S4 KILLED edits=2 secs=49 syntaxerrors=0 by:  Refusals.bookRegistration_diverted_refused Refusals.bookRegistration_foreignMint_refused Refusals.bookRegistration_foreignRun_refused Refusals.bookRegistration_foreignSpend_refused Refusals.bookTermination_diverted_refused Refusals.bookTermination_foreignMint_refused Refusals.bookTermination_foreignRun_refused Refusals.bookTermination_foreignSpend_refused Refusals.createConfiguration_diverted_refused Refusals.createConfiguration_foreignMint_refused Refusals.createConfiguration_foreignRun_refused Refusals.createConfiguration_foreignSpend_refused  
-S5 KILLED edits=2 secs=49 syntaxerrors=0 by:  Refusals.bookTermination_diverted_refused Refusals.bookTermination_foreignMint_refused Refusals.bookTermination_foreignRun_refused Refusals.bookTermination_foreignSpend_refused Refusals.fold_diverted_refused Refusals.fold_foreignMint_refused Refusals.fold_foreignRun_refused Refusals.fold_foreignSpend_refused Refusals.foreignSpend_violates Refusals.returnRegistration_diverted_refused Refusals.returnRegistration_foreignMint_refused Refusals.returnRegistration_foreignRun_refused  
-A1-application KILLED edits=2 secs=64 syntaxerrors=0 by:  Controls.signer_needs_the_step  
-A1-open KILLED edits=2 secs=60 syntaxerrors=0 by:  Controls.each_family_needs_its_step  
-A1-reveal KILLED edits=2 secs=62 syntaxerrors=0 by:  Controls.each_family_needs_its_step  
-A1-sweep KILLED edits=2 secs=61 syntaxerrors=0 by:  Controls.each_family_needs_its_step  
-A1-mint KILLED edits=2 secs=64 syntaxerrors=0 by:  Controls.each_family_needs_its_step  
+N1 KILLED edits=2 secs=98 evidence: Protection.application_protection [proof-break,leaf,B.0] Refusals.stray_needs_an_application_payer [proof-break,helper,A.0] Controls.payer_means_the_full_address [evaluation-false,leaf,A.1] Controls.creation_index_is_binding [evaluation-false,leaf,A.1] Controls.application_amounts_are_exact [evaluation-false,leaf,A.1] Controls.registry_outputs_have_no_stake_credential_and_termination_is_placed [evaluation-false,leaf,A.1] Controls.booking_index_is_binding [evaluation-false,leaf,A.1] Controls.registry_outputs_are_exact [evaluation-false,leaf,A.1] Controls.fold_holding_is_delivered [evaluation-false,leaf,A.1] Controls.fold_holding_carries_only_its_own_token [evaluation-false,leaf,A.1] Controls.registry_state_holds_only_the_registry_token [evaluation-false,leaf,A.1] GuardControls.creation_record_shape_is_binding [evaluation-false,leaf,A.2] GuardControls.booking_request_shape_is_binding [evaluation-false,leaf,A.2] GuardControls.termination_request_shape_is_binding [evaluation-false,leaf,A.2] GuardControls.fold_holding_index_is_binding [evaluation-false,leaf,A.2]
+N2 KILLED edits=1 secs=102 evidence: Refusals.stray_needs_an_application_payer [proof-break,helper,A.0] ShapeRefusals.stray_breaks_the_statement [proof-break,helper,A.1] Controls.payer_means_the_full_address [evaluation-false,leaf,A.2]
+N3 KILLED edits=1 secs=75 evidence: Controls.creation_index_is_binding [evaluation-false,leaf,A.0]
+N4 KILLED edits=1 secs=76 evidence: Controls.booking_index_is_binding [evaluation-false,leaf,A.0]
+N5 KILLED edits=1 secs=77 evidence: Controls.fold_holding_is_delivered [evaluation-false,leaf,A.0]
+N6 KILLED edits=1 secs=93 evidence: Refusals.returnRegistration_diverted_refused [evaluation-false,leaf,A.0] Controls.payer_means_the_full_address [evaluation-false,leaf,A.1]
+N7 KILLED edits=1 secs=76 evidence: Controls.return_refund_exactness [evaluation-false,leaf,A.0]
+N8 KILLED edits=1 secs=83 evidence: Refusals.returnRegistration_diverted_refused [evaluation-false,leaf,A.0]
+N9 KILLED edits=2 secs=169 evidence: Protection.application_protection [proof-break,leaf,B.0] Controls.return_refund_exactness [evaluation-false,leaf,A.0]
+N10 KILLED edits=2 secs=163 evidence: Protection.application_protection [proof-break,leaf,B.0] Controls.return_refund_exactness [evaluation-false,leaf,A.0]
+N11 KILLED edits=2 secs=167 evidence: Protection.application_protection [proof-break,leaf,B.0] Controls.payer_is_not_owed_itself [evaluation-false,leaf,A.0]
+N12 KILLED edits=1 secs=178 evidence: Protection.application_protection [proof-break,leaf,B.0] Controls.application_amounts_are_exact [evaluation-false,leaf,A.0]
+N13 KILLED edits=1 secs=137 evidence: Controls.fold_holding_carries_only_its_own_token [evaluation-false,leaf,A.0]
+N14 KILLED edits=1 secs=182 evidence: Refusals.fold_diverted_refused [evaluation-false,leaf,A.0] Refusals.fold_foreignMint_refused [evaluation-false,leaf,A.0] Refusals.fold_foreignSpend_refused [evaluation-false,leaf,A.0] Refusals.fold_foreignRun_refused [evaluation-false,leaf,A.0] Controls.signer_needs_the_step [evaluation-false,leaf,A.1] Controls.application_amounts_are_exact [evaluation-false,leaf,A.1] Controls.fold_holding_carries_only_its_own_token [evaluation-false,leaf,A.1] Controls.registry_state_is_selected_by_credential_and_token [evaluation-false,leaf,A.1]
+N15 KILLED edits=1 secs=148 evidence: Controls.registry_outputs_have_no_stake_credential_and_termination_is_placed [evaluation-false,leaf,A.0]
+N16 KILLED edits=1 secs=207 evidence: Refusals.createConfiguration_diverted_refused [evaluation-false,leaf,A.0] Refusals.createConfiguration_foreignMint_refused [evaluation-false,leaf,A.0] Refusals.createConfiguration_foreignSpend_refused [evaluation-false,leaf,A.0] Refusals.createConfiguration_foreignRun_refused [evaluation-false,leaf,A.0] Controls.application_amounts_are_exact [evaluation-false,leaf,A.1]
+N17 KILLED edits=1 secs=155 evidence: Controls.registry_outputs_have_no_stake_credential_and_termination_is_placed [evaluation-false,leaf,A.0]
+N18 KILLED edits=1 secs=192 evidence: Controls.registry_outputs_are_exact [evaluation-false,leaf,A.0]
+N19 KILLED edits=1 secs=194 evidence: Controls.registry_state_is_selected_by_credential_and_token [evaluation-false,leaf,A.0]
+N20 KILLED edits=1 secs=189 evidence: Controls.checkpoint_amounts_are_the_releases_own [evaluation-false,leaf,A.0]
+C1 KILLED edits=2 secs=203 evidence: Protection.checkpoint_protection [proof-break,leaf,B.0] Controls.checkpoint_successor_and_flow_are_exact [evaluation-false,leaf,A.0]
+C2 KILLED edits=1 secs=206 evidence: CheckpointRefusals.stray_unaccounted [proof-break,helper,A.0] Controls.checkpoint_successor_and_payment_are_exact [evaluation-false,leaf,A.1]
+C3 KILLED edits=1 secs=164 evidence: Controls.checkpoint_successor_and_payment_are_exact [evaluation-false,leaf,A.0]
+C4 KILLED edits=1 secs=159 evidence: Controls.checkpoint_successor_and_payment_are_exact [evaluation-false,leaf,A.0]
+C5 KILLED edits=1 secs=245 evidence: Protection.checkpoint_protection [proof-break,leaf,B.0] CheckpointRefusals.stray_unaccounted [proof-break,helper,A.0] Controls.checkpoint_successor_and_flow_are_exact [evaluation-false,leaf,A.1]
+C6 KILLED edits=1 secs=193 evidence: CheckpointRefusals.stray_is_a_payment [proof-break,helper,A.0] Controls.refund_is_read_in_the_flow_form [evaluation-false,leaf,A.1]
+C7 KILLED edits=1 secs=228 evidence: CheckpointRefusals.stray_is_a_payment [proof-break,helper,A.0] Controls.checkpoint_successor_and_payment_are_exact [evaluation-false,leaf,A.1] PlainControls.checkpoint_payment_carries_no_datum [evaluation-false,leaf,A.2] PlainControls.checkpoint_payment_carries_no_stake_credential [evaluation-false,leaf,A.2]
+C8 KILLED edits=2 secs=195 evidence: Protection.checkpoint_protection [proof-break,leaf,B.0] CheckpointRefusals.stray_is_a_payment [proof-break,helper,A.0] Controls.checkpoint_successor_and_flow_are_exact [evaluation-false,leaf,A.1]
+C9 KILLED edits=2 secs=249 evidence: Protection.checkpoint_protection [proof-break,leaf,B.0] CheckpointRefusals.stray_unaccounted [proof-break,helper,A.0] Controls.checkpoint_successor_and_payment_are_exact [evaluation-false,leaf,A.1] Controls.refund_is_read_in_the_flow_form [evaluation-false,leaf,A.1] Controls.checkpoint_successor_value_is_exact [evaluation-false,leaf,A.1] Controls.checkpoint_amounts_are_the_releases_own [evaluation-false,leaf,A.1] Controls.checkpoint_successor_and_flow_are_exact [evaluation-false,leaf,A.1] PlainControls.checkpoint_payment_carries_no_datum [evaluation-false,leaf,A.2] PlainControls.checkpoint_payment_carries_no_stake_credential [evaluation-false,leaf,A.2]
+C10 KILLED edits=1 secs=195 evidence: Protection.checkpoint_protection [proof-break,leaf,B.0] Controls.checkpoint_successor_value_is_exact [evaluation-false,leaf,A.0] Controls.checkpoint_amounts_are_the_releases_own [evaluation-false,leaf,A.0]
+S1 KILLED edits=2 secs=179 evidence: Refusals.foreignMint_violates [proof-break,helper,A.0] Controls.each_script_leg_refuses_alone [evaluation-false,leaf,A.1] Controls.burn_mint_leg_is_redundant [evaluation-false,leaf,A.1]
+S2 KILLED edits=2 secs=171 evidence: Refusals.foreignRun_violates [proof-break,helper,A.0] Controls.each_script_leg_refuses_alone [evaluation-false,leaf,A.1]
+S3 KILLED edits=2 secs=205 evidence: Refusals.foreignSpend_violates [proof-break,helper,A.0] Controls.each_script_leg_refuses_alone [evaluation-false,leaf,A.1]
+S4 KILLED edits=2 secs=139 evidence: Refusals.foreignSpend_violates [proof-break,helper,A.0] Refusals.createConfiguration_diverted_refused [evaluation-false,leaf,A.0] Refusals.createConfiguration_foreignMint_refused [evaluation-false,leaf,A.0] Refusals.createConfiguration_foreignSpend_refused [evaluation-false,leaf,A.0] Refusals.createConfiguration_foreignRun_refused [evaluation-false,leaf,A.0] Refusals.bookRegistration_diverted_refused [evaluation-false,leaf,A.0] Refusals.bookRegistration_foreignMint_refused [evaluation-false,leaf,A.0] Refusals.bookRegistration_foreignSpend_refused [evaluation-false,leaf,A.0] Refusals.bookRegistration_foreignRun_refused [evaluation-false,leaf,A.0] Refusals.fold_diverted_refused [evaluation-false,leaf,A.0] Refusals.fold_foreignMint_refused [evaluation-false,leaf,A.0] Refusals.fold_foreignSpend_refused [evaluation-false,leaf,A.0] Refusals.fold_foreignRun_refused [evaluation-false,leaf,A.0] Refusals.returnRegistration_diverted_refused [evaluation-false,leaf,A.0] Refusals.returnRegistration_foreignMint_refused [evaluation-false,leaf,A.0] Refusals.returnRegistration_foreignSpend_refused [evaluation-false,leaf,A.0] Refusals.returnRegistration_foreignRun_refused [evaluation-false,leaf,A.0] Refusals.bookTermination_diverted_refused [evaluation-false,leaf,A.0] Refusals.bookTermination_foreignMint_refused [evaluation-false,leaf,A.0] Refusals.bookTermination_foreignSpend_refused [evaluation-false,leaf,A.0] Refusals.bookTermination_foreignRun_refused [evaluation-false,leaf,A.0] Refusals.terminatingFold_diverted_refused [evaluation-false,leaf,A.0] Refusals.terminatingFold_foreignMint_refused [evaluation-false,leaf,A.0] Refusals.terminatingFold_foreignSpend_refused [evaluation-false,leaf,A.0] Refusals.terminatingFold_foreignRun_refused [evaluation-false,leaf,A.0] CheckpointRefusals.rotateKeep_diverted_refused [evaluation-false,leaf,A.1] CheckpointRefusals.rotateKeep_foreignMint_refused [evaluation-false,leaf,A.1] CheckpointRefusals.rotateKeep_foreignSpend_refused [evaluation-false,leaf,A.1] CheckpointRefusals.rotateKeep_foreignRun_refused [evaluation-false,leaf,A.1] CheckpointRefusals.rotateDeposit_diverted_refused [evaluation-false,leaf,A.1] CheckpointRefusals.rotateDeposit_foreignMint_refused [evaluation-false,leaf,A.1] CheckpointRefusals.rotateDeposit_foreignSpend_refused [evaluation-false,leaf,A.1] CheckpointRefusals.rotateDeposit_foreignRun_refused [evaluation-false,leaf,A.1] CheckpointRefusals.topUp_diverted_refused [evaluation-false,leaf,A.1] CheckpointRefusals.topUp_foreignMint_refused [evaluation-false,leaf,A.1] CheckpointRefusals.topUp_foreignSpend_refused [evaluation-false,leaf,A.1] CheckpointRefusals.topUp_foreignRun_refused [evaluation-false,leaf,A.1] CheckpointRefusals.freeze_diverted_refused [evaluation-false,leaf,A.1] CheckpointRefusals.freeze_foreignMint_refused [evaluation-false,leaf,A.1] CheckpointRefusals.freeze_foreignSpend_refused [evaluation-false,leaf,A.1] CheckpointRefusals.freeze_foreignRun_refused [evaluation-false,leaf,A.1] CheckpointRefusals.convict_diverted_refused [evaluation-false,leaf,A.1] CheckpointRefusals.convict_foreignMint_refused [evaluation-false,leaf,A.1] CheckpointRefusals.convict_foreignSpend_refused [evaluation-false,leaf,A.1] CheckpointRefusals.convict_foreignRun_refused [evaluation-false,leaf,A.1] ShapeRefusals.opening_diverted_refused [evaluation-false,leaf,A.1] ShapeRefusals.opening_foreignMint_refused [evaluation-false,leaf,A.1] ShapeRefusals.opening_foreignSpend_refused [evaluation-false,leaf,A.1] ShapeRefusals.opening_foreignRun_refused [evaluation-false,leaf,A.1] ShapeRefusals.reveal_diverted_refused [evaluation-false,leaf,A.1] ShapeRefusals.reveal_foreignMint_refused [evaluation-false,leaf,A.1] ShapeRefusals.reveal_foreignSpend_refused [evaluation-false,leaf,A.1] ShapeRefusals.reveal_foreignRun_refused [evaluation-false,leaf,A.1] ShapeRefusals.sweep_diverted_refused [evaluation-false,leaf,A.1] ShapeRefusals.sweep_foreignMint_refused [evaluation-false,leaf,A.1] ShapeRefusals.sweep_foreignSpend_refused [evaluation-false,leaf,A.1] ShapeRefusals.sweep_foreignRun_refused [evaluation-false,leaf,A.1] ShapeRefusals.attestationMint_diverted_refused [evaluation-false,leaf,A.1] ShapeRefusals.attestationMint_foreignMint_refused [evaluation-false,leaf,A.1] ShapeRefusals.attestationMint_foreignSpend_refused [evaluation-false,leaf,A.1] ShapeRefusals.attestationMint_foreignRun_refused [evaluation-false,leaf,A.1] ShapeRefusals.attestationBurn_diverted_refused [evaluation-false,leaf,A.1] ShapeRefusals.attestationBurn_foreignMint_refused [evaluation-false,leaf,A.1] ShapeRefusals.attestationBurn_foreignSpend_refused [evaluation-false,leaf,A.1] ShapeRefusals.attestationBurn_foreignRun_refused [evaluation-false,leaf,A.1] ShapeRefusals.attestationBurn_another_refused [evaluation-false,leaf,A.1] ShapeRefusals.attestationBurn_both_refused [evaluation-false,leaf,A.1] STAGE-NOT-ISOLATED A (a failing declaration is not a theorem: rotateKeep_diverted_refused|rotateKeep_foreignMint_refused|rotateKeep_foreignSpend_refused|rotateKeep_foreignRun_refused|rotateDeposit_diverted_refused|rotateDeposit_foreignMint_refused|rotateDeposit_foreignSpend_refused|rotateDeposit_foreignRun_refused|topUp_diverted_refused|topUp_foreignMint_refused|topUp_foreignSpend_refused|topUp_foreignRun_refused|freeze_diverted_refused|freeze_foreignMint_refused|freeze_foreignSpend_refused|freeze_foreignRun_refused|convict_diverted_refused|convict_foreignMint_refused|convict_foreignSpend_refused|convict_foreignRun_refused|opening_diverted_refused|opening_foreignMint_refused|opening_foreignSpend_refused|opening_foreignRun_refused|reveal_diverted_refused|reveal_foreignMint_refused|reveal_foreignSpend_refused|reveal_foreignRun_refused|sweep_diverted_refused|sweep_foreignMint_refused|sweep_foreignSpend_refused|sweep_foreignRun_refused|attestationMint_diverted_refused|attestationMint_foreignMint_refused|attestationMint_foreignSpend_refused|attestationMint_foreignRun_refused|attestationBurn_diverted_refused|attestationBurn_foreignMint_refused|attestationBurn_foreignSpend_refused|attestationBurn_foreignRun_refused|attestationBurn_another_refused|attestationBurn_both_refused)
+S5 KILLED edits=2 secs=116 evidence: Refusals.foreignSpend_violates [proof-break,helper,A.0] Refusals.fold_diverted_refused [evaluation-false,leaf,A.0] Refusals.fold_foreignMint_refused [evaluation-false,leaf,A.0] Refusals.fold_foreignSpend_refused [evaluation-false,leaf,A.0] Refusals.fold_foreignRun_refused [evaluation-false,leaf,A.0] Refusals.returnRegistration_diverted_refused [evaluation-false,leaf,A.0] Refusals.returnRegistration_foreignMint_refused [evaluation-false,leaf,A.0] Refusals.returnRegistration_foreignSpend_refused [evaluation-false,leaf,A.0] Refusals.returnRegistration_foreignRun_refused [evaluation-false,leaf,A.0] Refusals.bookTermination_diverted_refused [evaluation-false,leaf,A.0] Refusals.bookTermination_foreignMint_refused [evaluation-false,leaf,A.0] Refusals.bookTermination_foreignSpend_refused [evaluation-false,leaf,A.0] Refusals.bookTermination_foreignRun_refused [evaluation-false,leaf,A.0] Refusals.terminatingFold_diverted_refused [evaluation-false,leaf,A.0] Refusals.terminatingFold_foreignMint_refused [evaluation-false,leaf,A.0] Refusals.terminatingFold_foreignSpend_refused [evaluation-false,leaf,A.0] Refusals.terminatingFold_foreignRun_refused [evaluation-false,leaf,A.0] CheckpointRefusals.rotateKeep_diverted_refused [evaluation-false,leaf,A.1] CheckpointRefusals.rotateKeep_foreignMint_refused [evaluation-false,leaf,A.1] CheckpointRefusals.rotateKeep_foreignSpend_refused [evaluation-false,leaf,A.1] CheckpointRefusals.rotateKeep_foreignRun_refused [evaluation-false,leaf,A.1] CheckpointRefusals.rotateDeposit_diverted_refused [evaluation-false,leaf,A.1] CheckpointRefusals.rotateDeposit_foreignMint_refused [evaluation-false,leaf,A.1] CheckpointRefusals.rotateDeposit_foreignSpend_refused [evaluation-false,leaf,A.1] CheckpointRefusals.rotateDeposit_foreignRun_refused [evaluation-false,leaf,A.1] CheckpointRefusals.topUp_diverted_refused [evaluation-false,leaf,A.1] CheckpointRefusals.topUp_foreignMint_refused [evaluation-false,leaf,A.1] CheckpointRefusals.topUp_foreignSpend_refused [evaluation-false,leaf,A.1] CheckpointRefusals.topUp_foreignRun_refused [evaluation-false,leaf,A.1] CheckpointRefusals.freeze_diverted_refused [evaluation-false,leaf,A.1] CheckpointRefusals.freeze_foreignMint_refused [evaluation-false,leaf,A.1] CheckpointRefusals.freeze_foreignSpend_refused [evaluation-false,leaf,A.1] CheckpointRefusals.freeze_foreignRun_refused [evaluation-false,leaf,A.1] CheckpointRefusals.convict_diverted_refused [evaluation-false,leaf,A.1] CheckpointRefusals.convict_foreignMint_refused [evaluation-false,leaf,A.1] CheckpointRefusals.convict_foreignSpend_refused [evaluation-false,leaf,A.1] CheckpointRefusals.convict_foreignRun_refused [evaluation-false,leaf,A.1] STAGE-NOT-ISOLATED A (a failing declaration is not a theorem: rotateKeep_diverted_refused|rotateKeep_foreignMint_refused|rotateKeep_foreignSpend_refused|rotateKeep_foreignRun_refused|rotateDeposit_diverted_refused|rotateDeposit_foreignMint_refused|rotateDeposit_foreignSpend_refused|rotateDeposit_foreignRun_refused|topUp_diverted_refused|topUp_foreignMint_refused|topUp_foreignSpend_refused|topUp_foreignRun_refused|freeze_diverted_refused|freeze_foreignMint_refused|freeze_foreignSpend_refused|freeze_foreignRun_refused|convict_diverted_refused|convict_foreignMint_refused|convict_foreignSpend_refused|convict_foreignRun_refused)
+A1-application KILLED edits=2 secs=137 evidence: Controls.signer_needs_the_step [evaluation-false,leaf,A.0]
+A1-open KILLED edits=2 secs=73 evidence: Controls.each_family_needs_its_step [evaluation-false,leaf,A.0]
+A1-reveal KILLED edits=2 secs=76 evidence: Controls.each_family_needs_its_step [evaluation-false,leaf,A.0]
+A1-sweep KILLED edits=2 secs=73 evidence: Controls.each_family_needs_its_step [evaluation-false,leaf,A.0]
+A1-mint KILLED edits=2 secs=72 evidence: Controls.each_family_needs_its_step [evaluation-false,leaf,A.0]
 A1-burn SURVIVED edits=2 secs=63
-A2-application KILLED edits=2 secs=45 syntaxerrors=2 by:  Refusals.stray_refused  Protection.application_protection 
-A3-application KILLED edits=2 secs=46 syntaxerrors=0 by:  Refusals.scripts_refused_of  Protection.application_protection 
-A5 KILLED edits=1 secs=60 syntaxerrors=0 by:  CheckpointRefusals.payment_row CheckpointRefusals.script_row  
-O1 KILLED edits=1 secs=62 syntaxerrors=0 by:  Controls.opening_guards_each_refuse  
-O2 KILLED edits=1 secs=63 syntaxerrors=0 by:  Controls.opening_guards_each_refuse  
-O3 KILLED edits=1 secs=64 syntaxerrors=0 by:  Controls.opening_guards_each_refuse  
-O4 KILLED edits=1 secs=62 syntaxerrors=0 by:  Controls.opening_guards_each_refuse  
-O5 KILLED edits=1 secs=62 syntaxerrors=0 by:  Controls.opening_guards_each_refuse  
-O6 KILLED edits=1 secs=62 syntaxerrors=0 by:  Controls.opening_guards_each_refuse  
-O7 KILLED edits=1 secs=61 syntaxerrors=0 by:  Controls.opening_guards_each_refuse  
-O9 KILLED edits=1 secs=62 syntaxerrors=0 by:  Controls.opening_stake_credential_is_the_signers  
-R1 KILLED edits=1 secs=62 syntaxerrors=0 by:  Controls.reveal_guards_each_refuse  
-R2 KILLED edits=1 secs=62 syntaxerrors=0 by:  Controls.reveal_guards_each_refuse  
-R3 KILLED edits=1 secs=63 syntaxerrors=0 by:  Controls.reveal_guards_each_refuse  
-R4 KILLED edits=1 secs=62 syntaxerrors=0 by:  Controls.reveal_and_sweep_guards_each_refuse_alone  
-R5 KILLED edits=1 secs=62 syntaxerrors=0 by:  Controls.reveal_guards_each_refuse  
-R6 KILLED edits=1 secs=62 syntaxerrors=0 by:  Controls.reveal_and_sweep_guards_each_refuse_alone Controls.reveal_guards_each_refuse  
-R7 KILLED edits=1 secs=62 syntaxerrors=0 by:  Controls.reveal_guards_each_refuse  
-R8 KILLED edits=1 secs=62 syntaxerrors=0 by:  Controls.reveal_guards_each_refuse  
-R9 KILLED edits=1 secs=62 syntaxerrors=0 by:  Controls.reveal_guards_each_refuse  
-W1 KILLED edits=1 secs=62 syntaxerrors=0 by:  Controls.sweep_guards_each_refuse  
-W2 KILLED edits=1 secs=69 syntaxerrors=0 by:  Controls.sweep_guards_each_refuse  
-W3 KILLED edits=1 secs=72 syntaxerrors=0 by:  Controls.sweep_guards_each_refuse  
-W4 KILLED edits=1 secs=63 syntaxerrors=0 by:  Controls.reveal_and_sweep_guards_each_refuse_alone  
-W5 KILLED edits=1 secs=63 syntaxerrors=0 by:  Controls.reveal_and_sweep_guards_each_refuse_alone  
-W6 KILLED edits=1 secs=69 syntaxerrors=0 by:  Controls.reveal_and_sweep_guards_each_refuse_alone  
-W7 KILLED edits=1 secs=102 syntaxerrors=0 by:  Controls.sweep_deposit_reference_and_index_each_refuse  
-W8 KILLED edits=1 secs=85 syntaxerrors=0 by:  Controls.sweep_deposit_reference_and_index_each_refuse  
-M1 KILLED edits=1 secs=89 syntaxerrors=0 by:  Controls.attestation_guards_each_refuse  
-M2 KILLED edits=1 secs=82 syntaxerrors=0 by:  Controls.attestation_guards_each_refuse  
-M3 KILLED edits=1 secs=92 syntaxerrors=0 by:  Controls.attestation_guards_each_refuse Controls.each_family_needs_its_step  
-B1 KILLED edits=1 secs=72 syntaxerrors=0 by:  Controls.attestation_guards_each_refuse  
-B2 KILLED edits=1 secs=65 syntaxerrors=0 by:  Controls.attestation_guards_each_refuse  
-B3 KILLED edits=2 secs=69 syntaxerrors=0 by:  ShapeRefusals.attestationBurn_another_refused ShapeRefusals.attestationBurn_both_refused  Protection.attestationBurn_protection 
-P1 KILLED edits=1 secs=62 syntaxerrors=0 by:  ShapeRefusals.attestationBurn_diverted_refused ShapeRefusals.attestationMint_diverted_refused  Protection.attestationBurn_protection Protection.attestationMint_protection 
-P2 KILLED edits=1 secs=61 syntaxerrors=0 by:  ShapeRefusals.payout_unplaced  
-T1 KILLED edits=1 secs=67 syntaxerrors=0 by:   Protection.payerKeepsTheRest_of_balanced 
-T3 KILLED edits=1 secs=63 syntaxerrors=0 by:   Protection.payerKeepsTheRest_of_balanced 
-T2 KILLED edits=1 secs=68 syntaxerrors=0 by:   Protection.application_protection Protection.checkpoint_protection Protection.payerKeepsTheRest_of_balanced Protection.placed_protection 
-A4-nothingButPaymentsB KILLED edits=1 secs=9 syntaxerrors=0 by:  Statements.nothingButPaymentsB_iff 
-A4-checkpoint KILLED edits=1 secs=9 syntaxerrors=0 by:  Statements.checkpointNothingButPaymentsB_iff 
-A4-scripts KILLED edits=1 secs=9 syntaxerrors=0 by:  Statements.onlyDeploymentScriptsB_iff 
-A4-of KILLED edits=1 secs=10 syntaxerrors=0 by:  Shapes.nothingButPaymentsOfB_iff 
-A4-burns KILLED edits=1 secs=9 syntaxerrors=0 by:  Shapes.burnsOnlyChosenB_iff 
-A4-application KILLED edits=1 secs=11 syntaxerrors=0 by:  Acceptance.applicationSignerAcceptsB_iff 
-A4-open KILLED edits=1 secs=9 syntaxerrors=0 by:  Acceptance.commitmentOpenSignerAcceptsB_iff 
-A4-burn KILLED edits=1 secs=9 syntaxerrors=0 by:  Acceptance.attestationBurnSignerAcceptsB_iff 
-A4-balance KILLED edits=1 secs=18 syntaxerrors=0 by:  Protection.tokensBalancedB_iff 
+A2-application KILLED edits=2 secs=91 evidence: Protection.application_protection [proof-break,states,B.0] Refusals.stray_refused [proof-break,states,A.0]
+A3-application KILLED edits=2 secs=89 evidence: Protection.application_protection [proof-break,states,B.0] Refusals.scripts_refused_of [proof-break,states,A.0]
+A5 KILLED edits=1 secs=92 evidence: CheckpointRefusals.payment_row [proof-break,states,A.0] CheckpointRefusals.script_row [proof-break,states,A.0] Controls.signer_needs_the_checkpoint_step [proof-break,states,A.1]
+O1 KILLED edits=1 secs=74 evidence: Controls.opening_guards_each_refuse [evaluation-false,leaf,A.0]
+O2 KILLED edits=1 secs=76 evidence: Controls.opening_guards_each_refuse [evaluation-false,leaf,A.0]
+O3 KILLED edits=1 secs=75 evidence: Controls.opening_guards_each_refuse [evaluation-false,leaf,A.0]
+O4 KILLED edits=1 secs=74 evidence: Controls.opening_guards_each_refuse [evaluation-false,leaf,A.0]
+O5 KILLED edits=1 secs=77 evidence: Controls.opening_guards_each_refuse [evaluation-false,leaf,A.0]
+O6 KILLED edits=1 secs=108 evidence: Controls.opening_guards_each_refuse [evaluation-false,leaf,A.0] GuardControls.opening_script_output_is_exact [proof-break,leaf,A.1]
+O7 KILLED edits=1 secs=94 evidence: Controls.opening_guards_each_refuse [evaluation-false,leaf,A.0] GuardControls.opening_script_output_is_exact [proof-break,leaf,A.1]
+O9 KILLED edits=1 secs=81 evidence: Controls.opening_stake_credential_is_the_signers [evaluation-false,leaf,A.0]
+R1 KILLED edits=1 secs=79 evidence: Controls.reveal_guards_each_refuse [evaluation-false,leaf,A.0]
+R2 KILLED edits=1 secs=77 evidence: Controls.reveal_guards_each_refuse [evaluation-false,leaf,A.0]
+R3 KILLED edits=1 secs=78 evidence: Controls.reveal_guards_each_refuse [evaluation-false,leaf,A.0]
+R4 KILLED edits=1 secs=76 evidence: Controls.reveal_and_sweep_guards_each_refuse_alone [evaluation-false,leaf,A.0]
+R5 KILLED edits=1 secs=75 evidence: Controls.reveal_guards_each_refuse [evaluation-false,leaf,A.0]
+R6 KILLED edits=1 secs=75 evidence: Controls.reveal_guards_each_refuse [evaluation-false,leaf,A.0] Controls.reveal_and_sweep_guards_each_refuse_alone [evaluation-false,leaf,A.0]
+R7 KILLED edits=1 secs=75 evidence: Controls.reveal_guards_each_refuse [evaluation-false,leaf,A.0]
+R8 KILLED edits=1 secs=73 evidence: Controls.reveal_guards_each_refuse [evaluation-false,leaf,A.0]
+R9 KILLED edits=1 secs=74 evidence: Controls.reveal_guards_each_refuse [evaluation-false,leaf,A.0]
+W1 KILLED edits=1 secs=75 evidence: Controls.sweep_guards_each_refuse [evaluation-false,leaf,A.0]
+W2 KILLED edits=1 secs=75 evidence: Controls.sweep_guards_each_refuse [evaluation-false,leaf,A.0]
+W3 KILLED edits=1 secs=74 evidence: Controls.sweep_guards_each_refuse [evaluation-false,leaf,A.0]
+W4 KILLED edits=1 secs=74 evidence: Controls.reveal_and_sweep_guards_each_refuse_alone [evaluation-false,leaf,A.0]
+W5 KILLED edits=1 secs=76 evidence: Controls.reveal_and_sweep_guards_each_refuse_alone [evaluation-false,leaf,A.0]
+W6 KILLED edits=1 secs=75 evidence: Controls.reveal_and_sweep_guards_each_refuse_alone [evaluation-false,leaf,A.0]
+W7 KILLED edits=1 secs=74 evidence: Controls.sweep_deposit_reference_and_index_each_refuse [evaluation-false,leaf,A.0]
+W8 KILLED edits=1 secs=75 evidence: Controls.sweep_deposit_reference_and_index_each_refuse [evaluation-false,leaf,A.0]
+M1 KILLED edits=1 secs=74 evidence: Controls.attestation_guards_each_refuse [evaluation-false,leaf,A.0]
+M2 KILLED edits=1 secs=74 evidence: Controls.attestation_guards_each_refuse [evaluation-false,leaf,A.0]
+M3 KILLED edits=1 secs=74 evidence: Controls.attestation_guards_each_refuse [evaluation-false,leaf,A.0] Controls.each_family_needs_its_step [evaluation-false,leaf,A.0]
+B1 KILLED edits=1 secs=75 evidence: Controls.attestation_guards_each_refuse [evaluation-false,leaf,A.0]
+B2 KILLED edits=1 secs=74 evidence: Controls.attestation_guards_each_refuse [evaluation-false,leaf,A.0]
+B3 KILLED edits=2 secs=77 evidence: Protection.attestationBurn_protection [proof-break,states,B.0] ShapeRefusals.attestationBurn_another_refused [proof-break,leaf,A.0] ShapeRefusals.attestationBurn_both_refused [proof-break,leaf,A.0]
+P1 KILLED edits=1 secs=80 evidence: Protection.attestationMint_protection [proof-break,states,B.0] Protection.attestationBurn_protection [proof-break,states,B.0] ShapeRefusals.attestationMint_diverted_refused [proof-break,leaf,A.0] ShapeRefusals.attestationBurn_diverted_refused [proof-break,leaf,A.0]
+P2 KILLED edits=1 secs=82 evidence: ShapeRefusals.payout_unplaced [proof-break,helper,A.0] Controls.reveal_guards_each_refuse [evaluation-false,leaf,A.1] Controls.sweep_guards_each_refuse [evaluation-false,leaf,A.1] Controls.reveal_and_sweep_guards_each_refuse_alone [evaluation-false,leaf,A.1]
+T1 KILLED edits=1 secs=76 evidence: Protection.payerKeepsTheRest_of_balanced [proof-break,states,B.0]
+T3 KILLED edits=1 secs=69 evidence: Protection.payerKeepsTheRest_of_balanced [proof-break,states,B.0]
+T2 KILLED edits=1 secs=71 evidence: Protection.payerKeepsTheRest_of_balanced [proof-break,states,B.0] Protection.application_protection [proof-break,leaf,B.0] Protection.checkpoint_protection [proof-break,leaf,B.0] Protection.placed_protection [proof-break,helper,B.0]
+A4-nothingButPaymentsB KILLED edits=1 secs=95 evidence: Statements.nothingButPaymentsB_iff [proof-break,helper,M.0] Refusals.returnRegistration_diverted_refused [evaluation-false,leaf,N.0] Refusals.returnRegistration_foreignMint_refused [evaluation-false,leaf,N.0] Refusals.returnRegistration_foreignSpend_refused [evaluation-false,leaf,N.0] Refusals.returnRegistration_foreignRun_refused [evaluation-false,leaf,N.0] Controls.payer_means_the_full_address [evaluation-false,leaf,N.1]
+A4-checkpoint KILLED edits=1 secs=84 evidence: Statements.checkpointNothingButPaymentsB_iff [proof-break,helper,M.0] Controls.checkpoint_successor_and_payment_are_exact [evaluation-false,leaf,N.0] Controls.refund_is_read_in_the_flow_form [evaluation-false,leaf,N.0] Controls.checkpoint_successor_value_is_exact [evaluation-false,leaf,N.0] Controls.checkpoint_amounts_are_the_releases_own [evaluation-false,leaf,N.0] Controls.checkpoint_successor_and_flow_are_exact [evaluation-false,leaf,N.0] PlainControls.checkpoint_payment_carries_no_datum [evaluation-false,leaf,N.1] PlainControls.checkpoint_payment_carries_no_stake_credential [evaluation-false,leaf,N.1]
+A4-scripts KILLED edits=1 secs=74 evidence: Statements.onlyDeploymentScriptsB_iff [proof-break,helper,M.0] Controls.each_script_leg_refuses_alone [evaluation-false,leaf,N.0]
+A4-of KILLED edits=1 secs=60 evidence: Shapes.nothingButPaymentsOfB_iff [proof-break,helper,M.0] ShapeRefusals.opening_diverted_refused [evaluation-false,leaf,N.0] ShapeRefusals.opening_foreignMint_refused [evaluation-false,leaf,N.0] ShapeRefusals.opening_foreignSpend_refused [evaluation-false,leaf,N.0] ShapeRefusals.opening_foreignRun_refused [evaluation-false,leaf,N.0] STAGE-NOT-ISOLATED N (a failing declaration is not a theorem: opening_diverted_refused|opening_foreignMint_refused|opening_foreignSpend_refused|opening_foreignRun_refused)
+A4-burns KILLED edits=1 secs=63 evidence: Shapes.burnsOnlyChosenB_iff [proof-break,helper,M.0]
+A4-application KILLED edits=1 secs=73 evidence: Acceptance.applicationSignerAcceptsB_iff [proof-break,helper,M.0] Controls.signer_needs_the_step [evaluation-false,leaf,N.0]
+A4-open KILLED edits=1 secs=72 evidence: Acceptance.commitmentOpenSignerAcceptsB_iff [proof-break,helper,M.0] Controls.each_family_needs_its_step [evaluation-false,leaf,N.0]
+A4-burn KILLED edits=1 secs=64 evidence: Acceptance.attestationBurnSignerAcceptsB_iff [proof-break,helper,M.0]
+A4-balance KILLED edits=1 secs=62 evidence: Protection.tokensBalancedB_iff [proof-break,helper,M.0]

@@ -122,4 +122,8 @@ mi A4-mint-scripts $A "$MT_B" '  attestationMintAccepts t o && nothingButPayment
 mi A4-burn-chosen $A '  attestationBurnAccepts t o && burnsOnlyChosenB t chosen o &&' '  attestationBurnAccepts t o && true &&'
 mi A4-burn-nothing $A '    nothingButPaymentsOfB placesNothing payer o && onlyDeploymentScriptsB d script o' '    true && onlyDeploymentScriptsB d script o'
 mi A4-burn-scripts $A '    nothingButPaymentsOfB placesNothing payer o && onlyDeploymentScriptsB d script o' '    nothingButPaymentsOfB placesNothing payer o && true'
-mi A4-balance-conjunct Protection.lean '    Int.ofNat (quantityOf o.inputs asset) + SingularApplicationHeld.Assets.mintQty o.assets asset ==' '    Int.ofNat (quantityOf o.inputs asset) ==' 
+mi A4-balance-conjunct Protection.lean '    Int.ofNat (quantityOf o.inputs asset) + SingularApplicationHeld.Assets.mintQty o.assets asset ==' '    Int.ofNat (quantityOf o.inputs asset) =='
+
+# --- the fields of a bare payment (Statements.lean, `plain`)
+mu P-plain-datum $S '  x.assets == [] && x.datum == .empty && x.stakingCredential == none' '  x.assets == [] && x.stakingCredential == none'
+mu P-plain-stake $S '  x.assets == [] && x.datum == .empty && x.stakingCredential == none' '  x.assets == [] && x.datum == .empty'

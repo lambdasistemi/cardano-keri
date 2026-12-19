@@ -3,8 +3,9 @@
 : "${MUT:?the work directory: lean/ (a copy of the project), pristine/Signer (a copy of lean/CardanoKeri/Signer), log/}"
 export MUT
 ONE=$MUT/one.sh
-m() { local id=$1; shift; printf '%s\n' "$@" | $ONE $id; }
-mm() { local id=$1; shift; printf '%s\n' "$@" | MODE=mirror $ONE $id; }
+only() { [ -z "${ONLY:-}" ] || [[ " $ONLY " == *" $1 "* ]]; }
+m() { only "$1" || return 0; local id=$1; shift; printf '%s\n' "$@" | $ONE $id; }
+mm() { only "$1" || return 0; local id=$1; shift; printf '%s\n' "$@" | MODE=mirror $ONE $id; }
 S=Statements.lean; H=Shapes.lean; A=Acceptance.lean
 
 # --- application, Statements.lean

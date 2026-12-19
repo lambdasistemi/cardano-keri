@@ -1,20 +1,30 @@
 # The mutant harness of the signer's statements
 
 The campaigns recorded in `../SIGNER-STATEMENTS-MUTANTS.md`: one edit to one guard of
-`lean/CardanoKeri/Signer/`, then a build of the library, then whether a theorem fails.
+`lean/CardanoKeri/Signer/`, then a build of the library, then which declarations fail.
 
-* `mutants.sh`: the first campaign, one mutant per ledger row (89 mutants).
-* `mutants2.sh`: the second, one mutant per independent guard (95 mutants). `ONLY="id id"` runs a
+* `mutants.sh`: the first campaign, one mutant per ledger row (89 mutants). `ONLY="id id"` runs a
   chosen few.
+* `mutants2.sh`: the second, one mutant per independent guard (97 mutants). `ONLY` as above.
 * `one.sh ID < edits`: applies the edits (three lines each: the file, the text, its replacement; the
   text must occur exactly once or the mutant is reported as not applied), replaces the proofs the
-  mutant is expected to break (`sorry_iff.pl`), builds, and prints `KILLED`, with the
-  declarations that failed to build, or `SURVIVED`.
-* `gen-table.pl`: the table of `SIGNER-STATEMENTS-MUTANTS.md` from `mutants2.sh` and result files.
-* `results-*.txt`: what the runs printed.
+  mutant is expected to break (`sorry_iff.pl`), builds, and prints one line:
+  `ID SURVIVED edits=N secs=S`, or `ID KILLED edits=N secs=S evidence: <declaration>
+  [<kind>,<role>,<stage>.<round>] ...`. After a failed build every failing declaration is recorded
+  and its proof replaced by `sorry`, and the stage is built again, so that a broken helper hides no
+  control. The header of `one.sh` defines the kinds (evaluation false, proof break) and the roles
+  (states, helper, leaf).
+* `closure.pl`: the definitions that depend on an edited declaration, for the role `states`.
+* `gen-table.pl SCRIPT RESULTS...`: the tables of `../SIGNER-STATEMENTS-MUTANTS.md`, classified from
+  the evidence of each result line.
+* `results-first-campaign.txt`, `results-second-campaign.txt`: the lines the runs printed, the
+  last run of each mutant.
 
-To run: copy the project to `$MUT/lean` and `lean/CardanoKeri/Signer` to `$MUT/pristine/Signer`,
-export `MUT`, and, to serialise builds on a shared machine, `HEAVY_LOCK` (a lock file path). The
-runs recorded here used the same files with the paths of the machine they ran on written in; the
-paths were replaced by these two variables when the harness was added to the repository, and the
-edit application of the parametrised files was checked, not the builds.
+To run, make a work directory `$MUT` holding: a copy of the whole `lean/` project as `$MUT/lean`;
+a copy of `lean/CardanoKeri/Signer` as `$MUT/pristine/Signer` (the tree to mutate); an empty
+`$MUT/log`; and `one.sh`, `closure.pl` and `sorry_iff.pl` beside the campaign script. Export `MUT`
+and, to serialise builds on a shared machine, `HEAVY_LOCK` (a lock file path), and run
+`mutants.sh` or `mutants2.sh`; `DRY=1` only checks that every edit applies. Run one campaign at a
+time in a work directory: a second run there, a dry run included, rewrites the files under the
+first. The runs recorded here used the same files; the paths of the machine they ran on were
+replaced by `MUT` and `HEAVY_LOCK` when the harness was added to the repository.

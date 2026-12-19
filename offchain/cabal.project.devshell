@@ -123,8 +123,8 @@ source-repository-package
 source-repository-package
   type: git
   location: https://github.com/lambdasistemi/haskell-mts
-  tag: 13264a52b47e3a1f43a6ebeebd424a10f9e4466a
-  --sha256: 1bqgpxdy79ncsz8hyg2qyd7jnm8hqj4q8rq8mhr3iirix66c77fb
+  tag: a4575af4f35fa22bee5d5916cb2cae0f55980738
+  --sha256: 12hqjd07b7zc67gwddp368vparxl1ccrvw9kzm94yq817r33i781
 
 source-repository-package
   type: git

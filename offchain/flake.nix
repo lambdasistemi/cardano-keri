@@ -515,6 +515,31 @@
               touch $out
             '';
 
+          # The two statements of the signer (nothing but payments, only the deployment's scripts) as rules, over the devnet transactions of the necessity study as
+          # they were built and as altered. The script fails when an altered transaction is not reported by each rule, when a transaction as built is, and
+          # carries its own controls (a folder with no rule, the altered transaction with its additions named, a malformed overlay).
+          signer-rules-runner = pkgs.writeShellApplication {
+            name = "signer-rules";
+            runtimeInputs = [
+              inputs.cardanoLedgerRdf.packages.${system}.cq-rdf
+              pkgs.bash
+              pkgs.coreutils
+              pkgs.diffutils
+              pkgs.gnugrep
+              pkgs.gnused
+              # the wrapper of Apache Jena's shacl finds java with which
+              pkgs.which
+            ];
+            text = ''
+              bash ${../scripts/check-signer-rules.sh} ${../rules}
+            '';
+          };
+          signer-rules-check =
+            pkgs.runCommand "signer-rules-check" { } ''
+              ${signer-rules-runner}/bin/signer-rules
+              touch $out
+            '';
+
           # #257: Cabal component boundary, both interpreter semantics,
           # one-run local execution, concurrent block application, and
           # registration wiring. A named preflight reports the exact missing
@@ -2352,6 +2377,7 @@
             bundle-staging-tests = bundle-staging-tests-check;
             backend-check = backend-check-check;
             attestation-burn-rule = attestation-burn-rule-check;
+            signer-rules = signer-rules-check;
             query-algebra = query-algebra-check;
             singular-pin-agreement = singular-pin-agreement-check;
             wallet-help-equality = wallet-help-equality-check;
@@ -2410,6 +2436,10 @@
               type = "app";
               program =
                 "${attestation-burn-rule-runner}/bin/attestation-burn-rule";
+            };
+            signer-rules = {
+              type = "app";
+              program = "${signer-rules-runner}/bin/signer-rules";
             };
             backend-check = {
               type = "app";

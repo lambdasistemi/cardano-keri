@@ -34,35 +34,9 @@ fail() {
   exit 1
 }
 
-# release_commits <repository> : the commit each release tag of Singular names, as "<commit> <tag>", one per line.
-release_commits() {
-  local refs
-  refs=$(git ls-remote --tags "$1") || fail "the tags of $1 cannot be read"
-  # An annotated tag is listed twice: the tag object, and its commit under `<tag>^{}`. The commit is the one that counts.
-  awk '
-    $2 ~ /^refs\/tags\/v[0-9]+\.[0-9]+\.[0-9]+(\^\{\})?$/ {
-      name = $2; sub(/^refs\/tags\//, "", name); peeled = (name ~ /\^\{\}$/); sub(/\^\{\}$/, "", name)
-      if (peeled) commit[name] = $1; else if (!(name in commit)) commit[name] = $1
-    }
-    END { for (name in commit) print commit[name], name }
-  ' <<<"$refs" | LC_ALL=C sort -k2,2V
-}
-
-# published_release <tag> : whether the Releases API has a published release (not a draft, not a pre-release) for the tag. Returns 1 for "no such release" (HTTP 404, or
-# a missing file) and stops the check for any other answer (a rate limit, a server error, no connection).
-published_release() {
-  local tag=$1 body status code=0
-  body=$(mktemp)
-  status=$(curl --silent --show-error --location --max-time 60 -H "Accept: application/vnd.github+json" ${GITHUB_TOKEN:+-H "Authorization: Bearer $GITHUB_TOKEN"} ${NIX_SSL_CERT_FILE:+--cacert "$NIX_SSL_CERT_FILE"} -w '%{http_code}' -o "$body" "$api/releases/tags/$tag") || code=$?
-  if [[ $code -eq 37 || $status == 404 ]]; then rm -f "$body"; return 1; fi
-  [[ $code -eq 0 ]] || { rm -f "$body"; fail "the release of the tag $tag cannot be read from $api (curl exit $code)"; }
-  # 200 from the API; 000 is what curl reports for a file: URL
-  [[ $status == 200 || $status == 000 ]] || { rm -f "$body"; fail "the release of the tag $tag cannot be read from $api (it answered $status)"; }
-  code=0
-  jq -e --arg tag "$tag" '.tag_name == $tag and .draft == false and .prerelease == false' "$body" > /dev/null || code=1
-  rm -f "$body"
-  return $code
-}
+# release_commits and published_release: the one implementation of "is this commit a published release".
+# shellcheck source=release-lookup.sh
+source "$here/release-lookup.sh"
 
 # statement <root> <key> : the value the statement gives to a key.
 statement() {
@@ -97,7 +71,7 @@ run_check() {
     tag=$(awk -v revision="$revision" '$1 == revision { print $2 }' <<<"$releases" | paste -sd, -)
     published=
     for candidate in $(tr ',' ' ' <<<"$tag"); do
-      if published_release "$candidate"; then published=$candidate; break; fi
+      if published_release "$api" "$candidate"; then published=$candidate; break; fi
     done
     if [[ -n "$published" ]]; then
       echo "ok   $what $revision is the published release $published"
@@ -122,7 +96,7 @@ self_test() {
   # The newest tag that has a published release: a tag whose release job failed is not the release the controls stand on.
   latest_commit=
   while read -r candidate_commit candidate_tag; do
-    if published_release "$candidate_tag"; then latest_commit=$candidate_commit latest_tag=$candidate_tag; break; fi
+    if published_release "$api" "$candidate_tag"; then latest_commit=$candidate_commit latest_tag=$candidate_tag; break; fi
   done < <(release_commits "$repository" | tac)
   [[ "$latest_commit" =~ ^$hex$ ]] || fail "no tag of $repository has a published release at $api"
   # The Lean pin is the commit of an unreleased Singular: the controls need a commit that is on no tag.

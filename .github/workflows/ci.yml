@@ -152,6 +152,20 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
 
+  # #732: every program and library the shipped ckeri is built from, owned by lambdasistemi or paolino, is pinned at a published release; the pins are discovered from the
+  # tracked flake.lock and cabal.project files, and the ones whose upstream has no release yet are named in scripts/unreleased-pins.txt (a list that can only shrink).
+  release-pinned-upstreams:
+    name: Release-pinned upstreams
+    runs-on: nixos
+    steps:
+      - uses: actions/checkout@v6
+      - name: The check refuses an unreleased, an unlisted and a stale pin
+        run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#git github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#jq github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gawk github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnused github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnugrep github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#findutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#curl --command bash scripts/check-release-pinned-upstreams.sh --self-test
+      - name: Every pinned upstream is a published release or is named as having none
+        run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#git github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#jq github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gawk github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnused github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnugrep github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#findutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#curl --command bash scripts/check-release-pinned-upstreams.sh
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
   release-scripts:
     name: Release scripts (changelog + planner)
     runs-on: nixos

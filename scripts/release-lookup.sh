@@ -1,0 +1,35 @@
+# The one implementation of "is this commit a published release", for the checks that read the pins of this repository (check-singular-release.sh,
+# check-release-pinned-upstreams.sh). It is sourced, not run; the caller defines `fail <message>` (print it and stop the caller) and has `git`, `curl` and `jq`.
+#
+# A release is a tag `vMAJOR.MINOR.PATCH`, with an optional fourth component, that has a published GitHub release (not a draft, not a pre-release): the Releases API, not the
+# tag alone, because a release workflow may push the tag first and create the release in a later job, so a tag whose bundle job failed has no release.
+
+# release_commits <repository> : the commit each release tag of a repository names, as "<commit> <tag>", one per line.
+release_commits() {
+  local refs
+  refs=$(git ls-remote --tags "$1") || fail "the tags of $1 cannot be read"
+  # An annotated tag is listed twice: the tag object, and its commit under `<tag>^{}`. The commit is the one that counts.
+  awk '
+    $2 ~ /^refs\/tags\/v[0-9]+\.[0-9]+\.[0-9]+(\.[0-9]+)?(\^\{\})?$/ {
+      name = $2; sub(/^refs\/tags\//, "", name); peeled = (name ~ /\^\{\}$/); sub(/\^\{\}$/, "", name)
+      if (peeled) commit[name] = $1; else if (!(name in commit)) commit[name] = $1
+    }
+    END { for (name in commit) print commit[name], name }
+  ' <<<"$refs" | LC_ALL=C sort -k2,2V
+}
+
+# published_release <api> <tag> : whether the Releases API has a published release (not a draft, not a pre-release) for the tag. Returns 1 for "no such release" (HTTP 404, or
+# a missing file) and stops the check for any other answer (a rate limit, a server error, no connection).
+published_release() {
+  local api=$1 tag=$2 body status code=0
+  body=$(mktemp)
+  status=$(curl --silent --show-error --location --max-time 60 -H "Accept: application/vnd.github+json" ${GITHUB_TOKEN:+-H "Authorization: Bearer $GITHUB_TOKEN"} ${NIX_SSL_CERT_FILE:+--cacert "$NIX_SSL_CERT_FILE"} -w '%{http_code}' -o "$body" "$api/releases/tags/$tag") || code=$?
+  if [[ $code -eq 37 || $status == 404 ]]; then rm -f "$body"; return 1; fi
+  [[ $code -eq 0 ]] || { rm -f "$body"; fail "the release of the tag $tag cannot be read from $api (curl exit $code)"; }
+  # 200 from the API; 000 is what curl reports for a file: URL
+  [[ $status == 200 || $status == 000 ]] || { rm -f "$body"; fail "the release of the tag $tag cannot be read from $api (it answered $status)"; }
+  code=0
+  jq -e --arg tag "$tag" '.tag_name == $tag and .draft == false and .prerelease == false' "$body" > /dev/null || code=1
+  rm -f "$body"
+  return $code
+}

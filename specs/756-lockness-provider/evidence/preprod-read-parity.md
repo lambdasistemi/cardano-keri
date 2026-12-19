@@ -8,36 +8,32 @@ write. The registry and the identifier are the ones of the preprod attestation r
 |---|---|
 | state token | `f2eda709c815f04752ac946de58c53fe40801a34cfff99c6614b687a.ebec1270f96a9fc7295c6c57f6f44456c7db1427f0f677b7fb84ac4b0a201a53` |
 | identifier | `EH-hcFEj5MszDti6VyERbYrgGd5HO4D9c2u2u9yh0wqJ` |
-| blueprint | built from this repository's sources (`.#plutus-blueprint`) |
 | base program | `ckeri 0.9.0` built from `52dbd45f` |
-| candidate program | `ckeri 0.9.0` built from `d1dcc12e` |
+| candidate program | `ckeri 0.9.0` built from `d9f75b4d` (Singular 3.1.0) |
+| blueprint | built from the base revision's sources (`.#plutus-blueprint`, store path `plbcszkx…-keri-plutus-blueprint-silent-merged`) |
 
 Command, run once for each program and for each of `status` and `checkpoint`:
 
 ```
 ckeri <status|checkpoint> --aid EH-hcFEj5MszDti6VyERbYrgGd5HO4D9c2u2u9yh0wqJ --koios-url https://preprod.koios.rest/api/v1 \
-  --network-magic 1 --blueprint plutus.json --state-token <state token>
+  --network-magic 1 --blueprint <blueprint> --state-token <state token>
 ```
 
-All four runs exit 0. `status` and `checkpoint` print the same text for the same program.
-
-| line | base | candidate |
-|---|---|---|
-| identifier, current key, checkpoint output, checkpoint token policy and name | the same | the same, byte for byte |
-| fold transaction, chain point, advance transaction | `e5e998fc…`, slot 141563226, `7798182a…` | not printed: the chain of links is not established |
-| pending output, booking transaction | `8ac52b0c…#0`, `8ac52b0c…` | not established |
-| links | `complete` | `not linked`, failed link `booking-transaction`, reason `the provider refused the read of the booking-transaction: HistoryWalkRefused "no live output holds the token"` |
-| inception digest | `EH-hcFEj5MszDti6VyERbYrgGd5HO4D9c2u2u9yh0wqJ` | `not established` |
+All four runs exit 0, and base and candidate print identical text: identifier, current key, checkpoint output and token, fold transaction
+(`e5e998fc…`, slot 141563226), advance transaction (`7798182a…`), pending output and booking transaction (`8ac52b0c…`), inception digest, and
+`links: complete`. Receipt: `parity-3.1.0-d9f75b4d.txt`.
 
 ## What this shows
 
-- The registry, the checkpoint output and its token, and the current key are read through the provider exactly as before.
-- The link back to the booking transaction is not read. The booking transaction is found through the approval token that its fold burned,
-  and Singular's provider (v3.0.0) walks the history of a token only from the one output that still holds it; a burned token has no such
-  output. This is the gap that Singular's read of a transaction by its id closes (planned for Singular 3.1.0). The candidate refuses and says
-  which link and why; it does not fall back to another source.
-- This difference is therefore a consequence of a missing read in the provider, not of a change in what ckeri asks. When Singular 3.1.0
-  is pinned, this record is run again.
+Singular 3.1.0 reads a transaction by its id, so the booking transaction of a checkpoint is read by the id the fold holds. The earlier
+difference, a refused link while Singular 3.0.0 could not read a burned token's history, is gone. A booking transaction the provider's
+archive does not hold is a refusal that names the transaction; the readback spec covers it.
 
-Raw outputs: `parity-base-checkpoint.txt`, `parity-candidate-checkpoint.txt`, `parity-base-status.txt`, `parity-candidate-status.txt`
-(next to this file).
+## After the merge of main (suspension work)
+
+Main's checkpoint-suspension work changed how the application is derived (a claim policy is part of it). Against this registry, deployed
+before that change, main's own program (`281160f1`) and the merged candidate both refuse with the same message under the older and the
+current blueprint: `registry-refused: the locator records another application than the one the blueprint derives for this registry`. Both
+exit 1 with identical output (`parity-merged-<head>.txt`, `parity-merged-oldblueprint-<head>.txt`). The merged head cannot read this
+registry for the reason main cannot; the provider switch changes nothing about it. A registry deployed under the current application is read
+by the end-to-end journeys, not by preprod.

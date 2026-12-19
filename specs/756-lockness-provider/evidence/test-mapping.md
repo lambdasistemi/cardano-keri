@@ -127,3 +127,11 @@ The branch main carried changes to three specs this branch had replaced, and to 
 | a deployment hands over ten transactions, not nine | `RegistryValidityEndSpec`, every count and range |
 | the claim policy is derived and published, the readback and the writer walk know the suspend, settle and refute moves | `registry-runtime` derivation and readback modules; the booking transaction is still read by its id |
 | the suspension journey deploys a registry in process | `E2E.Registry.Suspension` opens the provider as the other journeys do (`withRegistryProvider`, `providerRuntimeOf`); no Koios outside construction (`scripts/check-koios-confined.sh`) |
+
+## Booking transaction read by its id (Singular 3.1.0)
+
+| behaviour | executable check |
+|---|---|
+| the booking transaction is read by the id the request names, even when the history of the approval token cannot be read at all | `RegistryReadbackSpec` "the booking transaction is read by the id the request names"; red on the previous readback (`ProviderUnreachable AtBookingTransaction`), green on this one |
+| an id the provider's archive does not hold is a refusal naming the transaction, never its absence | `RegistryReadbackSpec` "the archive of the provider does not hold the booking transaction: the read is refused and names the transaction" |
+| the outputs a booking spends, when its evidence is not inline, are read from the producing transactions by id | `RegistryWriterEvidenceSpec` (archive fixture serves the producing transactions) |

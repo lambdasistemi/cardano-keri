@@ -142,7 +142,7 @@ Main added the payer's address to the overlay command and rules that judge the t
 
 | change on main | where it lands here |
 |---|---|
-| `ckeri registry overlay` takes `--payer`, the address the burn pays from, and writes it into the overlay | `Command/Overlay.hs` and `Command/Line.hs` as merged; the command makes no chain read of its own, so the provider is not reached and nothing outside provider construction names Koios |
+| `ckeri registry overlay` takes `--payer`, the address the burn pays from, and writes it into the overlay | `Command/Overlay.hs` and `Command/Line.hs` as merged; with a valid payer, blueprint and new output the command looks up the registry through the provider, as the other commands do, and an unavailable service stops it before it writes; the payer field adds no read of its own, and nothing outside provider construction names Koios |
 | the overlay command spec reads the token text and the payer's key hashes | `RegistryOverlayCommandSpec` keeps this branch's token text (from the ledger's own hash types, not the Koios wire module) and main's payer checks; the imports of both are joined |
 | the attestation journey writes its overlays with the payer and refuses an overlay without one | `E2E.Registry.InstalledBookFold` as merged; it runs in the attestation commands shard |
 | the signer rules run over the devnet transactions as built and as altered | the `signer-rules` check main added, run at the merge head |

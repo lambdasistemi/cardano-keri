@@ -2,7 +2,6 @@
 {-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE NumericUnderscores #-}
 {-# LANGUAGE OverloadedStrings #-}
-{-# LANGUAGE TypeApplications #-}
 
 {- |
 Module      : DoubleSatisfactionE2ESpec
@@ -130,10 +129,12 @@ spec :: Spec
 spec =
     describe "double-satisfaction: conviction refund" $ do
         around stagedCheckpointDevnet $
-            it "#757 a conviction and an expired request return to one refund address are paid by one output each" $
+            it
+                "#757 a conviction and an expired request return to one refund address are paid by one output each"
                 doubleSatisfactionJourney
         around stagedCheckpointDevnetPair $
-            it "#757 two convictions of two deployments in one transaction are paid by one output each" $
+            it
+                "#757 two convictions of two deployments in one transaction are paid by one output each"
                 twoDeploymentsJourney
 
 {- | A dedicated testnet key address used strictly as the refund address for

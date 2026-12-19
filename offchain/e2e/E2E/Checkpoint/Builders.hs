@@ -2401,7 +2401,7 @@ mergeConvictions params convictor sharing first second = (merged, expected, role
     refundOf outputs = outputs !! refundIndex
     (outputsFirst, outputsSecond) = case sharing of
         ShareRefundOutput ->
-            let pooled = (refundOf firstOutputs) & coinTxOutL .~ Coin (unCoin (refundOf firstOutputs ^. coinTxOutL) + unCoin (refundOf secondOutputs ^. coinTxOutL))
+            let pooled = refundOf firstOutputs & coinTxOutL .~ Coin (unCoin (refundOf firstOutputs ^. coinTxOutL) + unCoin (refundOf secondOutputs ^. coinTxOutL))
              in ( take refundIndex firstOutputs <> [pooled] <> drop (refundIndex + 1) firstOutputs
                 , take refundIndex secondOutputs <> drop (refundIndex + 1) secondOutputs
                 )

@@ -1174,7 +1174,7 @@ largestPremiumOutputMinimum = settle (settle (settle 0))
   where
     largest = Addr Testnet (ScriptHashObj (scriptHashOf 0x01)) (StakeRefBase (ScriptHashObj (scriptHashOf 0x02)))
     settle coin =
-        let tagged = mkBasicTxOut largest (inject (Coin coin)) & datumTxOutL .~ mkInlineDatum (repaymentDatum (PLC.Constr 0 [PLC.B (BS.replicate 32 0), PLC.I 65535])) :: TxOut ConwayEra
+        let tagged = mkBasicTxOut largest (inject (Coin coin)) & datumTxOutL .~ mkInlineDatum (repaymentDatum (PLC.Constr 0 [PLC.B (BS.replicate 32 0), PLC.I 65_535])) :: TxOut ConwayEra
             Coin least = getMinCoinTxOut pricedParameters tagged
          in max coin least
 

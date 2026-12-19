@@ -28,7 +28,8 @@
 #     that datum is no reason to report an output;
 #   - PENDING on PR 758 (issue 757), which amends the signer statements in the Lean first: the rows that read the datum of a payment. A refund or flow payment
 #     (refund, hunter, convictor, suspension settlement, stake return) becomes an output with no token, no stake credential and exactly the repayment datum
-#     naming the spent input it repays. This rule encodes no datum shape until that change is merged;
+#     naming the spent input it repays. This rule encodes no datum shape until that change is merged. The two held fixtures wait on it: the conviction and the sweep
+#     pay such flow payments, which the rule cannot tell from a stranger's without the datum, so the payment rule reports them as built;
 #   - an output at a deployment script whose amount, index or datum is not the step's (the Lean edit `diverted`, three lovelace to the application): the
 #     overlay cannot name an output by index and the graph cannot type a datum.
 #

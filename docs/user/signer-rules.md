@@ -42,24 +42,24 @@ The command takes no signer, submits nothing and writes one file. It reads the r
 
 Name the file `*.ttl`: `cq-rdf` chooses how to read it from the extension. The command refuses a state token the chain does not resolve, a registry of an earlier generation and an existing output file, with exit status 10 and nothing written; a line it cannot read ends with status 2.
 
-The overlay names every script the deployment published, each read from the registry's record: the application, the state program and the checkpoint validator, the freshness attestation policy derived for the registry, and the booking attestation, hash proof, chunk certificate, fact, change and claim policies, those the record holds. A script the deployment published and the overlay left out would be refused as foreign when a transaction carries it, so a test fails when one is missing.
+The overlay names every script the deployment published, each read from the registry's record, and keeps the model's two lists apart (`CardanoKeri.Signer.Scripts`): the scripts that may run (policies), read by the rule on carried scripts, and the credentials that may receive an output (addresses), the only ones the payment rule reads. The names: the application, the state program and the checkpoint validator, the freshness attestation policy derived for the registry, and the booking attestation, hash proof, chunk certificate, fact, change and claim policies, those the record holds. A script the deployment published and the overlay left out would be refused as foreign when a transaction carries it, so a test fails when one is missing.
 
 The file holds these entities. The names are stable: rule files find the hashes by them.
 
-| name | what it is |
-|---|---|
-| `ckeri.application` | the application script of the registry |
-| `ckeri.state-program` | the script that holds the registry's state |
-| `ckeri.checkpoint` | the checkpoint validator |
-| `ckeri.freshness-attestation-policy` | the policy that mints and burns attestations |
-| `ckeri.booking-attestation-policy` | the policy of the booking attestation the application is applied to |
-| `ckeri.hash-proof-policy` | the hash proof policy, which a registration's first transaction mints and runs |
-| `ckeri.chunk-certificate-policy` | the chunk certificate policy, when the registry has one |
-| `ckeri.fact-policy`, `ckeri.change-policy` | the fact and change policies of an attested registry, when it has them |
-| `ckeri.claim-policy` | the policy that attests a suspension claim, when the registry has one |
-| `signer.burn-attestation` | the attestation you chose: the policy and the token name; present only with `--burn-attestation` |
-| `signer.payer` | the payment key of the address you pay from; present only with `--payer` |
-| the address text of the payer | an entity of the payer's key whose name is the whole address you pay from (for example `addr_test1v…`); present only with `--payer`. The reader of an overlay keeps names and identifiers and drops any other property of an entity, so the address travels as a name |
+| name | what it is | may run | may receive an output |
+|---|---|---|---|
+| `ckeri.application` | the application script of the registry | yes | yes |
+| `ckeri.state-program` | the script that holds the registry's state | yes | yes |
+| `ckeri.checkpoint` | the checkpoint validator | yes | yes |
+| `ckeri.freshness-attestation-policy` | the policy that mints and burns attestations | yes | yes |
+| `ckeri.booking-attestation-policy` | the policy of the booking attestation the application is applied to | yes | no |
+| `ckeri.hash-proof-policy` | the hash proof policy, which a registration's first transaction mints and runs | yes | no |
+| `ckeri.chunk-certificate-policy` | the chunk certificate policy, when the registry has one | yes | no |
+| `ckeri.fact-policy`, `ckeri.change-policy` | the fact and change policies of an attested registry, when it has them | yes | no |
+| `ckeri.claim-policy` | the policy that attests a suspension claim, when the registry has one | yes | no |
+| `signer.burn-attestation` | the attestation you chose: the policy and the token name; present only with `--burn-attestation` | | |
+| `signer.payer` | the payment key of the address you pay from; present only with `--payer` | | |
+| the address text of the payer | an entity of the payer's key whose name is the whole address you pay from (for example `addr_test1v…`); present only with `--payer`. The reader of an overlay keeps names and identifiers and drops any other property of an entity, so the address travels as a name | | |
 
 Write the overlay with `--burn-attestation` only for the burn you are about to sign. While it names an attestation, the rule refuses every transaction that does not burn it.
 
@@ -88,7 +88,7 @@ The rule judges the burn side of the statement the model makes of a burn (`Burns
 
 ## The payment rule
 
-The file `rules/nothing-but-payments.shacl.ttl` reports a violation when an output is placed at a payment credential that is neither the payer's nor the key of one of the scripts the deployment published (the overlay names them all), and when an output at the payer's key is at any address other than the payer's own. The change is judged by the whole address text, as the model's `returnsTo` is (`x.address == payer`): the same key on the other network, with another stake credential, with none when the payer's has one, and with a pointer stake reference are all reported. It reports, and does not pass, an overlay that holds no payer, no address of the payer, or lacks any one of the four scripts of the release (the others the overlay names are named only when the registry has them). It states `NothingButPaymentsOf` and the change part of `NothingButPayments` of the model. The whole file:
+The file `rules/nothing-but-payments.shacl.ttl` reports a violation when an output is placed at a payment credential that is neither the payer's nor the key of one of the credentials the deployment's scripts guard (the application, the state program, the checkpoint validator and the freshness attestation policy). The other scripts the overlay names (below) are policies that may run and not credentials that may receive an output, so an output at one of them is reported, a burn included, and when an output at the payer's key is at any address other than the payer's own. The change is judged by the whole address text, as the model's `returnsTo` is (`x.address == payer`): the same key on the other network, with another stake credential, with none when the payer's has one, and with a pointer stake reference are all reported. It reports, and does not pass, an overlay that holds no payer, no address of the payer, or lacks any one of the four scripts of the release (the others the overlay names are named only when the registry has them). It states `NothingButPaymentsOf` and the change part of `NothingButPayments` of the model. The whole file:
 
 ```turtle
 --8<-- "rules/nothing-but-payments.shacl.ttl"

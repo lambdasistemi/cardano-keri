@@ -249,9 +249,9 @@ The constitution assigns the application's validation of a request, the inceptio
   the address as it was booked: ada alone and a small inline datum naming the
   spent input it repays, the transaction id and the output index. The
   validators check a payout and a refund differently. A payout to a named payee
-  is one output at the position the transaction names, holding no token of the
-  registry and the datum naming the spent checkpoint. For the convictor's
-  deposit that output holds exactly the deposit in ada and nothing else; for
+  is one output at the position the transaction names, holding the datum naming
+  the spent checkpoint and not the identifier's registry token. For the
+  convictor's deposit that output holds exactly the deposit in ada and nothing else; for
   the advance premium and the freeze bond it holds at least the amount owed; at
   settlement it pays the claimant at least the freeze bond plus the stake. A
   refund (the conviction's refund and stake, the return of a request) is

@@ -26,7 +26,7 @@ module Cardano.KERI.Deployment.Registry.Command.RulesPackage (
     writePackage,
 ) where
 
-import Cardano.Crypto.Hash.Class (hashFromBytes)
+import Cardano.Crypto.Hash.Class (hashFromBytes, hashToBytes)
 import Cardano.KERI.Deployment.Registry.Chain (deriveRecordedDeployment)
 import Cardano.KERI.Deployment.Registry.Command.Common (
     RegistryResolver,
@@ -122,7 +122,7 @@ runRegistryRulesPackageWith resolver settings = finishCommand (rpTrace settings)
     let inputs =
             PackageInputs
                 { piScripts = overlayScriptsOf identity (scriptHashBytes (artifactScriptHash policy))
-                , piPolicyProgram = Just (artifactProgram policy)
+                , piPolicyProgram = artifactProgram policy
                 , piBurnAttestation = rpBurnAttestation settings
                 , piPayer = rpPayer settings
                 , piRules = rules
@@ -151,8 +151,8 @@ ruleFileNames =
 -- | What a package is made of: the values of the overlay, and the rule files it carries.
 data PackageInputs = PackageInputs
     { piScripts :: !OverlayScripts
-    , piPolicyProgram :: !(Maybe SBS.ShortByteString)
-    -- ^ the program of the freshness attestation policy, when it is at hand: the rule on carried scripts is then shown a deployment script carried
+    , piPolicyProgram :: !SBS.ShortByteString
+    -- ^ the program of the freshness attestation policy: the rule on carried scripts is shown a deployment script carried, in the witness set and as a reference script
     , piBurnAttestation :: !(Maybe ByteString)
     , piPayer :: !Addr
     , piRules :: ![(FilePath, ByteString)]
@@ -188,11 +188,8 @@ packageFiles inputs = do
     (paymentsText, carriedText, burnText) <- case texts of
         [a, b, c] -> Right (a, b, c)
         _ -> Left "the rules are not the three the package carries"
-    let policyScript = scriptOfProgram <$> piPolicyProgram inputs
-    case policyScript of
-        Just script
-            | hashScript @ConwayEra script /= policyHash -> Left "the policy program does not hash to the attestation policy of the overlay"
-        _ -> Right ()
+    let policyScript = scriptOfProgram (piPolicyProgram inputs)
+    when (hashScript @ConwayEra policyScript /= policyHash) $ Left "the policy program does not hash to the attestation policy of the overlay"
     let payer = piPayer inputs
         setting = Setting{settingNetwork = network, settingPayer = payer, settingApplication = application, settingPolicy = policyHash}
         entries =
@@ -237,11 +234,16 @@ scriptHashOf label bytes = maybe (Left ("the overlay's " <> label <> " is not a 
 constantBytes :: Int -> Word8 -> ByteString
 constantBytes = BS.replicate
 
-strangerKey :: KeyHash r
-strangerKey = KeyHash (fromMaybe (error "28 bytes form a key hash") (hashFromBytes (constantBytes 28 0xaa)))
+-- | A payment key that is not the payer's, whatever the payer: the payer's own with its first byte changed.
+strangerKeyOf :: KeyHash r -> KeyHash r
+strangerKeyOf (KeyHash hash) = KeyHash (fromMaybe (error "28 bytes form a key hash") (hashFromBytes (flipFirst (hashToBytes hash))))
+  where
+    flipFirst bytes = case BS.uncons bytes of
+        Just (first, rest) -> BS.cons (first `xor` 1) rest
+        Nothing -> bytes
 
 foreignScriptHash :: ScriptHash
-foreignScriptHash = ScriptHash (fromMaybe (error "28 bytes form a script hash") (hashFromBytes (constantBytes 28 0xbb)))
+foreignScriptHash = hashScript @ConwayEra foreignScript
 
 -- | The one input the producer spends: made up, as the examples are not steps of the registry.
 madeUpInput :: TxIn
@@ -285,7 +287,9 @@ scriptAddress :: Setting -> ScriptHash -> Addr
 scriptAddress setting hash = Addr (settingNetwork setting) (ScriptHashObj hash) StakeRefNull
 
 keyAddress :: Setting -> Addr
-keyAddress setting = Addr (settingNetwork setting) (KeyHashObj strangerKey) StakeRefNull
+keyAddress setting = case settingPayer setting of
+    Addr network (KeyHashObj payerKey) _ -> Addr network (KeyHashObj (strangerKeyOf payerKey)) StakeRefNull
+    other -> other
 
 -- | The payment rule's satisfying example: the change at the payer's own address, and an output at the application of the deployment.
 honestPayments :: Setting -> Example
@@ -315,33 +319,30 @@ strangerExamples setting =
     ]
 
 {- | The rule on carried scripts' satisfying example: the honest outputs, with the attestation policy of the deployment carried in the witness set and
-attached to the application's output as a reference script, when its program is at hand.
+attached to the application's output as a reference script.
 -}
-honestCarried :: Setting -> Maybe (Script ConwayEra) -> Example
+honestCarried :: Setting -> Script ConwayEra -> Example
 honestCarried setting policyScript =
     Example
         "honest"
         (carrying setting policyScript [])
         Nothing
-        ( case policyScript of
-            Just _ -> "the only scripts carried are the attestation policy of the deployment, in the witness set and as a reference script"
-            Nothing -> "no script is carried"
-        )
+        "the only scripts carried are the attestation policy of the deployment, in the witness set and as a reference script"
 
--- | The honest outputs, carrying the policy when it is at hand, with the scripts and reference scripts of the alteration added.
-carrying :: Setting -> Maybe (Script ConwayEra) -> [(Script ConwayEra, Bool)] -> ConwayTx
+-- | The honest outputs, carrying the policy, with the scripts and reference scripts of the alteration added.
+carrying :: Setting -> Script ConwayEra -> [(Script ConwayEra, Bool)] -> ConwayTx
 carrying setting policyScript added =
     transaction
         setting
         ( [output (settingPayer setting), attached policyScript (output (scriptAddress setting (settingApplication setting)))]
-            <> [attached (Just script) (output (settingPayer setting)) | (script, True) <- added]
+            <> [attached script (output (settingPayer setting)) | (script, True) <- added]
         )
         mempty
-        (maybe [] pure policyScript <> [script | (script, False) <- added])
+        (policyScript : [script | (script, False) <- added])
   where
-    attached = maybe id (\script out -> out & referenceScriptTxOutL .~ SJust script)
+    attached script out = out & referenceScriptTxOutL .~ SJust script
 
-foreignScriptExamples :: Setting -> Maybe (Script ConwayEra) -> [Example]
+foreignScriptExamples :: Setting -> Script ConwayEra -> [Example]
 foreignScriptExamples setting policyScript =
     [ Example
         "foreign-script-in-the-witness-set"

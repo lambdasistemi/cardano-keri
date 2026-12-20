@@ -65,11 +65,11 @@ The wallet can run the same rules on every bundle it signs. `ckeri` writes the r
 ```bash
 "$ckeri" registry rules-package --koios-url "$KOIOS_URL" --network-time "$NETWORK_TIME" --network-magic 42 \
   --blueprint "$BLUEPRINT" --state-token "$STATE_TOKEN" --payer "$ADDRESS" \
-  --burn-attestation "$ATTESTATION_NAME" --package-out signer-rules-package
-cwt bundle check bundle.json --rules signer-rules-package
+  --burn-attestation "$ATTESTATION_NAME" --package-out burn-package
+cwt bundle check burn.bundle --rules burn-package
 ```
 
-The folder must not exist yet. Name the attestation only for the burn about to be signed; the package then refuses every bundle that burns another. The page `docs/user/signer-rules.md` says what the package holds.
+The folder must not exist yet. Name the attestation only for the burn about to be signed; the package then refuses every bundle that burns another, and every bundle of another step. For any other step write a package without `--burn-attestation`. The page `docs/user/signer-rules.md` says what the package holds.
 
 ## Prints and checks
 

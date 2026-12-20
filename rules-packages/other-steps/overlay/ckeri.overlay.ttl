@@ -32,15 +32,7 @@ _:ckeri_checkpoint a cardano:Identifier ;
 
 _:ckeri_freshness_attestation_policy a cardano:Identifier ;
   cardano:leafType "PaymentScript" ;
-  cardano:bytesHex "04040404040404040404040404040404040404040404040404040404" .
-
-:signer_burn_attestation a cardano:Entity ;
-  rdfs:label "signer.burn-attestation" ;
-  cardano:hasIdentifier _:signer_burn_attestation .
-
-_:signer_burn_attestation a cardano:Identifier ;
-  cardano:leafType "AssetClass" ;
-  cardano:bytesHex "040404040404040404040404040404040404040404040404040404045a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a" .
+  cardano:bytesHex "ccc300cc8eaadc99b12f4b4b08e600732d1b1f817609a8b1189dfad0" .
 
 :signer_payer a cardano:Entity ;
   rdfs:label "signer.payer" ;

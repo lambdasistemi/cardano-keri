@@ -561,7 +561,7 @@
           '';
 
           # #897: the rule set package the wallet loads (`cwt bundle check --rules`), judged by the checker its rule library comes with: every rule on every example, a
-          # violating example reported and a satisfying one passed. The package is the output of `ckeri registry rules-package` for the fixture deployment.
+          # violating example reported and a satisfying one passed. The two packages, for a burn and for every other step, are the output of `ckeri registry rules-package` for the fixture deployment.
           rules-package-runner = pkgs.writeShellApplication {
             name = "rules-package";
             runtimeInputs = [
@@ -570,7 +570,8 @@
               pkgs.which
             ];
             text = ''
-              cq-rdf rules check ${../rules-package}
+              cq-rdf rules check ${../rules-packages/burn-step}
+              cq-rdf rules check ${../rules-packages/other-steps}
             '';
           };
           rules-package-check = pkgs.runCommand "rules-package-check" { } ''
@@ -1138,9 +1139,7 @@
               ];
               text = ''
                 export KERI_SIGNER_RULES="''${KERI_SIGNER_RULES:-${../rules}}"
-                export KERI_RULES_PACKAGE="''${KERI_RULES_PACKAGE:-${
-                  ../rules-package
-                }}"
+                export KERI_RULES_PACKAGES="''${KERI_RULES_PACKAGES:-${../rules-packages}}"
                 export KERI_ATTESTED_BLUEPRINT="${blueprint}"
                 export KERI_CKERI_EXE="${ckeriExe}/bin/ckeri"
                 export KERI_SINGULAR_DEVNET="${

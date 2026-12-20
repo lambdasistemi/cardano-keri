@@ -48,6 +48,7 @@ private def i : Interpretation where
     | 779 => some ⟨11, .terminationPending rotatedLive.hash⟩
     | _ => none
   refundTo := some
+  deployedAt := fun _ => none
   decodeRepayment := fun raw =>
     if raw == 800 then some origin.carrierRef else if raw == 801 then some ⟨103, 0⟩ else none
   repaymentDisjoint := by

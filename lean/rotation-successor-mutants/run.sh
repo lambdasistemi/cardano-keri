@@ -64,12 +64,19 @@ probe "$work/History.lean" "$work/Composition.lean"
 [[ $status == 0 ]] || { cat "$work/out" >&2; exit 1; }
 ! grep -q ' false$' "$work/rows" || { cat "$work/rows" "$work/out" >&2; exit 1; }
 cp "$work/names" "$work/baseline"
+cp "$work/Test.lean" "$work/Baseline.lean"
 echo "MODEL checks=$(wc -l < "$work/rows") false=0 errors=0"
 declare -A seen=()
 while IFS=$'\t' read -r id find replacement theorems expect; do
   [[ -n $id && $id != '#'* ]] || continue
   [[ -n $expect && -z ${seen[$id]+x} ]]
   seen[$id]=1
+  # A row may name only a theorem the runner loads: one the mutated module can fail. A name that is declared
+  # in no loaded file could never be reported failed, and the row would be a kill on paper.
+  for theorem in ${theorems//,/ }; do
+    grep -Eq "^(private )?theorem ${theorem}([[:space:]]|$)" "$work/Baseline.lean" ||
+      { echo "$id names $theorem, which no loaded file declares"; exit 1; }
+  done
   # The edit applies to the one file that holds `find` exactly once; no other file may hold it.
   hits=0
   for part in History Composition; do

@@ -89,6 +89,16 @@ structure Configuration where
   checkpointCredential : Nat
   deriving Repr, DecidableEq
 
+/-- What a checkpoint validator is parametrized by (`checkpoint_register.ak:96-127`): the identity of the
+registry whose policy and name its identifier tokens carry (`state_policy`, `registry_name`), the registry's
+terms (the deposit `d_reg`, the freeze bond, the minimum ADA) and the parameters of the suspended machine
+(`window`, `stake`, `treasury_amount`). They are fixed by the script the spent output sits at, never by the
+transaction that spends it. -/
+structure ScriptDeployment where
+  registry : TokenId
+  rp : CardanoKeri.Registry.Params
+  p : CardanoKeri.Checkpoint.Suspension.SParams
+
 /-- The interpretation KERI's application runs under: the upstream preimage
 codec and hash, the AID key encoding, the request datum decoder, the
 configuration record's datum decoder, the checkpoint datum decoder (the AID
@@ -118,6 +128,11 @@ structure Interpretation where
   decodeRecorded : Nat →
     Option (CardanoKeri.Checkpoint.AID × CardanoKeri.Checkpoint.Suspension.SState)
   refundTo : Nat → Option CardanoKeri.Checkpoint.Addr
+  /-- The deployment of the checkpoint validator whose script credential this is: the parameters the
+  validator was applied to. A credential is the hash of the script with its parameters, so it names them;
+  a transaction that spends a checkpoint at this credential is read under them and chooses none of them.
+  `none` for a credential that is no checkpoint validator. -/
+  deployedAt : Nat → Option ScriptDeployment
   /-- At registration and termination booking, the application mint checks the terms
   used in the transaction against the economics of the release it runs. -/
   economicsOf : CardanoKeri.ReleaseEconomicsOf

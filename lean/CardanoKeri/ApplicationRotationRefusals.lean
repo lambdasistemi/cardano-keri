@@ -102,7 +102,8 @@ when every output of its transaction is off the script of the spent output or ha
 there is no such step: the successor is at the script with no stake credential. -/
 theorem earlier_refutation_off_the_script_refused {i : Interpretation} {w w' : CandidateWorld}
     {tx : Transaction w w'} (s : CarriedSuspension i tx) (advances : s.action.advances = true)
-    (off : ∀ x ∈ tx.observation.outputs, ¬ SuccessorAtScript s.old x) : False := by
+    (off : ∀ x ∈ tx.observation.outputs,
+      ¬ (x.credential = s.old.credential ∧ x.stakingCredential = none)) : False := by
   sorry
 
 /-- Given a carried step of the suspended machine the validator realizes through `validate_advance`,
@@ -111,7 +112,8 @@ then there is no such step. -/
 theorem earlier_refutation_value_refused {i : Interpretation} {w w' : CandidateWorld}
     {tx : Transaction w w'} (s : CarriedSuspension i tx) (advances : s.action.advances = true)
     (hollow : ∀ x ∈ tx.observation.outputs,
-      ¬ SuccessorHoldsItsState s.p.base s.rp s.token s.after.checkpoint x) : False := by
+      ¬ (x.lovelace = State.heldValue s.p.base s.rp s.after.checkpoint ∧
+        exactAssets x [(s.token, 1)] = true)) : False := by
   sorry
 
 /-- Given a carried step of the suspended machine the validator realizes through `validate_advance`, when
@@ -119,7 +121,32 @@ its token is read, then it is the identifier's active token, the one the registr
 identifier's name give, and the spent output holds one of it. -/
 theorem advance_token_is_the_identifiers {i : Interpretation} {w w' : CandidateWorld}
     {tx : Transaction w w'} (s : CarriedSuspension i tx) (advances : s.action.advances = true) :
-    s.token = activeAsset i.hash i.code s.registry s.aid ∧ quantity s.old s.token = 1 := by
+    s.token = activeAsset i.hash i.code s.registry (i.keyOf s.aid) ∧ quantity s.old s.token = 1 := by
+  sorry
+
+/-- Given the actions of the suspended machine, when each is asked whether the validator realizes it through
+`validate_advance`, then the ordinary or claimed rotation, the refutation by the claimed rotation, the
+refutation by an earlier rotation and the lift are advances, and the suspension, the settlement, the top-up,
+the poison, the conviction and the freeze are not. -/
+theorem advancing_actions_are_exactly_the_validators (sn : Seq) (op : BondOp) (payee : Addr)
+    (r : Suspension.Rotation) (who : Addr) :
+    (Suspension.SAction.base (.rotate sn op payee)).advances = true ∧
+    (Suspension.SAction.refute r who).advances = true ∧
+    (Suspension.SAction.lift r who).advances = true ∧
+    (Suspension.SAction.refuteEarlier r who).advances = true ∧
+    (Suspension.SAction.suspend r who).advances = false ∧
+    Suspension.SAction.settle.advances = false ∧
+    (Suspension.SAction.base .poison).advances = false := by
+  sorry
+
+/-- Given a carried step of the suspended machine the validator realizes through `validate_advance`,
+when the deployment of its spent script is read, then the registry, its terms and the parameters of the
+suspended machine the step runs under are that deployment's: the transaction chooses none of them
+(`checkpoint_register.ak:140-143`). -/
+theorem advance_runs_under_its_deployment {i : Interpretation} {w w' : CandidateWorld}
+    {tx : Transaction w w'} (s : CarriedSuspension i tx) (advances : s.action.advances = true) :
+    ∃ d, i.deployedAt s.old.credential = some d ∧
+      d.registry = s.registry ∧ d.rp = s.rp ∧ d.p = s.p := by
   sorry
 
 /-- Given the honest successor of the example rotation, when it is held against the two guards of

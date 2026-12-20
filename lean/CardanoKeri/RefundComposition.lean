@@ -135,20 +135,24 @@ structure CarriedSuspension (i : Interpretation) {w w' : CandidateWorld}
     i.decodeRecorded raw = some (aid, CheckpointSuspensionDatum.datumFacts before)
   executed : Suspension.stepFn p e action now before = some (flow, after)
   token : TokenId
-  /-- The registry terms the checkpoint was registered under. -/
+  /-- The registry terms of the deployment of the spent script (`Interpretation.deployedAt`). -/
   rp : CardanoKeri.Registry.Params
-  /-- The registry the checkpoint belongs to: the identifier's token is the one this registry's policy and the
-  identifier's name give (`activeAsset`). -/
+  /-- The registry of the deployment of the spent script: the identifier's token is the one this registry's
+  policy and the identifier's name give (`activeAsset`). -/
   registry : TokenId
   paid : SFlowPaid i tx.observation.outputs old.reference flow
-  /-- **The successor of an advance of the suspended machine.** The spent output holds its state
-  (`SpentHoldsItsState`). The token is the identifier's active token, the one the registry policy and the
-  identifier's name give, and the spent output holds one of it (`checkpoint_register.ak:426-427`). The
+  /-- **The successor of an advance of the suspended machine.** The parameters the step runs under, the
+  registry and its terms and the parameters of the suspended machine, are those of the deployment of the
+  spent script (`Interpretation.deployedAt`, the validator's own parameters, `checkpoint_register.ak:140-143`):
+  the transaction chooses none of them. The spent output holds its state (`SpentHoldsItsState`). The token is
+  the identifier's active token, the one the registry policy and the identifier's name give
+  (`active_token_name`), and the spent output holds one of it (`checkpoint_register.ak:426-427`). The
   transaction creates the successor, which carries that token and the ordinary datum of
   the state the step reaches, sits at the script of the spent output with no stake credential, and holds exactly
   the lovelace of that state and the token alone (`validate_advance`). -/
   successor : action.advances = true →
-    token = activeAsset i.hash i.code registry aid ∧ quantity old token = 1 ∧
+    i.deployedAt old.credential = some ⟨registry, rp, p⟩ ∧
+    token = activeAsset i.hash i.code registry (i.keyOf aid) ∧ quantity old token = 1 ∧
     SpentHoldsItsState p rp before old ∧
     ∃ out, tx.creates out ∧ Carries i token aid out after.checkpoint ∧
       SuccessorAtScript old out ∧ SuccessorHoldsItsState p.base rp token after.checkpoint out

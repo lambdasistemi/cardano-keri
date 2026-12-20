@@ -15,7 +15,7 @@ Today the wallet refuses all three rules at load, before checking anything.
   - a FILTER holds one comparison;
   - FILTER NOT EXISTS is allowed;
   - no `||`, `&&`, `!` or FILTER EXISTS.
-- **checked-by-the-wallet-checker.** CI runs the rules with `cq-rdf` built from cardano-ledger-rdf main 59192b2 (or its 0.5.2.0 release), which uses that library.
+- **checked-by-the-wallet-checker.** CI runs the rules with `cq-rdf` built from cardano-ledger-rdf 0.5.2.0, which uses that library.
 - **same-judgements.** The signer-rules and attestation-burn-rule checks keep every report and every control they run today:
   - each rule reports each altered fixture and passes each unaltered one;
   - a missing overlay input is reported;

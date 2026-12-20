@@ -130,6 +130,8 @@ cwt bundle check burn.bundle --rules signer-rules-package
 cwt sign burn.bundle --rules signer-rules-package --rules-identity "$IDENTITY" --signing-key-vault alice.age
 ```
 
+`cwt` here is the standalone wallet tool of [cardano-wallet-tools](https://github.com/lambdasistemi/cardano-wallet-tools) from its main branch; `ckeri wallet sign` does not read a rule package yet.
+
 The command reads the registry as `registry overlay` does, takes no signer, submits nothing and refuses a folder that already exists, with nothing written. `--payer` is required: a package for no payer would judge no payment. `--burn-attestation` is optional and adds the burn rule; leave it out for any other transaction. `--rules` names the folder of the rule files to copy and defaults to the `rules` folder the installed `ckeri` ships (`CKERI_RULES` also names it).
 
 The folder holds:

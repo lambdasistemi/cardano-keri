@@ -1,15 +1,15 @@
 # Tasks (issue 897)
 
 ## Rules on the wallet's checker
-- [ ] pin-moves-to-the-wallet-checker
-- [ ] rules-rewritten-in-subset
-- [ ] checks-green-on-new-checker
+- [x] pin-moves-to-the-wallet-checker
+- [x] rules-rewritten-in-subset
+- [x] checks-green-on-new-checker
 
 ## The package
-- [ ] package-directory-and-manifest
-- [ ] transaction-examples-with-origin
-- [ ] rules-check-hosted-step
-- [ ] ckeri-writes-the-package-for-a-payer
+- [x] package-directory-and-manifest
+- [x] transaction-examples-with-origin
+- [x] rules-check-hosted-step
+- [x] ckeri-writes-the-package-for-a-payer
 
 ## Docs
-- [ ] signer-rules-page-package-and-cwt
+- [x] signer-rules-page-package-and-cwt

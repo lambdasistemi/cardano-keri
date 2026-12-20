@@ -12,15 +12,15 @@
 # attestation (`CardanoKeri.Signer.Burn.another_may_be_burnt_instead`) and of both (`CardanoKeri.Signer.Burn.both_may_be_burnt`) are refused. It does not
 # cover the mint side: a positive mint entry beside the chosen burn passes this rule, while the statement is false for it. That row is not checked here.
 #
-# Features used: sh:NodeShape, sh:targetClass, sh:sparql with sh:SPARQLConstraint, sh:message, sh:severity, sh:select; SPARQL SELECT with `$this`
-# pre-bound, PREFIX, basic graph patterns with `a` and `;`, FILTER with `<`, FILTER NOT EXISTS.
+# Features used: sh:NodeShape, sh:targetSubjectsOf, sh:sparql with sh:SPARQLConstraint, sh:message, sh:severity, sh:select; SPARQL SELECT with `$this`
+# pre-bound, PREFIX, basic graph patterns with `a` and `;`, FILTER with `<`, FILTER NOT EXISTS. A shape focuses the transaction by `sh:targetSubjectsOf cardano:hasInput`, and every query anchors on `$this a cardano:Transaction` (the rule loader of the wallet reads no `sh:targetClass`).
 
 @prefix sh: <http://www.w3.org/ns/shacl#> .
 @prefix cardano: <https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano#> .
 @prefix : <urn:ckeri:rule#> .
 
 :AttestationBurnOnlyChosen a sh:NodeShape ;
-  sh:targetClass cardano:Transaction ;
+  sh:targetSubjectsOf cardano:hasInput ;
   sh:sparql [
     a sh:SPARQLConstraint ;
     sh:message "the chosen attestation is not burnt with quantity -1" ;
@@ -29,6 +29,7 @@
       PREFIX cardano: <https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano#>
       PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
       SELECT $this WHERE {
+        $this a cardano:Transaction .
         ?chosen a cardano:Entity ; rdfs:label "signer.burn-attestation" ; cardano:hasIdentifier ?token .
         FILTER NOT EXISTS { $this cardano:hasMint ?mint . ?mint cardano:mintsAsset ?asset ; cardano:quantity -1 . ?asset cardano:hasIdentifier ?token }
       }
@@ -42,6 +43,7 @@
       PREFIX cardano: <https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano#>
       PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
       SELECT $this WHERE {
+        $this a cardano:Transaction .
         ?chosen a cardano:Entity ; rdfs:label "signer.burn-attestation" ; cardano:hasIdentifier ?token .
         $this cardano:hasMint ?mint .
         ?mint cardano:mintsAsset ?asset ; cardano:quantity ?quantity .

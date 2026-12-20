@@ -36,15 +36,15 @@
 # Necessity witnesses: the altered transactions run on a devnet by the end-to-end tests of branch explore/rdf-nothing-but-payments (commit 2659e018,
 # offchain/e2e/E2E/Smuggle.hs, lean/CardanoKeri/Necessity/Payments.lean and Escape.lean): the stranger output they add is a payment the step does not make.
 #
-# Features used: sh:NodeShape, sh:targetClass, sh:sparql with sh:SPARQLConstraint, sh:message, sh:severity, sh:select; SPARQL SELECT with `$this`
-# pre-bound, PREFIX, basic graph patterns with `a` and `;`, FILTER with `||` and `!=`, FILTER NOT EXISTS.
+# Features used: sh:NodeShape, sh:targetSubjectsOf, sh:sparql with sh:SPARQLConstraint, sh:message, sh:severity, sh:select; SPARQL SELECT with `$this`
+# pre-bound, PREFIX, basic graph patterns with `a` and `;`, FILTER with `!=`, FILTER NOT EXISTS; one NOT EXISTS clause per label where a set of labels is meant. A shape focuses the transaction by `sh:targetSubjectsOf cardano:hasInput`, and every query anchors on `$this a cardano:Transaction` (the rule loader of the wallet reads no `sh:targetClass`).
 
 @prefix sh: <http://www.w3.org/ns/shacl#> .
 @prefix cardano: <https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano#> .
 @prefix : <urn:ckeri:rule#> .
 
 :NothingButPayments a sh:NodeShape ;
-  sh:targetClass cardano:Transaction ;
+  sh:targetSubjectsOf cardano:hasInput ;
   sh:sparql [
     a sh:SPARQLConstraint ;
     sh:message "the overlay names no payer (write it with --payer)" ;
@@ -53,6 +53,7 @@
       PREFIX cardano: <https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano#>
       PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
       SELECT $this WHERE {
+        $this a cardano:Transaction .
         FILTER NOT EXISTS { ?entity a cardano:Entity ; rdfs:label "signer.payer" }
       }
     """
@@ -65,6 +66,7 @@
       PREFIX cardano: <https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano#>
       PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
       SELECT $this WHERE {
+        $this a cardano:Transaction .
         FILTER NOT EXISTS { ?entity a cardano:Entity ; rdfs:label "ckeri.application" }
       }
     """
@@ -77,6 +79,7 @@
       PREFIX cardano: <https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano#>
       PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
       SELECT $this WHERE {
+        $this a cardano:Transaction .
         FILTER NOT EXISTS { ?entity a cardano:Entity ; rdfs:label "ckeri.state-program" }
       }
     """
@@ -89,6 +92,7 @@
       PREFIX cardano: <https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano#>
       PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
       SELECT $this WHERE {
+        $this a cardano:Transaction .
         FILTER NOT EXISTS { ?entity a cardano:Entity ; rdfs:label "ckeri.checkpoint" }
       }
     """
@@ -101,6 +105,7 @@
       PREFIX cardano: <https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano#>
       PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
       SELECT $this WHERE {
+        $this a cardano:Transaction .
         FILTER NOT EXISTS { ?entity a cardano:Entity ; rdfs:label "ckeri.freshness-attestation-policy" }
       }
     """
@@ -113,14 +118,16 @@
       PREFIX cardano: <https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano#>
       PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
       SELECT $this ?value WHERE {
+        $this a cardano:Transaction .
         $this cardano:hasOutput ?value .
         ?value cardano:atAddress ?address .
         ?address cardano:hasPaymentCredential ?credential .
         ?credential cardano:hasIdentifier ?id .
-        FILTER NOT EXISTS {
-          ?known a cardano:Entity ; rdfs:label ?label ; cardano:hasIdentifier ?id .
-          FILTER (?label = "signer.payer" || ?label = "ckeri.application" || ?label = "ckeri.state-program" || ?label = "ckeri.checkpoint" || ?label = "ckeri.freshness-attestation-policy")
-        }
+        FILTER NOT EXISTS { ?known a cardano:Entity ; rdfs:label "signer.payer" ; cardano:hasIdentifier ?id }
+        FILTER NOT EXISTS { ?known a cardano:Entity ; rdfs:label "ckeri.application" ; cardano:hasIdentifier ?id }
+        FILTER NOT EXISTS { ?known a cardano:Entity ; rdfs:label "ckeri.state-program" ; cardano:hasIdentifier ?id }
+        FILTER NOT EXISTS { ?known a cardano:Entity ; rdfs:label "ckeri.checkpoint" ; cardano:hasIdentifier ?id }
+        FILTER NOT EXISTS { ?known a cardano:Entity ; rdfs:label "ckeri.freshness-attestation-policy" ; cardano:hasIdentifier ?id }
       }
     """
   ] ;
@@ -132,6 +139,7 @@
       PREFIX cardano: <https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano#>
       PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
       SELECT $this WHERE {
+        $this a cardano:Transaction .
         ?payer a cardano:Entity ; rdfs:label "signer.payer" ; cardano:hasIdentifier ?id .
         FILTER NOT EXISTS {
           ?named a cardano:Entity ; rdfs:label ?text ; cardano:hasIdentifier ?id .
@@ -148,6 +156,7 @@
       PREFIX cardano: <https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano#>
       PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
       SELECT $this ?value WHERE {
+        $this a cardano:Transaction .
         ?payer a cardano:Entity ; rdfs:label "signer.payer" ; cardano:hasIdentifier ?id .
         $this cardano:hasOutput ?value .
         ?value cardano:atAddress ?address .

@@ -2014,7 +2014,7 @@ attestationCommandsJourney _startMs socket lsq ltxs = do
                 (chosenCode, chosenReport) <- signerRulesOn scratch rules burnTx chosenOverlay
                 unless (chosenCode == ExitSuccess) $ fail ("the rule refuses the burn of the chosen attestation: " <> take 1500 chosenReport)
                 (otherCode, otherReport) <- signerRulesOn scratch rules burnTx otherOverlay
-                unless (otherCode == ExitFailure 1 && "sh:conforms  false" `isInfixOf` otherReport && "the chosen attestation is not burnt with quantity -1" `isInfixOf` otherReport) $
+                unless (otherCode == ExitFailure 1 && ["sh:conforms", "false"] `isInfixOf` words otherReport && "the chosen attestation is not burnt with quantity -1" `isInfixOf` otherReport) $
                     fail ("the rule accepts a burn of an attestation that was not chosen, or reports it for another reason: " <> show otherCode <> " " <> take 1500 otherReport)
                 -- an overlay without a payer is not passed, whatever the burn: the payment rule reports that it has no payer to judge against
                 (unpaidRuleCode, unpaidReport) <- signerRulesOn scratch rules burnTx unpaidOverlay

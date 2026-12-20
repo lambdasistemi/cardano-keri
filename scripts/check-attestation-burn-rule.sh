@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # The rule rules/attestation-burn-only-chosen.shacl.ttl, run by cq-rdf over the fixtures: it must pass the burn of the chosen attestation and an
 # overlay that chooses none, and report a violation for a burn of another attestation, of two, of the chosen one in another quantity and for a mint.
-# A control runs the same cases over a folder that holds no rule and requires the cases that report a violation to stop reporting one, and another
-# requires an overlay that is not Turtle to end the check.
+# A control runs the same cases under a rule that never fires (rules/fixtures/never-fires.shacl.ttl) and requires the cases that report a violation to stop
+# reporting one; another requires a folder with no rule to be refused, and another an overlay that is not Turtle to end the check.
 #
 # Usage: check-attestation-burn-rule.sh RULES_DIR
 set -euo pipefail
@@ -55,7 +55,7 @@ expect() {
         if [ "$status" -eq 0 ]; then echo "ok   $name: passes"; return; fi
         ;;
     reports)
-        if [ "$status" -eq 1 ] && grep -q 'sh:conforms  false' "$work/report"; then echo "ok   $name: violation reported"; return; fi
+        if [ "$status" -eq 1 ] && grep -Eq 'sh:conforms +false' "$work/report"; then echo "ok   $name: violation reported"; return; fi
         ;;
     esac
     echo "FAIL $name: wanted it to be '$want', cq-rdf shacl ended $status" >&2
@@ -78,6 +78,7 @@ expect "a mint of the chosen attestation, which burns nothing" reports "$chosen"
 
 # The control: with no rule, the cases that report a violation must pass, so the reports above come from the rule.
 mkdir "$work/no-rules"
+cp "$rules/fixtures/never-fires.shacl.ttl" "$work/no-rules/"
 for case in "$another $fixtures/burn.ttl" "$chosen $fixtures/burn.ttl $fixtures/second-burn.ttl"; do
     read -r -a arguments <<<"$case"
     if run_case "$work/no-rules" "${arguments[@]}"; then
@@ -87,6 +88,18 @@ for case in "$another $fixtures/burn.ttl" "$chosen $fixtures/burn.ttl $fixtures/
         failures=$((failures + 1))
     fi
 done
+
+# The control of the checker: it refuses a folder that holds no rule, so that a wrong folder is never read as a pass.
+mkdir "$work/empty-folder"
+status=0
+run_case "$work/empty-folder" "$chosen" "$fixtures/burn.ttl" || status=$?
+if [ "$status" -eq 2 ] && grep -qF 'no *.shacl.ttl file' "$work/report"; then
+    echo "ok   control: a folder with no rule is refused"
+else
+    echo "FAIL control: a folder with no rule ended with $status" >&2
+    cat "$work/report" >&2
+    failures=$((failures + 1))
+fi
 
 # The control of the conversion: an overlay that is not Turtle ends the check for that reason, and is not counted as a passing case.
 printf 'this is not turtle {\n' >"$work/malformed.overlay.ttl"

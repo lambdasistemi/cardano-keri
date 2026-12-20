@@ -289,7 +289,7 @@ theorem request_not_checkpoint : ∀ raw, decode raw ≠ none → CheckpointDatu
 def interpretation : Interpretation :=
   ⟨CardanoKeri.ConsumerIdentity.Bytes.hash, approvalCode,
    CardanoKeri.ConsumerIdentity.Bytes.keyOf, decode, decodeConfiguration,
-   CheckpointDatum.decode release, decodeRecorded, refundTo, economicsOf, decoders_disjoint,
+   CheckpointDatum.decode release, decodeRecorded, refundTo, (fun _ => none), economicsOf, decoders_disjoint,
    decodeRepayment, repayment_disjoint, request_not_checkpoint, fun _ _ => rfl⟩
 
 def i : Interpretation := interpretation

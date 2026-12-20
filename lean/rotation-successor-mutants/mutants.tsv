@@ -1,0 +1,25 @@
+# id	find	replacement	theorems	probes
+credential-dropped	out.credential = old.credential ∧ out.stakingCredential = none	out.stakingCredential = none	checkpoint_token_leaves_the_script_refused,earlier_refutation_off_the_script_refused	offScript
+stake-credential-dropped	out.credential = old.credential ∧ out.stakingCredential = none	out.credential = old.credential	successor_with_a_stake_credential_refused,earlier_refutation_off_the_script_refused	staked
+lovelace-dropped	out.lovelace = state.heldValue p rp ∧ exactAssets out [(token, 1)] = true	exactAssets out [(token, 1)] = true	checkpoint_value_leaves_the_successor_refused,earlier_refutation_value_refused	hollow
+other-assets-allowed	∧ exactAssets out [(token, 1)] = true	∧ quantity out token = 1	successor_with_another_asset_refused,earlier_refutation_value_refused	padded
+value-off-by-one	out.lovelace = state.heldValue p rp ∧	out.lovelace = state.heldValue p rp + 1 ∧	honest_successor_meets_both_guards	honest
+script-credential-shifted	out.credential = old.credential ∧	out.credential = old.credential + 1 ∧	honest_successor_meets_both_guards	honest
+spent-value-dropped	:=\n  old.lovelace = rp.Mc + before.held p	:=\n  True	advance_spent_output_holds_its_state	spentOverfunded
+suspension-script-dropped	SuccessorAtScript old out ∧ SuccessorHoldsItsState p.base rp token after.checkpoint out	SuccessorHoldsItsState p.base rp token after.checkpoint out	earlier_refutation_off_the_script_refused	-
+suspension-value-dropped	SuccessorAtScript old out ∧ SuccessorHoldsItsState p.base rp token after.checkpoint out	SuccessorAtScript old out	earlier_refutation_value_refused	-
+suspension-premise-vacuous	successor : action.advances = true →	successor : False →	advance_spent_output_holds_its_state,advance_runs_under_its_deployment,advance_token_is_the_identifiers,earlier_refutation_off_the_script_refused,earlier_refutation_value_refused	-
+token-binding-dropped	token = activeAsset i.hash i.code registry (i.keyOf aid) ∧ quantity old token = 1 ∧	True ∧	advance_token_is_the_identifiers	-
+token-identity-dropped	token = activeAsset i.hash i.code registry (i.keyOf aid) ∧ quantity old token = 1 ∧	True ∧ quantity old token = 1 ∧	advance_token_is_the_identifiers	-
+token-quantity-dropped	token = activeAsset i.hash i.code registry (i.keyOf aid) ∧ quantity old token = 1 ∧	token = activeAsset i.hash i.code registry (i.keyOf aid) ∧ True ∧	advance_token_is_the_identifiers	-
+token-named-by-aid	activeAsset i.hash i.code registry (i.keyOf aid)	activeAsset i.hash i.code registry aid	advance_token_is_the_identifiers	-
+deployment-dropped	i.deployedAt old.credential = some ⟨registry, rp, p⟩ ∧	True ∧	advance_runs_under_its_deployment	-
+deployment-registry-dropped	i.deployedAt old.credential = some ⟨registry, rp, p⟩ ∧	(∃ d, i.deployedAt old.credential = some d ∧ d.rp = rp ∧ d.p = p) ∧	advance_runs_under_its_deployment	-
+deployment-terms-dropped	i.deployedAt old.credential = some ⟨registry, rp, p⟩ ∧	(∃ d, i.deployedAt old.credential = some d ∧ d.registry = registry ∧ d.p = p) ∧	advance_runs_under_its_deployment	-
+deployment-parameters-dropped	i.deployedAt old.credential = some ⟨registry, rp, p⟩ ∧	(∃ d, i.deployedAt old.credential = some d ∧ d.registry = registry ∧ d.rp = rp) ∧	advance_runs_under_its_deployment	-
+advance-lift-dropped	| .refute .. | .lift .. | .refuteEarlier ..	| .refute .. | .refuteEarlier ..	advancing_actions_are_exactly_the_validators	-
+advance-suspend-added	| .refuteEarlier .. => true	| .refuteEarlier .. | .suspend .. => true	advancing_actions_are_exactly_the_validators	-
+advance-topUp-added	| .refuteEarlier .. => true	| .refuteEarlier .. | .base (.topUp ..) => true	advancing_actions_are_exactly_the_validators	-
+advance-freeze-added	| .refuteEarlier .. => true	| .refuteEarlier .. | .base (.freeze ..) => true	advancing_actions_are_exactly_the_validators	-
+advance-convict-added	| .refuteEarlier .. => true	| .refuteEarlier .. | .base (.convict ..) => true	advancing_actions_are_exactly_the_validators	-
+advance-register-added	| .refuteEarlier .. => true	| .refuteEarlier .. | .base (.register ..) => true	advancing_actions_are_exactly_the_validators	-

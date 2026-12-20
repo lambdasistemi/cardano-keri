@@ -1,4 +1,5 @@
 import CardanoKeri.RefundCompositionProof
+import CardanoKeri.ApplicationRotationRefusals
 import CardanoKeri.InceptionPrefix
 import CardanoKeri.CheckpointLifecycleExamples
 import CardanoKeri.CheckpointSuspensionWitnesses
@@ -86,6 +87,7 @@ private def i : Interpretation where
     | 790 => some ⟨12, (State.present ⟨0, 0, false, false, 1, 42, 0, false⟩).datumFacts⟩
     | _ => none
   refundTo := some
+  deployedAt := fun c => if c = 111 then some ⟨rid, Registry.Examples.p, Suspension.Scenarios.p⟩ else none
   decodeRepayment := fun raw =>
     if raw == 800 then some origin.carrierRef
     else if raw == 801 then some ⟨103, 0⟩
@@ -430,6 +432,7 @@ private theorem rotatedPath :
       · subst h; decide
       · have h' : ¬ (6 = a) := fun e => h e.symm
         simp [flowOwed, flowPayments, h'])
+    (fun _ _ _ _ => by decide) (fun _ _ _ _ => ⟨origin, rfl, by decide⟩)
 
 /-- The checkpoint's carrier history up to the opening of the commitment: the
 pledge transaction leaves the checkpoint's output unspent. -/
@@ -479,6 +482,8 @@ private def fullConviction : CarriedSpend i fullTx where
       · have h42' : ¬ (42 = a) := fun e => h42 e.symm
         have h7' : ¬ (7 = a) := fun e => h7 e.symm
         simp [flowOwed, flowPayments, convictionFlow, rotatedLive, h42', h7']
+  atScript := fun _ _ _ h => by cases h
+  holdsState := fun _ _ _ h => by cases h
 
 /-! ## What the reproduced transaction owes and pays -/
 
@@ -731,12 +736,273 @@ private def settlement : CarriedSuspension i settleTx where
   input := rfl
   datum := ⟨900, rfl, rfl⟩
   executed := settlement_is_the_machines_step.2
+  token := active
+  rp := Registry.Examples.p
+  registry := rid
+  successor := fun h => by simp [Suspension.SAction.advances] at h
   paid := by
     intro a
     by_cases h42 : a = 42
     · subst h42; decide
     · have h42' : ¬ (42 = a) := fun e => h42 e.symm
       simp [sflowOwed, Suspension.SFlow.receivedBy, Suspension.paymentTo, settleFlow, h42']
+
+/-! ## The earlier refutation, the successor and what it holds
+
+The claimed checkpoint of the example holds the minimum ADA 4, the deposit 100, the freeze bond 5, the pool 2
+and the claim's stake 11: 122. Refuted by the first rotation, paid the premium, it becomes the moved checkpoint
+holding the minimum ADA 4, the deposit 100, the freeze bond 5 and the pool 0: 109. The refuter is paid by the
+output naming the claimed checkpoint (6 at address 42) and the treasury donation is 7. -/
+namespace EarlierRefutation
+
+open Checkpoint.Suspension.Scenarios (moved)
+
+private abbrev movedState := State.present moved
+private abbrev terms := Suspension.Scenarios.p.base
+
+/-- The interpretation that reads datum 778 as the moved checkpoint and takes the release's terms from the
+example registry. -/
+private def reader : Interpretation :=
+  { i with
+    economicsOf := fun _ => ⟨rp, terms⟩
+    decodeCheckpoint := fun raw => if raw = 778 then some ⟨11, movedState.datumFacts⟩ else i.decodeCheckpoint raw
+    requestNotCheckpoint := by
+      intro raw h
+      by_cases eq : raw = 778
+      · subst raw; exact absurd rfl h
+      · simpa [eq] using i.requestNotCheckpoint raw h
+    repaymentDisjoint := by
+      intro raw h
+      by_cases eq : raw = 778
+      · subst raw; exact absurd rfl h
+      · simpa [eq] using i.repaymentDisjoint raw h }
+
+/-- The claimed checkpoint holding 122 and the token. -/
+private def prior : ObservedOutput :=
+  { claimedOut with lovelace := 122, assets := [(active, 1)] }
+private def initial : CandidateWorld := ⟨[], [prior], [], [], []⟩
+
+/-- The successor with credential `c` and `n` lovelace. -/
+private def nextOut (c n : Nat) : ObservedOutput :=
+  ⟨⟨107, 0⟩, c, n, .application 778, [(active, 1)], none⟩
+
+/-- The refutation's transaction: the successor first, the refuter's payment naming the spent checkpoint,
+and the change to the payer when the successor holds less than 109. -/
+private def txnView (c n : Nat) := observation [prior]
+  ([nextOut c n, {cash 107 1 42 6 with datum := .application 803}] ++
+    if n < 109 then [cash 107 2 5 (109 - n)] else [])
+  [] (interval := ⟨6, 7⟩) (donation := 7)
+private def wall (c n : Nat) := advanceWorld initial (txnView c n)
+
+private def carries (c n : Nat) (ledger : ValidLedger initial (wall c n) (txnView c n))
+    (enough : 6 ≤ paidToAddressNaming reader (txnView c n).outputs 42 prior.reference)
+    (successor : Suspension.SAction.advances (.refuteEarlier Suspension.Scenarios.first 42) = true →
+      reader.deployedAt prior.credential = some ⟨rid, rp, Suspension.Scenarios.p⟩ ∧
+      active = activeAsset reader.hash reader.code rid (reader.keyOf 11) ∧ quantity prior active = 1 ∧
+      SpentHoldsItsState Suspension.Scenarios.p rp (.claimed Suspension.Scenarios.tip claim) prior ∧
+      ∃ out, (⟨107, txnView c n, 0, ledger⟩ : Transaction initial (wall c n)).creates out ∧
+        Carries reader active 11 out (Suspension.SState.ordinary (.present moved)).checkpoint ∧
+        SuccessorAtScript prior out ∧
+        SuccessorHoldsItsState terms rp active (Suspension.SState.ordinary (.present moved)).checkpoint out) :
+    CarriedSuspension reader (show Transaction initial (wall c n) from ⟨107, txnView c n, 0, ledger⟩) where
+  p := Suspension.Scenarios.p
+  e := Suspension.Witnesses.reuse
+  aid := 11
+  before := .claimed Suspension.Scenarios.tip claim
+  old := prior
+  action := .refuteEarlier Suspension.Scenarios.first 42
+  now := 6
+  flow := Suspension.Witnesses.refutedFlow 42
+  after := .ordinary (.present moved)
+  past := settlement_is_the_machines_step.1
+  input := rfl
+  datum := ⟨900, rfl, rfl⟩
+  executed := by decide
+  token := active
+  rp := rp
+  registry := rid
+  paid := by
+    intro a
+    by_cases h : a = 42
+    · subst a
+      exact enough
+    · have h' : ¬ (42 = a) := fun e => h e.symm
+      simp [sflowOwed, Suspension.SFlow.receivedBy, Suspension.paymentTo,
+            Suspension.Witnesses.refutedFlow, h']
+  successor := successor
+
+/-- Given the claimed checkpoint refuted by the first rotation, when the successor is at the script holding
+109 lovelace and the token, then a transaction carries the step: the guards refuse faulty successors, not
+this one. -/
+theorem honest_earlier_refutation_is_carried :
+    ∃ (tx : Transaction initial (wall 111 109)) (s : CarriedSuspension reader tx),
+      s.action = .refuteEarlier Suspension.Scenarios.first 42 ∧ s.old = prior ∧
+      s.after = .ordinary movedState ∧ tx.creates (nextOut 111 109) := by
+  have good : ValidLedger initial (wall 111 109) (txnView 111 109) := by
+    constructor <;> first | rfl | decide
+  exact ⟨_, carries 111 109 good (by decide)
+      (fun _ => ⟨rfl, rfl, by decide, by decide, nextOut 111 109, ⟨rfl, rfl⟩, ⟨rfl, rfl⟩, by decide, by decide⟩),
+    rfl, rfl, rfl, ⟨rfl, rfl⟩⟩
+
+/-- Given the same refutation whose successor is at a key address, when its transaction is carried, then
+there is none: no output of the transaction is at the script of the spent checkpoint. -/
+theorem earlier_refutation_to_a_key_address_is_not_carried :
+    ¬ ∃ (tx : Transaction initial (wall 6 109)) (s : CarriedSuspension reader tx),
+      s.action = .refuteEarlier Suspension.Scenarios.first 42 ∧ s.old = prior ∧
+      s.after = .ordinary movedState ∧ tx.observation.outputs = (txnView 6 109).outputs := by
+  rintro ⟨tx, s, hact, hold, hafter, hout⟩
+  have adv : s.action.advances = true := by rw [hact]; rfl
+  refine Custody.RotationRefusals.earlier_refutation_off_the_script_refused s adv fun x hx => ?_
+  rw [hout] at hx
+  rw [hold]
+  revert x
+  decide
+
+/-- Given the same refutation whose successor holds one lovelace, when its transaction is carried, then
+there is none: no output of the transaction holds the lovelace of the moved checkpoint and the token alone. -/
+theorem earlier_refutation_holding_one_lovelace_is_not_carried :
+    ¬ ∃ (tx : Transaction initial (wall 111 1)) (s : CarriedSuspension reader tx),
+      s.action = .refuteEarlier Suspension.Scenarios.first 42 ∧ s.old = prior ∧
+      s.after = .ordinary movedState ∧ tx.observation.outputs = (txnView 111 1).outputs := by
+  rintro ⟨tx, s, hact, hold, hafter, hout⟩
+  have adv : s.action.advances = true := by rw [hact]; rfl
+  obtain ⟨d, hd, hreg, hrp, hp⟩ := Custody.RotationRefusals.advance_runs_under_its_deployment s adv
+  have hc : reader.deployedAt s.old.credential =
+      some ⟨rid, Registry.Examples.p, Suspension.Scenarios.p⟩ := by rw [hold]; rfl
+  rw [hc] at hd
+  cases hd
+  obtain ⟨htok, -⟩ := Custody.RotationRefusals.advance_token_is_the_identifiers s adv
+  obtain ⟨raw, hraw, hdec⟩ := s.datum
+  rw [hold] at hraw
+  have h900 : raw = 900 := by simpa [prior, claimedOut] using hraw.symm
+  have e : ((reader.decodeRecorded 900).map Prod.fst) = some 11 := rfl
+  rw [← h900, hdec] at e
+  have haid : s.aid = 11 := by simpa using e
+  refine Custody.RotationRefusals.earlier_refutation_value_refused s adv fun x hx => ?_
+  rw [hafter, ← hrp, ← hp, htok, ← hreg, haid]
+  rw [hout] at hx
+  revert x
+  decide
+
+/-! ### An unrelated token
+
+The successor holds an unrelated funding token and the checkpoint's own token goes to change at another
+address, the transaction paying the refuter and the treasury as before. The spent checkpoint holds the
+identifier's token and not the unrelated one, so no carried step names the unrelated token. -/
+
+private def other : Singular.TokenId := ⟨37, 12⟩
+private def fundsWithOther : ObservedOutput := { cash 96 0 6 10 with assets := [(other, 1)] }
+private def tokenStart : CandidateWorld := ⟨[], [prior, fundsWithOther], [], [], []⟩
+private def wrongToken : ObservedOutput := { nextOut 111 109 with assets := [(other, 1)] }
+private def changeWithActive : ObservedOutput := { cash 107 2 6 10 with assets := [(active, 1)] }
+private def swapped := observation [prior, fundsWithOther]
+  [wrongToken, {cash 107 1 42 6 with datum := .application 803}, changeWithActive]
+  [] (interval := ⟨6, 7⟩) (donation := 7)
+private def tokenFinish := advanceWorld tokenStart swapped
+private def observed : Transaction tokenStart tokenFinish :=
+  ⟨107, swapped, 0, by constructor <;> first | rfl | decide⟩
+
+/-- Given the earlier refutation whose successor holds an unrelated token and whose change carries the
+identifier's token, when its transaction is carried with that unrelated token, then there is none: the
+token of a carried advance is the identifier's, and the spent checkpoint holds one of it. -/
+theorem earlier_refutation_with_an_unrelated_token_is_not_carried :
+    ¬ ∃ s : CarriedSuspension reader observed,
+      s.action = .refuteEarlier Suspension.Scenarios.first 42 ∧ s.old = prior ∧ s.token = other := by
+  rintro ⟨s, hact, hold, htok⟩
+  have adv : s.action.advances = true := by rw [hact]; rfl
+  have held := (Custody.RotationRefusals.advance_token_is_the_identifiers s adv).2
+  rw [hold, htok] at held
+  revert held
+  decide
+
+/-! ### Another registry's token in the spent output
+
+The spent checkpoint holds the identifier's token of two registries, the deployment's (policy 8) and another
+(policy 37), and a funding input adds ten lovelace. The transaction keeps one of the two in the successor
+and sends the other to change at another address, paying the refuter and the treasury as before. With the
+deployment's token kept the step is carried. With the other registry's token kept there is none: the
+registry is the deployment's, so the deployment's token must stay at the script. -/
+
+private def altRegistry : Singular.TokenId := ⟨37, 9⟩
+private def tokenFor (r : Singular.TokenId) := activeAsset reader.hash reader.code r 11
+private def both : ObservedOutput := { prior with assets := [(active, 1), (tokenFor altRegistry, 1)] }
+private def funding : ObservedOutput := cash 96 0 6 10
+private def sharedStart : CandidateWorld := ⟨[], [both, funding], [], [], []⟩
+private def resultOut (r : Singular.TokenId) : ObservedOutput :=
+  { nextOut 111 109 with assets := [(tokenFor r, 1)] }
+private def exchange (r t : Singular.TokenId) := observation [both, funding]
+  [resultOut r, {cash 107 1 42 6 with datum := .application 803},
+    { cash 107 2 6 10 with assets := [(tokenFor t, 1)] }]
+  [] (interval := ⟨6, 7⟩) (donation := 7)
+private def finish (r t : Singular.TokenId) := advanceWorld sharedStart (exchange r t)
+
+/-- The step of the earlier refutation on the spent output holding both tokens, run under the registry
+`r` and keeping its token in the successor, when the deployment of the spent script is `r`. -/
+private def carry (r t : Singular.TokenId)
+    (ledger : ValidLedger sharedStart (finish r t) (exchange r t))
+    (deployed : reader.deployedAt both.credential = some ⟨r, rp, Suspension.Scenarios.p⟩)
+    (held : quantity both (tokenFor r) = 1)
+    (enough : 6 ≤ paidToAddressNaming reader (exchange r t).outputs 42 both.reference)
+    (datum : Carries reader (tokenFor r) 11 (resultOut r) movedState)
+    (value : SuccessorHoldsItsState terms rp (tokenFor r) movedState (resultOut r)) :
+    CarriedSuspension reader
+      (show Transaction sharedStart (finish r t) from ⟨107, exchange r t, 0, ledger⟩) where
+  p := Suspension.Scenarios.p
+  e := Suspension.Witnesses.reuse
+  aid := 11
+  before := .claimed Suspension.Scenarios.tip claim
+  old := both
+  action := .refuteEarlier Suspension.Scenarios.first 42
+  now := 6
+  flow := Suspension.Witnesses.refutedFlow 42
+  after := .ordinary movedState
+  past := settlement_is_the_machines_step.1
+  input := rfl
+  datum := ⟨900, rfl, rfl⟩
+  executed := by decide
+  token := tokenFor r
+  rp := rp
+  registry := r
+  paid := by
+    intro a
+    by_cases h : a = 42
+    · subst a
+      exact enough
+    · have h' : ¬ (42 = a) := fun e => h e.symm
+      simp [sflowOwed, Suspension.SFlow.receivedBy, Suspension.paymentTo,
+            Suspension.Witnesses.refutedFlow, h']
+  successor := fun _ => ⟨deployed, rfl, held, by decide, resultOut r, ⟨rfl, rfl⟩, datum, ⟨rfl, rfl⟩, value⟩
+
+/-- Given the spent checkpoint holding the identifier's token of the deployment's registry and of another,
+when the deployment's token stays in the successor, then a transaction carries the step. -/
+theorem earlier_refutation_keeping_the_deployments_token_is_carried :
+    ∃ (tx : Transaction sharedStart (finish rid altRegistry)) (s : CarriedSuspension reader tx),
+      s.action = .refuteEarlier Suspension.Scenarios.first 42 ∧ s.old = both ∧ s.registry = rid ∧
+      tx.creates (resultOut rid) ∧ tx.observation = exchange rid altRegistry := by
+  have good : ValidLedger sharedStart (finish rid altRegistry) (exchange rid altRegistry) := by
+    constructor <;> first | rfl | decide
+  exact ⟨_, carry rid altRegistry good rfl (by decide) (by decide) ⟨rfl, rfl⟩ (by decide),
+    rfl, rfl, rfl, ⟨rfl, rfl⟩, rfl⟩
+
+/-- Given the same spent checkpoint, when the other registry's token stays in the successor and the
+deployment's token goes to change, then there is no carried step under that registry: the registry of the
+spent script is the deployment's. -/
+theorem earlier_refutation_under_another_registry_is_not_carried :
+    ¬ ∃ (tx : Transaction sharedStart (finish altRegistry rid)) (s : CarriedSuspension reader tx),
+      s.action = .refuteEarlier Suspension.Scenarios.first 42 ∧ s.old = both ∧
+      s.registry = altRegistry ∧ tx.observation = exchange altRegistry rid := by
+  rintro ⟨tx, s, hact, hold, hreg, hobs⟩
+  have adv : s.action.advances = true := by rw [hact]; rfl
+  obtain ⟨d, hd, hdr, -, -⟩ := Custody.RotationRefusals.advance_runs_under_its_deployment s adv
+  have hc : reader.deployedAt s.old.credential =
+      some ⟨rid, Registry.Examples.p, Suspension.Scenarios.p⟩ := by rw [hold]; rfl
+  rw [hc] at hd
+  cases hd
+  rw [hreg] at hdr
+  revert hdr
+  decide
+
+end EarlierRefutation
 
 /-- Given the funded initial world, when genesis, the two bookings, the fold, the advance, the
 pledge and the claim run, then the world the settlement runs in is reachable under the public

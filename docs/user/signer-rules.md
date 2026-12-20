@@ -10,7 +10,7 @@ Alice holds several freshness attestations of her identifier and wants to burn o
 - as a signer, she gets the hashes of a registry's scripts from the registry's state token alone, without working out any hash herself;
 - as a reader, you learn below which other checks are not covered yet, and why.
 
-the rules are checked by `cq-rdf` of [cardano-ledger-rdf](https://github.com/lambdasistemi/cardano-ledger-rdf), built from the release whose rule library the wallet `cwt` links (`nix shell github:lambdasistemi/cardano-ledger-rdf/v0.5.2.0#cq-rdf`; the commands below also use `jq`). You run `cq-rdf` yourself before signing, or let `cwt` run the same rules from a package (below). `ckeri wallet sign` does not run rule files: it signs what it is given. `ckeri registry overlay` is not in the releases up to 0.9.0; this page describes `ckeri` built from the main branch.
+the rules are checked by `cq-rdf` of [cardano-ledger-rdf](https://github.com/lambdasistemi/cardano-ledger-rdf), built from the release whose rule library the wallet `cwt` links (`nix shell github:lambdasistemi/cardano-ledger-rdf/v0.6.0.0#cq-rdf`; the commands below also use `jq`). You run `cq-rdf` yourself before signing, or let `cwt` run the same rules from a package (below). `ckeri wallet sign` does not run rule files: it signs what it is given. `ckeri registry overlay` is not in the releases up to 0.9.0; this page describes `ckeri` built from the main branch.
 
 ## The signing flow
 
@@ -151,7 +151,7 @@ ckeri registry rules-package --koios-url "$KOIOS_URL" --network-time "$NETWORK_T
 cwt bundle check step.bundle --rules step-package
 ```
 
-`cwt` here is the standalone wallet tool of [cardano-wallet-tools](https://github.com/lambdasistemi/cardano-wallet-tools), release 0.5.0 or later; `ckeri wallet sign` does not read a rule package yet.
+`cwt` here is the standalone wallet tool of [cardano-wallet-tools](https://github.com/lambdasistemi/cardano-wallet-tools), release 0.6.0 or later; `ckeri wallet sign` does not read a rule package yet.
 
 A burn is one transaction, and `cwt` judges each transaction of a bundle on its own: two transactions that each burn the chosen token both pass the burn rule. The `grep` above refuses a bundle whose check does not print `transactions=1`, as the script under "Run the check" does for the other path.
 

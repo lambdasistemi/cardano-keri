@@ -31,9 +31,12 @@ lake env bash rotation-successor-mutants/run.sh
 | `suspension-script-dropped` | the carried advance no longer states the successor at the script | none | `earlier_refutation_off_the_script_refused` |
 | `suspension-value-dropped` | the carried advance no longer states the successor's value | none | `earlier_refutation_value_refused` |
 | `suspension-premise-vacuous` | the carried advance's premise applies to no action | none | the three theorems above about carried advances |
+| `token-binding-dropped` | the carried advance names any token and need not find it in the spent output | none | `advance_token_is_the_identifiers`, `earlier_refutation_with_an_unrelated_token_is_not_carried` |
+| `token-identity-dropped` | the carried advance's token is no longer the identifier's (registry policy and name) | none | `advance_token_is_the_identifiers` |
+| `token-quantity-dropped` | the spent output of a carried advance need not hold one of the token | none | `advance_token_is_the_identifiers` |
 
 The first six weaken or strengthen a guard definition both edges share, so each is caught by the refusal of
-the carrier history and by the refusal of the carried step. The last four edit the carried step.
+the carrier history and by the refusal of the carried step. The remaining rows edit the premises of the carried step.
 
 **What the ledger does not establish.** The scope of the premises on the spend edge
 (`action = .rotate target op payee`, so both bond options) and the list of actions that count as advances

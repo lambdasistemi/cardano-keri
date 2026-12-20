@@ -736,6 +736,7 @@ private def settlement : CarriedSuspension i settleTx where
   executed := settlement_is_the_machines_step.2
   token := active
   rp := Registry.Examples.p
+  registry := rid
   successor := fun h => by simp [Suspension.SAction.advances] at h
   paid := by
     intro a
@@ -794,6 +795,7 @@ private def wall (c n : Nat) := advanceWorld initial (txnView c n)
 private def carries (c n : Nat) (ledger : ValidLedger initial (wall c n) (txnView c n))
     (enough : 6 ≤ paidToAddressNaming reader (txnView c n).outputs 42 prior.reference)
     (successor : Suspension.SAction.advances (.refuteEarlier Suspension.Scenarios.first 42) = true →
+      active = activeAsset reader.hash reader.code rid 11 ∧ quantity prior active = 1 ∧
       SpentHoldsItsState Suspension.Scenarios.p rp (.claimed Suspension.Scenarios.tip claim) prior ∧
       ∃ out, (⟨107, txnView c n, 0, ledger⟩ : Transaction initial (wall c n)).creates out ∧
         Carries reader active 11 out (Suspension.SState.ordinary (.present moved)).checkpoint ∧
@@ -815,6 +817,7 @@ private def carries (c n : Nat) (ledger : ValidLedger initial (wall c n) (txnVie
   executed := by decide
   token := active
   rp := rp
+  registry := rid
   paid := by
     intro a
     by_cases h : a = 42
@@ -835,7 +838,7 @@ theorem honest_earlier_refutation_is_carried :
   have good : ValidLedger initial (wall 111 109) (txnView 111 109) := by
     constructor <;> first | rfl | decide
   exact ⟨_, carries 111 109 good (by decide)
-      (fun _ => ⟨by decide, nextOut 111 109, ⟨rfl, rfl⟩, ⟨rfl, rfl⟩, by decide, by decide⟩),
+      (fun _ => ⟨rfl, by decide, by decide, nextOut 111 109, ⟨rfl, rfl⟩, ⟨rfl, rfl⟩, by decide, by decide⟩),
     rfl, rfl, rfl, ⟨rfl, rfl⟩⟩
 
 /-- Given the same refutation whose successor is at a key address, when its transaction is carried, then
@@ -852,6 +855,32 @@ theorem earlier_refutation_holding_one_lovelace_is_not_carried :
     ¬ ∃ (tx : Transaction initial (wall 111 1)) (s : CarriedSuspension reader tx),
       s.action = .refuteEarlier Suspension.Scenarios.first 42 ∧ s.old = prior ∧
       s.after = .ordinary movedState ∧ tx.observation.outputs = (txnView 111 1).outputs := by
+  sorry
+
+/-! ### An unrelated token
+
+The successor holds an unrelated funding token and the checkpoint's own token goes to change at another
+address, the transaction paying the refuter and the treasury as before. The spent checkpoint holds the
+identifier's token and not the unrelated one, so no carried step names the unrelated token. -/
+
+private def other : Singular.TokenId := ⟨37, 12⟩
+private def fundsWithOther : ObservedOutput := { cash 96 0 6 10 with assets := [(other, 1)] }
+private def tokenStart : CandidateWorld := ⟨[], [prior, fundsWithOther], [], [], []⟩
+private def wrongToken : ObservedOutput := { nextOut 111 109 with assets := [(other, 1)] }
+private def changeWithActive : ObservedOutput := { cash 107 2 6 10 with assets := [(active, 1)] }
+private def swapped := observation [prior, fundsWithOther]
+  [wrongToken, {cash 107 1 42 6 with datum := .application 803}, changeWithActive]
+  [] (interval := ⟨6, 7⟩) (donation := 7)
+private def tokenFinish := advanceWorld tokenStart swapped
+private def observed : Transaction tokenStart tokenFinish :=
+  ⟨107, swapped, 0, by constructor <;> first | rfl | decide⟩
+
+/-- Given the earlier refutation whose successor holds an unrelated token and whose change carries the
+identifier's token, when its transaction is carried with that unrelated token, then there is none: the
+token of a carried advance is the identifier's, and the spent checkpoint holds one of it. -/
+theorem earlier_refutation_with_an_unrelated_token_is_not_carried :
+    ¬ ∃ s : CarriedSuspension reader observed,
+      s.action = .refuteEarlier Suspension.Scenarios.first 42 ∧ s.old = prior ∧ s.token = other := by
   sorry
 
 end EarlierRefutation

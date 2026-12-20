@@ -114,6 +114,14 @@ theorem earlier_refutation_value_refused {i : Interpretation} {w w' : CandidateW
       ¬ SuccessorHoldsItsState s.p.base s.rp s.token s.after.checkpoint x) : False := by
   sorry
 
+/-- Given a carried step of the suspended machine the validator realizes through `validate_advance`, when
+its token is read, then it is the identifier's active token, the one the registry policy and the
+identifier's name give, and the spent output holds one of it. -/
+theorem advance_token_is_the_identifiers {i : Interpretation} {w w' : CandidateWorld}
+    {tx : Transaction w w'} (s : CarriedSuspension i tx) (advances : s.action.advances = true) :
+    s.token = activeAsset i.hash i.code s.registry s.aid ∧ quantity s.old s.token = 1 := by
+  sorry
+
 /-- Given the honest successor of the example rotation, when it is held against the two guards of
 the spend edge, then it meets both: it is at the script of the spent output, and it holds the
 lovelace of the rotated state at the registry terms of the registration and the token alone. -/

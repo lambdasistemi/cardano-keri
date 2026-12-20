@@ -9,3 +9,6 @@ spent-value-dropped	:=\n  old.lovelace = rp.Mc + before.held p	:=\n  True	advanc
 suspension-script-dropped	SuccessorAtScript old out ∧ SuccessorHoldsItsState p.base rp token after.checkpoint out	SuccessorHoldsItsState p.base rp token after.checkpoint out	earlier_refutation_off_the_script_refused	-
 suspension-value-dropped	SuccessorAtScript old out ∧ SuccessorHoldsItsState p.base rp token after.checkpoint out	SuccessorAtScript old out	earlier_refutation_value_refused	-
 suspension-premise-vacuous	successor : action.advances = true →	successor : False →	advance_spent_output_holds_its_state,earlier_refutation_off_the_script_refused,earlier_refutation_value_refused	-
+token-binding-dropped	token = activeAsset i.hash i.code registry aid ∧ quantity old token = 1 ∧	True ∧	advance_token_is_the_identifiers,earlier_refutation_with_an_unrelated_token_is_not_carried	-
+token-identity-dropped	token = activeAsset i.hash i.code registry aid ∧ quantity old token = 1 ∧	True ∧ quantity old token = 1 ∧	advance_token_is_the_identifiers	-
+token-quantity-dropped	token = activeAsset i.hash i.code registry aid ∧ quantity old token = 1 ∧	token = activeAsset i.hash i.code registry aid ∧ True ∧	advance_token_is_the_identifiers	-

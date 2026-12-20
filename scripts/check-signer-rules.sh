@@ -244,7 +244,7 @@ expect "$first, no-foreign-script-carried, a foreign reference script only (cont
 expect "$first, no-foreign-script-carried, neither carried (control)" passes "$work/no-foreign-script-carried" "$overlay" "$work/neither.ttl"
 
 # The control of a transaction with no output: the rules have nothing to judge in it but the overlay, and report an overlay that lacks its input.
-printf '<urn:cardano:tx:00> a cardano:Transaction ; cardano:hasInput [] .\n' >"$work/empty-transaction.ttl"
+printf '<urn:cardano:tx:00> a cardano:Transaction .\n' >"$work/empty-transaction.ttl"
 printf '@prefix cardano: <https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano#> .\n' >"$work/prefix.ttl"
 cat "$work/prefix.ttl" "$work/empty-transaction.ttl" >"$work/empty.ttl"
 expect "no output, nothing-but-payments, the overlay in full" passes "$work/nothing-but-payments" "$overlay" "$work/empty.ttl"

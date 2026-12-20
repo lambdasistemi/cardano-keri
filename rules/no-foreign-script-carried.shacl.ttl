@@ -19,14 +19,15 @@
 # the foreign script in the witness set and as a reference script.
 #
 # Features used: sh:NodeShape, sh:targetSubjectsOf, sh:sparql with sh:SPARQLConstraint, sh:message, sh:severity, sh:select; SPARQL SELECT with `$this`
-# pre-bound, PREFIX, basic graph patterns, FILTER NOT EXISTS, one clause per label of the deployment. A shape focuses the transaction by `sh:targetSubjectsOf cardano:hasInput`, and every query anchors on `$this a cardano:Transaction` (the rule loader of the wallet reads no `sh:targetClass`).
+# pre-bound, PREFIX, basic graph patterns, FILTER NOT EXISTS, one clause per label of the deployment. A shape reaches the subjects of `rdf:type`, because the rule loader of the wallet reads no `sh:targetClass` and a transaction of which nothing else is said is reached only that way; every query anchors on `$this a cardano:Transaction`, which keeps the transaction.
 
 @prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
 @prefix cardano: <https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano#> .
 @prefix : <urn:ckeri:rule#> .
 
 :NoForeignScriptCarried a sh:NodeShape ;
-  sh:targetSubjectsOf cardano:hasInput ;
+  sh:targetSubjectsOf rdf:type ;
   sh:sparql [
     a sh:SPARQLConstraint ;
     sh:message "the overlay names no application script (ckeri.application)" ;

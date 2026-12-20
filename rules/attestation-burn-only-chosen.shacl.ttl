@@ -13,14 +13,15 @@
 # cover the mint side: a positive mint entry beside the chosen burn passes this rule, while the statement is false for it. That row is not checked here.
 #
 # Features used: sh:NodeShape, sh:targetSubjectsOf, sh:sparql with sh:SPARQLConstraint, sh:message, sh:severity, sh:select; SPARQL SELECT with `$this`
-# pre-bound, PREFIX, basic graph patterns with `a` and `;`, FILTER with `<`, FILTER NOT EXISTS. A shape focuses the transaction by `sh:targetSubjectsOf cardano:hasInput`, and every query anchors on `$this a cardano:Transaction` (the rule loader of the wallet reads no `sh:targetClass`).
+# pre-bound, PREFIX, basic graph patterns with `a` and `;`, FILTER with `<`, FILTER NOT EXISTS. A shape reaches the subjects of `rdf:type`, because the rule loader of the wallet reads no `sh:targetClass` and a transaction of which nothing else is said is reached only that way; every query anchors on `$this a cardano:Transaction`, which keeps the transaction.
 
 @prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
 @prefix cardano: <https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano#> .
 @prefix : <urn:ckeri:rule#> .
 
 :AttestationBurnOnlyChosen a sh:NodeShape ;
-  sh:targetSubjectsOf cardano:hasInput ;
+  sh:targetSubjectsOf rdf:type ;
   sh:sparql [
     a sh:SPARQLConstraint ;
     sh:message "the chosen attestation is not burnt with quantity -1" ;

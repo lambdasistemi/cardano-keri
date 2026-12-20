@@ -249,17 +249,18 @@ The constitution assigns the application's validation of a request, the inceptio
   the address as it was booked: ada alone and a small inline datum naming the
   spent input it repays, the transaction id and the output index. The
   validators check a payout and a refund differently. A payout to a named payee
-  (the convictor's deposit, the advance premium, the freeze bond, the
-  settlement to the claimant) is one output at the position the transaction
-  names, holding exactly that amount in ada and nothing else, with the datum
-  naming the spent checkpoint. A refund (the conviction's refund and stake, the
-  return of a request) is counted over every output at the owed address whose
-  datum names the spent input; together they must reach the amount owed, an
-  output naming another input does not count, so one output cannot pay two
-  steps, and the validators do not check those outputs for tokens. The datum
-  does not restrict spending by the address's key. The case this closes, and
-  the limits of the signer, are on
-  [what the release does](../what-it-does.md#how-a-payment-arrives).
+  is one output at the position the transaction names, holding no token of the
+  registry and the datum naming the spent checkpoint. For the convictor's
+  deposit that output holds exactly the deposit in ada and nothing else; for
+  the advance premium and the freeze bond it holds at least the amount owed; at
+  settlement it pays the claimant at least the freeze bond plus the stake. A
+  refund (the conviction's refund and stake, the return of a request) is
+  counted over every output at the owed address whose datum names the spent
+  input; together they must reach the amount owed, an output naming another
+  input does not count, so one output cannot pay two steps, and the validators
+  do not check those outputs for tokens. The datum does not restrict spending
+  by the address's key. The case this closes, and the limits of the signer, are
+  on [what the release does](../what-it-does.md#how-a-payment-arrives).
 - **What a folder supplies.** Nothing of KERI's. A fold or a return reads no
   inception evidence (`only_booking_reads_inception`). The fold that
   Singular's client builds from the registry and one booked request is

@@ -1,0 +1,7 @@
+# id	find	replacement	theorem	probes
+credential-dropped	out.credential = old.credential ∧ out.stakingCredential = none	out.stakingCredential = none	checkpoint_token_leaves_the_script_refused	offScript
+stake-credential-dropped	out.credential = old.credential ∧ out.stakingCredential = none	out.credential = old.credential	successor_with_a_stake_credential_refused	staked
+lovelace-dropped	out.lovelace = state.heldValue p rp ∧ exactAssets out [(token, 1)] = true	exactAssets out [(token, 1)] = true	checkpoint_value_leaves_the_successor_refused	hollow
+other-assets-allowed	∧ exactAssets out [(token, 1)] = true	∧ quantity out token = 1	successor_with_another_asset_refused	padded
+value-off-by-one	out.lovelace = state.heldValue p rp ∧	out.lovelace = state.heldValue p rp + 1 ∧	honest_successor_meets_both_guards	honest
+script-credential-shifted	out.credential = old.credential ∧	out.credential = old.credential + 1 ∧	honest_successor_meets_both_guards	honest

@@ -52,6 +52,7 @@ import CardanoKeri.ReleaseEconomicsGoals
 import CardanoKeri.InceptionPrefix
 import CardanoKeri.ApplicationCustodyHistory
 import CardanoKeri.ApplicationCustodyExample
+import CardanoKeri.ApplicationRotationRefusals
 import CardanoKeri.ApplicationVectors
 import CardanoKeri.ApplicationCreationChecks
 import CardanoKeri.ReaderStatus

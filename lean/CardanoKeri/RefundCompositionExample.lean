@@ -430,6 +430,7 @@ private theorem rotatedPath :
       · subst h; decide
       · have h' : ¬ (6 = a) := fun e => h e.symm
         simp [flowOwed, flowPayments, h'])
+    (fun _ _ _ _ => by decide) (fun _ _ _ _ => ⟨origin, rfl, by decide⟩)
 
 /-- The checkpoint's carrier history up to the opening of the commitment: the
 pledge transaction leaves the checkpoint's output unspent. -/
@@ -479,6 +480,8 @@ private def fullConviction : CarriedSpend i fullTx where
       · have h42' : ¬ (42 = a) := fun e => h42 e.symm
         have h7' : ¬ (7 = a) := fun e => h7 e.symm
         simp [flowOwed, flowPayments, convictionFlow, rotatedLive, h42', h7']
+  atScript := fun _ _ _ h => by cases h
+  holdsState := fun _ _ _ h => by cases h
 
 /-! ## What the reproduced transaction owes and pays -/
 

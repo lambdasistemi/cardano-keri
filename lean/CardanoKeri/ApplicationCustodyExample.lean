@@ -414,6 +414,14 @@ private theorem rotatedPath : CarrierHistory p env i active 11 rotationEdges rot
       · subst h; decide
       · have h' : ¬ (6 = a) := fun e => h e.symm
         simp [flowOwed, flowPayments, h'])
+    (fun _ _ _ _ => by decide) (fun _ _ _ _ => ⟨origin, rfl, by decide⟩)
+
+/-- **The honest rotation is a carrier history.** Given the registered holding, when the signed
+advance is paid and its successor is at the script of the spent output holding exactly what the
+rotated state holds and the token alone, then the history of the successor exists: the guards of the
+spend edge refuse faulty successors (`RotationRefusals`), not this one. -/
+theorem honest_rotation_is_a_carrier_history :
+    CarrierHistory p env i active 11 rotationEdges rotated advancedWorld advanced := rotatedPath
 
 /-- Given the rotated holding, when the commitment opens and its conviction spends the holding, then the carrier history ends at the pending output. -/
 private theorem pendingPath : CarrierHistory p env i active 11 convictionEdges pending convictionWorld convicted := by
@@ -431,6 +439,7 @@ private theorem pendingPath : CarrierHistory p env i active 11 convictionEdges p
         · have h42' : ¬ (42 = a) := fun e => h42 e.symm
           have h7' : ¬ (7 = a) := fun e => h7 e.symm
           simp [flowOwed, flowPayments, rotatedLive, Checkpoint.Examples.live, h42', h7'])
+    (fun _ _ _ h => by cases h) (fun _ _ _ h => by cases h)
 
 /-- Given the public genesis, registration, rotation, commitment and conviction
 above, when the application mints the termination approval, then it spends

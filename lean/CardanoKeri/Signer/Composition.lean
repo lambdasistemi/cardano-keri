@@ -217,7 +217,7 @@ theorem checkpoint_acceptance_pays_every_payee (i : Interpretation)
     (accepts : CheckpointSignerAccepts i rp p env token aid tx s old out action now flow state
       release d script payer) :
     FlowPaid (releaseTerms i rp p) tx.observation.outputs old.reference flow :=
-  accepts.1.2.2.2.2.2.2.2
+  accepts.1.2.2.2.2.2.2.2.1
 
 /-! ## The checkpoint spends' payments -/
 

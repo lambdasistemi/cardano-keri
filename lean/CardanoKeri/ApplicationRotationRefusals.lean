@@ -1,0 +1,95 @@
+import CardanoKeri.ApplicationCustodyHistory
+import CardanoKeri.CheckpointLifecycleExamples
+
+/-! **A rotation whose successor leaves the script, or holds less than its state, is no history.**
+
+The custody history fixes the token and the datum of the successor of a rotation, and with the
+two guards of `CarrierHistory.spend` also its address and its value. The four outputs below are the
+honest successor of the example rotation with one fault each: the script credential replaced by a key
+credential, a stake credential added, one lovelace held instead of the state's, another asset held
+beside the token. The first and the third are the two discrepancies the necessity exploration found
+(issue 765): the history accepted them and a later transaction put a forged output at the script that
+the consumer read as the checkpoint.
+
+Each refusal reads the same way. Given any interpretation that reads datum 778 as the rotated
+checkpoint, any environment, any token, and any system and world after the rotation, the history
+whose first rotation installs the faulty output does not exist. The environment is arbitrary: the
+bond option the rotation takes, the reads it relies on and the payee do not matter. -/
+namespace CardanoKeri.Application.Custody.RotationRefusals
+
+open SingularApplicationHeld
+open Singular (TokenId)
+open Checkpoint Checkpoint.Examples
+
+/-- The checkpoint the example rotation spends: at the checkpoint script (credential 111), holding
+fourteen lovelace and the token, with the registered datum. -/
+def spent (token : TokenId) : ObservedOutput :=
+  ⟨⟨102, 1⟩, 111, 14, .application 777, [(token, 1)], none⟩
+
+/-- The honest successor: the same script credential and no stake credential, thirteen lovelace
+(the minimum ADA 4, the deposit 3, the freeze bond 2 and the pool 4 the rotated state holds) and the
+token alone, with the rotated datum. -/
+def honest (token : TokenId) : ObservedOutput :=
+  ⟨⟨103, 0⟩, 111, 13, .application 778, [(token, 1)], none⟩
+
+/-- The successor at a key credential. -/
+def offScript (token : TokenId) : ObservedOutput := { honest token with credential := 6 }
+
+/-- The successor at the script with a stake credential. -/
+def staked (token : TokenId) : ObservedOutput := { honest token with stakingCredential := some 6 }
+
+/-- The successor holding one lovelace. -/
+def hollow (token : TokenId) : ObservedOutput := { honest token with lovelace := 1 }
+
+/-- The successor holding another asset beside the token. -/
+def padded (token other : TokenId) : ObservedOutput :=
+  { honest token with assets := [(token, 1), (other, 1)] }
+
+/-- An interpretation reads datum 778 as the rotated checkpoint of identifier 11. -/
+def ReadsRotated (i : Interpretation) : Prop :=
+  i.decodeCheckpoint 778 = some ⟨11, (State.present rotatedLive).datumFacts⟩
+
+/-- The carrier histories of the example in which the rotation installs `successor`: the
+registration carrier `spent token` is spent and `successor` is its successor. -/
+def RotatesTo (i : Interpretation) (env : SystemEnv) (token : TokenId)
+    (successor : ObservedOutput) : Prop :=
+  ∃ (s' : Sys) (w' : CandidateWorld),
+    CarrierHistory Checkpoint.Examples.p env i token 11
+      [(registered, s', successor), (Sys.init deployment, registered, spent token)] s' w' successor
+
+/-- Given a rotation whose successor is at a key credential, when the history of the carrier is
+asked for, then there is none: the successor of an advance is at the script of the spent output. -/
+theorem checkpoint_token_leaves_the_script_refused (i : Interpretation) (env : SystemEnv)
+    (token : TokenId) (reads : ReadsRotated i) : ¬ RotatesTo i env token (offScript token) := by
+  sorry
+
+/-- Given a rotation whose successor is at the script with a stake credential, when the history of
+the carrier is asked for, then there is none. -/
+theorem successor_with_a_stake_credential_refused (i : Interpretation) (env : SystemEnv)
+    (token : TokenId) (reads : ReadsRotated i) : ¬ RotatesTo i env token (staked token) := by
+  sorry
+
+/-- Given a rotation whose successor holds one lovelace, when the history of the carrier is asked
+for, then there is none: the successor of an advance holds exactly what its state holds. -/
+theorem checkpoint_value_leaves_the_successor_refused (i : Interpretation) (env : SystemEnv)
+    (token : TokenId) (reads : ReadsRotated i) : ¬ RotatesTo i env token (hollow token) := by
+  sorry
+
+/-- Given a rotation whose successor holds another asset beside the token, when the history of the
+carrier is asked for, then there is none: the successor of an advance holds nothing else. -/
+theorem successor_with_another_asset_refused (i : Interpretation) (env : SystemEnv)
+    (token other : TokenId) (different : other ≠ token) (reads : ReadsRotated i) :
+    ¬ RotatesTo i env token (padded token other) := by
+  sorry
+
+/-- Given the honest successor of the example rotation, when it is held against the two guards of
+the spend edge, then it meets both: it is at the script of the spent output, and it holds the
+lovelace of the rotated state at the registry terms of the registration and the token alone. -/
+theorem honest_successor_meets_both_guards (token : TokenId) :
+    SuccessorAtScript (spent token) (honest token) ∧
+    ∃ origin, registered.origins 11 = some origin ∧
+      SuccessorHoldsItsState Checkpoint.Examples.p origin.parameters token (.present rotatedLive)
+        (honest token) := by
+  sorry
+
+end CardanoKeri.Application.Custody.RotationRefusals

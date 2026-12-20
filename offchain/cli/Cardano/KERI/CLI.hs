@@ -108,7 +108,7 @@ instance Opt.HasParser Instructions where
                     (Opt.checkMapIO (\() -> pure (Left "ckeri wallet is run by the wallet library before opt-env-conf; this entry only lists it")) (pure ()))
                 , Opt.command
                     "registry"
-                    "Operate a registry: deploy, register, advance, fold, return, overlay; each is read by Singular's reader, see ckeri registry <command>"
+                    "Operate a registry: deploy, register, advance, fold, return, overlay, rules-package; each is read by Singular's reader, see ckeri registry <command>"
                     (Opt.checkMapIO (\() -> pure (Left "ckeri registry <command> is read by Singular's reader before opt-env-conf; this entry only lists it")) (pure ()))
                 , Opt.command
                     "attestation"

@@ -19,3 +19,7 @@ deployment-terms-dropped	i.deployedAt old.credential = some ⟨registry, rp, p�
 deployment-parameters-dropped	i.deployedAt old.credential = some ⟨registry, rp, p⟩ ∧	(∃ d, i.deployedAt old.credential = some d ∧ d.registry = registry ∧ d.rp = rp) ∧	advance_runs_under_its_deployment	-
 advance-lift-dropped	| .refute .. | .lift .. | .refuteEarlier ..	| .refute .. | .refuteEarlier ..	advancing_actions_are_exactly_the_validators	-
 advance-suspend-added	| .refuteEarlier .. => true	| .refuteEarlier .. | .suspend .. => true	advancing_actions_are_exactly_the_validators	-
+advance-topUp-added	| .refuteEarlier .. => true	| .refuteEarlier .. | .base (.topUp ..) => true	advancing_actions_are_exactly_the_validators	-
+advance-freeze-added	| .refuteEarlier .. => true	| .refuteEarlier .. | .base (.freeze ..) => true	advancing_actions_are_exactly_the_validators	-
+advance-convict-added	| .refuteEarlier .. => true	| .refuteEarlier .. | .base (.convict ..) => true	advancing_actions_are_exactly_the_validators	-
+advance-register-added	| .refuteEarlier .. => true	| .refuteEarlier .. | .base (.register ..) => true	advancing_actions_are_exactly_the_validators	-

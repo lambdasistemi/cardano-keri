@@ -125,18 +125,24 @@ theorem advance_token_is_the_identifiers {i : Interpretation} {w w' : CandidateW
   sorry
 
 /-- Given the actions of the suspended machine, when each is asked whether the validator realizes it through
-`validate_advance`, then the ordinary or claimed rotation, the refutation by the claimed rotation, the
-refutation by an earlier rotation and the lift are advances, and the suspension, the settlement, the top-up,
-the poison, the conviction and the freeze are not. -/
+`validate_advance`, then the ordinary or claimed rotation (either bond option), the refutation by the claimed
+rotation, the refutation by an earlier rotation and the lift are advances, and every other action is not: the
+suspension, the settlement, the poison, the freeze, the top-up, the conviction and the wrapped registration.
+Every constructor of `SAction` and of `Action` is named, so no other classifier meets it. -/
 theorem advancing_actions_are_exactly_the_validators (sn : Seq) (op : BondOp) (payee : Addr)
-    (r : Suspension.Rotation) (who : Addr) :
+    (r : Suspension.Rotation) (who : Addr) (x : Value) (refund : Addr) (pool : Value)
+    (commitment : Commitment) :
     (Suspension.SAction.base (.rotate sn op payee)).advances = true ∧
     (Suspension.SAction.refute r who).advances = true ∧
     (Suspension.SAction.lift r who).advances = true ∧
     (Suspension.SAction.refuteEarlier r who).advances = true ∧
     (Suspension.SAction.suspend r who).advances = false ∧
     Suspension.SAction.settle.advances = false ∧
-    (Suspension.SAction.base .poison).advances = false := by
+    (Suspension.SAction.base .poison).advances = false ∧
+    (Suspension.SAction.base (.freeze sn who)).advances = false ∧
+    (Suspension.SAction.base (.topUp x)).advances = false ∧
+    (Suspension.SAction.base (.convict who commitment)).advances = false ∧
+    (Suspension.SAction.base (.register refund pool)).advances = false := by
   sorry
 
 /-- Given a carried step of the suspended machine the validator realizes through `validate_advance`,

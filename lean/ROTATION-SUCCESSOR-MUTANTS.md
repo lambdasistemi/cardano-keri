@@ -41,6 +41,10 @@ lake env bash rotation-successor-mutants/run.sh
 | `deployment-parameters-dropped` | the parameters of the suspended machine are no longer the deployment's | none | `advance_runs_under_its_deployment` |
 | `advance-lift-dropped` | the lift is no longer listed as an advance | none | `advancing_actions_are_exactly_the_validators` |
 | `advance-suspend-added` | the suspension is listed as an advance | none | `advancing_actions_are_exactly_the_validators` |
+| `advance-topUp-added` | the top-up is listed as an advance | none | `advancing_actions_are_exactly_the_validators` |
+| `advance-freeze-added` | the freeze is listed as an advance | none | `advancing_actions_are_exactly_the_validators` |
+| `advance-convict-added` | the conviction is listed as an advance | none | `advancing_actions_are_exactly_the_validators` |
+| `advance-register-added` | the wrapped registration is listed as an advance | none | `advancing_actions_are_exactly_the_validators` |
 
 The first six weaken or strengthen a guard definition both edges share, so each is caught by the refusal of
 the carrier history and by the refusal of the carried step. The remaining rows edit the premises of the carried step.

@@ -390,11 +390,19 @@ library registry-commands
     , cardano-keri:key-source
     , cardano-keri:registry-builders
     , cardano-keri:registry-runtime
+    , cardano-ledger-allegra
+    , cardano-ledger-alonzo
     , cardano-ledger-api
+    , cardano-ledger-binary
+    , cardano-ledger-conway
     , cardano-ledger-core
     , cardano-ledger-mary
     , cardano-node-clients
+    , cardano-strict-containers
+    , containers
     , contra-tracer
+    , directory
+    , filepath
     , keri-event-log
     , memory                          >=0.18 && <0.19
     , microlens
@@ -417,6 +425,7 @@ library registry-commands
     Cardano.KERI.Deployment.Registry.Command.Register
     Cardano.KERI.Deployment.Registry.Command.Retired
     Cardano.KERI.Deployment.Registry.Command.Return
+    Cardano.KERI.Deployment.Registry.Command.RulesPackage
     Cardano.KERI.Deployment.Registry.Provider
     Cardano.KERI.Deployment.Registry.Write
 
@@ -601,6 +610,7 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RegistryVaultSpec
     Cardano.KERI.Deployment.RegistryWriterEvidenceSpec
     Cardano.KERI.Deployment.ReleaseTermsSpec
+    Cardano.KERI.Deployment.RulesPackageSpec
     Cardano.KERI.Deployment.ScriptArityFixture
     Cardano.KERI.Deployment.ScriptAritySpec
     Cardano.KERI.Deployment.SpellingExportSpec
@@ -721,6 +731,7 @@ test-suite cli-tests
     Cardano.KERI.CLI.RegistryCommandLineSpec
     Cardano.KERI.CLI.RegistryHonoursSpec
     Cardano.KERI.CLI.RegistryOverlayLineSpec
+    Cardano.KERI.CLI.RegistryRulesPackageLineSpec
     Cardano.KERI.CLI.RegistrySelectorSpec
     Cardano.KERI.CLI.RegistrySettingsSpec
     Cardano.KERI.CLI.WalletMountSpec

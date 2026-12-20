@@ -10,7 +10,7 @@ Alice holds several freshness attestations of her identifier and wants to burn o
 - as a signer, she gets the hashes of a registry's scripts from the registry's state token alone, without working out any hash herself;
 - as a reader, you learn below which other checks are not covered yet, and why.
 
-the rules are checked by `cq-rdf` of [cardano-ledger-rdf](https://github.com/lambdasistemi/cardano-ledger-rdf), release 0.4.0.0, which you run yourself before signing (`nix shell github:lambdasistemi/cardano-ledger-rdf/v0.4.0.0#cq-rdf`; the commands below also use `jq`). `ckeri wallet sign` does not run rule files: it signs what it is given. `ckeri registry overlay` is not in the releases up to 0.9.0; this page describes `ckeri` built from the main branch.
+the rules are checked by `cq-rdf` of [cardano-ledger-rdf](https://github.com/lambdasistemi/cardano-ledger-rdf), built from the release whose rule library the wallet `cwt` links (`nix shell github:lambdasistemi/cardano-ledger-rdf/v0.5.2.0#cq-rdf`; the commands below also use `jq`). You run `cq-rdf` yourself before signing, or let `cwt` run the same rules from a package (below). `ckeri wallet sign` does not run rule files: it signs what it is given. `ckeri registry overlay` is not in the releases up to 0.9.0; this page describes `ckeri` built from the main branch.
 
 ## The signing flow
 
@@ -113,10 +113,37 @@ cq-rdf overlay --in signer.overlay.ttl >> graph.ttl || exit 1
 cq-rdf shacl --shapes my-rules < graph.ttl || exit 1
 ```
 
-Sign only when the script ends with no error, and sign the very `burn.bundle` it read. A violation makes `cq-rdf shacl` exit 1 and print a report with `sh:conforms  false` and the rule's message.
+Sign only when the script ends with no error, and sign the very `burn.bundle` it read. A violation makes `cq-rdf shacl` exit 1 and print a report with `sh:conforms false` and the rule's message.
 
-!!! warning "A folder with no rule passes everything"
-    `cq-rdf shacl` reads the files named `*.shacl.ttl` of the folder you give it. If the folder is the wrong one, or the file is named otherwise, there is nothing to check and the exit is 0. Before you rely on a pass, see the rule refuse once: write a second overlay with `--burn-attestation` set to a name you do not hold, run the check with it, and expect a violation.
+!!! warning "See the rule refuse once"
+    `cq-rdf shacl` reads the files named `*.shacl.ttl` of the folder you give it and refuses a folder that holds none (exit 2, `no *.shacl.ttl file`). Before you rely on a pass, see the rule refuse once: write a second overlay with `--burn-attestation` set to a name you do not hold, run the check with it, and expect a violation.
+
+## Let the wallet run the rules
+
+`cwt` runs the same rules itself, on every transaction of a bundle, from a rule set package: `cwt bundle check` reports a violation (exit 22) and `cwt sign` signs nothing and reads no key (exit 25) when a transaction breaks a rule. The package is one folder; `ckeri` writes it from the registry and the address you pay from:
+
+```bash
+ckeri registry rules-package --koios-url "$KOIOS_URL" --network-time "$NETWORK_TIME" --network-magic 42 \
+  --blueprint "$BLUEPRINT" --state-token "$STATE_TOKEN" --payer "$ADDRESS" \
+  --burn-attestation "$TOKEN_NAME" --package-out signer-rules-package
+cwt bundle check burn.bundle --rules signer-rules-package
+cwt sign burn.bundle --rules signer-rules-package --rules-identity "$IDENTITY" --signing-key-vault alice.age
+```
+
+The command reads the registry as `registry overlay` does, takes no signer, submits nothing and refuses a folder that already exists, with nothing written. `--payer` is required: a package for no payer would judge no payment. `--burn-attestation` is optional and adds the burn rule; leave it out for any other transaction. `--rules` names the folder of the rule files to copy and defaults to the `rules` folder the installed `ckeri` ships (`CKERI_RULES` also names it).
+
+The folder holds:
+
+| path | what it is |
+|---|---|
+| `rule-set.json` | the manifest the wallet reads |
+| `rules/` | the rule files of this page, copied |
+| `overlay/ckeri.overlay.ttl` | the overlay of this registry and payer, which the wallet adds to the graph of every transaction |
+| `examples/` | for each rule, a transaction that satisfies it and transactions that break it, each the satisfying one plus one alteration; `examples/README.md` names the origin and the alteration of each |
+
+The identity `cwt` prints (`rule set: ckeri-signer-rules 1 sha256:…`) is a digest of every file of the folder. Pin it with `--rules-identity` once you have read the package, so that a changed folder is refused. The wallet does not run the examples; `cq-rdf rules check signer-rules-package` does, and the repository's own package (`rules-package/`, written for a made-up deployment and payer) is checked that way on every change. The examples are built from the overlay, so a package whose examples were written for another deployment is refused by that check.
+
+A package judges one bundle transaction at a time and, with the burn rule in it, reports every transaction that does not burn the chosen attestation: write one package for the burn and another, without `--burn-attestation`, for the rest.
 
 ## Checks that wait for the graph
 

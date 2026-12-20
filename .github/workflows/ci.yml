@@ -588,6 +588,10 @@ jobs:
       - name: The signer rules refuse every altered transaction, pass the transactions as built that pay no payee, and report the two that do
         working-directory: offchain
         run: nix run --quiet --no-write-lock-file .#signer-rules
+      # #897: the rule set package the wallet loads, checked by cq-rdf of the release the wallet's rule library comes with: every violating example is reported, every satisfying one passes.
+      - name: The rule set package passes its own examples check
+        working-directory: offchain
+        run: nix run --quiet --no-write-lock-file .#rules-package
       - name: Run the ckeri command-surface tests
         working-directory: offchain
         run: nix run --quiet --no-write-lock-file .#backend-check

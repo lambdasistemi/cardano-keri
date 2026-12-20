@@ -18,6 +18,5 @@
 ## Decisions
 
 - **The pin is the 0.5.2.0 release (commit 10a5fd7).** The release names no entry in scripts/unreleased-pins.txt.
-- **Transaction examples are built, not hand-edited.** An honest transaction comes from a devnet run of the step. Its altered form is the same body with the stranger output, foreign output or foreign script added, by a program in the repository, not by hand. Every example's origin is recorded beside it.
-- **Examples in a package made for another payer.** If a package written for another deployment or payer cannot keep the repository's examples passing, the writer files a question; nothing is dropped silently.
+- **Package examples are generated from the overlay.** `ckeri` builds each package's example transactions from its overlay's values (deployment scripts, payer, chosen attestation): one satisfying transaction per rule holding the shape the rule judges, and one violating transaction per alteration the Turtle fixtures use. The repository's package is that output for the fixture deployment. Real-step evidence stays in the Turtle fixtures from devnet transactions and in a devnet run that signs every kind's honest bundle with `cwt` against a package written for that run's deployment.
 - **What is reported does not change.** If a rule cannot be expressed in the subset with the same reports, the writer files a question naming the rule and the transactions whose verdict would change.

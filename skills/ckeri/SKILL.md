@@ -6,7 +6,7 @@ description: >-
 
 # ckeri
 
-`ckeri` registers a KERI identifier in a registry on Cardano and reads its checkpoint back. This software is for test networks only, not for mainnet; the commands that spend (`registry deploy`, `register`, `fold`, `return`, `advance`, and `attestation publish`, `mint`, `burn`) print `ckeri: not for mainnet` to say so, on standard error, also when they succeed; the commands that only read (`checkpoint`, `status`, `registry overlay`, `attestation read`, `list`, `payer`, `board`, `manifest`), `--version` and `--help` do not print it, and the line is not a warning about the command (tell a newcomer this in plain words in your first answer, as `references/newcomer.md` does). Everything below comes from `docs/user/*.md` and from `--help` of the built `ckeri` and `singular`; if a question is not answered there, say "not documented" and do not guess. A check in CI fails when this skill names a `ckeri` or `singular` command or flag that the built binary does not have.
+`ckeri` registers a KERI identifier in a registry on Cardano and reads its checkpoint back. This software is for test networks only, not for mainnet; the commands that spend (`registry deploy`, `register`, `fold`, `return`, `advance`, and `attestation publish`, `mint`, `burn`) print `ckeri: not for mainnet` to say so, on standard error, also when they succeed; the commands that only read (`checkpoint`, `status`, `registry overlay`, `registry rules-package`, `attestation read`, `list`, `payer`, `board`, `manifest`), `--version` and `--help` do not print it, and the line is not a warning about the command (tell a newcomer this in plain words in your first answer, as `references/newcomer.md` does). Everything below comes from `docs/user/*.md` and from `--help` of the built `ckeri` and `singular`; if a question is not answered there, say "not documented" and do not guess. A check in CI fails when this skill names a `ckeri` or `singular` command or flag that the built binary does not have.
 
 **Two skills.** `ckeri` is this one. The wallet commands (the vault, signing and submitting a staged bundle) are `ckeri wallet`, the tree of cardano-wallet-tools mounted unchanged: `ckeri wallet --help` and `references/signing-checklist.md` say how. Everything else that `singular` and `open-datum` do (the provider settings, recovery after an interrupted write, Singular's own registry journeys) is in the skill `skills/singular` of lambdasistemi/singular: load it too and do not answer those from here.
 
@@ -60,7 +60,7 @@ Each page: the command and its flags, what it prints, its exit codes and refusal
 | return an expired request | `references/journey-return.md` |
 | read a checkpoint back, qualified or not | `references/journey-read.md` |
 | attest the freshness of a checkpoint (publish, mint, read, burn) | `references/journey-attestation.md` |
-| check a burn against the signer's rule before signing it (`registry overlay`, `cq-rdf shacl`) | `references/journey-attestation.md` |
+| check a burn against the signer's rule before signing it (`registry overlay`, `cq-rdf shacl`), or have the wallet check every bundle against them (`registry rules-package`, `cwt bundle check --rules`) | `references/journey-attestation.md` |
 | sign outside the run (bundle, Singular `wallet sign`, `submit`) | `references/journey-external-signing.md` |
 | the 9 December demo, step by step | `references/demo-452.md` |
 | which commands you may run yourself in advisor mode, and what you never read | `references/read-only-and-secrets.md` |

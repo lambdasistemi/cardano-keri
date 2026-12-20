@@ -47,6 +47,7 @@ import Cardano.KERI.Deployment.Registry.Command.Overlay (RegistryOverlaySettings
 import Cardano.KERI.Deployment.Registry.Command.Register (RegistryRegisterSettings (..))
 import Cardano.KERI.Deployment.Registry.Command.Retired (retiredName, retiredSentence, retiredVariableNames)
 import Cardano.KERI.Deployment.Registry.Command.Return (RegistryReturnSettings (..))
+import Cardano.KERI.Deployment.Registry.Command.RulesPackage (RegistryRulesPackageSettings (..))
 import Cardano.KERI.Deployment.Registry.Provider (networkTimeNeedsValue, nonEmptyDirectory)
 import Cardano.KERI.Deployment.Registry.Write (terminalTraceLevel)
 import Cardano.Ledger.Address (Addr (..))
@@ -95,7 +96,7 @@ import System.Exit (ExitCode (..))
 import Text.Read (readMaybe)
 
 -- | The commands this reader reads: those of the registry, and those of the freshness attestation.
-data Verb = Deploy | Register | Advance | Fold | Return | Publish | Mint | ReadAttestation | Burn | Overlay
+data Verb = Deploy | Register | Advance | Fold | Return | Publish | Mint | ReadAttestation | Burn | Overlay | RulesPackage
     deriving stock (Eq, Show, Enum, Bounded)
 
 verbName :: Verb -> String
@@ -110,6 +111,7 @@ verbName = \case
     ReadAttestation -> "read"
     Burn -> "burn"
     Overlay -> "overlay"
+    RulesPackage -> "rules-package"
 
 -- | The group of the command line a verb is in: @ckeri <group> <verb>@.
 verbGroup :: Verb -> String
@@ -126,7 +128,7 @@ registryVerbs = [verb | verb <- [minBound .. maxBound], verbGroup verb == "regis
 
 -- | Whether a command spends, and so takes a signer: every one but the two that only read.
 spends :: Verb -> Bool
-spends verb = verb `notElem` [ReadAttestation, Overlay]
+spends verb = verb `notElem` [ReadAttestation, Overlay, RulesPackage]
 
 -- | The commands that spend.
 signingVerbs :: [Verb]
@@ -174,6 +176,7 @@ ownFlags = \case
     ReadAttestation -> ["--aid"]
     Burn -> ["--token-name", "--attestation-reference"]
     Overlay -> ["--burn-attestation", "--payer", "--overlay-out"]
+    RulesPackage -> ["--burn-attestation", "--payer", "--rules", "--package-out"]
 
 -- | Every valued flag any command owns.
 allOwn :: [String]
@@ -202,6 +205,7 @@ commonTaken verb =
             ReadAttestation -> registrySelectors
             Burn -> registrySelectors
             Overlay -> registrySelectors
+            RulesPackage -> registrySelectors
 
 -- | How the commands that act on a registry name it, in Singular's own spellings: its address, or its state token with the network.
 registrySelectors :: [String]
@@ -246,6 +250,7 @@ readRegistryLineFrom sources args = do
             ["attestation", "read"] -> Right ReadAttestation
             ["attestation", "burn"] -> Right Burn
             ["registry", "overlay"] -> Right Overlay
+            ["registry", "rules-package"] -> Right RulesPackage
             _ -> Left (UnknownCommand ws)
         let accepted = commonTaken verb <> ownFlags verb <> commonSwitches <> ["--config", "--wallet-config"]
         forM_ flags $ \(flag, _) ->
@@ -298,7 +303,7 @@ is given by the environment, then by the file, and a retired variable is refused
 readRegistryLineIn :: [(String, String)] -> [String] -> IO (Either CLIError RegistryLine)
 readRegistryLineIn environment args = do
     sources <- loadInvocationSourcesFor ckeriBinary environment args
-    pure (withEnvironmentBlueprint environment <$> readRegistryLineFrom sources args)
+    pure (withEnvironmentRules environment . withEnvironmentBlueprint environment <$> readRegistryLineFrom sources args)
 
 -- | What a registry command line asks for: a page to print, or a line to run.
 data RegistryRequest
@@ -340,6 +345,12 @@ withEnvironmentBlueprint environment line = case (join (lookup "--blueprint" (li
     (Nothing, Just path) | not (null path) -> line{lineFlags = lineFlags line <> [("--blueprint", Just path)]}
     _ -> line
 
+-- | The folder of the shipped rules of a line that names none by flag is the one CKERI_RULES names; the packaged command exports it, as it exports CKERI_BLUEPRINT.
+withEnvironmentRules :: [(String, String)] -> RegistryLine -> RegistryLine
+withEnvironmentRules environment line = case (join (lookup "--rules" (lineFlags line)), lookup "CKERI_RULES" environment) of
+    (Nothing, Just path) | not (null path), lineVerb line == RulesPackage -> line{lineFlags = lineFlags line <> [("--rules", Just path)]}
+    _ -> line
+
 -- | What a refused line ends with: the exit status of the class Singular gives a refused command line, and the lines printed.
 refusalOutcome :: [String] -> CLIError -> (ExitCode, [String])
 refusalOutcome args err = (refusalExit, refusalLines args err)
@@ -368,6 +379,7 @@ refusalLines args err =
 blueprintVariableHint :: CLIError -> [String]
 blueprintVariableHint = \case
     MissingFlag "--blueprint" -> ["ckeri also reads the blueprint from the variable CKERI_BLUEPRINT."]
+    MissingFlag "--rules" -> ["ckeri also reads the folder of the rules from the variable CKERI_RULES."]
     _ -> []
 
 {- | ckeri's registry commands, declared for Singular's renderers and its sources: the name, the groups and their commands with the settings they
@@ -413,6 +425,7 @@ ckeriProgram =
         ReadAttestation -> "Read the attestations of an identifier's checkpoint"
         Burn -> "Burn an attestation the wallet holds"
         Overlay -> "Write the rule checker's overlay of a registry"
+        RulesPackage -> "Write the rule set package of a registry and payer, for the wallet"
     own = \case
         (True, name) -> Needs (valued name "VALUE" "")
         (False, name) -> Takes (valued name "VALUE" "")
@@ -438,6 +451,7 @@ ownShapes = \case
     ReadAttestation -> [(True, "--aid")]
     Burn -> [(True, "--token-name"), (True, "--attestation-reference")]
     Overlay -> [(True, "--overlay-out"), (False, "--burn-attestation"), (False, "--payer")]
+    RulesPackage -> [(True, "--package-out"), (True, "--payer"), (False, "--burn-attestation"), (False, "--rules")]
 
 {- | An external signer's address must belong to a test network, as the mainnet magic is refused by the shared reader: the refusal comes right after
 the reader returns the external signer, before any provider read, build or write, in the reader's class and words. Key-file and vault routes derive
@@ -483,6 +497,7 @@ data RegistrySettings
     | ReadSettingsOf !AttestationReadSettings
     | BurnSettingsOf !AttestationBurnSettings
     | OverlaySettingsOf !RegistryOverlaySettings
+    | RulesPackageSettingsOf !RegistryRulesPackageSettings
     deriving stock (Show, Eq)
 
 {- | The command's settings from the line the shared reader read: its own flags are looked up by name, a required one that is
@@ -600,6 +615,17 @@ registrySettingsOf line = case lineVerb line of
                 <*> burnName
                 <*> payerAddress
                 <*> required "--overlay-out"
+    RulesPackage ->
+        fmap RulesPackageSettingsOf $
+            RegistryRulesPackageSettings
+                <$> required "--blueprint"
+                <*> pure (lineProvider line)
+                <*> pure (lineTrace line)
+                <*> lineRegistry line
+                <*> burnName
+                <*> (payerAddress >>= maybe (Left (MissingFlag "--payer")) Right)
+                <*> required "--rules"
+                <*> required "--package-out"
   where
     value name = join (lookup name (lineFlags line))
     payerAddress = case value "--payer" of

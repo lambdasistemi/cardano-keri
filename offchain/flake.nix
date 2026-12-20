@@ -58,10 +58,10 @@
     # `registry create` is given when a journey needs a bundle Singular wrote. Same revision as the input above, checked by `singular-pin-agreement`.
     singularBlueprint.url =
       "github:lambdasistemi/singular/668b7ac3cbee5afc4bc845b486d0529efaad0d1f?dir=applications/open-datum/onchain";
-    # cardano-ledger-rdf at its 0.5.2.0 release, whose rule library is the wallet's: its `cq-rdf` runs the shipped rule files (rules/) in checks and tests only; nothing the
+    # cardano-ledger-rdf at its 0.6.0.0 release, whose rule library is the wallet's: its `cq-rdf` runs the shipped rule files (rules/) in checks and tests only; nothing the
     # packaged commands build depends on it.
     cardanoLedgerRdf.url =
-      "github:lambdasistemi/cardano-ledger-rdf/10a5fd7dbdc42eb1518cdc428718caa5573c9ee0";
+      "github:lambdasistemi/cardano-ledger-rdf/a173eb6f2103dbe17a73cebce7d16882866dabc8";
     # NixOS/bundlers provides toAppImage, toDEB, toRPM for Linux release
     # artifacts. Follows our nixpkgs so the bundlers share the same store.
     bundlers = {

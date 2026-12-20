@@ -1,12 +1,12 @@
 # Tasks (issue 899)
 
 ## The Lean slice
-- [ ] donation-is-the-dues
-- [ ] protection-says-exactly
-- [ ] step-still-needed
-- [ ] controls
-- [ ] mutant-row
-- [ ] identities-page
+- [x] donation-is-the-dues
+- [x] protection-says-exactly
+- [x] step-still-needed
+- [x] controls
+- [x] mutant-row
+- [x] identities-page
 
 ## The rule slice (later)
 - [ ] donation-rule

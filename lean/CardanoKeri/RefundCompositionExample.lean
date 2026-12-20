@@ -734,12 +734,127 @@ private def settlement : CarriedSuspension i settleTx where
   input := rfl
   datum := ⟨900, rfl, rfl⟩
   executed := settlement_is_the_machines_step.2
+  token := active
+  rp := Registry.Examples.p
+  successor := fun h => by simp [Suspension.SAction.advances] at h
   paid := by
     intro a
     by_cases h42 : a = 42
     · subst h42; decide
     · have h42' : ¬ (42 = a) := fun e => h42 e.symm
       simp [sflowOwed, Suspension.SFlow.receivedBy, Suspension.paymentTo, settleFlow, h42']
+
+/-! ## The earlier refutation, the successor and what it holds
+
+The claimed checkpoint of the example holds the minimum ADA 4, the deposit 100, the freeze bond 5, the pool 2
+and the claim's stake 11: 122. Refuted by the first rotation, paid the premium, it becomes the moved checkpoint
+holding the minimum ADA 4, the deposit 100, the freeze bond 5 and the pool 0: 109. The refuter is paid by the
+output naming the claimed checkpoint (6 at address 42) and the treasury donation is 7. -/
+namespace EarlierRefutation
+
+open Checkpoint.Suspension.Scenarios (moved)
+
+private abbrev movedState := State.present moved
+private abbrev terms := Suspension.Scenarios.p.base
+
+/-- The interpretation that reads datum 778 as the moved checkpoint and takes the release's terms from the
+example registry. -/
+private def reader : Interpretation :=
+  { i with
+    economicsOf := fun _ => ⟨rp, terms⟩
+    decodeCheckpoint := fun raw => if raw = 778 then some ⟨11, movedState.datumFacts⟩ else i.decodeCheckpoint raw
+    requestNotCheckpoint := by
+      intro raw h
+      by_cases eq : raw = 778
+      · subst raw; exact absurd rfl h
+      · simpa [eq] using i.requestNotCheckpoint raw h
+    repaymentDisjoint := by
+      intro raw h
+      by_cases eq : raw = 778
+      · subst raw; exact absurd rfl h
+      · simpa [eq] using i.repaymentDisjoint raw h }
+
+/-- The claimed checkpoint holding 122 and the token. -/
+private def prior : ObservedOutput :=
+  { claimedOut with lovelace := 122, assets := [(active, 1)] }
+private def initial : CandidateWorld := ⟨[], [prior], [], [], []⟩
+
+/-- The successor with credential `c` and `n` lovelace. -/
+private def nextOut (c n : Nat) : ObservedOutput :=
+  ⟨⟨107, 0⟩, c, n, .application 778, [(active, 1)], none⟩
+
+/-- The refutation's transaction: the successor first, the refuter's payment naming the spent checkpoint,
+and the change to the payer when the successor holds less than 109. -/
+private def txnView (c n : Nat) := observation [prior]
+  ([nextOut c n, {cash 107 1 42 6 with datum := .application 803}] ++
+    if n < 109 then [cash 107 2 5 (109 - n)] else [])
+  [] (interval := ⟨6, 7⟩) (donation := 7)
+private def wall (c n : Nat) := advanceWorld initial (txnView c n)
+
+private def carries (c n : Nat) (ledger : ValidLedger initial (wall c n) (txnView c n))
+    (enough : 6 ≤ paidToAddressNaming reader (txnView c n).outputs 42 prior.reference)
+    (successor : Suspension.SAction.advances (.refuteEarlier Suspension.Scenarios.first 42) = true →
+      SpentHoldsItsState Suspension.Scenarios.p rp (.claimed Suspension.Scenarios.tip claim) prior ∧
+      ∃ out, (⟨107, txnView c n, 0, ledger⟩ : Transaction initial (wall c n)).creates out ∧
+        Carries reader active 11 out (Suspension.SState.ordinary (.present moved)).checkpoint ∧
+        SuccessorAtScript prior out ∧
+        SuccessorHoldsItsState terms rp active (Suspension.SState.ordinary (.present moved)).checkpoint out) :
+    CarriedSuspension reader (show Transaction initial (wall c n) from ⟨107, txnView c n, 0, ledger⟩) where
+  p := Suspension.Scenarios.p
+  e := Suspension.Witnesses.reuse
+  aid := 11
+  before := .claimed Suspension.Scenarios.tip claim
+  old := prior
+  action := .refuteEarlier Suspension.Scenarios.first 42
+  now := 6
+  flow := Suspension.Witnesses.refutedFlow 42
+  after := .ordinary (.present moved)
+  past := settlement_is_the_machines_step.1
+  input := rfl
+  datum := ⟨900, rfl, rfl⟩
+  executed := by decide
+  token := active
+  rp := rp
+  paid := by
+    intro a
+    by_cases h : a = 42
+    · subst a
+      exact enough
+    · have h' : ¬ (42 = a) := fun e => h e.symm
+      simp [sflowOwed, Suspension.SFlow.receivedBy, Suspension.paymentTo,
+            Suspension.Witnesses.refutedFlow, h']
+  successor := successor
+
+/-- Given the claimed checkpoint refuted by the first rotation, when the successor is at the script holding
+109 lovelace and the token, then a transaction carries the step: the guards refuse faulty successors, not
+this one. -/
+theorem honest_earlier_refutation_is_carried :
+    ∃ (tx : Transaction initial (wall 111 109)) (s : CarriedSuspension reader tx),
+      s.action = .refuteEarlier Suspension.Scenarios.first 42 ∧ s.old = prior ∧
+      s.after = .ordinary movedState ∧ tx.creates (nextOut 111 109) := by
+  have good : ValidLedger initial (wall 111 109) (txnView 111 109) := by
+    constructor <;> first | rfl | decide
+  exact ⟨_, carries 111 109 good (by decide)
+      (fun _ => ⟨by decide, nextOut 111 109, ⟨rfl, rfl⟩, ⟨rfl, rfl⟩, by decide, by decide⟩),
+    rfl, rfl, rfl, ⟨rfl, rfl⟩⟩
+
+/-- Given the same refutation whose successor is at a key address, when its transaction is carried, then
+there is none: no output of the transaction is at the script of the spent checkpoint. -/
+theorem earlier_refutation_to_a_key_address_is_not_carried :
+    ¬ ∃ (tx : Transaction initial (wall 6 109)) (s : CarriedSuspension reader tx),
+      s.action = .refuteEarlier Suspension.Scenarios.first 42 ∧ s.old = prior ∧
+      s.after = .ordinary movedState ∧ tx.observation.outputs = (txnView 6 109).outputs := by
+  sorry
+
+/-- Given the same refutation whose successor holds one lovelace, when its transaction is carried, then
+there is none: no output of the transaction holds the lovelace of the moved checkpoint and the token alone. -/
+theorem earlier_refutation_holding_one_lovelace_is_not_carried :
+    ¬ ∃ (tx : Transaction initial (wall 111 1)) (s : CarriedSuspension reader tx),
+      s.action = .refuteEarlier Suspension.Scenarios.first 42 ∧ s.old = prior ∧
+      s.after = .ordinary movedState ∧ tx.observation.outputs = (txnView 111 1).outputs := by
+  sorry
+
+end EarlierRefutation
 
 /-- Given the funded initial world, when genesis, the two bookings, the fold, the advance, the
 pledge and the claim run, then the world the settlement runs in is reachable under the public

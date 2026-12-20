@@ -90,6 +90,27 @@ def CarriedSpend.spent {i : Interpretation} {w w' : CandidateWorld} {tx : Transa
     (s : CarriedSpend i tx) : Singular.OutRef :=
   s.old.reference
 
+/-- The actions of the suspended machine the checkpoint validator realizes through `validate_advance`:
+the ordinary rotation of an ordinary or a claimed checkpoint, the refutation of a claim by its own rotation
+or by an earlier one, and the lift of a suspension (`checkpoint_register.ak`: the `Advance` and
+`RefuteEarlier` redeemers). Each ends in an ordinary checkpoint, whose successor output the validator
+checks. -/
+def _root_.CardanoKeri.Checkpoint.Suspension.SAction.advances : Suspension.SAction → Bool
+  | .base (.rotate ..) | .refute .. | .lift .. | .refuteEarlier .. => true
+  | _ => false
+
+/-- **The spent output of an advance holds its state.** The spent output holds the minimum ADA of the registry
+terms and what its state holds: the deposit, the bond unless frozen or settled, the pool and the stake of a
+claim. It is the amount the validator reads the pool of the successor from (`with_value` of the spent output,
+less `stake_of(recorded)`). -/
+def SpentHoldsItsState (p : Suspension.SParams) (rp : CardanoKeri.Registry.Params)
+    (before : Suspension.SState) (old : ObservedOutput) : Prop :=
+  old.lovelace = rp.Mc + before.held p
+
+instance (p : Suspension.SParams) (rp : CardanoKeri.Registry.Params) (before : Suspension.SState)
+    (old : ObservedOutput) : Decidable (SpentHoldsItsState p rp before old) := by
+  unfold SpentHoldsItsState; infer_instance
+
 /-- One spend of the suspended machine a transaction carries (`Checkpoint.Suspension.stepFn`).
 The state it spends is reachable in the machine, the output it spends is an input of this
 transaction whose datum records the datum facts of that state
@@ -113,7 +134,18 @@ structure CarriedSuspension (i : Interpretation) {w w' : CandidateWorld}
   datum : ∃ raw, old.datum = OutputDatum.application raw ∧
     i.decodeRecorded raw = some (aid, CheckpointSuspensionDatum.datumFacts before)
   executed : Suspension.stepFn p e action now before = some (flow, after)
+  token : TokenId
+  /-- The registry terms the checkpoint was registered under. -/
+  rp : CardanoKeri.Registry.Params
   paid : SFlowPaid i tx.observation.outputs old.reference flow
+  /-- **The successor of an advance of the suspended machine.** The spent output holds its state
+  (`SpentHoldsItsState`). The transaction creates the successor, which carries the token and the ordinary datum of
+  the state the step reaches, sits at the script of the spent output with no stake credential, and holds exactly
+  the lovelace of that state and the token alone (`validate_advance`). -/
+  successor : action.advances = true →
+    SpentHoldsItsState p rp before old ∧
+    ∃ out, tx.creates out ∧ Carries i token aid out after.checkpoint ∧
+      SuccessorAtScript old out ∧ SuccessorHoldsItsState p.base rp token after.checkpoint out
 
 /-- The output reference a carried suspension spend consumes. -/
 def CarriedSuspension.spent {i : Interpretation} {w w' : CandidateWorld} {tx : Transaction w w'}

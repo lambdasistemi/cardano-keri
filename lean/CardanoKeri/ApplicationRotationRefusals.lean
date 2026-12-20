@@ -1,4 +1,5 @@
 import CardanoKeri.ApplicationCustodyHistory
+import CardanoKeri.RefundComposition
 import CardanoKeri.CheckpointLifecycleExamples
 
 /-! **A rotation whose successor leaves the script, or holds less than its state, is no history.**
@@ -80,6 +81,37 @@ carrier is asked for, then there is none: the successor of an advance holds noth
 theorem successor_with_another_asset_refused (i : Interpretation) (env : SystemEnv)
     (token other : TokenId) (different : other ≠ token) (reads : ReadsRotated i) :
     ¬ RotatesTo i env token (padded token other) := by
+  sorry
+
+/-! ## The suspended machine's advances
+
+The refutation of a claim, by its own rotation or by an earlier one, the ordinary rotation of an ordinary or a
+claimed checkpoint and the lift of a suspension are the steps of the suspended machine the checkpoint validator
+realizes through `validate_advance`. A transaction that carries one (`CarriedSuspension`) creates a successor at
+the script of the spent output holding exactly what the state it reaches holds. -/
+
+/-- Given a carried step of the suspended machine the validator realizes through `validate_advance`, when
+its spent output is read, then it holds the minimum ADA and what its state holds. -/
+theorem advance_spent_output_holds_its_state {i : Interpretation} {w w' : CandidateWorld}
+    {tx : Transaction w w'} (s : CarriedSuspension i tx) (advances : s.action.advances = true) :
+    s.old.lovelace = s.rp.Mc + s.before.held s.p := by
+  sorry
+
+/-- Given a carried step of the suspended machine the validator realizes through `validate_advance`,
+when every output of its transaction is off the script of the spent output or has a stake credential, then
+there is no such step: the successor is at the script with no stake credential. -/
+theorem earlier_refutation_off_the_script_refused {i : Interpretation} {w w' : CandidateWorld}
+    {tx : Transaction w w'} (s : CarriedSuspension i tx) (advances : s.action.advances = true)
+    (off : ∀ x ∈ tx.observation.outputs, ¬ SuccessorAtScript s.old x) : False := by
+  sorry
+
+/-- Given a carried step of the suspended machine the validator realizes through `validate_advance`,
+when no output of its transaction holds exactly the lovelace of the state it reaches and the token alone,
+then there is no such step. -/
+theorem earlier_refutation_value_refused {i : Interpretation} {w w' : CandidateWorld}
+    {tx : Transaction w w'} (s : CarriedSuspension i tx) (advances : s.action.advances = true)
+    (hollow : ∀ x ∈ tx.observation.outputs,
+      ¬ SuccessorHoldsItsState s.p.base s.rp s.token s.after.checkpoint x) : False := by
   sorry
 
 /-- Given the honest successor of the example rotation, when it is held against the two guards of

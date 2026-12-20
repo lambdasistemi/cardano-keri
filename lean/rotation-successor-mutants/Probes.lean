@@ -1,8 +1,9 @@
 import CardanoKeri.ApplicationRotationRefusals
+import CardanoKeri.CheckpointSuspensionScenarios
 
 /-! The named observations of the rotation-successor mutants. Each is the executable instance of
 the guard its ledger row names, held against the faulty successors of
-`CardanoKeri.Application.Custody.RotationRefusals` and the honest one. -/
+`CardanoKeri.Application.Custody.RotationRefusals`, the honest one and a spent output holding too much. -/
 namespace CardanoKeri.Application.Custody.RotationRefusals
 open SingularApplicationHeld
 open Singular (TokenId)
@@ -11,6 +12,9 @@ open Checkpoint Checkpoint.Examples
 def probeToken : TokenId := ⟨7, 1⟩
 def otherToken : TokenId := ⟨7, 2⟩
 def registryTerms : CardanoKeri.Registry.Params := origin.parameters
+
+/-- A spent output holding `n` lovelace. -/
+def spentHolding (n : Nat) : ObservedOutput := ⟨⟨102, 1⟩, 111, n, .application 777, [(probeToken, 1)], none⟩
 
 def checks : List (String × Bool) := [
   ("offScript", decide (¬ SuccessorAtScript (spent probeToken) (offScript probeToken))),
@@ -21,7 +25,15 @@ def checks : List (String × Bool) := [
     (.present rotatedLive) (padded probeToken otherToken))),
   ("honest", decide (SuccessorAtScript (spent probeToken) (honest probeToken) ∧
     SuccessorHoldsItsState Checkpoint.Examples.p registryTerms probeToken (.present rotatedLive)
-      (honest probeToken)))]
+      (honest probeToken))),
+  ("spentOverfunded", decide (¬ SpentHoldsItsState Suspension.Scenarios.p registryTerms
+    (.ordinary (.present live))
+    (spentHolding (registryTerms.Mc + (Suspension.SState.ordinary (.present live)).held
+      Suspension.Scenarios.p + 1)))),
+  ("spentHolds", decide (SpentHoldsItsState Suspension.Scenarios.p registryTerms
+    (.ordinary (.present live))
+    (spentHolding (registryTerms.Mc + (Suspension.SState.ordinary (.present live)).held
+      Suspension.Scenarios.p))))]
 
 #eval checks.forM fun (name, value) => IO.println s!"PROBE {name} {value}"
 

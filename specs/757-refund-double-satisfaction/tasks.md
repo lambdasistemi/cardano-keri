@@ -32,5 +32,5 @@
 - [x] devnet-two-convictions-two-deployments
 
 ## documents
-- [ ] refund-shape-documented
-- [ ] correspondence-register-row
+- [x] refund-shape-documented
+- [x] correspondence-register-row

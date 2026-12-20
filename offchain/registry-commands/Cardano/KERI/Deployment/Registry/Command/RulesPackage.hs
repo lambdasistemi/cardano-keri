@@ -210,6 +210,9 @@ packageFiles inputs = do
         Addr net (KeyHashObj _) _ -> Right net
         _ -> Left "the payer is not an address at a payment key"
     application <- scriptHashOf "ckeri.application" (osApplication scripts)
+    published <- case [entry | entry@(label, _) <- osPublished scripts, label == "ckeri.hash-proof-policy"] <> osPublished scripts of
+        [] -> Right Nothing
+        (label, hash) : _ -> Just <$> scriptHashOf label hash
     policyHash <- scriptHashOf "ckeri.freshness-attestation-policy" (osAttestationPolicy scripts)
     texts <- traverse (\name -> maybe (Left ("the rule " <> T.pack name <> " is missing")) Right (lookup name (piRules inputs))) ruleFileNames
     (paymentsText, carriedText, burnText) <- case texts of
@@ -222,9 +225,9 @@ packageFiles inputs = do
     forM_ publishedScripts $ \script ->
         unless (scriptHashBytes (hashScript @ConwayEra script) `elem` named) $ Left "a published script is carried that the overlay does not name"
     let payer = piPayer inputs
-        setting = Setting{settingNetwork = network, settingPayer = payer, settingApplication = application, settingPolicy = policyHash, settingCarried = policyScript : publishedScripts}
+        setting = Setting{settingNetwork = network, settingPayer = payer, settingApplication = application, settingPolicy = policyHash, settingCarried = policyScript : publishedScripts, settingPublishedPolicy = published}
         entries =
-            [ Entry "nothing-but-payments.shacl.ttl" paymentsText (strangerExamples setting) [honestPayments setting]
+            [ Entry "nothing-but-payments.shacl.ttl" paymentsText (strangerExamples setting <> publishedPolicyExamples setting (piBurnAttestation inputs)) [honestPayments setting]
             , Entry "no-foreign-script-carried.shacl.ttl" carriedText (foreignScriptExamples setting) [honestCarried setting]
             ]
                 <> [ Entry "attestation-burn-only-chosen.shacl.ttl" burnText [burnOfAnother setting name] [burnOfChosen setting name]
@@ -256,6 +259,8 @@ data Setting = Setting
     , settingPayer :: !Addr
     , settingApplication :: !ScriptHash
     , settingPolicy :: !ScriptHash
+    , settingPublishedPolicy :: !(Maybe ScriptHash)
+    -- ^ a script the deployment published that is a policy and not a credential its scripts guard: the hash proof policy, when the overlay names one
     , settingCarried :: ![Script ConwayEra]
     -- ^ the scripts of the deployment the honest transaction carries: the freshness attestation policy first, then the others the deployment published
     }
@@ -350,6 +355,27 @@ strangerExamples setting =
         (Just "an output at a script that is not one of the deployment")
         "reported: an output is placed at a credential that is neither the payer nor a script of the deployment"
     ]
+
+{- | The payment rule's violating examples for an output at a policy the deployment published: the policy runs, but no output of the deployment is paid to it. With a burn
+chosen, the example is the honest burn with one output at that policy added, a burn whose change is partly diverted; without one, it is the honest transaction with
+the one output added.
+-}
+publishedPolicyExamples :: Setting -> Maybe ByteString -> [Example]
+publishedPolicyExamples setting burn = case settingPublishedPolicy setting of
+    Nothing -> []
+    Just hash ->
+        Example
+            "output-at-a-published-policy"
+            (transaction setting (honestOutputs setting <> [output (scriptAddress setting hash)]) mempty [])
+            (Just "an output at the script address of a policy the deployment published")
+            "reported: an output is placed at a credential that is neither the payer nor a script of the deployment"
+            : [ Example
+                    "burn-with-change-at-a-published-policy"
+                    (transaction setting [output (settingPayer setting), output (scriptAddress setting hash)] (burnOf setting name) [])
+                    (Just "a correct burn with an output at the script address of a policy the deployment published")
+                    "reported: an output is placed at a credential that is neither the payer nor a script of the deployment"
+              | Just name <- [burn]
+              ]
 
 {- | The rule on carried scripts' satisfying example: the honest outputs, with the attestation policy of the deployment carried in the witness set and
 attached to the application's output as a reference script.

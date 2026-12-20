@@ -94,7 +94,7 @@ data OverlayScripts = OverlayScripts
     , osCheckpoint :: !ByteString
     , osAttestationPolicy :: !ByteString
     , osPublished :: ![(Text, ByteString)]
-    -- ^ the other scripts the registry's record names, each by the label the overlay gives it: the booking attestation policy, the hash proof policy, the chunk certificate policy, the fact policy, the change policy and the claim policy, those the record holds
+    -- ^ the other scripts the registry's record names: policies that may run, which the rule on carried scripts lets through, and not credentials that may receive an output, which the payment rule does not read (the model's `policies` and `addresses`). Each is named by the label the overlay gives it: the booking attestation policy, the hash proof policy, the chunk certificate policy, the fact policy, the change policy and the claim policy, those the record holds
     }
     deriving stock (Show, Eq)
 

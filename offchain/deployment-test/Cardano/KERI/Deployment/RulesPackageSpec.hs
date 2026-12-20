@@ -230,7 +230,7 @@ spec = describe "#897 the rule set package ckeri writes" $ do
         pair <- programs
         withSystemTempDirectory "rules-package" $ \work -> do
             mine <- filesOf (fixtureInputs pair rules)
-            forM_ [("nothing-but-payments", "stranger-output"), ("nothing-but-payments", "foreign-script-output"), ("no-foreign-script-carried", "foreign-reference-script"), ("no-foreign-script-carried", "foreign-script-in-the-witness-set"), ("attestation-burn-only-chosen", "burn-of-another-asset")] $ \(rule, violating) -> do
+            forM_ [("nothing-but-payments", "stranger-output"), ("nothing-but-payments", "foreign-script-output"), ("nothing-but-payments", "output-at-a-published-policy"), ("nothing-but-payments", "burn-with-change-at-a-published-policy"), ("no-foreign-script-carried", "foreign-reference-script"), ("no-foreign-script-carried", "foreign-script-in-the-witness-set"), ("attestation-burn-only-chosen", "burn-of-another-asset")] $ \(rule, violating) -> do
                 let honest = exampleOf rule "honest" mine
                     replaced = [(path, if path == "examples" </> rule </> violating <> ".hex" then fromMaybe BS.empty honest else contents) | (path, contents) <- mine]
                     package = work </> (rule <> "-" <> violating)
@@ -256,6 +256,10 @@ spec = describe "#897 the rule set package ckeri writes" $ do
         carriedHonest `shouldNotBe` get "nothing-but-payments" "honest"
         get "nothing-but-payments" "honest" `shouldNotSatisfy` carries program
         get "nothing-but-payments" "honest" `shouldNotSatisfy` carries published
+        -- an output at a policy the deployment published is a violating example of the payment rule, on a plain transaction and on a correct burn; each differs from the honest one
+        forM_ ["output-at-a-published-policy", "burn-with-change-at-a-published-policy"] $ \name -> do
+            exampleOf "nothing-but-payments" name mine `shouldSatisfy` (/= Nothing)
+            get "nothing-but-payments" name `shouldNotBe` get "nothing-but-payments" "honest"
         -- each violating copy differs from the satisfying one: the foreign script is the one alteration
         get "no-foreign-script-carried" "foreign-script-in-the-witness-set" `shouldNotBe` carriedHonest
         get "no-foreign-script-carried" "foreign-reference-script" `shouldNotBe` carriedHonest

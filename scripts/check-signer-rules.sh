@@ -236,13 +236,12 @@ rename() {
     fi
 }
 altered=$fixtures/$first.altered.ttl
-# Every script the deployment publishes beyond the four of the release is read by both rules under its own label: the altered transaction passes when what it adds is
-# named under that label, and (above) reports when it is named under none.
+# Every script the deployment publishes beyond the four of the release is a policy that may run, not a credential that may receive an output: the rule on carried
+# scripts passes the altered transaction when what it adds is named under that label, and the payment rule still reports it (as when it is named under none).
 for label in ckeri.booking-attestation-policy ckeri.hash-proof-policy ckeri.chunk-certificate-policy ckeri.fact-policy ckeri.change-policy ckeri.claim-policy; do
     widen "$first" "$overlay" "$label"
-    for rule in nothing-but-payments no-foreign-script-carried; do
-        expect "$first, $rule, altered, the additions named as $label (control)" passes "$work/$rule" "$work/$first.widened.$label.ttl" "$altered"
-    done
+    expect "$first, no-foreign-script-carried, altered, the additions named as $label (control)" passes "$work/no-foreign-script-carried" "$work/$first.widened.$label.ttl" "$altered"
+    expect "$first, nothing-but-payments, altered, the additions named as $label, a policy and not a destination (control)" reports "$work/nothing-but-payments" "$work/$first.widened.$label.ttl" "$altered"
 done
 rename hasReferenceScript hasReferenceScriptHidden "$altered" "$work/witness-only.ttl"
 rename hasScriptWitness hasScriptWitnessHidden "$altered" "$work/reference-only.ttl"

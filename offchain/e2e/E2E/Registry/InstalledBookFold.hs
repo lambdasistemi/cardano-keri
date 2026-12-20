@@ -40,11 +40,12 @@ import Cardano.KERI.AID.Freshness (Keys (..), Position (..), livePosition)
 import Cardano.KERI.AID.Migration.Types (canonicalCborData)
 import Cardano.KERI.AID.Release (releaseClaimTerms)
 import Cardano.KERI.AID.Release qualified as Rel
+import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
 import Cardano.KERI.Deployment.AttestationReplies qualified as Replies
 import Cardano.KERI.Deployment.KEL (InceptionExport (..), RotationExport (..), parseInceptionExport, parseRotationExport)
 import Cardano.KERI.Deployment.KelFixtures qualified as KelFixtures
 import Cardano.KERI.Deployment.RefusalAt (Verdict (..), purposeName, requireRefusedAt, verdictAt)
-import Cardano.KERI.Deployment.Registry (RegistryTerms (..), registryInitialFloor, registryMinimumDeposit)
+import Cardano.KERI.Deployment.Registry (RegistryScripts (..), RegistryTerms (..), registryInitialFloor, registryMinimumDeposit)
 import Cardano.KERI.Deployment.Registry.Advance (planAdvanceFor)
 import Cardano.KERI.Deployment.Registry.Attestation (deployedFreshnessPolicy)
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..))
@@ -810,6 +811,8 @@ data ExternalSetup = ExternalSetup
     , setupFiles :: [String]
     , setupParameters :: ApplicationParameters
     , setupEnv :: CheckpointEnv
+    , setupRecord :: Files.ReferenceRecord
+    -- ^ the record of the deployment: which of the scripts the deployment published it names
     , setupStep :: String -> [String] -> OfflineSigner -> IO [ConwayTx]
     , setupRun :: String -> [String] -> IO (ExitCode, String, String)
     -- ^ a command run as it is, in the journey's working directory and state root: its exit status, its standard output and its standard error with the receipt's reason
@@ -818,6 +821,23 @@ data ExternalSetup = ExternalSetup
     , setupFolder :: OfflineSigner
     , setupReturner :: OfflineSigner
     }
+
+{- | The scripts the deployment published beyond the application, the state program, the checkpoint validator and the freshness attestation policy, as the overlay names
+them: each under its label, with the hash the blueprint derives for the deployment. Which of them the deployment published is the record's to say (the booking attestation
+and the hash proof policy are always there); the hashes are the deployment's, not the record's.
+-}
+publishedEntries :: Files.ReferenceRecord -> Tx.RegistryDeployment -> [(String, String, String)]
+publishedEntries record deployment =
+    [ entry "ckeri.booking-attestation-policy" (scriptsAttestation scripts)
+    , entry "ckeri.hash-proof-policy" (DeploymentScript.observerHashProof (scriptsObservers scripts))
+    ]
+        <> [entry "ckeri.chunk-certificate-policy" certificate | Just _ <- [Files.recordChunkCertificate record], Just certificate <- [DeploymentScript.observerChunkCertificate (scriptsObservers scripts)]]
+        <> [entry "ckeri.fact-policy" (attestationFact attested) | Just _ <- [Files.recordFactPolicy record], Just attested <- [Tx.deploymentPolicies deployment]]
+        <> [entry "ckeri.change-policy" (attestationChange attested) | Just _ <- [Files.recordChangePolicy record], Just attested <- [Tx.deploymentPolicies deployment]]
+        <> [entry "ckeri.claim-policy" (scriptsClaim scripts) | Just _ <- [Files.recordClaimPolicy record]]
+  where
+    scripts = Tx.deploymentScripts deployment
+    entry label artifact = (label, "PaymentScript", hexOf (scriptHashBytes (DeploymentScript.artifactScriptHash artifact)))
 
 -- | Deploy the registry in run by key file and make the parties that will sign offline.
 externalSetup :: FilePath -> LSQChannel -> LTxSChannel -> IO ExternalSetup
@@ -872,7 +892,7 @@ externalSetup socket lsq ltxs = do
     unless (deployCode == ExitSuccess) $ fail ("ckeri registry deploy failed: " <> show deployCode)
     -- the registry is named by the state token the deploy printed, as a party that holds no file of the deployment names it
     token <- stateTokenSpellingOfReceipt deployOut
-    (identity, _) <- Files.readDeploymentFiles identityFile recordFile >>= either (fail . show) pure
+    (identity, deployedRecord) <- Files.readDeploymentFiles identityFile recordFile >>= either (fail . show) pure
     env0 <- mkCheckpointEnvAttested terms blueprintPath lsq ltxs (txInOfReference (Rel.riSeed identity))
     pure
         ExternalSetup
@@ -883,6 +903,7 @@ externalSetup socket lsq ltxs = do
             , setupFiles = tokenFlags token
             , setupParameters = params'
             , setupEnv = env0
+            , setupRecord = deployedRecord
             , setupStep = externalStep runCkeri world (walletLovelace provider)
             , setupRun = runCkeri
             , setupWorld = world
@@ -1994,10 +2015,12 @@ attestationCommandsJourney _startMs socket lsq ltxs = do
                         , ("ckeri.state-program", "PaymentScript", hashHex (envStateHash env0))
                         , ("ckeri.checkpoint", "PaymentScript", hashHex (envCheckpointHash env0))
                         , ("ckeri.freshness-attestation-policy", "PaymentScript", hashHex (DeploymentScript.artifactScriptHash expected))
-                        , ("signer.burn-attestation", "AssetClass", hashHex (DeploymentScript.artifactScriptHash expected) <> nameHex)
-                        , ("signer.payer", "PaymentKey", payerKeyHex)
-                        , (addressText, "PaymentKey", payerKeyHex)
                         ]
+                            <> publishedEntries (setupRecord setup) (deploymentOf env0)
+                            <> [ ("signer.burn-attestation", "AssetClass", hashHex (DeploymentScript.artifactScriptHash expected) <> nameHex)
+                               , ("signer.payer", "PaymentKey", payerKeyHex)
+                               , (addressText, "PaymentKey", payerKeyHex)
+                               ]
                 let named = [(label, identifierIri kind bytes) | (label, kind, bytes) <- deployed]
                 unless (sort written == sort named) $ fail ("the overlay does not name the deployment: " <> show written <> ", the chain holds " <> show named)
                 burned <- step "attestation burn, external" (burnArgs nameHex) (setupPayer setup)

@@ -864,9 +864,9 @@ A claim adds the claimant's stake to the checkpoint and is made on a checkpoint 
 not paid its freeze bond. The relay pool can be empty. While the claim is open, a consumer
 refuses the keys and keeps the usual age, freeze and poison checks for anchors. Settlement
 pays the claimant the freeze bond and the stake, leaves the deposit `D` in place and blocks both
-uses. The claimant receives the freeze bond and the stake each as an output of its own, holding only ada and a small inline datum that names the suspended checkpoint; this is the code after issue 757, not release 0.12.0 ([how a payment arrives](../what-it-does.md#how-a-payment-arrives)). Anyone who brings the settled rotation's receipts and posts a new freeze bond can lift
+uses. The claimant receives the freeze bond and the stake as one output, holding only ada and a small inline datum that names the claimed input it spends; this is the code after issue 757, not release 0.12.0 or an earlier one ([how a payment arrives](../what-it-does.md#how-a-payment-arrives)). Anyone who brings the settled rotation's receipts and posts a new freeze bond can lift
 the suspension. The ordinary rotation premium still depends on the pool.
 
 A separate conviction for duplicity can retire a checkpoint after settlement; its refund
-excludes the bond already paid. The refund is an output of its own that names the spent checkpoint, like every other payment of the machine ([how a payment arrives](../what-it-does.md#how-a-payment-arrives)). A conviction during an open claim convicts as it would
+excludes the bond already paid. The refund is paid by an output that names the spent checkpoint, like every other payment of the machine ([how a payment arrives](../what-it-does.md#how-a-payment-arrives)). A conviction during an open claim convicts as it would
 without the claim and returns the stake to the suspender.

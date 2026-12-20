@@ -133,7 +133,7 @@ A successful read prints the checkpoint output and confirms qualification throug
 
 ## Return a request that was never folded
 
-A request that was not folded before its deadline can be returned by anyone with a wallet: the deposit goes back to the address committed in the request and the returner keeps the tip. The command refuses before any transaction while the deadline has not passed, and says from when the request can be returned.
+A request that was not folded before its deadline can be returned by anyone with a wallet: the deposit goes back to the address committed in the request and the returner keeps the tip. The refund is one output of its own, holding only ada and a small inline datum that names the request it repays (the transaction id and output index); this is the code after issue 757, not release 0.12.0, which pays the refund without the datum ([how a payment arrives](../what-it-does.md#how-a-payment-arrives)). The command refuses before any transaction while the deadline has not passed, and says from when the request can be returned.
 
 ```console
 $ ckeri registry return --koios-url "$KOIOS_URL" --network-time "$NETWORK_TIME" --network-magic 42 \

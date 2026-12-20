@@ -65,7 +65,7 @@ receipt, the complete booking and the original carrier metadata.
 | Convict carrier | A live carrier and an observation of its checkpoint spend with an accepted rival | `convictCkpt` accepts | Retain a termination-pending carrier and the active registry key. |
 | Book termination | That pending carrier and an exactly matching generic booking | `bookTermination` accepts | Move custody into the whole pending entry; retain its token/key/original holding association. |
 | Complete termination | A reachable pending entry and accepted consuming fold | `fold` consumes that request | Remove that pending entry, burn its active token and retire its key. Unconsumed entries remain whole. |
-| Registration return | A booked registration that was not folded, a transaction whose whole validity interval starts at or after the request's deadline (booking validity upper bound plus the processing window), and an accepted imported rejection | `returnRequests` accepts, with no signature; before the deadline it refuses, and a pending termination is never a member | The refund address receives at least the contents less the declared tip; only the returned registrations leave the pool and all other custody is unchanged. |
+| Registration return | A booked registration that was not folded, a transaction whose whole validity interval starts at or after the request's deadline (booking validity upper bound plus the processing window), and an accepted imported rejection | `returnRequests` accepts, with no signature; before the deadline it refuses, and a pending termination is never a member | The refund address receives, as an output of its own that holds only ada and a small inline datum naming the returned request, at least the contents less the declared tip (several returns to one address are several outputs); only the returned registrations leave the pool and all other custody is unchanged. |
 
 Registration booking reads `Env.inception` from the mint indexed by the
 request’s transaction. The controller's application mint must read the ledger
@@ -238,11 +238,20 @@ The constitution assigns the application's validation of a request, the inceptio
   delivers the committed holding: at the checkpoint validator's credential the
   record names, with the committed initial datum, exactly the deposit and the
   one new active token. From the deadline anyone may return it, paying the
-  refund address everything but the tip
+  refund address everything but the tip, as an output of its own naming the request
   (`registration_spend_is_fold_or_return`, `before_deadline_only_fold`,
   `fold_delivers_to_checkpoint_validator`, `return_pays_refund_address`,
   `fold_refuses_inexact_holding`). With `retractTime = 0` the two windows are
   the public model's processing and cleanup phases (`windows_are_upstream_phases`).
+- **How a payment arrives.** This describes the code after issue 757, not
+  release 0.12.0 or an earlier one. A return, a conviction and every other
+  step that owes an address pays it an output of its own: ada alone and a small
+  inline datum naming the spent input it repays, the transaction id and the
+  output index. Two steps of one transaction that owe one address are paid by
+  two outputs; one output that would pay both is refused, because each
+  validator counts only the outputs naming its own input. The datum does not
+  restrict spending by the address's key. The case this closes, and the limits
+  of the signer, are on [what the release does](../what-it-does.md#how-a-payment-arrives).
 - **What a folder supplies.** Nothing of KERI's. A fold or a return reads no
   inception evidence (`only_booking_reads_inception`). The fold that
   Singular's client builds from the registry and one booked request is
@@ -323,7 +332,7 @@ can ever be served again, and I want nobody to be able to end an identity that
 was not convicted. As anyone watching the chain, I can carry a convicted checkpoint's termination through the booking and the fold myself, without anyone's signature, and keep what the booking frees as my premium.
 
 Retirement takes three transactions. A conviction, on the checkpoint
-validator, pays the convictor and the refund address and leaves a pending
+validator, pays the convictor and the refund address, each by an output of its own naming the convicted checkpoint, and leaves a pending
 output at the checkpoint validator's address: a pending-termination datum,
 exactly the registry's minimum ADA and the registry's active token. A
 termination booking, open to anyone, spends that pending output, mints exactly

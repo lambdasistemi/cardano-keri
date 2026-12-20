@@ -58,6 +58,14 @@ funds — are value, not fields. The version 2 datum is written by the validator
 | Poison | — | In the model only: the current quorum declares the epoch compromised. No validator of 0.7.0 implements it |
 | Top-up | — | New: anyone adds at least one premium to the pool, once between two rotations. No signature. The only datum change is the top-up mark |
 
+## How a payment arrives
+
+This section describes the code after issue 757, not release 0.12.0 or an earlier one.
+
+Every payment a step of the machine owes (the refund of a return, the premium of an advance, the freeze bond, the stake, the convictor's share, the hunter's share, the settlement of a suspension) arrives as its own output at the owed address. The output holds only ada and a small inline datum that names the spent input it repays: the transaction id and the output index of the checkpoint or request. A transaction that pays one address for several steps pays it several outputs; a validator counts only the outputs that name its own input, and a single output that would pay two steps is refused. The datum does not restrict spending by the address's key.
+
+Without the datum, a transaction that convicted a checkpoint and returned a request to the same address was accepted with one output of the larger of the two amounts: on a devnet, 6,000,000 owed for the conviction and 61,000,000 for the return were met by one output of 61,000,000, and the 6,000,000 stayed with whoever built the transaction. [What the release does](../what-it-does.md#how-a-payment-arrives) tells the whole case, why two convictions cannot share a transaction today, and the two limits of the signer, which refuses a spend of a suspended checkpoint (issue 766) and a payment owed to an address with a stake part (issue 769).
+
 ## Register
 
 ### Version 1 (history)

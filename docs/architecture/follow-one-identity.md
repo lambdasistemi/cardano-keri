@@ -301,7 +301,7 @@ the active carrier and records the permanent binding. A second booking for AID
 11 remains pending. The **Try processing another registration of this AID**
 branch refuses with `key-exists`. After the deadline the trunk returns the
 duplicate, citing the active key: refund address 42 receives 16 (everything but
-the tip 1, which the returner keeps as its fee), with no signature. The
+the tip 1, which the returner keeps as its fee), with no signature. On a chain the refund is an output of its own, with a small datum naming the returned request; the model units leave the datum out ([how a payment arrives](../what-it-does.md#how-a-payment-arrives)). The
 final state retains the original carrier/token, treasury 2 and no pending
 registration. The full transaction, rather than the application flow summary,
 contains that refund.

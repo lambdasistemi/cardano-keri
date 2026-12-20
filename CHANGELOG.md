@@ -6,6 +6,83 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
+## 0.13.0
+
+### Added
+
+- the signer's whole acceptance paying every payee is proved (#757)
+- the signer's whole acceptance pays every payee, the payer included (#757)
+- the signer's payment reading is proved to be the step's own count (#757)
+- the signer reads a payment as an output naming the input it repays (#757)
+- the settlement and the claimed conviction's stake return name the checkpoint they repay (#757)
+- the composed refund guarantee carries the suspension steps and is proved (#757)
+- the suspended machine's payments are paid by outputs naming the checkpoint, and the composed guarantee carries its steps (#757)
+- refunds and payouts name the input they repay (partial) (#757)
+- a repayment datum is never a request, a configuration record or a checkpoint datum (#757)
+- the composed refund guarantee is proved (#757)
+- the positive control pays each step exactly what it owes (#757)
+- a refund names the input it repays, and each check counts only its own output (#757)
+- the model does not give the composed refund guarantee (#757)
+- state what one transaction owes an address across all its steps (#757)
+
+### Fixed
+
+- the premium floor is computed for the largest output index of a spent checkpoint (#757)
+- every refund, premium, bond and stake payment is paid by an output that names the spent input (#757)
+- a repayment datum is no recorded checkpoint, a suspension step reads the datum facts, and the untagged settlement is refused on its own (#757)
+
+### Documentation
+
+- stamp the documents tasks (#757)
+- the payer's change and the identifier's registry token in the validators' and the signer's statements (#757)
+- what the validators require of a payout, and how the signer's statements read a return and a checkpoint spend (#757)
+- a payout is one ada-only output; a refund is the sum of the outputs naming the spent input; the signer's statements sum them (#757)
+- the settlement pays the claimant one output; the validators sum the outputs naming the spent input, the builders pay one ada-only output per step and payee (#757)
+- the command is ckeri registry return; the signer's two limits are follow-ups of issue 754 (#757)
+- a refund and every checkpoint payment arrives as an output of its own naming the input it repays (#757)
+- two convictions cannot share a transaction today; the signer's amended payment statements and their limits (#757)
+- the Lean model revision after the payer's change control (#757)
+- the Lean model revision after the signer's tagged payment (#757)
+- the identities page states the script hashes and sizes of the repayment generation with suspension payments (#757)
+- the identities page names the Lean revision after the suspension steps (#757)
+- regenerate the validator conformance table and the theorem story bindings after the suspension steps (#757)
+- regenerate the validator conformance table after the repayment datum (#757)
+- the checkpoint and application validators name the repayment datum (#757)
+- the model repair and the composed proof are done
+- the Lean model revision names the regenerated theorem bindings
+- regenerate the theorem story bindings after the repayment datum (#757)
+- the Lean model revision names the regenerated conformance table
+- regenerate the validator conformance table after the repayment datum (#757)
+- the Lean model revision names the restored disjointness law
+- the Lean model revision names the proved refund guarantee
+- the Lean model revision names the repayment datum
+- plan the refund that names the input it repays
+- the composed refund guarantee is stated and refuted
+- the Lean model revision names the refutation of the composed refund guarantee
+- the composed refund statement covers one identifier spent at two registries (#757)
+- the Lean model revision names the composed refund statement
+- plan the composed refund guarantee for one transaction
+
+### Testing
+
+- each conviction of the pair is checked alone at its own output indexes, and the untagged control removes only the repayment datums (#757)
+- two convictions of two deployments are refused by the single marker burn and the shared envelope, not by a payment (#757)
+- a conviction, an expired request return and two deployments' convictions are each paid by an output that names the spent input (#757)
+- a payment naming the request at the payer's address is not counted toward the refund address (#757)
+- the signer mutant campaign is run again on the payment shape; ledger and harness updated (#757)
+- a payment naming a request at an address that is no refund address is refused (#757)
+- two returns to one address are paid request by request; the signer mutant harness covers the payment shape (#757)
+- the hand-built payees of the two-policy advance name the checkpoint they repay (#757)
+- the published sizes and the command receipts are those of the generation that tags the suspension payments (#757)
+- one output cannot pay the convictor and the refund or the stake (#757)
+- the suspension payments must name the checkpoint they repay (#757)
+- the published sizes of the application and the checkpoint validator are those of the repayment generation (#757)
+- the freeze and deposit mutation controls target the tagged payee, and the deposit token control is tagged (#757)
+- the suspension conviction tests keep their helpers; the stake return stays out of the refund by both rules (#757)
+- the repayment datum is no checkpoint datum, pending termination or application record (#757)
+- payouts of the advance, request and conviction fixtures name the input they repay (#757)
+- refunds and payouts must name the input they repay (#757)
+
 ## 0.12.0
 
 ### Added

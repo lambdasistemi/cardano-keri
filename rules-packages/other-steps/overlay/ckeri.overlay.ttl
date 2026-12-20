@@ -34,6 +34,14 @@ _:ckeri_freshness_attestation_policy a cardano:Identifier ;
   cardano:leafType "PaymentScript" ;
   cardano:bytesHex "ccc300cc8eaadc99b12f4b4b08e600732d1b1f817609a8b1189dfad0" .
 
+:ckeri_hash_proof_policy a cardano:Entity ;
+  rdfs:label "ckeri.hash-proof-policy" ;
+  cardano:hasIdentifier _:ckeri_hash_proof_policy .
+
+_:ckeri_hash_proof_policy a cardano:Identifier ;
+  cardano:leafType "PaymentScript" ;
+  cardano:bytesHex "889950f21c68e7b7d6a364b2b83513fa7390d658e186e88e6a730da0" .
+
 :signer_payer a cardano:Entity ;
   rdfs:label "signer.payer" ;
   cardano:hasIdentifier _:signer_payer .

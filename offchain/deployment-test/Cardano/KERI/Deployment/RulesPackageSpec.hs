@@ -47,6 +47,7 @@ import Data.ByteString.Short qualified as SBS
 import Data.List (isInfixOf, isPrefixOf, isSuffixOf)
 import Data.Maybe (fromMaybe)
 import Data.Text qualified as T
+import Data.Tuple (swap)
 import Singular.CLI.Receipt (OutcomeClass (..), exitCodeOf)
 import Singular.Registry.LedgerProvider (Asset)
 import System.Directory (createDirectoryIfMissing, doesDirectoryExist, doesPathExist, listDirectory, removePathForcibly)
@@ -57,7 +58,7 @@ import System.IO.Temp (withSystemTempDirectory)
 import System.Process (readProcessWithExitCode)
 import Test.Hspec
 
--- | The programs of two scripts of the release: the attestation policy of the fixture deployment and that of another one.
+-- | The programs of two scripts of the release: the attestation policy of the fixture deployment, and another script it published. The other deployment has them the other way round.
 programs :: IO (SBS.ShortByteString, SBS.ShortByteString)
 programs = do
     blueprint <- getEnv "KERI_ATTESTED_BLUEPRINT" >>= loadBlueprint >>= either fail pure
@@ -68,36 +69,38 @@ programs = do
 policyHashBytes :: SBS.ShortByteString -> ByteString
 policyHashBytes program = case hashScript @ConwayEra (scriptOfProgram program) of ScriptHash hash -> hashToBytes hash
 
--- | The scripts of a deployment: three made of one byte each, and the attestation policy, the hash of the program the examples carry.
-scriptsOf :: Int -> SBS.ShortByteString -> OverlayScripts
-scriptsOf byte program =
-    OverlayScripts (BS.replicate 28 (fromIntegral byte)) (BS.replicate 28 (fromIntegral byte + 1)) (BS.replicate 28 (fromIntegral byte + 2)) (policyHashBytes program)
+-- | The scripts of a deployment: three made of one byte each, the attestation policy (the hash of the program the examples carry), and another script the deployment published (the hash of a second program the examples carry).
+scriptsOf :: Int -> SBS.ShortByteString -> SBS.ShortByteString -> OverlayScripts
+scriptsOf byte program published =
+    OverlayScripts (BS.replicate 28 (fromIntegral byte)) (BS.replicate 28 (fromIntegral byte + 1)) (BS.replicate 28 (fromIntegral byte + 2)) (policyHashBytes program) [("ckeri.hash-proof-policy", policyHashBytes published)]
 
 -- | The fixture deployment: a payer at an enterprise address, an attestation of 32 bytes.
-fixtureInputs :: SBS.ShortByteString -> [(FilePath, ByteString)] -> PackageInputs
-fixtureInputs program rules =
+fixtureInputs :: (SBS.ShortByteString, SBS.ShortByteString) -> [(FilePath, ByteString)] -> PackageInputs
+fixtureInputs (program, published) rules =
     PackageInputs
-        { piScripts = scriptsOf 0x01 program
+        { piScripts = scriptsOf 0x01 program published
         , piPolicyProgram = program
+        , piPublishedPrograms = [published]
         , piBurnAttestation = Just (BS.replicate 32 0x5a)
         , piPayer = payerAt 0x10 StakeRefNull
         , piRules = rules
         }
 
 -- | Another deployment and another payer, with a base address.
-otherInputs :: SBS.ShortByteString -> [(FilePath, ByteString)] -> PackageInputs
-otherInputs program rules =
+otherInputs :: (SBS.ShortByteString, SBS.ShortByteString) -> [(FilePath, ByteString)] -> PackageInputs
+otherInputs (program, published) rules =
     PackageInputs
-        { piScripts = scriptsOf 0x21 program
+        { piScripts = scriptsOf 0x21 program published
         , piPolicyProgram = program
+        , piPublishedPrograms = [published]
         , piBurnAttestation = Just (BS.replicate 32 0x6b)
         , piPayer = payerAt 0x30 (StakeRefBase (KeyHashObj (keyHashOf 0x31)))
         , piRules = rules
         }
 
 -- | The fixture deployment for a payer whose key is the one a fixed stranger once was: every byte 0xaa.
-payerOfTheOldStranger :: SBS.ShortByteString -> [(FilePath, ByteString)] -> PackageInputs
-payerOfTheOldStranger program rules = (fixtureInputs program rules){piPayer = payerAt 0xaa StakeRefNull}
+payerOfTheOldStranger :: (SBS.ShortByteString, SBS.ShortByteString) -> [(FilePath, ByteString)] -> PackageInputs
+payerOfTheOldStranger programs' rules = (fixtureInputs programs' rules){piPayer = payerAt 0xaa StakeRefNull}
 
 -- | The same package for a step that is not a burn: no attestation is named, so no burn rule is in it.
 withoutBurn :: PackageInputs -> PackageInputs
@@ -136,6 +139,15 @@ written directory files = writePackage directory files >>= either (fail . show) 
 filesOf :: PackageInputs -> IO [(FilePath, ByteString)]
 filesOf inputs = either (fail . T.unpack) pure (packageFiles inputs)
 
+-- | The paragraphs of a text: what lies between blank lines.
+paragraphs :: ByteString -> [ByteString]
+paragraphs = go
+  where
+    go text = case BS.breakSubstring "\n\n" text of
+        (leading, rest)
+            | BS.null rest -> [leading]
+            | otherwise -> leading : go (BS.drop 2 rest)
+
 -- | Whether a path is one of the examples' transactions, and not the note beside them.
 isExample :: (FilePath, a) -> Bool
 isExample (path, _) = "examples/" `isPrefixOf` path && ".hex" `isSuffixOf` path
@@ -171,10 +183,10 @@ spec :: Spec
 spec = describe "#897 the rule set package ckeri writes" $ do
     it "is, for the fixture deployment, the two committed packages byte for byte: one for a burn, one for every other step" $ do
         rules <- shippedRules
-        (program, _) <- programs
+        pair <- programs
         committed <- getEnv "KERI_RULES_PACKAGES"
         regenerate <- lookupEnv "KERI_RULES_PACKAGES_REGENERATE"
-        let packages = [("burn-step", fixtureInputs program rules), ("other-steps", withoutBurn (fixtureInputs program rules))]
+        let packages = [("burn-step", fixtureInputs pair rules), ("other-steps", withoutBurn (fixtureInputs pair rules))]
         case regenerate of
             Just _ -> do
                 removePathForcibly committed
@@ -190,8 +202,8 @@ spec = describe "#897 the rule set package ckeri writes" $ do
                     listFiles (committed </> name) >>= (`shouldMatchList` map fst files)
     it "passes the examples check of the checker the wallet's rule library comes with, for deployments and payers, with and without a burn" $ do
         rules <- shippedRules
-        (program, other) <- programs
-        let deployments = [("fixture", fixtureInputs program rules), ("other", otherInputs other rules), ("payer of the old stranger", payerOfTheOldStranger program rules)]
+        pair <- programs
+        let deployments = [("fixture", fixtureInputs pair rules), ("other", otherInputs (swap pair) rules), ("payer of the old stranger", payerOfTheOldStranger pair rules)]
         forM_ ([(label, inputs) | (label, base) <- deployments, inputs <- [base, withoutBurn base]] :: [(String, PackageInputs)]) $ \(label, inputs) ->
             withSystemTempDirectory "rules-package" $ \work -> do
                 files <- filesOf inputs
@@ -201,10 +213,10 @@ spec = describe "#897 the rule set package ckeri writes" $ do
                 (label, code, said) `shouldSatisfy` \(_, c, _) -> c == ExitSuccess
     it "is refused when the examples of another deployment are put into it" $ do
         rules <- shippedRules
-        (program, other) <- programs
+        pair <- programs
         withSystemTempDirectory "rules-package" $ \work -> do
-            mine <- filesOf (fixtureInputs program rules)
-            others <- filesOf (otherInputs other rules)
+            mine <- filesOf (fixtureInputs pair rules)
+            others <- filesOf (otherInputs (swap pair) rules)
             let swapped = filter (not . isExample) mine <> filter isExample others
                 package = work </> "package"
             map fst (filter isExample mine) `shouldMatchList` map fst (filter isExample others)
@@ -215,9 +227,9 @@ spec = describe "#897 the rule set package ckeri writes" $ do
             said `shouldSatisfy` (not . null)
     it "is refused when a violating example of a rule is replaced by the satisfying one of its own rule" $ do
         rules <- shippedRules
-        (program, _) <- programs
+        pair <- programs
         withSystemTempDirectory "rules-package" $ \work -> do
-            mine <- filesOf (fixtureInputs program rules)
+            mine <- filesOf (fixtureInputs pair rules)
             forM_ [("nothing-but-payments", "stranger-output"), ("nothing-but-payments", "foreign-script-output"), ("no-foreign-script-carried", "foreign-reference-script"), ("no-foreign-script-carried", "foreign-script-in-the-witness-set"), ("attestation-burn-only-chosen", "burn-of-another-asset")] $ \(rule, violating) -> do
                 let honest = exampleOf rule "honest" mine
                     replaced = [(path, if path == "examples" </> rule </> violating <> ".hex" then fromMaybe BS.empty honest else contents) | (path, contents) <- mine]
@@ -228,28 +240,51 @@ spec = describe "#897 the rule set package ckeri writes" $ do
                 (rule, violating, code) `shouldSatisfy` (\(_, _, c) -> c /= ExitSuccess)
     it "has examples that exercise what their rule judges" $ do
         rules <- shippedRules
-        (program, _) <- programs
-        mine <- filesOf (fixtureInputs program rules)
+        pair@(program, published) <- programs
+        mine <- filesOf (fixtureInputs pair rules)
         let get rule name = fromMaybe BS.empty (exampleOf rule name mine)
             carriedHonest = get "no-foreign-script-carried" "honest"
         -- the satisfying example of the rule on carried scripts carries a script of the deployment, and so does each violating copy of it
         carriedHonest `shouldSatisfy` carries program
         get "no-foreign-script-carried" "foreign-script-in-the-witness-set" `shouldSatisfy` carries program
         get "no-foreign-script-carried" "foreign-reference-script" `shouldSatisfy` carries program
+        -- and the other script the deployment published, in the same three
+        carriedHonest `shouldSatisfy` carries published
+        get "no-foreign-script-carried" "foreign-script-in-the-witness-set" `shouldSatisfy` carries published
+        get "no-foreign-script-carried" "foreign-reference-script" `shouldSatisfy` carries published
         -- it is not the satisfying example of the payment rule, which carries nothing
         carriedHonest `shouldNotBe` get "nothing-but-payments" "honest"
         get "nothing-but-payments" "honest" `shouldNotSatisfy` carries program
+        get "nothing-but-payments" "honest" `shouldNotSatisfy` carries published
         -- each violating copy differs from the satisfying one: the foreign script is the one alteration
         get "no-foreign-script-carried" "foreign-script-in-the-witness-set" `shouldNotBe` carriedHonest
         get "no-foreign-script-carried" "foreign-reference-script" `shouldNotBe` carriedHonest
     it "refuses a payer that is not at a payment key, a rule that is missing, and a program that is not the attestation policy" $ do
         rules <- shippedRules
-        (program, _) <- programs
+        pair@(program, published) <- programs
         let scriptPayer = Addr Testnet (ScriptHashObj (ScriptHash (fromMaybe (error "28 bytes form a hash") (hashFromBytes (BS.replicate 28 0x07))))) StakeRefNull
-        packageFiles (fixtureInputs program rules){piPayer = scriptPayer} `shouldSatisfy` either (isInfixOfText "payment key") (const False)
-        packageFiles (fixtureInputs program (drop 1 rules)) `shouldSatisfy` either (isInfixOfText "is missing") (const False)
-        packageFiles (fixtureInputs program rules){piScripts = (scriptsOf 0x01 program){osAttestationPolicy = BS.replicate 28 0x04}}
+        packageFiles (fixtureInputs pair rules){piPayer = scriptPayer} `shouldSatisfy` either (isInfixOfText "payment key") (const False)
+        packageFiles (fixtureInputs pair (drop 1 rules)) `shouldSatisfy` either (isInfixOfText "is missing") (const False)
+        packageFiles (fixtureInputs pair rules){piScripts = (scriptsOf 0x01 program published){osAttestationPolicy = BS.replicate 28 0x04}}
             `shouldSatisfy` either (isInfixOfText "does not hash") (const False)
+        -- a published script that is carried and that the overlay does not name is refused, so a script is never carried that the overlay leaves out
+        packageFiles (fixtureInputs pair rules){piScripts = (scriptsOf 0x01 program published){osPublished = []}}
+            `shouldSatisfy` either (isInfixOfText "does not name") (const False)
+    it "is refused by the checker when the overlay leaves out a script of the deployment that the honest example carries" $ do
+        rules <- shippedRules
+        pair <- programs
+        withSystemTempDirectory "rules-package" $ \work -> do
+            mine <- filesOf (fixtureInputs pair rules)
+            let overlayPath = "overlay/ckeri.overlay.ttl"
+                entityNamed text entity = text `BS.isInfixOf` entity
+                kept entity = not (entityNamed "hash_proof_policy" entity || entityNamed "hash-proof-policy" entity)
+                without = [(path, if path == overlayPath then BS.intercalate "\n\n" (filter kept (paragraphs contents)) else contents) | (path, contents) <- mine]
+                package = work </> "package"
+            lookup overlayPath without `shouldNotBe` lookup overlayPath mine
+            written package without
+            (code, said) <- checkPackage package
+            code `shouldNotBe` ExitSuccess
+            said `shouldContain` "no-foreign-script-carried"
     describe "the command, run whole over a registry the mock chain deployed" $ do
         it "writes a package that passes its own examples check, and writes it nowhere else" $ do
             world <- newAttestedWorld 1_000

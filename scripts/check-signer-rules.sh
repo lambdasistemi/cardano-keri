@@ -86,8 +86,8 @@ expect() {
 # widen NAME OVERLAY: the overlay with every payment credential the altered transaction adds named as a script of the
 # deployment. The altered transaction must then pass: the reports come from what was added, and from nothing else in the transaction.
 widen() {
-    local name=$1 overlay=$2 part kind hex n=0
-    cat "$overlay" >"$work/$name.widened.ttl"
+    local name=$1 overlay=$2 label=${3:-ckeri.application} part kind hex n=0 out="$work/$name.widened${3:+.$3}.ttl"
+    cat "$overlay" >"$out"
     for part in unaltered altered; do
         grep -o "urn:cardano:id:Payment[A-Za-z]*:[0-9a-f]*" "$fixtures/$name.$part.ttl" | sort -u >"$work/$part.credentials"
     done
@@ -99,7 +99,7 @@ widen() {
     while IFS=: read -r _ _ _ kind hex; do
         n=$((n + 1))
         # every credential the transaction adds is named as a script of the deployment, whatever its kind
-        printf '\n:added_%s a cardano:Entity ;\n  rdfs:label "ckeri.application" ;\n  cardano:hasIdentifier _:added_%s .\n\n_:added_%s a cardano:Identifier ;\n  cardano:leafType "%s" ;\n  cardano:bytesHex "%s" .\n' "$n" "$n" "$n" "$kind" "$hex" >>"$work/$name.widened.ttl"
+        printf '\n:added_%s a cardano:Entity ;\n  rdfs:label "%s" ;\n  cardano:hasIdentifier _:added_%s .\n\n_:added_%s a cardano:Identifier ;\n  cardano:leafType "%s" ;\n  cardano:bytesHex "%s" .\n' "$n" "$label" "$n" "$n" "$kind" "$hex" >>"$out"
     done <"$work/added.credentials"
 }
 
@@ -236,6 +236,14 @@ rename() {
     fi
 }
 altered=$fixtures/$first.altered.ttl
+# Every script the deployment publishes beyond the four of the release is read by both rules under its own label: the altered transaction passes when what it adds is
+# named under that label, and (above) reports when it is named under none.
+for label in ckeri.booking-attestation-policy ckeri.hash-proof-policy ckeri.chunk-certificate-policy ckeri.fact-policy ckeri.change-policy ckeri.claim-policy; do
+    widen "$first" "$overlay" "$label"
+    for rule in nothing-but-payments no-foreign-script-carried; do
+        expect "$first, $rule, altered, the additions named as $label (control)" passes "$work/$rule" "$work/$first.widened.$label.ttl" "$altered"
+    done
+done
 rename hasReferenceScript hasReferenceScriptHidden "$altered" "$work/witness-only.ttl"
 rename hasScriptWitness hasScriptWitnessHidden "$altered" "$work/reference-only.ttl"
 rename hasScriptWitness hasScriptWitnessHidden "$work/witness-only.ttl" "$work/neither.ttl"

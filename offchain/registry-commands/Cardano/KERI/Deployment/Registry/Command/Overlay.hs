@@ -17,6 +17,7 @@ module Cardano.KERI.Deployment.Registry.Command.Overlay (
     runRegistryOverlayWith,
     OverlayScripts (..),
     overlayScriptsOf,
+    publishedScripts,
     renderOverlay,
 ) where
 
@@ -34,7 +35,7 @@ import Cardano.KERI.Deployment.Registry.Command.Common (
     renderRefusal,
     resolveRegistryFor,
  )
-import Cardano.KERI.Deployment.Registry.Files (checkFileWritable, writeFileNew)
+import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (..), ScriptReference (..), checkFileWritable, writeFileNew)
 import Cardano.KERI.Deployment.Registry.Transaction.Attestation (contextOfDeployment, deriveFreshnessPolicy)
 import Cardano.KERI.Deployment.Registry.Write (finishCommand, preflight, refuse, textFields)
 import Cardano.KERI.Deployment.Script (ScriptArtifact (..), scriptHashBytes)
@@ -82,24 +83,36 @@ runRegistryOverlayWith resolver settings = finishCommand (roTrace settings) "reg
             >>= either refuse pure
     deployment <- either (refuse . ("deployment-refused: " <>) . renderRefusal) pure (deriveRecordedDeployment primary identity record)
     policy <- either (refuse . ("policy-not-derived: " <>)) pure (deriveFreshnessPolicy primary (contextOfDeployment deployment))
-    let overlay = renderOverlay (overlayScriptsOf identity (scriptHashBytes (artifactScriptHash policy))) (roBurnAttestation settings) (roPayer settings)
+    let overlay = renderOverlay (overlayScriptsOf identity record (scriptHashBytes (artifactScriptHash policy))) (roBurnAttestation settings) (roPayer settings)
     writeFileNew out (TE.encodeUtf8 overlay) >>= either (refuse . renderFilesError) pure
     pure (receipt "registry overlay" Success (textFields [("overlay", T.pack out)]))
 
--- | The four scripts an overlay names, by their hashes.
+-- | The scripts an overlay names, by their hashes: the four of a release and its freshness attestation policy, and every other script the deployment published.
 data OverlayScripts = OverlayScripts
     { osApplication :: !ByteString
     , osStateProgram :: !ByteString
     , osCheckpoint :: !ByteString
     , osAttestationPolicy :: !ByteString
+    , osPublished :: ![(Text, ByteString)]
+    -- ^ the other scripts the registry's record names, each by the label the overlay gives it: the booking attestation policy, the hash proof policy, the chunk certificate policy, the fact policy, the change policy and the claim policy, those the record holds
     }
     deriving stock (Show, Eq)
 
--- | The scripts of a registry: those of its release identity, and the attestation policy derived for it.
-overlayScriptsOf :: ReleaseIdentity -> ByteString -> OverlayScripts
-overlayScriptsOf identity = OverlayScripts (rlApplicationPolicy release) (rlStateProgram release) (riCheckpointValidator identity)
+-- | The scripts of a registry: those of its release identity, the attestation policy derived for it, and the other scripts its record says the deployment published.
+overlayScriptsOf :: ReleaseIdentity -> ReferenceRecord -> ByteString -> OverlayScripts
+overlayScriptsOf identity record freshness =
+    OverlayScripts (rlApplicationPolicy release) (rlStateProgram release) (riCheckpointValidator identity) freshness (publishedScripts record)
   where
     release = riRelease identity
+
+-- | The scripts a record names beyond the application, the state program and the checkpoint validator, with the label each takes in the overlay.
+publishedScripts :: ReferenceRecord -> [(Text, ByteString)]
+publishedScripts record =
+    [("ckeri.booking-attestation-policy", scriptHash (recordAttestation record)), ("ckeri.hash-proof-policy", scriptHash (recordHashProof record))]
+        <> [("ckeri.chunk-certificate-policy", scriptHash reference) | Just reference <- [recordChunkCertificate record]]
+        <> [("ckeri.fact-policy", scriptHash reference) | Just reference <- [recordFactPolicy record]]
+        <> [("ckeri.change-policy", scriptHash reference) | Just reference <- [recordChangePolicy record]]
+        <> [("ckeri.claim-policy", scriptHash reference) | Just reference <- [recordClaimPolicy record]]
 
 {- | The overlay of a registry: its application, state program, checkpoint validator and freshness attestation policy, each a script identifier, and, when a
 burn is chosen, the attestation as an asset identifier: the policy followed by the token's name, as the graph of a transaction spells an asset. Each entity
@@ -125,6 +138,7 @@ renderOverlay scripts burnTokenName payer =
         , (nodeOf "ckeri.checkpoint", "ckeri.checkpoint", "PaymentScript", osCheckpoint scripts)
         , (nodeOf "ckeri.freshness-attestation-policy", "ckeri.freshness-attestation-policy", "PaymentScript", osAttestationPolicy scripts)
         ]
+            <> [(nodeOf label, label, "PaymentScript", hash) | (label, hash) <- osPublished scripts]
     burn = [(nodeOf "signer.burn-attestation", "signer.burn-attestation", "AssetClass", osAttestationPolicy scripts <> name) | Just name <- [burnTokenName]]
     payerEntities = case payer of
         Just address@(Addr _ (KeyHashObj (KeyHash key)) _) ->

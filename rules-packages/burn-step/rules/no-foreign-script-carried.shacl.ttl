@@ -7,8 +7,10 @@
 # that uses a foreign script through a reference input, is judged by this rule and by the statement differently.
 #
 # The overlay is the one `ckeri registry overlay` writes: the scripts of the deployment are the entities labelled ckeri.application, ckeri.state-program,
-# ckeri.checkpoint and ckeri.freshness-attestation-policy, compared with the hash of the carried script through the shared `cardano:bytesHex` literal. A rule
-# that lacks an input reports it: each of the four labels that is missing is reported, not passed.
+# ckeri.checkpoint and ckeri.freshness-attestation-policy, and the others the deployment published (ckeri.booking-attestation-policy, ckeri.hash-proof-policy,
+# ckeri.chunk-certificate-policy, ckeri.fact-policy, ckeri.change-policy and ckeri.claim-policy, those its record names), compared with the hash of the carried script
+# through the shared `cardano:bytesHex` literal. A rule that lacks an input reports it: each of the four labels of the release that is missing is reported, not
+# passed; a published script that the record does not name is simply not among the scripts the rule lets through.
 #
 # Waiting, because the graph does not carry it (docs/user/signer-rules.md, "Checks that wait for the graph"): every row of the statement. The policy of a
 # mint entry is glued to the asset name, so "every mint is under a deployment policy" cannot be asked; a spent output's script credential is the ledger's, not
@@ -96,6 +98,12 @@
         FILTER NOT EXISTS { ?script a cardano:Entity ; rdfs:label "ckeri.state-program" ; cardano:hasIdentifier ?known . ?known cardano:bytesHex ?hex }
         FILTER NOT EXISTS { ?script a cardano:Entity ; rdfs:label "ckeri.checkpoint" ; cardano:hasIdentifier ?known . ?known cardano:bytesHex ?hex }
         FILTER NOT EXISTS { ?script a cardano:Entity ; rdfs:label "ckeri.freshness-attestation-policy" ; cardano:hasIdentifier ?known . ?known cardano:bytesHex ?hex }
+        FILTER NOT EXISTS { ?script a cardano:Entity ; rdfs:label "ckeri.booking-attestation-policy" ; cardano:hasIdentifier ?known . ?known cardano:bytesHex ?hex }
+        FILTER NOT EXISTS { ?script a cardano:Entity ; rdfs:label "ckeri.hash-proof-policy" ; cardano:hasIdentifier ?known . ?known cardano:bytesHex ?hex }
+        FILTER NOT EXISTS { ?script a cardano:Entity ; rdfs:label "ckeri.chunk-certificate-policy" ; cardano:hasIdentifier ?known . ?known cardano:bytesHex ?hex }
+        FILTER NOT EXISTS { ?script a cardano:Entity ; rdfs:label "ckeri.fact-policy" ; cardano:hasIdentifier ?known . ?known cardano:bytesHex ?hex }
+        FILTER NOT EXISTS { ?script a cardano:Entity ; rdfs:label "ckeri.change-policy" ; cardano:hasIdentifier ?known . ?known cardano:bytesHex ?hex }
+        FILTER NOT EXISTS { ?script a cardano:Entity ; rdfs:label "ckeri.claim-policy" ; cardano:hasIdentifier ?known . ?known cardano:bytesHex ?hex }
       }
     """
   ] ;
@@ -116,6 +124,12 @@
         FILTER NOT EXISTS { ?script a cardano:Entity ; rdfs:label "ckeri.state-program" ; cardano:hasIdentifier ?known . ?known cardano:bytesHex ?hex }
         FILTER NOT EXISTS { ?script a cardano:Entity ; rdfs:label "ckeri.checkpoint" ; cardano:hasIdentifier ?known . ?known cardano:bytesHex ?hex }
         FILTER NOT EXISTS { ?script a cardano:Entity ; rdfs:label "ckeri.freshness-attestation-policy" ; cardano:hasIdentifier ?known . ?known cardano:bytesHex ?hex }
+        FILTER NOT EXISTS { ?script a cardano:Entity ; rdfs:label "ckeri.booking-attestation-policy" ; cardano:hasIdentifier ?known . ?known cardano:bytesHex ?hex }
+        FILTER NOT EXISTS { ?script a cardano:Entity ; rdfs:label "ckeri.hash-proof-policy" ; cardano:hasIdentifier ?known . ?known cardano:bytesHex ?hex }
+        FILTER NOT EXISTS { ?script a cardano:Entity ; rdfs:label "ckeri.chunk-certificate-policy" ; cardano:hasIdentifier ?known . ?known cardano:bytesHex ?hex }
+        FILTER NOT EXISTS { ?script a cardano:Entity ; rdfs:label "ckeri.fact-policy" ; cardano:hasIdentifier ?known . ?known cardano:bytesHex ?hex }
+        FILTER NOT EXISTS { ?script a cardano:Entity ; rdfs:label "ckeri.change-policy" ; cardano:hasIdentifier ?known . ?known cardano:bytesHex ?hex }
+        FILTER NOT EXISTS { ?script a cardano:Entity ; rdfs:label "ckeri.claim-policy" ; cardano:hasIdentifier ?known . ?known cardano:bytesHex ?hex }
       }
     """
   ] .

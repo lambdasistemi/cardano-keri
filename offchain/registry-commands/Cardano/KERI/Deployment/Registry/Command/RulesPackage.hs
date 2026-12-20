@@ -27,6 +27,8 @@ module Cardano.KERI.Deployment.Registry.Command.RulesPackage (
 ) where
 
 import Cardano.Crypto.Hash.Class (hashFromBytes, hashToBytes)
+import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
+import Cardano.KERI.Deployment.Registry (RegistryScripts (..))
 import Cardano.KERI.Deployment.Registry.Chain (deriveRecordedDeployment)
 import Cardano.KERI.Deployment.Registry.Command.Common (
     RegistryResolver,
@@ -39,9 +41,9 @@ import Cardano.KERI.Deployment.Registry.Command.Common (
 import Cardano.KERI.Deployment.Registry.Command.Overlay (OverlayScripts (..), overlayScriptsOf, renderOverlay)
 import Cardano.KERI.Deployment.Registry.Files (FilesError (..), writeFileNew)
 import Cardano.KERI.Deployment.Registry.Transaction.Attestation (contextOfDeployment, deriveFreshnessPolicy)
-import Cardano.KERI.Deployment.Registry.Transaction.Types (scriptOfProgram)
+import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..), scriptOfProgram)
 import Cardano.KERI.Deployment.Registry.Write (finishCommand, preflight, refuse, textFields)
-import Cardano.KERI.Deployment.Script (ScriptArtifact (..), scriptHashBytes)
+import Cardano.KERI.Deployment.Script (Observers (..), ScriptArtifact (..), scriptHashBytes)
 import Cardano.Ledger.Address (Addr (..))
 import Cardano.Ledger.Allegra.Scripts (mkRequireAllOfTimelock)
 import Cardano.Ledger.Alonzo.Scripts (AlonzoScript (NativeScript))
@@ -60,7 +62,7 @@ import Cardano.Ledger.Keys (KeyHash (..))
 import Cardano.Ledger.Mary.Value (AssetName (..), MultiAsset (..), PolicyID (..))
 import Cardano.Ledger.TxIn (TxId (..), TxIn (..))
 import Cardano.Node.Client.Ledger (ConwayTx)
-import Control.Monad (when)
+import Control.Monad (forM_, unless, when)
 import Data.Bits (xor)
 import Data.ByteArray.Encoding (Base (Base16), convertToBase)
 import Data.ByteString (ByteString)
@@ -119,10 +121,12 @@ runRegistryRulesPackageWith resolver settings = finishCommand (rpTrace settings)
     deployment <- either (refuse . ("deployment-refused: " <>) . renderRefusal) pure (deriveRecordedDeployment primary identity record)
     policy <- either (refuse . ("policy-not-derived: " <>)) pure (deriveFreshnessPolicy primary (contextOfDeployment deployment))
     rules <- readRules (rpRules settings) >>= either refuse pure
-    let inputs =
+    let overlayScripts = overlayScriptsOf identity record (scriptHashBytes (artifactScriptHash policy))
+        inputs =
             PackageInputs
-                { piScripts = overlayScriptsOf identity (scriptHashBytes (artifactScriptHash policy))
+                { piScripts = overlayScripts
                 , piPolicyProgram = artifactProgram policy
+                , piPublishedPrograms = publishedPrograms overlayScripts deployment
                 , piBurnAttestation = rpBurnAttestation settings
                 , piPayer = rpPayer settings
                 , piRules = rules
@@ -140,6 +144,27 @@ runRegistryRulesPackageWith resolver settings = finishCommand (rpTrace settings)
         exists <- doesPathExist path
         if exists then Right . (,) name <$> BS.readFile path else pure (Left ("rules-missing: " <> path))
 
+{- | The programs of the scripts the deployment published and the record names: those of the deployment the overlay names, the freshness attestation policy
+aside. A script the deployment derives and the record does not name was not published, and is left out.
+-}
+publishedPrograms :: OverlayScripts -> RegistryDeployment -> [SBS.ShortByteString]
+publishedPrograms overlay deployment =
+    [program | (program, hash) <- candidates, hash `elem` named, hash /= osAttestationPolicy overlay]
+  where
+    scripts = deploymentScripts deployment
+    named = [osApplication overlay, osStateProgram overlay, osCheckpoint overlay] <> map snd (osPublished overlay)
+    artifactOf artifact = (artifactProgram artifact, scriptHashBytes (artifactScriptHash artifact))
+    candidates =
+        [ artifactOf (scriptsApplication scripts)
+        , (scriptsStateProgram scripts, scriptsStateHash scripts)
+        , artifactOf (scriptsCheckpoint scripts)
+        , artifactOf (scriptsAttestation scripts)
+        , artifactOf (scriptsClaim scripts)
+        , artifactOf (observerHashProof (scriptsObservers scripts))
+        ]
+            <> map artifactOf (maybe [] pure (observerChunkCertificate (scriptsObservers scripts)))
+            <> concat [[artifactOf (attestationFact attested), artifactOf (attestationChange attested)] | Just attested <- [deploymentPolicies deployment]]
+
 -- | The shipped rule files, by name: the payment rule, the rule on carried scripts, and the burn rule.
 ruleFileNames :: [FilePath]
 ruleFileNames =
@@ -153,6 +178,8 @@ data PackageInputs = PackageInputs
     { piScripts :: !OverlayScripts
     , piPolicyProgram :: !SBS.ShortByteString
     -- ^ the program of the freshness attestation policy: the rule on carried scripts is shown a deployment script carried, in the witness set and as a reference script
+    , piPublishedPrograms :: ![SBS.ShortByteString]
+    -- ^ the programs of the other scripts the deployment published, each of which the overlay names; the rule on carried scripts is shown them carried too, in the witness set and as reference scripts
     , piBurnAttestation :: !(Maybe ByteString)
     , piPayer :: !Addr
     , piRules :: ![(FilePath, ByteString)]
@@ -189,12 +216,16 @@ packageFiles inputs = do
         [a, b, c] -> Right (a, b, c)
         _ -> Left "the rules are not the three the package carries"
     let policyScript = scriptOfProgram (piPolicyProgram inputs)
+        publishedScripts = map scriptOfProgram (piPublishedPrograms inputs)
+        named = [osApplication scripts, osStateProgram scripts, osCheckpoint scripts, osAttestationPolicy scripts] <> map snd (osPublished scripts)
     when (hashScript @ConwayEra policyScript /= policyHash) $ Left "the policy program does not hash to the attestation policy of the overlay"
+    forM_ publishedScripts $ \script ->
+        unless (scriptHashBytes (hashScript @ConwayEra script) `elem` named) $ Left "a published script is carried that the overlay does not name"
     let payer = piPayer inputs
-        setting = Setting{settingNetwork = network, settingPayer = payer, settingApplication = application, settingPolicy = policyHash}
+        setting = Setting{settingNetwork = network, settingPayer = payer, settingApplication = application, settingPolicy = policyHash, settingCarried = policyScript : publishedScripts}
         entries =
             [ Entry "nothing-but-payments.shacl.ttl" paymentsText (strangerExamples setting) [honestPayments setting]
-            , Entry "no-foreign-script-carried.shacl.ttl" carriedText (foreignScriptExamples setting policyScript) [honestCarried setting policyScript]
+            , Entry "no-foreign-script-carried.shacl.ttl" carriedText (foreignScriptExamples setting) [honestCarried setting]
             ]
                 <> [ Entry "attestation-burn-only-chosen.shacl.ttl" burnText [burnOfAnother setting name] [burnOfChosen setting name]
                    | Just name <- [piBurnAttestation inputs]
@@ -225,6 +256,8 @@ data Setting = Setting
     , settingPayer :: !Addr
     , settingApplication :: !ScriptHash
     , settingPolicy :: !ScriptHash
+    , settingCarried :: ![Script ConwayEra]
+    -- ^ the scripts of the deployment the honest transaction carries: the freshness attestation policy first, then the others the deployment published
     }
 
 scriptHashOf :: Text -> ByteString -> Either Text ScriptHash
@@ -321,37 +354,40 @@ strangerExamples setting =
 {- | The rule on carried scripts' satisfying example: the honest outputs, with the attestation policy of the deployment carried in the witness set and
 attached to the application's output as a reference script.
 -}
-honestCarried :: Setting -> Script ConwayEra -> Example
-honestCarried setting policyScript =
+honestCarried :: Setting -> Example
+honestCarried setting =
     Example
         "honest"
-        (carrying setting policyScript [])
+        (carrying setting [])
         Nothing
-        "the only scripts carried are the attestation policy of the deployment, in the witness set and as a reference script"
+        "the only scripts carried are the scripts of the deployment (the attestation policy and the others it published), in the witness set and as reference scripts"
 
 -- | The honest outputs, carrying the policy, with the scripts and reference scripts of the alteration added.
-carrying :: Setting -> Script ConwayEra -> [(Script ConwayEra, Bool)] -> ConwayTx
-carrying setting policyScript added =
+carrying :: Setting -> [(Script ConwayEra, Bool)] -> ConwayTx
+carrying setting added =
     transaction
         setting
-        ( [output (settingPayer setting), attached policyScript (output (scriptAddress setting (settingApplication setting)))]
+        ( [output (settingPayer setting), attachedTo (output (scriptAddress setting (settingApplication setting))) (take 1 carried)]
+            <> [attached script (output (settingPayer setting)) | script <- drop 1 carried]
             <> [attached script (output (settingPayer setting)) | (script, True) <- added]
         )
         mempty
-        (policyScript : [script | (script, False) <- added])
+        (carried <> [script | (script, False) <- added])
   where
+    carried = settingCarried setting
     attached script out = out & referenceScriptTxOutL .~ SJust script
+    attachedTo = foldr attached
 
-foreignScriptExamples :: Setting -> Script ConwayEra -> [Example]
-foreignScriptExamples setting policyScript =
+foreignScriptExamples :: Setting -> [Example]
+foreignScriptExamples setting =
     [ Example
         "foreign-script-in-the-witness-set"
-        (carrying setting policyScript [(foreignScript, False)])
+        (carrying setting [(foreignScript, False)])
         (Just "a script that is not one of the deployment, in the witness set")
         "reported: a script in the witness set is not one of the deployment"
     , Example
         "foreign-reference-script"
-        (carrying setting policyScript [(foreignScript, True)])
+        (carrying setting [(foreignScript, True)])
         (Just "a script that is not one of the deployment, attached to an output as a reference script")
         "reported: a reference script on an output is not one of the deployment"
     ]

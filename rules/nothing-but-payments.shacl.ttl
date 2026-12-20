@@ -2,13 +2,14 @@
 # address; checked before it is signed (issue 754).
 #
 # The overlay is the one `ckeri registry overlay --payer ADDRESS` writes: the deployment's scripts under the labels ckeri.application, ckeri.state-program,
-# ckeri.checkpoint and ckeri.freshness-attestation-policy, the payer's payment key under signer.payer and, as a second entity of that key, the payer's whole
+# ckeri.checkpoint and ckeri.freshness-attestation-policy, and the others the deployment published under ckeri.booking-attestation-policy,
+# ckeri.hash-proof-policy, ckeri.chunk-certificate-policy, ckeri.fact-policy, ckeri.change-policy and ckeri.claim-policy (those its record names), the payer's payment key under signer.payer and, as a second entity of that key, the payer's whole
 # address text as its label (the reader of an overlay keeps labels and identifiers only, so the address travels as a label). A rule that lacks an input
 # reports it: each of the five labels that is missing, and a payer without its address, is reported, so that an overlay written without `--payer`, or with a
 # script lacking, is refused and not passed.
 #
 # What the rule reads of an output: the payment credential of its address and the text of its address (`cardano:bech32`, the whole address: network,
-# payment part and stake part). Reported: an output at a payment credential that is neither the payer's nor one of the four scripts; an output at the payer's
+# payment part and stake part). Reported: an output at a payment credential that is neither the payer's nor one of the scripts of the deployment; an output at the payer's
 # payment key whose address text is not the payer's own, which covers the same key on the other network, with another stake credential, with no stake
 # credential when the payer's address has one, and with a pointer stake reference.
 #
@@ -129,6 +130,12 @@
         FILTER NOT EXISTS { ?known a cardano:Entity ; rdfs:label "ckeri.state-program" ; cardano:hasIdentifier ?id }
         FILTER NOT EXISTS { ?known a cardano:Entity ; rdfs:label "ckeri.checkpoint" ; cardano:hasIdentifier ?id }
         FILTER NOT EXISTS { ?known a cardano:Entity ; rdfs:label "ckeri.freshness-attestation-policy" ; cardano:hasIdentifier ?id }
+        FILTER NOT EXISTS { ?known a cardano:Entity ; rdfs:label "ckeri.booking-attestation-policy" ; cardano:hasIdentifier ?id }
+        FILTER NOT EXISTS { ?known a cardano:Entity ; rdfs:label "ckeri.hash-proof-policy" ; cardano:hasIdentifier ?id }
+        FILTER NOT EXISTS { ?known a cardano:Entity ; rdfs:label "ckeri.chunk-certificate-policy" ; cardano:hasIdentifier ?id }
+        FILTER NOT EXISTS { ?known a cardano:Entity ; rdfs:label "ckeri.fact-policy" ; cardano:hasIdentifier ?id }
+        FILTER NOT EXISTS { ?known a cardano:Entity ; rdfs:label "ckeri.change-policy" ; cardano:hasIdentifier ?id }
+        FILTER NOT EXISTS { ?known a cardano:Entity ; rdfs:label "ckeri.claim-policy" ; cardano:hasIdentifier ?id }
       }
     """
   ] ;

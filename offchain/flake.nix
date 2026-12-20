@@ -1139,7 +1139,9 @@
               ];
               text = ''
                 export KERI_SIGNER_RULES="''${KERI_SIGNER_RULES:-${../rules}}"
-                export KERI_RULES_PACKAGES="''${KERI_RULES_PACKAGES:-${../rules-packages}}"
+                export KERI_RULES_PACKAGES="''${KERI_RULES_PACKAGES:-${
+                  ../rules-packages
+                }}"
                 export KERI_ATTESTED_BLUEPRINT="${blueprint}"
                 export KERI_CKERI_EXE="${ckeriExe}/bin/ckeri"
                 export KERI_SINGULAR_DEVNET="${

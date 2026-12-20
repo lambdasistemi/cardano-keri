@@ -259,7 +259,7 @@ a token that names any other registry is refused, so that the observations below
 reaches its opener for.
 -}
 fixtureResolver :: RegistryResolver
-fixtureResolver _access _blueprint token = do
+fixtureResolver _settings _ledger _blueprint token = do
     world <- newWorld 1_000
     let identity = deployedIdentity (worldDeployed world)
     pure $ case registryToken identity of

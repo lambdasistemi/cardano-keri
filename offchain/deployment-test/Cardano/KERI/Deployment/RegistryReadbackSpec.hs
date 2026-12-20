@@ -41,15 +41,18 @@ module Cardano.KERI.Deployment.RegistryReadbackSpec (
     honest,
     providerOf,
     shownBy,
+    archiveKey,
     rows,
 ) where
 
+import Cardano.Crypto.Hash (hashFromBytes)
 import Cardano.KERI.AID.Application (OutputReference (..), RegistrationData (..))
 import Cardano.KERI.AID.Checkpoint.Datum (CheckpointDatum (..), CheckpointDatumV2 (..), KeyMaterial (..), checkpointDatumFromData, checkpointDatumToData)
 import Cardano.KERI.AID.Checkpoint.Deposit (BondOption (..))
 import Cardano.KERI.AID.Checkpoint.Suspension (RecordedDatum (..), RecordedRotation (..), SuspensionClaim (..), recordedDatumFromData, recordedDatumToData, recordedLive)
 import Cardano.KERI.AID.Checkpoint.Wire (advanceAttestedSpendRedeemerData, advanceSpendRedeemerData, freezeAttestedSpendRedeemerData, freezeSpendRedeemerData, refuteEarlierSpendRedeemerData, settleSpendRedeemerData, suspendSpendRedeemerData, topUpSpendRedeemerData)
 import Cardano.KERI.Deployment.KEL (InceptionExport (..), inceptionFromEvent)
+import Cardano.KERI.Deployment.RecordedHistory (archiveOf)
 import Cardano.KERI.Deployment.ReferenceInception (Reference (..), loadReferences, pick, respell)
 import Cardano.KERI.Deployment.Registry (AttestedRegistry (..), RegistryScripts (..), deriveAttestedRegistryScripts)
 import Cardano.KERI.Deployment.Registry.Advance (WriterMissing (..))
@@ -85,7 +88,8 @@ import Cardano.Ledger.Api.Tx.Wits (rdmrsTxWitsL)
 import Cardano.Ledger.BaseTypes (TxIx (..))
 import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.Conway.Scripts (ConwayPlutusPurpose (..))
-import Cardano.Ledger.Mary.Value (AssetName (..), MaryValue (..), MultiAsset (..), PolicyID)
+import Cardano.Ledger.Hashes (ScriptHash (..))
+import Cardano.Ledger.Mary.Value (AssetName (..), MaryValue (..), MultiAsset (..), PolicyID (..))
 import Cardano.Ledger.Plutus.Data (Datum (NoDatum))
 import Cardano.Ledger.TxIn (TxIn (..))
 import Cardano.Node.Client.Ledger (ConwayTx)
@@ -95,9 +99,8 @@ import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Short qualified as SBS
 import Data.List (isInfixOf)
-import Data.List.NonEmpty (NonEmpty (..))
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromMaybe)
+import Data.Maybe (fromJust, fromMaybe)
 import Data.Sequence.Strict qualified as StrictSeq
 import Data.Set qualified as Set
 import Data.Text.Encoding qualified as TE
@@ -107,13 +110,13 @@ import PlutusCore.Data qualified as PLC
 import Singular.Registry.Evidence (Evidenced (..), NoWitness, SessionBinding (..), SessionId (..))
 import Singular.Registry.LedgerProvider (
     HistoricalTransaction (..),
-    HistoryBlock (..),
     HistoryFailure (..),
-    HistoryStream (..),
     Network (..),
     OutputQuery (..),
+    PathEnd (..),
     ReadFailure (..),
     Session (..),
+    TokenPath (..),
  )
 import Singular.Registry.TxBuilder.Internal (mkInlineDatum)
 import Singular.State.Assemble (inlineDatumOf)
@@ -178,7 +181,13 @@ historical tx spent =
         , scriptValid = True
         }
 
--- | The provider of a world, with the transactions it shows for each asset.
+{- | The key under which a provider of this fixture is asked for its archive: every transaction it holds, read by id.
+No token has this policy.
+-}
+archiveKey :: (PolicyID, AssetName)
+archiveKey = (PolicyID (ScriptHash (fromJust (hashFromBytes (BS.replicate 28 0x5a)))), AssetName (SBS.toShort "archive"))
+
+-- | The provider of a world, with the transactions it shows for each asset. Read by id it serves what it shows for the key of its archive.
 providerOf ::
     [(TxIn, TxOut ConwayEra)] ->
     ((PolicyID, AssetName) -> Either HistoryFailure [HistoricalTransaction]) ->
@@ -199,15 +208,13 @@ providerOf holders shown =
         , networkTime = unavailable
         , scriptRegistered = const unavailable
         , mintRecord = const unavailable
-        , history = \asset _ -> pure (stream <$> shown asset)
+        , tokenPath = \asset _ -> pure ((\steps -> TokenPath{pathEnd = MintReached, pathSteps = steps}) <$> shown asset)
         , inclusion = const unavailable
+        , transactions = \ids -> either (pure . Left) (`archiveOf` ids) (shown archiveKey)
         , referencedOutputs = const unavailable
         }
   where
     unavailable = pure (Left (BackendReadFailure "not served by this provider"))
-    stream = \case
-        [] -> HistoryStream (pure (Right Nothing))
-        tx : rest -> HistoryStream (pure (Right (Just (HistoryBlock 1 (tx :| []), stream rest))))
 
 -- | The honest provider of a world: every transaction the chain holds for the two tokens.
 honest :: World -> Session NoWitness IO
@@ -220,6 +227,7 @@ shownBy ::
     (PolicyID, AssetName) ->
     Either HistoryFailure [HistoricalTransaction]
 shownBy w active approvals asset
+    | asset == archiveKey = Right (active <> approvals)
     | asset == wActive w = Right active
     | asset == wApproval w = Right approvals
     | otherwise = Right []
@@ -305,6 +313,16 @@ spec = describe "the checkpoint of a booked identifier, read through a ledger pr
             result <- readOf w (honest w) "DKx2eNz1Wnq8AkCuLVA5IaAWze0OncYRfoF3LQG5H-PZ"
             fmap (fmap (fmap (qb64Aid . linkedDigest) . readbackLinks)) result
                 `shouldBe` Right (Just (Right "EFdfRKDdnvl3KoYGilKKR8p_ukC4sKLuf8YMJDPT9_8c"))
+    describe "the booking transaction is read by the id the request names" $ do
+        it "links when the history of the approval token cannot be read at all: the booking is not looked for in it" $ do
+            w <- worldOf "reference:I01"
+            let provider = providerOf [wHolding w] $ \asset ->
+                    if asset == wApproval w
+                        then Left (HistoryReadFailure (BackendReadFailure "the approval token has no history to read"))
+                        else shownBy w [wFold w] [wBooking w, wFold w] asset
+            result <- readOf w provider "DKx2eNz1Wnq8AkCuLVA5IaAWze0OncYRfoF3LQG5H-PZ"
+            fmap (fmap (fmap linkedBooking . readbackLinks)) result
+                `shouldBe` Right (Just (Right (historicalId (wBooking w))))
     describe "a checkpoint moved after its fold, each move classified by its complete action and its datums, against the model" $ do
         let aid = "BKCapfR6Z1mAL_lV-NwtKhSlyZ0jvpf4ZBJ_-Tg0VaTw"
             readUnder pickDeployment moves = do
@@ -481,7 +499,7 @@ spec = describe "the checkpoint of a booked identifier, read through a ledger pr
             w <- worldOf "case:B empty"
             deployment <- attestedOf w
             let shown asset
-                    | asset == wApproval w = Left (HistoryReadFailure (BackendReadFailure "the provider is down"))
+                    | asset == wApproval w || asset == archiveKey = Left (HistoryReadFailure (BackendReadFailure "the provider is down"))
                     | otherwise = shownBy w [wFold w] [] asset
             written <- writerOf deployment (providerOf [wHolding w] shown) "BKCapfR6Z1mAL_lV-NwtKhSlyZ0jvpf4ZBJ_-Tg0VaTw" (fst (wHolding w))
             written `shouldSatisfy` either (\case WriterProviderDown _ -> True; _ -> False) (const False)
@@ -537,9 +555,12 @@ spec = describe "the checkpoint of a booked identifier, read through a ledger pr
             )
             (failedAt AtPendingOutput (NotShown AtPendingOutput))
         unlinked
-            "the booking transaction is not among the transactions shown for the approval"
+            "the archive of the provider does not hold the booking transaction: the read is refused and names the transaction"
             (\w -> providerOf [wHolding w] (shownBy w [wFold w] [wFold w]))
-            (failedAt AtBookingTransaction (NotShown AtBookingTransaction))
+            ( \case
+                Left (AtBookingTransaction, ProviderRefused AtBookingTransaction said) -> said `shouldSatisfy` (\text -> "does not hold the transaction" `isInfixOf` text)
+                other -> fail ("a refusal naming the booking transaction was expected: " <> show other)
+            )
         unlinked
             "the booking transaction carries no evidence at the index of the request"
             ( \w ->
@@ -552,7 +573,7 @@ spec = describe "the checkpoint of a booked identifier, read through a ledger pr
             "the provider refuses the history of the approval"
             ( \w ->
                 providerOf [wHolding w] $ \asset ->
-                    if asset == wApproval w
+                    if asset == wApproval w || asset == archiveKey
                         then Left (HistoryReadFailure (BackendReadFailure "history is not served"))
                         else shownBy w [wFold w] [] asset
             )

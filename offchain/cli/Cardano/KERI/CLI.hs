@@ -45,7 +45,7 @@ import Cardano.KERI.Deployment.Registry.Command.Line (
     retiredRefusal,
  )
 import Cardano.KERI.Deployment.Registry.Command.Overlay (RegistryOverlaySettings, runRegistryOverlayWith)
-import Cardano.KERI.Deployment.Registry.Command.Read (KoiosReadOpener, RegistryReadFlags (..), RegistryReadMode (..), openRegistryKoiosRead, registryReadFlagsParser, registryReadMode, runRegistryReadbackOver)
+import Cardano.KERI.Deployment.Registry.Command.Read (ProviderReadOpener, RegistryReadFlags (..), RegistryReadMode (..), openRegistryProviderRead, registryReadFlagsParser, registryReadMode, runRegistryReadbackOver)
 import Cardano.KERI.Deployment.Registry.Command.Register (RegistryRegisterSettings, runRegistryRegister)
 import Cardano.KERI.Deployment.Registry.Command.Return (RegistryReturnSettings, runRegistryReturn)
 import Data.List (intercalate)
@@ -58,6 +58,7 @@ import OptEnvConf.EnvMap qualified as EnvMap
 import OptEnvConf.Error (ParseError (..), ParseErrorMessage (..))
 import OptEnvConf.Run (runParserOn)
 import Singular.CLI.Command (CLIError, refuseRetiredSettings, renderCLIError)
+import Singular.CLI.Version (builtCommit)
 import Singular.CLI.WalletMount (runWalletTree, walletIdentityLine)
 import System.Environment (getEnvironment)
 import System.Exit (ExitCode, exitFailure)
@@ -114,10 +115,10 @@ instance Opt.HasParser Instructions where
                 ]
 
 runInstructions :: Instructions -> IO ()
-runInstructions = runInstructionsWith openRegistryKoiosRead productionResolver
+runInstructions = runInstructionsWith openRegistryProviderRead productionResolver
 
 -- | The commands, with the way the registry's provider is opened and the way its deployment is derived from the chain given.
-runInstructionsWith :: KoiosReadOpener -> RegistryResolver -> Instructions -> IO ()
+runInstructionsWith :: ProviderReadOpener -> RegistryResolver -> Instructions -> IO ()
 runInstructionsWith opener resolver = \case
     Status settings flags -> readRegistry opener resolver flags settings
     Checkpoint settings flags -> readRegistry opener resolver flags settings
@@ -137,7 +138,7 @@ runInstructionsWith opener resolver = \case
 signed. Both entry points, @status@ and @checkpoint@, come here. A line that
 names no registry is refused by 'registryReadMode'.
 -}
-readRegistry :: KoiosReadOpener -> RegistryResolver -> RegistryReadFlags -> ReadSettings -> IO ()
+readRegistry :: ProviderReadOpener -> RegistryResolver -> RegistryReadFlags -> ReadSettings -> IO ()
 readRegistry opener resolver flags settings =
     case registryReadMode flags of
         Left refusal -> dieConcisely refusal
@@ -231,6 +232,6 @@ runWalletMount environment args = case retiredRefusal environment args of
   where
     refused sentence = hPutStrLn stderr ("ckeri: " <> sentence) >> pure refusalExit
 
--- | What @ckeri --version@ prints: the version of ckeri, then the wallet library the program embeds, its release and the commit it was built from, as Singular's own @--version@ does.
+-- | What @ckeri --version@ prints: the version of ckeri and the commit it was built from (the commit the packaging stamped into the executable, @unknown@ for a build nobody stamped), then the wallet library the program embeds, its release and the commit it was built from, as Singular's own @--version@ does.
 versionRows :: Version -> [String]
-versionRows version = ["ckeri " <> showVersion version, walletIdentityLine]
+versionRows version = ["ckeri " <> showVersion version <> " (commit " <> builtCommit <> ")", walletIdentityLine]

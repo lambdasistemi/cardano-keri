@@ -60,13 +60,14 @@ import Cardano.KERI.AID.Release qualified as Rel
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
 import Cardano.KERI.Deployment.KEL (InceptionExport (..), RotationExport (..), jointRotationOverWriter, parseInceptionExport, rotationOverWriter)
 import Cardano.KERI.Deployment.KelFixtures qualified as KelFixtures
-import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosOpened (..), openKoios, renderKoiosStartFailure)
 import Cardano.KERI.Deployment.RefusalAt (Verdict (..), requireRefusedAt, verdictAt)
 import Cardano.KERI.Deployment.Registry (RegistryScripts (..), RegistryTerms (..), registryInitialFloor)
 import Cardano.KERI.Deployment.Registry.Advance (planAdvanceFor)
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..))
 import Cardano.KERI.Deployment.Registry.Deploy qualified as Deploy
 import Cardano.KERI.Deployment.Registry.Files qualified as Files
+import Cardano.KERI.Deployment.Registry.Provider (withRegistryProvider)
+import Cardano.KERI.Deployment.Registry.ProviderRuntime (providerRuntimeOf)
 import Cardano.KERI.Deployment.Registry.Transaction.Checkpoint qualified as Tx
 import Cardano.KERI.Deployment.Registry.Transaction.Registration (Booking (..))
 import Cardano.KERI.Deployment.Registry.Transaction.Types (ValidityPlan (..))
@@ -170,16 +171,16 @@ deployScene socket lsq ltxs = do
     let payerKeyFile = scratch </> "payer.skey"
     writeFile payerKeyFile (signingKeyEnvelope genesisSignKey)
     blueprint <- loadBlueprint blueprintPath >>= either fail pure
-    payerText <- either fail pure (testAddressText genesisAddr)
-    access <- facadeKoiosAccess socket payerText (SignerKeyFile payerKeyFile)
-    opened <- openKoios (pure []) access >>= either (fail . renderKoiosStartFailure) pure
+    providerSettings <- facadeProviderSettings socket
     let settleOnDevnet label tx = do
             let step = Text.unpack label
             txId <- submitWith (mkN2CSubmitter ltxs) genesisSignKey step tx
             seen <- pollOutput provider txId [0] (const True)
             maybe (fail (step <> ": the transaction " <> show txId <> " was not seen on the node")) (const (pure (addKeyWitness genesisSignKey tx))) seen
-        runtime = (openedRuntime opened){rtSettle = settleOnDevnet}
-    deployed <- Deploy.deployRegistry runtime (const (pure ())) (Deploy.DeployRequest journeyTerms blueprint genesisAddr Nothing) >>= either (fail . show) pure
+    deployedOver <- withRegistryProvider providerSettings $ \ledger -> do
+        base <- providerRuntimeOf 42 (SignerKeyFile payerKeyFile) (pure []) ledger
+        Deploy.deployRegistry base{rtSettle = settleOnDevnet} (const (pure ())) (Deploy.DeployRequest journeyTerms blueprint genesisAddr Nothing)
+    deployed <- either (fail . Text.unpack) pure deployedOver >>= either (fail . show) pure
     let identity = Deploy.deployedIdentity deployed
         record = Deploy.deployedRecord deployed
     env0 <- mkCheckpointEnvAttested journeyTerms blueprintPath lsq ltxs (txInOfReference (Rel.riSeed identity))

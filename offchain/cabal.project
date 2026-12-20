@@ -89,29 +89,29 @@ source-repository-package
 source-repository-package
   type: git
   location: https://github.com/lambdasistemi/singular
-  tag: f4064fa4eca95e86160568c78709e78890c8badf
-  --sha256: 1z1pcc3cdp5sfy3rh56awq1nj82qv7gx8k3bd230nz6bl8pl2v0k
+  tag: 668b7ac3cbee5afc4bc845b486d0529efaad0d1f
+  --sha256: 1kw1zkd0qid4xwkgzq4wawsd82ad5ivyvbg32d51n7a9pwgnyld5
   subdir: offchain
 
 source-repository-package
   type: git
   location: https://github.com/lambdasistemi/singular
-  tag: f4064fa4eca95e86160568c78709e78890c8badf
-  --sha256: 1z1pcc3cdp5sfy3rh56awq1nj82qv7gx8k3bd230nz6bl8pl2v0k
+  tag: 668b7ac3cbee5afc4bc845b486d0529efaad0d1f
+  --sha256: 1kw1zkd0qid4xwkgzq4wawsd82ad5ivyvbg32d51n7a9pwgnyld5
   subdir: offchain/singular-ledger-provider
 
 source-repository-package
   type: git
   location: https://github.com/lambdasistemi/singular
-  tag: f4064fa4eca95e86160568c78709e78890c8badf
-  --sha256: 1z1pcc3cdp5sfy3rh56awq1nj82qv7gx8k3bd230nz6bl8pl2v0k
-  subdir: offchain/koios-ledger-provider
+  tag: 668b7ac3cbee5afc4bc845b486d0529efaad0d1f
+  --sha256: 1kw1zkd0qid4xwkgzq4wawsd82ad5ivyvbg32d51n7a9pwgnyld5
+  subdir: offchain/lockness-ledger-provider
 
 source-repository-package
   type: git
   location: https://github.com/lambdasistemi/haskell-mts
-  tag: 13264a52b47e3a1f43a6ebeebd424a10f9e4466a
-  --sha256: 1bqgpxdy79ncsz8hyg2qyd7jnm8hqj4q8rq8mhr3iirix66c77fb
+  tag: a4575af4f35fa22bee5d5916cb2cae0f55980738
+  --sha256: 12hqjd07b7zc67gwddp368vparxl1ccrvw9kzm94yq817r33i781
 
 source-repository-package
   type: git

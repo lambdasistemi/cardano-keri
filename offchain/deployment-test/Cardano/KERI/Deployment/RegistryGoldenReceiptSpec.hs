@@ -19,7 +19,6 @@ written there instead of being compared.
 module Cardano.KERI.Deployment.RegistryGoldenReceiptSpec (spec) where
 
 import Cardano.Crypto.Hash (hashFromBytes)
-import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosOpened (..))
 import Cardano.KERI.Deployment.Registry.Advance (AdvanceEvent (..))
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..))
 import Cardano.KERI.Deployment.Registry.Command.Advance (RegistryAdvanceSettings (..), advanceEventFields, runRegistryAdvanceWith)
@@ -35,7 +34,7 @@ import Cardano.KERI.Deployment.RegistryBookingCommandSpec (Setup (..), keyAddres
 import Cardano.KERI.Deployment.RegistryCommandSpec (settingsIn)
 import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), chainRuntime, newChain, noFaults, pricedParameters, walletAddress, walletOutputs)
 import Cardano.KERI.Deployment.RegistrySingularFold (sessionOf)
-import Cardano.KERI.Deployment.RegistryTestSupport (receiptField, scriptedDeployWriter, scriptedFoldWriter, scriptedWriter, settleByScript, testKeyFile)
+import Cardano.KERI.Deployment.RegistryTestSupport (Provided (..), noSessionProvider, providerOver, receiptField, scriptedDeployWriter, scriptedFoldWriter, scriptedWriter, settleByScript, testKeyFile, unreadableProvider)
 import Cardano.KERI.Deployment.RegistryTokenFixture (worldResolver)
 import Cardano.Ledger.Address (Addr)
 import Cardano.Ledger.Hashes (unsafeMakeSafeHash)
@@ -124,8 +123,8 @@ foldThrough world directory settings payer requestRef = do
     history <- accepted world
     let runtime = runtimeOf noFaults world
     session <- sessionOf runtime chain history
-    let koios = KoiosOpened runtime (\act -> Right <$> act session)
-        script _ use = use koios payer
+    let provided = Provided runtime (providerOver session)
+        script _ use = use provided payer
     withCurrentDirectory directory $
         ended (runRegistryFoldWith (worldResolver world) (scriptedFoldWriter script) settings{rfPending = [T.pack requestRef]})
 
@@ -200,7 +199,7 @@ spec = describe "the receipt and the exit status of each registry command, succe
             withSetup world $ \setup -> do
                 outcome <-
                     withCurrentDirectory (setupDirectory setup) $
-                        ended (runRegistryFoldWith (worldResolver world) (scriptedFoldWriter (\_ use -> use (KoiosOpened (runtimeOf noFaults world) (\_ -> fail "no session")) walletAddress)) (setupFold setup){rfPending = ["not-a-reference"]})
+                        ended (runRegistryFoldWith (worldResolver world) (scriptedFoldWriter (\_ use -> use (Provided (runtimeOf noFaults world) noSessionProvider) walletAddress)) (setupFold setup){rfPending = ["not-a-reference"]})
                 golden "fold-refused" (actualOf [] outcome)
         it "return: a name that is not a request reference is the receipt of a client refusal, exit 10" $ do
             world <- newWorld 1_000
@@ -241,8 +240,8 @@ spec = describe "the receipt and the exit status of each registry command, succe
                 history <- accepted world
                 let runtime = runtimeOf noFaults world
                 session <- sessionOf runtime chain history
-                let koios = KoiosOpened runtime (\act -> Right <$> act session)
-                    script _ use = use koios walletAddress
+                let provided = Provided runtime (providerOver session)
+                    script _ use = use provided walletAddress
                 outcome <-
                     withCurrentDirectory (setupDirectory setup) $
                         ended $
@@ -266,7 +265,7 @@ spec = describe "the receipt and the exit status of each registry command, succe
             withSetup world $ \setup -> do
                 let fold = (setupFold setup){rfBlueprint = attested}
                 touched <- newIORef (0 :: Int)
-                let script _ use = modifyIORef' touched (+ 1) >> use (KoiosOpened (runtimeOf noFaults world) (\_ -> fail "no session")) walletAddress
+                let script _ use = modifyIORef' touched (+ 1) >> use (Provided (runtimeOf noFaults world) noSessionProvider) walletAddress
                 outcome <-
                     withCurrentDirectory (setupDirectory setup) $
                         ended $
@@ -307,12 +306,12 @@ spec = describe "the receipt and the exit status of each registry command, succe
         it "fold: the deployment cannot be loaded" $ do
             world <- newWorld 1_000
             withSetup world $ \setup -> do
-                let script _ use = use (KoiosOpened (unreachable (runtimeOf noFaults world)) (\_ -> fail "no session")) walletAddress
+                let script _ use = use (Provided (unreachable (runtimeOf noFaults world)) noSessionProvider) walletAddress
                 withCurrentDirectory (setupDirectory setup) (ended (runRegistryFoldWith (worldResolver world) (scriptedFoldWriter script) (setupFold setup))) >>= nodeUnavailable
         it "fold: the chain cannot be acquired as one session" $ do
             world <- newWorld 1_000
             withSetup world $ \setup -> do
-                let script _ use = use (KoiosOpened (runtimeOf noFaults world) (\_ -> pure (Left (AcquisitionReadFailure down)))) walletAddress
+                let script _ use = use (Provided (runtimeOf noFaults world) (unreadableProvider (AcquisitionReadFailure down))) walletAddress
                 withCurrentDirectory (setupDirectory setup) (ended (runRegistryFoldWith (worldResolver world) (scriptedFoldWriter script) (setupFold setup))) >>= nodeUnavailable
         it "return: a read of the node while it returns" $ do
             world <- newWorld 1_000
@@ -341,7 +340,7 @@ spec = describe "the receipt and the exit status of each registry command, succe
             withSetup world $ \setup -> do
                 rotation <- getDataFileName "deployment-test/fixtures/kli-export-2-of-5-rotation.cesr"
                 let fold = (setupFold setup){rfBlueprint = attested}
-                    script _ use = use (KoiosOpened (unreachable (runtimeOf noFaults world)) (\_ -> fail "no session")) walletAddress
+                    script _ use = use (Provided (unreachable (runtimeOf noFaults world)) noSessionProvider) walletAddress
                 withCurrentDirectory (setupDirectory setup) $
                     ended
                         ( runRegistryAdvanceWith
@@ -422,8 +421,8 @@ spec = describe "the receipt and the exit status of each registry command, succe
                     settled <- accepted world
                     let runtime = runtimeOf noFaults world
                     session <- sessionOf runtime chain settled
-                    let koios = KoiosOpened runtime (\act -> Right <$> act (tweak session))
-                        script _ use = use koios walletAddress
+                    let provided = Provided runtime (providerOver (tweak session))
+                        script _ use = use provided walletAddress
                     withCurrentDirectory (setupDirectory setup) $
                         ended $
                             runRegistryAdvanceWith
@@ -440,14 +439,14 @@ spec = describe "the receipt and the exit status of each registry command, succe
                                     , raRotationExport = rotation
                                     }
         it "a history the provider cannot give (its backend fails): node-unavailable, exit 12, and the outage is not called a missing transaction" $ do
-            (code, out) <- advanceOver (\session -> session{history = \_ _ -> pure (Left (HistoryReadFailure (BackendReadFailure "connection refused")))})
+            (code, out) <- advanceOver (\session -> session{tokenPath = \_ _ -> pure (Left (HistoryReadFailure (BackendReadFailure "connection refused")))})
             code `shouldBe` exitCodeOf NodeUnavailable
             receiptField "outcome" out `shouldBe` Just "node-unavailable"
             -- the reason says the provider could not be read, and does not use the words of an absent transaction
             fmap ("connection refused" `isInfixOf`) (receiptField "reason" out) `shouldBe` Just True
             fmap ("no producing transaction found" `isInfixOf`) (receiptField "reason" out) `shouldBe` Just False
         it "a history the provider gives and that shows no producing transaction: the absence, a client refusal naming it, as before (control)" $ do
-            (code, out) <- advanceOver (\session -> session{history = \(policy, _) range -> history session (policy, AssetName (SBS.toShort "no such token")) range})
+            (code, out) <- advanceOver (\session -> session{tokenPath = \(policy, _) checkpoints -> tokenPath session (policy, AssetName (SBS.toShort "no such token")) checkpoints})
             code `shouldBe` exitCodeOf ClientRefusal
             fmap ("no producing transaction found" `isInfixOf`) (receiptField "reason" out) `shouldBe` Just True
     describe "the fields of a receipt are the pairs the renderers make" $ do

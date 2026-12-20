@@ -26,13 +26,13 @@ import Cardano.KERI.Deployment.Registry (RegistryScripts (..))
 import Cardano.KERI.Deployment.Registry.Advance (AdvanceRequest (..), Advanced (..), WriterMissing (..), advanceRegistration)
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..), deriveRecordedDeployment, txInOfReference)
 import Cardano.KERI.Deployment.Registry.Command.Common (RegistryResolver)
-import Cardano.KERI.Deployment.Registry.Command.Read (KoiosReadOpener, RegistryReadMode (..), registryReadMode)
+import Cardano.KERI.Deployment.Registry.Command.Read (ProviderReadOpener, RegistryReadMode (..), registryReadMode)
 import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..), releaseIdentityOf)
 import Cardano.KERI.Deployment.Registry.Files (
     ReferenceRecord (..),
     ScriptReference (..),
  )
-import Cardano.KERI.Deployment.Registry.Readback (Acquirer (..), Link (..), LinkFailure (..), readCheckpoint, verifyInstalledWriter, writerOf)
+import Cardano.KERI.Deployment.Registry.Readback (Link (..), LinkFailure (..), readCheckpoint, verifyInstalledWriter, writerOf)
 import Cardano.KERI.Deployment.Registry.Register (Registered (..), registerRegistration)
 import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..))
 import Cardano.KERI.Deployment.Registry.Write (registryToken)
@@ -59,6 +59,7 @@ import Cardano.KERI.Deployment.RegistryReadbackSpec (
     worldOf,
  )
 import Cardano.KERI.Deployment.RegistrySingularFold (foldedOrFail)
+import Cardano.KERI.Deployment.RegistryTestSupport (providerOver)
 import Cardano.KERI.Deployment.RegistryTokenFixture (trapResolver)
 import Cardano.KERI.Deployment.RegistryTransactionsSpec (producedBy)
 import Cardano.KERI.Deployment.Script (Observers (..), ScriptArtifact (..), loadBlueprint)
@@ -68,7 +69,7 @@ import Cardano.KERI.TestSupport.Capture (capturing)
 import Cardano.Ledger.Api.Tx (bodyTxL)
 import Cardano.Ledger.Api.Tx.Body (inputsTxBodyL)
 import Cardano.Ledger.Api.Tx.Out (valueTxOutL)
-import Cardano.Ledger.Binary (serialize')
+import Cardano.Ledger.Binary (decCBOR, decodeFullAnnotator, serialize')
 import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.Core (eraProtVerHigh)
 import Cardano.Ledger.Hashes (ScriptHash (..))
@@ -76,7 +77,6 @@ import Cardano.Ledger.Mary.Value (AssetName (..), MaryValue (..), MultiAsset (..
 import Cardano.Node.Client.Provider (SlotNo (..))
 import Control.Exception (try)
 import Control.Monad (forM_, (>=>))
-import Data.Aeson (object, toJSON, (.=))
 import Data.ByteString qualified as BS
 import Data.ByteString.Builder (byteStringHex, toLazyByteString)
 import Data.ByteString.Char8 qualified as B8
@@ -88,7 +88,6 @@ import Data.List (isInfixOf, isPrefixOf)
 import Data.Map.Strict qualified as Map
 import Data.Set qualified as Set
 import Data.Text qualified as T
-import Data.Text.Encoding qualified as TE
 import Lens.Micro ((&), (.~), (^.))
 import OptEnvConf qualified as Opt
 import OptEnvConf.Args (parseArgs)
@@ -97,7 +96,6 @@ import OptEnvConf.EnvMap qualified as EnvMap
 import OptEnvConf.Run (runParserOn)
 import Paths_cardano_keri (getDataFileName)
 import PlutusCore.Data qualified as PLC
-import Singular.Provider.Koios.Wire qualified as Wire
 import Singular.Registry.Address (renderRegistryAddress)
 import Singular.Registry.Evidence (Evidenced (..), NoWitness)
 import Singular.Registry.LedgerProvider (Asset, ChainPoint (..), HistoricalTransaction (..), HistoryFailure (..), InclusionStatus (..), OutputQuery (..), ReadFailure (..), Session (..))
@@ -139,11 +137,9 @@ spec = describe "ckeri checkpoint and ckeri status over the rebuilt registry" $ 
                             decode tx = do
                                 let original = historical tx (Map.toList (Map.restrictKeys made (tx ^. bodyTxL . inputsTxBodyL)))
                                     wire = serialize' (eraProtVerHigh @ConwayEra) tx
-                                    encoded = TE.decodeUtf8 (BSL.toStrict (toLazyByteString (byteStringHex wire)))
-                                    response = toJSON [object ["tx_hash" .= Wire.txIdHex (historicalId original), "cbor" .= encoded]]
-                                case Wire.decodeTxCbors response of
-                                    Right [row] -> pure original{historicalCbor = Wire.txCborBytes row, historicalTx = Wire.txCborTx row}
-                                    other -> fail ("Koios tx_cbor decoding failed: " <> show other)
+                                case decodeFullAnnotator (eraProtVerHigh @ConwayEra) "transaction" decCBOR (BSL.fromStrict wire) of
+                                    Right decoded -> pure original{historicalCbor = wire, historicalTx = decoded}
+                                    Left failure -> fail ("the transaction bytes do not decode: " <> show failure)
                         history <- traverse decode txs
                         held <- map (\(input, out) -> (input, transform input out)) . Map.toList <$> rtOutputs runtime (Set.singleton ref)
                         let base = providerOf held (const (Right history))
@@ -202,7 +198,7 @@ spec = describe "ckeri checkpoint and ckeri status over the rebuilt registry" $ 
                 verifyInstalledWriter registry strippedSession configurationRef readback claimed tip >>= (`shouldSatisfy` either ("registry-bound token" `isInfixOf`) (const False))
                 -- the history of the active token cannot be served: the read says what it said before an outage was told apart from an absence, word for word
                 let outage = HistoryReadFailure (BackendReadFailure "the provider is down")
-                    downSession = genuineSession{history = \_ _ -> pure (Left outage)}
+                    downSession = genuineSession{tokenPath = \_ _ -> pure (Left outage)}
                 verifyInstalledWriter registry downSession configurationRef readback claimed tip
                     >>= (`shouldBe` Left (show (NoProducingTransaction (show AtFoldTransaction <> ": " <> show (ProviderRefused AtFoldTransaction (show outage))))))
             _ -> expectationFailure "expected the controlled inception and two rotations"
@@ -535,7 +531,7 @@ spec = describe "ckeri checkpoint and ckeri status over the rebuilt registry" $ 
             blueprintErr `shouldSatisfy` ("blueprint-unreadable: absent-blueprint.json" `isInfixOf`)
             blueprint <- getEnv "KERI_ATTESTED_BLUEPRINT"
             (unresolvedOutcome, _, unresolvedErr) <-
-                runWith unreached (\_ _ _ -> pure (Left "registry-unresolved: the chain holds no mint record of the state token")) ["checkpoint", "--aid", aid, "--koios-url", "http://provider.invalid", "--network-magic", "1", "--state-token", token, "--blueprint", blueprint]
+                runWith unreached (\_ _ _ _ -> pure (Left "registry-unresolved: the chain holds no mint record of the state token")) ["checkpoint", "--aid", aid, "--koios-url", "http://provider.invalid", "--network-magic", "1", "--state-token", token, "--blueprint", blueprint]
             unresolvedOutcome `shouldBe` ExitFailure 1
             unresolvedErr `shouldSatisfy` ("registry-unresolved" `isInfixOf`)
         it "refuses an identifier that is not one complete qualified identifier" $ do
@@ -544,19 +540,19 @@ spec = describe "ckeri checkpoint and ckeri status over the rebuilt registry" $ 
             outcome `shouldBe` ExitFailure 1
             err `shouldSatisfy` ("aid-invalid" `isInfixOf`)
 
--- | The opener a command is given: the session of a stub, in place of Koios.
-stub :: Session NoWitness IO -> KoiosReadOpener
-stub session _ use = use (Acquirer (\act -> Right <$> act session))
+-- | The opener a command is given: the session of a stub, in place of a provider.
+stub :: Session NoWitness IO -> ProviderReadOpener
+stub session _ use = use (providerOver session)
 
 -- | An opener that must not be reached.
-unreached :: KoiosReadOpener
+unreached :: ProviderReadOpener
 unreached _ _ = fail "the provider was reached"
 
 {- | Run the production parser and the production dispatcher on arguments, with no
 environment and no configuration file, over the resolver given for the registry the arguments name: the exit,
 what was printed, and what was printed as an error.
 -}
-runWith :: KoiosReadOpener -> RegistryResolver -> [String] -> IO (ExitCode, String, String)
+runWith :: ProviderReadOpener -> RegistryResolver -> [String] -> IO (ExitCode, String, String)
 runWith opener resolver args = do
     parsed <-
         runParserOn
@@ -620,7 +616,7 @@ withFiles w use = do
 
 -- | The deployment of the one registry a spec built, returned for its own token only: a token that names another registry does not resolve.
 resolverOf :: Asset -> ReleaseIdentity -> ReferenceRecord -> RegistryResolver
-resolverOf token identity record _access _blueprint asked
+resolverOf token identity record _settings _ledger _blueprint asked
     | asked == token = pure (Right (identity, record))
     | otherwise = pure (Left "registry-unresolved: the chain holds no mint record of the state token")
 

@@ -35,13 +35,13 @@ module Cardano.KERI.Deployment.Registry.Write (
 import Cardano.Crypto.Hash (hashFromBytes)
 import Cardano.KERI.AID.Consumer (Release (..))
 import Cardano.KERI.AID.Release (ReleaseIdentity (..))
-import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosOpened (..), openKoios, renderKoiosStartFailure)
-import Cardano.KERI.Deployment.Koios.Runtime (ProviderUnreadable (..), providerOutage)
 import Cardano.KERI.Deployment.LiveRuntime (decodePaymentAddress)
 import Cardano.KERI.Deployment.Registry (stateTokenName)
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..))
 import Cardano.KERI.Deployment.Registry.KeySource (OpenedSigner (..))
-import Cardano.KERI.Deployment.Registry.Provider (koiosAccessOf)
+import Cardano.KERI.Deployment.Registry.Provider (renderProviderNotBuilt, withTracedRegistryProvider)
+import Cardano.KERI.Deployment.Registry.ProviderRuntime (providerRuntimeOf)
+import Cardano.KERI.Deployment.Registry.SessionReads (ProviderUnreadable (..), providerOutage)
 import Cardano.Ledger.Address (Addr)
 import Cardano.Ledger.Api.Tx (bodyTxL)
 import Cardano.Ledger.Api.Tx.Body (outputsTxBodyL)
@@ -68,12 +68,13 @@ import Singular.CLI.Finish (finishNaming)
 import Singular.CLI.Live (receipt)
 import Singular.CLI.Promise (matchesOutput, renderPromise)
 import Singular.CLI.Receipt (OutcomeClass (..))
-import Singular.CLI.Session (StagedRun (..), WriteContext (..), confirmedTx, expecting, koiosEnv, submitBuilt)
+import Singular.CLI.Session (StagedRun (..), WriteContext (..), confirmedTx, expecting, serviceEnv, submitBuilt)
 import Singular.CLI.Steps (observeOutput, stateWrite)
 import Singular.CLI.Trace (Trace, TraceLevel (..), TraceRequest (..), withTracing)
 import Singular.Registry.ChainedView (StagedTransaction)
-import Singular.Registry.LedgerProvider (Asset)
-import Singular.Registry.ProviderSettings (ProviderSettings)
+import Singular.Registry.Evidence (NoWitness)
+import Singular.Registry.LedgerProvider (Asset, LedgerProvider)
+import Singular.Registry.ProviderSettings (ProviderSettings (..))
 import System.Environment (lookupEnv)
 import System.Exit (exitWith)
 import System.IO (hIsTerminalDevice, stderr)
@@ -120,16 +121,17 @@ writeRegistry ::
     ProviderSettings ->
     Maybe Int ->
     Asset ->
-    (Bool -> KoiosOpened -> RegistryRuntime -> Addr -> IO [(Text, Value)]) ->
+    (Bool -> LedgerProvider NoWitness IO -> RegistryRuntime -> Addr -> IO [(Text, Value)]) ->
     IO Value
 writeRegistry tracer command opened provider confirmTimeout token body = do
     let writeSettings = WriteSettings provider (openedSigner opened) confirmTimeout
-    stateWrite (koiosEnv tracer) Nothing token command writeSettings $ \wc reconciled -> do
-        started <- openKoios (stagedSoFar wc) (koiosAccessOf provider opened)
-        koios <- either (failWith ClientRefusal . renderKoiosStartFailure) pure started
-        counter <- newIORef 1
-        payer <- either (failWith ClientRefusal) pure (decodePaymentAddress (openedPayer opened))
-        fields <- body (isJust (wcStaged wc)) koios ((openedRuntime koios){rtStaged = isJust (wcStaged wc), rtSettle = leaveThrough wc counter}) payer
+    stateWrite (serviceEnv tracer) Nothing token command writeSettings $ \wc reconciled -> do
+        built <- withTracedRegistryProvider tracer provider $ \ledger -> do
+            runtime <- providerRuntimeOf (providerMagic provider) (openedSigner opened) (stagedSoFar wc) ledger
+            counter <- newIORef 1
+            payer <- either (failWith ClientRefusal) pure (decodePaymentAddress (openedPayer opened))
+            body (isJust (wcStaged wc)) ledger runtime{rtStaged = isJust (wcStaged wc), rtSettle = leaveThrough wc counter} payer
+        fields <- either (failWith ClientRefusal . renderProviderNotBuilt) pure built
         -- the reconciliation of the earlier run, as Singular's own write reports it, stays in the receipt
         pure (receipt command Success (("reconciled", reconciled) : fields))
 
@@ -246,15 +248,16 @@ type DeployWriter = Tracer IO Trace -> OpenedSigner -> ProviderSettings -> Maybe
 -- | Singular's write of a deployment: the journal under the token, the earlier run reconciled, the runtime over the provider.
 productionDeployWriter :: DeployWriter
 productionDeployWriter tracer opened provider confirmTimeout token body =
-    stateWrite (koiosEnv tracer) Nothing token "registry deploy" (WriteSettings provider (openedSigner opened) confirmTimeout) $ \wc reconciled -> do
-        started <- openKoios (stagedSoFar wc) (koiosAccessOf provider opened)
-        koios <- either (failWith ClientRefusal . renderKoiosStartFailure) pure started
-        counter <- newIORef 1
-        payer <- either (failWith ClientRefusal) pure (decodePaymentAddress (openedPayer opened))
-        body
-            DeployRun
-                { deployStaged = isJust (wcStaged wc)
-                , deployReconciled = reconciled
-                , deployRuntime = (openedRuntime koios){rtSettle = leaveThrough wc counter}
-                , deployPayer = payer
-                }
+    stateWrite (serviceEnv tracer) Nothing token "registry deploy" (WriteSettings provider (openedSigner opened) confirmTimeout) $ \wc reconciled -> do
+        built <- withTracedRegistryProvider tracer provider $ \ledger -> do
+            runtime <- providerRuntimeOf (providerMagic provider) (openedSigner opened) (stagedSoFar wc) ledger
+            counter <- newIORef 1
+            payer <- either (failWith ClientRefusal) pure (decodePaymentAddress (openedPayer opened))
+            body
+                DeployRun
+                    { deployStaged = isJust (wcStaged wc)
+                    , deployReconciled = reconciled
+                    , deployRuntime = runtime{rtSettle = leaveThrough wc counter}
+                    , deployPayer = payer
+                    }
+        either (failWith ClientRefusal . renderProviderNotBuilt) pure built

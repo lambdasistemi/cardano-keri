@@ -14,7 +14,7 @@ module E2E.Registry.InstalledDeploy (
     stagedBareDevnetStarted,
     stagedFacadeDevnetStarted,
     providerArgsFor,
-    facadeKoiosAccess,
+    facadeProviderSettings,
     txInOfReference,
     signingKeyEnvelope,
     testAddressText,
@@ -42,11 +42,12 @@ import Cardano.KERI.AID.E2E.Script (ScriptArtifact (..), loadBlueprint)
 import Cardano.KERI.AID.Release qualified as Rel
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
 import Cardano.KERI.Deployment.KEL (InceptionExport (..), RotationExport (..), parseInceptionExport)
-import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosAccess (..), KoiosOpened (..), openKoios, renderKoiosStartFailure)
 import Cardano.KERI.Deployment.Registry (AttestedRegistry (..), RegistryScripts (..), RegistryTerms (..), deriveAttestedRegistryScripts)
 import Cardano.KERI.Deployment.Registry.Advance (planAdvanceFor)
-import Cardano.KERI.Deployment.Registry.Derivation (deriveDeployment, koiosDerivationAccess, renderDerivationRefusal)
+import Cardano.KERI.Deployment.Registry.Derivation (deriveDeployment, providerDerivationAccess, renderDerivationRefusal)
 import Cardano.KERI.Deployment.Registry.Files qualified as Files
+import Cardano.KERI.Deployment.Registry.Provider (withRegistryProvider)
+import Cardano.KERI.Deployment.Registry.ProviderRuntime (latestSessionOf)
 import Cardano.KERI.Deployment.Registry.Transaction.Checkpoint qualified as Tx
 import Cardano.KERI.Deployment.Registry.Transaction.Deploy qualified as Tx
 import Cardano.KERI.Deployment.Registry.Transaction.Registration (Booking (..))
@@ -114,11 +115,11 @@ import E2E.Checkpoint.Devnet
 import E2E.Checkpoint.Scenarios
 import Lens.Micro ((&), (.~), (^.))
 import Paths_cardano_keri (getDataFileName)
-import Singular.CLI.FlagGroup (Signer (..))
 import Singular.Reader qualified as Reader
 import Singular.Registry.ContractTable qualified as Table
 import Singular.Registry.Evidence (Evidenced (..), NoWitness)
-import Singular.Registry.LedgerProvider (Asset, OutputQuery (..), ReadFailure, Session (..))
+import Singular.Registry.LedgerProvider (Asset, LedgerProvider, OutputQuery (..), ReadFailure, Session (..))
+import Singular.Registry.ProviderSettings (ProviderSettings (..))
 import Singular.Registry.StateToken (parseStateToken)
 import Singular.Registry.TrieState qualified as Trie
 import Singular.Registry.TxBuilder.Internal (scriptHashBytes)
@@ -306,22 +307,20 @@ providerArgsFor sock = do
                 pure ["--koios-url", Text.unpack url, "--network-magic", "42", "--network-time", Text.unpack time]
         _ -> fail "the facade devnet's settings name no provider"
 
--- | The access to Singular's development chain's provider, for a runtime a journey opens itself (the builder's deployment of a historical registry, which the command no longer deploys).
-facadeKoiosAccess :: FilePath -> String -> Signer -> IO KoiosAccess
-facadeKoiosAccess sock address signer = do
+-- | The settings of Singular's development chain's provider, for a runtime a journey opens itself (the builder's deployment of a historical registry, which the command no longer deploys).
+facadeProviderSettings :: FilePath -> IO ProviderSettings
+facadeProviderSettings sock = do
     settings <- eitherDecodeFileStrict (takeDirectory sock <> "/facade-settings.json") >>= either fail pure :: IO Value
     case settings of
         Object o
             | Just (String url) <- KeyMap.lookup "providerUrl" o
             , Just (String time) <- KeyMap.lookup "networkTimeDirectory" o ->
                 pure
-                    KoiosAccess
-                        { koiosUrl = url
-                        , koiosTokenFile = Nothing
-                        , koiosNetworkMagic = 42
-                        , koiosFundingAddress = Text.pack address
-                        , koiosSigningKey = signer
-                        , koiosNetworkTime = Just (Text.unpack time)
+                    ProviderSettings
+                        { providerUrl = Text.unpack url
+                        , providerMagic = 42
+                        , providerTokenFile = Nothing
+                        , providerTimeDirectory = Just (Text.unpack time)
                         }
         _ -> fail "the facade devnet's settings name no provider"
 
@@ -429,141 +428,142 @@ attestedDeployJourney _startedAt socket lsq ltxs = do
     -- a role that deployed nothing and holds none of the deployment's files names the registry by the state token the deploy printed and by the
     -- pinned blueprint, and reads the rest from the chain: the identity and every reference must be those the files hold
     token <- stateTokenOfReceipt out
-    access <- derivationKoiosAccess socket
-    opened <- openKoios (pure []) access >>= either (fail . renderKoiosStartFailure) pure
-    (derivedIdentity, derivedRecord) <- deriveDeployment (koiosDerivationAccess opened) blueprint token >>= either (fail . renderDerivationRefusal) pure
-    unless (derivedIdentity == identity) $
-        fail ("the derived release identity is not the deployed one:\n" <> show derivedIdentity <> "\n" <> show identity)
-    unless (derivedRecord == record) $
-        fail ("the derived reference record is not the deployed one:\n" <> show derivedRecord <> "\n" <> show record)
-    dbg "derived from the state token alone: the release identity and every reference, equal to the deployment's"
-    singularReadsTheRegistry opened token identity
-    attested <-
-        either fail pure (deriveAttestedRegistryScripts terms (Rel.riSeed identity) blueprint)
-    let policies = attestedPolicies attested
-        scripts = attestedScripts attested
-    factRef <- maybe (fail "the record names no fact policy") pure (Files.recordFactPolicy record)
-    changeRef <- maybe (fail "the record names no change policy") pure (Files.recordChangePolicy record)
-    let held label reference artifact = do
-            let ix = txInOfReference (Files.scriptOutput reference)
-            found <- withinSecs 30 (label <> ": query") (queryUTxOByTxIn provider (Set.singleton ix))
-            out' <- requireJust (label <> ": the output the record names is not on the node") (Map.lookup ix found)
-            unless (out' ^. referenceScriptTxOutL == SJust (scriptOfProgram (artifactProgram artifact))) $
-                fail (label <> ": the output the record names does not hold the script the library derives")
-            unless (Files.scriptHash reference == scriptHashBytes (artifactScriptHash artifact)) $
-                fail (label <> ": the hash the record states is not the hash of the derived script")
-            let line =
-                    label
-                        <> ": output "
-                        <> show ix
-                        <> " policy "
-                        <> hexOf (Files.scriptHash reference)
-                        <> " program bytes "
-                        <> show (SBS.length (artifactProgram artifact))
-            dbg ("attested devnet: " <> line)
-            pure (line, (ix, out'))
-    (factLine, factOut) <- held "fact policy" factRef (attestationFact policies)
-    (changeLine, changeOut) <- held "change policy" changeRef (attestationChange policies)
-    (checkpointLine, checkpointRefOut) <- held "checkpoint validator" (Files.recordCheckpoint record) (scriptsCheckpoint scripts)
-    unless (Rel.riCheckpointValidator identity == scriptHashBytes (artifactScriptHash (scriptsCheckpoint scripts))) $
-        fail "the release identity does not name the attested checkpoint validator"
-    -- the use: book and fold a registration into this registry, then settle the advance of its checkpoint with the fact and
-    -- change references of the deployment
-    env0 <- mkCheckpointEnvAttested terms blueprintPath lsq ltxs (txInOfReference (Rel.riSeed identity))
-    let resolveRef label reference = do
-            let ix = txInOfReference (Files.scriptOutput reference)
-            found <- withinSecs 30 (label <> ": query") (queryUTxOByTxIn provider (Set.singleton ix))
-            out' <- requireJust (label <> ": the output the record names is not on the node") (Map.lookup ix found)
-            pure (ix, out')
-        resolveOutput label reference = do
-            let ix = txInOfReference reference
-            found <- withinSecs 30 (label <> ": query") (queryUTxOByTxIn provider (Set.singleton ix))
-            out' <- requireJust (label <> ": the output the record names is not on the node") (Map.lookup ix found)
-            pure (ix, out')
-    applicationRef <- resolveRef "application" (Files.recordApplication record)
-    stateRef <- resolveRef "state" (Files.recordState record)
-    attestationRef <- resolveRef "booking attestation" (Files.recordAttestation record)
-    hashProofRef <- resolveRef "hash proof" (Files.recordHashProof record)
-    configurationOut <- resolveOutput "configuration" (Files.recordConfiguration record)
-    let env =
-            env0
-                { envWideValiditySlots = checkpointValiditySlots
-                , envApplicationReference = Just applicationRef
-                , envStateReference = Just stateRef
-                , envAttestationReference = Just attestationRef
-                , envHashProofReference = Just hashProofRef
-                , envConfiguration = Just configurationOut
-                }
-    fixture <- getDataFileName "deployment-test/fixtures/keripy-joint-handover.cesr"
-    bytes <- BS.readFile fixture
-    opening <- either fail pure (parseInceptionExport bytes)
-    unless (Rel.riMaxEquivocators identity == Just 1 && Tx.matchesJointConfiguration (deploymentOf env) (snd configurationOut)) $
-        fail "the release identity and the deployed genesis must both bind F=1"
-    booking <- bookRegistration env opening
-    (foldTxId, _) <- foldRegistration env folderParty booking
-    delivered <-
-        pollOutput (envProvider env) foldTxId [0] (holdsCheckpointToken env (inceptionDatum opening))
-            >>= requireJust "the delivered checkpoint did not settle"
-    -- the registry derived again after the fold: the state it points at is the one holding the state token now, not the genesis state the fold consumed
-    (_, derivedAfterFold) <- deriveDeployment (koiosDerivationAccess opened) blueprint token >>= either (fail . renderDerivationRefusal) pure
-    let stateAfterFold = Files.recordRegistryState derivedAfterFold
-    unless (stateAfterFold /= Files.recordRegistryState record && derivedAfterFold == record{Files.recordRegistryState = stateAfterFold}) $
-        fail ("the derivation after the fold does not point at the folded state, or changed something else:\n" <> show derivedAfterFold)
-    foldedState <- withinSecs 30 "query the folded state" (queryUTxOByTxIn provider (Set.singleton (txInOfReference stateAfterFold)))
-    unless (maybe False (holdsRegistryToken env (registryName (registryIdentity env))) (Map.lookup (txInOfReference stateAfterFold) foldedState)) $
-        fail "the state the derivation points at after the fold does not hold the state token"
-    (move, rotation) <-
-        either (fail . show) pure $
-            planAdvanceFor (Rel.riMaxEquivocators identity) bytes [reEventBytes (inceptionEvidence opening)] (envOwner env) delivered
-    let created = rotationDatum rotation
-    successorFacts <- requireJust "cannot rotate the folded inception" (rotatedLive (registeredFacts env opening (bookingValidity booking)) created)
-    dbg ("protected registry F=1; genesis configuration " <> show (fst configurationOut) <> "; booking " <> show (fst (bookingOutput booking)) <> "; fold " <> show foldTxId)
-    params <- withinSecs 30 "query the advance's protocol parameters" (queryProtocolParams provider)
-    wallet <- withinSecs 30 "query the advance's wallet" (queryUTxOs provider (envOwner env))
-    let deployment = Tx.RegistryDeployment Testnet terms scripts (Just policies)
-        references =
-            Tx.AttestedReferences
-                { Tx.attestedCheckpointScript = checkpointRefOut
-                , Tx.attestedFactScript = factOut
-                , Tx.attestedConfiguration = Just configurationOut
-                , Tx.attestedChangeScript = changeOut
-                , Tx.attestedClaimScript = Nothing
-                }
-        payer = Tx.Payer (envOwner env) wallet singularFundingRules
-    lastBuilt <- newIORef Nothing
-    submission <-
-        submitTwoPassReported (ownerParty env) env "attested advance" $ \budgets -> do
-            built <- either (fail . show) pure (Tx.advanceAttested params deployment references payer move Keep budgets)
-            writeIORef lastBuilt (Just (fst built))
-            pure built
-    finalTx <- readIORef lastBuilt >>= requireJust "no advance was built"
-    successor <-
-        pollOutput (envProvider env) (submissionId submission) [0] (holdsCheckpointToken env created)
-            >>= requireJust "the attested advance did not settle"
-    unless (extractDatum (snd successor) == Just (V2 successorFacts)) $
-        fail "the settled successor does not carry the datum the rotation writes"
-    let MultiAsset minted = finalTx ^. bodyTxL . mintTxBodyL
-        factPolicyId = PolicyID (artifactScriptHash (attestationFact policies))
-        changePolicyId = PolicyID (artifactScriptHash (attestationChange policies))
-        mintedUnder policy = maybe 0 (sum . Map.elems) (Map.lookup policy minted)
-        referenceInputs = finalTx ^. bodyTxL . referenceInputsTxBodyL
-    unless (mintedUnder factPolicyId == 1 && mintedUnder changePolicyId == 1) $
-        fail ("the advance does not mint one attestation under each policy: " <> show (mintedUnder factPolicyId, mintedUnder changePolicyId))
-    unless (all (`Set.member` referenceInputs) [fst checkpointRefOut, fst factOut, fst changeOut, fst configurationOut]) $
-        fail "the advance does not read the published checkpoint, fact and change references"
-    let useReport =
-            [ "attested advance: transaction " <> show (submissionId submission) <> " signed bytes " <> show (submissionBytes submission)
-            , "  spent checkpoint " <> show (fst delivered) <> ", successor " <> show (fst successor)
-            , "  reference inputs " <> show (Set.toList referenceInputs)
-            , "  fact policy " <> hexOf (scriptHashBytes (artifactScriptHash (attestationFact policies))) <> " minted " <> show (mintedUnder factPolicyId)
-            , "  change policy " <> hexOf (scriptHashBytes (artifactScriptHash (attestationChange policies))) <> " minted " <> show (mintedUnder changePolicyId)
-            , "  units " <> show (Map.toList (submissionUnits submission))
-            ]
-    mapM_ (dbg . ("attested devnet: " <>)) useReport
-    lookupEnv "KERI_ATTESTED_REPORT_OUT" >>= \case
-        Just path -> writeFile path (unlines ([factLine, changeLine, checkpointLine] <> useReport) <> "\nckeri stdout:\n" <> out)
-        Nothing -> pure ()
-    Dir.removeDirectoryRecursive scratch
+    settings <- derivationProviderSettings socket
+    built <- withRegistryProvider settings $ \ledger -> do
+        (derivedIdentity, derivedRecord) <- deriveDeployment (providerDerivationAccess 42 ledger) blueprint token >>= either (fail . renderDerivationRefusal) pure
+        unless (derivedIdentity == identity) $
+            fail ("the derived release identity is not the deployed one:\n" <> show derivedIdentity <> "\n" <> show identity)
+        unless (derivedRecord == record) $
+            fail ("the derived reference record is not the deployed one:\n" <> show derivedRecord <> "\n" <> show record)
+        dbg "derived from the state token alone: the release identity and every reference, equal to the deployment's"
+        singularReadsTheRegistry ledger token identity
+        attested <-
+            either fail pure (deriveAttestedRegistryScripts terms (Rel.riSeed identity) blueprint)
+        let policies = attestedPolicies attested
+            scripts = attestedScripts attested
+        factRef <- maybe (fail "the record names no fact policy") pure (Files.recordFactPolicy record)
+        changeRef <- maybe (fail "the record names no change policy") pure (Files.recordChangePolicy record)
+        let held label reference artifact = do
+                let ix = txInOfReference (Files.scriptOutput reference)
+                found <- withinSecs 30 (label <> ": query") (queryUTxOByTxIn provider (Set.singleton ix))
+                out' <- requireJust (label <> ": the output the record names is not on the node") (Map.lookup ix found)
+                unless (out' ^. referenceScriptTxOutL == SJust (scriptOfProgram (artifactProgram artifact))) $
+                    fail (label <> ": the output the record names does not hold the script the library derives")
+                unless (Files.scriptHash reference == scriptHashBytes (artifactScriptHash artifact)) $
+                    fail (label <> ": the hash the record states is not the hash of the derived script")
+                let line =
+                        label
+                            <> ": output "
+                            <> show ix
+                            <> " policy "
+                            <> hexOf (Files.scriptHash reference)
+                            <> " program bytes "
+                            <> show (SBS.length (artifactProgram artifact))
+                dbg ("attested devnet: " <> line)
+                pure (line, (ix, out'))
+        (factLine, factOut) <- held "fact policy" factRef (attestationFact policies)
+        (changeLine, changeOut) <- held "change policy" changeRef (attestationChange policies)
+        (checkpointLine, checkpointRefOut) <- held "checkpoint validator" (Files.recordCheckpoint record) (scriptsCheckpoint scripts)
+        unless (Rel.riCheckpointValidator identity == scriptHashBytes (artifactScriptHash (scriptsCheckpoint scripts))) $
+            fail "the release identity does not name the attested checkpoint validator"
+        -- the use: book and fold a registration into this registry, then settle the advance of its checkpoint with the fact and
+        -- change references of the deployment
+        env0 <- mkCheckpointEnvAttested terms blueprintPath lsq ltxs (txInOfReference (Rel.riSeed identity))
+        let resolveRef label reference = do
+                let ix = txInOfReference (Files.scriptOutput reference)
+                found <- withinSecs 30 (label <> ": query") (queryUTxOByTxIn provider (Set.singleton ix))
+                out' <- requireJust (label <> ": the output the record names is not on the node") (Map.lookup ix found)
+                pure (ix, out')
+            resolveOutput label reference = do
+                let ix = txInOfReference reference
+                found <- withinSecs 30 (label <> ": query") (queryUTxOByTxIn provider (Set.singleton ix))
+                out' <- requireJust (label <> ": the output the record names is not on the node") (Map.lookup ix found)
+                pure (ix, out')
+        applicationRef <- resolveRef "application" (Files.recordApplication record)
+        stateRef <- resolveRef "state" (Files.recordState record)
+        attestationRef <- resolveRef "booking attestation" (Files.recordAttestation record)
+        hashProofRef <- resolveRef "hash proof" (Files.recordHashProof record)
+        configurationOut <- resolveOutput "configuration" (Files.recordConfiguration record)
+        let env =
+                env0
+                    { envWideValiditySlots = checkpointValiditySlots
+                    , envApplicationReference = Just applicationRef
+                    , envStateReference = Just stateRef
+                    , envAttestationReference = Just attestationRef
+                    , envHashProofReference = Just hashProofRef
+                    , envConfiguration = Just configurationOut
+                    }
+        fixture <- getDataFileName "deployment-test/fixtures/keripy-joint-handover.cesr"
+        bytes <- BS.readFile fixture
+        opening <- either fail pure (parseInceptionExport bytes)
+        unless (Rel.riMaxEquivocators identity == Just 1 && Tx.matchesJointConfiguration (deploymentOf env) (snd configurationOut)) $
+            fail "the release identity and the deployed genesis must both bind F=1"
+        booking <- bookRegistration env opening
+        (foldTxId, _) <- foldRegistration env folderParty booking
+        delivered <-
+            pollOutput (envProvider env) foldTxId [0] (holdsCheckpointToken env (inceptionDatum opening))
+                >>= requireJust "the delivered checkpoint did not settle"
+        -- the registry derived again after the fold: the state it points at is the one holding the state token now, not the genesis state the fold consumed
+        (_, derivedAfterFold) <- deriveDeployment (providerDerivationAccess 42 ledger) blueprint token >>= either (fail . renderDerivationRefusal) pure
+        let stateAfterFold = Files.recordRegistryState derivedAfterFold
+        unless (stateAfterFold /= Files.recordRegistryState record && derivedAfterFold == record{Files.recordRegistryState = stateAfterFold}) $
+            fail ("the derivation after the fold does not point at the folded state, or changed something else:\n" <> show derivedAfterFold)
+        foldedState <- withinSecs 30 "query the folded state" (queryUTxOByTxIn provider (Set.singleton (txInOfReference stateAfterFold)))
+        unless (maybe False (holdsRegistryToken env (registryName (registryIdentity env))) (Map.lookup (txInOfReference stateAfterFold) foldedState)) $
+            fail "the state the derivation points at after the fold does not hold the state token"
+        (move, rotation) <-
+            either (fail . show) pure $
+                planAdvanceFor (Rel.riMaxEquivocators identity) bytes [reEventBytes (inceptionEvidence opening)] (envOwner env) delivered
+        let created = rotationDatum rotation
+        successorFacts <- requireJust "cannot rotate the folded inception" (rotatedLive (registeredFacts env opening (bookingValidity booking)) created)
+        dbg ("protected registry F=1; genesis configuration " <> show (fst configurationOut) <> "; booking " <> show (fst (bookingOutput booking)) <> "; fold " <> show foldTxId)
+        params <- withinSecs 30 "query the advance's protocol parameters" (queryProtocolParams provider)
+        wallet <- withinSecs 30 "query the advance's wallet" (queryUTxOs provider (envOwner env))
+        let deployment = Tx.RegistryDeployment Testnet terms scripts (Just policies)
+            references =
+                Tx.AttestedReferences
+                    { Tx.attestedCheckpointScript = checkpointRefOut
+                    , Tx.attestedFactScript = factOut
+                    , Tx.attestedConfiguration = Just configurationOut
+                    , Tx.attestedChangeScript = changeOut
+                    , Tx.attestedClaimScript = Nothing
+                    }
+            payer = Tx.Payer (envOwner env) wallet singularFundingRules
+        lastBuilt <- newIORef Nothing
+        submission <-
+            submitTwoPassReported (ownerParty env) env "attested advance" $ \budgets -> do
+                built <- either (fail . show) pure (Tx.advanceAttested params deployment references payer move Keep budgets)
+                writeIORef lastBuilt (Just (fst built))
+                pure built
+        finalTx <- readIORef lastBuilt >>= requireJust "no advance was built"
+        successor <-
+            pollOutput (envProvider env) (submissionId submission) [0] (holdsCheckpointToken env created)
+                >>= requireJust "the attested advance did not settle"
+        unless (extractDatum (snd successor) == Just (V2 successorFacts)) $
+            fail "the settled successor does not carry the datum the rotation writes"
+        let MultiAsset minted = finalTx ^. bodyTxL . mintTxBodyL
+            factPolicyId = PolicyID (artifactScriptHash (attestationFact policies))
+            changePolicyId = PolicyID (artifactScriptHash (attestationChange policies))
+            mintedUnder policy = maybe 0 (sum . Map.elems) (Map.lookup policy minted)
+            referenceInputs = finalTx ^. bodyTxL . referenceInputsTxBodyL
+        unless (mintedUnder factPolicyId == 1 && mintedUnder changePolicyId == 1) $
+            fail ("the advance does not mint one attestation under each policy: " <> show (mintedUnder factPolicyId, mintedUnder changePolicyId))
+        unless (all (`Set.member` referenceInputs) [fst checkpointRefOut, fst factOut, fst changeOut, fst configurationOut]) $
+            fail "the advance does not read the published checkpoint, fact and change references"
+        let useReport =
+                [ "attested advance: transaction " <> show (submissionId submission) <> " signed bytes " <> show (submissionBytes submission)
+                , "  spent checkpoint " <> show (fst delivered) <> ", successor " <> show (fst successor)
+                , "  reference inputs " <> show (Set.toList referenceInputs)
+                , "  fact policy " <> hexOf (scriptHashBytes (artifactScriptHash (attestationFact policies))) <> " minted " <> show (mintedUnder factPolicyId)
+                , "  change policy " <> hexOf (scriptHashBytes (artifactScriptHash (attestationChange policies))) <> " minted " <> show (mintedUnder changePolicyId)
+                , "  units " <> show (Map.toList (submissionUnits submission))
+                ]
+        mapM_ (dbg . ("attested devnet: " <>)) useReport
+        lookupEnv "KERI_ATTESTED_REPORT_OUT" >>= \case
+            Just path -> writeFile path (unlines ([factLine, changeLine, checkpointLine] <> useReport) <> "\nckeri stdout:\n" <> out)
+            Nothing -> pure ()
+        Dir.removeDirectoryRecursive scratch
+    either (fail . Text.unpack) pure built
 
 {- | Run the installed @ckeri registry deploy@ on the devnet from an empty directory, then
 read only the two files it wrote: the registry it created is booked into by the
@@ -899,25 +899,9 @@ validityControls = do
         Right tx | identityOf tx == identityOf (bounded 1) -> pure ()
         other -> fail ("a saved body does not decode back to its transaction: " <> fromLeft "another transaction" other)
 
--- | The access to the chain of a role that holds no file of a deployment: the provider's URL and network time as the chain printed them.
-derivationKoiosAccess :: FilePath -> IO KoiosAccess
-derivationKoiosAccess sock = do
-    settings <- eitherDecodeFileStrict (takeDirectory sock </> "facade-settings.json") >>= either fail pure :: IO Value
-    address <- either fail pure (testAddressText genesisAddr)
-    case settings of
-        Object o
-            | Just (String url) <- KeyMap.lookup "providerUrl" o
-            , Just (String time) <- KeyMap.lookup "networkTimeDirectory" o ->
-                pure
-                    KoiosAccess
-                        { koiosUrl = url
-                        , koiosTokenFile = Nothing
-                        , koiosNetworkMagic = 42
-                        , koiosFundingAddress = Text.pack address
-                        , koiosSigningKey = SignerExternal (Text.pack address) "unused"
-                        , koiosNetworkTime = Just (Text.unpack time)
-                        }
-        _ -> fail "the facade devnet's settings name no provider"
+-- | The settings of the chain of a role that holds no file of a deployment: the provider's URL and network time as the chain printed them.
+derivationProviderSettings :: FilePath -> IO ProviderSettings
+derivationProviderSettings = facadeProviderSettings
 
 -- | The state token a deploy's receipt prints, as the public selector of its registry.
 stateTokenOfReceipt :: String -> IO Asset
@@ -937,8 +921,8 @@ so the answer is the configuration it cannot recognise, not a refusal of the loc
 and the configuration by KERI's decoder. Each is shown able to fail: another application in the release makes the reader refuse the
 locator, and no state output makes it find no state.
 -}
-singularReadsTheRegistry :: KoiosOpened -> Asset -> Rel.ReleaseIdentity -> IO ()
-singularReadsTheRegistry opened (policy@(PolicyID statePolicy), name) identity = do
+singularReadsTheRegistry :: LedgerProvider NoWitness IO -> Asset -> Rel.ReleaseIdentity -> IO ()
+singularReadsTheRegistry ledger (policy@(PolicyID statePolicy), name) identity = do
     let release = Rel.riRelease identity
         registry = Trie.RegistryIdentity (Trie.StatePolicyId (hashToBytes (scriptHashBytesOf statePolicy))) name
         applicationHash = PolicyID (ScriptHash (fromMaybe (error "28 bytes") (hashFromBytes (Consumer.rlApplicationPolicy release))))
@@ -952,7 +936,7 @@ singularReadsTheRegistry opened (policy@(PolicyID statePolicy), name) identity =
                 }
         acquire :: (Session NoWitness IO -> IO (Either ReadFailure (Evidenced NoWitness a))) -> IO a
         acquire read' =
-            openedAcquire opened read' >>= \case
+            latestSessionOf ledger 42 read' >>= \case
                 Left failure -> fail ("the provider could not be read: " <> show failure)
                 Right (Left failure) -> fail ("the provider could not be read: " <> show failure)
                 Right (Right evidenced) -> pure (value evidenced)

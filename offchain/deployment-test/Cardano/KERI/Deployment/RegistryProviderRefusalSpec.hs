@@ -5,24 +5,22 @@
 
 {- |
 Module      : Cardano.KERI.Deployment.RegistryProviderRefusalSpec
-Description : a provider that refuses a read before anything is submitted ends every registry command as node-unavailable (#717)
+Description : a provider that refuses a read before anything is submitted ends every registry command as node-unavailable
 
 The five commands of @ckeri registry@ end as node-unavailable (exit 12), with the statement that nothing was submitted and nothing was spent, when the provider
 cannot be read or refuses a read before the command's first submission. This module holds that for the causes the commands met:
 
-* a read the provider refused because of its request limit, in plain words;
+* a read the provider refused as unavailable, said without the service's own words;
 * the acquisition of a session that fails because the network differs or the point is not supported;
 * the reference-output reads that remain after the mint record, the acquisition of the session for the writer history of an advance and the read of the
   wallet and of the checkpoint address of a booking.
 
-An answer of the chain (an output that is not there, a conflicting output) keeps its class and never speaks of a request limit, and a stop after a transaction
+An answer of the chain (an output that is not there, a conflicting output) keeps its class and never speaks of the provider being unavailable, and a stop after a transaction
 of the run was sent is never node-unavailable.
 -}
 module Cardano.KERI.Deployment.RegistryProviderRefusalSpec (spec) where
 
 import Cardano.Crypto.Hash (hashFromBytes)
-import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosOpened (..))
-import Cardano.KERI.Deployment.Koios.Runtime (SessionFailure (..))
 import Cardano.KERI.Deployment.RecordedHistory (recordedSession)
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..))
 import Cardano.KERI.Deployment.Registry.Command.Advance (RegistryAdvanceSettings (..), runRegistryAdvanceWith)
@@ -31,7 +29,8 @@ import Cardano.KERI.Deployment.Registry.Command.Deploy (runRegistryDeployWith)
 import Cardano.KERI.Deployment.Registry.Command.Fold (RegistryFoldSettings (..), runRegistryFoldWith)
 import Cardano.KERI.Deployment.Registry.Command.Register (RegistryRegisterSettings (..), runRegistryRegisterWith)
 import Cardano.KERI.Deployment.Registry.Command.Return (RegistryReturnSettings (..), runRegistryReturnWith)
-import Cardano.KERI.Deployment.Registry.Derivation (DerivationAccess (..), koiosDerivationAccess)
+import Cardano.KERI.Deployment.Registry.Derivation (DerivationAccess (..), providerDerivationAccess)
+import Cardano.KERI.Deployment.Registry.SessionReads (SessionFailure (..))
 import Cardano.KERI.Deployment.Registry.Write (DeployRun (..))
 import Cardano.KERI.Deployment.RegistryBookingChain hiding (Call)
 import Cardano.KERI.Deployment.RegistryBookingCommandSpec (Setup (..), openerOver, runCaptured, withSetup)
@@ -39,14 +38,14 @@ import Cardano.KERI.Deployment.RegistryCommandSpec (settingsIn)
 import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), chainRuntime, newChain, noFaults, pricedParameters, walletAddress, walletOutputs)
 import Cardano.KERI.Deployment.RegistryDerivationSpec (Ran (..), commands, commandsRunning, ranSaid)
 import Cardano.KERI.Deployment.RegistrySingularFold (sessionOf)
-import Cardano.KERI.Deployment.RegistryTestSupport (receiptField, scriptedDeployWriter, scriptedFoldWriter, scriptedWriter, settleByScript, testKeyFile)
+import Cardano.KERI.Deployment.RegistryTestSupport (Provided (..), noSessionProvider, providerOver, receiptField, scriptedDeployWriter, scriptedFoldWriter, scriptedWriter, settleByScript, testKeyFile, unreadableProvider)
 import Cardano.KERI.Deployment.RegistryTokenFixture (releaseWorld, worldDerivationAccess, worldResolver)
 import Cardano.KERI.TestSupport.Capture (capturing)
 import Cardano.Ledger.BaseTypes (TxIx (..))
 import Cardano.Ledger.Hashes (unsafeMakeSafeHash)
 import Cardano.Ledger.TxIn (TxId (..), TxIn (..))
 import Control.Exception (IOException, SomeException, finally, fromException, throwIO, toException, try)
-import Control.Monad (forM_)
+import Control.Monad (forM_, when)
 import Data.Aeson (Value (..))
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as BC
@@ -58,9 +57,8 @@ import Paths_cardano_keri (getDataFileName)
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Receipt (OutcomeClass (..), exitCodeOf)
 import Singular.CLI.Trace (noTraceRequest)
-import Singular.Provider.Koios.Client (ClientFailure (..), FailureReason (..), publicFailure)
-import Singular.Provider.Koios.Wire (Call (..))
-import Singular.Registry.LedgerProvider (AcquireFailure (..), ChainPoint (..), Network (..), ReadFailure (..), Session (..))
+import Singular.Registry.Evidence (NoWitness)
+import Singular.Registry.LedgerProvider (AcquireFailure (..), ChainPoint (..), LedgerProvider, Network (..), ReadFailure (..), Session (..), WithheldText (..))
 import System.Directory (withCurrentDirectory)
 import System.Environment (getEnv, lookupEnv, setEnv, unsetEnv)
 import System.Exit (ExitCode (..))
@@ -70,27 +68,21 @@ import System.Posix.IO (closeFd, dup, dupTo, fdToHandle, stdOutput)
 import System.Posix.Terminal (openPseudoTerminal)
 import Test.Hspec
 
--- | The words a person reads for a read the provider refused because of its request limit.
-limitWords :: String
-limitWords = "the provider refused the read because of its request limit"
+-- | What a person reads in place of what the service said, when a provider refuses a read as unavailable.
+withheldWords :: String
+withheldWords = "<not published>"
+
+-- | What the service said when it refused: it must never reach the person.
+serviceWords :: String
+serviceWords = "too many requests, wait 30 seconds, token ab12cd"
 
 -- | The statement that a command that stopped before its first submission made.
 zeroSpendWords :: String
 zeroSpendWords = "nothing was submitted; nothing was spent"
 
-{- | The read failure Singular's provider makes of the 429 its Koios client reports after five attempts: the text is Singular's own rendering of the failure ('publicFailure', the one the provider
-uses), not a text of this suite's.
--}
-rateLimited :: Call -> ReadFailure
-rateLimited = rateLimitedFor Nothing
-
--- | The same, when the service said how many seconds to wait.
-rateLimitedFor :: Maybe Int -> Call -> ReadFailure
-rateLimitedFor wait call = BackendReadFailure (publicFailure ClientFailure{failureCall = call, failureAttempts = 5, failureReason = RateLimited wait})
-
--- | What Singular's provider makes of a 503 from the service: the client failure, whatever the body says, shown as the text of the read failure.
-serverFailingWith :: String -> ReadFailure
-serverFailingWith body = BackendReadFailure (publicFailure ClientFailure{failureCall = CallAssetInfo, failureAttempts = 5, failureReason = ServerFailing 503 (T.pack body)})
+-- | The read failure of a provider that refuses a read as unavailable: the service's words are carried and withheld.
+unavailable :: ReadFailure
+unavailable = ProviderUnavailable (WithheldText (T.pack serviceWords))
 
 -- | A provider that is not reachable, as Singular words it.
 unreachable :: ReadFailure
@@ -117,26 +109,31 @@ endsClientRefusal ran = do
     (ranCode ran, if ranCode ran == exitCodeOf ClientRefusal then "" else take 700 (ranOut ran <> ranErr ran)) `shouldBe` (exitCodeOf ClientRefusal, "")
     receiptField "outcome" (ranOut ran) `shouldBe` Just "client-refusal"
 
-saysLimit :: Ran -> Expectation
-saysLimit ran = ranSaid ran `shouldSatisfy` (limitWords `isInfixOf`)
+withholdsService :: Ran -> Expectation
+withholdsService ran = do
+    ranSaid ran `shouldSatisfy` (withheldWords `isInfixOf`)
+    (ranSaid ran <> ranOut ran <> ranErr ran) `shouldSatisfy` (not . (serviceWords `isInfixOf`))
 
-doesNotSayLimit :: Ran -> Expectation
-doesNotSayLimit ran = ranSaid ran `shouldSatisfy` (not . ("request limit" `isInfixOf`))
+{- | What a command that stopped after one of its transactions was sent says of a service's text: none of it reaches the receipt or either output, and, when the failure carried some,
+the receipt says that it was withheld, as the commands that stop before a send do.
+-}
+keepsServiceTextOut :: Bool -> Ran -> Expectation
+keepsServiceTextOut carriesServiceText ran = do
+    (ranSaid ran <> ranOut ran <> ranErr ran) `shouldSatisfy` (not . (serviceWords `isInfixOf`))
+    when carriesServiceText (ranSaid ran `shouldSatisfy` (withheldWords `isInfixOf`))
+
+doesNotSayUnavailable :: Ran -> Expectation
+doesNotSayUnavailable ran = ranSaid ran `shouldSatisfy` (not . ("ProviderUnavailable" `isInfixOf`))
 
 -- | The provider of the derivation of a registry, as an instance whose acquisition and session read as told.
 data Refusing
     = AcquiringFails AcquireFailure
     | SessionRefuses ReadFailure
 
-refusingProvider :: Refusing -> World -> KoiosOpened
-refusingProvider refusing world =
-    KoiosOpened
-        { openedRuntime = runtimeOf noFaults world
-        , openedAcquire = case refusing of
-            AcquiringFails failure -> \_ -> pure (Left failure)
-            SessionRefuses failure ->
-                \act -> Right <$> act ((recordedSession []){mintRecord = \_ -> pure (Left failure), outputs = \_ -> pure (Left failure)})
-        }
+refusingProvider :: Refusing -> LedgerProvider NoWitness IO
+refusingProvider = \case
+    AcquiringFails failure -> unreadableProvider failure
+    SessionRefuses failure -> providerOver ((recordedSession []){mintRecord = \_ -> pure (Left failure), outputs = \_ -> pure (Left failure)})
 
 -- | The derivation of the registry over a provider that refuses, at the entry point of one command.
 overProvider :: Refusing -> String -> IO Ran
@@ -144,7 +141,7 @@ overProvider refusing operation = do
     world <- releaseWorld Nothing "KERI_ATTESTED_BLUEPRINT"
     path <- getEnv "KERI_ATTESTED_BLUEPRINT"
     run <- maybe (fail ("no such command: " <> operation)) pure (lookup operation commands)
-    run (resolverOverAccess (koiosDerivationAccess (refusingProvider refusing world))) world path
+    run (resolverOverAccess (providerDerivationAccess 42 (refusingProvider refusing))) world path
 
 -- | The outputs that hold the registry's assets read over a provider that refuses the read, at the entry point of one command.
 overOutputs :: SomeException -> String -> IO Ran
@@ -162,7 +159,7 @@ atTerminal refusing operation = do
     path <- getEnv "KERI_ATTESTED_BLUEPRINT"
     run <- maybe (fail ("no such command: " <> operation)) pure (lookup operation (commandsRunning onTerminal))
     withSystemTempDirectory "state" $ \state ->
-        withStateIn state (run (resolverOverAccess (koiosDerivationAccess (refusingProvider refusing world))) world path)
+        withStateIn state (run (resolverOverAccess (providerDerivationAccess 42 (refusingProvider refusing))) world path)
 
 -- | A command run with standard output a terminal for its length, the provider never opened for its write.
 onTerminal :: (RegistryWriter -> IO ()) -> FilePath -> IO Ran
@@ -213,7 +210,7 @@ atWrite operation tweak = case operation of
         rotation <- getDataFileName "deployment-test/fixtures/kli-export-2-of-5-rotation.cesr"
         flip ranWith world $ \setup -> do
             let fold = (setupFold setup){rfBlueprint = attested}
-                script _ use = use (KoiosOpened (tweak (runtimeOf noFaults world)) (\_ -> fail "no session")) walletAddress
+                script _ use = use (Provided (tweak (runtimeOf noFaults world)) noSessionProvider) walletAddress
             withCurrentDirectory (setupDirectory setup) $
                 runCaptured $
                     runRegistryAdvanceWith (worldResolver world) (scriptedFoldWriter script) $
@@ -230,7 +227,7 @@ atWrite operation tweak = case operation of
     _ -> do
         world <- newWorld 1_000
         flip ranWith world $ \setup -> do
-            let script _ use = use (KoiosOpened (tweak (runtimeOf noFaults world)) (\_ -> fail "no session")) walletAddress
+            let script _ use = use (Provided (tweak (runtimeOf noFaults world)) noSessionProvider) walletAddress
                 fold = setupFold setup
             withCurrentDirectory (setupDirectory setup) $
                 runCaptured $ case operation of
@@ -269,10 +266,10 @@ advanceAcquiring failure = do
         (folded, _, _) <-
             withCurrentDirectory (setupDirectory setup) $
                 runCaptured $
-                    runRegistryFoldWith (worldResolver world) (scriptedFoldWriter (\_ use -> use (KoiosOpened foldRuntime (\act -> Right <$> act foldSession)) folderAddress)) fold{rfPending = [T.pack booking]}
+                    runRegistryFoldWith (worldResolver world) (scriptedFoldWriter (\_ use -> use (Provided foldRuntime (providerOver foldSession)) folderAddress)) fold{rfPending = [T.pack booking]}
         folded `shouldBe` ExitSuccess
         let runtime = runtimeOf noFaults world
-            script _ use = use (KoiosOpened runtime (\_ -> pure (Left failure))) walletAddress
+            script _ use = use (Provided runtime (unreadableProvider failure)) walletAddress
         (code, out, err) <-
             withCurrentDirectory (setupDirectory setup) $
                 runCaptured $
@@ -311,43 +308,43 @@ writeOperations :: [String]
 writeOperations = "deploy" : operations
 
 limited :: SomeException
-limited = toException (ProviderReadFailed (rateLimited CallAddressUtxos))
+limited = toException (ProviderReadFailed unavailable)
 
 spec :: Spec
-spec = describe "#717 a provider that refuses a read before anything is submitted ends the command as node-unavailable" $ do
-    describe "M1: a read refused because of the request limit is said in plain words" $ do
+spec = describe "a provider that refuses a read before anything is submitted ends the command as node-unavailable" $ do
+    describe "M1: a read the provider refuses as unavailable is said without the service's words" $ do
         forM_ operations $ \operation -> do
             it (operation <> ": the acquisition of the session") $
-                overProvider (AcquiringFails (AcquisitionReadFailure (rateLimited CallAssetInfo))) operation >>= \ran -> endsNodeUnavailable ran >> saysLimit ran
+                overProvider (AcquiringFails (AcquisitionReadFailure unavailable)) operation >>= \ran -> endsNodeUnavailable ran >> withholdsService ran
             it (operation <> ": a read inside the session") $
-                overProvider (SessionRefuses (rateLimited CallAssetInfo)) operation >>= \ran -> endsNodeUnavailable ran >> saysLimit ran
+                overProvider (SessionRefuses unavailable) operation >>= \ran -> endsNodeUnavailable ran >> withholdsService ran
             it (operation <> ": a read refused with the wait the service asked for") $
-                overProvider (SessionRefuses (rateLimitedFor (Just 30) CallAssetInfo)) operation >>= \ran -> endsNodeUnavailable ran >> saysLimit ran
+                overProvider (SessionRefuses unavailable) operation >>= \ran -> endsNodeUnavailable ran >> withholdsService ran
             it (operation <> ": the outputs that hold the registry's assets") $
-                overOutputs (toException (ProviderReadFailed (rateLimited CallUtxoInfo))) operation >>= \ran -> endsNodeUnavailable ran >> saysLimit ran
+                overOutputs (toException (ProviderReadFailed unavailable)) operation >>= \ran -> endsNodeUnavailable ran >> withholdsService ran
             it (operation <> ": at a terminal the person sees the summary line of the class and the reason") $ do
-                ran <- atTerminal (SessionRefuses (rateLimited CallAssetInfo)) operation
+                ran <- atTerminal (SessionRefuses unavailable) operation
                 let screen = lines (filter (/= '\r') (ranOut ran))
                 ranCode ran `shouldBe` exitCodeOf NodeUnavailable
                 screen `shouldSatisfy` any (("registry " <> operation <> " node-unavailable (") `isPrefixOf`)
-                screen `shouldSatisfy` any (\l -> "reason: " `isPrefixOf` l && limitWords `isInfixOf` l)
+                screen `shouldSatisfy` any (\l -> "reason: " `isPrefixOf` l && withheldWords `isInfixOf` l)
         forM_ writeOperations $ \operation ->
             it (operation <> " at the write: the first read") $ do
                 fired <- newIORef False
                 ran <- atWrite operation (refusingAny fired limited)
                 readIORef fired `shouldReturn` True
-                endsNodeUnavailable ran >> saysLimit ran
+                endsNodeUnavailable ran >> withholdsService ran
     describe "M2: an acquisition that fails because the network differs or the point is not supported" $
         forM_ [("the network differs", wrongNetwork), ("the point is not supported", unsupportedPoint)] $ \(label, failure) -> do
             forM_ operations $ \operation ->
                 it (operation <> ": " <> label) $
-                    overProvider (AcquiringFails failure) operation >>= \ran -> endsNodeUnavailable ran >> doesNotSayLimit ran
+                    overProvider (AcquiringFails failure) operation >>= \ran -> endsNodeUnavailable ran >> doesNotSayUnavailable ran
             forM_ writeOperations $ \operation ->
                 it (operation <> " at the write: the session of the first read cannot be acquired, " <> label) $ do
                     fired <- newIORef False
                     ran <- atWrite operation (refusingAny fired (toException (ProviderNotAcquired failure)))
                     readIORef fired `shouldReturn` True
-                    endsNodeUnavailable ran >> doesNotSayLimit ran
+                    endsNodeUnavailable ran >> doesNotSayUnavailable ran
     describe "M3a: the outputs that hold the registry's assets, the first read of the derivation" $
         forM_ operations $ \operation -> do
             it (operation <> ": the provider fails at its backend") $
@@ -364,18 +361,18 @@ spec = describe "#717 a provider that refuses a read before anything is submitte
     describe "M3b: advance, the acquisition of the session for the history of the writer" $ do
         it "the provider fails at its backend" $
             advanceAcquiring (AcquisitionReadFailure unreachable) >>= endsNodeUnavailable
-        it "the request limit is said in plain words" $
-            advanceAcquiring (AcquisitionReadFailure (rateLimited CallAssetInfo)) >>= \ran -> endsNodeUnavailable ran >> saysLimit ran
+        it "the provider refuses the read as unavailable" $
+            advanceAcquiring (AcquisitionReadFailure unavailable) >>= \ran -> endsNodeUnavailable ran >> withholdsService ran
         it "the network differs" $
             advanceAcquiring wrongNetwork >>= endsNodeUnavailable
         it "the point is not supported" $
             advanceAcquiring unsupportedPoint >>= endsNodeUnavailable
     describe "M3c: register, the read of the wallet and of the checkpoint address" $ do
-        it "the wallet read is refused by the provider's request limit, the checkpoint address being readable" $ do
+        it "the wallet read is refused as unavailable, the checkpoint address being readable" $ do
             fired <- newIORef False
             ran <- atWrite "register" (refusingWallet fired limited)
             readIORef fired `shouldReturn` True
-            endsNodeUnavailable ran >> saysLimit ran
+            endsNodeUnavailable ran >> withholdsService ran
         it "the checkpoint address read is refused, the wallet being readable" $ do
             fired <- newIORef False
             ran <- atWrite "register" (\runtime -> runtime{rtUtxosAt = \address -> if address == walletAddress then rtUtxosAt runtime address else writeIORef fired True >> throwIO (ProviderReadFailed unreachable)})
@@ -383,35 +380,26 @@ spec = describe "#717 a provider that refuses a read before anything is submitte
             endsNodeUnavailable ran
     describe "other failures keep their class" $ do
         forM_ operations $ \operation -> do
-            it (operation <> ": an output the chain does not hold is a client refusal that never speaks of a request limit") $ do
+            it (operation <> ": an output the chain does not hold is a client refusal that never speaks of the provider being unavailable") $ do
                 ran <- overOutputs (toException (ProviderReadFailed (MissingOutput anOutput))) operation
                 endsClientRefusal ran
-                doesNotSayLimit ran
-            it (operation <> ": a conflicting output is a client refusal that never speaks of a request limit") $ do
+                doesNotSayUnavailable ran
+            it (operation <> ": a conflicting output is a client refusal that never speaks of the provider being unavailable") $ do
                 ran <- overOutputs (toException (ProviderReadFailed (ConflictingOutput anOutput))) operation
                 endsClientRefusal ran
-                doesNotSayLimit ran
-            it (operation <> ": a provider that is not reachable is node-unavailable and does not speak of a request limit") $ do
+                doesNotSayUnavailable ran
+            it (operation <> ": a provider that is not reachable is node-unavailable and does not speak of the provider being unavailable") $ do
                 ran <- overProvider (AcquiringFails (AcquisitionReadFailure unreachable)) operation
                 endsNodeUnavailable ran
-                doesNotSayLimit ran
+                doesNotSayUnavailable ran
                 ranSaid ran `shouldSatisfy` ("connection refused" `isInfixOf`)
-            it (operation <> ": a backend failure whose text only mentions the limit is said as it is") $ do
+            it (operation <> ": a backend failure is said as it is, the text of a service that only mentions the limit among them") $ do
                 ran <- overProvider (SessionRefuses (BackendReadFailure "the asset RateLimited is not served")) operation
                 endsNodeUnavailable ran
-                doesNotSayLimit ran
-            forM_ ["the service said: ClientFailure call=CallAssetInfo attempts=5 reason=RateLimited", "ClientFailure call=CallAssetInfo attempts=5 reason=RateLimited and more", "ClientFailure call=CallAssetInfo attempts=five reason=RateLimited"] $ \quoted ->
-                it (operation <> ": a text that only carries the client's words (" <> quoted <> ") is said as it is") $ do
-                    ran <- overProvider (SessionRefuses (BackendReadFailure (T.pack quoted))) operation
-                    endsNodeUnavailable ran
-                    doesNotSayLimit ran
-            it (operation <> ": a server failure whose body quotes the limit is said as it is") $ do
-                ran <- overProvider (SessionRefuses (serverFailingWith "{\"detail\":\"ClientFailure {failureReason = RateLimited Nothing}\"}")) operation
-                endsNodeUnavailable ran
-                doesNotSayLimit ran
-                ranSaid ran `shouldSatisfy` ("ServerFailing 503" `isInfixOf`)
+                doesNotSayUnavailable ran
+                ranSaid ran `shouldSatisfy` ("RateLimited is not served" `isInfixOf`)
     describe "a stop after a transaction of the run was sent is never node-unavailable" $
-        forM_ [("the network differs", toException (ProviderNotAcquired wrongNetwork)), ("the request limit", limited), ("the provider fails at its backend", toException (ProviderReadFailed unreachable))] $ \(label, failure) -> do
+        forM_ [("the network differs", toException (ProviderNotAcquired wrongNetwork), False), ("the provider is unavailable", limited, True), ("the provider fails at its backend", toException (ProviderReadFailed unreachable), False)] $ \(label, failure, carriesServiceText) -> do
             it ("deploy, " <> label <> " after a step settled: a client refusal") $
                 withSystemTempDirectory "refusal-deploy-after" $ \directory -> do
                     blueprintPath <- getEnv "KERI_ATTESTED_BLUEPRINT"
@@ -425,12 +413,13 @@ spec = describe "#717 a provider that refuses a read before anything is submitte
                                 , rtSettle = \name tx -> settleByScript (rtTransactions base) name tx <* writeIORef settled True
                                 }
                         writer _ _ _ _ _ body = body DeployRun{deployStaged = False, deployReconciled = Null, deployRuntime = runtime, deployPayer = walletAddress}
-                    (code, out, _) <- withCurrentDirectory directory (runCaptured (runRegistryDeployWith writer (settingsIn blueprintPath directory)))
+                    (code, out, err) <- withCurrentDirectory directory (runCaptured (runRegistryDeployWith writer (settingsIn blueprintPath directory)))
                     -- the send happened and the refusal fired after it
                     readIORef settled `shouldReturn` True
                     readIORef fired `shouldReturn` True
                     code `shouldBe` exitCodeOf ClientRefusal
                     receiptField "outcome" out `shouldBe` Just "client-refusal"
+                    keepsServiceTextOut carriesServiceText Ran{ranCode = code, ranOut = out, ranErr = err, ranOpened = 1}
             it ("register, " <> label <> " after the premint was signed and sent: a client refusal") $ do
                 world <- newWorld 1_000
                 withSetup world $ \setup -> do
@@ -441,9 +430,10 @@ spec = describe "#717 a provider that refuses a read before anything is submitte
                         runtime = base{rtUtxosAt = \address -> afterPremint >>= \gone -> if gone then writeIORef fired True >> throwIO failure else rtUtxosAt base address}
                         opener _ use = use (runtime, walletAddress)
                         settings = (setupRegister setup){rgSigner = SignerKeyFile testKeyFile}
-                    (code, out, _) <- withCurrentDirectory (setupDirectory setup) (runCaptured (runRegistryRegisterWith (worldResolver world) (scriptedWriter opener) settings))
+                    (code, out, err) <- withCurrentDirectory (setupDirectory setup) (runCaptured (runRegistryRegisterWith (worldResolver world) (scriptedWriter opener) settings))
                     -- the premint was sent and the refusal fired after it
                     (> countBefore) . length <$> accepted world `shouldReturn` True
                     readIORef fired `shouldReturn` True
                     code `shouldBe` exitCodeOf ClientRefusal
                     receiptField "outcome" out `shouldBe` Just "client-refusal"
+                    keepsServiceTextOut carriesServiceText Ran{ranCode = code, ranOut = out, ranErr = err, ranOpened = 1}

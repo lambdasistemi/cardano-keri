@@ -13,7 +13,6 @@ A person who wants `ckeri` without building it downloads a release package and c
 | Channel | Source | Stability |
 |---------|--------|-----------|
 | `latest` | Tagged releases (`v*`) | Released, for test networks |
-| `dev-linux` | Manual dispatch builds | Development snapshots |
 
 The active channel is declared in `.release-channel.json` at the repository
 root.
@@ -49,6 +48,42 @@ rpm2cpio ckeri-*.rpm | cpio -idmv
 ./usr/bin/ckeri --version
 ```
 
+`--version` prints two rows. The first names the release and the commit the
+executable was built from, `ckeri 0.11.0 (commit <40 hexadecimal digits>)`. Nix
+reads the commit from git when it builds the package, so the row depends on how
+the tree was handed to Nix:
+
+| the tree built | the commit the row names |
+|---|---|
+| a clean git checkout, or a `github:` or `git+` reference to a commit | that commit |
+| a git checkout with uncommitted changes | the commit followed by `-dirty` |
+| a tree with no git metadata, such as an unpacked source archive handed to Nix as `path:<directory>?dir=offchain` | `unknown` |
+| a bare `cabal build`, which Nix did not package | `unknown` |
+
+The second row names the wallet library the program embeds and the commit it is
+pinned at. The packages the release workflow builds, the AppImage, the DEB and
+the RPM, come from a git checkout of the tagged commit and name it. The Nix
+package and the `ckeri` of the demo shell are the same executable, so they follow
+the table.
+
+## Upstreams a release is built on
+
+Every program and library a release is built from that belongs to `lambdasistemi` or `paolino` is pinned at the commit of a published release of its own (a tag
+`vMAJOR.MINOR.PATCH`, optionally with a fourth number, that has a GitHub release), or is named in `scripts/unreleased-pins.txt` with "no release yet". The list
+is the exception, and today it is not empty: some pinned upstreams have not published a release at the pinned commit, and they pass because they are listed.
+
+The hosted check `scripts/check-release-pinned-upstreams.sh` finds the pins itself, in every tracked `flake.lock` (the inputs of its root) and every
+`source-repository-package` of every tracked `cabal.project*`. It refuses:
+
+- a pin that is neither a published release nor named on the list;
+- a tag with no published release (none, a draft or a pre-release);
+- a list entry whose commit is a published release now, or that nothing pins any more;
+- an answer from the releases service that cannot be read as a release.
+
+Each list line reads `<owner>/<repository> <commit> no release yet`. A new line is a change to that file and is reviewed as one; the check does not compare with
+earlier versions of the list. Singular keeps its own check (`scripts/check-singular-release.sh`), which requires a three-number tag; both use the same release
+lookup, `scripts/release-lookup.sh`. Pins of other owners and what an upstream pins in its own lock are not read.
+
 ## Release process
 
 Releases are driven by the Cabal version in `offchain/cardano-keri.cabal`
@@ -63,9 +98,10 @@ Releases are driven by the Cabal version in `offchain/cardano-keri.cabal`
 
 2. **Linux Release** (`release.yml`) — triggered by `v*` tag pushes,
    pull requests, and manual dispatch. Tag pushes build release artifacts
-   and publish them to the GitHub release. PRs build dev
-   artifacts and smoke-test them without publishing; a manual dispatch does the
-   same unless it sets `publish=yes`, which publishes to the `dev-linux` channel.
+   and publish them to the GitHub release. PRs and manual dispatches build dev
+   artifacts and smoke-test them without publishing; the dev artifacts are kept
+   as workflow artifacts for 14 days, never as a release, so the only tags the
+   release machinery creates are version tags (`v<version>`).
 
 Merging a release PR does **not** publish. The next planner run on `main`
 creates the tag, and the tag-push workflow publishes.

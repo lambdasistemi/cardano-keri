@@ -31,7 +31,7 @@ The commands of `ckeri wallet` end with the library's own statuses (the table "E
 |---|---|---|---|
 | `ckeri: missing --state-token` + usage | any registry command | the flag was left out and `singular.json` has no `state-token` key; give the flag, or add the key | exit 2 |
 | `cannot read the vault file PATH: it does not exist` | any write with `--signing-key-vault` | wrong path; check the vault file the person noted for that role (it is on the command line) | before any transaction, exit 10 |
-| `koios-network-not-pinned: network magic 42 has no pinned network time; Koios is used on preprod, network magic 1` | `ckeri checkpoint` / `status` | `--network-time DIR` was left out on the local chain | exit 1 |
+| `provider-not-built: …`, or a refusal naming the network time | `ckeri checkpoint` / `status` | the provider could not be built (a token file that cannot be read, a URL that is none), or the network (magic 42 on the local chain) has no pinned network time: give `--network-time DIR`; the path of the token file is never shown | exit 1 |
 | `kli-export-invalid: PATH: joint-witness: inception requires a witnessed tally and enough verified receipts` | register | the inception export has no witnessed tally or too few verified receipts: use the export with its receipts | before any transaction |
 | `already registered in this registry: the active token of KEY stands at the checkpoint validator's address` | register | the identifier is registered; nothing to book | before any transaction, exit 10 |
 | `deposit-below-floor: the requested deposit of N lovelace is below the registry's initial floor of M lovelace (minimum ADA … + checkpoint deposit … + freeze bond … + one premium …); nothing was staged, signed or sent` | register | `--deposit` is under the floor: omit it (the default is the floor) or give at least M | before any transaction, exit 10 |
@@ -48,6 +48,18 @@ The commands of `ckeri wallet` end with the library's own statuses (the table "E
 | a body "the tip has expired" (`ckeri wallet submit`) | submit | the bundle's window ended: rebuild (stage again) | before the first send |
 
 ## The provider's request limit (`RateLimited`)
+
+From Singular 3.0.0 the provider withholds the text of a service answer (it reads `<not published>`), so the request limit is no longer named in the reason, and the class of the stop depends on where the command was when the limit came:
+
+| where the command was | what the person sees | exit |
+|---|---|---|
+| before it sent any transaction | `node-unavailable`, then `nothing was submitted; nothing was spent` | 12 |
+| after a transaction of the run was sent (a later read is refused) | `partial`, the reason says `this command sent <transaction ids> before it stopped, and nothing is resubmitted`, and the receipt lists them under `submitted` | 15 |
+| `ckeri status`, `ckeri checkpoint` and `ckeri attestation read`, the provider failing before the checkpoint is found (the registry's resolution, the lookup of the live output) | `provider-not-built` for a token file that cannot be read; a failure at the registry's resolution is an uncaught exception naming `ProviderUnavailable <not published>`; for `status` and `checkpoint`, a refused lookup of the live output is handled: `provider-read-failed`, with the provider's reason | 1 |
+| `ckeri status` and `ckeri checkpoint`, the provider failing only in the read that links the checkpoint to its booking and fold | the checkpoint is printed with `links: not linked` and `failed-link: <name>` (the provider's reason beside it): a reader judges completeness by the links, never by the exit code. Pinned by the example "prints the fold's chain point as not linked, naming the missing link, when the provider does not serve the booking transaction…" of `RegistryReadbackCommandSpec`, which runs the command and requires exit 0 beside `links: not linked` | 0 |
+| `ckeri attestation read`, the provider refusing a read after the checkpoint is found | the checkpoint is refused and the command ends; it never links the booking or the fold and prints no links | 1 |
+
+The advice is the same in every row, and an exit 15 is the row where it matters most: something was sent, so the recovery is the one for a partial run (read the chain for the listed transactions), never the same command again. The three forms below were observed before that change.
 
 Source: a preprod run of 8 December, where from the evening on the reads of the public Koios stopped this way (its answers were HTTP 429 with the text `Exceeded Tier Limit`, a used-up daily allowance), and the code of `deployment-koios` that raises it.
 

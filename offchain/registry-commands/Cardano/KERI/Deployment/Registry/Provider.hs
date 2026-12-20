@@ -1,9 +1,9 @@
 {- |
 Module      : Cardano.KERI.Deployment.Registry.Provider
-Description : What a registry command runs over on Koios, and the one rule for the directory of the network time
+Description : The ledger provider a registry command runs over, built where it is built and nowhere else, and the one rule for the directory of the network time
 
-A registry command runs on Koios (a URL and an optional token file); the node-socket provider it once could run on is retired, and its flags are
-refused by the shared reader. This module holds the openers a command may be run over, the rule for the directory of the network time that every
+A registry command runs over the ledger provider Singular builds from the provider settings (a URL and an optional token file): the node-socket provider it
+once could run on is retired, and its flags are refused by the shared reader. This module holds the one construction of that provider, the rule for the directory of the network time that every
 provider command of ckeri shares, and the noun the reports use for the other end of the chain.
 -}
 module Cardano.KERI.Deployment.Registry.Provider (
@@ -12,19 +12,23 @@ module Cardano.KERI.Deployment.Registry.Provider (
     inProviderWords,
     evidence,
     reasonText,
-    koiosAccessOf,
-    koiosReadAccessOf,
+    withRegistryProvider,
+    withTracedRegistryProvider,
+    renderProviderNotBuilt,
 ) where
 
-import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosAccess (..))
-import Cardano.KERI.Deployment.Registry.KeySource (OpenedSigner (..))
+import Control.Tracer (Tracer, nullTracer, traceWith)
 import Data.ByteString (ByteString)
 import Data.List (stripPrefix)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Text.Encoding.Error (lenientDecode)
-import Singular.CLI.FlagGroup (Signer (..))
-import Singular.Registry.ProviderSettings (ProviderSettings (..))
+import Singular.CLI.Trace (Trace, backendUnder)
+import Singular.Registry.Evidence (NoWitness)
+import Singular.Registry.LedgerProvider (LedgerProvider)
+import Singular.Registry.LocknessKoios (withLocknessKoiosObserved)
+import Singular.Registry.ProviderSettings (ProviderSettings)
+import Singular.Registry.ServiceEvidence (serviceBackendEvent)
 
 -- | What a refusal of an empty directory of the network time says after the name of the flag.
 networkTimeNeedsValue :: String
@@ -74,22 +78,18 @@ evidence text = "\xE000" <> concatMap doubled text <> "\xE001"
 reasonText :: ByteString -> String
 reasonText = T.unpack . TE.decodeUtf8With lenientDecode
 
--- | The access a Koios runtime is opened over: the provider the reader named, the signer's own address as the payer, and the signer.
-koiosAccessOf :: ProviderSettings -> OpenedSigner -> KoiosAccess
-koiosAccessOf settings opened =
-    (koiosReadAccessOf settings)
-        { koiosFundingAddress = openedPayer opened
-        , koiosSigningKey = openedSigner opened
-        }
+{- | Run an action with the ledger provider Singular builds from the settings, with every operation asked of the service
+reported to the trace of the command that runs it: its opening, the network time it read, each operation and its closing.
+This is the one place this program asks for the provider. A provider that cannot be built (a token file that cannot be read,
+a URL that is none) is the reason in words, without the path of the token file.
+-}
+withTracedRegistryProvider :: Tracer IO Trace -> ProviderSettings -> (LedgerProvider NoWitness IO -> IO a) -> IO (Either T.Text a)
+withTracedRegistryProvider tracer = withLocknessKoiosObserved (mapM_ (traceWith (backendUnder tracer)) . serviceBackendEvent)
 
--- | The access of a command that only reads: the provider the reader named, with no payer and no signing key.
-koiosReadAccessOf :: ProviderSettings -> KoiosAccess
-koiosReadAccessOf settings =
-    KoiosAccess
-        { koiosUrl = T.pack (providerUrl settings)
-        , koiosTokenFile = providerTokenFile settings
-        , koiosNetworkMagic = fromIntegral (providerMagic settings)
-        , koiosFundingAddress = ""
-        , koiosSigningKey = SignerKeyFile ""
-        , koiosNetworkTime = providerTimeDirectory settings
-        }
+-- | The provider of a command that keeps no trace: the status and checkpoint reads, and the stand-ins of the tests.
+withRegistryProvider :: ProviderSettings -> (LedgerProvider NoWitness IO -> IO a) -> IO (Either T.Text a)
+withRegistryProvider = withTracedRegistryProvider nullTracer
+
+-- | How a command words a provider that could not be built.
+renderProviderNotBuilt :: T.Text -> String
+renderProviderNotBuilt reason = "provider-not-built: " <> T.unpack reason

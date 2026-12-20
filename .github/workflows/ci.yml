@@ -152,6 +152,20 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
 
+  # #732: every program and library the shipped ckeri is built from, owned by lambdasistemi or paolino, is pinned at a published release; the pins are discovered from the
+  # tracked flake.lock and cabal.project files, and the ones whose upstream has no release yet are named in scripts/unreleased-pins.txt (a list that can only shrink).
+  release-pinned-upstreams:
+    name: Release-pinned upstreams
+    runs-on: nixos
+    steps:
+      - uses: actions/checkout@v6
+      - name: The check refuses an unreleased, an unlisted and a stale pin
+        run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#git github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#jq github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gawk github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnused github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnugrep github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#findutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#curl --command bash scripts/check-release-pinned-upstreams.sh --self-test
+      - name: Every pinned upstream is a published release or is named as having none
+        run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#git github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#jq github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gawk github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnused github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnugrep github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#findutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#curl --command bash scripts/check-release-pinned-upstreams.sh
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
   release-scripts:
     name: Release scripts (changelog + planner)
     runs-on: nixos
@@ -172,6 +186,19 @@ jobs:
           nixpkgs#gnused
           nixpkgs#git
           --command bash -c 'scripts/release/test-changelog && scripts/release/test-plan && scripts/release/test-next-version'
+      # #732: the planner and every release workflow step that can create a tag are run in a fixture repository, and every tag they create is a version tag
+      # vMAJOR.MINOR.PATCH; the check refuses a planner, a step and a new workflow that name another tag, each in its own control.
+      - name: The release machinery creates only version tags
+        run: >-
+          nix shell
+          github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash
+          github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils
+          github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnugrep
+          github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnused
+          github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#git
+          github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#jq
+          github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#yq-go
+          --command bash scripts/release/test-tag-shape
 
   # #656: the Onchain (Aiken) check is several parallel jobs, and the required status "Onchain (Aiken)" is the last job below, which needs them all. On a pull request
   # whose changed paths are all ones the jobs never read (scripts/onchain-scope.sh), the jobs are skipped and the required status still reports success.
@@ -563,6 +590,10 @@ jobs:
       - name: ckeri wallet help equals the shared tree's, and the version names the wallet library
         working-directory: offchain
         run: nix build --quiet --no-write-lock-file .#checks.x86_64-linux.wallet-help-equality
+      # #732: `ckeri --version` names its version and the commit the executable was built from; the check refuses a version with no commit, a placeholder, a stale commit and another version.
+      - name: ckeri --version names the commit the executable was built from
+        working-directory: offchain
+        run: nix build --quiet --no-write-lock-file .#checks.x86_64-linux.ckeri-version-commit
       - name: Check ckeri opt-env-conf surface and precedence
         run: |
           nix build --quiet --no-write-lock-file ./offchain#ckeri

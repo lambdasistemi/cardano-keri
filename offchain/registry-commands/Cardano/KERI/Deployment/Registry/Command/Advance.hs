@@ -17,8 +17,6 @@ module Cardano.KERI.Deployment.Registry.Command.Advance (
     advanceEventFields,
 ) where
 
-import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosOpened (..))
-import Cardano.KERI.Deployment.Koios.Runtime (providerOutage)
 import Cardano.KERI.Deployment.Registry.Advance (
     AdvanceEvent (..),
     AdvanceFailure (..),
@@ -52,9 +50,10 @@ import Cardano.KERI.Deployment.Registry.Command.Common (
 import Cardano.KERI.Deployment.Registry.KeySource (refuseTakenBundleOf)
 import Cardano.KERI.Deployment.Registry.Provider (
     evidence,
-    koiosAccessOf,
  )
+import Cardano.KERI.Deployment.Registry.ProviderRuntime (latestSessionOf)
 import Cardano.KERI.Deployment.Registry.Readback (writerOf)
+import Cardano.KERI.Deployment.Registry.SessionReads (providerOutage)
 import Cardano.KERI.Deployment.Registry.Write (finishCommand, preflight, refuse, refusedWithPlanned, textFields)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId)
 import Control.Exception (IOException, toException, try)
@@ -97,7 +96,7 @@ runRegistryAdvanceWith resolver writer settings = finishCommand (raTrace setting
         hPutStrLn stderr "ckeri: not for mainnet"
         opened <- openSignerFor "advance" (raProvider settings) (raSigner settings)
         primary <- loadPrimaryBlueprint (raBlueprint settings) >>= orRefuse
-        (identity, record) <- resolveRegistryFor resolver "advance" (raBlueprint settings) (koiosAccessOf (raProvider settings) opened) primary (raRegistry settings) >>= orRefuse
+        (identity, record) <- resolveRegistryFor tracer resolver "advance" (raBlueprint settings) (raProvider settings) primary (raRegistry settings) >>= orRefuse
         export <-
             try @IOException (BS.readFile (raRotationExport settings)) >>= \case
                 Left failure -> refuse ("rotation-export-invalid: " <> raRotationExport settings <> ": " <> show failure)
@@ -105,7 +104,7 @@ runRegistryAdvanceWith resolver writer settings = finishCommand (raTrace setting
         deployment <- either (refuse . ("deployment-refused: " <>) . renderRefusal) pure (deriveRecordedDeployment primary identity record)
         pure (opened, primary, identity, record, export, deployment)
     let identifier = TE.encodeUtf8 (raAid settings)
-    writer tracer "registry advance" opened (raProvider settings) (raConfirmTimeout settings) (raRegistry settings) $ \_ koios runtime payer -> do
+    writer tracer "registry advance" opened (raProvider settings) (raConfirmTimeout settings) (raRegistry settings) $ \_ ledger runtime payer -> do
         reported <- newIORef []
         outcome <-
             advanceRegistration
@@ -118,7 +117,7 @@ runRegistryAdvanceWith resolver writer settings = finishCommand (raTrace setting
                     , advanceAid = raAid settings
                     , advanceExport = export
                     , advanceWriter = \ref ->
-                        openedAcquire koios (\acquired -> writerOf deployment acquired identifier ref) >>= \case
+                        latestSessionOf ledger (providerMagic (raProvider settings)) (\acquired -> writerOf deployment acquired identifier ref) >>= \case
                             Left failure
                                 | Just said <- providerOutage (toException failure) -> pure (Left (WriterProviderDown (NoProducingTransaction ("the provider could not be read: " <> said))))
                                 | otherwise -> pure (Left (NoProducingTransaction ("the provider could not be read: " <> show failure)))

@@ -16,7 +16,6 @@ policy only) it refuses by name before any reference output is read.
 -}
 module Cardano.KERI.Deployment.RegistryAdvanceSelectionSpec (spec) where
 
-import Cardano.KERI.Deployment.Koios.RegistryRuntime (KoiosOpened (..))
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..))
 import Cardano.KERI.Deployment.Registry.Command.Advance (RegistryAdvanceSettings (..), runRegistryAdvanceWith)
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (..), ScriptReference (..))
@@ -35,7 +34,7 @@ import System.FilePath ((</>))
 
 import System.IO.Temp (withSystemTempDirectory)
 
-import Cardano.KERI.Deployment.RegistryTestSupport (receiptField, scriptedFoldWriter, testKeyFile, testProvider)
+import Cardano.KERI.Deployment.RegistryTestSupport (Provided (..), noSessionProvider, receiptField, scriptedFoldWriter, testKeyFile, testProvider)
 import Cardano.KERI.Deployment.RegistryTokenFixture (worldResolverWith, worldToken)
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Receipt (OutcomeClass (..), exitCodeOf)
@@ -68,7 +67,7 @@ run pairing = withSystemTempDirectory "advance-selection" $ \scratch -> do
     asked <- newIORef []
     let base = runtimeOf noFaults world
         runtime = base{rtOutputs = \refs -> modifyIORef' asked (<> Set.toList refs) >> rtOutputs base refs}
-        script _ use = use (KoiosOpened runtime (\_ -> fail "a session of the chain was acquired")) walletAddress
+        script _ use = use (Provided runtime noSessionProvider) walletAddress
         settings =
             RegistryAdvanceSettings
                 { raProvider = testProvider 42

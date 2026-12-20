@@ -7,8 +7,9 @@ A wallet about to sign a transaction that a ckeri command built for one step che
 statements about the whole transaction. Neither one is part of any step's own acceptance: the
 step's validators accept what they accept, and these statements are checks on the signer's side.
 
-* **Nothing but the step's payments** (`NothingButPayments`, `CheckpointNothingButPayments`):
-  every output is placed by the step, or it is change returning to the payer.
+* **Nothing but the step's payments** (`NothingButPayments`, `CheckpointNothingButPayments`,
+  `NothingButPaymentsOf`): every output is placed by the step, or it is change returning to the
+  payer, and the treasury donation is exactly the dues of the step (`DonationIs`).
 * **Only the deployment's scripts** (`OnlyDeploymentScripts`): every minting policy, every
   invoked script and every spent script output belongs to the ckeri deployment.
 
@@ -38,6 +39,35 @@ reads a payment the same way. Change and every other output keep the bare-output
 step (`placedPayout`, `placedCommitment`). -/
 def paymentNaming (i : Interpretation) (ref : OutRef) (x : ObservedOutput) : Bool :=
   x.assets == [] && x.stakingCredential == none && i.repays x == some ref
+
+/-! ## The treasury donation
+
+A transaction's treasury donation is value that leaves the payer's hands. **The statements fix
+it to exactly what the step owes, as they fix every output that leaves the payer**: a donation of
+one lovelace more or less, or any donation by a step that owes none, is refused. The chain's own
+check is a bound (`requiredTreasury ≤ donation`, `Application.moneyRouted`); the signer states the
+exact value. The fee is not fixed here: the wallet shows it, and the chain's minimum is not the
+step's to fix. -/
+
+/-- The transaction's treasury donation is exactly `dues`. -/
+def DonationIs (dues : Nat) (o : Observation) : Prop := o.donation = dues
+
+def donationIsB (dues : Nat) (o : Observation) : Bool := o.donation == dues
+
+/-- The Bool mirror of `DonationIs` agrees with it. -/
+theorem donationIsB_iff (dues : Nat) (o : Observation) :
+    donationIsB dues o = true ↔ DonationIs dues o := by
+  unfold donationIsB DonationIs
+  exact beq_iff_eq
+
+instance (dues : Nat) (o : Observation) : Decidable (DonationIs dues o) :=
+  inferInstanceAs (Decidable (o.donation = dues))
+
+/-- What an ordinary checkpoint spend's flow donates to the treasury. The ordinary `Flow` carries
+no donation: the model's donation field belongs to the suspended machine's `SFlow`
+(`Suspension.SFlow.donation`), and an ordinary spend is the `SFlow` of that flow with the field at
+its default. -/
+def flowDonation (flow : Flow) : Nat := ({ base := flow } : Suspension.SFlow).donation
 
 /-! ## Amounts
 
@@ -148,14 +178,17 @@ def paidNaming (i : Interpretation) (outputs : List ObservedOutput) (address : N
 /-- **Nothing but the step's payments**, over the application's observation. Every output is
 placed by an action with exactly the amount it places, returns to the payer, or is a refund; and
 the payments of a return to an address other than the payer's are exactly what that return owes
-it, request by request. -/
+it, request by request; and the treasury donation is exactly the dues of the actions
+(`requiredTreasury`: the registration costs of the folded requests and the termination
+donations). -/
 def NothingButPayments (i : Interpretation) (release : PublishedRelease)
     (genesis : GenesisAmounts) (payer : Address) (o : Observation) : Prop :=
   (∀ index x, o.outputs[index]? = some x →
     returnsTo payer x = true ∨ o.actions.any (places i release genesis o index x) = true ∨
       isRefund i release o x = true) ∧
   (∀ entry ∈ requiredReturns i release o, entry.2.1 ≠ payer.paymentCredential →
-    paidNaming i o.outputs entry.2.1 entry.1 = owedNaming (requiredReturns i release o) entry.1)
+    paidNaming i o.outputs entry.2.1 entry.1 = owedNaming (requiredReturns i release o) entry.1) ∧
+  DonationIs (requiredTreasury i release o) o
 
 /-- A list of outputs all pass a test that reads their position: the same as the test passing at
 each position. -/
@@ -176,7 +209,8 @@ def nothingButPaymentsB (i : Interpretation) (release : PublishedRelease)
       isRefund i release o x) &&
   ((requiredReturns i release o).all fun entry =>
     entry.2.1 == payer.paymentCredential ||
-      paidNaming i o.outputs entry.2.1 entry.1 == owedNaming (requiredReturns i release o) entry.1)
+      paidNaming i o.outputs entry.2.1 entry.1 == owedNaming (requiredReturns i release o) entry.1) &&
+  donationIsB (requiredTreasury i release o) o
 
 /-- The Bool mirror of `NothingButPayments` agrees with it. -/
 theorem nothingButPaymentsB_iff (i : Interpretation) (release : PublishedRelease)
@@ -184,8 +218,8 @@ theorem nothingButPaymentsB_iff (i : Interpretation) (release : PublishedRelease
     nothingButPaymentsB i release genesis payer o = true ↔
       NothingButPayments i release genesis payer o := by
   unfold nothingButPaymentsB NothingButPayments
-  rw [Bool.and_eq_true]
-  refine and_congr ?_ ?_
+  rw [Bool.and_eq_true, Bool.and_eq_true, and_assoc]
+  refine and_congr ?_ (and_congr ?_ (donationIsB_iff _ o))
   · rw [zipIdx_all_iff o.outputs (fun x index => returnsTo payer x ||
       o.actions.any (places i release genesis o index x) || isRefund i release o x)]
     simp only [Bool.or_eq_true]
@@ -216,7 +250,8 @@ theorem nothingButPaymentsB_iff (i : Interpretation) (release : PublishedRelease
 The checkpoint model states the money of a step as its `Flow` (refund, hunter, convictor) and
 its successor state. The custody history (`CarrierHistory.spend`) gives the step a transaction
 with the successor output; the statement over that transaction is: every output returns to the
-payer, is the successor holding exactly what its state holds, or is one of the flow's payments. -/
+payer, is the successor holding exactly what its state holds, or is one of the flow's payments;
+and the treasury donation is the flow's (`flowDonation`: none, for an ordinary flow). -/
 
 /-- The successor of a checkpoint spend: at the spent output's own address, holding the
 checkpoint's one token, with the successor state's datum, and exactly the lovelace the state
@@ -260,13 +295,15 @@ def CheckpointNothingButPayments (i : Interpretation) (release : PublishedReleas
     (token : TokenId) (aid : AID) (payer : Address) (old : ObservedOutput) (flow : Flow)
     (state : Checkpoint.State) (o : Observation) : Prop :=
   (o.outputs.filter (successor i release token aid old state)).length ≤ 1 ∧
-  unaccounted i release token aid payer old flow state o = []
+  unaccounted i release token aid payer old flow state o = [] ∧
+  DonationIs (flowDonation flow) o
 
 def checkpointNothingButPaymentsB (i : Interpretation) (release : PublishedRelease)
     (token : TokenId) (aid : AID) (payer : Address) (old : ObservedOutput) (flow : Flow)
     (state : Checkpoint.State) (o : Observation) : Bool :=
   decide ((o.outputs.filter (successor i release token aid old state)).length ≤ 1) &&
-  (unaccounted i release token aid payer old flow state o).isEmpty
+  (unaccounted i release token aid payer old flow state o).isEmpty &&
+  donationIsB (flowDonation flow) o
 
 /-- The Bool mirror of `CheckpointNothingButPayments` agrees with it. -/
 theorem checkpointNothingButPaymentsB_iff (i : Interpretation) (release : PublishedRelease)
@@ -275,7 +312,8 @@ theorem checkpointNothingButPaymentsB_iff (i : Interpretation) (release : Publis
     checkpointNothingButPaymentsB i release token aid payer old flow state o = true ↔
       CheckpointNothingButPayments i release token aid payer old flow state o := by
   unfold checkpointNothingButPaymentsB CheckpointNothingButPayments
-  simp only [Bool.and_eq_true, decide_eq_true_eq, List.isEmpty_iff]
+  simp only [Bool.and_eq_true, decide_eq_true_eq, List.isEmpty_iff, donationIsB, DonationIs,
+    beq_iff_eq, and_assoc]
 
 /-! ## Only the deployment's scripts
 

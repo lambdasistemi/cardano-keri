@@ -89,7 +89,7 @@ The file `rules/nothing-but-payments.shacl.ttl` reports a violation when an outp
 
 ## The rule on carried scripts
 
-The file `rules/no-foreign-script-carried.shacl.ttl` reports a violation when the transaction carries a script, in its witness set or as a reference script on an output, that is not one of the registry's four. It is a signing policy beside the model's `OnlyDeploymentScripts`, which is about the policies a transaction mints, the scripts it runs and the script credentials it spends: the graph shows none of the three, so no row of that statement is checked. The whole file:
+The file `rules/no-foreign-script-carried.shacl.ttl` reports a violation when the transaction carries a script, in its witness set or as a reference script on an output, that is not one of the registry's four. It is a signing policy beside the model's `OnlyDeploymentScripts`, which is about the policies a transaction mints, the scripts it runs and the script credentials it spends: the graph of a transaction alone shows none of the three, and this rule reads none of them (not the policies it mints, not the scripts it runs, not the script credentials it spends, which only a graph with the spent outputs could show), so no row of that statement is checked. The whole file:
 
 ```turtle
 --8<-- "rules/no-foreign-script-carried.shacl.ttl"
@@ -120,19 +120,45 @@ Sign only when the script ends with no error, and sign the very `burn.bundle` it
 
 ## Let the wallet run the rules
 
-`cwt` runs the same rules itself, on every transaction of a bundle, from a rule set package: `cwt bundle check` reports a violation (exit 22) and `cwt sign` signs nothing and reads no key (exit 25) when a transaction breaks a rule. The package is one folder; `ckeri` writes it from the registry and the address you pay from:
+`cwt` runs the same rules itself, on every transaction of a bundle, from a rule set package: `cwt bundle check` reports a violation (exit 22) and `cwt sign` signs nothing and reads no key (exit 25) when a transaction breaks a rule. The package is one folder; `ckeri` writes it from the registry and the address you pay from. **Write two packages and use the right one for each step:**
+
+| step you are about to sign | package | rules in it |
+|---|---|---|
+| a burn of an attestation you chose | written with `--burn-attestation` | the burn rule, the payment rule, the rule on carried scripts |
+| any other step | written without `--burn-attestation` | the payment rule, the rule on carried scripts |
+
+The package for a burn reports every transaction that does not burn the chosen attestation, so a bundle for any other step is always refused by it.
 
 ```bash
+# for a burn
 ckeri registry rules-package --koios-url "$KOIOS_URL" --network-time "$NETWORK_TIME" --network-magic 42 \
   --blueprint "$BLUEPRINT" --state-token "$STATE_TOKEN" --payer "$ADDRESS" \
-  --burn-attestation "$TOKEN_NAME" --package-out signer-rules-package
-cwt bundle check burn.bundle --rules signer-rules-package
-cwt sign burn.bundle --rules signer-rules-package --rules-identity "$IDENTITY" --signing-key-vault alice.age
+  --burn-attestation "$TOKEN_NAME" --package-out burn-package
+# the check prints "ok: transactions=N ..." when every rule is kept; a burn is exactly one transaction
+cwt bundle check burn.bundle --rules burn-package | grep -Eq '^ok: transactions=1 ' || { echo "not one transaction, or a rule is broken: do not sign" >&2; exit 1; }
+cwt sign burn.bundle --rules burn-package --rules-identity "$IDENTITY" --signing-key-vault alice.age
+
+# for every other step
+ckeri registry rules-package --koios-url "$KOIOS_URL" --network-time "$NETWORK_TIME" --network-magic 42 \
+  --blueprint "$BLUEPRINT" --state-token "$STATE_TOKEN" --payer "$ADDRESS" --package-out step-package
+cwt bundle check step.bundle --rules step-package
 ```
 
-`cwt` here is the standalone wallet tool of [cardano-wallet-tools](https://github.com/lambdasistemi/cardano-wallet-tools) from its main branch; `ckeri wallet sign` does not read a rule package yet.
+`cwt` here is the standalone wallet tool of [cardano-wallet-tools](https://github.com/lambdasistemi/cardano-wallet-tools), release 0.5.0 or later; `ckeri wallet sign` does not read a rule package yet.
 
-The command reads the registry as `registry overlay` does, takes no signer, submits nothing and refuses a folder that already exists, with nothing written. `--payer` is required: a package for no payer would judge no payment. `--burn-attestation` is optional and adds the burn rule; leave it out for any other transaction. `--rules` names the folder of the rule files to copy and defaults to the `rules` folder the installed `ckeri` ships (`CKERI_RULES` also names it).
+A burn is one transaction, and `cwt` judges each transaction of a bundle on its own: two transactions that each burn the chosen token both pass the burn rule. The `grep` above refuses a bundle whose check does not print `transactions=1`, as the script under "Run the check" does for the other path.
+
+### What the rules are shown
+
+| path | the graph the rules read |
+|---|---|
+| `cq-rdf body` over one transaction | the transaction, its outputs, its mint and its witness scripts; each input only as a reference: no spent output |
+| `cwt` with a version 1 bundle | the same |
+| `cwt` with a version 2 bundle | the same, and the outputs of the transactions that produced what the signing transaction spends or references (address, value, reference script), each with the identity of its producing transaction and not typed as a transaction |
+
+The shipped rules start from the signing transaction itself, so they judge it alone on every path. None of them reads the amounts of the spent outputs or their script credentials: the payment rule reads the outputs the transaction creates, the rule on carried scripts the scripts of its witness set and the reference scripts on its outputs, the burn rule its mint.
+
+The command reads the registry as `registry overlay` does, takes no signer, submits nothing and refuses a folder that already exists, with nothing written. `--payer` is required: a package for no payer would judge no payment. `--rules` names the folder of the rule files to copy and defaults to the `rules` folder the installed `ckeri` ships (`CKERI_RULES` also names it).
 
 The folder holds:
 
@@ -141,11 +167,9 @@ The folder holds:
 | `rule-set.json` | the manifest the wallet reads |
 | `rules/` | the rule files of this page, copied |
 | `overlay/ckeri.overlay.ttl` | the overlay of this registry and payer, which the wallet adds to the graph of every transaction |
-| `examples/` | for each rule, a transaction that satisfies it and transactions that break it, each the satisfying one plus one alteration; `examples/README.md` names the origin and the alteration of each |
+| `examples/` | for each rule, a transaction that satisfies it and transactions that break it, each the satisfying one plus one alteration, and the transaction they spend an output of; `examples/README.md` names the origin and the alteration of each |
 
-The identity `cwt` prints (`rule set: ckeri-signer-rules 1 sha256:…`) is a digest of every file of the folder. Pin it with `--rules-identity` once you have read the package, so that a changed folder is refused. The wallet does not run the examples; `cq-rdf rules check signer-rules-package` does, and the repository's own package (`rules-package/`, written for a made-up deployment and payer) is checked that way on every change. The examples are built from the overlay, so a package whose examples were written for another deployment is refused by that check.
-
-A package judges one bundle transaction at a time and, with the burn rule in it, reports every transaction that does not burn the chosen attestation: write one package for the burn and another, without `--burn-attestation`, for the rest.
+The identity `cwt` prints (`rule set: ckeri-signer-rules 1 sha256:…`) is a digest of every file of the folder. Pin it with `--rules-identity` once you have read the package, so that a changed folder is refused. The wallet does not run the examples; `cq-rdf rules check burn-package` does, and the repository's own packages (`rules-packages/burn-step` and `rules-packages/other-steps`, written for a made-up deployment and payer) are checked that way on every change. The examples are built from the overlay, so a package whose examples were written for another deployment is refused by that check.
 
 ## Checks that wait for the graph
 
@@ -164,7 +188,7 @@ The transaction graph does not yet read the fields inside `ckeri`'s datums and r
 | the stake reference of an output at a registry script | that output is judged by its payment credential, and the graph reads a pointer stake reference and no stake reference alike (cardano-ledger-rdf gives both no stake credential), so the payment rule cannot tell them apart |
 | the network of an output at a registry script | the graph shows an address's network only inside its text, and the text of a script's address is not in the overlay, so an output at a script of the registry on the other network passes the payment rule |
 | an output at a registry script | its amount, its index and its datum; the overlay cannot name an output by index and the graph does not type the datum |
-| every transaction | the policies it mints (the policy of an asset is not a separate node), the scripts it runs (a redeemer names a purpose and an index) and the script credentials it spends (the spent outputs are not in the graph) |
+| every transaction | the policies it mints (the policy of an asset is not a separate node), the scripts it runs (a redeemer names a purpose and an index) and the script credentials it spends (the graph of a transaction alone holds no spent output; the wallet's graph of a version 2 bundle does, and no shipped rule reads their script credentials or their amounts) |
 | a burn | that nothing is minted beside it |
 
 No rule checks these fields yet; a pass says nothing about them.

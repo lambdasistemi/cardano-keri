@@ -20,6 +20,7 @@ import Cardano.KERI.AID.Release (ReleaseIdentity (..))
 import Cardano.KERI.CLI (parseInstructionsFor, registryRefusalOutcome, runInstructionsWith)
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
 import Cardano.KERI.Deployment.Registry (RegistryScripts (..))
+import Cardano.KERI.Deployment.Registry.Chain (deriveRecordedDeployment)
 import Cardano.KERI.Deployment.Registry.Command.Attestation (runAttestationPublishWith)
 import Cardano.KERI.Deployment.Registry.Command.Common (RegistryResolver, hex, renderAddress)
 import Cardano.KERI.Deployment.Registry.Command.Overlay (OverlayScripts (..), renderOverlay)
@@ -116,7 +117,7 @@ deploymentIdentifiers world work = do
     (code, _, err) <- runCaptured (runAttestationPublishWith (worldResolver world) (scriptedWriter opener) settings)
     (code, err) `shouldSatisfy` ((== ExitSuccess) . fst)
     record <- readAttestationPolicyRecord recordPath >>= either (fail . show) pure
-    deployment <- worldDeployment world
+    deployment <- either (const (fail "the deployment of the world is not derived from its record")) pure (deriveRecordedDeployment (worldBlueprint world) identity (deployedRecord (worldDeployed world)))
     let policy = hex (attestationPolicy record)
     pure
         ( [ script "ckeri.application" (hex (rlApplicationPolicy release))

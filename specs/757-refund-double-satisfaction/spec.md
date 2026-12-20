@@ -55,15 +55,24 @@ address arrive as several outputs.
 - The Lean project builds with no `sorry`; `RefundsComposedInEveryTransaction`
   is a proved theorem with standard axioms only.
 - A new script generation of the checkpoint and application validators enforces
-  refund-names-its-input; the builders and `ckeri` return and convict produce
-  tagged refunds.
+  refund-names-its-input; the builders and `ckeri return` produce tagged
+  refunds. `ckeri` has no conviction command; the conviction builder is the
+  end-to-end one, and it pays tagged.
 - On a devnet: the reproduced transaction is refused, the full sum with tagged
-  outputs is accepted, the existing controls still discriminate, and two
-  convictions across two deployments sharing a refund address are paid both
-  refunds.
+  outputs is accepted, the existing controls still discriminate. Two
+  convictions at two deployments cannot share a transaction today, whatever
+  their payments: the commitment policy burns exactly one marker per
+  transaction, and two deployments of one blueprint share their observer
+  credentials. The devnet shows that transaction refused for those reasons and
+  not for its payments; the guarantee for two convictions is the proved Lean
+  theorem and the validators' own tests.
 - The documents say how a refund arrives.
 
 ## Downstream
 
-The signer's wallet rules (issue 754, its second part) follow the new refund
-shape there; they are not changed here.
+The signer's statements are amended here: a payment is an output with no
+token, no stake part and exactly the repayment datum naming what it repays.
+Two limits stay with the signer's next slice (issue 754): it refuses every
+transaction that spends a suspended checkpoint (issue 766), and it cannot sign
+a payment owed to an address with a stake part, which the validators require
+in full (issue 769). The RDF payment rule's datum rows are issue 762.

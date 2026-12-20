@@ -21,15 +21,15 @@
 - [x] composed-guarantee-proved: no `sorry`, standard axioms only
 
 ## validators
-- [ ] checkpoint-refund-tag
-- [ ] application-refund-tag
-- [ ] validator-budgets-before-after
+- [x] checkpoint-refund-tag
+- [x] application-refund-tag
+- [x] validator-budgets-before-after
 
 ## builders-and-devnet
-- [ ] return-and-conviction-builders-tag
-- [ ] ckeri-return-and-convict
-- [ ] devnet-reproduced-refused-and-controls
-- [ ] devnet-two-convictions-two-deployments
+- [x] return-and-conviction-builders-tag
+- [x] ckeri-return-and-convict
+- [x] devnet-reproduced-refused-and-controls
+- [x] devnet-two-convictions-two-deployments
 
 ## documents
 - [ ] refund-shape-documented

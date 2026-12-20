@@ -55,7 +55,7 @@ address arrive as several outputs.
 - The Lean project builds with no `sorry`; `RefundsComposedInEveryTransaction`
   is a proved theorem with standard axioms only.
 - A new script generation of the checkpoint and application validators enforces
-  refund-names-its-input; the builders and `ckeri return` produce tagged
+  refund-names-its-input; the builders and `ckeri registry return` produce tagged
   refunds. `ckeri` has no conviction command; the conviction builder is the
   end-to-end one, and it pays tagged.
 - On a devnet: the reproduced transaction is refused, the full sum with tagged
@@ -72,7 +72,7 @@ address arrive as several outputs.
 
 The signer's statements are amended here: a payment is an output with no
 token, no stake part and exactly the repayment datum naming what it repays.
-Two limits stay with the signer's next slice (issue 754): it refuses every
-transaction that spends a suspended checkpoint (issue 766), and it cannot sign
+Two limits remain, both follow-ups of issue 754: the signer refuses every
+transaction that spends a suspended checkpoint (issue 766), and it refuses
 a payment owed to an address with a stake part, which the validators require
 in full (issue 769). The RDF payment rule's datum rows are issue 762.

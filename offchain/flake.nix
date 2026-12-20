@@ -1421,6 +1421,16 @@
                 genesis = "${checkpointGenesis}/genesis";
                 protocol11 = wideWindowGenesis;
               };
+              double-satisfaction-return = {
+                # #757: a conviction and an expired request return to one refund address, refused unless each is paid by an output that names it, accepted when each is.
+                matches = [ "#757 a conviction and an expired request return" ];
+                genesis = "${checkpointGenesis}/genesis";
+              };
+              double-satisfaction-pair = {
+                # #757: two convictions of two deployments of the registry in one transaction, evaluated purpose by purpose: each conviction needs an output of its own.
+                matches = [ "#757 two convictions of two deployments" ];
+                genesis = "${checkpointGenesis}/genesis";
+              };
               wallet-mount = {
                 # The wallet tree of cardano-wallet-tools through the installed command: send, then send --bundle, sign and submit, each found on the chain.
                 matches = [ "#740 ckeri wallet send, sign and submit" ];
@@ -1488,6 +1498,8 @@
               "registry-attestation"
               "registry-vault-fold"
               "suspension"
+              "double-satisfaction-return"
+              "double-satisfaction-pair"
               "wallet-mount"
             ];
             # The local aggregate check: every shard check, so that building it runs the whole suite once. No hosted job builds it: each hosted job builds one shard check.

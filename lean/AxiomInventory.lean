@@ -2,6 +2,7 @@ import CardanoKeri
 import CardanoKeri.RegistryTraceWire
 import CardanoKeri.Statements
 import CardanoKeri.Freshness
+import CardanoKeri.RefundCompositionGoals
 import Lean
 
 /-! Complete compiled declaration inventory for the imported CardanoKeri

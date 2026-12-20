@@ -42,6 +42,7 @@ use cardano_keri/testing/keri_application_requests.{
   request_input, request_output, returned, termination, termination_approval_of,
   termination_tx,
 }
+use cardano_keri/testing/repayment_fixture.{repays}
 use keri_application
 use singular_state/preimage.{
   RegistryIdentity, active_token_name, configuration_token_name,
@@ -825,12 +826,15 @@ test a_refund_paid_to_the_refund_key_with_a_stake_credential_is_refused() {
   )
 }
 
-fn two_returns(pays: List<(Address, Int)>) -> Transaction {
+fn two_returns(
+  pays: List<(Address, Int)>,
+  tags: List<Option<OutputReference>>,
+) -> Transaction {
   // Two requests refunding the same address: each is owed its refund.
   let r = Return { ..returned(), lower: 20, upper: 25 }
   // The second request holds a deposit of one less: another approval.
   let other = rows.request_data(9003)
-  let tx = return_tx_of(Return { ..r, pays })
+  let tx = return_tx_of(Return { ..r, pays, tags })
   Transaction {
     ..tx,
     inputs: [
@@ -855,16 +859,44 @@ fn two_returns(pays: List<(Address, Int)>) -> Transaction {
   }
 }
 
-test two_refunds_to_one_address_are_owed_together() {
-  accepts(two_returns([(rows.refund_address, 32), (rows.spender_address, 2)])) && !accepts(
-    two_returns([(rows.refund_address, 16), (rows.spender_address, 18)]),
-  ) && accepts(
+/// Each request is owed its refund by outputs that name it: the first owes 17
+/// and the second 15, to one address, and the outputs of one do not pay the other.
+test two_refunds_to_one_address_are_each_owed_to_outputs_naming_its_request() {
+  let first = Some(reference(60))
+  let second = Some(reference(61))
+  accepts(
     two_returns(
       [
         (rows.refund_address, 17),
         (rows.refund_address, 15),
         (rows.spender_address, 2),
       ],
+      [first, second, None],
+    ),
+  ) && accepts(
+    two_returns(
+      [
+        (rows.refund_address, 10),
+        (rows.refund_address, 7),
+        (rows.refund_address, 9),
+        (rows.refund_address, 6),
+        (rows.spender_address, 2),
+      ],
+      [first, first, second, second, None],
+    ),
+  ) && !accepts(
+    two_returns(
+      [(rows.refund_address, 32), (rows.spender_address, 2)],
+      [first, None],
+    ),
+  ) && !accepts(
+    two_returns(
+      [
+        (rows.refund_address, 15),
+        (rows.refund_address, 17),
+        (rows.spender_address, 2),
+      ],
+      [first, second, None],
     ),
   )
 }
@@ -1678,14 +1710,16 @@ test refunds_to_two_addresses_are_owed_separately() {
     ..rows.request_data(9003),
     refund_address: rows.other_address,
   }
-  let pay = fn(address, lovelace) {
+  let pay = fn(address, lovelace, datum) {
     Output {
       address,
       value: from_lovelace(lovelace),
-      datum: NoDatum,
+      datum,
       reference_script: None,
     }
   }
+  let for_first = InlineDatum(repays(reference(60)))
+  let for_second = InlineDatum(repays(reference(61)))
   let tx = return_tx_of(r)
   let both = Transaction {
     ..tx,
@@ -1698,9 +1732,9 @@ test refunds_to_two_addresses_are_owed_separately() {
       ),
     ],
     outputs: [
-      pay(rows.refund_address, 17),
-      pay(rows.other_address, 15),
-      pay(rows.spender_address, 2),
+      pay(rows.refund_address, 17, for_first),
+      pay(rows.other_address, 15, for_second),
+      pay(rows.spender_address, 2, NoDatum),
     ],
     mint: mint_of(
       [
@@ -1717,7 +1751,10 @@ test refunds_to_two_addresses_are_owed_separately() {
   accepts(both) && !accepts(
     Transaction {
       ..both,
-      outputs: [pay(rows.refund_address, 17), pay(rows.spender_address, 17)],
+      outputs: [
+        pay(rows.refund_address, 17, for_first),
+        pay(rows.spender_address, 17, NoDatum),
+      ],
     },
   )
 }

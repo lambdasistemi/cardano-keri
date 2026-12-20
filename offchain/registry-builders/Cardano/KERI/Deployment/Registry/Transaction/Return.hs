@@ -38,6 +38,7 @@ import Cardano.KERI.Deployment.Registry.Transaction.Types (
     applicationPolicyId,
     attestationPolicyId,
     parametersOf,
+    repaymentOutput,
     validityOf,
  )
 import Cardano.Ledger.Address (Addr (..))
@@ -46,10 +47,9 @@ import Cardano.Ledger.Alonzo.TxBody (scriptIntegrityHashTxBodyL)
 import Cardano.Ledger.Alonzo.TxWits (TxDats (..))
 import Cardano.Ledger.Api.Tx (mkBasicTx, witsTxL)
 import Cardano.Ledger.Api.Tx.Body (mintTxBodyL, mkBasicTxBody, referenceInputsTxBodyL, vldtTxBodyL)
-import Cardano.Ledger.Api.Tx.Out (TxOut, coinTxOutL, mkBasicTxOut)
+import Cardano.Ledger.Api.Tx.Out (TxOut, coinTxOutL)
 import Cardano.Ledger.Api.Tx.Wits (rdmrsTxWitsL)
-import Cardano.Ledger.BaseTypes (Inject (..))
-import Cardano.Ledger.Coin (Coin (..), unCoin)
+import Cardano.Ledger.Coin (unCoin)
 import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.Conway.Scripts (ConwayPlutusPurpose (..))
 import Cardano.Ledger.Core (PParams)
@@ -108,7 +108,7 @@ burnAttestations parameters deployment references payer held budgets = do
         pure (built, purposeSet purposes)
 
 {- | The return of a booked request after its deadline: the refund address is
-paid everything but the tip, and the returner keeps the tip.
+paid everything but the tip by one output that carries the repayment datum naming the request, and the returner keeps the tip.
 -}
 returnRequests ::
     PParams ConwayEra ->
@@ -153,7 +153,7 @@ returnRequestsBurning parameters deployment references payer booking validity re
         tokenValue (applicationPolicyId deployment) (approval record) (-1)
             <> if Map.null burning then mempty else MultiAsset (Map.singleton (attestationPolicyId deployment) (Map.map negate burning))
     mintPurpose policy = ConwayMinting (AsIx (mintingIndex policy minted))
-    refundOut = mkBasicTxOut refundTo (inject (Coin (unCoin (requestOut ^. coinTxOutL) - tip)))
+    refundOut = repaymentOutput refundTo (unCoin (requestOut ^. coinTxOutL) - tip) requestIn
     resolved =
         [referenceConfiguration references, referenceApplication references]
             <> [referenceAttestation references | not (null held)]

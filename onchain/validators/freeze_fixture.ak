@@ -36,6 +36,7 @@ use cardano_keri/checkpoint/retired_layout.{retired_layout}
 use cardano_keri/checkpoint/spelling_fixture.{qualified_keys}
 use cardano_keri/checkpoint/threshold.{Unweighted}
 use cardano_keri/testing/registry_fixture.{representative}
+use cardano_keri/testing/repayment_fixture.{repays}
 
 // ---------------------------------------------------------------------
 // The deployment
@@ -304,13 +305,25 @@ pub fn token_value(lovelace: Int) -> Value {
   from_lovelace(lovelace) |> merge(representative(spent.cesr_aid, 1))
 }
 
-pub fn paid(recipient: ByteArray, lovelace: Int) -> Output {
+/// An output paying `lovelace` to the key `recipient` that names `ref`, the spent
+/// checkpoint it repays (#757).
+pub fn paid_naming(
+  recipient: ByteArray,
+  lovelace: Int,
+  ref: OutputReference,
+) -> Output {
   Output {
     address: from_verification_key(recipient),
     value: from_lovelace(lovelace),
-    datum: NoDatum,
+    datum: InlineDatum(repays(ref)),
     reference_script: None,
   }
+}
+
+/// A payment of the spent checkpoint of this fixture: the hunter's freeze bond or
+/// the premium payee, naming `spent_ref()`.
+pub fn paid(recipient: ByteArray, lovelace: Int) -> Output {
+  paid_naming(recipient, lovelace, spent_ref())
 }
 
 /// The observer envelope of a freeze: `action`, the policy, the spent output

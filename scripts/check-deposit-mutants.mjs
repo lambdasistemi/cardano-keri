@@ -199,7 +199,7 @@ const mutants = [
   {
     name: 'premium-is-paid',
     premise: 'the payee receives at least the premium',
-    edits: [{ file: REGISTER, from: ') >= due\n  } else {', to: ') >= 0\n  } else {' }],
+    edits: [{ file: REGISTER, from: ') >= due && repays(payee, own_ref)\n  } else {', to: ') >= 0 && repays(payee, own_ref)\n  } else {' }],
     killers: t(CONNECTED, 'deposit_paying_the_premium_short_by_one_lovelace_is_refused'),
   },
   {

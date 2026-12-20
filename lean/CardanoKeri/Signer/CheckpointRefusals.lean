@@ -79,6 +79,7 @@ theorem drainedPath (env : SystemEnv)
     (state := .present { live with sn := 1, epoch := 1, pool := 0 }) rfl
     ⟨⟨rfl, rfl⟩, correspondence, fun _ h => by cases h⟩ ⟨rfl, rfl⟩ (fun _ _ h => by cases h)
     (Step.rotateKeepPaid 3 1 6 read (by decide) (by decide)) rfl (by rw [writer]; rfl) ?_
+    (flowPaid_of_payments (by signer_decide))
   rw [writer]
   rfl
 
@@ -95,6 +96,7 @@ theorem rotatedPath (env : SystemEnv)
     (action := .rotate 1 .keep 6) (now := 3) (flow := rotatedFlow) (state := .present rotatedLive)
     rfl ⟨⟨rfl, rfl⟩, correspondence, fun _ h => by cases h⟩ ⟨rfl, rfl⟩ (fun _ _ h => by cases h)
     (Step.rotateKeepPaid 3 1 6 read (by decide) (by decide)) rfl (by rw [writer]; rfl) ?_
+    (flowPaid_of_payments (by signer_decide))
   rw [writer]
   rfl
 
@@ -115,14 +117,15 @@ theorem keepSpend (env : SystemEnv) {identity : Nat} {obs : Observation} {w'}
     (created : obs.outputs[0]? = some advanced)
     (correspondence : AdvanceCorrespondence (env 11) (.rotate 1 .keep 6) (.present live) carrier obs)
     (read : (env 11).rotationTo 0 0 1 = true)
-    (writer : (registered.localWriter (env 11) 11 (.rotate 1 .keep 6)).isSome = true) :
+    (writer : (registered.localWriter (env 11) 11 (.rotate 1 .keep 6)).isSome = true)
+    (paid : FlowPaid i obs.outputs carrier.reference rotatedFlow) :
     SpendAccepted i rp Checkpoint.Examples.p env active 11
       (⟨identity, obs, 0, ledger⟩ : Transaction _ _) registered
       carrier advanced (.rotate 1 .keep 6) 3 rotatedFlow (.present rotatedLive) := by
   subst tx
   exact ⟨input, ⟨⟨created, rfl⟩, correspondence, fun _ h => by cases h⟩, ⟨rfl, rfl⟩,
     (by intro _ _ h; cases h), Step.rotateKeepPaid 3 1 6 read (by decide) (by decide),
-    rfl, writer⟩
+    rfl, writer, paid⟩
 
 theorem depositSpend (env : SystemEnv) {identity : Nat} {obs : Observation} {w'}
     (ledger : ValidLedger foldWorld w' obs 0)
@@ -132,26 +135,28 @@ theorem depositSpend (env : SystemEnv) {identity : Nat} {obs : Observation} {w'}
     (correspondence : AdvanceCorrespondence (env 11) (.rotate 1 .deposit 6) (.present live) carrier obs)
     (read : (env 11).rotationTo 0 0 1 = true)
     (authorized : (env 11).depositAuthorized 1 = true)
-    (writer : (registered.localWriter (env 11) 11 (.rotate 1 .deposit 6)).isSome = true) :
+    (writer : (registered.localWriter (env 11) 11 (.rotate 1 .deposit 6)).isSome = true)
+    (paid : FlowPaid i obs.outputs carrier.reference depositFlow) :
     SpendAccepted i rp Checkpoint.Examples.p env active 11
       (⟨identity, obs, 0, ledger⟩ : Transaction _ _) registered
       carrier advanced (.rotate 1 .deposit 6) 3 depositFlow (.present rotatedLive) := by
   subst tx
   exact ⟨input, ⟨⟨created, rfl⟩, correspondence, fun _ h => by cases h⟩, ⟨rfl, rfl⟩,
     (by intro _ _ h; cases h),
-    Step.rotateDepositPaid 3 1 6 read (by decide) authorized (by decide), rfl, writer⟩
+    Step.rotateDepositPaid 3 1 6 read (by decide) authorized (by decide), rfl, writer, paid⟩
 
 theorem topUpSpend (env : SystemEnv) {identity : Nat} {obs : Observation} {w'}
     (ledger : ValidLedger foldWorld w' obs 0)
     (tx : identity = 103)
     (input : namedInput obs carrier.reference = some carrier)
-    (created : obs.outputs[0]? = some toppedUp) :
+    (created : obs.outputs[0]? = some toppedUp)
+    (paid : FlowPaid i obs.outputs carrier.reference { poolIn := 2 }) :
     SpendAccepted i rp Checkpoint.Examples.p env active 11
       (⟨identity, obs, 0, ledger⟩ : Transaction _ _) registered
       carrier toppedUp (.topUp 2) 3 { poolIn := 2 } (.present toppedUpLive) := by
   subst tx
   exact ⟨input, ⟨⟨created, rfl⟩, trivial, fun _ h => by cases h⟩, ⟨rfl, rfl⟩,
-    (by intro _ _ h; cases h), Step.topUp 3 2 rfl (by decide), rfl, rfl⟩
+    (by intro _ _ h; cases h), Step.topUp 3 2 rfl (by decide), rfl, rfl, paid⟩
 
 theorem freezeSpend (env : SystemEnv) {identity : Nat} {obs : Observation} {w'}
     (ledger : ValidLedger (after foldWorld drainObs) w' obs 0)
@@ -161,12 +166,13 @@ theorem freezeSpend (env : SystemEnv) {identity : Nat} {obs : Observation} {w'}
     (correspondence : AdvanceCorrespondence (env 11) (.freeze 2 6)
       (drainedSys.states 11) drained obs)
     (read : (env 11).freezeTo 1 1 2 = true)
-    (writer : (drainedSys.localWriter (env 11) 11 (.freeze 2 6)).isSome = true) :
+    (writer : (drainedSys.localWriter (env 11) 11 (.freeze 2 6)).isSome = true)
+    (paid : FlowPaid i obs.outputs drained.reference freezeFlow) :
     SpendAccepted i rp p5 env active 11 (⟨identity, obs, 0, ledger⟩ : Transaction _ _) drainedSys
       drained frozen (.freeze 2 6) 4 freezeFlow (.present frozenLive) := by
   subst tx
   exact ⟨input, ⟨⟨created, rfl⟩, correspondence, fun _ h => by cases h⟩, ⟨rfl, rfl⟩,
-    (by intro _ _ h; cases h), Step.freeze 4 2 6 read (by decide) (by decide) rfl rfl, rfl, writer⟩
+    (by intro _ _ h; cases h), Step.freeze 4 2 6 read (by decide) (by decide) rfl rfl, rfl, writer, paid⟩
 
 theorem convictSpend (env : SystemEnv) {identity : Nat} {obs : Observation} {w'}
     (ledger : ValidLedger pledgeWorld w' obs 0)
@@ -178,52 +184,56 @@ theorem convictSpend (env : SystemEnv) {identity : Nat} {obs : Observation} {w'}
       advanced.credential obs.assets)
     (rival : (env 11).acceptsRival 1 1 = true)
     (entitled : commitment.entitles (env 11) rotatedLive 7 5)
-    (writer : (committed.localWriter (env 11) 11 (.convict 7 commitment)).isSome = true) :
+    (writer : (committed.localWriter (env 11) 11 (.convict 7 commitment)).isSome = true)
+    (paid : FlowPaid i obs.outputs advanced.reference convictFlow) :
     SpendAccepted i rp Checkpoint.Examples.p env active 11
       (⟨identity, obs, 0, ledger⟩ : Transaction _ _) committed
       advanced convicted (.convict 7 commitment) 5 convictFlow
       (.terminationPending rotatedLive.hash) := by
   subst tx
   refine ⟨input, ⟨⟨created, rfl⟩, trivial, fun key h => ?_⟩, ⟨rfl, rfl⟩,
-    (by intro _ _ h; cases h), Step.convict 5 7 commitment rival entitled, by unfold Sys.revealOpen; decide, writer⟩
+    (by intro _ _ h; cases h), Step.convict 5 7 commitment rival entitled, by unfold Sys.revealOpen; decide, writer, paid⟩
   cases h
   exact ⟨presented, corresponds⟩
 
 /-! ## The two assemblies -/
 
-/-- A bare output at the application address is not the successor and, for a payer elsewhere,
-not the payer's; the statement fails unless the flow pays that address that amount. -/
+/-- An output at the application address is not the successor and, for a payer elsewhere, not the
+payer's; the statement fails unless the flow pays what that output reads as. A bare output reads as
+nothing (`reading = none`), so no flow pays it; an output naming the checkpoint reads as an address
+and an amount, which the flow must pay. -/
 theorem stray_unaccounted {rp' : CardanoKeri.Registry.Params} {p : Checkpoint.Params} {flow : Flow}
     {old : ObservedOutput} {state : Checkpoint.State} {o : Observation} {stray : ObservedOutput}
     (member : stray ∈ o.outputs)
-    (bare : paymentOf (releaseTerms i rp' p) stray = some (71, 3))
-    (elsewhere : stray.address ≠ old.address) (unpaid : (71, 3) ∉ flowPayments flow)
+    (reading : Option (Nat × Nat))
+    (read : paymentOf (releaseTerms i rp' p) old.reference stray = reading)
+    (elsewhere : stray.address ≠ old.address) (unpaid : ∀ q ∈ flowPayments flow, reading ≠ some q)
     (other : Address) (notHere : returnsTo other stray = false) :
     ¬ CheckpointNothingButPayments (releaseTerms i rp' p) release active 11 other old flow state o := by
   intro holds
-  have listed : some (71, 3) ∈
+  have listed : reading ∈
       (o.outputs.filter fun x => !returnsTo other x &&
         !successor (releaseTerms i rp' p) release active 11 old state x).map
-        (paymentOf (releaseTerms i rp' p)) := by
-    refine List.mem_map.mpr ⟨stray, List.mem_filter.mpr ⟨member, ?_⟩, bare⟩
+        (paymentOf (releaseTerms i rp' p) old.reference) := by
+    refine List.mem_map.mpr ⟨stray, List.mem_filter.mpr ⟨member, ?_⟩, read⟩
     have : successor (releaseTerms i rp' p) release active 11 old state stray = false := by
       simp only [successor, beq_eq_false_iff_ne.mpr elsewhere, Bool.false_and]
     simp [notHere, this]
   have survives : ∀ (paid : List (Nat × Nat)) (rest : List (Option (Nat × Nat))),
-      (71, 3) ∉ paid → some (71, 3) ∈ rest →
-      some (71, 3) ∈ paid.foldl (fun rest q => rest.erase (some q)) rest := by
+      (∀ q ∈ paid, reading ≠ some q) → reading ∈ rest →
+      reading ∈ paid.foldl (fun rest q => rest.erase (some q)) rest := by
     intro paid
     induction paid with
     | nil => intro rest _ there; exact there
     | cons q paid ih =>
       intro rest fresh there
-      rw [List.mem_cons, not_or] at fresh
-      refine ih _ fresh.2 ((List.mem_erase_of_ne ?_).mpr there)
+      refine ih _ (fun q' h => fresh q' (List.mem_cons_of_mem _ h))
+        ((List.mem_erase_of_ne ?_).mpr there)
       intro same
-      exact fresh.1 (Option.some.inj same)
+      exact fresh q (List.mem_cons_self ..) same
   have := survives (flowPayments flow) _ unpaid listed
   have empty := holds.2
-  unfold unaccounted at empty
+  unfold unaccounted unaccountedBy at empty
   rw [empty] at this
   exact absurd this (by simp)
 
@@ -235,11 +245,12 @@ theorem stray_elsewhere (tx index : Nat) (other : Address)
   rw [← same]
   rfl
 
-theorem stray_is_a_payment (rp' : CardanoKeri.Registry.Params) (p : Checkpoint.Params) (tx index : Nat) :
-    paymentOf (releaseTerms i rp' p) (strayOutput tx index) = some (71, 3) := by
-  unfold paymentOf strayOutput plain
-  simp [releaseTerms]
-  exact ⟨rfl, rfl⟩
+/-- A bare output reads as no payment of any checkpoint. -/
+theorem stray_is_unread (rp' : CardanoKeri.Registry.Params) (p : Checkpoint.Params)
+    (ref : OutRef) (tx index : Nat) :
+    paymentOf (releaseTerms i rp' p) ref (strayOutput tx index) = none := by
+  unfold paymentOf paymentNaming strayOutput Interpretation.repays
+  simp
 
 /-- Builds one checkpoint payment row from an accepted honest spend and its diversion. -/
 theorem payment_row (W : CheckpointWitness) {tx index : Nat}
@@ -262,14 +273,14 @@ theorem payment_row (W : CheckpointWitness) {tx index : Nat}
     (scripts : OnlyDeploymentScripts runScripts runScript W.obs)
     (member : strayOutput tx index ∈ (diverted.apply W.obs).outputs)
     (checkpoint : (strayOutput tx index).address ≠ W.old.address)
-    (unpaid : (71, 3) ∉ flowPayments W.flow) :
+    (unpaid : ∀ q ∈ flowPayments W.flow, (none : Option (Nat × Nat)) ≠ some q) :
     CheckpointPaymentRefused W := by
   refine ⟨⟨journey, path, past⟩, _, _, ⟨W.identity, W.obs, W.fee, ledger⟩,
     ⟨W.identity, diverted.apply W.obs, W.fee, ledger'⟩, ⟨rfl, rfl, rfl⟩, ⟨rfl, rfl, rfl⟩,
     reachNeutral past W.obs W.fee ledger mint noState untouched,
     reachNeutral past _ W.fee ledger' mint' noState' untouched', ⟨honest, holds, scripts⟩,
     altered, fun other elsewhere d script accepted => ?_⟩
-  exact stray_unaccounted member (stray_is_a_payment _ _ _ _) checkpoint unpaid other
+  exact stray_unaccounted member none (stray_is_unread _ _ _ _ _) checkpoint unpaid other
     (stray_elsewhere _ _ _ elsewhere) accepted.2.1
 
 theorem script_row (W : CheckpointWitness) (edit : Edit) (altEnv : SystemEnv)
@@ -304,8 +315,8 @@ theorem rotateKeep_diverted_refused : CheckpointPaymentRefused keepWitness :=
   payment_row keepWitness (tx := 103) (index := 3) journey_run (keepPath Examples.env (by signer_decide))
     foldReach advanceLedger (by ledger) (by signer_decide) (by signer_decide) (by signer_decide) (by signer_decide)
     (by signer_decide) (by signer_decide)
-    (keepSpend _ _ rfl rfl rfl ⟨rfl, _, rfl, rfl, rfl⟩ (by signer_decide) (by signer_decide))
-    (keepSpend _ _ rfl rfl rfl ⟨rfl, _, rfl, rfl, rfl⟩ (by signer_decide) (by signer_decide))
+    (keepSpend _ _ rfl rfl rfl ⟨rfl, _, rfl, rfl, rfl⟩ (by signer_decide) (by signer_decide) (flowPaid_of_payments (by signer_decide)))
+    (keepSpend _ _ rfl rfl rfl ⟨rfl, _, rfl, rfl, rfl⟩ (by signer_decide) (by signer_decide) (flowPaid_of_payments (by signer_decide)))
     (by signer_decide) (by signer_decide) (by signer_decide) (by signer_decide) (by signer_decide)
 
 theorem rotateKeep_foreignMint_refused :
@@ -314,8 +325,8 @@ theorem rotateKeep_foreignMint_refused :
     (keepPath Examples.env (by signer_decide))
     (keepPath (readsMint .advance [(alien, 1)] Examples.env) (by signer_decide)) foldReach
     advanceLedger (by ledger) (by signer_decide) (by signer_decide) (by signer_decide)
-    (keepSpend _ _ rfl rfl rfl ⟨rfl, _, rfl, rfl, rfl⟩ (by signer_decide) (by signer_decide))
-    (keepSpend _ _ rfl rfl rfl ⟨rfl, _, rfl, rfl, rfl⟩ (by signer_decide) (by signer_decide))
+    (keepSpend _ _ rfl rfl rfl ⟨rfl, _, rfl, rfl, rfl⟩ (by signer_decide) (by signer_decide) (flowPaid_of_payments (by signer_decide)))
+    (keepSpend _ _ rfl rfl rfl ⟨rfl, _, rfl, rfl, rfl⟩ (by signer_decide) (by signer_decide) (flowPaid_of_payments (by signer_decide)))
     (by signer_decide) (by signer_decide) (fun d script ex _ => foreignMint_violates _ d script ex)
 
 theorem rotateKeep_foreignSpend_refused :
@@ -323,8 +334,8 @@ theorem rotateKeep_foreignSpend_refused :
   script_row keepWitness foreignSpend keepWitness.env journey_run
     (keepPath Examples.env (by signer_decide)) (keepPath Examples.env (by signer_decide)) foldReach
     advanceLedger (by ledger) (by signer_decide) (by signer_decide) (by signer_decide)
-    (keepSpend _ _ rfl rfl rfl ⟨rfl, _, rfl, rfl, rfl⟩ (by signer_decide) (by signer_decide))
-    (keepSpend _ _ rfl rfl rfl ⟨rfl, _, rfl, rfl, rfl⟩ (by signer_decide) (by signer_decide))
+    (keepSpend _ _ rfl rfl rfl ⟨rfl, _, rfl, rfl, rfl⟩ (by signer_decide) (by signer_decide) (flowPaid_of_payments (by signer_decide)))
+    (keepSpend _ _ rfl rfl rfl ⟨rfl, _, rfl, rfl, rfl⟩ (by signer_decide) (by signer_decide) (flowPaid_of_payments (by signer_decide)))
     (by signer_decide) (by signer_decide) (fun d script ex isScript => foreignSpend_violates _ d script ex isScript)
 
 theorem rotateKeep_foreignRun_refused :
@@ -332,8 +343,8 @@ theorem rotateKeep_foreignRun_refused :
   script_row keepWitness foreignRun keepWitness.env journey_run
     (keepPath Examples.env (by signer_decide)) (keepPath Examples.env (by signer_decide)) foldReach
     advanceLedger (by ledger) (by signer_decide) (by signer_decide) (by signer_decide)
-    (keepSpend _ _ rfl rfl rfl ⟨rfl, _, rfl, rfl, rfl⟩ (by signer_decide) (by signer_decide))
-    (keepSpend _ _ rfl rfl rfl ⟨rfl, _, rfl, rfl, rfl⟩ (by signer_decide) (by signer_decide))
+    (keepSpend _ _ rfl rfl rfl ⟨rfl, _, rfl, rfl, rfl⟩ (by signer_decide) (by signer_decide) (flowPaid_of_payments (by signer_decide)))
+    (keepSpend _ _ rfl rfl rfl ⟨rfl, _, rfl, rfl, rfl⟩ (by signer_decide) (by signer_decide) (flowPaid_of_payments (by signer_decide)))
     (by signer_decide) (by signer_decide) (fun d script ex _ => foreignRun_violates _ d script ex)
 
 /-! ### Rotation depositing the bond -/
@@ -342,8 +353,8 @@ theorem rotateDeposit_diverted_refused : CheckpointPaymentRefused depositWitness
   payment_row depositWitness (tx := 103) (index := 3) journey_run
     (keepPath (depositing Examples.env) (by signer_decide)) foldReach advanceLedger (by ledger)
     (by signer_decide) (by signer_decide) (by signer_decide) (by signer_decide) (by signer_decide) (by signer_decide)
-    (depositSpend _ _ rfl rfl rfl ⟨rfl, _, rfl, rfl, rfl⟩ (by signer_decide) (by signer_decide) (by signer_decide))
-    (depositSpend _ _ rfl rfl rfl ⟨rfl, _, rfl, rfl, rfl⟩ (by signer_decide) (by signer_decide) (by signer_decide))
+    (depositSpend _ _ rfl rfl rfl ⟨rfl, _, rfl, rfl, rfl⟩ (by signer_decide) (by signer_decide) (by signer_decide) (flowPaid_of_payments (by signer_decide)))
+    (depositSpend _ _ rfl rfl rfl ⟨rfl, _, rfl, rfl, rfl⟩ (by signer_decide) (by signer_decide) (by signer_decide) (flowPaid_of_payments (by signer_decide)))
     (by signer_decide) (by signer_decide) (by signer_decide) (by signer_decide) (by signer_decide)
 
 theorem rotateDeposit_foreignMint_refused :
@@ -352,8 +363,8 @@ theorem rotateDeposit_foreignMint_refused :
     (keepPath (depositing Examples.env) (by signer_decide))
     (keepPath (depositing (readsMint .advance [(alien, 1)] Examples.env)) (by signer_decide)) foldReach
     advanceLedger (by ledger) (by signer_decide) (by signer_decide) (by signer_decide)
-    (depositSpend _ _ rfl rfl rfl ⟨rfl, _, rfl, rfl, rfl⟩ (by signer_decide) (by signer_decide) (by signer_decide))
-    (depositSpend _ _ rfl rfl rfl ⟨rfl, _, rfl, rfl, rfl⟩ (by signer_decide) (by signer_decide) (by signer_decide))
+    (depositSpend _ _ rfl rfl rfl ⟨rfl, _, rfl, rfl, rfl⟩ (by signer_decide) (by signer_decide) (by signer_decide) (flowPaid_of_payments (by signer_decide)))
+    (depositSpend _ _ rfl rfl rfl ⟨rfl, _, rfl, rfl, rfl⟩ (by signer_decide) (by signer_decide) (by signer_decide) (flowPaid_of_payments (by signer_decide)))
     (by signer_decide) (by signer_decide) (fun d script ex _ => foreignMint_violates _ d script ex)
 
 theorem rotateDeposit_foreignSpend_refused :
@@ -361,8 +372,8 @@ theorem rotateDeposit_foreignSpend_refused :
   script_row depositWitness foreignSpend depositWitness.env journey_run
     (keepPath (depositing Examples.env) (by signer_decide)) (keepPath (depositing Examples.env) (by signer_decide))
     foldReach advanceLedger (by ledger) (by signer_decide) (by signer_decide) (by signer_decide)
-    (depositSpend _ _ rfl rfl rfl ⟨rfl, _, rfl, rfl, rfl⟩ (by signer_decide) (by signer_decide) (by signer_decide))
-    (depositSpend _ _ rfl rfl rfl ⟨rfl, _, rfl, rfl, rfl⟩ (by signer_decide) (by signer_decide) (by signer_decide))
+    (depositSpend _ _ rfl rfl rfl ⟨rfl, _, rfl, rfl, rfl⟩ (by signer_decide) (by signer_decide) (by signer_decide) (flowPaid_of_payments (by signer_decide)))
+    (depositSpend _ _ rfl rfl rfl ⟨rfl, _, rfl, rfl, rfl⟩ (by signer_decide) (by signer_decide) (by signer_decide) (flowPaid_of_payments (by signer_decide)))
     (by signer_decide) (by signer_decide) (fun d script ex isScript => foreignSpend_violates _ d script ex isScript)
 
 theorem rotateDeposit_foreignRun_refused :
@@ -370,8 +381,8 @@ theorem rotateDeposit_foreignRun_refused :
   script_row depositWitness foreignRun depositWitness.env journey_run
     (keepPath (depositing Examples.env) (by signer_decide)) (keepPath (depositing Examples.env) (by signer_decide))
     foldReach advanceLedger (by ledger) (by signer_decide) (by signer_decide) (by signer_decide)
-    (depositSpend _ _ rfl rfl rfl ⟨rfl, _, rfl, rfl, rfl⟩ (by signer_decide) (by signer_decide) (by signer_decide))
-    (depositSpend _ _ rfl rfl rfl ⟨rfl, _, rfl, rfl, rfl⟩ (by signer_decide) (by signer_decide) (by signer_decide))
+    (depositSpend _ _ rfl rfl rfl ⟨rfl, _, rfl, rfl, rfl⟩ (by signer_decide) (by signer_decide) (by signer_decide) (flowPaid_of_payments (by signer_decide)))
+    (depositSpend _ _ rfl rfl rfl ⟨rfl, _, rfl, rfl, rfl⟩ (by signer_decide) (by signer_decide) (by signer_decide) (flowPaid_of_payments (by signer_decide)))
     (by signer_decide) (by signer_decide) (fun d script ex _ => foreignRun_violates _ d script ex)
 
 /-! ### Top up -/
@@ -379,7 +390,7 @@ theorem rotateDeposit_foreignRun_refused :
 theorem topUp_diverted_refused : CheckpointPaymentRefused topUpWitness :=
   payment_row topUpWitness (tx := 103) (index := 2) journey_run (keepPath Examples.env (by signer_decide))
     foldReach topUpLedger (by ledger) (by signer_decide) (by signer_decide) (by signer_decide) (by signer_decide)
-    (by signer_decide) (by signer_decide) (topUpSpend _ _ rfl rfl rfl) (topUpSpend _ _ rfl rfl rfl)
+    (by signer_decide) (by signer_decide) (topUpSpend _ _ rfl rfl rfl (flowPaid_of_payments (by signer_decide))) (topUpSpend _ _ rfl rfl rfl (flowPaid_of_payments (by signer_decide)))
     (by signer_decide) (by signer_decide) (by signer_decide) (by signer_decide) (by signer_decide)
 
 theorem topUp_foreignMint_refused :
@@ -387,7 +398,7 @@ theorem topUp_foreignMint_refused :
   script_row topUpWitness foreignMint topUpWitness.mintEnv journey_run
     (keepPath Examples.env (by signer_decide)) (keepPath Examples.env (by signer_decide)) foldReach
     topUpLedger (by ledger) (by signer_decide) (by signer_decide) (by signer_decide)
-    (topUpSpend _ _ rfl rfl rfl) (topUpSpend _ _ rfl rfl rfl)
+    (topUpSpend _ _ rfl rfl rfl (flowPaid_of_payments (by signer_decide))) (topUpSpend _ _ rfl rfl rfl (flowPaid_of_payments (by signer_decide)))
     (by signer_decide) (by signer_decide) (fun d script ex _ => foreignMint_violates _ d script ex)
 
 theorem topUp_foreignSpend_refused :
@@ -395,7 +406,7 @@ theorem topUp_foreignSpend_refused :
   script_row topUpWitness foreignSpend topUpWitness.env journey_run
     (keepPath Examples.env (by signer_decide)) (keepPath Examples.env (by signer_decide)) foldReach
     topUpLedger (by ledger) (by signer_decide) (by signer_decide) (by signer_decide)
-    (topUpSpend _ _ rfl rfl rfl) (topUpSpend _ _ rfl rfl rfl)
+    (topUpSpend _ _ rfl rfl rfl (flowPaid_of_payments (by signer_decide))) (topUpSpend _ _ rfl rfl rfl (flowPaid_of_payments (by signer_decide)))
     (by signer_decide) (by signer_decide) (fun d script ex isScript => foreignSpend_violates _ d script ex isScript)
 
 theorem topUp_foreignRun_refused :
@@ -403,7 +414,7 @@ theorem topUp_foreignRun_refused :
   script_row topUpWitness foreignRun topUpWitness.env journey_run
     (keepPath Examples.env (by signer_decide)) (keepPath Examples.env (by signer_decide)) foldReach
     topUpLedger (by ledger) (by signer_decide) (by signer_decide) (by signer_decide)
-    (topUpSpend _ _ rfl rfl rfl) (topUpSpend _ _ rfl rfl rfl)
+    (topUpSpend _ _ rfl rfl rfl (flowPaid_of_payments (by signer_decide))) (topUpSpend _ _ rfl rfl rfl (flowPaid_of_payments (by signer_decide)))
     (by signer_decide) (by signer_decide) (fun d script ex _ => foreignRun_violates _ d script ex)
 
 /-! ### Freeze -/
@@ -413,8 +424,8 @@ theorem freeze_diverted_refused : CheckpointPaymentRefused freezeWitness :=
     (drainedPath Examples.env (by signer_decide) (by signer_decide) ⟨rfl, _, rfl, rfl, rfl⟩ rfl)
     drainReach freezeLedger (by ledger) (by signer_decide) (by signer_decide) (by signer_decide) (by signer_decide)
     (by signer_decide) (by signer_decide)
-    (freezeSpend _ _ rfl rfl rfl ⟨rfl, _, rfl, rfl, rfl⟩ (by signer_decide) (by signer_decide))
-    (freezeSpend _ _ rfl rfl rfl ⟨rfl, _, rfl, rfl, rfl⟩ (by signer_decide) (by signer_decide))
+    (freezeSpend _ _ rfl rfl rfl ⟨rfl, _, rfl, rfl, rfl⟩ (by signer_decide) (by signer_decide) (flowPaid_of_payments (by signer_decide)))
+    (freezeSpend _ _ rfl rfl rfl ⟨rfl, _, rfl, rfl, rfl⟩ (by signer_decide) (by signer_decide) (flowPaid_of_payments (by signer_decide)))
     (by signer_decide) (by signer_decide) (by signer_decide) (by signer_decide) (by signer_decide)
 
 theorem freeze_foreignMint_refused :
@@ -424,8 +435,8 @@ theorem freeze_foreignMint_refused :
     (drainedPath (readsMint .freeze [(alien, 1)] Examples.env) (by signer_decide) (by signer_decide)
       ⟨rfl, _, rfl, rfl, rfl⟩ rfl)
     drainReach freezeLedger (by ledger) (by signer_decide) (by signer_decide) (by signer_decide)
-    (freezeSpend _ _ rfl rfl rfl ⟨rfl, _, rfl, rfl, rfl⟩ (by signer_decide) (by signer_decide))
-    (freezeSpend _ _ rfl rfl rfl ⟨rfl, _, rfl, rfl, rfl⟩ (by signer_decide) (by signer_decide))
+    (freezeSpend _ _ rfl rfl rfl ⟨rfl, _, rfl, rfl, rfl⟩ (by signer_decide) (by signer_decide) (flowPaid_of_payments (by signer_decide)))
+    (freezeSpend _ _ rfl rfl rfl ⟨rfl, _, rfl, rfl, rfl⟩ (by signer_decide) (by signer_decide) (flowPaid_of_payments (by signer_decide)))
     (by signer_decide) (by signer_decide) (fun d script ex _ => foreignMint_violates _ d script ex)
 
 theorem freeze_foreignSpend_refused :
@@ -434,8 +445,8 @@ theorem freeze_foreignSpend_refused :
     (drainedPath Examples.env (by signer_decide) (by signer_decide) ⟨rfl, _, rfl, rfl, rfl⟩ rfl)
     (drainedPath Examples.env (by signer_decide) (by signer_decide) ⟨rfl, _, rfl, rfl, rfl⟩ rfl)
     drainReach freezeLedger (by ledger) (by signer_decide) (by signer_decide) (by signer_decide)
-    (freezeSpend _ _ rfl rfl rfl ⟨rfl, _, rfl, rfl, rfl⟩ (by signer_decide) (by signer_decide))
-    (freezeSpend _ _ rfl rfl rfl ⟨rfl, _, rfl, rfl, rfl⟩ (by signer_decide) (by signer_decide))
+    (freezeSpend _ _ rfl rfl rfl ⟨rfl, _, rfl, rfl, rfl⟩ (by signer_decide) (by signer_decide) (flowPaid_of_payments (by signer_decide)))
+    (freezeSpend _ _ rfl rfl rfl ⟨rfl, _, rfl, rfl, rfl⟩ (by signer_decide) (by signer_decide) (flowPaid_of_payments (by signer_decide)))
     (by signer_decide) (by signer_decide) (fun d script ex isScript => foreignSpend_violates _ d script ex isScript)
 
 theorem freeze_foreignRun_refused :
@@ -444,8 +455,8 @@ theorem freeze_foreignRun_refused :
     (drainedPath Examples.env (by signer_decide) (by signer_decide) ⟨rfl, _, rfl, rfl, rfl⟩ rfl)
     (drainedPath Examples.env (by signer_decide) (by signer_decide) ⟨rfl, _, rfl, rfl, rfl⟩ rfl)
     drainReach freezeLedger (by ledger) (by signer_decide) (by signer_decide) (by signer_decide)
-    (freezeSpend _ _ rfl rfl rfl ⟨rfl, _, rfl, rfl, rfl⟩ (by signer_decide) (by signer_decide))
-    (freezeSpend _ _ rfl rfl rfl ⟨rfl, _, rfl, rfl, rfl⟩ (by signer_decide) (by signer_decide))
+    (freezeSpend _ _ rfl rfl rfl ⟨rfl, _, rfl, rfl, rfl⟩ (by signer_decide) (by signer_decide) (flowPaid_of_payments (by signer_decide)))
+    (freezeSpend _ _ rfl rfl rfl ⟨rfl, _, rfl, rfl, rfl⟩ (by signer_decide) (by signer_decide) (flowPaid_of_payments (by signer_decide)))
     (by signer_decide) (by signer_decide) (fun d script ex _ => foreignRun_violates _ d script ex)
 
 /-! ### Conviction -/
@@ -457,9 +468,9 @@ theorem convict_diverted_refused : CheckpointPaymentRefused convictWitness :=
     pledgeReach convictionLedger (by ledger) (by signer_decide) (by signer_decide) (by signer_decide) (by signer_decide)
     (by signer_decide) (by signer_decide)
     (convictSpend _ _ rfl rfl rfl (by signer_decide) ⟨rfl, _, rfl, rfl, rfl⟩ (by signer_decide) (by signer_decide)
-      (by signer_decide))
+      (by signer_decide) (flowPaid_of_payments (by signer_decide)))
     (convictSpend _ _ rfl rfl rfl (by signer_decide) ⟨rfl, _, rfl, rfl, rfl⟩ (by signer_decide) (by signer_decide)
-      (by signer_decide))
+      (by signer_decide) (flowPaid_of_payments (by signer_decide)))
     (by signer_decide) (by signer_decide) (by signer_decide) (by signer_decide) (by signer_decide)
 
 theorem convict_foreignMint_refused :
@@ -471,9 +482,9 @@ theorem convict_foreignMint_refused :
       (rotatedPath _ (by signer_decide) (by signer_decide) ⟨rfl, _, rfl, rfl, rfl⟩ rfl))
     pledgeReach convictionLedger (by ledger) (by signer_decide) (by signer_decide) (by signer_decide)
     (convictSpend _ _ rfl rfl rfl (by signer_decide) ⟨rfl, _, rfl, rfl, rfl⟩ (by signer_decide) (by signer_decide)
-      (by signer_decide))
+      (by signer_decide) (flowPaid_of_payments (by signer_decide)))
     (convictSpend _ _ rfl rfl rfl (by signer_decide) ⟨rfl, _, rfl, rfl, rfl⟩ (by signer_decide) (by signer_decide)
-      (by signer_decide))
+      (by signer_decide) (flowPaid_of_payments (by signer_decide)))
     (by signer_decide) (by signer_decide) (fun d script ex _ => foreignMint_violates _ d script ex)
 
 theorem convict_foreignSpend_refused :
@@ -485,9 +496,9 @@ theorem convict_foreignSpend_refused :
       (rotatedPath Examples.env (by signer_decide) (by signer_decide) ⟨rfl, _, rfl, rfl, rfl⟩ rfl))
     pledgeReach convictionLedger (by ledger) (by signer_decide) (by signer_decide) (by signer_decide)
     (convictSpend _ _ rfl rfl rfl (by signer_decide) ⟨rfl, _, rfl, rfl, rfl⟩ (by signer_decide) (by signer_decide)
-      (by signer_decide))
+      (by signer_decide) (flowPaid_of_payments (by signer_decide)))
     (convictSpend _ _ rfl rfl rfl (by signer_decide) ⟨rfl, _, rfl, rfl, rfl⟩ (by signer_decide) (by signer_decide)
-      (by signer_decide))
+      (by signer_decide) (flowPaid_of_payments (by signer_decide)))
     (by signer_decide) (by signer_decide) (fun d script ex isScript => foreignSpend_violates _ d script ex isScript)
 
 theorem convict_foreignRun_refused :
@@ -499,9 +510,9 @@ theorem convict_foreignRun_refused :
       (rotatedPath Examples.env (by signer_decide) (by signer_decide) ⟨rfl, _, rfl, rfl, rfl⟩ rfl))
     pledgeReach convictionLedger (by ledger) (by signer_decide) (by signer_decide) (by signer_decide)
     (convictSpend _ _ rfl rfl rfl (by signer_decide) ⟨rfl, _, rfl, rfl, rfl⟩ (by signer_decide) (by signer_decide)
-      (by signer_decide))
+      (by signer_decide) (flowPaid_of_payments (by signer_decide)))
     (convictSpend _ _ rfl rfl rfl (by signer_decide) ⟨rfl, _, rfl, rfl, rfl⟩ (by signer_decide) (by signer_decide)
-      (by signer_decide))
+      (by signer_decide) (flowPaid_of_payments (by signer_decide)))
     (by signer_decide) (by signer_decide) (fun d script ex _ => foreignRun_violates _ d script ex)
 
 /-! ### Register -/

@@ -46,6 +46,7 @@ import Cardano.KERI.AID.Application (
 import Cardano.KERI.AID.Consumer (Release (..))
 import Cardano.KERI.AID.Release (ReleaseIdentity (..), releaseClaimTerms)
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
+import Cardano.KERI.Deployment.LedgerContext (repaymentDatum)
 import Cardano.KERI.Deployment.Registry (
     AttestedRegistry (..),
     RegistryScripts (..),
@@ -953,14 +954,14 @@ spec = describe "#351 deploying a registry" $ do
             attestedSizes <- sizesOn attested
             -- one size per step, in order: the booking attestation, the application, the state script, the
             -- hash proof, the chunk-certificate policy, the fact policy, the change policy, the claim policy, the checkpoint validator, the genesis
-            attestedSizes `shouldBe` [16_072, 11_783, 8_531, 10_335, 8_298, 11_711, 14_050, 10_080, 14_298, 1_271]
+            attestedSizes `shouldBe` [16_072, 11_847, 8_531, 10_335, 8_298, 11_711, 14_050, 10_080, 14_359, 1_271]
             -- the ceiling of a publication: the transaction size limit of the networks (16,384 bytes), which the in-memory chain does not enforce, less the margin a later small change to a script may use
             all ((<= publicationCeiling) . toInteger) attestedSizes `shouldBe` True
         let expectedAttested =
                 [ ("booking attestation", 16_072)
-                , ("application", 11_783)
+                , ("application", 11_847)
                 , ("state", 8_531)
-                , ("checkpoint", 14_298)
+                , ("checkpoint", 14_359)
                 , ("hash proof", 10_335)
                 , ("lifecycle observer", 13_993)
                 , ("enforcement observer", 13_359)
@@ -1165,7 +1166,7 @@ moreFunds =
 -- ---------------------------------------------------------------------
 
 {- | The ledger's minimum for an output that pays a premium to the payee that makes it largest: a base address of two
-script credentials, holding lovelace alone. Found here from the fixture parameters by settling the size the minimum
+script credentials, holding lovelace alone and the repayment datum that names a spent checkpoint at the largest output index. Found here from the fixture parameters by settling the size the minimum
 itself makes the output.
 -}
 largestPremiumOutputMinimum :: Integer
@@ -1173,7 +1174,8 @@ largestPremiumOutputMinimum = settle (settle (settle 0))
   where
     largest = Addr Testnet (ScriptHashObj (scriptHashOf 0x01)) (StakeRefBase (ScriptHashObj (scriptHashOf 0x02)))
     settle coin =
-        let Coin least = getMinCoinTxOut pricedParameters (mkBasicTxOut largest (inject (Coin coin)) :: TxOut ConwayEra)
+        let tagged = mkBasicTxOut largest (inject (Coin coin)) & datumTxOutL .~ mkInlineDatum (repaymentDatum (PLC.Constr 0 [PLC.B (BS.replicate 32 0), PLC.I 65_535])) :: TxOut ConwayEra
+            Coin least = getMinCoinTxOut pricedParameters tagged
          in max coin least
 
 expectDeployed :: Either DeployFailure Deployed -> IO Deployed

@@ -42,8 +42,9 @@ use cardano_keri/checkpoint/threshold.{Threshold, Unweighted}
 use cardano_keri/testing/registry_fixture.{active_name_of_key, state_policy}
 use freeze_fixture.{
   Parts, advance_hash, floor_frozen, floor_unfrozen, from_parts, hunter_pkh,
-  keys_of, live, live_marked, mc, network_id, paid, parts, policy, premium,
-  rotated, rotation, spent, spent_ref, token_value, unevidenced, unit, v2_data,
+  keys_of, live, live_marked, mc, network_id, paid, paid_naming, parts, policy,
+  premium, rotated, rotation, spent, spent_ref, token_value, unevidenced, unit,
+  v2_data,
 }
 
 /// A deposit or keep Advance ready to run: the applied network, the spent
@@ -202,7 +203,7 @@ pub fn vector_case(
   let base = spend_context(
     [input],
     [],
-    [successor, ..payees(s.pool)],
+    [successor, ..payees_naming(s.pool, own_ref)],
     zero,
     [],
     interval.everything,
@@ -331,8 +332,13 @@ pub fn successor_value(pool: Int) -> Int {
 
 /// The premium payee output, when the pool covers the premium.
 pub fn payees(pool: Int) -> List<Output> {
+  payees_naming(pool, spent_ref())
+}
+
+/// The premium payee naming the checkpoint `ref` it repays, when the pool covers the premium.
+pub fn payees_naming(pool: Int, ref: OutputReference) -> List<Output> {
   if pool >= premium {
-    [paid(hunter_pkh, premium)]
+    [paid_naming(hunter_pkh, premium, ref)]
   } else {
     []
   }

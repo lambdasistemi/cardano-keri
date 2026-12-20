@@ -34,6 +34,7 @@ use cardano_keri/testing/keri_application_requests as requests
 use cardano_keri/testing/keri_application_requests.{
   application, joint_config_input,
 }
+use cardano_keri/testing/repayment_fixture.{repays}
 use cardano_keri/testing/suspension_terms
 use checkpoint_register
 use event_attestation
@@ -201,7 +202,7 @@ fn case_of(s: Scenario, action: Int, at: Int, payee_at: Int) -> Case {
           freeze_bond
         },
       ),
-      datum: NoDatum,
+      datum: InlineDatum(repays(ref)),
       reference_script: None,
     },
     successor_index: at,

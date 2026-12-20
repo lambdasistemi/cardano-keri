@@ -5,7 +5,7 @@
 use aiken/interval.{Finite, Interval, IntervalBound, NegativeInfinity}
 use aiken/primitive/bytearray
 use cardano/address.{from_verification_key}
-use cardano/transaction.{Output, Transaction}
+use cardano/transaction.{InlineDatum, Output, OutputReference, Transaction}
 use cardano_keri/checkpoint/datum.{SuspensionClaim}
 use cardano_keri/testing/registry_fixture.{
   application_policy, registry_name, state_policy,
@@ -14,9 +14,9 @@ use checkpoint_register
 use suspension_fixture.{
   advance, change_policy, checkpoint_output, claim, claim_attested, claim_policy,
   claimed, d_reg, donating, freeze_bond, from_slot, key_of, live, mc, network_id,
-  nothing, opening, ordinary, paid, premium, refute_earlier, rotation_attested,
-  settle, spending, spent_ref, stake, suspend, suspended, time, top_up,
-  treasury_amount, unit, window,
+  nothing, opening, ordinary, paid, paid_naming, paid_untagged, premium,
+  refute_earlier, rotation_attested, settle, spending, spent_ref, stake, suspend,
+  suspended, time, top_up, treasury_amount, unit, window,
 }
 
 fn run_spend(redeemer: Data, tx: Transaction) -> Bool {
@@ -308,6 +308,49 @@ test settlement_refuses_an_ordinary_successor() fail {
   )
 }
 
+test settlement_refuses_a_payment_naming_no_input() fail {
+  run_spend(
+    settle(1),
+    settling(
+      settled_tip(),
+      after_settlement,
+      [paid_untagged(claimant, freeze_bond + stake)],
+      1,
+      time(5),
+    ),
+  )
+}
+
+test settlement_refuses_a_payment_naming_another_input() fail {
+  run_spend(
+    settle(1),
+    settling(
+      settled_tip(),
+      after_settlement,
+      [paid_naming(claimant, freeze_bond + stake, other_ref())],
+      1,
+      time(5),
+    ),
+  )
+}
+
+test settlement_refuses_a_payment_naming_a_bare_reference() fail {
+  let reference: Data = spent_ref()
+  let bare = Output {
+    ..paid_untagged(claimant, freeze_bond + stake),
+    datum: InlineDatum(reference),
+  }
+  run_spend(
+    settle(1),
+    settling(settled_tip(), after_settlement, [bare], 1, time(5)),
+  )
+}
+
+/// Some other input of the transaction, whose payments the settlement's must not be taken for.
+fn other_ref() -> OutputReference {
+  OutputReference { transaction_id: #"0b", output_index: 3 }
+}
+
 // ---------------------------------------------------------------------
 // Refutation
 // ---------------------------------------------------------------------
@@ -342,6 +385,10 @@ test a_refutation_pays_the_refuter_and_donates_the_treasury_amount() {
 
 test a_refutation_refuses_a_refuter_paid_one_lovelace_short() fail {
   run_spend(advance(1, False), refuted([paid(refuter, refuter_due - 1)]))
+}
+
+test a_refutation_refuses_a_refuter_paid_by_an_output_naming_no_input() fail {
+  run_spend(advance(1, False), refuted([paid_untagged(refuter, refuter_due)]))
 }
 
 test a_refutation_refuses_a_missing_payee_output() fail {
@@ -430,6 +477,13 @@ test an_earlier_refutation_refuses_a_refuter_paid_one_lovelace_short() fail {
   run_spend(
     refute_earlier(1),
     refuted_earlier([paid(refuter, refuter_due - 1)]),
+  )
+}
+
+test an_earlier_refutation_refuses_a_refuter_paid_by_an_output_naming_no_input() fail {
+  run_spend(
+    refute_earlier(1),
+    refuted_earlier([paid_untagged(refuter, refuter_due)]),
   )
 }
 

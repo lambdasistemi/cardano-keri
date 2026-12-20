@@ -7,9 +7,9 @@
 #
 # MODE=semantic (default): the *_iff proofs are replaced by sorry first (the edit is made to a
 #   statement and its Bool mirror together); stage B builds Protection, stage A also replaces the
-#   *_protection proofs and builds Controls, Burn, GuardControls and PlainControls.
+#   *_protection proofs and builds Controls, Burn, GuardControls and PaymentControls and Composition.
 # MODE=mirror: nothing is replaced; stage M builds Protection, stage N builds Controls, Burn,
-#   GuardControls and PlainControls (an edit to a Bool mirror alone: its *_iff theorem is the kill).
+#   GuardControls, PaymentControls and Composition (an edit to a Bool mirror alone: its *_iff theorem is the kill).
 #
 # Isolation. A failing declaration stops the modules that import its module, and a helper whose
 # proof breaks says nothing about the declarations that use it. So after a failed build every
@@ -115,7 +115,7 @@ stage() {
   done
 }
 
-TARGET_A="CardanoKeri.Signer.Controls CardanoKeri.Signer.Burn CardanoKeri.Signer.GuardControls CardanoKeri.Signer.PlainControls"
+TARGET_A="CardanoKeri.Signer.Controls CardanoKeri.Signer.Burn CardanoKeri.Signer.GuardControls CardanoKeri.Signer.PaymentControls CardanoKeri.Signer.Composition"
 if [ "$MODE" = mirror ]; then
   stage M CardanoKeri.Signer.Protection
   stage N $TARGET_A

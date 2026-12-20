@@ -722,6 +722,8 @@ jobs:
           - { check: e2e-registry-attestation, title: "attestation commands (#731)" }
           - { check: e2e-registry-vault-fold, title: "registry vault fold (#553)" }
           - { check: e2e-suspension, title: "checkpoint suspension (#734)" }
+          - { check: e2e-double-satisfaction-return, title: "refund double satisfaction, request return (#757)" }
+          - { check: e2e-double-satisfaction-pair, title: "refund double satisfaction, two deployments (#757)" }
           - { check: e2e-wallet-mount, title: "wallet send, sign and submit (#740)" }
     steps:
       - uses: actions/checkout@v6

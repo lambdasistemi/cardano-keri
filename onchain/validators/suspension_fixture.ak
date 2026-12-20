@@ -17,6 +17,7 @@ use cardano/transaction.{
   InlineDatum, NoDatum, Output, OutputReference, ScriptPurpose, Spend,
   Transaction,
 }
+use cardano_keri/application/repayment.{repayment_datum}
 use cardano_keri/checkpoint/claim.{claim_name}
 use cardano_keri/checkpoint/datum.{
   CheckpointDatumV2, Claimed, Live, RecordedRotation, Suspended, SuspensionClaim,
@@ -173,18 +174,30 @@ pub fn checkpoint_output(data: Data, lovelace: Int) -> Output {
 }
 
 pub fn paid(recipient: Int, lovelace: Int) -> Output {
+  paid_naming(recipient, lovelace, spent_ref())
+}
+
+/// A payment made for the input at `repays`: the output names it by the repayment datum (Lean `FlowPaid`,
+/// `SFlowPaid`), so the check of no other input counts it.
+pub fn paid_naming(
+  recipient: Int,
+  lovelace: Int,
+  repays: OutputReference,
+) -> Output {
+  Output {
+    ..paid_untagged(recipient, lovelace),
+    datum: InlineDatum(repayment_datum(repays)),
+  }
+}
+
+/// A payment that names no input.
+pub fn paid_untagged(recipient: Int, lovelace: Int) -> Output {
   Output {
     address: from_verification_key(key_of(recipient)),
     value: from_lovelace(lovelace),
     datum: NoDatum,
     reference_script: None,
   }
-}
-
-/// The stake of a claim returned: an output that names the spend it answers.
-pub fn returned(recipient: Int, lovelace: Int, spent: OutputReference) -> Output {
-  let reference: Data = spent
-  Output { ..paid(recipient, lovelace), datum: InlineDatum(reference) }
 }
 
 /// The change policy's attestation of a rotation of the checkpoint spent here, its successor first.

@@ -14,6 +14,7 @@ Hal is a hunter: anyone paid to land an owner's rotation on chain, or to
 freeze a checkpoint whose pool cannot pay for one. He watches Alice's witnesses. When they [receipt](https://trustoverip.github.io/kswg-keri-specification/#receipt-messages) a
 rotation, he lands it and the chain pays him the premium `P` (the fee for
 landing a rotation) from her pool of advance funds.
+The premium, and the freeze bond below, each arrive as one output at the address the hunter names, holding only ada and a small inline datum that names the spent checkpoint. A hunter paid for two steps by one transaction receives two outputs. This is the code after issue 757, not release 0.12.0 or an earlier one ([how a payment arrives](../what-it-does.md#how-a-payment-arrives)).
 That is story 2 on the [checkpoint simulation](../simulator/index.html). In
 KERI's vocabulary Hal is a
 [watcher](https://trustoverip.github.io/kswg-keri-specification/#indirect-exchange-via-witnesses-and-watchers) with a wage; the

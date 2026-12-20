@@ -25,7 +25,7 @@ transaction is as it was.
 
 **An unfolded request comes back.** After the deadline anyone may return a
 request. Its refund address is paid everything but the tip, and a return that
-pays another address is refused.
+pays another address is refused. The refund is one output that holds only ada and a small inline datum naming the returned request, and an output that names another request does not count toward it; this describes the code after issue 757, not release 0.12.0 or an earlier one ([how a payment arrives](../what-it-does.md#how-a-payment-arrives)).
 
 **A second registration of a registered AID cannot be folded.** Dana books her
 registration twice. The first request is folded and her checkpoint appears; it
@@ -90,7 +90,7 @@ flowchart LR
 | Genesis | the registry's creator | spends a seed output; mints the registry's state token into an empty state, the locator that records the seed and the application, and the configuration record, which holds the request parameters and names the checkpoint validator's credential; the configuration token is minted once for a registry |
 | Book | Identity controller | Supplies the signed inception. The booking mint verifies the evidence and commits the initial checkpoint in the approved request. The configuration sets the booking interval and deadline. |
 | Fold | Independent folder | Reads the approved public request and registry state. The transaction inserts the identifier, delivers the committed checkpoint with its active token, burns the approval and pays the registration cost. |
-| Return | any party | after the deadline, spends the request, burns its approval and pays the refund address everything but the tip |
+| Return | any party | after the deadline, spends the request, burns its approval and pays the refund address everything but the tip, in an output naming the request |
 | Book termination | any party | spends the convicted checkpoint's pending output, which the checkpoint validator releases only because exactly one termination approval of its registry and key is minted in the same transaction; the application mints that approval and places the request, reading the configuration record; no signature but the fee payer's |
 | Fold termination | any party | spends the request and the registry state; the state script marks the key terminal and the active token is burned with the approval; the treasury is given the request less the tip; there is no deadline |
 

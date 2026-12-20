@@ -88,7 +88,25 @@ def SpendAccepted (i : Interpretation) (rp : CardanoKeri.Registry.Params) (p : C
   (∀ refund pool, action ≠ .register refund pool) ∧
   Step p (env aid) action now (s.states aid) flow state ∧
   s.revealOpen aid action ∧
-  (s.localWriter (env aid) aid action).isSome = true
+  (s.localWriter (env aid) aid action).isSome = true ∧
+  FlowPaid i tx.observation.outputs old.reference flow
+
+/-- A flow is paid by the outputs naming its checkpoint when each of its payments' addresses is: an
+address no payment names is owed nothing. The check a witness has to make is finite. -/
+theorem flowPaid_of_payments {i : Interpretation} {outputs : List ObservedOutput}
+    {ref : Singular.OutRef} {flow : Flow}
+    (each : ∀ q ∈ Custody.flowPayments flow,
+      flowOwed flow q.addr ≤ paidToAddressNaming i outputs q.addr ref) :
+    FlowPaid i outputs ref flow := by
+  intro address
+  by_cases named : ∃ q ∈ Custody.flowPayments flow, q.addr = address
+  · obtain ⟨q, hq, rfl⟩ := named
+    exact each q hq
+  · have none : ((Custody.flowPayments flow).filter fun q => q.addr == address) = [] := by
+      apply List.filter_eq_nil_iff.mpr
+      intro q hq
+      simpa using fun e => named ⟨q, hq, e⟩
+    simp [flowOwed, none]
 
 /-- An accepted spend extends the carrier history: `SpendAccepted` asks for nothing less. -/
 theorem SpendAccepted.extend {i rp p env token aid w w' old out action now flow state} {s : Sys}
@@ -96,8 +114,8 @@ theorem SpendAccepted.extend {i rp p env token aid w w' old out action now flow 
     (accepted_ : SpendAccepted i rp p env token aid tx s old out action now flow state)
     (path : CarrierHistory p env (releaseTerms i rp p) token aid edges s w old) :
     ∃ s', CarrierHistory p env (releaseTerms i rp p) token aid ((s, s', out) :: edges) s' w' out := by
-  obtain ⟨input, created, datum, ordinary, executed, opened, writer⟩ := accepted_
-  exact ⟨_, .spend path tx input created datum ordinary executed opened writer rfl⟩
+  obtain ⟨input, created, datum, ordinary, executed, opened, writer, paid⟩ := accepted_
+  exact ⟨_, .spend path tx input created datum ordinary executed opened writer rfl paid⟩
 
 /-- The signer accepts a checkpoint spend. -/
 def CheckpointSignerAccepts (i : Interpretation) (rp : CardanoKeri.Registry.Params)

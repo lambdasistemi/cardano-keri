@@ -42,12 +42,58 @@ def AdvanceCorrespondence (env : Checkpoint.Env) (a : Checkpoint.Action) (source
   | .freeze target _, .present l => actual .freeze l target
   | _, _ => True
 
+/-- What one payment carries, all three components together. -/
+def paymentTotal (q : Checkpoint.Payment) : Nat := q.dreg + q.b + q.pool
+
+/-- The payments a flow makes, to the refund address, the hunter and the
+convictor. -/
+def flowPayments (flow : Checkpoint.Flow) : List Checkpoint.Payment :=
+  [flow.refund, flow.hunter, flow.convictor].filterMap id
+
+/-- What one checkpoint spend's flow owes an address. -/
+def flowOwed (flow : Checkpoint.Flow) (address : Checkpoint.Addr) : Nat :=
+  (((flowPayments flow).filter fun q => q.addr == address).map paymentTotal).sum
+
+/-- What the outputs pay an address in outputs whose repayment datum names `ref`: the lovelace of
+every such output whose credential the interpretation reads as that address
+(`Interpretation.refundTo`). Only these outputs can satisfy the check of the input `ref`. -/
+def paidToAddressNaming (i : Interpretation) (outputs : List ObservedOutput)
+    (address : Checkpoint.Addr) (ref : Singular.OutRef) : Nat :=
+  ((outputs.filter fun x => i.refundTo x.credential == some address && i.repays x == some ref).map
+    (·.lovelace)).sum
+
+/-- **The payments of a checkpoint spend are made by outputs that name the checkpoint.** The
+spend's flow owes every address what its refund, hunter and convictor payments sum to (`flowOwed`),
+and the transaction's outputs whose repayment datum names the spent checkpoint pay that address at
+least that much. An output that names another input does not count, so the payments of two spends,
+or of a spend and a return, cannot be satisfied by one output. -/
+def FlowPaid (i : Interpretation) (outputs : List ObservedOutput) (checkpoint : Singular.OutRef)
+    (flow : Checkpoint.Flow) : Prop :=
+  ∀ address, flowOwed flow address ≤ paidToAddressNaming i outputs address checkpoint
+
+/-- What one flow of the suspended machine owes an address: the flow's own payments and its stake
+return (`Suspension.SFlow.receivedBy`). A treasury donation has no address. -/
+abbrev sflowOwed (flow : Suspension.SFlow) (address : Checkpoint.Addr) : Nat :=
+  flow.receivedBy address
+
+/-- **The payments of a suspended-machine spend are made by outputs that name the checkpoint.**
+Every address the spend's flow pays (its refund, hunter and convictor payments, the settlement's
+payment to the claimant, a refuter's share of the stake and the stake returned to the claimant by a
+conviction) is paid at least that much by outputs whose repayment datum names the spent
+checkpoint. The same encoding is the one of `FlowPaid`. -/
+def SFlowPaid (i : Interpretation) (outputs : List ObservedOutput) (checkpoint : Singular.OutRef)
+    (flow : Suspension.SFlow) : Prop :=
+  ∀ address, sflowOwed flow address ≤ paidToAddressNaming i outputs address checkpoint
+
 /-- An observation of the life of one active token. Its registration starts at
 the exact public fold output. A checkpoint spend names the previous output
 and installs its indexed successor. An intervening system step keeps that
 output only if the corresponding ledger transaction leaves it unspent.
 The edge list retains the particular system transition that produced each
-output for this token. -/
+output for this token. A spend edge also states that the spend's payments are made: every payment
+its flow owes (refund, hunter, convictor) is paid by outputs whose inline repayment datum names the
+spent output (`FlowPaid`). This is the check the checkpoint validator makes when it spends a
+checkpoint, so every spend the history admits is paid, and only by outputs naming it. -/
 inductive CarrierHistory (p : Checkpoint.Params) (env : SystemEnv) (i : Interpretation)
     (token : TokenId) (aid : AID) :
     List (Sys × Sys × ObservedOutput) → Sys → CandidateWorld → ObservedOutput → Prop where
@@ -69,7 +115,8 @@ inductive CarrierHistory (p : Checkpoint.Params) (env : SystemEnv) (i : Interpre
       (executed : Step p (env aid) action now (before.states aid) flow state)
       (openMarker : before.revealOpen aid action)
       (writer : (before.localWriter (env aid) aid action).isSome = true)
-      (updated : after = (before.set aid state (before.localWriter (env aid) aid action).join (state.producingSpend (env aid))).retireRevealed action) :
+      (updated : after = (before.set aid state (before.localWriter (env aid) aid action).join (state.producingSpend (env aid))).retireRevealed action)
+      (paid : FlowPaid i tx.observation.outputs old.reference flow) :
       CarrierHistory p env i token aid ((before, after, out) :: edges) after w' out
   | retain {edges before after w w' out} (past : CarrierHistory p env i token aid edges before w out)
       (tx : Transaction w w') (unspent : out.reference ∉ tx.observation.assets.spent)
@@ -82,7 +129,7 @@ theorem carrier_reachable {p env i token aid edges s w out}
     (path : CarrierHistory p env i token aid edges s w out) : SysReach p env s := by
   induction path with
   | register past event => exact .step past (.register event)
-  | spend _ _ _ _ _ ordinary executed opened writer updated ih =>
+  | spend _ _ _ _ _ ordinary executed opened writer updated _ ih =>
     subst updated
     exact .step ih (.local ⟨_, _, _, _, _, ordinary, executed, ⟨opened, writer⟩, rfl⟩)
   | retain _ _ _ event _ ih => exact .step ih event
@@ -97,7 +144,7 @@ theorem carrier_edge_source_reachable {p env i token aid edges s w out before af
     simp only [List.mem_singleton] at member
     cases member
     exact reachable
-  | spend past _ _ _ _ _ _ _ _ _ ih =>
+  | spend past _ _ _ _ _ _ _ _ _ _ ih =>
     rcases List.mem_cons.mp member with eq | earlier
     · cases eq
       exact carrier_reachable past
@@ -112,7 +159,7 @@ theorem carrier_unspent {p env i token aid edges s w out}
   induction path with
   | register _ _ _ _ _ tx _ created datum =>
     exact ⟨tx.ledger.nextUnspent ▸ List.mem_append_right _ (List.mem_of_getElem? created.1), datum.1⟩
-  | spend _ tx _ created datum _ _ _ _ _ _ =>
+  | spend _ tx _ created datum _ _ _ _ _ _ _ =>
     exact ⟨tx.ledger.nextUnspent ▸ List.mem_append_right _ (List.mem_of_getElem? created.1.1), datum.1⟩
   | retain _ tx survives _ _ ih =>
     rw [tx.ledger.nextUnspent]
@@ -130,7 +177,7 @@ theorem pending_output_observation {p env i token aid edges s w out key}
   | register _ _ _ _ _ _ _ _ datum =>
     rw [datum.2] at pending
     simp [State.datumFacts] at pending
-  | @spend edges before after w w' old out action now flow state _ _ _ created datum _ executed opened writer updated _ =>
+  | @spend edges before after w w' old out action now flow state _ _ _ created datum _ executed opened writer updated _ _ =>
     subst after
     rw [datum.2] at pending
     have target : state = .terminationPending key := by cases state <;> simp_all [State.datumFacts]
@@ -157,7 +204,7 @@ theorem pending_output_has_both_mints {p env i token aid edges s w out key}
   | register _ _ _ _ _ _ _ _ datum =>
     rw [datum.2] at pending
     simp [State.datumFacts] at pending
-  | @spend _ _ _ _ _ old out _ _ _ state _ tx input created datum _ _ _ _ _ _ =>
+  | @spend _ _ _ _ _ old out _ _ _ state _ tx input created datum _ _ _ _ _ _ _ =>
     rw [datum.2] at pending
     have target : state = .terminationPending key := by cases state <;> simp_all [State.datumFacts]
     obtain ⟨selected, actual⟩ := created.2.2 key target
@@ -179,12 +226,12 @@ theorem pending_output_producer {p env i token aid edges s w out key}
   obtain ⟨before, after, member, edge, _⟩ := pending_output_observation path pending
   exact ⟨before, after, member, edge⟩
 
-private theorem carrier_datum {p env i token aid edges s w out}
+theorem carrier_datum {p env i token aid edges s w out}
     (path : CarrierHistory p env i token aid edges s w out) :
     checkpointDatum i out = some ⟨aid, (s.states aid).datumFacts⟩ := by
   induction path with
   | register _ _ _ _ state _ _ _ datum => rw [state]; exact datum.2
-  | spend _ _ _ _ datum _ _ _ _ updated _ =>
+  | spend _ _ _ _ datum _ _ _ _ updated _ _ =>
     rw [updated, Sys.retireRevealed_states]
     simpa [Sys.set] using datum.2
   | retain _ _ _ _ frame ih => rwa [frame]
@@ -218,7 +265,7 @@ private theorem carrier_identifier {p env i token aid edges s w out}
     ∃ st, checkpointDatum i out = some ⟨aid, st⟩ := by
   induction path with
   | register _ _ _ _ _ _ _ _ datum => exact ⟨_, datum.2⟩
-  | spend _ _ _ _ datum _ _ _ _ _ _ => exact ⟨_, datum.2⟩
+  | spend _ _ _ _ datum _ _ _ _ _ _ _ => exact ⟨_, datum.2⟩
   | retain _ _ _ _ _ ih => exact ih
 
 private theorem sole_holder {outputs : List ObservedOutput} {token : TokenId} {x y : ObservedOutput}

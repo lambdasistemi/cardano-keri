@@ -30,9 +30,14 @@ open Singular SingularApplicationHeld CardanoKeri.Application CardanoKeri.Checkp
 /-- An output that returns to the payer: the payer's full address. -/
 def returnsTo (payer : Address) (x : ObservedOutput) : Bool := x.address == payer
 
-/-- A bare payment output: no token, no datum and no stake credential. -/
-def plain (x : ObservedOutput) : Bool :=
-  x.assets == [] && x.datum == .empty && x.stakingCredential == none
+/-- A payment that repays the spent input `ref`: the output carries no token, no stake credential
+and exactly the repayment datum naming `ref` (`Interpretation.repays`). A bare output, or one
+carrying another input's repayment datum, repays nothing: the step's own check counts a payment
+only when it names the input it repays (`paidToNaming`, `paidToAddressNaming`), and the signer
+reads a payment the same way. Change and every other output keep the bare-output rule of their
+step (`placedPayout`, `placedCommitment`). -/
+def paymentNaming (i : Interpretation) (ref : OutRef) (x : ObservedOutput) : Bool :=
+  x.assets == [] && x.stakingCredential == none && i.repays x == some ref
 
 /-! ## Amounts
 
@@ -125,26 +130,32 @@ def places (i : Interpretation) (release : PublishedRelease) (genesis : GenesisA
     (o : Observation) (index : Nat) (x : ObservedOutput) (a : Application.Action) : Bool :=
   placement i release genesis o index x a == some x.lovelace
 
-/-- A payment to a refund address a return owes (`requiredRefunds`). -/
+/-- A payment of a return: an output at the refund address a return owes, naming the request
+that return spends (`requiredReturns`). -/
 def isRefund (i : Interpretation) (release : PublishedRelease) (o : Observation)
     (x : ObservedOutput) : Bool :=
-  plain x && (requiredRefunds i release o).any (·.1 == x.credential)
+  (requiredReturns i release o).any fun entry => entry.2.1 == x.credential && paymentNaming i entry.1 x
 
-/-- What the returns of the transaction owe one address. -/
-def owed (refunds : List (Nat × Nat)) (address : Nat) : Nat :=
-  ((refunds.filter fun other => other.1 == address).map (·.2)).sum
+/-- What the returns of the transaction owe through the request `ref`. -/
+def owedNaming (returns : List (OutRef × Nat × Nat)) (ref : OutRef) : Nat :=
+  ((returns.filter fun entry => entry.1 == ref).map (·.2.2)).sum
+
+/-- What the outputs pay `address` in payments that repay the input `ref`. -/
+def paidNaming (i : Interpretation) (outputs : List ObservedOutput) (address : Nat)
+    (ref : OutRef) : Nat :=
+  ((outputs.filter fun x => x.credential == address && paymentNaming i ref x).map (·.lovelace)).sum
 
 /-- **Nothing but the step's payments**, over the application's observation. Every output is
 placed by an action with exactly the amount it places, returns to the payer, or is a refund; and
-the refunds to an address other than the payer's are exactly what the returns owe it. -/
+the payments of a return to an address other than the payer's are exactly what that return owes
+it, request by request. -/
 def NothingButPayments (i : Interpretation) (release : PublishedRelease)
     (genesis : GenesisAmounts) (payer : Address) (o : Observation) : Prop :=
   (∀ index x, o.outputs[index]? = some x →
     returnsTo payer x = true ∨ o.actions.any (places i release genesis o index x) = true ∨
       isRefund i release o x = true) ∧
-  (∀ entry ∈ requiredRefunds i release o, entry.1 ≠ payer.paymentCredential →
-    paidTo (o.outputs.filter (isRefund i release o)) entry.1 =
-      owed (requiredRefunds i release o) entry.1)
+  (∀ entry ∈ requiredReturns i release o, entry.2.1 ≠ payer.paymentCredential →
+    paidNaming i o.outputs entry.2.1 entry.1 = owedNaming (requiredReturns i release o) entry.1)
 
 /-- A list of outputs all pass a test that reads their position: the same as the test passing at
 each position. -/
@@ -163,10 +174,9 @@ def nothingButPaymentsB (i : Interpretation) (release : PublishedRelease)
   (o.outputs.zipIdx.all fun (x, index) =>
     returnsTo payer x || o.actions.any (places i release genesis o index x) ||
       isRefund i release o x) &&
-  ((requiredRefunds i release o).all fun entry =>
-    entry.1 == payer.paymentCredential ||
-      paidTo (o.outputs.filter (isRefund i release o)) entry.1 ==
-        owed (requiredRefunds i release o) entry.1)
+  ((requiredReturns i release o).all fun entry =>
+    entry.2.1 == payer.paymentCredential ||
+      paidNaming i o.outputs entry.2.1 entry.1 == owedNaming (requiredReturns i release o) entry.1)
 
 /-- The Bool mirror of `NothingButPayments` agrees with it. -/
 theorem nothingButPaymentsB_iff (i : Interpretation) (release : PublishedRelease)
@@ -197,7 +207,7 @@ theorem nothingButPaymentsB_iff (i : Interpretation) (release : PublishedRelease
       · exact absurd e ne
       · exact e
     · intro h entry hm
-      by_cases e : entry.1 = payer.paymentCredential
+      by_cases e : entry.2.1 = payer.paymentCredential
       · exact Or.inl e
       · exact Or.inr (h entry hm e)
 
@@ -222,20 +232,28 @@ def flowPayments (flow : Flow) : List (Nat × Nat) :=
   ([flow.refund, flow.hunter, flow.convictor].filterMap id).map fun q =>
     (q.addr, q.dreg + q.b + q.pool)
 
-/-- A bare payment read as address and amount, in the address form a checkpoint flow names: the
-interpretation's `refundTo` of the output's credential. An output that is not a bare payment, or
-whose address has no such form, reads as nothing. -/
-def paymentOf (i : Interpretation) (x : ObservedOutput) : Option (Nat × Nat) :=
-  if plain x then (i.refundTo x.credential).map fun address => (address, x.lovelace) else none
+/-- A payment that repays the checkpoint `ref`, read as address and amount, in the address form a
+checkpoint flow names: the interpretation's `refundTo` of the output's credential. An output that
+does not repay `ref` (no datum, another input's datum, a token or a stake credential), or whose
+address has no such form, reads as nothing. -/
+def paymentOf (i : Interpretation) (ref : OutRef) (x : ObservedOutput) : Option (Nat × Nat) :=
+  if paymentNaming i ref x then (i.refundTo x.credential).map fun address => (address, x.lovelace) else none
+
+/-- What a spend's outputs hold beyond the payer, the successor and `payments`, read as payments
+that repay the spent checkpoint `ref`. Each payment accounts for one output. -/
+def unaccountedBy (i : Interpretation) (ref : OutRef) (payer : Address)
+    (isSuccessor : ObservedOutput → Bool) (payments : List (Nat × Nat)) (o : Observation) :
+    List (Option (Nat × Nat)) :=
+  payments.foldl (fun rest q => rest.erase (some q))
+    ((o.outputs.filter fun x => !returnsTo payer x && !isSuccessor x).map (paymentOf i ref))
 
 /-- What a checkpoint spend's outputs hold beyond the payer, the successor and the payments of
 its flow. Each payment of the flow accounts for one output. -/
 def unaccounted (i : Interpretation) (release : PublishedRelease) (token : TokenId) (aid : AID)
     (payer : Address) (old : ObservedOutput) (flow : Flow) (state : Checkpoint.State)
     (o : Observation) : List (Option (Nat × Nat)) :=
-  (flowPayments flow).foldl (fun rest q => rest.erase (some q))
-    ((o.outputs.filter fun x =>
-      !returnsTo payer x && !successor i release token aid old state x).map (paymentOf i))
+  unaccountedBy i old.reference payer (successor i release token aid old state)
+    (flowPayments flow) o
 
 /-- **Nothing but the step's payments**, over a checkpoint spend's transaction. -/
 def CheckpointNothingButPayments (i : Interpretation) (release : PublishedRelease)

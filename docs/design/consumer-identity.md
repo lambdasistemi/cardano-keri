@@ -300,7 +300,7 @@ stateDiagram-v2
 
 The diagram reads in words: a registration delivers the minimum ADA, the
 deposit, the freeze bond and the initial pool the registrant chooses. Every
-later step moves exactly the amounts its flow names. A freeze pays the freeze bond to the payee it names, a rotation with a deposit brings it back, and a conviction pays the deposit to the payee of its commitment and the freeze bond still held and the pool to the refund address.
+later step moves exactly the amounts its flow names. A freeze pays the freeze bond to the payee it names, a rotation with a deposit brings it back, and a conviction pays the deposit to the payee of its commitment and the freeze bond still held and the pool to the refund address. Each payee is paid by one output holding only ada and a small inline datum that names the spent checkpoint; this is the code after issue 757, not release 0.12.0 or an earlier one ([how a payment arrives](../what-it-does.md#how-a-payment-arrives)).
 The pending output keeps only the minimum ADA, which the termination booking
 consumes.
 

@@ -16,7 +16,7 @@ use aiken/collection/list
 use cardano/address.{Script, from_verification_key}
 use cardano/assets.{Value, from_asset, from_lovelace, lovelace_of, merge}
 use cardano/transaction.{
-  InlineDatum, Input, NoDatum, Output, OutputReference, Transaction, Withdraw,
+  InlineDatum, Input, Output, OutputReference, Transaction, Withdraw,
   placeholder,
 }
 use cardano_keri/application/action.{
@@ -45,6 +45,7 @@ use cardano_keri/testing/keri_application_requests.{
 use cardano_keri/testing/registry_fixture.{
   active_name_of_key, application_policy, registry_name, state_policy,
 }
+use cardano_keri/testing/repayment_fixture.{repays}
 use cardano_keri/testing/suspension_terms
 use checkpoint_observer
 use checkpoint_register
@@ -374,7 +375,7 @@ fn advance_of(output: Output) -> Bool {
   let payee = Output {
     address: from_verification_key(hunter_pkh),
     value: from_lovelace(premium),
-    datum: NoDatum,
+    datum: InlineDatum(repays(delivered_ref())),
     reference_script: None,
   }
   let observed = ObserverEnvelope {

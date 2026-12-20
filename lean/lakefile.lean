@@ -7,8 +7,11 @@ require singular from git
   "https://github.com/lambdasistemi/singular.git" @
   "9607477bd9f70a24d04d847bb428f80e3c19f13b"
 
+/-- The library the default build elaborates: the root module, and the composed refund guarantee
+(#757), which the root module does not import. -/
 @[default_target]
-lean_lib CardanoKeri
+lean_lib CardanoKeri where
+  roots := #[`CardanoKeri, `CardanoKeri.RefundCompositionGoals]
 
 /-- The ACDC, TEL and delegation statements with their proofs and probes.
 Not a default target; `lake build CardanoKeriStatements` builds it. -/

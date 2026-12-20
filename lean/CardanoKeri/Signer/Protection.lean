@@ -183,9 +183,8 @@ theorem application_protection (i : Interpretation) (env : Application.Env)
     (∀ index x, o.outputs[index]? = some x → returnsTo payer x = false →
       (∃ a ∈ o.actions, ∃ amount, placement i release genesis o index x a = some amount ∧
         x.lovelace = amount) ∨ isRefund i release o x = true) ∧
-    (∀ entry ∈ requiredRefunds i release o, entry.1 ≠ payer.paymentCredential →
-      paidTo (o.outputs.filter (isRefund i release o)) entry.1 =
-        owed (requiredRefunds i release o) entry.1) ∧
+    (∀ entry ∈ requiredReturns i release o, entry.2.1 ≠ payer.paymentCredential →
+      paidNaming i o.outputs entry.2.1 entry.1 = owedNaming (requiredReturns i release o) entry.1) ∧
     PayerKeepsTheRest payer o fee ∧ PayerKeepsTheTokens payer o ∧
     OnlyDeploymentScripts d script o := by
   obtain ⟨_, ⟨hp1, hp2⟩, hs⟩ := accepts
@@ -236,7 +235,8 @@ theorem checkpoint_protection (i : Interpretation) (rp : CardanoKeri.Registry.Pa
       (successor (releaseTerms i rp p) release token aid old state x = true ∧
         x.lovelace = state.heldValue ((releaseTerms i rp p).economicsOf release).checkpoint
           ((releaseTerms i rp p).economicsOf release).registry) ∨
-      ∃ q ∈ flowPayments flow, paymentOf (releaseTerms i rp p) x = some q ∧ x.lovelace = q.2) ∧
+      ∃ q ∈ flowPayments flow, paymentOf (releaseTerms i rp p) old.reference x = some q ∧
+        x.lovelace = q.2) ∧
     PayerKeepsTheRest payer tx.observation fee ∧ PayerKeepsTheTokens payer tx.observation ∧
     OnlyDeploymentScripts d script tx.observation := by
   obtain ⟨_, ⟨hone, hnone⟩, hs⟩ := accepts
@@ -250,10 +250,10 @@ theorem checkpoint_protection (i : Interpretation) (rp : CardanoKeri.Registry.Pa
     simp only [Bool.and_eq_true, beq_iff_eq] at hsucc
     exact hsucc.2
   · right
-    have hmem : paymentOf (releaseTerms i rp p) x ∈
+    have hmem : paymentOf (releaseTerms i rp p) old.reference x ∈
         (tx.observation.outputs.filter fun x => !returnsTo payer x &&
           !successor (releaseTerms i rp p) release token aid old state x).map
-          (paymentOf (releaseTerms i rp p)) :=
+          (paymentOf (releaseTerms i rp p) old.reference) :=
       List.mem_map.mpr ⟨x, List.mem_filter.mpr ⟨hx, by simp [hret, hsucc]⟩, rfl⟩
     obtain ⟨q, hq, e⟩ := erase_foldl_nil (flowPayments flow) _ hnone _ hmem
     refine ⟨q, hq, e, ?_⟩

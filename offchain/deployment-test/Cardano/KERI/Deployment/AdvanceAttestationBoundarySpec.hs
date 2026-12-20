@@ -72,6 +72,7 @@ import Cardano.KERI.Deployment.LedgerContext (
     just,
     mintingContext,
     output,
+    repaymentDatum,
     spendingContext,
     value,
  )
@@ -235,8 +236,11 @@ checkpointOutputAt credential w lovelace datum =
 checkpointOutput :: World -> Integer -> Data -> Data
 checkpointOutput w = checkpointOutputAt (ScriptCredential (checkpointPolicy w)) w
 
-paid :: ByteString -> Integer -> Data
-paid key lovelace = output (KeyCredential key) (value (ada lovelace)) Nothing
+{- | A payment of the spend of the checkpoint of the world: the output names it by the repayment datum, as the
+model's `FlowPaid` requires of every payment of a checkpoint spend.
+-}
+paid :: World -> ByteString -> Integer -> Data
+paid w key lovelace = output (KeyCredential key) (value (ada lovelace)) (Just (repaymentDatum (spentData w)))
 
 {- | What the transaction mints under the two policies: the change assets of the
 claims at the given quantity, names of the change policy that are none of them, and
@@ -285,7 +289,7 @@ rotationWith w placement successor =
         { txInputs =
             [ inputAt (vectorTxid v) (vectorIndex v) (checkpointOutput w (floorUnfrozen + pool) (vectorOld v))
             ]
-        , txOutputs = placed placement successor (paid (BS.replicate 28 0xaa) premium)
+        , txOutputs = placed placement successor (paid w (BS.replicate 28 0xaa) premium)
         , txSpent = spentData w
         , txDatum = vectorOld v
         }
@@ -307,7 +311,7 @@ freezeWith w placement successor =
         { txInputs =
             [ inputAt (vectorTxid v) (vectorIndex v) (checkpointOutput w (floorUnfrozen + pool) (vectorOld v))
             ]
-        , txOutputs = placed placement successor (paid (BS.replicate 28 0xaa) freezeBond)
+        , txOutputs = placed placement successor (paid w (BS.replicate 28 0xaa) freezeBond)
         , txSpent = spentData w
         , txDatum = vectorOld v
         }
@@ -442,7 +446,7 @@ advanceTx :: World -> Placement -> Data -> Integer -> Data -> Integer -> Transac
 advanceTx w placement spentDatum spentLovelace successorDatum successorLovelace =
     Transaction
         { txInputs = [inputAt (vectorTxid v) (vectorIndex v) (checkpointOutput w spentLovelace spentDatum)]
-        , txOutputs = placed placement (checkpointOutput w successorLovelace successorDatum) (paid (BS.replicate 28 0xaa) premium)
+        , txOutputs = placed placement (checkpointOutput w successorLovelace successorDatum) (paid w (BS.replicate 28 0xaa) premium)
         , txSpent = spentData w
         , txDatum = spentDatum
         }
@@ -538,7 +542,7 @@ spec = describe "the two-policy advance, as the ledger evaluates it" $ do
         it "applies to programs of the measured sizes" $ do
             w <- world
             let size = SBS.length . artifactProgram
-            (size (worldFact w), size (worldChange w), size (worldCheckpoint w)) `shouldBe` (11_461, 13_800, 14_048)
+            (size (worldFact w), size (worldChange w), size (worldCheckpoint w)) `shouldBe` (11_461, 13_800, 14_109)
     describe "the names and the redeemers" $ do
         it "name a signed fact of exactly the nine-field record and no other shape" $ do
             v <- loadVector

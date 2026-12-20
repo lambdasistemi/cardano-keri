@@ -1,4 +1,5 @@
 import CardanoKeri.RefundCompositionProof
+import CardanoKeri.ApplicationRotationRefusals
 import CardanoKeri.InceptionPrefix
 import CardanoKeri.CheckpointLifecycleExamples
 import CardanoKeri.CheckpointSuspensionWitnesses
@@ -849,7 +850,13 @@ theorem earlier_refutation_to_a_key_address_is_not_carried :
     ¬ ∃ (tx : Transaction initial (wall 6 109)) (s : CarriedSuspension reader tx),
       s.action = .refuteEarlier Suspension.Scenarios.first 42 ∧ s.old = prior ∧
       s.after = .ordinary movedState ∧ tx.observation.outputs = (txnView 6 109).outputs := by
-  sorry
+  rintro ⟨tx, s, hact, hold, hafter, hout⟩
+  have adv : s.action.advances = true := by rw [hact]; rfl
+  refine Custody.RotationRefusals.earlier_refutation_off_the_script_refused s adv fun x hx => ?_
+  rw [hout] at hx
+  rw [hold]
+  revert x
+  decide
 
 /-- Given the same refutation whose successor holds one lovelace, when its transaction is carried, then
 there is none: no output of the transaction holds the lovelace of the moved checkpoint and the token alone. -/
@@ -857,7 +864,25 @@ theorem earlier_refutation_holding_one_lovelace_is_not_carried :
     ¬ ∃ (tx : Transaction initial (wall 111 1)) (s : CarriedSuspension reader tx),
       s.action = .refuteEarlier Suspension.Scenarios.first 42 ∧ s.old = prior ∧
       s.after = .ordinary movedState ∧ tx.observation.outputs = (txnView 111 1).outputs := by
-  sorry
+  rintro ⟨tx, s, hact, hold, hafter, hout⟩
+  have adv : s.action.advances = true := by rw [hact]; rfl
+  obtain ⟨d, hd, hreg, hrp, hp⟩ := Custody.RotationRefusals.advance_runs_under_its_deployment s adv
+  have hc : reader.deployedAt s.old.credential =
+      some ⟨rid, Registry.Examples.p, Suspension.Scenarios.p⟩ := by rw [hold]; rfl
+  rw [hc] at hd
+  cases hd
+  obtain ⟨htok, -⟩ := Custody.RotationRefusals.advance_token_is_the_identifiers s adv
+  obtain ⟨raw, hraw, hdec⟩ := s.datum
+  rw [hold] at hraw
+  have h900 : raw = 900 := by simpa [prior, claimedOut] using hraw.symm
+  have e : ((reader.decodeRecorded 900).map Prod.fst) = some 11 := rfl
+  rw [← h900, hdec] at e
+  have haid : s.aid = 11 := by simpa using e
+  refine Custody.RotationRefusals.earlier_refutation_value_refused s adv fun x hx => ?_
+  rw [hafter, ← hrp, ← hp, htok, ← hreg, haid]
+  rw [hout] at hx
+  revert x
+  decide
 
 /-! ### An unrelated token
 
@@ -883,7 +908,12 @@ token of a carried advance is the identifier's, and the spent checkpoint holds o
 theorem earlier_refutation_with_an_unrelated_token_is_not_carried :
     ¬ ∃ s : CarriedSuspension reader observed,
       s.action = .refuteEarlier Suspension.Scenarios.first 42 ∧ s.old = prior ∧ s.token = other := by
-  sorry
+  rintro ⟨s, hact, hold, htok⟩
+  have adv : s.action.advances = true := by rw [hact]; rfl
+  have held := (Custody.RotationRefusals.advance_token_is_the_identifiers s adv).2
+  rw [hold, htok] at held
+  revert held
+  decide
 
 /-! ### Another registry's token in the spent output
 
@@ -961,7 +991,16 @@ theorem earlier_refutation_under_another_registry_is_not_carried :
     ¬ ∃ (tx : Transaction sharedStart (finish altRegistry rid)) (s : CarriedSuspension reader tx),
       s.action = .refuteEarlier Suspension.Scenarios.first 42 ∧ s.old = both ∧
       s.registry = altRegistry ∧ tx.observation = exchange altRegistry rid := by
-  sorry
+  rintro ⟨tx, s, hact, hold, hreg, hobs⟩
+  have adv : s.action.advances = true := by rw [hact]; rfl
+  obtain ⟨d, hd, hdr, -, -⟩ := Custody.RotationRefusals.advance_runs_under_its_deployment s adv
+  have hc : reader.deployedAt s.old.credential =
+      some ⟨rid, Registry.Examples.p, Suspension.Scenarios.p⟩ := by rw [hold]; rfl
+  rw [hc] at hd
+  cases hd
+  rw [hreg] at hdr
+  revert hdr
+  decide
 
 end EarlierRefutation
 

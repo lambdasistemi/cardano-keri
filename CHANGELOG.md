@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
+## 0.13.1
+
+### Documentation
+
+- the identities page names the Lean revision of the theorem story census (#765)
+- the identities page names the Lean revision of the rotation successor proofs (#765)
+
 ## 0.13.0
 
 ### Added

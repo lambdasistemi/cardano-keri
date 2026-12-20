@@ -60,8 +60,9 @@ theorem donationIsB_iff (dues : Nat) (o : Observation) :
   unfold donationIsB DonationIs
   exact beq_iff_eq
 
-instance (dues : Nat) (o : Observation) : Decidable (DonationIs dues o) :=
-  inferInstanceAs (Decidable (o.donation = dues))
+instance (dues : Nat) (o : Observation) : Decidable (DonationIs dues o) := by
+  unfold DonationIs
+  infer_instance
 
 /-- What an ordinary checkpoint spend's flow donates to the treasury. The ordinary `Flow` carries
 no donation: the model's donation field belongs to the suspended machine's `SFlow`

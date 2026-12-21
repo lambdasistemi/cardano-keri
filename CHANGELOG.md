@@ -6,6 +6,34 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
+## 0.14.0
+
+### Added
+
+- registry rules-package writes the rule set package the wallet loads (#897)
+
+### Fixed
+
+- the payment rule reads the credentials the deployment's scripts guard, not the policies it published (#897)
+- the overlay and the rules name every script the deployment published (#897)
+- the package examples exercise what their rule judges, and there is one package per kind of step
+- the registry help names rules-package among its commands (#897)
+- focus every typed subject so a transaction with nothing else said of it is judged (#897)
+- the shipped rules load in the wallet's rule library (#897)
+
+### Documentation
+
+- the overlay keeps the scripts that may run apart from the credentials that may receive an output
+- the signer rules page names cardano-ledger-rdf 0.6.0.0 and cwt 0.6.0
+- the overlay names every script the deployment published
+- which package to use for which step, the one-transaction check with the wallet, and what the rules are shown
+- the signer rules page shows how the wallet runs the package (#897)
+- the rules of issue 897 load in the wallet
+
+### Testing
+
+- the expected scripts of the overlay come from the blueprint and the record, with the attested policies (#897)
+
 ## 0.13.1
 
 ### Documentation

@@ -49,19 +49,3 @@ _:ckeri_hash_proof_policy a cardano:Identifier ;
 _:signer_burn_attestation a cardano:Identifier ;
   cardano:leafType "AssetClass" ;
   cardano:bytesHex "ccc300cc8eaadc99b12f4b4b08e600732d1b1f817609a8b1189dfad05a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a" .
-
-:signer_payer a cardano:Entity ;
-  rdfs:label "signer.payer" ;
-  cardano:hasIdentifier _:signer_payer .
-
-_:signer_payer a cardano:Identifier ;
-  cardano:leafType "PaymentKey" ;
-  cardano:bytesHex "10101010101010101010101010101010101010101010101010101010" .
-
-:signer_payer_address a cardano:Entity ;
-  rdfs:label "addr_test1vqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqkk6wm6" ;
-  cardano:hasIdentifier _:signer_payer_address .
-
-_:signer_payer_address a cardano:Identifier ;
-  cardano:leafType "PaymentKey" ;
-  cardano:bytesHex "10101010101010101010101010101010101010101010101010101010" .

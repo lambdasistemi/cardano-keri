@@ -127,33 +127,38 @@ Sign only when the script ends with no error, and sign the very `burn.bundle` it
 
 ## Let the wallet run the rules
 
-`cwt` runs the same rules itself, on every transaction of a bundle, from a rule set package: `cwt bundle check` reports a violation (exit 22) and `cwt sign` signs nothing and reads no key (exit 25) when a transaction breaks a rule. The package is one folder; `ckeri` writes it from the registry and the address you pay from. **Write two packages and use the right one for each step:**
+`cwt` runs the same rules itself, on every transaction of a bundle, from a rule set package: `cwt bundle check` reports a violation (exit 22) and `cwt sign` signs nothing and reads no key (exit 25) when a transaction breaks a rule. The package is one folder; `ckeri` writes it from the registry. It names no payer, so it is the same for every signer who signs for that registry: the address you pay from comes from your own overlay, which `cwt` writes from your key and adds to the package's overlay when you sign. **Use the right package for each step:**
 
-| step you are about to sign | package | rules in it |
-|---|---|---|
-| a burn of an attestation you chose | written with `--burn-attestation` | the burn rule, the payment rule, the rule on carried scripts |
-| any other step | written without `--burn-attestation` | the payment rule, the rule on carried scripts |
+| step you are about to sign | package | rules in it | who it is the same for |
+|---|---|---|---|
+| a burn of an attestation you chose | written with `--burn-attestation` | the burn rule, the payment rule, the rule on carried scripts | everyone who burns that attestation of that registry (a package per attestation burned) |
+| any other step | written without `--burn-attestation` | the payment rule, the rule on carried scripts | everyone who signs for that registry (one package per registry) |
 
-The package for a burn reports every transaction that does not burn the chosen attestation, so a bundle for any other step is always refused by it.
+The burn package carries the attestation you chose, because the burn rule needs it and `cwt local-overlay` writes your payer only. That makes it a package per attestation burned, not one per registry. The package for a burn reports every transaction that does not burn the chosen attestation, so a bundle for any other step is always refused by it.
 
 ```bash
+# your own overlay, from your key: the payer, as `signer.payer`, and its address
+cwt local-overlay --signing-key-vault alice.age --network-magic 42 > me.overlay.ttl
+
 # for a burn
 ckeri registry rules-package --koios-url "$KOIOS_URL" --network-time "$NETWORK_TIME" --network-magic 42 \
-  --blueprint "$BLUEPRINT" --state-token "$STATE_TOKEN" --payer "$ADDRESS" \
+  --blueprint "$BLUEPRINT" --state-token "$STATE_TOKEN" \
   --burn-attestation "$TOKEN_NAME" --package-out burn-package
-# the check prints "ok: transactions=N ..." when every rule is kept; a burn is exactly one transaction
-cwt bundle check burn.bundle --rules burn-package | grep -Eq '^ok: transactions=1 ' || { echo "not one transaction, or a rule is broken: do not sign" >&2; exit 1; }
-cwt sign burn.bundle --rules burn-package --rules-identity "$IDENTITY" --signing-key-vault alice.age
+# a burn is exactly one transaction
+[ "$(jq '.transactions | length' burn.bundle)" = 1 ] || { echo "not one transaction: do not sign" >&2; exit 1; }
+cwt sign burn.bundle --rules burn-package --rules-identity "$IDENTITY" --local-overlay me.overlay.ttl --signing-key-vault alice.age
 
 # for every other step
 ckeri registry rules-package --koios-url "$KOIOS_URL" --network-time "$NETWORK_TIME" --network-magic 42 \
-  --blueprint "$BLUEPRINT" --state-token "$STATE_TOKEN" --payer "$ADDRESS" --package-out step-package
-cwt bundle check step.bundle --rules step-package
+  --blueprint "$BLUEPRINT" --state-token "$STATE_TOKEN" --package-out step-package
+cwt sign step.bundle --rules step-package --rules-identity "$IDENTITY" --local-overlay me.overlay.ttl --signing-key-vault alice.age
 ```
 
-`cwt` here is the standalone wallet tool of [cardano-wallet-tools](https://github.com/lambdasistemi/cardano-wallet-tools), release 0.6.0 or later; `ckeri wallet sign` does not read a rule package yet.
+`cwt` here is the standalone wallet tool of [cardano-wallet-tools](https://github.com/lambdasistemi/cardano-wallet-tools), release 0.8.0 or later, the first that reads a local overlay; `ckeri wallet sign` does not read a rule package yet. `cwt sign` adds your overlay to the package's before the rules run, and only adds: it refuses an overlay that says something about a term the package defines (`local overlay refused`), and an overlay that declares a payment key other than the key that signs. The package does not change: its identity is the same with or without your overlay.
 
-A burn is one transaction, and `cwt` judges each transaction of a bundle on its own: two transactions that each burn the chosen token both pass the burn rule. The `grep` above refuses a bundle whose check does not print `transactions=1`, as the script under "Run the check" does for the other path.
+A burn is one transaction, and `cwt` judges each transaction of a bundle on its own: two transactions that each burn the chosen token both pass the burn rule. The `jq` line above refuses a bundle that holds another number, as the script under "Run the check" does for the other path.
+
+`cwt sign` is the command that applies your overlay: it runs the rules with it before it opens your key, and signs nothing (exit 25) when a rule reports. `cwt bundle check` takes no local overlay (cwt 0.9.0), so on a package that names no payer it reports the payment rule on every bundle, whatever the transaction pays: use it to read the other checks and the view, not as the verdict on the payer.
 
 ### What the rules are shown
 
@@ -165,7 +170,7 @@ A burn is one transaction, and `cwt` judges each transaction of a bundle on its 
 
 The shipped rules start from the signing transaction itself, so they judge it alone on every path. None of them reads the amounts of the spent outputs or their script credentials: the payment rule reads the outputs the transaction creates, the rule on carried scripts the scripts of its witness set and the reference scripts on its outputs, the burn rule its mint.
 
-The command reads the registry as `registry overlay` does, takes no signer, submits nothing and refuses a folder that already exists, with nothing written. `--payer` is required: a package for no payer would judge no payment. `--rules` names the folder of the rule files to copy and defaults to the `rules` folder the installed `ckeri` ships (`CKERI_RULES` also names it).
+The command reads the registry as `registry overlay` does, takes no signer and no payer, submits nothing and refuses a folder that already exists, with nothing written; it refuses `--payer`, since the payer is not in the package. Two runs over one registry (and one attestation) write the same bytes, whoever runs them and on whichever test network. `--rules` names the folder of the rule files to copy and defaults to the `rules` folder the installed `ckeri` ships (`CKERI_RULES` also names it).
 
 The folder holds:
 
@@ -173,10 +178,11 @@ The folder holds:
 |---|---|
 | `rule-set.json` | the manifest the wallet reads |
 | `rules/` | the rule files of this page, copied |
-| `overlay/ckeri.overlay.ttl` | the overlay of this registry and payer, which the wallet adds to the graph of every transaction |
+| `overlay/ckeri.overlay.ttl` | the overlay of this registry, which the wallet adds to the graph of every transaction; it names no payer |
 | `examples/` | for each rule, a transaction that satisfies it and transactions that break it, each the satisfying one plus one alteration, and the transaction they spend an output of; `examples/README.md` names the origin and the alteration of each |
+| `examples/payer.local-overlay.ttl` | the payer of the examples: the test signing key of 32 bytes of 0x5a that the end-to-end journeys use, in the layout `cwt local-overlay` writes, which writes this very file for that key. It is not your overlay and is never added to one: a check joins it to the package's overlay to judge the examples, as `cwt sign` joins yours |
 
-The identity `cwt` prints (`rule set: ckeri-signer-rules 1 sha256:…`) is a digest of every file of the folder. Pin it with `--rules-identity` once you have read the package, so that a changed folder is refused. The wallet does not run the examples; `cq-rdf rules check burn-package` does, and the repository's own packages (`rules-packages/burn-step` and `rules-packages/other-steps`, written for a made-up deployment and payer) are checked that way on every change. The examples are built from the overlay, so a package whose examples were written for another deployment is refused by that check.
+The identity `cwt` prints (`rule set: ckeri-signer-rules 1 sha256:…`) is a digest of every file of the folder. Pin it with `--rules-identity` once you have read the package, so that a changed folder is refused. The wallet does not run the examples. `cq-rdf rules check` does, but it judges them under the package's overlay alone, which names no payer, so the examples' payer is added first: append `examples/payer.local-overlay.ttl` to a copy of `overlay/ckeri.overlay.ttl` and check the copy. The repository does this on every change for its own packages (`rules-packages/burn-step` and `rules-packages/other-steps`, written for a made-up deployment), in `scripts/check-rules-packages.sh`, which also refuses a payer in a package's overlay. The examples are built from the overlay, so a package whose examples were written for another deployment is refused by that check.
 
 ## Checks that wait for the graph
 
@@ -220,10 +226,12 @@ The model says nothing about the following, so no rule can claim to enforce it. 
 | the rule passes a burn of the chosen attestation and refuses a burn of another one | the check `attestation-burn-rule` on example graphs, and `e2e-registry-attestation` on a burn signed and submitted on a devnet |
 | the rule refuses a burn of two attestations, a quantity of two and a mint of the chosen one | the check `attestation-burn-rule` |
 | the payer is read from `--payer` and written as `signer.payer` and as its whole address; a script address, an address with a stake credential and an address of the main network are refused | `RegistryOverlayLineSpec` and `RegistryOverlayCommandSpec` |
+| the rule set package names no payer (no `signer.payer` entity, none labelled with an address), `rules-package` takes no payer, two runs over one registry write the same bytes on every test network, the examples' overlay adds only and declares the one key every example pays | `RulesPackageSpec` and `RegistryRulesPackageLineSpec`, and the check `rules-package`, which refuses a payer planted in a package's overlay |
+| the burn package carries the chosen attestation and is per attestation burned; the other-steps package is one per registry | `RulesPackageSpec`, the examples of each, and the committed packages `rules-packages/burn-step` and `rules-packages/other-steps`, which are the writer's output byte for byte |
 | the payment rule and the rule on carried scripts report each altered transaction and report an overlay that lacks one of their inputs; the rule on carried scripts passes each of the 13 transactions as built, and the payment rule passes 11: the sweep and the conviction pay a flow payment, which the signer cannot tell from a stranger's until the rule files encode the datum shape that issue 757 puts in the model (they wait on issue 762, not on the graph), so the payment rule reports them as built, and the check requires the altered body to report the added outputs as well, and the report with the additions named in the overlay to be the one as built | the check `signer-rules` on the transactions of `rules/fixtures/signer`, with controls that remove each input of the overlay in turn, and one that removes a file of a fixture |
 | the change at the payer's key is refused on the other network, with a stake credential, and with a pointer stake reference the payer does not have, and passes at the payer's own base address and own pointer address | the check `signer-rules`, on the first fixture with its change address text replaced |
 | the script of this page | no check of this repository runs it |
 
 These checks run the rule on particular transactions. They do not prove that it judges every transaction as the model's burn step does.
 
-The transactions of `rules/fixtures/signer` come from the end-to-end harness: its registries are assembled by the harness from the same applied scripts, not deployed by `ckeri registry deploy`, and the overlay beside each is written by hand in the layout of the command's renderer (`renderOverlay`) with the hashes the harness holds for that registry, the payment key the harness pays from, and the address text of the change output of the transaction as built. The layout the renderer writes is checked apart, in `RegistryOverlayCommandSpec`; the fixture files are not generated by it. They show that the rules judge those transactions as built and altered; they do not show the command resolving a registry the chain holds, which `RegistryOverlayCommandSpec` checks apart.
+The transactions of `rules/fixtures/signer` come from the end-to-end harness: its registries are assembled by the harness from the same applied scripts, not deployed by `ckeri registry deploy`, and the two overlays beside each are written by hand: the overlay of the registry (`NAME.overlay.ttl`) in the layout of the command's renderer (`renderOverlay`) with the hashes the harness holds for that registry and no payer, as a rule set package carries it, and the signer's own (`NAME.local-overlay.ttl`) in the layout `cwt local-overlay` writes, with the payment key the harness pays from and the address text of the change output of the transaction as built. The check joins the second to the first, as `cwt sign --local-overlay` does. The layout the renderer writes is checked apart, in `RegistryOverlayCommandSpec`; the fixture files are not generated by it. They show that the rules judge those transactions as built and altered; they do not show the command resolving a registry the chain holds, which `RegistryOverlayCommandSpec` checks apart.

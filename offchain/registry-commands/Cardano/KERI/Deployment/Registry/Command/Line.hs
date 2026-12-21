@@ -176,7 +176,7 @@ ownFlags = \case
     ReadAttestation -> ["--aid"]
     Burn -> ["--token-name", "--attestation-reference"]
     Overlay -> ["--burn-attestation", "--payer", "--overlay-out"]
-    RulesPackage -> ["--burn-attestation", "--payer", "--rules", "--package-out"]
+    RulesPackage -> ["--burn-attestation", "--rules", "--package-out"]
 
 -- | Every valued flag any command owns.
 allOwn :: [String]
@@ -425,7 +425,7 @@ ckeriProgram =
         ReadAttestation -> "Read the attestations of an identifier's checkpoint"
         Burn -> "Burn an attestation the wallet holds"
         Overlay -> "Write the rule checker's overlay of a registry"
-        RulesPackage -> "Write the rule set package of a registry and payer, for the wallet"
+        RulesPackage -> "Write the rule set package of a registry, the same for every signer, for the wallet"
     own = \case
         (True, name) -> Needs (valued name "VALUE" "")
         (False, name) -> Takes (valued name "VALUE" "")
@@ -451,7 +451,7 @@ ownShapes = \case
     ReadAttestation -> [(True, "--aid")]
     Burn -> [(True, "--token-name"), (True, "--attestation-reference")]
     Overlay -> [(True, "--overlay-out"), (False, "--burn-attestation"), (False, "--payer")]
-    RulesPackage -> [(True, "--package-out"), (True, "--payer"), (False, "--burn-attestation"), (False, "--rules")]
+    RulesPackage -> [(True, "--package-out"), (False, "--burn-attestation"), (False, "--rules")]
 
 {- | An external signer's address must belong to a test network, as the mainnet magic is refused by the shared reader: the refusal comes right after
 the reader returns the external signer, before any provider read, build or write, in the reader's class and words. Key-file and vault routes derive
@@ -623,7 +623,6 @@ registrySettingsOf line = case lineVerb line of
                 <*> pure (lineTrace line)
                 <*> lineRegistry line
                 <*> burnName
-                <*> (payerAddress >>= maybe (Left (MissingFlag "--payer")) Right)
                 <*> required "--rules"
                 <*> required "--package-out"
   where

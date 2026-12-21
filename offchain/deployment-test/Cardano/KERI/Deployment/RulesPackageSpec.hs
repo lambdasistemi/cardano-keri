@@ -23,11 +23,12 @@ Six things are shown:
 -}
 module Cardano.KERI.Deployment.RulesPackageSpec (spec) where
 
+import Cardano.Crypto.DSIGN.Class (deriveVerKeyDSIGN, rawDeserialiseSignKeyDSIGN)
 import Cardano.Crypto.Hash (hashToBytes)
 import Cardano.KERI.CLI (parseInstructionsFor, registryRefusalOutcome, runInstructionsWith)
 import Cardano.KERI.Deployment.Registry.Command.Common (RegistryResolver, hex)
 import Cardano.KERI.Deployment.Registry.Command.Overlay (OverlayScripts (..))
-import Cardano.KERI.Deployment.Registry.Command.RulesPackage (PackageInputs (..), examplePayerOverlayFile, packageFiles, ruleFileNames, writePackage)
+import Cardano.KERI.Deployment.Registry.Command.RulesPackage (PackageInputs (..), examplePayerKey, examplePayerOverlayFile, packageFiles, ruleFileNames, writePackage)
 import Cardano.KERI.Deployment.Registry.Transaction.Types (scriptOfProgram)
 import Cardano.KERI.Deployment.RegistryBookingChain (newAttestedWorld)
 import Cardano.KERI.Deployment.RegistryTestSupport (receiptField)
@@ -37,6 +38,7 @@ import Cardano.KERI.TestSupport.Capture (runCaptured)
 import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.Core (hashScript)
 import Cardano.Ledger.Hashes (ScriptHash (..))
+import Cardano.Ledger.Keys (KeyRole (..), VKey (..), hashKey)
 import Cardano.Ledger.Mary.Value (AssetName (..), PolicyID (..))
 import Control.Monad (forM, forM_)
 import Data.ByteString (ByteString)
@@ -109,9 +111,10 @@ shippedRules = do
     folder <- getEnv "KERI_SIGNER_RULES"
     traverse (\name -> (,) name <$> BS.readFile (folder </> name)) ruleFileNames
 
--- | The files of a package with the local overlay of its examples joined to its overlay: the statements of the one after those of the other, as @cwt sign --local-overlay@
--- joins a signer's own to the overlay of the package before the rules run. @cq-rdf rules check@ judges the examples under the package's overlay alone, so the payer
--- the examples pay is put there for the judgement and for nothing else.
+{- | The files of a package with the local overlay of its examples joined to its overlay: the statements of the one after those of the other, as @cwt sign --local-overlay@
+joins a signer's own to the overlay of the package before the rules run. @cq-rdf rules check@ judges the examples under the package's overlay alone, so the payer
+the examples pay is put there for the judgement and for nothing else.
+-}
 joined :: [(FilePath, ByteString)] -> [(FilePath, ByteString)]
 joined files = [(path, if path == overlayFile then contents <> "\n" <> fromMaybe BS.empty (lookup examplePayerOverlayFile files) else contents) | (path, contents) <- files]
 
@@ -323,10 +326,14 @@ spec = describe "#897 the rule set package ckeri writes" $ do
         length (subjectsOf local) `shouldBe` 4
         subjectsOf overlay `shouldSatisfy` (not . null)
         filter (`elem` subjectsOf overlay) (subjectsOf local) `shouldBe` []
-        length keys `shouldBe` 1
         let transactions = [contents | (path, contents) <- files, ".hex" `isSuffixOf` path]
         length transactions `shouldSatisfy` (> 3)
-        forM_ transactions $ \transaction -> transaction `shouldSatisfy` (BS.isInfixOf (head keys))
+        case keys of
+            [key] -> forM_ transactions $ \transaction -> transaction `shouldSatisfy` BS.isInfixOf key
+            _ -> expectationFailure ("the local overlay declares " <> show (length keys) <> " keys, not one")
+    it "has the payer of its examples be the key of the test signing key of 32 bytes of 0x5a, derived here from that key" $ do
+        key <- maybe (fail "the signing key was not read") pure (rawDeserialiseSignKeyDSIGN (BS.replicate 32 0x5a))
+        examplePayerKey `shouldBe` hashKey (VKey (deriveVerKeyDSIGN key) :: VKey Payment)
     it "writes the same files whoever runs the command, on every test network" $ do
         blueprint <- getEnv "KERI_ATTESTED_BLUEPRINT"
         rulesFolder <- getEnv "KERI_SIGNER_RULES"
@@ -338,9 +345,12 @@ spec = describe "#897 the rule set package ckeri writes" $ do
                 (code, err) `shouldSatisfy` ((== ExitSuccess) . fst)
                 paths <- listFiles package
                 traverse (\path -> (,) path <$> BS.readFile (package </> path)) paths
-            length outcomes `shouldBe` 4
-            forM_ (drop 1 outcomes) (`shouldBe` head outcomes)
-            length (head outcomes) `shouldSatisfy` (> 8)
+            case outcomes of
+                first : others -> do
+                    length others `shouldBe` 3
+                    forM_ others (`shouldBe` first)
+                    length first `shouldSatisfy` (> 8)
+                [] -> expectationFailure "no package was written"
     describe "the command, run whole over a registry the mock chain deployed" $ do
         it "writes a package that passes its own examples check, and writes it nowhere else" $ do
             world <- newAttestedWorld 1_000

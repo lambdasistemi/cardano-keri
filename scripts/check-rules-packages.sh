@@ -97,7 +97,7 @@ for name in $names; do
         failures=$((failures + 1))
     fi
     # Control: a payer planted in the overlay is found by the check of the overlay.
-    cp "$package/$overlay" "$work/planted.ttl"
+    cat "$package/$overlay" >"$work/planted.ttl"
     { echo; cat "$package/$local_overlay"; } >>"$work/planted.ttl"
     if [ -n "$(payer_lines "$work/planted.ttl")" ]; then
         echo "ok   control $name: a payer planted in the overlay is found"

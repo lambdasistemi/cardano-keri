@@ -68,7 +68,7 @@ subjects() {
 # The package overlay must hold no payer and the local overlay must add only; a fixture that breaks either ends the check.
 joined() {
     local name=$1 dir=${2:-$fixtures} out package local_overlay
-    out=$(mktemp "$work/joined.XXXXXX")
+    out=$(mktemp --suffix=.ttl "$work/joined.XXXXXX")
     package=$dir/$name.overlay.ttl
     local_overlay=$dir/$name.local-overlay.ttl
     if [ -n "$(payer_lines "$package")" ]; then
@@ -375,6 +375,7 @@ fi
 for plant in payer restated; do
     mkdir "$work/plant-$plant"
     cp "$fixtures/$first.overlay.ttl" "$fixtures/$first.local-overlay.ttl" "$work/plant-$plant/"
+    chmod u+w "$work/plant-$plant"/*
     case $plant in
     payer) { echo; cat "$fixtures/$first.local-overlay.ttl"; } >>"$work/plant-$plant/$first.overlay.ttl" ;;
     restated) printf '\n:ckeri_application a cardano:Entity .\n' >>"$work/plant-$plant/$first.local-overlay.ttl" ;;

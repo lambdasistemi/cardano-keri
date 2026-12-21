@@ -1,12 +1,18 @@
+{-# LANGUAGE DataKinds #-}
 {-# LANGUAGE OverloadedStrings #-}
 
 {- |
 Module      : Cardano.KERI.Deployment.Registry.Command.RulesPackage
 Description : @ckeri registry rules-package@ (#897)
 
-The rule set package a signer gives the wallet (@cwt bundle check --rules DIR@): the shipped rules, the overlay of one registry and payer
+The rule set package a signer gives the wallet (@cwt bundle check --rules DIR@): the shipped rules, the overlay of one registry
 ('Cardano.KERI.Deployment.Registry.Command.Overlay.renderOverlay'), and example transactions for every rule, built here from the values of that
-overlay. The command reads the chain through the provider like @registry overlay@ and writes one new directory; it takes no signer and submits nothing.
+overlay. The command reads the chain through the provider like @registry overlay@ and writes one new directory; it takes no signer, no payer and submits nothing.
+
+The package is the same for every signer: it names no payer, so its bytes depend on the registry (and on the attestation chosen to burn) and on nothing else. The
+payer comes from the signer's own overlay, which @cwt local-overlay@ writes and @cwt sign --local-overlay@ joins to the package's overlay before the rules run.
+The examples are judged with a payer too: the test key of the end-to-end journeys, whose overlay in the same layout lies beside them
+('examplePayerOverlayFile'), and which a check joins to the package's overlay as the wallet joins a signer's. The package's own overlay holds none of it.
 
 The format is the one of cardano-ledger-rdf's @docs/rule-set-package.md@, version 1. It asks every rule for a violating and a satisfying example, and an
 example is judged under the package's one overlay, so the examples of one deployment cannot serve another: they are built here, from the overlay's values,
@@ -21,6 +27,8 @@ module Cardano.KERI.Deployment.Registry.Command.RulesPackage (
     runRegistryRulesPackage,
     runRegistryRulesPackageWith,
     PackageInputs (..),
+    examplePayerKey,
+    examplePayerOverlayFile,
     packageFiles,
     ruleFileNames,
     writePackage,
@@ -38,7 +46,7 @@ import Cardano.KERI.Deployment.Registry.Command.Common (
     renderRefusal,
     resolveRegistryFor,
  )
-import Cardano.KERI.Deployment.Registry.Command.Overlay (OverlayScripts (..), overlayScriptsOf, renderOverlay)
+import Cardano.KERI.Deployment.Registry.Command.Overlay (OverlayScripts (..), overlayScriptsOf, renderLocalOverlay, renderOverlay)
 import Cardano.KERI.Deployment.Registry.Files (FilesError (..), writeFileNew)
 import Cardano.KERI.Deployment.Registry.Transaction.Attestation (contextOfDeployment, deriveFreshnessPolicy)
 import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..), scriptOfProgram)
@@ -51,20 +59,20 @@ import Cardano.Ledger.Api.Tx (mkBasicTx, txIdTx, witsTxL)
 import Cardano.Ledger.Api.Tx.Body (feeTxBodyL, inputsTxBodyL, mintTxBodyL, mkBasicTxBody, outputsTxBodyL)
 import Cardano.Ledger.Api.Tx.Out (TxOut, mkBasicTxOut, referenceScriptTxOutL)
 import Cardano.Ledger.Api.Tx.Wits (scriptTxWitsL)
-import Cardano.Ledger.BaseTypes (Inject (..), Network, StrictMaybe (SJust), TxIx (..))
+import Cardano.Ledger.BaseTypes (Inject (..), Network (..), StrictMaybe (SJust), TxIx (..))
 import Cardano.Ledger.Binary (serialize')
 import Cardano.Ledger.Coin (Coin (..))
 import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.Core (Script, eraProtVerLow, hashScript)
 import Cardano.Ledger.Credential (Credential (..), StakeReference (..))
 import Cardano.Ledger.Hashes (ScriptHash (..), unsafeMakeSafeHash)
-import Cardano.Ledger.Keys (KeyHash (..))
+import Cardano.Ledger.Keys (KeyHash (..), KeyRole (..))
 import Cardano.Ledger.Mary.Value (AssetName (..), MultiAsset (..), PolicyID (..))
 import Cardano.Ledger.TxIn (TxId (..), TxIn (..))
 import Cardano.Node.Client.Ledger (ConwayTx)
 import Control.Monad (forM_, unless, when)
 import Data.Bits (xor)
-import Data.ByteArray.Encoding (Base (Base16), convertToBase)
+import Data.ByteArray.Encoding (Base (Base16), convertFromBase, convertToBase)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Short qualified as SBS
@@ -93,8 +101,6 @@ data RegistryRulesPackageSettings = RegistryRulesPackageSettings
     , rpRegistry :: !Asset
     , rpBurnAttestation :: !(Maybe ByteString)
     -- ^ the name of the attestation the signer chose to burn; the burn rule is in the package only when one is chosen
-    , rpPayer :: !Addr
-    -- ^ the address the signer pays from and takes the change at
     , rpRules :: !FilePath
     -- ^ the folder of the shipped rule files
     , rpPackageOut :: !FilePath
@@ -128,7 +134,6 @@ runRegistryRulesPackageWith resolver settings = finishCommand (rpTrace settings)
                 , piPolicyProgram = artifactProgram policy
                 , piPublishedPrograms = publishedPrograms overlayScripts deployment
                 , piBurnAttestation = rpBurnAttestation settings
-                , piPayer = rpPayer settings
                 , piRules = rules
                 }
     files <- either (refuse . ("package-refused: " <>) . T.unpack) pure (packageFiles inputs)
@@ -181,7 +186,6 @@ data PackageInputs = PackageInputs
     , piPublishedPrograms :: ![SBS.ShortByteString]
     -- ^ the programs of the other scripts the deployment published, each of which the overlay names; the rule on carried scripts is shown them carried too, in the witness set and as reference scripts
     , piBurnAttestation :: !(Maybe ByteString)
-    , piPayer :: !Addr
     , piRules :: ![(FilePath, ByteString)]
     -- ^ the shipped rule files, by name, as 'ruleFileNames' lists them
     }
@@ -206,9 +210,6 @@ data Entry = Entry
 -- | The files of the package, by path relative to its root: the same inputs give the same bytes.
 packageFiles :: PackageInputs -> Either Text [(FilePath, ByteString)]
 packageFiles inputs = do
-    network <- case piPayer inputs of
-        Addr net (KeyHashObj _) _ -> Right net
-        _ -> Left "the payer is not an address at a payment key"
     application <- scriptHashOf "ckeri.application" (osApplication scripts)
     published <- case [entry | entry@(label, _) <- osPublished scripts, label == "ckeri.hash-proof-policy"] <> osPublished scripts of
         [] -> Right Nothing
@@ -224,8 +225,7 @@ packageFiles inputs = do
     when (hashScript @ConwayEra policyScript /= policyHash) $ Left "the policy program does not hash to the attestation policy of the overlay"
     forM_ publishedScripts $ \script ->
         unless (scriptHashBytes (hashScript @ConwayEra script) `elem` named) $ Left "a published script is carried that the overlay does not name"
-    let payer = piPayer inputs
-        setting = Setting{settingNetwork = network, settingPayer = payer, settingApplication = application, settingPolicy = policyHash, settingCarried = policyScript : publishedScripts, settingPublishedPolicy = published}
+    let setting = Setting{settingNetwork = Testnet, settingPayer = examplePayer, settingApplication = application, settingPolicy = policyHash, settingCarried = policyScript : publishedScripts, settingPublishedPolicy = published}
         entries =
             [ Entry "nothing-but-payments.shacl.ttl" paymentsText (strangerExamples setting <> publishedPolicyExamples setting (piBurnAttestation inputs)) [honestPayments setting]
             , Entry "no-foreign-script-carried.shacl.ttl" carriedText (foreignScriptExamples setting) [honestCarried setting]
@@ -240,7 +240,8 @@ packageFiles inputs = do
             ]
     pure $
         [("rule-set.json", TE.encodeUtf8 (manifest entries))]
-            <> [("overlay/ckeri.overlay.ttl", TE.encodeUtf8 (renderOverlay scripts (piBurnAttestation inputs) (Just payer)))]
+            <> [("overlay/ckeri.overlay.ttl", TE.encodeUtf8 (renderOverlay scripts (piBurnAttestation inputs) Nothing))]
+            <> [(examplePayerOverlayFile, TE.encodeUtf8 (renderLocalOverlay Testnet examplePayerKey))]
             <> [("rules" </> entryName entry, entryText entry) | entry <- entries]
             <> [("examples/producer.hex", hexOf (producer setting) <> "\n")]
             <> exampleFiles
@@ -252,6 +253,21 @@ packageFiles inputs = do
 -- | The directory of one rule's examples, below the package root.
 exampleDirectory :: Entry -> FilePath
 exampleDirectory entry = "examples" </> takeWhile (/= '.') (entryName entry)
+
+{- | The payer of the examples: the payment key of the test signing key of 32 bytes of 0x5a, which the end-to-end journeys write as a key file. A package names no
+payer of its own, so this is the payer the examples are judged with, and a signer's own payer takes its place when the signer joins their overlay. Because the key
+is one that exists, @cwt local-overlay@ writes the file of 'examplePayerOverlayFile' for it byte for byte, and the wallet can sign the examples with it.
+-}
+examplePayerKey :: KeyHash Payment
+examplePayerKey = KeyHash (fromMaybe (error "28 bytes form a key hash") (hashFromBytes (either (error "a hash in hexadecimal") id (convertFromBase Base16 ("ce1453c4b0d9d85e3ecbb0d7d60c00efebbbad5e24262f4c4e75165e" :: ByteString)) :: ByteString)))
+
+-- | The address of the payer of the examples: at that key, on a test network, with no stake part.
+examplePayer :: Addr
+examplePayer = Addr Testnet (KeyHashObj examplePayerKey) StakeRefNull
+
+-- | The overlay of the payer of the examples, in the layout of the one @cwt local-overlay@ writes, by path relative to the package root.
+examplePayerOverlayFile :: FilePath
+examplePayerOverlayFile = "examples/payer.local-overlay.ttl"
 
 -- | What the examples are built from.
 data Setting = Setting
@@ -484,7 +500,9 @@ exampleNotes entries =
         [ "# Examples"
         , ""
         , "Every transaction here is unsigned and spends the one output of `examples/producer.hex`, a transaction that pays the payer and spends a made-up input."
-        , "`ckeri registry rules-package` builds them from the overlay of this package: the deployment's scripts, the payer's address and the chosen attestation."
+        , "`ckeri registry rules-package` builds them from the overlay of this package: the deployment's scripts and the chosen attestation, and a payer of their own: the test key of the end-to-end journeys,"
+        , "which `payer.local-overlay.ttl` names in the layout `cwt local-overlay` writes. The overlay of the package names no payer. A check joins `payer.local-overlay.ttl`"
+        , "to the overlay of the package, as `cwt sign --local-overlay` joins a signer's own, before it judges an example."
         , "A satisfying example holds the shape its rule accepts; a violating example is that transaction with the one alteration named below. To check an example"
         , "with the wallet, put it in a bundle of version 2 with `examples/producer.hex` as its producer."
         , ""

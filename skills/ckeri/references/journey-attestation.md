@@ -60,16 +60,15 @@ The chain accepts any burn of attestations without evidence. A signer handed a b
 
 The output file is named `*.ttl` and must not exist yet. A burn is one transaction: refuse a bundle that holds any other number, since the rule judges one transaction at a time. The script that does so, the names the overlay holds and what the rule does not cover are in `docs/user/signer-rules.md`.
 
-The wallet can run the same rules on every bundle it signs. `ckeri` writes the rule set package the wallet reads, with the overlay inside and examples of each rule:
+The wallet can run the same rules on every bundle it signs. `ckeri` writes the rule set package the wallet reads, with the overlay inside and examples of each rule. The package names no payer; the signer's own overlay, which `cwt local-overlay` writes from the signing key, supplies it when the bundle is signed:
 
 ```bash
 "$ckeri" registry rules-package --koios-url "$KOIOS_URL" --network-time "$NETWORK_TIME" --network-magic 42 \
-  --blueprint "$BLUEPRINT" --state-token "$STATE_TOKEN" --payer "$ADDRESS" \
+  --blueprint "$BLUEPRINT" --state-token "$STATE_TOKEN" \
   --burn-attestation "$ATTESTATION_NAME" --package-out burn-package
-cwt bundle check burn.bundle --rules burn-package
 ```
 
-The folder must not exist yet. Name the attestation only for the burn about to be signed; the package then refuses every bundle that burns another, and every bundle of another step. For any other step write a package without `--burn-attestation`. The page `docs/user/signer-rules.md` says what the package holds.
+The folder must not exist yet. Name the attestation only for the burn about to be signed; the package then refuses every bundle that burns another, and every bundle of another step (a package per attestation burned). For any other step write a package without `--burn-attestation`: it is the same for every signer of that registry. The wallet tool `cwt` (release 0.8.0 or later) writes the signer's own overlay from the signing key and applies it with the package when it signs; the page `docs/user/signer-rules.md` gives those two commands and says what the package holds.
 
 ## Prints and checks
 

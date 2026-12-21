@@ -190,13 +190,26 @@ kind_of() {
     *"$m_no_datum"*) echo nodatum ;;
     *"$m_other_datum"*) echo otherdatum ;;
     *"$m_wrong_input"*) echo wronginput ;;
+    *"$m_owed_payer"*) echo owedpayer ;;
     *"$m_owed"*) echo owed ;;
     *"$m_token_or_stake"*) echo tokenstake ;;
     *) echo unknown ;;
     esac
 }
 report_pairs() {
-    { perl -0ne 'while (/sh:resultMessage "((?:[^"\\]|\\.)*)" ;.*?sh:value <urn:cardano:utxo:[0-9a-f]+:(\d+)>/sg) { print "$2\t$1\n" }' "$work/report" || true; } | while IFS=$'\t' read -r index message; do
+    local tx
+    tx=$(grep -o '^<urn:cardano:tx:[0-9a-f]*> a cardano:Transaction' "$work/graph.ttl" | head -1 | sed 's/^<urn:cardano:tx://; s/>.*//')
+    # each result is read alone (a result with no output does not borrow the output of the next), and is a pair only when its focus and its output are in the transaction of the graph
+    { perl -e '
+        my $tx = shift @ARGV; local $/; my $report = <STDIN>;
+        for my $result (split /sh:result \[/, $report) {
+            next unless $result =~ /sh:resultMessage/;
+            my ($message) = $result =~ /sh:resultMessage "((?:[^"\\]|\\.)*)" ;/;
+            my ($focus) = $result =~ /sh:focusNode <urn:cardano:tx:([0-9a-f]+)>/;
+            my ($valueTx, $valueIndex) = $result =~ /sh:value <urn:cardano:utxo:([0-9a-f]+):(\d+)>/;
+            my $at = (defined $valueIndex && defined $focus && $tx ne "" && $focus eq $tx && $valueTx eq $tx) ? $valueIndex : "unpaired(" . ($focus // "-") . "," . ($valueTx // "-") . ":" . ($valueIndex // "-") . ")";
+            print "$at\t$message\n";
+        }' "$tx" <"$work/report" || true; } | while IFS=$'\t' read -r index message; do
         printf '%s=%s\n' "$index" "$(kind_of "$message")"
     done | sort -u
 }
@@ -382,6 +395,18 @@ expect "$first, nothing-but-payments, the change at the payer's own pointer addr
 expect "$first, nothing-but-payments, the change without the stake credential the payer has (control)" reports "$work/nothing-but-payments" "$work/names-with-stake.ttl" "$as_built"
 expect "$first, nothing-but-payments, the change without the pointer the payer has (control)" reports "$work/nothing-but-payments" "$work/names-pointer.ttl" "$as_built"
 expect "$first, nothing-but-payments, the overlay names the key but not its address (control)" reports "$work/nothing-but-payments" "$work/no-payer-address.ttl" "$work/empty.ttl"
+# the two messages of a missing payer and a missing payer address name both ways to give it: the overlay command and the signer's own overlay
+for lost in no-payer no-payer-address; do
+    run_case "$work/nothing-but-payments" "$work/$lost.ttl" "$as_built" || true
+    for way in 'ckeri registry overlay --payer ADDRESS' 'cwt local-overlay' 'cwt sign --local-overlay'; do
+        if grep -qF -- "$way" "$work/report"; then
+            echo "ok   $first, $lost: the message names '$way'"
+        else
+            echo "FAIL $first, $lost: the message does not name '$way'" >&2
+            failures=$((failures + 1))
+        fi
+    done
+done
 # The controls of the repayment datum (issue 762), on the return of a request as the builder makes it (request-return): its one payment, the refund to the booked refund address, carries the
 # repayment datum naming the request it spends. Each control changes that one output, and the report must name it by the message of its own kind and by none of the messages of the other kinds:
 #   no datum              the output carries no datum, a stranger's output to the rule
@@ -395,8 +420,18 @@ expect "$first, nothing-but-payments, the overlay names the key but not its addr
 m_no_datum='repays no input: it carries no datum'
 m_other_datum='carries a datum that is not the repayment datum'
 m_wrong_input='pays a repayment datum that names an input the step does not repay'
-m_owed='pays a repayment to an address the step does not owe it'
+m_owed="the payment to the convictor is not at the convictor's key"
+m_owed_payer="is at the payer's own key and carries no repayment datum naming the checkpoint input"
 m_token_or_stake='a payment carries a token or a stake reference'
+# the pairing of a result with its output and its transaction, tried on reports written by hand (control): a result with no output does not take the output of the next, and an output of another transaction is not a pair
+printf '<urn:cardano:tx:%064d> a cardano:Transaction ;\n  cardano:hasOutput <urn:cardano:utxo:%064d:5> .\n' 1 1 >"$work/graph.ttl"
+printf '[] a sh:ValidationReport ;\n    sh:result [ a sh:ValidationResult ;\n        sh:focusNode <urn:cardano:tx:%064d> ;\n        sh:resultMessage "the payment to the convictor is not at the convictor'"'"'s key (a)" ;\n    ] ;\n    sh:result [ a sh:ValidationResult ;\n        sh:focusNode <urn:cardano:tx:%064d> ;\n        sh:resultMessage "repays no input: it carries no datum" ;\n        sh:value <urn:cardano:utxo:%064d:5> ;\n    ] ;\n    sh:result [ a sh:ValidationResult ;\n        sh:focusNode <urn:cardano:tx:%064d> ;\n        sh:resultMessage "repays no input: it carries no datum" ;\n        sh:value <urn:cardano:utxo:%064d:6> ;\n    ] .\n' 1 1 1 1 2 >"$work/report"
+if [ "$(report_pairs | tr '\n' ' ')" = "5=nodatum unpaired($(printf '%064d' 1),$(printf '%064d' 2):6)=nodatum unpaired($(printf '%064d' 1),-:-)=owed " ]; then
+    echo "ok   control: a result with no output, and an output of another transaction, are no pair"
+else
+    echo "FAIL control: the pairing of results read '$(report_pairs | tr '\n' ' ')'" >&2
+    failures=$((failures + 1))
+fi
 # expect_message LABEL MESSAGE GRAPH: the payment rule reports GRAPH, with MESSAGE among the messages of its report and none of the other kinds.
 expect_message() {
     expect_pairs "$1" "$3" "$payment_overlay" "$payment_output=$(kind_of "$2")"
@@ -526,6 +561,49 @@ derive "$payment" "$work/payee-other-constructor-action.ttl" 's/cardano:constrIn
 expect_message "$payment_name, the repaid input spent with an action of another constructor and no field (control)" "$m_wrong_input" "$work/payee-other-constructor-action.ttl"
 derive "$conviction" "$work/convict-other-script.ttl" '/^# The output the input 3 spends, resolved/,$ s/f9020f8b41f379bd4a5956ecd7e418974522aaaf32f834dcd32bfc9f/ed4886fb366fa3171ad26aad950b72e89a24f5006546b7180b4b6e59/g'
 expect_pairs "checkpoint-convict, the checkpoint input resolved at the application script, with the conviction's action (control)" "$work/convict-other-script.ttl" "$conviction_overlay" "0=nodatum 1=wronginput"
+# The owed payment is judged before any exemption. The output the conviction's action gives the index of is owed to a verification key of the bytes the action names: the payer's own address, a script of the deployment
+# and a script of the same bytes as the key do not discharge it, each is refused with the message of the owed payment (its own, not the message of a stranger's output).
+convictor_key=$(perl -0ne 'print $1 if /redeemerData2_f0v a cardano:PlutusBytes ;\n  cardano:bytesHex "([0-9a-f]{56})"/' "$conviction")
+convict_application=$(perl -0ne 'print $1 if /_:ckeri_application a cardano:Identifier ;\n  cardano:leafType "PaymentScript" ;\n  cardano:bytesHex "([0-9a-f]{56})"/' "$conviction_overlay")
+payer_key=$(perl -0ne 'print $1 if /_:signer_payer a cardano:Identifier ;\n  cardano:leafType "PaymentKey" ;\n  cardano:bytesHex "([0-9a-f]{56})"/' "$conviction_overlay")
+payer_address=$(grep -o '_:[0-9a-f]*Addr a cardano:Address' "$conviction" | grep "_:$payer_key" | cut -d' ' -f1)
+if ! [[ $convictor_key =~ ^[0-9a-f]{56}$ && $convict_application =~ ^[0-9a-f]{56}$ && $payer_key =~ ^[0-9a-f]{56}$ && -n $payer_address && $convictor_key != "$payer_key" ]]; then
+    echo "FAIL the keys of checkpoint-convict were not read: convictor '$convictor_key', application '$convict_application', payer '$payer_key' ($payer_address)" >&2
+    exit 2
+fi
+convict_output_at() { # NAME ADDRESS-NODE [FILE]: the payment to the convictor (output 1) at the address node, of the file given (the conviction as built by default)
+    local from=${3:-$conviction}
+    perl -0pe 's/(<urn:cardano:utxo:[0-9a-f]+:1> a cardano:Output ;\n(?:  [^\n]*\n)*?  cardano:atAddress )\Q'"$convictor_address"'\E( ;)/$1'"$2"'$2/' "$from" >"$work/$1.ttl"
+    if cmp -s "$from" "$work/$1.ttl"; then
+        echo "FAIL the derivation of $1 changed nothing" >&2
+        exit 2
+    fi
+}
+convict_output_at convict-at-payer "$payer_address"
+expect_pairs "checkpoint-convict, the payment to the convictor at the payer's own address, the datum unchanged (control)" "$work/convict-at-payer.ttl" "$conviction_overlay" "0=nodatum 1=owed"
+for kind_hash in "PaymentScript:$convict_application:application" "PaymentScript:$convictor_key:script-of-the-key-bytes"; do
+    IFS=: read -r kind hash label <<<"$kind_hash"
+    convict_output_at "convict-at-$label" _:convict_moved
+    printf '\n_:convict_moved a cardano:Address ;\n  cardano:hasPaymentCredential _:convict_moved_credential .\n\n_:convict_moved_credential a cardano:PaymentCredential ;\n  cardano:hasIdentifier <urn:cardano:id:%s:%s> .\n\n<urn:cardano:id:%s:%s> a cardano:Identifier ;\n  cardano:leafType "%s" ;\n  cardano:bytesHex "%s" .\n' "$kind" "$hash" "$kind" "$hash" "$kind" "$hash" >>"$work/convict-at-$label.ttl"
+    expect_pairs "checkpoint-convict, the payment to the convictor at the $label, the datum unchanged (control)" "$work/convict-at-$label.ttl" "$conviction_overlay" "0=nodatum 1=owed"
+done
+# the payer is the convictor: the payment at the payer's own key is the owed one and passes with its datum; without it, it is refused by its own message
+derive "$conviction" "$work/convict-by-payer-action.ttl" "/^_:[0-9a-f]*_plutusData_redeemerData2_f0v a cardano:PlutusBytes/{n;s/\"$convictor_key\"/\"$payer_key\"/}"
+convict_output_at convict-to-payer-key "$payer_address" "$work/convict-by-payer-action.ttl"
+expect_pairs "checkpoint-convict, the payer is the convictor and is paid at the payer's own address, with the datum" "$work/convict-to-payer-key.ttl" "$conviction_overlay" "0=nodatum"
+derive "$work/convict-to-payer-key.ttl" "$work/convict-to-payer-key-no-datum.ttl" "/^<urn:cardano:utxo:[0-9a-f]*:1> a cardano:Output/,/\.\$/ s/^  cardano:hasDatum _:[0-9a-f]*_outputDatum2 \./  cardano:hasDatumHidden _:hidden ./"
+expect_pairs "checkpoint-convict, the payer is the convictor and is paid at the payer's own address with no datum (control)" "$work/convict-to-payer-key-no-datum.ttl" "$conviction_overlay" "0=nodatum 1=owedpayer"
+# The action is typed: Convict is constructor 1 with exactly two fields, the key (bytes) and the payout index (an integer). Another shape does not qualify the checkpoint input as repaid. The rule has no string length, so a key of another length than 28 bytes still has the shape; it names the credential of no output, and the payment owed to it is reported.
+action_f1v="_:[0-9a-f]*_plutusData_redeemerData2_f1v"
+derive "$conviction" "$work/convict-action-index-bytes.ttl" "/^${action_f1v} a cardano:PlutusInteger/{N;s/a cardano:PlutusInteger ;\n  cardano:integerValue [0-9]*/a cardano:PlutusBytes ;\n  cardano:bytesHex \"01\"/}"
+expect_pairs "checkpoint-convict, the action Constr 1 [bytes, bytes] (control)" "$work/convict-action-index-bytes.ttl" "$conviction_overlay" "0=nodatum 1=wronginput"
+derive "$conviction" "$work/convict-action-short-key.ttl" "/^_:[0-9a-f]*_plutusData_redeemerData2_f0v a cardano:PlutusBytes/{n;s/\"${convictor_key}\"/\"${convictor_key%??}\"/}"
+expect_pairs "checkpoint-convict, the action with a key of 27 bytes (control)" "$work/convict-action-short-key.ttl" "$conviction_overlay" "0=nodatum 1=owed"
+derive "$conviction" "$work/convict-action-integer-key.ttl" "/^_:[0-9a-f]*_plutusData_redeemerData2_f0v a cardano:PlutusBytes/{N;s/a cardano:PlutusBytes ;\n  cardano:bytesHex \"[0-9a-f]*\"/a cardano:PlutusInteger ;\n  cardano:integerValue 7/}"
+expect_pairs "checkpoint-convict, the action with an integer for the key (control)" "$work/convict-action-integer-key.ttl" "$conviction_overlay" "0=nodatum 1=wronginput"
+derive "$conviction" "$work/convict-action-third-field.ttl" "s/^  cardano:hasField \(_:[0-9a-f]*_plutusData_redeemerData2_f1\) \.\$/  cardano:hasField \1 ;\n  cardano:hasField _:convict_action_f2 ./"
+printf '\n_:convict_action_f2 cardano:fieldIndex 2 ;\n  cardano:fieldValue _:convict_action_f2v .\n\n_:convict_action_f2v a cardano:PlutusInteger ;\n  cardano:integerValue 0 .\n' >>"$work/convict-action-third-field.ttl"
+expect_pairs "checkpoint-convict, the action with a third field (control)" "$work/convict-action-third-field.ttl" "$conviction_overlay" "0=nodatum 1=wronginput"
 
 
 # The control of the conversion: an overlay that is not Turtle ends the check for that reason, and is not counted as a passing case.

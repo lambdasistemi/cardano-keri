@@ -2476,6 +2476,22 @@
                   }/bin/singular ${demoKli}
                 touch "$out"
               '';
+              # #908: the guides' registry deploy commands are accepted by the built ckeri and use fault bound 0; the check can fail (controls).
+              ckeri-deploy-commands = pkgs.runCommand "ckeri-deploy-commands" {
+                nativeBuildInputs = [
+                  pkgs.bash
+                  pkgs.coreutils
+                  pkgs.findutils
+                  pkgs.gnugrep
+                  pkgs.gnused
+                  pkgs.gawk
+                ];
+              } ''
+                export HOME=$TMPDIR
+                bash ${../scripts/check-deploy-commands.sh} --self-test ${../docs} ${../skills/ckeri} \
+                  ${e2eWiring.ckeriRunner}/bin/ckeri ${e2eWiring.blueprint}
+                touch "$out"
+              '';
             } // pkgs.lib.optionalAttrs (blasterWiring ? check) {
               blaster = blasterWiring.check;
             };

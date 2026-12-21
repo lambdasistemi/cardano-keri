@@ -166,6 +166,25 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
 
+  # #904: the page a signer follows with cwt alone (docs/user/signer-journey.md) is checked against the released cwt it names, built from its release tag by
+  # tools/signer-journey: every cwt command and flag it names exists in that release, and every view and refusal it shows is what that release prints now for the
+  # committed example packages (the views are files written by the script, never typed). Each check has a control that plants its fault.
+  signer-journey:
+    name: Signer journey page (cwt release)
+    runs-on: nixos
+    steps:
+      - uses: actions/checkout@v6
+      - uses: cachix/cachix-action@v15
+        with:
+          name: paolino
+          authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
+      - name: The checks refuse a flag the release lacks, a command it lacks, a changed view and a view typed by hand
+        run: nix shell --quiet --no-write-lock-file ./tools/signer-journey#shell --command python3 scripts/check-signer-journey.py --self-test
+      - name: Every cwt command and flag the page names exists in the release
+        run: nix shell --quiet --no-write-lock-file ./tools/signer-journey#shell --command python3 scripts/check-signer-journey.py commands
+      - name: Every view and refusal on the page is what the release prints now
+        run: nix shell --quiet --no-write-lock-file ./tools/signer-journey#shell --command python3 scripts/check-signer-journey.py view
+
   release-scripts:
     name: Release scripts (changelog + planner)
     runs-on: nixos

@@ -122,7 +122,7 @@ A rule is about one kind of harm. The burn example of the package built to burn 
 --8<-- "docs-includes/signer-journey/refusal-burn-of-another.txt"
 ```
 
-A line that begins with `cwt:` and is not a violation refuses the package, your overlay or the bundle itself (`rule set refused`, `local overlay refused`, a bundle check such as `identity` or `missing-producer`). The first thing to read in any refusal is that line.
+Read the exit status and the message together. Exit status 0 with `cwt: signing with key file …` means the rules passed and the transaction was signed. A `violation:` line means a rule refused the transaction, before your key was opened. Any other `cwt:` message with a non-zero exit is a refusal whose text says which input to fix: the package, its identity, your overlay, your key, the bundle, or an output folder that already holds the witness file.
 
 ## `cwt bundle check` does not know your overlay
 

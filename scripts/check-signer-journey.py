@@ -31,8 +31,8 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-RELEASE = "0.10.0"
-RELEASE_COMMIT = "c33a70051c9026e4edb9b27916bacdbe944c0c3a"
+RELEASE = "0.12.0"
+RELEASE_COMMIT = "f3ff90021eb4fc85a53faef34b9b5f2577e8195f"
 MOUNTED = "0.2.0"
 PAGE = ROOT / "docs/user/signer-journey.md"
 CAPTURED = ROOT / "docs-includes/signer-journey"

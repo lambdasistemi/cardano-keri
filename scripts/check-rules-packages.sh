@@ -149,7 +149,7 @@ for name in $names; do
         cq-rdf body "$work/example.cbor" >"$work/example.ttl" 2>/dev/null
         producer=$(grep -o "\"transaction\": \"$example\", \"producers\": \[\"[^\"]*\"" "$package/rule-set.json" | cut -d'"' -f8)
         case $producer in
-        examples/producer-application.hex) resolve_input "$work/example.ttl" "$(script_of "$package/$overlay" ckeri_application)" "$package/$producer" ;;
+        examples/producer-application.hex | examples/producer-application-payer-refund.hex) resolve_input "$work/example.ttl" "$(script_of "$package/$overlay" ckeri_application)" "$package/$producer" ;;
         examples/producer-checkpoint.hex) resolve_input "$work/example.ttl" "$(script_of "$package/$overlay" ckeri_checkpoint)" "$package/$producer" ;;
         examples/producer-foreign.hex) resolve_input "$work/example.ttl" "$(printf 'a%.0s' $(seq 56))" "$package/$producer" ;;
         examples/producer.hex) ;;

@@ -20,7 +20,7 @@ N is the number of distinct witnesses of the previous roster and F the fault bou
 
 The creator chooses the maximum number of historical witnesses assumed able to sign conflicting rotations, F. For each ordinary rotation, the verifier obtains the N distinct witnesses from the authenticated predecessor. It requires at least floor((N + F) / 2) + 1 of them to have signed the candidate event. It also checks ordinary KERI rotation validity, including the resulting witness tally. Each receipt binds its signer to the same event bytes. A witness in both rosters can count toward both requirements.
 
-For five witnesses and F = 1, the outgoing minimum is four. Even a previous tally of five permits a handover with four outgoing receipts. A new tally of one still requires four outgoing receipts on that rotation. A complete replacement can qualify. If fewer than four former witnesses can supply receipts, a genuine handover can remain ineligible. A history starting with zero witnesses is ineligible from inception.
+As an example with a larger fault bound, for five witnesses and F = 1, the outgoing minimum is four. Even a previous tally of five permits a handover with four outgoing receipts. A new tally of one still requires four outgoing receipts on that rotation. A complete replacement can qualify. If fewer than four former witnesses can supply receipts, a genuine handover can remain ineligible. A history starting with zero witnesses is ineligible from inception.
 
 Two sets of M old signers overlap in at least 2M − N witnesses. The minimum ensures that this exceeds F. The guarantee depends on at most F historical witnesses ever signing both conflicting events, including through later key compromise. It protects a genuine rotation that received its quorum. Availability with F unavailable witnesses additionally requires M ≤ N − F. [Smith, §§11 and 11.5.2](https://raw.githubusercontent.com/SmithSamuelM/Papers/master/whitepapers/KERI_WP_2.x.web.pdf#page=101)
 
@@ -58,6 +58,10 @@ just deployment-unit 'qualifies a full keripy handover'
 ```
 
 The generator obtains signed event bodies, controller signatures and receipts from the signed Lean-derived fixture. It verifies each removed signer's signature with its verification key, passes the receipt to keripy, checks the receipt couples in keripy's event database and exports each stored event with its attachments. The observed counts of indexed receipts are 5, 1 and 3. The second message also carries four removed-signer couples. A public exporter needs access to those former signers' receipts. Automatic collection during a public handover remains unverified.
+
+## Why the guides deploy with a fault bound of 0
+
+The deploy guides use `--max-equivocators 0`, and 0 is the recommended value. With F = 0 the outgoing requirement floor((N + F) / 2) + 1 is a plain majority of the outgoing pool: three of five, four of six. Two plain majorities of the same pool share a witness. So two conflicting rotations cannot both gather their outgoing receipts unless a historical witness has signed both, and the guarantee holds as long as no historical witness signs both of two conflicting rotations, including through a later key compromise. That is all that 0 assumes: it does not tolerate any such witness. A larger F asks for more outgoing receipts and tolerates up to F such witnesses; it also needs more of the former witnesses to answer for a genuine handover. A creator who picks a larger F states the reason beside the deploy command.
 
 ## Public registry verification
 

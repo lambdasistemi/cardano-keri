@@ -121,6 +121,7 @@ NIX_REL="offchain/flake.nix"
 LOCK_REL="offchain/flake.lock"
 JUST_REL="justfile"
 CI_REL=".github/workflows/ci.yml"
+TOOLS_LOCK_REL="tools/signer-journey/flake.lock"  # the lock of the third flake: the signer journey page's checks (a flake of its own, with a lock of its own)
 
 # Audit finding (submission 1, INV-259-PARITY): an unanchored `grep -q` for
 # the script's own name treats a COMMENTED-OUT caller line as a live one —
@@ -295,6 +296,8 @@ classify_justfile() { # <justfile> -> emits TSV per classified invocation: popul
       pop="remote"
     elif [[ "$joined" == *"nixpkgs#"* ]]; then
       pop="remote"
+    elif [[ "$joined" == *"./tools/signer-journey#"* ]]; then
+      pop="tools"
     elif [[ "$joined" == *"./offchain#"* || "$joined" == *"path:./offchain#"* \
         || "$joined" == *"path:../offchain#"* || "$joined" == *"../offchain#"* ]]; then
       pop="offchain"
@@ -307,7 +310,7 @@ classify_justfile() { # <justfile> -> emits TSV per classified invocation: popul
     elif [[ "$cwd" == other:* ]]; then
       pop="auxiliary"
     fi
-    if [[ "$pop" == "offchain" || "$pop" == "unknown" ]]; then
+    if [[ "$pop" == "offchain" || "$pop" == "tools" || "$pop" == "unknown" ]]; then
       local guarded=0
       [[ "$joined" == *"--no-write-lock-file"* ]] && guarded=1
       printf '%s\t%s\t%s\t%s\n' "$pop" "$startline" "$guarded" "$jtrimmed"
@@ -376,6 +379,8 @@ classify_workflow() { # <ci.yml> -> emits TSV per classified invocation: populat
       pop="remote"
     elif [[ "$buf" == *"nixpkgs#"* ]]; then
       pop="remote"
+    elif [[ "$buf" == *"./tools/signer-journey#"* ]]; then
+      pop="tools"
     elif [[ "$buf" == *"./offchain#"* || "$buf" == *"path:./offchain#"* || "$buf" == *"../offchain#"* ]]; then
       pop="offchain"
     elif [[ "$cwd" == "offchain" ]]; then
@@ -383,7 +388,7 @@ classify_workflow() { # <ci.yml> -> emits TSV per classified invocation: populat
     elif [[ -n "$cwd" ]]; then
       pop="auxiliary"
     fi
-    if [[ "$pop" == "offchain" || "$pop" == "unknown" ]]; then
+    if [[ "$pop" == "offchain" || "$pop" == "tools" || "$pop" == "unknown" ]]; then
       [[ "$buf" == *"--no-write-lock-file"* ]] && guarded=1
       printf '%s\t%s\t%s\t%s\n' "$pop" "$startline" "$guarded" "$buf"
     fi
@@ -508,6 +513,10 @@ normal_mode() {
       continue
     fi
     wf_total=$((wf_total + 1))
+    if [ "$pop" = "tools" ] && ! [ -r "$REPO_ROOT/$TOOLS_LOCK_REL" ]; then
+      ok=0
+      echo "check-flake-lock-guard: $CI_REL:$lineno invokes the flake of tools/signer-journey and $TOOLS_LOCK_REL is not there: $rest" >&2
+    fi
     if [ "$guarded" != "1" ]; then
       wf_unguarded=$((wf_unguarded + 1))
       ok=0
@@ -732,6 +741,35 @@ mut_zero_population() { # <root> — replace the only offchain invocation in bot
   printf 'jobs:\n  flake-lock-guard:\n    steps:\n      - name: guard\n        run: bash scripts/check-flake-lock-guard.sh\n  offchain:\n    steps:\n      - name: build\n        working-directory: offchain\n        run: echo noop\n' > "$root/$CI_REL"
 }
 
+# The third flake (tools/signer-journey, a lock of its own): a workflow step that evaluates it is a classified invocation of its own population, which must carry the
+# guard flag like the offchain ones and needs its lock file; a flake of another name stays unclassifiable.
+THIRD_FLAKE_STEP='  signer-journey:
+    steps:
+      - name: third flake
+        run: nix shell --quiet --no-write-lock-file ./tools/signer-journey#shell --command true
+'
+mut_third_flake() { # <root> — the third flake invoked with the guard flag, and its lock present
+  local root=$1
+  mkdir -p "$root/tools/signer-journey"
+  printf '{}\n' > "$root/$TOOLS_LOCK_REL"
+  printf '%s' "$THIRD_FLAKE_STEP" >> "$root/$CI_REL"
+}
+mut_third_flake_unguarded() { # <root>
+  local root=$1
+  mut_third_flake "$root"
+  sed -i 's/ --no-write-lock-file \.\/tools/ .\/tools/' "$root/$CI_REL"
+}
+mut_third_flake_lock_missing() { # <root>
+  local root=$1
+  mut_third_flake "$root"
+  rm -f "$root/$TOOLS_LOCK_REL"
+}
+mut_other_flake() { # <root> — a flake the guard does not know
+  local root=$1
+  mut_third_flake "$root"
+  sed -i 's#./tools/signer-journey\##./tools/other-flake\##' "$root/$CI_REL"
+}
+
 mut_onchain_pair_present() { # <root> — advisory value control: onchain/ gains a flake.nix
   local root=$1
   mkdir -p "$root/onchain"
@@ -828,6 +866,14 @@ self_test_mode() {
     "no longer calls check-flake-lock-guard.sh" mut_missing_caller
   run_seed_leg zero_population "RED leg (zero population)" \
     "GATE-INCOMPLETE-shaped, refusing to pass vacuously" mut_zero_population
+
+  run_seed_leg third_flake "GREEN leg (the third flake, guarded, with its lock)" "" mut_third_flake
+  run_seed_leg third_flake_unguarded "RED leg (the third flake without the guard flag)" \
+    "missing --no-write-lock-file" mut_third_flake_unguarded
+  run_seed_leg third_flake_lock_missing "RED leg (the third flake without its lock)" \
+    "is not there" mut_third_flake_lock_missing
+  run_seed_leg other_flake "RED leg (a flake the guard does not know)" \
+    "unclassifiable primary-offchain-shaped invocation" mut_other_flake
 
   run_assert_mechanism_legs
   run_onchain_pair_leg

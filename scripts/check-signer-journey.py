@@ -439,6 +439,19 @@ def unshare_allowed():
     return run(["unshare", "-rn", "true"])[0] == 0
 
 
+def isolation_fault(interfaces, home):
+    """None when the build saw only the loopback interface and no home directory, else what it saw. `interfaces` and `home` are what the derivation wrote
+    (None when it wrote nothing)."""
+    if interfaces is None or home is None:
+        return "the build did not record the network interfaces and the home directory it saw"
+    names = interfaces.split()
+    if names != ["lo"]:
+        return f"the build saw the network interfaces {names}, not only `lo`: Nix's sandbox is off on this machine"
+    if home.strip() != "absent":
+        return "the build had a home directory"
+    return None
+
+
 def offline_in_nix_sandbox(work, args):
     """`cwt sign` run inside a Nix build: its sandbox has no network and no home. The bundle, the package, the overlay and the key are copied into the build's input, so
     what is run is what the reader has in the folder. Returns (exit status, standard output, standard error, the witness files written)."""
@@ -449,13 +462,20 @@ def offline_in_nix_sandbox(work, args):
         shutil.copy(work / name, inp / name)
     shutil.copytree(work / "registry-package", inp / "registry-package")
     (inp / "argv").write_text("\n".join(args) + "\n")
+    extra = os.environ.get("SIGNER_JOURNEY_NIX_OPTIONS", "").split()  # a way to show the isolation check red, e.g. `--option sandbox false`
+    if extra:
+        (inp / "nonce").write_text(" ".join(extra))  # a build of its own: an output built under the sandbox is not reused
     expr = (f'let f = builtins.getFlake "path:{ROOT / "tools/signer-journey"}"; '
             f'in f.lib.x86_64-linux.offlineSign (builtins.path {{ path = "{inp}"; name = "offline-input"; }})')
-    code, out, err = run(["nix", "build", "--impure", "--no-link", "--print-out-paths", "--no-write-lock-file", "--expr", expr])
+    code, out, err = run(["nix", "build", "--impure", "--no-link", "--print-out-paths", "--no-write-lock-file", *extra, "--expr", expr])
     if code != 0:
         fail(f"the Nix build that runs `cwt sign` with no network failed (exit {code}): {err.strip()[-600:]}")
         return 1, "", "", []
     result = Path(out.strip().splitlines()[-1])
+    seen = lambda name: (result / name).read_text() if (result / name).exists() else None
+    fault = isolation_fault(seen("interfaces"), seen("home"))
+    if fault:
+        fail(f"offline-signing: {fault}")
     names = (result / "listing").read_text().split() if (result / "listing").exists() else []
     return int((result / "status").read_text()), (result / "stdout").read_text(), (result / "stderr").read_text(), sorted(names)
 
@@ -659,7 +679,22 @@ def self_test():
                 FAILURES = ["a control passed"]
                 return
             print(f"control ok: {label}")
-        print(f"{len(controls)} controls, each caught by its own planted fault")
+        for label, interfaces, home, needle in [
+            ("offline: a build that saw a second network interface", "lo\neth0\n", "absent\n", "eth0"),
+            ("offline: a build that had a home directory", "lo\n", "present\n", "home directory"),
+            ("offline: a build that recorded nothing", None, None, "did not record"),
+        ]:
+            fault = isolation_fault(interfaces, home)
+            if not fault or needle not in fault:
+                print(f"FAIL: control not caught: {label} (got {fault!r})", file=sys.stderr)
+                FAILURES = ["a control passed"]
+                return
+            print(f"control ok: {label}")
+        if isolation_fault("lo\n", "absent\n") is not None:
+            print("FAIL: the isolation check refuses a build that saw only lo and no home", file=sys.stderr)
+            FAILURES = ["a control passed"]
+            return
+        print(f"{len(controls) + 3} controls, each caught by its own planted fault")
     FAILURES = []
 
 

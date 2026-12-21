@@ -27,11 +27,15 @@
       # namespaces (`unshare -rn`). The input is a folder holding the bundle, the package, the overlay, the key and `argv`, the arguments of `cwt`, one per line.
       lib.${system}.offlineSign =
         input:
-        pkgs.runCommand "offline-sign" { nativeBuildInputs = [ cwt pkgs.coreutils ]; } ''
+        pkgs.runCommand "offline-sign" { nativeBuildInputs = [ cwt pkgs.coreutils pkgs.gawk ]; } ''
+          mkdir -p $out
+          # what the build can see of the machine: the network interfaces and the home directory. The check reads these and refuses a build that saw a network
+          # (a Nix with its sandbox off) or a home, so that the page's claim of a run with no network is shown, not assumed.
+          awk 'NR > 2 { sub(":", "", $1); print $1 }' /proc/net/dev > $out/interfaces
+          if [ -e "$HOME" ]; then echo present > $out/home; else echo absent > $out/home; fi
           cp -r ${input} work
           chmod -R u+w work
           cd work
-          mkdir -p $out
           mapfile -t args < argv
           set +e
           cwt "''${args[@]}" > $out/stdout 2> $out/stderr

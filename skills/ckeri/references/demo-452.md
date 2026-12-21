@@ -30,7 +30,7 @@ Roles: **controller** (deploys the registry, books, owns the identifier), **fold
 | 7 | `ckeri registry fold --signing-key-vault folder.vault --pending <REQUEST_2>`, then `ckeri registry fold --signing-key-vault folder.vault` | no |
 | 8 | `ckeri registry return --signing-key-vault returner.vault --request <REQUEST_2>` before the deadline | no |
 | 9 | `sleep <SECONDS>`, then the return command of step 8 again | yes, returner |
-| 10 | the step 4 command again, then with `--deposit 61999999` | no |
+| 10 | the step 4 command again, then with a `--deposit` one lovelace under the floor (61999999 for the registry of step 2, 58999999 for a given one) | no |
 | 11 | `ckeri checkpoint --aid <AID>` | no |
 
 ## Step 0. The demo shell, the folder and the settings file (nothing signed)
@@ -234,7 +234,7 @@ Observed against the three preprod witnesses (an identifier made for the test; `
 
 Costs, measured (local chain, a booking with `--deposit 77000000`): locks one **request of 78,500,000 lovelace** (deposit 77,000,000, registration cost 1,000,000, minimum tip 500,000) and pays fees of about **4.62 million** (premint 2,132,761 plus booking 2,486,650). The wallet must hold at least the request plus fees in **one** output.
 
-**Where the money of a booking goes** (the figures of a registry deployed with the line of step 2, in lovelace, computed from the formulas named in the last column. The recorded run's registry had a minimum ada of 2,000,000, a value `ckeri registry deploy` now refuses; what that run observed is marked as recorded, and the figures here, derived from the 5,000,000 of the line, have not been observed on a run):
+**Where the money of a booking goes** (the figures of a registry deployed with the line of step 2, in lovelace, computed from the formulas named in the last column. The recorded run's registry had a minimum ada of 2,000,000, a value `ckeri registry deploy` now refuses; what that run observed is marked as recorded, and the figures here, derived from the 5,000,000 of the line, have not been observed on a run. A given registry has the recorded minimum ada: its floor is 59,000,000, and the demo's deposit leaves it a pool of 20,000,000, ten rotations):
 
 | part | amount | where it goes | fixed by |
 |---|---|---|---|
@@ -247,7 +247,7 @@ Costs, measured (local chain, a booking with `--deposit 77000000`): locks one **
 
 The deposit's own floor is `depositFloorTotal` in `Registry.hs`: minimum ADA 5,000,000 + checkpoint deposit 50,000,000 + freeze bond 5,000,000 + one premium 2,000,000 = **62,000,000** (the recorded run, with a minimum ADA of 2,000,000, had a floor of 59,000,000), which is what a booking commits when `--deposit` is not given, and what a smaller `--deposit` is refused for (step 10). Everything above the floor goes to the pool: the checkpoint output holds the whole deposit, and the pool is what is left of it after the first three rows.
 
-**The demo books with `--deposit 77000000`**, the floor of 62 tADA plus 15 more: a pool of 17 tADA, eight rotations (each pays a premium of 2, so the pool pays eight and keeps 1). Say why, in one sentence: with the floor alone the pool pays one relayer, and after that a newer rotation lets anyone freeze the checkpoint and take the bond (a freeze needs the pool to be under one premium, `Checkpoint.lean`, the freeze move), while a pool of eight premiums leaves the checkpoint rotatable eight times before that can happen. **Observed, local chain (the recorded run, minimum ada 2,000,000):** after the fold of request 1 the checkpoint output held exactly 77,000,000 lovelace (`utxo_info` of the `checkpoint-output` the checkpoint read prints), so its pool was 77,000,000 - (2,000,000 + 50,000,000 + 5,000,000) = 20,000,000; with the minimum ada of step 2 the same deposit leaves 77,000,000 - (5,000,000 + 50,000,000 + 5,000,000) = 17,000,000 (not observed). Both bookings of this journey use the demo's deposit, so the return of step 9 refunds 78,000,000 (the request less the tip, measured). The default deposit of `ckeri` is unchanged.
+**The demo books with `--deposit 77000000`**, the floor of 62 tADA plus 15 more: a pool of 17 tADA, eight rotations (each pays a premium of 2, so the pool pays eight and keeps 1; ten rotations for a given registry, whose floor is 59 tADA). Say why, in one sentence: with the floor alone the pool pays one relayer, and after that a newer rotation lets anyone freeze the checkpoint and take the bond (a freeze needs the pool to be under one premium, `Checkpoint.lean`, the freeze move), while a pool of eight premiums leaves the checkpoint rotatable eight times before that can happen. **Observed, local chain (the recorded run, minimum ada 2,000,000):** after the fold of request 1 the checkpoint output held exactly 77,000,000 lovelace (`utxo_info` of the `checkpoint-output` the checkpoint read prints), so its pool was 77,000,000 - (2,000,000 + 50,000,000 + 5,000,000) = 20,000,000; with the minimum ada of step 2 the same deposit leaves 77,000,000 - (5,000,000 + 50,000,000 + 5,000,000) = 17,000,000 (not observed). Both bookings of this journey use the demo's deposit, so the return of step 9 refunds 78,000,000 (the request less the tip, measured). The default deposit of `ckeri` is unchanged.
 
 ```sh
 ckeri registry register --signing-key-vault controller.vault --kli-export <EXPORT_FILE> --deposit 77000000
@@ -305,13 +305,13 @@ sleep <SECONDS>
 
 The step 4 command again, verbatim. Expected (observed, exit 10): `registry register refused by the command, before any transaction: already registered in this registry: the active token of <KEY-HEX> stands at the checkpoint validator's address`, `nothing was submitted; nothing was spent`.
 
-Then the registered identifier itself with a deposit one lovelace under the floor: `registry register` checks the deposit floor before it checks "already registered", so no second identifier is needed. The floor of this registry is 62,000,000 lovelace (minimum ada 5,000,000 + checkpoint deposit 50,000,000 + freeze bond 5,000,000 + one premium 2,000,000):
+Then the registered identifier itself with a deposit one lovelace under the floor: `registry register` checks the deposit floor before it checks "already registered", so no second identifier is needed. The floor is the registry's own. A registry deployed in step 2 has a floor of 62,000,000 lovelace (minimum ada 5,000,000 + checkpoint deposit 50,000,000 + freeze bond 5,000,000 + one premium 2,000,000), so the deposit to try is 61999999. A given registry has the recorded terms (minimum ada 2,000,000), a floor of 59,000,000 and a deposit to try of 58999999; 61999999 is above its floor and is not refused. Put in the command the amount of the person's own registry:
 
 ```sh
-ckeri registry register --signing-key-vault controller.vault --kli-export <EXPORT_FILE> --deposit 61999999
+ckeri registry register --signing-key-vault controller.vault --kli-export <EXPORT_FILE> --deposit <ONE_UNDER_THE_FLOOR>
 ```
 
-Expected, exit 10 (not observed with this minimum ada; the recorded run, with a minimum ada of 2000000, printed the same refusal for 58999999 against a floor of 59000000): `deposit-below-floor: the requested deposit of 61999999 lovelace is below the registry's initial floor of 62000000 lovelace (minimum ADA 5000000 + checkpoint deposit 50000000 + freeze bond 5000000 + one premium 2000000); nothing was staged, signed or sent`. Record the amount and the refusal.
+Expected, exit 10. Observed on the recorded run (a given registry, minimum ada 2000000): `deposit-below-floor: the requested deposit of 58999999 lovelace is below the registry's initial floor of 59000000 lovelace (minimum ADA 2000000 + checkpoint deposit 50000000 + freeze bond 5000000 + one premium 2000000); nothing was staged, signed or sent`. For a registry of step 2 (not observed): the same refusal with 61999999, 62000000 and a minimum ADA of 5000000. Record the amount and the refusal.
 
 ## Step 11. Row e: read the checkpoint back (signs nothing)
 

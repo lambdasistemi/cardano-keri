@@ -29,16 +29,25 @@ subjects() {
     grep -E '^[:_]' "$1" | cut -d' ' -f1 | sort -u
 }
 
-# resolve_input GRAPH SCRIPT: the graph of a transaction as `cq-rdf body` writes it has its inputs unresolved. A bundle of version 2 resolves them from the transactions that produced them, and
+# resolve_input GRAPH SCRIPT PRODUCER: the graph of a transaction as `cq-rdf body` writes it has its inputs unresolved. A bundle of version 2 resolves them from the transactions that produced them, and
 # `cwt` joins the output each input spends to the graph (its type and its address, as `emitResolvedInput` of cardano-ledger-rdf writes them). The examples that repay an input spend one input,
-# at the script their action belongs to, which the manifest names by the producer file; the same two statements are appended here, for that script, so the package is judged as a signer's wallet judges it.
+# at the script their action belongs to, which the manifest names by the producer file; the same statements are appended here, for that script, so the package is judged as a signer's wallet judges it; the datum of the spent output, when it has one, is the datum of the output of the
+# producer the example names, read from the producer as `cq-rdf body` writes it and renamed as cardano-ledger-rdf 0.7.0.0 names the datum of a resolved input (docs/vocab/cardano/resolved-datum.md).
 resolve_input() {
-    local graph=$1 script=$2 line prefix
+    local graph=$1 script=$2 producer=$3 line prefix ptx ix
     line=$(grep -o '^_:[0-9a-f]*_input1 a cardano:Input' "$graph" | head -1) || true
     prefix=${line#_:}
     prefix=${prefix%%_input1*}
     if [ -z "$prefix" ] || ! [[ $script =~ ^[0-9a-f]{56}$ ]]; then
         echo "FAIL the input of the example was not resolved: prefix '$prefix', script '$script'" >&2
+        exit 2
+    fi
+    ptx=$(grep -A2 "^_:${prefix}_inputTxOutRef1 a cardano:TxOutRef" "$graph" | grep -o 'TxId:[0-9a-f]*' | head -1 | cut -d: -f2)
+    ix=$(grep -A2 "^_:${prefix}_inputTxOutRef1 a cardano:TxOutRef" "$graph" | grep -o 'hasIndex [0-9]*' | head -1 | cut -d' ' -f2)
+    tr -d "\n" <"$producer" | basenc --base16 -d >"$work/producer.cbor"
+    cq-rdf body "$work/producer.cbor" >"$work/producer.ttl" 2>/dev/null
+    if ! [[ $ptx =~ ^[0-9a-f]{64}$ && $ix =~ ^[0-9]+$ ]] || ! grep -q "^<urn:cardano:tx:$ptx> a cardano:Transaction" "$work/producer.ttl"; then
+        echo "FAIL the producer $producer is not the transaction that produced the input of the example: input $ptx#$ix" >&2
         exit 2
     fi
     {
@@ -47,6 +56,21 @@ resolve_input() {
         printf '_:%s_resolvedInput1Addr a cardano:Address ;\n  cardano:network 0 ;\n  cardano:hasPaymentCredential _:%s_resolvedInput1Cred .\n\n' "$prefix" "$prefix"
         printf '_:%s_resolvedInput1Cred a cardano:PaymentCredential ;\n  cardano:hasIdentifier <urn:cardano:id:PaymentScript:%s> .\n\n' "$prefix" "$script"
         printf '<urn:cardano:id:PaymentScript:%s> a cardano:Identifier ;\n  cardano:leafType "PaymentScript" ;\n  cardano:bytesHex "%s" .\n' "$script" "$script"
+        perl -0777 -e '
+            my ($prefix, $ptx, $ix) = @ARGV; my $t = <STDIN>;
+            my ($num) = $t =~ /<urn:cardano:utxo:\Q$ptx\E:\Q$ix\E> a cardano:Output ;\n(?:  [^\n]*\n)*?  cardano:hasDatum _:\Q$ptx\E_outputDatum(\d+) \./ or exit 0;
+            my @keep;
+            for my $b (split /\n\n/, $t) {
+                my ($s) = $b =~ /^(\S+)/ or next;
+                next unless $s =~ /^_:\Q$ptx\E_outputDatum$num$/ || $s =~ /^_:\Q$ptx\E_plutusData_outputDatum$num(_|$)/ || $s =~ /^<urn:cardano:id:DatumHash:/;
+                $b =~ s/_:\Q$ptx\E_outputDatum$num(?!\d)/_:${prefix}_resolvedInputDatum1/g;
+                $b =~ s/_:\Q$ptx\E_plutusData_outputDatum$num(?!\d)/_:${prefix}_plutusData_resolvedInputDatum1/g;
+                push @keep, $b;
+            }
+            my ($hash) = join("\n\n", @keep) =~ /_resolvedInputDatum1 a cardano:Datum ;\n  cardano:hasHash <urn:cardano:id:DatumHash:([0-9a-f]+)>/ or die "no datum hash";
+            @keep = grep { !/^<urn:cardano:id:DatumHash:/ || /DatumHash:\Q$hash\E/ } @keep;
+            print "\n_:${prefix}_resolvedInput1 cardano:hasDatum _:${prefix}_resolvedInputDatum1 .\n\n", join("\n\n", @keep), "\n";
+        ' "$prefix" "$ptx" "$ix" <"$work/producer.ttl"
     } >>"$graph"
 }
 
@@ -125,9 +149,9 @@ for name in $names; do
         cq-rdf body "$work/example.cbor" >"$work/example.ttl" 2>/dev/null
         producer=$(grep -o "\"transaction\": \"$example\", \"producers\": \[\"[^\"]*\"" "$package/rule-set.json" | cut -d'"' -f8)
         case $producer in
-        examples/producer-application.hex) resolve_input "$work/example.ttl" "$(script_of "$package/$overlay" ckeri_application)" ;;
-        examples/producer-checkpoint.hex) resolve_input "$work/example.ttl" "$(script_of "$package/$overlay" ckeri_checkpoint)" ;;
-        examples/producer-foreign.hex) resolve_input "$work/example.ttl" "$(printf 'a%.0s' $(seq 56))" ;;
+        examples/producer-application.hex) resolve_input "$work/example.ttl" "$(script_of "$package/$overlay" ckeri_application)" "$package/$producer" ;;
+        examples/producer-checkpoint.hex) resolve_input "$work/example.ttl" "$(script_of "$package/$overlay" ckeri_checkpoint)" "$package/$producer" ;;
+        examples/producer-foreign.hex) resolve_input "$work/example.ttl" "$(printf 'a%.0s' $(seq 56))" "$package/$producer" ;;
         examples/producer.hex) ;;
         *) echo "FAIL $name: the example $example names the producer '$producer', which the check does not know" >&2; exit 2 ;;
         esac

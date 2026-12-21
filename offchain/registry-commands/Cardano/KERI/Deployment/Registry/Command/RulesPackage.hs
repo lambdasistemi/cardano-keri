@@ -35,8 +35,10 @@ module Cardano.KERI.Deployment.Registry.Command.RulesPackage (
 ) where
 
 import Cardano.Crypto.Hash.Class (hashFromBytes, hashToBytes)
-import Cardano.KERI.AID.Application (SpendAction (..), spendActionData)
+import Cardano.KERI.AID.Application (Credential (KeyCredential, ScriptCredential), HeldDatum (Registration), RegistrationData (..), RegistryIdentity (..), SpendAction (..), heldDatumData, spendActionData, unstakedAddress)
 import Cardano.KERI.AID.Checkpoint.BountyCommitment (BountySpend (..), ExpiredCommitmentSweepV1 (..))
+import Cardano.KERI.AID.Checkpoint.Datum (CheckpointDatum (V2), CheckpointDatumV2 (..), KeyMaterial (..), checkpointDatumToData)
+import Cardano.KERI.AID.Checkpoint.Threshold (Threshold (Unweighted))
 import Cardano.KERI.AID.Checkpoint.Wire (asPlcData, convictSpendRedeemerData)
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
 import Cardano.KERI.Deployment.Registry (RegistryScripts (..))
@@ -61,7 +63,7 @@ import Cardano.Ledger.Allegra.Scripts (mkRequireAllOfTimelock)
 import Cardano.Ledger.Alonzo.Scripts (AlonzoScript (NativeScript), AsIx (..))
 import Cardano.Ledger.Api.Tx (mkBasicTx, txIdTx, witsTxL)
 import Cardano.Ledger.Api.Tx.Body (feeTxBodyL, inputsTxBodyL, mintTxBodyL, mkBasicTxBody, outputsTxBodyL)
-import Cardano.Ledger.Api.Tx.Out (TxOut, datumTxOutL, mkBasicTxOut, referenceScriptTxOutL)
+import Cardano.Ledger.Api.Tx.Out (TxOut, datumTxOutL, mkBasicTxOut, referenceScriptTxOutL, valueTxOutL)
 import Cardano.Ledger.Api.Tx.Wits (rdmrsTxWitsL, scriptTxWitsL)
 import Cardano.Ledger.BaseTypes (Inject (..), Network (..), StrictMaybe (SJust), TxIx (..))
 import Cardano.Ledger.Binary (serialize')
@@ -406,15 +408,13 @@ otherKeyAddress setting = case settingPayer setting of
 
 {- | The payment rule's satisfying examples for the steps that pay a payee. Each spends an output at the script its action belongs to (the output of 'producerAt'), with the repaying action as
 its spend redeemer, and pays what it owes by an output with the repayment datum naming that input ('repaymentOutput'): the conviction pays the key its action names, on the output its
-action gives the index of. The return is paid to the key of 'otherKeyAddress'; the rule does not read the refund address of the request it spends, as a graph gives no datum to a spent
-output, so the return paid to the stranger's key is satisfying too ('repayment-return-to-another-address'). The honest outputs are in each, so the change and the application output are
+action gives the index of. The return is paid to the key of 'otherKeyAddress', the refund address of the request it spends ('requestOf'); the conviction pays the key its action names. The honest outputs are in each, so the change and the application output are
 judged beside the payments.
 -}
 repaymentSteps :: Setting -> [Example]
 repaymentSteps setting =
     [ Example "repayment-conviction" (repaying setting checkpointInput (convictSpendRedeemerData (convictorKey setting) 2) (honestOutputs setting <> [repaymentOutput (otherKeyAddress setting) 50000000 checkpointInput])) Nothing "synthetic, built for the package and not captured from a run: the conviction pays the convictor the key its action names, by the output its action names, with no token, no stake credential and the repayment datum naming the spent checkpoint"
     , Example "repayment-return" (repaying setting applicationInput (spendActionData ReturnRegistration) (honestOutputs setting <> [repaymentOutput (otherKeyAddress setting) 9000000 applicationInput])) Nothing "the return of a request is paid by one output with the repayment datum naming it"
-    , Example "repayment-return-to-another-address" (repaying setting applicationInput (spendActionData ReturnRegistration) (honestOutputs setting <> [repaymentOutput (keyAddress setting) 9000000 applicationInput])) Nothing "a declared gap: the return is paid to an address the request did not name, and the rule passes it, because the refund address of the request (RegistrationData.refund_address, field 3 of its datum) is not in the graph of a transaction with resolved inputs (the datum of a resolved output is not emitted by cardano-ledger-rdf 0.6.6.0; upstream request https://github.com/lambdasistemi/cardano-ledger-rdf/issues/151, released as cardano-ledger-rdf v0.7.0.0, which cwt 0.10.0 does not link yet: the gap closes when a cwt release links it); the validators still require the owed payment"
     , Example "sweep-to-the-payer" (sweptWith setting (output (settingPayer setting))) Nothing "synthetic, built for the package and not captured from a run: the sweep of an expired commitment whose recipient is the payer, with a bare payout at the payer and the change at the payer too, which the rule passes (the payer is paid, nothing else is)"
     ]
   where
@@ -449,11 +449,24 @@ repaymentControls setting =
     , Example "repayment-to-the-payer" (convictionPaidTo (settingPayer setting)) (Just "the payment to the convictor is made to the payer's own address, which no exemption of the payer's own outputs discharges") owedMessage
     , Example "repayment-to-the-application" (convictionPaidTo (scriptAddress setting (settingApplication setting))) (Just "the payment to the convictor is made to the application script of the deployment, which no exemption of the deployment's scripts discharges") owedMessage
     , Example "repayment-to-a-script-of-the-key" (convictionPaidTo (scriptAddress setting (ScriptHash (fromMaybe (error "28 bytes form a script hash") (hashFromBytes (convictorKey setting)))))) (Just "the payment to the convictor is made to a script credential of the same 28 bytes as the key the action names, which is not the key's address") owedMessage
+    , Example "repayment-return-to-another-address" (repaying setting applicationInput (spendActionData ReturnRegistration) (honestOutputs setting <> [repaymentOutput (keyAddress setting) 9000000 applicationInput])) (Just "the return is paid to a key that is not the refund address the request names (field 3 of its datum)") refundMessage
+    , Example "repayment-conviction-payer-extra-field" (convictingThePayer (payerOutput (extraFieldDatum checkpointInput))) (Just "the convictor is the payer and the payment to the convictor is at the payer's own address, with the repayment datum and one more field") notRepaymentMessage
+    , Example "repayment-conviction-payer-with-a-token" (convictingThePayer tokenPayment) (Just "the convictor is the payer and the payment to the convictor at the payer's own address carries a token") "reported: a payment carries a token or a stake reference"
+    , Example "repayment-conviction-index-past-the-outputs" (repaying setting checkpointInput (convictSpendRedeemerData (convictorKey setting) 9) (honestOutputs setting <> [repaymentOutput (otherKeyAddress setting) 50000000 checkpointInput])) (Just "the payout index of the conviction's action names no output of the transaction") "reported: the payment to the convictor is missing"
+    , Example "repayment-conviction-key-of-27-bytes" (repaying setting checkpointInput (convictSpendRedeemerData (BS.take 27 (convictorKey setting)) 2) (honestOutputs setting <> [repaymentOutput (otherKeyAddress setting) 50000000 checkpointInput])) (Just "the key of the conviction's action has 27 bytes, so no output can be at it") owedMessage
     , Example "sweep-to-a-stranger" (sweptWith setting (output (keyAddress setting))) (Just "synthetic, as the sweep of the payer: the payout of the sweep is a bare output at a key that is not the recipient's") strangerMessage
     ]
   where
     wrongInputMessage = "reported: an output pays a repayment datum that names an input the step does not repay"
     owedMessage = "reported: the payment to the convictor is not at the convictor's key"
+    refundMessage = "reported: an output pays a return to an address the request does not name"
+    notRepaymentMessage = "reported: the payment to the convictor is not the repayment its conviction owes"
+    convictingThePayer payout = repaying setting checkpointInput (convictSpendRedeemerData (payerKeyBytes setting) 2) (honestOutputs setting <> [payout])
+    payerOutput datum = mkBasicTxOut (settingPayer setting) (inject (Coin 50000000)) & datumTxOutL .~ mkInlineDatum datum
+    tokenPayment = payerOutput (repaymentDatumOf checkpointInput) & valueTxOutL .~ MaryValue (Coin 50000000) (MultiAsset (Map.singleton (PolicyID foreignScriptHash) (Map.singleton (AssetName (SBS.toShort "token")) 1)))
+    extraFieldDatum spent = case repaymentDatumOf spent of
+        PlutusCore.Constr 3 fields -> PlutusCore.Constr 3 (fields <> [PlutusCore.I 0])
+        other -> error ("the repayment datum is a constructor 3: " <> show other)
     convictionPaidTo address = repaying setting checkpointInput (convictSpendRedeemerData (convictorKey setting) 2) (honestOutputs setting <> [repaymentOutput address 50000000 checkpointInput])
     applicationInput = producedAt setting (settingApplication setting)
     checkpointInput = producedAt setting (settingCheckpoint setting)
@@ -474,9 +487,48 @@ producerAt setting script@(ScriptHash scriptDigest) =
     mkBasicTx
         ( mkBasicTxBody
             & inputsTxBodyL .~ Set.singleton (TxIn (TxId (unsafeMakeSafeHash (fromMaybe (error "32 bytes form a transaction id") (hashFromBytes (hashToBytes scriptDigest <> BS.replicate 4 0x33))))) (TxIx 0))
-            & outputsTxBodyL .~ StrictSeq.singleton (mkBasicTxOut (scriptAddress setting script) (inject (Coin 50000000)))
+            & outputsTxBodyL .~ StrictSeq.singleton (maybe id (\datum -> datumTxOutL .~ mkInlineDatum datum) (heldDatum setting script) (mkBasicTxOut (scriptAddress setting script) (inject (Coin 50000000))))
             & feeTxBodyL .~ Coin 200000
         )
+
+{- | The datum of the output of 'producerAt': the booked request at the application script and the live checkpoint at the checkpoint script, as the validators of the deployment hold them, and none
+at another script. The refund address of the request is the key of 'otherKeyAddress', where the return of 'repaymentSteps' pays; the other fields are fixed values. The checkpoint refunds to the
+payer's own key: its refund address is the ledger bytes of the address (the header byte of an enterprise address of a key, then the hash).
+-}
+heldDatum :: Setting -> ScriptHash -> Maybe PlutusCore.Data
+heldDatum setting script
+    | script == settingApplication setting = Just (heldDatumData (Registration (requestOf setting)))
+    | script == settingCheckpoint setting = Just (checkpointDatumToData (V2 (checkpointOf setting)))
+    | otherwise = Nothing
+
+requestOf :: Setting -> RegistrationData
+requestOf setting =
+    RegistrationData
+        { requestRegistry = RegistryIdentity (constantBytes 28 0x11) "registry"
+        , requestKey = constantBytes 32 0x22
+        , requestController = constantBytes 28 0x44
+        , requestRefundAddress = unstakedAddress (KeyCredential (convictorKey setting))
+        , requestHoldingAddress = unstakedAddress (ScriptCredential (constantBytes 28 0x55))
+        , requestInitialDatum = PlutusCore.Constr 0 []
+        , requestDeposit = 5000000
+        , requestBookedAt = 0
+        , requestProcessDeadline = 1000
+        , requestReclaimEnd = 2000
+        }
+
+checkpointOf :: Setting -> CheckpointDatumV2
+checkpointOf setting =
+    Live
+        { lvAid = constantBytes 32 0x66
+        , lvSn = 0
+        , lvEpoch = 0
+        , lvPoisoned = False
+        , lvFrozen = False
+        , lvBornAt = 0
+        , lvRefundTo = BS.cons 0x60 (payerKeyBytes setting)
+        , lvToppedUp = False
+        , lvKeys = KeyMaterial{kmCurKeys = [constantBytes 32 0x77], kmCurThreshold = Unweighted 1, kmNextKeys = [constantBytes 32 0x88], kmNextThreshold = Unweighted 1, kmWitnesses = [], kmToad = 0}
+        }
 
 -- | The output of 'producerAt' the script given.
 producedAt :: Setting -> ScriptHash -> TxIn
@@ -627,12 +679,12 @@ exampleNotes entries =
     T.unlines $
         [ "# Examples"
         , ""
-        , "Every transaction here is unsigned and spends the one output of `examples/producer.hex`, a transaction that pays the payer and spends a made-up input. The examples that repay an input (the names that begin with `repayment`) spend instead the one output of a transaction that pays the script their action belongs to (`examples/producer-application.hex`, `examples/producer-checkpoint.hex`, or `examples/producer-foreign.hex`, a script the deployment does not name), with the spend redeemer of the repaying action; the sweeps of an expired commitment (the names that begin with `sweep`) spend one at a script the deployment does not name, with the commitment program's sweep redeemer. `repayment-conviction` and the two `sweep` examples are synthetic: built by the command for this package from the action of the step, not captured from a run, because the conviction and the sweep as the end-to-end harness builds them are reported on purpose (the co-signer's deposit refund of the conviction, the harness funding wallet's change of the sweep)."
+        , "Every transaction here is unsigned and spends the one output of `examples/producer.hex`, a transaction that pays the payer and spends a made-up input. The examples that repay an input (the names that begin with `repayment`) spend instead the one output of a transaction that pays the script their action belongs to (`examples/producer-application.hex`, `examples/producer-checkpoint.hex`, or `examples/producer-foreign.hex`, a script the deployment does not name), with the spend redeemer of the repaying action; that output holds the datum the script holds in a deployment (a booked request at the application script, whose refund address the return of the step pays, a live checkpoint at the checkpoint script); the sweeps of an expired commitment (the names that begin with `sweep`) spend one at a script the deployment does not name, with the commitment program's sweep redeemer. `repayment-conviction` and the two `sweep` examples are synthetic: built by the command for this package from the action of the step, not captured from a run, because the conviction and the sweep as the end-to-end harness builds them are reported on purpose (the co-signer's deposit refund of the conviction, the harness funding wallet's change of the sweep). The checkpoint refund of a conviction (the address `Live.refund_to` of the checkpoint datum, the ledger bytes of an address) is not judged by the payment rule, a declared gap: the graph does not carry the address as a whole (upstream request https://github.com/lambdasistemi/cardano-ledger-rdf/issues/155), so a checkpoint refund paid to any address with the repayment datum naming the checkpoint input passes, and the validators still require the owed payment. The refund of a return is read: it is the refund address in the datum of the request the return spends, which the producer of an example carries."
         , "`ckeri registry rules-package` builds them from the overlay of this package: the deployment's scripts and the chosen attestation, and a payer of their own: the test key of the end-to-end journeys,"
         , "which `payer.local-overlay.ttl` names in the layout `cwt local-overlay` writes. The overlay of the package names no payer. A check joins `payer.local-overlay.ttl`"
         , "to the overlay of the package, as `cwt sign --local-overlay` joins a signer's own, before it judges an example."
         , "A satisfying example holds the shape its rule accepts; a violating example is that transaction with the one alteration named below. To check an example"
-        , "with the wallet, put it in a bundle of version 2 with the producer the manifest names for it and sign it with `cwt sign --local-overlay`, or check it with `cwt bundle check --local-overlay` (cwt 0.10.0 or later), which join the local overlay."
+        , "with the wallet, put it in a bundle of version 2 with the producer the manifest names for it and sign it with `cwt sign --local-overlay`, or check it with `cwt bundle check --local-overlay` (cwt 0.12.0 or later), which join the local overlay."
         , ""
         ]
             <> ( if any ((== "attestation-burn-only-chosen.shacl.ttl") . entryName) entries
@@ -677,7 +729,6 @@ their action belongs to; every other example spends the output that pays the pay
 -}
 producerOf :: Example -> FilePath
 producerOf example = case exampleName example of
-    "repayment-conviction" -> "examples/producer-checkpoint.hex"
     "repayment-to-another-key" -> "examples/producer-checkpoint.hex"
     "repayment-to-the-payer" -> "examples/producer-checkpoint.hex"
     "repayment-to-the-application" -> "examples/producer-checkpoint.hex"
@@ -686,5 +737,6 @@ producerOf example = case exampleName example of
     "sweep-to-the-payer" -> "examples/producer-foreign.hex"
     "sweep-to-a-stranger" -> "examples/producer-foreign.hex"
     name
+        | "repayment-conviction" `isPrefixOf` name -> "examples/producer-checkpoint.hex"
         | "repayment-" `isPrefixOf` name -> "examples/producer-application.hex"
         | otherwise -> "examples/producer.hex"

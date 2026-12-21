@@ -1,0 +1,22 @@
+# A rule that judges every transaction and reports none, for the controls of the rule checks: a case that must report a violation is run under this rule and
+# must pass, so that the reports come from the rule under test. The rule checker refuses a folder with no rule, so a folder with no rule cannot serve as the
+# control. Its query asks for a transaction that is not one.
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix cardano: <https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano#> .
+@prefix : <urn:ckeri:rule#> .
+
+:NeverFires a sh:NodeShape ;
+  sh:targetSubjectsOf rdf:type ;
+  sh:sparql [
+    a sh:SPARQLConstraint ;
+    sh:message "never reported" ;
+    sh:severity sh:Violation ;
+    sh:select """
+      PREFIX cardano: <https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano#>
+      SELECT $this WHERE {
+        $this a cardano:Transaction .
+        FILTER NOT EXISTS { $this a cardano:Transaction }
+      }
+    """
+  ] .

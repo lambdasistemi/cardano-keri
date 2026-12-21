@@ -1,0 +1,27 @@
+{
+  "format": 1,
+  "name": "ckeri-signer-rules",
+  "version": "1",
+  "vocabulary": {
+    "iri": "https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano/transactions",
+    "version": "0.1.0-phaseA"
+  },
+  "evidence": ["overlay"],
+  "overlay": "overlay/ckeri.overlay.ttl",
+  "rules": [
+    {
+      "file": "rules/nothing-but-payments.shacl.ttl",
+      "examples": {
+        "violating": [{"transaction": "examples/nothing-but-payments/stranger-output.hex", "producers": ["examples/producer.hex"]}, {"transaction": "examples/nothing-but-payments/foreign-script-output.hex", "producers": ["examples/producer.hex"]}, {"transaction": "examples/nothing-but-payments/output-at-a-published-policy.hex", "producers": ["examples/producer.hex"]}],
+        "satisfying": [{"transaction": "examples/nothing-but-payments/honest.hex", "producers": ["examples/producer.hex"]}]
+      }
+    },
+    {
+      "file": "rules/no-foreign-script-carried.shacl.ttl",
+      "examples": {
+        "violating": [{"transaction": "examples/no-foreign-script-carried/foreign-script-in-the-witness-set.hex", "producers": ["examples/producer.hex"]}, {"transaction": "examples/no-foreign-script-carried/foreign-reference-script.hex", "producers": ["examples/producer.hex"]}],
+        "satisfying": [{"transaction": "examples/no-foreign-script-carried/honest.hex", "producers": ["examples/producer.hex"]}]
+      }
+    }
+  ]
+}

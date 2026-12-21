@@ -1,0 +1,171 @@
+# Every output of a transaction is at the payer or at a credential the deployment's scripts guard, and every output at the payer's payment key is at the payer's own
+# address; checked before it is signed (issue 754).
+#
+# The overlay is the one `ckeri registry overlay --payer ADDRESS` writes: the deployment's scripts under the labels ckeri.application, ckeri.state-program,
+# ckeri.checkpoint and ckeri.freshness-attestation-policy, the payer's payment key under signer.payer and, as a second entity of that key, the payer's whole
+# address text as its label (the reader of an overlay keeps labels and identifiers only, so the address travels as a label). The scripts the overlay names beyond
+# these four (ckeri.booking-attestation-policy, ckeri.hash-proof-policy and the others the deployment published) are policies that may run, not credentials that
+# may receive an output: this rule does not read them, and an output at one of them is reported. A rule that lacks an input
+# reports it: each of the five labels that is missing, and a payer without its address, is reported, so that an overlay written without `--payer`, or with a
+# script lacking, is refused and not passed.
+#
+# What the rule reads of an output: the payment credential of its address and the text of its address (`cardano:bech32`, the whole address: network,
+# payment part and stake part). Reported: an output at a payment credential that is neither the payer's nor one of the credentials the deployment's scripts guard (the application, the state program, the checkpoint validator and the freshness attestation policy); an output at the payer's
+# payment key whose address text is not the payer's own, which covers the same key on the other network, with another stake credential, with no stake
+# credential when the payer's address has one, and with a pointer stake reference.
+#
+# Enforces `CardanoKeri.Signer.NothingButPaymentsOf` (lean/CardanoKeri/Signer/Shapes.lean) and `CardanoKeri.Signer.NothingButPayments` and
+# `CardanoKeri.Signer.CheckpointNothingButPayments` (lean/CardanoKeri/Signer/Statements.lean) in part: the credential an output is at, and, for the change, the
+# whole-address equality of `CardanoKeri.Signer.returnsTo` (`CardanoKeri.Signer.Controls`: the change that differs only in its stake credential, which the
+# statement refuses).
+#
+# Waiting, because the transaction graph does not represent it (docs/user/signer-rules.md, "Checks that wait for the graph"):
+#   - the network of an output at a deployment script: the graph gives an address's network only inside the address text, and the text of a script's address
+#     is not in the overlay, so an output at a script of the deployment on the other network passes (cardano-ledger-rdf, a network on every address: graph
+#     request 7);
+#   - the stake reference of an output at a deployment script: that output is judged by its payment credential, and the graph gives a pointer stake reference
+#     and no stake reference the same shape (no stake credential), so the two look alike (cardano-ledger-rdf, graph request 6);
+#   - the outputs a step places at a payee (a refund address, a payout, a hunter, a convictor): the command has no placement input, so such an output is
+#     reported, which is the refusing side. A refund output carries an inline datum naming the input it repays (issue 757); the rule does not read datums, so
+#     that datum is no reason to report an output;
+#   - PENDING on PR 758 (issue 757; tracked in #762), which amends the signer statements in the Lean first: the rows that read the datum of a payment. A refund or flow payment
+#     (refund, hunter, convictor, suspension settlement, stake return) becomes an output with no token, no stake credential and exactly the repayment datum
+#     naming the spent input it repays. This rule encodes no datum shape until that change is merged. The two held fixtures wait on it: the conviction and the sweep
+#     pay such flow payments, which the rule cannot tell from a stranger's without the datum, so the payment rule reports them as built;
+#   - an output at a deployment script whose amount, index or datum is not the step's (the Lean edit `diverted`, three lovelace to the application): the
+#     overlay cannot name an output by index and the graph cannot type a datum.
+#
+# Necessity witnesses: the altered transactions run on a devnet by the end-to-end tests of branch explore/rdf-nothing-but-payments (commit 2659e018,
+# offchain/e2e/E2E/Smuggle.hs, lean/CardanoKeri/Necessity/Payments.lean and Escape.lean): the stranger output they add is a payment the step does not make.
+#
+# Features used: sh:NodeShape, sh:targetSubjectsOf, sh:sparql with sh:SPARQLConstraint, sh:message, sh:severity, sh:select; SPARQL SELECT with `$this`
+# pre-bound, PREFIX, basic graph patterns with `a` and `;`, FILTER with `!=`, FILTER NOT EXISTS; one NOT EXISTS clause per label where a set of labels is meant. A shape reaches the subjects of `rdf:type`, because the rule loader of the wallet reads no `sh:targetClass` and a transaction of which nothing else is said is reached only that way; every query anchors on `$this a cardano:Transaction`, which keeps the transaction.
+
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix cardano: <https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano#> .
+@prefix : <urn:ckeri:rule#> .
+
+:NothingButPayments a sh:NodeShape ;
+  sh:targetSubjectsOf rdf:type ;
+  sh:sparql [
+    a sh:SPARQLConstraint ;
+    sh:message "the overlay names no payer (write it with --payer)" ;
+    sh:severity sh:Violation ;
+    sh:select """
+      PREFIX cardano: <https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano#>
+      PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+      SELECT $this WHERE {
+        $this a cardano:Transaction .
+        FILTER NOT EXISTS { ?entity a cardano:Entity ; rdfs:label "signer.payer" }
+      }
+    """
+  ] ;
+  sh:sparql [
+    a sh:SPARQLConstraint ;
+    sh:message "the overlay names no application script (ckeri.application)" ;
+    sh:severity sh:Violation ;
+    sh:select """
+      PREFIX cardano: <https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano#>
+      PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+      SELECT $this WHERE {
+        $this a cardano:Transaction .
+        FILTER NOT EXISTS { ?entity a cardano:Entity ; rdfs:label "ckeri.application" }
+      }
+    """
+  ] ;
+  sh:sparql [
+    a sh:SPARQLConstraint ;
+    sh:message "the overlay names no state program (ckeri.state-program)" ;
+    sh:severity sh:Violation ;
+    sh:select """
+      PREFIX cardano: <https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano#>
+      PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+      SELECT $this WHERE {
+        $this a cardano:Transaction .
+        FILTER NOT EXISTS { ?entity a cardano:Entity ; rdfs:label "ckeri.state-program" }
+      }
+    """
+  ] ;
+  sh:sparql [
+    a sh:SPARQLConstraint ;
+    sh:message "the overlay names no checkpoint validator (ckeri.checkpoint)" ;
+    sh:severity sh:Violation ;
+    sh:select """
+      PREFIX cardano: <https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano#>
+      PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+      SELECT $this WHERE {
+        $this a cardano:Transaction .
+        FILTER NOT EXISTS { ?entity a cardano:Entity ; rdfs:label "ckeri.checkpoint" }
+      }
+    """
+  ] ;
+  sh:sparql [
+    a sh:SPARQLConstraint ;
+    sh:message "the overlay names no freshness attestation policy (ckeri.freshness-attestation-policy)" ;
+    sh:severity sh:Violation ;
+    sh:select """
+      PREFIX cardano: <https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano#>
+      PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+      SELECT $this WHERE {
+        $this a cardano:Transaction .
+        FILTER NOT EXISTS { ?entity a cardano:Entity ; rdfs:label "ckeri.freshness-attestation-policy" }
+      }
+    """
+  ] ;
+  sh:sparql [
+    a sh:SPARQLConstraint ;
+    sh:message "an output is placed at a credential that is neither the payer nor a script of the deployment" ;
+    sh:severity sh:Violation ;
+    sh:select """
+      PREFIX cardano: <https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano#>
+      PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+      SELECT $this ?value WHERE {
+        $this a cardano:Transaction .
+        $this cardano:hasOutput ?value .
+        ?value cardano:atAddress ?address .
+        ?address cardano:hasPaymentCredential ?credential .
+        ?credential cardano:hasIdentifier ?id .
+        FILTER NOT EXISTS { ?known a cardano:Entity ; rdfs:label "signer.payer" ; cardano:hasIdentifier ?id }
+        FILTER NOT EXISTS { ?known a cardano:Entity ; rdfs:label "ckeri.application" ; cardano:hasIdentifier ?id }
+        FILTER NOT EXISTS { ?known a cardano:Entity ; rdfs:label "ckeri.state-program" ; cardano:hasIdentifier ?id }
+        FILTER NOT EXISTS { ?known a cardano:Entity ; rdfs:label "ckeri.checkpoint" ; cardano:hasIdentifier ?id }
+        FILTER NOT EXISTS { ?known a cardano:Entity ; rdfs:label "ckeri.freshness-attestation-policy" ; cardano:hasIdentifier ?id }
+      }
+    """
+  ] ;
+  sh:sparql [
+    a sh:SPARQLConstraint ;
+    sh:message "the overlay names no address of the payer (the payer is written with --payer, which writes the address as well as the key)" ;
+    sh:severity sh:Violation ;
+    sh:select """
+      PREFIX cardano: <https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano#>
+      PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+      SELECT $this WHERE {
+        $this a cardano:Transaction .
+        ?payer a cardano:Entity ; rdfs:label "signer.payer" ; cardano:hasIdentifier ?id .
+        FILTER NOT EXISTS {
+          ?named a cardano:Entity ; rdfs:label ?text ; cardano:hasIdentifier ?id .
+          FILTER (?text != "signer.payer")
+        }
+      }
+    """
+  ] ;
+  sh:sparql [
+    a sh:SPARQLConstraint ;
+    sh:message "an output at the payer's payment key is at an address other than the payer's own address" ;
+    sh:severity sh:Violation ;
+    sh:select """
+      PREFIX cardano: <https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano#>
+      PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+      SELECT $this ?value WHERE {
+        $this a cardano:Transaction .
+        ?payer a cardano:Entity ; rdfs:label "signer.payer" ; cardano:hasIdentifier ?id .
+        $this cardano:hasOutput ?value .
+        ?value cardano:atAddress ?address .
+        ?address cardano:hasPaymentCredential ?credential ; cardano:bech32 ?text .
+        ?credential cardano:hasIdentifier ?id .
+        FILTER NOT EXISTS { ?named a cardano:Entity ; rdfs:label ?text ; cardano:hasIdentifier ?id }
+      }
+    """
+  ] .

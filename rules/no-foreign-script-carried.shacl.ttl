@@ -7,8 +7,10 @@
 # that uses a foreign script through a reference input, is judged by this rule and by the statement differently.
 #
 # The overlay is the one `ckeri registry overlay` writes: the scripts of the deployment are the entities labelled ckeri.application, ckeri.state-program,
-# ckeri.checkpoint and ckeri.freshness-attestation-policy, compared with the hash of the carried script through the shared `cardano:bytesHex` literal. A rule
-# that lacks an input reports it: each of the four labels that is missing is reported, not passed.
+# ckeri.checkpoint and ckeri.freshness-attestation-policy, and the others the deployment published (ckeri.booking-attestation-policy, ckeri.hash-proof-policy,
+# ckeri.chunk-certificate-policy, ckeri.fact-policy, ckeri.change-policy and ckeri.claim-policy, those its record names), compared with the hash of the carried script
+# through the shared `cardano:bytesHex` literal. A rule that lacks an input reports it: each of the four labels of the release that is missing is reported, not
+# passed; a published script that the record does not name is simply not among the scripts the rule lets through.
 #
 # Waiting, because the graph does not carry it (docs/user/signer-rules.md, "Checks that wait for the graph"): every row of the statement. The policy of a
 # mint entry is glued to the asset name, so "every mint is under a deployment policy" cannot be asked; a spent output's script credential is the ledger's, not
@@ -18,15 +20,16 @@
 # offchain/e2e/E2E/Smuggle.hs, lean/CardanoKeri/Necessity/Scripts.lean): a foreign mint, a foreign spend and a foreign script run, each of which also carries
 # the foreign script in the witness set and as a reference script.
 #
-# Features used: sh:NodeShape, sh:targetClass, sh:sparql with sh:SPARQLConstraint, sh:message, sh:severity, sh:select; SPARQL SELECT with `$this`
-# pre-bound, PREFIX, basic graph patterns, FILTER with `||`, FILTER NOT EXISTS.
+# Features used: sh:NodeShape, sh:targetSubjectsOf, sh:sparql with sh:SPARQLConstraint, sh:message, sh:severity, sh:select; SPARQL SELECT with `$this`
+# pre-bound, PREFIX, basic graph patterns, FILTER NOT EXISTS, one clause per label of the deployment. A shape reaches the subjects of `rdf:type`, because the rule loader of the wallet reads no `sh:targetClass` and a transaction of which nothing else is said is reached only that way; every query anchors on `$this a cardano:Transaction`, which keeps the transaction.
 
 @prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
 @prefix cardano: <https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano#> .
 @prefix : <urn:ckeri:rule#> .
 
 :NoForeignScriptCarried a sh:NodeShape ;
-  sh:targetClass cardano:Transaction ;
+  sh:targetSubjectsOf rdf:type ;
   sh:sparql [
     a sh:SPARQLConstraint ;
     sh:message "the overlay names no application script (ckeri.application)" ;
@@ -35,6 +38,7 @@
       PREFIX cardano: <https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano#>
       PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
       SELECT $this WHERE {
+        $this a cardano:Transaction .
         FILTER NOT EXISTS { ?entity a cardano:Entity ; rdfs:label "ckeri.application" }
       }
     """
@@ -47,6 +51,7 @@
       PREFIX cardano: <https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano#>
       PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
       SELECT $this WHERE {
+        $this a cardano:Transaction .
         FILTER NOT EXISTS { ?entity a cardano:Entity ; rdfs:label "ckeri.state-program" }
       }
     """
@@ -59,6 +64,7 @@
       PREFIX cardano: <https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano#>
       PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
       SELECT $this WHERE {
+        $this a cardano:Transaction .
         FILTER NOT EXISTS { ?entity a cardano:Entity ; rdfs:label "ckeri.checkpoint" }
       }
     """
@@ -71,6 +77,7 @@
       PREFIX cardano: <https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano#>
       PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
       SELECT $this WHERE {
+        $this a cardano:Transaction .
         FILTER NOT EXISTS { ?entity a cardano:Entity ; rdfs:label "ckeri.freshness-attestation-policy" }
       }
     """
@@ -83,14 +90,20 @@
       PREFIX cardano: <https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano#>
       PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
       SELECT $this WHERE {
+        $this a cardano:Transaction .
         $this cardano:hasScriptWitness ?witness .
         ?witness cardano:hasHash ?hash .
         ?hash cardano:bytesHex ?hex .
-        FILTER NOT EXISTS {
-          ?script a cardano:Entity ; rdfs:label ?label ; cardano:hasIdentifier ?known .
-          ?known cardano:bytesHex ?hex .
-          FILTER (?label = "ckeri.application" || ?label = "ckeri.state-program" || ?label = "ckeri.checkpoint" || ?label = "ckeri.freshness-attestation-policy")
-        }
+        FILTER NOT EXISTS { ?script a cardano:Entity ; rdfs:label "ckeri.application" ; cardano:hasIdentifier ?known . ?known cardano:bytesHex ?hex }
+        FILTER NOT EXISTS { ?script a cardano:Entity ; rdfs:label "ckeri.state-program" ; cardano:hasIdentifier ?known . ?known cardano:bytesHex ?hex }
+        FILTER NOT EXISTS { ?script a cardano:Entity ; rdfs:label "ckeri.checkpoint" ; cardano:hasIdentifier ?known . ?known cardano:bytesHex ?hex }
+        FILTER NOT EXISTS { ?script a cardano:Entity ; rdfs:label "ckeri.freshness-attestation-policy" ; cardano:hasIdentifier ?known . ?known cardano:bytesHex ?hex }
+        FILTER NOT EXISTS { ?script a cardano:Entity ; rdfs:label "ckeri.booking-attestation-policy" ; cardano:hasIdentifier ?known . ?known cardano:bytesHex ?hex }
+        FILTER NOT EXISTS { ?script a cardano:Entity ; rdfs:label "ckeri.hash-proof-policy" ; cardano:hasIdentifier ?known . ?known cardano:bytesHex ?hex }
+        FILTER NOT EXISTS { ?script a cardano:Entity ; rdfs:label "ckeri.chunk-certificate-policy" ; cardano:hasIdentifier ?known . ?known cardano:bytesHex ?hex }
+        FILTER NOT EXISTS { ?script a cardano:Entity ; rdfs:label "ckeri.fact-policy" ; cardano:hasIdentifier ?known . ?known cardano:bytesHex ?hex }
+        FILTER NOT EXISTS { ?script a cardano:Entity ; rdfs:label "ckeri.change-policy" ; cardano:hasIdentifier ?known . ?known cardano:bytesHex ?hex }
+        FILTER NOT EXISTS { ?script a cardano:Entity ; rdfs:label "ckeri.claim-policy" ; cardano:hasIdentifier ?known . ?known cardano:bytesHex ?hex }
       }
     """
   ] ;
@@ -102,15 +115,21 @@
       PREFIX cardano: <https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano#>
       PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
       SELECT $this WHERE {
+        $this a cardano:Transaction .
         $this cardano:hasOutput ?output .
         ?output cardano:hasReferenceScript ?attached .
         ?attached cardano:hasHash ?hash .
         ?hash cardano:bytesHex ?hex .
-        FILTER NOT EXISTS {
-          ?script a cardano:Entity ; rdfs:label ?label ; cardano:hasIdentifier ?known .
-          ?known cardano:bytesHex ?hex .
-          FILTER (?label = "ckeri.application" || ?label = "ckeri.state-program" || ?label = "ckeri.checkpoint" || ?label = "ckeri.freshness-attestation-policy")
-        }
+        FILTER NOT EXISTS { ?script a cardano:Entity ; rdfs:label "ckeri.application" ; cardano:hasIdentifier ?known . ?known cardano:bytesHex ?hex }
+        FILTER NOT EXISTS { ?script a cardano:Entity ; rdfs:label "ckeri.state-program" ; cardano:hasIdentifier ?known . ?known cardano:bytesHex ?hex }
+        FILTER NOT EXISTS { ?script a cardano:Entity ; rdfs:label "ckeri.checkpoint" ; cardano:hasIdentifier ?known . ?known cardano:bytesHex ?hex }
+        FILTER NOT EXISTS { ?script a cardano:Entity ; rdfs:label "ckeri.freshness-attestation-policy" ; cardano:hasIdentifier ?known . ?known cardano:bytesHex ?hex }
+        FILTER NOT EXISTS { ?script a cardano:Entity ; rdfs:label "ckeri.booking-attestation-policy" ; cardano:hasIdentifier ?known . ?known cardano:bytesHex ?hex }
+        FILTER NOT EXISTS { ?script a cardano:Entity ; rdfs:label "ckeri.hash-proof-policy" ; cardano:hasIdentifier ?known . ?known cardano:bytesHex ?hex }
+        FILTER NOT EXISTS { ?script a cardano:Entity ; rdfs:label "ckeri.chunk-certificate-policy" ; cardano:hasIdentifier ?known . ?known cardano:bytesHex ?hex }
+        FILTER NOT EXISTS { ?script a cardano:Entity ; rdfs:label "ckeri.fact-policy" ; cardano:hasIdentifier ?known . ?known cardano:bytesHex ?hex }
+        FILTER NOT EXISTS { ?script a cardano:Entity ; rdfs:label "ckeri.change-policy" ; cardano:hasIdentifier ?known . ?known cardano:bytesHex ?hex }
+        FILTER NOT EXISTS { ?script a cardano:Entity ; rdfs:label "ckeri.claim-policy" ; cardano:hasIdentifier ?known . ?known cardano:bytesHex ?hex }
       }
     """
   ] .

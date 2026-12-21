@@ -17,8 +17,8 @@ Inside, at the Lean of main 23d15a68:
 
 ## Requirements
 
-- **repayment-accepted**: an output with no token, no stake credential, and the repayment datum naming an input the transaction spends is accepted as a payment the step makes. The datum is read from the graph's plutus data tree (cardano-ledger-rdf 0.6.2.0 and later: `cardano:hasPlutusData`, `PlutusConstr`, `PlutusBytes`, `PlutusInteger`), and the named input is joined to a spent input of the same transaction.
-- **wrong-input-refused**: a repayment datum that names an input the transaction does not spend is reported.
+- **repayment-accepted**: an output with no token, no stake credential, and the repayment datum naming the input the step repays is accepted as that payment. For a checkpoint step that is the checkpoint's state input. For a return it is the spent request. This follows the statement's own `ref` (`paymentNaming i ref`, `paymentOf`, `requiredReturns`). The datum is read from the graph's plutus data tree (cardano-ledger-rdf 0.6.2.0 and later: `cardano:hasPlutusData`, `PlutusConstr`, `PlutusBytes`, `PlutusInteger`).
+- **wrong-input-refused**: a repayment datum naming any other input is reported, whether or not the transaction spends it.
 - **other-datum-refused**: any other datum on a bare payment is reported.
 - **no-datum-refused**: a payment where the step owes a repayment, carrying no datum, is reported (it is a stranger's output to the rule, as before).
 - **token-or-stake-refused**: a repayment datum on an output that carries a token or a stake credential is reported (`paymentNaming` requires neither).

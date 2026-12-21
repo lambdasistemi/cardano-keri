@@ -8,4 +8,4 @@
 
 ## Slice: the guides
 
-- [ ] guides-without-flag: the copyable deploy commands of docs/ and skills/ckeri/ drop the flag; the skill says the minimum ADA is the release's
+- [x] guides-without-flag: the copyable deploy commands of docs/ and skills/ckeri/ drop the flag; the skill says the minimum ADA is the release's

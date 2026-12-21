@@ -133,7 +133,7 @@ A successful read prints the checkpoint output and confirms qualification throug
 
 ## Return a request that was never folded
 
-A request that was not folded before its deadline can be returned by anyone with a wallet: the deposit goes back to the address committed in the request and the returner keeps the tip. The refund is one output of its own, holding only ada and a small inline datum that names the request it repays (the transaction id and output index); this is the code after issue 757, not release 0.12.0, which pays the refund without the datum ([how a payment arrives](../what-it-does.md#how-a-payment-arrives)). The command refuses before any transaction while the deadline has not passed, and says from when the request can be returned.
+A request that was not folded before its deadline can be returned by anyone with a wallet: the deposit goes back to the address committed in the request and the returner keeps the tip. The refund is one output of its own, holding only ada and a small inline datum that names the request it repays (the transaction id and output index); this is the code after issue 757, not release 0.12.0, which pays the refund without the datum ([how a payment arrives](../what-it-does.md#how-a-payment-arrives)). The command refuses before any transaction while the deadline has not passed, and says how long is left, measured on the chain, and the deadline as a UTC time.
 
 ```console
 $ ckeri registry return --koios-url "$KOIOS_URL" --network-time "$NETWORK_TIME" --network-magic 42 \
@@ -141,7 +141,7 @@ $ ckeri registry return --koios-url "$KOIOS_URL" --network-time "$NETWORK_TIME" 
     --request "$BOOKING_OUTPUT" 3<passphrase-file
 ```
 
-Too early, exit 10: `registry return refused by the command, before any transaction: deadline-not-reached: the request's deadline is N ms, …; the request can be returned from N ms`, then `nothing was submitted; nothing was spent`. After the deadline, exit 0: `return-transaction`, `refund-address`, `refund-lovelace` (the deposit and the registration cost: 60,000,000 for a 59,000,000 deposit), `tip-lovelace` (500,000, the returner's) and `return-fee`. On the local test chain the return fee measured 787,127 lovelace.
+Too early, exit 10: `registry return refused by the command, before any transaction: deadline-not-reached: 3 min 44 s left until the request's deadline of 2026-12-07T19:45:30.300Z, measured from the start of the chain's tip slot (2026-12-07T19:41:46.700Z); the command can be run again then`, then `nothing was submitted; nothing was spent`. After the deadline, exit 0: `return-transaction`, `refund-address`, `refund-lovelace` (the deposit and the registration cost: 60,000,000 for a 59,000,000 deposit), `tip-lovelace` (500,000, the returner's) and `return-fee`. On the local test chain the return fee measured 787,127 lovelace. A refusal carries the readings it was made from, in milliseconds, as the receipt fields `deadline-ms`, `tip-slot-start-ms` and `machine-clock-ms`.
 
 ## Stage a transaction, sign it elsewhere, send it
 

@@ -77,14 +77,18 @@ sweep() { # sweep DIR...
     while IFS= read -r f; do
       awk -v file="$f" '
         function flush(   i) {
-          for (i = 1; i <= n; i++) print "STATEMENT\t" file "\t" line[i] "\t" (reason + 0) "\t" stmt[i]
-          n = 0; reason = 0
+          for (i = 1; i <= n; i++) print "STATEMENT\t" file "\t" line[i] "\t," reasons "\t" stmt[i]
+          n = 0; reasons = ""
         }
         /^```/ { if (fence) flush(); fence = !fence; buf = ""; next }
         fence {
           t = $0
           if (t ~ /^[ \t]*#/) {
-            if (t ~ /^[ \t]*#[ \t]*--max-equivocators[ \t]+[0-9]+:[ \t]*[^ \t]/) reason = 1
+            # a reason belongs to the value it names: ",1,3," holds the reasons written for a bound of 1 and of 3
+            if (t ~ /^[ \t]*#[ \t]*--max-equivocators[ \t]+[0-9]+:[ \t]*[^ \t]/) {
+              v = t; sub(/^[ \t]*#[ \t]*--max-equivocators[ \t]+/, "", v); sub(/:.*/, "", v)
+              reasons = reasons v ","
+            }
             next
           }
           if (t ~ /\\[ \t]*$/) { sub(/\\[ \t]*$/, "", t); if (buf == "") start = NR; buf = buf " " t; next }
@@ -97,7 +101,11 @@ sweep() { # sweep DIR...
             print "ARRAY\t" file "\t" name "\t" val
             next
           }
-          if (s ~ /(^|[ \t])"?\$?ckeri"?[ \t]+registry[ \t]+deploy([ \t]|$)/) { n++; line[n] = start; stmt[n] = s }
+          # every deploy statement of the line: the line is cut at its list separators and each part that runs a ckeri registry deploy is one statement
+          gsub(/[ \t]*(&&|[|][|]|;|[|])[ \t]*/, "\001", s)
+          np = split(s, parts, "\001")
+          for (k = 1; k <= np; k++)
+            if (parts[k] ~ /(^|[ \t])[^ \t]*[Cc][Kk][Ee][Rr][Ii][^ \t]*[ \t]+registry[ \t]+deploy([ \t]|$)/) { n++; line[n] = start; stmt[n] = parts[k] }
         }' "$f"
     done < <(find "$dir" -name '*.md' | sort)
   done
@@ -141,23 +149,35 @@ run_sweep() { # run_sweep DOCS SKILL: judge every statement; prints one line eac
       fi
       expanded=${expanded//\"\$\{$name\[@\]\}\"/${arrays["$file|$name"]}}
     done
-    local -a tokens=() argv=()
-    read -ra tokens <<<"$expanded"
-    local t skip=0 unknown=""
-    for t in "${tokens[@]}"; do
-      case $t in
-        '|' | '||' | '&&' | ';') break ;;
-        [0-9]'<'* | [0-9]'>'* | '<'* | '>'*) continue ;;
-      esac
-      argv+=("$(substitute "$t")")
+    local -a tokens=() argv=() words=()
+    read -ra words <<<"$expanded"
+    # the words before `registry deploy`: a prompt and variable assignments may precede the program word, nothing else
+    local t p=-1 i program="" prefix_ok=1
+    for ((i = 0; i + 1 < ${#words[@]}; i++)); do
+      if [[ ${words[i]} == registry && ${words[i + 1]} == deploy ]]; then
+        p=$i
+        break
+      fi
     done
-    # the program word is the first, the command words follow
-    if [[ ${argv[0]:-} != "$ckeri" && ${argv[0]:-} != ckeri ]] || [[ ${argv[1]:-} != registry || ${argv[2]:-} != deploy ]]; then
+    for ((i = 0; i < p - 1; i++)); do
+      [[ ${words[i]} == '$' || ${words[i]} =~ ^[A-Za-z_][A-Za-z0-9_]*= ]] || prefix_ok=0
+    done
+    if [[ $p -lt 1 || $prefix_ok -eq 0 ]]; then
       echo "FAIL $shown: not read as a ckeri registry deploy statement: $statement" >&2
       failures=$((failures + 1))
       continue
     fi
-    local bad=0 i problems=0
+    # the program word is the one before `registry`; it is run as the built ckeri whatever the page calls it
+    argv=("$ckeri" registry deploy)
+    tokens=("${words[p - 1]}" registry deploy)
+    for t in "${words[@]:p+2}"; do
+      case $t in
+        [0-9]'<'* | [0-9]'>'* | '<'* | '>'*) continue ;;
+      esac
+      tokens+=("$t")
+      argv+=("$(substitute "$t")")
+    done
+    local bad=0 problems=0
     for i in "${!argv[@]}"; do
       if [[ ${argv[i]} == '?' || ${argv[i]} == *'$'* || ${argv[i]} == *'<'*'>'* ]]; then
         echo "FAIL $shown: a placeholder this check has no test value for (${tokens[i]}): $statement" >&2
@@ -168,17 +188,30 @@ run_sweep() { # run_sweep DOCS SKILL: judge every statement; prints one line eac
       failures=$((failures + 1))
       continue
     fi
-    # the fault bound: this script's own rule, judged on what the page writes (a variable is run as 0 and is not a bound written down)
-    local bound=""
+    # the fault bound: this script's own rule, judged on what the page writes (a variable is run as 0 and is not a bound written down).
+    # Every occurrence is judged, and a reason counts for the value it names and for no other.
+    local bound bounds=0
     for ((i = 0; i < ${#tokens[@]}; i++)); do
-      [[ ${tokens[i]} == --max-equivocators ]] && bound=${tokens[i + 1]:-}
-      [[ ${tokens[i]} == --max-equivocators=* ]] && bound=${tokens[i]#*=}
+      bound=""
+      if [[ ${tokens[i]} == --max-equivocators ]]; then
+        bound=${tokens[i + 1]:-}
+      elif [[ ${tokens[i]} == --max-equivocators=* ]]; then
+        bound=${tokens[i]#*=}
+      else
+        continue
+      fi
+      bound=${bound//\"/}
+      bounds=$((bounds + 1))
+      if [[ ! $bound =~ ^[0-9]+$ ]]; then
+        echo "FAIL $shown: the fault bound is not written as a number ('$bound'): a guide says 0 itself, or another number with its reason: $statement" >&2
+        problems=1
+      elif [[ $bound != 0 && $reason != *",$bound,"* ]]; then
+        echo "FAIL $shown: the fault bound is $bound and the block gives no reason for $bound (a comment line '# --max-equivocators $bound: why' in the same fenced block): $statement" >&2
+        problems=1
+      fi
     done
-    if [[ ! $bound =~ ^[0-9]+$ ]]; then
-      echo "FAIL $shown: the fault bound is not written as a number ('$bound'): a guide says 0 itself, or another number with its reason: $statement" >&2
-      problems=1
-    elif [[ $bound != 0 && $reason -ne 1 ]]; then
-      echo "FAIL $shown: the fault bound is $bound and the block gives no reason (a comment line '# --max-equivocators $bound: why' in the same fenced block): $statement" >&2
+    if [[ $bounds -eq 0 ]]; then
+      echo "FAIL $shown: the statement gives no --max-equivocators, so the fault bound is not the guide's choice: $statement" >&2
       problems=1
     fi
     # the binary is the judge of everything else; a vault the page names by a relative file name is made under that name, in the folder of the run
@@ -247,9 +280,17 @@ if [[ $selftest -eq 1 ]]; then
   # the tip that, with the termination carrier, no longer fits the minimum ADA
   control tip-too-large "termination carrier and the tip exceed the minimum ADA" 's/--minimum-tip [0-9]+/--minimum-tip 3600000/' "$journey"
   # a fault bound other than 0, no reason
-  control fault-bound-one-without-reason "the fault bound is 1 and the block gives no reason" 's/--max-equivocators [0-9]+/--max-equivocators 1/' "$journey"
+  control fault-bound-one-without-reason "the fault bound is 1 and the block gives no reason for 1" 's/--max-equivocators [0-9]+/--max-equivocators 1/' "$journey"
   # an option the command does not have
   control invented-flag "refused by the built ckeri" 's/--booking-width/--booking-widht/' "$journey"
+  # a reason written for 0 does not excuse a bound of 1 in the same block
+  control reason-for-another-value "the block gives no reason for 1" 's/--max-equivocators [0-9]+/--max-equivocators 1/; s/^(```bash)$/\1\n# --max-equivocators 0: a reason that belongs to another value/' "$journey"
+  # a second deploy after && on the same line is read as well
+  control second-deploy-after-and "the application's minimum ADA is not the checkpoint validator's" 's/[|] tee deploy.json/\&\& ckeri registry deploy --signing-key-vault controller.vault --registration-cost 1000000 --minimum-tip 500000 --process-time 90000 --booking-width 5000 --minimum-ada 2000000 --max-equivocators 0/' "$journey"
+  # a deploy spelled with braces is found as well
+  control braced-program-word "the application's minimum ADA is not the checkpoint validator's" 's/"[$]ckeri" registry deploy/"${ckeri}" registry deploy/; s/--minimum-ada [0-9]+/--minimum-ada 2000000/' "$journey"
+  # a bound written twice is judged each time
+  control bound-written-twice "the block gives no reason for 1" 's/--max-equivocators 0/--max-equivocators 0 --max-equivocators 1/' "$journey"
   # a variable the check knows nothing of
   control unknown-variable "no test value for" 's/--registration-cost [0-9]+/--registration-cost "$SOME_COST"/' "$journey"
   # a fault bound other than 0 WITH a reason passes: the reason is what the check looks for, so a control with one must not fail on it

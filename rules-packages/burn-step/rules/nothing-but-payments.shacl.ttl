@@ -22,9 +22,12 @@
 # onchain/lib/cardano_keri/application/held.ak and repayment.ak, which the builders write as `repaymentDatumOf`). The rule reads it from the datum tree of the graph
 # (`cardano:hasPlutusData`, cardano-ledger-rdf 0.6.2.0 and later), and reads the step from the typed redeemers of the graph (`cardano:redeemerFor`, `cardano:hasData`,
 # cardano-ledger-rdf 0.6.6.0, docs/vocab/cardano/redeemers.md):
-#   - the input repaid is the spent input whose spend redeemer is constructor 1 of the spend action: `ReturnRegistration` of `SpendAction`
-#     (onchain/lib/cardano_keri/application/action.ak, written by `spendActionData`) for a return, `Convict` (the constructor 1 `convictSpendRedeemerData` writes,
-#     onchain/lib/cardano_keri/checkpoint, offchain/lib/Cardano/KERI/AID/Checkpoint/Wire.hs) for a conviction; a reference input, a collateral input, an input the
+#   - the input repaid is a spent input whose spend redeemer is the repaying action of the script the input is at: `ReturnRegistration` of `SpendAction` (constructor 1, no field;
+#     onchain/lib/cardano_keri/application/action.ak, written by `spendActionData`) on an input resolved to the application script, `Convict` (constructor 1, the key and the
+#     payout index; `convictSpendRedeemerData` of offchain/lib/Cardano/KERI/AID/Checkpoint/Wire.hs) on an input resolved to the checkpoint script. A constructor number does not
+#     name the action alone: the sweep's redeemer has constructor 1 too (BountyCommitment.hs), so a redeemer of constructor 1 on an input at another script, or on an input the
+#     graph does not resolve, is not the action. The graph of a transaction with resolved inputs gives the address of a spent output (`cardano:resolvedTo`, `cardano:atAddress`),
+#     and a bundle of version 2 carries the producers that resolve them; without them the repayments are reported. A reference input, a collateral input, an input the
 #     transaction does not spend and a spent input with another action are not repaid;
 #   - the address owed to the convictor is the key the conviction's action names (field 0 of `Convict`), and the output it is owed on is the one the action gives the index of
 #     (field 1): that output at another address is reported. The address owed for a return, the refund address in the datum of the spent request (`RegistrationData`
@@ -217,12 +220,33 @@
         FILTER NOT EXISTS { ?repayment cardano:hasField ?extra . ?extra cardano:fieldIndex ?extraIndex . FILTER (?extraIndex != 0) }
         FILTER NOT EXISTS { ?named cardano:hasField ?extraName . ?extraName cardano:fieldIndex ?extraNameIndex . FILTER (?extraNameIndex != 0) . FILTER (?extraNameIndex != 1) }
         FILTER NOT EXISTS {
-          $this cardano:hasRedeemer ?redeemer .
+          $this cardano:hasRedeemer ?redeemer ; cardano:hasInput ?input .
           ?redeemer cardano:hasPurpose "Spend" ; cardano:redeemerFor ?spent ; cardano:hasData ?redeemerData .
           ?redeemerData cardano:hasPlutusData ?action .
           ?action a cardano:PlutusConstr ; cardano:constrIndex 1 .
           ?spent cardano:hasTxId ?spentId ; cardano:hasIndex ?index .
           ?spentId cardano:bytesHex ?hex .
+          ?input cardano:fromTxOutRef ?spent ; cardano:resolvedTo ?resolved .
+          ?resolved cardano:atAddress ?spentAddress .
+          ?spentAddress cardano:hasPaymentCredential ?spentCredential .
+          ?spentCredential cardano:hasIdentifier ?spentScript .
+          ?script a cardano:Entity ; rdfs:label "ckeri.application" ; cardano:hasIdentifier ?spentScript .
+          FILTER NOT EXISTS { ?action cardano:hasField ?anyField }
+        }
+        FILTER NOT EXISTS {
+          $this cardano:hasRedeemer ?redeemer ; cardano:hasInput ?input .
+          ?redeemer cardano:hasPurpose "Spend" ; cardano:redeemerFor ?spent ; cardano:hasData ?redeemerData .
+          ?redeemerData cardano:hasPlutusData ?action .
+          ?action a cardano:PlutusConstr ; cardano:constrIndex 1 ; cardano:hasField ?keyField ; cardano:hasField ?payoutField .
+          ?keyField cardano:fieldIndex 0 .
+          ?payoutField cardano:fieldIndex 1 .
+          ?spent cardano:hasTxId ?spentId ; cardano:hasIndex ?index .
+          ?spentId cardano:bytesHex ?hex .
+          ?input cardano:fromTxOutRef ?spent ; cardano:resolvedTo ?resolved .
+          ?resolved cardano:atAddress ?spentAddress .
+          ?spentAddress cardano:hasPaymentCredential ?spentCredential .
+          ?spentCredential cardano:hasIdentifier ?spentScript .
+          ?script a cardano:Entity ; rdfs:label "ckeri.checkpoint" ; cardano:hasIdentifier ?spentScript .
         }
       }
     """
@@ -256,8 +280,13 @@
         ?idNode a cardano:PlutusBytes ; cardano:bytesHex ?hex .
         ?indexField cardano:fieldIndex 1 ; cardano:fieldValue ?indexNode .
         ?indexNode a cardano:PlutusInteger ; cardano:integerValue ?index .
-        $this cardano:hasRedeemer ?redeemer .
+        $this cardano:hasRedeemer ?redeemer ; cardano:hasInput ?input .
         ?redeemer cardano:hasPurpose "Spend" ; cardano:redeemerFor ?spent ; cardano:hasData ?redeemerData .
+        ?input cardano:fromTxOutRef ?spent ; cardano:resolvedTo ?resolved .
+        ?resolved cardano:atAddress ?spentAddress .
+        ?spentAddress cardano:hasPaymentCredential ?spentCredential .
+        ?spentCredential cardano:hasIdentifier ?spentScript .
+        ?script a cardano:Entity ; rdfs:label "ckeri.checkpoint" ; cardano:hasIdentifier ?spentScript .
         ?redeemerData cardano:hasPlutusData ?action .
         ?action a cardano:PlutusConstr ; cardano:constrIndex 1 ; cardano:hasField ?keyField ; cardano:hasField ?payoutField .
         ?keyField cardano:fieldIndex 0 .

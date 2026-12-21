@@ -9,7 +9,9 @@ Sources: `docs/user/registry-journey.md` "Deploy"; the usage `ckeri registry dep
 - The chain is up; for the local chain it must run with **epochs of 500 slots**, not the default 100: with 100-slot epochs the second deploy body is refused as expired (`registry-journey.md`, the sentence after the `devnet` command).
 - the wallet configuration file (the chain: `koios-url`, `network-magic`, and `network-time` on the local chain only) and `singular.json` (the registry: `blueprint` (only when it is not the demo shell's own)). The person's own note, not a file of the skill: the controller's vault file (`--signing-key-vault`).
 - The attested blueprint is built from the same revision as `ckeri` (`registry-journey.md`).
-- The person chooses the registry's terms once: `--registration-cost`, `--minimum-tip`, `--process-time` (milliseconds), `--booking-width` (milliseconds), `--minimum-ada`, `--max-equivocators` (the nonnegative bound on historical witnesses that may sign conflicting rotations; recorded at genesis). The guide's example values: registration cost 1000000, minimum tip 500000, process time 90000, booking width 5000, minimum ada 2000000, max equivocators a number the person picks.
+- The person chooses the registry's terms once: `--registration-cost`, `--minimum-tip`, `--process-time` (milliseconds), `--booking-width` (milliseconds), `--minimum-ada`, `--max-equivocators` (the nonnegative bound on historical witnesses that may sign conflicting rotations; recorded at genesis). The guide's example values: registration cost 1000000, minimum tip 500000, process time 90000, booking width 5000, minimum ada 5000000, max equivocators 0.
+- **Why 0.** With a fault bound F and N witnesses in the outgoing pool, a rotation needs receipts from floor((N + F) / 2) + 1 of them. With F = 0 that is a plain majority of the outgoing pool; two such majorities share a witness, so the guarantee holds as long as no historical witness signs both of two conflicting rotations, and that is all 0 assumes. A larger F asks for more outgoing receipts and tolerates up to F such witnesses; use another value only with a reason the person gives, and write the reason beside the command (`docs/design/joint-witness-confirmation.md`).
+- **The minimum ADA rule.** The application's minimum ADA must be the checkpoint validator's, 5000000 lovelace; the deploy refuses another value before any transaction with "the application's minimum ADA is not the checkpoint validator's: no pending output could match it". The release's termination carrier (1500000 lovelace) plus `--minimum-tip` must fit within the minimum ADA, so the minimum tip is at most 3500000 lovelace.
 
 ## Command
 
@@ -17,7 +19,7 @@ Sources: `docs/user/registry-journey.md` "Deploy"; the usage `ckeri registry dep
 "$ckeri" registry deploy --koios-url "$KOIOS_URL" --network-time "$NETWORK_TIME" --network-magic 42 \
   --signing-key-vault "$CONTROLLER_VAULT" --passphrase-fd 3 --blueprint "$BLUEPRINT" \
   --registration-cost 1000000 --minimum-tip 500000 --process-time 90000 --booking-width 5000 \
-  --minimum-ada 2000000 --max-equivocators "$MAX_EQUIVOCATORS" \
+  --minimum-ada 5000000 --max-equivocators 0 \
   3<"$PASSPHRASE_FILE"
 ```
 

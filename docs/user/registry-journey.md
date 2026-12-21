@@ -55,12 +55,18 @@ bob=(--signing-key-vault "$BOB_VAULT" --passphrase-fd 3)
 
 ## Deploy
 
-Alice chooses the registry terms once. Set `MAX_EQUIVOCATORS` to her chosen nonnegative bound on the number of historical witnesses that may sign conflicting rotations. The registry records this bound at genesis. Use the protected blueprint for the deployment. The process window and booking width below are milliseconds. The monetary amounts are lovelace. The receipt names the registry by its state token (`stateToken`, `POLICY.NAME`): every later command and every other role names the registry with it, and no file of the deployment is kept or passed. The command still writes `release-identity.json` and `reference-outputs.json` into the working directory by default; nothing later reads them.
+Alice chooses the registry terms once. Two of them have a rule behind the value, and the command below uses the values the rule asks for.
+
+**The fault bound is 0** (`--max-equivocators`, recorded at genesis). With a fault bound F and N witnesses in the outgoing pool, a rotation needs receipts from floor((N + F) / 2) + 1 of them. With F = 0 that is a plain majority of the outgoing pool; two such majorities share a witness, so the guarantee holds as long as no historical witness signs both of two conflicting rotations, and that is all 0 assumes. A larger F asks for more outgoing receipts and tolerates up to F such witnesses; a guide that uses another value says why beside the command ([joint witness confirmation](../design/joint-witness-confirmation.md)).
+
+**The minimum ADA is the checkpoint validator's** (`--minimum-ada 5000000`). The deploy refuses any other value before a transaction, in the words "the application's minimum ADA is not the checkpoint validator's: no pending output could match it". The release's termination carrier (1500000 lovelace) plus `--minimum-tip` must also fit within the minimum ADA, so the minimum tip is at most 3500000 lovelace.
+
+Use the protected blueprint for the deployment. The process window and booking width below are milliseconds. The monetary amounts are lovelace. The receipt names the registry by its state token (`stateToken`, `POLICY.NAME`): every later command and every other role names the registry with it, and no file of the deployment is kept or passed. The command still writes `release-identity.json` and `reference-outputs.json` into the working directory by default; nothing later reads them.
 
 ```bash
 "$ckeri" registry deploy "${chain[@]}" "${alice[@]}" --blueprint "$blueprint" \
   --registration-cost 1000000 --minimum-tip 500000 --process-time 90000 --booking-width 5000 \
-  --minimum-ada 2000000 --max-equivocators "${MAX_EQUIVOCATORS:?}" \
+  --minimum-ada 5000000 --max-equivocators 0 \
   3<"$ALICE_PASSPHRASE_FILE" | tee deploy.json
 STATE_TOKEN="$(jq -r '.stateToken // empty' deploy.json)"
 [[ $STATE_TOKEN =~ ^[0-9a-f]{56}\.[0-9a-f]{64}$ ]]

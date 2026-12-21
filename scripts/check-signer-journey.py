@@ -2,7 +2,7 @@
 """The signer's journey page (docs/user/signer-journey.md) against the released wallet cwt.
 
   check-signer-journey.py commands [--page FILE]   every cwt command and flag the page names exists in the release
-  check-signer-journey.py view     [--page FILE] [--captured DIR]   the views and refusals on the page are what the release prints now
+  check-signer-journey.py view     [--page FILE]   the views and refusals on the page are what the release prints now
   check-signer-journey.py write                    write the captured files the page includes (run it after a package or a release moves)
   check-signer-journey.py --self-test              both checks, and controls that each can fail
 
@@ -33,6 +33,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 RELEASE = "0.9.1"
 RELEASE_COMMIT = "c9a6c019d6b4bfffe31483ae108277538b90d013"
+MOUNTED = "0.2.0"
 PAGE = ROOT / "docs/user/signer-journey.md"
 CAPTURED = ROOT / "docs-includes/signer-journey"
 WALLET_PAGE = ROOT / "docs/wallet.md"
@@ -60,13 +61,30 @@ def clean_env(home):
 
 # ---------------------------------------------------------------- the release
 
+def mounted_commit():
+    """The commit of cardano-wallet-tools that ckeri mounts as `ckeri wallet`: the pin of offchain/cabal.project."""
+    text = (ROOT / "offchain/cabal.project").read_text(encoding="utf-8")
+    m = re.search(r"location: https://github.com/lambdasistemi/cardano-wallet-tools\s*\n\s*tag: ([0-9a-f]{40})", text)
+    return m.group(1) if m else None
+
+
 def check_release():
+    ok = True
     code, out, err = run(["cwt", "--version"])
     expected = f"cwt {RELEASE}-commit-{RELEASE_COMMIT}"
     if code != 0 or out.split() != expected.split():
         fail(f"cwt is not the release {RELEASE}: `cwt --version` printed {out.strip()!r} (exit {code}), expected {expected!r}")
-        return False
-    return True
+        ok = False
+    # the release that ckeri wallet mounts, built by the same flake from the commit offchain/cabal.project pins: when that pin moves, the page's section on it is rewritten
+    commit = mounted_commit()
+    code, out, err = run(["cwt-mounted", "--version"])
+    if commit is None:
+        fail("offchain/cabal.project pins no cardano-wallet-tools commit")
+        ok = False
+    elif code != 0 or out.split()[1:2] != [f"{MOUNTED}-commit-{commit}"]:
+        fail(f"cwt-mounted is not the release ckeri wallet mounts ({MOUNTED}, commit {commit}): `cwt-mounted --version` printed {out.strip()!r} (exit {code})")
+        ok = False
+    return ok
 
 
 # ---------------------------------------------------------------- the commands
@@ -169,9 +187,13 @@ def command_after(statement, program):
     return None
 
 
-def words_and_flags(tokens):
-    flags = [t.split("=")[0] for t in tokens if t.startswith("-") and len(t) > 1 and not t[1].isdigit()]
-    return [t for t in tokens if not t.startswith("-")], flags
+def is_flag(token):
+    return token.startswith("-") and len(token) > 1 and not token[1].isdigit()
+
+
+def takes_value(text, flag):
+    """Whether the help text shows the flag with a value after it (`--rules DIR`), and not alone (`--help  Show this help text`)."""
+    return re.search(r"(?<![\w-])" + re.escape(flag) + r"\s+[A-Z][A-Z0-9_]*(?![A-Za-z])", text) is not None
 
 
 def wallet_sections():
@@ -189,66 +211,111 @@ def wallet_sections():
     return sections
 
 
+class CwtTree:
+    """The commands of the cwt on the PATH, read from its help."""
+    name = "cwt"
+
+    def children(self, path):
+        return subcommands(path) or []
+
+    def text(self, path):
+        code, text = help_of(path)
+        return text if code == 0 else None
+
+
+class WalletTree:
+    """The commands of the mounted tree, read from docs/wallet.md."""
+    name = "ckeri wallet"
+
+    def __init__(self):
+        self.sections = wallet_sections()
+
+    def children(self, path):
+        n = len(path)
+        return sorted({k[n] for k in self.sections if len(k) > n and k[:n] == tuple(path)})
+
+    def text(self, path):
+        return self.sections.get(tuple(path))
+
+
+def read_statement(tokens, tree):
+    """Walk the tokens down the tree of commands. Returns (path, flags, errors): the path of the command reached, every flag of the statement and the faults found.
+
+    A word where the tree has commands must be one of them (a prefix is not enough: `bundle chekc` is refused), and every flag, whatever follows it, is a flag of the
+    command reached. A flag that the help shows with a value takes the next word as its value."""
+    path, flags, errors, i = [], [], [], 0
+    while i < len(tokens):
+        t = tokens[i]
+        if is_flag(t):
+            name = t.split("=")[0]
+            flags.append(name)
+            text = tree.text(path) or ""
+            if "=" not in t and takes_value(text, name):
+                i += 1
+        else:
+            kids = tree.children(path)
+            if kids:
+                if t in kids:
+                    path.append(t)
+                else:
+                    errors.append(f"{t!r} is not a command of `{tree.name}{(' ' + ' '.join(path)) if path else ''}` (its commands: {', '.join(kids)})")
+                    break
+        i += 1
+    return path, flags, errors
+
+
 def check_commands(page):
     text = page.read_text(encoding="utf-8")
     lines = expand(text)
     stmts = statements(lines)
-    seen, lacks = set(), set()
-    flags_named = set()
-    sections = wallet_sections()
+    seen, lacks, flags_named, bare = set(), set(), set(), []
+    cwt_tree, wallet = CwtTree(), WalletTree()
     for s in stmts:
         tokens = command_after(s, "cwt")
         if tokens:
-            words, flags = [], []
-            known = subcommands([])
-            path = []
-            rest = tokens
-            while rest and known is not None and rest[0] in known:
-                path.append(rest[0])
-                rest = rest[1:]
-                known = subcommands(path)
+            path, flags, errors = read_statement(tokens, cwt_tree)
+            for e in errors:
+                fail(f"`cwt {' '.join(tokens)}`: {e}")
+            if errors:
+                continue
             if not path:
-                fail(f"`cwt {' '.join(tokens)}`: {tokens[0] if tokens else '(nothing)'!r} is not a command of cwt {RELEASE}")
+                fail(f"`cwt {' '.join(tokens)}`: names no command of cwt {RELEASE}")
                 continue
-            code, helptext = help_of(path)
-            if code != 0:
-                fail(f"`cwt {' '.join(path)} --help` exited {code}")
+            helptext = cwt_tree.text(path)
+            if helptext is None:
+                fail(f"`cwt {' '.join(path)} --help` failed")
                 continue
-            _, flags = words_and_flags(rest)
             seen.add(" ".join(path))
             for f in flags:
                 flags_named.add(f)
                 if not has_flag(helptext, f):
                     fail(f"`cwt {' '.join(path)}` has no flag {f} in cwt {RELEASE}")
-                elif tuple(path) not in sections:
+                elif wallet.text(path) is None:
                     lacks.add(" ".join(path))
-                elif not has_flag(sections[tuple(path)], f):
+                elif not has_flag(wallet.text(path), f):
                     lacks.add(f"{' '.join(path)} {f}")
-            if tuple(path) not in sections:
+            if wallet.text(path) is None:
                 lacks.add(" ".join(path))
             continue
         tokens = command_after(s, "ckeri wallet")
         if tokens:
-            path, rest = [], tokens
-            while rest and not rest[0].startswith("-"):
-                if (*path, rest[0]) in sections:
-                    path.append(rest[0])
-                    rest = rest[1:]
-                else:
-                    break
-            if tuple(path) not in sections or not path:
-                fail(f"`ckeri wallet {' '.join(tokens)}`: no such command in docs/wallet.md, the page of the mounted tree")
+            path, flags, errors = read_statement(tokens, wallet)
+            for e in errors:
+                fail(f"`ckeri wallet {' '.join(tokens)}`: {e} (docs/wallet.md, the page of the mounted tree)")
+            if errors:
                 continue
-            _, flags = words_and_flags(rest)
             for f in flags:
-                if not has_flag(sections[tuple(path)], f):
+                if not has_flag(wallet.text(path) or "", f):
                     fail(f"`ckeri wallet {' '.join(path)}` has no flag {f} in the mounted tree (docs/wallet.md)")
-    # inline --flag spans: a flag of some command the page names
+    # a span of inline code that is a flag with its value (`--signing-key-vault alice.age`): each flag of it is a flag of some command the page names
     for line in lines:
-        for span in re.findall(r"`(--[a-z][a-z-]*)`", line):
-            flags_named.add(span)
+        if line.startswith("```"):
+            continue
+        for span in re.findall(r"`(--[^`\n]+)`", line):
+            bare.extend(t.split("=")[0] for t in span.split() if t.startswith("--"))
     helps = "\n".join(help_of(c.split())[1] for c in seen)
-    for f in sorted(flags_named):
+    for f in sorted(set(bare) - set(flags_named)):
+        flags_named.add(f)
         if not has_flag(helps, f):
             fail(f"the flag {f} is named on the page and is a flag of none of the cwt commands it names")
     if len(seen) < 4:
@@ -333,12 +400,15 @@ CASES = [
     ("refusal-burn-of-another", "burn-step", "examples/attestation-burn-only-chosen/burn-of-another-asset.hex", "sign"),
     ("bundle-check-without-the-payer", "other-steps", "examples/nothing-but-payments/honest.hex", "bundle-check"),
     ("offline-signing", "other-steps", "examples/nothing-but-payments/honest.hex", "offline"),
+    ("ckeri-wallet-version-2-bundle", "other-steps", "examples/nothing-but-payments/honest.hex", "mounted"),
 ]
 
 
-def render(command, code, out, err, extra=""):
+def render(command, code, out, err, extra="", note=""):
     """One captured file: the command, what it wrote to standard error, to standard output, and its exit status."""
     parts = [f"$ {command}"]
+    if note:
+        parts.append(f"# {note}")
     if err:
         parts.append(err.rstrip("\n"))
     if out:
@@ -379,6 +449,12 @@ def capture(dest):
             shutil.copytree(package, work / "registry-package")
             bundle = work / "step.bundle"
             write_bundle(bundle, package, example, address)
+            if how == "mounted":
+                command = ["cwt", "sign", bundle.name, "--signing-key", "signer.skey", "--network-magic", NETWORK_MAGIC, "--out", "witnesses"]
+                code, out, err = run(["cwt-mounted", *command[1:]], cwd=work, env=env)
+                (dest / f"{name}.txt").write_text(render(" ".join(command), code, out, err, note=f"run with cwt {MOUNTED}, the release that ckeri wallet mounts"))
+                shutil.rmtree(work / "witnesses", ignore_errors=True)
+                continue
             # the identity the registry publishes for its package: what the wallet reads from the folder, before anything is pinned
             _, _, check_err = run(["cwt", "bundle", "check", bundle.name, "--rules", "registry-package"], cwd=work, env=env)
             m = re.search(r"^rule set: \S+ \S+ (sha256:[0-9a-f]{64})", check_err, re.M)
@@ -411,41 +487,50 @@ def capture(dest):
 
 
 EXPECTED_STATUS = {"view-payments": 0, "view-scripts": 0, "view-burn": 0, "refusal-stranger-output": 25, "refusal-burn-of-another": 25,
-                   "bundle-check-without-the-payer": 22, "offline-signing": 0, "local-overlay": 0, "address": 0}
+                   "bundle-check-without-the-payer": 22, "offline-signing": 0, "local-overlay": 0, "address": 0,
+                   "ckeri-wallet-version-2-bundle": 25}
 
 
-def check_view(page, captured):
+def included_files(text):
+    """The real file of each include of the page, in the order of the page: a path is read from the root of the repository, as the snippet extension of mkdocs reads it."""
+    return [(ROOT / m.group(1)).resolve() for m in re.finditer(r'^\s*--8<--\s+"([^"]+)"\s*$', text, re.M)]
+
+
+def check_view(page):
+    """The files the page includes, each resolved to its real path, are the files the release writes now, byte for byte; every file the release writes is included."""
     with tempfile.TemporaryDirectory(prefix="signer-journey-fresh-") as fresh:
         capture(fresh)
-        fresh = Path(fresh)
-        now = {p.name: p.read_text() for p in fresh.iterdir()}
-        committed = {p.name: p.read_text() for p in Path(captured).iterdir()} if Path(captured).is_dir() else {}
+        now = {p.name: p.read_text() for p in Path(fresh).iterdir()}
     for name, status in EXPECTED_STATUS.items():
         text = now.get(f"{name}.txt")
         if text is None:
             fail(f"the release wrote no capture for {name}")
         elif not text.rstrip("\n").endswith(f"exit status: {status}"):
             fail(f"{name}: expected {status}, got {text.rstrip().splitlines()[-1]!r}")
-    for name in sorted(set(now) | set(committed)):
-        if name not in committed:
-            fail(f"{name}: written by the release and not committed under {captured}")
-        elif name not in now:
-            fail(f"{name}: committed under {captured} and written by nothing")
-        elif now[name] != committed[name]:
-            first = next((i for i, (a, b) in enumerate(zip(now[name].splitlines(), committed[name].splitlines())) if a != b), None)
-            where = f"line {first + 1}" if first is not None else "the number of lines"
-            fail(f"{name}: the page's capture differs from what cwt {RELEASE} prints now ({where}); run `scripts/check-signer-journey.py write`")
     text = Path(page).read_text(encoding="utf-8")
-    included = set(re.findall(r'^\s*--8<--\s+"[^"]*/([^"/]+)"\s*$', text, re.M))
-    for name in sorted(committed):
-        if name not in included:
-            fail(f"{name} is not included on the page")
-    for name in sorted(included - set(committed)):
-        fail(f"the page includes {name}, which is not captured")
+    files = included_files(text)
+    included = set()
+    for f in files:
+        if not f.is_file():
+            fail(f"the page includes {f}, which is not a file")
+            continue
+        if f.name not in now:
+            fail(f"the page includes {f.name}, which the release does not write")
+            continue
+        included.add(f.name)
+        if f.read_text() != now[f.name]:
+            theirs = f.read_text().splitlines()
+            first = next((i for i, (a, b) in enumerate(zip(now[f.name].splitlines(), theirs)) if a != b), None)
+            where = f"line {first + 1}" if first is not None else "the number of lines"
+            fail(f"{f.name}: the file the page includes ({f}) differs from what cwt {RELEASE} prints now ({where}); run `scripts/check-signer-journey.py write`")
+    for name in sorted(set(now) - included):
+        fail(f"{name}: written by the release and not included on the page")
+    for orphan in sorted(p.name for p in CAPTURED.iterdir() if p.is_file() and p.resolve() not in set(files)):
+        fail(f"{orphan}: committed under {CAPTURED} and not included on the page")
     for line in text.splitlines():
         if re.match(r"^(transaction \d+ of \d+: [0-9a-f]{64}|rule set: \S+ \S+ sha256:)", line.strip()):
             fail(f"the page carries a view typed by hand: {line.strip()[:60]!r}")
-    print(f"view: {len(now)} captured files regenerated with cwt {RELEASE} and compared with {captured}")
+    print(f"view: {len(now)} captured files regenerated with cwt {RELEASE}; {len(files)} includes of the page resolved and compared")
 
 
 # ---------------------------------------------------------------- the controls
@@ -455,12 +540,12 @@ def self_test():
     global FAILURES
     if not check_release():
         return
-    for mode in ("commands", "view"):
-        FAILURES = []
-        (check_commands if mode == "commands" else lambda p: check_view(p, CAPTURED))(PAGE)
-        if FAILURES:
-            return
+    check_commands(PAGE)
+    check_view(PAGE)
+    if FAILURES:
+        return
     base = PAGE.read_text(encoding="utf-8")
+    inc = "docs-includes/signer-journey/"
     controls = []
     with tempfile.TemporaryDirectory(prefix="signer-journey-control-") as tmp:
         tmp = Path(tmp)
@@ -470,35 +555,49 @@ def self_test():
             p.write_text(text, encoding="utf-8")
             return p
 
-        controls.append(("commands: a flag the release lacks", "commands", page("flag.md", base.replace("--local-overlay me.overlay.ttl", "--local-overlay me.overlay.ttl --no-such-flag", 1)
-                                                                                 if "--local-overlay me.overlay.ttl" in base else base + "\n```bash\ncwt sign x.bundle --no-such-flag\n```\n"), "no flag --no-such-flag"))
-        controls.append(("commands: a command the release lacks", "commands", page("command.md", base + "\n```bash\ncwt no-such-command --help\n```\n"), "is not a command of cwt"))
-        controls.append(("commands: a ckeri wallet command the mounted tree lacks", "commands", page("wallet.md", base + "\n```bash\nckeri wallet local-overlay --network-magic 42\n```\n"), "no such command in docs/wallet.md"))
+        def with_copy_of_captured(name, edit):
+            """A page whose includes are a copy of the captured files, one of which is changed by `edit`: the copy is elsewhere and its names are the same."""
+            folder = tmp / name
+            shutil.copytree(CAPTURED, folder)
+            edit(folder)
+            return page(name + ".md", base.replace(inc, str(folder) + "/"))
+
+        def change(file, old, new):
+            def edit(folder):
+                f = folder / file
+                text = f.read_text()
+                assert old in text, f"the control's edit does not apply to {file}"
+                f.write_text(text.replace(old, new, 1))
+            return edit
+
+        def appended(fence):
+            return base + "\n" + fence + "\n"
+
+        controls.append(("commands: a flag the release lacks", "commands", page("flag.md", appended("```bash\ncwt sign x.bundle --no-such-flag\n```")), "no flag --no-such-flag"))
+        controls.append(("commands: a command the release lacks", "commands", page("command.md", appended("```bash\ncwt no-such-command --help\n```")), "is not a command of"))
+        controls.append(("commands: a misspelled subcommand", "commands", page("typo.md", appended("```bash\ncwt bundle chekc step.bundle\n```")), "'chekc' is not a command of `cwt bundle`"))
+        controls.append(("commands: a misspelled flag with a value in inline code", "commands", page("inline.md", appended("Use `--signing-key-vualt alice.age` here.")), "--signing-key-vualt is named on the page"))
+        controls.append(("commands: a misspelled flag with a value in a statement", "commands", page("value.md", appended("```bash\ncwt sign x.bundle --signing-key-vualt alice.age\n```")), "no flag --signing-key-vualt"))
+        controls.append(("commands: a ckeri wallet command the mounted tree lacks", "commands", page("wallet.md", appended("```bash\nckeri wallet local-overlay --network-magic 42\n```")), "'local-overlay' is not a command of `ckeri wallet`"))
+        controls.append(("commands: a misspelled ckeri wallet subcommand", "commands", page("wallet-typo.md", appended("```bash\nckeri wallet bundle chekc step.bundle\n```")), "'chekc' is not a command of `ckeri wallet bundle`"))
         controls.append(("commands: a lacks line that is not true", "commands", page("lacks.md", re.sub(r"<!-- ckeri-wallet-lacks: ", "<!-- ckeri-wallet-lacks: seal; ", base, count=1)), "is not true"))
-        # a one-character change of the captured view, in a copy of the captured files that the page of the copy includes
-        views = tmp / "docs-includes/signer-journey"
-        shutil.copytree(CAPTURED, views)
-        victim = views / "view-payments.txt"
-        victim.write_text(victim.read_text().replace("fee 200000 lovelace", "fee 200001 lovelace", 1))
-        controls.append(("view: one character of a view changed", "view", page("view.md", base), "view-payments.txt: the page's capture differs", views))
-        stale = tmp / "stale"
-        shutil.copytree(CAPTURED, stale)
-        (stale / "refusal-stranger-output.txt").write_text((stale / "refusal-stranger-output.txt").read_text().replace("exit status: 25", "exit status: 0"))
-        controls.append(("view: a refusal recorded as a success", "view", page("refusal.md", base), "refusal-stranger-output.txt: the page's capture differs", stale))
-        typed = page("typed.md", base + "\n```text\ntransaction 1 of 1: " + "0" * 64 + "\n```\n")
-        controls.append(("view: a view typed by hand on the page", "view", typed, "typed by hand", CAPTURED))
-        for control in controls:
-            label, mode, p, needle = control[:4]
+        controls.append(("view: one digit of a view changed, in a copy elsewhere with the same names", "view",
+                         with_copy_of_captured("copy-digit", change("view-payments.txt", "fee 200000 lovelace", "fee 200001 lovelace")), "view-payments.txt: the file the page includes"))
+        controls.append(("view: a refusal recorded as a success", "view",
+                         with_copy_of_captured("copy-status", change("refusal-stranger-output.txt", "exit status: 25", "exit status: 0")), "refusal-stranger-output.txt: the file the page includes"))
+        controls.append(("view: a view typed by hand on the page", "view", page("typed.md", appended("```text\ntransaction 1 of 1: " + "0" * 64 + "\n```")), "typed by hand"))
+        controls.append(("view: a captured file the page does not include", "view", page("dropped.md", base.replace('--8<-- "' + inc + 'view-burn.txt"', "")), "view-burn.txt: written by the release and not included"))
+        for label, mode, p, needle in controls:
             FAILURES = []
             saved = sys.stderr
             sys.stderr = open(os.devnull, "w")
             try:
-                (check_commands(p) if mode == "commands" else check_view(p, control[4]))
+                (check_commands(p) if mode == "commands" else check_view(p))
             finally:
                 sys.stderr.close()
                 sys.stderr = saved
             if not any(needle in f for f in FAILURES):
-                print(f"FAIL: control not caught: {label} (wanted a failure containing {needle!r}, got {FAILURES[:2]})", file=sys.stderr)
+                print(f"FAIL: control not caught: {label} (wanted a failure containing {needle!r}, got {FAILURES[:3]})", file=sys.stderr)
                 FAILURES = ["a control passed"]
                 return
             print(f"control ok: {label}")
@@ -509,7 +608,6 @@ def main(argv):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("mode", choices=["commands", "view", "write", "self-test"])
     ap.add_argument("--page", default=str(PAGE))
-    ap.add_argument("--captured", default=str(CAPTURED), help="the folder of captured files the page includes (view)")
     args = ap.parse_args(["self-test" if a == "--self-test" else a for a in argv])
     if args.mode == "self-test":
         self_test()
@@ -519,7 +617,7 @@ def main(argv):
         if args.mode == "commands":
             check_commands(Path(args.page))
         elif args.mode == "view":
-            check_view(Path(args.page), Path(args.captured))
+            check_view(Path(args.page))
         else:
             shutil.rmtree(CAPTURED, ignore_errors=True)
             capture(CAPTURED)

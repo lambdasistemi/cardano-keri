@@ -132,7 +132,7 @@ A line that begins with `cwt:` and is not a violation refuses the package, your 
 --8<-- "docs-includes/signer-journey/bundle-check-without-the-payer.txt"
 ```
 
-The wording of the first violation comes from the package's rule, which still says to write the payer with an option that the package no longer has; with your overlay there is no such violation. Use `cwt bundle check` to read the identity of a folder and the checks of a bundle that do not need your payer, and `cwt sign` for the verdict.
+The first violation says `(write it with --payer)`. That option is the one of `ckeri registry overlay --payer ADDRESS`, the other way to check, with `cq-rdf` (see [Check a transaction before you sign it](signer-rules.md)). With a package, the payer comes from `cwt local-overlay` and reaches the rules only through `cwt sign --local-overlay`; with your overlay there is no such violation. Use `cwt bundle check` to read the identity of a folder and the checks of a bundle that do not need your payer, and `cwt sign` for the verdict.
 
 ## 5. Sign with no network
 
@@ -159,12 +159,19 @@ The witness file is named for the transaction it signs (its identity) and holds 
 | `cwt bundle check --rules` | `cwt bundle check --rules` of cwt 0.9.1 |
 | `cwt bundle check --rules-identity` | `cwt bundle check --rules-identity` of cwt 0.9.1 |
 
-So today, signing a ckeri step with `ckeri wallet sign` signs what it is given and shows what each transaction pays, with no rule applied: use `cwt` for the check, as the steps above do. A check of this repository fails when this list stops being true.
+Two things follow today. `ckeri wallet sign` applies no rule: it signs what it is given and shows what each transaction pays. And it reads bundles of version 1 only, while the bundles of the examples on this page are version 2 (they carry the transactions that made the outputs a step spends, which the rules read). Given one, it refuses, and writes nothing:
+
+```text
+--8<-- "docs-includes/signer-journey/ckeri-wallet-version-2-bundle.txt"
+```
+
+(That output is the release `ckeri wallet` mounts, run as itself.) So use `cwt` 0.9.1 for the journey above. Through `ckeri wallet` you can already read the address of your key:
 
 ```bash
 ckeri wallet address --signing-key signer.skey --network-magic 42
-ckeri wallet sign step.bundle --signing-key signer.skey --network-magic 42 --out witnesses
 ```
+
+A check of this repository fails when this section stops being true: it builds the release that `ckeri wallet` mounts, from the commit `offchain/cabal.project` pins, runs the command above with it and compares what it prints with this page.
 
 ## What this page does not cover
 

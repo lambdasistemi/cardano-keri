@@ -1,0 +1,4 @@
+$ cwt sign step.bundle --signing-key signer.skey --network-magic 42 --out witnesses
+# run with cwt 0.2.0, the release that ckeri wallet mounts
+cwt: version: the bundle's version is 2, and this codec reads only version 1
+exit status: 25

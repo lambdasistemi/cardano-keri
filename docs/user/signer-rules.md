@@ -158,7 +158,7 @@ cwt sign step.bundle --rules step-package --rules-identity "$IDENTITY" --local-o
 
 A burn is one transaction, and `cwt` judges each transaction of a bundle on its own: two transactions that each burn the chosen token both pass the burn rule. The `jq` line above refuses a bundle that holds another number, as the script under "Run the check" does for the other path.
 
-**Check with `cwt sign`, not with `cwt bundle check`.** `cwt sign` applies your overlay: it runs the rules with it, shows the view, and signs nothing (exit 25) when a rule reports, all before it opens your key. `cwt bundle check` takes no local overlay (cwt 0.9.0), so on a package that names no payer it reports every output of a bundle, an honest one included, as placed at a credential that is neither the payer nor a script of the deployment (exit 22). Use it to read the other checks, not as the verdict on the payer.
+**Check with `cwt sign`, not with `cwt bundle check`.** `cwt sign` applies your overlay: it runs the rules with it, shows the view, and signs nothing (exit 25) when a rule reports, all before it opens your key. `cwt bundle check` takes no local overlay (cwt 0.9.0), so on a package that names no payer it reports the payer as missing and the change output of a bundle, an honest one included, as placed at a credential that is neither the payer nor a script of the deployment (exit 22); the outputs at the application of the deployment are not reported. Use it to read the other checks, not as the verdict on the payer.
 
 ### What the rules are shown
 

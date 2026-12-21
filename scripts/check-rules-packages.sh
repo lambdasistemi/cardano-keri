@@ -89,7 +89,7 @@ for name in $names; do
     fi
     # Guard: a satisfying example of any rule passes every rule of the package, joined as the wallet joins them (`cwt sign` runs all of them on a bundle).
     # The manifest's own check judges an example by its rule alone, so it cannot see a package that refuses an example it calls satisfying.
-    satisfying=$(grep -oE '"satisfying": \[[^]]*\]' "$package/rule-set.json" | grep -oE '"transaction": "[^"]*"' | cut -d'"' -f4)
+    satisfying=$(grep -oE '"satisfying": .*' "$package/rule-set.json" | grep -oE '"transaction": "[^"]*"' | cut -d'"' -f4)
     if [ -z "$satisfying" ]; then
         echo "FAIL $name: the manifest lists no satisfying example" >&2
         failures=$((failures + 1))

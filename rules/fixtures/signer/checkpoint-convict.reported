@@ -1,0 +1,2 @@
+outputs: 0
+the commitment deposit refund to its committer, who co-signs: the co-signer case (Q-013, held by the operator); the output is bare as the validators require and the rule reports it, and the two checkpoint repayments (outputs 1 and 3) pass

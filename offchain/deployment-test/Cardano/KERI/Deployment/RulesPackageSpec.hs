@@ -21,7 +21,7 @@ Six things are shown:
 * each example exercises what its rule judges: the satisfying example of the rule on carried scripts carries a script of the deployment, and the output of the
   violating example of the payment rule is at an address other than the payer's of the examples.
 -}
-module Cardano.KERI.Deployment.RulesPackageSpec (spec) where
+module Cardano.KERI.Deployment.RulesPackageSpec (spec, packageLine, runLine) where
 
 import Cardano.Crypto.DSIGN.Class (deriveVerKeyDSIGN, rawDeserialiseSignKeyDSIGN)
 import Cardano.Crypto.Hash (hashToBytes)
@@ -195,6 +195,18 @@ runLine resolver args =
   where
     unreached _ _ = fail "the package command reached the provider it has no use for"
 
+-- | The steps whose builders write a repayment, as satisfying examples of the payment rule: the conviction and the return paid to the refund address of the request it spends. The sweep pays bare outputs and is no repayment: it is an example of its own (see 'sweepSteps').
+repaymentSteps :: [FilePath]
+repaymentSteps = ["repayment-conviction", "repayment-return"]
+
+-- | The controls of the repayment datum, as violating examples of the payment rule: the datum names an input the transaction does not spend, another datum, no datum, a token, a stake credential, a return paid to another address than the request names, a payment of the conviction that is not the repayment it owes, and a payout index or a key that names no output.
+repaymentControls :: [FilePath]
+repaymentControls = ["repayment-names-an-input-that-is-not-repaid", "repayment-names-an-input-it-does-not-spend", "repayment-other-datum", "repayment-no-datum", "repayment-with-a-token", "repayment-with-a-stake-credential", "repayment-action-at-another-script", "repayment-to-another-key", "repayment-to-the-payer", "repayment-to-the-application", "repayment-to-a-script-of-the-key", "repayment-return-to-another-address", "repayment-conviction-payer-extra-field", "repayment-conviction-payer-with-a-token", "repayment-conviction-index-past-the-outputs", "repayment-conviction-key-of-27-bytes"]
+
+-- | The sweep of an expired commitment, built for the package: the payer is the recipient and is paid by a bare output (satisfying), and a stranger is paid by a bare output (violating). Neither holds a repayment datum.
+sweepSteps :: [FilePath]
+sweepSteps = ["sweep-to-the-payer", "sweep-to-a-stranger"]
+
 spec :: Spec
 spec = describe "#897 the rule set package ckeri writes" $ do
     it "is, for the fixture deployment, the two committed packages byte for byte: one for a burn, one for every other step" $ do
@@ -246,7 +258,7 @@ spec = describe "#897 the rule set package ckeri writes" $ do
         pair <- programs
         withSystemTempDirectory "rules-package" $ \work -> do
             mine <- filesOf (fixtureInputs pair rules)
-            forM_ [("nothing-but-payments", "stranger-output"), ("nothing-but-payments", "foreign-script-output"), ("nothing-but-payments", "output-at-a-published-policy"), ("nothing-but-payments", "burn-with-change-at-a-published-policy"), ("no-foreign-script-carried", "foreign-reference-script"), ("no-foreign-script-carried", "foreign-script-in-the-witness-set"), ("attestation-burn-only-chosen", "burn-of-another-asset")] $ \(rule, violating) -> do
+            forM_ ([("nothing-but-payments", "stranger-output"), ("nothing-but-payments", "foreign-script-output"), ("nothing-but-payments", "output-at-a-published-policy"), ("nothing-but-payments", "burn-with-change-at-a-published-policy")] <> [("nothing-but-payments", name) | name <- repaymentControls] <> [("no-foreign-script-carried", "foreign-reference-script"), ("no-foreign-script-carried", "foreign-script-in-the-witness-set"), ("attestation-burn-only-chosen", "burn-of-another-asset")]) $ \(rule, violating) -> do
                 let honest = exampleOf rule "honest" mine
                     replaced = [(path, if path == "examples" </> rule </> violating <> ".hex" then fromMaybe BS.empty honest else contents) | (path, contents) <- mine]
                     package = work </> (rule <> "-" <> violating)
@@ -279,6 +291,32 @@ spec = describe "#897 the rule set package ckeri writes" $ do
         -- each violating copy differs from the satisfying one: the foreign script is the one alteration
         get "no-foreign-script-carried" "foreign-script-in-the-witness-set" `shouldNotBe` carriedHonest
         get "no-foreign-script-carried" "foreign-reference-script" `shouldNotBe` carriedHonest
+    it "has the examples of the repayment datum (#762): the steps that pay a payee are satisfying examples of the payment rule, each refusal control a violating one" $ do
+        rules <- shippedRules
+        pair <- programs
+        mine <- filesOf (fixtureInputs pair rules)
+        let get name = fromMaybe BS.empty (exampleOf "nothing-but-payments" name mine)
+            datumOpening = "d87c9fd8799f5820"
+        -- every step that pays a payee is an example, and the repayment datum is in it
+        forM_ repaymentSteps $ \name -> do
+            exampleOf "nothing-but-payments" name mine `shouldSatisfy` (/= Nothing)
+            get name `shouldSatisfy` BS.isInfixOf datumOpening
+            get name `shouldNotBe` get "honest"
+        -- the controls differ from the steps they alter and from each other; the one with no datum carries none, and the one of another datum carries not the repayment datum
+        forM_ repaymentControls $ \name -> do
+            exampleOf "nothing-but-payments" name mine `shouldSatisfy` (/= Nothing)
+            forM_ repaymentSteps $ \step -> get name `shouldNotBe` get step
+        -- the repayment datums each example holds: a step holds its own, a control the valid one beside the altered output, which holds none of the repayment datum when its alteration is the datum
+        let datums name = length (filter (BS.isPrefixOf datumOpening) (BS.tails (get name)))
+        forM_ repaymentSteps $ \step -> datums step `shouldBe` 1
+        forM_ [("repayment-no-datum", 1), ("repayment-other-datum", 1), ("repayment-to-another-key", 1), ("repayment-with-a-token", 2), ("repayment-with-a-stake-credential", 2), ("repayment-names-an-input-it-does-not-spend", 2), ("repayment-names-an-input-that-is-not-repaid", 2), ("repayment-action-at-another-script", 1), ("repayment-to-the-payer", 1), ("repayment-to-the-application", 1), ("repayment-to-a-script-of-the-key", 1), ("repayment-return-to-another-address", 1), ("repayment-conviction-payer-extra-field", 1), ("repayment-conviction-payer-with-a-token", 1), ("repayment-conviction-index-past-the-outputs", 1), ("repayment-conviction-key-of-27-bytes", 1)] $ \(name, count) -> datums name `shouldBe` count
+        -- the sweeps are examples of the payment rule, differ from the honest one and from each other, and hold no repayment datum
+        forM_ sweepSteps $ \name -> do
+            exampleOf "nothing-but-payments" name mine `shouldSatisfy` (/= Nothing)
+            get name `shouldNotBe` get "honest"
+            datums name `shouldBe` 0
+        nub (map get sweepSteps) `shouldSatisfy` ((== length sweepSteps) . length)
+        nub (map get (repaymentSteps <> repaymentControls)) `shouldSatisfy` ((== length (repaymentSteps <> repaymentControls)) . length)
     it "refuses a rule that is missing and a program that is not the attestation policy" $ do
         rules <- shippedRules
         pair@(program, published) <- programs
@@ -326,7 +364,8 @@ spec = describe "#897 the rule set package ckeri writes" $ do
         length (subjectsOf local) `shouldBe` 4
         subjectsOf overlay `shouldSatisfy` (not . null)
         filter (`elem` subjectsOf overlay) (subjectsOf local) `shouldBe` []
-        let transactions = [contents | (path, contents) <- files, ".hex" `isSuffixOf` path]
+        -- the transactions of the examples, not the transactions that produced the outputs they spend (those at a script pay no payer)
+        let transactions = [contents | (path, contents) <- files, ".hex" `isSuffixOf` path, not ("examples/producer" `isPrefixOf` path)]
         length transactions `shouldSatisfy` (> 3)
         case keys of
             [key] -> forM_ transactions $ \transaction -> transaction `shouldSatisfy` BS.isInfixOf key

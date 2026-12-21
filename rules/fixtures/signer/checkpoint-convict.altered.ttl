@@ -1,5 +1,7 @@
 # checkpoint conviction, altered. Origin: a devnet run of the end-to-end tests of branch explore/rdf-nothing-but-payments (commit 2659e018), scenario "the checkpoint shard (e2e-checkpoint-3: examples #345, #522, #350)",
 # KERI_E2E_SMUGGLE=1; the body of transaction 61444a92fe077fed1dd6792cdb8277ef99d3dbd359b511cb40afea72ba3e6de6 converted by `cq-rdf body` (cardano-ledger-rdf v0.4.0.0).
+# This body is the earlier capture, taken before the conviction builder wrote repayment datums, with the datums the current builder writes added: outputs 1 (the convictor's payment) and 3 (the refund the checkpoint committed) carry the inline datum Constr 3 [Constr 0 [bd29c133...80, 0]] naming the spent checkpoint state input (offchain/e2e/E2E/Checkpoint/Builders.hs, stateIn; the same input the observer redeemers of the body carry), written at the end of the file in the form `cq-rdf body` v0.6.6.0 writes a datum and its plutus data tree. Output 0, the commitment deposit refund to its committer, stays bare as the validators require (the co-signer case). Nothing else of the body was changed.
+# The redeemers of the earlier graph carried raw bytes only. The edge `cardano:redeemerFor` and the plutus data tree of each Spend and Withdraw redeemer are added as cq-rdf body v0.6.6.0 writes them (docs/vocab/cardano/redeemers.md of cardano-ledger-rdf v0.6.6.0), by a script that, applied to the redeemers of the return bodies the library built with those edges and trees removed, gives exactly what cq-rdf 0.6.6.0 wrote for them. The transaction bytes of this devnet capture were not kept, so the graph could not be written again from them.
 # With KERI_E2E_SMUGGLE=1 the tests add to the built transaction a 5 ADA output at a stranger's key carrying a foreign-policy token and a reference script, a 2 ADA output at the foreign script, and the foreign native script to the witness set.
 @prefix cardano: <https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano#> .
 @prefix owl:     <http://www.w3.org/2002/07/owl#> .
@@ -197,7 +199,8 @@ _:61444a92_refInputTxOutRef4 a cardano:TxOutRef ;
 <urn:cardano:utxo:61444a92fe077fed1dd6792cdb8277ef99d3dbd359b511cb40afea72ba3e6de6:1> a cardano:Output ;
   cardano:hasIndex 1 ;
   cardano:atAddress _:7b65bd9e9a42749ea32c43a4629eb4c71e7677c9f2a0b83ae856815cAddr ;
-  cardano:lovelace 50000000 .
+  cardano:lovelace 50000000 ;
+  cardano:hasDatum _:61444a92_outputDatum2 .
 
 #
 # Output 3
@@ -236,7 +239,8 @@ _:61444a92_outputDatum3 a cardano:Datum ;
 <urn:cardano:utxo:61444a92fe077fed1dd6792cdb8277ef99d3dbd359b511cb40afea72ba3e6de6:3> a cardano:Output ;
   cardano:hasIndex 3 ;
   cardano:atAddress _:f92331d882d35e05978c558352a66c61f476838e1e2fd1c4ae7fc0d6Addr ;
-  cardano:lovelace 6000000 .
+  cardano:lovelace 6000000 ;
+  cardano:hasDatum _:61444a92_outputDatum4 .
 
 #
 # Output 5
@@ -421,16 +425,63 @@ _:d441227553a0f1a965fee7d60a0f724b368dd1bddbc208730fccebcfCredPayment a cardano:
 _:61444a92_redeemer1 a cardano:Redeemer ;
   cardano:hasPurpose "Spend" ;
   cardano:hasIndex 0 ;
+  cardano:redeemerFor _:61444a92_inputTxOutRef1 ;
   cardano:hasData _:61444a92_redeemerData1 ;
   cardano:hasExUnits _:61444a92_exUnits1 .
 
 _:61444a92_redeemerData1 a cardano:Datum ;
   cardano:hasHash <urn:cardano:id:DatumHash:94606221b40623acbd20283865582518e3d6840f5f77a24cb444b0ecbb09b0c7> ;
-  cardano:hasRawBytes "d8799fd8799fd8799f5820753971c5730a87cf1845c35cf8df764bc16766ffa38bfafc85edcffde5a77c6c00ff5820a543776ba5c37451da0fc347455dee2c94c6900b73bdafa32bf4a30694d9090700ffff" .
+  cardano:hasRawBytes "d8799fd8799fd8799f5820753971c5730a87cf1845c35cf8df764bc16766ffa38bfafc85edcffde5a77c6c00ff5820a543776ba5c37451da0fc347455dee2c94c6900b73bdafa32bf4a30694d9090700ffff" ;
+  cardano:hasPlutusData _:61444a92_plutusData_redeemerData1 .
 
 <urn:cardano:id:DatumHash:94606221b40623acbd20283865582518e3d6840f5f77a24cb444b0ecbb09b0c7> a cardano:Identifier ;
   cardano:leafType "DatumHash" ;
   cardano:bytesHex "94606221b40623acbd20283865582518e3d6840f5f77a24cb444b0ecbb09b0c7" .
+
+_:61444a92_plutusData_redeemerData1 a cardano:PlutusConstr ;
+  cardano:constrIndex 0 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData1_f0 .
+
+_:61444a92_plutusData_redeemerData1_f0 cardano:fieldIndex 0 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData1_f0v .
+
+_:61444a92_plutusData_redeemerData1_f0v a cardano:PlutusConstr ;
+  cardano:constrIndex 0 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData1_f0v_f0 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData1_f0v_f1 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData1_f0v_f2 .
+
+_:61444a92_plutusData_redeemerData1_f0v_f0 cardano:fieldIndex 0 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData1_f0v_f0v .
+
+_:61444a92_plutusData_redeemerData1_f0v_f0v a cardano:PlutusConstr ;
+  cardano:constrIndex 0 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData1_f0v_f0v_f0 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData1_f0v_f0v_f1 .
+
+_:61444a92_plutusData_redeemerData1_f0v_f0v_f0 cardano:fieldIndex 0 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData1_f0v_f0v_f0v .
+
+_:61444a92_plutusData_redeemerData1_f0v_f0v_f0v a cardano:PlutusBytes ;
+  cardano:bytesHex "753971c5730a87cf1845c35cf8df764bc16766ffa38bfafc85edcffde5a77c6c" .
+
+_:61444a92_plutusData_redeemerData1_f0v_f0v_f1 cardano:fieldIndex 1 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData1_f0v_f0v_f1v .
+
+_:61444a92_plutusData_redeemerData1_f0v_f0v_f1v a cardano:PlutusInteger ;
+  cardano:integerValue 0 .
+
+_:61444a92_plutusData_redeemerData1_f0v_f1 cardano:fieldIndex 1 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData1_f0v_f1v .
+
+_:61444a92_plutusData_redeemerData1_f0v_f1v a cardano:PlutusBytes ;
+  cardano:bytesHex "a543776ba5c37451da0fc347455dee2c94c6900b73bdafa32bf4a30694d90907" .
+
+_:61444a92_plutusData_redeemerData1_f0v_f2 cardano:fieldIndex 2 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData1_f0v_f2v .
+
+_:61444a92_plutusData_redeemerData1_f0v_f2v a cardano:PlutusInteger ;
+  cardano:integerValue 0 .
 
 _:61444a92_exUnits1 a cardano:ExUnits ;
   cardano:memoryUnits 582093 ;
@@ -439,16 +490,35 @@ _:61444a92_exUnits1 a cardano:ExUnits ;
 _:61444a92_redeemer2 a cardano:Redeemer ;
   cardano:hasPurpose "Spend" ;
   cardano:hasIndex 3 ;
+  cardano:redeemerFor _:61444a92_inputTxOutRef4 ;
   cardano:hasData _:61444a92_redeemerData2 ;
   cardano:hasExUnits _:61444a92_exUnits2 .
 
 _:61444a92_redeemerData2 a cardano:Datum ;
   cardano:hasHash <urn:cardano:id:DatumHash:278f79160b656fb5e58b6488a80e39fd0e4f7f3f2221bf0cdb9fad61c8a1bf0a> ;
-  cardano:hasRawBytes "d87a9f581c7b65bd9e9a42749ea32c43a4629eb4c71e7677c9f2a0b83ae856815c01ff" .
+  cardano:hasRawBytes "d87a9f581c7b65bd9e9a42749ea32c43a4629eb4c71e7677c9f2a0b83ae856815c01ff" ;
+  cardano:hasPlutusData _:61444a92_plutusData_redeemerData2 .
 
 <urn:cardano:id:DatumHash:278f79160b656fb5e58b6488a80e39fd0e4f7f3f2221bf0cdb9fad61c8a1bf0a> a cardano:Identifier ;
   cardano:leafType "DatumHash" ;
   cardano:bytesHex "278f79160b656fb5e58b6488a80e39fd0e4f7f3f2221bf0cdb9fad61c8a1bf0a" .
+
+_:61444a92_plutusData_redeemerData2 a cardano:PlutusConstr ;
+  cardano:constrIndex 1 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData2_f0 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData2_f1 .
+
+_:61444a92_plutusData_redeemerData2_f0 cardano:fieldIndex 0 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData2_f0v .
+
+_:61444a92_plutusData_redeemerData2_f0v a cardano:PlutusBytes ;
+  cardano:bytesHex "7b65bd9e9a42749ea32c43a4629eb4c71e7677c9f2a0b83ae856815c" .
+
+_:61444a92_plutusData_redeemerData2_f1 cardano:fieldIndex 1 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData2_f1v .
+
+_:61444a92_plutusData_redeemerData2_f1v a cardano:PlutusInteger ;
+  cardano:integerValue 1 .
 
 _:61444a92_exUnits2 a cardano:ExUnits ;
   cardano:memoryUnits 924889 ;
@@ -475,16 +545,410 @@ _:61444a92_exUnits3 a cardano:ExUnits ;
 _:61444a92_redeemer4 a cardano:Redeemer ;
   cardano:hasPurpose "Withdraw" ;
   cardano:hasIndex 0 ;
+  cardano:redeemerFor _:61444a92_withdrawal1 ;
   cardano:hasData _:61444a92_redeemerData4 ;
   cardano:hasExUnits _:61444a92_exUnits4 .
 
 _:61444a92_redeemerData4 a cardano:Datum ;
   cardano:hasHash <urn:cardano:id:DatumHash:2f40a4370e645d53cf577d3cdde34442af16b4146f483f1e313facf2d9fa92c2> ;
-  cardano:hasRawBytes "d8799fd8799f04581cf9020f8b41f379bd4a5956ecd7e418974522aaaf32f834dcd32bfc9fd8799fd8799f5820bd29c133169d5146aceac8fdfe72e744ad9be0c8bcfcf2b9494e2a9b7e08b78000ffffffd8799fd8799f5f58407b2276223a224b45524931304a534f4e3030303162655f222c2274223a22726f74222c2264223a22454e7056766d4356764a6e6d3132543157456e39447a715358404d65384539526b357265573976716a5974314b6a222c2269223a224545426a795463564847555a4872523178337775784f7862727a48305f63476641594a4a515840484d453350776f222c2273223a2232222c2270223a22454a6e5a53565649546f43737375335731436d42755159337157444b466c4b6761374e44454837656f4158403579222c226b74223a2232222c226b223a5b2244464a414152716a2d587675764f4555577854356638737379415f4b4a427a444a61383731375562463479452258402c22444a76463252377442366d354c424b4a5478695f554a745a67366d59515a32666b45766d66305a4b45643367225d2c226e74223a2232222c226e223a5b225840454548522d31697163625936732d734d4463716f66654735664c5a2d7036694e693371725f5f746c586f3343222c2245476d674939794232633475536c635f38583e485945677156426c3251505a686b6661443638637963706f764a2d225d2c226274223a2232222c226272223a5b5d2c226261223a5b5d2c2261223a5b5d7dff181e185b188e18289f18d3190102ff18ca9f19014019016fff1901371901a4025820da55be6095bc99e6d764f55849fd0f3a9231ef04f51939ade5bdbea8d8b752a39f58205240011aa3f97beebce1145b14f97fcb2cc80fca241cc325af3bd7b51b178c8458209bc5d91eed07a9b92c12894f18bf509b5983a998419d9f904be67f464a11dde0ff9f582041d1fb58aa71b63ab3eb0c0dcaa87de1b97cb67ea7a88d8b7aabfffb655e8dc2582069a023dc81d9ce2e4a573ff0760482a54197640f66191f683ebc732729a2f27effd8799f02ffd8799f02ff029f9f005840be24a7e42a93669bbc8da6704d6cebe1ac9c7580e88ec4c9e9906f9109f790d9f8defda02b97e011711630f164ed4ec0d4651d1b2816373b5443487fd8c35302ff9f015840e8e1a2698e447b908853aa19c458fc732e8e0aade4a0bab7a348dc1907c22537d3ebe8a92a50283af8bb3b7c0a99f9adf5f4da0bb43f743e7107a77f4c28fc05ffff9f9f00584053cf7e8e420920f00d71a25c0cc06c12c49ca474b948dc8de7a14b8aa5ac9a630be5846a7d198670cbcbe3391de6473d459b9a0824f57736de9a8bda747a330bff9f025840c05d5e567afc581607c3a4c29d0460e06b14e9dfde4259c3f84ccc61728e6b7efb77690394ad69bcbffebc58c158c62135c1a0b577cbff19769d25f7d7aa200fffffff581c7b65bd9e9a42749ea32c43a4629eb4c71e7677c9f2a0b83ae856815cd8799fd8799f5820753971c5730a87cf1845c35cf8df764bc16766ffa38bfafc85edcffde5a77c6c00ff5820a543776ba5c37451da0fc347455dee2c94c6900b73bdafa32bf4a30694d9090700ffffff" .
+  cardano:hasRawBytes "d8799fd8799f04581cf9020f8b41f379bd4a5956ecd7e418974522aaaf32f834dcd32bfc9fd8799fd8799f5820bd29c133169d5146aceac8fdfe72e744ad9be0c8bcfcf2b9494e2a9b7e08b78000ffffffd8799fd8799f5f58407b2276223a224b45524931304a534f4e3030303162655f222c2274223a22726f74222c2264223a22454e7056766d4356764a6e6d3132543157456e39447a715358404d65384539526b357265573976716a5974314b6a222c2269223a224545426a795463564847555a4872523178337775784f7862727a48305f63476641594a4a515840484d453350776f222c2273223a2232222c2270223a22454a6e5a53565649546f43737375335731436d42755159337157444b466c4b6761374e44454837656f4158403579222c226b74223a2232222c226b223a5b2244464a414152716a2d587675764f4555577854356638737379415f4b4a427a444a61383731375562463479452258402c22444a76463252377442366d354c424b4a5478695f554a745a67366d59515a32666b45766d66305a4b45643367225d2c226e74223a2232222c226e223a5b225840454548522d31697163625936732d734d4463716f66654735664c5a2d7036694e693371725f5f746c586f3343222c2245476d674939794232633475536c635f38583e485945677156426c3251505a686b6661443638637963706f764a2d225d2c226274223a2232222c226272223a5b5d2c226261223a5b5d2c2261223a5b5d7dff181e185b188e18289f18d3190102ff18ca9f19014019016fff1901371901a4025820da55be6095bc99e6d764f55849fd0f3a9231ef04f51939ade5bdbea8d8b752a39f58205240011aa3f97beebce1145b14f97fcb2cc80fca241cc325af3bd7b51b178c8458209bc5d91eed07a9b92c12894f18bf509b5983a998419d9f904be67f464a11dde0ff9f582041d1fb58aa71b63ab3eb0c0dcaa87de1b97cb67ea7a88d8b7aabfffb655e8dc2582069a023dc81d9ce2e4a573ff0760482a54197640f66191f683ebc732729a2f27effd8799f02ffd8799f02ff029f9f005840be24a7e42a93669bbc8da6704d6cebe1ac9c7580e88ec4c9e9906f9109f790d9f8defda02b97e011711630f164ed4ec0d4651d1b2816373b5443487fd8c35302ff9f015840e8e1a2698e447b908853aa19c458fc732e8e0aade4a0bab7a348dc1907c22537d3ebe8a92a50283af8bb3b7c0a99f9adf5f4da0bb43f743e7107a77f4c28fc05ffff9f9f00584053cf7e8e420920f00d71a25c0cc06c12c49ca474b948dc8de7a14b8aa5ac9a630be5846a7d198670cbcbe3391de6473d459b9a0824f57736de9a8bda747a330bff9f025840c05d5e567afc581607c3a4c29d0460e06b14e9dfde4259c3f84ccc61728e6b7efb77690394ad69bcbffebc58c158c62135c1a0b577cbff19769d25f7d7aa200fffffff581c7b65bd9e9a42749ea32c43a4629eb4c71e7677c9f2a0b83ae856815cd8799fd8799f5820753971c5730a87cf1845c35cf8df764bc16766ffa38bfafc85edcffde5a77c6c00ff5820a543776ba5c37451da0fc347455dee2c94c6900b73bdafa32bf4a30694d9090700ffffff" ;
+  cardano:hasPlutusData _:61444a92_plutusData_redeemerData4 .
 
 <urn:cardano:id:DatumHash:2f40a4370e645d53cf577d3cdde34442af16b4146f483f1e313facf2d9fa92c2> a cardano:Identifier ;
   cardano:leafType "DatumHash" ;
   cardano:bytesHex "2f40a4370e645d53cf577d3cdde34442af16b4146f483f1e313facf2d9fa92c2" .
+
+_:61444a92_plutusData_redeemerData4 a cardano:PlutusConstr ;
+  cardano:constrIndex 0 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData4_f0 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData4_f1 .
+
+_:61444a92_plutusData_redeemerData4_f0 cardano:fieldIndex 0 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData4_f0v .
+
+_:61444a92_plutusData_redeemerData4_f0v a cardano:PlutusConstr ;
+  cardano:constrIndex 0 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData4_f0v_f0 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData4_f0v_f1 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData4_f0v_f2 .
+
+_:61444a92_plutusData_redeemerData4_f0v_f0 cardano:fieldIndex 0 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData4_f0v_f0v .
+
+_:61444a92_plutusData_redeemerData4_f0v_f0v a cardano:PlutusInteger ;
+  cardano:integerValue 4 .
+
+_:61444a92_plutusData_redeemerData4_f0v_f1 cardano:fieldIndex 1 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData4_f0v_f1v .
+
+_:61444a92_plutusData_redeemerData4_f0v_f1v a cardano:PlutusBytes ;
+  cardano:bytesHex "f9020f8b41f379bd4a5956ecd7e418974522aaaf32f834dcd32bfc9f" .
+
+_:61444a92_plutusData_redeemerData4_f0v_f2 cardano:fieldIndex 2 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData4_f0v_f2v .
+
+_:61444a92_plutusData_redeemerData4_f0v_f2v a cardano:PlutusConstr ;
+  cardano:constrIndex 0 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData4_f0v_f2v_f0 .
+
+_:61444a92_plutusData_redeemerData4_f0v_f2v_f0 cardano:fieldIndex 0 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData4_f0v_f2v_f0v .
+
+_:61444a92_plutusData_redeemerData4_f0v_f2v_f0v a cardano:PlutusConstr ;
+  cardano:constrIndex 0 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData4_f0v_f2v_f0v_f0 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData4_f0v_f2v_f0v_f1 .
+
+_:61444a92_plutusData_redeemerData4_f0v_f2v_f0v_f0 cardano:fieldIndex 0 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData4_f0v_f2v_f0v_f0v .
+
+_:61444a92_plutusData_redeemerData4_f0v_f2v_f0v_f0v a cardano:PlutusBytes ;
+  cardano:bytesHex "bd29c133169d5146aceac8fdfe72e744ad9be0c8bcfcf2b9494e2a9b7e08b780" .
+
+_:61444a92_plutusData_redeemerData4_f0v_f2v_f0v_f1 cardano:fieldIndex 1 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData4_f0v_f2v_f0v_f1v .
+
+_:61444a92_plutusData_redeemerData4_f0v_f2v_f0v_f1v a cardano:PlutusInteger ;
+  cardano:integerValue 0 .
+
+_:61444a92_plutusData_redeemerData4_f1 cardano:fieldIndex 1 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData4_f1v .
+
+_:61444a92_plutusData_redeemerData4_f1v a cardano:PlutusConstr ;
+  cardano:constrIndex 0 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData4_f1v_f0 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData4_f1v_f1 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData4_f1v_f2 .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0 cardano:fieldIndex 0 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData4_f1v_f0v .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v a cardano:PlutusConstr ;
+  cardano:constrIndex 0 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData4_f1v_f0v_f0 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData4_f1v_f0v_f1 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData4_f1v_f0v_f2 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData4_f1v_f0v_f3 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData4_f1v_f0v_f4 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData4_f1v_f0v_f5 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData4_f1v_f0v_f6 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData4_f1v_f0v_f7 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData4_f1v_f0v_f8 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData4_f1v_f0v_f9 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData4_f1v_f0v_f10 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData4_f1v_f0v_f11 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData4_f1v_f0v_f12 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData4_f1v_f0v_f13 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData4_f1v_f0v_f14 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData4_f1v_f0v_f15 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData4_f1v_f0v_f16 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData4_f1v_f0v_f17 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData4_f1v_f0v_f18 .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v_f0 cardano:fieldIndex 0 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData4_f1v_f0v_f0v .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v_f0v a cardano:PlutusBytes ;
+  cardano:bytesHex "7b2276223a224b45524931304a534f4e3030303162655f222c2274223a22726f74222c2264223a22454e7056766d4356764a6e6d3132543157456e39447a71534d65384539526b357265573976716a5974314b6a222c2269223a224545426a795463564847555a4872523178337775784f7862727a48305f63476641594a4a51484d453350776f222c2273223a2232222c2270223a22454a6e5a53565649546f43737375335731436d42755159337157444b466c4b6761374e44454837656f413579222c226b74223a2232222c226b223a5b2244464a414152716a2d587675764f4555577854356638737379415f4b4a427a444a6138373137556246347945222c22444a76463252377442366d354c424b4a5478695f554a745a67366d59515a32666b45766d66305a4b45643367225d2c226e74223a2232222c226e223a5b22454548522d31697163625936732d734d4463716f66654735664c5a2d7036694e693371725f5f746c586f3343222c2245476d674939794232633475536c635f38485945677156426c3251505a686b6661443638637963706f764a2d225d2c226274223a2232222c226272223a5b5d2c226261223a5b5d2c2261223a5b5d7d" .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v_f1 cardano:fieldIndex 1 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData4_f1v_f0v_f1v .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v_f1v a cardano:PlutusInteger ;
+  cardano:integerValue 30 .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v_f2 cardano:fieldIndex 2 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData4_f1v_f0v_f2v .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v_f2v a cardano:PlutusInteger ;
+  cardano:integerValue 91 .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v_f3 cardano:fieldIndex 3 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData4_f1v_f0v_f3v .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v_f3v a cardano:PlutusInteger ;
+  cardano:integerValue 142 .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v_f4 cardano:fieldIndex 4 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData4_f1v_f0v_f4v .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v_f4v a cardano:PlutusInteger ;
+  cardano:integerValue 40 .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v_f5 cardano:fieldIndex 5 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData4_f1v_f0v_f5v .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v_f5v a cardano:PlutusList ;
+  cardano:hasField _:61444a92_plutusData_redeemerData4_f1v_f0v_f5v_f0 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData4_f1v_f0v_f5v_f1 .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v_f5v_f0 cardano:fieldIndex 0 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData4_f1v_f0v_f5v_f0v .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v_f5v_f0v a cardano:PlutusInteger ;
+  cardano:integerValue 211 .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v_f5v_f1 cardano:fieldIndex 1 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData4_f1v_f0v_f5v_f1v .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v_f5v_f1v a cardano:PlutusInteger ;
+  cardano:integerValue 258 .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v_f6 cardano:fieldIndex 6 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData4_f1v_f0v_f6v .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v_f6v a cardano:PlutusInteger ;
+  cardano:integerValue 202 .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v_f7 cardano:fieldIndex 7 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData4_f1v_f0v_f7v .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v_f7v a cardano:PlutusList ;
+  cardano:hasField _:61444a92_plutusData_redeemerData4_f1v_f0v_f7v_f0 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData4_f1v_f0v_f7v_f1 .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v_f7v_f0 cardano:fieldIndex 0 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData4_f1v_f0v_f7v_f0v .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v_f7v_f0v a cardano:PlutusInteger ;
+  cardano:integerValue 320 .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v_f7v_f1 cardano:fieldIndex 1 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData4_f1v_f0v_f7v_f1v .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v_f7v_f1v a cardano:PlutusInteger ;
+  cardano:integerValue 367 .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v_f8 cardano:fieldIndex 8 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData4_f1v_f0v_f8v .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v_f8v a cardano:PlutusInteger ;
+  cardano:integerValue 311 .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v_f9 cardano:fieldIndex 9 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData4_f1v_f0v_f9v .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v_f9v a cardano:PlutusInteger ;
+  cardano:integerValue 420 .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v_f10 cardano:fieldIndex 10 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData4_f1v_f0v_f10v .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v_f10v a cardano:PlutusInteger ;
+  cardano:integerValue 2 .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v_f11 cardano:fieldIndex 11 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData4_f1v_f0v_f11v .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v_f11v a cardano:PlutusBytes ;
+  cardano:bytesHex "da55be6095bc99e6d764f55849fd0f3a9231ef04f51939ade5bdbea8d8b752a3" .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v_f12 cardano:fieldIndex 12 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData4_f1v_f0v_f12v .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v_f12v a cardano:PlutusList ;
+  cardano:hasField _:61444a92_plutusData_redeemerData4_f1v_f0v_f12v_f0 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData4_f1v_f0v_f12v_f1 .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v_f12v_f0 cardano:fieldIndex 0 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData4_f1v_f0v_f12v_f0v .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v_f12v_f0v a cardano:PlutusBytes ;
+  cardano:bytesHex "5240011aa3f97beebce1145b14f97fcb2cc80fca241cc325af3bd7b51b178c84" .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v_f12v_f1 cardano:fieldIndex 1 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData4_f1v_f0v_f12v_f1v .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v_f12v_f1v a cardano:PlutusBytes ;
+  cardano:bytesHex "9bc5d91eed07a9b92c12894f18bf509b5983a998419d9f904be67f464a11dde0" .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v_f13 cardano:fieldIndex 13 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData4_f1v_f0v_f13v .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v_f13v a cardano:PlutusList ;
+  cardano:hasField _:61444a92_plutusData_redeemerData4_f1v_f0v_f13v_f0 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData4_f1v_f0v_f13v_f1 .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v_f13v_f0 cardano:fieldIndex 0 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData4_f1v_f0v_f13v_f0v .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v_f13v_f0v a cardano:PlutusBytes ;
+  cardano:bytesHex "41d1fb58aa71b63ab3eb0c0dcaa87de1b97cb67ea7a88d8b7aabfffb655e8dc2" .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v_f13v_f1 cardano:fieldIndex 1 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData4_f1v_f0v_f13v_f1v .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v_f13v_f1v a cardano:PlutusBytes ;
+  cardano:bytesHex "69a023dc81d9ce2e4a573ff0760482a54197640f66191f683ebc732729a2f27e" .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v_f14 cardano:fieldIndex 14 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData4_f1v_f0v_f14v .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v_f14v a cardano:PlutusConstr ;
+  cardano:constrIndex 0 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData4_f1v_f0v_f14v_f0 .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v_f14v_f0 cardano:fieldIndex 0 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData4_f1v_f0v_f14v_f0v .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v_f14v_f0v a cardano:PlutusInteger ;
+  cardano:integerValue 2 .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v_f15 cardano:fieldIndex 15 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData4_f1v_f0v_f15v .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v_f15v a cardano:PlutusConstr ;
+  cardano:constrIndex 0 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData4_f1v_f0v_f15v_f0 .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v_f15v_f0 cardano:fieldIndex 0 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData4_f1v_f0v_f15v_f0v .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v_f15v_f0v a cardano:PlutusInteger ;
+  cardano:integerValue 2 .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v_f16 cardano:fieldIndex 16 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData4_f1v_f0v_f16v .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v_f16v a cardano:PlutusInteger ;
+  cardano:integerValue 2 .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v_f17 cardano:fieldIndex 17 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData4_f1v_f0v_f17v .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v_f17v a cardano:PlutusList ;
+  cardano:hasField _:61444a92_plutusData_redeemerData4_f1v_f0v_f17v_f0 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData4_f1v_f0v_f17v_f1 .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v_f17v_f0 cardano:fieldIndex 0 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData4_f1v_f0v_f17v_f0v .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v_f17v_f0v a cardano:PlutusList ;
+  cardano:hasField _:61444a92_plutusData_redeemerData4_f1v_f0v_f17v_f0v_f0 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData4_f1v_f0v_f17v_f0v_f1 .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v_f17v_f0v_f0 cardano:fieldIndex 0 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData4_f1v_f0v_f17v_f0v_f0v .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v_f17v_f0v_f0v a cardano:PlutusInteger ;
+  cardano:integerValue 0 .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v_f17v_f0v_f1 cardano:fieldIndex 1 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData4_f1v_f0v_f17v_f0v_f1v .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v_f17v_f0v_f1v a cardano:PlutusBytes ;
+  cardano:bytesHex "be24a7e42a93669bbc8da6704d6cebe1ac9c7580e88ec4c9e9906f9109f790d9f8defda02b97e011711630f164ed4ec0d4651d1b2816373b5443487fd8c35302" .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v_f17v_f1 cardano:fieldIndex 1 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData4_f1v_f0v_f17v_f1v .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v_f17v_f1v a cardano:PlutusList ;
+  cardano:hasField _:61444a92_plutusData_redeemerData4_f1v_f0v_f17v_f1v_f0 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData4_f1v_f0v_f17v_f1v_f1 .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v_f17v_f1v_f0 cardano:fieldIndex 0 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData4_f1v_f0v_f17v_f1v_f0v .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v_f17v_f1v_f0v a cardano:PlutusInteger ;
+  cardano:integerValue 1 .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v_f17v_f1v_f1 cardano:fieldIndex 1 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData4_f1v_f0v_f17v_f1v_f1v .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v_f17v_f1v_f1v a cardano:PlutusBytes ;
+  cardano:bytesHex "e8e1a2698e447b908853aa19c458fc732e8e0aade4a0bab7a348dc1907c22537d3ebe8a92a50283af8bb3b7c0a99f9adf5f4da0bb43f743e7107a77f4c28fc05" .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v_f18 cardano:fieldIndex 18 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData4_f1v_f0v_f18v .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v_f18v a cardano:PlutusList ;
+  cardano:hasField _:61444a92_plutusData_redeemerData4_f1v_f0v_f18v_f0 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData4_f1v_f0v_f18v_f1 .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v_f18v_f0 cardano:fieldIndex 0 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData4_f1v_f0v_f18v_f0v .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v_f18v_f0v a cardano:PlutusList ;
+  cardano:hasField _:61444a92_plutusData_redeemerData4_f1v_f0v_f18v_f0v_f0 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData4_f1v_f0v_f18v_f0v_f1 .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v_f18v_f0v_f0 cardano:fieldIndex 0 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData4_f1v_f0v_f18v_f0v_f0v .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v_f18v_f0v_f0v a cardano:PlutusInteger ;
+  cardano:integerValue 0 .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v_f18v_f0v_f1 cardano:fieldIndex 1 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData4_f1v_f0v_f18v_f0v_f1v .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v_f18v_f0v_f1v a cardano:PlutusBytes ;
+  cardano:bytesHex "53cf7e8e420920f00d71a25c0cc06c12c49ca474b948dc8de7a14b8aa5ac9a630be5846a7d198670cbcbe3391de6473d459b9a0824f57736de9a8bda747a330b" .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v_f18v_f1 cardano:fieldIndex 1 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData4_f1v_f0v_f18v_f1v .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v_f18v_f1v a cardano:PlutusList ;
+  cardano:hasField _:61444a92_plutusData_redeemerData4_f1v_f0v_f18v_f1v_f0 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData4_f1v_f0v_f18v_f1v_f1 .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v_f18v_f1v_f0 cardano:fieldIndex 0 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData4_f1v_f0v_f18v_f1v_f0v .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v_f18v_f1v_f0v a cardano:PlutusInteger ;
+  cardano:integerValue 2 .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v_f18v_f1v_f1 cardano:fieldIndex 1 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData4_f1v_f0v_f18v_f1v_f1v .
+
+_:61444a92_plutusData_redeemerData4_f1v_f0v_f18v_f1v_f1v a cardano:PlutusBytes ;
+  cardano:bytesHex "c05d5e567afc581607c3a4c29d0460e06b14e9dfde4259c3f84ccc61728e6b7efb77690394ad69bcbffebc58c158c62135c1a0b577cbff19769d25f7d7aa200f" .
+
+_:61444a92_plutusData_redeemerData4_f1v_f1 cardano:fieldIndex 1 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData4_f1v_f1v .
+
+_:61444a92_plutusData_redeemerData4_f1v_f1v a cardano:PlutusBytes ;
+  cardano:bytesHex "7b65bd9e9a42749ea32c43a4629eb4c71e7677c9f2a0b83ae856815c" .
+
+_:61444a92_plutusData_redeemerData4_f1v_f2 cardano:fieldIndex 2 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData4_f1v_f2v .
+
+_:61444a92_plutusData_redeemerData4_f1v_f2v a cardano:PlutusConstr ;
+  cardano:constrIndex 0 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData4_f1v_f2v_f0 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData4_f1v_f2v_f1 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData4_f1v_f2v_f2 .
+
+_:61444a92_plutusData_redeemerData4_f1v_f2v_f0 cardano:fieldIndex 0 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData4_f1v_f2v_f0v .
+
+_:61444a92_plutusData_redeemerData4_f1v_f2v_f0v a cardano:PlutusConstr ;
+  cardano:constrIndex 0 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData4_f1v_f2v_f0v_f0 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData4_f1v_f2v_f0v_f1 .
+
+_:61444a92_plutusData_redeemerData4_f1v_f2v_f0v_f0 cardano:fieldIndex 0 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData4_f1v_f2v_f0v_f0v .
+
+_:61444a92_plutusData_redeemerData4_f1v_f2v_f0v_f0v a cardano:PlutusBytes ;
+  cardano:bytesHex "753971c5730a87cf1845c35cf8df764bc16766ffa38bfafc85edcffde5a77c6c" .
+
+_:61444a92_plutusData_redeemerData4_f1v_f2v_f0v_f1 cardano:fieldIndex 1 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData4_f1v_f2v_f0v_f1v .
+
+_:61444a92_plutusData_redeemerData4_f1v_f2v_f0v_f1v a cardano:PlutusInteger ;
+  cardano:integerValue 0 .
+
+_:61444a92_plutusData_redeemerData4_f1v_f2v_f1 cardano:fieldIndex 1 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData4_f1v_f2v_f1v .
+
+_:61444a92_plutusData_redeemerData4_f1v_f2v_f1v a cardano:PlutusBytes ;
+  cardano:bytesHex "a543776ba5c37451da0fc347455dee2c94c6900b73bdafa32bf4a30694d90907" .
+
+_:61444a92_plutusData_redeemerData4_f1v_f2v_f2 cardano:fieldIndex 2 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData4_f1v_f2v_f2v .
+
+_:61444a92_plutusData_redeemerData4_f1v_f2v_f2v a cardano:PlutusInteger ;
+  cardano:integerValue 0 .
 
 _:61444a92_exUnits4 a cardano:ExUnits ;
   cardano:memoryUnits 643049 ;
@@ -493,12 +957,14 @@ _:61444a92_exUnits4 a cardano:ExUnits ;
 _:61444a92_redeemer5 a cardano:Redeemer ;
   cardano:hasPurpose "Withdraw" ;
   cardano:hasIndex 1 ;
+  cardano:redeemerFor _:61444a92_withdrawal2 ;
   cardano:hasData _:61444a92_redeemerData5 ;
   cardano:hasExUnits _:61444a92_exUnits5 .
 
 _:61444a92_redeemerData5 a cardano:Datum ;
   cardano:hasHash <urn:cardano:id:DatumHash:2f40a4370e645d53cf577d3cdde34442af16b4146f483f1e313facf2d9fa92c2> ;
-  cardano:hasRawBytes "d8799fd8799f04581cf9020f8b41f379bd4a5956ecd7e418974522aaaf32f834dcd32bfc9fd8799fd8799f5820bd29c133169d5146aceac8fdfe72e744ad9be0c8bcfcf2b9494e2a9b7e08b78000ffffffd8799fd8799f5f58407b2276223a224b45524931304a534f4e3030303162655f222c2274223a22726f74222c2264223a22454e7056766d4356764a6e6d3132543157456e39447a715358404d65384539526b357265573976716a5974314b6a222c2269223a224545426a795463564847555a4872523178337775784f7862727a48305f63476641594a4a515840484d453350776f222c2273223a2232222c2270223a22454a6e5a53565649546f43737375335731436d42755159337157444b466c4b6761374e44454837656f4158403579222c226b74223a2232222c226b223a5b2244464a414152716a2d587675764f4555577854356638737379415f4b4a427a444a61383731375562463479452258402c22444a76463252377442366d354c424b4a5478695f554a745a67366d59515a32666b45766d66305a4b45643367225d2c226e74223a2232222c226e223a5b225840454548522d31697163625936732d734d4463716f66654735664c5a2d7036694e693371725f5f746c586f3343222c2245476d674939794232633475536c635f38583e485945677156426c3251505a686b6661443638637963706f764a2d225d2c226274223a2232222c226272223a5b5d2c226261223a5b5d2c2261223a5b5d7dff181e185b188e18289f18d3190102ff18ca9f19014019016fff1901371901a4025820da55be6095bc99e6d764f55849fd0f3a9231ef04f51939ade5bdbea8d8b752a39f58205240011aa3f97beebce1145b14f97fcb2cc80fca241cc325af3bd7b51b178c8458209bc5d91eed07a9b92c12894f18bf509b5983a998419d9f904be67f464a11dde0ff9f582041d1fb58aa71b63ab3eb0c0dcaa87de1b97cb67ea7a88d8b7aabfffb655e8dc2582069a023dc81d9ce2e4a573ff0760482a54197640f66191f683ebc732729a2f27effd8799f02ffd8799f02ff029f9f005840be24a7e42a93669bbc8da6704d6cebe1ac9c7580e88ec4c9e9906f9109f790d9f8defda02b97e011711630f164ed4ec0d4651d1b2816373b5443487fd8c35302ff9f015840e8e1a2698e447b908853aa19c458fc732e8e0aade4a0bab7a348dc1907c22537d3ebe8a92a50283af8bb3b7c0a99f9adf5f4da0bb43f743e7107a77f4c28fc05ffff9f9f00584053cf7e8e420920f00d71a25c0cc06c12c49ca474b948dc8de7a14b8aa5ac9a630be5846a7d198670cbcbe3391de6473d459b9a0824f57736de9a8bda747a330bff9f025840c05d5e567afc581607c3a4c29d0460e06b14e9dfde4259c3f84ccc61728e6b7efb77690394ad69bcbffebc58c158c62135c1a0b577cbff19769d25f7d7aa200fffffff581c7b65bd9e9a42749ea32c43a4629eb4c71e7677c9f2a0b83ae856815cd8799fd8799f5820753971c5730a87cf1845c35cf8df764bc16766ffa38bfafc85edcffde5a77c6c00ff5820a543776ba5c37451da0fc347455dee2c94c6900b73bdafa32bf4a30694d9090700ffffff" .
+  cardano:hasRawBytes "d8799fd8799f04581cf9020f8b41f379bd4a5956ecd7e418974522aaaf32f834dcd32bfc9fd8799fd8799f5820bd29c133169d5146aceac8fdfe72e744ad9be0c8bcfcf2b9494e2a9b7e08b78000ffffffd8799fd8799f5f58407b2276223a224b45524931304a534f4e3030303162655f222c2274223a22726f74222c2264223a22454e7056766d4356764a6e6d3132543157456e39447a715358404d65384539526b357265573976716a5974314b6a222c2269223a224545426a795463564847555a4872523178337775784f7862727a48305f63476641594a4a515840484d453350776f222c2273223a2232222c2270223a22454a6e5a53565649546f43737375335731436d42755159337157444b466c4b6761374e44454837656f4158403579222c226b74223a2232222c226b223a5b2244464a414152716a2d587675764f4555577854356638737379415f4b4a427a444a61383731375562463479452258402c22444a76463252377442366d354c424b4a5478695f554a745a67366d59515a32666b45766d66305a4b45643367225d2c226e74223a2232222c226e223a5b225840454548522d31697163625936732d734d4463716f66654735664c5a2d7036694e693371725f5f746c586f3343222c2245476d674939794232633475536c635f38583e485945677156426c3251505a686b6661443638637963706f764a2d225d2c226274223a2232222c226272223a5b5d2c226261223a5b5d2c2261223a5b5d7dff181e185b188e18289f18d3190102ff18ca9f19014019016fff1901371901a4025820da55be6095bc99e6d764f55849fd0f3a9231ef04f51939ade5bdbea8d8b752a39f58205240011aa3f97beebce1145b14f97fcb2cc80fca241cc325af3bd7b51b178c8458209bc5d91eed07a9b92c12894f18bf509b5983a998419d9f904be67f464a11dde0ff9f582041d1fb58aa71b63ab3eb0c0dcaa87de1b97cb67ea7a88d8b7aabfffb655e8dc2582069a023dc81d9ce2e4a573ff0760482a54197640f66191f683ebc732729a2f27effd8799f02ffd8799f02ff029f9f005840be24a7e42a93669bbc8da6704d6cebe1ac9c7580e88ec4c9e9906f9109f790d9f8defda02b97e011711630f164ed4ec0d4651d1b2816373b5443487fd8c35302ff9f015840e8e1a2698e447b908853aa19c458fc732e8e0aade4a0bab7a348dc1907c22537d3ebe8a92a50283af8bb3b7c0a99f9adf5f4da0bb43f743e7107a77f4c28fc05ffff9f9f00584053cf7e8e420920f00d71a25c0cc06c12c49ca474b948dc8de7a14b8aa5ac9a630be5846a7d198670cbcbe3391de6473d459b9a0824f57736de9a8bda747a330bff9f025840c05d5e567afc581607c3a4c29d0460e06b14e9dfde4259c3f84ccc61728e6b7efb77690394ad69bcbffebc58c158c62135c1a0b577cbff19769d25f7d7aa200fffffff581c7b65bd9e9a42749ea32c43a4629eb4c71e7677c9f2a0b83ae856815cd8799fd8799f5820753971c5730a87cf1845c35cf8df764bc16766ffa38bfafc85edcffde5a77c6c00ff5820a543776ba5c37451da0fc347455dee2c94c6900b73bdafa32bf4a30694d9090700ffffff" ;
+  cardano:hasPlutusData _:61444a92_plutusData_redeemerData5 .
 
 _:61444a92_exUnits5 a cardano:ExUnits ;
   cardano:memoryUnits 3847277 ;
@@ -511,3 +977,482 @@ _:61444a92_exUnits5 a cardano:ExUnits ;
 _:61444a92_scriptWitness1 a cardano:NativeScript ;
   a cardano:ScriptAll ;
   cardano:hasHash <urn:cardano:id:ScriptHash:d441227553a0f1a965fee7d60a0f724b368dd1bddbc208730fccebcf> .
+
+#
+# Repayment datum of the payee outputs: Constr 3 [Constr 0 [id, index]] naming the input bd29c133169d5146aceac8fdfe72e744ad9be0c8bcfcf2b9494e2a9b7e08b780:0, as `cq-rdf body` v0.6.6.0 writes it.
+#
+
+_:61444a92_outputDatum2 a cardano:Datum ;
+  cardano:hasHash <urn:cardano:id:DatumHash:b6ccac3bc5e94dc2d6fb87ffa2475531d973ea7837c5593a1ab77053235ee14e> ;
+  cardano:hasRawBytes "d87c9fd8799f5820bd29c133169d5146aceac8fdfe72e744ad9be0c8bcfcf2b9494e2a9b7e08b78000ffff" ;
+  cardano:hasPlutusData _:61444a92_plutusData_outputDatum2 .
+
+<urn:cardano:id:DatumHash:b6ccac3bc5e94dc2d6fb87ffa2475531d973ea7837c5593a1ab77053235ee14e> a cardano:Identifier ;
+  cardano:leafType "DatumHash" ;
+  cardano:bytesHex "b6ccac3bc5e94dc2d6fb87ffa2475531d973ea7837c5593a1ab77053235ee14e" .
+
+_:61444a92_plutusData_redeemerData5 a cardano:PlutusConstr ;
+  cardano:constrIndex 0 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData5_f0 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData5_f1 .
+
+_:61444a92_plutusData_redeemerData5_f0 cardano:fieldIndex 0 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData5_f0v .
+
+_:61444a92_plutusData_redeemerData5_f0v a cardano:PlutusConstr ;
+  cardano:constrIndex 0 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData5_f0v_f0 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData5_f0v_f1 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData5_f0v_f2 .
+
+_:61444a92_plutusData_redeemerData5_f0v_f0 cardano:fieldIndex 0 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData5_f0v_f0v .
+
+_:61444a92_plutusData_redeemerData5_f0v_f0v a cardano:PlutusInteger ;
+  cardano:integerValue 4 .
+
+_:61444a92_plutusData_redeemerData5_f0v_f1 cardano:fieldIndex 1 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData5_f0v_f1v .
+
+_:61444a92_plutusData_redeemerData5_f0v_f1v a cardano:PlutusBytes ;
+  cardano:bytesHex "f9020f8b41f379bd4a5956ecd7e418974522aaaf32f834dcd32bfc9f" .
+
+_:61444a92_plutusData_redeemerData5_f0v_f2 cardano:fieldIndex 2 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData5_f0v_f2v .
+
+_:61444a92_plutusData_redeemerData5_f0v_f2v a cardano:PlutusConstr ;
+  cardano:constrIndex 0 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData5_f0v_f2v_f0 .
+
+_:61444a92_plutusData_redeemerData5_f0v_f2v_f0 cardano:fieldIndex 0 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData5_f0v_f2v_f0v .
+
+_:61444a92_plutusData_redeemerData5_f0v_f2v_f0v a cardano:PlutusConstr ;
+  cardano:constrIndex 0 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData5_f0v_f2v_f0v_f0 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData5_f0v_f2v_f0v_f1 .
+
+_:61444a92_plutusData_redeemerData5_f0v_f2v_f0v_f0 cardano:fieldIndex 0 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData5_f0v_f2v_f0v_f0v .
+
+_:61444a92_plutusData_redeemerData5_f0v_f2v_f0v_f0v a cardano:PlutusBytes ;
+  cardano:bytesHex "bd29c133169d5146aceac8fdfe72e744ad9be0c8bcfcf2b9494e2a9b7e08b780" .
+
+_:61444a92_plutusData_redeemerData5_f0v_f2v_f0v_f1 cardano:fieldIndex 1 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData5_f0v_f2v_f0v_f1v .
+
+_:61444a92_plutusData_redeemerData5_f0v_f2v_f0v_f1v a cardano:PlutusInteger ;
+  cardano:integerValue 0 .
+
+_:61444a92_plutusData_redeemerData5_f1 cardano:fieldIndex 1 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData5_f1v .
+
+_:61444a92_plutusData_redeemerData5_f1v a cardano:PlutusConstr ;
+  cardano:constrIndex 0 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData5_f1v_f0 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData5_f1v_f1 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData5_f1v_f2 .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0 cardano:fieldIndex 0 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData5_f1v_f0v .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v a cardano:PlutusConstr ;
+  cardano:constrIndex 0 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData5_f1v_f0v_f0 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData5_f1v_f0v_f1 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData5_f1v_f0v_f2 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData5_f1v_f0v_f3 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData5_f1v_f0v_f4 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData5_f1v_f0v_f5 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData5_f1v_f0v_f6 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData5_f1v_f0v_f7 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData5_f1v_f0v_f8 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData5_f1v_f0v_f9 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData5_f1v_f0v_f10 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData5_f1v_f0v_f11 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData5_f1v_f0v_f12 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData5_f1v_f0v_f13 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData5_f1v_f0v_f14 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData5_f1v_f0v_f15 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData5_f1v_f0v_f16 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData5_f1v_f0v_f17 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData5_f1v_f0v_f18 .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v_f0 cardano:fieldIndex 0 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData5_f1v_f0v_f0v .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v_f0v a cardano:PlutusBytes ;
+  cardano:bytesHex "7b2276223a224b45524931304a534f4e3030303162655f222c2274223a22726f74222c2264223a22454e7056766d4356764a6e6d3132543157456e39447a71534d65384539526b357265573976716a5974314b6a222c2269223a224545426a795463564847555a4872523178337775784f7862727a48305f63476641594a4a51484d453350776f222c2273223a2232222c2270223a22454a6e5a53565649546f43737375335731436d42755159337157444b466c4b6761374e44454837656f413579222c226b74223a2232222c226b223a5b2244464a414152716a2d587675764f4555577854356638737379415f4b4a427a444a6138373137556246347945222c22444a76463252377442366d354c424b4a5478695f554a745a67366d59515a32666b45766d66305a4b45643367225d2c226e74223a2232222c226e223a5b22454548522d31697163625936732d734d4463716f66654735664c5a2d7036694e693371725f5f746c586f3343222c2245476d674939794232633475536c635f38485945677156426c3251505a686b6661443638637963706f764a2d225d2c226274223a2232222c226272223a5b5d2c226261223a5b5d2c2261223a5b5d7d" .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v_f1 cardano:fieldIndex 1 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData5_f1v_f0v_f1v .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v_f1v a cardano:PlutusInteger ;
+  cardano:integerValue 30 .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v_f2 cardano:fieldIndex 2 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData5_f1v_f0v_f2v .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v_f2v a cardano:PlutusInteger ;
+  cardano:integerValue 91 .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v_f3 cardano:fieldIndex 3 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData5_f1v_f0v_f3v .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v_f3v a cardano:PlutusInteger ;
+  cardano:integerValue 142 .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v_f4 cardano:fieldIndex 4 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData5_f1v_f0v_f4v .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v_f4v a cardano:PlutusInteger ;
+  cardano:integerValue 40 .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v_f5 cardano:fieldIndex 5 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData5_f1v_f0v_f5v .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v_f5v a cardano:PlutusList ;
+  cardano:hasField _:61444a92_plutusData_redeemerData5_f1v_f0v_f5v_f0 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData5_f1v_f0v_f5v_f1 .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v_f5v_f0 cardano:fieldIndex 0 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData5_f1v_f0v_f5v_f0v .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v_f5v_f0v a cardano:PlutusInteger ;
+  cardano:integerValue 211 .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v_f5v_f1 cardano:fieldIndex 1 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData5_f1v_f0v_f5v_f1v .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v_f5v_f1v a cardano:PlutusInteger ;
+  cardano:integerValue 258 .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v_f6 cardano:fieldIndex 6 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData5_f1v_f0v_f6v .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v_f6v a cardano:PlutusInteger ;
+  cardano:integerValue 202 .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v_f7 cardano:fieldIndex 7 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData5_f1v_f0v_f7v .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v_f7v a cardano:PlutusList ;
+  cardano:hasField _:61444a92_plutusData_redeemerData5_f1v_f0v_f7v_f0 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData5_f1v_f0v_f7v_f1 .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v_f7v_f0 cardano:fieldIndex 0 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData5_f1v_f0v_f7v_f0v .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v_f7v_f0v a cardano:PlutusInteger ;
+  cardano:integerValue 320 .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v_f7v_f1 cardano:fieldIndex 1 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData5_f1v_f0v_f7v_f1v .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v_f7v_f1v a cardano:PlutusInteger ;
+  cardano:integerValue 367 .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v_f8 cardano:fieldIndex 8 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData5_f1v_f0v_f8v .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v_f8v a cardano:PlutusInteger ;
+  cardano:integerValue 311 .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v_f9 cardano:fieldIndex 9 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData5_f1v_f0v_f9v .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v_f9v a cardano:PlutusInteger ;
+  cardano:integerValue 420 .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v_f10 cardano:fieldIndex 10 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData5_f1v_f0v_f10v .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v_f10v a cardano:PlutusInteger ;
+  cardano:integerValue 2 .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v_f11 cardano:fieldIndex 11 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData5_f1v_f0v_f11v .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v_f11v a cardano:PlutusBytes ;
+  cardano:bytesHex "da55be6095bc99e6d764f55849fd0f3a9231ef04f51939ade5bdbea8d8b752a3" .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v_f12 cardano:fieldIndex 12 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData5_f1v_f0v_f12v .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v_f12v a cardano:PlutusList ;
+  cardano:hasField _:61444a92_plutusData_redeemerData5_f1v_f0v_f12v_f0 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData5_f1v_f0v_f12v_f1 .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v_f12v_f0 cardano:fieldIndex 0 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData5_f1v_f0v_f12v_f0v .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v_f12v_f0v a cardano:PlutusBytes ;
+  cardano:bytesHex "5240011aa3f97beebce1145b14f97fcb2cc80fca241cc325af3bd7b51b178c84" .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v_f12v_f1 cardano:fieldIndex 1 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData5_f1v_f0v_f12v_f1v .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v_f12v_f1v a cardano:PlutusBytes ;
+  cardano:bytesHex "9bc5d91eed07a9b92c12894f18bf509b5983a998419d9f904be67f464a11dde0" .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v_f13 cardano:fieldIndex 13 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData5_f1v_f0v_f13v .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v_f13v a cardano:PlutusList ;
+  cardano:hasField _:61444a92_plutusData_redeemerData5_f1v_f0v_f13v_f0 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData5_f1v_f0v_f13v_f1 .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v_f13v_f0 cardano:fieldIndex 0 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData5_f1v_f0v_f13v_f0v .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v_f13v_f0v a cardano:PlutusBytes ;
+  cardano:bytesHex "41d1fb58aa71b63ab3eb0c0dcaa87de1b97cb67ea7a88d8b7aabfffb655e8dc2" .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v_f13v_f1 cardano:fieldIndex 1 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData5_f1v_f0v_f13v_f1v .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v_f13v_f1v a cardano:PlutusBytes ;
+  cardano:bytesHex "69a023dc81d9ce2e4a573ff0760482a54197640f66191f683ebc732729a2f27e" .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v_f14 cardano:fieldIndex 14 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData5_f1v_f0v_f14v .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v_f14v a cardano:PlutusConstr ;
+  cardano:constrIndex 0 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData5_f1v_f0v_f14v_f0 .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v_f14v_f0 cardano:fieldIndex 0 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData5_f1v_f0v_f14v_f0v .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v_f14v_f0v a cardano:PlutusInteger ;
+  cardano:integerValue 2 .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v_f15 cardano:fieldIndex 15 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData5_f1v_f0v_f15v .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v_f15v a cardano:PlutusConstr ;
+  cardano:constrIndex 0 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData5_f1v_f0v_f15v_f0 .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v_f15v_f0 cardano:fieldIndex 0 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData5_f1v_f0v_f15v_f0v .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v_f15v_f0v a cardano:PlutusInteger ;
+  cardano:integerValue 2 .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v_f16 cardano:fieldIndex 16 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData5_f1v_f0v_f16v .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v_f16v a cardano:PlutusInteger ;
+  cardano:integerValue 2 .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v_f17 cardano:fieldIndex 17 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData5_f1v_f0v_f17v .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v_f17v a cardano:PlutusList ;
+  cardano:hasField _:61444a92_plutusData_redeemerData5_f1v_f0v_f17v_f0 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData5_f1v_f0v_f17v_f1 .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v_f17v_f0 cardano:fieldIndex 0 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData5_f1v_f0v_f17v_f0v .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v_f17v_f0v a cardano:PlutusList ;
+  cardano:hasField _:61444a92_plutusData_redeemerData5_f1v_f0v_f17v_f0v_f0 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData5_f1v_f0v_f17v_f0v_f1 .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v_f17v_f0v_f0 cardano:fieldIndex 0 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData5_f1v_f0v_f17v_f0v_f0v .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v_f17v_f0v_f0v a cardano:PlutusInteger ;
+  cardano:integerValue 0 .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v_f17v_f0v_f1 cardano:fieldIndex 1 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData5_f1v_f0v_f17v_f0v_f1v .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v_f17v_f0v_f1v a cardano:PlutusBytes ;
+  cardano:bytesHex "be24a7e42a93669bbc8da6704d6cebe1ac9c7580e88ec4c9e9906f9109f790d9f8defda02b97e011711630f164ed4ec0d4651d1b2816373b5443487fd8c35302" .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v_f17v_f1 cardano:fieldIndex 1 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData5_f1v_f0v_f17v_f1v .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v_f17v_f1v a cardano:PlutusList ;
+  cardano:hasField _:61444a92_plutusData_redeemerData5_f1v_f0v_f17v_f1v_f0 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData5_f1v_f0v_f17v_f1v_f1 .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v_f17v_f1v_f0 cardano:fieldIndex 0 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData5_f1v_f0v_f17v_f1v_f0v .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v_f17v_f1v_f0v a cardano:PlutusInteger ;
+  cardano:integerValue 1 .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v_f17v_f1v_f1 cardano:fieldIndex 1 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData5_f1v_f0v_f17v_f1v_f1v .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v_f17v_f1v_f1v a cardano:PlutusBytes ;
+  cardano:bytesHex "e8e1a2698e447b908853aa19c458fc732e8e0aade4a0bab7a348dc1907c22537d3ebe8a92a50283af8bb3b7c0a99f9adf5f4da0bb43f743e7107a77f4c28fc05" .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v_f18 cardano:fieldIndex 18 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData5_f1v_f0v_f18v .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v_f18v a cardano:PlutusList ;
+  cardano:hasField _:61444a92_plutusData_redeemerData5_f1v_f0v_f18v_f0 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData5_f1v_f0v_f18v_f1 .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v_f18v_f0 cardano:fieldIndex 0 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData5_f1v_f0v_f18v_f0v .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v_f18v_f0v a cardano:PlutusList ;
+  cardano:hasField _:61444a92_plutusData_redeemerData5_f1v_f0v_f18v_f0v_f0 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData5_f1v_f0v_f18v_f0v_f1 .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v_f18v_f0v_f0 cardano:fieldIndex 0 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData5_f1v_f0v_f18v_f0v_f0v .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v_f18v_f0v_f0v a cardano:PlutusInteger ;
+  cardano:integerValue 0 .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v_f18v_f0v_f1 cardano:fieldIndex 1 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData5_f1v_f0v_f18v_f0v_f1v .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v_f18v_f0v_f1v a cardano:PlutusBytes ;
+  cardano:bytesHex "53cf7e8e420920f00d71a25c0cc06c12c49ca474b948dc8de7a14b8aa5ac9a630be5846a7d198670cbcbe3391de6473d459b9a0824f57736de9a8bda747a330b" .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v_f18v_f1 cardano:fieldIndex 1 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData5_f1v_f0v_f18v_f1v .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v_f18v_f1v a cardano:PlutusList ;
+  cardano:hasField _:61444a92_plutusData_redeemerData5_f1v_f0v_f18v_f1v_f0 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData5_f1v_f0v_f18v_f1v_f1 .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v_f18v_f1v_f0 cardano:fieldIndex 0 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData5_f1v_f0v_f18v_f1v_f0v .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v_f18v_f1v_f0v a cardano:PlutusInteger ;
+  cardano:integerValue 2 .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v_f18v_f1v_f1 cardano:fieldIndex 1 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData5_f1v_f0v_f18v_f1v_f1v .
+
+_:61444a92_plutusData_redeemerData5_f1v_f0v_f18v_f1v_f1v a cardano:PlutusBytes ;
+  cardano:bytesHex "c05d5e567afc581607c3a4c29d0460e06b14e9dfde4259c3f84ccc61728e6b7efb77690394ad69bcbffebc58c158c62135c1a0b577cbff19769d25f7d7aa200f" .
+
+_:61444a92_plutusData_redeemerData5_f1v_f1 cardano:fieldIndex 1 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData5_f1v_f1v .
+
+_:61444a92_plutusData_redeemerData5_f1v_f1v a cardano:PlutusBytes ;
+  cardano:bytesHex "7b65bd9e9a42749ea32c43a4629eb4c71e7677c9f2a0b83ae856815c" .
+
+_:61444a92_plutusData_redeemerData5_f1v_f2 cardano:fieldIndex 2 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData5_f1v_f2v .
+
+_:61444a92_plutusData_redeemerData5_f1v_f2v a cardano:PlutusConstr ;
+  cardano:constrIndex 0 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData5_f1v_f2v_f0 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData5_f1v_f2v_f1 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData5_f1v_f2v_f2 .
+
+_:61444a92_plutusData_redeemerData5_f1v_f2v_f0 cardano:fieldIndex 0 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData5_f1v_f2v_f0v .
+
+_:61444a92_plutusData_redeemerData5_f1v_f2v_f0v a cardano:PlutusConstr ;
+  cardano:constrIndex 0 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData5_f1v_f2v_f0v_f0 ;
+  cardano:hasField _:61444a92_plutusData_redeemerData5_f1v_f2v_f0v_f1 .
+
+_:61444a92_plutusData_redeemerData5_f1v_f2v_f0v_f0 cardano:fieldIndex 0 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData5_f1v_f2v_f0v_f0v .
+
+_:61444a92_plutusData_redeemerData5_f1v_f2v_f0v_f0v a cardano:PlutusBytes ;
+  cardano:bytesHex "753971c5730a87cf1845c35cf8df764bc16766ffa38bfafc85edcffde5a77c6c" .
+
+_:61444a92_plutusData_redeemerData5_f1v_f2v_f0v_f1 cardano:fieldIndex 1 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData5_f1v_f2v_f0v_f1v .
+
+_:61444a92_plutusData_redeemerData5_f1v_f2v_f0v_f1v a cardano:PlutusInteger ;
+  cardano:integerValue 0 .
+
+_:61444a92_plutusData_redeemerData5_f1v_f2v_f1 cardano:fieldIndex 1 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData5_f1v_f2v_f1v .
+
+_:61444a92_plutusData_redeemerData5_f1v_f2v_f1v a cardano:PlutusBytes ;
+  cardano:bytesHex "a543776ba5c37451da0fc347455dee2c94c6900b73bdafa32bf4a30694d90907" .
+
+_:61444a92_plutusData_redeemerData5_f1v_f2v_f2 cardano:fieldIndex 2 ;
+  cardano:fieldValue _:61444a92_plutusData_redeemerData5_f1v_f2v_f2v .
+
+_:61444a92_plutusData_redeemerData5_f1v_f2v_f2v a cardano:PlutusInteger ;
+  cardano:integerValue 0 .
+
+_:61444a92_plutusData_outputDatum2 a cardano:PlutusConstr ;
+  cardano:constrIndex 3 ;
+  cardano:hasField _:61444a92_plutusData_outputDatum2_f0 .
+
+_:61444a92_plutusData_outputDatum2_f0 cardano:fieldIndex 0 ;
+  cardano:fieldValue _:61444a92_plutusData_outputDatum2_f0v .
+
+_:61444a92_plutusData_outputDatum2_f0v a cardano:PlutusConstr ;
+  cardano:constrIndex 0 ;
+  cardano:hasField _:61444a92_plutusData_outputDatum2_f0v_f0 ;
+  cardano:hasField _:61444a92_plutusData_outputDatum2_f0v_f1 .
+
+_:61444a92_plutusData_outputDatum2_f0v_f0 cardano:fieldIndex 0 ;
+  cardano:fieldValue _:61444a92_plutusData_outputDatum2_f0v_f0v .
+
+_:61444a92_plutusData_outputDatum2_f0v_f0v a cardano:PlutusBytes ;
+  cardano:bytesHex "bd29c133169d5146aceac8fdfe72e744ad9be0c8bcfcf2b9494e2a9b7e08b780" .
+
+_:61444a92_plutusData_outputDatum2_f0v_f1 cardano:fieldIndex 1 ;
+  cardano:fieldValue _:61444a92_plutusData_outputDatum2_f0v_f1v .
+
+_:61444a92_plutusData_outputDatum2_f0v_f1v a cardano:PlutusInteger ;
+  cardano:integerValue 0 .
+
+_:61444a92_outputDatum4 a cardano:Datum ;
+  cardano:hasHash <urn:cardano:id:DatumHash:b6ccac3bc5e94dc2d6fb87ffa2475531d973ea7837c5593a1ab77053235ee14e> ;
+  cardano:hasRawBytes "d87c9fd8799f5820bd29c133169d5146aceac8fdfe72e744ad9be0c8bcfcf2b9494e2a9b7e08b78000ffff" ;
+  cardano:hasPlutusData _:61444a92_plutusData_outputDatum4 .
+
+<urn:cardano:id:DatumHash:b6ccac3bc5e94dc2d6fb87ffa2475531d973ea7837c5593a1ab77053235ee14e> a cardano:Identifier ;
+  cardano:leafType "DatumHash" ;
+  cardano:bytesHex "b6ccac3bc5e94dc2d6fb87ffa2475531d973ea7837c5593a1ab77053235ee14e" .
+
+_:61444a92_plutusData_outputDatum4 a cardano:PlutusConstr ;
+  cardano:constrIndex 3 ;
+  cardano:hasField _:61444a92_plutusData_outputDatum4_f0 .
+
+_:61444a92_plutusData_outputDatum4_f0 cardano:fieldIndex 0 ;
+  cardano:fieldValue _:61444a92_plutusData_outputDatum4_f0v .
+
+_:61444a92_plutusData_outputDatum4_f0v a cardano:PlutusConstr ;
+  cardano:constrIndex 0 ;
+  cardano:hasField _:61444a92_plutusData_outputDatum4_f0v_f0 ;
+  cardano:hasField _:61444a92_plutusData_outputDatum4_f0v_f1 .
+
+_:61444a92_plutusData_outputDatum4_f0v_f0 cardano:fieldIndex 0 ;
+  cardano:fieldValue _:61444a92_plutusData_outputDatum4_f0v_f0v .
+
+_:61444a92_plutusData_outputDatum4_f0v_f0v a cardano:PlutusBytes ;
+  cardano:bytesHex "bd29c133169d5146aceac8fdfe72e744ad9be0c8bcfcf2b9494e2a9b7e08b780" .
+
+_:61444a92_plutusData_outputDatum4_f0v_f1 cardano:fieldIndex 1 ;
+  cardano:fieldValue _:61444a92_plutusData_outputDatum4_f0v_f1v .
+
+_:61444a92_plutusData_outputDatum4_f0v_f1v a cardano:PlutusInteger ;
+  cardano:integerValue 0 .
+
+# The output the input 4 spends, resolved at the script f9020f8b41f379bd4a5956ecd7e418974522aaaf32f834dcd32bfc9f, as the graph of a transaction with resolved inputs holds it (the type and the address, as `emitResolvedInput` of cardano-ledger-rdf v0.6.6.0 writes them).
+_:61444a92_input4 cardano:resolvedTo _:61444a92_resolvedInput4 .
+
+_:61444a92_resolvedInput4 a cardano:Output ;
+  cardano:atAddress _:61444a92_resolvedInput4Addr .
+
+_:61444a92_resolvedInput4Addr a cardano:Address ;
+  cardano:network 0 ;
+  cardano:hasPaymentCredential _:61444a92_resolvedInput4Cred .
+
+_:61444a92_resolvedInput4Cred a cardano:PaymentCredential ;
+  cardano:hasIdentifier <urn:cardano:id:PaymentScript:f9020f8b41f379bd4a5956ecd7e418974522aaaf32f834dcd32bfc9f> .
+
+<urn:cardano:id:PaymentScript:f9020f8b41f379bd4a5956ecd7e418974522aaaf32f834dcd32bfc9f> a cardano:Identifier ;
+  cardano:leafType "PaymentScript" ;
+  cardano:bytesHex "f9020f8b41f379bd4a5956ecd7e418974522aaaf32f834dcd32bfc9f" .

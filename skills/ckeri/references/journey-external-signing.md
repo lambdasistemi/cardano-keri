@@ -16,7 +16,7 @@ ckeri registry register --koios-url <KOIOS_URL> --network-time <NETWORK_TIME_DIR
 
 ## Read the bundle before it is signed
 
-The bundle is an asset: read it yourself and tell the person, for each body, its step name, its identity, its **deadline** and the signer address; compare the signer with the person's address (`signing-checklist.md`). A body whose deadline has passed is refused later as expired: stage again.
+The bundle is an asset: read it yourself and tell the person, for each body, its step name, its identity, its **deadline** and the signer address; compare the signer with the person's address (`signing-checklist.md`). A body whose deadline has passed is refused later as expired: stage again. How long a booking's bodies stay valid is the registry's booking width (`journey-deploy.md`); the receipt's `actual-width-ms` is the width this one got.
 
 ## Then
 

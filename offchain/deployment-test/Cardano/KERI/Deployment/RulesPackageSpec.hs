@@ -302,11 +302,10 @@ spec = describe "#897 the rule set package ckeri writes" $ do
         forM_ repaymentControls $ \name -> do
             exampleOf "nothing-but-payments" name mine `shouldSatisfy` (/= Nothing)
             forM_ repaymentSteps $ \step -> get name `shouldNotBe` get step
-        get "repayment-no-datum" `shouldNotSatisfy` BS.isInfixOf datumOpening
-        get "repayment-other-datum" `shouldNotSatisfy` BS.isInfixOf datumOpening
-        get "repayment-with-a-token" `shouldSatisfy` BS.isInfixOf datumOpening
-        get "repayment-with-a-stake-credential" `shouldSatisfy` BS.isInfixOf datumOpening
-        get "repayment-names-an-input-it-does-not-spend" `shouldSatisfy` BS.isInfixOf datumOpening
+        -- the repayment datums each example holds: a step holds its own, a control the valid one beside the altered output, which holds none of the repayment datum when its alteration is the datum
+        let datums name = length (filter (BS.isPrefixOf datumOpening) (BS.tails (get name)))
+        forM_ repaymentSteps $ \step -> datums step `shouldBe` 1
+        forM_ [("repayment-no-datum", 1), ("repayment-other-datum", 1), ("repayment-to-another-key", 1), ("repayment-with-a-token", 2), ("repayment-with-a-stake-credential", 2), ("repayment-names-an-input-it-does-not-spend", 2), ("repayment-names-an-input-that-is-not-repaid", 2)] $ \(name, count) -> datums name `shouldBe` count
         nub (map get (repaymentSteps <> repaymentControls)) `shouldSatisfy` ((== length (repaymentSteps <> repaymentControls)) . length)
     it "refuses a rule that is missing and a program that is not the attestation policy" $ do
         rules <- shippedRules

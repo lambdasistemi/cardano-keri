@@ -7,3 +7,4 @@
 - [x] why-zero-in-design-and-guides: the design page and the deploy guides say why 0 and what it assumes
 - [x] minimum-ada-constraint-in-guides: the deploy guides state the minimum ADA constraint in the words of the refusal
 - [x] deploy-commands-check-in-ci: a hosted check runs the built ckeri over the deploy commands, with failing controls
+- [ ] booking-width-in-journey-commands: the journey pages' deploy commands use a booking width that covers signing outside the run, and say why

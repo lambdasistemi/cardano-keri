@@ -136,7 +136,7 @@ The first violation says `(write it with --payer)`. That option is the one of `c
 
 ## 5. Sign with no network
 
-Nothing in `cwt sign` reads the network: the transactions come from the bundle and the evidence of what they spend comes with it. To see it, run the same command inside a network namespace that has no network at all, with `unshare -rn`. The command below is the one of step 3 with a destination of its own, `--out offline-witnesses`: `cwt sign` refuses to write a witness file that already exists, so the same command into the folder of step 3 would be refused. The file it writes is the witness:
+Nothing in `cwt sign` reads the network: the transactions come from the bundle and the evidence of what they spend comes with it. To see it, run the same command inside a network namespace that has no network at all, with `unshare -rn`. The command below is the one of step 3 with a destination of its own, `--out offline-witnesses`: `cwt sign` refuses to write a witness file that already exists, so the same command into the folder of step 3 would be refused. The file it writes is the witness. The repository's hosted check runs the same `cwt sign` inside a Nix build, whose sandbox has no network and no home, because its build machine does not allow `unshare -rn`; on a machine that does, the check runs the command shown as well and requires the same output.
 
 ```text
 --8<-- "docs-includes/signer-journey/offline-signing.txt"

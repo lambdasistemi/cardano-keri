@@ -430,8 +430,39 @@ def render(command, code, out, err, extra="", note=""):
     return "\n".join(parts) + "\n"
 
 
+OFFLINE_RAN = ["Nix sandbox"]
+DETAILS = {}
+
+
+def unshare_allowed():
+    """Whether this machine allows `unshare -rn` (a hosted runner may refuse user namespaces)."""
+    return run(["unshare", "-rn", "true"])[0] == 0
+
+
+def offline_in_nix_sandbox(work, args):
+    """`cwt sign` run inside a Nix build: its sandbox has no network and no home. The bundle, the package, the overlay and the key are copied into the build's input, so
+    what is run is what the reader has in the folder. Returns (exit status, standard output, standard error, the witness files written)."""
+    inp = work / "offline-input"
+    shutil.rmtree(inp, ignore_errors=True)
+    inp.mkdir()
+    for name in ("step.bundle", "me.overlay.ttl", "signer.skey"):
+        shutil.copy(work / name, inp / name)
+    shutil.copytree(work / "registry-package", inp / "registry-package")
+    (inp / "argv").write_text("\n".join(args) + "\n")
+    expr = (f'let f = builtins.getFlake "path:{ROOT / "tools/signer-journey"}"; '
+            f'in f.lib.x86_64-linux.offlineSign (builtins.path {{ path = "{inp}"; name = "offline-input"; }})')
+    code, out, err = run(["nix", "build", "--impure", "--no-link", "--print-out-paths", "--no-write-lock-file", "--expr", expr])
+    if code != 0:
+        fail(f"the Nix build that runs `cwt sign` with no network failed (exit {code}): {err.strip()[-600:]}")
+        return 1, "", "", []
+    result = Path(out.strip().splitlines()[-1])
+    names = (result / "listing").read_text().split() if (result / "listing").exists() else []
+    return int((result / "status").read_text()), (result / "stdout").read_text(), (result / "stderr").read_text(), sorted(names)
+
+
 def capture(dest):
     """Write the captured files into dest from the committed packages, with this cwt, in a folder of their own."""
+    OFFLINE_RAN[:] = ["Nix sandbox"]
     dest = Path(dest)
     dest.mkdir(parents=True, exist_ok=True)
     work = Path(tempfile.mkdtemp(prefix="signer-journey-"))
@@ -482,15 +513,23 @@ def capture(dest):
             if how == "offline":
                 # no network at all: a network namespace with a loopback that is down; the witness is written beside the bundle and listed
                 # its own destination: `cwt sign` refuses to write a witness file that exists, and the transaction was signed in the step before
-                command = ["unshare", "-rn", *sign[:-1], "offline-witnesses"]
-                code, out, err = run(command, cwd=work, env=env)
-                listing = ""
-                if (work / "offline-witnesses").is_dir():
-                    listing = "$ ls offline-witnesses\n" + "\n".join(sorted(p.name for p in (work / "offline-witnesses").iterdir()))
+                args = [*sign[1:-1], "offline-witnesses"]
+                command = ["unshare", "-rn", "cwt", *args]
+                code, out, err, names = offline_in_nix_sandbox(work, args)
+                if unshare_allowed():
+                    # where user namespaces are allowed, the command the page shows is run as well and must print the same
+                    c2, o2, e2 = run(command, cwd=work, env=env)
+                    names2 = sorted(p.name for p in (work / "offline-witnesses").iterdir()) if (work / "offline-witnesses").is_dir() else []
+                    if (c2, o2, e2, names2) != (code, out, err, names):
+                        fail(f"{name}: `unshare -rn cwt sign` and the Nix sandbox print different things (exit {c2} and {code})")
+                    OFFLINE_RAN.append("unshare -rn")
+                listing = "$ ls offline-witnesses\n" + "\n".join(names) if names else ""
                 (dest / f"{name}.txt").write_text(render(" ".join(command), code, out, err, listing))
+                DETAILS[name] = (code, err)
                 continue
             code, out, err = run(sign, cwd=work, env=env)
             (dest / f"{name}.txt").write_text(render(" ".join(sign), code, out, err))
+            DETAILS[name] = (code, err)
     finally:
         shutil.rmtree(work, ignore_errors=True)
 
@@ -515,7 +554,8 @@ def check_view(page):
         if text is None:
             fail(f"the release wrote no capture for {name}")
         elif not text.rstrip("\n").endswith(f"exit status: {status}"):
-            fail(f"{name}: expected {status}, got {text.rstrip().splitlines()[-1]!r}")
+            code, err = DETAILS.get(name, ("?", ""))
+            fail(f"{name}: expected {status}, got {text.rstrip().splitlines()[-1]!r}; what the command wrote to standard error: {err.strip()[-800:]!r}")
     text = Path(page).read_text(encoding="utf-8")
     files = included_files(text)
     included = set()
@@ -539,7 +579,7 @@ def check_view(page):
     for line in text.splitlines():
         if re.match(r"^(transaction \d+ of \d+: [0-9a-f]{64}|rule set: \S+ \S+ sha256:)", line.strip()):
             fail(f"the page carries a view typed by hand: {line.strip()[:60]!r}")
-    print(f"view: {len(now)} captured files regenerated with cwt {RELEASE}; {len(files)} includes of the page resolved and compared")
+    print(f"view: {len(now)} captured files regenerated with cwt {RELEASE}; {len(files)} includes of the page resolved and compared; the offline step run by: {', '.join(OFFLINE_RAN)}")
 
 
 # ---------------------------------------------------------------- the controls

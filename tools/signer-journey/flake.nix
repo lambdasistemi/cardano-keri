@@ -23,6 +23,23 @@
       '';
     in
     {
+      # `cwt sign` run inside a Nix build, whose sandbox has no network and no home: the offline proof of the page for a machine that does not allow user
+      # namespaces (`unshare -rn`). The input is a folder holding the bundle, the package, the overlay, the key and `argv`, the arguments of `cwt`, one per line.
+      lib.${system}.offlineSign =
+        input:
+        pkgs.runCommand "offline-sign" { nativeBuildInputs = [ cwt pkgs.coreutils ]; } ''
+          cp -r ${input} work
+          chmod -R u+w work
+          cd work
+          mkdir -p $out
+          mapfile -t args < argv
+          set +e
+          cwt "''${args[@]}" > $out/stdout 2> $out/stderr
+          echo $? > $out/status
+          set -e
+          if [ -d offline-witnesses ]; then ls offline-witnesses > $out/listing; fi
+        '';
+
       packages.${system} = {
         inherit cwt;
         # What the hosted checks run under: the released cwt, and the tools the check scripts use, and nothing of the host's.

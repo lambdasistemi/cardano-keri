@@ -3,13 +3,12 @@
 # rules/fixtures/signer: each fixture is a transaction the step built (NAME.unaltered.ttl), the same transaction after a stranger output, a foreign output
 # and a foreign script were added to it (NAME.altered.ttl), the overlay of its deployment as a rule set package carries it, which names no payer
 # (NAME.overlay.ttl), and the signer's own overlay in the layout `cwt local-overlay` writes, which names the payer (NAME.local-overlay.ttl). The two are joined, the
-# statements of the second after those of the first, as `cwt sign --local-overlay` joins them before the rules run. A step that pays a payee needs an input the command does not have yet; its fixture carries a NAME.held file naming the reason, and
-# its transaction as built is expected to be reported, which is the refusing side (the held ones are flow payments that wait on PR 758, tracked in #762), and its altered body must report the added outputs as well (the outputs a report names are compared).
+# statements of the second after those of the first, as `cwt sign --local-overlay` joins them before the rules run. The payment rule reads the repayment datum the builders write (issue 762). A fixture with a file NAME.reported is reported on purpose, for the outputs it lists after "outputs:" and for none other, and the second line says why: the conviction for its commitment deposit refund (the co-signer case, held by the operator), the sweep for the change of the end-to-end harness funding wallet, which is not the recipient who is its payer.
 #
 # Every package overlay must hold no payer (no entity labelled signer.payer or with an address), and every local overlay must add only: no subject of it is a subject
 # of the overlay it is joined to.
 #
-# Every unaltered transaction must pass both rules (a held one must be reported) and every altered one must be reported by each rule. Controls: a folder whose only rule never fires (rules/fixtures/never-fires.shacl.ttl)
+# Every unaltered transaction must pass both rules and every altered one must be reported by each rule. Controls: a folder whose only rule never fires (rules/fixtures/never-fires.shacl.ttl)
 # reports nothing, and a folder with no rule is refused; the altered transaction passes when what it adds is named in the overlay; an overlay without the payer, its address, or any one of the four
 # scripts is reported and not passed; the change is judged as a whole address (the same key on the other network, with a stake part, with a pointer, each in both
 # directions); a malformed overlay ends the check; a fixture missing one of its
@@ -121,7 +120,8 @@ expect() {
 # widen NAME OVERLAY: the overlay with every payment credential the altered transaction adds named as a script of the
 # deployment. The altered transaction must then pass: the reports come from what was added, and from nothing else in the transaction.
 widen() {
-    local name=$1 overlay=$2 label=${3:-ckeri.application} part kind hex n=0 out="$work/$name.widened${3:+.$3}.ttl"
+    local name=$1 overlay=$2 label=${3:-ckeri.application} part kind hex n=0 out
+    out="$work/$name.widened${3:+.$3}.ttl"
     cat "$overlay" >"$out"
     for part in unaltered altered; do
         grep -o "urn:cardano:id:Payment[A-Za-z]*:[0-9a-f]*" "$fixtures/$name.$part.ttl" | sort -u >"$work/$part.credentials"
@@ -148,37 +148,40 @@ without() {
     ' "$overlay" >"$out"
 }
 
+
+
 # output_indexes: the indexes of the outputs the last report in $work/report names as offending (sh:value of a result), sorted.
 output_indexes() {
-    grep -o 'sh:value  *<urn:cardano:utxo:[0-9a-f]*:[0-9]*>' "$work/report" | sed 's/.*://; s/>$//' | sort -n -u
+    { grep -o 'sh:value  *<urn:cardano:utxo:[0-9a-f]*:[0-9]*>' "$work/report" | sed 's/.*://; s/>$//' || true; } | sort -n -u
 }
 
-# held_reports SHAPES OVERLAY GRAPH OUT: the payment rule over a graph, ending in OUT the indexes of the outputs it reports; it must report at least one.
-held_reports() {
-    local status=0
+# expected_outputs FILE: the indexes the first line of a NAME.reported file lists after "outputs:", sorted.
+expected_outputs() {
+    sed -n '1s/^outputs: *//p' "$1" | tr ' ,' '\n\n' | grep . | sort -n -u
+}
+
+# expect_outputs LABEL exactly|more SHAPES OVERLAY GRAPH WANTED: the payment rule reports GRAPH, and the outputs its report names are exactly the WANTED indexes (a file of them), or those and
+# more (the added ones). A transaction as built that is reported on purpose is judged by the outputs it is reported for, so that a rule that reports every payment cannot pass.
+expect_outputs() {
+    local label=$1 how=$2 status=0 got
+    shift 2
+    local wanted=$4
     run_case "$1" "$2" "$3" || status=$?
-    if [ "$status" -ne 1 ]; then
-        echo "FAIL a held transaction ($3) was not reported: cq-rdf shacl ended $status" >&2
+    got=$work/outputs.got
+    output_indexes >"$got"
+    if [ "$status" -ne 1 ] || [ ! -s "$got" ] || [ ! -s "$wanted" ]; then
+        echo "FAIL $label: wanted a report naming outputs, cq-rdf shacl ended $status naming '$(tr '\n' ' ' <"$got")'" >&2
         failures=$((failures + 1))
+        return
     fi
-    output_indexes >"$4"
-    if [ ! -s "$4" ]; then
-        echo "FAIL the report on $3 names no offending output" >&2
-        failures=$((failures + 1))
-    fi
+    case $how in
+    exactly) if cmp -s "$got" "$wanted"; then echo "ok   $label: reported for the outputs $(tr '\n' ' ' <"$got")"; return; fi ;;
+    more) if [ -z "$(comm -23 "$wanted" "$got")" ] && [ -n "$(comm -13 "$wanted" "$got")" ]; then echo "ok   $label: reported for $(tr '\n' ' ' <"$got"), the added outputs and the ones as built"; return; fi ;;
+    esac
+    echo "FAIL $label: wanted the report to name the outputs '$(tr '\n' ' ' <"$wanted")' ($how), it names '$(tr '\n' ' ' <"$got")'" >&2
+    failures=$((failures + 1))
 }
 
-# held_discriminates LABEL AS_BUILT ALTERED: a held transaction is reported as built (it pays a payee the signer cannot name), so the report on the altered
-# body must name outputs the report as built does not, and keep the ones it does.
-held_discriminates() {
-    local label=$1 built=$2 altered=$3
-    if [ -s "$built" ] && [ -s "$altered" ] && [ -z "$(comm -23 "$built" "$altered")" ] && [ -n "$(comm -13 "$built" "$altered")" ]; then
-        echo "ok   $label: the altered body reports outputs the transaction as built does not: $(comm -13 "$built" "$altered" | tr '\n' ' ')"
-    else
-        echo "FAIL $label: the report on the altered body does not add to the report as built (as built: $(tr '\n' ' ' <"$built"); altered: $(tr '\n' ' ' <"$altered"))" >&2
-        failures=$((failures + 1))
-    fi
-}
 
 names=$(matched "$fixtures")
 
@@ -193,53 +196,42 @@ mkdir "$work/empty-folder"
 
 for name in $names; do
     overlay=$(joined "$name")
-    for rule in nothing-but-payments no-foreign-script-carried; do
-        if [ -e "$fixtures/$name.held" ] && [ "$rule" = nothing-but-payments ]; then
-            continue
+    reported=$fixtures/$name.reported
+    if [ -e "$reported" ]; then
+        # A transaction the payment rule reports on purpose: the outputs it is reported for are those the file lists, as built, with the additions named in the overlay, and with the additions.
+        expected_outputs "$reported" >"$work/$name.expected"
+        label="$name (reported on purpose: $(sed -n 2p "$reported" | cut -c1-70)...)"
+        expect_outputs "$label, nothing-but-payments, as built" exactly "$work/nothing-but-payments" "$overlay" "$fixtures/$name.unaltered.ttl" "$work/$name.expected"
+        expect_outputs "$name, nothing-but-payments, altered" more "$work/nothing-but-payments" "$overlay" "$fixtures/$name.altered.ttl" "$work/$name.expected"
+        expect "$name, no-foreign-script-carried, as built" passes "$work/no-foreign-script-carried" "$overlay" "$fixtures/$name.unaltered.ttl"
+        expect "$name, no-foreign-script-carried, altered" reports "$work/no-foreign-script-carried" "$overlay" "$fixtures/$name.altered.ttl"
+        expect "$name, no rule, altered (control)" passes "$work/no-rules" "$overlay" "$fixtures/$name.altered.ttl"
+        widen "$name" "$overlay"
+        expect_outputs "$name, nothing-but-payments, altered, the additions named in the overlay (control)" exactly "$work/nothing-but-payments" "$work/$name.widened.ttl" "$fixtures/$name.altered.ttl" "$work/$name.expected"
+        expect "$name, no-foreign-script-carried, altered, the additions named in the overlay (control)" passes "$work/no-foreign-script-carried" "$work/$name.widened.ttl" "$fixtures/$name.altered.ttl"
+        # the comparison itself: a report that is not the listed outputs is refused
+        printf '99\n' >"$work/$name.wrong"
+        if [ "$(expect_outputs "control" exactly "$work/nothing-but-payments" "$overlay" "$fixtures/$name.unaltered.ttl" "$work/$name.wrong" 2>&1 | grep -c '^FAIL')" -eq 1 ]; then
+            echo "ok   $name: a report that names other outputs than the listed ones is refused (control)"
+        else
+            echo "FAIL $name: the comparison accepted another set of outputs" >&2
+            failures=$((failures + 1))
         fi
+        continue
+    fi
+    for rule in nothing-but-payments no-foreign-script-carried; do
         expect "$name, $rule, as built" passes "$work/$rule" "$overlay" "$fixtures/$name.unaltered.ttl"
         expect "$name, $rule, altered" reports "$work/$rule" "$overlay" "$fixtures/$name.altered.ttl"
     done
     expect "$name, no rule, altered (control)" passes "$work/no-rules" "$overlay" "$fixtures/$name.altered.ttl"
-    if [ ! -e "$fixtures/$name.held" ]; then
-        widen "$name" "$overlay"
-        for rule in nothing-but-payments no-foreign-script-carried; do
-            expect "$name, $rule, altered, the additions named in the overlay (control)" passes "$work/$rule" "$work/$name.widened.ttl" "$fixtures/$name.altered.ttl"
-        done
-    else
-        # A held transaction pays a payee the signer cannot name, so the payment rule reports it as built. What the alteration adds is judged by the outputs the
-        # report names: the altered body reports the same output and the added ones, and with the added ones named in the overlay it reports the same output as built again.
-        label="$name (held: $(head -1 "$fixtures/$name.held")), nothing-but-payments"
-        held_reports "$work/nothing-but-payments" "$overlay" "$fixtures/$name.unaltered.ttl" "$work/$name.built.outputs"
-        held_reports "$work/nothing-but-payments" "$overlay" "$fixtures/$name.altered.ttl" "$work/$name.altered.outputs"
-        held_discriminates "$label, altered against as built" "$work/$name.built.outputs" "$work/$name.altered.outputs"
-        widen "$name" "$overlay"
-        held_reports "$work/nothing-but-payments" "$work/$name.widened.ttl" "$fixtures/$name.altered.ttl" "$work/$name.widened.outputs"
-        if cmp -s "$work/$name.built.outputs" "$work/$name.widened.outputs"; then
-            echo "ok   $label, the additions named in the overlay (control): the report is the one as built"
-        else
-            echo "FAIL $label, the additions named in the overlay: the report is not the one as built ($(tr '\n' ' ' <"$work/$name.widened.outputs"))" >&2
-            failures=$((failures + 1))
-        fi
-        # the discriminator itself: a report that adds nothing to itself is refused
-        if [ "$(held_discriminates "control" "$work/$name.built.outputs" "$work/$name.built.outputs" 2>&1 | grep -c '^FAIL')" -eq 1 ]; then
-            echo "ok   $label: a report that adds nothing to the one as built is refused (control)"
-        else
-            echo "FAIL $label: the comparison accepted a report that adds nothing" >&2
-            failures=$((failures + 1))
-        fi
-    fi
+    widen "$name" "$overlay"
+    for rule in nothing-but-payments no-foreign-script-carried; do
+        expect "$name, $rule, altered, the additions named in the overlay (control)" passes "$work/$rule" "$work/$name.widened.ttl" "$fixtures/$name.altered.ttl"
+    done
 done
 
-# The controls of a missing input, on the first fixture that is not held: a rule that lacks an input reports it.
-first=
-for name in $names; do
-    if [ ! -e "$fixtures/$name.held" ]; then first=$name; break; fi
-done
-if [ -z "$first" ]; then
-    echo "FAIL every fixture is held" >&2
-    exit 2
-fi
+# The controls of a missing input, on the first fixture: a rule that lacks an input reports it.
+first=$(echo "$names" | head -1)
 overlay=$(joined "$first")
 as_built=$fixtures/$first.unaltered.ttl
 # The overlay without one of its inputs, each input in turn: every rule that reads it reports the transaction as built, so that no label is optional.
@@ -359,6 +351,110 @@ expect "$first, nothing-but-payments, the change at the payer's own pointer addr
 expect "$first, nothing-but-payments, the change without the stake credential the payer has (control)" reports "$work/nothing-but-payments" "$work/names-with-stake.ttl" "$as_built"
 expect "$first, nothing-but-payments, the change without the pointer the payer has (control)" reports "$work/nothing-but-payments" "$work/names-pointer.ttl" "$as_built"
 expect "$first, nothing-but-payments, the overlay names the key but not its address (control)" reports "$work/nothing-but-payments" "$work/no-payer-address.ttl" "$work/empty.ttl"
+# The controls of the repayment datum (issue 762), on the return of a request as the builder makes it (request-return): its one payment, the refund to the booked refund address, carries the
+# repayment datum naming the request it spends. Each control changes that one output, and the report must name it by the message of its own kind and by none of the messages of the other kinds:
+#   no datum              the output carries no datum, a stranger's output to the rule
+#   a datum hash only     the output carries a datum with no plutus data tree: not an inline datum
+#   other constructor     the datum is another constructor than the repayment datum's
+#   an extra field        the datum is the repayment datum with one more field
+#   wrong input           the datum names a transaction id the transaction does not spend, an index of the spent transaction it does not spend, a reference input, a collateral input
+#   a token               the output carries a token
+#   a stake credential    the output is at an address with a stake credential
+#   a stake pointer       the output is at an address with a pointer stake reference
+m_no_datum='repays no input: it carries no datum'
+m_other_datum='carries a datum that is not the repayment datum'
+m_wrong_input='pays a repayment datum that names an input the transaction does not spend'
+m_token_or_stake='a payment carries a token or a stake reference'
+# expect_message LABEL MESSAGE GRAPH: the payment rule reports GRAPH, with MESSAGE among the messages of its report and none of the other three kinds.
+expect_message() {
+    local label=$1 message=$2 graph=$3 status=0 other
+    run_case "$work/nothing-but-payments" "$payment_overlay" "$graph" || status=$?
+    if [ "$status" -ne 1 ] || ! grep -Fq "$message" "$work/report"; then
+        echo "FAIL $label: wanted a report with the message '$message', cq-rdf shacl ended $status" >&2
+        cat "$work/report" >&2
+        failures=$((failures + 1))
+        return
+    fi
+    for other in "$m_no_datum" "$m_other_datum" "$m_wrong_input" "$m_token_or_stake"; do
+        if [ "$other" != "$message" ] && grep -Fq "$other" "$work/report"; then
+            echo "FAIL $label: the report holds the message '$other' beside '$message'" >&2
+            failures=$((failures + 1))
+            return
+        fi
+    done
+    echo "ok   $label: reported with its own message"
+}
+# derive FILE OUT SED...: the file with the sed script applied; a derivation that changes nothing ends the check.
+derive() {
+    local file=$1 out=$2
+    shift 2
+    sed "$@" "$file" >"$out"
+    if cmp -s "$file" "$out"; then
+        echo "FAIL the derivation of $out from $file changed nothing" >&2
+        exit 2
+    fi
+}
+payment_name=request-return
+payment=$fixtures/$payment_name.unaltered.ttl
+payment_overlay=$(joined "$payment_name")
+# the datum node of the payment and its tree, as `cq-rdf body` names them: _:TXID_outputDatumN and _:TXID_plutusData_outputDatumN
+datum_node=$(grep -E '^_:[0-9a-f]+_outputDatum[0-9]+ a cardano:Datum' "$payment" | cut -d' ' -f1)
+if [ "$(echo "$datum_node" | grep -c .)" -ne 1 ]; then
+    echo "FAIL the $payment_name has not exactly one output datum: '$datum_node'" >&2
+    exit 2
+fi
+tx_prefix=${datum_node#_:}
+tx_prefix=${tx_prefix%_outputDatum*}
+datum=${datum_node/_outputDatum/_plutusData_outputDatum}
+expect "$payment_name, nothing-but-payments, the refund as built" passes "$work/nothing-but-payments" "$payment_overlay" "$payment"
+derive "$payment" "$work/payee-no-datum.ttl" "s/cardano:hasDatum ${datum_node} \./cardano:hasDatumHidden ${datum_node} ./"
+expect_message "$payment_name, the refund with no datum (control)" "$m_no_datum" "$work/payee-no-datum.ttl"
+derive "$payment" "$work/payee-datum-hash.ttl" "s/cardano:hasPlutusData ${datum} \./cardano:hasPlutusDataHidden ${datum} ./"
+expect_message "$payment_name, the refund with a datum hash only (control)" "$m_other_datum" "$work/payee-datum-hash.ttl"
+derive "$payment" "$work/payee-other-constructor.ttl" "/^${datum} a cardano:PlutusConstr/{n;s/constrIndex 3/constrIndex 2/}"
+expect_message "$payment_name, the refund with another constructor (control)" "$m_other_datum" "$work/payee-other-constructor.ttl"
+derive "$payment" "$work/payee-extra-field.ttl" "s/^  cardano:hasField ${datum}_f0 \./  cardano:hasField ${datum}_f0 ;\n  cardano:hasField ${datum}_f1 ./"
+printf '\n%s_f1 cardano:fieldIndex 1 ;\n  cardano:fieldValue %s_f1v .\n\n%s_f1v a cardano:PlutusInteger ;\n  cardano:integerValue 0 .\n' "$datum" "$datum" "$datum" >>"$work/payee-extra-field.ttl"
+expect_message "$payment_name, the refund with an extra field (control)" "$m_other_datum" "$work/payee-extra-field.ttl"
+derive "$payment" "$work/payee-wrong-id.ttl" "/^${datum}_f0v_f0v a cardano:PlutusBytes/{n;s/\"[0-9a-f]*\"/\"$(printf '0%.0s' $(seq 64))\"/}"
+expect_message "$payment_name, the refund naming a transaction it does not spend (control)" "$m_wrong_input" "$work/payee-wrong-id.ttl"
+derive "$payment" "$work/payee-wrong-index.ttl" "/^${datum}_f0v_f1v a cardano:PlutusInteger/{n;s/integerValue [0-9]*/integerValue 7/}"
+expect_message "$payment_name, the refund naming an index it does not spend (control)" "$m_wrong_input" "$work/payee-wrong-index.ttl"
+# A reference input is in the transaction and is not spent by it: a datum that names it names an input the transaction does not spend (the collateral of this return is one of the inputs it spends, so it is no control).
+# Each is read from the graph (the transaction id of its reference), never typed.
+for kind in refInput; do
+    id=$(grep -A1 "^_:${tx_prefix}_${kind}TxOutRef1 a cardano:TxOutRef" "$payment" | grep -o 'TxId:[0-9a-f]*' | cut -d: -f2)
+    if ! [[ $id =~ ^[0-9a-f]{64}$ ]] || grep -A1 "^_:${tx_prefix}_inputTxOutRef[0-9]* a cardano:TxOutRef" "$payment" | grep -q "TxId:$id"; then
+        echo "FAIL the $kind of the $payment_name is read as '$id', which is not a transaction id the return does not spend" >&2
+        exit 2
+    fi
+    derive "$payment" "$work/payee-names-$kind.ttl" "/^${datum}_f0v_f0v a cardano:PlutusBytes/{n;s/\"[0-9a-f]*\"/\"$id\"/}"
+    expect_message "$payment_name, the refund naming the $kind of the transaction (control)" "$m_wrong_input" "$work/payee-names-$kind.ttl"
+done
+derive "$payment" "$work/payee-token.ttl" "s/^  cardano:hasDatum ${datum_node} \./  cardano:hasAssetValue _:payee_assets ;\n  cardano:hasDatum ${datum_node} ./"
+printf '\n_:payee_assets rdf:first _:payee_asset ;\n  rdf:rest rdf:nil .\n\n_:payee_asset a cardano:Asset ;\n  cardano:hasIdentifier <urn:cardano:id:AssetClass:f2eda709c815f04752ac946de58c53fe40801a34cfff99c6614b687ae54a3c93ab98b4fe8a557b46ba8828437ce2383e35f2f446b0855c8fa50455b0> ;\n  cardano:quantity 1 .\n' >>"$work/payee-token.ttl"
+expect_message "$payment_name, the refund carrying a token (control)" "$m_token_or_stake" "$work/payee-token.ttl"
+# the address node of the refund and the node of its payment credential, read from the output that carries the datum
+payee_address=$(perl -0ne 'print $1 if /<urn:cardano:utxo:[^>]+> a cardano:Output ;\n(?:  [^\n]*\n)*?  cardano:atAddress (\S+) ;\n(?:  [^\n]*\n)*?  cardano:hasDatum '"$datum_node"' \./' "$payment")
+payee_credential=$(sed -n "s/^${payee_address} a cardano:Address ;\$/&/p;" "$payment" >/dev/null; grep -A3 "^${payee_address} a cardano:Address" "$payment" | grep -o 'cardano:hasPaymentCredential [^ ;.]*' | cut -d' ' -f2)
+if [ -z "$payee_address" ] || [ -z "$payee_credential" ]; then
+    echo "FAIL the address of the refund of the $payment_name was not read: '$payee_address' '$payee_credential'" >&2
+    exit 2
+fi
+at_other_address() { # NAME NODE: the refund of the payment at the address NODE
+    perl -0pe 's/(<urn:cardano:utxo:[^>]+> a cardano:Output ;\n(?:  [^\n]*\n)*?  cardano:atAddress )\Q'"$payee_address"'\E( ;\n(?:  [^\n]*\n)*?  cardano:hasDatum \Q'"$datum_node"'\E \.)/$1'"$2"'$2/' "$payment" >"$work/$1.ttl"
+    if cmp -s "$payment" "$work/$1.ttl"; then
+        echo "FAIL the derivation of $1 from the $payment_name changed nothing" >&2
+        exit 2
+    fi
+}
+at_other_address payee-stake _:payee_with_stake
+printf '\n_:payee_with_stake a cardano:Address ;\n  cardano:hasPaymentCredential %s ;\n  cardano:hasStakeCredential _:payee_stake_credential .\n\n_:payee_stake_credential a cardano:StakeCredential ;\n  cardano:hasIdentifier <urn:cardano:id:StakeKey:9493315cd92eb5d8c4304e67b7e16ae36d61d34502694657811a2c8e> .\n' "$payee_credential" >>"$work/payee-stake.ttl"
+expect_message "$payment_name, the refund at an address with a stake credential (control)" "$m_token_or_stake" "$work/payee-stake.ttl"
+at_other_address payee-pointer _:payee_with_pointer
+printf '\n_:payee_with_pointer a cardano:Address ;\n  cardano:hasPaymentCredential %s ;\n  cardano:hasStakePointer _:payee_stake_pointer .\n\n_:payee_stake_pointer a cardano:StakePointer ;\n  cardano:pointerSlot 1 ;\n  cardano:pointerTransactionIndex 0 ;\n  cardano:pointerCertificateIndex 0 .\n' "$payee_credential" >>"$work/payee-pointer.ttl"
+expect_message "$payment_name, the refund at an address with a pointer stake reference (control)" "$m_token_or_stake" "$work/payee-pointer.ttl"
+
 # The control of the conversion: an overlay that is not Turtle ends the check for that reason, and is not counted as a passing case.
 printf 'this is not turtle {\n' >"$work/malformed.overlay.ttl"
 status=0

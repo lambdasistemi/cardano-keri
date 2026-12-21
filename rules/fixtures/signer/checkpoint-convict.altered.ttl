@@ -1,5 +1,6 @@
 # checkpoint conviction, altered. Origin: a devnet run of the end-to-end tests of branch explore/rdf-nothing-but-payments (commit 2659e018), scenario "the checkpoint shard (e2e-checkpoint-3: examples #345, #522, #350)",
 # KERI_E2E_SMUGGLE=1; the body of transaction 61444a92fe077fed1dd6792cdb8277ef99d3dbd359b511cb40afea72ba3e6de6 converted by `cq-rdf body` (cardano-ledger-rdf v0.4.0.0).
+# This body is the earlier capture, taken before the conviction builder wrote repayment datums, with the datums the current builder writes added: outputs 1 (the convictor's payment) and 3 (the refund the checkpoint committed) carry the inline datum Constr 3 [Constr 0 [bd29c133...80, 0]] naming the spent checkpoint state input (offchain/e2e/E2E/Checkpoint/Builders.hs, stateIn; the same input the observer redeemers of the body carry), written at the end of the file in the form `cq-rdf body` v0.6.6.0 writes a datum and its plutus data tree. Output 0, the commitment deposit refund to its committer, stays bare as the validators require (the co-signer case). Nothing else of the body was changed.
 # With KERI_E2E_SMUGGLE=1 the tests add to the built transaction a 5 ADA output at a stranger's key carrying a foreign-policy token and a reference script, a 2 ADA output at the foreign script, and the foreign native script to the witness set.
 @prefix cardano: <https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano#> .
 @prefix owl:     <http://www.w3.org/2002/07/owl#> .
@@ -197,7 +198,8 @@ _:61444a92_refInputTxOutRef4 a cardano:TxOutRef ;
 <urn:cardano:utxo:61444a92fe077fed1dd6792cdb8277ef99d3dbd359b511cb40afea72ba3e6de6:1> a cardano:Output ;
   cardano:hasIndex 1 ;
   cardano:atAddress _:7b65bd9e9a42749ea32c43a4629eb4c71e7677c9f2a0b83ae856815cAddr ;
-  cardano:lovelace 50000000 .
+  cardano:lovelace 50000000 ;
+  cardano:hasDatum _:61444a92_outputDatum2 .
 
 #
 # Output 3
@@ -236,7 +238,8 @@ _:61444a92_outputDatum3 a cardano:Datum ;
 <urn:cardano:utxo:61444a92fe077fed1dd6792cdb8277ef99d3dbd359b511cb40afea72ba3e6de6:3> a cardano:Output ;
   cardano:hasIndex 3 ;
   cardano:atAddress _:f92331d882d35e05978c558352a66c61f476838e1e2fd1c4ae7fc0d6Addr ;
-  cardano:lovelace 6000000 .
+  cardano:lovelace 6000000 ;
+  cardano:hasDatum _:61444a92_outputDatum4 .
 
 #
 # Output 5
@@ -511,3 +514,73 @@ _:61444a92_exUnits5 a cardano:ExUnits ;
 _:61444a92_scriptWitness1 a cardano:NativeScript ;
   a cardano:ScriptAll ;
   cardano:hasHash <urn:cardano:id:ScriptHash:d441227553a0f1a965fee7d60a0f724b368dd1bddbc208730fccebcf> .
+
+#
+# Repayment datum of the payee outputs: Constr 3 [Constr 0 [id, index]] naming the input bd29c133169d5146aceac8fdfe72e744ad9be0c8bcfcf2b9494e2a9b7e08b780:0, as `cq-rdf body` v0.6.6.0 writes it.
+#
+
+_:61444a92_outputDatum2 a cardano:Datum ;
+  cardano:hasHash <urn:cardano:id:DatumHash:b6ccac3bc5e94dc2d6fb87ffa2475531d973ea7837c5593a1ab77053235ee14e> ;
+  cardano:hasRawBytes "d87c9fd8799f5820bd29c133169d5146aceac8fdfe72e744ad9be0c8bcfcf2b9494e2a9b7e08b78000ffff" ;
+  cardano:hasPlutusData _:61444a92_plutusData_outputDatum2 .
+
+<urn:cardano:id:DatumHash:b6ccac3bc5e94dc2d6fb87ffa2475531d973ea7837c5593a1ab77053235ee14e> a cardano:Identifier ;
+  cardano:leafType "DatumHash" ;
+  cardano:bytesHex "b6ccac3bc5e94dc2d6fb87ffa2475531d973ea7837c5593a1ab77053235ee14e" .
+
+_:61444a92_plutusData_outputDatum2 a cardano:PlutusConstr ;
+  cardano:constrIndex 3 ;
+  cardano:hasField _:61444a92_plutusData_outputDatum2_f0 .
+
+_:61444a92_plutusData_outputDatum2_f0 cardano:fieldIndex 0 ;
+  cardano:fieldValue _:61444a92_plutusData_outputDatum2_f0v .
+
+_:61444a92_plutusData_outputDatum2_f0v a cardano:PlutusConstr ;
+  cardano:constrIndex 0 ;
+  cardano:hasField _:61444a92_plutusData_outputDatum2_f0v_f0 ;
+  cardano:hasField _:61444a92_plutusData_outputDatum2_f0v_f1 .
+
+_:61444a92_plutusData_outputDatum2_f0v_f0 cardano:fieldIndex 0 ;
+  cardano:fieldValue _:61444a92_plutusData_outputDatum2_f0v_f0v .
+
+_:61444a92_plutusData_outputDatum2_f0v_f0v a cardano:PlutusBytes ;
+  cardano:bytesHex "bd29c133169d5146aceac8fdfe72e744ad9be0c8bcfcf2b9494e2a9b7e08b780" .
+
+_:61444a92_plutusData_outputDatum2_f0v_f1 cardano:fieldIndex 1 ;
+  cardano:fieldValue _:61444a92_plutusData_outputDatum2_f0v_f1v .
+
+_:61444a92_plutusData_outputDatum2_f0v_f1v a cardano:PlutusInteger ;
+  cardano:integerValue 0 .
+
+_:61444a92_outputDatum4 a cardano:Datum ;
+  cardano:hasHash <urn:cardano:id:DatumHash:b6ccac3bc5e94dc2d6fb87ffa2475531d973ea7837c5593a1ab77053235ee14e> ;
+  cardano:hasRawBytes "d87c9fd8799f5820bd29c133169d5146aceac8fdfe72e744ad9be0c8bcfcf2b9494e2a9b7e08b78000ffff" ;
+  cardano:hasPlutusData _:61444a92_plutusData_outputDatum4 .
+
+<urn:cardano:id:DatumHash:b6ccac3bc5e94dc2d6fb87ffa2475531d973ea7837c5593a1ab77053235ee14e> a cardano:Identifier ;
+  cardano:leafType "DatumHash" ;
+  cardano:bytesHex "b6ccac3bc5e94dc2d6fb87ffa2475531d973ea7837c5593a1ab77053235ee14e" .
+
+_:61444a92_plutusData_outputDatum4 a cardano:PlutusConstr ;
+  cardano:constrIndex 3 ;
+  cardano:hasField _:61444a92_plutusData_outputDatum4_f0 .
+
+_:61444a92_plutusData_outputDatum4_f0 cardano:fieldIndex 0 ;
+  cardano:fieldValue _:61444a92_plutusData_outputDatum4_f0v .
+
+_:61444a92_plutusData_outputDatum4_f0v a cardano:PlutusConstr ;
+  cardano:constrIndex 0 ;
+  cardano:hasField _:61444a92_plutusData_outputDatum4_f0v_f0 ;
+  cardano:hasField _:61444a92_plutusData_outputDatum4_f0v_f1 .
+
+_:61444a92_plutusData_outputDatum4_f0v_f0 cardano:fieldIndex 0 ;
+  cardano:fieldValue _:61444a92_plutusData_outputDatum4_f0v_f0v .
+
+_:61444a92_plutusData_outputDatum4_f0v_f0v a cardano:PlutusBytes ;
+  cardano:bytesHex "bd29c133169d5146aceac8fdfe72e744ad9be0c8bcfcf2b9494e2a9b7e08b780" .
+
+_:61444a92_plutusData_outputDatum4_f0v_f1 cardano:fieldIndex 1 ;
+  cardano:fieldValue _:61444a92_plutusData_outputDatum4_f0v_f1v .
+
+_:61444a92_plutusData_outputDatum4_f0v_f1v a cardano:PlutusInteger ;
+  cardano:integerValue 0 .

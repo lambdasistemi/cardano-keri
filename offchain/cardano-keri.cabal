@@ -611,6 +611,7 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RegistryWriterEvidenceSpec
     Cardano.KERI.Deployment.ReleaseTermsSpec
     Cardano.KERI.Deployment.RulesPackageSpec
+    Cardano.KERI.Deployment.SignerFixtureBodiesSpec
     Cardano.KERI.Deployment.ScriptArityFixture
     Cardano.KERI.Deployment.ScriptAritySpec
     Cardano.KERI.Deployment.SpellingExportSpec

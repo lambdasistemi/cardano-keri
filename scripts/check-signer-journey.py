@@ -138,53 +138,55 @@ def expand(page_text):
     return out
 
 
-def statements(lines):
-    """Every command line the page shows: ($ lines of a block, every line of a bash block, continuation lines joined) and every inline code span."""
-    found, fence, info = [], False, ""
-    pending = ""
+# where a command ends: a shell operator, a subshell, a diagram label's end or line break, the end of an arrow
+SEGMENT_END = re.compile(r"&&|\|\||\||;|\$\(|\(|\)|`|<br\s*/?>|\[|\]|-->")
+# a redirection ends the words of a command
+REDIRECTION = re.compile(r"^(>|>>|\d*>(&\d)?|<|<<<?|\d*<\()")
+CWT_WORD = re.compile(r"(?<![\w./:-])cwt(?![\w:-])")
+WALLET_WORDS = re.compile(r"(?<![\w./:-])ckeri\s+wallet(?![\w-])")
+
+
+def sources(lines):
+    """Every piece of the page that is not running prose, derived from its markup and not from a list of places: each line of a fenced block (whatever its kind: a
+    shell block, an output, a diagram), continuation lines joined, and each inline code span. And the prose that is left, for the one rule it must obey."""
+    code, prose, fence, pending = [], [], False, ""
     for line in lines:
-        if line.startswith("```"):
-            if not fence:
-                fence, info = True, line[3:].strip().split()[0] if line[3:].strip() else ""
-            else:
-                fence = False
+        if line.lstrip().startswith("```"):
+            fence = not fence
+            if pending:
+                code.append(pending)
             pending = ""
             continue
         if fence:
-            if info in ("mermaid", "turtle"):
-                continue
-            text = line
-            if pending:
-                text = pending + " " + text.strip()
-                pending = ""
+            text = pending + " " + line.strip() if pending else line
+            pending = ""
             if text.endswith("\\"):
                 pending = text[:-1].rstrip()
                 continue
-            is_command = text.startswith("$ ") or info in ("bash", "sh")
-            if is_command:
-                found.append(re.sub(r"\s#\s.*$", "", text[2:] if text.startswith("$ ") else text))
+            code.append(text)
         else:
-            for span in re.findall(r"`([^`\n]+)`", line):
-                found.append(span)
+            code.extend(re.findall(r"`([^`\n]+)`", line))
+            prose.append(re.sub(r"`[^`\n]+`", " ", line))
+    if pending:
+        code.append(pending)
+    return code, prose
+
+
+def invocations(code):
+    """(program, words) for every `cwt` and every `ckeri wallet` anywhere in the code pieces, each command of a compound line on its own; `words` is what follows the
+    program up to the end of the command."""
+    found = []
+    for piece in code:
+        for segment in SEGMENT_END.split(piece):
+            for program, pattern in (("cwt", CWT_WORD), ("ckeri wallet", WALLET_WORDS)):
+                for m in pattern.finditer(segment):
+                    words = []
+                    for token in segment[m.end():].split():
+                        if REDIRECTION.match(token):
+                            break
+                        words.append(token.strip("\"';"))
+                    found.append((program, [w for w in words if w]))
     return found
-
-
-STOP = re.compile(r"^(\||\|\||;|&&|\)|>|>>|2>|2>&1|<|\d*<\(|<<<?)")
-
-
-def command_after(statement, program):
-    """The tokens after the word `program` in a statement, up to a shell operator; None when the word is not there."""
-    tokens = statement.split()
-    for i, t in enumerate(tokens):
-        if t == program or (program == "ckeri wallet" and t == "ckeri" and tokens[i + 1:i + 2] == ["wallet"]):
-            start = i + (2 if program == "ckeri wallet" else 1)
-            rest = []
-            for token in tokens[start:]:
-                if STOP.match(token):
-                    break
-                rest.append(token.strip("\"';`"))
-            return rest
-    return None
 
 
 def is_flag(token):
@@ -267,38 +269,47 @@ def read_statement(tokens, tree):
 def check_commands(page):
     text = page.read_text(encoding="utf-8")
     lines = expand(text)
-    stmts = statements(lines)
+    code, prose = sources(lines)
+    found = invocations(code)
     seen, lacks, flags_named, bare = set(), set(), set(), []
     cwt_tree, wallet = CwtTree(), WalletTree()
-    for s in stmts:
-        tokens = command_after(s, "cwt")
-        if tokens:
+    # the one rule for prose: an invocation is code, so that it is read; a `cwt` or a `ckeri wallet` followed by a command or a flag outside code is refused
+    commands = set(cwt_tree.children([]))
+    for line in prose:
+        for m in CWT_WORD.finditer(line):
+            nxt = line[m.end():].split()[:1]
+            if nxt and (nxt[0] in commands or is_flag(nxt[0])):
+                fail(f"an invocation is written as prose, where it is not read: {line.strip()[max(0, m.start() - 20):m.end() + 30]!r}; put it in code")
+        for m in WALLET_WORDS.finditer(line):
+            nxt = line[m.end():].split()[:1]
+            if nxt and (nxt[0] in wallet.children([]) or is_flag(nxt[0])):
+                fail(f"an invocation is written as prose, where it is not read: {line.strip()[max(0, m.start() - 20):m.end() + 30]!r}; put it in code")
+    for program, tokens in found:
+        if not tokens:
+            continue  # the program named, with no command: a mention
+        if program == "cwt":
             path, flags, errors = read_statement(tokens, cwt_tree)
             for e in errors:
                 fail(f"`cwt {' '.join(tokens)}`: {e}")
             if errors:
                 continue
-            if not path:
-                fail(f"`cwt {' '.join(tokens)}`: names no command of cwt {RELEASE}")
-                continue
             helptext = cwt_tree.text(path)
             if helptext is None:
                 fail(f"`cwt {' '.join(path)} --help` failed")
                 continue
-            seen.add(" ".join(path))
+            if path:
+                seen.add(" ".join(path))
             for f in flags:
                 flags_named.add(f)
                 if not has_flag(helptext, f):
                     fail(f"`cwt {' '.join(path)}` has no flag {f} in cwt {RELEASE}")
-                elif wallet.text(path) is None:
+                elif path and wallet.text(path) is None:
                     lacks.add(" ".join(path))
-                elif not has_flag(wallet.text(path), f):
+                elif path and not has_flag(wallet.text(path), f):
                     lacks.add(f"{' '.join(path)} {f}")
-            if wallet.text(path) is None:
+            if path and wallet.text(path) is None:
                 lacks.add(" ".join(path))
-            continue
-        tokens = command_after(s, "ckeri wallet")
-        if tokens:
+        else:
             path, flags, errors = read_statement(tokens, wallet)
             for e in errors:
                 fail(f"`ckeri wallet {' '.join(tokens)}`: {e} (docs/wallet.md, the page of the mounted tree)")
@@ -332,7 +343,7 @@ def check_commands(page):
         for item in sorted(declared):
             if f"`{item}`" not in text.replace("`cwt ", "`"):
                 fail(f"the ckeri-wallet-lacks line names `{item}` and no sentence of the page does")
-    print(f"commands: {len(stmts)} statements, {len(seen)} cwt commands ({', '.join(sorted(seen))}), {len(flags_named)} flags")
+    print(f"commands: {len(found)} invocations, {len(seen)} cwt commands ({', '.join(sorted(seen))}), {len(flags_named)} flags")
 
 
 # ---------------------------------------------------------------- the captured views
@@ -452,7 +463,7 @@ def capture(dest):
             if how == "mounted":
                 command = ["cwt", "sign", bundle.name, "--signing-key", "signer.skey", "--network-magic", NETWORK_MAGIC, "--out", "witnesses"]
                 code, out, err = run(["cwt-mounted", *command[1:]], cwd=work, env=env)
-                (dest / f"{name}.txt").write_text(render(" ".join(command), code, out, err, note=f"run with cwt {MOUNTED}, the release that ckeri wallet mounts"))
+                (dest / f"{name}.txt").write_text(render(" ".join(command), code, out, err, note=f"run with the release {MOUNTED} that is mounted as ckeri wallet"))
                 shutil.rmtree(work / "witnesses", ignore_errors=True)
                 continue
             # the identity the registry publishes for its package: what the wallet reads from the folder, before anything is pinned
@@ -580,6 +591,15 @@ def self_test():
         controls.append(("commands: a misspelled flag with a value in a statement", "commands", page("value.md", appended("```bash\ncwt sign x.bundle --signing-key-vualt alice.age\n```")), "no flag --signing-key-vualt"))
         controls.append(("commands: a ckeri wallet command the mounted tree lacks", "commands", page("wallet.md", appended("```bash\nckeri wallet local-overlay --network-magic 42\n```")), "'local-overlay' is not a command of `ckeri wallet`"))
         controls.append(("commands: a misspelled ckeri wallet subcommand", "commands", page("wallet-typo.md", appended("```bash\nckeri wallet bundle chekc step.bundle\n```")), "'chekc' is not a command of `ckeri wallet bundle`"))
+        label = '"cwt sign<br/>rules, then the view"'
+        assert label in base, "the control's edit does not apply: the diagram label of the page has changed"
+        controls.append(("commands: a misspelled command in a diagram label", "commands", page("diagram.md", base.replace(label, '"cwt sgin<br/>rules, then the view"')), "'sgin' is not a command of"))
+        controls.append(("commands: a second command after && on one line", "commands", page("and.md", appended("```bash\ncwt address --signing-key k --network-magic 42 && cwt bundle chekc y\n```")), "'chekc' is not a command of `cwt bundle`"))
+        controls.append(("commands: a second command after ; on one line", "commands", page("semi.md", appended("```bash\ncwt address --signing-key k --network-magic 42; cwt sgin y\n```")), "'sgin' is not a command of"))
+        controls.append(("commands: a second command after a pipe", "commands", page("pipe.md", appended("```bash\ncwt local-overlay --signing-key k --network-magic 42 | cwt no-such\n```")), "'no-such' is not a command of"))
+        controls.append(("commands: a second ckeri wallet command after && on one line", "commands", page("wallet-and.md", appended("```bash\ncwt address --signing-key k --network-magic 42 && ckeri wallet bundle chekc y\n```")), "'chekc' is not a command of `ckeri wallet bundle`"))
+        controls.append(("commands: an invocation in inline code after a subshell", "commands", page("subshell.md", appended("Use `x=$(cwt sgin y)` here.")), "'sgin' is not a command of"))
+        controls.append(("commands: an invocation written as prose", "commands", page("prose.md", appended("Then run cwt sign to check it.")), "written as prose"))
         controls.append(("commands: a lacks line that is not true", "commands", page("lacks.md", re.sub(r"<!-- ckeri-wallet-lacks: ", "<!-- ckeri-wallet-lacks: seal; ", base, count=1)), "is not true"))
         controls.append(("view: one digit of a view changed, in a copy elsewhere with the same names", "view",
                          with_copy_of_captured("copy-digit", change("view-payments.txt", "fee 200000 lovelace", "fee 200001 lovelace")), "view-payments.txt: the file the page includes"))

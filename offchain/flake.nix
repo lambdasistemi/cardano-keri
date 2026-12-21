@@ -566,12 +566,14 @@
             name = "rules-package";
             runtimeInputs = [
               inputs.cardanoLedgerRdf.packages.${system}.cq-rdf
+              pkgs.bash
+              pkgs.coreutils
+              pkgs.gnugrep
               # the wrapper of Apache Jena's shacl finds java with which
               pkgs.which
             ];
             text = ''
-              cq-rdf rules check ${../rules-packages/burn-step}
-              cq-rdf rules check ${../rules-packages/other-steps}
+              bash ${../scripts/check-rules-packages.sh} ${../rules-packages}
             '';
           };
           rules-package-check = pkgs.runCommand "rules-package-check" { } ''

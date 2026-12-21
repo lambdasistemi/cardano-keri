@@ -1,9 +1,13 @@
 #!/usr/bin/env bash
 # The rules rules/nothing-but-payments.shacl.ttl and rules/no-foreign-script-carried.shacl.ttl, run by cq-rdf over the devnet transactions of
 # rules/fixtures/signer: each fixture is a transaction the step built (NAME.unaltered.ttl), the same transaction after a stranger output, a foreign output
-# and a foreign script were added to it (NAME.altered.ttl), and the overlay `ckeri registry overlay` writes for its deployment and payer
-# (NAME.overlay.ttl). A step that pays a payee needs an input the command does not have yet; its fixture carries a NAME.held file naming the reason, and
+# and a foreign script were added to it (NAME.altered.ttl), the overlay of its deployment as a rule set package carries it, which names no payer
+# (NAME.overlay.ttl), and the signer's own overlay in the layout `cwt local-overlay` writes, which names the payer (NAME.local-overlay.ttl). The two are joined, the
+# statements of the second after those of the first, as `cwt sign --local-overlay` joins them before the rules run. A step that pays a payee needs an input the command does not have yet; its fixture carries a NAME.held file naming the reason, and
 # its transaction as built is expected to be reported, which is the refusing side (the held ones are flow payments that wait on PR 758, tracked in #762), and its altered body must report the added outputs as well (the outputs a report names are compared).
+#
+# Every package overlay must hold no payer (no entity labelled signer.payer or with an address), and every local overlay must add only: no subject of it is a subject
+# of the overlay it is joined to.
 #
 # Every unaltered transaction must pass both rules (a held one must be reported) and every altered one must be reported by each rule. Controls: a folder whose only rule never fires (rules/fixtures/never-fires.shacl.ttl)
 # reports nothing, and a folder with no rule is refused; the altered transaction passes when what it adds is named in the overlay; an overlay without the payer, its address, or any one of the four
@@ -29,23 +33,54 @@ stems() {
     done | sort
 }
 
-# matched DIR: the fixture names of DIR, when its overlays, unaltered and altered transactions name the same fixtures; otherwise the check ends with status 2.
+# matched DIR: the fixture names of DIR, when its overlays, local overlays, unaltered and altered transactions name the same fixtures; otherwise the check ends with status 2.
 matched() {
-    local dir=$1 overlays unaltered altered
+    local dir=$1 overlays locals unaltered altered
     overlays=$(stems "$dir" overlay)
+    locals=$(stems "$dir" local-overlay)
     unaltered=$(stems "$dir" unaltered)
     altered=$(stems "$dir" altered)
-    if [ -z "$overlays$unaltered$altered" ]; then
+    if [ -z "$overlays$locals$unaltered$altered" ]; then
         echo "FAIL no fixture under $dir" >&2
         exit 2
     fi
-    if [ "$overlays" != "$unaltered" ] || [ "$overlays" != "$altered" ]; then
-        echo "FAIL the overlays, the unaltered and the altered transactions of $dir are not the same fixtures:" >&2
+    if [ "$overlays" != "$locals" ] || [ "$overlays" != "$unaltered" ] || [ "$overlays" != "$altered" ]; then
+        echo "FAIL the overlays, the local overlays, the unaltered and the altered transactions of $dir are not the same fixtures:" >&2
+        diff <(echo "$overlays") <(echo "$locals") >&2 || true
         diff <(echo "$overlays") <(echo "$unaltered") >&2 || true
         diff <(echo "$overlays") <(echo "$altered") >&2 || true
         exit 2
     fi
     echo "$overlays"
+}
+
+# payer_lines FILE: the lines that label an entity as the payer, or with an address (the payer's whole address is written as a label).
+payer_lines() {
+    grep -E 'rdfs:label "(signer\.payer|addr[A-Za-z0-9_]*)"' "$1" || true
+}
+
+# subjects FILE: the subjects of a Turtle overlay as the writers lay it out, the words that open a line at its first column, a named node or a blank node.
+subjects() {
+    grep -E '^[:_]' "$1" | cut -d' ' -f1 | sort -u
+}
+
+# joined NAME: the overlay of the fixture the rules are given, the package overlay followed by the signer's local overlay, as `cwt sign --local-overlay` joins them.
+# The package overlay must hold no payer and the local overlay must add only; a fixture that breaks either ends the check.
+joined() {
+    local name=$1 dir=${2:-$fixtures} out package local_overlay
+    out=$(mktemp "$work/joined.XXXXXX")
+    package=$dir/$name.overlay.ttl
+    local_overlay=$dir/$name.local-overlay.ttl
+    if [ -n "$(payer_lines "$package")" ]; then
+        echo "FAIL the overlay of the fixture $name names a payer" >&2
+        exit 2
+    fi
+    if [ -n "$(comm -12 <(subjects "$package") <(subjects "$local_overlay"))" ]; then
+        echo "FAIL the local overlay of the fixture $name has a subject the overlay has" >&2
+        exit 2
+    fi
+    { cat "$package"; echo; cat "$local_overlay"; } >"$out"
+    echo "$out"
 }
 
 # run_case SHAPES_DIR OVERLAY GRAPH [APPENDED]: the exit of cq-rdf shacl, its report in $work/report. An overlay cq-rdf does not convert, or converts to
@@ -157,7 +192,7 @@ cp "$rules/fixtures/never-fires.shacl.ttl" "$work/no-rules/"
 mkdir "$work/empty-folder"
 
 for name in $names; do
-    overlay=$fixtures/$name.overlay.ttl
+    overlay=$(joined "$name")
     for rule in nothing-but-payments no-foreign-script-carried; do
         if [ -e "$fixtures/$name.held" ] && [ "$rule" = nothing-but-payments ]; then
             continue
@@ -205,7 +240,7 @@ if [ -z "$first" ]; then
     echo "FAIL every fixture is held" >&2
     exit 2
 fi
-overlay=$fixtures/$first.overlay.ttl
+overlay=$(joined "$first")
 as_built=$fixtures/$first.unaltered.ttl
 # The overlay without one of its inputs, each input in turn: every rule that reads it reports the transaction as built, so that no label is optional.
 without "$overlay" "$work/no-payer.ttl" signer.payer signer.payer-address
@@ -336,8 +371,26 @@ else
     failures=$((failures + 1))
 fi
 
+# The controls of the join: a package overlay that names a payer, and a local overlay that restates a subject of the package overlay, each end the check.
+for plant in payer restated; do
+    mkdir "$work/plant-$plant"
+    cp "$fixtures/$first.overlay.ttl" "$fixtures/$first.local-overlay.ttl" "$work/plant-$plant/"
+    case $plant in
+    payer) { echo; cat "$fixtures/$first.local-overlay.ttl"; } >>"$work/plant-$plant/$first.overlay.ttl" ;;
+    restated) printf '\n:ckeri_application a cardano:Entity .\n' >>"$work/plant-$plant/$first.local-overlay.ttl" ;;
+    esac
+    status=0
+    (joined "$first" "$work/plant-$plant") >/dev/null 2>"$work/refused" || status=$?
+    if [ "$status" -eq 2 ] && grep -q 'names a payer\|has a subject the overlay has' "$work/refused"; then
+        echo "ok   control: $plant, the join ends the check"
+    else
+        echo "FAIL control: $plant, the join ended with $status" >&2
+        failures=$((failures + 1))
+    fi
+done
+
 # The control of the fixture set: a fixture that lost its overlay, one that lost its altered transaction and one that is not complete end the check.
-for lost in overlay altered unaltered; do
+for lost in overlay local-overlay altered unaltered; do
     mkdir "$work/lost-$lost"
     cp "$fixtures"/*.ttl "$work/lost-$lost/"
     rm "$work/lost-$lost/$first.$lost.ttl"

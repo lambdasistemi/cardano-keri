@@ -1,0 +1,114 @@
+#!/usr/bin/env bash
+# The committed rule set packages (rules-packages/NAME), judged the way a signer's wallet joins them to the signer's own overlay (`cwt sign --local-overlay`).
+#
+# A package names no payer: its overlay holds no entity labelled signer.payer and none labelled with an address. The payer of its examples is the local overlay
+# beside them (examples/payer.local-overlay.ttl, in the layout `cwt local-overlay` writes). The examples are judged by `cq-rdf rules check` on a copy of the
+# package whose overlay is followed by that local overlay, which is the join `cwt sign` makes before the rules run.
+#
+# Every package must: hold no payer in its overlay; have a local overlay that adds only (no subject of it is a subject of the package's overlay) and declares one
+# payment key; pass the examples check once the local overlay is joined. Controls: a payer planted in a package's overlay is found by the first check; the same
+# package without the join fails its examples check, so the pass comes from the join and not from the package alone; a package of no examples payer is refused.
+#
+# Usage: check-rules-packages.sh PACKAGES_DIR
+set -euo pipefail
+
+packages=${1:?usage: check-rules-packages.sh PACKAGES_DIR}
+overlay=overlay/ckeri.overlay.ttl
+local_overlay=examples/payer.local-overlay.ttl
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+failures=0
+
+# payer_lines FILE: the lines that label an entity as the payer, or with an address (the payer's whole address is written as a label).
+payer_lines() {
+    grep -E 'rdfs:label "(signer\.payer|addr[A-Za-z0-9_]*)"' "$1" || true
+}
+
+# subjects FILE: the subjects of a Turtle overlay as the writers lay it out, the words that open a line at its first column, a named node or a blank node.
+subjects() {
+    grep -E '^[:_]' "$1" | cut -d' ' -f1 | sort -u
+}
+
+# judged PACKAGE OUT: a copy of the package whose overlay is followed by its local overlay.
+joined() {
+    local package=$1 out=$2
+    cp -r "$package" "$out"
+    chmod -R u+w "$out"
+    { cat "$package/$overlay"; echo; cat "$package/$local_overlay"; } >"$out/$overlay"
+}
+
+names=
+for package in "$packages"/*/; do
+    names="$names $(basename "$package")"
+done
+if [ -z "${names// /}" ]; then
+    echo "FAIL no package in $packages" >&2
+    exit 2
+fi
+
+for name in $names; do
+    package=$packages/$name
+    if [ ! -f "$package/$local_overlay" ]; then
+        echo "FAIL $name: no local overlay for its examples ($local_overlay)" >&2
+        failures=$((failures + 1))
+        continue
+    fi
+    found=$(payer_lines "$package/$overlay")
+    if [ -z "$found" ]; then
+        echo "ok   $name: the overlay names no payer"
+    else
+        echo "FAIL $name: the overlay names a payer:" >&2
+        echo "$found" >&2
+        failures=$((failures + 1))
+    fi
+    subjects "$package/$overlay" >"$work/package.subjects"
+    subjects "$package/$local_overlay" >"$work/local.subjects"
+    shared=$(comm -12 "$work/package.subjects" "$work/local.subjects")
+    if [ -s "$work/local.subjects" ] && [ -s "$work/package.subjects" ] && [ -z "$shared" ]; then
+        echo "ok   $name: the local overlay adds only"
+    else
+        echo "FAIL $name: the local overlay and the overlay share subjects, or one is empty: $shared" >&2
+        failures=$((failures + 1))
+    fi
+    keys=$(grep -o 'cardano:bytesHex "[0-9a-f]*"' "$package/$local_overlay" | sort -u | wc -l)
+    if [ "$keys" -eq 1 ]; then
+        echo "ok   $name: the local overlay declares one payment key"
+    else
+        echo "FAIL $name: the local overlay declares $keys payment keys" >&2
+        failures=$((failures + 1))
+    fi
+    joined "$package" "$work/$name"
+    status=0
+    cq-rdf rules check "$work/$name" >"$work/$name.report" 2>&1 || status=$?
+    if [ "$status" -eq 0 ]; then
+        echo "ok   $name: every example behaves as the manifest says, with the local overlay joined"
+    else
+        echo "FAIL $name: the examples check ended $status with the local overlay joined" >&2
+        cat "$work/$name.report" >&2
+        failures=$((failures + 1))
+    fi
+    # Control: the package as it is, without the join, fails its examples check.
+    status=0
+    cq-rdf rules check "$package" >"$work/$name.unjoined" 2>&1 || status=$?
+    if [ "$status" -eq 1 ]; then
+        echo "ok   control $name: without the local overlay the examples check fails"
+    else
+        echo "FAIL control $name: without the local overlay the examples check ended $status, wanted 1" >&2
+        failures=$((failures + 1))
+    fi
+    # Control: a payer planted in the overlay is found by the check of the overlay.
+    cp "$package/$overlay" "$work/planted.ttl"
+    { echo; cat "$package/$local_overlay"; } >>"$work/planted.ttl"
+    if [ -n "$(payer_lines "$work/planted.ttl")" ]; then
+        echo "ok   control $name: a payer planted in the overlay is found"
+    else
+        echo "FAIL control $name: a payer planted in the overlay was not found" >&2
+        failures=$((failures + 1))
+    fi
+done
+
+if [ "$failures" -ne 0 ]; then
+    echo "$failures case(s) failed" >&2
+    exit 1
+fi
+echo "$(echo "$names" | wc -w) packages judged"

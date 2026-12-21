@@ -16,7 +16,7 @@ against docs/wallet.md, the page the mounted tree renders for itself. The comman
 line, `<!-- ckeri-wallet-lacks: ... -->`, and the check requires that list to be exactly what the page uses and the mounted tree lacks, so a line that stops being true
 (the tree gained the command) fails here. The check refuses to pass on a page that names fewer than four distinct cwt commands.
 
-view: the captured files under docs/user/signer-journey/ are written again from the committed packages (rules-packages/) with this cwt, into a folder of their own,
+view: the captured files under docs-includes/signer-journey/ are written again from the committed packages (rules-packages/) with this cwt, into a folder of their own,
 and compared byte for byte with the committed ones; the page must include each of them and carry no copy of a view typed by hand.
 """
 import argparse
@@ -34,7 +34,7 @@ ROOT = Path(__file__).resolve().parent.parent
 RELEASE = "0.9.1"
 RELEASE_COMMIT = "c9a6c019d6b4bfffe31483ae108277538b90d013"
 PAGE = ROOT / "docs/user/signer-journey.md"
-CAPTURED = ROOT / "docs/user/signer-journey"
+CAPTURED = ROOT / "docs-includes/signer-journey"
 WALLET_PAGE = ROOT / "docs/wallet.md"
 NETWORK_MAGIC = "42"
 # the test signing key of the end-to-end journeys: 32 bytes of 0x5a, which the examples of the packages name as their payer
@@ -476,7 +476,7 @@ def self_test():
         controls.append(("commands: a ckeri wallet command the mounted tree lacks", "commands", page("wallet.md", base + "\n```bash\nckeri wallet local-overlay --network-magic 42\n```\n"), "no such command in docs/wallet.md"))
         controls.append(("commands: a lacks line that is not true", "commands", page("lacks.md", re.sub(r"<!-- ckeri-wallet-lacks: ", "<!-- ckeri-wallet-lacks: seal; ", base, count=1)), "is not true"))
         # a one-character change of the captured view, in a copy of the captured files that the page of the copy includes
-        views = tmp / "docs/user/signer-journey"
+        views = tmp / "docs-includes/signer-journey"
         shutil.copytree(CAPTURED, views)
         victim = views / "view-payments.txt"
         victim.write_text(victim.read_text().replace("fee 200000 lovelace", "fee 200001 lovelace", 1))

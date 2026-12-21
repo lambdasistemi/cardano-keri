@@ -55,13 +55,13 @@ Pin the identity you were given when you sign (step 3, `--rules-identity`): a fo
 The package is the same for everyone, so it cannot say which address is yours. Your overlay says it:
 
 ```text
---8<-- "docs/user/signer-journey/local-overlay.txt"
+--8<-- "docs-includes/signer-journey/local-overlay.txt"
 ```
 
 It names your payment key as `signer.payer` and, under the same key, your address. `cwt local-overlay` reads the key and no network. `cwt address` prints the address of the key, which is the one the bundle's `signers` should name:
 
 ```text
---8<-- "docs/user/signer-journey/address.txt"
+--8<-- "docs-includes/signer-journey/address.txt"
 ```
 
 Your overlay only adds. If it said something about a name the package defines, or declared a payment key other than the key that signs, `cwt sign` would refuse it (`local overlay refused`) before the rules run.
@@ -73,7 +73,7 @@ Your overlay only adds. If it said something about a name the package defines, o
 For a vault, `--signing-key-vault alice.age` replaces `--signing-key signer.skey` and the passphrase is asked on the terminal (or read from a descriptor you pass with `--passphrase-fd`). Here the test key is a plain file, so no passphrase is asked. The step below is an honest step of the registry (a payment to the registry's application script, with the change back to the payer):
 
 ```text
---8<-- "docs/user/signer-journey/view-payments.txt"
+--8<-- "docs-includes/signer-journey/view-payments.txt"
 ```
 
 What each part means:
@@ -95,13 +95,13 @@ What each part means:
 The same steps with scripts and with a mint show the rows that this one has none of. A transaction that carries scripts, in its witnesses and as a reference script on an output, shows each with its name from the package:
 
 ```text
---8<-- "docs/user/signer-journey/view-scripts.txt"
+--8<-- "docs-includes/signer-journey/view-scripts.txt"
 ```
 
 The burn of an attestation shows the mint row with the attestation's policy and name, and the name the burn package gives it, `signer.burn-attestation`, with the quantity `-1`:
 
 ```text
---8<-- "docs/user/signer-journey/view-burn.txt"
+--8<-- "docs-includes/signer-journey/view-burn.txt"
 ```
 
 An unnamed credential, an address with no name in brackets, is one the package does not know. In a step that pays a stranger, that is the signal to stop.
@@ -111,7 +111,7 @@ An unnamed credential, an address with no name in brackets, is one the package d
 This is the step above with one output moved to a payment key that is not yours (the example `stranger-output` of the package):
 
 ```text
---8<-- "docs/user/signer-journey/refusal-stranger-output.txt"
+--8<-- "docs-includes/signer-journey/refusal-stranger-output.txt"
 ```
 
 Exit status 25 means that nothing was signed: no witness was written and your key was not opened, so no passphrase was asked. What to do: do not sign, and do not ask the sender to fix a detail. Ask whoever built the bundle why it pays an address that is neither yours nor one of the registry's scripts, and sign a new bundle only when you can say.
@@ -119,7 +119,7 @@ Exit status 25 means that nothing was signed: no witness was written and your ke
 A rule is about one kind of harm. The burn rule, for a burn that also burns another attestation, refuses with its own words:
 
 ```text
---8<-- "docs/user/signer-journey/refusal-burn-of-another.txt"
+--8<-- "docs-includes/signer-journey/refusal-burn-of-another.txt"
 ```
 
 A line that begins with `cwt:` and is not a violation refuses the package, your overlay or the bundle itself (`rule set refused`, `local overlay refused`, a bundle check such as `identity` or `missing-producer`). The first thing to read in any refusal is that line.
@@ -129,7 +129,7 @@ A line that begins with `cwt:` and is not a violation refuses the package, your 
 `cwt bundle check` runs the same rules and takes no overlay of yours in cwt 0.9.1. Without the payer, it reports the change of an honest transaction as an output to a stranger and the package as lacking its payer, and ends with status 22:
 
 ```text
---8<-- "docs/user/signer-journey/bundle-check-without-the-payer.txt"
+--8<-- "docs-includes/signer-journey/bundle-check-without-the-payer.txt"
 ```
 
 The wording of the first violation comes from the package's rule, which still says to write the payer with an option that the package no longer has; with your overlay there is no such violation. Use `cwt bundle check` to read the identity of a folder and the checks of a bundle that do not need your payer, and `cwt sign` for the verdict.
@@ -139,7 +139,7 @@ The wording of the first violation comes from the package's rule, which still sa
 Nothing in `cwt sign` reads the network: the transactions come from the bundle and the evidence of what they spend comes with it. To see it, run the same command inside a network namespace that has no network at all, with `unshare -rn`. The command below is the one of step 3, and the file it writes is the witness:
 
 ```text
---8<-- "docs/user/signer-journey/offline-signing.txt"
+--8<-- "docs-includes/signer-journey/offline-signing.txt"
 ```
 
 The witness file is named for the transaction it signs (its identity) and holds your key and your signature over that identity. Hand it back to whoever sent the bundle: they submit the signed transaction. Signing changes only the witness set, so the transaction you checked is the transaction that goes out.

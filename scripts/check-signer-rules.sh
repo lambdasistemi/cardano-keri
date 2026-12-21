@@ -522,6 +522,8 @@ derive "$payment" "$work/payee-other-script.ttl" '/^# The output the input 1 spe
 expect_message "$payment_name, the repaid input at another script than the application's, with the same action constructor (control)" "$m_wrong_input" "$work/payee-other-script.ttl"
 derive "$payment" "$work/payee-unresolved.ttl" '/cardano:resolvedTo/d'
 expect_message "$payment_name, the repaid input not resolved in the graph (control)" "$m_wrong_input" "$work/payee-unresolved.ttl"
+derive "$payment" "$work/payee-other-constructor-action.ttl" 's/cardano:constrIndex 1 \.$/cardano:constrIndex 2 ./'
+expect_message "$payment_name, the repaid input spent with an action of another constructor and no field (control)" "$m_wrong_input" "$work/payee-other-constructor-action.ttl"
 derive "$conviction" "$work/convict-other-script.ttl" '/^# The output the input 3 spends, resolved/,$ s/f9020f8b41f379bd4a5956ecd7e418974522aaaf32f834dcd32bfc9f/ed4886fb366fa3171ad26aad950b72e89a24f5006546b7180b4b6e59/g'
 expect_pairs "checkpoint-convict, the checkpoint input resolved at the application script, with the conviction's action (control)" "$work/convict-other-script.ttl" "$conviction_overlay" "0=nodatum 1=wronginput"
 

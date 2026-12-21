@@ -113,9 +113,12 @@ spec = describe "#762 the returns to the refund address, as the builders make th
     forM_ [("request-return", False), ("registration-return", True)] $ \(name, terminal) ->
         it ("builds the " <> name <> " with the refund as one output of the repayment datum naming the request, and writes it when asked") $ do
             (returnTx, overlay, payer) <- returnBody terminal
-            lookupEnv "KERI_SIGNER_BODIES_DIR" >>= mapM_ (\dir -> do
-                BS.writeFile (dir </> name <> ".unaltered.cbor") (serialize' (eraProtVerHigh @ConwayEra) returnTx)
-                BS.writeFile (dir </> name <> ".altered.cbor") (serialize' (eraProtVerHigh @ConwayEra) (altered returnTx))
-                BS.writeFile (dir </> name <> ".overlay.ttl") overlay
-                BS.writeFile (dir </> name <> ".local-overlay.ttl") (TE.encodeUtf8 (renderLocalOverlay Testnet payer)))
+            lookupEnv "KERI_SIGNER_BODIES_DIR"
+                >>= mapM_
+                    ( \dir -> do
+                        BS.writeFile (dir </> name <> ".unaltered.cbor") (serialize' (eraProtVerHigh @ConwayEra) returnTx)
+                        BS.writeFile (dir </> name <> ".altered.cbor") (serialize' (eraProtVerHigh @ConwayEra) (altered returnTx))
+                        BS.writeFile (dir </> name <> ".overlay.ttl") overlay
+                        BS.writeFile (dir </> name <> ".local-overlay.ttl") (TE.encodeUtf8 (renderLocalOverlay Testnet payer))
+                    )
             BC.unpack overlay `shouldContain` "ckeri.application"

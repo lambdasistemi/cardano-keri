@@ -284,3 +284,20 @@ _:754891ceaba1eee0debcce110694f64087335209a5b0d26395d923d89697a5b9_plutusData_re
 _:754891ceaba1eee0debcce110694f64087335209a5b0d26395d923d89697a5b9_exUnits2 a cardano:ExUnits ;
   cardano:memoryUnits 1100000 ;
   cardano:cpuUnits 440000000 .
+
+# The output the input 1 spends, resolved at the script 6a9f3a56eae303956de79a5a8f2ca1cc878d322726c5451bf1a39af4, as the graph of a transaction with resolved inputs holds it (the type and the address, as `emitResolvedInput` of cardano-ledger-rdf v0.6.6.0 writes them).
+_:754891ceaba1eee0debcce110694f64087335209a5b0d26395d923d89697a5b9_input1 cardano:resolvedTo _:754891ceaba1eee0debcce110694f64087335209a5b0d26395d923d89697a5b9_resolvedInput1 .
+
+_:754891ceaba1eee0debcce110694f64087335209a5b0d26395d923d89697a5b9_resolvedInput1 a cardano:Output ;
+  cardano:atAddress _:754891ceaba1eee0debcce110694f64087335209a5b0d26395d923d89697a5b9_resolvedInput1Addr .
+
+_:754891ceaba1eee0debcce110694f64087335209a5b0d26395d923d89697a5b9_resolvedInput1Addr a cardano:Address ;
+  cardano:network 0 ;
+  cardano:hasPaymentCredential _:754891ceaba1eee0debcce110694f64087335209a5b0d26395d923d89697a5b9_resolvedInput1Cred .
+
+_:754891ceaba1eee0debcce110694f64087335209a5b0d26395d923d89697a5b9_resolvedInput1Cred a cardano:PaymentCredential ;
+  cardano:hasIdentifier <urn:cardano:id:PaymentScript:6a9f3a56eae303956de79a5a8f2ca1cc878d322726c5451bf1a39af4> .
+
+<urn:cardano:id:PaymentScript:6a9f3a56eae303956de79a5a8f2ca1cc878d322726c5451bf1a39af4> a cardano:Identifier ;
+  cardano:leafType "PaymentScript" ;
+  cardano:bytesHex "6a9f3a56eae303956de79a5a8f2ca1cc878d322726c5451bf1a39af4" .

@@ -201,7 +201,7 @@ repaymentSteps = ["repayment-conviction", "repayment-return", "repayment-return-
 
 -- | The controls of the repayment datum, as violating examples of the payment rule: the datum names an input the transaction does not spend, another datum, no datum, a token, a stake credential.
 repaymentControls :: [FilePath]
-repaymentControls = ["repayment-names-an-input-that-is-not-repaid", "repayment-names-an-input-it-does-not-spend", "repayment-other-datum", "repayment-no-datum", "repayment-with-a-token", "repayment-with-a-stake-credential", "repayment-to-another-key"]
+repaymentControls = ["repayment-names-an-input-that-is-not-repaid", "repayment-names-an-input-it-does-not-spend", "repayment-other-datum", "repayment-no-datum", "repayment-with-a-token", "repayment-with-a-stake-credential", "repayment-action-at-another-script", "repayment-to-another-key"]
 
 spec :: Spec
 spec = describe "#897 the rule set package ckeri writes" $ do
@@ -305,7 +305,7 @@ spec = describe "#897 the rule set package ckeri writes" $ do
         -- the repayment datums each example holds: a step holds its own, a control the valid one beside the altered output, which holds none of the repayment datum when its alteration is the datum
         let datums name = length (filter (BS.isPrefixOf datumOpening) (BS.tails (get name)))
         forM_ repaymentSteps $ \step -> datums step `shouldBe` 1
-        forM_ [("repayment-no-datum", 1), ("repayment-other-datum", 1), ("repayment-to-another-key", 1), ("repayment-with-a-token", 2), ("repayment-with-a-stake-credential", 2), ("repayment-names-an-input-it-does-not-spend", 2), ("repayment-names-an-input-that-is-not-repaid", 2)] $ \(name, count) -> datums name `shouldBe` count
+        forM_ [("repayment-no-datum", 1), ("repayment-other-datum", 1), ("repayment-to-another-key", 1), ("repayment-with-a-token", 2), ("repayment-with-a-stake-credential", 2), ("repayment-names-an-input-it-does-not-spend", 2), ("repayment-names-an-input-that-is-not-repaid", 2), ("repayment-action-at-another-script", 1)] $ \(name, count) -> datums name `shouldBe` count
         nub (map get (repaymentSteps <> repaymentControls)) `shouldSatisfy` ((== length (repaymentSteps <> repaymentControls)) . length)
     it "refuses a rule that is missing and a program that is not the attestation policy" $ do
         rules <- shippedRules
@@ -354,7 +354,8 @@ spec = describe "#897 the rule set package ckeri writes" $ do
         length (subjectsOf local) `shouldBe` 4
         subjectsOf overlay `shouldSatisfy` (not . null)
         filter (`elem` subjectsOf overlay) (subjectsOf local) `shouldBe` []
-        let transactions = [contents | (path, contents) <- files, ".hex" `isSuffixOf` path]
+        -- the transactions of the examples, not the transactions that produced the outputs they spend (those at a script pay no payer)
+        let transactions = [contents | (path, contents) <- files, ".hex" `isSuffixOf` path, not ("examples/producer" `isPrefixOf` path)]
         length transactions `shouldSatisfy` (> 3)
         case keys of
             [key] -> forM_ transactions $ \transaction -> transaction `shouldSatisfy` BS.isInfixOf key

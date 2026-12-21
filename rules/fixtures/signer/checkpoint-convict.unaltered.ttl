@@ -1334,3 +1334,20 @@ _:d4934e2b_plutusData_outputDatum4_f0v_f1 cardano:fieldIndex 1 ;
 
 _:d4934e2b_plutusData_outputDatum4_f0v_f1v a cardano:PlutusInteger ;
   cardano:integerValue 0 .
+
+# The output the input 3 spends, resolved at the script f9020f8b41f379bd4a5956ecd7e418974522aaaf32f834dcd32bfc9f, as the graph of a transaction with resolved inputs holds it (the type and the address, as `emitResolvedInput` of cardano-ledger-rdf v0.6.6.0 writes them).
+_:d4934e2b_input3 cardano:resolvedTo _:d4934e2b_resolvedInput3 .
+
+_:d4934e2b_resolvedInput3 a cardano:Output ;
+  cardano:atAddress _:d4934e2b_resolvedInput3Addr .
+
+_:d4934e2b_resolvedInput3Addr a cardano:Address ;
+  cardano:network 0 ;
+  cardano:hasPaymentCredential _:d4934e2b_resolvedInput3Cred .
+
+_:d4934e2b_resolvedInput3Cred a cardano:PaymentCredential ;
+  cardano:hasIdentifier <urn:cardano:id:PaymentScript:f9020f8b41f379bd4a5956ecd7e418974522aaaf32f834dcd32bfc9f> .
+
+<urn:cardano:id:PaymentScript:f9020f8b41f379bd4a5956ecd7e418974522aaaf32f834dcd32bfc9f> a cardano:Identifier ;
+  cardano:leafType "PaymentScript" ;
+  cardano:bytesHex "f9020f8b41f379bd4a5956ecd7e418974522aaaf32f834dcd32bfc9f" .

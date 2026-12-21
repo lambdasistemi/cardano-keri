@@ -368,3 +368,20 @@ _:ef0c7e04981520846aa1a9c7b2151b462bebfe0fcfb0c579d896502bf4ecd252_exUnits2 a ca
 _:ef0c7e04981520846aa1a9c7b2151b462bebfe0fcfb0c579d896502bf4ecd252_scriptWitness1 a cardano:NativeScript ;
   a cardano:ScriptAll ;
   cardano:hasHash <urn:cardano:id:ScriptHash:d441227553a0f1a965fee7d60a0f724b368dd1bddbc208730fccebcf> .
+
+# The output the input 1 spends, resolved at the script 6a9f3a56eae303956de79a5a8f2ca1cc878d322726c5451bf1a39af4, as the graph of a transaction with resolved inputs holds it (the type and the address, as `emitResolvedInput` of cardano-ledger-rdf v0.6.6.0 writes them).
+_:ef0c7e04981520846aa1a9c7b2151b462bebfe0fcfb0c579d896502bf4ecd252_input1 cardano:resolvedTo _:ef0c7e04981520846aa1a9c7b2151b462bebfe0fcfb0c579d896502bf4ecd252_resolvedInput1 .
+
+_:ef0c7e04981520846aa1a9c7b2151b462bebfe0fcfb0c579d896502bf4ecd252_resolvedInput1 a cardano:Output ;
+  cardano:atAddress _:ef0c7e04981520846aa1a9c7b2151b462bebfe0fcfb0c579d896502bf4ecd252_resolvedInput1Addr .
+
+_:ef0c7e04981520846aa1a9c7b2151b462bebfe0fcfb0c579d896502bf4ecd252_resolvedInput1Addr a cardano:Address ;
+  cardano:network 0 ;
+  cardano:hasPaymentCredential _:ef0c7e04981520846aa1a9c7b2151b462bebfe0fcfb0c579d896502bf4ecd252_resolvedInput1Cred .
+
+_:ef0c7e04981520846aa1a9c7b2151b462bebfe0fcfb0c579d896502bf4ecd252_resolvedInput1Cred a cardano:PaymentCredential ;
+  cardano:hasIdentifier <urn:cardano:id:PaymentScript:6a9f3a56eae303956de79a5a8f2ca1cc878d322726c5451bf1a39af4> .
+
+<urn:cardano:id:PaymentScript:6a9f3a56eae303956de79a5a8f2ca1cc878d322726c5451bf1a39af4> a cardano:Identifier ;
+  cardano:leafType "PaymentScript" ;
+  cardano:bytesHex "6a9f3a56eae303956de79a5a8f2ca1cc878d322726c5451bf1a39af4" .

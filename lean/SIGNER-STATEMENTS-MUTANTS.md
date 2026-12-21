@@ -535,3 +535,42 @@ survived.
 * **`R6-credential`** edits the payout's credential test. It is killed by the controls
   `reveal_guards_each_refuse` and `sweep_guards_each_refuse`; the helper `payout_unplaced`, through
   which the refusal rows go, also stops building and is not counted.
+
+## The donation clause (issue 899)
+
+The statements fix the treasury donation to exactly the dues of the step (`DonationIs`,
+`donationIsB` in `Statements.lean`; a conjunct of `NothingButPayments`,
+`CheckpointNothingButPayments` and `NothingButPaymentsOf`). A third campaign of ten mutants, one per
+guard of the clause (`signer-mutants/mutants3.sh`, results in
+`signer-mutants/results-third-campaign.txt`): ten killed, none survived. Each edit to a statement is
+made with its Bool mirror. The controls are in `Controls.lean`: `fold_donation_is_exactly_the_dues`,
+`terminating_fold_donation_is_exactly_the_dues`, `application_step_without_dues_donates_nothing`,
+`checkpoint_spend_donates_nothing`, `commitment_and_attestation_steps_donate_nothing` and
+`refutation_donates_its_treasury_amount`.
+
+| id | guard | mutant | killed by |
+|---|---|---|---|
+| D1 | the application statement fixes the donation to `requiredTreasury` | the conjunct is replaced by `True` (and its mirror by `true`) | `Controls.fold_donation_is_exactly_the_dues` (the fold donating one more, one less, or nothing), `terminating_fold_donation_is_exactly_the_dues`, `application_step_without_dues_donates_nothing` (a booking and a return that donate), `Protection.application_protection` |
+| D2 | the checkpoint statement fixes the donation to the flow's | the conjunct is dropped | `Controls.checkpoint_spend_donates_nothing`, `Protection.checkpoint_protection` |
+| D3 | the shaped steps (commitments, attestations) owe nothing | the conjunct is dropped | `Controls.commitment_and_attestation_steps_donate_nothing` (the five steps donating one lovelace), `Protection.placed_protection` |
+| D4 | the application's dues are `requiredTreasury` | the dues are 0 | `Controls.fold_donation_is_exactly_the_dues` (the honest fold is refused), `terminating_fold_donation_is_exactly_the_dues`, `signer_needs_the_step`, the `fold_*_refused` and `terminatingFold_*_refused` rows (the honest fold is refused) |
+| D5 | the checkpoint's dues are the flow's donation | the dues are one lovelace | `Controls.checkpoint_spend_donates_nothing` (the honest rotation is refused), `checkpoint_successor_and_flow_are_exact`, the `rotateKeep_*`, `rotateDeposit_*`, `topUp_*`, `freeze_*` and `convict_*` refusal rows |
+| D6 | the shaped steps' dues are 0 | the dues are one lovelace | `Controls.commitment_and_attestation_steps_donate_nothing` (the honest steps are refused), `each_family_needs_its_step`, the `opening_*`, `reveal_*`, `sweep_*`, `attestationMint_*` and `attestationBurn_*` refusal rows |
+| D7 | the donation is the dues, not at least the dues (what the chain checks) | `dues ≤ donation` | the over-donation legs of `fold_donation_is_exactly_the_dues`, `terminating_fold_donation_is_exactly_the_dues`, `application_step_without_dues_donates_nothing`, `checkpoint_spend_donates_nothing`, `commitment_and_attestation_steps_donate_nothing`, `refutation_donates_its_treasury_amount` |
+| D8 | the donation is the dues, not at most the dues | `donation ≤ dues` | the under-donation legs of `fold_donation_is_exactly_the_dues` and `refutation_donates_its_treasury_amount` |
+| D9 | the ordinary flow's donation is the model's (`SFlow` default) | one lovelace more | `Controls.checkpoint_spend_donates_nothing` and the checkpoint refusal rows (the honest spend is refused) |
+| D10 | the payer keeps the rest less exactly the dues | `PayerKeepsTheRest` drops the dues | `Protection.payerKeepsTheRest_of_balanced` (states the edited guard; its proof no longer goes through) |
+
+### Reading the donation campaign
+
+* **D7 and D8 first run.** The first run killed both only by `donationIsB_iff`: the mutated
+  definition made the `Decidable` instance of `DonationIs` fail to build, so no control was
+  evaluated. The instance is now written through the definition (`unfold DonationIs; infer_instance`),
+  the two mutants were run again, and the table gives that run.
+* **What the clause does not bound.** The fee stays unfixed (the wallet shows it). Suspended spends
+  have no signer acceptance yet (issue 754 follow-up), so `refutation_donates_its_treasury_amount`
+  states the clause over the suspended flow's donation; no statement carries it for those spends
+  until they have one. The chain's own check is unchanged (`requiredTreasury ≤ donation`).
+* **The statements still need the step.** The fold that donated nothing served as the witness of
+  `signer_needs_the_step`; the statements now refuse it, and `foldApprovalKept` (a fold that keeps
+  the request's approval) is the witness.

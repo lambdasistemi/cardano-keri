@@ -206,21 +206,22 @@ theorem burnsOnlyChosenB_iff (t : AttestationTerms) (chosen : Nat) (o : Observat
 
 /-! ## Nothing but the step's payments, for the steps with a shape -/
 
-/-- Every output is the payer's or one the step places. -/
+/-- Every output is the payer's or one the step places, and the step owes the treasury nothing:
+its donation is zero. -/
 def NothingButPaymentsOf (placed : ObservedOutput → Bool) (payer : Address) (o : Observation) :
     Prop :=
-  ∀ x ∈ o.outputs, returnsTo payer x = true ∨ placed x = true
+  (∀ x ∈ o.outputs, returnsTo payer x = true ∨ placed x = true) ∧ DonationIs 0 o
 
 def nothingButPaymentsOfB (placed : ObservedOutput → Bool) (payer : Address) (o : Observation) :
     Bool :=
-  o.outputs.all fun x => returnsTo payer x || placed x
+  (o.outputs.all fun x => returnsTo payer x || placed x) && donationIsB 0 o
 
 /-- The Bool mirror of `NothingButPaymentsOf` agrees with it. -/
 theorem nothingButPaymentsOfB_iff (placed : ObservedOutput → Bool) (payer : Address)
     (o : Observation) :
     nothingButPaymentsOfB placed payer o = true ↔ NothingButPaymentsOf placed payer o := by
   unfold nothingButPaymentsOfB NothingButPaymentsOf
-  simp only [List.all_eq_true, Bool.or_eq_true]
+  simp only [Bool.and_eq_true, List.all_eq_true, Bool.or_eq_true, donationIsB, DonationIs, beq_iff_eq]
 
 /-- An attestation step places no output: the minted token and the change all return to the
 payer. -/

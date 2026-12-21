@@ -302,7 +302,6 @@ registryBookingJourney foldKey _startMs socket lsq ltxs = do
                 <> term "--minimum-tip" (minimumTip params')
                 <> term "--process-time" (processTime params')
                 <> term "--booking-width" (bookingWidth params')
-                <> term "--minimum-ada" (registryMinimumAda terms)
         registerArgsForTok tok export_ = ["registry", "register"] <> node <> ["--signing-key", payerKeyFile] <> tokenFlags tok <> ["--kli-export", export_]
         returnArgsTok tok request =
             ["registry", "return"]
@@ -879,7 +878,6 @@ externalSetup socket lsq ltxs = do
                 <> term "--minimum-tip" (minimumTip params')
                 <> term "--process-time" (processTime params')
                 <> term "--booking-width" (bookingWidth params')
-                <> term "--minimum-ada" (registryMinimumAda terms)
         runCkeri label args =
             withinSecs (timeoutSeconds * 10) label $ do
                 (code, out, err) <-

@@ -4,7 +4,7 @@ Usage: ckeri registry deploy [--config FILE] [--signing-key-vault FILE
        [--koios-token-file FILE] [--network-time DIR] [--wallet-config FILE]
        [--blueprint FILE] --registration-cost VALUE --minimum-tip VALUE
        --process-time VALUE --booking-width VALUE --max-equivocators VALUE
-       --minimum-ada VALUE [--release-identity-out VALUE]
-       [--reference-record-out VALUE] [--reference-lovelace VALUE] [--trace
-       LEVEL] [--trace-to SINK] [--trace-format FORMAT]
+       [--release-identity-out VALUE] [--reference-record-out VALUE]
+       [--reference-lovelace VALUE] [--trace LEVEL] [--trace-to SINK]
+       [--trace-format FORMAT]
 Try 'ckeri registry deploy --help'.

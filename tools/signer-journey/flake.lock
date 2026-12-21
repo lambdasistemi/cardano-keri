@@ -3179,16 +3179,16 @@
         "singular": "singular"
       },
       "locked": {
-        "lastModified": 1797836885,
-        "narHash": "sha256-QMoZZBoZWeimdH8KJrNUVwdb8FaGP1gEEJBrxS8Iwxk=",
+        "lastModified": 1797853530,
+        "narHash": "sha256-Pg6NbJ9YIFwHZqknIMrVvYdhqO2NTWQUkSsHxl/sLbU=",
         "owner": "lambdasistemi",
         "repo": "cardano-wallet-tools",
-        "rev": "c9a6c019d6b4bfffe31483ae108277538b90d013",
+        "rev": "c33a70051c9026e4edb9b27916bacdbe944c0c3a",
         "type": "github"
       },
       "original": {
         "owner": "lambdasistemi",
-        "ref": "v0.9.1",
+        "ref": "v0.10.0",
         "repo": "cardano-wallet-tools",
         "type": "github"
       }

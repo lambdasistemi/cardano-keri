@@ -239,7 +239,7 @@ theorem stray_unaccounted {rp' : CardanoKeri.Registry.Params} {p : Checkpoint.Pa
       intro same
       exact fresh q (List.mem_cons_self ..) same
   have := survives (flowPayments flow) _ unpaid listed
-  have empty := holds.2
+  have empty := holds.2.1
   unfold unaccounted unaccountedBy at empty
   rw [empty] at this
   exact absurd this (by simp)

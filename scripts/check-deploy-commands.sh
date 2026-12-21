@@ -98,7 +98,7 @@ sweep() { # sweep DIR...
           if (s ~ /^[ \t]*[a-z_]+=\(.*\)[ \t]*$/) {
             name = s; sub(/^[ \t]*/, "", name); sub(/=.*/, "", name)
             val = s; sub(/^[^(]*\(/, "", val); sub(/\)[ \t]*$/, "", val)
-            print "ARRAY\t" file "\t" name "\t" val
+            print "ARRAY\t" file "\t" name "\t" val "\t" start
             next
           }
           # every deploy statement of the line: the line is cut at its list separators and each part that runs a ckeri registry deploy is one statement
@@ -118,12 +118,13 @@ excluded() { # excluded PATH: a page that records a deployment already made
 run_sweep() { # run_sweep DOCS SKILL: judge every statement; prints one line each; returns the number of failures in $failures, statements in $checked
   failures=0
   checked=0
-  declare -A arrays
+  declare -A arrays arrdefs
   local kind file a b c d
   local -a rows=()
   while IFS=$'\t' read -r kind file a b c; do
     if [[ $kind == ARRAY ]]; then
-      arrays["$file|$a"]=$b
+      arrdefs["$file|$a"]+="$c "
+      arrays["$file|$a|$c"]=$b
       continue
     fi
     # STATEMENT file line reason statement: the read above put file=file, a=line, b=reason, c=statement
@@ -142,12 +143,17 @@ run_sweep() { # run_sweep DOCS SKILL: judge every statement; prints one line eac
     local expanded=$statement name
     while [[ $expanded =~ \"\$\{([a-z_]+)\[@\]\"?\} ]] || [[ $expanded =~ \"\$\{([a-z_]+)\[@\]\}\" ]]; do
       name=${BASH_REMATCH[1]}
-      if [[ -z ${arrays["$file|$name"]+x} ]]; then
-        echo "FAIL $shown: the array $name is not defined in a fenced block of the page" >&2
+      # the definition in effect at the statement: the last one that starts before it, in this page
+      local def_line best=""
+      for def_line in ${arrdefs["$file|$name"]:-}; do
+        [[ $def_line -lt $line ]] && best=$def_line
+      done
+      if [[ -z $best ]]; then
+        echo "FAIL $shown: the array $name is not defined before the statement in a fenced block of the page" >&2
         failures=$((failures + 1))
         continue 2
       fi
-      expanded=${expanded//\"\$\{$name\[@\]\}\"/${arrays["$file|$name"]}}
+      expanded=${expanded//\"\$\{$name\[@\]\}\"/${arrays["$file|$name|$best"]}}
     done
     local -a tokens=() argv=() words=()
     read -ra words <<<"$expanded"
@@ -291,6 +297,8 @@ if [[ $selftest -eq 1 ]]; then
   control braced-program-word "the application's minimum ADA is not the checkpoint validator's" 's/"[$]ckeri" registry deploy/"${ckeri}" registry deploy/; s/--minimum-ada [0-9]+/--minimum-ada 2000000/' "$journey"
   # a bound written twice is judged each time
   control bound-written-twice "the block gives no reason for 1" 's/--max-equivocators 0/--max-equivocators 0 --max-equivocators 1/' "$journey"
+  # the array in effect is the one defined before the statement: a misspelt option in the chain array, with a correct copy of it in a later block, must be refused
+  control array-defined-later "refused by the built ckeri" 's/^chain=\(--koios-url/chain=(--koios-urll/; s/^## Book the registration and fold the public request$/```bash\nchain=(--koios-url "$KOIOS_URL" --network-time "$NETWORK_TIME" --network-magic 42)\n```\n\n&/' "$journey"
   # a variable the check knows nothing of
   control unknown-variable "no test value for" 's/--registration-cost [0-9]+/--registration-cost "$SOME_COST"/' "$journey"
   # a fault bound other than 0 WITH a reason passes: the reason is what the check looks for, so a control with one must not fail on it

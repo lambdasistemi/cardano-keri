@@ -57,7 +57,7 @@ theorem stray_breaks_the_statement {placed : ObservedOutput → Bool} {payer : A
     (elsewhere : payer.paymentCredential ≠ Run.release.applicationCredential)
     (unplaced : placed (strayAt ref) = false) : ¬ NothingButPaymentsOf placed payer o := by
   intro holds
-  rcases holds _ member with back | put
+  rcases holds.1 _ member with back | put
   · have same : (strayAt ref).address = payer := by simpa [returnsTo] using back
     exact elsewhere (same ▸ rfl)
   · rw [unplaced] at put; exact Bool.noConfusion put

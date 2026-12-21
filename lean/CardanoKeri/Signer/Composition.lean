@@ -170,7 +170,7 @@ theorem refund_payments_are_counted_by_the_return (i : Interpretation) (release 
       owedNaming (requiredReturns i release o) entry.1 ≤
         paidToNaming i o.outputs entry.2.1 entry.1 := by
   intro entry member elsewhere
-  rw [← holds.2 entry member elsewhere]
+  rw [← holds.2.1 entry member elsewhere]
   unfold paidNaming paidToNaming
   refine sum_filter_le (fun x => x.credential == entry.2.1 && paymentNaming i entry.1 x)
     (fun x => x.credential == entry.2.1 && i.repays x == some entry.1) (·.lovelace) ?_ o.outputs
@@ -347,7 +347,7 @@ theorem checkpoint_payments_are_counted (i : Interpretation) (release : Publishe
       ∃ q ∈ Signer.flowPayments flow, i.refundTo x.credential = some q.1 ∧
         x.lovelace = q.2 ∧ i.repays x = some old.reference ∧ x.assets = [] ∧
         x.stakingCredential = none := by
-  have held := holds.2
+  have held := holds.2.1
   unfold unaccounted at held
   exact payments_are_counted_by_the_spend i old.reference payer
     (successor i release token aid old state) _ o held

@@ -195,13 +195,13 @@ runLine resolver args =
   where
     unreached _ _ = fail "the package command reached the provider it has no use for"
 
--- | The steps whose builders write a repayment, as satisfying examples of the payment rule: the conviction and the two returns to the refund address. The sweep pays bare outputs and is no repayment.
+-- | The steps whose builders write a repayment, as satisfying examples of the payment rule: the conviction and the return (paid to the refund address and, as a declared gap of the rule, to another). The sweep pays bare outputs and is no repayment.
 repaymentSteps :: [FilePath]
-repaymentSteps = ["repayment-conviction", "repayment-request-return", "repayment-registration-return"]
+repaymentSteps = ["repayment-conviction", "repayment-return", "repayment-return-to-another-address"]
 
 -- | The controls of the repayment datum, as violating examples of the payment rule: the datum names an input the transaction does not spend, another datum, no datum, a token, a stake credential.
 repaymentControls :: [FilePath]
-repaymentControls = ["repayment-names-an-input-it-does-not-spend", "repayment-other-datum", "repayment-no-datum", "repayment-with-a-token", "repayment-with-a-stake-credential"]
+repaymentControls = ["repayment-names-an-input-that-is-not-repaid", "repayment-names-an-input-it-does-not-spend", "repayment-other-datum", "repayment-no-datum", "repayment-with-a-token", "repayment-with-a-stake-credential", "repayment-to-another-key"]
 
 spec :: Spec
 spec = describe "#897 the rule set package ckeri writes" $ do

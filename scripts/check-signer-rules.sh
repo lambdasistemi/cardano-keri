@@ -183,6 +183,19 @@ expect_outputs() {
 }
 
 
+
+# expect_outputs_message LABEL MESSAGE WANTED OVERLAY GRAPH: the payment rule reports GRAPH for exactly the outputs of the file WANTED, with MESSAGE among the messages of the report.
+expect_outputs_message() {
+    local label=$1 message=$2 wanted=$3 overlay=$4 graph=$5
+    if expect_outputs "$label" exactly "$work/nothing-but-payments" "$overlay" "$graph" "$wanted" && grep -Fq "$message" "$work/report"; then
+        return
+    fi
+    if ! grep -Fq "$message" "$work/report"; then
+        echo "FAIL $label: the report does not hold the message '$message'" >&2
+        failures=$((failures + 1))
+    fi
+}
+
 names=$(matched "$fixtures")
 
 # One folder per rule, so that each rule is judged alone.
@@ -363,9 +376,10 @@ expect "$first, nothing-but-payments, the overlay names the key but not its addr
 #   a stake pointer       the output is at an address with a pointer stake reference
 m_no_datum='repays no input: it carries no datum'
 m_other_datum='carries a datum that is not the repayment datum'
-m_wrong_input='pays a repayment datum that names an input the transaction does not spend'
+m_wrong_input='pays a repayment datum that names an input the step does not repay'
+m_owed='pays a repayment to an address the step does not owe it'
 m_token_or_stake='a payment carries a token or a stake reference'
-# expect_message LABEL MESSAGE GRAPH: the payment rule reports GRAPH, with MESSAGE among the messages of its report and none of the other three kinds.
+# expect_message LABEL MESSAGE GRAPH: the payment rule reports GRAPH, with MESSAGE among the messages of its report and none of the other kinds.
 expect_message() {
     local label=$1 message=$2 graph=$3 status=0 other
     run_case "$work/nothing-but-payments" "$payment_overlay" "$graph" || status=$?
@@ -375,7 +389,7 @@ expect_message() {
         failures=$((failures + 1))
         return
     fi
-    for other in "$m_no_datum" "$m_other_datum" "$m_wrong_input" "$m_token_or_stake"; do
+    for other in "$m_no_datum" "$m_other_datum" "$m_wrong_input" "$m_owed" "$m_token_or_stake"; do
         if [ "$other" != "$message" ] && grep -Fq "$other" "$work/report"; then
             echo "FAIL $label: the report holds the message '$other' beside '$message'" >&2
             failures=$((failures + 1))
@@ -454,6 +468,47 @@ expect_message "$payment_name, the refund at an address with a stake credential 
 at_other_address payee-pointer _:payee_with_pointer
 printf '\n_:payee_with_pointer a cardano:Address ;\n  cardano:hasPaymentCredential %s ;\n  cardano:hasStakePointer _:payee_stake_pointer .\n\n_:payee_stake_pointer a cardano:StakePointer ;\n  cardano:pointerSlot 1 ;\n  cardano:pointerTransactionIndex 0 ;\n  cardano:pointerCertificateIndex 0 .\n' "$payee_credential" >>"$work/payee-pointer.ttl"
 expect_message "$payment_name, the refund at an address with a pointer stake reference (control)" "$m_token_or_stake" "$work/payee-pointer.ttl"
+# The controls of the repaid input, on the return (request-return) and on the conviction (checkpoint-convict). The input a step repays is the one whose spend redeemer is the repaying action;
+# the return spends a second input (the payer's), which has no such redeemer, and a repayment that names it names an input the step does not repay.
+other_id=$(grep -A1 "^_:${tx_prefix}_inputTxOutRef2 a cardano:TxOutRef" "$payment" | grep -o 'TxId:[0-9a-f]*' | cut -d: -f2)
+repaid_ref=$(grep -o "redeemerFor _:[A-Za-z0-9_]*inputTxOutRef[0-9]*" "$payment" | head -1 | cut -d' ' -f2)
+if ! [[ $other_id =~ ^[0-9a-f]{64}$ ]] || [ "$repaid_ref" = "_:${tx_prefix}_inputTxOutRef2" ]; then
+    echo "FAIL the input the $payment_name spends and does not repay was not read: '$other_id' (repaid input '$repaid_ref')" >&2
+    exit 2
+fi
+derive "$payment" "$work/payee-names-other-spent-input.ttl" "/^${datum}_f0v_f0v a cardano:PlutusBytes/{n;s/\"[0-9a-f]*\"/\"$other_id\"/}"
+expect_message "$payment_name, the refund naming the other input it spends, which it does not repay (control)" "$m_wrong_input" "$work/payee-names-other-spent-input.ttl"
+# The refund address of a return is in the datum of the request it spends, which a graph of resolved inputs does not carry (cardano-ledger-rdf 0.6.6.0 gives a resolved output its type, address and value). The rule does not read it:
+# a return paid to a stranger's key, the datum unchanged, passes. This is the declared gap of the payee of a return (upstream request https://github.com/lambdasistemi/cardano-ledger-rdf/issues/151); the check expects it, and fails when the rule starts to report it, so that the declaration is revised then (flip the case to a control).
+at_other_address payee-moved _:payee_stranger
+printf '\n_:payee_stranger a cardano:Address ;\n  cardano:hasPaymentCredential _:payee_stranger_credential .\n\n_:payee_stranger_credential a cardano:PaymentCredential ;\n  cardano:hasIdentifier <urn:cardano:id:PaymentKey:abababababababababababababababababababababababababababab> .\n\n<urn:cardano:id:PaymentKey:abababababababababababababababababababababababababababab> a cardano:Identifier ;\n  cardano:leafType "PaymentKey" ;\n  cardano:bytesHex "abababababababababababababababababababababababababababab" .\n' >>"$work/payee-moved.ttl"
+expect "$payment_name, nothing-but-payments, the refund moved to a stranger's key, the datum unchanged: accepted, the declared gap (the refund address RegistrationData.refund_address, field 3 of the datum of the spent request, is not in the graph; upstream request https://github.com/lambdasistemi/cardano-ledger-rdf/issues/151)" passes "$work/nothing-but-payments" "$payment_overlay" "$work/payee-moved.ttl"
+
+# The conviction as built is reported for its commitment deposit refund alone (output 0). Its payment to the convictor (output 1) is judged by its action: the repayment names the checkpoint input and is paid to the key the action names.
+conviction=$fixtures/checkpoint-convict.unaltered.ttl
+conviction_overlay=$(joined checkpoint-convict)
+printf '0\n' >"$work/conviction.expected"
+printf '0\n1\n' >"$work/conviction.moved.expected"
+expect_outputs "checkpoint-convict, the payment to the convictor as built" exactly "$work/nothing-but-payments" "$conviction_overlay" "$conviction" "$work/conviction.expected"
+conviction_datum=$(grep -E '^_:[0-9a-f]+_plutusData_outputDatum2 a cardano:PlutusConstr' "$conviction" | cut -d' ' -f1)
+if [ -z "$conviction_datum" ]; then
+    echo "FAIL the payment to the convictor of checkpoint-convict has no datum tree" >&2
+    exit 2
+fi
+reveal_id=$(grep -A1 "^_:[0-9a-f]*_inputTxOutRef1 a cardano:TxOutRef" "$conviction" | grep -o 'TxId:[0-9a-f]*' | cut -d: -f2)
+state_id=$(grep -A1 "^$(grep -o 'redeemerFor _:[A-Za-z0-9_]*TxOutRef3' "$conviction" | head -1 | cut -d' ' -f2) a cardano:TxOutRef" "$conviction" | grep -o 'TxId:[0-9a-f]*' | cut -d: -f2)
+if ! [[ $reveal_id =~ ^[0-9a-f]{64}$ && $state_id =~ ^[0-9a-f]{64}$ && $reveal_id != "$state_id" ]]; then
+    echo "FAIL the inputs of checkpoint-convict were not read: reveal '$reveal_id', checkpoint '$state_id'" >&2
+    exit 2
+fi
+derive "$conviction" "$work/convict-names-reveal.ttl" "/^${conviction_datum}_f0v_f0v a cardano:PlutusBytes/{n;s/\"$state_id\"/\"$reveal_id\"/}"
+expect_outputs_message "checkpoint-convict, the payment to the convictor naming the commitment's Reveal input, which is spent and not repaid (control)" "$m_wrong_input" "$work/conviction.moved.expected" "$conviction_overlay" "$work/convict-names-reveal.ttl"
+convictor_address=$(perl -0ne 'print $1 if /<urn:cardano:utxo:[0-9a-f]+:1> a cardano:Output ;\n(?:  [^\n]*\n)*?  cardano:atAddress (\S+) ;/' "$conviction")
+perl -0pe 's/(<urn:cardano:utxo:[0-9a-f]+:1> a cardano:Output ;\n(?:  [^\n]*\n)*?  cardano:atAddress )\Q'"$convictor_address"'\E( ;)/$1_:convict_stranger$2/' "$conviction" >"$work/convict-moved.ttl"
+cmp -s "$conviction" "$work/convict-moved.ttl" && { echo "FAIL the derivation of the moved conviction payment changed nothing" >&2; exit 2; }
+printf '\n_:convict_stranger a cardano:Address ;\n  cardano:hasPaymentCredential _:convict_stranger_credential .\n\n_:convict_stranger_credential a cardano:PaymentCredential ;\n  cardano:hasIdentifier <urn:cardano:id:PaymentKey:abababababababababababababababababababababababababababab> .\n\n<urn:cardano:id:PaymentKey:abababababababababababababababababababababababababababab> a cardano:Identifier ;\n  cardano:leafType "PaymentKey" ;\n  cardano:bytesHex "abababababababababababababababababababababababababababab" .\n' >>"$work/convict-moved.ttl"
+expect_outputs_message "checkpoint-convict, the payment to the convictor moved to a stranger's key, the datum unchanged (control)" "$m_owed" "$work/conviction.moved.expected" "$conviction_overlay" "$work/convict-moved.ttl"
+
 
 # The control of the conversion: an overlay that is not Turtle ends the check for that reason, and is not counted as a passing case.
 printf 'this is not turtle {\n' >"$work/malformed.overlay.ttl"

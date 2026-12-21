@@ -35,6 +35,8 @@
 #     the datum of an output the transaction spends, and cardano-ledger-rdf 0.6.6.0 gives the output of a resolved input its type, address and value, and no datum
 #     (`emitResolvedInput`): the rule cannot read them. A repayment of a return, or the checkpoint refund of a conviction, paid to any address with the datum naming the input
 #     repaid passes this rule; the validators still require the owed payment to exist. Declared gap of those steps, until the library emits that datum (upstream request https://github.com/lambdasistemi/cardano-ledger-rdf/issues/151).
+#     The release exists (cardano-ledger-rdf v0.7.0.0, which emits the datum of a resolved input); this slice stays on 0.6.6.0, the release cwt 0.10.0 links, so the repository and the
+#     wallet read the same graph, and the gap closes when a cwt release links 0.7.0.0.
 # Every refusal has its own message: an output with no datum, a datum that is not exactly that shape (a datum hash only, another constructor, another number of
 # fields), a datum that names an input the step does not repay, a payment to the convictor at an address the conviction does not name, and a token or a stake reference (a stake credential or a
 # pointer).

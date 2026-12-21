@@ -48,6 +48,7 @@ import Cardano.KERI.Deployment.Registry.Command.Overlay (RegistryOverlaySettings
 import Cardano.KERI.Deployment.Registry.Command.Read (ProviderReadOpener, RegistryReadFlags (..), RegistryReadMode (..), openRegistryProviderRead, registryReadFlagsParser, registryReadMode, runRegistryReadbackOver)
 import Cardano.KERI.Deployment.Registry.Command.Register (RegistryRegisterSettings, runRegistryRegister)
 import Cardano.KERI.Deployment.Registry.Command.Return (RegistryReturnSettings, runRegistryReturn)
+import Cardano.KERI.Deployment.Registry.Command.RulesPackage (RegistryRulesPackageSettings, runRegistryRulesPackageWith)
 import Data.List (intercalate)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.Version (Version, showVersion)
@@ -77,6 +78,7 @@ data Instructions
     | AttestationRead !AttestationReadSettings
     | AttestationBurn !AttestationBurnSettings
     | RegistryOverlay !RegistryOverlaySettings
+    | RegistryRulesPackage !RegistryRulesPackageSettings
     | -- | the page a registry request for help or for the version asks for, printed as it stands
       RegistryHelp !String
 
@@ -106,7 +108,7 @@ instance Opt.HasParser Instructions where
                     (Opt.checkMapIO (\() -> pure (Left "ckeri wallet is run by the wallet library before opt-env-conf; this entry only lists it")) (pure ()))
                 , Opt.command
                     "registry"
-                    "Operate a registry: deploy, register, advance, fold, return, overlay; each is read by Singular's reader, see ckeri registry <command>"
+                    "Operate a registry: deploy, register, advance, fold, return, overlay, rules-package; each is read by Singular's reader, see ckeri registry <command>"
                     (Opt.checkMapIO (\() -> pure (Left "ckeri registry <command> is read by Singular's reader before opt-env-conf; this entry only lists it")) (pure ()))
                 , Opt.command
                     "attestation"
@@ -132,6 +134,7 @@ runInstructionsWith opener resolver = \case
     AttestationRead settings -> runAttestationRead settings
     AttestationBurn settings -> runAttestationBurn settings
     RegistryOverlay settings -> runRegistryOverlayWith resolver settings
+    RegistryRulesPackage settings -> runRegistryRulesPackageWith resolver settings
     RegistryHelp page -> putStr page
 
 {- | The registry is read through the ledger provider, by the identifier as
@@ -207,6 +210,7 @@ registryInstructions args request = case request of
         ReadSettingsOf s -> AttestationRead s
         BurnSettingsOf s -> AttestationBurn s
         OverlaySettingsOf s -> RegistryOverlay s
+        RulesPackageSettingsOf s -> RegistryRulesPackage s
 
 -- | What a refused registry command line ends with: the exit status of a refused line and the lines it prints, as 'registryInstructions' carried them.
 registryRefusalOutcome :: NonEmpty ParseError -> (ExitCode, [String])

@@ -58,10 +58,10 @@
     # `registry create` is given when a journey needs a bundle Singular wrote. Same revision as the input above, checked by `singular-pin-agreement`.
     singularBlueprint.url =
       "github:lambdasistemi/singular/668b7ac3cbee5afc4bc845b486d0529efaad0d1f?dir=applications/open-datum/onchain";
-    # cardano-ledger-rdf at its release tag v0.4.0.0: its `cq-rdf` runs the shipped rule files (rules/) in checks and tests only; nothing the
+    # cardano-ledger-rdf at its 0.6.0.0 release, whose rule library is the wallet's: its `cq-rdf` runs the shipped rule files (rules/) in checks and tests only; nothing the
     # packaged commands build depends on it.
     cardanoLedgerRdf.url =
-      "github:lambdasistemi/cardano-ledger-rdf/0aedbfbfb41dd2c832938a2aa1c1bbaf6ccb34fa";
+      "github:lambdasistemi/cardano-ledger-rdf/a173eb6f2103dbe17a73cebce7d16882866dabc8";
     # NixOS/bundlers provides toAppImage, toDEB, toRPM for Linux release
     # artifacts. Follows our nixpkgs so the bundlers share the same store.
     bundlers = {
@@ -207,7 +207,9 @@
           walletCommit =
             import ./nix/wallet-pin.nix { inherit (pkgs) lib; } ./cabal.project;
           # Singular's stamp step, from the pinned Singular input: it writes the commit into the slot of Singular.CLI.Version and the wallet commit into the wallet library's slot, in a copy of the built executable.
-          stamp = import "${inputs.singularDevnet}/nix/stamp-commit.nix" { inherit pkgs; };
+          stamp = import "${inputs.singularDevnet}/nix/stamp-commit.nix" {
+            inherit pkgs;
+          };
 
           # The commit this tree stands at, which `ckeri --version` names: the revision of the git checkout, marked dirty when it has uncommitted changes, else unknown.
           # Read only when a stamped executable is built, so a commit never rebuilds the Haskell package.
@@ -348,12 +350,8 @@
           '';
           # #732: `ckeri --version` names its version and the commit the executable was built from, and the check refuses each planted defect.
           ckeri-version-commit-check = pkgs.runCommand "ckeri-version-commit" {
-            nativeBuildInputs = [
-              pkgs.bash
-              pkgs.coreutils
-              pkgs.gnused
-              pkgs.gnugrep
-            ];
+            nativeBuildInputs =
+              [ pkgs.bash pkgs.coreutils pkgs.gnused pkgs.gnugrep ];
           } ''
             bash ${
               ../scripts/check-ckeri-version.sh
@@ -557,11 +555,29 @@
               bash ${../scripts/check-signer-rules.sh} ${../rules}
             '';
           };
-          signer-rules-check =
-            pkgs.runCommand "signer-rules-check" { } ''
-              ${signer-rules-runner}/bin/signer-rules
-              touch $out
+          signer-rules-check = pkgs.runCommand "signer-rules-check" { } ''
+            ${signer-rules-runner}/bin/signer-rules
+            touch $out
+          '';
+
+          # #897: the rule set package the wallet loads (`cwt bundle check --rules`), judged by the checker its rule library comes with: every rule on every example, a
+          # violating example reported and a satisfying one passed. The two packages, for a burn and for every other step, are the output of `ckeri registry rules-package` for the fixture deployment.
+          rules-package-runner = pkgs.writeShellApplication {
+            name = "rules-package";
+            runtimeInputs = [
+              inputs.cardanoLedgerRdf.packages.${system}.cq-rdf
+              # the wrapper of Apache Jena's shacl finds java with which
+              pkgs.which
+            ];
+            text = ''
+              cq-rdf rules check ${../rules-packages/burn-step}
+              cq-rdf rules check ${../rules-packages/other-steps}
             '';
+          };
+          rules-package-check = pkgs.runCommand "rules-package-check" { } ''
+            ${rules-package-runner}/bin/rules-package
+            touch $out
+          '';
 
           # #257: Cabal component boundary, both interpreter semantics,
           # one-run local execution, concurrent block application, and
@@ -1108,6 +1124,8 @@
                 # the default is the current source build, which carries the state validator of the Singular release;
                 # `--blueprint` and CKERI_BLUEPRINT override.
                 export CKERI_BLUEPRINT="''${CKERI_BLUEPRINT:-${keriBlueprintPath}}"
+                # the shipped rule files, which `registry rules-package` copies into the package it writes; `--rules` and CKERI_RULES override
+                export CKERI_RULES="''${CKERI_RULES:-${../rules}}"
                 export SSL_CERT_FILE="''${SSL_CERT_FILE:-${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt}"
                 exec ${ckeriExe}/bin/ckeri "$@"
               '';
@@ -1120,6 +1138,10 @@
                 inputs.cardanoLedgerRdf.packages.${system}.cq-rdf
               ];
               text = ''
+                export KERI_SIGNER_RULES="''${KERI_SIGNER_RULES:-${../rules}}"
+                export KERI_RULES_PACKAGES="''${KERI_RULES_PACKAGES:-${
+                  ../rules-packages
+                }}"
                 export KERI_ATTESTED_BLUEPRINT="${blueprint}"
                 export KERI_CKERI_EXE="${ckeriExe}/bin/ckeri"
                 export KERI_SINGULAR_DEVNET="${
@@ -1417,7 +1439,8 @@
               };
               suspension = {
                 # The suspension of a checkpoint on a bonded claim, on one registry deployed with a claim window of forty seconds: refutation, settlement, top-up and lift.
-                matches = [ "#734 the suspension of a checkpoint on a bonded claim" ];
+                matches =
+                  [ "#734 the suspension of a checkpoint on a bonded claim" ];
                 genesis = "${checkpointGenesis}/genesis";
                 protocol11 = wideWindowGenesis;
               };
@@ -2413,6 +2436,7 @@
             backend-check = backend-check-check;
             attestation-burn-rule = attestation-burn-rule-check;
             signer-rules = signer-rules-check;
+            rules-package = rules-package-check;
             query-algebra = query-algebra-check;
             singular-pin-agreement = singular-pin-agreement-check;
             wallet-help-equality = wallet-help-equality-check;
@@ -2476,6 +2500,10 @@
             signer-rules = {
               type = "app";
               program = "${signer-rules-runner}/bin/signer-rules";
+            };
+            rules-package = {
+              type = "app";
+              program = "${rules-package-runner}/bin/rules-package";
             };
             backend-check = {
               type = "app";

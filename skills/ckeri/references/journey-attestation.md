@@ -60,6 +60,17 @@ The chain accepts any burn of attestations without evidence. A signer handed a b
 
 The output file is named `*.ttl` and must not exist yet. A burn is one transaction: refuse a bundle that holds any other number, since the rule judges one transaction at a time. The script that does so, the names the overlay holds and what the rule does not cover are in `docs/user/signer-rules.md`.
 
+The wallet can run the same rules on every bundle it signs. `ckeri` writes the rule set package the wallet reads, with the overlay inside and examples of each rule:
+
+```bash
+"$ckeri" registry rules-package --koios-url "$KOIOS_URL" --network-time "$NETWORK_TIME" --network-magic 42 \
+  --blueprint "$BLUEPRINT" --state-token "$STATE_TOKEN" --payer "$ADDRESS" \
+  --burn-attestation "$ATTESTATION_NAME" --package-out burn-package
+cwt bundle check burn.bundle --rules burn-package
+```
+
+The folder must not exist yet. Name the attestation only for the burn about to be signed; the package then refuses every bundle that burns another, and every bundle of another step. For any other step write a package without `--burn-attestation`. The page `docs/user/signer-rules.md` says what the package holds.
+
 ## Prints and checks
 
 - `publish`: a receipt with `policy-id`, `reference-output`, `reference-script-bytes`. The record file is written once and not replaced; an existing file is refused by name before anything is sent. If the publication never reaches the chain, the record names an output that is not there and `mint` and `burn` say so.

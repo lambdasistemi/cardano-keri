@@ -5,8 +5,8 @@
 # (NAME.overlay.ttl). A step that pays a payee needs an input the command does not have yet; its fixture carries a NAME.held file naming the reason, and
 # its transaction as built is expected to be reported, which is the refusing side (the held ones are flow payments that wait on PR 758, tracked in #762), and its altered body must report the added outputs as well (the outputs a report names are compared).
 #
-# Every unaltered transaction must pass both rules (a held one must be reported) and every altered one must be reported by each rule. Controls: a folder with
-# no rule reports nothing; the altered transaction passes when what it adds is named in the overlay; an overlay without the payer, its address, or any one of the four
+# Every unaltered transaction must pass both rules (a held one must be reported) and every altered one must be reported by each rule. Controls: a folder whose only rule never fires (rules/fixtures/never-fires.shacl.ttl)
+# reports nothing, and a folder with no rule is refused; the altered transaction passes when what it adds is named in the overlay; an overlay without the payer, its address, or any one of the four
 # scripts is reported and not passed; the change is judged as a whole address (the same key on the other network, with a stake part, with a pointer, each in both
 # directions); a malformed overlay ends the check; a fixture missing one of its
 # three files, or a file with no fixture, ends the check; so does a folder with no fixture.
@@ -75,7 +75,7 @@ expect() {
         if [ "$status" -eq 0 ]; then echo "ok   $label: passes"; return; fi
         ;;
     reports)
-        if [ "$status" -eq 1 ] && grep -q 'sh:conforms  false' "$work/report"; then echo "ok   $label: violation reported"; return; fi
+        if [ "$status" -eq 1 ] && grep -Eq 'sh:conforms +false' "$work/report"; then echo "ok   $label: violation reported"; return; fi
         ;;
     esac
     echo "FAIL $label: wanted it to be '$want', cq-rdf shacl ended $status" >&2
@@ -86,8 +86,8 @@ expect() {
 # widen NAME OVERLAY: the overlay with every payment credential the altered transaction adds named as a script of the
 # deployment. The altered transaction must then pass: the reports come from what was added, and from nothing else in the transaction.
 widen() {
-    local name=$1 overlay=$2 part kind hex n=0
-    cat "$overlay" >"$work/$name.widened.ttl"
+    local name=$1 overlay=$2 label=${3:-ckeri.application} part kind hex n=0 out="$work/$name.widened${3:+.$3}.ttl"
+    cat "$overlay" >"$out"
     for part in unaltered altered; do
         grep -o "urn:cardano:id:Payment[A-Za-z]*:[0-9a-f]*" "$fixtures/$name.$part.ttl" | sort -u >"$work/$part.credentials"
     done
@@ -99,7 +99,7 @@ widen() {
     while IFS=: read -r _ _ _ kind hex; do
         n=$((n + 1))
         # every credential the transaction adds is named as a script of the deployment, whatever its kind
-        printf '\n:added_%s a cardano:Entity ;\n  rdfs:label "ckeri.application" ;\n  cardano:hasIdentifier _:added_%s .\n\n_:added_%s a cardano:Identifier ;\n  cardano:leafType "%s" ;\n  cardano:bytesHex "%s" .\n' "$n" "$n" "$n" "$kind" "$hex" >>"$work/$name.widened.ttl"
+        printf '\n:added_%s a cardano:Entity ;\n  rdfs:label "%s" ;\n  cardano:hasIdentifier _:added_%s .\n\n_:added_%s a cardano:Identifier ;\n  cardano:leafType "%s" ;\n  cardano:bytesHex "%s" .\n' "$n" "$label" "$n" "$n" "$kind" "$hex" >>"$out"
     done <"$work/added.credentials"
 }
 
@@ -153,6 +153,8 @@ for rule in nothing-but-payments no-foreign-script-carried; do
     cp "$rules/$rule.shacl.ttl" "$work/$rule/"
 done
 mkdir "$work/no-rules"
+cp "$rules/fixtures/never-fires.shacl.ttl" "$work/no-rules/"
+mkdir "$work/empty-folder"
 
 for name in $names; do
     overlay=$fixtures/$name.overlay.ttl
@@ -234,6 +236,13 @@ rename() {
     fi
 }
 altered=$fixtures/$first.altered.ttl
+# Every script the deployment publishes beyond the four of the release is a policy that may run, not a credential that may receive an output: the rule on carried
+# scripts passes the altered transaction when what it adds is named under that label, and the payment rule still reports it (as when it is named under none).
+for label in ckeri.booking-attestation-policy ckeri.hash-proof-policy ckeri.chunk-certificate-policy ckeri.fact-policy ckeri.change-policy ckeri.claim-policy; do
+    widen "$first" "$overlay" "$label"
+    expect "$first, no-foreign-script-carried, altered, the additions named as $label (control)" passes "$work/no-foreign-script-carried" "$work/$first.widened.$label.ttl" "$altered"
+    expect "$first, nothing-but-payments, altered, the additions named as $label, a policy and not a destination (control)" reports "$work/nothing-but-payments" "$work/$first.widened.$label.ttl" "$altered"
+done
 rename hasReferenceScript hasReferenceScriptHidden "$altered" "$work/witness-only.ttl"
 rename hasScriptWitness hasScriptWitnessHidden "$altered" "$work/reference-only.ttl"
 rename hasScriptWitness hasScriptWitnessHidden "$work/witness-only.ttl" "$work/neither.ttl"
@@ -248,6 +257,17 @@ cat "$work/prefix.ttl" "$work/empty-transaction.ttl" >"$work/empty.ttl"
 expect "no output, nothing-but-payments, the overlay in full" passes "$work/nothing-but-payments" "$overlay" "$work/empty.ttl"
 expect "no output, nothing-but-payments, no payer in the overlay (control)" reports "$work/nothing-but-payments" "$work/no-payer.ttl" "$work/empty.ttl"
 expect "no output, no-foreign-script-carried, the overlay in full" passes "$work/no-foreign-script-carried" "$overlay" "$work/empty.ttl"
+
+# The control of the checker: it refuses a folder that holds no rule, so that a wrong folder is never read as a pass.
+status=0
+run_case "$work/empty-folder" "$overlay" "$work/empty.ttl" || status=$?
+if [ "$status" -eq 2 ] && grep -qF 'no *.shacl.ttl file' "$work/report"; then
+    echo "ok   control: a folder with no rule is refused"
+else
+    echo "FAIL control: a folder with no rule ended with $status" >&2
+    cat "$work/report" >&2
+    failures=$((failures + 1))
+fi
 
 
 # The controls of the change address. The change returns to the payer's own address, judged as the whole address text: the transaction as built has its change at

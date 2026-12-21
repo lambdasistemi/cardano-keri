@@ -27,6 +27,7 @@ import Cardano.KERI.Deployment.Registry.Command.Line (RegistryLine (..), Registr
 import Cardano.KERI.Deployment.Registry.Command.Overlay (RegistryOverlaySettings (..))
 import Cardano.KERI.Deployment.Registry.Command.Register (RegistryRegisterSettings (..))
 import Cardano.KERI.Deployment.Registry.Command.Return (RegistryReturnSettings (..))
+import Cardano.KERI.Deployment.Registry.Command.RulesPackage (RegistryRulesPackageSettings (..))
 import Cardano.KERI.Deployment.Registry.Write (withCommandTracing)
 import Cardano.KERI.TestSupport.PipeWatch (withWatchedPipe)
 import Cardano.KERI.TestSupport.RegistryFlags (acceptedFlags)
@@ -58,7 +59,7 @@ token = policyHex <> "." <> concat (replicate 32 "bb")
 complete :: Verb -> [String]
 complete verb = [verbGroup verb, verbName verb] <> signer <> provider <> own verb
   where
-    signer = if verb `elem` [ReadAttestation, Overlay] then [] else ["--signing-key", "payment.skey"]
+    signer = if verb `elem` [ReadAttestation, Overlay, RulesPackage] then [] else ["--signing-key", "payment.skey"]
     provider = ["--koios-url", "http://127.0.0.1:9/api/v1", "--network-magic", "42"]
     registry = ["--state-token", token, "--blueprint", "b.json"]
     own = \case
@@ -72,6 +73,7 @@ complete verb = [verbGroup verb, verbName verb] <> signer <> provider <> own ver
         ReadAttestation -> registry <> ["--aid", "Dexample"]
         Burn -> registry <> ["--token-name", "aabbccdd", "--attestation-reference", "reference.json"]
         Overlay -> registry <> ["--overlay-out", "overlay.ttl"]
+        RulesPackage -> registry <> ["--payer", "addr_test1vzyg8ndhzscnk7krsfrvrhvddlplsp8320qlr3x28ptphgqlxnx9d", "--rules", "rules", "--package-out", "package"]
 
 -- | Whether an instruction runs a command or a read: what a request for help must not read to.
 runsSomething :: Instructions -> Bool
@@ -88,6 +90,7 @@ runsSomething = \case
     AttestationRead{} -> True
     AttestationBurn{} -> True
     RegistryOverlay{} -> True
+    RegistryRulesPackage{} -> True
     _ -> False
 
 -- | What the line reads to, for a failure to say.
@@ -115,6 +118,7 @@ traceOf = \case
     ReadSettingsOf s -> arTrace s
     BurnSettingsOf s -> abTrace s
     OverlaySettingsOf s -> roTrace s
+    RulesPackageSettingsOf s -> rpTrace s
 
 -- | Read a line to its instruction, the reading of every source it names done before the answer is given: a file is read when what it holds is asked for.
 parseForced :: [String] -> IO (Either (NonEmpty ParseError) Instructions)

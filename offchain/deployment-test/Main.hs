@@ -66,6 +66,7 @@ import Cardano.KERI.Deployment.RegistryValidityEndSpec qualified as RegistryVali
 import Cardano.KERI.Deployment.RegistryVaultSpec qualified as RegistryVaultSpec
 import Cardano.KERI.Deployment.RegistryWriterEvidenceSpec qualified as RegistryWriterEvidenceSpec
 import Cardano.KERI.Deployment.ReleaseTermsSpec qualified as ReleaseTermsSpec
+import Cardano.KERI.Deployment.RulesPackageSpec qualified as RulesPackageSpec
 import Cardano.KERI.Deployment.ScriptAritySpec qualified as ScriptAritySpec
 import Cardano.KERI.Deployment.SpellingExportSpec qualified as SpellingExportSpec
 import Cardano.KERI.Deployment.TransactionRuntimeSpec qualified as TransactionRuntimeSpec
@@ -123,6 +124,7 @@ suite = hspec $ do
     RegistryApplicationSpec.spec
     RegistryAttestationCommandSpec.spec
     RegistryOverlayCommandSpec.spec
+    RulesPackageSpec.spec
     RegistryAttestationCommandsSpec.spec
     RegistryAttestationPublishSpec.spec
     RegistryAttestationSpec.spec

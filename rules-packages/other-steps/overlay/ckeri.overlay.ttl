@@ -1,0 +1,59 @@
+@prefix cardano: <https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix : <urn:ckeri:overlay#> .
+
+:ckeri_application a cardano:Entity ;
+  rdfs:label "ckeri.application" ;
+  cardano:hasIdentifier _:ckeri_application .
+
+_:ckeri_application a cardano:Identifier ;
+  cardano:leafType "PaymentScript" ;
+  cardano:bytesHex "01010101010101010101010101010101010101010101010101010101" .
+
+:ckeri_state_program a cardano:Entity ;
+  rdfs:label "ckeri.state-program" ;
+  cardano:hasIdentifier _:ckeri_state_program .
+
+_:ckeri_state_program a cardano:Identifier ;
+  cardano:leafType "PaymentScript" ;
+  cardano:bytesHex "02020202020202020202020202020202020202020202020202020202" .
+
+:ckeri_checkpoint a cardano:Entity ;
+  rdfs:label "ckeri.checkpoint" ;
+  cardano:hasIdentifier _:ckeri_checkpoint .
+
+_:ckeri_checkpoint a cardano:Identifier ;
+  cardano:leafType "PaymentScript" ;
+  cardano:bytesHex "03030303030303030303030303030303030303030303030303030303" .
+
+:ckeri_freshness_attestation_policy a cardano:Entity ;
+  rdfs:label "ckeri.freshness-attestation-policy" ;
+  cardano:hasIdentifier _:ckeri_freshness_attestation_policy .
+
+_:ckeri_freshness_attestation_policy a cardano:Identifier ;
+  cardano:leafType "PaymentScript" ;
+  cardano:bytesHex "ccc300cc8eaadc99b12f4b4b08e600732d1b1f817609a8b1189dfad0" .
+
+:ckeri_hash_proof_policy a cardano:Entity ;
+  rdfs:label "ckeri.hash-proof-policy" ;
+  cardano:hasIdentifier _:ckeri_hash_proof_policy .
+
+_:ckeri_hash_proof_policy a cardano:Identifier ;
+  cardano:leafType "PaymentScript" ;
+  cardano:bytesHex "889950f21c68e7b7d6a364b2b83513fa7390d658e186e88e6a730da0" .
+
+:signer_payer a cardano:Entity ;
+  rdfs:label "signer.payer" ;
+  cardano:hasIdentifier _:signer_payer .
+
+_:signer_payer a cardano:Identifier ;
+  cardano:leafType "PaymentKey" ;
+  cardano:bytesHex "10101010101010101010101010101010101010101010101010101010" .
+
+:signer_payer_address a cardano:Entity ;
+  rdfs:label "addr_test1vqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqkk6wm6" ;
+  cardano:hasIdentifier _:signer_payer_address .
+
+_:signer_payer_address a cardano:Identifier ;
+  cardano:leafType "PaymentKey" ;
+  cardano:bytesHex "10101010101010101010101010101010101010101010101010101010" .

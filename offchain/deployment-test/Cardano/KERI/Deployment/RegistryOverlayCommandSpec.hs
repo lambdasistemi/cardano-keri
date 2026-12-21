@@ -18,17 +18,22 @@ import Cardano.Crypto.Hash.Class (hashFromBytes)
 import Cardano.KERI.AID.Consumer (Release (..))
 import Cardano.KERI.AID.Release (ReleaseIdentity (..))
 import Cardano.KERI.CLI (parseInstructionsFor, registryRefusalOutcome, runInstructionsWith)
+import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
+import Cardano.KERI.Deployment.Registry (RegistryScripts (..))
+import Cardano.KERI.Deployment.Registry.Chain (deriveRecordedDeployment)
 import Cardano.KERI.Deployment.Registry.Command.Attestation (runAttestationPublishWith)
 import Cardano.KERI.Deployment.Registry.Command.Common (RegistryResolver, hex, renderAddress)
 import Cardano.KERI.Deployment.Registry.Command.Overlay (OverlayScripts (..), renderOverlay)
 import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..))
 import Cardano.KERI.Deployment.Registry.Derivation (DerivationRefusal (..), renderDerivationRefusal)
 import Cardano.KERI.Deployment.Registry.Files (AttestationPolicyRecord (..), readAttestationPolicyRecord)
+import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..))
 import Cardano.KERI.Deployment.RegistryAttestationCommandSpec (openerOver, publishSettings)
 import Cardano.KERI.Deployment.RegistryBookingChain
 import Cardano.KERI.Deployment.RegistryDeploySpec (walletAddress)
 import Cardano.KERI.Deployment.RegistryTestSupport (receiptField, scriptedWriter, testKeyFile)
 import Cardano.KERI.Deployment.RegistryTokenFixture (trapResolver, trapToken, worldResolver, worldToken)
+import Cardano.KERI.Deployment.Script (Observers (..), ScriptArtifact (..), scriptHashBytes)
 import Cardano.KERI.TestSupport.Capture (runCaptured)
 import Cardano.KERI.TestSupport.Overlay (identifierIri, overlayIdentifiers)
 import Cardano.Ledger.Address (Addr (..))
@@ -112,16 +117,33 @@ deploymentIdentifiers world work = do
     (code, _, err) <- runCaptured (runAttestationPublishWith (worldResolver world) (scriptedWriter opener) settings)
     (code, err) `shouldSatisfy` ((== ExitSuccess) . fst)
     record <- readAttestationPolicyRecord recordPath >>= either (fail . show) pure
+    deployment <- either (const (fail "the deployment of the world is not derived from its record")) pure (deriveRecordedDeployment (worldBlueprint world) identity (deployedRecord (worldDeployed world)))
     let policy = hex (attestationPolicy record)
     pure
-        (
-            [ script "ckeri.application" (hex (rlApplicationPolicy release))
-            , script "ckeri.state-program" (hex (rlStateProgram release))
-            , script "ckeri.checkpoint" (hex (riCheckpointValidator identity))
-            , script "ckeri.freshness-attestation-policy" policy
-            ]
+        ( [ script "ckeri.application" (hex (rlApplicationPolicy release))
+          , script "ckeri.state-program" (hex (rlStateProgram release))
+          , script "ckeri.checkpoint" (hex (riCheckpointValidator identity))
+          , script "ckeri.freshness-attestation-policy" policy
+          ]
+            <> publishedOf deployment
         , policy
         )
+
+{- | The scripts a deployment publishes beyond the application, the state program and the checkpoint validator, as the blueprint derives them and not as a record
+names them: the booking attestation policy, the hash proof policy, the chunk certificate policy, the fact policy, the change policy and the claim policy.
+-}
+publishedOf :: RegistryDeployment -> [(String, String)]
+publishedOf deployment =
+    [ named "ckeri.booking-attestation-policy" (scriptsAttestation scripts)
+    , named "ckeri.hash-proof-policy" (observerHashProof (scriptsObservers scripts))
+    ]
+        <> [named "ckeri.chunk-certificate-policy" certificate | Just certificate <- [observerChunkCertificate (scriptsObservers scripts)]]
+        <> [named "ckeri.fact-policy" (attestationFact attested) | Just attested <- [deploymentPolicies deployment]]
+        <> [named "ckeri.change-policy" (attestationChange attested) | Just attested <- [deploymentPolicies deployment]]
+        <> [named "ckeri.claim-policy" (scriptsClaim scripts)]
+  where
+    scripts = deploymentScripts deployment
+    named label artifact = (label, identifierIri "PaymentScript" (hex (scriptHashBytes (artifactScriptHash artifact))))
 
 {- | An overlay as written, with the identifiers two of its names reference exchanged and everything else left as it was: each name then resolves to the
 other's hash.
@@ -182,7 +204,7 @@ spec = describe "#749 ckeri registry overlay, run whole" $ around_ withinOneMinu
             overlayIdentifiers out >>= (`shouldMatchList` (expected <> [("signer.payer", identifierIri "PaymentKey" payerKey), (payerEnterprise, identifierIri "PaymentKey" payerKey)]))
     it "names the payment key and the whole address text of a payer, whatever stake reference the address has" $
         withSystemTempDirectory "overlay-render" $ \work -> do
-            let scripts = OverlayScripts (BS.replicate 28 1) (BS.replicate 28 2) (BS.replicate 28 3) (BS.replicate 28 4)
+            let scripts = OverlayScripts (BS.replicate 28 1) (BS.replicate 28 2) (BS.replicate 28 3) (BS.replicate 28 4) []
                 address = Addr Testnet (KeyHashObj (keyHashOf payerKey))
                 render stake = do
                     let out = work </> "rendered.ttl"
@@ -203,7 +225,7 @@ spec = describe "#749 ckeri registry overlay, run whole" $ around_ withinOneMinu
     it "names no payer when the overlay is written without one" $
         withSystemTempDirectory "overlay-render" $ \work -> do
             let out = work </> "rendered.ttl"
-            TIO.writeFile out (renderOverlay (OverlayScripts (BS.replicate 28 1) (BS.replicate 28 2) (BS.replicate 28 3) (BS.replicate 28 4)) Nothing Nothing)
+            TIO.writeFile out (renderOverlay (OverlayScripts (BS.replicate 28 1) (BS.replicate 28 2) (BS.replicate 28 3) (BS.replicate 28 4) []) Nothing Nothing)
             named <- overlayIdentifiers out
             map fst named `shouldMatchList` ["ckeri.application", "ckeri.state-program", "ckeri.checkpoint", "ckeri.freshness-attestation-policy"]
     it "refuses a state token the chain does not resolve, with nothing spent and nothing written" $ do

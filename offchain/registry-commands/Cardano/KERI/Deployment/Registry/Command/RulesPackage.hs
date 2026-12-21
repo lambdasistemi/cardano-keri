@@ -1,0 +1,522 @@
+{-# LANGUAGE OverloadedStrings #-}
+
+{- |
+Module      : Cardano.KERI.Deployment.Registry.Command.RulesPackage
+Description : @ckeri registry rules-package@ (#897)
+
+The rule set package a signer gives the wallet (@cwt bundle check --rules DIR@): the shipped rules, the overlay of one registry and payer
+('Cardano.KERI.Deployment.Registry.Command.Overlay.renderOverlay'), and example transactions for every rule, built here from the values of that
+overlay. The command reads the chain through the provider like @registry overlay@ and writes one new directory; it takes no signer and submits nothing.
+
+The format is the one of cardano-ledger-rdf's @docs/rule-set-package.md@, version 1. It asks every rule for a violating and a satisfying example, and an
+example is judged under the package's one overlay, so the examples of one deployment cannot serve another: they are built here, from the overlay's values,
+and the package a user writes passes its own examples check.
+
+Each satisfying example holds the shape its rule accepts; each violating example is that transaction with one alteration. The alterations are the ones the
+Turtle fixtures of @rules/fixtures@ use: a stranger output, an output at a foreign script, a foreign script carried, a burn of another asset. The
+transactions are unsigned and carry made-up inputs: they are examples of what a rule judges, not steps of the registry.
+-}
+module Cardano.KERI.Deployment.Registry.Command.RulesPackage (
+    RegistryRulesPackageSettings (..),
+    runRegistryRulesPackage,
+    runRegistryRulesPackageWith,
+    PackageInputs (..),
+    packageFiles,
+    ruleFileNames,
+    writePackage,
+) where
+
+import Cardano.Crypto.Hash.Class (hashFromBytes, hashToBytes)
+import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
+import Cardano.KERI.Deployment.Registry (RegistryScripts (..))
+import Cardano.KERI.Deployment.Registry.Chain (deriveRecordedDeployment)
+import Cardano.KERI.Deployment.Registry.Command.Common (
+    RegistryResolver,
+    loadPrimaryBlueprint,
+    productionResolver,
+    renderFilesError,
+    renderRefusal,
+    resolveRegistryFor,
+ )
+import Cardano.KERI.Deployment.Registry.Command.Overlay (OverlayScripts (..), overlayScriptsOf, renderOverlay)
+import Cardano.KERI.Deployment.Registry.Files (FilesError (..), writeFileNew)
+import Cardano.KERI.Deployment.Registry.Transaction.Attestation (contextOfDeployment, deriveFreshnessPolicy)
+import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..), scriptOfProgram)
+import Cardano.KERI.Deployment.Registry.Write (finishCommand, preflight, refuse, textFields)
+import Cardano.KERI.Deployment.Script (Observers (..), ScriptArtifact (..), scriptHashBytes)
+import Cardano.Ledger.Address (Addr (..))
+import Cardano.Ledger.Allegra.Scripts (mkRequireAllOfTimelock)
+import Cardano.Ledger.Alonzo.Scripts (AlonzoScript (NativeScript))
+import Cardano.Ledger.Api.Tx (mkBasicTx, txIdTx, witsTxL)
+import Cardano.Ledger.Api.Tx.Body (feeTxBodyL, inputsTxBodyL, mintTxBodyL, mkBasicTxBody, outputsTxBodyL)
+import Cardano.Ledger.Api.Tx.Out (TxOut, mkBasicTxOut, referenceScriptTxOutL)
+import Cardano.Ledger.Api.Tx.Wits (scriptTxWitsL)
+import Cardano.Ledger.BaseTypes (Inject (..), Network, StrictMaybe (SJust), TxIx (..))
+import Cardano.Ledger.Binary (serialize')
+import Cardano.Ledger.Coin (Coin (..))
+import Cardano.Ledger.Conway (ConwayEra)
+import Cardano.Ledger.Core (Script, eraProtVerLow, hashScript)
+import Cardano.Ledger.Credential (Credential (..), StakeReference (..))
+import Cardano.Ledger.Hashes (ScriptHash (..), unsafeMakeSafeHash)
+import Cardano.Ledger.Keys (KeyHash (..))
+import Cardano.Ledger.Mary.Value (AssetName (..), MultiAsset (..), PolicyID (..))
+import Cardano.Ledger.TxIn (TxId (..), TxIn (..))
+import Cardano.Node.Client.Ledger (ConwayTx)
+import Control.Monad (forM_, unless, when)
+import Data.Bits (xor)
+import Data.ByteArray.Encoding (Base (Base16), convertToBase)
+import Data.ByteString (ByteString)
+import Data.ByteString qualified as BS
+import Data.ByteString.Short qualified as SBS
+import Data.Map.Strict qualified as Map
+import Data.Maybe (fromMaybe)
+import Data.Sequence.Strict qualified as StrictSeq
+import Data.Set qualified as Set
+import Data.Text (Text)
+import Data.Text qualified as T
+import Data.Text.Encoding qualified as TE
+import Data.Word (Word8)
+import Lens.Micro ((&), (.~))
+import Singular.CLI.Live (receipt)
+import Singular.CLI.Receipt (OutcomeClass (..))
+import Singular.CLI.Trace (TraceRequest)
+import Singular.Registry.LedgerProvider (Asset)
+import Singular.Registry.ProviderSettings (ProviderSettings (..))
+import System.Directory (createDirectory, createDirectoryIfMissing, doesPathExist)
+import System.FilePath (takeDirectory, (</>))
+
+-- | Everything @ckeri registry rules-package@ is given: no signer, nothing is spent.
+data RegistryRulesPackageSettings = RegistryRulesPackageSettings
+    { rpBlueprint :: !FilePath
+    , rpProvider :: !ProviderSettings
+    , rpTrace :: !TraceRequest
+    , rpRegistry :: !Asset
+    , rpBurnAttestation :: !(Maybe ByteString)
+    -- ^ the name of the attestation the signer chose to burn; the burn rule is in the package only when one is chosen
+    , rpPayer :: !Addr
+    -- ^ the address the signer pays from and takes the change at
+    , rpRules :: !FilePath
+    -- ^ the folder of the shipped rule files
+    , rpPackageOut :: !FilePath
+    -- ^ the directory to write: it must not exist
+    }
+    deriving stock (Show, Eq)
+
+-- | The packaged command: the registry is resolved from the chain by its state token.
+runRegistryRulesPackage :: RegistryRulesPackageSettings -> IO ()
+runRegistryRulesPackage = runRegistryRulesPackageWith productionResolver
+
+{- | The command over the resolver it is given. The directory is asked for before anything is read and is never written into when it exists; a state token the
+chain does not resolve and a registry of an earlier generation are refused in the resolver's words, with nothing written.
+-}
+runRegistryRulesPackageWith :: RegistryResolver -> RegistryRulesPackageSettings -> IO ()
+runRegistryRulesPackageWith resolver settings = finishCommand (rpTrace settings) "registry rules-package" $ \tracer -> preflight $ do
+    let out = rpPackageOut settings
+    present <- doesPathExist out
+    when present $ refuse ("package-exists: " <> out <> " already exists; a package is never written into a path that exists")
+    primary <- loadPrimaryBlueprint (rpBlueprint settings) >>= either refuse pure
+    (identity, record) <-
+        resolveRegistryFor tracer resolver "registry rules-package" (rpBlueprint settings) (rpProvider settings) primary (rpRegistry settings)
+            >>= either refuse pure
+    deployment <- either (refuse . ("deployment-refused: " <>) . renderRefusal) pure (deriveRecordedDeployment primary identity record)
+    policy <- either (refuse . ("policy-not-derived: " <>)) pure (deriveFreshnessPolicy primary (contextOfDeployment deployment))
+    rules <- readRules (rpRules settings) >>= either refuse pure
+    let overlayScripts = overlayScriptsOf identity record (scriptHashBytes (artifactScriptHash policy))
+        inputs =
+            PackageInputs
+                { piScripts = overlayScripts
+                , piPolicyProgram = artifactProgram policy
+                , piPublishedPrograms = publishedPrograms overlayScripts deployment
+                , piBurnAttestation = rpBurnAttestation settings
+                , piPayer = rpPayer settings
+                , piRules = rules
+                }
+    files <- either (refuse . ("package-refused: " <>) . T.unpack) pure (packageFiles inputs)
+    written <- writePackage out files
+    either (refuse . renderFilesError) pure written
+    pure (receipt "registry rules-package" Success (textFields [("package", T.pack out)]))
+  where
+    readRules folder = do
+        contents <- traverse (readRule folder) ruleFileNames
+        pure (sequenceA contents)
+    readRule folder name = do
+        let path = folder </> name
+        exists <- doesPathExist path
+        if exists then Right . (,) name <$> BS.readFile path else pure (Left ("rules-missing: " <> path))
+
+{- | The programs of the scripts the deployment published and the record names: those of the deployment the overlay names, the freshness attestation policy
+aside. A script the deployment derives and the record does not name was not published, and is left out.
+-}
+publishedPrograms :: OverlayScripts -> RegistryDeployment -> [SBS.ShortByteString]
+publishedPrograms overlay deployment =
+    [program | (program, hash) <- candidates, hash `elem` named, hash /= osAttestationPolicy overlay]
+  where
+    scripts = deploymentScripts deployment
+    named = [osApplication overlay, osStateProgram overlay, osCheckpoint overlay] <> map snd (osPublished overlay)
+    artifactOf artifact = (artifactProgram artifact, scriptHashBytes (artifactScriptHash artifact))
+    candidates =
+        [ artifactOf (scriptsApplication scripts)
+        , (scriptsStateProgram scripts, scriptsStateHash scripts)
+        , artifactOf (scriptsCheckpoint scripts)
+        , artifactOf (scriptsAttestation scripts)
+        , artifactOf (scriptsClaim scripts)
+        , artifactOf (observerHashProof (scriptsObservers scripts))
+        ]
+            <> map artifactOf (maybe [] pure (observerChunkCertificate (scriptsObservers scripts)))
+            <> concat [[artifactOf (attestationFact attested), artifactOf (attestationChange attested)] | Just attested <- [deploymentPolicies deployment]]
+
+-- | The shipped rule files, by name: the payment rule, the rule on carried scripts, and the burn rule.
+ruleFileNames :: [FilePath]
+ruleFileNames =
+    [ "nothing-but-payments.shacl.ttl"
+    , "no-foreign-script-carried.shacl.ttl"
+    , "attestation-burn-only-chosen.shacl.ttl"
+    ]
+
+-- | What a package is made of: the values of the overlay, and the rule files it carries.
+data PackageInputs = PackageInputs
+    { piScripts :: !OverlayScripts
+    , piPolicyProgram :: !SBS.ShortByteString
+    -- ^ the program of the freshness attestation policy: the rule on carried scripts is shown a deployment script carried, in the witness set and as a reference script
+    , piPublishedPrograms :: ![SBS.ShortByteString]
+    -- ^ the programs of the other scripts the deployment published, each of which the overlay names; the rule on carried scripts is shown them carried too, in the witness set and as reference scripts
+    , piBurnAttestation :: !(Maybe ByteString)
+    , piPayer :: !Addr
+    , piRules :: ![(FilePath, ByteString)]
+    -- ^ the shipped rule files, by name, as 'ruleFileNames' lists them
+    }
+    deriving stock (Show, Eq)
+
+-- | One example: its file stem, its transaction, the one alteration it carries (none for a satisfying example), and what it shows.
+data Example = Example
+    { exampleName :: !String
+    , exampleTransaction :: !ConwayTx
+    , exampleAlteration :: !(Maybe Text)
+    , exampleShows :: !Text
+    }
+
+-- | A rule of the package: its file name, its text, and its violating and satisfying examples.
+data Entry = Entry
+    { entryName :: !FilePath
+    , entryText :: !ByteString
+    , entryViolating :: ![Example]
+    , entrySatisfying :: ![Example]
+    }
+
+-- | The files of the package, by path relative to its root: the same inputs give the same bytes.
+packageFiles :: PackageInputs -> Either Text [(FilePath, ByteString)]
+packageFiles inputs = do
+    network <- case piPayer inputs of
+        Addr net (KeyHashObj _) _ -> Right net
+        _ -> Left "the payer is not an address at a payment key"
+    application <- scriptHashOf "ckeri.application" (osApplication scripts)
+    published <- case [entry | entry@(label, _) <- osPublished scripts, label == "ckeri.hash-proof-policy"] <> osPublished scripts of
+        [] -> Right Nothing
+        (label, hash) : _ -> Just <$> scriptHashOf label hash
+    policyHash <- scriptHashOf "ckeri.freshness-attestation-policy" (osAttestationPolicy scripts)
+    texts <- traverse (\name -> maybe (Left ("the rule " <> T.pack name <> " is missing")) Right (lookup name (piRules inputs))) ruleFileNames
+    (paymentsText, carriedText, burnText) <- case texts of
+        [a, b, c] -> Right (a, b, c)
+        _ -> Left "the rules are not the three the package carries"
+    let policyScript = scriptOfProgram (piPolicyProgram inputs)
+        publishedScripts = map scriptOfProgram (piPublishedPrograms inputs)
+        named = [osApplication scripts, osStateProgram scripts, osCheckpoint scripts, osAttestationPolicy scripts] <> map snd (osPublished scripts)
+    when (hashScript @ConwayEra policyScript /= policyHash) $ Left "the policy program does not hash to the attestation policy of the overlay"
+    forM_ publishedScripts $ \script ->
+        unless (scriptHashBytes (hashScript @ConwayEra script) `elem` named) $ Left "a published script is carried that the overlay does not name"
+    let payer = piPayer inputs
+        setting = Setting{settingNetwork = network, settingPayer = payer, settingApplication = application, settingPolicy = policyHash, settingCarried = policyScript : publishedScripts, settingPublishedPolicy = published}
+        entries =
+            [ Entry "nothing-but-payments.shacl.ttl" paymentsText (strangerExamples setting <> publishedPolicyExamples setting (piBurnAttestation inputs)) [honestPayments setting]
+            , Entry "no-foreign-script-carried.shacl.ttl" carriedText (foreignScriptExamples setting) [honestCarried setting]
+            ]
+                <> [ Entry "attestation-burn-only-chosen.shacl.ttl" burnText [burnOfAnother setting name] [burnOfChosen setting name]
+                   | Just name <- [piBurnAttestation inputs]
+                   ]
+        exampleFiles =
+            [ (exampleDirectory entry </> exampleName example <> ".hex", hexOf (exampleTransaction example) <> "\n")
+            | entry <- entries
+            , example <- entrySatisfying entry <> entryViolating entry
+            ]
+    pure $
+        [("rule-set.json", TE.encodeUtf8 (manifest entries))]
+            <> [("overlay/ckeri.overlay.ttl", TE.encodeUtf8 (renderOverlay scripts (piBurnAttestation inputs) (Just payer)))]
+            <> [("rules" </> entryName entry, entryText entry) | entry <- entries]
+            <> [("examples/producer.hex", hexOf (producer setting) <> "\n")]
+            <> exampleFiles
+            <> [("examples/README.md", TE.encodeUtf8 (exampleNotes entries))]
+  where
+    scripts = piScripts inputs
+    hexOf tx = convertToBase Base16 (serialize' (eraProtVerLow @ConwayEra) tx) :: ByteString
+
+-- | The directory of one rule's examples, below the package root.
+exampleDirectory :: Entry -> FilePath
+exampleDirectory entry = "examples" </> takeWhile (/= '.') (entryName entry)
+
+-- | What the examples are built from.
+data Setting = Setting
+    { settingNetwork :: !Network
+    , settingPayer :: !Addr
+    , settingApplication :: !ScriptHash
+    , settingPolicy :: !ScriptHash
+    , settingPublishedPolicy :: !(Maybe ScriptHash)
+    -- ^ a script the deployment published that is a policy and not a credential its scripts guard: the hash proof policy, when the overlay names one
+    , settingCarried :: ![Script ConwayEra]
+    -- ^ the scripts of the deployment the honest transaction carries: the freshness attestation policy first, then the others the deployment published
+    }
+
+scriptHashOf :: Text -> ByteString -> Either Text ScriptHash
+scriptHashOf label bytes = maybe (Left ("the overlay's " <> label <> " is not a script hash of 28 bytes")) (Right . ScriptHash) (hashFromBytes bytes)
+
+-- | Made-up identifiers: a constant byte repeated.
+constantBytes :: Int -> Word8 -> ByteString
+constantBytes = BS.replicate
+
+-- | A payment key that is not the payer's, whatever the payer: the payer's own with its first byte changed.
+strangerKeyOf :: KeyHash r -> KeyHash r
+strangerKeyOf (KeyHash hash) = KeyHash (fromMaybe (error "28 bytes form a key hash") (hashFromBytes (flipFirst (hashToBytes hash))))
+  where
+    flipFirst bytes = case BS.uncons bytes of
+        Just (first, rest) -> BS.cons (first `xor` 1) rest
+        Nothing -> bytes
+
+foreignScriptHash :: ScriptHash
+foreignScriptHash = hashScript @ConwayEra foreignScript
+
+-- | The one input the producer spends: made up, as the examples are not steps of the registry.
+madeUpInput :: TxIn
+madeUpInput = TxIn (TxId (unsafeMakeSafeHash (fromMaybe (error "32 bytes form a transaction id") (hashFromBytes (constantBytes 32 0x11))))) (TxIx 0)
+
+{- | The transaction every example spends an output of, so that a wallet reads each example as a bundle: it pays the payer, and what it spends is made up.
+It is the producer the manifest names for every example.
+-}
+producer :: Setting -> ConwayTx
+producer setting =
+    mkBasicTx
+        ( mkBasicTxBody
+            & inputsTxBodyL .~ Set.singleton madeUpInput
+            & outputsTxBodyL .~ StrictSeq.singleton (mkBasicTxOut (settingPayer setting) (inject (Coin 50000000)))
+            & feeTxBodyL .~ Coin 200000
+        )
+
+-- | The output of the producer that every example spends.
+producedInput :: Setting -> TxIn
+producedInput setting = TxIn (txIdTx (producer setting)) (TxIx 0)
+
+-- | A native script no deployment owns, with a hash no deployment script has.
+foreignScript :: Script ConwayEra
+foreignScript = NativeScript (mkRequireAllOfTimelock mempty)
+
+output :: Addr -> TxOut ConwayEra
+output address = mkBasicTxOut address (inject (Coin 2000000))
+
+transaction :: Setting -> [TxOut ConwayEra] -> MultiAsset -> [Script ConwayEra] -> ConwayTx
+transaction setting outputs minted witnessed =
+    mkBasicTx
+        ( mkBasicTxBody
+            & inputsTxBodyL .~ Set.singleton (producedInput setting)
+            & outputsTxBodyL .~ StrictSeq.fromList outputs
+            & feeTxBodyL .~ Coin 200000
+            & mintTxBodyL .~ minted
+        )
+        & witsTxL . scriptTxWitsL .~ Map.fromList [(hashScript @ConwayEra script, script) | script <- witnessed]
+
+scriptAddress :: Setting -> ScriptHash -> Addr
+scriptAddress setting hash = Addr (settingNetwork setting) (ScriptHashObj hash) StakeRefNull
+
+keyAddress :: Setting -> Addr
+keyAddress setting = case settingPayer setting of
+    Addr network (KeyHashObj payerKey) _ -> Addr network (KeyHashObj (strangerKeyOf payerKey)) StakeRefNull
+    other -> other
+
+-- | The payment rule's satisfying example: the change at the payer's own address, and an output at the application of the deployment.
+honestPayments :: Setting -> Example
+honestPayments setting =
+    Example
+        "honest"
+        (transaction setting (honestOutputs setting) mempty [])
+        Nothing
+        "the change returns to the payer's own address and the other output is at the application script of the deployment"
+
+honestOutputs :: Setting -> [TxOut ConwayEra]
+honestOutputs setting = [output (settingPayer setting), output (scriptAddress setting (settingApplication setting))]
+
+-- | The payment rule's violating examples: the honest transaction with one output added.
+strangerExamples :: Setting -> [Example]
+strangerExamples setting =
+    [ Example
+        "stranger-output"
+        (transaction setting (honestOutputs setting <> [output (keyAddress setting)]) mempty [])
+        (Just "an output at a payment key that is not the payer's")
+        "reported: an output is placed at a credential that is neither the payer nor a script of the deployment"
+    , Example
+        "foreign-script-output"
+        (transaction setting (honestOutputs setting <> [output (scriptAddress setting foreignScriptHash)]) mempty [])
+        (Just "an output at a script that is not one of the deployment")
+        "reported: an output is placed at a credential that is neither the payer nor a script of the deployment"
+    ]
+
+{- | The payment rule's violating examples for an output at a policy the deployment published: the policy runs, but no output of the deployment is paid to it. With a burn
+chosen, the example is the honest burn with one output at that policy added, a burn whose change is partly diverted; without one, it is the honest transaction with
+the one output added.
+-}
+publishedPolicyExamples :: Setting -> Maybe ByteString -> [Example]
+publishedPolicyExamples setting burn = case settingPublishedPolicy setting of
+    Nothing -> []
+    Just hash ->
+        Example
+            "output-at-a-published-policy"
+            (transaction setting (honestOutputs setting <> [output (scriptAddress setting hash)]) mempty [])
+            (Just "an output at the script address of a policy the deployment published")
+            "reported: an output is placed at a credential that is neither the payer nor a script of the deployment"
+            : [ Example
+                    "burn-with-change-at-a-published-policy"
+                    (transaction setting [output (settingPayer setting), output (scriptAddress setting hash)] (burnOf setting name) [])
+                    (Just "a correct burn with an output at the script address of a policy the deployment published")
+                    "reported: an output is placed at a credential that is neither the payer nor a script of the deployment"
+              | Just name <- [burn]
+              ]
+
+{- | The rule on carried scripts' satisfying example: the honest outputs, with the attestation policy of the deployment carried in the witness set and
+attached to the application's output as a reference script.
+-}
+honestCarried :: Setting -> Example
+honestCarried setting =
+    Example
+        "honest"
+        (carrying setting [])
+        Nothing
+        "the only scripts carried are the scripts of the deployment (the attestation policy and the others it published), in the witness set and as reference scripts"
+
+-- | The honest outputs, carrying the policy, with the scripts and reference scripts of the alteration added.
+carrying :: Setting -> [(Script ConwayEra, Bool)] -> ConwayTx
+carrying setting added =
+    transaction
+        setting
+        ( [output (settingPayer setting), attachedTo (output (scriptAddress setting (settingApplication setting))) (take 1 carried)]
+            <> [attached script (output (settingPayer setting)) | script <- drop 1 carried]
+            <> [attached script (output (settingPayer setting)) | (script, True) <- added]
+        )
+        mempty
+        (carried <> [script | (script, False) <- added])
+  where
+    carried = settingCarried setting
+    attached script out = out & referenceScriptTxOutL .~ SJust script
+    attachedTo = foldr attached
+
+foreignScriptExamples :: Setting -> [Example]
+foreignScriptExamples setting =
+    [ Example
+        "foreign-script-in-the-witness-set"
+        (carrying setting [(foreignScript, False)])
+        (Just "a script that is not one of the deployment, in the witness set")
+        "reported: a script in the witness set is not one of the deployment"
+    , Example
+        "foreign-reference-script"
+        (carrying setting [(foreignScript, True)])
+        (Just "a script that is not one of the deployment, attached to an output as a reference script")
+        "reported: a reference script on an output is not one of the deployment"
+    ]
+
+-- | The burn rule's satisfying example: the chosen attestation burnt, one of it, and nothing else.
+burnOfChosen :: Setting -> ByteString -> Example
+burnOfChosen setting name =
+    Example "honest" (transaction setting [output (settingPayer setting)] (burnOf setting name) []) Nothing "the chosen attestation is burnt with quantity -1 and no other asset is burnt"
+
+-- | The burn rule's violating example: the same burn of another asset of the policy.
+burnOfAnother :: Setting -> ByteString -> Example
+burnOfAnother setting name =
+    Example
+        "burn-of-another-asset"
+        (transaction setting [output (settingPayer setting)] (burnOf setting (another name)) [])
+        (Just "an attestation other than the chosen one is burnt")
+        "reported: the chosen attestation is not burnt with quantity -1, and an asset other than the chosen attestation is burnt"
+  where
+    another bytes = case BS.uncons bytes of
+        Nothing -> BS.singleton 0x01
+        Just (first, rest) -> BS.cons (first `xor` 0x01) rest
+
+burnOf :: Setting -> ByteString -> MultiAsset
+burnOf setting name = MultiAsset (Map.singleton (PolicyID (settingPolicy setting)) (Map.singleton (AssetName (SBS.toShort name)) (-1)))
+
+-- | The manifest: the format's keys, in the order its documentation gives them.
+manifest :: [Entry] -> Text
+manifest entries =
+    T.unlines $
+        [ "{"
+        , "  \"format\": 1,"
+        , "  \"name\": \"ckeri-signer-rules\","
+        , "  \"version\": \"1\","
+        , "  \"vocabulary\": {"
+        , "    \"iri\": \"https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano/transactions\","
+        , "    \"version\": \"0.1.0-phaseA\""
+        , "  },"
+        , "  \"evidence\": [\"overlay\"],"
+        , "  \"overlay\": \"overlay/ckeri.overlay.ttl\","
+        , "  \"rules\": ["
+        ]
+            <> joinWith "," (map rule entries)
+            <> ["  ]", "}"]
+  where
+    rule entry =
+        [ "    {"
+        , "      \"file\": \"rules/" <> T.pack (entryName entry) <> "\","
+        , "      \"examples\": {"
+        , "        \"violating\": " <> list entry (entryViolating entry) <> ","
+        , "        \"satisfying\": " <> list entry (entrySatisfying entry)
+        , "      }"
+        , "    }"
+        ]
+    list entry examples = "[" <> T.intercalate ", " ["{\"transaction\": \"" <> T.pack (exampleDirectory entry </> exampleName example <> ".hex") <> "\", \"producers\": [\"examples/producer.hex\"]}" | example <- examples] <> "]"
+
+-- | Lines of several items, the separator after every item but the last.
+joinWith :: Text -> [[Text]] -> [Text]
+joinWith separator items = concat (zipWith terminate [1 :: Int ..] items)
+  where
+    terminate i item
+        | i == length items = item
+        | otherwise = init item <> [last item <> separator]
+
+-- | The note beside the examples: how each was made and the one alteration of each violating one.
+exampleNotes :: [Entry] -> Text
+exampleNotes entries =
+    T.unlines $
+        [ "# Examples"
+        , ""
+        , "Every transaction here is unsigned and spends the one output of `examples/producer.hex`, a transaction that pays the payer and spends a made-up input."
+        , "`ckeri registry rules-package` builds them from the overlay of this package: the deployment's scripts, the payer's address and the chosen attestation."
+        , "A satisfying example holds the shape its rule accepts; a violating example is that transaction with the one alteration named below. To check an example"
+        , "with the wallet, put it in a bundle of version 2 with `examples/producer.hex` as its producer."
+        , ""
+        , "| file | rule | verdict | alteration | what it shows |"
+        , "|---|---|---|---|---|"
+        ]
+            <> [ "| `"
+                    <> T.pack (exampleDirectory entry </> exampleName example <> ".hex")
+                    <> "` | `"
+                    <> T.pack (entryName entry)
+                    <> "` | "
+                    <> verdict
+                    <> " | "
+                    <> fromMaybe "none" (exampleAlteration example)
+                    <> " | "
+                    <> exampleShows example
+                    <> " |"
+               | entry <- entries
+               , (verdict, example) <- [("satisfying", e) | e <- entrySatisfying entry] <> [("violating", e) | e <- entryViolating entry]
+               ]
+
+-- | Write the files into a directory that does not exist yet; none is ever overwritten.
+writePackage :: FilePath -> [(FilePath, ByteString)] -> IO (Either FilesError ())
+writePackage out files = do
+    createDirectory out
+    go files
+  where
+    go [] = pure (Right ())
+    go ((path, contents) : rest) = do
+        let target = out </> path
+        createDirectoryIfMissing True (takeDirectory target)
+        written <- writeFileNew target contents
+        case written of
+            Left failure -> pure (Left failure)
+            Right () -> go rest

@@ -38,7 +38,7 @@
 #     (the payment is owed and missing). The rule has no string length: a key of another length than 28 bytes has the shape and is the credential of no output, so the payment owed to it is reported.
 #     The address owed for a return is the refund address in the datum of the request the return spends (`RegistrationData` of held.ak, field 3, an address with its credential and its stake part).
 #     The graph of a bundle of version 2 gives the datum of a spent output (cardano-ledger-rdf 0.7.0.0, docs/vocab/cardano/resolved-datum.md: `cardano:resolvedTo`, then `cardano:hasDatum`), and the rule reads the
-#     refund address from that datum tree: an output that carries the repayment datum naming the request is reported unless it is at the key or the script of that address, which has no stake part. A
+#     refund address from that datum tree: an output that carries the repayment datum naming the request is reported unless it is at the key or the script of that address, which has no stake part, or at the payer's own address (the change of the payer may carry the datum and is not counted). A
 #     request whose datum cannot be read that way is reported for that reason, and the return is not passed.
 #     Declared gap, for exactly that output: the address owed for the checkpoint refund of a conviction (`refund_to`, field 6 of `Live` of onchain/lib/cardano_keri/checkpoint/datum.ak) is the ledger bytes of an
 #     address, a header byte and then the payment credential hash. The graph does not carry the address as a whole (an address node has its credential and its bech32 text) and the rule has no string function to
@@ -505,6 +505,13 @@
           ?ownerCredential cardano:hasIdentifier ?ownerId .
           ?ownerId cardano:leafType "PaymentKey" ; cardano:bytesHex ?refundHash .
         }
+        FILTER NOT EXISTS {
+          ?payer a cardano:Entity ; rdfs:label "signer.payer" ; cardano:hasIdentifier ?payerId .
+          ?value cardano:atAddress ?ownAddress .
+          ?ownAddress cardano:hasPaymentCredential ?ownCredential ; cardano:bech32 ?ownText .
+          ?ownCredential cardano:hasIdentifier ?payerId .
+          ?ownEntity a cardano:Entity ; rdfs:label ?ownText ; cardano:hasIdentifier ?payerId .
+        }
       }
     """
   ] ;
@@ -618,6 +625,13 @@
           ?ownerAddress cardano:hasPaymentCredential ?ownerCredential .
           ?ownerCredential cardano:hasIdentifier ?ownerId .
           ?ownerId cardano:leafType "PaymentScript" ; cardano:bytesHex ?refundHash .
+        }
+        FILTER NOT EXISTS {
+          ?payer a cardano:Entity ; rdfs:label "signer.payer" ; cardano:hasIdentifier ?payerId .
+          ?value cardano:atAddress ?ownAddress .
+          ?ownAddress cardano:hasPaymentCredential ?ownCredential ; cardano:bech32 ?ownText .
+          ?ownCredential cardano:hasIdentifier ?payerId .
+          ?ownEntity a cardano:Entity ; rdfs:label ?ownText ; cardano:hasIdentifier ?payerId .
         }
       }
     """

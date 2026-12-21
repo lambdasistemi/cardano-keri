@@ -58,7 +58,6 @@ import Cardano.KERI.Deployment.Script (Observers (..), ScriptArtifact (..), scri
 import Cardano.Ledger.Address (Addr (..))
 import Cardano.Ledger.Allegra.Scripts (mkRequireAllOfTimelock)
 import Cardano.Ledger.Alonzo.Scripts (AlonzoScript (NativeScript), AsIx (..))
-import Cardano.Ledger.Conway.Scripts (ConwayPlutusPurpose (..))
 import Cardano.Ledger.Api.Tx (mkBasicTx, txIdTx, witsTxL)
 import Cardano.Ledger.Api.Tx.Body (feeTxBodyL, inputsTxBodyL, mintTxBodyL, mkBasicTxBody, outputsTxBodyL)
 import Cardano.Ledger.Api.Tx.Out (TxOut, datumTxOutL, mkBasicTxOut, referenceScriptTxOutL)
@@ -67,6 +66,7 @@ import Cardano.Ledger.BaseTypes (Inject (..), Network (..), StrictMaybe (SJust),
 import Cardano.Ledger.Binary (serialize')
 import Cardano.Ledger.Coin (Coin (..))
 import Cardano.Ledger.Conway (ConwayEra)
+import Cardano.Ledger.Conway.Scripts (ConwayPlutusPurpose (..))
 import Cardano.Ledger.Core (Script, eraProtVerLow, hashScript)
 import Cardano.Ledger.Credential (Credential (..), StakeReference (..))
 import Cardano.Ledger.Hashes (ScriptHash (..), unsafeMakeSafeHash)
@@ -89,8 +89,8 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Word (Word8)
-import PlutusCore.Data qualified as PlutusCore
 import Lens.Micro ((&), (.~))
+import PlutusCore.Data qualified as PlutusCore
 import Singular.CLI.Live (receipt)
 import Singular.CLI.Receipt (OutcomeClass (..))
 import Singular.CLI.Trace (TraceRequest)
@@ -389,11 +389,11 @@ strangerExamples setting =
 strangerMessage :: Text
 strangerMessage = "reported: an output at a credential that is neither the payer's nor a script of the deployment repays no input: it carries no datum"
 
-{- | The made-up input a repayment names though the transaction does not spend it. -}
+-- | The made-up input a repayment names though the transaction does not spend it.
 unspentInput :: TxIn
 unspentInput = TxIn (TxId (unsafeMakeSafeHash (fromMaybe (error "32 bytes form a transaction id") (hashFromBytes (constantBytes 32 0x22))))) (TxIx 0)
 
-{- | A payment key that is neither the payer's nor the stranger's of 'keyAddress': the payer's own with its first byte changed in another way. -}
+-- | A payment key that is neither the payer's nor the stranger's of 'keyAddress': the payer's own with its first byte changed in another way.
 otherKeyAddress :: Setting -> Addr
 otherKeyAddress setting = case settingPayer setting of
     Addr network (KeyHashObj (KeyHash hash)) _ -> Addr network (KeyHashObj (KeyHash (fromMaybe (error "28 bytes form a key hash") (hashFromBytes (flipFirst (hashToBytes hash)))))) StakeRefNull
@@ -407,7 +407,8 @@ otherKeyAddress setting = case settingPayer setting of
 its spend redeemer, and pays what it owes by an output with the repayment datum naming that input ('repaymentOutput'): the conviction pays the key its action names, on the output its
 action gives the index of. The return is paid to the key of 'otherKeyAddress'; the rule does not read the refund address of the request it spends, as a graph gives no datum to a spent
 output, so the return paid to the stranger's key is satisfying too ('repayment-return-to-another-address'). The honest outputs are in each, so the change and the application output are
-judged beside the payments. -}
+judged beside the payments.
+-}
 repaymentSteps :: Setting -> [Example]
 repaymentSteps setting =
     [ Example "repayment-conviction" (repaying setting checkpointInput (convictSpendRedeemerData (convictorKey setting) 2) (honestOutputs setting <> [repaymentOutput (otherKeyAddress setting) 50000000 checkpointInput])) Nothing "the conviction pays the convictor the key its action names, by the output its action names, with no token, no stake credential and the repayment datum naming the spent checkpoint"
@@ -419,7 +420,8 @@ repaymentSteps setting =
     applicationInput = producedAt setting (settingApplication setting)
 
 {- | The payment rule's violating examples for the repayment datum: the return or the conviction with one payment altered, one control for each way a payment is refused. The valid payment is in
-each beside the altered one, so that what is reported is the altered one and nothing else. -}
+each beside the altered one, so that what is reported is the altered one and nothing else.
+-}
 repaymentControls :: Setting -> [Example]
 repaymentControls setting =
     [ controlWith "repayment-names-an-input-that-is-not-repaid" applicationInput (spendActionData (FoldRegistration 0)) (repaymentOutput (otherKeyAddress setting) 5000000 applicationInput) "the repayment datum names an input the transaction spends and the step does not repay (the redeemer of that input is another action)" wrongInputMessage
@@ -436,9 +438,9 @@ repaymentControls setting =
     applicationInput = producedAt setting (settingApplication setting)
     checkpointInput = producedAt setting (settingCheckpoint setting)
     foreignInput = producedAt setting foreignScriptHash
-    control name altered alteration reason = controlWith name applicationInput (spendActionData ReturnRegistration) altered alteration reason
-    controlWith name spent action altered alteration reason =
-        Example name (repaying setting spent action (honestOutputs setting <> [repaymentOutput (otherKeyAddress setting) 9000000 spent, altered])) (Just alteration) reason
+    control name = controlWith name applicationInput (spendActionData ReturnRegistration)
+    controlWith name spent action altered alteration =
+        Example name (repaying setting spent action (honestOutputs setting <> [repaymentOutput (otherKeyAddress setting) 9000000 spent, altered])) (Just alteration)
 
 -- | The key a conviction pays: the key of the second address.
 convictorKey :: Setting -> ByteString
@@ -460,7 +462,7 @@ producerAt setting script@(ScriptHash scriptDigest) =
 producedAt :: Setting -> ScriptHash -> TxIn
 producedAt setting script = TxIn (txIdTx (producerAt setting script)) (TxIx 0)
 
-{- | A transaction that spends the output given with the spend redeemer given, the action of the step, and pays the outputs. -}
+-- | A transaction that spends the output given with the spend redeemer given, the action of the step, and pays the outputs.
 repaying :: Setting -> TxIn -> PlutusCore.Data -> [TxOut ConwayEra] -> ConwayTx
 repaying setting spent action outputs =
     mkBasicTx
@@ -650,9 +652,9 @@ writePackage out files = do
             Left failure -> pure (Left failure)
             Right () -> go rest
 
-
 {- | The producer the manifest names for an example: the transaction that pays the output it spends. The examples of the payment rule that repay an input spend an output at the script
-their action belongs to; every other example spends the output that pays the payer. -}
+their action belongs to; every other example spends the output that pays the payer.
+-}
 producerOf :: Example -> FilePath
 producerOf example = case exampleName example of
     "repayment-conviction" -> "examples/producer-checkpoint.hex"

@@ -1,4 +1,4 @@
-$ cwt sign step.bundle --rules registry-package --rules-identity sha256:edbcae95756b59eb5735f7a93a89559438166c46d2798a61ec0e925a664033ee --local-overlay me.overlay.ttl --signing-key signer.skey --network-magic 42 --out witnesses
+$ cwt sign step.bundle --rules registry-package --rules-identity sha256:83549c24618819482bb5777c15a8bc8aa3523352c2bc8cb55907cfbe9f858fe9 --local-overlay me.overlay.ttl --signing-key signer.skey --network-magic 42 --out witnesses
 cwt: transaction 263970afc9d9c28ecf68b411c2f9bc0141af6620555a939c2aacc6485cca790f: violation: shape <urn:ckeri:rule#AttestationBurnOnlyChosen>, focus <urn:cardano:tx:263970afc9d9c28ecf68b411c2f9bc0141af6620555a939c2aacc6485cca790f>: the chosen attestation is not burnt with quantity -1
 cwt: transaction 263970afc9d9c28ecf68b411c2f9bc0141af6620555a939c2aacc6485cca790f: violation: shape <urn:ckeri:rule#AttestationBurnOnlyChosen>, focus <urn:cardano:tx:263970afc9d9c28ecf68b411c2f9bc0141af6620555a939c2aacc6485cca790f>: an asset other than the chosen attestation is burnt
 exit status: 25

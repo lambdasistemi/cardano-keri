@@ -407,6 +407,7 @@ library registry-commands
     , memory                          >=0.18 && <0.19
     , microlens
     , opt-env-conf                    >=0.13 && <0.16
+    , plutus-core
     , singular-ledger-provider
     , singular-registry
     , singular-registry:koios-http
@@ -613,6 +614,7 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RulesPackageSpec
     Cardano.KERI.Deployment.ScriptArityFixture
     Cardano.KERI.Deployment.ScriptAritySpec
+    Cardano.KERI.Deployment.SignerFixtureBodiesSpec
     Cardano.KERI.Deployment.SpellingExportSpec
     Cardano.KERI.Deployment.TestNetworkTime
     Cardano.KERI.Deployment.TraitCorpus

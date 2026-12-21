@@ -8,8 +8,9 @@ You are the person who signs, the payer of the step. Your story:
 
 1. you get the registry's rule set package and its identity from where the registry publishes them;
 2. you write your own overlay from your key, which tells the rules who you are;
-3. you let `cwt sign` apply the rules and show you what the transaction does, before it opens your key;
-4. you sign with no network and hand back the witness.
+3. you check the bundle with `cwt bundle check` and your overlay, which opens no key;
+4. you let `cwt sign` apply the same rules and show you what the transaction does, before it opens your key;
+5. you sign with no network and hand back the witness.
 
 The rules themselves, what each one refuses and what none of them checks yet are on [Check a transaction before you sign it](signer-rules.md). This page is the walk through them with `cwt`, and does not repeat that page.
 
@@ -17,17 +18,18 @@ The rules themselves, what each one refuses and what none of them checks yet are
 flowchart TB
     package["the registry's package<br/>and its identity"] --> sign
     key["your signing key"] --> overlay["your overlay<br/>cwt local-overlay"]
-    overlay --> sign["cwt sign<br/>rules, then the view"]
+    overlay --> check["cwt bundle check<br/>the rules, no key"]
+    check --> sign["cwt sign<br/>rules, then the view"]
     bundle["the unsigned bundle"] --> sign
     sign -->|a rule refuses: exit 25, nothing signed, key never opened| stop["do not sign"]
     sign -->|the view is what you expected| witness["your witness<br/>handed back"]
 ```
 
-Every view and every refusal below is a file produced by `scripts/check-signer-journey.py` from the examples of the committed packages (`rules-packages/`), run with cwt 0.9.1 (the one exception is in the section on `ckeri wallet`, run with the standalone cwt 0.2.0 that `ckeri wallet` mounts), and the repository's checks write them again and compare them on every change: a page that says what a release prints stays true, or the check fails. The key is the repository's test key; the addresses are test addresses (network magic 42, a development network).
+Every view and every refusal below is a file produced by `scripts/check-signer-journey.py` from the examples of the committed packages (`rules-packages/`), run with cwt 0.12.0 (the one exception is in the section on `ckeri wallet`, run with the standalone cwt 0.2.0 that `ckeri wallet` mounts), and the repository's checks write them again and compare them on every change: a page that says what a release prints stays true, or the check fails. The key is the repository's test key; the addresses are test addresses (network magic 42, a development network).
 
 ## What you need
 
-- `cwt` [release 0.9.1](https://github.com/lambdasistemi/cardano-wallet-tools/releases/tag/v0.9.1) or later. Release 0.8.0 is the first that reads your own overlay.
+- `cwt` [release 0.12.0](https://github.com/lambdasistemi/cardano-wallet-tools/releases/tag/v0.12.0) or later, the release the captures below come from. Release 0.8.0 is the first that reads your own overlay in `cwt sign`; release 0.10.0 is the first in which `cwt bundle check` reads it too; release 0.12.0 is the first that reads the datum of a spent output, which the refund address of a return is read from.
 - Your signing key, in an age vault (`--signing-key-vault`) or a plain key file (`--signing-key`, for a test key).
 - The unsigned bundle, a version 2 bundle (it carries the transactions that made the outputs the signing transaction spends, which the rules read).
 - The registry's rule set package: one folder, and its identity.
@@ -48,7 +50,7 @@ Which package to use for the step you are asked to sign:
 
 The burn package is one per attestation burned, because the burn rule needs to know which attestation you chose; a bundle for any other step is always refused by it. A burn checked with the other package passes the burn although it burns more than you chose, because that package has no burn rule: use the burn package for a burn. The page [Check a transaction before you sign it](signer-rules.md#let-the-wallet-run-the-rules) says what is in each.
 
-Pin the identity you were given when you sign (step 3, `--rules-identity`): a folder that differs by one byte is refused before anything else is read. The identity of a folder you hold is on the first line of what `cwt bundle check` prints, `rule set: <name> <version> <identity>`, so you can compare it with the published one before you trust the folder.
+Pin the identity you were given when you check and when you sign (steps 3 and 4, `--rules-identity`): a folder that differs by one byte is refused before anything else is read. The identity of a folder you hold is on the first line of what `cwt bundle check` prints, `rule set: <name> <version> <identity>`, so you can compare it with the published one before you trust the folder.
 
 ## 2. Write your own overlay
 
@@ -66,7 +68,25 @@ It names your payment key as `signer.payer` and, under the same key, your addres
 
 Your overlay only adds. If it said something about a name the package defines, `cwt sign` would refuse it (`local overlay refused`) before the rules run. If it declared a payment key other than the key that signs, `cwt sign` refuses it too, but only once your key is opened, because it needs the key to compare: the view is shown first, then the passphrase is asked, then that refusal.
 
-## 3. Check with `cwt sign`, and read the view
+## 3. Check the bundle with your overlay
+
+`cwt bundle check` is the first check, and it opens no key. Give it the package, its identity and your overlay (`--local-overlay`; release 0.10.0 is the first in which it takes one). It runs the offline checks of the bundle and the rules of the package with your overlay joined, and it prints the payment key your overlay declares: that key is compared with the key that signs only when you sign. For the honest example of the package:
+
+```text
+--8<-- "docs-includes/signer-journey/bundle-check-honest.txt"
+```
+
+The example `stranger-output` of the package, the same step with a third output at a payment key that is not yours, is refused with status 22. The command signs nothing in any case:
+
+```text
+--8<-- "docs-includes/signer-journey/bundle-check-refused.txt"
+```
+
+Step 4 runs the same rules again before it shows the view, so a bundle that passes here can still be refused there (for the payment key, which is compared only once the key is open) but one refused here is never signed.
+
+Without `--local-overlay`, `cwt bundle check` has no payer: it reports the package as lacking one (`write it with --payer`, which is the option of `ckeri registry overlay --payer ADDRESS`, the other way to check, with `cq-rdf`; see [Check a transaction before you sign it](signer-rules.md)) and the change of an honest bundle as an output to a stranger, and ends with status 22.
+
+## 4. Check with `cwt sign`, and read the view
 
 `cwt sign` does, in this order: read the package and check its identity, read your overlay and join it to the package's, read the bundle and run its offline checks, apply the rules, and show what each transaction does. Only then does it ask for your passphrase and open the key. A refusal of the package, of your overlay's names, of the bundle or by a rule comes before that: your key is not opened and no witness is written. Every refusal of `cwt sign` ends with status 25, so the status alone does not say how far it got: an overlay that declares another payment key is refused after the key is opened, and a failure while writing the witness files can leave files that standard error names. Read the line that begins with `cwt:`.
 
@@ -106,7 +126,7 @@ The burn example of the other package shows the mint row with the attestation's 
 
 In the asset flow, an output row whose address has no name in brackets is one that neither you nor the package named; when a step pays an address you did not expect, that is the signal to stop. The summary lines of the outputs carry no names at all, so an unnamed summary line says nothing about who is paid.
 
-## 4. What a refusal looks like
+## 5. What a refusal looks like
 
 This is the example above with a third output added, of 2,000,000 lovelace at a payment key that is not yours; both original outputs are kept (the example `stranger-output` of the package):
 
@@ -124,19 +144,9 @@ A rule is about one kind of harm. The burn example of the package built to burn 
 
 Read the exit status and the message together. Exit status 0 with `cwt: signing with key file …` means the rules passed and the transaction was signed. A `violation:` line means a rule refused the transaction, before your key was opened. Any other `cwt:` message with a non-zero exit is a refusal whose text says which input to fix: the package, its identity, your overlay, your key, the bundle, or an output folder that already holds the witness file.
 
-## `cwt bundle check` does not know your overlay
+## 6. Sign with no network
 
-`cwt bundle check` runs the same rules and takes no overlay of yours in cwt 0.9.1. Without the payer, it reports the change of an honest transaction as an output to a stranger and the package as lacking its payer, and ends with status 22:
-
-```text
---8<-- "docs-includes/signer-journey/bundle-check-without-the-payer.txt"
-```
-
-The first violation says `(write it with --payer)`. That option is the one of `ckeri registry overlay --payer ADDRESS`, the other way to check, with `cq-rdf` (see [Check a transaction before you sign it](signer-rules.md)). With a package, the payer comes from `cwt local-overlay` and reaches the rules only through `cwt sign --local-overlay`; with your overlay there is no such violation. Use `cwt bundle check` to read the identity of a folder and the checks of a bundle that do not need your payer, and `cwt sign` for the verdict.
-
-## 5. Sign with no network
-
-Nothing in `cwt sign` reads the network: the transactions come from the bundle and the evidence of what they spend comes with it. To see it, run the same command inside a network namespace that has no network at all, with `unshare -rn`. The command below is the one of step 3 with a destination of its own, `--out offline-witnesses`: `cwt sign` refuses to write a witness file that already exists, so the same command into the folder of step 3 would be refused. The file it writes is the witness. The repository's hosted check runs the same `cwt sign` inside a Nix build, whose sandbox has no network and no home, because its build machine does not allow `unshare -rn`; on a machine that does, the check runs the command shown as well and requires the same output.
+Nothing in `cwt sign` reads the network: the transactions come from the bundle and the evidence of what they spend comes with it. To see it, run the same command inside a network namespace that has no network at all, with `unshare -rn`. The command below is the one of step 4 with a destination of its own, `--out offline-witnesses`: `cwt sign` refuses to write a witness file that already exists, so the same command into the folder of step 4 would be refused. The file it writes is the witness. The repository's hosted check runs the same `cwt sign` inside a Nix build, whose sandbox has no network and no home, because its build machine does not allow `unshare -rn`; on a machine that does, the check runs the command shown as well and requires the same output.
 
 ```text
 --8<-- "docs-includes/signer-journey/offline-signing.txt"
@@ -148,16 +158,17 @@ The witness file is named for the transaction it signs (its identity) and holds 
 
 `ckeri wallet` is the same tree of commands, mounted in `ckeri` (see [Keep a key, sign and send bundles](../wallet.md)), so `ckeri wallet create`, `ckeri wallet address`, `ckeri wallet sign` and `ckeri wallet bundle check` are `cwt create`, `cwt address`, `cwt sign` and `cwt bundle check`. It carries an older release of the wallet tool (0.2.0) until the move of issue 902 lands, and that release does not know rule set packages or your own overlay yet. These are not in `ckeri wallet` yet, and the page of its commands will show them once they are:
 
-<!-- ckeri-wallet-lacks: local-overlay; sign --rules; sign --rules-identity; sign --local-overlay; bundle check --rules; bundle check --rules-identity -->
+<!-- ckeri-wallet-lacks: local-overlay; sign --rules; sign --rules-identity; sign --local-overlay; bundle check --rules; bundle check --rules-identity; bundle check --local-overlay -->
 
 | not in `ckeri wallet` yet | what to use instead |
 |---|---|
 | `cwt local-overlay` | `cwt local-overlay`, with `cwt` itself |
-| `cwt sign --rules` | `cwt sign --rules` of cwt 0.9.1 |
-| `cwt sign --rules-identity` | `cwt sign --rules-identity` of cwt 0.9.1 |
-| `cwt sign --local-overlay` | `cwt sign --local-overlay` of cwt 0.9.1 |
-| `cwt bundle check --rules` | `cwt bundle check --rules` of cwt 0.9.1 |
-| `cwt bundle check --rules-identity` | `cwt bundle check --rules-identity` of cwt 0.9.1 |
+| `cwt sign --rules` | `cwt sign --rules` of cwt 0.12.0 |
+| `cwt sign --rules-identity` | `cwt sign --rules-identity` of cwt 0.12.0 |
+| `cwt sign --local-overlay` | `cwt sign --local-overlay` of cwt 0.12.0 |
+| `cwt bundle check --rules` | `cwt bundle check --rules` of cwt 0.12.0 |
+| `cwt bundle check --rules-identity` | `cwt bundle check --rules-identity` of cwt 0.12.0 |
+| `cwt bundle check --local-overlay` | `cwt bundle check --local-overlay` of cwt 0.12.0 |
 
 Two things follow today. `ckeri wallet sign` applies no rule: it signs what it is given and shows what each transaction pays. And it reads bundles of version 1 only, while the bundles of the examples on this page are version 2 (they carry the transactions that made the outputs a step spends, which the rules read). Given one, it refuses, and writes nothing:
 
@@ -165,7 +176,7 @@ Two things follow today. `ckeri wallet sign` applies no rule: it signs what it i
 --8<-- "docs-includes/signer-journey/ckeri-wallet-version-2-bundle.txt"
 ```
 
-That output is printed by the standalone cwt 0.2.0 (cardano-wallet-tools), the release `ckeri wallet` mounts; the check runs that program, not `ckeri wallet` itself, and reads the commands of `ckeri wallet` from [its page of commands](../wallet.md). So use `cwt` 0.9.1 for the journey above. Through `ckeri wallet` you can already create a key and read its address, with `ckeri wallet create` and `ckeri wallet address`.
+That output is printed by the standalone cwt 0.2.0 (cardano-wallet-tools), the release `ckeri wallet` mounts; the check runs that program, not `ckeri wallet` itself, and reads the commands of `ckeri wallet` from [its page of commands](../wallet.md). So use `cwt` 0.10.0 for the journey above. Through `ckeri wallet` you can already create a key and read its address, with `ckeri wallet create` and `ckeri wallet address`.
 
 A check of this repository fails when this section stops being true: it builds the release that `ckeri wallet` mounts, from the commit `offchain/cabal.project` pins, runs the command above with it and compares what it prints with this page.
 

@@ -1,3 +1,4 @@
+{-# LANGUAGE DataKinds #-}
 {-# LANGUAGE OverloadedStrings #-}
 
 {- |
@@ -19,6 +20,7 @@ module Cardano.KERI.Deployment.Registry.Command.Overlay (
     overlayScriptsOf,
     publishedScripts,
     renderOverlay,
+    renderLocalOverlay,
 ) where
 
 import Cardano.Crypto.Hash.Class (hashToBytes)
@@ -40,8 +42,9 @@ import Cardano.KERI.Deployment.Registry.Transaction.Attestation (contextOfDeploy
 import Cardano.KERI.Deployment.Registry.Write (finishCommand, preflight, refuse, textFields)
 import Cardano.KERI.Deployment.Script (ScriptArtifact (..), scriptHashBytes)
 import Cardano.Ledger.Address (Addr (..))
-import Cardano.Ledger.Credential (Credential (..))
-import Cardano.Ledger.Keys (KeyHash (..))
+import Cardano.Ledger.BaseTypes (Network)
+import Cardano.Ledger.Credential (Credential (..), StakeReference (StakeRefNull))
+import Cardano.Ledger.Keys (KeyHash (..), KeyRole (..))
 import Data.ByteString (ByteString)
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -125,13 +128,8 @@ payer's own address from the same key on another network or with another stake r
 -}
 renderOverlay :: OverlayScripts -> Maybe ByteString -> Maybe Addr -> Text
 renderOverlay scripts burnTokenName payer =
-    T.unlines (prefixes <> concatMap entity (named <> burn <> payerEntities))
+    T.unlines (prefixes "urn:ckeri:overlay#" <> concatMap entity (named <> burn <> payerEntities))
   where
-    prefixes =
-        [ "@prefix cardano: <https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano#> ."
-        , "@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> ."
-        , "@prefix : <urn:ckeri:overlay#> ."
-        ]
     named =
         [ (nodeOf "ckeri.application", "ckeri.application", "PaymentScript", osApplication scripts)
         , (nodeOf "ckeri.state-program", "ckeri.state-program", "PaymentScript", osStateProgram scripts)
@@ -140,20 +138,45 @@ renderOverlay scripts burnTokenName payer =
         ]
             <> [(nodeOf label, label, "PaymentScript", hash) | (label, hash) <- osPublished scripts]
     burn = [(nodeOf "signer.burn-attestation", "signer.burn-attestation", "AssetClass", osAttestationPolicy scripts <> name) | Just name <- [burnTokenName]]
-    payerEntities = case payer of
-        Just address@(Addr _ (KeyHashObj (KeyHash key)) _) ->
-            [ (nodeOf "signer.payer", "signer.payer", "PaymentKey", hashToBytes key)
-            , (nodeOf "signer.payer-address", T.pack (renderAddress address), "PaymentKey", hashToBytes key)
-            ]
-        _ -> []
-    nodeOf = T.map (\c -> if c `elem` (".-" :: String) then '_' else c)
-    entity (node, label, leafType, bytes) =
-        [ ""
-        , ":" <> node <> " a cardano:Entity ;"
-        , "  rdfs:label \"" <> label <> "\" ;"
-        , "  cardano:hasIdentifier _:" <> node <> " ."
-        , ""
-        , "_:" <> node <> " a cardano:Identifier ;"
-        , "  cardano:leafType \"" <> leafType <> "\" ;"
-        , "  cardano:bytesHex \"" <> T.pack (hex bytes) <> "\" ."
+    payerEntities = maybe [] payerEntitiesOf payer
+
+{- | The overlay of a signer's own, in the layout @cwt local-overlay@ writes (cardano-wallet-tools, @docs/bundle.md@, "Local overlay"): the payer under @signer.payer@,
+and the same payment key under the whole address text of the address it is on the network. A rule set package names no payer; the signer's overlay is joined to
+it before the rules run, and only adds: it declares no term the package defines.
+-}
+renderLocalOverlay :: Network -> KeyHash Payment -> Text
+renderLocalOverlay network key = T.unlines (prefixes "urn:signer:overlay#" <> concatMap entity (payerEntitiesOf (Addr network (KeyHashObj key) StakeRefNull)))
+
+-- | The two entities of a payer's payment key: the label @signer.payer@, and the whole address text, as the graph of a transaction writes the address of an output. A script address names none.
+payerEntitiesOf :: Addr -> [(Text, Text, Text, ByteString)]
+payerEntitiesOf address = case address of
+    Addr _ (KeyHashObj (KeyHash key)) _ ->
+        [ (nodeOf "signer.payer", "signer.payer", "PaymentKey", hashToBytes key)
+        , (nodeOf "signer.payer-address", T.pack (renderAddress address), "PaymentKey", hashToBytes key)
         ]
+    _ -> []
+
+-- | The prefixes of an overlay document, the base being the one the entities are named under.
+prefixes :: Text -> [Text]
+prefixes base =
+    [ "@prefix cardano: <https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano#> ."
+    , "@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> ."
+    , "@prefix : <" <> base <> "> ."
+    ]
+
+-- | The name of a node of an overlay: its label with the dots and dashes written as underscores.
+nodeOf :: Text -> Text
+nodeOf = T.map (\c -> if c `elem` (".-" :: String) then '_' else c)
+
+-- | One entity and its identifier, as the layout of an overlay has them: the node, the label, the kind of the identifier and its bytes.
+entity :: (Text, Text, Text, ByteString) -> [Text]
+entity (node, label, leafType, bytes) =
+    [ ""
+    , ":" <> node <> " a cardano:Entity ;"
+    , "  rdfs:label \"" <> label <> "\" ;"
+    , "  cardano:hasIdentifier _:" <> node <> " ."
+    , ""
+    , "_:" <> node <> " a cardano:Identifier ;"
+    , "  cardano:leafType \"" <> leafType <> "\" ;"
+    , "  cardano:bytesHex \"" <> T.pack (hex bytes) <> "\" ."
+    ]

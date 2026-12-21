@@ -73,7 +73,7 @@ complete verb = [verbGroup verb, verbName verb] <> signer <> provider <> own ver
         ReadAttestation -> registry <> ["--aid", "Dexample"]
         Burn -> registry <> ["--token-name", "aabbccdd", "--attestation-reference", "reference.json"]
         Overlay -> registry <> ["--overlay-out", "overlay.ttl"]
-        RulesPackage -> registry <> ["--payer", "addr_test1vzyg8ndhzscnk7krsfrvrhvddlplsp8320qlr3x28ptphgqlxnx9d", "--rules", "rules", "--package-out", "package"]
+        RulesPackage -> registry <> ["--rules", "rules", "--package-out", "package"]
 
 -- | Whether an instruction runs a command or a read: what a request for help must not read to.
 runsSomething :: Instructions -> Bool

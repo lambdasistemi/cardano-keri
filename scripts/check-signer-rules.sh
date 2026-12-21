@@ -549,6 +549,9 @@ fi
 at_other_address payee-script-of-the-key _:payee_script
 printf '\n_:payee_script a cardano:Address ;\n  cardano:hasPaymentCredential _:payee_script_credential .\n\n_:payee_script_credential a cardano:PaymentCredential ;\n  cardano:hasIdentifier <urn:cardano:id:PaymentScript:%s> .\n\n<urn:cardano:id:PaymentScript:%s> a cardano:Identifier ;\n  cardano:leafType "PaymentScript" ;\n  cardano:bytesHex "%s" .\n' "$refund_key" "$refund_key" "$refund_key" >>"$work/payee-script-of-the-key.ttl"
 expect_message "$payment_name, the refund at a script credential of the same bytes as the key the request names (control)" "$m_return_refund" "$work/payee-script-of-the-key.ttl"
+# the request names a refund address at a script of the same bytes, and the refund is paid at the key
+derive "$payment" "$work/request-refund-script.ttl" "/^_:[0-9a-f]*${resolved_datum}_f0v_f3v_f0v a cardano:PlutusConstr/{n;s/constrIndex 0/constrIndex 1/}"
+expect_message "$payment_name, the request names a refund address at a script of the bytes the refund is paid to (control)" "$m_return_refund" "$work/request-refund-script.ttl"
 # the request names a refund address with a stake credential: the refund address of the request is not an address the rule can match to an output with no stake part
 derive "$payment" "$work/request-refund-staked.ttl" "/^_:[0-9a-f]*${resolved_datum}_f0v_f3v_f1v a cardano:PlutusConstr/{n;s/constrIndex 1/constrIndex 0/}"
 expect_message "$payment_name, the request names a refund address with a stake credential (control)" "$m_return_refund" "$work/request-refund-staked.ttl"

@@ -21,7 +21,7 @@ The rules match the payer by that label. So the rules need no change. The payer 
   - Burn-step and other-steps become one package if the attestation burn rule can be limited to transactions that burn, and still report what it reports today. Otherwise the two stay, and the docs say which to use.
 - **payer-from-the-local-overlay**: each rule's examples carry a local overlay in cwt's layout. The repository's checks join it to the package overlay, as `cwt sign --local-overlay` does. Every honest example passes, and every altered one is refused.
 - **the-local-overlay-adds-only**: no statement of the package's overlay is about a term the local overlay declares. A test feeds cwt 0.8.0 the package with a local overlay and requires no "local overlay refused" line.
-- **wallet-receipt**: with the released cwt 0.8.0 binary, `cwt bundle check` and `cwt sign --local-overlay` on the examples (online, then with no network) pass the honest examples and refuse each altered one.
+- **wallet-receipt**: with the released cwt 0.9.0 binary, `cwt sign --rules DIR --rules-identity ID --local-overlay FILE` on the examples (online, then with no network) signs every honest example and refuses each altered one before asking for the passphrase. `cwt bundle check --rules` takes no local overlay in this release, so without the payer it reports the honest change as an output to a stranger; the receipt records that as the expected result, and the docs say to check with `cwt sign`, which applies the rules and shows the view before the key is opened.
 
 ## Model position
 

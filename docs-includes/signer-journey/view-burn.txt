@@ -1,0 +1,27 @@
+$ cwt sign step.bundle --rules registry-package --rules-identity sha256:edbcae95756b59eb5735f7a93a89559438166c46d2798a61ec0e925a664033ee --local-overlay me.overlay.ttl --signing-key signer.skey --network-magic 42 --out witnesses
+rule set: ckeri-signer-rules 1 sha256:edbcae95756b59eb5735f7a93a89559438166c46d2798a61ec0e925a664033ee
+local overlay: me.overlay.ttl sha256:195a4be68f0467f6dde9250788c4f1fab5a15619e88df372da3d24a0155d687c
+transaction 1 of 1: 2fb5a832354ec4597803abdace9d60fa056a228228a05d31a89946c6eb379040
+  fee 200000 lovelace
+  output 0: addr_test1vr8pg57ykrvash37ewcd04svqrh7hwadtcjzvt6vfe63vhsmlgumq 2000000 lovelace, 0 assets
+  metadata: none
+  required signers: none
+  invalid before: none
+  invalid hereafter: none
+  inputs: 1
+    030ab33fa9201dc2f5ec9756ca8b500f5156459b705a38e89f6ffa6042e2fb3d#0 addr_test1vr8pg57ykrvash37ewcd04svqrh7hwadtcjzvt6vfe63vhsmlgumq (addr_test1vr8pg57ykrvash37ewcd04svqrh7hwadtcjzvt6vfe63vhsmlgumq [local], signer.payer [local]) 50000000 lovelace, 0 assets
+  collateral inputs: none
+  total collateral: none
+  collateral return: none
+  reference inputs: none
+  certificates: none
+  withdrawals: none
+  witness scripts: none
+  redeemers: none
+  fee	2fb5a832354ec4597803abdace9d60fa056a228228a05d31a89946c6eb379040	-	ada	-	200000	-	body
+  input	2fb5a832354ec4597803abdace9d60fa056a228228a05d31a89946c6eb379040	030ab33fa9201dc2f5ec9756ca8b500f5156459b705a38e89f6ffa6042e2fb3d#0	ada	-	50000000	addr_test1vr8pg57ykrvash37ewcd04svqrh7hwadtcjzvt6vfe63vhsmlgumq	resolved
+  output	2fb5a832354ec4597803abdace9d60fa056a228228a05d31a89946c6eb379040	0	ada	-	2000000	addr_test1vr8pg57ykrvash37ewcd04svqrh7hwadtcjzvt6vfe63vhsmlgumq (addr_test1vr8pg57ykrvash37ewcd04svqrh7hwadtcjzvt6vfe63vhsmlgumq [local])	body
+  mint	2fb5a832354ec4597803abdace9d60fa056a228228a05d31a89946c6eb379040	-	ccc300cc8eaadc99b12f4b4b08e600732d1b1f817609a8b1189dfad0.5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a5a	signer.burn-attestation	-1	<mint>	body
+cwt: signing with key file signer.skey
+witnesses/2fb5a832354ec4597803abdace9d60fa056a228228a05d31a89946c6eb379040.witness
+exit status: 0

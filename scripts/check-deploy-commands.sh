@@ -208,6 +208,9 @@ run_sweep() { # run_sweep DOCS SKILL: judge every statement; prints one line eac
   done
 }
 run_sweep "$docs" "$skill"
+while IFS= read -r page; do
+  echo "excluded by rule (a page that records a deployment already made, left as it was run): ${page#$docs/} holds $(grep -c "registry deploy" "$page") mention(s) of registry deploy"
+done < <(find "$docs" -name '*-preprod-record.md' -path '*/architecture/*' | sort)
 echo "deploy statements read: $checked; failures: $failures"
 if [[ $checked -eq 0 ]]; then
   echo "FAIL: the sweep found no deploy statement in $docs and $skill: it would pass on nothing" >&2
@@ -231,7 +234,7 @@ if [[ $selftest -eq 1 ]]; then
       echo "FAIL control $name: the edit changed nothing, so the control tests nothing" >&2
       exit 1
     fi
-    out=$("$0" "$dir/docs" "$dir/skill" "$ckeri" "$blueprint" 2>&1)
+    out=$(bash "$0" "$dir/docs" "$dir/skill" "$ckeri" "$blueprint" 2>&1)
     if [[ $? -eq 0 || $out != *"$expected"* ]]; then
       echo "FAIL control $name: the check did not fail with '$expected': $out" >&2
       exit 1
@@ -256,14 +259,14 @@ if [[ $selftest -eq 1 ]]; then
   cp -r "$skill" "$dir/skill"
   chmod -R u+w "$dir"
   sed -i -E 's/--max-equivocators [0-9]+/--max-equivocators 1/; s/^(```bash)$/\1\n# --max-equivocators 1: this control says why/' "$dir/$journey"
-  if ! "$0" "$dir/docs" "$dir/skill" "$ckeri" "$blueprint" >"$work/reasoned.out" 2>&1; then
+  if ! bash "$0" "$dir/docs" "$dir/skill" "$ckeri" "$blueprint" >"$work/reasoned.out" 2>&1; then
     echo "FAIL control reasoned-fault-bound: a bound of 1 with a reason in its block was refused: $(tail -3 "$work/reasoned.out")" >&2
     exit 1
   fi
   echo "control reasoned-fault-bound: passes with the reason (so the reason is what the check reads)"
   # a sweep that finds no statement fails
   mkdir -p "$work/empty-docs" "$work/empty-skill"
-  if "$0" "$work/empty-docs" "$work/empty-skill" "$ckeri" "$blueprint" >"$work/empty.out" 2>&1; then
+  if bash "$0" "$work/empty-docs" "$work/empty-skill" "$ckeri" "$blueprint" >"$work/empty.out" 2>&1; then
     echo "FAIL control empty-sweep: a sweep with no statement passed" >&2
     exit 1
   fi

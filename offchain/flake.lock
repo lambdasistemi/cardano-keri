@@ -1077,17 +1077,17 @@
         ]
       },
       "locked": {
-        "lastModified": 1797792439,
-        "narHash": "sha256-TAFZ4SeZX2OZf2hncHXfpyiM5Xpd+etIwYe8RV2euKQ=",
+        "lastModified": 1797804299,
+        "narHash": "sha256-odFO6dCnSIwnSe0m2XSP1V74u+kVcwiTqTWku70BRHY=",
         "owner": "lambdasistemi",
         "repo": "cardano-ledger-rdf",
-        "rev": "a173eb6f2103dbe17a73cebce7d16882866dabc8",
+        "rev": "cdd5808da2af25b20fb96d69fdf3a06cc5246955",
         "type": "github"
       },
       "original": {
         "owner": "lambdasistemi",
         "repo": "cardano-ledger-rdf",
-        "rev": "a173eb6f2103dbe17a73cebce7d16882866dabc8",
+        "rev": "cdd5808da2af25b20fb96d69fdf3a06cc5246955",
         "type": "github"
       }
     },

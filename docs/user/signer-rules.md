@@ -127,7 +127,7 @@ Sign only when the script ends with no error, and sign the very `burn.bundle` it
 
 ## Let the wallet run the rules
 
-`cwt` runs the same rules itself, on every transaction of a bundle, from a rule set package: `cwt bundle check` reports a violation (exit 22) and `cwt sign` signs nothing and reads no key (exit 25) when a transaction breaks a rule. The package is one folder; `ckeri` writes it from the registry. It names no payer, so it is the same for every signer who signs for that registry: the address you pay from comes from your own overlay, which `cwt` writes from your key and adds to the package's overlay when you sign. **Use the right package for each step:**
+`cwt` runs the same rules itself, on every transaction of a bundle, from a rule set package: `cwt sign` signs nothing and reads no key (exit 25) when a transaction breaks a rule. The package is one folder; `ckeri` writes it from the registry. It names no payer, so it is the same for every signer who signs for that registry: the address you pay from comes from your own overlay, which `cwt` writes from your key and adds to the package's overlay when you sign. **Use the right package for each step:**
 
 | step you are about to sign | package | rules in it | who it is the same for |
 |---|---|---|---|
@@ -158,7 +158,7 @@ cwt sign step.bundle --rules step-package --rules-identity "$IDENTITY" --local-o
 
 A burn is one transaction, and `cwt` judges each transaction of a bundle on its own: two transactions that each burn the chosen token both pass the burn rule. The `jq` line above refuses a bundle that holds another number, as the script under "Run the check" does for the other path.
 
-`cwt sign` is the command that applies your overlay: it runs the rules with it before it opens your key, and signs nothing (exit 25) when a rule reports. `cwt bundle check` takes no local overlay (cwt 0.9.0), so on a package that names no payer it reports the payment rule on every bundle, whatever the transaction pays: use it to read the other checks and the view, not as the verdict on the payer.
+**Check with `cwt sign`, not with `cwt bundle check`.** `cwt sign` applies your overlay: it runs the rules with it, shows the view, and signs nothing (exit 25) when a rule reports, all before it opens your key. `cwt bundle check` takes no local overlay (cwt 0.9.0), so on a package that names no payer it reports every output of a bundle, an honest one included, as placed at a credential that is neither the payer nor a script of the deployment (exit 22). Use it to read the other checks, not as the verdict on the payer.
 
 ### What the rules are shown
 
@@ -179,7 +179,7 @@ The folder holds:
 | `rule-set.json` | the manifest the wallet reads |
 | `rules/` | the rule files of this page, copied |
 | `overlay/ckeri.overlay.ttl` | the overlay of this registry, which the wallet adds to the graph of every transaction; it names no payer |
-| `examples/` | for each rule, a transaction that satisfies it and transactions that break it, each the satisfying one plus one alteration, and the transaction they spend an output of; `examples/README.md` names the origin and the alteration of each |
+| `examples/` | for each rule, a transaction that satisfies it and transactions that break it, each the satisfying one plus one alteration, and the transaction they spend an output of; in a burn package every example burns the chosen attestation (except the one that burns another), because the burn rule judges every transaction of the package; `examples/README.md` names the origin and the alteration of each |
 | `examples/payer.local-overlay.ttl` | the payer of the examples: the test signing key of 32 bytes of 0x5a that the end-to-end journeys use, in the layout `cwt local-overlay` writes, which writes this very file for that key. It is not your overlay and is never added to one: a check joins it to the package's overlay to judge the examples, as `cwt sign` joins yours |
 
 The identity `cwt` prints (`rule set: ckeri-signer-rules 1 sha256:…`) is a digest of every file of the folder. Pin it with `--rules-identity` once you have read the package, so that a changed folder is refused. The wallet does not run the examples. `cq-rdf rules check` does, but it judges them under the package's overlay alone, which names no payer, so the examples' payer is added first: append `examples/payer.local-overlay.ttl` to a copy of `overlay/ckeri.overlay.ttl` and check the copy. The repository does this on every change for its own packages (`rules-packages/burn-step` and `rules-packages/other-steps`, written for a made-up deployment), in `scripts/check-rules-packages.sh`, which also refuses a payer in a package's overlay. The examples are built from the overlay, so a package whose examples were written for another deployment is refused by that check.

@@ -45,7 +45,7 @@ import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as BC
 import Data.ByteString.Short qualified as SBS
-import Data.List (isInfixOf, isPrefixOf, isSuffixOf, nub)
+import Data.List (isInfixOf, isPrefixOf, isSuffixOf, nub, sort)
 import Data.Maybe (fromMaybe)
 import Data.Text qualified as T
 import Data.Tuple (swap)
@@ -399,9 +399,9 @@ spec = describe "#897 the rule set package ckeri writes" $ do
   where
     isInfixOfText needle text = T.pack needle `T.isInfixOf` text
 
--- | The files under a directory, by path relative to it.
+-- | The files under a directory, by path relative to it, in the order of their names.
 listFiles :: FilePath -> IO [FilePath]
-listFiles root = go ""
+listFiles root = sort <$> go ""
   where
     go relative = do
         names <- listDirectory (root </> relative)

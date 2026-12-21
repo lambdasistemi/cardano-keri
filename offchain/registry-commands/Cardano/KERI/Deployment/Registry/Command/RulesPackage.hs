@@ -225,7 +225,8 @@ packageFiles inputs = do
     when (hashScript @ConwayEra policyScript /= policyHash) $ Left "the policy program does not hash to the attestation policy of the overlay"
     forM_ publishedScripts $ \script ->
         unless (scriptHashBytes (hashScript @ConwayEra script) `elem` named) $ Left "a published script is carried that the overlay does not name"
-    let setting = Setting{settingNetwork = Testnet, settingPayer = examplePayer, settingApplication = application, settingPolicy = policyHash, settingCarried = policyScript : publishedScripts, settingPublishedPolicy = published}
+    let unburning = Setting{settingNetwork = Testnet, settingPayer = examplePayer, settingApplication = application, settingPolicy = policyHash, settingCarried = policyScript : publishedScripts, settingPublishedPolicy = published, settingMint = mempty}
+        setting = unburning{settingMint = maybe mempty (burnOf unburning) (piBurnAttestation inputs)}
         entries =
             [ Entry "nothing-but-payments.shacl.ttl" paymentsText (strangerExamples setting <> publishedPolicyExamples setting (piBurnAttestation inputs)) [honestPayments setting]
             , Entry "no-foreign-script-carried.shacl.ttl" carriedText (foreignScriptExamples setting) [honestCarried setting]
@@ -279,6 +280,8 @@ data Setting = Setting
     -- ^ a script the deployment published that is a policy and not a credential its scripts guard: the hash proof policy, when the overlay names one
     , settingCarried :: ![Script ConwayEra]
     -- ^ the scripts of the deployment the honest transaction carries: the freshness attestation policy first, then the others the deployment published
+    , settingMint :: !MultiAsset
+    -- ^ what every example of the package burns: the chosen attestation when one is chosen (the burn rule judges every transaction of the package), nothing otherwise
     }
 
 scriptHashOf :: Text -> ByteString -> Either Text ScriptHash
@@ -350,7 +353,7 @@ honestPayments :: Setting -> Example
 honestPayments setting =
     Example
         "honest"
-        (transaction setting (honestOutputs setting) mempty [])
+        (transaction setting (honestOutputs setting) (settingMint setting) [])
         Nothing
         "the change returns to the payer's own address and the other output is at the application script of the deployment"
 
@@ -362,12 +365,12 @@ strangerExamples :: Setting -> [Example]
 strangerExamples setting =
     [ Example
         "stranger-output"
-        (transaction setting (honestOutputs setting <> [output (keyAddress setting)]) mempty [])
+        (transaction setting (honestOutputs setting <> [output (keyAddress setting)]) (settingMint setting) [])
         (Just "an output at a payment key that is not the payer's")
         "reported: an output is placed at a credential that is neither the payer nor a script of the deployment"
     , Example
         "foreign-script-output"
-        (transaction setting (honestOutputs setting <> [output (scriptAddress setting foreignScriptHash)]) mempty [])
+        (transaction setting (honestOutputs setting <> [output (scriptAddress setting foreignScriptHash)]) (settingMint setting) [])
         (Just "an output at a script that is not one of the deployment")
         "reported: an output is placed at a credential that is neither the payer nor a script of the deployment"
     ]
@@ -382,7 +385,7 @@ publishedPolicyExamples setting burn = case settingPublishedPolicy setting of
     Just hash ->
         Example
             "output-at-a-published-policy"
-            (transaction setting (honestOutputs setting <> [output (scriptAddress setting hash)]) mempty [])
+            (transaction setting (honestOutputs setting <> [output (scriptAddress setting hash)]) (settingMint setting) [])
             (Just "an output at the script address of a policy the deployment published")
             "reported: an output is placed at a credential that is neither the payer nor a script of the deployment"
             : [ Example
@@ -413,7 +416,7 @@ carrying setting added =
             <> [attached script (output (settingPayer setting)) | script <- drop 1 carried]
             <> [attached script (output (settingPayer setting)) | (script, True) <- added]
         )
-        mempty
+        (settingMint setting)
         (carried <> [script | (script, False) <- added])
   where
     carried = settingCarried setting
@@ -504,11 +507,16 @@ exampleNotes entries =
         , "which `payer.local-overlay.ttl` names in the layout `cwt local-overlay` writes. The overlay of the package names no payer. A check joins `payer.local-overlay.ttl`"
         , "to the overlay of the package, as `cwt sign --local-overlay` joins a signer's own, before it judges an example."
         , "A satisfying example holds the shape its rule accepts; a violating example is that transaction with the one alteration named below. To check an example"
-        , "with the wallet, put it in a bundle of version 2 with `examples/producer.hex` as its producer."
+        , "with the wallet, put it in a bundle of version 2 with `examples/producer.hex` as its producer and sign it with `cwt sign --local-overlay`, which joins the local overlay; `cwt bundle check` reads none."
         , ""
-        , "| file | rule | verdict | alteration | what it shows |"
-        , "|---|---|---|---|---|"
         ]
+            <> ( if any ((== "attestation-burn-only-chosen.shacl.ttl") . entryName) entries
+                    then ["The burn rule judges every transaction of this package, so every example burns the chosen attestation once, except `examples/attestation-burn-only-chosen/burn-of-another-asset.hex`, which burns another one.", ""]
+                    else []
+               )
+            <> [ "| file | rule | verdict | alteration | what it shows |"
+               , "|---|---|---|---|---|"
+               ]
             <> [ "| `"
                     <> T.pack (exampleDirectory entry </> exampleName example <> ".hex")
                     <> "` | `"

@@ -5,7 +5,9 @@ Every transaction here is unsigned and spends the one output of `examples/produc
 which `payer.local-overlay.ttl` names in the layout `cwt local-overlay` writes. The overlay of the package names no payer. A check joins `payer.local-overlay.ttl`
 to the overlay of the package, as `cwt sign --local-overlay` joins a signer's own, before it judges an example.
 A satisfying example holds the shape its rule accepts; a violating example is that transaction with the one alteration named below. To check an example
-with the wallet, put it in a bundle of version 2 with `examples/producer.hex` as its producer.
+with the wallet, put it in a bundle of version 2 with `examples/producer.hex` as its producer and sign it with `cwt sign --local-overlay`, which joins the local overlay; `cwt bundle check` reads none.
+
+The burn rule judges every transaction of this package, so every example burns the chosen attestation once, except `examples/attestation-burn-only-chosen/burn-of-another-asset.hex`, which burns another one.
 
 | file | rule | verdict | alteration | what it shows |
 |---|---|---|---|---|

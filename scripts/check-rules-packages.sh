@@ -6,7 +6,7 @@
 # package whose overlay is followed by that local overlay, which is the join `cwt sign` makes before the rules run.
 #
 # Every package must: hold no payer in its overlay; have a local overlay that adds only (no subject of it is a subject of the package's overlay) and declares one
-# payment key; pass the examples check once the local overlay is joined. Controls: a payer planted in a package's overlay is found by the first check; the same
+# payment key; pass the examples check once the local overlay is joined; and pass every rule of the package on every example the manifest calls satisfying. Controls: a payer planted in a package's overlay is found by the first check; the same
 # package without the join fails its examples check, so the pass comes from the join and not from the package alone; a package of no examples payer is refused.
 #
 # Usage: check-rules-packages.sh PACKAGES_DIR
@@ -87,6 +87,35 @@ for name in $names; do
         cat "$work/$name.report" >&2
         failures=$((failures + 1))
     fi
+    # Guard: a satisfying example of any rule passes every rule of the package, joined as the wallet joins them (`cwt sign` runs all of them on a bundle).
+    # The manifest's own check judges an example by its rule alone, so it cannot see a package that refuses an example it calls satisfying.
+    satisfying=$(grep -oE '"satisfying": \[[^]]*\]' "$package/rule-set.json" | grep -oE '"transaction": "[^"]*"' | cut -d'"' -f4)
+    if [ -z "$satisfying" ]; then
+        echo "FAIL $name: the manifest lists no satisfying example" >&2
+        failures=$((failures + 1))
+    fi
+    for example in $satisfying; do
+        tr -d "\n" <"$package/$example" | basenc --base16 -d >"$work/example.cbor"
+        cq-rdf body "$work/example.cbor" >"$work/example.ttl" 2>/dev/null
+        status=0
+        cq-rdf shacl --rules "$work/$name" <"$work/example.ttl" >"$work/example.report" 2>&1 || status=$?
+        if [ "$status" -eq 0 ]; then
+            echo "ok   $name: $example passes every rule of the package"
+        else
+            echo "FAIL $name: $example, which the manifest calls satisfying, is refused by the package (exit $status)" >&2
+            cat "$work/example.report" >&2
+            failures=$((failures + 1))
+        fi
+        # Control: the same example judged by the package without the local overlay is refused, so the pass above is a verdict and not an absence of rules.
+        status=0
+        cq-rdf shacl --rules "$package" <"$work/example.ttl" >"$work/example.unjoined" 2>&1 || status=$?
+        if [ "$status" -eq 1 ]; then
+            echo "ok   control $name: $example without the local overlay is refused"
+        else
+            echo "FAIL control $name: $example without the local overlay ended $status, wanted 1" >&2
+            failures=$((failures + 1))
+        fi
+    done
     # Control: the package as it is, without the join, fails its examples check.
     status=0
     cq-rdf rules check "$package" >"$work/$name.unjoined" 2>&1 || status=$?

@@ -1,0 +1,3 @@
+$ cwt address --signing-key signer.skey --network-magic 42
+addr_test1vr8pg57ykrvash37ewcd04svqrh7hwadtcjzvt6vfe63vhsmlgumq
+exit status: 0

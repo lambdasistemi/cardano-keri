@@ -464,7 +464,6 @@ def capture(dest):
                 command = ["cwt", "sign", bundle.name, "--signing-key", "signer.skey", "--network-magic", NETWORK_MAGIC, "--out", "witnesses"]
                 code, out, err = run(["cwt-mounted", *command[1:]], cwd=work, env=env)
                 (dest / f"{name}.txt").write_text(render(" ".join(command), code, out, err, note=f"run with the release {MOUNTED} that is mounted as ckeri wallet"))
-                shutil.rmtree(work / "witnesses", ignore_errors=True)
                 continue
             # the identity the registry publishes for its package: what the wallet reads from the folder, before anything is pinned
             _, _, check_err = run(["cwt", "bundle", "check", bundle.name, "--rules", "registry-package"], cwd=work, env=env)
@@ -482,17 +481,16 @@ def capture(dest):
             sign = ["cwt", "sign", bundle.name, *rules, "--local-overlay", "me.overlay.ttl", *key, "--out", "witnesses"]
             if how == "offline":
                 # no network at all: a network namespace with a loopback that is down; the witness is written beside the bundle and listed
-                command = ["unshare", "-rn", *sign]
+                # its own destination: `cwt sign` refuses to write a witness file that exists, and the transaction was signed in the step before
+                command = ["unshare", "-rn", *sign[:-1], "offline-witnesses"]
                 code, out, err = run(command, cwd=work, env=env)
                 listing = ""
-                if (work / "witnesses").is_dir():
-                    listing = "$ ls witnesses\n" + "\n".join(sorted(p.name for p in (work / "witnesses").iterdir()))
+                if (work / "offline-witnesses").is_dir():
+                    listing = "$ ls offline-witnesses\n" + "\n".join(sorted(p.name for p in (work / "offline-witnesses").iterdir()))
                 (dest / f"{name}.txt").write_text(render(" ".join(command), code, out, err, listing))
-                shutil.rmtree(work / "witnesses", ignore_errors=True)
                 continue
             code, out, err = run(sign, cwd=work, env=env)
             (dest / f"{name}.txt").write_text(render(" ".join(sign), code, out, err))
-            shutil.rmtree(work / "witnesses", ignore_errors=True)
     finally:
         shutil.rmtree(work, ignore_errors=True)
 
@@ -621,6 +619,7 @@ def self_test():
                 FAILURES = ["a control passed"]
                 return
             print(f"control ok: {label}")
+        print(f"{len(controls)} controls, each caught by its own planted fault")
     FAILURES = []
 
 

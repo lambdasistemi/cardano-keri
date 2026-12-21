@@ -1,4 +1,4 @@
-$ unshare -rn cwt sign step.bundle --rules registry-package --rules-identity sha256:c7ce2084a977056d7533b157ceee2b81c1484e266d0427a902254f86786005c5 --local-overlay me.overlay.ttl --signing-key signer.skey --network-magic 42 --out witnesses
+$ unshare -rn cwt sign step.bundle --rules registry-package --rules-identity sha256:c7ce2084a977056d7533b157ceee2b81c1484e266d0427a902254f86786005c5 --local-overlay me.overlay.ttl --signing-key signer.skey --network-magic 42 --out offline-witnesses
 rule set: ckeri-signer-rules 1 sha256:c7ce2084a977056d7533b157ceee2b81c1484e266d0427a902254f86786005c5
 local overlay: me.overlay.ttl sha256:195a4be68f0467f6dde9250788c4f1fab5a15619e88df372da3d24a0155d687c
 transaction 1 of 1: c450d139a82a2f4cc71652abfb1f8e9179aa7f95cc8fd83143cb794ad10a780d
@@ -24,7 +24,7 @@ transaction 1 of 1: c450d139a82a2f4cc71652abfb1f8e9179aa7f95cc8fd83143cb794ad10a
   output	c450d139a82a2f4cc71652abfb1f8e9179aa7f95cc8fd83143cb794ad10a780d	0	ada	-	2000000	addr_test1vr8pg57ykrvash37ewcd04svqrh7hwadtcjzvt6vfe63vhsmlgumq (addr_test1vr8pg57ykrvash37ewcd04svqrh7hwadtcjzvt6vfe63vhsmlgumq [local])	body
   output	c450d139a82a2f4cc71652abfb1f8e9179aa7f95cc8fd83143cb794ad10a780d	1	ada	-	2000000	addr_test1wqqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqg5c4z9t (ckeri.application)	body
 cwt: signing with key file signer.skey
-witnesses/c450d139a82a2f4cc71652abfb1f8e9179aa7f95cc8fd83143cb794ad10a780d.witness
-$ ls witnesses
+offline-witnesses/c450d139a82a2f4cc71652abfb1f8e9179aa7f95cc8fd83143cb794ad10a780d.witness
+$ ls offline-witnesses
 c450d139a82a2f4cc71652abfb1f8e9179aa7f95cc8fd83143cb794ad10a780d.witness
 exit status: 0

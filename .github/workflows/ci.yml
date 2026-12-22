@@ -643,6 +643,9 @@ jobs:
       # an edit in offchain/ outside the package source rebuilds no library and not ckeri (evaluation only; its control edits a library module)
       - name: Haskell package source
         run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#git github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnutar github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnused github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnugrep github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gawk github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#findutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#diffutils --command bash scripts/check-package-source.sh .
+      # the offchain tests read a copy of the Lean reader corpus; the unit suite, run in the sandbox, has no Lean tree to compare it with (with its control)
+      - name: The reader corpus the offchain tests read is the Lean's
+        run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#just github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#git github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnugrep --command bash scripts/check-reader-corpus-copy.sh .
 
   ckeri-skill:
     name: ckeri agent skill and demo shell

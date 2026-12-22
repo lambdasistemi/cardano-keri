@@ -129,6 +129,8 @@ publishedScripts record =
 burn is chosen, the attestation as an asset identifier: the policy followed by the token's name, as the graph of a transaction spells an asset. Each entity
 is named by its label, which rule files join on.
 
+The registry's state token and the token of its configuration record are named too ('registryEntities').
+
 The payer is written as two entities of one payment key: @signer.payer@, and an entity whose label is the whole address text the payer pays from, as the graph
 of a transaction writes the address of an output (network, payment and stake part together). The reader of an overlay keeps a label and its identifiers and
 drops any other property of an entity, so the address travels as a label: a rule compares it with the text of an output's address, which is how it tells the
@@ -136,7 +138,7 @@ payer's own address from the same key on another network or with another stake r
 -}
 renderOverlay :: OverlayScripts -> Maybe ByteString -> Maybe Addr -> Text
 renderOverlay scripts burnTokenName payer =
-    T.unlines (prefixes "urn:ckeri:overlay#" <> concatMap entity (named <> burn <> payerEntities))
+    T.unlines (prefixes "urn:ckeri:overlay#" <> concatMap entity (named <> burn <> registryEntities scripts <> payerEntities))
   where
     named =
         [ (nodeOf "ckeri.application", "ckeri.application", "PaymentScript", osApplication scripts)
@@ -154,6 +156,20 @@ it before the rules run, and only adds: it declares no term the package defines.
 -}
 renderLocalOverlay :: Network -> KeyHash Payment -> Text
 renderLocalOverlay network key = T.unlines (prefixes "urn:signer:overlay#" <> concatMap entity (payerEntitiesOf (Addr network (KeyHashObj key) StakeRefNull)))
+
+{- | The entities of the registry's two tokens, which a rule joins on to bind the configuration record it reads and the registry a request names. The state
+token is written as two entities of one asset: @ckeri.registry@, and one whose label is the token's name, because a request's datum holds the policy and the
+name apart and the reader of an overlay keeps only labels and identifiers. The configuration record holds the token named from the registry under the
+application policy.
+-}
+registryEntities :: OverlayScripts -> [(Text, Text, Text, ByteString)]
+registryEntities scripts =
+    [ (nodeOf "ckeri.registry", "ckeri.registry", "AssetClass", stateToken)
+    , (nodeOf "ckeri.registry-name", T.pack (hex (osStateTokenName scripts)), "AssetClass", stateToken)
+    , (nodeOf "ckeri.registry-configuration", "ckeri.registry-configuration", "AssetClass", osApplication scripts <> osConfigurationName scripts)
+    ]
+  where
+    stateToken = osStateProgram scripts <> osStateTokenName scripts
 
 -- | The two entities of a payer's payment key: the label @signer.payer@, and the whole address text, as the graph of a transaction writes the address of an output. A script address names none.
 payerEntitiesOf :: Addr -> [(Text, Text, Text, ByteString)]

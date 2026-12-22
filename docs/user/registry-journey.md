@@ -29,14 +29,14 @@ blueprint="$(nix build --no-link --print-out-paths ./offchain#plutus-blueprint)"
 If you are bringing up the private fixture, install [Singular's devnet](https://lambdasistemi.github.io/singular/docs/install/); the wallet commands are `ckeri wallet` ([the wallet commands](../wallet.md)). Create the wallets with `ckeri wallet create --out PATH --network-magic 42` and obtain each address with `ckeri wallet address --signing-key-vault PATH --network-magic 42`. In the node environment, the following starts the fixture in its own terminal. Keep it running and wait for both funding receipts.
 
 ```bash
-devnet --evidence-dir "$PWD/evidence" \
+devnet --protocol-version 11 --evidence-dir "$PWD/evidence" \
   --fund-address "$ALICE_ADDRESS:6:5000000000" \
   --fund-address "$BOB_ADDRESS:4:500000000" > fixture.json
 ```
 
-Start it with epochs of 500 slots, not the default 100: deploy publishes eight bodies in a row, and with 100-slot epochs the second body is refused as expired. Give `devnet` a copy of Singular's `genesis-protocol-11` directory whose `shelley-genesis.json` has `"epochLength": 500` and nothing else changed, with `E2E_GENESIS_DIR_PROTOCOL_11=DIR` in its environment (the flake's `pv11LongEpochGenesis` is that copy).
+Start it with epochs of 500 slots, not the default 100: deploy builds and sends ten transactions, and an epoch of 100 slots lasts 10 seconds here, so they can expire before they are sent. Give `devnet` a copy of Singular's `genesis-protocol-11` directory whose `shelley-genesis.json` has `"epochLength": 500` and nothing else changed, with `E2E_GENESIS_DIR_PROTOCOL_11=DIR` in its environment (the flake's `pv11LongEpochGenesis` is that copy). Such an epoch still lasts only 50 seconds, and a transaction built late in one can expire before it is sent: a write is then refused with `… validity upper bound N is at or before the tip slot M: rebuild the bundle`, nothing is submitted or spent, and the same command is run again.
 
-Read `providerUrl`, `networkTimeDirectory` and `privateProbeSocket` from `fixture.json`. If the fixture starts on an earlier protocol, run `scripts/local-chain/enact-pv11.sh` from this checkout in the node environment with that private socket as its argument. Wait for `time-manifest.json` in the network-time directory to report `protocolMajor` 11. The [private-chain fixture procedure](https://github.com/lambdasistemi/cardano-keri/blob/main/scripts/local-chain/link-dec9.sh) gives the funding and protocol checks.
+Read `providerUrl` and `networkTimeDirectory` from `fixture.json`. `--protocol-version 11` is what the registry's scripts need: without it the fixture starts at protocol 10. Wait for `time-manifest.json` in the network-time directory to report `protocolMajor` 11. The [private-chain fixture procedure](https://github.com/lambdasistemi/cardano-keri/blob/main/scripts/local-chain/link-dec9.sh) gives the funding and protocol checks.
 
 Set `KOIOS_URL` and `NETWORK_TIME` to the private chain's provider URL and network-time directory. Set `ALICE_ADDRESS`, `ALICE_VAULT`, `BOB_ADDRESS` and `BOB_VAULT` to the funded addresses and absolute vault paths. Each signer supplies their own passphrase. The commands below use a fresh descriptor 3 for each write, opened from the corresponding passphrase file. Set `ALICE_PASSPHRASE_FILE` and `BOB_PASSPHRASE_FILE` to protected local paths on the respective signers' machines. Use a clean shell without competing provider or signing settings.
 
@@ -155,10 +155,21 @@ Too early, exit 10: `registry return refused by the command, before any transact
 
 A write command takes `--wallet-address ADDR --bundle FILE` in place of `--signing-key-vault`: it stages the transactions, writes the bundle (the file must not exist) and exits with status 19, waiting for signatures, which is the expected result of this route and not a failure. Nothing is signed or sent.
 
+The lines below use the variables of the sections above. `inception.cesr` is registered by now, so they book another identifier: `second.cesr` is its signed inception, made and exported in the same way.
+
 ```console
-$ ckeri registry register --koios-url "$KOIOS_URL" --network-time "$NETWORK_TIME" --network-magic 42 \
-    --blueprint "$BLUEPRINT" --state-token "$STATE_TOKEN" --wallet-address "$CONTROLLER_ADDRESS" \
-    --bundle booking.bundle --kli-export inception.cesr
+$ "$ckeri" registry register "${chain[@]}" "${release[@]}" --state-token "$STATE_TOKEN" \
+    --wallet-address "$ALICE_ADDRESS" --bundle booking.bundle --kli-export second.cesr
 ```
 
-The receipt names the bundle (`bundle.written`), the address that must sign (`bundle.signers`) and what the transactions will produce (`expected`). The bundle can be read before it is signed: each transaction has its step, its identity, its deadline and its signer. The signature is made with `ckeri wallet sign`, which opens the person's own vault, and the signed bundle is sent with `ckeri wallet submit`; both are described in [Singular's documentation](https://lambdasistemi.github.io/singular/). A body whose deadline has passed is refused as expired and has to be staged again; the booking width chosen at the deploy (see [Deploy](#deploy)) is how long it stays valid at most; the receipt's `actual-width-ms` is the booking's own interval, and each body's deadline in the bundle is what decides whether it is still valid.
+The receipt names the bundle (`bundle.written`), the address that must sign (`bundle.signers`) and what the transactions will produce (`expected`). The bundle can be read before it is signed: each transaction has its step, its identity, its deadline and its signer. The signature is made with `ckeri wallet sign`, which opens the person's own vault, and the signed bundle is sent with `ckeri wallet submit` (the lines are below); both are described in [Singular's documentation](https://lambdasistemi.github.io/singular/). A body whose deadline has passed is refused as expired and has to be staged again; the booking width chosen at the deploy (see [Deploy](#deploy)) is how long it stays valid at most; the receipt's `actual-width-ms` is the booking's own interval, and each body's deadline in the bundle is what decides whether it is still valid.
+
+```console
+$ "$ckeri" wallet bundle check booking.bundle
+$ "$ckeri" wallet sign booking.bundle --signing-key-vault "$ALICE_VAULT"
+$ "$ckeri" wallet submit booking.bundle --witnesses . "${chain[@]}"
+```
+
+`sign` writes one witness file for each transaction beside the bundle. `submit` does not look there by itself: `--witnesses` names their folder, and without it a signed bundle is refused with `needs a witness for the key hash … and none was given`.
+
+While a bundle waits for signatures, the same wallet stages nothing else for that registry: the command exits 19 again with the reason `the journal holds bundle …` and does not write the new bundle. The receipt's `pendingBundle` names the waiting bundle, the copy kept of it (`saved`) and each transaction's `deadline`, a slot. Sign and send it, or stage again once the first deadline has passed.

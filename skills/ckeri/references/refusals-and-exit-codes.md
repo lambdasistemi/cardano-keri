@@ -12,7 +12,7 @@ Sources: the help of `ckeri wallet submit` ("Output and exit status"), the help 
 |---|---|---|
 | 0 | `success` | done |
 | 2 | (no summary line: the usage is printed) | a flag or a value was refused by the parser: read the usage it printed |
-| 10 | `client-refusal` | the command refused by name; nothing was staged, signed or sent (the usual refusal) |
+| 10 | `client-refusal` | the command refused by name, and nothing was sent (the usual refusal); what it had built or signed by then was not sent either |
 | 11 | `ledger-refusal` | the chain's ledger refused a transaction |
 | 12 | `node-unavailable` | the provider could not be reached or answered with an error |
 | 13 | `timeout` | |
@@ -21,7 +21,7 @@ Sources: the help of `ckeri wallet submit` ("Output and exit status"), the help 
 | 16 | `concurrent-writer` | another writer |
 | 17 | `proof-missing` | |
 | 18 | `proof-inconsistent` | |
-| 19 | `waiting-for-signatures` | the bundle was staged for an outside signer (`journey-external-signing.md`): expected, not an error |
+| 19 | `waiting-for-signatures` | the bundle was staged for an outside signer (`journey-external-signing.md`): expected, not an error. With a `reason:` line that says `the journal holds bundle`, nothing new was staged: an earlier bundle still waits |
 
 The commands of `ckeri wallet` end with the library's own statuses (the table "Exit statuses" of the wallet page): `sign` 0 on success and 25 when it is refused (no witness file written, or the witness files that standard error names written and not removed); `submit` 0 success, 10 refused before anything was sent, 11 the ledger refused, 12 the provider could not be read, 13 not seen on the chain in time, 15 stopped partway, 26 the receipt file was not completed; `send` 27 refused; 1 a command line that could not be read. A removed setting named by `ckeri` itself (`ckeri: NAME was removed: …`) is a refusal of ckeri before the library runs: status 2, nothing on standard output. `ckeri checkpoint` and `status` print a refusal and exit 1 when they cannot read.
 
@@ -35,6 +35,11 @@ The commands of `ckeri wallet` end with the library's own statuses (the table "E
 | `kli-export-invalid: PATH: joint-witness: inception requires a witnessed tally and enough verified receipts` | register | the inception export has no witnessed tally or too few verified receipts: use the export with its receipts | before any transaction |
 | `already registered in this registry: the active token of KEY stands at the checkpoint validator's address` | register | the identifier is registered; nothing to book | before any transaction, exit 10 |
 | `deposit-below-floor: the requested deposit of N lovelace is below the registry's initial floor of M lovelace (minimum ADA … + checkpoint deposit … + freeze bond … + one premium …); nothing was staged, signed or sent` | register | `--deposit` is under the floor: omit it (the default is the floor) or give at least M | before any transaction, exit 10 |
+| `registry register stopped after staging N unsigned transaction(s), before its bundle was written: none was signed, sent or confirmed, and no bundle file was written` | register | whatever stopped the command after its first transaction was built is replaced by this text (https://github.com/lambdasistemi/singular/issues/894). **The cause met so far on a booking is money:** the wallet has too little ada it can spend. The outputs in which a deploy published the registry's scripts are not spent, although an explorer adds them to the balance (460.8 tADA after the demo's deploy). The booking needs the request (78,500,000 with the demo's deposit) and the fees: add funds to that address and type the command again. If the funds are there, the cause is another one: say so and stop | nothing was sent, exit 10 |
+| `funds-below-requirement: the publications need at least N lovelace of outputs that carry no script or datum, the wallet holds M` | deploy | too little ada for the scripts the deploy publishes: fund the address (`demo-452.md`, step 1) | nothing was sent, exit 10 |
+| `the transaction TXID is not on the chain and its validity upper bound N is at or before the tip slot M: rebuild the bundle` | any write | the transaction expired before it was sent. Signed in the run: type the same command again (on the local chain this happens now and then, `demo-452.md`, step 2). From a bundle signed outside: stage, sign and send again | nothing was sent, exit 10 |
+| `the journal holds bundle HASH, waiting for signatures: …; nothing was built or submitted` | any write | an earlier staged bundle still waits: `journey-external-signing.md`, "A bundle that waits blocks the next one" | exit 19, and no new bundle file |
+| `the transaction TXID needs a witness for the key hash KEYHASH and none was given` | `ckeri wallet submit` | the witness files were not named: add `--witnesses` and the folder they are in (`journey-external-signing.md`) | nothing was sent, exit 10 |
 | `KeyAlreadyRegistered "KEY"` after `registry fold refused before anything was submitted:` | fold | the identifier is registered: this request can never be folded | before submission, exit 10 |
 | `no request can be folded: N request(s) …` + `skipped: TXID#INDEX UnfoldableRequest (KeyAlreadyRegistered "KEY")` | fold | requests exist and none can be folded; do not retry; a line `skipped: TXID#INDEX NotAcceptedByApplication` is another registry's request at the same script address, not the person's: leave it alone | before submission, exit 10 |
 | `there is nothing to fold yet: Koios lists a new request up to about two minutes after it is booked, so retry then or name the request with --pending` | fold | the discovery found no request: retry after a short wait, or name it | before submission, exit 10 |

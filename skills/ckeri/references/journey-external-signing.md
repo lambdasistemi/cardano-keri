@@ -1,6 +1,6 @@
 # Sign outside the run: stage a bundle, then Singular signs and sends it
 
-Sources: the usage a registry command prints when it is refused for a missing setting (the registry commands have no help text; "a write needs --koios-url, --network-magic and a signer: --signing-key-vault FILE (recommended), or --wallet-address ADDR with --bundle FILE, or --signing-key FILE"); the demo run (`demo-452.md`). **Signing and sending belong to Singular and are written up in its own skill, `skills/singular` in lambdasistemi/singular (`references/sign-and-submit.md`): load that skill for them; this page does not repeat it.**
+Sources: the usage a registry command prints when it is refused for a missing setting ("a write needs --koios-url, --network-magic and a signer: --signing-key-vault FILE (recommended), or --wallet-address ADDR with --bundle FILE, or --signing-key FILE"); the demo run (`demo-452.md`). **Signing and sending belong to Singular and are written up in its own skill, `skills/singular` in lambdasistemi/singular (`references/sign-and-submit.md`): load that skill for them; this page does not repeat it.**
 
 Use this route when the person wants to see what is signed before signing, or signs on another machine.
 
@@ -20,4 +20,28 @@ The bundle is an asset: read it yourself and tell the person, for each body, its
 
 ## Then
 
-The person signs with Singular (`ckeri wallet sign`, the person's vault and passphrase) and sends (`ckeri wallet submit`): follow `skills/singular`. After the send, the receipt's `identity` of the booking equals `expected.booking-transaction`. A provider failure on the send: `koios-recovery.md`.
+The person checks the bundle, signs it with their own vault, and sends it. The three lines, typed in the folder that holds the bundle; `<SIGNER_VAULT>` is the path of the vault of the address the bundle names. `submit` takes the chain from the wallet configuration file (`config.md`); where that file does not exist, for instance on another machine, add `--koios-url` and `--network-magic` to its line, and `--network-time` on the local chain:
+
+```sh
+ckeri wallet bundle check <BUNDLE_FILE>
+ckeri wallet sign <BUNDLE_FILE> --signing-key-vault <SIGNER_VAULT>
+ckeri wallet submit <BUNDLE_FILE> --witnesses .
+```
+
+- `check` opens no key and needs no network. Observed: `ok: transactions=2 signers=1 networkMagic=42`.
+- `sign` shows each transaction (its fee, its outputs), asks for the passphrase, and writes one file per transaction, `<TRANSACTION>.witness`, **beside the bundle**.
+- `submit` does not look there by itself: **`--witnesses` names the folder the witness files are in**, `.` when the bundle is in the folder the command is typed in. Without it the signed bundle is refused, and nothing is sent (observed, exit 10): `the transaction b2e14bfd… needs a witness for the key hash a56a5015… and none was given`. With it, observed: one line of JSON with `"outcome":"success"` and each transaction as `"how":"sent"`.
+
+Keep each bundle in a folder of its own: `submit` also refuses a folder that holds the witness of another bundle. After the send, the receipt's `identity` of the booking equals `expected.booking-transaction`. More on both commands: `skills/singular`. A provider failure on the send: `koios-recovery.md`.
+
+## A bundle that waits blocks the next one
+
+While a staged bundle is waiting for signatures, the same wallet stages nothing else for that registry. The command ends as a staging does, `waiting-for-signatures` and exit 19, but with a `reason:` line, and **the file named by `--bundle` is not written** (observed):
+
+```text
+registry register waiting-for-signatures (4.7 s)
+reason: the journal holds bundle 5f772eaa…, waiting for signatures: sign it and send it with singular wallet submit, or let a member's deadline pass; nothing was built or submitted
+```
+
+`singular wallet submit` in that text is `ckeri wallet submit` here. **To see the bundle that waits,** open the file of the `receipt:` line: its `pendingBundle` names the `hash`, the file where a copy of the bundle is kept (`saved`) and, under `awaited`, each transaction with its `step` and its `deadline`. **It expires at the first of those deadlines**, which are slots. On preprod a slot is a second, and the deadline as a clock time is `date -u -d @$((DEADLINE + 1655683200))`, typed outside the demo shell; a booking's transactions live no longer than the registry's booking width, and an advance staged on preprod had an hour. Then either sign and send it (the saved copy is the same bundle) or wait until the deadline has passed and stage again. There is no command that drops it sooner.
+

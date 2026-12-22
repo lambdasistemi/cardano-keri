@@ -2485,6 +2485,13 @@
                   }/bin/singular ${demoKli}
                 touch "$out"
               '';
+              # the demo shell's kli keeps the witness threshold of an identifier it rotates (local witnesses, over loopback); the reading is controlled by a rotation that changes it
+              demo-kli-rotate = pkgs.runCommand "demo-kli-rotate" {
+                nativeBuildInputs = [ pkgs.bash pkgs.coreutils pkgs.gnused ];
+              } ''
+                bash ${../scripts/check-demo-kli-rotate.sh} ${demoKli}
+                touch "$out"
+              '';
               # #908: the guides' registry deploy commands are accepted by the built ckeri and use fault bound 0; the check can fail (controls).
               ckeri-deploy-commands = pkgs.runCommand "ckeri-deploy-commands" {
                 nativeBuildInputs = [

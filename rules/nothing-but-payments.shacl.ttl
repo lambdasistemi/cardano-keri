@@ -52,20 +52,24 @@
 #     pointer. Their lovelace is added, and when there is at least one such output and the total differs from the amount owed, in either direction, the transaction is reported. The validator requires at least
 #     that amount (`owed` of onchain/lib/cardano_keri/application/spend.ak); the signer's statement requires exactly it, and so does this rule.
 #     The minimum tip is `minimum_tip`, field 1 of the parameters (field 0) of the registry's configuration record (`Configuration`, constructor 0, and `JointConfiguration`, constructor 2, of
-#     onchain/lib/cardano_keri/application/held.ak), which a return reads from a reference input (`configuration_of` of configuration.ak, Lean `configurationOf`; cardano-ledger-rdf 0.7.2.0 gives a reference
-#     input its resolved output). The rule takes as such a record the output of a reference input that is at the application script with no stake reference, holds one token of the application policy and no
-#     other asset, and has a datum of that shape. A return is reported, and the amount never guessed, when a reference input of the transaction is not resolved (a bundle resolves them all) or when none of
-#     them is such a record. The rule cannot compute the name of the record's token, a hash of the registry, so it cannot tell the records of two registries apart: the amount is judged against every such
-#     record, and is reported when it differs from what any of them owes.
-#     The checkpoint refund of a conviction is owed to `refund_to`, the address the checkpoint committed (issue 935; `flowPayments` and `paymentOf` of lean/CardanoKeri/Signer/Statements.lean). `refund_to` is field 6
-#     of `Live` (onchain/lib/cardano_keri/checkpoint/datum.ak), the ledger bytes of a whole address, read from the datum of the spent checkpoint: a live checkpoint (constructor 1), or the live record inside a
-#     claimed or a suspended one (constructor 2, forms 0 and 1). An output other than the convictor's that carries the repayment datum naming the checkpoint input is reported unless its address has those bytes
-#     (`cardano:addressBytesHex`), stake part included, as `validate_convict` of onchain/validators/checkpoint_register.ak compares them. Two outputs may carry the datum and sit elsewhere: the payer's own change,
-#     when another output at `refund_to` carries it too, and, for a claimed checkpoint, the stake the conviction returns to the claimant (`claim.suspender`; the `stakeOut` of `sflowPayments`, lean/CardanoKeri/Signer/Composition.lean). A checkpoint whose
-#     datum is none of the three is reported for that reason, and the refund is not passed. The rule does not require here that the refund exists, nor its amount, nor the claimant's stake; the validator does.
+#     onchain/lib/cardano_keri/application/held.ak), which a return reads from a reference input (cardano-ledger-rdf 0.7.2.0 gives a reference input its resolved output). The record is the registry's own, as
+#     `configurationShape` of the Lean and `configuration_of` of configuration.ak ask: the output at the application script with no stake reference that holds one token, the registry's configuration token, and
+#     no other asset, with a datum of that shape. The name of that token is derived from the registry, which the rule cannot compute, so the overlay gives it: `ckeri registry overlay` writes the registry's
+#     state token under ckeri.registry (and once more under its name, which a request datum holds apart from the policy) and the configuration token under ckeri.registry-configuration. The tip is never in the
+#     overlay. The amount is never guessed: a return is reported when the overlay does not name the configuration token (an overlay written by an older `ckeri`: write it again), when the request names another
+#     registry than the overlay's (the policy against ckeri.state-program, the name against ckeri.registry), and when no resolved reference input is that record.
+#     The checkpoint refund of a conviction is owed to `refund_to`, the address the checkpoint committed (issue 935; `flowPayments` and `paymentOf` of lean/CardanoKeri/Signer/Statements.lean, `sflowPayments` of
+#     lean/CardanoKeri/Signer/Composition.lean). `refund_to` is field 6 of `Live` (onchain/lib/cardano_keri/checkpoint/datum.ak), the ledger bytes of a whole address, read from the datum of the spent checkpoint:
+#     a live checkpoint (constructor 1), or the live record inside a claimed or a suspended one (constructor 2, forms 0 and 1). An output other than the convictor's that carries the repayment datum naming the
+#     checkpoint input is reported unless its address has those bytes (`cardano:addressBytesHex`), stake part included, as `validate_convict` of onchain/validators/checkpoint_register.ak compares them. Two other
+#     places are allowed: the payer's own change, when another output at `refund_to` carries the datum too, and, for a claimed checkpoint only, the claimant (`claim.suspender`, field 0 of the claim), whose
+#     outputs naming the checkpoint must add up to exactly the claim's stake (field 4); a claimant who is the committed address is paid both there. A checkpoint whose datum is none of the three is reported for
+#     that reason, and the refund is not passed. The refund must be there when the graph shows that something is owed: the lovelace of the checkpoint input, less what the pending termination keeps (the output
+#     at the checkpoint script holding the same token), less the convictor's payment (the output the action indexes), less the claim's stake of a claimed checkpoint. When nothing is left, no refund is asked.
+#     The rule does not judge the refund's amount, nor require that the claimant is paid at all; the validator does both.
 # Every refusal has its own message: a return not paid at its refund address, an output with no datum, a datum that is not exactly that shape (a datum hash only, another constructor, another number of
-# fields), a datum that names an input the step does not repay, a payment to the convictor at an address the conviction does not name, a payment to the convictor that is not the repayment the conviction owes, a payout index that names no output, a refund of another amount than the return owes, a return whose amount cannot be checked, a checkpoint refund at another address than the committed one, a checkpoint whose refund address cannot be read,
-# an output of a return at an address the request does not name, a request whose refund address cannot be read, and a token or a stake reference (a stake credential or a pointer).
+# fields), a datum that names an input the step does not repay, a payment to the convictor at an address the conviction does not name, a payment to the convictor that is not the repayment the conviction owes, a payout index that names no output, a refund of another amount than the return owes, a return whose amount cannot be checked (three reasons above), a checkpoint refund at another address than the committed one,
+# a checkpoint refund that is owed and missing, another payment to a claimant than the stake, a checkpoint whose refund address cannot be read, an output of a return at an address the request does not name, a request whose refund address cannot be read, and a token or a stake reference (a stake credential or a pointer).
 #
 # Enforces `CardanoKeri.Signer.NothingButPaymentsOf` (lean/CardanoKeri/Signer/Shapes.lean) and `CardanoKeri.Signer.NothingButPayments` and
 # `CardanoKeri.Signer.CheckpointNothingButPayments` (lean/CardanoKeri/Signer/Statements.lean) in part: the credential an output is at, and, for the change, the
@@ -78,7 +82,7 @@
 #     request 7);
 #   - the stake reference of an output at a deployment script: that output is judged by its payment credential, and the graph gives a pointer stake reference
 #     and no stake reference the same shape (no stake credential), so the two look alike (cardano-ledger-rdf, graph request 6);
-#   - the amount of a payment other than the refund of a return (above): the rule reads who is paid and for which input, not how much;
+#   - the amount of a payment other than the refund of a return and the stake of a claim: the rule reads who is paid and for which input, not how much;
 #   - a payment of a co-signed step (a conviction with two signers): not read here, and the commitment deposit refund of a conviction, a bare output to its committer, is
 #     reported for that reason alone (Q-013, held by the operator);
 #   - an output at a deployment script whose amount, index or datum is not the step's (the Lean edit `diverted`, three lovelace to the application): the
@@ -88,7 +92,7 @@
 # offchain/e2e/E2E/Smuggle.hs, lean/CardanoKeri/Necessity/Payments.lean and Escape.lean): the stranger output they add is a payment the step does not make.
 #
 # Features used: sh:NodeShape, sh:targetSubjectsOf, sh:sparql with sh:SPARQLConstraint, sh:message, sh:severity, sh:select; SPARQL SELECT with `$this`
-# pre-bound, PREFIX, basic graph patterns with `a` and `;`, FILTER with `!=`, `||` and integer `-`, FILTER NOT EXISTS (one inside another, to say that a datum has no other field), subqueries with `SELECT DISTINCT`, `SUM` and `GROUP BY`; one NOT EXISTS clause per label where a set of labels is meant. A shape reaches the subjects of `rdf:type`, because the rule loader of the wallet reads no `sh:targetClass` and a transaction of which nothing else is said is reached only that way; every query anchors on `$this a cardano:Transaction`, which keeps the transaction.
+# pre-bound, PREFIX, basic graph patterns with `a` and `;`, FILTER with `!=`, `>` and integer arithmetic, subqueries with SUM and GROUP BY, `rdf:first` of the list of assets, `rdfs:label` of the overlay, FILTER NOT EXISTS (one inside another, to say that a datum has no other field); one NOT EXISTS clause per label where a set of labels is meant. A shape reaches the subjects of `rdf:type`, because the rule loader of the wallet reads no `sh:targetClass` and a transaction of which nothing else is said is reached only that way; every query anchors on `$this a cardano:Transaction`, which keeps the transaction.
 
 @prefix sh: <http://www.w3.org/ns/shacl#> .
 @prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
@@ -879,7 +883,7 @@
   ] ;
   sh:sparql [
     a sh:SPARQLConstraint ;
-    sh:message "the amount of a return's refund cannot be checked: the registry's configuration record, which holds the minimum tip, is not among the resolved reference inputs" ;
+    sh:message "the amount of a return's refund cannot be checked: the configuration record of the overlay's registry, which holds the minimum tip, is not among the resolved reference inputs" ;
     sh:severity sh:Violation ;
     sh:select """
       PREFIX cardano: <https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano#>
@@ -910,6 +914,7 @@
         ?refundHashField cardano:fieldIndex 0 ; cardano:fieldValue ?refundHashNode .
         ?refundHashNode a cardano:PlutusBytes ; cardano:bytesHex ?refundHash .
         FILTER NOT EXISTS { ?payer a cardano:Entity ; rdfs:label "signer.payer" ; cardano:hasIdentifier ?payerId . ?payerId cardano:leafType "PaymentKey" ; cardano:bytesHex ?refundHash }
+        ?configured a cardano:Entity ; rdfs:label "ckeri.registry-configuration" .
         FILTER NOT EXISTS {
           $this cardano:hasReferenceInput ?configuration .
           ?configuration cardano:resolvedTo ?record .
@@ -917,10 +922,10 @@
           ?recordAddress cardano:hasPaymentCredential ?recordCredential .
           ?recordCredential cardano:hasIdentifier ?recordScript .
           ?application a cardano:Entity ; rdfs:label "ckeri.application" ; cardano:hasIdentifier ?recordScript .
-          ?recordScript cardano:bytesHex ?applicationHex .
           ?token cardano:quantity 1 ; cardano:hasIdentifier ?tokenClass .
-          ?tokenClass cardano:hasPolicy ?tokenPolicy .
-          ?tokenPolicy cardano:bytesHex ?applicationHex .
+          ?tokenClass cardano:bytesHex ?tokenHex .
+          ?configured a cardano:Entity ; rdfs:label "ckeri.registry-configuration" ; cardano:hasIdentifier ?configuredId .
+          ?configuredId cardano:bytesHex ?tokenHex .
           FILTER NOT EXISTS { ?record cardano:hasAsset ?otherToken . FILTER (?otherToken != ?token) }
           FILTER NOT EXISTS { ?recordAddress cardano:hasStakeCredential ?recordStake }
           FILTER NOT EXISTS { ?recordAddress cardano:hasStakePointer ?recordPointer }
@@ -937,7 +942,7 @@
   ] ;
   sh:sparql [
     a sh:SPARQLConstraint ;
-    sh:message "the amount of a return's refund cannot be checked: a reference input of the transaction is not resolved, so the record holding the minimum tip cannot be told from another" ;
+    sh:message "the amount of a return's refund cannot be checked: the overlay does not name the registry's configuration token; write the overlay again with this `ckeri registry overlay`" ;
     sh:severity sh:Violation ;
     sh:select """
       PREFIX cardano: <https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano#>
@@ -968,8 +973,59 @@
         ?refundHashField cardano:fieldIndex 0 ; cardano:fieldValue ?refundHashNode .
         ?refundHashNode a cardano:PlutusBytes ; cardano:bytesHex ?refundHash .
         FILTER NOT EXISTS { ?payer a cardano:Entity ; rdfs:label "signer.payer" ; cardano:hasIdentifier ?payerId . ?payerId cardano:leafType "PaymentKey" ; cardano:bytesHex ?refundHash }
-        $this cardano:hasReferenceInput ?reference .
-        FILTER NOT EXISTS { ?reference cardano:resolvedTo ?referenced }
+        FILTER NOT EXISTS { ?configured a cardano:Entity ; rdfs:label "ckeri.registry-configuration" }
+      }
+    """
+  ] ;
+  sh:sparql [
+    a sh:SPARQLConstraint ;
+    sh:message "the amount of a return's refund cannot be checked: the request names another registry than the overlay's" ;
+    sh:severity sh:Violation ;
+    sh:select """
+      PREFIX cardano: <https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano#>
+      PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+      SELECT $this WHERE {
+        $this a cardano:Transaction .
+        $this cardano:hasRedeemer ?redeemer ; cardano:hasInput ?input .
+        ?redeemer cardano:hasPurpose "Spend" ; cardano:redeemerFor ?spent ; cardano:hasData ?redeemerData .
+        ?redeemerData cardano:hasPlutusData ?action .
+        ?action a cardano:PlutusConstr ; cardano:constrIndex 1 .
+        FILTER NOT EXISTS { ?action cardano:hasField ?anyField }
+        ?spent cardano:hasTxId ?spentId ; cardano:hasIndex ?index .
+        ?spentId cardano:bytesHex ?hex .
+        ?input cardano:fromTxOutRef ?spent ; cardano:resolvedTo ?resolved .
+        ?resolved cardano:atAddress ?spentAddress .
+        ?spentAddress cardano:hasPaymentCredential ?spentCredential .
+        ?spentCredential cardano:hasIdentifier ?spentScript .
+        ?script a cardano:Entity ; rdfs:label "ckeri.application" ; cardano:hasIdentifier ?spentScript .
+        ?resolved cardano:hasDatum ?requestDatum .
+        ?requestDatum cardano:hasPlutusData ?request .
+        ?request a cardano:PlutusConstr ; cardano:constrIndex 1 ; cardano:hasField ?registrationField .
+        ?registrationField cardano:fieldIndex 0 ; cardano:fieldValue ?registration .
+        ?registration a cardano:PlutusConstr ; cardano:constrIndex 0 ; cardano:hasField ?refundField .
+        ?refundField cardano:fieldIndex 3 ; cardano:fieldValue ?refund .
+        ?refund a cardano:PlutusConstr ; cardano:constrIndex 0 ; cardano:hasField ?refundPayField .
+        ?refundPayField cardano:fieldIndex 0 ; cardano:fieldValue ?refundPayment .
+        ?refundPayment a cardano:PlutusConstr ; cardano:constrIndex 0 ; cardano:hasField ?refundHashField .
+        ?refundHashField cardano:fieldIndex 0 ; cardano:fieldValue ?refundHashNode .
+        ?refundHashNode a cardano:PlutusBytes ; cardano:bytesHex ?refundHash .
+        FILTER NOT EXISTS { ?payer a cardano:Entity ; rdfs:label "signer.payer" ; cardano:hasIdentifier ?payerId . ?payerId cardano:leafType "PaymentKey" ; cardano:bytesHex ?refundHash }
+        ?configured a cardano:Entity ; rdfs:label "ckeri.registry-configuration" .
+        FILTER NOT EXISTS {
+          ?registration cardano:hasField ?registryField .
+          ?registryField cardano:fieldIndex 0 ; cardano:fieldValue ?registry .
+          ?registry cardano:hasField ?policyField ; cardano:hasField ?nameField .
+          ?policyField cardano:fieldIndex 0 ; cardano:fieldValue ?policyNode .
+          ?policyNode cardano:bytesHex ?statePolicy .
+          ?nameField cardano:fieldIndex 1 ; cardano:fieldValue ?nameNode .
+          ?nameNode cardano:bytesHex ?stateName .
+          ?program a cardano:Entity ; rdfs:label "ckeri.state-program" ; cardano:hasIdentifier ?programId .
+          ?programId cardano:bytesHex ?statePolicy .
+          ?byName a cardano:Entity ; rdfs:label ?stateName ; cardano:hasIdentifier ?byNameId .
+          ?byNameId cardano:bytesHex ?stateToken .
+          ?named a cardano:Entity ; rdfs:label "ckeri.registry" ; cardano:hasIdentifier ?namedId .
+          ?namedId cardano:bytesHex ?stateToken .
+        }
       }
     """
   ] ;
@@ -1018,10 +1074,10 @@
         ?recordAddress cardano:hasPaymentCredential ?recordCredential .
         ?recordCredential cardano:hasIdentifier ?recordScript .
         ?application a cardano:Entity ; rdfs:label "ckeri.application" ; cardano:hasIdentifier ?recordScript .
-        ?recordScript cardano:bytesHex ?applicationHex .
         ?token cardano:quantity 1 ; cardano:hasIdentifier ?tokenClass .
-        ?tokenClass cardano:hasPolicy ?tokenPolicy .
-        ?tokenPolicy cardano:bytesHex ?applicationHex .
+        ?tokenClass cardano:bytesHex ?tokenHex .
+        ?configured a cardano:Entity ; rdfs:label "ckeri.registry-configuration" ; cardano:hasIdentifier ?configuredId .
+        ?configuredId cardano:bytesHex ?tokenHex .
         FILTER NOT EXISTS { ?record cardano:hasAsset ?otherToken . FILTER (?otherToken != ?token) }
         FILTER NOT EXISTS { ?recordAddress cardano:hasStakeCredential ?recordStake }
         FILTER NOT EXISTS { ?recordAddress cardano:hasStakePointer ?recordPointer }
@@ -1061,7 +1117,7 @@
   ] ;
   sh:sparql [
     a sh:SPARQLConstraint ;
-    sh:message "the amount of a return's refund cannot be checked: the registry's configuration record, which holds the minimum tip, is not among the resolved reference inputs" ;
+    sh:message "the amount of a return's refund cannot be checked: the configuration record of the overlay's registry, which holds the minimum tip, is not among the resolved reference inputs" ;
     sh:severity sh:Violation ;
     sh:select """
       PREFIX cardano: <https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano#>
@@ -1092,6 +1148,7 @@
         ?refundHashField cardano:fieldIndex 0 ; cardano:fieldValue ?refundHashNode .
         ?refundHashNode a cardano:PlutusBytes ; cardano:bytesHex ?refundHash .
         FILTER NOT EXISTS { ?payer a cardano:Entity ; rdfs:label "signer.payer" ; cardano:hasIdentifier ?payerId . ?payerId cardano:leafType "PaymentScript" ; cardano:bytesHex ?refundHash }
+        ?configured a cardano:Entity ; rdfs:label "ckeri.registry-configuration" .
         FILTER NOT EXISTS {
           $this cardano:hasReferenceInput ?configuration .
           ?configuration cardano:resolvedTo ?record .
@@ -1099,10 +1156,10 @@
           ?recordAddress cardano:hasPaymentCredential ?recordCredential .
           ?recordCredential cardano:hasIdentifier ?recordScript .
           ?application a cardano:Entity ; rdfs:label "ckeri.application" ; cardano:hasIdentifier ?recordScript .
-          ?recordScript cardano:bytesHex ?applicationHex .
           ?token cardano:quantity 1 ; cardano:hasIdentifier ?tokenClass .
-          ?tokenClass cardano:hasPolicy ?tokenPolicy .
-          ?tokenPolicy cardano:bytesHex ?applicationHex .
+          ?tokenClass cardano:bytesHex ?tokenHex .
+          ?configured a cardano:Entity ; rdfs:label "ckeri.registry-configuration" ; cardano:hasIdentifier ?configuredId .
+          ?configuredId cardano:bytesHex ?tokenHex .
           FILTER NOT EXISTS { ?record cardano:hasAsset ?otherToken . FILTER (?otherToken != ?token) }
           FILTER NOT EXISTS { ?recordAddress cardano:hasStakeCredential ?recordStake }
           FILTER NOT EXISTS { ?recordAddress cardano:hasStakePointer ?recordPointer }
@@ -1119,7 +1176,7 @@
   ] ;
   sh:sparql [
     a sh:SPARQLConstraint ;
-    sh:message "the amount of a return's refund cannot be checked: a reference input of the transaction is not resolved, so the record holding the minimum tip cannot be told from another" ;
+    sh:message "the amount of a return's refund cannot be checked: the overlay does not name the registry's configuration token; write the overlay again with this `ckeri registry overlay`" ;
     sh:severity sh:Violation ;
     sh:select """
       PREFIX cardano: <https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano#>
@@ -1150,8 +1207,59 @@
         ?refundHashField cardano:fieldIndex 0 ; cardano:fieldValue ?refundHashNode .
         ?refundHashNode a cardano:PlutusBytes ; cardano:bytesHex ?refundHash .
         FILTER NOT EXISTS { ?payer a cardano:Entity ; rdfs:label "signer.payer" ; cardano:hasIdentifier ?payerId . ?payerId cardano:leafType "PaymentScript" ; cardano:bytesHex ?refundHash }
-        $this cardano:hasReferenceInput ?reference .
-        FILTER NOT EXISTS { ?reference cardano:resolvedTo ?referenced }
+        FILTER NOT EXISTS { ?configured a cardano:Entity ; rdfs:label "ckeri.registry-configuration" }
+      }
+    """
+  ] ;
+  sh:sparql [
+    a sh:SPARQLConstraint ;
+    sh:message "the amount of a return's refund cannot be checked: the request names another registry than the overlay's" ;
+    sh:severity sh:Violation ;
+    sh:select """
+      PREFIX cardano: <https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano#>
+      PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+      SELECT $this WHERE {
+        $this a cardano:Transaction .
+        $this cardano:hasRedeemer ?redeemer ; cardano:hasInput ?input .
+        ?redeemer cardano:hasPurpose "Spend" ; cardano:redeemerFor ?spent ; cardano:hasData ?redeemerData .
+        ?redeemerData cardano:hasPlutusData ?action .
+        ?action a cardano:PlutusConstr ; cardano:constrIndex 1 .
+        FILTER NOT EXISTS { ?action cardano:hasField ?anyField }
+        ?spent cardano:hasTxId ?spentId ; cardano:hasIndex ?index .
+        ?spentId cardano:bytesHex ?hex .
+        ?input cardano:fromTxOutRef ?spent ; cardano:resolvedTo ?resolved .
+        ?resolved cardano:atAddress ?spentAddress .
+        ?spentAddress cardano:hasPaymentCredential ?spentCredential .
+        ?spentCredential cardano:hasIdentifier ?spentScript .
+        ?script a cardano:Entity ; rdfs:label "ckeri.application" ; cardano:hasIdentifier ?spentScript .
+        ?resolved cardano:hasDatum ?requestDatum .
+        ?requestDatum cardano:hasPlutusData ?request .
+        ?request a cardano:PlutusConstr ; cardano:constrIndex 1 ; cardano:hasField ?registrationField .
+        ?registrationField cardano:fieldIndex 0 ; cardano:fieldValue ?registration .
+        ?registration a cardano:PlutusConstr ; cardano:constrIndex 0 ; cardano:hasField ?refundField .
+        ?refundField cardano:fieldIndex 3 ; cardano:fieldValue ?refund .
+        ?refund a cardano:PlutusConstr ; cardano:constrIndex 0 ; cardano:hasField ?refundPayField .
+        ?refundPayField cardano:fieldIndex 0 ; cardano:fieldValue ?refundPayment .
+        ?refundPayment a cardano:PlutusConstr ; cardano:constrIndex 1 ; cardano:hasField ?refundHashField .
+        ?refundHashField cardano:fieldIndex 0 ; cardano:fieldValue ?refundHashNode .
+        ?refundHashNode a cardano:PlutusBytes ; cardano:bytesHex ?refundHash .
+        FILTER NOT EXISTS { ?payer a cardano:Entity ; rdfs:label "signer.payer" ; cardano:hasIdentifier ?payerId . ?payerId cardano:leafType "PaymentScript" ; cardano:bytesHex ?refundHash }
+        ?configured a cardano:Entity ; rdfs:label "ckeri.registry-configuration" .
+        FILTER NOT EXISTS {
+          ?registration cardano:hasField ?registryField .
+          ?registryField cardano:fieldIndex 0 ; cardano:fieldValue ?registry .
+          ?registry cardano:hasField ?policyField ; cardano:hasField ?nameField .
+          ?policyField cardano:fieldIndex 0 ; cardano:fieldValue ?policyNode .
+          ?policyNode cardano:bytesHex ?statePolicy .
+          ?nameField cardano:fieldIndex 1 ; cardano:fieldValue ?nameNode .
+          ?nameNode cardano:bytesHex ?stateName .
+          ?program a cardano:Entity ; rdfs:label "ckeri.state-program" ; cardano:hasIdentifier ?programId .
+          ?programId cardano:bytesHex ?statePolicy .
+          ?byName a cardano:Entity ; rdfs:label ?stateName ; cardano:hasIdentifier ?byNameId .
+          ?byNameId cardano:bytesHex ?stateToken .
+          ?named a cardano:Entity ; rdfs:label "ckeri.registry" ; cardano:hasIdentifier ?namedId .
+          ?namedId cardano:bytesHex ?stateToken .
+        }
       }
     """
   ] ;
@@ -1200,10 +1308,10 @@
         ?recordAddress cardano:hasPaymentCredential ?recordCredential .
         ?recordCredential cardano:hasIdentifier ?recordScript .
         ?application a cardano:Entity ; rdfs:label "ckeri.application" ; cardano:hasIdentifier ?recordScript .
-        ?recordScript cardano:bytesHex ?applicationHex .
         ?token cardano:quantity 1 ; cardano:hasIdentifier ?tokenClass .
-        ?tokenClass cardano:hasPolicy ?tokenPolicy .
-        ?tokenPolicy cardano:bytesHex ?applicationHex .
+        ?tokenClass cardano:bytesHex ?tokenHex .
+        ?configured a cardano:Entity ; rdfs:label "ckeri.registry-configuration" ; cardano:hasIdentifier ?configuredId .
+        ?configuredId cardano:bytesHex ?tokenHex .
         FILTER NOT EXISTS { ?record cardano:hasAsset ?otherToken . FILTER (?otherToken != ?token) }
         FILTER NOT EXISTS { ?recordAddress cardano:hasStakeCredential ?recordStake }
         FILTER NOT EXISTS { ?recordAddress cardano:hasStakePointer ?recordPointer }
@@ -1520,6 +1628,274 @@
           ?refundIndexField cardano:fieldIndex 1 ; cardano:fieldValue ?refundIndexNode .
           ?refundIndexNode cardano:integerValue ?index .
         }
+      }
+    """
+  ] ;
+  sh:sparql [
+    a sh:SPARQLConstraint ;
+    sh:message "the checkpoint refund of a conviction is missing: a refund is owed and no output at the address the checkpoint committed names the spent checkpoint" ;
+    sh:severity sh:Violation ;
+    sh:select """
+      PREFIX cardano: <https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano#>
+      PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+      PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+      SELECT $this WHERE {
+        $this a cardano:Transaction .
+        $this cardano:hasRedeemer ?redeemer ; cardano:hasInput ?input .
+        ?redeemer cardano:hasPurpose "Spend" ; cardano:redeemerFor ?spent ; cardano:hasData ?redeemerData .
+        ?input cardano:fromTxOutRef ?spent ; cardano:resolvedTo ?resolved .
+        ?resolved cardano:atAddress ?spentAddress .
+        ?spentAddress cardano:hasPaymentCredential ?spentCredential .
+        ?spentCredential cardano:hasIdentifier ?spentScript .
+        ?script a cardano:Entity ; rdfs:label "ckeri.checkpoint" ; cardano:hasIdentifier ?spentScript .
+        ?redeemerData cardano:hasPlutusData ?action .
+        ?action a cardano:PlutusConstr ; cardano:constrIndex 1 ; cardano:hasField ?keyField ; cardano:hasField ?payoutField .
+        ?keyField cardano:fieldIndex 0 ; cardano:fieldValue ?keyNode .
+        ?keyNode a cardano:PlutusBytes .
+        ?payoutField cardano:fieldIndex 1 ; cardano:fieldValue ?payoutNode .
+        ?payoutNode a cardano:PlutusInteger ; cardano:integerValue ?payoutIndex .
+        FILTER NOT EXISTS { ?action cardano:hasField ?extraActionField . ?extraActionField cardano:fieldIndex ?extraActionIndex . FILTER (?extraActionIndex != 0) . FILTER (?extraActionIndex != 1) }
+        ?spent cardano:hasTxId ?spentId ; cardano:hasIndex ?index .
+        ?spentId cardano:bytesHex ?hex .
+        ?resolved cardano:hasDatum ?checkpointDatum .
+        ?checkpointDatum cardano:hasPlutusData ?checkpoint .
+        ?checkpoint a cardano:PlutusConstr ; cardano:constrIndex 1 ; cardano:hasField ?wrapperField .
+        ?wrapperField cardano:fieldIndex 0 ; cardano:fieldValue ?live .
+        ?live a cardano:PlutusConstr ; cardano:constrIndex 0 ; cardano:hasField ?refundToField .
+        ?refundToField cardano:fieldIndex 6 ; cardano:fieldValue ?refundToNode .
+        ?refundToNode a cardano:PlutusBytes ; cardano:bytesHex ?refundTo .
+        ?resolved cardano:lovelace ?held ; cardano:hasAsset ?heldToken .
+        ?heldToken cardano:hasIdentifier ?checkpointClass .
+        $this cardano:hasOutput ?pending .
+        ?pending cardano:atAddress ?pendingAddress ; cardano:lovelace ?kept ; cardano:hasAssetValue ?pendingAssets .
+        ?pendingAssets rdf:first ?pendingToken .
+        ?pendingToken cardano:hasIdentifier ?checkpointClass .
+        ?pendingAddress cardano:hasPaymentCredential ?pendingCredential .
+        ?pendingCredential cardano:hasIdentifier ?spentScript .
+        $this cardano:hasOutput ?reward .
+        ?reward cardano:hasIndex ?payoutIndex ; cardano:lovelace ?rewarded .
+        FILTER (?held - ?kept - ?rewarded > 0)
+        FILTER NOT EXISTS {
+          $this cardano:hasOutput ?value .
+          ?value cardano:hasIndex ?outputIndex .
+          FILTER (?outputIndex != ?payoutIndex)
+          ?value cardano:hasDatum ?datum .
+          ?datum cardano:hasPlutusData ?repayment .
+          ?repayment a cardano:PlutusConstr ; cardano:constrIndex 3 ; cardano:hasField ?repaymentField .
+          ?repaymentField cardano:fieldIndex 0 ; cardano:fieldValue ?named .
+          ?named a cardano:PlutusConstr ; cardano:constrIndex 0 ; cardano:hasField ?idField ; cardano:hasField ?indexField .
+          ?idField cardano:fieldIndex 0 ; cardano:fieldValue ?idNode .
+          ?idNode a cardano:PlutusBytes ; cardano:bytesHex ?hex .
+          ?indexField cardano:fieldIndex 1 ; cardano:fieldValue ?indexNode .
+          ?indexNode a cardano:PlutusInteger ; cardano:integerValue ?index .
+          ?value cardano:atAddress ?paidAddress .
+          ?paidAddress cardano:addressBytesHex ?refundTo .
+        }
+      }
+    """
+  ] ;
+  sh:sparql [
+    a sh:SPARQLConstraint ;
+    sh:message "the checkpoint refund of a conviction is missing: a refund is owed and no output at the address the checkpoint committed names the spent checkpoint" ;
+    sh:severity sh:Violation ;
+    sh:select """
+      PREFIX cardano: <https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano#>
+      PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+      PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+      SELECT $this WHERE {
+        $this a cardano:Transaction .
+        $this cardano:hasRedeemer ?redeemer ; cardano:hasInput ?input .
+        ?redeemer cardano:hasPurpose "Spend" ; cardano:redeemerFor ?spent ; cardano:hasData ?redeemerData .
+        ?input cardano:fromTxOutRef ?spent ; cardano:resolvedTo ?resolved .
+        ?resolved cardano:atAddress ?spentAddress .
+        ?spentAddress cardano:hasPaymentCredential ?spentCredential .
+        ?spentCredential cardano:hasIdentifier ?spentScript .
+        ?script a cardano:Entity ; rdfs:label "ckeri.checkpoint" ; cardano:hasIdentifier ?spentScript .
+        ?redeemerData cardano:hasPlutusData ?action .
+        ?action a cardano:PlutusConstr ; cardano:constrIndex 1 ; cardano:hasField ?keyField ; cardano:hasField ?payoutField .
+        ?keyField cardano:fieldIndex 0 ; cardano:fieldValue ?keyNode .
+        ?keyNode a cardano:PlutusBytes .
+        ?payoutField cardano:fieldIndex 1 ; cardano:fieldValue ?payoutNode .
+        ?payoutNode a cardano:PlutusInteger ; cardano:integerValue ?payoutIndex .
+        FILTER NOT EXISTS { ?action cardano:hasField ?extraActionField . ?extraActionField cardano:fieldIndex ?extraActionIndex . FILTER (?extraActionIndex != 0) . FILTER (?extraActionIndex != 1) }
+        ?spent cardano:hasTxId ?spentId ; cardano:hasIndex ?index .
+        ?spentId cardano:bytesHex ?hex .
+        ?resolved cardano:hasDatum ?checkpointDatum .
+        ?checkpointDatum cardano:hasPlutusData ?checkpoint .
+        ?checkpoint a cardano:PlutusConstr ; cardano:constrIndex 2 ; cardano:hasField ?wrapperField .
+        ?wrapperField cardano:fieldIndex 0 ; cardano:fieldValue ?wrapped .
+        ?wrapped a cardano:PlutusConstr ; cardano:constrIndex 0 ; cardano:hasField ?liveField .
+        ?liveField cardano:fieldIndex 0 ; cardano:fieldValue ?live .
+        ?live a cardano:PlutusConstr ; cardano:constrIndex 0 ; cardano:hasField ?refundToField .
+        ?refundToField cardano:fieldIndex 6 ; cardano:fieldValue ?refundToNode .
+        ?refundToNode a cardano:PlutusBytes ; cardano:bytesHex ?refundTo .
+        ?resolved cardano:lovelace ?held ; cardano:hasAsset ?heldToken .
+        ?heldToken cardano:hasIdentifier ?checkpointClass .
+        $this cardano:hasOutput ?pending .
+        ?pending cardano:atAddress ?pendingAddress ; cardano:lovelace ?kept ; cardano:hasAssetValue ?pendingAssets .
+        ?pendingAssets rdf:first ?pendingToken .
+        ?pendingToken cardano:hasIdentifier ?checkpointClass .
+        ?pendingAddress cardano:hasPaymentCredential ?pendingCredential .
+        ?pendingCredential cardano:hasIdentifier ?spentScript .
+        $this cardano:hasOutput ?reward .
+        ?reward cardano:hasIndex ?payoutIndex ; cardano:lovelace ?rewarded .
+        ?wrapped cardano:hasField ?claimField .
+        ?claimField cardano:fieldIndex 1 ; cardano:fieldValue ?claim .
+        ?claim cardano:hasField ?stakeField .
+        ?stakeField cardano:fieldIndex 4 ; cardano:fieldValue ?stakeNode .
+        ?stakeNode a cardano:PlutusInteger ; cardano:integerValue ?claimStake .
+        FILTER (?held - ?kept - ?rewarded - ?claimStake > 0)
+        FILTER NOT EXISTS {
+          $this cardano:hasOutput ?value .
+          ?value cardano:hasIndex ?outputIndex .
+          FILTER (?outputIndex != ?payoutIndex)
+          ?value cardano:hasDatum ?datum .
+          ?datum cardano:hasPlutusData ?repayment .
+          ?repayment a cardano:PlutusConstr ; cardano:constrIndex 3 ; cardano:hasField ?repaymentField .
+          ?repaymentField cardano:fieldIndex 0 ; cardano:fieldValue ?named .
+          ?named a cardano:PlutusConstr ; cardano:constrIndex 0 ; cardano:hasField ?idField ; cardano:hasField ?indexField .
+          ?idField cardano:fieldIndex 0 ; cardano:fieldValue ?idNode .
+          ?idNode a cardano:PlutusBytes ; cardano:bytesHex ?hex .
+          ?indexField cardano:fieldIndex 1 ; cardano:fieldValue ?indexNode .
+          ?indexNode a cardano:PlutusInteger ; cardano:integerValue ?index .
+          ?value cardano:atAddress ?paidAddress .
+          ?paidAddress cardano:addressBytesHex ?refundTo .
+        }
+      }
+    """
+  ] ;
+  sh:sparql [
+    a sh:SPARQLConstraint ;
+    sh:message "the checkpoint refund of a conviction is missing: a refund is owed and no output at the address the checkpoint committed names the spent checkpoint" ;
+    sh:severity sh:Violation ;
+    sh:select """
+      PREFIX cardano: <https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano#>
+      PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+      PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+      SELECT $this WHERE {
+        $this a cardano:Transaction .
+        $this cardano:hasRedeemer ?redeemer ; cardano:hasInput ?input .
+        ?redeemer cardano:hasPurpose "Spend" ; cardano:redeemerFor ?spent ; cardano:hasData ?redeemerData .
+        ?input cardano:fromTxOutRef ?spent ; cardano:resolvedTo ?resolved .
+        ?resolved cardano:atAddress ?spentAddress .
+        ?spentAddress cardano:hasPaymentCredential ?spentCredential .
+        ?spentCredential cardano:hasIdentifier ?spentScript .
+        ?script a cardano:Entity ; rdfs:label "ckeri.checkpoint" ; cardano:hasIdentifier ?spentScript .
+        ?redeemerData cardano:hasPlutusData ?action .
+        ?action a cardano:PlutusConstr ; cardano:constrIndex 1 ; cardano:hasField ?keyField ; cardano:hasField ?payoutField .
+        ?keyField cardano:fieldIndex 0 ; cardano:fieldValue ?keyNode .
+        ?keyNode a cardano:PlutusBytes .
+        ?payoutField cardano:fieldIndex 1 ; cardano:fieldValue ?payoutNode .
+        ?payoutNode a cardano:PlutusInteger ; cardano:integerValue ?payoutIndex .
+        FILTER NOT EXISTS { ?action cardano:hasField ?extraActionField . ?extraActionField cardano:fieldIndex ?extraActionIndex . FILTER (?extraActionIndex != 0) . FILTER (?extraActionIndex != 1) }
+        ?spent cardano:hasTxId ?spentId ; cardano:hasIndex ?index .
+        ?spentId cardano:bytesHex ?hex .
+        ?resolved cardano:hasDatum ?checkpointDatum .
+        ?checkpointDatum cardano:hasPlutusData ?checkpoint .
+        ?checkpoint a cardano:PlutusConstr ; cardano:constrIndex 2 ; cardano:hasField ?wrapperField .
+        ?wrapperField cardano:fieldIndex 0 ; cardano:fieldValue ?wrapped .
+        ?wrapped a cardano:PlutusConstr ; cardano:constrIndex 1 ; cardano:hasField ?liveField .
+        ?liveField cardano:fieldIndex 0 ; cardano:fieldValue ?live .
+        ?live a cardano:PlutusConstr ; cardano:constrIndex 0 ; cardano:hasField ?refundToField .
+        ?refundToField cardano:fieldIndex 6 ; cardano:fieldValue ?refundToNode .
+        ?refundToNode a cardano:PlutusBytes ; cardano:bytesHex ?refundTo .
+        ?resolved cardano:lovelace ?held ; cardano:hasAsset ?heldToken .
+        ?heldToken cardano:hasIdentifier ?checkpointClass .
+        $this cardano:hasOutput ?pending .
+        ?pending cardano:atAddress ?pendingAddress ; cardano:lovelace ?kept ; cardano:hasAssetValue ?pendingAssets .
+        ?pendingAssets rdf:first ?pendingToken .
+        ?pendingToken cardano:hasIdentifier ?checkpointClass .
+        ?pendingAddress cardano:hasPaymentCredential ?pendingCredential .
+        ?pendingCredential cardano:hasIdentifier ?spentScript .
+        $this cardano:hasOutput ?reward .
+        ?reward cardano:hasIndex ?payoutIndex ; cardano:lovelace ?rewarded .
+        FILTER (?held - ?kept - ?rewarded > 0)
+        FILTER NOT EXISTS {
+          $this cardano:hasOutput ?value .
+          ?value cardano:hasIndex ?outputIndex .
+          FILTER (?outputIndex != ?payoutIndex)
+          ?value cardano:hasDatum ?datum .
+          ?datum cardano:hasPlutusData ?repayment .
+          ?repayment a cardano:PlutusConstr ; cardano:constrIndex 3 ; cardano:hasField ?repaymentField .
+          ?repaymentField cardano:fieldIndex 0 ; cardano:fieldValue ?named .
+          ?named a cardano:PlutusConstr ; cardano:constrIndex 0 ; cardano:hasField ?idField ; cardano:hasField ?indexField .
+          ?idField cardano:fieldIndex 0 ; cardano:fieldValue ?idNode .
+          ?idNode a cardano:PlutusBytes ; cardano:bytesHex ?hex .
+          ?indexField cardano:fieldIndex 1 ; cardano:fieldValue ?indexNode .
+          ?indexNode a cardano:PlutusInteger ; cardano:integerValue ?index .
+          ?value cardano:atAddress ?paidAddress .
+          ?paidAddress cardano:addressBytesHex ?refundTo .
+        }
+      }
+    """
+  ] ;
+  sh:sparql [
+    a sh:SPARQLConstraint ;
+    sh:message "the outputs naming the checkpoint at the claimant's address do not pay the claim's stake: nothing else goes there" ;
+    sh:severity sh:Violation ;
+    sh:select """
+      PREFIX cardano: <https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano#>
+      PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+      SELECT $this WHERE {
+        $this a cardano:Transaction .
+        {
+          SELECT $this ?claimStake (SUM(?amount) AS ?paid) WHERE {
+            {
+              SELECT DISTINCT $this ?claimStake ?value ?amount WHERE {
+        $this cardano:hasRedeemer ?redeemer ; cardano:hasInput ?input .
+        ?redeemer cardano:hasPurpose "Spend" ; cardano:redeemerFor ?spent ; cardano:hasData ?redeemerData .
+        ?input cardano:fromTxOutRef ?spent ; cardano:resolvedTo ?resolved .
+        ?resolved cardano:atAddress ?spentAddress .
+        ?spentAddress cardano:hasPaymentCredential ?spentCredential .
+        ?spentCredential cardano:hasIdentifier ?spentScript .
+        ?script a cardano:Entity ; rdfs:label "ckeri.checkpoint" ; cardano:hasIdentifier ?spentScript .
+        ?redeemerData cardano:hasPlutusData ?action .
+        ?action a cardano:PlutusConstr ; cardano:constrIndex 1 ; cardano:hasField ?keyField ; cardano:hasField ?payoutField .
+        ?keyField cardano:fieldIndex 0 ; cardano:fieldValue ?keyNode .
+        ?keyNode a cardano:PlutusBytes .
+        ?payoutField cardano:fieldIndex 1 ; cardano:fieldValue ?payoutNode .
+        ?payoutNode a cardano:PlutusInteger ; cardano:integerValue ?payoutIndex .
+        FILTER NOT EXISTS { ?action cardano:hasField ?extraActionField . ?extraActionField cardano:fieldIndex ?extraActionIndex . FILTER (?extraActionIndex != 0) . FILTER (?extraActionIndex != 1) }
+        ?spent cardano:hasTxId ?spentId ; cardano:hasIndex ?index .
+        ?spentId cardano:bytesHex ?hex .
+        ?resolved cardano:hasDatum ?checkpointDatum .
+        ?checkpointDatum cardano:hasPlutusData ?checkpoint .
+        ?checkpoint a cardano:PlutusConstr ; cardano:constrIndex 2 ; cardano:hasField ?wrapperField .
+        ?wrapperField cardano:fieldIndex 0 ; cardano:fieldValue ?wrapped .
+        ?wrapped a cardano:PlutusConstr ; cardano:constrIndex 0 ; cardano:hasField ?liveField .
+        ?liveField cardano:fieldIndex 0 ; cardano:fieldValue ?live .
+        ?live a cardano:PlutusConstr ; cardano:constrIndex 0 ; cardano:hasField ?refundToField .
+        ?refundToField cardano:fieldIndex 6 ; cardano:fieldValue ?refundToNode .
+        ?refundToNode a cardano:PlutusBytes ; cardano:bytesHex ?refundTo .
+        ?wrapped cardano:hasField ?claimField .
+        ?claimField cardano:fieldIndex 1 ; cardano:fieldValue ?claim .
+        ?claim cardano:hasField ?stakeField .
+        ?stakeField cardano:fieldIndex 4 ; cardano:fieldValue ?stakeNode .
+        ?stakeNode a cardano:PlutusInteger ; cardano:integerValue ?claimStake .
+        ?claim cardano:hasField ?claimantField .
+        ?claimantField cardano:fieldIndex 0 ; cardano:fieldValue ?claimantNode .
+        ?claimantNode a cardano:PlutusBytes ; cardano:bytesHex ?claimant .
+        FILTER (?claimant != ?refundTo)
+        $this cardano:hasOutput ?value .
+        ?value cardano:hasIndex ?outputIndex .
+        FILTER (?outputIndex != ?payoutIndex)
+        ?value cardano:hasDatum ?datum .
+        ?datum cardano:hasPlutusData ?repayment .
+        ?repayment a cardano:PlutusConstr ; cardano:constrIndex 3 ; cardano:hasField ?repaymentField .
+        ?repaymentField cardano:fieldIndex 0 ; cardano:fieldValue ?named .
+        ?named a cardano:PlutusConstr ; cardano:constrIndex 0 ; cardano:hasField ?idField ; cardano:hasField ?indexField .
+        ?idField cardano:fieldIndex 0 ; cardano:fieldValue ?idNode .
+        ?idNode a cardano:PlutusBytes ; cardano:bytesHex ?hex .
+        ?indexField cardano:fieldIndex 1 ; cardano:fieldValue ?indexNode .
+        ?indexNode a cardano:PlutusInteger ; cardano:integerValue ?index .
+        ?value cardano:atAddress ?claimantAddress ; cardano:lovelace ?amount .
+        ?claimantAddress cardano:addressBytesHex ?claimant .
+              }
+            }
+          }
+          GROUP BY $this ?claimStake
+        }
+        FILTER (?paid != ?claimStake)
       }
     """
   ] ;

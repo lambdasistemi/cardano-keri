@@ -31,8 +31,8 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-RELEASE = "0.9.1"
-RELEASE_COMMIT = "c9a6c019d6b4bfffe31483ae108277538b90d013"
+RELEASE = "0.12.0"
+RELEASE_COMMIT = "f3ff90021eb4fc85a53faef34b9b5f2577e8195f"
 MOUNTED = "0.2.0"
 PAGE = ROOT / "docs/user/signer-journey.md"
 CAPTURED = ROOT / "docs-includes/signer-journey"
@@ -409,7 +409,8 @@ CASES = [
     ("view-burn", "burn-step", "examples/attestation-burn-only-chosen/honest.hex", "sign"),
     ("refusal-stranger-output", "other-steps", "examples/nothing-but-payments/stranger-output.hex", "sign"),
     ("refusal-burn-of-another", "burn-step", "examples/attestation-burn-only-chosen/burn-of-another-asset.hex", "sign"),
-    ("bundle-check-without-the-payer", "other-steps", "examples/nothing-but-payments/honest.hex", "bundle-check"),
+    ("bundle-check-honest", "other-steps", "examples/nothing-but-payments/honest.hex", "bundle-check"),
+    ("bundle-check-refused", "other-steps", "examples/nothing-but-payments/stranger-output.hex", "bundle-check"),
     ("offline-signing", "other-steps", "examples/nothing-but-payments/honest.hex", "offline"),
     ("ckeri-wallet-version-2-bundle", "other-steps", "examples/nothing-but-payments/honest.hex", "mounted"),
 ]
@@ -525,7 +526,7 @@ def capture(dest):
             identity = m.group(1)
             rules = ["--rules", "registry-package", "--rules-identity", identity]
             if how == "bundle-check":
-                command = ["cwt", "bundle", "check", bundle.name, *rules]
+                command = ["cwt", "bundle", "check", bundle.name, *rules, "--local-overlay", "me.overlay.ttl"]
                 code, out, err = run(command, cwd=work, env=env)
                 (dest / f"{name}.txt").write_text(render(" ".join(command), code, out, err))
                 continue
@@ -555,7 +556,7 @@ def capture(dest):
 
 
 EXPECTED_STATUS = {"view-payments": 0, "view-scripts": 0, "view-burn": 0, "refusal-stranger-output": 25, "refusal-burn-of-another": 25,
-                   "bundle-check-without-the-payer": 22, "offline-signing": 0, "local-overlay": 0, "address": 0,
+                   "bundle-check-honest": 0, "bundle-check-refused": 22, "offline-signing": 0, "local-overlay": 0, "address": 0,
                    "ckeri-wallet-version-2-bundle": 25}
 
 
@@ -658,6 +659,8 @@ def self_test():
         controls.append(("commands: a second ckeri wallet command after && on one line", "commands", page("wallet-and.md", appended("```bash\ncwt address --signing-key k --network-magic 42 && ckeri wallet bundle chekc y\n```")), "'chekc' is not a command of `ckeri wallet bundle`"))
         controls.append(("commands: an invocation in inline code after a subshell", "commands", page("subshell.md", appended("Use `x=$(cwt sgin y)` here.")), "'sgin' is not a command of"))
         controls.append(("commands: an invocation written as prose", "commands", page("prose.md", appended("Then run cwt sign to check it.")), "written as prose"))
+        controls.append(("commands: a misspelled overlay flag of bundle check", "commands", page("overlay-flag.md", appended("```bash\ncwt bundle check x.bundle --local-overlya me.overlay.ttl\n```")), "no flag --local-overlya"))
+        controls.append(("commands: bundle check --local-overlay that the lacks line does not name", "commands", page("lacks-overlay.md", base.replace("; bundle check --local-overlay -->", " -->")), "bundle check --local-overlay"))
         controls.append(("commands: a lacks line that is not true", "commands", page("lacks.md", re.sub(r"<!-- ckeri-wallet-lacks: ", "<!-- ckeri-wallet-lacks: seal; ", base, count=1)), "is not true"))
         controls.append(("view: one digit of a view changed, in a copy elsewhere with the same names", "view",
                          with_copy_of_captured("copy-digit", change("view-payments.txt", "fee 200000 lovelace", "fee 200001 lovelace")), "view-payments.txt: the file the page includes"))

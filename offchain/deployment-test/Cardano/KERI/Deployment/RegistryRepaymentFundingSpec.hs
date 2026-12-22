@@ -201,7 +201,9 @@ pledges transactions ref = any (\tx -> Set.member ref (tx ^. bodyTxL . collatera
 spendsAndPledges :: [ConwayTx] -> TxIn -> Bool
 spendsAndPledges transactions ref = any (\tx -> spends [tx] ref && pledges [tx] ref) transactions
 
--- | The bundle a staged run writes of these transactions, paid and signed for by the test key.
+{- | A version 1 bundle of these transactions, paid and signed for by the test key. It names no producers, which the bundle
+@ckeri@ stages does: one output the example spends is planted, so no transaction produced it.
+-}
 bundleOf :: [ConwayTx] -> Bundle
 bundleOf txs =
     Bundle
@@ -209,6 +211,7 @@ bundleOf txs =
         , bundleNetworkMagic = 42
         , bundleStateToken = Nothing
         , bundleSigners = keyAddressText :| []
+        , bundleProducers = Nothing
         , bundleTransactions = NE.fromList (map recorded txs)
         }
   where

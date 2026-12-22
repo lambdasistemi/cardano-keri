@@ -9,7 +9,7 @@ As a signer or a deployer using `ckeri wallet`, I want the wallet of the current
 ## Facts the slice builds on
 
 - The wallet is pinned at cardano-wallet-tools v0.2.0 (cb9ba31c) and Singular at 668b7ac3, each named in several places: offchain/cabal.project, offchain/cabal.project.devshell, offchain/flake.nix and its lock, scripts/singular-pins.txt; `singular-pin-agreement` compares Singular's. cardano-ledger-rdf is a flake input used by checks only.
-- Singular c7c5cef3 mounts cardano-wallet-tools v0.13.1 (6917aba3) and cardano-ledger-rdf v0.7.2.0 (586593f3, tx-rdf-core and tx-rdf-rules). Its next release, v3.2.0, carries them; between the two pins its registry validators, builders and provider did not change.
+- Singular c7c5cef3 mounts cardano-wallet-tools v0.13.1 (6917aba3) and cardano-ledger-rdf v0.7.2.0 (586593f3, tx-rdf-core and tx-rdf-rules). Its release v3.2.0 carries them; between the two pins its registry validators, builders and provider did not change.
 - A vault made by either wallet opens in the other. A version 1 bundle is read by 0.13.1. A staged bundle is now written as version 2, carrying the transactions that produced its inputs; ckeri 0.13 and cwt before 0.3.0 refuse it before anything is signed: `the bundle's version is 2, and this codec reads only version 1`.
 - 0.13.1 refuses a bundle holding an address of the other kind of network than its magic.
 - A submission the provider accepted and that is not seen yet is looked for again until the confirmation timeout (600 s) and then ends with status 13; status 15 is left for a submission whose own answer was lost.
@@ -17,7 +17,7 @@ As a signer or a deployer using `ckeri wallet`, I want the wallet of the current
 
 ## Requirements
 
-- **pins-by-release**: Singular is pinned at its release v3.2.0, cardano-wallet-tools at v0.13.1 and cardano-ledger-rdf at v0.7.2.0, by the commit of the release tag and in every place each is named; the agreement check covers them. Until the tag exists the branch builds on c7c5cef3 and does not land.
+- **pins-by-release**: Singular is pinned at its release v3.2.0, cardano-wallet-tools at v0.13.1 and cardano-ledger-rdf at v0.7.2.0, by the commit of the release tag and in every place each is named; the agreement check covers them.
 - **wallet-matches-the-library**: `ckeri wallet` help equals the pinned `cwt` for every command, docs/wallet.md is regenerated, and `ckeri --version` names the wallet's release.
 - **deployer-keeps-its-scripts**: `ckeri wallet send` from the wallet that deployed a registry spends none of its published scripts; shown failing on the pin of today first.
 - **old-bundles-still-work**: a version 1 bundle written by ckeri 0.13.1 is read, signed and submitted by the new `ckeri`; the refusal of an address of the other kind of network has its own case with the text the person sees.

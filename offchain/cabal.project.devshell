@@ -102,22 +102,22 @@ source-repository-package
 source-repository-package
   type: git
   location: https://github.com/lambdasistemi/singular
-  tag: 0ab904ecfa6c01799b8a50d80cbd824d2aa8b4ed
-  --sha256: 1kbkbk2dc18sph67wji1627ka2znd2pz6m0h8w610hca24vm1zj6
+  tag: d191ee32531854257f888557d490dfd4a19ab879
+  --sha256: 01w80j63i3lzp5ilq105hxrqwnznn7ik3prsnm1hfza89zdwkfk1
   subdir: offchain
 
 source-repository-package
   type: git
   location: https://github.com/lambdasistemi/singular
-  tag: 0ab904ecfa6c01799b8a50d80cbd824d2aa8b4ed
-  --sha256: 1kbkbk2dc18sph67wji1627ka2znd2pz6m0h8w610hca24vm1zj6
+  tag: d191ee32531854257f888557d490dfd4a19ab879
+  --sha256: 01w80j63i3lzp5ilq105hxrqwnznn7ik3prsnm1hfza89zdwkfk1
   subdir: offchain/singular-ledger-provider
 
 source-repository-package
   type: git
   location: https://github.com/lambdasistemi/singular
-  tag: 0ab904ecfa6c01799b8a50d80cbd824d2aa8b4ed
-  --sha256: 1kbkbk2dc18sph67wji1627ka2znd2pz6m0h8w610hca24vm1zj6
+  tag: d191ee32531854257f888557d490dfd4a19ab879
+  --sha256: 01w80j63i3lzp5ilq105hxrqwnznn7ik3prsnm1hfza89zdwkfk1
   subdir: offchain/lockness-ledger-provider
 
 source-repository-package

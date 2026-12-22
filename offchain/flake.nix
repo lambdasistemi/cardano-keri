@@ -53,11 +53,11 @@
     # Singular's own development chain, with the Koios-shaped provider in front of it (its `devnet` package): what the registry commands' write
     # journeys run against. The revision is the one of the cabal pin; the check `singular-pin-agreement` fails when the two differ.
     singularDevnet.url =
-      "github:lambdasistemi/singular/0ab904ecfa6c01799b8a50d80cbd824d2aa8b4ed?dir=offchain";
+      "github:lambdasistemi/singular/d191ee32531854257f888557d490dfd4a19ab879?dir=offchain";
     # The deployment blueprint (plutus.json) Singular ships for its registry commands, built from the same revision: what Singular's own
     # `registry create` is given when a journey needs a bundle Singular wrote. Same revision as the input above, checked by `singular-pin-agreement`.
     singularBlueprint.url =
-      "github:lambdasistemi/singular/0ab904ecfa6c01799b8a50d80cbd824d2aa8b4ed?dir=applications/open-datum/onchain";
+      "github:lambdasistemi/singular/d191ee32531854257f888557d490dfd4a19ab879?dir=applications/open-datum/onchain";
     # cardano-ledger-rdf at its 0.7.2.0 release: its `cq-rdf` runs the shipped rule files (rules/) in checks and tests only; nothing the
     # packaged commands build depends on it.
     cardanoLedgerRdf.url =

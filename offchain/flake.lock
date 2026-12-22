@@ -6289,18 +6289,18 @@
       },
       "locked": {
         "dir": "applications/open-datum/onchain",
-        "lastModified": 1797955251,
-        "narHash": "sha256-Rv5QNxGKQRAMRxBU869o9gs1jzAhSn4MvBoF1sRcc80=",
+        "lastModified": 1797969868,
+        "narHash": "sha256-YbrJ209IfQdDtTrfMeOx9luOc4cFBExjuZ+OOIwEiAc=",
         "owner": "lambdasistemi",
         "repo": "singular",
-        "rev": "0ab904ecfa6c01799b8a50d80cbd824d2aa8b4ed",
+        "rev": "d191ee32531854257f888557d490dfd4a19ab879",
         "type": "github"
       },
       "original": {
         "dir": "applications/open-datum/onchain",
         "owner": "lambdasistemi",
         "repo": "singular",
-        "rev": "0ab904ecfa6c01799b8a50d80cbd824d2aa8b4ed",
+        "rev": "d191ee32531854257f888557d490dfd4a19ab879",
         "type": "github"
       }
     },
@@ -6320,18 +6320,18 @@
       },
       "locked": {
         "dir": "offchain",
-        "lastModified": 1797955251,
-        "narHash": "sha256-Rv5QNxGKQRAMRxBU869o9gs1jzAhSn4MvBoF1sRcc80=",
+        "lastModified": 1797969868,
+        "narHash": "sha256-YbrJ209IfQdDtTrfMeOx9luOc4cFBExjuZ+OOIwEiAc=",
         "owner": "lambdasistemi",
         "repo": "singular",
-        "rev": "0ab904ecfa6c01799b8a50d80cbd824d2aa8b4ed",
+        "rev": "d191ee32531854257f888557d490dfd4a19ab879",
         "type": "github"
       },
       "original": {
         "dir": "offchain",
         "owner": "lambdasistemi",
         "repo": "singular",
-        "rev": "0ab904ecfa6c01799b8a50d80cbd824d2aa8b4ed",
+        "rev": "d191ee32531854257f888557d490dfd4a19ab879",
         "type": "github"
       }
     },

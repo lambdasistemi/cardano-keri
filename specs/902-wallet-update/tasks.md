@@ -2,7 +2,7 @@
 
 ## Slice: the current wallet
 
-- [ ] pins-by-release: Singular v3.2.0, cardano-wallet-tools v0.13.1, cardano-ledger-rdf v0.7.2.0 in every place, with agreement
+- [x] pins-by-release: Singular v3.2.0, cardano-wallet-tools v0.13.1, cardano-ledger-rdf v0.7.2.0 in every place, with agreement
 - [x] wallet-matches-the-library: help, page and version of the pinned wallet
 - [x] deployer-keeps-its-scripts: send spends no published script, seen red on today's pin
 - [x] old-bundles-still-work: a 0.13.1 bundle is read, signed and submitted; the network refusal has its case

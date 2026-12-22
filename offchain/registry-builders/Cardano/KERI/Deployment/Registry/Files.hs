@@ -2,9 +2,9 @@
 
 {- |
 Module      : Cardano.KERI.Deployment.Registry.Files
-Description : The two files a registry deployment writes
+Description : The two files a registry deployment writes when asked
 
-A deployment of a registry leaves two files. The release identity is the
+A deployment of a registry writes two files, each only when asked for: without the option that names it the file is not written and the receipt carries its content. The release identity is the
 document of "Cardano.KERI.ChainQuery.ReleaseIdentity": everything a program
 needs to follow and read the registry. The reference-output record says where
 the deployment published what its transactions read by reference: the application, the state script, the booking attestation policy, the
@@ -24,6 +24,7 @@ module Cardano.KERI.Deployment.Registry.Files (
     StoredRecord (..),
     ReferenceRecordError (..),
     encodeReferenceRecord,
+    referenceRecordValue,
     decodeReferenceRecord,
     decodeStoredRecord,
 
@@ -43,7 +44,9 @@ module Cardano.KERI.Deployment.Registry.Files (
     -- * The files
     FilesError (..),
     checkFilesWritable,
+    checkRequestedFilesWritable,
     writeDeploymentFiles,
+    writeRequestedFiles,
     writeFileNew,
     readDeploymentFiles,
     readStoredDeploymentFiles,
@@ -68,7 +71,7 @@ import Data.ByteArray.Encoding (Base (Base16), convertFromBase, convertToBase)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Lazy qualified as BL
-import Data.Maybe (fromMaybe, isJust, isNothing)
+import Data.Maybe (catMaybes, fromMaybe, isJust, isNothing)
 import Data.Scientific (base10Exponent, floatingOrInteger, isInteger)
 import Data.Text (Text)
 import Data.Text qualified as T
@@ -180,10 +183,14 @@ recordSchemaVersion = 3
 legacySchemaVersion :: Integer
 legacySchemaVersion = 1
 
--- | The document of a record.
+-- | The document of a record, as the text of its file.
 encodeReferenceRecord :: ReferenceRecord -> ByteString
-encodeReferenceRecord record =
-    BL.toStrict . Aeson.encode . object $
+encodeReferenceRecord = BL.toStrict . Aeson.encode . referenceRecordValue
+
+-- | The document of a record, as a JSON value: what its file holds.
+referenceRecordValue :: ReferenceRecord -> Value
+referenceRecordValue record =
+    object $
         [ "schema_version" .= recordSchemaVersion
         , "network" .= recordNetwork record
         , "application" .= scriptValue (recordApplication record)
@@ -470,6 +477,14 @@ checkFilesWritable identityPath recordPath = do
         pure (parent </> takeFileName path)
     check = checkFileWritable
 
+{- | Whether the files that are asked for can be written: each path that is given is free and its directory is, and the two are not one destination. A file that is not asked for
+is not looked at. A deployment asks before it spends anything.
+-}
+checkRequestedFilesWritable :: Maybe FilePath -> Maybe FilePath -> IO (Either FilesError ())
+checkRequestedFilesWritable identityPath recordPath = case (identityPath, recordPath) of
+    (Just identity, Just record) -> checkFilesWritable identity record
+    _ -> sequence_ <$> traverse checkFileWritable (catMaybes [identityPath, recordPath])
+
 -- | Whether one file can be written: nothing is there and its directory is. A command asks before it spends anything.
 checkFileWritable :: FilePath -> IO (Either FilesError ())
 checkFileWritable path = do
@@ -532,6 +547,17 @@ writeDeploymentFiles identityPath recordPath identity record = do
                             _ <- try @IOException (removeFile identityPath)
                             pure (Left failure)
                         Right () -> pure (Right ())
+
+{- | Write the files that are asked for, each linked into place from a finished temporary file, refusing to replace anything that is there. A file that is not asked for is not
+written; when both are, one that cannot be written leaves the other unwritten.
+-}
+writeRequestedFiles ::
+    Maybe FilePath -> Maybe FilePath -> ReleaseIdentity -> ReferenceRecord -> IO (Either FilesError ())
+writeRequestedFiles identityPath recordPath identity record = case (identityPath, recordPath) of
+    (Just identityFile, Just recordFile) -> writeDeploymentFiles identityFile recordFile identity record
+    (Just identityFile, Nothing) -> writeFileNew identityFile (renderIdentity identity <> "\n")
+    (Nothing, Just recordFile) -> writeFileNew recordFile (encodeReferenceRecord record <> "\n")
+    (Nothing, Nothing) -> pure (Right ())
 
 {- | Write a file that is not there: the contents are finished in a temporary
 file and linked to the destination, which fails if anything is already there, so

@@ -270,6 +270,7 @@ renderStop =
         EvaluationFailed _ -> True
         PurposesDiffer _ -> True
         BudgetExceeded _ _ -> True
+        UnitsUnderDeclared _ -> True
         SigningRefused _ -> True
         NodeFailed _ -> True
         NodeDown _ -> True

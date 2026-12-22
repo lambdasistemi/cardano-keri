@@ -33,10 +33,12 @@ failed=0
 check() { # check DESCRIPTION CONDITION-EXIT-STATUS
   if [[ $2 -eq 0 ]]; then printf 'ok   %s\n' "$1"; else printf 'FAIL %s\n' "$1" >&2; failed=$((failed + 1)); fi
 }
+# the refusal a write command prints for a vault that is not there: it says it came before any transaction, then which vault, then why
+vault_refusal_before_any_transaction() { [[ $1 == *"before any transaction: "*"cannot read the vault file"* ]]; }
 work=${CHECK_WORK:-$(mktemp -d)}
 [[ -n ${CHECK_WORK:-} ]] || trap 'rm -rf "$work"' EXIT
 
-for f in deploy-vault-receipt.json register-receipt-after-the-key-file-route.json fold-receipt-after-the-key-file-route.json checkpoint-after-fold-after-the-key-file-route.txt; do
+for f in deploy-vault-receipt.json register-receipt-after-the-key-file-route.json fold-receipt-after-the-key-file-route.json checkpoint-after-fold-after-the-key-file-route.txt checkpoint-after-advance-after-the-key-file-route.txt; do
   [[ -s $receipts/$f ]] || { printf 'FAIL the real receipt %s is missing from %s\n' "$f" "$receipts" >&2; exit 1; }
 done
 real_booking=$(jq -r '."booking-output" // empty' "$receipts/register-receipt-after-the-key-file-route.json")
@@ -123,7 +125,7 @@ while IFS= read -r line; do
   elif [[ $line == *'"$ckeri" checkpoint'* ]]; then
     [[ $st_rc -eq 1 && $st_out == *"blueprint-unreadable"* ]] || { problems=$((problems + 1)); printf '     new: not the expected downstream refusal (blueprint-unreadable): exit %s: %s\n' "$st_rc" "$(printf '%s' "$st_out" | head -c 200 | tr '\n' ' ')"; }
   else
-    [[ $st_rc -eq 10 && $st_out == *"before any transaction: cannot read the vault file"* ]] || { problems=$((problems + 1)); printf '     new: not the expected downstream refusal (missing vault): exit %s: %s\n' "$st_rc" "$(printf '%s' "$st_out" | head -c 200 | tr '\n' ' ')"; }
+    [[ $st_rc -eq 10 ]] && vault_refusal_before_any_transaction "$st_out" || { problems=$((problems + 1)); printf '     new: not the expected downstream refusal (missing vault): exit %s: %s\n' "$st_rc" "$(printf '%s' "$st_out" | head -c 200 | tr '\n' ' ')"; }
   fi
 done <"$work/new.statements"
 [[ $n -ge 6 && $problems -eq 0 ]]
@@ -133,7 +135,7 @@ run_statement new "$fold_line --release-identity $work/release.json"
 [[ $st_calls -eq 1 && $st_rc -eq 2 && $st_out == *"--release-identity is not a flag ckeri reads"* ]]
 check "CONTROL: the guide's fold with a retired flag appended REACHES the same packaged reader and exits 2: '--release-identity is not a flag ckeri reads'" $?
 run_statement new "$fold_line"
-[[ $st_calls -eq 1 && $st_rc -eq 10 && $st_out == *"registry fold refused by the command, before any transaction: cannot read the vault file $work/bob.vault"* ]]
+[[ $st_calls -eq 1 && $st_rc -eq 10 && $st_out == *"registry fold refused by the command, before any transaction: $work/bob.vault: cannot read the vault file"* ]]
 check "the guide's fold, as written (it names no --pending), reaches the packaged fold and stops at the expected missing-Bob-vault refusal before any transaction" $?
 if [[ -n $old_guide ]]; then
   statement_files "$old_guide" old
@@ -168,7 +170,7 @@ if [[ \$1 == checkpoint ]]; then
   if [[ \$* == *--qualified-export* || -e "$work/advanced" ]]; then
     shown=$successor_output
     [[ -n \${STANDIN_SUCCESSOR_DIFFERS:-} && \$* != *--qualified-export* ]] && shown=$other_output
-    sed "s/^checkpoint-output: .*/checkpoint-output: \$shown/" "$receipts/checkpoint-after-fold-after-the-key-file-route.txt"
+    sed "s/^checkpoint-output: .*/checkpoint-output: \$shown/" "$receipts/checkpoint-after-advance-after-the-key-file-route.txt"
   else
     cat "$receipts/checkpoint-after-fold-after-the-key-file-route.txt"
   fi
@@ -191,9 +193,13 @@ replay() { # replay GUIDE LABEL [differs]: the guide's blocks in order, ckeri th
     mkdir -p "$work/guide-run-$label" && cd "$work/guide-run-$label" || exit 1
     printf 'stub\n' >inception.cesr
     printf 'stub\n' >rotation.cesr
+    reads_dir=$work/reads-$label
+    mkdir -p "$reads_dir"
     set -euo pipefail
     # shellcheck disable=SC1090
     source "$work/$label.run.blocks"
+    # the guide works in a directory of its own (and names it $work): keep the two reads it made
+    cp before.txt after.txt "$reads_dir"/
   ) >"$work/$label.run.out" 2>"$work/$label.run.err"
   replay_rc=$?
   replay_markers=$(wc -c <"$work/$label.markers" 2>/dev/null | tr -d ' ')
@@ -207,6 +213,30 @@ replay "$guide" new
 check "the guide's blocks run to their end on the real receipts: all $total_blocks blocks (deploy, register, fold, reads, advance and the closing field()/checkpoint comparisons), exit $replay_rc, $replay_markers markers" $?
 grep -q 'text_field checkpoint-output after.txt' "$work/new.run.blocks"
 check "the closing comparisons of the output references are among the blocks that ran (the field()/text_field block comparing the advance receipt with before.txt and after.txt)" $?
+# the reads before and after the advance show the identifier as the signed events say: the inception's witnesses and threshold at sequence 0, then, after the first rotation (the handover of the fixture:
+# the key kept, the inception's witnesses cut, new ones added), exactly the witnesses and threshold that rotation names at sequence 1, as whole lines and none of the removed ones
+handover_export=$here/../offchain/deployment-test/fixtures/keripy-joint-handover.cesr
+inception_event=$(grep -a -o '{"v":"KERI[^}]*"t":"icp"[^}]*}' "$handover_export" | head -n 1)
+rotation_event=$(grep -a -o '{"v":"KERI[^}]*"t":"rot"[^}]*"s":"1"[^}]*}' "$handover_export" | head -n 1)
+inception_witnesses=$(jq -r '.b[]' <<<"$inception_event")
+inception_threshold=$(jq -r '.bt' <<<"$inception_event")
+added_witnesses=$(jq -r '.ba[]' <<<"$rotation_event")
+removed_witnesses=$(jq -r '.br[]' <<<"$rotation_event")
+rotation_threshold=$(jq -r '.bt' <<<"$rotation_event")
+state_is() { # FILE SEQUENCE WITNESSES THRESHOLD: the file carries these lines, whole, and exactly these witness lines in this order
+  grep -qxF "sequence-number: $2" "$1" && [[ $(sed -n 's/^witness: //p' "$1") == "$3" ]] && grep -qxF "witness-threshold: $4" "$1"
+}
+[[ -n $inception_witnesses && -n $added_witnesses && -n $removed_witnesses && -n $inception_threshold && -n $rotation_threshold ]]
+check "the signed fixture names the witnesses and the threshold of its inception and of its first rotation (the handover the replayed reads are compared with)" $?
+state_is "$work/reads-new/before.txt" 0 "$inception_witnesses" "$inception_threshold"
+check "the read before the advance shows sequence-number 0, the inception's witnesses and its threshold" $?
+none_kept() { # FILE WITNESSES: none of these witnesses is a line of the file
+  local w
+  while read -r w; do grep -qxF "witness: $w" "$1" && return 1; done <<<"$2"
+  return 0
+}
+state_is "$work/reads-new/after.txt" 1 "$added_witnesses" "$rotation_threshold" && none_kept "$work/reads-new/after.txt" "$removed_witnesses"
+check "the read after the advance shows sequence-number 1, exactly the witnesses and the threshold of the first rotation, and none of the witnesses it removed" $?
 calls_missing=
 for call in 'registry deploy' 'registry register' 'registry fold' 'registry advance' 'checkpoint'; do
   [[ $(grep -c "^$call" "$work/standin.calls" 2>/dev/null) -ge 1 ]] || { echo "     no call of '$call' reached the stand-in" >&2; calls_missing=1; }
@@ -215,8 +245,8 @@ done
 check "every command of the guide was invoked by the replay (deploy, register, fold, advance, the three checkpoint reads): no block ended before ckeri" $?
 [[ -s $work/fold.args ]] && ! grep -qx -e '--pending' "$work/fold.args" && ! grep -qF -e "$real_booking" -e "${real_booking%#*}" "$work/fold.args"
 check "the arguments the replay recorded for Bob's fold hold no --pending and nothing of the registration receipt's booking-output ($real_booking); that the command then finds the request on the chain is shown by journey-independent-register, not by this replay" $?
-[[ -s $work/fold.args ]] && [[ $(awk '$0 == "--vault" { getline; print; exit }' "$work/fold.args") == "$work/bob.vault" ]] &&
-  [[ $(awk '$0 == "--vault" { getline; print; exit }' "$work/register.args") == "$work/alice.vault" ]]
+[[ -s $work/fold.args ]] && [[ $(awk '$0 == "--signing-key-vault" { getline; print; exit }' "$work/fold.args") == "$work/bob.vault" ]] &&
+  [[ $(awk '$0 == "--signing-key-vault" { getline; print; exit }' "$work/register.args") == "$work/alice.vault" ]]
 check "Bob's fold uses Bob's own vault and the registration uses Alice's (two different wallets)" $?
 fold_token=$(awk '$0 == "--state-token" { getline; print; exit }' "$work/fold.args" 2>/dev/null)
 [[ $fold_token == "$real_token" ]]
@@ -227,8 +257,10 @@ check "no retired flag reaches the fold or the registration" $?
 mapfile -t fold_argv <"$work/fold.args"
 packaged_out=$(cd "$work" && "$ckeri_bin" "${fold_argv[@]}" 3</dev/null 2>&1)
 packaged_rc=$?
-[[ ${#fold_argv[@]} -gt 4 && $packaged_rc -eq 10 && $packaged_out == *"registry fold refused by the command, before any transaction: cannot read the vault file $work/bob.vault"* ]]
+[[ ${#fold_argv[@]} -gt 4 && $packaged_rc -eq 10 && $packaged_out == *"registry fold refused by the command, before any transaction: $work/bob.vault: cannot read the vault file"* ]]
 check "the fold arguments the replay captured, handed to the packaged ckeri, reach its reader and stop at the missing Bob vault before any transaction" $?
+vault_refusal_before_any_transaction "$packaged_out" && ! vault_refusal_before_any_transaction "${packaged_out//before any transaction/}" && ! vault_refusal_before_any_transaction "${packaged_out//cannot read the vault file/}"
+check "CONTROL: the vault refusal condition holds for the packaged fold's own refusal and fails when 'before any transaction' is removed from it, and when 'cannot read the vault file' is" $?
 # the successor reference of the closing read differs from the advance receipt's: the replay fails AT the closing block
 replay "$guide" mismatch differs
 [[ $replay_rc -ne 0 && -n $closing_index && $replay_markers -eq $((closing_index - 1)) ]]

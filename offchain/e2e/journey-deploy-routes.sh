@@ -89,7 +89,7 @@ ok "the chain is up at $url"
 exchange_log=$work/evidence/independent-facade-sources.jsonl
 
 provider=(--koios-url "$url" --network-magic 42 --network-time "$timedir")
-terms=(--registration-cost 1000000 --minimum-tip 1500000 --process-time 90000 --booking-width 60000 --minimum-ada 5000000 --max-equivocators 1)
+terms=(--registration-cost 1000000 --minimum-tip 1500000 --process-time 90000 --booking-width 60000 --max-equivocators 1)
 
 # The window of a staged body. Its validity upper bound is Singular's, chosen when the body is built (pinned Singular e460fb4d): lib/Singular/State/Assemble.hs:239-245
 # (windowFromTip, the width every caller passes is usualSpan, one hour, Assemble.hs:250-251) cut at local-services/Singular/Registry/NetworkTime.hs:386-412 (capValidityUpper) to the
@@ -701,11 +701,11 @@ check() {
 }
 
 mkdir "$work/key" "$work/vault"
-( cd "$work/key" && "$ckeri" registry deploy --blueprint "$blueprint" --signing-key "$work/payment.skey" "${provider[@]}" "${terms[@]}" >"$work/key.out" 2>"$work/key.err" )
+( cd "$work/key" && "$ckeri" registry deploy --blueprint "$blueprint" --signing-key "$work/payment.skey" "${provider[@]}" "${terms[@]}" --release-identity-out release-identity.json --reference-record-out reference-outputs.json >"$work/key.out" 2>"$work/key.err" )
 code=$?
 if [[ $code -eq 0 ]]; then check "the key file route" "$work/key" "$work/key.out"; fresh_role_discovery "the key file route" "$work/key"; else fail "the key file route: exit $code: $(tail -c 300 "$work/key.err") $(jq -c "{outcome, reason}" "$work/key.out" 2>/dev/null | head -c 600)"; fi
 
-( cd "$work/vault" && "$ckeri" registry deploy --blueprint "$blueprint" --vault "$work/wallet.vault" --passphrase-fd 3 "${provider[@]}" "${terms[@]}" >"$work/vault.out" 2>"$work/vault.err" 3<<<'journey-passphrase' )
+( cd "$work/vault" && "$ckeri" registry deploy --blueprint "$blueprint" --signing-key-vault "$work/wallet.vault" --passphrase-fd 3 "${provider[@]}" "${terms[@]}" --release-identity-out release-identity.json --reference-record-out reference-outputs.json >"$work/vault.out" 2>"$work/vault.err" 3<<<'journey-passphrase' )
 code=$?
 # the receipt of the vault route is public data (no key, no passphrase): kept when asked, as the real receipt the user guide's parser is exercised on (check-registry-journey-guide.sh)
 [[ -z ${JOURNEY_KEEP_RECEIPTS:-} ]] || cp "$work/vault.out" "$JOURNEY_KEEP_RECEIPTS/deploy-vault-receipt.json" 2>/dev/null

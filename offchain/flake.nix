@@ -215,24 +215,39 @@
           # Read only when a stamped executable is built, so a commit never rebuilds the Haskell package.
           commit = self.rev or (self.dirtyRev or "unknown");
 
-          # The files the packages are built from: the project and package descriptions, the Haskell modules of each source directory, and the directories the data-files patterns name.
-          # Nothing else in this folder is a build input (this flake, the demo wrapper, the shard scripts), so editing it rebuilds no component. A file the build needs that is not here
-          # fails the build: a module does not resolve, and a data-files pattern that matches nothing is refused.
+          # The files the packages are built from: the project and package descriptions, their licences, the Haskell modules of each source directory, and the files the data-files patterns name.
+          # Nothing else in this folder is a build input (this flake, the demo wrapper, the shard scripts, the notes beside the fixtures), so editing it rebuilds no component. A file the build
+          # needs that is not here fails the build: a module does not resolve, and a data-files pattern or a named file that matches nothing is refused.
           # It is given as a plain store path: haskell.nix filters a cleaned source value again, component by component.
           packageSource = let
             fs = pkgs.lib.fileset;
             modules = fs.fileFilter (file: file.hasExt "hs");
+            inherit (pkgs) lib;
+            # The data-files patterns, read from the package description so that there is one list: the lines under its data-files field, up to the blank line that ends it.
+            patterns = let
+              field = lib.elemAt (lib.splitString "\ndata-files:\n" (builtins.readFile ./cardano-keri.cabal)) 1;
+            in map (lib.removePrefix "  ") (lib.splitString "\n" (lib.head (lib.splitString "\n\n" field)));
+            # The files one pattern names: the file itself, or the files of its folder with its extension (`*` does not descend into folders).
+            named = pattern:
+              let
+                folder = ./. + "/${dirOf pattern}";
+                name = baseNameOf pattern;
+                extension = lib.removePrefix "*" name;
+                matches = file: type: type == "regular" && lib.hasSuffix extension file;
+              in if lib.hasPrefix "*." name then
+                map (file: folder + "/${file}") (lib.attrNames (lib.filterAttrs matches (builtins.readDir folder)))
+              else
+                [ (folder + "/${name}") ];
           in (fs.toSource {
             root = ./.;
             fileset = fs.unions ([
               ./cabal.project
               ./cardano-keri.cabal
               ./LICENSE
+              ./keri-event-log/keri-event-log.cabal
+              ./keri-event-log/LICENSE
+            ] ++ lib.concatMap named patterns ++ map modules [
               ./keri-event-log
-              ./cli-test/golden
-              ./deployment-test/fixtures
-              ./test/keri-fixtures/fixtures
-            ] ++ map modules [
               ./app
               ./bundle-staging
               ./bundle-staging-test

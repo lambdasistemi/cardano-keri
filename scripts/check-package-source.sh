@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
-# The Haskell components are built from their own files only: an edit in offchain/ to a file that is no build input changes the derivation of no library and not of ckeri.
+# The Haskell components are built from their own files only: the package source is the files the two package descriptions name, and an edit in offchain/ to any other
+# file changes the derivation of no library and not of ckeri.
 #   check-package-source.sh REPOSITORY_ROOT
 #
 # Both sides are copies of the committed tree, evaluated as path: flakes, so that neither carries a commit. Evaluation only: nothing is built.
 # Control: an edit to a library module must change the derivation of that library and of ckeri, so the comparison can fail.
+# nix and nix-store are the runner's, as in the other hosted steps.
 set -Eeuo pipefail
 trap 'echo "check-package-source: failed at line $LINENO: $BASH_COMMAND" >&2' ERR
 die() {
@@ -43,6 +45,31 @@ components() {
     die "the components found are not those expected; found: $(cut -d' ' -f1 "$2" | tr '\n' ' '); expected: $(tr '\n' ' ' <<<"$expected")"
 }
 
+# patterns: the lines under the data-files field of the description of the main package
+patterns() { awk '/^data-files:/ { field = 1; next } field && /^  / { print $1; next } field { exit }' "$work/tree/offchain/cardano-keri.cabal"; }
+
+# named: the files the project and the two package descriptions name, relative to offchain/
+named() (
+  cd "$work/tree/offchain"
+  {
+    echo cabal.project
+    for description in cardano-keri.cabal keri-event-log/keri-event-log.cabal; do
+      echo "$description"
+      folder=$(dirname "$description")
+      awk '$1 == "license-file:" { print $2 }' "$description" | sed "s|^|$folder/|"
+      for sources in $(sed -n 's/^ *hs-source-dirs: *//p' "$description" | tr ',' ' '); do
+        find "$folder/$sources" -name '*.hs'
+      done
+    done
+    while read -r pattern; do
+      case $pattern in
+        */'*'.*) find "${pattern%/*}" -maxdepth 1 -type f -name "*${pattern##*/\*}" ;;
+        *) echo "$pattern" ;;
+      esac
+    done < <(patterns)
+  } | sed 's|^\./||; s|/\./|/|g' | sort -u
+)
+
 # edited NAME FILE LINE...: a copy of the tree, named NAME, with a comment line appended to each FILE, which must exist
 edited() {
   local name=$1 comment=$2 file
@@ -56,12 +83,23 @@ edited() {
 
 components "$work/tree" "$work/base"
 
-# the flake, the demo wrapper and a shell script that lies in a Haskell source directory
+# the source of the components of the main package is exactly the named files: none missing, none that no description names
+source=$(awk '$1 ~ /^cardano-keri-/ { print $2 }' "$work/base" | xargs -n 1 nix-store --query --binding src | sort -u)
+[ -d "$source" ] || die "the components of the main package do not share one source: $source"
+diff <(named) <(cd "$source" && find . ! -type d | sed 's|^\./||' | sort) >"$work/files.diff" ||
+  die "the package source is not the files the package descriptions name (< named and absent, > present and unnamed): $(grep '^[<>]' "$work/files.diff" | tr '\n' ' ')"
+echo "package source: its $(named | wc -l) files are those the package descriptions name"
+
+# the flake, the demo wrapper and a shell script that lies in a Haskell source directory; and a new file no description names, in the second package and in each folder
+# the data-files patterns take files from, so that a folder taken whole would let it in
 edited outside '#' offchain/flake.nix offchain/demo/kli.py offchain/e2e/journey-guards.sh
+for folder in keri-event-log $(patterns | sed 's|/[^/]*$||' | sort -u); do
+  echo 'added by check-package-source' >"$work/outside/offchain/$folder/check-package-source.md"
+done
 components "$work/outside" "$work/outside.list"
 cmp -s "$work/base" "$work/outside.list" ||
   die "an edit outside the package source changed: $(comm -13 "$work/base" "$work/outside.list" | cut -d' ' -f1 | tr '\n' ' ')"
-echo "package source: an edit to the flake, the demo wrapper and a shard script changes none of $(wc -l <"$work/base") derivations"
+echo "package source: an edit to the flake, the demo wrapper and a shard script, and a new unnamed file in each data folder, change none of $(wc -l <"$work/base") derivations"
 
 module=$(cd "$work/tree" && find offchain/lib -name '*.hs' | sort | head -n 1)
 [ -n "$module" ] || die "no module found under offchain/lib"

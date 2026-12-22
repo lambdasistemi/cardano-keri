@@ -18,7 +18,7 @@ As a signer or a deployer using `ckeri wallet`, I want the wallet of the current
 ## Requirements
 
 - **pins-by-release**: Singular is pinned at its release v3.2.0, cardano-wallet-tools at v0.13.1 and cardano-ledger-rdf at v0.7.2.0, by the commit of the release tag and in every place each is named; the agreement check covers them. Until the tag exists the branch builds on c7c5cef3 and does not land.
-- **wallet-is-the-library's**: `ckeri wallet` help equals the pinned `cwt` for every command, docs/wallet.md is regenerated, and `ckeri --version` names the wallet's release.
+- **wallet-matches-the-library**: `ckeri wallet` help equals the pinned `cwt` for every command, docs/wallet.md is regenerated, and `ckeri --version` names the wallet's release.
 - **deployer-keeps-its-scripts**: `ckeri wallet send` from the wallet that deployed a registry spends none of its published scripts; shown failing on the pin of today first.
 - **old-bundles-still-work**: a version 1 bundle written by ckeri 0.13.1 is read, signed and submitted by the new `ckeri`; the refusal of an address of the other kind of network has its own case with the text the person sees.
 - **version-2-is-announced**: the release notes (as a breaking change), the external-signing pages and the skill say that the signer needs ckeri 0.14.0 or cwt 0.3.0 or later, and quote the old refusal.

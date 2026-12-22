@@ -43,8 +43,10 @@ help_of() { # help_of BINARY WORDS...: the help text, whatever the exit status
   fi
   cat "$file"
 }
+# the names in the command list of a help page: ckeri heads it "Available commands:", the wallet mounted under `ckeri wallet` heads it "Commands:"
+command_names() { sed -nE '/^(Available commands|Commands):[[:space:]]*$/,/^$/p' | awk 'NR>1 && NF {print $1}'; }
 commands_under() { # commands_under WORDS...: the commands the help of that ckeri command path lists, as words on one line, none for a leaf
-  help_of "$ckeri" "$@" | sed -n '/^Available commands:/,/^$/p' | awk 'NR>1 && NF {print $1}' | tr '\n' ' '
+  help_of "$ckeri" "$@" | command_names | tr '\n' ' '
 }
 flags_in() { grep -oE -- '--[a-z][a-z0-9-]*' | sort -u; }
 
@@ -71,7 +73,7 @@ frontmatter() { # the SKILL.md frontmatter must parse as YAML, name the folder (
 frontmatter "$skill" || exit 1
 
 # the command words each binary has
-ckeri_top=$(help_of "$ckeri" | sed -n '/^Available commands:/,/^$/p' | awk 'NR>1 && NF {print $1}')
+ckeri_top=$(help_of "$ckeri" | command_names)
 singular_cmds=$(help_of "$singular" | sed -n '/^All commands:/,/^$/p' | sed 1d | sed -E 's/^ *singular //; s/  .*//' | sed -E 's/ +$//' | grep -v '^$')
 # the registry commands are the ones the program's own list names for it; each must answer with its own usage
 registry_subs=$(help_of "$ckeri" | sed -nE 's/^ +registry +Operate a registry: ([^;]*);.*/\1/p' | tr -d ',')
@@ -88,7 +90,7 @@ done
   exit 1
 }
 # the wallet commands: the tree of cardano-wallet-tools mounted under `wallet`, each answering with a usage of its own that names the invocation
-wallet_subs=$(help_of "$ckeri" wallet | sed -n '/^Available commands:/,/^$/p' | awk 'NR>1 && NF {print $1}' | tr '\n' ' ')
+wallet_subs=$(commands_under wallet)
 [[ -n $wallet_subs ]] || {
   echo "FAIL: ckeri wallet names no command" >&2
   exit 1

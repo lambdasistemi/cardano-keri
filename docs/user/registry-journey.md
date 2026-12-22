@@ -153,7 +153,7 @@ Too early, exit 10: `registry return refused by the command, before any transact
 
 ## Stage a transaction, sign it elsewhere, send it
 
-A write command takes `--wallet-address ADDR --bundle FILE` in place of `--signing-key-vault`: it stages the transactions, writes the bundle (the file must not exist) and exits with status 19, waiting for signatures, which is the expected result of this route and not a failure. Nothing is signed or sent.
+A write command takes `--wallet-address ADDR --bundle FILE` in place of `--signing-key-vault`: it stages the transactions, writes the bundle (the file must not exist) and exits with status 19, waiting for signatures, which is the expected result of this route and not a failure. Nothing is signed or sent. The bundle is version 2, carrying the transactions that made what its transactions spend: signing it needs `ckeri` 0.14.0 or later, or `cwt` 0.3.0 or later, and an older one refuses it before anything is signed, with `the bundle's version is 2, and this codec reads only version 1`. A payment bundle that `ckeri wallet send --bundle` writes is version 2 too, or version 1 when the transactions that produced its inputs cannot be read.
 
 ```console
 $ ckeri registry register --koios-url "$KOIOS_URL" --network-time "$NETWORK_TIME" --network-magic 42 \

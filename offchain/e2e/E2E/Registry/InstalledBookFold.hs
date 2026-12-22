@@ -831,6 +831,8 @@ externalStep run world lovelaceOf label args signer = do
             bundle <- either (fail . (stepLabel <>) . (": the bundle is refused: " <>) . show) pure (decodeBundle bytes)
             -- the identities and deadlines the bundle records are proved against the bodies themselves (Singular's offline check): every identity is the hash of its body, every recorded deadline the body's upper bound
             either (fail . (stepLabel <>) . (": the bundle's recorded identities and deadlines are not those of its bodies: " <>) . show) pure (checkBundle bundle)
+            -- and it is of version 2: it carries the transactions that made what its bodies use, so a signer can see what it spends with no chain
+            unless (maybe False (not . null) (bundleProducers bundle)) $ fail (stepLabel <> ": the staged bundle is not of version 2 with the producers of what it uses")
             -- the window of every body, before the inspection, the signing and the submit: the numbers are named in the failure
             afterStaging <- judgeWindow world stepLabel "after staging" receiptValue bundle [("inspection", windowInspectionSlots), ("signing", windowSigningSlots), ("submit start", windowSubmitStartSlots), ("margin", windowMarginSlots)]
             transactions <-

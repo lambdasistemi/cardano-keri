@@ -53,15 +53,15 @@
     # Singular's own development chain, with the Koios-shaped provider in front of it (its `devnet` package): what the registry commands' write
     # journeys run against. The revision is the one of the cabal pin; the check `singular-pin-agreement` fails when the two differ.
     singularDevnet.url =
-      "github:lambdasistemi/singular/668b7ac3cbee5afc4bc845b486d0529efaad0d1f?dir=offchain";
+      "github:lambdasistemi/singular/c7c5cef3b51dd11fc5601dea5eceb2349989a069?dir=offchain";
     # The deployment blueprint (plutus.json) Singular ships for its registry commands, built from the same revision: what Singular's own
     # `registry create` is given when a journey needs a bundle Singular wrote. Same revision as the input above, checked by `singular-pin-agreement`.
     singularBlueprint.url =
-      "github:lambdasistemi/singular/668b7ac3cbee5afc4bc845b486d0529efaad0d1f?dir=applications/open-datum/onchain";
-    # cardano-ledger-rdf at its 0.7.0.0 release: its `cq-rdf` runs the shipped rule files (rules/) in checks and tests only; nothing the
+      "github:lambdasistemi/singular/c7c5cef3b51dd11fc5601dea5eceb2349989a069?dir=applications/open-datum/onchain";
+    # cardano-ledger-rdf at its 0.7.2.0 release: its `cq-rdf` runs the shipped rule files (rules/) in checks and tests only; nothing the
     # packaged commands build depends on it.
     cardanoLedgerRdf.url =
-      "github:lambdasistemi/cardano-ledger-rdf/280d88518c65572f41c39e795851f1cfffaa1b85";
+      "github:lambdasistemi/cardano-ledger-rdf/586593f3aa393deccb8798f84307b950378c4a4f";
     # NixOS/bundlers provides toAppImage, toDEB, toRPM for Linux release
     # artifacts. Follows our nixpkgs so the bundlers share the same store.
     bundlers = {
@@ -707,47 +707,61 @@
               chain-query-tests
             '';
           };
-          # The flake input that supplies Singular's development chain and the cabal pin of Singular's library are one revision: the two
-          # records cannot drift. The check reads the revision of the input and the tag of every cabal project of this directory, and it
-          # has a control that refuses a different revision. A cabal project names Singular once per package it takes from it (the registry library and
-          # the two provider packages): every one of them is read.
+          # One revision per library, in every place that names it, so that no record can drift from another: Singular (the flake inputs that
+          # supply its development chain and blueprint, and the cabal pins), cardano-ledger-rdf (the flake input whose `cq-rdf` runs the rule
+          # files, and the cabal pins of the libraries the wallet links) and cardano-wallet-tools (the cabal pins, and the mounted release the
+          # signer journey page is checked with). A cabal project names a repository once per package it takes from it: every one is read.
+          # Each comparison has a control that refuses a drifted place.
           singular-pin-agreement-check = let
             checker = pkgs.writeShellApplication {
-              name = "check-singular-pin";
+              name = "check-pin";
               runtimeInputs = [ pkgs.gawk ];
               text = ''
-                rev=$1
-                shift
+                repository=$1
+                rev=$2
+                shift 2
                 for project in "$@"; do
-                  tags=$(awk '/^source-repository-package/ { found = 0 } /location: https:\/\/github.com\/lambdasistemi\/singular$/ { found = 1 } found && /tag:/ { print $2; found = 0 }' "$project")
-                  [ -n "$tags" ] || { echo "no Singular tag in $project" >&2; exit 2; }
+                  tags=$(awk -v location="location: https://github.com/lambdasistemi/$repository" '/^source-repository-package/ { found = 0 } substr($0, length($0) - length(location) + 1) == location { found = 1 } found && /tag:/ { print $2; found = 0 }' "$project")
+                  [ -n "$tags" ] || { echo "no $repository tag in $project" >&2; exit 2; }
                   for tag in $tags; do
-                    [ "$tag" = "$rev" ] || { echo "the flake input of Singular is at $rev and $project pins $tag" >&2; exit 1; }
+                    [ "$tag" = "$rev" ] || { echo "$repository is at $rev elsewhere and $project pins $tag" >&2; exit 1; }
                   done
                 done
               '';
             };
-          in pkgs.runCommand "singular-pin-agreement" { } ''
-            ${checker}/bin/check-singular-pin ${inputs.singularDevnet.rev} ${
-              ./cabal.project
-            } ${./cabal.project.devshell}
-            ${checker}/bin/check-singular-pin ${inputs.singularBlueprint.rev} ${
-              ./cabal.project
-            } ${./cabal.project.devshell}
-            if ${checker}/bin/check-singular-pin 0000000000000000000000000000000000000000 ${
-              ./cabal.project
-            } 2> /dev/null; then
-              echo "control: a drifted revision was accepted" >&2
-              exit 1
-            fi
+          in pkgs.runCommand "singular-pin-agreement" {
+            nativeBuildInputs = [ checker pkgs.gawk pkgs.gnused pkgs.jq ];
+          } ''
+            project=${./cabal.project}
+            devshell=${./cabal.project.devshell}
+            journeyLock=${../tools/signer-journey/flake.lock}
+
+            # a drifted place is refused as drifted (exit 1), not for want of a tag (exit 2)
+            refused() {
+              local rc=0
+              check-pin "$@" 2> /dev/null || rc=$?
+              [ "$rc" = 1 ] || { echo "control: check-pin $1 $2 ended $rc on a drifted place" >&2; exit 1; }
+            }
+            drifted=0000000000000000000000000000000000000000
+
+            check-pin singular ${inputs.singularDevnet.rev} "$project" "$devshell"
+            check-pin singular ${inputs.singularBlueprint.rev} "$project" "$devshell"
+            refused singular "$drifted" "$project"
             # the control for each of the three stanzas: the third one alone drifts
-            awk '/location: https:\/\/github.com\/lambdasistemi\/singular$/ { n++ } n == 3 && /tag:/ { sub(/tag: .*/, "tag: 0000000000000000000000000000000000000000") } { print }' ${
-              ./cabal.project
-            } > drifted-third-stanza
-            if ${checker}/bin/check-singular-pin ${inputs.singularDevnet.rev} drifted-third-stanza 2> /dev/null; then
-              echo "control: a drifted third Singular stanza was accepted" >&2
-              exit 1
-            fi
+            awk -v drifted="$drifted" '/location: https:\/\/github.com\/lambdasistemi\/singular$/ { n++ } n == 3 && /tag:/ { sub(/tag: .*/, "tag: " drifted); n++ } { print }' "$project" > drifted-third-stanza
+            refused singular ${inputs.singularDevnet.rev} drifted-third-stanza
+
+            check-pin cardano-ledger-rdf ${inputs.cardanoLedgerRdf.rev} "$project" "$devshell"
+            # the flake input alone moved
+            refused cardano-ledger-rdf "$drifted" "$project" "$devshell"
+
+            wallet=$(awk '/location: https:\/\/github.com\/lambdasistemi\/cardano-wallet-tools$/ { found = 1 } found && /tag:/ { print $2; exit }' "$project")
+            journeyWallet() { jq -r '.nodes["cardano-wallet-tools-mounted"].locked.rev' "$1"; }
+            check-pin cardano-wallet-tools "$wallet" "$project" "$devshell"
+            [ "$(journeyWallet "$journeyLock")" = "$wallet" ] || { echo "the signer journey tool mounts cardano-wallet-tools at $(journeyWallet "$journeyLock") and $project pins $wallet" >&2; exit 1; }
+            # the development shell's project alone moved
+            sed "s/tag: $wallet/tag: $drifted/" "$devshell" > drifted-wallet
+            refused cardano-wallet-tools "$wallet" "$project" drifted-wallet
             touch $out
           '';
           query-algebra-check = pkgs.runCommand "query-algebra-check" {

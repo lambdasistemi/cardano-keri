@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
+
+### Breaking Changes
+
+- `ckeri wallet` is the wallet of cardano-wallet-tools 0.13.1. A bundle that a registry command stages is written as version 2, carrying the transactions that made what its bodies spend: signing it needs `ckeri` 0.14.0 or later, or `cwt` 0.3.0 or later. An older one refuses it before anything is signed: `the bundle's version is 2, and this codec reads only version 1`. A payment bundle that `ckeri wallet send --bundle` writes is version 2 too, or version 1 when the transactions that produced its inputs cannot be read. A version 1 bundle is still read
+- a bundle that holds an address of the other kind of network than its network magic is refused
+- `ckeri wallet send` and `submit` look for a transaction the provider accepted until `--confirm-timeout` (600 s) and then end with status 13; status 15 is left for a submission whose own answer was lost
+- `ckeri wallet send` never spends an output that carries a reference script or a datum, so the scripts a deploy published stay where they are
+
 ## 0.13.1
 
 ### Documentation

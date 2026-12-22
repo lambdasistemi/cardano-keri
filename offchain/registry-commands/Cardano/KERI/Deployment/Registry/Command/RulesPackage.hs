@@ -137,7 +137,7 @@ runRegistryRulesPackageWith resolver settings = finishCommand (rpTrace settings)
     deployment <- either (refuse . ("deployment-refused: " <>) . renderRefusal) pure (deriveRecordedDeployment primary identity record)
     policy <- either (refuse . ("policy-not-derived: " <>)) pure (deriveFreshnessPolicy primary (contextOfDeployment deployment))
     rules <- readRules (rpRules settings) >>= either refuse pure
-    let overlayScripts = overlayScriptsOf identity record (scriptHashBytes (artifactScriptHash policy))
+    let overlayScripts = overlayScriptsOf identity record (scriptHashBytes (artifactScriptHash policy)) (scriptsRegistry (deploymentScripts deployment))
         inputs =
             PackageInputs
                 { piScripts = overlayScripts

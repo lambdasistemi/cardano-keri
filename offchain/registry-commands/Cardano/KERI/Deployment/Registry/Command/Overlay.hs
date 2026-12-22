@@ -24,8 +24,10 @@ module Cardano.KERI.Deployment.Registry.Command.Overlay (
 ) where
 
 import Cardano.Crypto.Hash.Class (hashToBytes)
+import Cardano.KERI.AID.Application (RegistryIdentity (..))
 import Cardano.KERI.AID.Consumer (Release (..))
 import Cardano.KERI.AID.Release (ReleaseIdentity (..))
+import Cardano.KERI.Deployment.Registry (RegistryScripts (..))
 import Cardano.KERI.Deployment.Registry.Chain (deriveRecordedDeployment)
 import Cardano.KERI.Deployment.Registry.Command.Common (
     RegistryResolver,
@@ -39,6 +41,7 @@ import Cardano.KERI.Deployment.Registry.Command.Common (
  )
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (..), ScriptReference (..), checkFileWritable, writeFileNew)
 import Cardano.KERI.Deployment.Registry.Transaction.Attestation (contextOfDeployment, deriveFreshnessPolicy)
+import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..), configurationTokenName)
 import Cardano.KERI.Deployment.Registry.Write (finishCommand, preflight, refuse, textFields)
 import Cardano.KERI.Deployment.Script (ScriptArtifact (..), scriptHashBytes)
 import Cardano.Ledger.Address (Addr (..))
@@ -86,7 +89,8 @@ runRegistryOverlayWith resolver settings = finishCommand (roTrace settings) "reg
             >>= either refuse pure
     deployment <- either (refuse . ("deployment-refused: " <>) . renderRefusal) pure (deriveRecordedDeployment primary identity record)
     policy <- either (refuse . ("policy-not-derived: " <>)) pure (deriveFreshnessPolicy primary (contextOfDeployment deployment))
-    let overlay = renderOverlay (overlayScriptsOf identity record (scriptHashBytes (artifactScriptHash policy))) (roBurnAttestation settings) (roPayer settings)
+    let scripts = overlayScriptsOf identity record (scriptHashBytes (artifactScriptHash policy)) (scriptsRegistry (deploymentScripts deployment))
+        overlay = renderOverlay scripts (roBurnAttestation settings) (roPayer settings)
     writeFileNew out (TE.encodeUtf8 overlay) >>= either (refuse . renderFilesError) pure
     pure (receipt "registry overlay" Success (textFields [("overlay", T.pack out)]))
 
@@ -98,13 +102,17 @@ data OverlayScripts = OverlayScripts
     , osAttestationPolicy :: !ByteString
     , osPublished :: ![(Text, ByteString)]
     -- ^ the other scripts the registry's record names: policies that may run, which the rule on carried scripts lets through, and not credentials that may receive an output, which the payment rule does not read (the model's `policies` and `addresses`). Each is named by the label the overlay gives it: the booking attestation policy, the hash proof policy, the chunk certificate policy, the fact policy, the change policy and the claim policy, those the record holds
+    , osStateTokenName :: !ByteString
+    -- ^ the name of the registry's state token, whose policy is the state program: what a request names its registry by
+    , osConfigurationName :: !ByteString
+    -- ^ the name of the token of the registry's configuration record, under the application policy, as the deploy builder names it
     }
     deriving stock (Show, Eq)
 
--- | The scripts of a registry: those of its release identity, the attestation policy derived for it, and the other scripts its record says the deployment published.
-overlayScriptsOf :: ReleaseIdentity -> ReferenceRecord -> ByteString -> OverlayScripts
-overlayScriptsOf identity record freshness =
-    OverlayScripts (rlApplicationPolicy release) (rlStateProgram release) (riCheckpointValidator identity) freshness (publishedScripts record)
+-- | The scripts of a registry: those of its release identity, the attestation policy derived for it, and the other scripts its record says the deployment published; and the names of its two tokens.
+overlayScriptsOf :: ReleaseIdentity -> ReferenceRecord -> ByteString -> RegistryIdentity -> OverlayScripts
+overlayScriptsOf identity record freshness registry =
+    OverlayScripts (rlApplicationPolicy release) (rlStateProgram release) (riCheckpointValidator identity) freshness (publishedScripts record) (registryName registry) (configurationTokenName registry)
   where
     release = riRelease identity
 

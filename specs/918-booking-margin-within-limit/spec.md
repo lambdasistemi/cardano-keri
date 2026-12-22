@@ -11,7 +11,7 @@ As a benefactor or controller booking an identifier on a chain at mainnet's limi
 - `transactMeasured` (offchain/registry-builders/Cardano/KERI/Deployment/Registry/Chain.hs) builds the transaction with no budgets, has the node evaluate it, declares for each purpose the measured units plus a tenth (`withMargin`), refuses when the total of the declared units is over the chain's limit (`budget-exceeded`), then rebuilds the transaction at the declared units and settles it. The final transaction is never evaluated.
 - The margin exists because the declared units change the fee and the change output, which the scripts see: the final transaction can cost a little more than the one measured.
 - Every write of a registry transaction goes through it (certificates, premint and booking of `register`, `advance`, the attestation mint and burn, `return`); `deploy` declares its own margin the same way (Deploy.hs).
-- Desk ruling on the route (answer A-007): fit now as below; the refusal before anything is spent (an evaluation of the booking over outputs not yet on chain) is its own issue.
+- Refusing before anything is spent needs the booking evaluated over outputs not yet on the chain; that is issue 934, and this change makes a booking that fits go through.
 
 ## Requirements
 
@@ -26,5 +26,5 @@ Below the model: how many execution units a transaction declares is the technica
 
 ## Out of scope
 
-- Refusing before anything is spent when the booking does not fit (evaluation over staged outputs): its own issue.
+- Refusing before anything is spent when the booking does not fit (evaluation over staged outputs): issue 934.
 - A cheaper booking validator.

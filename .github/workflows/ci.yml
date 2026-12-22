@@ -231,7 +231,7 @@ jobs:
         with:
           fetch-depth: 0
       - name: The scope decision and the prune against their controls
-        run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils --command bash scripts/onchain-scope.sh --self-test
+        run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#git --command bash scripts/onchain-scope.sh --self-test
       - name: Do the changed paths reach the Onchain jobs
         id: scope
         env:

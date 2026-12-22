@@ -33,6 +33,7 @@ import Cardano.Ledger.Api (
     ppMaxTxSizeL,
     rdmrsTxWitsL,
     scriptIntegrityHashTxBodyL,
+    txIdTx,
     vldtTxBodyL,
     witsTxL,
  )
@@ -50,7 +51,7 @@ import Cardano.Ledger.Mary.Value (MaryValue (..))
 import Cardano.Ledger.Slot (SlotNo (..))
 import Cardano.Ledger.TxIn (TxId (..), TxIn (..))
 import Cardano.Tx.Ledger (ConwayTx)
-import Cardano.Wallet.Tools.Ledger.Bundle (Bundle (..), BundleTransaction (..), bodyDeadline, bodyIdentity, decodeBundle, encodeBundle)
+import Cardano.Wallet.Tools.Ledger.Bundle (Bundle (..), BundleTransaction (..), Producer (..), bodyDeadline, bodyIdentity, checkBundle, decodeBundle, encodeBundle)
 import Cardano.Wallet.Tools.Ledger.Envelope (decodeTransactionEnvelope, transactionEnvelope)
 import Control.Exception (try)
 import Control.Monad (forM_, when)
@@ -87,8 +88,18 @@ payer =
 output :: Integer -> TxOut ConwayEra
 output ada = mkBasicTxOut payer (MaryValue (Coin ada) mempty)
 
+-- | The output of the chain the examples name by a number: the first output of the transaction 'funding' makes under it.
 chainRef :: Word8 -> TxIn
-chainRef n = TxIn (TxId (unsafeMakeSafeHash (fromMaybe (error "hash") (hashFromBytes (BS.replicate 32 n))))) (mkTxIxPartial 0)
+chainRef n = TxIn (txIdTx (funding n)) (mkTxIxPartial 0)
+
+-- | The transaction of the chain that made the output of that number, holding 'chainValue'.
+funding :: Word8 -> ConwayTx
+funding n =
+    mkBasicTx
+        ( mkBasicTxBody
+            & inputsTxBodyL .~ Set.singleton (TxIn (TxId (unsafeMakeSafeHash (fromMaybe (error "hash") (hashFromBytes (BS.replicate 32 n))))) (mkTxIxPartial 0))
+            & outputsTxBodyL .~ StrictSeq.fromList [output chainValue]
+        )
 
 -- | Parameters that make a fee of zero too low and let the small transactions below pass every check.
 params :: PParams ConwayEra
@@ -114,7 +125,7 @@ transaction spends inValue upper =
             & vldtTxBodyL .~ ValidityInterval SNothing (SJust (SlotNo upper))
         )
 
--- | The bundle a command would write for these transactions, each recorded as the bundle's writer records it.
+-- | The bundle a command would write for these transactions: each recorded as the bundle's writer records it, and of version 2, with the producers of the outputs they use.
 bundleOf :: [ConwayTx] -> Bundle
 bundleOf txs =
     Bundle
@@ -122,6 +133,7 @@ bundleOf txs =
         , bundleNetworkMagic = 42
         , bundleStateToken = Nothing
         , bundleSigners = Text.pack (bech32Address payer) :| []
+        , bundleProducers = Just [Producer (bodyIdentity producer) (transactionEnvelope producer) | producer <- map funding [1 .. 3], txIdTx producer `Set.member` usedBy]
         , bundleTransactions =
             NE.fromList
                 [ BundleTransaction
@@ -133,6 +145,8 @@ bundleOf txs =
                 | tx <- txs
                 ]
         }
+  where
+    usedBy = Set.fromList [producer | tx <- txs, TxIn producer _ <- Set.toList (tx ^. bodyTxL . inputsTxBodyL <> tx ^. bodyTxL . collateralInputsTxBodyL)]
 
 -- | What the chain tells of the output the transactions spend: the parameters, the tip, the payer and that output live.
 viewOf :: Bundle -> ChainView
@@ -175,6 +189,10 @@ spec = do
             map controlFails controls `shouldSatisfy` all (`elem` checkNames)
         it "pass nothing by themselves: the bundle they violate passes every check (the companion)" $
             failedAt 1 (inspectBundle (viewOf plain) plain) `shouldBe` []
+        it "act on a bundle of version 2 whose producers resolve what it uses (the companion)" $ do
+            checkBundle plain `shouldBe` Right ()
+            checkBundle (bundleOf [scripted]) `shouldBe` Right ()
+            bundleProducers plain `shouldSatisfy` maybe False ((== 1) . length)
         forM_ unscripted $ \name ->
             it (Text.unpack name <> ": the violated bundle fails the check it names at the violated position, and the bundle before it passes") $ do
                 let control = controlNamed name

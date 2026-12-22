@@ -10,3 +10,8 @@ The Koios submit service can answer a submission with a provider error (for exam
 4. If the validity window has passed with the transaction unsent, it is dead. Staging again is a **new** transaction: stop and ask the deployment owner; do not retry on your own.
 
 For a bundle signed outside the run, running `ckeri wallet submit` again with the same bundle and witnesses sends only what the chain does not hold (the help of `ckeri wallet submit`).
+
+## What `ckeri wallet submit` and `send` say
+
+- **13**: the transaction was accepted and not seen on the chain within the wait (600 s, `--confirm-timeout`); a failed read of the chain was tried again for that long. It was accepted, so it is not sent again by hand and nothing is staged anew: read the chain for it (step 2), and run `submit` on the same bundle to wait for it again.
+- **15**: the answer to the submission itself was lost or was not understood, so whether the transaction was taken is not known. For `submit`, run it again on the same bundle: it sends only what the chain does not hold. For `send`, check the transaction named in the receipt on the chain before paying again.

@@ -15,7 +15,7 @@ Sources: the help of `ckeri wallet submit` ("Output and exit status"), the help 
 | 10 | `client-refusal` | the command refused by name, and nothing was sent (the usual refusal); what it had built or signed by then was not sent either |
 | 11 | `ledger-refusal` | the chain's ledger refused a transaction |
 | 12 | `node-unavailable` | the provider could not be reached or answered with an error |
-| 13 | `timeout` | |
+| 13 | `timeout` | a transaction was accepted and not seen on the chain in time; the command does not send it again: follow `koios-recovery.md` |
 | 14 | `stale-state` | |
 | 15 | `partial` | something was sent and the run stopped: nothing is sent again by the command; follow `koios-recovery.md` |
 | 16 | `concurrent-writer` | another writer |
@@ -23,7 +23,7 @@ Sources: the help of `ckeri wallet submit` ("Output and exit status"), the help 
 | 18 | `proof-inconsistent` | |
 | 19 | `waiting-for-signatures` | the bundle was staged for an outside signer (`journey-external-signing.md`): expected, not an error. With a `reason:` line that says `the journal holds bundle`, nothing new was staged: an earlier bundle still waits |
 
-The commands of `ckeri wallet` end with the library's own statuses (the table "Exit statuses" of the wallet page): `sign` 0 on success and 25 when it is refused (no witness file written, or the witness files that standard error names written and not removed); `submit` 0 success, 10 refused before anything was sent, 11 the ledger refused, 12 the provider could not be read, 13 not seen on the chain in time, 15 stopped partway, 26 the receipt file was not completed; `send` 27 refused; 1 a command line that could not be read. A removed setting named by `ckeri` itself (`ckeri: NAME was removed: …`) is a refusal of ckeri before the library runs: status 2, nothing on standard output. `ckeri checkpoint` and `status` print a refusal and exit 1 when they cannot read.
+The commands of `ckeri wallet` end with the library's own statuses (the table "Exit statuses" of the wallet page): `sign` 0 on success and 25 when it is refused (no witness file written, or the witness files that standard error names written and not removed); `submit` 0 success, 10 refused before anything was sent, 11 the ledger refused, 12 the provider could not be read, 13 a transaction was accepted and not seen on the chain within `--confirm-timeout` (600 s; a failed read is tried again until it runs out), 15 the answer to the submission itself was lost, so run it again on the same bundle, 26 the receipt file was not completed; `send` 27 refused, and 13 and 15 as `submit` (on 15 check the transaction the receipt names on the chain before paying again); `bundle check` 22 refused, the rule package included; `local-overlay` 28 refused; 1 a command line that could not be read. A removed setting named by `ckeri` itself (`ckeri: NAME was removed: …`) is a refusal of ckeri before the library runs: status 2, nothing on standard output. `ckeri checkpoint` and `status` print a refusal and exit 1 when they cannot read.
 
 ## Refusals you will meet
 
@@ -54,6 +54,8 @@ The commands of `ckeri wallet` end with the library's own statuses (the table "E
 | `links: not linked` + `failed-link: NAME` | checkpoint / status | the chain of evidence stops at that link; the identifier is not verified | exit 0, but never say verified |
 | `qualified-prefix: not verified: …` | checkpoint with `--qualified-export` | a link failed or the live output lacks the identifier's token | exit 1 |
 | `a bundle … refused by name` (`ckeri wallet sign`) | wallet sign | the bundle's identities, deadlines or signers disagree with its transactions, or the vault's address is not among the signers: nothing was written | exit 25 |
+| `the bundle's version is 2, and this codec reads only version 1` | `ckeri wallet sign`, `bundle check` or `submit` of an older release | a bundle that a registry command of `ckeri` 0.14.0 stages is version 2 (`wallet send --bundle` writes version 2 too, or version 1 when it cannot read the transactions that produced its inputs): for version 2 the signer needs `ckeri` 0.14.0 or `cwt` 0.3.0 or later; nothing was signed or sent | exit 25 from `sign`, 22 from `bundle check`, 10 from `submit` |
+| `…, and the bundle declares network magic N, …; an address tells mainnet from a test network only, not one test network from another` | wallet sign, bundle check, submit | the bundle holds an address of the other kind of network than its network magic: do not sign it; ask whoever made it to stage it again on the right network | nothing was signed or sent |
 | a body "the tip has expired" (`ckeri wallet submit`) | submit | the bundle's window ended: rebuild (stage again) | before the first send |
 
 ## The provider's request limit (`RateLimited`)

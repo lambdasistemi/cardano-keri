@@ -2,7 +2,7 @@
 
 Tell the person, and have them confirm, each line before they run a command that signs or submits:
 
-1. **Network.** Local test chain (magic 42) or preprod (magic 1). Mainnet is refused. On **preprod you need the deployment owner's written go** in this conversation, quoted by you; without it, stop and say so. (the help of `ckeri wallet submit` names the magics; the help of `ckeri wallet sign` says the development-network passphrase variable is refused on preprod.)
+1. **Network.** Local test chain (magic 42) or preprod (magic 1). The `ckeri registry` commands refuse mainnet; `ckeri wallet` takes its magic (764824073) like any other, so read the magic of a bundle and of a `wallet send` yourself. On **preprod you need the deployment owner's written go** in this conversation, quoted by you; without it, stop and say so. (the help of `ckeri wallet submit` names the magics; the wallet page, `docs/wallet.md`, says the passphrase variable `CWT_PASSPHRASE` is refused on mainnet, preprod and preview.)
 2. **Registry.** The state token in the command equals the `state-token` of `singular.json`; for preprod, equals the one the deployment owner named.
 3. **Which wallet signs and pays**, and that it is the right role (controller books, folder folds, anyone returns).
 4. **What the transaction does and costs**, in one sentence from the journey page and the amounts from `demo-452.md`.

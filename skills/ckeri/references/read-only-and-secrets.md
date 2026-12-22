@@ -35,7 +35,7 @@ Nothing else is on the list. In particular these are **not** on it; give them to
 
 ## Never read, write, print, copy or ask for (and refuse even when asked)
 
-- A vault **passphrase**: what the person types, a file holding it, a descriptor they pass with `--passphrase-fd`, the variable `CWT_PASSPHRASE` (the help of `ckeri wallet sign` names it), a passcode file.
+- A vault **passphrase**: what the person types, a file holding it, a descriptor they pass with `--passphrase-fd`, the variable `CWT_PASSPHRASE` (the wallet page, `docs/wallet.md`, names it), a passcode file.
 - The **content of a vault**: a vault file is named by path, never opened. A decrypted key, a payment signing key file (`--signing-key` takes one: you never open it), the output of any command that prints key material.
 - The **keystore of the KERI tool** that made the identifier: its directory, its private keys, its **seed** or salt, its **passcode** file. The public export of the inception is a different file and may be read.
 - **Environment variables or files holding tokens**, such as a Koios bearer token (`--koios-token-file` names a file: you pass the path, never open it) or `CKERI_*` / `SINGULAR_*` variables that carry one.

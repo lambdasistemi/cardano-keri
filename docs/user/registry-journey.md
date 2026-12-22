@@ -162,7 +162,7 @@ $ "$ckeri" registry register "${chain[@]}" "${release[@]}" --state-token "$STATE
     --wallet-address "$ALICE_ADDRESS" --bundle booking.bundle --kli-export second.cesr
 ```
 
-The receipt names the bundle (`bundle.written`), the address that must sign (`bundle.signers`) and what the transactions will produce (`expected`). The bundle can be read before it is signed: each transaction has its step, its identity, its deadline and its signer. The signature is made with `ckeri wallet sign`, which opens the person's own vault, and the signed bundle is sent with `ckeri wallet submit` (the lines are below); both are described in [Singular's documentation](https://lambdasistemi.github.io/singular/). A body whose deadline has passed is refused as expired and has to be staged again; the booking width chosen at the deploy (see [Deploy](#deploy)) is how long it stays valid at most; the receipt's `actual-width-ms` is the booking's own interval, and each body's deadline in the bundle is what decides whether it is still valid.
+The receipt names the bundle (`bundle.written`), the address that must sign (`bundle.signers`) and what the transactions will produce (`expected`). The bundle can be read before it is signed: each transaction has its step, its identity, its deadline and its signer. The signature is made with `ckeri wallet sign`, which opens the person's own vault, and the signed bundle is sent with `ckeri wallet submit` (the lines are below); both are described in [the wallet commands](../wallet.md). A body whose deadline has passed is refused as expired and has to be staged again; the booking width chosen at the deploy (see [Deploy](#deploy)) is how long it stays valid at most; the receipt's `actual-width-ms` is the booking's own interval, and each body's deadline in the bundle is what decides whether it is still valid.
 
 ```console
 $ "$ckeri" wallet bundle check booking.bundle
@@ -170,6 +170,6 @@ $ "$ckeri" wallet sign booking.bundle --signing-key-vault "$ALICE_VAULT"
 $ "$ckeri" wallet submit booking.bundle --witnesses . "${chain[@]}"
 ```
 
-`sign` writes one witness file for each transaction beside the bundle. `submit` does not look there by itself: `--witnesses` names their folder, and without it a signed bundle is refused with `needs a witness for the key hash … and none was given`.
+`sign` writes one witness file for each transaction beside the bundle, and `submit` looks for them there; `--witnesses` names another folder. A bundle with a witness missing is refused with `needs a witness for the key hash … and none was given`, and nothing is sent.
 
 While a bundle waits for signatures, the same wallet stages nothing else for that registry: the command exits 19 again with the reason `the journal holds bundle …` and does not write the new bundle. The receipt's `pendingBundle` names the waiting bundle, the copy kept of it (`saved`) and each transaction's `deadline`, a slot. Sign and send it, or stage again once the first deadline has passed.

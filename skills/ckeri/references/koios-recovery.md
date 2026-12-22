@@ -1,6 +1,6 @@
 # A submission did not reach the chain (provider failure): the recovery rule
 
-Source: the rule of the 9 December demo plan (the deployment owner's decision in the work record of the preprod run of 5 December), consistent with the help of `ckeri wallet submit`: "an uncertain answer stops the run as partial and nothing is sent again, so running it again sends only the rest", and "a body the tip has expired (rebuild the bundle)".
+Source: the rule of the 9 December demo plan (the deployment owner's decision in the work record of the preprod run of 5 December), consistent with what `ckeri wallet submit` says: its help, "running it again sends only the rest"; on a lost answer, `it may or may not have been accepted, and nothing is sent again`; and on an expired transaction, `its validity upper bound N is at or before the tip slot M: rebuild the bundle`.
 
 The Koios submit service can answer a submission with a provider error (for example `TxCmdTxSubmitConnectionError` … "Network.Socket.connect … does not exist") for a transaction that the ledger would accept. That is the provider's failure, not a ledger refusal. The rule:
 

@@ -30,11 +30,11 @@ ckeri wallet sign <BUNDLE_FILE> --signing-key-vault <SIGNER_VAULT>
 ckeri wallet submit <BUNDLE_FILE> --witnesses .
 ```
 
-- `check` opens no key and needs no network. Observed: `ok: transactions=2 signers=1 networkMagic=42`.
-- `sign` shows each transaction (its fee, its outputs), asks for the passphrase, and writes one file per transaction, `<TRANSACTION>.witness`, **beside the bundle**.
-- `submit` does not look there by itself: **`--witnesses` names the folder the witness files are in**, `.` when the bundle is in the folder the command is typed in. Without it the signed bundle is refused, and nothing is sent (observed, exit 10): `the transaction b2e14bfd… needs a witness for the key hash a56a5015… and none was given`. With it, observed: one line of JSON with `"outcome":"success"` and each transaction as `"how":"sent"`.
+- `check` opens no key and needs no network. Observed: `ok: transactions=2 signers=1 networkMagic=42`, and `no rules applied` when no rule set package is named (`--rules`).
+- `sign` shows each transaction (its fee, its outputs, its inputs; for a booking more than a screen, so scroll back), asks for the passphrase, and writes one file per transaction, `<TRANSACTION>.witness`, **beside the bundle**.
+- `submit` looks for the witness files beside the bundle; **`--witnesses` names another folder**, or one file, and `.` is the folder the command is typed in. When a witness is missing nothing is sent (observed, exit 10): `the transaction 9dd04bc8… needs a witness for the key hash 7ba98987… and none was given; looked in the directory of the bundle, …`. On success, observed at a terminal: `outcome: success`, then one line for each transaction, `transaction c4725a1e…: confirmed (sent) at slot 11735, confirmations 9`. When the output is not a terminal, or with `--json`, it is one line of JSON with `"outcome":"success"` and each transaction as `"how":"sent"`. A transaction the chain already held is `found` in place of `sent`.
 
-Keep each bundle in a folder of its own: `submit` also refuses a folder that holds the witness of another bundle. After the send, the receipt's `identity` of the booking equals `expected.booking-transaction`. More on both commands: `skills/singular`. A provider failure on the send: `koios-recovery.md`.
+Keep each bundle in a folder of its own, so that nobody signs or sends the wrong one. A witness of another bundle in the folder does no harm: `submit` names it (`witness file set aside: … verifies against no transaction of the bundle`) and goes on. After the send, the receipt's `identity` of the booking equals `expected.booking-transaction`. More on both commands: `skills/singular`. A provider failure on the send: `koios-recovery.md`.
 
 ## A bundle that waits blocks the next one
 

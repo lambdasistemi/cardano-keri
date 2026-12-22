@@ -41,7 +41,6 @@ import Cardano.KERI.AID.ReaderCorpus (
     loadCorpus,
     rowNamed,
  )
-import Control.Monad (when)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as BC
@@ -55,6 +54,7 @@ import Test.Hspec (
     Spec,
     describe,
     it,
+    pendingWith,
     runIO,
     shouldBe,
     shouldSatisfy,
@@ -139,10 +139,17 @@ spec = describe "request shape (reader-status-vectors.json)" $ do
         it "is the Lean file byte for byte, where the repository is present" $ do
             let leanPath = "../lean/reader-status-vectors.json"
             present <- doesFileExist leanPath
-            when present $ do
-                here <- getDataFileName fixtureName >>= BS.readFile
-                there <- BS.readFile leanPath
-                here `shouldBe` there
+            if present
+                then do
+                    here <- getDataFileName fixtureName >>= BS.readFile
+                    there <- BS.readFile leanPath
+                    here `shouldBe` there
+                else
+                    pendingWith
+                        ( leanPath
+                            <> " is absent from the working directory, so nothing is compared; "
+                            <> "check-reader-corpus-copy compares the two files"
+                        )
 
     describe "the assets the producer derives" $ do
         it "the identifier's key is the corpus' own: the text of the identifier" $

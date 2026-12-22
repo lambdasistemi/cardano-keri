@@ -28,6 +28,7 @@ import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..))
 import Cardano.KERI.Deployment.Registry.Derivation (DerivationRefusal (..), renderDerivationRefusal)
 import Cardano.KERI.Deployment.Registry.Files (AttestationPolicyRecord (..), readAttestationPolicyRecord)
 import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..))
+import Cardano.KERI.Deployment.Registry.Transaction.Types qualified as Tx
 import Cardano.KERI.Deployment.RegistryAttestationCommandSpec (openerOver, publishSettings)
 import Cardano.KERI.Deployment.RegistryBookingChain
 import Cardano.KERI.Deployment.RegistryDeploySpec (walletAddress)
@@ -36,9 +37,8 @@ import Cardano.KERI.Deployment.RegistryTokenFixture (trapResolver, trapToken, wo
 import Cardano.KERI.Deployment.Script (Observers (..), ScriptArtifact (..), scriptHashBytes)
 import Cardano.KERI.TestSupport.Capture (runCaptured)
 import Cardano.KERI.TestSupport.Overlay (identifierIri, overlayIdentifiers)
-import Cardano.KERI.Deployment.Registry.Transaction.Types qualified as Tx
-import Cardano.Ledger.Api.Tx.Out (valueTxOutL)
 import Cardano.Ledger.Address (Addr (..))
+import Cardano.Ledger.Api.Tx.Out (valueTxOutL)
 import Cardano.Ledger.BaseTypes (Network (..))
 import Cardano.Ledger.Credential (Credential (..), StakeReference (..))
 import Cardano.Ledger.Hashes (ScriptHash (..))

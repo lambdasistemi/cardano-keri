@@ -104,19 +104,19 @@ if grep -q 'ln -s \${e2eWiring.ckeriRunner}/bin/ckeri \$out/bin/ckeri$' "$work/c
 sed -i 's|ln -s \${demoBash}/bin/bash \$out/bin/bash|ln -s ${pkgs.bashInteractive}/bin/bash $out/bin/bash|' "$work/copy-bash/offchain/flake.nix"
 if grep -q 'ln -s \${demoBash}/bin/bash' "$work/copy-bash/offchain/flake.nix"; then die "control: the bash of the copy was not changed to the plain one"; fi
 
-entries_of_the_tree() {
+repeats_of_the_tree() {
   failed=$(repetition "git+file://$repo?dir=offchain#demo" main)
   [ "$failed" -eq 0 ] || die "$failed of $total entries of the new form failed"
   echo "$total entries of the new form ($rounds one after the other from new folders, 16 in four rounds of four at once; $sockets with a socket on standard input): none failed"
 }
-control_without_ckeri() {
+repeats_without_ckeri() {
   failed=$(repetition "path:$work/copy?dir=offchain#demo" controlnockeri 2>/dev/null)
   [ "$failed" -eq "$total" ] || die "control: a package without its ckeri link failed $failed of $total entries, not all, so the repetition cannot be trusted to turn red"
   boundary_holds controlnockeri socket 'missing ckeri on the PATH /nix/store/'
   boundary_holds controlnockeri null 'missing ckeri on the PATH /nix/store/'
   echo "control: a package without its ckeri link fails all $total entries, each because ckeri is not on the package's PATH"
 }
-control_plain_bash() {
+repeats_with_plain_bash() {
   failed=$(repetition "path:$work/copy-bash?dir=offchain#demo" controlbash 2>/dev/null)
   [ "$failed" -eq "$sockets" ] || die "control: a package with the plain bash of nixpkgs failed $failed entries, not the $sockets with a socket on standard input, so the socket entries cannot be trusted to turn red"
   boundary_holds controlbash socket 'missing ckeri on the PATH /run/wrappers/bin'
@@ -128,15 +128,25 @@ control_plain_bash() {
 # its own, which is what an entry keeps of them; nix itself goes on reading the caller's cache and configuration.
 export XDG_CACHE_HOME=${XDG_CACHE_HOME:-$HOME/.cache} XDG_CONFIG_HOME=${XDG_CONFIG_HOME:-$HOME/.config}
 export XDG_DATA_HOME=${XDG_DATA_HOME:-$HOME/.local/share} XDG_STATE_HOME=${XDG_STATE_HOME:-$HOME/.local/state}
-names=()
+names=(repeats_of_the_tree repeats_without_ckeri repeats_with_plain_bash)
+# every repetition defined here is launched: a function named repeats_… that the list above leaves out fails the check before anything runs
+never_launched() { # never_launched NAME...: the repeats_ functions that are not among the names
+  local f
+  for f in $(declare -F | awk '$3 ~ /^repeats_/ {print $3}'); do [[ " $* " == *" $f "* ]] || echo "$f"; done
+}
+(
+  repeats_never_launched() { :; }
+  never_launched "${names[@]}" | grep -qx repeats_never_launched
+) || die "a repetition that is defined and not launched is not reported"
+missed=$(never_launched "${names[@]}")
+[ -z "$missed" ] || die "defined and never launched: ${missed//$'\n'/ }"
 pids=()
-for name in entries_of_the_tree control_without_ckeri control_plain_bash; do
+for name in "${names[@]}"; do
   mkdir "$work/$name.home" "$work/$name.tmp"
   (
     export HOME=$work/$name.home TMPDIR=$work/$name.tmp
     "$name"
   ) >"$work/$name.log" 2>&1 &
-  names+=("$name")
   pids+=($!)
 done
 red=()

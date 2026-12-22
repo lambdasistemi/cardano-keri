@@ -66,7 +66,7 @@ import Cardano.KERI.Deployment.Registry.Command.Common (
     resolveRegistryFor,
     zeroSpend,
  )
-import Cardano.KERI.Deployment.Registry.Command.Read (ProviderReadOpener, openRegistryProviderRead)
+import Cardano.KERI.Deployment.Registry.Command.Read (ProviderReadOpener, openRegistryProviderRead, resolvingUnread, sayingUnread, stoppingUnread, unacquired)
 import Cardano.KERI.Deployment.Registry.Files (
     AttestationPolicyRecord,
     checkFileWritable,
@@ -296,32 +296,34 @@ runAttestationReadWith resolver open settings = do
     aid <- identifierOf (arAid settings) >>= either dieZero pure
     primary <- loadPrimaryBlueprint (arBlueprint settings) >>= either dieZero pure
     let provider = arProvider settings
-    (identity, registryRecord) <- resolveRegistryFor nullTracer resolver "attestation read" (arBlueprint settings) provider primary (arRegistry settings) >>= either dieZero pure
-    deployment <- either (dieZero . ("deployment-refused: " <>) . renderRefusal) pure (deriveRecordedDeployment primary identity registryRecord)
-    let context = contextOfDeployment deployment
-    artifact <- either (dieZero . ("policy-not-derived: " <>)) pure (deriveFreshnessPolicy primary context)
-    let policy = scriptHashBytes (artifactScriptHash artifact)
-    open provider $ \ledger ->
-        latestSessionOf
-            ledger
-            (providerMagic provider)
-            ( \session ->
-                tipObservation session >>= \case
-                    Left failure -> pure (Left ("tip-not-read: " <> show failure))
-                    Right Evidenced{value = tip} ->
-                        either (Left . renderAttestationRefusal) Right
-                            <$> readAttestations
-                                (fmap (fmap (\Evidenced{value = held} -> held)) . outputs session)
-                                (pure (fromIntegral (observedBlockTime tip) * 1000))
-                                context
-                                (seedOf deployment)
-                                aid
-                                policy
-            )
-            >>= \case
-                Left failure -> dieZero ("provider-not-acquired: " <> show failure)
-                Right (Left failure) -> dieZero failure
-                Right (Right observed) -> mapM_ putStrLn (renderObserved (providerUrl provider) (arAid settings) policy observed)
+    sayingUnread "the attestations" (providerUrl provider) $ do
+        (identity, registryRecord) <- resolveRegistryFor nullTracer (resolvingUnread resolver) "attestation read" (arBlueprint settings) provider primary (arRegistry settings) >>= either dieZero pure
+        deployment <- either (dieZero . ("deployment-refused: " <>) . renderRefusal) pure (deriveRecordedDeployment primary identity registryRecord)
+        let context = contextOfDeployment deployment
+        artifact <- either (dieZero . ("policy-not-derived: " <>)) pure (deriveFreshnessPolicy primary context)
+        let policy = scriptHashBytes (artifactScriptHash artifact)
+        open provider $ \ledger ->
+            latestSessionOf
+                ledger
+                (providerMagic provider)
+                ( \served -> do
+                    let session = stoppingUnread served
+                    tipObservation session >>= \case
+                        Left failure -> pure (Left ("tip-not-read: " <> show failure))
+                        Right Evidenced{value = tip} ->
+                            either (Left . renderAttestationRefusal) Right
+                                <$> readAttestations
+                                    (fmap (fmap (\Evidenced{value = held} -> held)) . outputs session)
+                                    (pure (fromIntegral (observedBlockTime tip) * 1000))
+                                    context
+                                    (seedOf deployment)
+                                    aid
+                                    policy
+                )
+                >>= \case
+                    Left failure -> unacquired failure
+                    Right (Left failure) -> dieZero failure
+                    Right (Right observed) -> mapM_ putStrLn (renderObserved (providerUrl provider) (arAid settings) policy observed)
 
 -- | What a read prints: the registry's side, then each attestation, one fact to a line.
 renderObserved :: String -> Text -> ByteString -> Observed -> [String]

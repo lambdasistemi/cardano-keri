@@ -1,0 +1,211 @@
+{-# LANGUAGE OverloadedStrings #-}
+
+{- |
+Module      : Cardano.KERI.Deployment.RegistryUnreadSpec
+Description : A read that cannot reach the provider says so in one line
+
+@ckeri status@, @ckeri checkpoint@ and @ckeri attestation read@ only read the chain. When the provider cannot be read they end with
+status 12, print nothing on standard output, and say one line on standard error that names what was not read and the host of the
+provider, and nothing else of its address. What the chain answers, "no checkpoint" among them, is an answer and keeps its text.
+
+The three ways a provider cannot be read are made on this machine, with no network: a port nothing listens on, a port that accepts a
+connection and never answers, and a port that answers with a body that is not the service's. A drop part of the way is made by a
+session that answers its first reads and refuses a later one.
+-}
+module Cardano.KERI.Deployment.RegistryUnreadSpec (spec) where
+
+import Cardano.KERI.CLI (parseInstructionsFor, runInstructions)
+import Cardano.KERI.Deployment.Registry.Command.Common (loadPrimaryBlueprint, productionResolver)
+import Cardano.KERI.Deployment.Registry.Command.Read (ProviderReadOpener, resolvingUnread, sayingUnread)
+import Cardano.KERI.Deployment.RegistryReadbackCommandSpec (runWith, stub, withFiles)
+import Cardano.KERI.Deployment.RegistryReadbackSpec (World (..), honest, providerOf, worldOf)
+import Cardano.KERI.Deployment.RegistryTestSupport (unreadableProvider)
+import Cardano.KERI.TestSupport.Capture (capturing)
+import Control.Concurrent.Async (withAsync)
+import Control.Exception (bracket, try)
+import Control.Monad (forM_, forever, unless, void, (>=>))
+import Data.ByteString qualified as BS
+import Data.ByteString.Char8 qualified as B8
+import Data.Either (fromLeft)
+import Data.List (isInfixOf, isPrefixOf)
+import Data.Text qualified as T
+import Network.Socket (
+    Family (AF_INET),
+    PortNumber,
+    ShutdownCmd (ShutdownSend),
+    SockAddr (SockAddrInet),
+    Socket,
+    SocketType (Stream),
+    accept,
+    bind,
+    close,
+    defaultProtocol,
+    listen,
+    shutdown,
+    socket,
+    socketPort,
+    tupleToHostAddress,
+ )
+import Network.Socket.ByteString (recv, sendAll)
+import Singular.Registry.Evidence (SessionId (..))
+import Singular.Registry.LedgerProvider (
+    AcquireFailure (..),
+    HistoryFailure (..),
+    LedgerProvider (..),
+    ReadFailure (..),
+    Session (..),
+    WithheldText (..),
+ )
+import Singular.Registry.ProviderSettings (ProviderSettings (..))
+import Singular.Registry.StateToken (parseStateToken)
+import System.Environment (getEnv)
+import System.Exit (ExitCode (..))
+import System.IO (stderr, stdout)
+import Test.Hspec (Spec, describe, it, shouldBe, shouldSatisfy)
+
+spec :: Spec
+spec = describe "a read that cannot reach the provider" $ do
+    describe "ends with status 12, prints nothing, and says one line that names the provider's host and nothing else of its address" $ do
+        forM_ readers $ \(command, what) -> do
+            it (unwords command <> " when the connection is refused") $
+                refusing $
+                    \port -> unreadAt port command what
+            it (unwords command <> " when the answer cannot be read") $
+                answeringRubbish $
+                    \port -> unreadAt port command what
+        it "checkpoint when no answer comes in time" $
+            silent $
+                \port -> unreadAt port ["checkpoint"] "the checkpoint"
+
+    describe "not registered is an answer, and a provider that cannot be read is not" $ do
+        it "says that no output holds the identifier's token, with status 0, when the provider shows none" $ do
+            w <- worldOf "reference:I01"
+            (outcome, out, err) <- readOver w (stub (providerOf [] (const (Right [])))) "checkpoint"
+            (outcome, err) `shouldBe` (ExitSuccess, "")
+            lines out `shouldSatisfy` any ("checkpoint: none" `isPrefixOf`)
+        it "says nothing about the identifier when the read of its token is not answered" $ do
+            w <- worldOf "reference:I01"
+            forM_ ["checkpoint", "status"] $
+                readOver w (stub (honest w){outputs = \_ -> pure (Left unavailable)}) >=> unreadFrom "the checkpoint"
+        it "says the same when the session cannot be acquired" $ do
+            w <- worldOf "reference:I01"
+            let opener :: ProviderReadOpener
+                opener _ use = use (unreadableProvider (AcquisitionReadFailure unavailable))
+            readOver w opener "checkpoint" >>= unreadFrom "the checkpoint"
+
+    describe "a drop part of the way, some reads already answered, ends the command the same way: no part of the state is printed" $ do
+        forM_ (drops unavailable) $ \(name, dropped) ->
+            it name $ do
+                w <- worldOf "reference:I01"
+                forM_ ["checkpoint", "status"] $
+                    readOver w (stub (dropped (honest w))) >=> unreadFrom "the checkpoint"
+        forM_ (drops (ReleasedSession (SessionId "released"))) $ \(name, dropped) ->
+            it (name <> ", the provider no longer holding the point") $ do
+                w <- worldOf "reference:I01"
+                readOver w (stub (dropped (honest w))) "checkpoint" >>= unreadFrom "the checkpoint"
+
+    it "ends the same way when the point is lost while the registry is derived, which the derivation does not count as an outage" $ do
+        blueprint <- getEnv "KERI_ATTESTED_BLUEPRINT" >>= loadPrimaryBlueprint >>= either fail pure
+        token <- either (fail . T.unpack) pure (parseStateToken (T.pack stateToken))
+        let released = (providerOf [] (const (Right []))){outputs = \_ -> pure (Left (ReleasedSession (SessionId "released")))}
+            ledger = LedgerProvider{acquire = \_ use -> Right <$> use released, submitTx = \_ _ -> fail "a transaction was submitted"}
+            settings = ProviderSettings{providerUrl = "http://provider.invalid/api/v1", providerMagic = 1, providerTokenFile = Nothing, providerTimeDirectory = Nothing}
+        ran <- captured (sayingUnread "the checkpoint" (providerUrl settings) (void (resolvingUnread productionResolver settings ledger blueprint token)))
+        unreadFrom "the checkpoint" ran
+
+    describe "what the provider answers keeps its words" $ do
+        it "keeps a read the provider refuses, inside the links, as the reason of the link" $ do
+            w <- worldOf "reference:I01"
+            let refused = BackendReadFailure "operation not covered"
+            (outcome, out, err) <- readOver w (stub (honest w){transactions = \_ -> pure (Left (HistoryReadFailure refused))}) "checkpoint"
+            (outcome, err) `shouldBe` (ExitSuccess, "")
+            lines out `shouldSatisfy` ("links: not linked" `elem`)
+            out `shouldSatisfy` ("operation not covered" `isInfixOf`)
+        it "keeps what the chain shows when two outputs hold the identifier's token" $ do
+            w <- worldOf "reference:I01"
+            (outcome, out, err) <- readOver w (stub (providerOf [wHolding w, wHolding w] (const (Right [])))) "checkpoint"
+            (outcome, out) `shouldBe` (ExitFailure 1, "")
+            err `shouldSatisfy` ("provider-read-failed" `isInfixOf`)
+            err `shouldSatisfy` ("more than one output holds the active token" `isInfixOf`)
+  where
+    readers = [(["status"], "the checkpoint"), (["checkpoint"], "the checkpoint"), (["attestation", "read"], "the attestations")]
+    unavailable = ProviderUnavailable (WithheldText "s3cretanswer")
+    drops :: ReadFailure -> [(String, Session w IO -> Session w IO)]
+    drops failure =
+        [ ("at the walk of the token's path", \s -> s{tokenPath = \_ _ -> pure (Left (HistoryReadFailure failure))})
+        , ("at the read of the booking", \s -> s{transactions = \_ -> pure (Left (HistoryReadFailure failure))})
+        , ("at the read of the fold's place", \s -> s{inclusion = \_ -> pure (Left failure)})
+        ]
+
+-- | The identifier every read here asks for.
+aid :: String
+aid = "DKx2eNz1Wnq8AkCuLVA5IaAWze0OncYRfoF3LQG5H-PZ"
+
+-- | The one line of a read that could not be done, at this host.
+line :: String -> String -> String
+line what host = "ckeri: " <> what <> " could not be read from the provider at " <> host <> "; this command sent nothing and can be run again\n"
+
+-- | A command over the registry of a world, with its provider's session given: the address in its arguments is @http://provider.invalid/api/v1@.
+readOver :: World -> ProviderReadOpener -> String -> IO (ExitCode, String, String)
+readOver w opener command =
+    withFiles w $ \(resolver, arguments) ->
+        runWith opener resolver ([command, "--aid", aid] <> arguments)
+
+-- | The command ended as one that could not read its provider.
+unreadFrom :: String -> (ExitCode, String, String) -> IO ()
+unreadFrom what ran = ran `shouldBe` (ExitFailure 12, "", line what "provider.invalid")
+
+{- | The command as the program runs it, over the real provider at a port of this machine, its address carrying a user, a password, a
+path and a token: the line it says holds the host and none of them.
+-}
+unreadAt :: PortNumber -> [String] -> String -> IO ()
+unreadAt port command what = do
+    blueprint <- getEnv "KERI_ATTESTED_BLUEPRINT"
+    let url = "http://alice:s3cretpass@127.0.0.1:" <> show port <> "/p4thsegment?token=t0kenvalue"
+        args = command <> ["--aid", aid, "--koios-url", url, "--network-magic", "1", "--state-token", stateToken, "--blueprint", blueprint]
+    instructions <- parseInstructionsFor args >>= either (fail . show) pure
+    ran <- captured (runInstructions instructions)
+    ran `shouldBe` (ExitFailure 12, "", line what "127.0.0.1")
+
+-- | A state token no registry has: a 28-byte policy and a 32-byte name, in hex.
+stateToken :: String
+stateToken = replicate 56 'a' <> "." <> replicate 64 'b'
+
+-- | What an action ends with: its exit status, what it printed and what it printed as an error.
+captured :: IO () -> IO (ExitCode, String, String)
+captured action = do
+    ((outcome, out), err) <-
+        capturing stderr . capturing stdout $
+            fromLeft ExitSuccess <$> (try action :: IO (Either ExitCode ()))
+    pure (outcome, out, err)
+
+-- | A socket listening on a port of this machine, chosen by the system.
+listening :: (Socket -> PortNumber -> IO a) -> IO a
+listening use =
+    bracket (socket AF_INET Stream defaultProtocol) close $ \server -> do
+        bind server (SockAddrInet 0 (tupleToHostAddress (127, 0, 0, 1)))
+        listen server 16
+        socketPort server >>= use server
+
+-- | A port nothing listens on: taken, then given back.
+refusing :: (PortNumber -> IO a) -> IO a
+refusing use = listening (\_ port -> pure port) >>= use
+
+-- | A port that takes a connection and never answers: the system completes the connection, and nobody accepts it.
+silent :: (PortNumber -> IO a) -> IO a
+silent use = listening (const use)
+
+-- | A port that answers every request with success and a body that is not the service's.
+answeringRubbish :: (PortNumber -> IO a) -> IO a
+answeringRubbish use = listening $ \server port ->
+    withAsync (forever (answer server)) $ \_ -> use port
+  where
+    answer server =
+        bracket (fst <$> accept server) close $ \client -> do
+            _ <- recv client 65536
+            sendAll client (B8.pack "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 7\r\nConnection: close\r\n\r\nrubbish")
+            shutdown client ShutdownSend
+            drain client
+    drain client = do
+        chunk <- recv client 65536
+        unless (BS.null chunk) (drain client)

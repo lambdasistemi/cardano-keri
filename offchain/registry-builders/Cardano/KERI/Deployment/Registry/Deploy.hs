@@ -71,6 +71,7 @@ import Cardano.KERI.Deployment.Registry.Chain (
     UnderDeclared,
     ValidityEnd (..),
     declareUnits,
+    describePurposesDiffer,
     renderBudgetOver,
     underDeclaredIn,
  )
@@ -513,7 +514,7 @@ deployRegistry runtime onLanded request = do
             onNode (Just step) (trSign transactions discovery)
                 >>= either (stop (Just step) . SigningRefused . show) pure
         evaluated <- onNode (Just step) (trEvaluate transactions signedDiscovery)
-        measured <- measure step expected evaluated
+        measured <- measure False signedDiscovery step expected evaluated
         budgets <-
             either
                 (stop (Just step) . BudgetExceeded . renderBudgetOver)
@@ -526,7 +527,7 @@ deployRegistry runtime onLanded request = do
         signedFinal <-
             onNode (Just step) (trSign transactions final)
                 >>= either (stop (Just step) . SigningRefused . show) pure
-        needed <- onNode (Just step) (trEvaluate transactions signedFinal) >>= measure step finalExpected
+        needed <- onNode (Just step) (trEvaluate transactions signedFinal) >>= measure True signedFinal step finalExpected
         forM_ (nonEmpty (underDeclaredIn final needed)) (stop (Just step) . UnitsUnderDeclared)
         settle landedRef step (Map.fromList wallet) final
 
@@ -721,15 +722,17 @@ configurationIndex deployment scripts genesis =
             (Map.lookup (applicationPolicyId deployment) assets >>= Map.lookup name)
                 == Just 1
 
--- | The budgets the node measured for exactly the purposes that were declared.
+-- | The budgets the node measured for exactly the purposes that were declared, for the transaction at the units it declares or not.
 measure ::
+    Bool ->
+    ConwayTx ->
     Step ->
     Set (ConwayPlutusPurpose AsIx ConwayEra) ->
     EvaluateTxResult ConwayEra ->
     IO (Map (ConwayPlutusPurpose AsIx ConwayEra) ExUnits)
-measure step expected evaluated = do
+measure atDeclared tx step expected evaluated = do
     unless (Map.keysSet evaluated == expected) $
-        throwIO (Stop (Just step, PurposesDiffer (show (Map.keysSet evaluated))))
+        throwIO (Stop (Just step, PurposesDiffer (describePurposesDiffer atDeclared tx expected evaluated)))
     Map.traverseWithKey
         ( \purpose outcome -> case outcome of
             Right units -> pure units

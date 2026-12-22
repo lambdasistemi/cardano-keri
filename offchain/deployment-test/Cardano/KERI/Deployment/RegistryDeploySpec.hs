@@ -41,6 +41,8 @@ module Cardano.KERI.Deployment.RegistryDeploySpec (
     needsOneMore,
     needsOneMoreThanDeclared,
     memoryStatedAfter,
+    missingOverAndExtra,
+    extraPurpose,
 ) where
 
 import Cardano.Crypto.Hash (hashFromBytes, hashToBytes)
@@ -54,6 +56,7 @@ import Cardano.KERI.AID.Consumer (Release (..))
 import Cardano.KERI.AID.Release (ReleaseIdentity (..), releaseClaimTerms)
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
 import Cardano.KERI.Deployment.LedgerContext (repaymentDatum)
+import Cardano.KERI.Deployment.RefusalAt (purposeName)
 import Cardano.KERI.Deployment.Registry (
     AttestedRegistry (..),
     RegistryScripts (..),
@@ -81,7 +84,7 @@ import Cardano.KERI.Deployment.TransactionRuntime.Fixtures (testPParams)
 import Cardano.Ledger.Address (AccountAddress (..), AccountId (..), Addr (..))
 import Cardano.Ledger.Alonzo.PParams (ppPricesL)
 import Cardano.Ledger.Alonzo.Plutus.Evaluate (TransactionScriptFailure (UnknownTxIn))
-import Cardano.Ledger.Alonzo.Scripts (AsIx, Prices (..))
+import Cardano.Ledger.Alonzo.Scripts (AsIx (..), Prices (..))
 import Cardano.Ledger.Alonzo.TxWits (Redeemers (..))
 import Cardano.Ledger.Api.PParams (ppCoinsPerUTxOByteL)
 import Cardano.Ledger.Api.Scripts.Data (Data (..), Datum (..), binaryDataToData)
@@ -115,7 +118,7 @@ import Cardano.Ledger.BaseTypes (
 import Cardano.Ledger.Coin (Coin (..), CoinPerByte (..), compactCoinOrError)
 import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.Conway.PParams (ppMinFeeRefScriptCostPerByteL)
-import Cardano.Ledger.Conway.Scripts (ConwayPlutusPurpose)
+import Cardano.Ledger.Conway.Scripts (ConwayPlutusPurpose (..))
 import Cardano.Ledger.Conway.TxCert (
     ConwayDelegCert (ConwayRegCert),
     ConwayTxCert (ConwayTxCertDeleg),
@@ -1231,6 +1234,30 @@ spec = describe "#351 deploying a registry" $ do
                     needs `shouldBe` declares + 1
                 Right _ -> fail "a genesis that needs more than it declares was accepted"
             length (chainAccepted chain) `shouldBe` 9
+        it "names, when the evaluation at the declared units leaves a purpose unanswered, over-asks another and answers one not declared, each of the three" $ do
+            blueprint <- loadTestBlueprint
+            (_, honestChain) <- runOn noFaults blueprint testTerms walletOutputs
+            let purposes = map purposeName (Map.keys (declaredBy (genesisOf honestChain)))
+            (outcome, chain) <-
+                runOn
+                    noFaults{distortEvaluationOf = \tx -> if atMeasuredWithMargin tx then missingOverAndExtra tx else id}
+                    blueprint
+                    testTerms
+                    walletOutputs
+            case outcome of
+                Left failure -> do
+                    failureStoppedAt failure `shouldBe` Just CreateRegistry
+                    let said = unlines (renderFailure failure)
+                    said `shouldSatisfy` ("purposes-differ" `isInfixOf`)
+                    case purposes of
+                        first : second : _ -> do
+                            said `shouldSatisfy` ((first <> " declares 1100000 memory and 440000000 steps and was not answered") `isInfixOf`)
+                            said `shouldSatisfy` ((second <> " needs 1100001 memory and 440000000 steps, and the transaction declares 1100000 memory and 440000000 steps") `isInfixOf`)
+                        _ -> fail ("a genesis of fewer than two purposes: " <> show purposes)
+                    said `shouldSatisfy` ((purposeName extraPurpose <> " was answered and is not declared") `isInfixOf`)
+                    said `shouldSatisfy` (not . ("fromList" `isInfixOf`))
+                Right _ -> fail "a genesis whose evaluation left a purpose unanswered was accepted"
+            length (chainAccepted chain) `shouldBe` 9
         it "refuses the genesis when its evaluation at the declared units answers for other purposes, or fails a purpose" $ do
             blueprint <- loadTestBlueprint
             forM_
@@ -1442,3 +1469,16 @@ memoryStatedAfter :: String -> String -> Maybe Integer
 memoryStatedAfter word text = case dropWhile (/= word) (words text) of
     _ : number : "memory" : _ | not (null number), all (`elem` ['0' .. '9']) number -> Just (read number)
     _ -> Nothing
+
+-- | A purpose no transaction of these tests declares.
+extraPurpose :: ConwayPlutusPurpose AsIx ConwayEra
+extraPurpose = ConwayMinting (AsIx 99)
+
+{- | What the node answers when the first purpose of the transaction is left unanswered, the second needs one more memory than the
+transaction declares for it, and a purpose the transaction does not declare is answered for.
+-}
+missingOverAndExtra :: ConwayTx -> EvaluateTxResult ConwayEra -> EvaluateTxResult ConwayEra
+missingOverAndExtra tx answer = case Map.toAscList (declaredBy tx) of
+    (first, _) : (second, ExUnits memory steps) : _ ->
+        Map.insert extraPurpose (Right (ExUnits 1 1)) (Map.insert second (Right (ExUnits (memory + 1) steps)) (Map.delete first answer))
+    _ -> answer

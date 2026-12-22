@@ -74,6 +74,7 @@ module Cardano.KERI.Deployment.Registry.Chain (
     underDeclaredIn,
     declaredUnitsOf,
     renderUnderDeclared,
+    describePurposesDiffer,
 ) where
 
 import Cardano.Crypto.Hash (hashFromBytes)
@@ -612,16 +613,16 @@ transactMeasured rt payerAddress onAttempt build = runExceptT $ do
     funds <- node rt (rtUtxosAt rt payerAddress)
     let built budgets = either (throwE . BuildRefused) pure (build params (Payer payerAddress funds (rtFunding rt)) budgets)
     -- the units the node measures for a transaction, for exactly the purposes it is expected to run
-    let measure tx expectedPurposes = do
+    let measure atDeclared tx expectedPurposes = do
             signedTx <- node rt (trSign transactions tx) >>= either (throwE . SigningRefused . show) pure
             evaluated <- node rt (trEvaluate transactions signedTx)
             unless (Map.keysSet evaluated == expectedPurposes) $
-                throwE (PurposesDiffer (show (Map.keysSet evaluated)))
+                throwE (PurposesDiffer (describePurposesDiffer atDeclared tx expectedPurposes evaluated))
             Map.traverseWithKey
                 (\purpose outcome -> either (throwE . EvaluationFailed . renderEvaluationFailure purpose) pure outcome)
                 evaluated
     (discovery, expected) <- built Map.empty
-    measured <- measure discovery expected
+    measured <- measure False discovery expected
     budgets <-
         either
             (throwE . (`BudgetExceeded` Nothing))
@@ -631,7 +632,7 @@ transactMeasured rt payerAddress onAttempt build = runExceptT $ do
     when (finalExpected /= expected) $
         throwE (PurposesDiffer "the purposes changed under the measured budgets")
     -- the transaction as it will be submitted is evaluated at the units it declares before it is signed for submission
-    needed <- measure final finalExpected
+    needed <- measure True final finalExpected
     forM_ (nonEmpty (underDeclaredIn final needed)) (throwE . UnitsUnderDeclared)
     signed <- settle rt onAttempt final
     pure (signed, foldr addUnits (ExUnits 0 0) (Map.elems measured))
@@ -766,17 +767,34 @@ underDeclaredIn tx = map (\under -> under{underPurpose = purposeName (underPurpo
 
 -- | What a purpose needs and what it declares, in words.
 renderUnderDeclared :: UnderDeclared String -> String
-renderUnderDeclared (UnderDeclared purpose (ExUnits needMemory needSteps) (ExUnits haveMemory haveSteps)) =
-    purpose
-        <> " needs "
-        <> show needMemory
-        <> " memory and "
-        <> show needSteps
-        <> " steps, and the transaction declares "
-        <> show haveMemory
-        <> " memory and "
-        <> show haveSteps
-        <> " steps for it"
+renderUnderDeclared (UnderDeclared purpose needs declares) =
+    purpose <> " needs " <> renderUnits needs <> ", and the transaction declares " <> renderUnits declares <> " for it"
+
+renderUnits :: ExUnits -> String
+renderUnits (ExUnits memory steps) = show memory <> " memory and " <> show steps <> " steps"
+
+{- | How the purposes the node answered for differ from the purposes a transaction was to run, in words: each purpose that was not
+answered, with the units the transaction declares for it, and each purpose answered that was not to run. For the transaction at its
+declared units, each purpose answered that needs more than the transaction declares for it follows.
+-}
+describePurposesDiffer ::
+    Bool ->
+    ConwayTx ->
+    Set (ConwayPlutusPurpose AsIx ConwayEra) ->
+    Map (ConwayPlutusPurpose AsIx ConwayEra) (Either failure ExUnits) ->
+    String
+describePurposesDiffer atDeclared tx expected evaluated =
+    intercalate "; " (unanswered <> unasked <> shortfalls)
+  where
+    answered = Map.keysSet evaluated
+    unanswered =
+        [ purposeName purpose <> " declares " <> renderUnits (Map.findWithDefault (ExUnits 0 0) purpose (declaredUnitsOf tx)) <> " and was not answered"
+        | purpose <- Set.toAscList (expected `Set.difference` answered)
+        ]
+    unasked = [purposeName purpose <> " was answered and is not declared" | purpose <- Set.toAscList (answered `Set.difference` expected)]
+    shortfalls
+        | atDeclared = map renderUnderDeclared (underDeclaredIn tx (Map.restrictKeys (Map.mapMaybe (either (const Nothing) Just) evaluated) expected))
+        | otherwise = []
 
 addUnits :: ExUnits -> ExUnits -> ExUnits
 addUnits (ExUnits a b) (ExUnits c d) = ExUnits (a + c) (b + d)

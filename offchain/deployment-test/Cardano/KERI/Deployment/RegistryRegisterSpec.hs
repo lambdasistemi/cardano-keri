@@ -23,6 +23,7 @@ import Cardano.KERI.AID.Application (
 import Cardano.KERI.AID.Blake3.Chunks (chunkCertificateName, chunkValue)
 import Cardano.KERI.AID.Consumer (Release (..))
 import Cardano.KERI.AID.Release (ReleaseIdentity (..))
+import Cardano.KERI.Deployment.RefusalAt (purposeName)
 import Cardano.KERI.Deployment.Registry.Chain
 import Cardano.KERI.Deployment.Registry.Command.Register (renderRegisterFailure)
 import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..))
@@ -37,7 +38,9 @@ import Cardano.KERI.Deployment.RegistryDeploySpec (
     Faults (..),
     atMeasuredWithMargin,
     declaredBy,
+    extraPurpose,
     memoryStatedAfter,
+    missingOverAndExtra,
     needsOneMore,
     needsOneMoreThanDeclared,
     noFaults,
@@ -560,6 +563,44 @@ spec = describe "#351 booking a registration" $ around_ withinOneMinute $ do
                         said `shouldSatisfy` ("1100001 memory and 440000000 steps" `isInfixOf`)
                     other -> expectationFailure ("not a refusal of the premint: " <> show other)
                 submissionsMade world >>= (`shouldBe` sent0)
+            describe "a booking whose evaluation at the declared units does not answer for the purposes it declares" $ do
+                -- the purposes of the booking, named as a refusal names them, from a registration at the units this node measures
+                let purposesOfBooking = do
+                        honest <- newJointWorld 1 1_000
+                        export <- loadExport "kli-export-2-of-5.cesr"
+                        _ <- booked honest (registerRequestOf honest export)
+                        map purposeName . Map.keys . declaredBy . last <$> accepted honest
+                    refusedWith answer = do
+                        world <- newJointWorld 1 1_000
+                        export <- loadExport "kli-export-2-of-5.cesr"
+                        sent0 <- submissionsMade world
+                        outcome <-
+                            registerRegistration
+                                (runtimeOf noFaults{distortEvaluationOf = \tx -> if bookingFinal tx then answer tx else id} world)
+                                (\_ -> pure ())
+                                (registerRequestOf world export)
+                        said <- case outcome of
+                            Left failure@RegisterAfterPremint{} -> pure (unlines (renderRegisterFailure failure))
+                            other -> expectationFailure ("not a refusal of the booking: " <> show other) >> pure ""
+                        submissionsMade world >>= (`shouldBe` (sent0 + 1))
+                        pure said
+                it "names every purpose it left unanswered, with the units it declares, and no raw set" $ do
+                    purposes <- purposesOfBooking
+                    said <- refusedWith (\_ -> const Map.empty)
+                    said `shouldSatisfy` ("purposes-differ" `isInfixOf`)
+                    forM_ purposes $ \purpose ->
+                        said `shouldSatisfy` ((purpose <> " declares 1100000 memory and 440000000 steps and was not answered") `isInfixOf`)
+                    said `shouldSatisfy` (not . ("fromList" `isInfixOf`))
+                it "names a purpose that is missing, the one that needs more than it declares, and the one answered that is not declared" $ do
+                    purposes <- purposesOfBooking
+                    said <- refusedWith missingOverAndExtra
+                    case purposes of
+                        first : second : _ -> do
+                            said `shouldSatisfy` ((first <> " declares 1100000 memory and 440000000 steps and was not answered") `isInfixOf`)
+                            said `shouldSatisfy` ((second <> " needs 1100001 memory and 440000000 steps, and the transaction declares 1100000 memory and 440000000 steps") `isInfixOf`)
+                        _ -> expectationFailure ("a booking of fewer than two purposes: " <> show purposes)
+                    said `shouldSatisfy` ((purposeName extraPurpose <> " was answered and is not declared") `isInfixOf`)
+                    said `shouldSatisfy` (not . ("fromList" `isInfixOf`))
             it "a booking whose evaluation at the declared units answers for other purposes, or fails a purpose"
                 $ forM_
                     [ ("other purposes" :: String, const Map.empty, "purposes-differ")

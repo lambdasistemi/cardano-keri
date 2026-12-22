@@ -17,7 +17,9 @@ import Cardano.KERI.Deployment.Registry.Command.Deploy (RegistryDeploySettings (
 import Cardano.KERI.Deployment.Registry.Command.Fold (RegistryFoldSettings (..))
 import Cardano.KERI.Deployment.Registry.Command.Register (RegistryRegisterSettings (..))
 import Cardano.KERI.Deployment.Registry.Command.Return (RegistryReturnSettings (..))
+import Control.Monad (forM_)
 import Data.Either (fromLeft)
+import Data.List (isInfixOf, isPrefixOf, tails)
 import Data.Maybe (isJust)
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Trace (noTraceRequest)
@@ -46,7 +48,7 @@ refused args = either (Just . unlines . registryRefusalLines) (const Nothing) <$
 spec :: Spec
 spec = describe "#621 the settings of each registry command, from the line the shared reader read" $ do
     describe "registry deploy" $ do
-        it "gives its settings, with the output paths it has always defaulted to, and takes the release's amounts from the release" $
+        it "gives its settings, with no output file unless one is named, and takes the release's amounts from the release" $
             parsed (["registry", "deploy"] <> signedBy <> deployFlags) >>= \case
                 Right (RegistryDeploy s) -> do
                     s
@@ -57,8 +59,8 @@ spec = describe "#621 the settings of each registry command, from the line the s
                             , rdConfirmTimeout = Nothing
                             , rdTrace = noTraceRequest
                             , rdReferenceLovelace = Nothing
-                            , rdReleaseIdentityOut = "release-identity.json"
-                            , rdReferenceRecordOut = "reference-outputs.json"
+                            , rdReleaseIdentityOut = Nothing
+                            , rdReferenceRecordOut = Nothing
                             , rdRegistrationCost = 1_000_000
                             , rdMinimumTip = 500_000
                             , rdProcessTime = 90_000
@@ -69,8 +71,24 @@ spec = describe "#621 the settings of each registry command, from the line the s
                 other -> expectationFailure ("not a deploy: " <> fromLeft "another command" other)
         it "reads the output paths and the reference lovelace it is given" $
             parsed (["registry", "deploy"] <> signedBy <> deployFlags <> ["--release-identity-out", "a.json", "--reference-record-out", "b.json", "--reference-lovelace", "7000000"]) >>= \case
-                Right (RegistryDeploy s) -> (rdReleaseIdentityOut s, rdReferenceRecordOut s, rdReferenceLovelace s) `shouldBe` ("a.json", "b.json", Just 7_000_000)
+                Right (RegistryDeploy s) -> (rdReleaseIdentityOut s, rdReferenceRecordOut s, rdReferenceLovelace s) `shouldBe` (Just "a.json", Just "b.json", Just 7_000_000)
                 _ -> expectationFailure "not a deploy"
+        it "says on its help page, for each of the two output options, what happens without it: no file is written" $
+            parsed ["registry", "deploy", "--help"] >>= \case
+                Right (RegistryHelp page) -> do
+                    let flat = unwords (words page)
+                        -- the page says what a flag does just above its "option: FLAG METAVAR" line, so the words of a flag are the tail of the text before the marker that comes before its own
+                        marker = "option: " :: String
+                        pieces :: String -> [String]
+                        pieces text = case [rest | rest <- tails text, marker `isPrefixOf` rest] of
+                            [] -> [text]
+                            found : _ -> take (length text - length found) text : pieces (drop (length marker) found)
+                        described flag = case break ((flag <> " ") `isPrefixOf`) (pieces flat) of
+                            (earlier, _ : _) | not (null earlier) -> unwords (drop 2 (words (last earlier)))
+                            _ -> ""
+                    forM_ ["--release-identity-out", "--reference-record-out"] $ \flag ->
+                        (flag, "no file is written" `isInfixOf` described flag) `shouldBe` (flag, True)
+                other -> expectationFailure ("not a help page: " <> fromLeft "another instruction" other)
         it "refuses a missing term and a term that is no number, naming the flag" $ do
             refused (["registry", "deploy"] <> signedBy <> drop 2 deployFlags) >>= (`shouldSatisfy` startingWith "ckeri: missing --registration-cost")
             refused (["registry", "deploy"] <> signedBy <> ["--registration-cost", "x"] <> drop 2 deployFlags)

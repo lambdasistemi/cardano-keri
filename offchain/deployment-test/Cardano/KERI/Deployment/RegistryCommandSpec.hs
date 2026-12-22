@@ -10,7 +10,7 @@ in a directory of its own: what it prints, what it writes, what it leaves
 alone. Every term it deploys with is one of its settings, and a failed
 deployment is told in words that name what landed and what did not.
 -}
-module Cardano.KERI.Deployment.RegistryCommandSpec (spec, settingsIn) where
+module Cardano.KERI.Deployment.RegistryCommandSpec (spec, settingsIn, settingsFromLine) where
 
 import Cardano.Crypto.Hash (hashFromBytes)
 import Cardano.KERI.AID.Application (ApplicationParameters (..), OutputReference (..))
@@ -18,6 +18,7 @@ import Cardano.KERI.ChainQuery.ReleaseIdentity (decodeReleaseIdentity)
 import Cardano.KERI.Deployment.Registry (AttestedRegistry (..), RegistryScripts (..), RegistryTerms (..), deriveAttestedRegistryScripts)
 import Cardano.KERI.Deployment.Registry.Attestation (deployedFreshnessPolicy)
 import Cardano.KERI.Deployment.Registry.Command.Deploy
+import Cardano.KERI.Deployment.Registry.Command.Line (RegistrySettings (..), readRegistryLine, registrySettingsOf)
 import Cardano.KERI.Deployment.Registry.Deploy
 import Cardano.KERI.Deployment.Registry.Files (decodeReferenceRecord, readDeploymentFiles)
 import Cardano.KERI.Deployment.Registry.Transaction.Attestation (AttestationContext (..), deriveFreshnessPolicy)
@@ -44,13 +45,19 @@ import Cardano.Ledger.Hashes (unsafeMakeSafeHash)
 import Cardano.Ledger.TxIn (TxId (..))
 import Control.Exception (finally, try)
 import Control.Monad (forM_)
+import Data.Aeson (Value (..), decode, encode)
+import Data.Aeson.Key qualified as Key
+import Data.Aeson.KeyMap qualified as KeyMap
 import Data.ByteString qualified as BS
+import Data.ByteString.Char8 qualified as B8
+import Data.ByteString.Lazy qualified as BL
 import Data.IORef (newIORef, readIORef)
 import Data.List (isInfixOf, sort)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromJust)
 import Data.Set qualified as Set
 import Data.Text qualified as T
+import Data.Text.Encoding (encodeUtf8)
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Receipt (OutcomeClass (..), exitCodeOf)
 import Singular.CLI.Trace (noTraceRequest)
@@ -73,8 +80,8 @@ settingsIn blueprint directory =
         , rdConfirmTimeout = Nothing
         , rdTrace = noTraceRequest
         , rdReferenceLovelace = Nothing
-        , rdReleaseIdentityOut = directory </> "release-identity.json"
-        , rdReferenceRecordOut = directory </> "reference-outputs.json"
+        , rdReleaseIdentityOut = Just (directory </> "release-identity.json")
+        , rdReferenceRecordOut = Just (directory </> "reference-outputs.json")
         , rdRegistrationCost = 1_000_000
         , rdMinimumTip = 500_000
         , rdProcessTime = 90_000
@@ -158,12 +165,113 @@ spec = describe "#351 ckeri registry deploy" $ do
                 filesWritten <- sort <$> listDirectory directory
                 filesWritten `shouldBe` ["reference-outputs.json", "release-identity.json"]
                 treeOf workDirectory >>= (`shouldBe` before)
-                identityBytes <- BS.readFile (rdReleaseIdentityOut settings)
-                recordBytes <- BS.readFile (rdReferenceRecordOut settings)
+                identityBytes <- BS.readFile (directory </> "release-identity.json")
+                recordBytes <- BS.readFile (directory </> "reference-outputs.json")
                 either (fail . show) (const (pure ())) (decodeReleaseIdentity identityBytes)
                 either (fail . show) (const (pure ())) (decodeReferenceRecord recordBytes)
-                readDeploymentFiles (rdReleaseIdentityOut settings) (rdReferenceRecordOut settings)
+                readDeploymentFiles (directory </> "release-identity.json") (directory </> "reference-outputs.json")
                     >>= either (fail . show) (const (pure ()))
+
+    describe "#916 the deployment writes its files only when asked" $ do
+        it "writes no file when neither option is given, and a second deployment in the same folder is not refused for them" $ do
+            blueprintPath <- getEnv "KERI_ATTESTED_BLUEPRINT"
+            settings <- settingsFromLine blueprintPath []
+            withSystemTempDirectory "registry-command" $ \work -> do
+                first <- deployIn work settings
+                second <- deployIn work settings
+                map fst [first, second] `shouldBe` [Left ExitSuccess, Left ExitSuccess]
+                listDirectory work `shouldReturn` []
+        it "is not refused for files an earlier deployment left in the folder, and leaves them as they were" $ do
+            blueprintPath <- getEnv "KERI_ATTESTED_BLUEPRINT"
+            settings <- settingsFromLine blueprintPath []
+            withSystemTempDirectory "registry-command" $ \work -> do
+                let names = ["release-identity.json", "reference-outputs.json"]
+                    earlier name = "another deployment's " <> B8.pack name
+                forM_ names $ \name -> BS.writeFile (work </> name) (earlier name)
+                (ran, _) <- deployIn work settings
+                ran `shouldBe` Left ExitSuccess
+                forM_ names $ \name -> BS.readFile (work </> name) >>= (`shouldBe` earlier name)
+        it "carries the content of both files in the receipt when neither is asked for, each as its file would hold it, and has no key of the retired name" $ do
+            blueprintPath <- getEnv "KERI_ATTESTED_BLUEPRINT"
+            withSystemTempDirectory "registry-command" $ \scratch -> do
+                let work = scratch </> "work"
+                    named = scratch </> "named"
+                createDirectory work
+                createDirectory named
+                (inline, inlineOut) <- settingsFromLine blueprintPath [] >>= deployIn work
+                (asked, _) <- settingsFromLine blueprintPath ["--release-identity-out", named </> "identity.json", "--reference-record-out", named </> "record.json"] >>= deployIn work
+                (inline, asked) `shouldBe` (Left ExitSuccess, Left ExitSuccess)
+                -- each value of the receipt is read by the decoder of the file it stands for, and is what that file holds when the deployment is asked for it
+                identityContent <- maybe (fail "the receipt has no releaseIdentity") pure (receiptValue "releaseIdentity" inlineOut)
+                recordContent <- maybe (fail "the receipt has no referenceOutputs") pure (receiptValue "referenceOutputs" inlineOut)
+                inlineIdentity <- either (fail . show) pure (decodeReleaseIdentity (documentOf identityContent))
+                inlineRecord <- either (fail . show) pure (decodeReferenceRecord (documentOf recordContent))
+                (fileIdentity, fileRecord) <- readDeploymentFiles (named </> "identity.json") (named </> "record.json") >>= either (fail . show) pure
+                (inlineIdentity, inlineRecord) `shouldBe` (fileIdentity, fileRecord)
+                receiptValue "referenceRecord" inlineOut `shouldBe` Nothing
+                listDirectory work `shouldReturn` []
+        it "names the path of a file that is asked for under the same key, and writes it" $ do
+            blueprintPath <- getEnv "KERI_ATTESTED_BLUEPRINT"
+            withSystemTempDirectory "registry-command" $ \scratch -> do
+                let work = scratch </> "work"
+                    named = scratch </> "named"
+                    identityPath = named </> "identity.json"
+                    recordPath = named </> "record.json"
+                createDirectory work
+                createDirectory named
+                (ran, out) <- settingsFromLine blueprintPath ["--release-identity-out", identityPath, "--reference-record-out", recordPath] >>= deployIn work
+                ran `shouldBe` Left ExitSuccess
+                receiptValue "releaseIdentity" out `shouldBe` Just (String (T.pack identityPath))
+                receiptValue "referenceOutputs" out `shouldBe` Just (String (T.pack recordPath))
+                receiptValue "referenceRecord" out `shouldBe` Nothing
+                sort <$> listDirectory named `shouldReturn` ["identity.json", "record.json"]
+                listDirectory work `shouldReturn` []
+        it "writes only the file that is asked for, and carries the content of the other in the receipt" $ do
+            blueprintPath <- getEnv "KERI_ATTESTED_BLUEPRINT"
+            withSystemTempDirectory "registry-command" $ \scratch -> do
+                let work = scratch </> "work"
+                    named = scratch </> "named"
+                    both = scratch </> "both"
+                createDirectory work
+                createDirectory named
+                createDirectory both
+                -- the deployment as it is written when both files are asked for: what each file holds, in full
+                (ranBoth, _) <- settingsFromLine blueprintPath ["--release-identity-out", both </> "identity.json", "--reference-record-out", both </> "record.json"] >>= deployIn work
+                ranBoth `shouldBe` Left ExitSuccess
+                (bothIdentity, bothRecord) <- readDeploymentFiles (both </> "identity.json") (both </> "record.json") >>= either (fail . show) pure
+                (ranIdentity, identityOut) <- settingsFromLine blueprintPath ["--release-identity-out", named </> "identity.json"] >>= deployIn work
+                ranIdentity `shouldBe` Left ExitSuccess
+                listDirectory named `shouldReturn` ["identity.json"]
+                receiptValue "releaseIdentity" identityOut `shouldBe` Just (String (T.pack (named </> "identity.json")))
+                recordContent <- maybe (fail "the receipt has no referenceOutputs") pure (receiptValue "referenceOutputs" identityOut)
+                fileIdentity <- BS.readFile (named </> "identity.json") >>= either (fail . show) pure . decodeReleaseIdentity
+                inlineRecord <- either (fail . show) pure (decodeReferenceRecord (documentOf recordContent))
+                fileIdentity `shouldBe` bothIdentity
+                inlineRecord `shouldBe` bothRecord
+                (ranRecord, recordOut) <- settingsFromLine blueprintPath ["--reference-record-out", named </> "record.json"] >>= deployIn work
+                ranRecord `shouldBe` Left ExitSuccess
+                receiptValue "referenceOutputs" recordOut `shouldBe` Just (String (T.pack (named </> "record.json")))
+                identityContent <- maybe (fail "the receipt has no releaseIdentity") pure (receiptValue "releaseIdentity" recordOut)
+                inlineIdentity <- either (fail . show) pure (decodeReleaseIdentity (documentOf identityContent))
+                fileRecord <- BS.readFile (named </> "record.json") >>= either (fail . show) pure . decodeReferenceRecord
+                fileRecord `shouldBe` bothRecord
+                inlineIdentity `shouldBe` bothIdentity
+                listDirectory work `shouldReturn` []
+        it "refuses a file that is asked for and already there, naming it, before it asks the node anything" $ do
+            blueprintPath <- getEnv "KERI_ATTESTED_BLUEPRINT"
+            withSystemTempDirectory "registry-command" $ \scratch -> do
+                let taken = scratch </> "taken.json"
+                BS.writeFile taken "another deployment's"
+                BS.writeFile (scratch </> "reference-outputs.json") "another deployment's too"
+                chainRef <- newIORef (newChain walletOutputs)
+                settings <- settingsFromLine blueprintPath ["--release-identity-out", taken]
+                let opener _ use = use (chainRuntime noFaults chainRef, walletAddress)
+                (outcome, out) <- capturing stdout (try (withCurrentDirectory scratch (runRegistryDeployWith (scriptedDeployWriter opener) settings)))
+                outcome `shouldBe` (Left (exitCodeOf ClientRefusal) :: Either ExitCode ())
+                out `shouldSatisfy` (\said -> ("file-exists: " <> taken) `isInfixOf` said)
+                chain <- readIORef chainRef
+                chainCalls chain `shouldBe` 0
+                BS.readFile taken >>= (`shouldBe` "another deployment's")
 
     describe "what a deployment says about stake credentials" $ do
         it "makes no claim about one, whether or not the chain holds the credential of the historical observer" $ do
@@ -204,20 +312,20 @@ spec = describe "#351 ckeri registry deploy" $ do
                 chainRef <- newIORef (newChain walletOutputs)
                 let settings = settingsIn blueprintPath directory
                     opener _ use = use (chainRuntime noFaults chainRef, walletAddress)
-                BS.writeFile (rdReleaseIdentityOut settings) "another deployment's"
+                BS.writeFile (directory </> "release-identity.json") "another deployment's"
                 (outcome, _) <-
                     capturing stderr (try (runRegistryDeployWith (scriptedDeployWriter opener) settings))
                 outcome `shouldBe` (Left (exitCodeOf ClientRefusal) :: Either ExitCode ())
                 chain <- readIORef chainRef
                 chainCalls chain `shouldBe` 0
-                BS.readFile (rdReleaseIdentityOut settings) >>= (`shouldBe` "another deployment's")
+                BS.readFile (directory </> "release-identity.json") >>= (`shouldBe` "another deployment's")
         it "stops before it asks the node anything when the directory of a file is missing" $ do
             blueprintPath <- getEnv "KERI_ATTESTED_BLUEPRINT"
             withSystemTempDirectory "registry-command" $ \directory -> do
                 chainRef <- newIORef (newChain walletOutputs)
                 let settings =
                         (settingsIn blueprintPath directory)
-                            { rdReferenceRecordOut = directory </> "absent" </> "reference-outputs.json"
+                            { rdReferenceRecordOut = Just (directory </> "absent" </> "reference-outputs.json")
                             }
                     opener _ use = use (chainRuntime noFaults chainRef, walletAddress)
                 (outcome, _) <- capturing stderr (try (runRegistryDeployWith (scriptedDeployWriter opener) settings))
@@ -229,8 +337,8 @@ spec = describe "#351 ckeri registry deploy" $ do
             withSystemTempDirectory "registry-command" $ \directory -> do
                 let one = directory </> "both.json"
                     cases =
-                        [ (settingsIn blueprintPath directory){rdReleaseIdentityOut = one, rdReferenceRecordOut = one}
-                        , (settingsIn blueprintPath directory){rdReferenceRecordOut = directory}
+                        [ (settingsIn blueprintPath directory){rdReleaseIdentityOut = Just one, rdReferenceRecordOut = Just one}
+                        , (settingsIn blueprintPath directory){rdReferenceRecordOut = Just directory}
                         ]
                 forM_ cases $ \settings -> do
                     chainRef <- newIORef (newChain walletOutputs)
@@ -249,8 +357,8 @@ spec = describe "#351 ckeri registry deploy" $ do
                 chainRef <- newIORef (newChain walletOutputs)
                 let settings =
                         (settingsIn blueprintPath directory)
-                            { rdReleaseIdentityOut = out </> "result.json"
-                            , rdReferenceRecordOut = alias </> "result.json"
+                            { rdReleaseIdentityOut = Just (out </> "result.json")
+                            , rdReferenceRecordOut = Just (alias </> "result.json")
                             }
                     opener _ use = use (chainRuntime noFaults chainRef, walletAddress)
                 (outcome, _) <- capturing stderr (try (runRegistryDeployWith (scriptedDeployWriter opener) settings))
@@ -265,7 +373,7 @@ spec = describe "#351 ckeri registry deploy" $ do
                 then pendingWith "a superuser can create files in a read-only directory"
                 else withSystemTempDirectory "registry-command" $ \directory -> do
                     let readOnly = directory </> "read-only"
-                        settings = (settingsIn blueprintPath directory){rdReferenceRecordOut = readOnly </> "reference-outputs.json"}
+                        settings = (settingsIn blueprintPath directory){rdReferenceRecordOut = Just (readOnly </> "reference-outputs.json")}
                     createDirectory readOnly
                     setFileMode readOnly 0o555
                     chainRef <- newIORef (newChain walletOutputs)
@@ -337,6 +445,42 @@ spec = describe "#351 ckeri registry deploy" $ do
     shouldBe' action expected = action >>= (`shouldBe` expected)
     transactionIdOf n = TxId (unsafeMakeSafeHash (fromJust (hashFromBytes (BS.replicate 32 n))))
     hexOf n = T.unpack (renderTransactionId (transactionIdOf n))
+
+{- | The settings a deploy command line reads to, as the packaged command reads it: the key file, the terms of 'settingsIn' and the options the line
+carries, over the test chain's provider. A file that no option names has no path in them.
+-}
+settingsFromLine :: FilePath -> [String] -> IO RegistryDeploySettings
+settingsFromLine blueprint options =
+    case readRegistryLine line >>= registrySettingsOf of
+        Right (DeploySettingsOf settings) -> pure settings{rdProvider = testProvider 42}
+        other -> fail ("the line does not read to the settings of a deploy: " <> show other)
+  where
+    line =
+        ["registry", "deploy", "--blueprint", blueprint, "--signing-key", testKeyFile]
+            <> ["--koios-url", "http://koios.invalid", "--network-magic", "42"]
+            <> ["--registration-cost", "1000000", "--minimum-tip", "500000", "--process-time", "90000"]
+            <> ["--booking-width", "5000", "--minimum-ada", "5000000", "--max-equivocators", "1"]
+            <> options
+
+-- | One deployment of the command, over a chain of its own, run from a directory: how it ended and what it printed.
+deployIn :: FilePath -> RegistryDeploySettings -> IO (Either ExitCode (), String)
+deployIn directory settings = do
+    chainRef <- newIORef (newChain walletOutputs)
+    let script _ use = use (chainRuntime noFaults chainRef, walletAddress)
+    ((ran, out), _) <-
+        capturing stderr . capturing stdout . try @ExitCode . withCurrentDirectory directory $
+            runRegistryDeployWith (scriptedDeployWriter script) settings
+    pure (ran, out)
+
+-- | What a receipt holds at its top under a name: the value, or nothing when the receipt has no such name.
+receiptValue :: String -> String -> Maybe Value
+receiptValue name printed = case decode (BL.fromStrict (encodeUtf8 (T.pack printed))) of
+    Just (Object fields) -> KeyMap.lookup (Key.fromString name) fields
+    _ -> Nothing
+
+-- | The bytes a value is written as, for the decoder that reads a file.
+documentOf :: Value -> BS.ByteString
+documentOf = BL.toStrict . encode
 
 -- | Every path under a directory, relative to it.
 treeOf :: FilePath -> IO [FilePath]

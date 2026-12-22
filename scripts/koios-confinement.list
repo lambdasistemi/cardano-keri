@@ -10,9 +10,11 @@
 allowed|offchain/cardano-keri.cabal|provider construction: the Singular component that builds the provider from the settings, a dependency of the components that open it
 >     , singular-registry:koios-http
 
-allowed|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Provider.hs|provider construction: the one module that builds the provider from the settings
+allowed|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Provider.hs|provider construction: the one module that builds the provider from the settings, and names the --koios-url setting where it prints nothing of the address
 > import Singular.Registry.LocknessKoios (withLocknessKoiosObserved)
-> withTracedRegistryProvider tracer = withLocknessKoiosObserved (mapM_ (traceWith (backendUnder tracer)) . serviceBackendEvent)
+>     | isBaseAddress (providerUrl settings) = withLocknessKoiosObserved (mapM_ (traceWith (backendUnder tracer)) . serviceBackendEvent) settings use
+> notABaseAddress = "the address given by --koios-url (also CWT_KOIOS_URL, or koios-url in the wallet configuration file) is not a base address: an http or https URL with a host"
+> unshownAddress = "the value of --koios-url"
 
 allowed|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Command/Line.hs|the --koios-url and --koios-token-file settings the registry commands take, shared wallet settings
 >     , "--koios-token-file"

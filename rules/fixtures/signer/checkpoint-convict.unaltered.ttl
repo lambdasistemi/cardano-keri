@@ -290,6 +290,7 @@ _:d4934e2b_collateralTxOutRef1 a cardano:TxOutRef ;
 
 _:7b65bd9e9a42749ea32c43a4629eb4c71e7677c9f2a0b83ae856815cAddr a cardano:Address ;
   cardano:bech32 "addr_test1vpakt0v7nfp8f84r93p6gc57knr3uanhe8e2pwp6aptgzhq48rfhx" ;
+  cardano:addressBytesHex "607b65bd9e9a42749ea32c43a4629eb4c71e7677c9f2a0b83ae856815c" ;
   cardano:hasPaymentCredential _:7b65bd9e9a42749ea32c43a4629eb4c71e7677c9f2a0b83ae856815cCredPayment .
 
 <urn:cardano:id:PaymentKey:7b65bd9e9a42749ea32c43a4629eb4c71e7677c9f2a0b83ae856815c> a cardano:Identifier ;
@@ -301,6 +302,7 @@ _:7b65bd9e9a42749ea32c43a4629eb4c71e7677c9f2a0b83ae856815cCredPayment a cardano:
 
 _:f9020f8b41f379bd4a5956ecd7e418974522aaaf32f834dcd32bfc9fAddr a cardano:Address ;
   cardano:bech32 "addr_test1wrusyrutg8ehn022t9twe4lyrzt52g424ue0sdxu6v4le8cnqpjgu" ;
+  cardano:addressBytesHex "70f9020f8b41f379bd4a5956ecd7e418974522aaaf32f834dcd32bfc9f" ;
   cardano:hasPaymentCredential _:f9020f8b41f379bd4a5956ecd7e418974522aaaf32f834dcd32bfc9fCredPayment .
 
 <urn:cardano:id:PaymentScript:f9020f8b41f379bd4a5956ecd7e418974522aaaf32f834dcd32bfc9f> a cardano:Identifier ;
@@ -312,6 +314,7 @@ _:f9020f8b41f379bd4a5956ecd7e418974522aaaf32f834dcd32bfc9fCredPayment a cardano:
 
 _:f92331d882d35e05978c558352a66c61f476838e1e2fd1c4ae7fc0d6Addr a cardano:Address ;
   cardano:bech32 "addr_test1vrujxvwcstf4upvh332cx54xd3slga5r3c0zl5wy4elup4s36t0ct" ;
+  cardano:addressBytesHex "60f92331d882d35e05978c558352a66c61f476838e1e2fd1c4ae7fc0d6" ;
   cardano:hasPaymentCredential _:f92331d882d35e05978c558352a66c61f476838e1e2fd1c4ae7fc0d6CredPayment .
 
 <urn:cardano:id:PaymentKey:f92331d882d35e05978c558352a66c61f476838e1e2fd1c4ae7fc0d6> a cardano:Identifier ;
@@ -1338,8 +1341,14 @@ _:d4934e2b_plutusData_outputDatum4_f0v_f1v a cardano:PlutusInteger ;
 # The output the input 3 spends, resolved at the script f9020f8b41f379bd4a5956ecd7e418974522aaaf32f834dcd32bfc9f, as the graph of a transaction with resolved inputs holds it (the type and the address, as `emitResolvedInput` of cardano-ledger-rdf v0.6.6.0 writes them).
 _:d4934e2b_input3 cardano:resolvedTo _:d4934e2b_resolvedInput3 .
 
+# Added by hand, the capture keeping neither the CBOR nor the values of the spent output: the lovelace and the token a bundle's producer would give it (the 2 ada the pending output keeps, the 50 ada of the convictor's payment and the
+# 6 ada of the refund; the token the pending output holds), the address bytes of the address nodes (decoded from their bech32 text), and, on the datum of the checkpoint, a live record whose field 6, the only one the rule reads, is the
+# address the payout of output 3 is at (the other fields are placeholders).
 _:d4934e2b_resolvedInput3 a cardano:Output ;
-  cardano:atAddress _:d4934e2b_resolvedInput3Addr .
+  cardano:lovelace 58000000 ;
+  cardano:hasAsset _:d4934e2b_assetEntry_output3_1 ;
+  cardano:atAddress _:d4934e2b_resolvedInput3Addr ;
+  cardano:hasDatum _:d4934e2b_resolvedInputDatum3 .
 
 _:d4934e2b_resolvedInput3Addr a cardano:Address ;
   cardano:network 0 ;
@@ -1351,3 +1360,79 @@ _:d4934e2b_resolvedInput3Cred a cardano:PaymentCredential ;
 <urn:cardano:id:PaymentScript:f9020f8b41f379bd4a5956ecd7e418974522aaaf32f834dcd32bfc9f> a cardano:Identifier ;
   cardano:leafType "PaymentScript" ;
   cardano:bytesHex "f9020f8b41f379bd4a5956ecd7e418974522aaaf32f834dcd32bfc9f" .
+
+_:d4934e2b_resolvedInputDatum3 a cardano:Datum ;
+  cardano:hasPlutusData _:d4934e2b_plutusData_resolvedInputDatum3 .
+
+_:d4934e2b_plutusData_resolvedInputDatum3 a cardano:PlutusConstr ;
+  cardano:constrIndex 1 ;
+  cardano:hasField _:d4934e2b_plutusData_resolvedInputDatum3_f0 .
+
+_:d4934e2b_plutusData_resolvedInputDatum3_f0 cardano:fieldIndex 0 ;
+  cardano:fieldValue _:d4934e2b_plutusData_resolvedInputDatum3_f0v .
+
+_:d4934e2b_plutusData_resolvedInputDatum3_f0v a cardano:PlutusConstr ;
+  cardano:constrIndex 0 ;
+  cardano:hasField _:d4934e2b_plutusData_resolvedInputDatum3_f0v_f0 ;
+  cardano:hasField _:d4934e2b_plutusData_resolvedInputDatum3_f0v_f1 ;
+  cardano:hasField _:d4934e2b_plutusData_resolvedInputDatum3_f0v_f2 ;
+  cardano:hasField _:d4934e2b_plutusData_resolvedInputDatum3_f0v_f3 ;
+  cardano:hasField _:d4934e2b_plutusData_resolvedInputDatum3_f0v_f4 ;
+  cardano:hasField _:d4934e2b_plutusData_resolvedInputDatum3_f0v_f5 ;
+  cardano:hasField _:d4934e2b_plutusData_resolvedInputDatum3_f0v_f6 ;
+  cardano:hasField _:d4934e2b_plutusData_resolvedInputDatum3_f0v_f7 ;
+  cardano:hasField _:d4934e2b_plutusData_resolvedInputDatum3_f0v_f8 .
+
+_:d4934e2b_plutusData_resolvedInputDatum3_f0v_f0 cardano:fieldIndex 0 ;
+  cardano:fieldValue _:d4934e2b_plutusData_resolvedInputDatum3_f0v_f0v .
+
+_:d4934e2b_plutusData_resolvedInputDatum3_f0v_f0v a cardano:PlutusBytes ;
+  cardano:bytesHex "0000000000000000000000000000000000000000000000000000000000000000" .
+
+_:d4934e2b_plutusData_resolvedInputDatum3_f0v_f1 cardano:fieldIndex 1 ;
+  cardano:fieldValue _:d4934e2b_plutusData_resolvedInputDatum3_f0v_f1v .
+
+_:d4934e2b_plutusData_resolvedInputDatum3_f0v_f1v a cardano:PlutusInteger ;
+  cardano:integerValue 1 .
+
+_:d4934e2b_plutusData_resolvedInputDatum3_f0v_f2 cardano:fieldIndex 2 ;
+  cardano:fieldValue _:d4934e2b_plutusData_resolvedInputDatum3_f0v_f2v .
+
+_:d4934e2b_plutusData_resolvedInputDatum3_f0v_f2v a cardano:PlutusInteger ;
+  cardano:integerValue 1 .
+
+_:d4934e2b_plutusData_resolvedInputDatum3_f0v_f3 cardano:fieldIndex 3 ;
+  cardano:fieldValue _:d4934e2b_plutusData_resolvedInputDatum3_f0v_f3v .
+
+_:d4934e2b_plutusData_resolvedInputDatum3_f0v_f3v a cardano:PlutusConstr ;
+  cardano:constrIndex 0 .
+
+_:d4934e2b_plutusData_resolvedInputDatum3_f0v_f4 cardano:fieldIndex 4 ;
+  cardano:fieldValue _:d4934e2b_plutusData_resolvedInputDatum3_f0v_f4v .
+
+_:d4934e2b_plutusData_resolvedInputDatum3_f0v_f4v a cardano:PlutusConstr ;
+  cardano:constrIndex 0 .
+
+_:d4934e2b_plutusData_resolvedInputDatum3_f0v_f5 cardano:fieldIndex 5 ;
+  cardano:fieldValue _:d4934e2b_plutusData_resolvedInputDatum3_f0v_f5v .
+
+_:d4934e2b_plutusData_resolvedInputDatum3_f0v_f5v a cardano:PlutusInteger ;
+  cardano:integerValue 0 .
+
+_:d4934e2b_plutusData_resolvedInputDatum3_f0v_f6 cardano:fieldIndex 6 ;
+  cardano:fieldValue _:d4934e2b_plutusData_resolvedInputDatum3_f0v_f6v .
+
+_:d4934e2b_plutusData_resolvedInputDatum3_f0v_f6v a cardano:PlutusBytes ;
+  cardano:bytesHex "60f92331d882d35e05978c558352a66c61f476838e1e2fd1c4ae7fc0d6" .
+
+_:d4934e2b_plutusData_resolvedInputDatum3_f0v_f7 cardano:fieldIndex 7 ;
+  cardano:fieldValue _:d4934e2b_plutusData_resolvedInputDatum3_f0v_f7v .
+
+_:d4934e2b_plutusData_resolvedInputDatum3_f0v_f7v a cardano:PlutusConstr ;
+  cardano:constrIndex 0 .
+
+_:d4934e2b_plutusData_resolvedInputDatum3_f0v_f8 cardano:fieldIndex 8 ;
+  cardano:fieldValue _:d4934e2b_plutusData_resolvedInputDatum3_f0v_f8v .
+
+_:d4934e2b_plutusData_resolvedInputDatum3_f0v_f8v a cardano:PlutusConstr ;
+  cardano:constrIndex 0 .

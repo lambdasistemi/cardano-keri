@@ -73,7 +73,7 @@ policyHashBytes program = case hashScript @ConwayEra (scriptOfProgram program) o
 -- | The scripts of a deployment: three made of one byte each, the attestation policy (the hash of the program the examples carry), and another script the deployment published (the hash of a second program the examples carry).
 scriptsOf :: Int -> SBS.ShortByteString -> SBS.ShortByteString -> OverlayScripts
 scriptsOf byte program published =
-    OverlayScripts (BS.replicate 28 (fromIntegral byte)) (BS.replicate 28 (fromIntegral byte + 1)) (BS.replicate 28 (fromIntegral byte + 2)) (policyHashBytes program) [("ckeri.hash-proof-policy", policyHashBytes published)]
+    OverlayScripts (BS.replicate 28 (fromIntegral byte)) (BS.replicate 28 (fromIntegral byte + 1)) (BS.replicate 28 (fromIntegral byte + 2)) (policyHashBytes program) [("ckeri.hash-proof-policy", policyHashBytes published)] (BS.replicate 32 (fromIntegral byte + 4)) (BS.replicate 32 (fromIntegral byte + 5))
 
 -- | The fixture deployment: an attestation of 32 bytes.
 fixtureInputs :: (SBS.ShortByteString, SBS.ShortByteString) -> [(FilePath, ByteString)] -> PackageInputs

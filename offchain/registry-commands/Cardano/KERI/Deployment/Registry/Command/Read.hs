@@ -7,7 +7,8 @@
 Module      : Cardano.KERI.Deployment.Registry.Command.Read
 Description : The read side of @ckeri status@ and @ckeri checkpoint@
 
-The registry read flags and mode, the readback body and the rendering of what it reads.
+The registry read flags and mode, the readback body, the rendering of what it reads, and what a command that only reads says when
+its provider cannot be read.
 -}
 module Cardano.KERI.Deployment.Registry.Command.Read (
     RegistryReadFlags (..),
@@ -16,6 +17,10 @@ module Cardano.KERI.Deployment.Registry.Command.Read (
     registryReadMode,
     ProviderReadOpener,
     openRegistryProviderRead,
+    sayingUnread,
+    stoppingUnread,
+    resolvingUnread,
+    unacquired,
     runRegistryReadbackOver,
     renderReadback,
 ) where
@@ -38,7 +43,7 @@ import Cardano.KERI.Deployment.Registry.Command.Common (
     zeroSpend,
  )
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (recordConfiguration))
-import Cardano.KERI.Deployment.Registry.Provider (renderProviderNotBuilt, withRegistryProvider)
+import Cardano.KERI.Deployment.Registry.Provider (renderProviderNotBuilt, shownAddress, shownHost, withRegistryProvider)
 import Cardano.KERI.Deployment.Registry.ProviderRuntime (latestSessionOf)
 import Cardano.KERI.Deployment.Registry.Readback (
     Link (..),
@@ -48,10 +53,12 @@ import Cardano.KERI.Deployment.Registry.Readback (
     readCheckpoint,
     verifyInstalledWriter,
  )
+import Cardano.KERI.Deployment.Registry.SessionReads (providerOutage)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId)
 import Cardano.Node.Client.Provider (SlotNo (..))
 import Control.Applicative ((<|>))
-import Control.Exception (IOException, try)
+import Control.Exception (Exception (..), IOException, catch, throwIO, try)
+import Control.Monad (when, (>=>))
 import Control.Tracer (nullTracer)
 import Data.Bifunctor (first)
 import Data.ByteString (ByteString)
@@ -64,12 +71,13 @@ import Data.Text.Encoding qualified as TE
 import KERI.CESR (Primitive (..), parsePrimitive, qb64Aid)
 import Numeric.Natural (Natural)
 import OptEnvConf qualified as Opt
+import Singular.CLI.Receipt (OutcomeClass (..), exitCodeOf)
 import Singular.CLI.RegistryReading (completeRegistry)
 import Singular.Registry.Evidence (NoWitness)
-import Singular.Registry.LedgerProvider (Asset, LedgerProvider)
+import Singular.Registry.LedgerProvider (AcquireFailure, Asset, HistoryFailure (..), LedgerProvider (..), ReadFailure (..), Session (..))
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
 import Singular.Registry.StateToken (parseStateToken)
-import System.Exit (exitFailure)
+import System.Exit (exitFailure, exitWith)
 import System.IO (hFlush, hPutStrLn, stderr, stdout)
 
 {- | What @ckeri status@ and @ckeri checkpoint@ are given beside their identifier and provider address to read the
@@ -136,6 +144,72 @@ registryReadMode flags = case (named, rrBlueprint flags) of
 dieZero :: String -> IO a
 dieZero message = hPutStrLn stderr ("ckeri: " <> message) >> hPutStrLn stderr zeroSpend >> exitFailure
 
+-- | A read the command has no answer without was not answered: 'sayingUnread' says so.
+data Unread = Unread
+    deriving stock (Show)
+
+instance Exception Unread
+
+{- | Run a command that only reads the chain. When its provider cannot be read it ends as Singular's node-unavailable, with nothing on standard
+output and one line on standard error: what was not read, the host of the provider, and that the command sent nothing and can be run again. Nothing
+else is said: no exception, nothing the provider answered, and of its address only the host, since the rest may carry a user, a password or a token.
+-}
+sayingUnread :: String -> String -> IO a -> IO a
+sayingUnread what url command =
+    command `catch` \failure ->
+        if isJust (fromException failure :: Maybe Unread) || isJust (providerOutage failure)
+            then do
+                hPutStrLn stderr ("ckeri: " <> what <> " could not be read from the provider at " <> shownHost url <> "; this command sent nothing and can be run again")
+                exitWith (exitCodeOf NodeUnavailable)
+            else throwIO failure
+
+{- | A session that stops its command at a read the provider did not answer, wherever the command makes it, so that no part of a state is printed as if it
+were the whole answer.
+
+The line between two kinds of read is drawn here. A read of the outputs or of the tip is one the command has nothing without: every failure
+'providerOutage' names stops it. A read that follows the links from the stored state to its evidence stops it only when the provider could not be reached
+or no longer holds the point asked, which asking again can cure; a read the provider refuses (an operation it does not cover, another network) would be
+refused again, and stays the reason of its link in the readback.
+-}
+stoppingUnread :: Session w IO -> Session w IO
+stoppingUnread served =
+    served
+        { outputs = outputs served >=> stopWhen withoutAnswer
+        , tipObservation = tipObservation served >>= stopWhen withoutAnswer
+        , inclusion = inclusion served >=> stopWhen unreached
+        , tokenPath = \asset from -> tokenPath served asset from >>= stopWhen unreachedHistory
+        , transactions = transactions served >=> stopWhen unreachedHistory
+        }
+  where
+    stopWhen :: (e -> Bool) -> Either e a -> IO (Either e a)
+    stopWhen stops answered = do
+        when (either stops (const False) answered) (throwIO Unread)
+        pure answered
+    unreached :: ReadFailure -> Bool
+    unreached = \case
+        ProviderUnavailable _ -> True
+        ReleasedSession _ -> True
+        _ -> False
+    unreachedHistory :: HistoryFailure -> Bool
+    unreachedHistory = \case
+        HistoryReadFailure failure -> unreached failure
+        _ -> False
+    withoutAnswer :: ReadFailure -> Bool
+    withoutAnswer failure = unreached failure || isJust (providerOutage (toException failure))
+
+{- | The resolver of a command that only reads: the sessions it derives the registry over stop the command as 'stoppingUnread' says. A released point is
+among what stops it there, though 'providerOutage' does not name it: the commands that write keep what they had.
+-}
+resolvingUnread :: RegistryResolver -> RegistryResolver
+resolvingUnread resolver settings ledger =
+    resolver settings LedgerProvider{acquire = \wanted use -> acquire ledger wanted (use . stoppingUnread), submitTx = submitTx ledger}
+
+-- | A session that could not be acquired: the provider not read, or, for any other cause, a refusal that names it.
+unacquired :: AcquireFailure -> IO a
+unacquired failure
+    | isJust (providerOutage (toException failure)) = throwIO Unread
+    | otherwise = dieZero ("provider-not-acquired: " <> show failure)
+
 -- | How the readback opens the provider: no key and no payer, since nothing is signed.
 type ProviderReadOpener = ProviderSettings -> (LedgerProvider NoWitness IO -> IO ()) -> IO ()
 
@@ -161,63 +235,65 @@ runRegistryReadbackOver resolver open flags token blueprintPath url aid = do
                 , providerTokenFile = rrKoiosTokenFile flags
                 , providerTimeDirectory = rrNetworkTime flags
                 }
-    (identity, record) <- resolveRegistryFor nullTracer resolver "status" blueprintPath settings primary token >>= either dieZero pure
-    let blueprint = primary
-    deployment <- either (dieZero . ("deployment-refused: " <>) . renderRefusal) pure (deriveRecordedDeployment blueprint identity record)
-    proof <-
-        traverse
-            ( \path -> do
-                bound <- maybe (dieZero "a historical registry cannot qualify a prefix") pure (riMaxEquivocators identity)
-                bytes <- try @IOException (BS.readFile path) >>= either (dieZero . show) pure
-                (_, writer, tip) <- either (dieZero . ("qualified-export-invalid: " <>)) pure (replayJointExport bound bytes)
-                pure (writer, tip)
-            )
-            (rrQualifiedExport flags)
-    open settings $ \ledger ->
-        latestSessionOf
-            ledger
-            (providerMagic settings)
-            ( \session -> do
-                observed <- readCheckpoint deployment session identifier
-                case (proof, observed) of
-                    (_, Left failure) -> pure (Left (show failure))
-                    (Nothing, Right result) -> pure (Right (result, Nothing))
-                    (Just _, Right Nothing) -> pure (Left "the registry has no installed checkpoint for this identifier")
-                    (Just (writer, tip), Right (Just result))
-                        -- a qualified read says the prefix is verified only when every link of the readback holds, the token among them
-                        | Left (link, failure) <- readbackLinks result -> pure (Right (Just result, Just ("the link " <> renderLink link <> " failed: " <> renderLinkFailure failure)))
-                        | otherwise -> do
-                            verified <- verifyInstalledWriter deployment session (txInOfReference (recordConfiguration record)) result writer tip
-                            pure ((\() -> (Just result, Nothing)) <$> verified)
-            )
-            >>= \case
-                Left failure -> dieZero ("provider-not-acquired: " <> show failure)
-                Right (Left failure) -> dieZero ("provider-read-failed: " <> failure)
-                Right (Right (readback, unverified)) -> do
-                    mapM_ putStrLn (renderReadback (riMaxEquivocators identity) url aid readback)
-                    case (proof, unverified) of
-                        (Just _, Just why) -> do
-                            putStrLn ("qualified-prefix: not verified: " <> why)
-                            hFlush stdout
-                            hPutStrLn stderr zeroSpend
-                            exitFailure
-                        (Just _, Nothing) -> do
-                            putStrLn "qualified-prefix: verified through the installed checkpoint"
-                            putStrLn "off-chain freshness: unresolved"
-                            putStrLn "credential spending: separate authorization required"
-                        (Nothing, _) -> pure ()
-                    hFlush stdout
+    sayingUnread "the checkpoint" (T.unpack url) $ do
+        (identity, record) <- resolveRegistryFor nullTracer (resolvingUnread resolver) "status" blueprintPath settings primary token >>= either dieZero pure
+        let blueprint = primary
+        deployment <- either (dieZero . ("deployment-refused: " <>) . renderRefusal) pure (deriveRecordedDeployment blueprint identity record)
+        proof <-
+            traverse
+                ( \path -> do
+                    bound <- maybe (dieZero "a historical registry cannot qualify a prefix") pure (riMaxEquivocators identity)
+                    bytes <- try @IOException (BS.readFile path) >>= either (dieZero . show) pure
+                    (_, writer, tip) <- either (dieZero . ("qualified-export-invalid: " <>)) pure (replayJointExport bound bytes)
+                    pure (writer, tip)
+                )
+                (rrQualifiedExport flags)
+        open settings $ \ledger ->
+            latestSessionOf
+                ledger
+                (providerMagic settings)
+                ( \served -> do
+                    let session = stoppingUnread served
+                    observed <- readCheckpoint deployment session identifier
+                    case (proof, observed) of
+                        (_, Left failure) -> pure (Left (show failure))
+                        (Nothing, Right result) -> pure (Right (result, Nothing))
+                        (Just _, Right Nothing) -> pure (Left "the registry has no installed checkpoint for this identifier")
+                        (Just (writer, tip), Right (Just result))
+                            -- a qualified read says the prefix is verified only when every link of the readback holds, the token among them
+                            | Left (link, failure) <- readbackLinks result -> pure (Right (Just result, Just ("the link " <> renderLink link <> " failed: " <> renderLinkFailure failure)))
+                            | otherwise -> do
+                                verified <- verifyInstalledWriter deployment session (txInOfReference (recordConfiguration record)) result writer tip
+                                pure ((\() -> (Just result, Nothing)) <$> verified)
+                )
+                >>= \case
+                    Left failure -> unacquired failure
+                    Right (Left failure) -> dieZero ("provider-read-failed: " <> failure)
+                    Right (Right (readback, unverified)) -> do
+                        mapM_ putStrLn (renderReadback (riMaxEquivocators identity) url aid readback)
+                        case (proof, unverified) of
+                            (Just _, Just why) -> do
+                                putStrLn ("qualified-prefix: not verified: " <> why)
+                                hFlush stdout
+                                hPutStrLn stderr zeroSpend
+                                exitFailure
+                            (Just _, Nothing) -> do
+                                putStrLn "qualified-prefix: verified through the installed checkpoint"
+                                putStrLn "off-chain freshness: unresolved"
+                                putStrLn "credential spending: separate authorization required"
+                            (Nothing, _) -> pure ()
+                        hFlush stdout
 
 -- | What the readback prints: the stored state, with the fault bound of the registry that holds it (none when the registry was deployed without one), then the links, or the link that could not be followed.
 renderReadback :: Maybe Natural -> Text -> Text -> Maybe Readback -> [String]
 renderReadback faultBound url aid = \case
     Nothing ->
-        [ "source: " <> T.unpack url
+        [ "source: " <> shownAddress (T.unpack url)
         , "identifier: " <> T.unpack aid
         , "checkpoint: none (no output holds the active token of this identifier)"
         ]
     Just readback ->
-        ["source: " <> T.unpack url, "identifier: " <> B8.unpack (readbackIdentifier readback)]
+        ["source: " <> shownAddress (T.unpack url), "identifier: " <> B8.unpack (readbackIdentifier readback)]
             <> ["current-key: " <> B8.unpack key | key <- readbackKeys readback]
             <> ["sequence-number: " <> show (readbackSequence readback)]
             <> ["witness: " <> B8.unpack witness | witness <- readbackWitnesses readback]

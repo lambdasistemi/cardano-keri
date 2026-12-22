@@ -81,3 +81,27 @@ _:ckeri_change_policy a cardano:Identifier ;
 _:ckeri_claim_policy a cardano:Identifier ;
   cardano:leafType "PaymentScript" ;
   cardano:bytesHex "a5724a013f28fb94d0cedb09d6afc673b37e9bf6eacc662fff3f097d" .
+
+:ckeri_registry a cardano:Entity ;
+  rdfs:label "ckeri.registry" ;
+  cardano:hasIdentifier _:ckeri_registry .
+
+_:ckeri_registry a cardano:Identifier ;
+  cardano:leafType "AssetClass" ;
+  cardano:bytesHex "f2eda709c815f04752ac946de58c53fe40801a34cfff99c6614b687a7d31b149eb9ad0a23a8d8594d1c03cf65cad68134a1de4a3c013e0fb8c5a03bb" .
+
+:ckeri_registry_name a cardano:Entity ;
+  rdfs:label "7d31b149eb9ad0a23a8d8594d1c03cf65cad68134a1de4a3c013e0fb8c5a03bb" ;
+  cardano:hasIdentifier _:ckeri_registry_name .
+
+_:ckeri_registry_name a cardano:Identifier ;
+  cardano:leafType "AssetClass" ;
+  cardano:bytesHex "f2eda709c815f04752ac946de58c53fe40801a34cfff99c6614b687a7d31b149eb9ad0a23a8d8594d1c03cf65cad68134a1de4a3c013e0fb8c5a03bb" .
+
+:ckeri_registry_configuration a cardano:Entity ;
+  rdfs:label "ckeri.registry-configuration" ;
+  cardano:hasIdentifier _:ckeri_registry_configuration .
+
+_:ckeri_registry_configuration a cardano:Identifier ;
+  cardano:leafType "AssetClass" ;
+  cardano:bytesHex "6a9f3a56eae303956de79a5a8f2ca1cc878d322726c5451bf1a39af42697d27f638f63cccefbaa9b213cedbb45b5bdc26d2497e2bc08571009f9c3b2" .

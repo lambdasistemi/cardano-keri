@@ -1,12 +1,12 @@
 # Deploy a registry (once per registry)
 
-Sources: `docs/user/registry-journey.md` "Deploy"; the usage `ckeri registry deploy` prints when it is refused for a missing setting (the registry commands have no help text).
+Sources: `docs/user/registry-journey.md` "Deploy"; `ckeri registry deploy --help`.
 
-**Signs and spends.** Publishes the registry's scripts and creates the registry: eight transactions signed by the deployer's wallet (`registry-journey.md`: "script publication, the checkpoint deposit, fees and collateral"). Do not run it for a registry that exists already: the demo registry on preprod exists, the deployment owner names its state token.
+**Signs and spends.** Publishes the registry's scripts and creates the registry: ten transactions (nine publications, then the registry) signed by the deployer's wallet (`registry-journey.md`: "script publication, the checkpoint deposit, fees and collateral"). Do not run it for a registry that exists already: the demo registry on preprod exists, the deployment owner names its state token.
 
 ## Before
 
-- The chain is up; for the local chain it must run with **epochs of 500 slots**, not the default 100: with 100-slot epochs the second deploy body is refused as expired (`registry-journey.md`, the sentence after the `devnet` command).
+- The chain is up; for the local chain it must run with **epochs of 500 slots**, not the default 100: with 100-slot epochs, 10 seconds, the deploy's transactions can expire before they are sent (`registry-journey.md`, the sentence after the `devnet` command).
 - the wallet configuration file (the chain: `koios-url`, `network-magic`, and `network-time` on the local chain only) and `singular.json` (the registry: `blueprint` (only when it is not the demo shell's own)). The person's own note, not a file of the skill: the controller's vault file (`--signing-key-vault`).
 - The attested blueprint is built from the same revision as `ckeri` (`registry-journey.md`).
 - The person chooses the registry's terms once: `--registration-cost`, `--minimum-tip`, `--process-time` (milliseconds), `--booking-width` (milliseconds), `--max-equivocators` (the nonnegative bound on historical witnesses that may sign conflicting rotations; recorded at genesis). The guide's example values: registration cost 1000000, minimum tip 500000, process time 120000, booking width 90000, max equivocators 0.
@@ -32,7 +32,7 @@ A JSON receipt. The field to keep is **`stateToken`** (`POLICY.NAME`, hex): the 
 
 ## Exit codes and refusals
 
-Exit 0 on success; refusals before anything is sent exit 10; see `refusals-and-exit-codes.md`. `ckeri registry deploy` also refuses, before any transaction and by name, a premium that cannot fund the output that pays it (`premium-below-output-minimum`, `docs/user/register-on-a-local-devnet.md`, "Limits"). On a local chain whose epochs are 100 slots the run stops at the second body with a refusal naming the validity interval: restart the chain with 500-slot epochs and deploy a fresh registry.
+Exit 0 on success; a refusal by name before anything is sent exits 10, a line the parser refuses exits 2; see `refusals-and-exit-codes.md`. `ckeri registry deploy` also refuses, before any transaction and by name, a premium that cannot fund the output that pays it (`premium-below-output-minimum`, `docs/user/register-on-a-local-devnet.md`, "Limits"). On a local chain whose epochs are 100 slots the run can stop with a refusal naming the validity interval: restart the chain with 500-slot epochs and deploy a fresh registry.
 
 ## After
 
@@ -40,4 +40,4 @@ Next: `journey-register.md`.
 
 ## Not documented
 
-A total price for a deployment: the guides give per-step fees of the runs they show and no total for deploying a registry. Quote only the figures a receipt shows and say the total is not documented.
+A price fixed in advance for a deployment: fees move with the chain's parameters. What two deployments cost is in `demo-452.md`, step 1; quote it with its date and its chain.

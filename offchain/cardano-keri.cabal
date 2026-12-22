@@ -20,6 +20,7 @@ build-type:    Simple
 -- Keri68OracleSpec via Paths_cardano_keri (getDataFileName).
 data-files:
   cli-test/golden/*.txt
+  deployment-test/fixtures/*.bundle
   deployment-test/fixtures/*.cesr
   deployment-test/fixtures/compiled/*.cesr
   deployment-test/fixtures/compiled/SHA256SUMS
@@ -404,9 +405,11 @@ library registry-commands
     , contra-tracer
     , directory
     , filepath
+    , http-client
     , keri-event-log
     , memory                          >=0.18 && <0.19
     , microlens
+    , network-uri
     , opt-env-conf                    >=0.13 && <0.16
     , plutus-core
     , singular-ledger-provider
@@ -596,6 +599,7 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RegistryRecordedWalletSpec
     Cardano.KERI.Deployment.RegistryRegisterSpec
     Cardano.KERI.Deployment.RegistryRegisterStagesSpec
+    Cardano.KERI.Deployment.RegistryRepaymentFundingSpec
     Cardano.KERI.Deployment.RegistryReplaySpec
     Cardano.KERI.Deployment.RegistryRequestSpec
     Cardano.KERI.Deployment.RegistryReturnCommandSpec
@@ -603,6 +607,7 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RegistryScriptsSpec
     Cardano.KERI.Deployment.RegistrySessionReadsSpec
     Cardano.KERI.Deployment.RegistryShortDepositSpec
+    Cardano.KERI.Deployment.RegistryShownAddressSpec
     Cardano.KERI.Deployment.RegistrySingularFold
     Cardano.KERI.Deployment.RegistrySingularSignerSpec
     Cardano.KERI.Deployment.RegistrySuspensionEvaluationSpec
@@ -610,8 +615,11 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RegistryTokenFixture
     Cardano.KERI.Deployment.RegistryTransactionDumpSpec
     Cardano.KERI.Deployment.RegistryTransactionsSpec
+    Cardano.KERI.Deployment.RegistryUnreadSpec
     Cardano.KERI.Deployment.RegistryValidityEndSpec
     Cardano.KERI.Deployment.RegistryVaultSpec
+    Cardano.KERI.Deployment.RegistryWalletBundleSpec
+    Cardano.KERI.Deployment.RegistryWalletSendSpec
     Cardano.KERI.Deployment.RegistryWriterEvidenceSpec
     Cardano.KERI.Deployment.ReleaseTermsSpec
     Cardano.KERI.Deployment.RulesPackageSpec
@@ -657,6 +665,7 @@ test-suite deployment-tests
     , cardano-strict-containers
     , cardano-tx-tools:tx-build
     , cardano-wallet-tools
+    , cardano-wallet-tools:ledger
     , cardano-wallet-tools:wallet
     , cborg
     , containers
@@ -664,6 +673,7 @@ test-suite deployment-tests
     , crypton
     , directory
     , filepath
+    , haskell-lockness
     , hinotify
     , hspec                                        >=2.11 && <2.12
     , keri-event-log
@@ -671,6 +681,7 @@ test-suite deployment-tests
     , memory                                       >=0.18 && <0.19
     , microlens
     , mtl
+    , network
     , opt-env-conf                                 >=0.13 && <0.16
     , ouroboros-consensus
     , ouroboros-network:protocols

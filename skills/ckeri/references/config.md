@@ -16,7 +16,7 @@ A YAML file; a key is the flag's name without its dashes.
 | key | flag | notes |
 |---|---|---|
 | `koios-url` | `--koios-url` | the Koios-compatible address the commands read the chain through; preprod: `https://preprod.koios.rest/api/v1`; the local chain prints its own as `providerUrl` when it starts |
-| `network-magic` | `--network-magic` | `1` preprod, `42` the local chain; mainnet is refused |
+| `network-magic` | `--network-magic` | `1` preprod, `42` the local chain; the registry commands refuse mainnet |
 | `network-time` | `--network-time` | the local chain only: the directory it prints as `networkTimeDirectory`; on preprod leave it out (the recording packaged with the program is the default) |
 | `koios-token-file` | `--koios-token-file` | a hosted provider that wants a token; optional; the file is never opened by the skill |
 

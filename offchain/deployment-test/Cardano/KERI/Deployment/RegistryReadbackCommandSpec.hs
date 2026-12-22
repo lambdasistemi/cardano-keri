@@ -12,7 +12,7 @@ registry mode is chosen by the release identity, the reference record and the
 blueprint; it prints the stored identifier and ordered keys and the references
 that tie them to the booking, or names the link that could not be followed.
 -}
-module Cardano.KERI.Deployment.RegistryReadbackCommandSpec (spec) where
+module Cardano.KERI.Deployment.RegistryReadbackCommandSpec (spec, runWith, stub, withFiles) where
 
 import Cardano.Crypto.Hash.Class (hashToBytes)
 import Cardano.KERI.AID.Application (OutputReference (..))

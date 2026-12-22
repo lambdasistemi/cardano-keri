@@ -17,6 +17,7 @@ module Cardano.KERI.Deployment.RegistryAttestationCommandsSpec (
     spec,
     Registered (..),
     registered,
+    readerOver,
     runtimeIn,
     repliesFrom,
     tipStartMs,

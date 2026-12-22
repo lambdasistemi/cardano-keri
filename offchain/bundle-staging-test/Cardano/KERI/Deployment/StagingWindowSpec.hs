@@ -52,13 +52,15 @@ import Cardano.Ledger.TxIn (TxId (..), TxIn (..))
 import Cardano.Tx.Ledger (ConwayTx)
 import Cardano.Wallet.Tools.Ledger.Bundle (Bundle (..), BundleTransaction (..), bodyDeadline, bodyIdentity, decodeBundle, encodeBundle)
 import Cardano.Wallet.Tools.Ledger.Envelope (decodeTransactionEnvelope, transactionEnvelope)
-import Control.Monad (forM_)
+import Control.Exception (try)
+import Control.Monad (forM_, when)
 import Data.Aeson (Value (..))
 import Data.Aeson.KeyMap qualified as KeyMap
 import Data.ByteString qualified as BS
 import Data.Either (fromRight)
 import Data.Foldable (toList)
-import Data.List (nub, sort)
+import Data.IORef (modifyIORef, newIORef, readIORef, writeIORef)
+import Data.List (isInfixOf, isPrefixOf, nub, sort)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.List.NonEmpty qualified as NE
 import Data.Map.Strict qualified as Map
@@ -74,7 +76,8 @@ import PlutusCore.Data qualified as PLC
 import Singular.CLI.FlagGroup (signerAddress)
 import Singular.Registry.BundleInspection (ChainView (..), Finding (..), Report (..), TransactionReport (..), Verdict (..), checkNames, inspectBundle)
 import Singular.Registry.Wallet (bech32Address)
-import Test.Hspec (Spec, describe, it, shouldBe, shouldSatisfy)
+import System.IO.Error (ioeGetErrorString)
+import Test.Hspec (Spec, describe, it, shouldBe, shouldReturn, shouldSatisfy)
 
 payer :: Addr
 payer =
@@ -316,30 +319,136 @@ spec = do
             receiptStatedBodies (receipt []) `shouldBe` []
             receiptStatedBodies (Object KeyMap.empty) `shouldBe` []
             receiptStatedBodies (Object (KeyMap.fromList [("bundle", Object (KeyMap.fromList [("transactions", String "none")]))])) `shouldBe` []
-    describe "the staging threshold is Singular's strict horizon rule at the epoch boundary (A-140)" $ do
+    describe "the life of a staged body follows Singular's strict horizon rule at the epoch boundary (A-140)" $ do
         -- a chain of 500-slot epochs, k 10, f 1: ceil (3k/f) = 30 (pinned Singular's recorded devnet genesis, offchain/data/network/devnet/shelley-genesis.json)
         let horizon = ledgerHorizonSlot 500 30
-            long = stagesLongBound 500 30
-            boundAt slot = horizon slot - 1
+            life = stagedLifetime 500 30
         it "reproduces the horizons Singular's own NetworkTimeSpec records for that chain (868 to 1000, 470 to 500, 471 to 1000)" $ do
             horizon 868 `shouldBe` 1000
             horizon 470 `shouldBe` 500
             horizon 471 `shouldBe` 1000
-        it "gives the short bound below the threshold: phase 469 leaves 30 slots" $ do
-            (long 469, boundAt 469 - 469) `shouldBe` (False, 30)
-        it "gives the SHORT bound exactly at epochLength - ceil (3k/f): phase 470 leaves 29 slots and must not stage" $ do
-            (long 470, boundAt 470 - 470) `shouldBe` (False, 29)
-        it "gives the long bound one phase later: phase 471 leaves 528 slots" $ do
-            (long 471, boundAt 471 - 471) `shouldBe` (True, 528)
-        it "gives the long bound at the last slot of the epoch: phase 499 leaves 500 slots" $ do
-            (long 499, boundAt 499 - 499) `shouldBe` (True, 500)
-        it "agrees in every epoch, with the bounds the runs observed (tip 1994: 2499; the auditor's tip 1970: 1999, 29 slots)" $ do
-            [long (e * 500 + p) | e <- [0, 3, 7], p <- [469, 470, 471, 499]] `shouldBe` concat (replicate 3 [False, False, True, True])
-            boundAt 1994 `shouldBe` 2499
-            (long 1970, boundAt 1970) `shouldBe` (False, 1999)
+        it "gives the short life up to and including epochLength - ceil (3k/f), and the long one a phase later" $
+            map life [469, 470, 471, 499] `shouldBe` [30, 29, 528, 500]
+        it "agrees with the bounds the runs observed (tip 1994: 2499; the auditor's tip 1970: 1999, 29 slots)" $ do
+            1994 + life 1994 `shouldBe` 2499
+            (1970 + life 1970, life 1970) `shouldBe` (1999, 29)
         it "turns the long window on at exactly one phase for every epoch length and horizon, the first past the equality case" $
-            and [[p | p <- [0 .. e - 1], stagesLongBound e h p] == [e - h + 1 .. e - 1] | e <- [100, 500, 432000], h <- [30, 60], h < e]
+            and [[p | p <- [0 .. e - 1], stagedLifetime e h p > e - 1 - p] == [e - h + 1 .. e - 1] | e <- [100, 500, 432000], h <- [30, 60], h < e]
                 `shouldBe` True
+        it "lives 2E - 1 - p slots at a phase past E - h and E - 1 - p up to it, for every epoch length and horizon" $
+            and
+                [ [stagedLifetime e h (3 * e + p) | p <- [0 .. e - 1]] == [if p > e - h then 2 * e - 1 - p else e - 1 - p | p <- [0 .. e - 1]]
+                | e <- [100, 500, 900]
+                , h <- [30, 60, 210, 870]
+                , h < e
+                ]
+                `shouldBe` True
+
+    describe "what a step of a journey that signs outside the run is given, on epochs of 900 slots and a forecast of 870" $ do
+        -- measured on run 51027059931, eleven staged steps: staging 206 to 631 slots, the bundle check and the four refused copies 161 to 426, signing and handing over at least 55
+        let slowestStaging = 631
+            slowestInspection = 426
+            slowestHandingOver = 55
+            bound = 6499
+            receipt = [(Just "a", Just bound)]
+            bundle = [("a", Just (fromInteger bound :: Word64))]
+            needed = sum . map snd
+            admitted epochLength horizonSlots = [p | p <- [0 .. epochLength - 1], admitsStaging epochLength horizonSlots (2 * epochLength + p)]
+        it "starts at any phase that leaves a body 1,200 slots or more, not only at the first long one" $ do
+            minimumStagedLifetime `shouldBe` 1_200
+            admitted 900 870 `shouldBe` [31 .. 599]
+            (stagedLifetime 900 870 599, stagedLifetime 900 870 600) `shouldBe` (1_200, 1_199)
+        it "starts at no phase of the epochs of 500 slots, whose longest life is 708" $
+            admitted 500 210 `shouldBe` []
+        it "allows the inspection 430 slots and the signing with handing over 60, before the margin, and names each" $ do
+            needsAfterStaging `shouldBe` [("inspection", 430), ("signing and handing over", 60), ("margin", 20)]
+            needsBeforeSigning `shouldBe` [("signing and handing over", 60), ("margin", 20)]
+            map partAllowance [minBound .. maxBound] `shouldBe` [690, 430, 60]
+        it "fits the slowest step measured, part by part, from every phase it starts at" $ do
+            let fits p =
+                    let life = stagedLifetime 900 870 p
+                     in life - slowestStaging >= needed needsAfterStaging
+                            && life - slowestStaging - slowestInspection >= needed needsBeforeSigning
+                            && life - slowestStaging - slowestInspection - slowestHandingOver >= 20
+            admitted 900 870 `shouldSatisfy` all fits
+            map partAllowance [minBound .. maxBound] `shouldSatisfy` and . zipWith (<=) [slowestStaging, slowestInspection, slowestHandingOver]
+        it "judges an inspection of 426 slots inside the allowance, and finds the window closed when too little is left for it after staging" $ do
+            -- 200 slots left after staging cannot hold an inspection of 426: the step stages again before it inspects, instead of failing at the signing
+            windowVerdict bundle receipt (bound - 200) (needed needsAfterStaging) `shouldSatisfy` isShort bound
+        it "still shows a closing window: it holds at the exact fit, closes one slot later, is staged again twice and fails at the last attempt" $ do
+            let verdictAt left = windowVerdict bundle receipt (bound - left) (needed needsAfterStaging)
+            verdictAt 510 `shouldBe` WindowHolds
+            verdictAt 509 `shouldSatisfy` isShort bound
+            map (\attempt -> attemptOutcome attempt [] (verdictAt 509)) [1, 2, 3]
+                `shouldBe` [AttemptStagesAgainAfter bound, AttemptStagesAgainAfter bound, AttemptFailsOnWindow]
+        it "closes before signing too, at the exact fit of the signing, the handing over and the margin" $ do
+            let verdictAt left = windowVerdict bundle receipt (bound - left) (needed needsBeforeSigning)
+            verdictAt 80 `shouldBe` WindowHolds
+            verdictAt 79 `shouldSatisfy` isShort bound
+
+    describe "the line a step prints for each of its parts" $ do
+        it "states the slots the part took against the slots it was allowed, and says when it went over" $ do
+            partLine "fold, external" Inspection 426 `shouldBe` "fold, external: inspection took 426 slots, allowed 430"
+            partLine "fold, external" SigningAndHandingOver 61 `shouldBe` "fold, external: signing and handing over took 61 slots, allowed 60, over the allowance"
+            partLine "fold, external" Staging 690 `shouldBe` "fold, external: staging took 690 slots, allowed 690"
+        it "is printed for a part that passes and for a part that fails, and the failure is not replaced" $ do
+            forM_ [False, True] $ \fails -> do
+                tipRef <- newIORef 1_000
+                printed <- newIORef []
+                let part = do
+                        writeIORef tipRef 1_426
+                        when fails (ioError (userError "the check refused the bundle"))
+                outcome <- try (timedPart (readIORef tipRef) (\line -> modifyIORef printed (<> [line])) "s" Inspection part)
+                either (Just . ioeGetErrorString) (const Nothing) outcome
+                    `shouldBe` (if fails then Just "the check refused the bundle" else Nothing)
+                readIORef printed `shouldReturn` ["s: inspection took 426 slots, allowed 430"]
+        it "shows the part's own failure when the tip cannot be read after it, with the time from the clock on its line" $ do
+            printed <- newIORef []
+            (tipOf, tipGoes) <- tipThatGoes
+            let part = tipGoes >> ioError (userError "the check refused the bundle") :: IO ()
+            outcome <- try (timedPart tipOf (\line -> modifyIORef printed (<> [line])) "s" Inspection part)
+            either (Just . ioeGetErrorString) (const Nothing) outcome `shouldBe` Just "the check refused the bundle"
+            readIORef printed >>= (`shouldSatisfy` clockLine)
+        it "gives the part's result when only the tip cannot be read after it, with the time from the clock on its line" $ do
+            printed <- newIORef []
+            (tipOf, tipGoes) <- tipThatGoes
+            timedPart tipOf (\line -> modifyIORef printed (<> [line])) "s" Inspection (tipGoes >> pure (7 :: Int)) `shouldReturn` 7
+            readIORef printed >>= (`shouldSatisfy` clockLine)
+        it "shows the part's own failure when its line cannot be kept" $ do
+            let part = ioError (userError "the check refused the bundle") :: IO ()
+            outcome <- try (timedPart (pure 1_000) (\_ -> ioError (userError "the evidence directory is gone")) "s" Inspection part)
+            either (Just . ioeGetErrorString) (const Nothing) outcome `shouldBe` Just "the check refused the bundle"
+        it "prints the part's own time by the clock, without the time a failing tip query took after it" $ do
+            seconds <- newIORef (100 :: Double)
+            printed <- newIORef []
+            let elapse n = modifyIORef seconds (+ n)
+                tipOf = elapse 30 >> ioError (userError "chain tip: timed out")
+                part = elapse 1 >> ioError (userError "the check refused the bundle") :: IO ()
+            outcome <- try (timedPartBy (readIORef seconds) 599 tipOf (\line -> modifyIORef printed (<> [line])) "s" Inspection part)
+            either (Just . ioeGetErrorString) (const Nothing) outcome `shouldBe` Just "the check refused the bundle"
+            (map (takeWhile (/= ',')) <$> readIORef printed) `shouldReturn` ["s: inspection took 1.0 s by the clock"]
+        it "counts from the slot the step was admitted at, without reading the tip again for it" $ do
+            reads' <- newIORef (0 :: Int)
+            printed <- newIORef []
+            let tipOf = modifyIORef reads' (+ 1) >> pure 1_289
+            timedPartFrom 599 tipOf (\line -> modifyIORef printed (<> [line])) "s" Staging (pure ())
+            readIORef printed `shouldReturn` ["s: staging took 690 slots, allowed 690"]
+            readIORef reads' `shouldReturn` 1
+
+-- | A tip that reads 1,000 until the second action is run, and fails from then on, as the node's does when it is going down.
+tipThatGoes :: IO (IO Integer, IO ())
+tipThatGoes = do
+    gone <- newIORef False
+    let tipOf = readIORef gone >>= \down -> if down then ioError (userError "chain tip: timed out") else pure 1_000
+    pure (tipOf, writeIORef gone True)
+
+-- | One line that states the part's time from the clock, its allowance, and why the tip could not be read.
+clockLine :: [String] -> Bool
+clockLine = \case
+    [line] ->
+        "s: inspection took " `isPrefixOf` line
+            && all (`isInfixOf` line) [" s by the clock, allowed 430 slots; the chain's tip could not be read: ", "chain tip: timed out"]
+    _ -> False
 
 -- | The receipt's first two bodies named in each other's places.
 swapFirstTwo :: [a] -> [a]

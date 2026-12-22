@@ -16,7 +16,7 @@ As a maintainer reading a red end-to-end job, I want the journeys that sign outs
 
 ## Requirements
 
-- **wider-window**: the shards whose journeys sign outside the run (registry register and fold, external booking, external advance, attestation commands) run on a genesis of their own with security parameter 290 and epochs of 900 slots, everything else as `wideWindowGenesis`. The other shards keep theirs. A step starts at any phase that leaves a body at least 1,200 slots, so it does not wait for the first long phase.
+- **wider-window**: the shards whose journeys sign outside the run (registry register and fold, external booking, external advance, attestation commands) run on a genesis of their own with security parameter 290 and epochs of 900 slots, everything else as `wideWindowGenesis`. The other shards keep theirs. A step starts at any phase that leaves at least 1,200 slots to the bound of a body built then, counted from the slot the step starts at, so it does not wait for the first long phase.
 - **measured-first**: before the numbers are relied on, the forecast and the lifetime of a staged body are read from a devnet on that genesis and recorded; the numbers follow the measurement if it differs. The longer epochs' effect on the start of the chain (the protocol 11 upgrade takes epochs) is measured with it.
 - **allowances-match**: the inspection allowance is 430 slots and signing with handing over is 60, before the margin; the processing time of these journeys' registries is 400 s and their booking width 180 s, so that three attempts fit before the deadline. The other journeys' terms do not change.
 - **times-are-printed**: each step prints the slots its staging, its inspection and its signing with handing over took, each against what was allowed, whether it passes or fails.
@@ -24,7 +24,7 @@ As a maintainer reading a red end-to-end job, I want the journeys that sign outs
 
 ## What the journeys no longer show
 
-That a step fits the 708 slots of the former genesis or an inspection of 70 slots. No product behaviour promises either. The commands, the bodies, the altered copies and every check of a step are the same.
+That a step fits the 708 slots of the former genesis, or an inspection the 70 slots formerly allowed. No product behaviour promises either. The commands, the bodies, the altered copies and every check of a step are the same.
 
 ## Model position
 

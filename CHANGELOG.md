@@ -14,6 +14,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - `ckeri wallet send` and `submit` look for a transaction the provider accepted until `--confirm-timeout` (600 s) and then end with status 13; status 15 is left for a submission whose own answer was lost
 - `ckeri wallet send` never spends an output that carries a reference script or a datum, so the scripts a deploy published stay where they are
 
+### Fixed
+
+- `ckeri status`, `ckeri checkpoint` and `ckeri attestation read` end with status 12 and one line when the provider cannot be read, also while the links are followed; before, status 1 with an exception, or status 0 with `links: not linked`
+- what the read commands and `ckeri`'s own refusals print of the provider's address holds no user, password, query or fragment. Known limit: a write that cannot open its provider still prints the whole address in its receipt (https://github.com/lambdasistemi/singular/issues/903)
+
 ## 0.13.1
 
 ### Documentation

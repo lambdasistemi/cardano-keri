@@ -1,10 +1,13 @@
 {- |
 Module      : Cardano.KERI.Deployment.Registry.Provider
-Description : The ledger provider a registry command runs over, built where it is built and nowhere else, and the one rule for the directory of the network time
+Description : The ledger provider a registry command runs over, built where it is built and nowhere else, what is printed of its address, and the one rule for the directory of the network time
 
 A registry command runs over the ledger provider Singular builds from the provider settings (a URL and an optional token file): the node-socket provider it
 once could run on is retired, and its flags are refused by the shared reader. This module holds the one construction of that provider, the rule for the directory of the network time that every
 provider command of ckeri shares, and the noun the reports use for the other end of the chain.
+
+The address of the provider may carry a user, a password or a token. What the commands of ckeri print of it is decided here alone: the scheme, the
+host, the port and the path.
 -}
 module Cardano.KERI.Deployment.Registry.Provider (
     nonEmptyDirectory,
@@ -15,20 +18,51 @@ module Cardano.KERI.Deployment.Registry.Provider (
     withRegistryProvider,
     withTracedRegistryProvider,
     renderProviderNotBuilt,
+    shownAddress,
+    shownHost,
 ) where
 
 import Control.Tracer (Tracer, nullTracer, traceWith)
 import Data.ByteString (ByteString)
 import Data.List (stripPrefix)
+import Data.Maybe (isJust)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Text.Encoding.Error (lenientDecode)
+import Network.HTTP.Client qualified as Http
+import Network.URI (URI (..), URIAuth (..), escapeURIString, isAllowedInURI, parseURI)
 import Singular.CLI.Trace (Trace, backendUnder)
 import Singular.Registry.Evidence (NoWitness)
 import Singular.Registry.LedgerProvider (LedgerProvider)
 import Singular.Registry.LocknessKoios (withLocknessKoiosObserved)
-import Singular.Registry.ProviderSettings (ProviderSettings)
+import Singular.Registry.ProviderSettings (ProviderSettings (..))
 import Singular.Registry.ServiceEvidence (serviceBackendEvent)
+
+{- | The address as a strict parser reads it, with the part that names the host. The client takes some texts this one does not read: nothing of such a
+text is printed.
+-}
+namedAddress :: String -> Maybe (URI, URIAuth)
+namedAddress given = do
+    uri <- parseURI (escapeURIString isAllowedInURI given)
+    (,) uri <$> uriAuthority uri
+
+{- | The provider's address as ckeri prints it: its scheme, host, port and path, never a user, a password, a query or a fragment. An address with
+none of those is printed as it was given. In place of a text that cannot be read the setting is named.
+-}
+shownAddress :: String -> String
+shownAddress given = case namedAddress given of
+    Nothing -> unshownAddress
+    Just (uri, authority)
+        | null (uriUserInfo authority) && null (uriQuery uri) && null (uriFragment uri) -> given
+        | otherwise -> uriScheme uri <> "//" <> uriRegName authority <> uriPort authority <> uriPath uri
+
+-- | The host of the provider's address, or the setting where no host can be read.
+shownHost :: String -> String
+shownHost = maybe unshownAddress (uriRegName . snd) . namedAddress
+
+-- | What stands for an address of which nothing is printed.
+unshownAddress :: String
+unshownAddress = "the value of --koios-url"
 
 -- | What a refusal of an empty directory of the network time says after the name of the flag.
 networkTimeNeedsValue :: String
@@ -84,7 +118,19 @@ This is the one place this program asks for the provider. A provider that cannot
 a URL that is none) is the reason in words, without the path of the token file.
 -}
 withTracedRegistryProvider :: Tracer IO Trace -> ProviderSettings -> (LedgerProvider NoWitness IO -> IO a) -> IO (Either T.Text a)
-withTracedRegistryProvider tracer = withLocknessKoiosObserved (mapM_ (traceWith (backendUnder tracer)) . serviceBackendEvent)
+withTracedRegistryProvider tracer settings use
+    | isBaseAddress (providerUrl settings) = withLocknessKoiosObserved (mapM_ (traceWith (backendUnder tracer)) . serviceBackendEvent) settings use
+    | otherwise = pure (Left notABaseAddress)
+
+{- | Whether the library takes the text for the address of its service: the library's own test, asked before the library is, because its refusal
+repeats the text.
+-}
+isBaseAddress :: String -> Bool
+isBaseAddress address = isJust (Http.parseRequest address :: Maybe Http.Request)
+
+-- | The refusal of a text that is no address: where it is set, and none of the text.
+notABaseAddress :: T.Text
+notABaseAddress = "the address given by --koios-url (also CWT_KOIOS_URL, or koios-url in the wallet configuration file) is not a base address: an http or https URL with a host"
 
 -- | The provider of a command that keeps no trace: the status and checkpoint reads, and the stand-ins of the tests.
 withRegistryProvider :: ProviderSettings -> (LedgerProvider NoWitness IO -> IO a) -> IO (Either T.Text a)

@@ -31,6 +31,8 @@ A JSON receipt (`registry-journey.md`): `outcome` `success`, **`booking-output`*
 - Registered already: `already registered in this registry: the active token of KEY stands at the checkpoint validator's address`, before any transaction, exit 10.
 - Deposit under the floor: `deposit-below-floor: the requested deposit of N lovelace is below the registry's initial floor of M lovelace (minimum ADA … + checkpoint deposit … + freeze bond … + one premium …); nothing was staged, signed or sent`, exit 10.
 - An export that cannot be read or lacks its receipts: `kli-export-invalid`.
+- No slot to book in yet: `no-interval-yet: the provider's forecast shows no slot to book in at the machine's clock (<UTC time>)`. It can come before the first transaction (`nothing was submitted; nothing was spent`: run again freely), after the chunk certificates of a long event settled (`the chunk certificates settled: …`), or after the premint settled (`the premint of the hash proof settled: …` and `the booking was not built`). In the last two a second run mints its own certificates and premint and pays their fees again: tell the person what was spent before they run it again. The table in `refusals-and-exit-codes.md` lists the stages.
+- A registry whose booking width is shorter than a slot: `booking-width-below-slot-length: the registry's booking width 5 s is shorter than a slot of 6 s` (seconds or minutes), before any transaction, exit 10; running again changes nothing.
 Full list: `refusals-and-exit-codes.md`.
 
 ## Check after

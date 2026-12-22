@@ -96,11 +96,11 @@ instance Opt.HasParser Instructions where
             $ Opt.commands
                 [ Opt.command
                     "status"
-                    "Report an AID's checkpoint from the registry"
+                    "Report an identifier as the registry holds it: its keys, sequence number, witnesses and fault bound"
                     (Opt.subConfig "status" (Status <$> readSettingsParser <*> registryReadFlagsParser))
                 , Opt.command
                     "checkpoint"
-                    "Report one checkpoint from the registry"
+                    "Report the checkpoint output to spend"
                     (Opt.subConfig "checkpoint" (Checkpoint <$> readSettingsParser <*> registryReadFlagsParser))
                 , Opt.command
                     "wallet"

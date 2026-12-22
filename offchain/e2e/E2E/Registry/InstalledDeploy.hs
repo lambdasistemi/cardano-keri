@@ -408,7 +408,7 @@ attestedDeployJourney _startedAt socket lsq ltxs = do
                 <> term "--minimum-tip" (minimumTip params')
                 <> term "--process-time" (processTime params')
                 <> term "--booking-width" (bookingWidth params')
-                <> term "--minimum-ada" (registryMinimumAda terms)
+                <> ["--release-identity-out", "release-identity.json", "--reference-record-out", "reference-outputs.json"]
     (code, out, err) <-
         withinSecs 3_000 "ckeri registry deploy (attested)" $
             Proc.readCreateProcessWithExitCode
@@ -604,7 +604,7 @@ registryDeployJourney timing startedAt socket lsq ltxs = do
                 <> term "--minimum-tip" (minimumTip params')
                 <> term "--process-time" (processTime params')
                 <> term "--booking-width" (bookingWidth params')
-                <> term "--minimum-ada" (registryMinimumAda terms)
+                <> ["--release-identity-out", "release-identity.json", "--reference-record-out", "reference-outputs.json"]
         runCkeri dir =
             withinSecs (timeoutSeconds * 10) "ckeri registry deploy" $
                 Proc.readCreateProcessWithExitCode

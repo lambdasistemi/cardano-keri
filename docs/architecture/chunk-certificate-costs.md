@@ -3,7 +3,7 @@
 An event over 1,024 bytes is hashed in chunks bound by certificates
 ([Events over 1,024 bytes](../what-it-does.md#events-over-1024-bytes)),
 and every layer refuses an event above **2,048 bytes**. This page gives what each step costs against the limits in force:
-17.5 M memory, 10 G steps and 16,384 bytes per transaction.
+16.5 M memory, 10 G steps and 16,384 bytes per transaction, on mainnet and, since epoch 333 (22 December 2026), on preprod, which allowed 17.5 M before.
 
 ```mermaid
 sequenceDiagram
@@ -61,7 +61,7 @@ event stretched through its anchor:
 |---|---:|---:|---:|---:|---:|
 | Memory | 8.52 M | 12.15 M | 15.77 M | 19.39 M | 23.01 M |
 
-An event whose anchor is longer than about 1,100 bytes is therefore refused by cost at booking and advance, not by size, before the
+An event whose anchor is longer than about 1,030 bytes is therefore refused by cost at booking and advance, not by size, before the
 rest of the transaction is counted. This is a measured limit of this implementation, not a rule of the model. The real events this
 bound is for, the 1,050-byte group inception and the 1,181-byte GLEIF Root inception, have an empty anchor.
 
@@ -82,7 +82,7 @@ nix run --no-write-lock-file .#e2e-registry-register-fold -- --match "#706 ckeri
 ```
 
 Each line it prints starts `measure:`. The sizes are of the unsigned bodies (one signature adds about 100 bytes). The declared units
-are those of the transaction; a transaction `ckeri` builds is declared at the units the node evaluated for it plus a tenth, and the
+are those of the transaction; a transaction `ckeri` builds is declared at the units the node evaluated for it plus a tenth, less where the whole tenth would cross the limits, and the
 evaluated units are the ones its report names (`…-evaluated-units`).
 
 | Transaction | Bytes | Declared memory | Declared steps | Evaluated memory | Evaluated steps |
@@ -94,9 +94,9 @@ evaluated units are the ones its report names (`…-evaluated-units`).
 | Fold | 1,795 | 2,235,717 | 1,067,146,158 | not reported | not reported |
 | Advance, rotation of the group | 6,327 | 11,966,775 | 5,691,017,659 | not reported | not reported |
 
-All are within 16,384 bytes, 17.5 M memory and 10 G steps. The fold and the advance are built by Singular's builders, which report the
+All are within 16,384 bytes, 16.5 M memory and 10 G steps. The fold and the advance are built by Singular's builders, which report the
 units they declare and not the ones the node evaluated, so those cells are empty. The premint's 1,593,910 memory (1,593,448 in an earlier run: the cost moves by a few hundred with the transaction identifiers it reads) is the node's evaluation of the real transaction over the real group inception; the 1,615,917 of the validator
-table is one Aiken run of the premint handler on a constant transaction. They are two measurements of the same step, 1.4% apart, not one number. The booking, at 9.5 M of 17.5 M
+table is one Aiken run of the premint handler on a constant transaction. They are two measurements of the same step, 1.4% apart, not one number. The booking, at 9.5 M of 16.5 M
 memory for an inception of 1,050 bytes with an empty anchor, is the transaction that grows with the anchor.
 
 ### Transactions per registration
@@ -118,10 +118,10 @@ chain; the receipts of the runs are in the [preprod record](chunk-certificate-pr
 
 - **Bytes** and **Fee**: the node's own record of the transaction, read from Koios (the fees equal the ones the receipts print).
 - **Declared**: the execution units written into the transaction, summed over its scripts, read from the submitted transaction (the one whose id is in the first column).
-- **Evaluated**: the units the node evaluated, as the command's receipt prints them; `ckeri` declares a transaction at its evaluated units plus a tenth. Singular's builders
+- **Evaluated**: the units the node evaluated, as the command's receipt prints them; `ckeri` declared each transaction of these runs at its evaluated units plus a tenth. Singular's builders
   report the declared units only, so a deployment, a fold and an advance have none, and a publication of a script runs no script.
 
-Limits in force: 17.5 M memory, 10 G steps, 16,384 bytes.
+Limits in force when these ran: 17.5 M memory, 10 G steps, 16,384 bytes. Preprod allows 16.5 M memory since epoch 333.
 
 ### Registering a 1,050-byte group inception: four transactions
 
@@ -165,7 +165,7 @@ Seven weighted keys, five witnesses with a threshold of four, and five receipts.
 | Booking | `238c35b76886bd857d1c5316179a72864f29a054399521c37aaf72b2d776b7b1` | 4,030 | 2,345,266 | 16,536,921 | 6,300,196,154 | 15,033,563 | 5,727,451,048 |
 | Fold | `a3ce7bd1cb6f2712251256b41937e9be20bd99c3757b78b6fc15fba5b70ce09d` | 2,076 | 755,171 | 2,246,165 | 1,216,051,007 | not reported | not reported |
 
-The four transactions of the registration cost 5,584,039 lovelace in fees. The booking is the largest: 16.5 M of the 17.5 M memory a transaction may declare (94.5%), because the event has seven weighted keys and five receipts to verify.
+The four transactions of the registration cost 5,584,039 lovelace in fees. The booking is the largest: 16.5 M of the 17.5 M memory a transaction could then declare (94.5%), because the event has seven weighted keys and five receipts to verify.
 The checkpoint was read back from the chain: see the [preprod record](chunk-certificate-preprod-record.md#4-the-gleif-root-inception).
 
 ### Deploying the registry that holds the Root
@@ -207,11 +207,14 @@ The registry these runs used was deployed with this branch's scripts, including 
 
 ### Against the limits
 
-| | Largest on preprod | Limit | Share |
+| | Largest on preprod | Limit when it ran | Share |
 |---|---|---:|---:|
 | Transaction size | 16,372 bytes (publishing the booking attestation of the registry that holds the Root) | 16,384 | 99.9% |
 | Declared memory | 16,536,921 (booking of the GLEIF Root) | 17,500,000 | 94.5% |
 | Declared steps | 6,300,196,154 (booking of the GLEIF Root) | 10,000,000,000 | 63.0% |
+
+The booking of the Root declared 16,536,921 memory, over the 16,500,000 preprod allows since epoch 333. The node evaluated it at 15,033,563, which fits:
+`ckeri` now brings the margin down so that a transaction whose evaluated units fit is declared within the limits, and has the node evaluate it at the units it declares before it is sent.
 
 The transaction of a registration that comes closest to the size limit is the premint of the Root's inception, at 12,017 bytes. The publication of the
 booking attestation, 16,372 bytes, is a script publication that comes before any registration.

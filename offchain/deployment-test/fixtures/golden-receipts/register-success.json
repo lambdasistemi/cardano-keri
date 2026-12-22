@@ -15,7 +15,7 @@
         "premint-fee": "733035",
         "premint-transaction": "96e6a20aaed1274abe44ad9b395ccd5b85f1327ff9339d952bec79ae4e09eb46",
         "proof-output": "96e6a20aaed1274abe44ad9b395ccd5b85f1327ff9339d952bec79ae4e09eb46#0",
-        "time-left-ms": "93400",
+        "time-left-ms": "92400",
         "validity-interval-ms": "1800010000000..1800010005000",
         "validity-interval-slots": "10000..10005"
     }

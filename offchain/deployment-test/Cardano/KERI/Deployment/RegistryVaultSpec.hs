@@ -258,13 +258,12 @@ runners =
                     , rdConfirmTimeout = Nothing
                     , rdTrace = noTraceRequest
                     , rdReferenceLovelace = Nothing
-                    , rdReleaseIdentityOut = unreadable directory "identity"
-                    , rdReferenceRecordOut = unreadable directory "record"
+                    , rdReleaseIdentityOut = Just (unreadable directory "identity")
+                    , rdReferenceRecordOut = Just (unreadable directory "record")
                     , rdRegistrationCost = 1_000_000
                     , rdMinimumTip = 500_000
                     , rdProcessTime = 90_000
                     , rdBookingWidth = 5_000
-                    , rdMinimumAda = 5_000_000
                     , rdMaxEquivocators = 1
                     }
     register directory given =
@@ -838,7 +837,7 @@ deployLine dir =
         <> ["--blueprint", dir </> "no-such-blueprint.json"]
         <> ["--release-identity-out", dir </> "identity.json", "--reference-record-out", dir </> "record.json"]
         <> ["--registration-cost", "1000000", "--minimum-tip", "500000", "--process-time", "90000", "--booking-width", "5000"]
-        <> ["--minimum-ada", "5000000", "--max-equivocators", "1", "--signing-key", dir </> "payment.skey"]
+        <> ["--max-equivocators", "1", "--signing-key", dir </> "payment.skey"]
 
 bannerLine :: String
 bannerLine = "ckeri: not for mainnet"
@@ -984,7 +983,7 @@ recordedReceipts :: [(String, [String], [String])]
 recordedReceipts =
     [
         ( "registry deploy"
-        , ["bundle", "command", "outcome", "reconciled", "referenceRecord", "registry", "releaseIdentity", "stateToken", "steps", "submissions", "transactions"]
+        , ["bundle", "command", "outcome", "reconciled", "referenceOutputs", "registry", "releaseIdentity", "stateToken", "steps", "submissions", "transactions"]
         , ["stateToken"]
         )
     ,

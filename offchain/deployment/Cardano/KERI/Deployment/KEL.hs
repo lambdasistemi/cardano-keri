@@ -22,6 +22,8 @@ module Cardano.KERI.Deployment.KEL (
     thresholdFromSpelling,
     StreamEvent (..),
     streamEvents,
+    streamSignatures,
+    streamReceipts,
 ) where
 
 import Cardano.KERI.AID.Blake3.Checkpoint (blake3Hash)
@@ -77,7 +79,7 @@ import Data.ByteString.Char8 qualified as B8
 import Data.IntMap.Strict qualified as IntMap
 import Data.IntSet qualified as IntSet
 import Data.List (elemIndex, find, nub)
-import Data.Maybe (mapMaybe)
+import Data.Maybe (catMaybes, mapMaybe)
 import Data.Text (Text)
 import Data.Text.Encoding qualified as TE
 import KERI.CESR (
@@ -94,11 +96,16 @@ import KERI.EventLog.Fields (
  )
 import KERI.EventLog.Stream (
     EventHeader (..),
+    IndexedSignature (..),
     StreamEvent (..),
+    eventName,
+    indexedPair,
     isAsciiWhitespace,
     parseAttachments,
     splitMessage,
     streamEvents,
+    streamReceipts,
+    streamSignatures,
  )
 import Numeric.Natural (Natural)
 
@@ -182,10 +189,13 @@ parseInceptionExport :: ByteString -> Either String InceptionExport
 parseInceptionExport stream = do
     (raw, attachments, _) <- splitMessage stream
     (controllerSignatures, witnessReceipts, _) <-
-        parseAttachments attachments
+        parseAttachments raw attachments
     when (null controllerSignatures) $
         Left "KEL inception has no controller indexed signatures"
-    inceptionFromEvent raw controllerSignatures witnessReceipts
+    inception <- inceptionFromEvent raw (map indexedPair controllerSignatures) (map indexedPair witnessReceipts)
+    header <- first ("event: " <>) (eitherDecodeStrict' raw)
+    first renderRotationRefusal (signaturesNameKeys header (length (cdCurKeys (inceptionDatum inception))) controllerSignatures)
+    pure inception
 
 {- | The registration material of one inception from its exact signed bytes and its
 indexed attachments. This is the one construction of an 'InceptionExport': the
@@ -323,11 +333,15 @@ parseRotationExport stream = do
         (Left . ("rotation successor datum is malformed: " <>) . show)
         Right
         (keyStateWellFormed datum)
-    (eventSignatures, witnessReceipts, _) <- parseAttachments attachments
+    (eventSignatures, receipts, _) <- parseAttachments raw attachments
+    let witnessReceipts = map indexedPair receipts
     when (null eventSignatures) $
         Left "KEL rotation has no controller indexed signatures"
+    header <- first ("rotation: " <>) (eitherDecodeStrict' raw)
+    -- the prior next rule authorises as the model's Threshold.satisfied does: a declared rule may be admissible and sign nothing
+    committedSigned <- first renderRotationRefusal (priorNextSigners old header currentKeys raw eventSignatures)
     let controllerPositions =
-            verifiedPositions currentKeys raw eventSignatures
+            verifiedPositions currentKeys raw (map indexedPair eventSignatures)
     unless
         ( evaluate
             (rotationCurrentThreshold event)
@@ -335,12 +349,11 @@ parseRotationExport stream = do
             controllerPositions
         )
         (Left "KEL rotation controller signatures are below threshold")
-    -- the prior next rule authorises as the model's Threshold.satisfied does: a declared rule may be admissible and sign nothing
     unless
         ( signingSatisfied
             (cdNextThreshold old)
             (length $ cdNextKeys old)
-            controllerPositions
+            committedSigned
         )
         (Left "KEL rotation signatures do not satisfy the prior next threshold")
     if toad == 0
@@ -366,7 +379,7 @@ parseRotationExport stream = do
             , rotationDatum = datum
             , rotationEvidence = evidence
             , rotationOutgoingReceipts = []
-            , rotationEventSignatures = eventSignatures
+            , rotationEventSignatures = map indexedPair eventSignatures
             }
 
 verifiedPositions ::
@@ -417,6 +430,10 @@ data RotationRefusal
       RotationNotLater !Integer !Integer
     | -- | the verified signers do not satisfy the live checkpoint's next threshold over its commitments
       PriorQuorumUnsatisfied
+    | -- | a signature names a current index beyond the keys of its event: the event, the code, the index and the number of keys
+      SignatureIndexOutsideKeys !String !String !Int !Int
+    | -- | a verified signature names, as its prior-next index, a next-key digest of the checkpoint that its signing key does not open: the native sequence, the current index and the prior-next index
+      PriorNextIndexRefused !Integer !Int !Int
     | -- | the verified signers do not satisfy the rotation's own current threshold
       CurrentQuorumUnsatisfied
     | -- | the witnesses' receipts verified are fewer than the rotation's threshold
@@ -446,6 +463,16 @@ renderRotationRefusal = \case
     RotationNotLater live signed -> "rotation-not-later: the rotation is of native sequence " <> show signed <> ", the live checkpoint's is " <> show live
     PriorQuorumUnsatisfied ->
         "next-key-commitment: the keys that signed do not satisfy the live checkpoint's next-key threshold over its commitments"
+    SignatureIndexOutsideKeys event code index keys ->
+        event <> ": the " <> code <> " signature at current index " <> show index <> " is outside the " <> show keys <> " keys of the event"
+    PriorNextIndexRefused sn current priorNext ->
+        "rot s "
+            <> show sn
+            <> ": prior-next index "
+            <> show priorNext
+            <> " of the signature at current index "
+            <> show current
+            <> " names a next-key digest the signing key does not open"
     CurrentQuorumUnsatisfied -> "current-threshold: the keys that signed do not satisfy the rotation's own current threshold"
     JointWitnessRefused reason -> "joint-witness: " <> reason
     ReceiptQuorumUnsatisfied -> "receipt-quorum: the witnesses' receipts verified are fewer than the rotation's threshold"
@@ -539,6 +566,7 @@ replayJointWriter bound writer stream = do
         [] -> Left (JointWitnessRefused "the inception is missing")
         firstEvent : rotations -> do
             inception <- first WriterUnreadable (inceptionFromEvent (streamRaw firstEvent) (streamSignatures firstEvent) (streamReceipts firstEvent))
+            signaturesNameKeys (streamHeader firstEvent) (length (cdCurKeys (inceptionDatum inception))) (streamControllerSignatures firstEvent)
             let initial = inceptionDatum inception
             witnessedInception inception
             replayed <- foldM (\old e -> fst <$> jointStep bound old e) initial rotations
@@ -654,11 +682,10 @@ rotationStepState old event = do
     adds <- first RotationMalformed (traverse (decodePublicKey "ba") (rotationWitnessAdds rotation))
     -- the signers: the positions of the rotation's keys whose signatures verify over the exact bytes
     let verified = verifiedPositions currentKeys raw (streamSignatures event)
-        signerCommitments = [blake3Hash (qb64Verkey key) | (position, key) <- zip [0 ..] currentKeys, position `IntSet.member` verified]
-        committedSigned = IntSet.fromList [position | (position, commitment) <- zip [0 ..] (cdNextKeys old), commitment `elem` signerCommitments]
         incoming = cdWitnesses datum
         toad = cdToad datum
         receipted = verifiedPositions incoming raw (streamReceipts event)
+    committedSigned <- priorNextSigners old (streamHeader event) currentKeys raw (streamControllerSignatures event)
     unless (signingSatisfied (cdNextThreshold old) (length (cdNextKeys old)) committedSigned) $ Left PriorQuorumUnsatisfied
     unless (signingSatisfied (rotationCurrentThreshold rotation) (length currentKeys) verified) $ Left CurrentQuorumUnsatisfied
     unless (null incoming || toad > 0) $ Left (RotationMalformed "a rotation with witnesses names a receipt threshold of zero")
@@ -673,6 +700,38 @@ evaluation alone would take a zero count, or a rule over only some of the keys, 
 -}
 signingSatisfied :: Threshold -> Int -> IntSet.IntSet -> Bool
 signingSatisfied = satisfied
+
+{- | The signatures of an event name keys it has: a current index beyond them is refused, naming the event, the code and
+the index, rather than left uncounted.
+-}
+signaturesNameKeys :: EventHeader -> Int -> [IndexedSignature] -> Either RotationRefusal ()
+signaturesNameKeys header keys signatures =
+    forM_ signatures $ \signature ->
+        unless (signatureCurrentIndex signature < keys) $
+            Left (SignatureIndexOutsideKeys (eventName header) (B8.unpack (signatureCode signature)) (signatureCurrentIndex signature) keys)
+
+{- | The positions among the prior event's next-key commitments that the signatures of a rotation count toward.
+
+A signature counts toward the prior next threshold when it verifies over the exact event bytes under the key its current
+index selects, and it carries a prior-next index (the codes of both lists, @A@ and @2A@) that names the commitment the
+key opens. A signature of the current list alone (@B@, @2B@) counts toward the rotation's own threshold only. A
+verified signature whose prior-next index names a commitment its key does not open is refused: no index makes a key
+count that the commitments would not count. A signature that does not verify counts nowhere and is not read further.
+-}
+priorNextSigners :: KeyStateView -> EventHeader -> [ByteString] -> ByteString -> [IndexedSignature] -> Either RotationRefusal IntSet.IntSet
+priorNextSigners old header currentKeys raw signatures = do
+    signaturesNameKeys header (length currentKeys) signatures
+    IntSet.fromList . catMaybes <$> traverse position signatures
+  where
+    sequenceNumber = headerSequence header
+    position signature = case atMay currentKeys (signatureCurrentIndex signature) of
+        Just key
+            | verifyEd25519 key raw (signatureRaw signature) -> case signaturePriorNextIndex signature of
+                Nothing -> Right Nothing
+                Just opened
+                    | atMay (cdNextKeys old) opened == Just (blake3Hash (qb64Verkey key)) -> Right (Just opened)
+                    | otherwise -> Left (PriorNextIndexRefused sequenceNumber (signatureCurrentIndex signature) opened)
+        _ -> Right Nothing
 
 -- | The digest of an event's own signed bytes, recomputed: the event is identified by it.
 recomputedDigest :: ByteString -> EventHeader -> Either String ByteString

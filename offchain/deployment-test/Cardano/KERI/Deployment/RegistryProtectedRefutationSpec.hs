@@ -191,6 +191,7 @@ rotationOfKey key prior sn cuts adds receipted =
             { Kel.rotAid = Kel.madeAid prior
             , Kel.rotSn = sn
             , Kel.rotPrior = Kel.madeDigest prior
+            , Kel.rotPriorNext = Kel.madeNext prior
             , Kel.rotKeys = [key]
             , Kel.rotThreshold = Kel.Count 1
             , Kel.rotNext = [key]
@@ -210,6 +211,7 @@ interactionOfKey key prior sn =
             { Kel.ixnAid = Kel.madeAid prior
             , Kel.ixnSn = sn
             , Kel.ixnPrior = Kel.madeDigest prior
+            , Kel.ixnNext = Kel.madeNext prior
             , Kel.ixnKeys = [key]
             , Kel.ixnSigners = [key]
             }

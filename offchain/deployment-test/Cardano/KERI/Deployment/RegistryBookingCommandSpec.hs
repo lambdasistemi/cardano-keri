@@ -13,6 +13,7 @@ boundary, what it leaves alone. The words a refusal is made of are spelled here.
 module Cardano.KERI.Deployment.RegistryBookingCommandSpec (spec, Setup (..), withSetup, openerOver, runCaptured, requestText, keyEnvelope, keyAddressText) where
 
 import Cardano.Crypto.DSIGN.Class (deriveVerKeyDSIGN, rawDeserialiseSignKeyDSIGN)
+import Cardano.KERI.Deployment.Registry.Chain (Observation (..), RegistryRuntime (..))
 import Cardano.KERI.Deployment.Registry.Command.Common (parseRequestReference)
 import Cardano.KERI.Deployment.Registry.Command.Fold (RegistryFoldSettings (..))
 import Cardano.KERI.Deployment.Registry.Command.Register (RegistryRegisterSettings (..), runRegistryRegisterWith)
@@ -37,7 +38,7 @@ import Data.ByteArray.Encoding (Base (Base16), convertFromBase)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as B8
 import Data.Either (isLeft, isRight)
-import Data.IORef (modifyIORef', newIORef, readIORef)
+import Data.IORef (atomicModifyIORef', modifyIORef', newIORef, readIORef)
 import Data.List (isInfixOf)
 import Data.Maybe (isJust)
 import Data.Text qualified as T
@@ -220,6 +221,33 @@ spec = describe "#351 ckeri registry register and ckeri registry fold" $ around_
                 fmap ("kli-export-invalid" `isInfixOf`) (receiptField "reason" out) `shouldBe` Just True
                 err `shouldSatisfy` (not . ("kli-export-invalid" `isInfixOf`))
                 reachedBy >>= (`shouldBe` [])
+        it "keeps the registry's booking width and the slot's length in milliseconds as fields of the refusal, and says them in seconds" $ do
+            world <- newWorld 6_000
+            withSetup world $ \setup -> do
+                (opener, _) <- openerOver noFaults world walletAddress
+                (code, out, _) <- withCurrentDirectory (setupDirectory setup) (runCaptured (runRegistryRegisterWith (worldResolver world) (scriptedWriter opener) (setupRegister setup)))
+                code `shouldBe` exitCodeOf ClientRefusal
+                receiptField "reason" out `shouldSatisfy` maybe False ("booking-width-below-slot-length: the registry's booking width 5 s is shorter than a slot of 6 s" `isInfixOf`)
+                (receiptField "booking-width-ms" out, receiptField "slot-length-ms" out) `shouldBe` (Just "5000", Just "6000")
+        it "keeps the machine's clock in milliseconds as a field of a refusal that finds no slot to book in, and says it in UTC" $ do
+            world <- newWorld 1_000
+            withSetup world $ \setup -> do
+                (opener, _) <- openerOver noFaults world walletAddress
+                calls <- newIORef (0 :: Int)
+                let noSlotAfterThePremint runtime =
+                        runtime
+                            { rtObserve = do
+                                n <- atomicModifyIORef' calls (\c -> (c + 1, c))
+                                observed <- rtObserve runtime
+                                pure (if n >= 1 then observed{obsHorizonSlot = obsTipSlot observed} else observed)
+                            }
+                    wrapped access use = opener access (\(runtime, payer) -> use (noSlotAfterThePremint runtime, payer))
+                (code, out, _) <- withCurrentDirectory (setupDirectory setup) (runCaptured (runRegistryRegisterWith (worldResolver world) (scriptedWriter wrapped) (setupRegister setup)))
+                code `shouldBe` exitCodeOf ClientRefusal
+                -- the clock reads 10:46:41.100 UTC, one second and a tenth after the tip slot starts (the tip slot 10000 of one-second slots from the origin)
+                receiptField "reason" out `shouldSatisfy` maybe False ("no-interval-yet: the provider's forecast shows no slot to book in at the machine's clock (2027-01-15T10:46:41.100Z)" `isInfixOf`)
+                -- the field is that reading to the millisecond, not seconds and not rounded
+                receiptField "machine-clock-ms" out `shouldBe` Just "1800010001100"
 
     describe "a request reference" $ do
         it "takes a request reference only with an index a transaction can have" $ do

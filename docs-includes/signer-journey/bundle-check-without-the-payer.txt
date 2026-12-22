@@ -1,5 +1,0 @@
-$ cwt bundle check step.bundle --rules registry-package --rules-identity sha256:c7ce2084a977056d7533b157ceee2b81c1484e266d0427a902254f86786005c5
-rule set: ckeri-signer-rules 1 sha256:c7ce2084a977056d7533b157ceee2b81c1484e266d0427a902254f86786005c5, vocabulary https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano/transactions 0.1.0-phaseA
-transaction c450d139a82a2f4cc71652abfb1f8e9179aa7f95cc8fd83143cb794ad10a780d: violation: shape <urn:ckeri:rule#NothingButPayments>, focus <urn:cardano:tx:c450d139a82a2f4cc71652abfb1f8e9179aa7f95cc8fd83143cb794ad10a780d>: the overlay names no payer (write it with --payer)
-transaction c450d139a82a2f4cc71652abfb1f8e9179aa7f95cc8fd83143cb794ad10a780d: violation: shape <urn:ckeri:rule#NothingButPayments>, focus <urn:cardano:tx:c450d139a82a2f4cc71652abfb1f8e9179aa7f95cc8fd83143cb794ad10a780d>: an output is placed at a credential that is neither the payer nor a script of the deployment
-exit status: 22

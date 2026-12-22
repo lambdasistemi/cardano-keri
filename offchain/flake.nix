@@ -1216,7 +1216,7 @@
               ${pkgs.jq}/bin/jq -S 'del(.epochLength)' "$target" > target.rest
               cmp source.rest target.rest
             '';
-            # The chain of the journeys that sign outside the run runs on Singular's protocol-11 genesis with its epochs lengthened from 100 slots to 500 and nothing else changed
+            # The chain of the independent-registration shell journey (journey-independent-register.sh): Singular's protocol-11 genesis with its epochs lengthened from 100 slots to 500 and nothing else changed
             # (epochs of 100 slots end the window of a staged body before a nine-body stage is complete: the bound of a body is the end of the epoch that holds its build tip plus
             # 3k/f, Singular's Assemble.hs:239-245 and NetworkTime.hs:352-412). Singular's devnet takes its protocol-11 genesis from E2E_GENESIS_DIR_PROTOCOL_11 and its wrapper only
             # sets a default (Singular offchain/flake.nix:316-321), so the journeys name this copy and every other journey keeps Singular's. The build breaks if a pinned
@@ -1288,14 +1288,12 @@
               done
               cmp -s "$stock/fixtures/pparams-pv11-mainnet.json" "$out/fixtures/pparams-pv11-mainnet.json"
             '';
-            # The chain of every protocol-11 group of the e2e runner (#645, #629 and the #351, #621 and #553 groups): Singular's protocol-11 genesis with its security
-            # parameter raised from 10 to 70 and its epochs lengthened from 100 to 500 slots, and nothing else changed. The node then forecasts 3k/f = 210 slots (21 s) past its
-            # tip, so a validity window of the 170 slots of the checkpoint journeys (DevnetTerms.hs, checkpointValiditySlots) is inside it, where the stock chain's forecast of 30
-            # slots (2.9 s windows) expired under the stalls of a loaded runner. 500 slots also keep what the external route needs: the staged bodies of #621 are built under a
-            # horizon of 3k/f slots, and an epoch of 500 slots holds its staging phase wait and the longest life Singular gives a body (NetworkTime.hs:352-412). The same checks as
-            # checkpointGenesis: the byron genesis states the same security parameter, the epoch is at least the ledger's minimum of 3k/f, the forecast is at least 21 s, and
-            # nothing else of the directory differs. The slot length (0.1 s) and the active-slot coefficient (1) stay.
-            wideWindowGenesis = pkgs.runCommand "keri-wide-window-genesis" {
+            # The chains of the protocol-11 groups of the e2e runner (#645, #629 and the #351, #621 and #553 groups): Singular's protocol-11 genesis with its security
+            # parameter raised from 10 and its epochs lengthened from 100 slots, and nothing else changed. The same checks as checkpointGenesis: the byron genesis states
+            # the same security parameter, the epoch is at least the ledger's minimum of 3k/f, the forecast (3k/f slots past the tip) is at least 21 s, and nothing else
+            # of the directory differs. The slot length (0.1 s) and the active-slot coefficient (1) stay.
+            protocol11WindowGenesis = name: securityParam: epochLength:
+              pkgs.runCommand name {
               nativeBuildInputs =
                 [ pkgs.coreutils pkgs.jq pkgs.gnused pkgs.gnugrep ];
             } ''
@@ -1306,19 +1304,19 @@
 
               test "$(${pkgs.jq}/bin/jq -r '.securityParam' "$source/shelley-genesis.json")" = 10
               test "$(${pkgs.jq}/bin/jq -r '.epochLength' "$source/shelley-genesis.json")" = 100
-              ${pkgs.jq}/bin/jq '.securityParam = 70 | .epochLength = 500' "$source/shelley-genesis.json" > "$target/shelley-genesis.json.new"
+              ${pkgs.jq}/bin/jq '.securityParam = ${toString securityParam} | .epochLength = ${toString epochLength}' "$source/shelley-genesis.json" > "$target/shelley-genesis.json.new"
               mv "$target/shelley-genesis.json.new" "$target/shelley-genesis.json"
-              test "$(${pkgs.jq}/bin/jq -r '.securityParam' "$target/shelley-genesis.json")" = 70
-              test "$(${pkgs.jq}/bin/jq -r '.epochLength' "$target/shelley-genesis.json")" = 500
+              test "$(${pkgs.jq}/bin/jq -r '.securityParam' "$target/shelley-genesis.json")" = ${toString securityParam}
+              test "$(${pkgs.jq}/bin/jq -r '.epochLength' "$target/shelley-genesis.json")" = ${toString epochLength}
               ${pkgs.jq}/bin/jq -S 'del(.securityParam, .epochLength)' "$source/shelley-genesis.json" > source.rest
               ${pkgs.jq}/bin/jq -S 'del(.securityParam, .epochLength)' "$target/shelley-genesis.json" > target.rest
               cmp source.rest target.rest
 
               # the byron genesis states the same security parameter, and the node refuses a chain whose two differ
               test "$(grep -c '"protocolConsts": { "k": 10 ,' "$source/byron-genesis.json")" = 1
-              sed 's/"protocolConsts": { "k": 10 ,/"protocolConsts": { "k": 70 ,/' "$source/byron-genesis.json" > "$target/byron-genesis.json"
-              test "$(grep -c '"protocolConsts": { "k": 70 ,' "$target/byron-genesis.json")" = 1
-              sed 's/"k": 70 ,/"k": 10 ,/' "$target/byron-genesis.json" | cmp - "$source/byron-genesis.json"
+              sed 's/"protocolConsts": { "k": 10 ,/"protocolConsts": { "k": ${toString securityParam} ,/' "$source/byron-genesis.json" > "$target/byron-genesis.json"
+              test "$(grep -c '"protocolConsts": { "k": ${toString securityParam} ,' "$target/byron-genesis.json")" = 1
+              sed 's/"k": ${toString securityParam} ,/"k": 10 ,/' "$target/byron-genesis.json" | cmp - "$source/byron-genesis.json"
 
               # the epoch is at least the ledger's minimum, and the node forecasts at least 21 s past its tip, at slots of 0.1 s
               ${pkgs.jq}/bin/jq -e '.epochLength >= ((3 * .securityParam / .activeSlotsCoeff) | ceil)' "$target/shelley-genesis.json"
@@ -1330,6 +1328,16 @@
                 cmp "$source/$f" "$target/$f"
               done
             '';
+            # Security parameter 70, epochs of 500 slots: the node forecasts 210 slots (21 s), so the 170-slot validity window of the checkpoint journeys
+            # (DevnetTerms.hs, checkpointValiditySlots) is inside it, where the stock chain's forecast of 30 slots expired under the stalls of a loaded runner.
+            wideWindowGenesis =
+              protocol11WindowGenesis "keri-wide-window-genesis" 70 500;
+            # Security parameter 290, epochs of 900 slots: the chain of the journeys that sign outside the run (issue 927). The node forecasts 870 slots, so a body
+            # built past the first 30 slots of an epoch lives into the next one: up to 1,768 slots, and 1,200 or more when built no later than phase 599 (StagingWindow.hs). Measured
+            # on run 51027059931, eleven staged steps: staging 206 to 631 slots, the bundle check and the four refused copies 161 to 426, signing and handing over
+            # at least 55 in one; the slowest step needed about 1,112 slots, more than the 708 a body lived at the most on the 500-slot epoch.
+            externalWindowGenesis =
+              protocol11WindowGenesis "keri-external-window-genesis" 290 900;
             # #641: the end-to-end suite runs as shards. Every shard is one `e2e-tests` selection with its own genesis and environment, exposed as a program and as a
             # flake check that invokes it, and a hosted job per check runs it on its own runner. `checks.e2e` and `apps.e2e` are the local aggregates of the same shards,
             # and `checks.e2e-shard-coverage` reads the shards' own selections (it runs the shard programs with --dry-run) against the suite's own listing.
@@ -1354,7 +1362,8 @@
               export KERI_CAGE_BLUEPRINT="${blueprint}"
             '';
             # The shards, in the order the local aggregate runs them. `genesis` is E2E_GENESIS_DIR, `protocol11` is E2E_GENESIS_DIR_PROTOCOL_11; a shard without them keeps the
-            # environment's stock genesis. Every protocol-11 group runs on the chain whose forecast admits the wide validity window (wideWindowGenesis), the checkpoint
+            # environment's stock genesis. Every protocol-11 group runs on a chain whose forecast admits the wide validity window: the journeys that sign outside the run on
+            # externalWindowGenesis, the others on wideWindowGenesis; the checkpoint
             # journeys on the chain whose forecast admits theirs (checkpointGenesis), the cage smokes on the cage chain. The checkpoint group (16 examples) is cut by example
             # into four shards of about eight minutes each (the hosted durations of PR 640, as the "after" column of the duration table reads them).
             e2eShards = {
@@ -1410,28 +1419,28 @@
                   "#351 ckeri registry register and fold"
                   "#706 ckeri registry register of an event over 1,024 bytes"
                 ];
-                protocol11 = wideWindowGenesis;
+                protocol11 = externalWindowGenesis;
               };
               registry-external-booking = {
-                # The same journey through the external route: staged bundles, inspected, signed offline, sent by Singular. Its chain is the one of every protocol-11 group
-                # (wideWindowGenesis): epochs of 500 slots, not 100, because a staged bundle of nine bodies takes longer than a 100-slot epoch allows its first body to live
-                # (Singular Assemble.hs:239-245, NetworkTime.hs:352-412), and a security parameter of 70 for the forecast; on preprod the window is an hour.
+                # The same journey through the external route: staged bundles, inspected, signed offline, sent by Singular. Its chain is the one of the journeys that sign
+                # outside the run (externalWindowGenesis): epochs of 900 slots, not 100, because a staged bundle of nine bodies takes longer than a short epoch allows a body to live
+                # (Singular Assemble.hs:239-245, NetworkTime.hs:352-412), and a security parameter of 290 for the forecast; on preprod the window is an hour.
                 matches = [
                   "#621 ckeri registry booking, fold and return through the external route"
                 ];
-                protocol11 = wideWindowGenesis;
+                protocol11 = externalWindowGenesis;
               };
               registry-external-advance = {
                 # The advance of a registered key through the same route. It signs outside the run as well, so it runs on the same chain (the shared wait and guard are in externalStep).
                 matches =
                   [ "#621 ckeri registry advance through the external route" ];
-                protocol11 = wideWindowGenesis;
+                protocol11 = externalWindowGenesis;
               };
               registry-attestation = {
-                # The attestation commands through the installed command: publish, mint, read, advance, read, burn, read, every spend through the external route, on the chain of every protocol-11 group.
+                # The attestation commands through the installed command: publish, mint, read, advance, read, burn, read, every spend through the external route, on the chain of the journeys that sign outside the run.
                 matches =
                   [ "#731 ckeri attestation publish, mint, read and burn" ];
-                protocol11 = wideWindowGenesis;
+                protocol11 = externalWindowGenesis;
                 # #749: the journey runs the shipped rule files with cq-rdf over the burn it signed
                 tools = [ inputs.cardanoLedgerRdf.packages.${system}.cq-rdf ];
                 environment = ''export KERI_SIGNER_RULES="${../rules}"'';

@@ -425,22 +425,66 @@ if [[ $selftest -eq 1 ]]; then
   jobs_at_once=${CKERI_SKILL_CHECK_JOBS:-4}
   running=0
   launched=()
+  declare -A name_of=() ended=() ran=() # pid to name; name to the exit status waited for; the control_ functions that were launched
   side_by_side() { # side_by_side NAME FUNCTION [ARGUMENT...]: run FUNCTION ARGUMENT... NAME FOLDER as one control, keeping its output and status
     local name=$1 dir=$work/control-$1
     shift
     mkdir "$dir" "$dir/home" "$dir/tmp" || { echo "FAIL: two controls are named '$name'" >&2; exit 1; }
     launched+=("$name")
-    if [[ $running -ge $jobs_at_once ]]; then
-      wait -n
-      running=$((running - 1))
-    fi
+    ran[$1]=1
+    [[ $running -lt $jobs_at_once ]] || reap
     (
       export HOME=$dir/home TMPDIR=$dir/tmp
       "$@" "$name" "$dir" >"$dir/log" 2>&1
-      echo $? >"$dir/status"
+      status=$?
+      echo "$status" >"$dir/status" || exit 1
+      exit "$status"
     ) &
+    name_of[$!]=$name
     running=$((running + 1))
   }
+  reap() { # wait for one control to end and keep its exit status
+    local finished status=0
+    wait -n -p finished || status=$?
+    [[ -z ${finished:-} ]] || ended[${name_of[$finished]}]=$status
+    running=$((running - 1))
+  }
+  passed() { # passed NAME: the control was waited for and ended with success, and its status file holds exactly 0; anything else is a failure
+    local file=$work/control-$1/status
+    [[ ${ended[$1]:-} == 0 && -f $file && $(<"$file") == 0 ]]
+  }
+  never_launched() { # the control_ functions defined here that were never launched
+    local f
+    for f in $(declare -F | awk '$3 ~ /^control_/ {print $3}'); do [[ -n ${ran[$f]:-} ]] || echo "$f"; done
+  }
+
+  # The runner fails closed. Each case runs in a subshell of its own, so that nothing of it is left among the controls.
+  runner_refuses() { # runner_refuses NAME FUNCTION: a control that runs FUNCTION is counted as failed
+    (
+      side_by_side "$1" "$2"
+      while [[ $running -gt 0 ]]; do reap; done
+      ! passed "$1"
+    ) 2>/dev/null || { echo "FAIL: the runner counts the control '$1' as passed" >&2; exit 1; }
+    echo "runner: $1 is counted as failed"
+  }
+  verdict_refuses() { # verdict_refuses NAME EXIT-STATUS STATUS-FILE-TEXT: a control that ended and wrote so is counted as failed
+    (
+      mkdir "$work/control-$1" || exit 1
+      printf '%s' "$3" >"$work/control-$1/status"
+      ended[$1]=$2
+      ! passed "$1"
+    ) || { echo "FAIL: the runner counts the control '$1' as passed" >&2; exit 1; }
+    echo "runner: $1 is counted as failed"
+  }
+  killed_before() { kill -KILL "$BASHPID"; }
+  # the status is then written under a file size of zero: the shell dies writing it and leaves an empty status file
+  killed_writing() { ulimit -f 0; }
+  runner_refuses killed-before-its-status killed_before
+  runner_refuses killed-writing-its-status killed_writing
+  verdict_refuses empty-status-after-success 0 ''
+  verdict_refuses zero-status-after-failure 1 0
+  verdict_refuses odd-status-after-success 0 00
+
   skill_copy() { # skill_copy FOLDER: a writable copy of the skill in it, whose path is printed
     local copy
     copy=$1/$(basename "$skill")
@@ -450,19 +494,22 @@ if [[ $selftest -eq 1 ]]; then
     echo "$copy"
   }
   refused() { # refused NAME FOLDER SKILL CKERI NEEDLE: this script over SKILL with CKERI fails, and says NEEDLE
-    if bash "$0" "$3" "$4" "$singular" "$kli" >"$2/run.out" 2>&1; then
+    local rc=0
+    bash "$0" "$3" "$4" "$singular" "$kli" >"$2/run.out" 2>&1 || rc=$?
+    if [[ $rc -eq 0 ]]; then
       echo "FAIL: the control '$1' passed: the check cannot fail" >&2
       exit 1
     fi
-    grep -qF -- "$5" "$2/run.out" || {
-      echo "FAIL: the control '$1' failed without saying: $5" >&2
+    # a refusal of this script exits 1: a checker that was killed, or broke, has refused nothing whatever it printed
+    [[ $rc -eq 1 ]] && grep -qF -- "$5" "$2/run.out" || {
+      echo "FAIL: the control '$1' ended with status $rc, not with a refusal that says: $5" >&2
       cat "$2/run.out" >&2
       exit 1
     }
   }
 
   # a copy of the skill whose frontmatter is not YAML
-  broken_frontmatter() { # NAME FOLDER
+  control_broken_frontmatter() { # NAME FOLDER
     local copy
     copy=$(skill_copy "$2")
     sed -i -E '/^description: >-$/{N;s/^description: >-\n  (.*)$/description: \1: x/}' "$copy/SKILL.md"
@@ -470,7 +517,7 @@ if [[ $selftest -eq 1 ]]; then
     echo "control $1: refused, naming the YAML error"
   }
   # a copy of the skill with one invented flag, command or operand: refused, naming it
-  invented() { # LINE NEEDLE NAME FOLDER
+  control_invented() { # LINE NEEDLE NAME FOLDER
     local copy
     copy=$(skill_copy "$4")
     printf '\n%s\n' "$1" >>"$copy/SKILL.md"
@@ -478,7 +525,7 @@ if [[ $selftest -eq 1 ]]; then
     echo "control $3: refused, naming $2"
   }
   # a help that fails is refused: a ckeri whose `wallet sign --help` exits with status 3 (and prints a usage, so nothing else is wrong) fails the check, naming the help
-  failing_help() { # NAME FOLDER
+  control_failing_help() { # NAME FOLDER
     local broken=$2/broken-ckeri
     # the interpreter is the bash running this check: a wrapper that asks /usr/bin/env for it cannot start where there is none (the Nix build sandbox)
     printf '#!%s\nif [ "$*" = "wallet sign --help" ]; then "%s" "$@"; exit 3; fi\nexec "%s" "$@"\n' "$BASH" "$ckeri" "$ckeri" >"$broken"
@@ -487,14 +534,14 @@ if [[ $selftest -eq 1 ]]; then
     echo "control $1: refused, naming the help and its status"
   }
   # a skill that names none of a command the built help has is refused, naming the command
-  unnamed() { # SED-ADDRESS NAMED NAME FOLDER
+  control_unnamed() { # SED-ADDRESS NAMED NAME FOLDER
     local copy
     copy=$(skill_copy "$4")
     sed -i "/$1/d" "$copy"/SKILL.md "$copy"/references/*.md
     refused "$3" "$4" "$copy" "$ckeri" "the skill names no '$2'"
     echo "control $3: refused, naming $2"
   }
-  operand_after_leaf() { # NAME FOLDER
+  control_operand_after_leaf() { # NAME FOLDER
     local copy
     copy=$(skill_copy "$2")
     # shellcheck disable=SC2016
@@ -507,7 +554,7 @@ if [[ $selftest -eq 1 ]]; then
     echo "control $1: accepted (the valid bundle lines of wallet sign and submit)"
   }
 
-  side_by_side broken-frontmatter broken_frontmatter
+  side_by_side broken-frontmatter control_broken_frontmatter
   for control in "invented-flag:\`ckeri registry fold --frobnicate\`:--frobnicate" \
     "invented-subcommand:\`ckeri registry frobnicate\`:frobnicate" \
     "nix-flag-on-a-program-line:\`ckeri status --ignore-environment\`:--ignore-environment" \
@@ -528,19 +575,28 @@ if [[ $selftest -eq 1 ]]; then
     "invented-kli-command:\`kli frobnicate --name x\`:frobnicate"; do
     name=${control%%:*}
     rest=${control#*:}
-    side_by_side "$name" invented "${rest%:*}" "${rest##*:}"
+    side_by_side "$name" control_invented "${rest%:*}" "${rest##*:}"
   done
-  side_by_side failing-help failing_help
-  side_by_side unnamed-attestation-command unnamed 'attestation burn' 'ckeri attestation burn'
-  side_by_side unnamed-wallet-command unnamed 'ckeri wallet sign' 'ckeri wallet sign'
-  side_by_side operand-after-leaf operand_after_leaf
+  side_by_side failing-help control_failing_help
+  side_by_side unnamed-attestation-command control_unnamed 'attestation burn' 'ckeri attestation burn'
+  side_by_side unnamed-wallet-command control_unnamed 'ckeri wallet sign' 'ckeri wallet sign'
+  side_by_side operand-after-leaf control_operand_after_leaf
 
-  wait
+  while [[ $running -gt 0 ]]; do reap; done
   failed=()
   # each control's output whole, one after the other, in the order they are named above
   for name in "${launched[@]}"; do
     cat "$work/control-$name/log"
-    [[ -f $work/control-$name/status && $(<"$work/control-$name/status") -eq 0 ]] || failed+=("$name")
+    passed "$name" || failed+=("$name")
+  done
+  # every control defined here was launched
+  (
+    control_never_launched() { :; }
+    never_launched | grep -qx control_never_launched
+  ) || { echo "FAIL: a control function that was never launched is not reported" >&2; exit 1; }
+  echo "runner: a control function defined and never launched is reported"
+  for name in $(never_launched); do
+    failed+=("$name (defined, never launched)")
   done
   echo "controls run: ${#launched[@]}, at most $jobs_at_once at once"
   [[ ${#failed[@]} -eq 0 ]] || {

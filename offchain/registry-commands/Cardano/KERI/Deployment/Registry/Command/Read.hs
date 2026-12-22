@@ -43,7 +43,7 @@ import Cardano.KERI.Deployment.Registry.Command.Common (
     zeroSpend,
  )
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (recordConfiguration))
-import Cardano.KERI.Deployment.Registry.Provider (renderProviderNotBuilt, withRegistryProvider)
+import Cardano.KERI.Deployment.Registry.Provider (renderProviderNotBuilt, shownAddress, shownHost, withRegistryProvider)
 import Cardano.KERI.Deployment.Registry.ProviderRuntime (latestSessionOf)
 import Cardano.KERI.Deployment.Registry.Readback (
     Link (..),
@@ -69,7 +69,6 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import KERI.CESR (Primitive (..), parsePrimitive, qb64Aid)
-import Network.URI (URIAuth (..), parseURI, uriAuthority)
 import Numeric.Natural (Natural)
 import OptEnvConf qualified as Opt
 import Singular.CLI.Receipt (OutcomeClass (..), exitCodeOf)
@@ -160,11 +159,9 @@ sayingUnread what url command =
     command `catch` \failure ->
         if isJust (fromException failure :: Maybe Unread) || isJust (providerOutage failure)
             then do
-                hPutStrLn stderr ("ckeri: " <> what <> " could not be read from the provider" <> atHost <> "; this command sent nothing and can be run again")
+                hPutStrLn stderr ("ckeri: " <> what <> " could not be read from the provider at " <> shownHost url <> "; this command sent nothing and can be run again")
                 exitWith (exitCodeOf NodeUnavailable)
             else throwIO failure
-  where
-    atHost = maybe "" ((" at " <>) . uriRegName) (parseURI url >>= uriAuthority)
 
 {- | A session that stops its command at a read the provider did not answer, wherever the command makes it, so that no part of a state is printed as if it
 were the whole answer.
@@ -291,12 +288,12 @@ runRegistryReadbackOver resolver open flags token blueprintPath url aid = do
 renderReadback :: Maybe Natural -> Text -> Text -> Maybe Readback -> [String]
 renderReadback faultBound url aid = \case
     Nothing ->
-        [ "source: " <> T.unpack url
+        [ "source: " <> shownAddress (T.unpack url)
         , "identifier: " <> T.unpack aid
         , "checkpoint: none (no output holds the active token of this identifier)"
         ]
     Just readback ->
-        ["source: " <> T.unpack url, "identifier: " <> B8.unpack (readbackIdentifier readback)]
+        ["source: " <> shownAddress (T.unpack url), "identifier: " <> B8.unpack (readbackIdentifier readback)]
             <> ["current-key: " <> B8.unpack key | key <- readbackKeys readback]
             <> ["sequence-number: " <> show (readbackSequence readback)]
             <> ["witness: " <> B8.unpack witness | witness <- readbackWitnesses readback]

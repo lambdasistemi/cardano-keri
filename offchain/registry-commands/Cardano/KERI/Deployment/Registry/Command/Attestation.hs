@@ -74,6 +74,7 @@ import Cardano.KERI.Deployment.Registry.Files (
     writeAttestationPolicyRecord,
  )
 import Cardano.KERI.Deployment.Registry.KeySource (refuseTakenBundleOf)
+import Cardano.KERI.Deployment.Registry.Provider (shownAddress)
 import Cardano.KERI.Deployment.Registry.ProviderRuntime (latestSessionOf)
 import Cardano.KERI.Deployment.Registry.Transaction.Attestation (contextOfDeployment, deriveFreshnessPolicy)
 import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment, seedOf)
@@ -328,7 +329,7 @@ runAttestationReadWith resolver open settings = do
 -- | What a read prints: the registry's side, then each attestation, one fact to a line.
 renderObserved :: String -> Text -> ByteString -> Observed -> [String]
 renderObserved url aid policy observed =
-    [ "source: " <> url
+    [ "source: " <> shownAddress url
     , "identifier: " <> T.unpack aid
     , "policy-id: " <> hex policy
     , "checkpoint-output: " <> renderTxIn (observedCheckpoint observed)

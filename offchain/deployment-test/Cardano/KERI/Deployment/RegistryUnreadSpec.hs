@@ -12,7 +12,7 @@ The three ways a provider cannot be read are made on this machine, with no netwo
 connection and never answers, and a port that answers with a body that is not the service's. A drop part of the way is made by a
 session that answers its first reads and refuses a later one.
 -}
-module Cardano.KERI.Deployment.RegistryUnreadSpec (spec) where
+module Cardano.KERI.Deployment.RegistryUnreadSpec (spec, refusing) where
 
 import Cardano.KERI.CLI (parseInstructionsFor, runInstructions)
 import Cardano.KERI.Deployment.Registry.Command.Common (loadPrimaryBlueprint, productionResolver)

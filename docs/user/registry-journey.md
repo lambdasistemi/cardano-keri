@@ -153,7 +153,7 @@ Too early, exit 10: `registry return refused by the command, before any transact
 
 ## Stage a transaction, sign it elsewhere, send it
 
-A write command takes `--wallet-address ADDR --bundle FILE` in place of `--signing-key-vault`: it stages the transactions, writes the bundle (the file must not exist) and exits with status 19, waiting for signatures, which is the expected result of this route and not a failure. Nothing is signed or sent.
+A write command takes `--wallet-address ADDR --bundle FILE` in place of `--signing-key-vault`: it stages the transactions, writes the bundle (the file must not exist) and exits with status 19, waiting for signatures, which is the expected result of this route and not a failure. Nothing is signed or sent. Register from an address without a stake part: the refund and the checkpoint refund are then owed to it, and the signer's rules report an honest return or conviction of a registration made from an address with one ([why](signer-rules.md#what-counts-as-a-payment)).
 
 ```console
 $ ckeri registry register --koios-url "$KOIOS_URL" --network-time "$NETWORK_TIME" --network-magic 42 \

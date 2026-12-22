@@ -1341,7 +1341,12 @@ _:d4934e2b_plutusData_outputDatum4_f0v_f1v a cardano:PlutusInteger ;
 # The output the input 3 spends, resolved at the script f9020f8b41f379bd4a5956ecd7e418974522aaaf32f834dcd32bfc9f, as the graph of a transaction with resolved inputs holds it (the type and the address, as `emitResolvedInput` of cardano-ledger-rdf v0.6.6.0 writes them).
 _:d4934e2b_input3 cardano:resolvedTo _:d4934e2b_resolvedInput3 .
 
+# Added by hand, the capture keeping neither the CBOR nor the values of the spent output: the lovelace and the token a bundle's producer would give it (the 2 ada the pending output keeps, the 50 ada of the convictor's payment and the
+# 6 ada of the refund; the token the pending output holds), the address bytes of the address nodes (decoded from their bech32 text), and, on the datum of the checkpoint, a live record whose field 6, the only one the rule reads, is the
+# address the payout of output 3 is at (the other fields are placeholders).
 _:d4934e2b_resolvedInput3 a cardano:Output ;
+  cardano:lovelace 58000000 ;
+  cardano:hasAsset _:d4934e2b_assetEntry_output3_1 ;
   cardano:atAddress _:d4934e2b_resolvedInput3Addr ;
   cardano:hasDatum _:d4934e2b_resolvedInputDatum3 .
 

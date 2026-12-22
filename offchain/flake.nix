@@ -53,11 +53,11 @@
     # Singular's own development chain, with the Koios-shaped provider in front of it (its `devnet` package): what the registry commands' write
     # journeys run against. The revision is the one of the cabal pin; the check `singular-pin-agreement` fails when the two differ.
     singularDevnet.url =
-      "github:lambdasistemi/singular/668b7ac3cbee5afc4bc845b486d0529efaad0d1f?dir=offchain";
+      "github:lambdasistemi/singular/c7c5cef3b51dd11fc5601dea5eceb2349989a069?dir=offchain";
     # The deployment blueprint (plutus.json) Singular ships for its registry commands, built from the same revision: what Singular's own
     # `registry create` is given when a journey needs a bundle Singular wrote. Same revision as the input above, checked by `singular-pin-agreement`.
     singularBlueprint.url =
-      "github:lambdasistemi/singular/668b7ac3cbee5afc4bc845b486d0529efaad0d1f?dir=applications/open-datum/onchain";
+      "github:lambdasistemi/singular/c7c5cef3b51dd11fc5601dea5eceb2349989a069?dir=applications/open-datum/onchain";
     # cardano-ledger-rdf at its 0.7.2.0 release: its `cq-rdf` runs the shipped rule files (rules/) in checks and tests only; nothing the
     # packaged commands build depends on it.
     cardanoLedgerRdf.url =
@@ -707,47 +707,61 @@
               chain-query-tests
             '';
           };
-          # The flake input that supplies Singular's development chain and the cabal pin of Singular's library are one revision: the two
-          # records cannot drift. The check reads the revision of the input and the tag of every cabal project of this directory, and it
-          # has a control that refuses a different revision. A cabal project names Singular once per package it takes from it (the registry library and
-          # the two provider packages): every one of them is read.
+          # One revision per library, in every place that names it, so that no record can drift from another: Singular (the flake inputs that
+          # supply its development chain and blueprint, and the cabal pins), cardano-ledger-rdf (the flake input whose `cq-rdf` runs the rule
+          # files, and the cabal pins of the libraries the wallet links) and cardano-wallet-tools (the cabal pins, and the mounted release the
+          # signer journey page is checked with). A cabal project names a repository once per package it takes from it: every one is read.
+          # Each comparison has a control that refuses a drifted place.
           singular-pin-agreement-check = let
             checker = pkgs.writeShellApplication {
-              name = "check-singular-pin";
+              name = "check-pin";
               runtimeInputs = [ pkgs.gawk ];
               text = ''
-                rev=$1
-                shift
+                repository=$1
+                rev=$2
+                shift 2
                 for project in "$@"; do
-                  tags=$(awk '/^source-repository-package/ { found = 0 } /location: https:\/\/github.com\/lambdasistemi\/singular$/ { found = 1 } found && /tag:/ { print $2; found = 0 }' "$project")
-                  [ -n "$tags" ] || { echo "no Singular tag in $project" >&2; exit 2; }
+                  tags=$(awk -v location="location: https://github.com/lambdasistemi/$repository" '/^source-repository-package/ { found = 0 } substr($0, length($0) - length(location) + 1) == location { found = 1 } found && /tag:/ { print $2; found = 0 }' "$project")
+                  [ -n "$tags" ] || { echo "no $repository tag in $project" >&2; exit 2; }
                   for tag in $tags; do
-                    [ "$tag" = "$rev" ] || { echo "the flake input of Singular is at $rev and $project pins $tag" >&2; exit 1; }
+                    [ "$tag" = "$rev" ] || { echo "$repository is at $rev elsewhere and $project pins $tag" >&2; exit 1; }
                   done
                 done
               '';
             };
-          in pkgs.runCommand "singular-pin-agreement" { } ''
-            ${checker}/bin/check-singular-pin ${inputs.singularDevnet.rev} ${
-              ./cabal.project
-            } ${./cabal.project.devshell}
-            ${checker}/bin/check-singular-pin ${inputs.singularBlueprint.rev} ${
-              ./cabal.project
-            } ${./cabal.project.devshell}
-            if ${checker}/bin/check-singular-pin 0000000000000000000000000000000000000000 ${
-              ./cabal.project
-            } 2> /dev/null; then
-              echo "control: a drifted revision was accepted" >&2
-              exit 1
-            fi
+          in pkgs.runCommand "singular-pin-agreement" {
+            nativeBuildInputs = [ checker pkgs.gawk pkgs.gnused pkgs.jq ];
+          } ''
+            project=${./cabal.project}
+            devshell=${./cabal.project.devshell}
+            journeyLock=${../tools/signer-journey/flake.lock}
+
+            # a drifted place is refused as drifted (exit 1), not for want of a tag (exit 2)
+            refused() {
+              local rc=0
+              check-pin "$@" 2> /dev/null || rc=$?
+              [ "$rc" = 1 ] || { echo "control: check-pin $1 $2 ended $rc on a drifted place" >&2; exit 1; }
+            }
+            drifted=0000000000000000000000000000000000000000
+
+            check-pin singular ${inputs.singularDevnet.rev} "$project" "$devshell"
+            check-pin singular ${inputs.singularBlueprint.rev} "$project" "$devshell"
+            refused singular "$drifted" "$project"
             # the control for each of the three stanzas: the third one alone drifts
-            awk '/location: https:\/\/github.com\/lambdasistemi\/singular$/ { n++ } n == 3 && /tag:/ { sub(/tag: .*/, "tag: 0000000000000000000000000000000000000000") } { print }' ${
-              ./cabal.project
-            } > drifted-third-stanza
-            if ${checker}/bin/check-singular-pin ${inputs.singularDevnet.rev} drifted-third-stanza 2> /dev/null; then
-              echo "control: a drifted third Singular stanza was accepted" >&2
-              exit 1
-            fi
+            awk -v drifted="$drifted" '/location: https:\/\/github.com\/lambdasistemi\/singular$/ { n++ } n == 3 && /tag:/ { sub(/tag: .*/, "tag: " drifted); n++ } { print }' "$project" > drifted-third-stanza
+            refused singular ${inputs.singularDevnet.rev} drifted-third-stanza
+
+            check-pin cardano-ledger-rdf ${inputs.cardanoLedgerRdf.rev} "$project" "$devshell"
+            # the flake input alone moved
+            refused cardano-ledger-rdf "$drifted" "$project" "$devshell"
+
+            wallet=$(awk '/location: https:\/\/github.com\/lambdasistemi\/cardano-wallet-tools$/ { found = 1 } found && /tag:/ { print $2; exit }' "$project")
+            journeyWallet() { jq -r '.nodes["cardano-wallet-tools-mounted"].locked.rev' "$1"; }
+            check-pin cardano-wallet-tools "$wallet" "$project" "$devshell"
+            [ "$(journeyWallet "$journeyLock")" = "$wallet" ] || { echo "the signer journey tool mounts cardano-wallet-tools at $(journeyWallet "$journeyLock") and $project pins $wallet" >&2; exit 1; }
+            # the development shell's project alone moved
+            sed "s/tag: $wallet/tag: $drifted/" "$devshell" > drifted-wallet
+            refused cardano-wallet-tools "$wallet" "$project" drifted-wallet
             touch $out
           '';
           query-algebra-check = pkgs.runCommand "query-algebra-check" {
@@ -1216,7 +1230,7 @@
               ${pkgs.jq}/bin/jq -S 'del(.epochLength)' "$target" > target.rest
               cmp source.rest target.rest
             '';
-            # The chain of the journeys that sign outside the run runs on Singular's protocol-11 genesis with its epochs lengthened from 100 slots to 500 and nothing else changed
+            # The chain of the independent-registration shell journey (journey-independent-register.sh): Singular's protocol-11 genesis with its epochs lengthened from 100 slots to 500 and nothing else changed
             # (epochs of 100 slots end the window of a staged body before a nine-body stage is complete: the bound of a body is the end of the epoch that holds its build tip plus
             # 3k/f, Singular's Assemble.hs:239-245 and NetworkTime.hs:352-412). Singular's devnet takes its protocol-11 genesis from E2E_GENESIS_DIR_PROTOCOL_11 and its wrapper only
             # sets a default (Singular offchain/flake.nix:316-321), so the journeys name this copy and every other journey keeps Singular's. The build breaks if a pinned
@@ -1288,14 +1302,12 @@
               done
               cmp -s "$stock/fixtures/pparams-pv11-mainnet.json" "$out/fixtures/pparams-pv11-mainnet.json"
             '';
-            # The chain of every protocol-11 group of the e2e runner (#645, #629 and the #351, #621 and #553 groups): Singular's protocol-11 genesis with its security
-            # parameter raised from 10 to 70 and its epochs lengthened from 100 to 500 slots, and nothing else changed. The node then forecasts 3k/f = 210 slots (21 s) past its
-            # tip, so a validity window of the 170 slots of the checkpoint journeys (DevnetTerms.hs, checkpointValiditySlots) is inside it, where the stock chain's forecast of 30
-            # slots (2.9 s windows) expired under the stalls of a loaded runner. 500 slots also keep what the external route needs: the staged bodies of #621 are built under a
-            # horizon of 3k/f slots, and an epoch of 500 slots holds its staging phase wait and the longest life Singular gives a body (NetworkTime.hs:352-412). The same checks as
-            # checkpointGenesis: the byron genesis states the same security parameter, the epoch is at least the ledger's minimum of 3k/f, the forecast is at least 21 s, and
-            # nothing else of the directory differs. The slot length (0.1 s) and the active-slot coefficient (1) stay.
-            wideWindowGenesis = pkgs.runCommand "keri-wide-window-genesis" {
+            # The chains of the protocol-11 groups of the e2e runner (#645, #629 and the #351, #621 and #553 groups): Singular's protocol-11 genesis with its security
+            # parameter raised from 10 and its epochs lengthened from 100 slots, and nothing else changed. The same checks as checkpointGenesis: the byron genesis states
+            # the same security parameter, the epoch is at least the ledger's minimum of 3k/f, the forecast (3k/f slots past the tip) is at least 21 s, and nothing else
+            # of the directory differs. The slot length (0.1 s) and the active-slot coefficient (1) stay.
+            protocol11WindowGenesis = name: securityParam: epochLength:
+              pkgs.runCommand name {
               nativeBuildInputs =
                 [ pkgs.coreutils pkgs.jq pkgs.gnused pkgs.gnugrep ];
             } ''
@@ -1306,19 +1318,19 @@
 
               test "$(${pkgs.jq}/bin/jq -r '.securityParam' "$source/shelley-genesis.json")" = 10
               test "$(${pkgs.jq}/bin/jq -r '.epochLength' "$source/shelley-genesis.json")" = 100
-              ${pkgs.jq}/bin/jq '.securityParam = 70 | .epochLength = 500' "$source/shelley-genesis.json" > "$target/shelley-genesis.json.new"
+              ${pkgs.jq}/bin/jq '.securityParam = ${toString securityParam} | .epochLength = ${toString epochLength}' "$source/shelley-genesis.json" > "$target/shelley-genesis.json.new"
               mv "$target/shelley-genesis.json.new" "$target/shelley-genesis.json"
-              test "$(${pkgs.jq}/bin/jq -r '.securityParam' "$target/shelley-genesis.json")" = 70
-              test "$(${pkgs.jq}/bin/jq -r '.epochLength' "$target/shelley-genesis.json")" = 500
+              test "$(${pkgs.jq}/bin/jq -r '.securityParam' "$target/shelley-genesis.json")" = ${toString securityParam}
+              test "$(${pkgs.jq}/bin/jq -r '.epochLength' "$target/shelley-genesis.json")" = ${toString epochLength}
               ${pkgs.jq}/bin/jq -S 'del(.securityParam, .epochLength)' "$source/shelley-genesis.json" > source.rest
               ${pkgs.jq}/bin/jq -S 'del(.securityParam, .epochLength)' "$target/shelley-genesis.json" > target.rest
               cmp source.rest target.rest
 
               # the byron genesis states the same security parameter, and the node refuses a chain whose two differ
               test "$(grep -c '"protocolConsts": { "k": 10 ,' "$source/byron-genesis.json")" = 1
-              sed 's/"protocolConsts": { "k": 10 ,/"protocolConsts": { "k": 70 ,/' "$source/byron-genesis.json" > "$target/byron-genesis.json"
-              test "$(grep -c '"protocolConsts": { "k": 70 ,' "$target/byron-genesis.json")" = 1
-              sed 's/"k": 70 ,/"k": 10 ,/' "$target/byron-genesis.json" | cmp - "$source/byron-genesis.json"
+              sed 's/"protocolConsts": { "k": 10 ,/"protocolConsts": { "k": ${toString securityParam} ,/' "$source/byron-genesis.json" > "$target/byron-genesis.json"
+              test "$(grep -c '"protocolConsts": { "k": ${toString securityParam} ,' "$target/byron-genesis.json")" = 1
+              sed 's/"k": ${toString securityParam} ,/"k": 10 ,/' "$target/byron-genesis.json" | cmp - "$source/byron-genesis.json"
 
               # the epoch is at least the ledger's minimum, and the node forecasts at least 21 s past its tip, at slots of 0.1 s
               ${pkgs.jq}/bin/jq -e '.epochLength >= ((3 * .securityParam / .activeSlotsCoeff) | ceil)' "$target/shelley-genesis.json"
@@ -1330,6 +1342,16 @@
                 cmp "$source/$f" "$target/$f"
               done
             '';
+            # Security parameter 70, epochs of 500 slots: the node forecasts 210 slots (21 s), so the 170-slot validity window of the checkpoint journeys
+            # (DevnetTerms.hs, checkpointValiditySlots) is inside it, where the stock chain's forecast of 30 slots expired under the stalls of a loaded runner.
+            wideWindowGenesis =
+              protocol11WindowGenesis "keri-wide-window-genesis" 70 500;
+            # Security parameter 290, epochs of 900 slots: the chain of the journeys that sign outside the run (issue 927). The node forecasts 870 slots, so a body
+            # built past the first 30 slots of an epoch lives into the next one: up to 1,768 slots, and 1,200 or more when built no later than phase 599 (StagingWindow.hs). Measured
+            # on run 51027059931, eleven staged steps: staging 206 to 631 slots, the bundle check and the four refused copies 161 to 426, signing and handing over
+            # at least 55 in one; the slowest step needed about 1,112 slots, more than the 708 a body lived at the most on the 500-slot epoch.
+            externalWindowGenesis =
+              protocol11WindowGenesis "keri-external-window-genesis" 290 900;
             # #641: the end-to-end suite runs as shards. Every shard is one `e2e-tests` selection with its own genesis and environment, exposed as a program and as a
             # flake check that invokes it, and a hosted job per check runs it on its own runner. `checks.e2e` and `apps.e2e` are the local aggregates of the same shards,
             # and `checks.e2e-shard-coverage` reads the shards' own selections (it runs the shard programs with --dry-run) against the suite's own listing.
@@ -1354,7 +1376,8 @@
               export KERI_CAGE_BLUEPRINT="${blueprint}"
             '';
             # The shards, in the order the local aggregate runs them. `genesis` is E2E_GENESIS_DIR, `protocol11` is E2E_GENESIS_DIR_PROTOCOL_11; a shard without them keeps the
-            # environment's stock genesis. Every protocol-11 group runs on the chain whose forecast admits the wide validity window (wideWindowGenesis), the checkpoint
+            # environment's stock genesis. Every protocol-11 group runs on a chain whose forecast admits the wide validity window: the journeys that sign outside the run on
+            # externalWindowGenesis, the others on wideWindowGenesis; the checkpoint
             # journeys on the chain whose forecast admits theirs (checkpointGenesis), the cage smokes on the cage chain. The checkpoint group (16 examples) is cut by example
             # into four shards of about eight minutes each (the hosted durations of PR 640, as the "after" column of the duration table reads them).
             e2eShards = {
@@ -1410,28 +1433,28 @@
                   "#351 ckeri registry register and fold"
                   "#706 ckeri registry register of an event over 1,024 bytes"
                 ];
-                protocol11 = wideWindowGenesis;
+                protocol11 = externalWindowGenesis;
               };
               registry-external-booking = {
-                # The same journey through the external route: staged bundles, inspected, signed offline, sent by Singular. Its chain is the one of every protocol-11 group
-                # (wideWindowGenesis): epochs of 500 slots, not 100, because a staged bundle of nine bodies takes longer than a 100-slot epoch allows its first body to live
-                # (Singular Assemble.hs:239-245, NetworkTime.hs:352-412), and a security parameter of 70 for the forecast; on preprod the window is an hour.
+                # The same journey through the external route: staged bundles, inspected, signed offline, sent by Singular. Its chain is the one of the journeys that sign
+                # outside the run (externalWindowGenesis): epochs of 900 slots, not 100, because a staged bundle of nine bodies takes longer than a short epoch allows a body to live
+                # (Singular Assemble.hs:239-245, NetworkTime.hs:352-412), and a security parameter of 290 for the forecast; on preprod the window is an hour.
                 matches = [
                   "#621 ckeri registry booking, fold and return through the external route"
                 ];
-                protocol11 = wideWindowGenesis;
+                protocol11 = externalWindowGenesis;
               };
               registry-external-advance = {
                 # The advance of a registered key through the same route. It signs outside the run as well, so it runs on the same chain (the shared wait and guard are in externalStep).
                 matches =
                   [ "#621 ckeri registry advance through the external route" ];
-                protocol11 = wideWindowGenesis;
+                protocol11 = externalWindowGenesis;
               };
               registry-attestation = {
-                # The attestation commands through the installed command: publish, mint, read, advance, read, burn, read, every spend through the external route, on the chain of every protocol-11 group.
+                # The attestation commands through the installed command: publish, mint, read, advance, read, burn, read, every spend through the external route, on the chain of the journeys that sign outside the run.
                 matches =
                   [ "#731 ckeri attestation publish, mint, read and burn" ];
-                protocol11 = wideWindowGenesis;
+                protocol11 = externalWindowGenesis;
                 # #749: the journey runs the shipped rule files with cq-rdf over the burn it signed
                 tools = [ inputs.cardanoLedgerRdf.packages.${system}.cq-rdf ];
                 environment = ''export KERI_SIGNER_RULES="${../rules}"'';
@@ -2474,6 +2497,13 @@
                   ${e2eWiring.ckeriRunner}/bin/ckeri ${
                     inputs.singularDevnet.packages.${system}.singular
                   }/bin/singular ${demoKli}
+                touch "$out"
+              '';
+              # the demo shell's kli keeps the witness threshold of an identifier it rotates (local witnesses, over loopback); the reading is controlled by a rotation that changes it
+              demo-kli-rotate = pkgs.runCommand "demo-kli-rotate" {
+                nativeBuildInputs = [ pkgs.bash pkgs.coreutils pkgs.gnused ];
+              } ''
+                bash ${../scripts/check-demo-kli-rotate.sh} ${demoKli}
                 touch "$out"
               '';
               # #908: the guides' registry deploy commands are accepted by the built ckeri and use fault bound 0; the check can fail (controls).

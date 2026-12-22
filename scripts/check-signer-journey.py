@@ -12,9 +12,8 @@ tools/signer-journey, which builds cwt from that tag.
 commands: the statements of the page are read (fenced blocks, continuation lines joined, and inline code; the files the page includes count as part of it). Each
 `cwt` statement's command words must be commands of cwt (read from the `Commands:` list of the help of the command before it), and each --flag of the statement must
 be in the help of the command. Every other --flag in inline code must be a flag of some command the page names. Each `ckeri wallet` statement is read the same way
-against docs/wallet.md, the page the mounted tree renders for itself. The commands and flags of cwt that `ckeri wallet` lacks are listed on the page in one
-line, `<!-- ckeri-wallet-lacks: ... -->`, and the check requires that list to be exactly what the page uses and the mounted tree lacks, so a line that stops being true
-(the tree gained the command) fails here. The check refuses to pass on a page that names fewer than four distinct cwt commands.
+against docs/wallet.md, the page the mounted tree renders for itself. A command or a flag of cwt that the page uses must be in `ckeri wallet` too: the page says the
+two take the same words. The check refuses to pass on a page that names fewer than four distinct cwt commands.
 
 view: the captured files under docs-includes/signer-journey/ are written again from the committed packages (rules-packages/) with this cwt, into a folder of their own,
 and compared byte for byte with the committed ones; the page must include each of them and carry no copy of a view typed by hand.
@@ -33,7 +32,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 RELEASE = "0.13.1"
 RELEASE_COMMIT = "6917aba3ebf734ac710fbabe3538b7983bf53618"
-MOUNTED = "0.2.0"
+MOUNTED = "0.13.1"
 PAGE = ROOT / "docs/user/signer-journey.md"
 CAPTURED = ROOT / "docs-includes/signer-journey"
 WALLET_PAGE = ROOT / "docs/wallet.md"
@@ -331,18 +330,8 @@ def check_commands(page):
             fail(f"the flag {f} is named on the page and is a flag of none of the cwt commands it names")
     if len(seen) < 4:
         fail(f"the page names {len(seen)} distinct cwt commands ({', '.join(sorted(seen))}); a page of this journey names at least four, so the sweep is not empty")
-    marker = re.search(r"<!-- ckeri-wallet-lacks: (.*?) -->", text)
-    declared = {x.strip() for x in marker.group(1).split(";") if x.strip()} if marker else None
-    if declared is None:
-        fail("the page has no line `<!-- ckeri-wallet-lacks: ... -->` listing what `ckeri wallet` does not have yet")
-    else:
-        for item in sorted(lacks - declared):
-            fail(f"the page uses `cwt {item}`, which the mounted tree of ckeri wallet lacks, and the page does not say so in its ckeri-wallet-lacks line")
-        for item in sorted(declared - lacks):
-            fail(f"the page says `ckeri wallet` lacks `{item}` and either the mounted tree has it now or the page no longer uses it: the line is not true")
-        for item in sorted(declared):
-            if f"`{item}`" not in text.replace("`cwt ", "`"):
-                fail(f"the ckeri-wallet-lacks line names `{item}` and no sentence of the page does")
+    for item in sorted(lacks):
+        fail(f"the page uses `cwt {item}`, which the mounted tree of ckeri wallet lacks (docs/wallet.md, the page of that tree)")
     print(f"commands: {len(found)} invocations, {len(seen)} cwt commands ({', '.join(sorted(seen))}), {len(flags_named)} flags")
 
 
@@ -513,7 +502,7 @@ def capture(dest):
             bundle = work / "step.bundle"
             write_bundle(bundle, package, example, address)
             if how == "mounted":
-                command = ["cwt", "sign", bundle.name, "--signing-key", "signer.skey", "--network-magic", NETWORK_MAGIC, "--out", "witnesses"]
+                command = ["cwt", "sign", bundle.name, "--signing-key", "signer.skey", "--network-magic", NETWORK_MAGIC, "--out", "mounted-witnesses"]
                 code, out, err = run(["cwt-mounted", *command[1:]], cwd=work, env=env)
                 (dest / f"{name}.txt").write_text(render(" ".join(command), code, out, err, note=f"run with the release {MOUNTED} that is mounted as ckeri wallet"))
                 continue
@@ -557,7 +546,7 @@ def capture(dest):
 
 EXPECTED_STATUS = {"view-payments": 0, "view-scripts": 0, "view-burn": 0, "refusal-stranger-output": 25, "refusal-burn-of-another": 25,
                    "bundle-check-honest": 0, "bundle-check-refused": 22, "offline-signing": 0, "local-overlay": 0, "address": 0,
-                   "ckeri-wallet-version-2-bundle": 25}
+                   "ckeri-wallet-version-2-bundle": 0}
 
 
 def included_files(text):
@@ -607,7 +596,7 @@ def check_view(page):
 
 def self_test():
     """Each check passes on the committed page, and fails on a planted fault of its own kind."""
-    global FAILURES
+    global FAILURES, WALLET_PAGE
     if not check_release():
         return
     check_commands(PAGE)
@@ -648,7 +637,7 @@ def self_test():
         controls.append(("commands: a misspelled subcommand", "commands", page("typo.md", appended("```bash\ncwt bundle chekc step.bundle\n```")), "'chekc' is not a command of `cwt bundle`"))
         controls.append(("commands: a misspelled flag with a value in inline code", "commands", page("inline.md", appended("Use `--signing-key-vualt alice.age` here.")), "--signing-key-vualt is named on the page"))
         controls.append(("commands: a misspelled flag with a value in a statement", "commands", page("value.md", appended("```bash\ncwt sign x.bundle --signing-key-vualt alice.age\n```")), "no flag --signing-key-vualt"))
-        controls.append(("commands: a ckeri wallet command the mounted tree lacks", "commands", page("wallet.md", appended("```bash\nckeri wallet local-overlay --network-magic 42\n```")), "'local-overlay' is not a command of `ckeri wallet`"))
+        controls.append(("commands: a ckeri wallet command the mounted tree lacks", "commands", page("wallet.md", appended("```bash\nckeri wallet no-such --network-magic 42\n```")), "'no-such' is not a command of `ckeri wallet`"))
         controls.append(("commands: a misspelled ckeri wallet subcommand", "commands", page("wallet-typo.md", appended("```bash\nckeri wallet bundle chekc step.bundle\n```")), "'chekc' is not a command of `ckeri wallet bundle`"))
         label = '"cwt sign<br/>rules, then the view"'
         assert label in base, "the control's edit does not apply: the diagram label of the page has changed"
@@ -660,23 +649,32 @@ def self_test():
         controls.append(("commands: an invocation in inline code after a subshell", "commands", page("subshell.md", appended("Use `x=$(cwt sgin y)` here.")), "'sgin' is not a command of"))
         controls.append(("commands: an invocation written as prose", "commands", page("prose.md", appended("Then run cwt sign to check it.")), "written as prose"))
         controls.append(("commands: a misspelled overlay flag of bundle check", "commands", page("overlay-flag.md", appended("```bash\ncwt bundle check x.bundle --local-overlya me.overlay.ttl\n```")), "no flag --local-overlya"))
-        controls.append(("commands: bundle check --local-overlay that the lacks line does not name", "commands", page("lacks-overlay.md", base.replace("; bundle check --local-overlay -->", " -->")), "bundle check --local-overlay"))
-        controls.append(("commands: a lacks line that is not true", "commands", page("lacks.md", re.sub(r"<!-- ckeri-wallet-lacks: ", "<!-- ckeri-wallet-lacks: seal; ", base, count=1)), "is not true"))
         controls.append(("view: one digit of a view changed, in a copy elsewhere with the same names", "view",
                          with_copy_of_captured("copy-digit", change("view-payments.txt", "fee 200000 lovelace", "fee 200001 lovelace")), "view-payments.txt: the file the page includes"))
         controls.append(("view: a refusal recorded as a success", "view",
                          with_copy_of_captured("copy-status", change("refusal-stranger-output.txt", "exit status: 25", "exit status: 0")), "refusal-stranger-output.txt: the file the page includes"))
         controls.append(("view: a view typed by hand on the page", "view", page("typed.md", appended("```text\ntransaction 1 of 1: " + "0" * 64 + "\n```")), "typed by hand"))
         controls.append(("view: a captured file the page does not include", "view", page("dropped.md", base.replace('--8<-- "' + inc + 'view-burn.txt"', "")), "view-burn.txt: written by the release and not included"))
+        head, heading, rest = WALLET_PAGE.read_text(encoding="utf-8").partition("## `ckeri wallet sign`\n")
+        section, mark, tail = rest.partition("\n## ")
+        older = head + heading + section.replace("--local-overlay", "--overlay") + mark + tail
+        assert older != WALLET_PAGE.read_text(encoding="utf-8"), "the control's edit does not apply: `ckeri wallet sign` has no --local-overlay to take away"
+        controls.append(("commands: a flag of cwt that the mounted tree lacks", "older-wallet", page("older-wallet.md", older), "sign --local-overlay`, which the mounted tree of ckeri wallet lacks"))
+        committed_wallet_page = WALLET_PAGE
         for label, mode, p, needle in controls:
             FAILURES = []
             saved = sys.stderr
             sys.stderr = open(os.devnull, "w")
             try:
-                (check_commands(p) if mode == "commands" else check_view(p))
+                if mode == "older-wallet":
+                    WALLET_PAGE = p
+                    check_commands(PAGE)
+                else:
+                    (check_commands(p) if mode == "commands" else check_view(p))
             finally:
                 sys.stderr.close()
                 sys.stderr = saved
+                WALLET_PAGE = committed_wallet_page
             if not any(needle in f for f in FAILURES):
                 print(f"FAIL: control not caught: {label} (wanted a failure containing {needle!r}, got {FAILURES[:3]})", file=sys.stderr)
                 FAILURES = ["a control passed"]

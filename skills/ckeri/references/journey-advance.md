@@ -1,8 +1,8 @@
 # Advance: rotate the identifier's keys
 
-Sources: `docs/user/registry-journey.md` "Rotate and read again"; the usage `ckeri registry advance` prints when it is refused for a missing setting (the registry commands have no help text). Not exercised in the #452 demo run; the statements below are the guide's and the help's, nothing more.
+Sources: `docs/user/registry-journey.md` "Rotate and read again"; `ckeri registry advance --help`. The demo's rotation, typed command by command with what each printed, is `demo-452.md`, step 12.
 
-**Signs and spends.** One transaction from the funded Cardano wallet that pays for submission. The **signed KERI rotation** authorises the change; the Cardano wallet does not. The rotation is made with the person's KERI tool (not by `ckeri`); with the required receipts, the person exports the full inception and the rotation together (`registry-journey.md`).
+**Signs and spends.** One transaction from the funded Cardano wallet that pays for submission. The **signed KERI rotation** authorises the change; the Cardano wallet does not. The rotation is made with the person's KERI tool (not by `ckeri`); with the required receipts, the person exports the full inception and the rotation together (`registry-journey.md`). In the demo shell that is `kli rotate --name alice --alias alice`, then `kli export --name alice --alias alice --files`: the shell's `kli rotate` keeps the identifier's witness threshold when the witnesses stay the same, where keripy 1.3.5 as it comes computes a new one (three for three witnesses); `--toad`, or an options file, gives another. While its pool holds a premium, the checkpoint pays one to the wallet that lands the advance; after that an advance still lands and pays nothing.
 
 ## Before
 

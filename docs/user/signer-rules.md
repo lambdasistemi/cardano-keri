@@ -10,7 +10,7 @@ Alice holds several freshness attestations of her identifier and wants to burn o
 - as a signer, she gets the hashes of a registry's scripts from the registry's state token alone, without working out any hash herself;
 - as a reader, you learn below which other checks are not covered yet, and why.
 
-the rules are checked by `cq-rdf` of [cardano-ledger-rdf](https://github.com/lambdasistemi/cardano-ledger-rdf), built from the release whose rule library the wallet `cwt` links (`nix shell github:lambdasistemi/cardano-ledger-rdf/v0.7.2.0#cq-rdf`; the commands below also use `jq`). You run `cq-rdf` yourself before signing, or let `cwt` run the same rules from a package (below; the walk through that, step by step, is [Sign a ckeri transaction with cwt alone](signer-journey.md)). `ckeri wallet sign` does not run rule files: it signs what it is given. `ckeri registry overlay` is not in the releases up to 0.9.0; this page describes `ckeri` built from the main branch.
+the rules are checked by `cq-rdf` of [cardano-ledger-rdf](https://github.com/lambdasistemi/cardano-ledger-rdf), built from the release whose rule library the wallet `cwt` links (`nix shell github:lambdasistemi/cardano-ledger-rdf/v0.7.2.0#cq-rdf`; the commands below also use `jq`). You run `cq-rdf` yourself before signing, or let `cwt` run the same rules from a package (below; the walk through that, step by step, is [Sign a ckeri transaction with cwt alone](signer-journey.md)). `ckeri wallet sign --rules` runs a package the same way; without `--rules` it applies no rule and signs what it is given. `ckeri registry overlay` is not in the releases up to 0.9.0; this page describes `ckeri` built from the main branch.
 
 ## The signing flow
 
@@ -159,7 +159,7 @@ ckeri registry rules-package --koios-url "$KOIOS_URL" --network-time "$NETWORK_T
 cwt sign step.bundle --rules step-package --rules-identity "$IDENTITY" --local-overlay me.overlay.ttl --signing-key-vault alice.age
 ```
 
-`cwt` here is the standalone wallet tool of [cardano-wallet-tools](https://github.com/lambdasistemi/cardano-wallet-tools), release 0.13.1 or later (`cwt sign` reads a local overlay from 0.8.0, `cwt bundle check` from 0.10.0, the datum of a spent output from 0.12.0, and 0.13.1 links cardano-ledger-rdf 0.7.2.0, which gives a reference input its output: the amount of a return's refund is read from it); `ckeri wallet sign` does not read a rule package yet. `cwt sign` adds your overlay to the package's before the rules run, and only adds: it refuses an overlay that says something about a term the package defines (`local overlay refused`), and an overlay that declares a payment key other than the key that signs. The package does not change: its identity is the same with or without your overlay.
+`cwt` here is the standalone wallet tool of [cardano-wallet-tools](https://github.com/lambdasistemi/cardano-wallet-tools), release 0.13.1 or later (`cwt sign` reads a local overlay from 0.8.0, `cwt bundle check` from 0.10.0, the datum of a spent output from 0.12.0, and 0.13.1 links cardano-ledger-rdf 0.7.2.0, which gives a reference input its output: the amount of a return's refund is read from it); `ckeri wallet` is the wallet of cardano-wallet-tools 0.13.1 and takes the same commands and flags. `cwt sign` adds your overlay to the package's before the rules run, and only adds: it refuses an overlay that says something about a term the package defines (`local overlay refused`), and an overlay that declares a payment key other than the key that signs. The package does not change: its identity is the same with or without your overlay.
 
 A burn is one transaction, and `cwt` judges each transaction of a bundle on its own: two transactions that each burn the chosen token both pass the burn rule. The `jq` line above refuses a bundle that holds another number, as the script under "Run the check" does for the other path.
 
@@ -239,24 +239,24 @@ The transactions of both are in `rules/fixtures/signer`, each with a file that n
 
 ## Checks that wait for the graph
 
-The transaction graph does not yet read the fields inside `ckeri`'s datums and redeemers. These checks compare such a field with what you chose, so no rule for them is shipped:
+The shipped rules read only some of the fields inside `ckeri`'s datums and redeemers, those "What counts as a payment" names. What they leave unchecked:
 
 | transaction | what you cannot yet check with a rule |
 |---|---|
 | registry deploy | the registration cost, minimum tip, processing time and booking width; the checkpoint credential and fault bound |
 | register | the deposit you chose, the refund address, the identifier and the registry |
-| fold, return | that the registry named is the one you meant |
+| fold, return | that the registry named is the one you meant. One case is checked: the payment rule reports a return that owes a refund to someone else than you when the request names another registry than your overlay's |
 | advance | which output gets the premium, and whether the freeze bond is funded |
-| the amount of a payment | the payment rule reads which input an output repays and, for a return, the refund address and the amount of the refund, for a conviction the convictor's key and the refund address of the checkpoint. It does not read how much a conviction pays, apart from a claim's stake (see "What counts as a payment"). A conviction with two signers is outside the rule |
-| a transaction that spends a suspended checkpoint (a claim, a refutation, a settlement, a lift, a conviction of a claimed checkpoint) | the signer's statements refuse it whatever its outputs are, as before issue 757; the wallet command signs without running them, so the refusal binds a person who checks before signing, and it is a follow-up of issue 754 ([issue 766](https://github.com/lambdasistemi/cardano-keri/issues/766)) |
+| the amount of a payment | the payment rule reads which input an output repays and, for a return, the refund address and the amount of the refund, for a conviction the convictor's key and the refund address of the checkpoint. Of a conviction's amounts it checks only a claim's stake paid to a claimant: it does not check the amount of the checkpoint refund, that the convictor's payment or what a pending termination keeps is the one owed (it reads both only to tell whether a refund is owed), or that a claimant is paid at all (see "What counts as a payment"). A conviction with two signers is outside the rule |
+| a transaction that spends a suspended checkpoint (a claim, a refutation, a settlement, a lift, a conviction of a claimed checkpoint) | the signer's statements refuse it whatever its outputs are, as before issue 757; the wallet command does not run them, and no rule of a package refuses every such spend, so the refusal binds a person who checks before signing, and it is a follow-up of issue 754 ([issue 766](https://github.com/lambdasistemi/cardano-keri/issues/766)) |
 | a payment owed to an address with a stake part | the signer's statements refuse it, because they read a payment only at an address without one, while the validators require the full address the booking named and the builders pay it; who meets it is said under "What counts as a payment"; a follow-up of issue 754 ([issue 769](https://github.com/lambdasistemi/cardano-keri/issues/769)) |
-| the stake reference of an output at a registry script | that output is judged by its payment credential, and the graph reads a pointer stake reference and no stake reference alike (cardano-ledger-rdf gives both no stake credential), so the payment rule cannot tell them apart |
+| the stake reference of an output at a registry script | that output is judged by its payment credential, and the payment rule reads neither a stake credential nor a stake pointer of it |
 | the network of an output at a registry script | that output is judged by its payment credential, and the shipped rule does not compare its network, so an output at a script of the registry on the other network passes the payment rule |
-| an output at a registry script | its amount, its index and its datum; the overlay cannot name an output by index and the graph does not type the datum |
-| every transaction | the policies it mints (the policy of an asset is not a separate node), the scripts it runs (a redeemer names a purpose and an index) and the script credentials it spends (the graph of a transaction alone holds no spent output; the wallet's graph of a version 2 bundle does, and no shipped rule reads their script credentials or their amounts) |
+| an output at a registry script | that its amount, its index and its datum are the ones the step writes: no shipped rule checks them, and the overlay cannot name an output by index |
+| every transaction | that the policies it mints, the scripts it runs and the script credentials it spends are the deployment's: no shipped rule asks any of the three. The rule on carried scripts judges a script in the witness set or in a reference script. The payment rule reads the script of a spent output to tell a return or a conviction apart, and of the inputs' amounts only those of a spent request and a spent checkpoint |
 | a burn | that nothing is minted beside it |
 
-No rule checks these fields yet; a pass says nothing about them.
+A pass says nothing about what a row leaves unchecked.
 
 ## Checks left to whoever assembles the transaction
 

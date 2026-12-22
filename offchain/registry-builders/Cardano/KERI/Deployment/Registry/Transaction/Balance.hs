@@ -35,6 +35,7 @@ import Cardano.KERI.Deployment.Registry.Transaction.Types (
     Budgets,
     FundingRules (..),
     RegistryTransactionError (..),
+    repaymentNamedBy,
  )
 import Cardano.Ledger.Address (Addr (..))
 import Cardano.Ledger.Alonzo.Scripts (AsIx (..))
@@ -44,6 +45,7 @@ import Cardano.Ledger.Api.Tx (bodyTxL)
 import Cardano.Ledger.Api.Tx.Body (collateralInputsTxBodyL, mintTxBodyL, outputsTxBodyL)
 import Cardano.Ledger.Api.Tx.Out (
     TxOut,
+    addrTxOutL,
     coinTxOutL,
     datumTxOutL,
     getMinCoinTxOut,
@@ -56,6 +58,7 @@ import Cardano.Ledger.Coin (Coin (..), unCoin)
 import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.Conway.Scripts (ConwayPlutusPurpose (..))
 import Cardano.Ledger.Core (PParams, ppMaxTxSizeL, sizeTxF)
+import Cardano.Ledger.Credential (Credential (..), StakeReference (..))
 import Cardano.Ledger.Mary.Value (
     AssetName (..),
     MaryValue (..),
@@ -83,7 +86,7 @@ import Data.Foldable (toList)
 import Data.List (elemIndex, sortOn)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromMaybe)
+import Data.Maybe (fromMaybe, isJust)
 import Data.Ord (Down (..))
 import Data.Sequence.Strict qualified as StrictSeq
 import Data.Set (Set)
@@ -91,6 +94,7 @@ import Data.Set qualified as Set
 import Data.Word (Word32)
 import Lens.Micro ((&), (.~), (^.))
 import PlutusCore.Data qualified as PLC
+import Singular.State.Assemble (inlineDatumOf)
 
 {- | The budget a purpose is declared at until a caller has measured it: the
 transactions are evaluated under it to find what each purpose needs.
@@ -148,20 +152,28 @@ coinOf out = unCoin (out ^. coinTxOutL)
 assetsOf :: TxOut ConwayEra -> MultiAsset
 assetsOf out = let MaryValue _ assets = out ^. valueTxOutL in assets
 
-{- | Whether an output may fund a transaction or be its collateral: it carries no
-reference script and no datum. A wallet that has deployed before holds its
-reference outputs at its own address, and spending one destroys it.
+{- | Whether an output of the payer is its to spend, as funding or as collateral. It carries no reference
+script: a wallet that has deployed before holds its reference outputs at its own address, and spending one
+destroys it. And it carries no datum, or, at a plain key address (a payment key and no stake part), the
+application's repayment datum inline: the refund of a returned request, the premium of an advance, any
+payment the application made to that key. Every other datum, inline or by hash, is left alone. The outputs
+offered are those read at the payer's own address, so a plain key address here is the payer's own.
 -}
 isFundable :: TxOut ConwayEra -> Bool
 isFundable out =
     out ^. referenceScriptTxOutL == SNothing
-        && out ^. datumTxOutL == Ledger.NoDatum
+        && (out ^. datumTxOutL == Ledger.NoDatum || repaidToAKey)
+  where
+    repaidToAKey = atPlainKeyAddress && isJust (inlineDatumOf out >>= repaymentNamedBy)
+    atPlainKeyAddress = case out ^. addrTxOutL of
+        Addr _ (KeyHashObj _) StakeRefNull -> True
+        _ -> False
 
 {- | Whether an output may be the seed, the funding or the collateral: Singular's 'adaOnlyOut', which tests native assets and a
-reference script, and no datum, which Singular does not test and a published template carries.
+reference script, and 'isFundable', whose test of the datum Singular does not make.
 -}
 isPlainFunding :: FundingRules -> TxOut ConwayEra -> Bool
-isPlainFunding rules out = ruleAdaOnly rules out && out ^. datumTxOutL == Ledger.NoDatum
+isPlainFunding rules out = ruleAdaOnly rules out && isFundable out
 
 hasAssets :: TxOut ConwayEra -> Bool
 hasAssets = (/= mempty) . assetsOf

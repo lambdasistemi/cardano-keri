@@ -29,8 +29,8 @@ if [[ ${1:-} == --self-test ]]; then
   printf '#!/usr/bin/env bash\nexit 2\n' >"$scratch/silent"
   # a ckeri whose wallet library carries no commit stamp
   printf '#!/usr/bin/env bash\n"%s" "$@" | sed -e '"'"'s/-commit-[0-9a-f]*/-commit-unknown/'"'"'\n' "$ckeri" >"$scratch/unstamped"
-  # a ckeri whose send page carries one more version paragraph
-  printf '#!/usr/bin/env bash\n"%s" "$@"\ncase "$*" in\n  "wallet send --help") printf '"'"'\\n  Output version information: 0\\n  switch: --version\\n'"'"' ;;\nesac\n' "$ckeri" >"$scratch/extraversion"
+  # a ckeri whose send page carries a version row, which is left out of the overview only
+  printf '#!/usr/bin/env bash\n"%s" "$@"\ncase "$*" in\n  "wallet send --help") printf '"'"'  --version                  Output version information: 0\\n'"'"' ;;\nesac\n' "$ckeri" >"$scratch/extraversion"
   # a ckeri whose wallet library names an empty release
   printf '#!/usr/bin/env bash\n"%s" "$@" | sed -e '"'"'s/^cardano-wallet-tools [0-9.]*-commit-/cardano-wallet-tools -commit-/'"'"'\n' "$ckeri" >"$scratch/emptyversion"
   # a ckeri that does not print the wallet row at all
@@ -96,10 +96,10 @@ fi
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
 
-# the words naming the commands a page lists, one per line
+# the words naming the commands a page lists under its `Commands:` heading, one per line
 commands_of() {
   awk '
-    /^[A-Za-z].*[Cc]ommands?:?[[:space:]]*$/ { inside = 1; next }
+    /^Commands:[[:space:]]*$/ { inside = 1; next }
     inside && /^[^[:space:]]/ { inside = 0 }
     inside && /^  [a-z][a-z0-9-]*([[:space:]]|$)/ { print $1 }
   '
@@ -108,9 +108,9 @@ commands_of() {
 strip() { sed -e 's/[[:space:]]*$//'; }
 
 # The row of the program's own --version is not part of the tree: a mounted tree is a command of a program, which states its own version, and the reference is
-# not stamped. Its paragraph is left out of both pages of the overview.
+# not stamped. That option row is left out of both pages of the overview, and of no other page.
 without_version_row() {
-  awk -v RS="" -v ORS="\n\n" '$0 !~ /switch: --version/'
+  sed -e '/^  --version  *Output version information: /d'
 }
 
 page_filter() {
@@ -154,7 +154,8 @@ compare() {
 
 compare
 # the pages the tree is known to have must all have been reached
-for required in "" seal sign-tx "bundle" "bundle check" create address sign submit send; do
+required_pages=("" seal sign-tx "bundle" "bundle check" create address local-overlay sign submit send)
+for required in "${required_pages[@]}"; do
   found=no
   for page in "${seen[@]}"; do [ "$page" = "$required" ] && found=yes; done
   if [ "$found" = no ]; then
@@ -168,8 +169,8 @@ if ! [[ $identity =~ ^cardano-wallet-tools\ [0-9]+\.[0-9]+\.[0-9]+-commit-$pinne
   echo "refused: ckeri --version does not name the wallet library at the pinned commit $pinned: '$identity'" >&2
   failures=$((failures + 1))
 fi
-if [ "$compared" -lt 8 ]; then
-  echo "setup: only $compared pages were discovered from cwt; the tree has at least 8" >&2
+if [ "$compared" -lt "${#required_pages[@]}" ]; then
+  echo "setup: only $compared pages were discovered from cwt; the tree has at least ${#required_pages[@]}" >&2
   exit 2
 fi
 if [ "$failures" -ne 0 ]; then

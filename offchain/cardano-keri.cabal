@@ -20,6 +20,7 @@ build-type:    Simple
 -- Keri68OracleSpec via Paths_cardano_keri (getDataFileName).
 data-files:
   cli-test/golden/*.txt
+  deployment-test/fixtures/*.bundle
   deployment-test/fixtures/*.cesr
   deployment-test/fixtures/compiled/*.cesr
   deployment-test/fixtures/compiled/SHA256SUMS
@@ -596,6 +597,7 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RegistryRecordedWalletSpec
     Cardano.KERI.Deployment.RegistryRegisterSpec
     Cardano.KERI.Deployment.RegistryRegisterStagesSpec
+    Cardano.KERI.Deployment.RegistryRepaymentFundingSpec
     Cardano.KERI.Deployment.RegistryReplaySpec
     Cardano.KERI.Deployment.RegistryRequestSpec
     Cardano.KERI.Deployment.RegistryReturnCommandSpec
@@ -612,6 +614,8 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RegistryTransactionsSpec
     Cardano.KERI.Deployment.RegistryValidityEndSpec
     Cardano.KERI.Deployment.RegistryVaultSpec
+    Cardano.KERI.Deployment.RegistryWalletBundleSpec
+    Cardano.KERI.Deployment.RegistryWalletSendSpec
     Cardano.KERI.Deployment.RegistryWriterEvidenceSpec
     Cardano.KERI.Deployment.ReleaseTermsSpec
     Cardano.KERI.Deployment.RulesPackageSpec
@@ -657,6 +661,7 @@ test-suite deployment-tests
     , cardano-strict-containers
     , cardano-tx-tools:tx-build
     , cardano-wallet-tools
+    , cardano-wallet-tools:ledger
     , cardano-wallet-tools:wallet
     , cborg
     , containers
@@ -664,6 +669,7 @@ test-suite deployment-tests
     , crypton
     , directory
     , filepath
+    , haskell-lockness
     , hinotify
     , hspec                                        >=2.11 && <2.12
     , keri-event-log

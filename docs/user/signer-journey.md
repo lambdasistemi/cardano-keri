@@ -25,7 +25,7 @@ flowchart TB
     sign -->|the view is what you expected| witness["your witness<br/>handed back"]
 ```
 
-Every view and every refusal below is a file produced by `scripts/check-signer-journey.py` from the examples of the committed packages (`rules-packages/`), run with cwt 0.13.1 (the one exception is in the section on `ckeri wallet`, run with the standalone cwt 0.2.0 that `ckeri wallet` mounts), and the repository's checks write them again and compare them on every change: a page that says what a release prints stays true, or the check fails. The key is the repository's test key; the addresses are test addresses (network magic 42, a development network).
+Every view and every refusal below is a file produced by `scripts/check-signer-journey.py` from the examples of the committed packages (`rules-packages/`), run with cwt 0.13.1, which is also the release `ckeri wallet` mounts, and the repository's checks write them again and compare them on every change: a page that says what a release prints stays true, or the check fails. The key is the repository's test key; the addresses are test addresses (network magic 42, a development network).
 
 ## What you need
 
@@ -156,29 +156,19 @@ The witness file is named for the transaction it signs (its identity) and holds 
 
 ## Through `ckeri wallet`
 
-`ckeri wallet` is the same tree of commands, mounted in `ckeri` (see [Keep a key, sign and send bundles](../wallet.md)), so `ckeri wallet create`, `ckeri wallet address`, `ckeri wallet sign` and `ckeri wallet bundle check` are `cwt create`, `cwt address`, `cwt sign` and `cwt bundle check`. It carries an older release of the wallet tool (0.2.0) until the move of issue 902 lands, and that release does not know rule set packages or your own overlay yet. These are not in `ckeri wallet` yet, and the page of its commands will show them once they are:
+`ckeri wallet` is the same tree of commands, mounted in `ckeri` (see [Keep a key, sign and send bundles](../wallet.md)). It is the wallet of cardano-wallet-tools 0.13.1, so `ckeri wallet local-overlay`, `ckeri wallet bundle check` and `ckeri wallet sign` take the words and flags this page gives to `cwt local-overlay`, `cwt bundle check` and `cwt sign`, the rule set package and your own overlay included.
 
-<!-- ckeri-wallet-lacks: local-overlay; sign --rules; sign --rules-identity; sign --local-overlay; bundle check --rules; bundle check --rules-identity; bundle check --local-overlay -->
-
-| not in `ckeri wallet` yet | what to use instead |
-|---|---|
-| `cwt local-overlay` | `cwt local-overlay`, with `cwt` itself |
-| `cwt sign --rules` | `cwt sign --rules` of cwt 0.13.1 |
-| `cwt sign --rules-identity` | `cwt sign --rules-identity` of cwt 0.13.1 |
-| `cwt sign --local-overlay` | `cwt sign --local-overlay` of cwt 0.13.1 |
-| `cwt bundle check --rules` | `cwt bundle check --rules` of cwt 0.13.1 |
-| `cwt bundle check --rules-identity` | `cwt bundle check --rules-identity` of cwt 0.13.1 |
-| `cwt bundle check --local-overlay` | `cwt bundle check --local-overlay` of cwt 0.13.1 |
-
-Two things follow today. `ckeri wallet sign` applies no rule: it signs what it is given and shows what each transaction pays. And it reads bundles of version 1 only, while the bundles of the examples on this page are version 2 (they carry the transactions that made the outputs a step spends, which the rules read). Given one, it refuses, and writes nothing:
+Without `--rules`, `sign` applies no rule: it signs what it is given and shows what each transaction pays. Given the honest bundle of the package above and no rules, it says so, signs, and writes the witness:
 
 ```text
 --8<-- "docs-includes/signer-journey/ckeri-wallet-version-2-bundle.txt"
 ```
 
-That output is printed by the standalone cwt 0.2.0 (cardano-wallet-tools), the release `ckeri wallet` mounts; the check runs that program, not `ckeri wallet` itself, and reads the commands of `ckeri wallet` from [its page of commands](../wallet.md). So use `cwt` 0.10.0 for the journey above. Through `ckeri wallet` you can already create a key and read its address, with `ckeri wallet create` and `ckeri wallet address`.
+That output is printed by the standalone cwt 0.13.1 (cardano-wallet-tools), the release `ckeri wallet` mounts; the check runs that program, not `ckeri wallet` itself, and reads the commands of `ckeri wallet` from [its page of commands](../wallet.md).
 
-A check of this repository fails when this section stops being true: it builds the release that `ckeri wallet` mounts, from the commit `offchain/cabal.project` pins, runs the command above with it and compares what it prints with this page.
+The bundle above is of version 2. A bundle that a registry command of `ckeri` stages is version 2 too: signing it needs `ckeri` 0.14.0 or later, or `cwt` 0.3.0 or later. An older one refuses it before anything is signed: `the bundle's version is 2, and this codec reads only version 1`. A payment bundle that `ckeri wallet send --bundle` writes is version 2 too, or version 1 when the transactions that produced its inputs cannot be read.
+
+A check of this repository fails when this section stops being true: it builds the release that `ckeri wallet` mounts, from the commit `offchain/cabal.project` pins, runs the command above with it and compares what it prints with this page; and it fails when the page uses a command or a flag of `cwt` that the page of `ckeri wallet` does not have.
 
 ## What this page does not cover
 

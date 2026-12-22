@@ -5,9 +5,9 @@
     nixpkgs.url = "github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46";
     # cardano-wallet-tools release 0.13.1 (tag commit 6917aba3ebf734ac710fbabe3538b7983bf53618). The page names this release; moving the tag here moves the checks with it.
     cardano-wallet-tools.url = "github:lambdasistemi/cardano-wallet-tools/v0.13.1";
-    # cardano-wallet-tools release 0.2.0 (tag commit cb9ba31c544b65df35a6ab11031094c67c57c230): the release that `ckeri wallet` mounts, the pin of offchain/cabal.project.
-    # The page shows what it does with a bundle of version 2; the check requires this to be the commit the cabal pin names.
-    cardano-wallet-tools-mounted.url = "github:lambdasistemi/cardano-wallet-tools/v0.2.0";
+    # The release that `ckeri wallet` mounts, the pin of offchain/cabal.project: 0.13.1 too (the same tag commit). The page shows it signing a bundle of version 2; the
+    # check requires this to be the commit the cabal pin names, so that the two may part again without the page going stale.
+    cardano-wallet-tools-mounted.url = "github:lambdasistemi/cardano-wallet-tools/v0.13.1";
   };
 
   outputs =
@@ -16,7 +16,7 @@
       system = "x86_64-linux";
       pkgs = import nixpkgs { inherit system; };
       cwt = cardano-wallet-tools.packages.${system}.cwt;
-      # the older release under another name, so that both are on one PATH
+      # the release `ckeri wallet` mounts, under another name, so that both are on one PATH
       cwtMounted = pkgs.runCommand "cwt-mounted" { } ''
         mkdir -p $out/bin
         ln -s ${cardano-wallet-tools-mounted.packages.${system}.cwt}/bin/cwt $out/bin/cwt-mounted

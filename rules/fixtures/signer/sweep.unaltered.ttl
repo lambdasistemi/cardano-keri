@@ -1,5 +1,6 @@
 # commitment sweep, unaltered. Origin: a devnet run of the end-to-end tests of branch explore/rdf-nothing-but-payments (commit 2659e018), scenario "the attestation shard (e2e-attestation: necessity, the expired-commitment sweep)",
 # KERI_E2E_SMUGGLE=1; the body of transaction bf0047b3733d9ac1773a8fb29a55c81a5e830b122d771a0673a5c32bc70ade42 converted by `cq-rdf body` (cardano-ledger-rdf v0.4.0.0).
+# The payer of this sweep is its recipient (a sweep is signed by the recipient and the recipient is its payer). The harness built it with fees and change from its own wallet, so output 1 (the change) sits at a key that is not the payer: the payment rule reports that output, and only that one (see sweep.reported). A sweep the recipient pays for has only the recipient's outputs; the body is kept as captured and is to be captured again.
 @prefix cardano: <https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano#> .
 @prefix owl:     <http://www.w3.org/2002/07/owl#> .
 @prefix rdf:     <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .

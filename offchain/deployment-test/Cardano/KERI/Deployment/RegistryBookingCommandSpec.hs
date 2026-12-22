@@ -172,9 +172,8 @@ spec = describe "#351 ckeri registry register and ckeri registry fold" $ around_
                 field "validity-interval-slots" `shouldBe` Just "10000..10005"
                 field "validity-interval-ms" `shouldBe` Just "1800010000000..1800010005000"
                 field "deadline-ms" `shouldBe` Just "1800010095000"
-                -- the window leaves 94900 ms; the premint is signed twice (to be evaluated, then declared at what it measured) and the booking's budget discovery once, each signed through the runtime, and the world charges
-                -- a signing 500 ms of its clock. The booking's final signing belongs to Singular's submit core and follows the report, so it is not charged.
-                field "time-left-ms" `shouldBe` Just (show (94_900 - 3 * signingCharge :: Integer))
+                -- the window leaves 94900 ms; each signing through the runtime is charged 500 ms of the world's clock: the premint is signed to be evaluated, to be evaluated again at the units it declares, and to be settled; the booking is signed to be evaluated and to be evaluated again at the units it declares. The booking's final signing belongs to Singular's submit core and follows the report, so it is not charged.
+                field "time-left-ms" `shouldBe` Just (show (94_900 - 5 * signingCharge :: Integer))
                 field "premint-transaction" `shouldBe` Just premintText
                 field "proof-output" `shouldBe` Just (premintText <> "#0")
                 field "booking-transaction" `shouldBe` Just txText

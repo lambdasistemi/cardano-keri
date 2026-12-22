@@ -286,11 +286,11 @@ spec = describe "#351 booking a registration" $ around_ withinOneMinute $ do
             -- evaluation: the node names a failing purpose
             world1 <- newWorld 1_000
             base1 <- submissionsMade world1
-            -- the premint is evaluated too: the node answers nothing to the second evaluation, the booking's
+            -- the premint is evaluated twice (at the units it measured, then at the units it declares): the node answers nothing to the third evaluation, the booking's first
             firstEvaluation <- chainEvaluations <$> readIORef (worldChain world1)
             outcome1 <-
                 registerRegistration
-                    (runtimeOf noFaults{distortEvaluation = \n answer -> if n == firstEvaluation + 1 then Map.empty else answer} world1)
+                    (runtimeOf noFaults{distortEvaluation = \n answer -> if n == firstEvaluation + 2 then Map.empty else answer} world1)
                     (\_ -> pure ())
                     (registerRequestOf world1 export)
             case outcome1 of
@@ -376,8 +376,8 @@ spec = describe "#351 booking a registration" $ around_ withinOneMinute $ do
             world <- newJointWorld 1 1_000
             export <- groupInception
             first' <- chainEvaluations <$> readIORef (worldChain world)
-            -- the node's evaluations are, in order, the two certificates, the premint and the booking
-            let refuseBooking n answer = if n == first' + 3 then Map.empty else answer
+            -- the node's evaluations are, in order, for each of the two certificates, the premint and the booking: at the units it measured, then (but the booking) at the units it declares
+            let refuseBooking n answer = if n == first' + 6 then Map.empty else answer
             outcome <-
                 registerRegistration
                     (runtimeOf noFaults{distortEvaluation = refuseBooking} world)
@@ -399,8 +399,8 @@ spec = describe "#351 booking a registration" $ around_ withinOneMinute $ do
             world <- newJointWorld 1 1_000
             export <- groupInception
             first' <- chainEvaluations <$> readIORef (worldChain world)
-            -- the node measures, for the second certificate, far more than a transaction may declare: the builder's own budget check refuses it
-            let overTheLimit n answer = if n == first' + 1 then Map.map (const (Right (ExUnits 90_000_000 90_000_000_000))) answer else answer
+            -- the node measures, for the second certificate, far more than a transaction may declare: the builder's own budget check refuses it (the first certificate has been evaluated twice); the first certificate is evaluated twice before it
+            let overTheLimit n answer = if n == first' + 2 then Map.map (const (Right (ExUnits 90_000_000 90_000_000_000))) answer else answer
             sent0 <- submissionsMade world
             outcome <-
                 registerRegistration
@@ -416,7 +416,7 @@ spec = describe "#351 booking a registration" $ around_ withinOneMinute $ do
                 other -> expectationFailure ("not a budget refusal of the second certificate: " <> show other)
             -- the first certificate settled and the second was never submitted
             submissionsMade world >>= (`shouldBe` (sent0 + 1))
-        -- the node's evaluations of a group registration are, in order: the certificate of chunk 0, of chunk 1, the premint, the booking
+        -- the node's evaluations of a group registration are, in order: the certificate of chunk 0, of chunk 1, the premint and the booking, each at the units it measured and then (all but the booking, which stops there) at the units it declares
         let missing = TxIn (TxId (unsafeMakeSafeHash (fromJust (hashFromBytes (BS.replicate 32 0xee))))) (TxIx 0)
             refusedAt position = do
                 world <- newJointWorld 1 1_000
@@ -432,9 +432,9 @@ spec = describe "#351 booking a registration" $ around_ withinOneMinute $ do
                     other -> fail ("not refused: " <> show other)
             names =
                 [ ("the certificate of chunk 0", 0)
-                , ("the certificate of chunk 1", 1)
-                , ("the premint of the hash proof", 2)
-                , ("the booking", 3)
+                , ("the certificate of chunk 1", 2)
+                , ("the premint of the hash proof", 4)
+                , ("the booking", 6)
                 ]
         forM_ names $ \(name, position) ->
             it ("says " <> name <> ", and no other, when that evaluation is refused") $ do

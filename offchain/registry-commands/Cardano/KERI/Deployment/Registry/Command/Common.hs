@@ -57,6 +57,7 @@ import Cardano.KERI.Deployment.Registry.Chain (
     feeOf,
     renderBoundary,
     renderBudgetOver,
+    renderUnderDeclared,
     submitBoundary,
  )
 import Cardano.KERI.Deployment.Registry.Derivation (
@@ -95,6 +96,8 @@ import Data.ByteArray.Encoding (Base (Base16), convertFromBase)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as B8
+import Data.Foldable (toList)
+import Data.List (intercalate)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
@@ -213,6 +216,12 @@ renderSubmitFailure command kind premintSettled failure =
             "budget-exceeded: "
                 <> renderBudgetOver over
                 <> maybe "" (("; " <>) . renderDenominatorNote kind) note
+                <> "; the "
+                <> kind
+                <> " was not submitted"
+        UnitsUnderDeclared under ->
+            "units-under-declared: "
+                <> evidence (intercalate "; " (map renderUnderDeclared (toList under)))
                 <> "; the "
                 <> kind
                 <> " was not submitted"

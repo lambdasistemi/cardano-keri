@@ -45,7 +45,7 @@ import Cardano.KERI.AID.Checkpoint.EventDecoder (
     DecodedEstablishmentEvent (..),
     decodeEstablishmentEvent,
  )
-import Cardano.KERI.AID.Checkpoint.Registration (proofTokenName)
+import Cardano.KERI.AID.Checkpoint.Registration (proofTokenName, qb64WitnessVerkey)
 import Cardano.KERI.AID.Checkpoint.Suspension (
     RecordedDatum (..),
     RecordedRotation (..),
@@ -198,6 +198,12 @@ data Readback = Readback
     -- ^ the identifier as stored
     , readbackKeys :: ![ByteString]
     -- ^ the current keys as stored, in order
+    , readbackSequence :: !Integer
+    -- ^ the sequence number of the KEL event the checkpoint stands for (not the checkpoint counter)
+    , readbackWitnesses :: ![ByteString]
+    -- ^ the witnesses as the KEL spells them (code B), in stored order
+    , readbackWitnessThreshold :: !Integer
+    -- ^ how many of them must receipt an event
     , readbackCheckpoint :: !TxIn
     , readbackLinks :: !(Either (Link, LinkFailure) Linked)
     , readbackToken :: !(Either String (ByteString, ByteString))
@@ -222,13 +228,16 @@ readCheckpoint deployment session identifier =
         Right Evidenced{value = held} -> case held of
             [] -> pure (Right Nothing)
             [(out, txOut)] -> case recordedLive <$> (inlineDatumOf txOut >>= recordedDatumFromData) of
-                Just Live{lvAid, lvKeys} | lvAid == identifier -> case checkedToken (statePolicyId deployment) (snd activeAsset) txOut of
-                    Left failure ->
-                        pure (Right (Just (Readback lvAid (kmCurKeys lvKeys) out (Left (AtCheckpointToken, failure)) (Left "the output does not hold the identifier's registry-bound token") (Left "the checkpoint is not linked"))))
-                    Right token -> do
-                        links <- follow deployment session identifier out activeAsset
-                        point <- foldPoint session links
-                        pure (Right (Just (Readback lvAid (kmCurKeys lvKeys) out links (Right token) point)))
+                Just Live{lvAid, lvSn, lvKeys}
+                    | lvAid == identifier ->
+                        let stored = Readback lvAid (kmCurKeys lvKeys) lvSn (map qb64WitnessVerkey (kmWitnesses lvKeys)) (kmToad lvKeys) out
+                         in case checkedToken (statePolicyId deployment) (snd activeAsset) txOut of
+                                Left failure ->
+                                    pure (Right (Just (stored (Left (AtCheckpointToken, failure)) (Left "the output does not hold the identifier's registry-bound token") (Left "the checkpoint is not linked"))))
+                                Right token -> do
+                                    links <- follow deployment session identifier out activeAsset
+                                    point <- foldPoint session links
+                                    pure (Right (Just (stored links (Right token) point)))
                 _ -> pure (Left (BackendReadFailure "the holder of the active token does not carry the live datum of the identifier"))
             _ -> pure (Left (BackendReadFailure "more than one output holds the active token"))
   where

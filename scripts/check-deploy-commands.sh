@@ -281,8 +281,8 @@ if [[ $selftest -eq 1 ]]; then
     echo "control $name: fails as it must ($expected)"
   }
   journey=docs/user/registry-journey.md
-  # the minimum ADA that the validator refuses
-  control minimum-ada-2000000 "the application's minimum ADA is not the checkpoint validator's" 's/--minimum-ada [0-9]+/--minimum-ada 2000000/' "$journey"
+  # the minimum ADA is the release's: a deploy line that names it is refused as a flag ckeri does not read
+  control minimum-ada-flag-named "refused by the built ckeri (exit 2)" 's/--max-equivocators [0-9]+/& --minimum-ada 5000000/' "$journey"
   # the tip that, with the termination carrier, no longer fits the minimum ADA
   control tip-too-large "termination carrier and the tip exceed the minimum ADA" 's/--minimum-tip [0-9]+/--minimum-tip 3600000/' "$journey"
   # a fault bound other than 0, no reason
@@ -292,9 +292,9 @@ if [[ $selftest -eq 1 ]]; then
   # a reason written for 0 does not excuse a bound of 1 in the same block
   control reason-for-another-value "the block gives no reason for 1" 's/--max-equivocators [0-9]+/--max-equivocators 1/; s/^(```bash)$/\1\n# --max-equivocators 0: a reason that belongs to another value/' "$journey"
   # a second deploy after && on the same line is read as well
-  control second-deploy-after-and "the application's minimum ADA is not the checkpoint validator's" 's/[|] tee deploy.json/\&\& ckeri registry deploy --signing-key-vault controller.vault --registration-cost 1000000 --minimum-tip 500000 --process-time 90000 --booking-width 5000 --minimum-ada 2000000 --max-equivocators 0/' "$journey"
+  control second-deploy-after-and "refused by the built ckeri (exit 2)" 's/[|] tee deploy.json/\&\& ckeri registry deploy --signing-key-vault controller.vault --registration-cost 1000000 --minimum-tip 500000 --process-time 90000 --booking-width 5000 --no-such-term 2000000 --max-equivocators 0/' "$journey"
   # a deploy spelled with braces is found as well
-  control braced-program-word "the application's minimum ADA is not the checkpoint validator's" 's/"[$]ckeri" registry deploy/"${ckeri}" registry deploy/; s/--minimum-ada [0-9]+/--minimum-ada 2000000/' "$journey"
+  control braced-program-word "refused by the built ckeri (exit 2)" 's/"[$]ckeri" registry deploy/"${ckeri}" registry deploy/; s/--booking-width/--booking-widht/' "$journey"
   # a bound written twice is judged each time
   control bound-written-twice "the block gives no reason for 1" 's/--max-equivocators 0/--max-equivocators 0 --max-equivocators 1/' "$journey"
   # the array in effect is the one defined before the statement: a misspelt option in the chain array, with a correct copy of it in a later block, must be refused

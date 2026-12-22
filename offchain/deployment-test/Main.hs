@@ -4,6 +4,7 @@ import Cardano.KERI.Deployment.AdvanceAttestationBoundarySpec qualified as Advan
 import Cardano.KERI.Deployment.AttestationBoundarySpec qualified as AttestationBoundarySpec
 import Cardano.KERI.Deployment.BountyEntitlementSpec qualified as BountyEntitlementSpec
 import Cardano.KERI.Deployment.ChunkCertificateDeploymentSpec qualified as ChunkCertificateDeploymentSpec
+import Cardano.KERI.Deployment.GleifRootSpec qualified as GleifRootSpec
 import Cardano.KERI.Deployment.KELSpec qualified as KELSpec
 import Cardano.KERI.Deployment.ReadSettingsBuiltSpec qualified as ReadSettingsBuiltSpec
 import Cardano.KERI.Deployment.RegistrationEvidenceSpec qualified as RegistrationEvidenceSpec
@@ -98,6 +99,7 @@ suite = hspec $ do
     RegistryFoldDiscoverySpec.spec
     RegistryAdvanceSpec.spec
     RegistryAdvanceSpec.boundSpec
+    GleifRootSpec.spec
     RegistryWriterEvidenceSpec.spec
     RegistryFilesSpec.spec
     RegistryProviderOpenerSpec.spec

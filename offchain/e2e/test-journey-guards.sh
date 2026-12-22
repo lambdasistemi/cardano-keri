@@ -158,6 +158,9 @@ cat >"$registered_out" <<OUT
 source: http://127.0.0.1/api/v1
 identifier: $aid
 current-key: DAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+sequence-number: 0
+witness-threshold: 0
+fault-bound: 1
 checkpoint-output: $checkpoint
 fold-transaction: $(printf 'f%.0s' {1..64})
 pending-output: $(printf 'd%.0s' {1..64})#0

@@ -53,7 +53,7 @@ What differs from one command to the next, or from one role to the next, is not 
 - `--signing-key-vault` is on every line that signs: the controller, the folder and the returner each have their own vault.
 - The passphrase is never in a file (a file that names one is refused): it is typed at the terminal's hidden prompt.
 - What a command works on: `--kli-export` (a booking), `--pending` and `--request` (a request), `--aid` (a read), `--deposit`.
-- The registry terms of a deploy (`--registration-cost`, `--minimum-tip`, `--process-time`, `--booking-width`, `--minimum-ada`, `--max-equivocators`): they belong to that one command.
+- The registry terms of a deploy (`--registration-cost`, `--minimum-tip`, `--process-time`, `--booking-width`, `--max-equivocators`): they belong to that one command.
 
 ## Precedence, and the names that were removed
 

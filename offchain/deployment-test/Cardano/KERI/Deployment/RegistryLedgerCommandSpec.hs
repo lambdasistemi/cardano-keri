@@ -231,13 +231,12 @@ withDeploy use = do
                     , rdConfirmTimeout = Nothing
                     , rdTrace = noTraceRequest
                     , rdReferenceLovelace = Nothing
-                    , rdReleaseIdentityOut = out </> "release-identity.json"
-                    , rdReferenceRecordOut = out </> "reference-outputs.json"
+                    , rdReleaseIdentityOut = Just (out </> "release-identity.json")
+                    , rdReferenceRecordOut = Just (out </> "reference-outputs.json")
                     , rdRegistrationCost = 1_000_000
                     , rdMinimumTip = 500_000
                     , rdProcessTime = 90_000
                     , rdBookingWidth = 5_000
-                    , rdMinimumAda = 5_000_000
                     , rdMaxEquivocators = 1
                     }
         use

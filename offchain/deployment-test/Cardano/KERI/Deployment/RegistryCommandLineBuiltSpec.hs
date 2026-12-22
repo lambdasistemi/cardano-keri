@@ -59,7 +59,7 @@ signerIn dir = ["--signing-key", dir </> "payment.skey"]
 
 commands :: [Command]
 commands =
-    [ Command "deploy" (\d -> signerIn d <> provider <> ["--blueprint", "b.json", "--registration-cost", "1", "--minimum-tip", "1", "--process-time", "1", "--booking-width", "1", "--max-equivocators", "1", "--minimum-ada", "1"])
+    [ Command "deploy" (\d -> signerIn d <> provider <> ["--blueprint", "b.json", "--registration-cost", "1", "--minimum-tip", "1", "--process-time", "1", "--booking-width", "1", "--max-equivocators", "1"])
     , Command "register" (\d -> signerIn d <> provider <> ["--state-token", token, "--blueprint", "b.json", "--kli-export", "e.cesr"])
     , Command "advance" (\d -> signerIn d <> provider <> ["--state-token", token, "--blueprint", "b.json", "--aid", "Dexample", "--rotation-export", "r.cesr"])
     , foldCommand

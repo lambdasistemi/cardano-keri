@@ -61,7 +61,8 @@ from_git() {
     result="run=true"
   else
     : "${BASE_SHA:?}" "${HEAD_SHA:?}"
-    result=$(git diff --name-only "$BASE_SHA...$HEAD_SHA" | decide)
+    # --no-renames: a moved file is listed under both paths, so a file moved out of what the jobs read still counts
+    result=$(git diff --no-renames --name-only "$BASE_SHA...$HEAD_SHA" | decide)
   fi
   echo "$result"
   [[ -z "${GITHUB_OUTPUT:-}" ]] || echo "$result" >>"$GITHUB_OUTPUT"
@@ -91,13 +92,33 @@ self_test() {
   tree=$(mktemp -d)
   mkdir -p "$tree"/{docs,skills/x,onchain,scripts,offchain}
   touch "$tree"/{docs/a.md,skills/x/SKILL.md,README.md,mkdocs.yml,onchain/a.ak,scripts/s.sh,offchain/b.hs}
-  prune "$tree"
+  (prune "$tree")
   if [[ ! -e "$tree/docs" && ! -e "$tree/skills" && ! -e "$tree/README.md" && ! -e "$tree/mkdocs.yml" && -f "$tree/onchain/a.ak" && -f "$tree/scripts/s.sh" && -f "$tree/offchain/b.hs" ]]; then
     echo "ok   prune removes the named paths and keeps the others"
   else
     echo "FAIL prune"; failures=$((failures + 1))
   fi
   rm -rf "$tree"
+  # --from-git on a small repository of its own, the path a pull request takes: git's rename detection names only the new path of a moved file
+  local repo base self
+  self=$(realpath "${BASH_SOURCE[0]}")
+  repo=$(mktemp -d)
+  g() { GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null git -C "$repo" -c user.name=self-test -c user.email=self-test@example.invalid "$@"; }
+  moved() { # moved name, expected, from, to: commit a move of one file and decide from git
+    g mv "$3" "$4" && g commit -qm "$1"
+    got=$(cd "$repo" && GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_SYSTEM=/dev/null EVENT_NAME=pull_request BASE_SHA="$base" HEAD_SHA="$(g rev-parse HEAD)" GITHUB_OUTPUT="$repo/.output" bash "$self" --from-git 2>/dev/null)
+    if [[ "$got" == "run=$2" && "$(<"$repo/.output")" == "run=$2" ]]; then echo "ok   $1"; else echo "FAIL $1: wanted run=$2, got $got"; failures=$((failures + 1)); fi
+    g reset -q --hard "$base" && rm -f "$repo/.output"
+  }
+  g init -q
+  mkdir -p "$repo/onchain" "$repo/docs"
+  seq 50 >"$repo/onchain/v.ak"
+  seq 100 150 >"$repo/docs/p.md"
+  g add . && g commit -qm base
+  base=$(g rev-parse HEAD)
+  moved "a file moved out of onchain into the documents runs the jobs" true onchain/v.ak docs/v.md
+  moved "a file moved within the documents skips" false docs/p.md docs/q.md
+  rm -rf "$repo"
   # every skippable name is a plain top-level name: a slash or a glob would make the prefix test below it unsound
   for name in "${skippable_dirs[@]}" "${skippable_files[@]}"; do
     case "$name" in */* | *'*'* | *'?'* | '') echo "FAIL skippable name '$name' is not a plain top-level name"; failures=$((failures + 1)) ;; esac

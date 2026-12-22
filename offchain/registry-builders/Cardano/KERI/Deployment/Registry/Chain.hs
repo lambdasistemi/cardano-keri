@@ -66,10 +66,15 @@ module Cardano.KERI.Deployment.Registry.Chain (
     transactPlain,
     transactBuilt,
 
-    -- * Measured budgets
+    -- * Declared units
     withMargin,
-    addUnits,
-    withinUnits,
+    declareUnits,
+    UnderDeclared (..),
+    underDeclared,
+    underDeclaredIn,
+    declaredUnitsOf,
+    renderUnderDeclared,
+    describePurposesDiffer,
 ) where
 
 import Cardano.Crypto.Hash (hashFromBytes)
@@ -79,7 +84,7 @@ import Cardano.KERI.AID.Consumer (Release (..))
 import Cardano.KERI.AID.Release (ReleaseIdentity (..), releaseClaimTerms)
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
 import Cardano.KERI.Deployment.KEL (InceptionExport (..))
-import Cardano.KERI.Deployment.RefusalAt (renderEvaluationFailure)
+import Cardano.KERI.Deployment.RefusalAt (purposeName, renderEvaluationFailure)
 import Cardano.KERI.Deployment.Registry (
     AttestedRegistry (..),
     DepositFloor (..),
@@ -94,12 +99,16 @@ import Cardano.KERI.Deployment.Script (Blueprint, CheckpointTerms (..), Observer
 import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..), transactionId)
 import Cardano.Ledger.Address (Addr)
 import Cardano.Ledger.Alonzo.PParams (ppMaxTxExUnitsL)
-import Cardano.Ledger.Api.Tx (bodyTxL)
+import Cardano.Ledger.Alonzo.Scripts (AsIx)
+import Cardano.Ledger.Alonzo.TxWits (Redeemers (..))
+import Cardano.Ledger.Api.Tx (bodyTxL, witsTxL)
 import Cardano.Ledger.Api.Tx.Body (feeTxBodyL)
 import Cardano.Ledger.Api.Tx.Out (TxOut, referenceScriptTxOutL)
+import Cardano.Ledger.Api.Tx.Wits (rdmrsTxWitsL)
 import Cardano.Ledger.BaseTypes (Network (..), TxIx (..))
 import Cardano.Ledger.Coin (Coin (..))
 import Cardano.Ledger.Conway (ConwayEra)
+import Cardano.Ledger.Conway.Scripts (ConwayPlutusPurpose)
 import Cardano.Ledger.Core (PParams)
 import Cardano.Ledger.Hashes (unsafeMakeSafeHash)
 import Cardano.Ledger.Plutus.ExUnits (ExUnits (..))
@@ -115,6 +124,7 @@ import Data.Bifunctor (first)
 import Data.ByteString (ByteString)
 import Data.Functor ((<&>))
 import Data.List (find, intercalate)
+import Data.List.NonEmpty (NonEmpty, nonEmpty)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, listToMaybe)
@@ -225,6 +235,10 @@ data SubmitError
       denominator longer than the limit stated for its operation, what the threshold spells
       -}
       BudgetExceeded !BudgetOver !(Maybe DenominatorNote)
+    | {- | the transaction at the units it declares was evaluated before it was signed for submission, and a purpose needs more than it
+      declares for it: each such purpose, what it needs and what it declares
+      -}
+      UnitsUnderDeclared !(NonEmpty (UnderDeclared String))
     | SigningRefused !String
     | -- | signed, and the command knows it was never handed to the node
       NotHandedOver !TxId !String
@@ -268,6 +282,7 @@ submitBoundary = \case
     EvaluationFailed _ -> NodeEvaluation
     PurposesDiffer _ -> NodeEvaluation
     BudgetExceeded _ _ -> NodeEvaluation
+    UnitsUnderDeclared _ -> NodeEvaluation
     NotHandedOver _ _ -> Unsettled
     SettledReportInterrupted _ _ -> Unsettled
     NodeFailed _ -> Unsettled
@@ -597,22 +612,28 @@ transactMeasured rt payerAddress onAttempt build = runExceptT $ do
     params <- node rt (trQueryProtocolParams transactions)
     funds <- node rt (rtUtxosAt rt payerAddress)
     let built budgets = either (throwE . BuildRefused) pure (build params (Payer payerAddress funds (rtFunding rt)) budgets)
+    -- the units the node measures for a transaction, for exactly the purposes it is expected to run
+    let measure atDeclared tx expectedPurposes = do
+            signedTx <- node rt (trSign transactions tx) >>= either (throwE . SigningRefused . show) pure
+            evaluated <- node rt (trEvaluate transactions signedTx)
+            unless (Map.keysSet evaluated == expectedPurposes) $
+                throwE (PurposesDiffer (describePurposesDiffer atDeclared tx expectedPurposes evaluated))
+            Map.traverseWithKey
+                (\purpose outcome -> either (throwE . EvaluationFailed . renderEvaluationFailure purpose) pure outcome)
+                evaluated
     (discovery, expected) <- built Map.empty
-    signedDiscovery <- node rt (trSign transactions discovery) >>= either (throwE . SigningRefused . show) pure
-    evaluated <- node rt (trEvaluate transactions signedDiscovery)
-    unless (Map.keysSet evaluated == expected) $
-        throwE (PurposesDiffer (show (Map.keysSet evaluated)))
-    measured <-
-        Map.traverseWithKey
-            (\purpose outcome -> either (throwE . EvaluationFailed . renderEvaluationFailure purpose) pure outcome)
-            evaluated
-    let budgets = Map.map withMargin measured
-        total = foldr addUnits (ExUnits 0 0) (Map.elems budgets)
-    unless (withinUnits total (params ^. ppMaxTxExUnitsL)) $
-        throwE (BudgetExceeded (BudgetOver total (params ^. ppMaxTxExUnitsL)) Nothing)
+    measured <- measure False discovery expected
+    budgets <-
+        either
+            (throwE . (`BudgetExceeded` Nothing))
+            pure
+            (declareUnits (params ^. ppMaxTxExUnitsL) measured)
     (final, finalExpected) <- built budgets
     when (finalExpected /= expected) $
         throwE (PurposesDiffer "the purposes changed under the measured budgets")
+    -- the transaction as it will be submitted is evaluated at the units it declares before it is signed for submission
+    needed <- measure True final finalExpected
+    forM_ (nonEmpty (underDeclaredIn final needed)) (throwE . UnitsUnderDeclared)
     signed <- settle rt onAttempt final
     pure (signed, foldr addUnits (ExUnits 0 0) (Map.elems measured))
 
@@ -685,11 +706,95 @@ explainBudget stated digits signedBytes = \case
             BudgetExceeded over (Just (DenominatorNote digits signedBytes stated))
     other -> other
 
+{- | The units a transaction declares for each purpose: the units measured for it and a tenth more, brought down, in the dimension in
+which the whole margin would cross it, so that the total stays within the limits of a transaction. The margin that is left is shared
+among the purposes in proportion to the margins they would have had; no purpose declares less than it was measured at. Units that
+do not fit the limits are refused with the units they would declare with the whole margin and the limits.
+-}
+declareUnits :: ExUnits -> Map purpose ExUnits -> Either BudgetOver (Map purpose ExUnits)
+declareUnits limit measured
+    | withinUnits total limit = Right (Map.map reduced measured)
+    | otherwise = Left (BudgetOver (foldr (addUnits . withMargin) (ExUnits 0 0) (Map.elems measured)) limit)
+  where
+    total = foldr addUnits (ExUnits 0 0) (Map.elems measured)
+    ExUnits limitMemory limitSteps = limit
+    ExUnits memory steps = total
+    ExUnits marginMemory marginSteps = foldr (addUnits . marginOf) (ExUnits 0 0) (Map.elems measured)
+    marginOf units = let ExUnits a b = withMargin units; ExUnits c d = units in ExUnits (a - c) (b - d)
+    -- what the limit leaves of one dimension is shared in proportion to the margins when they do not all fit
+    allowed left whole mine
+        | whole <= left = mine
+        | otherwise = mine * left `div` whole
+    reduced units =
+        let ExUnits mineMemory mineSteps = marginOf units
+         in addUnits
+                units
+                ( ExUnits
+                    (allowed (limitMemory - memory) marginMemory mineMemory)
+                    (allowed (limitSteps - steps) marginSteps mineSteps)
+                )
+
 -- | A measured budget with the margin a transaction declares above it.
 withMargin :: ExUnits -> ExUnits
 withMargin (ExUnits memory steps) = ExUnits (bump memory) (bump steps)
   where
     bump value = value + max 1 ((value + 9) `div` 10)
+
+-- | A purpose that needs more than the transaction declares for it.
+data UnderDeclared purpose = UnderDeclared
+    { underPurpose :: !purpose
+    , underNeeds :: !ExUnits
+    , underDeclares :: !ExUnits
+    }
+    deriving stock (Eq, Show)
+
+-- | The purposes that need more than they declare, in the order of the purposes: what each declares, then what each needs.
+underDeclared :: (Ord purpose) => Map purpose ExUnits -> Map purpose ExUnits -> [UnderDeclared purpose]
+underDeclared declared needed =
+    [ UnderDeclared purpose need have
+    | (purpose, need@(ExUnits needMemory needSteps)) <- Map.toAscList needed
+    , let have@(ExUnits haveMemory haveSteps) = Map.findWithDefault (ExUnits 0 0) purpose declared
+    , needMemory > haveMemory || needSteps > haveSteps
+    ]
+
+-- | The units a transaction declares for each of its purposes, as its redeemers carry them.
+declaredUnitsOf :: ConwayTx -> Map (ConwayPlutusPurpose AsIx ConwayEra) ExUnits
+declaredUnitsOf tx = let Redeemers redeemers = tx ^. witsTxL . rdmrsTxWitsL in Map.map snd redeemers
+
+-- | The purposes of a transaction that need more than the transaction declares for them, named as a refusal names them.
+underDeclaredIn :: ConwayTx -> Map (ConwayPlutusPurpose AsIx ConwayEra) ExUnits -> [UnderDeclared String]
+underDeclaredIn tx = map (\under -> under{underPurpose = purposeName (underPurpose under)}) . underDeclared (declaredUnitsOf tx)
+
+-- | What a purpose needs and what it declares, in words.
+renderUnderDeclared :: UnderDeclared String -> String
+renderUnderDeclared (UnderDeclared purpose needs declares) =
+    purpose <> " needs " <> renderUnits needs <> ", and the transaction declares " <> renderUnits declares <> " for it"
+
+renderUnits :: ExUnits -> String
+renderUnits (ExUnits memory steps) = show memory <> " memory and " <> show steps <> " steps"
+
+{- | How the purposes the node answered for differ from the purposes a transaction was to run, in words: each purpose that was not
+answered, with the units the transaction declares for it, and each purpose answered that was not to run. For the transaction at its
+declared units, each purpose answered that needs more than the transaction declares for it follows.
+-}
+describePurposesDiffer ::
+    Bool ->
+    ConwayTx ->
+    Set (ConwayPlutusPurpose AsIx ConwayEra) ->
+    Map (ConwayPlutusPurpose AsIx ConwayEra) (Either failure ExUnits) ->
+    String
+describePurposesDiffer atDeclared tx expected evaluated =
+    intercalate "; " (unanswered <> unasked <> shortfalls)
+  where
+    answered = Map.keysSet evaluated
+    unanswered =
+        [ purposeName purpose <> " declares " <> renderUnits (Map.findWithDefault (ExUnits 0 0) purpose (declaredUnitsOf tx)) <> " and was not answered"
+        | purpose <- Set.toAscList (expected `Set.difference` answered)
+        ]
+    unasked = [purposeName purpose <> " was answered and is not declared" | purpose <- Set.toAscList (answered `Set.difference` expected)]
+    shortfalls
+        | atDeclared = map renderUnderDeclared (underDeclaredIn tx (Map.restrictKeys (Map.mapMaybe (either (const Nothing) Just) evaluated) expected))
+        | otherwise = []
 
 addUnits :: ExUnits -> ExUnits -> ExUnits
 addUnits (ExUnits a b) (ExUnits c d) = ExUnits (a + c) (b + d)

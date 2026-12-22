@@ -656,6 +656,10 @@ jobs:
       - name: The skill names only commands and flags of the built ckeri and singular
         working-directory: offchain
         run: nix build --quiet --no-write-lock-file .#checks.x86_64-linux.ckeri-skill
+      # The demo shell's kli keeps the witness threshold of an identifier it rotates; keripy alone raises 2 of 3 to 3. Local witnesses, over loopback.
+      - name: The demo shell's kli keeps the witness threshold on a rotation
+        working-directory: offchain
+        run: nix build --quiet --no-write-lock-file .#checks.x86_64-linux.demo-kli-rotate
       # #908: the registry deploy commands of the guides are run by the built ckeri against a provider that does not answer: the binary's own term checks must accept them, and they use fault bound 0.
       - name: The guides' registry deploy commands are accepted by the built ckeri
         working-directory: offchain

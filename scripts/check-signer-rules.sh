@@ -858,7 +858,7 @@ address_node committed PaymentKey $committed_key 60$committed_key >>"$work/convi
 expect_pairs "checkpoint-convict, the checkpoint refund at the address the checkpoint committed" "$work/convict-paid-at-committed.ttl" "$conviction_overlay" "0=nodatum"
 # the same bytes are compared, not the credential: the key at another network, and a script of the same bytes, are other addresses
 derive "$work/convict-paid-at-committed.ttl" "$work/convict-committed-other-network.ttl" "/^$checkpoint_refund_node a cardano:PlutusBytes/,/^\$/ s/cardano:bytesHex \"60$committed_key\"/cardano:bytesHex \"61$committed_key\"/"
-expect_pairs "checkpoint-convict, the checkpoint committed the same key on the main network (control)" "$work/convict-committed-other-network.ttl" "$conviction_overlay" "0=nodatum tx=checkpointmissing"
+expect_pairs "checkpoint-convict, the checkpoint committed the same key on the main network (control)" "$work/convict-committed-other-network.ttl" "$conviction_overlay" "0=nodatum 3=checkpointrefund tx=checkpointmissing"
 output_at "$work/convict-committed-elsewhere.ttl" "$work/convict-paid-at-script.ttl" 3 _:script
 address_node script PaymentScript $committed_key 70$committed_key >>"$work/convict-paid-at-script.ttl"
 expect_pairs "checkpoint-convict, the checkpoint refund at a script of the bytes of the committed key (control)" "$work/convict-paid-at-script.ttl" "$conviction_overlay" "0=nodatum 3=checkpointrefund tx=checkpointmissing"
@@ -1060,6 +1060,7 @@ expect_pairs "checkpoint-convict, the payer is the convictor and is paid at the 
 derive "$work/convict-to-payer-key.ttl" "$work/convict-payer-token.ttl" "s/^  cardano:hasDatum \(_:[0-9a-f]*_outputDatum2\) \./  cardano:hasAssetValue _:convict_assets ;\n  cardano:hasDatum \1 ./"
 printf '\n_:convict_assets rdf:first _:convict_asset ;\n  rdf:rest rdf:nil .\n\n_:convict_asset a cardano:Asset ;\n  cardano:hasIdentifier <urn:cardano:id:AssetClass:f2eda709c815f04752ac946de58c53fe40801a34cfff99c6614b687ae54a3c93ab98b4fe8a557b46ba8828437ce2383e35f2f446b0855c8fa50455b0> ;\n  cardano:quantity 1 .\n' >>"$work/convict-payer-token.ttl"
 expect_pairs "checkpoint-convict, the payer is the convictor and is paid at the payer's own address, with a native asset (control)" "$work/convict-payer-token.ttl" "$conviction_overlay" "0=nodatum 1=tokenstake"
+# the refund output of this capture is at the same address node, so it stops counting as the refund too (a payment carries no stake part)
 derive "$work/convict-to-payer-key.ttl" "$work/convict-payer-staked.ttl" "s|cardano:bech32 \"$own\"|cardano:bech32 \"$with_stake\"|"
 cat "$work/stake-edge.ttl" >>"$work/convict-payer-staked.ttl"
 sed "s|rdfs:label \"$own\"|rdfs:label \"$with_stake\"|" "$conviction_overlay" >"$work/convict-payer-staked.overlay.ttl"
@@ -1067,11 +1068,11 @@ if cmp -s "$conviction_overlay" "$work/convict-payer-staked.overlay.ttl"; then
     echo "FAIL the derivation of the overlay naming the payer's staked address changed nothing" >&2
     exit 2
 fi
-expect_pairs "checkpoint-convict, the payer is the convictor and is paid at the payer's own address with a stake credential (control)" "$work/convict-payer-staked.ttl" "$work/convict-payer-staked.overlay.ttl" "0=nodatum 1=tokenstake"
+expect_pairs "checkpoint-convict, the payer is the convictor and is paid at the payer's own address with a stake credential (control)" "$work/convict-payer-staked.ttl" "$work/convict-payer-staked.overlay.ttl" "0=nodatum 1=tokenstake tx=checkpointmissing"
 derive "$work/convict-to-payer-key.ttl" "$work/convict-payer-pointer.ttl" "s|cardano:bech32 \"$own\"|cardano:bech32 \"$pointer\"|"
 printf '\n_:%sAddr cardano:hasStakePointer _:convict_payer_pointer .\n\n_:convict_payer_pointer a cardano:StakePointer ;\n  cardano:pointerSlot 1 ;\n  cardano:pointerTransactionIndex 0 ;\n  cardano:pointerCertificateIndex 0 .\n' "$payer" >>"$work/convict-payer-pointer.ttl"
 sed "s|rdfs:label \"$own\"|rdfs:label \"$pointer\"|" "$conviction_overlay" >"$work/convict-payer-pointer.overlay.ttl"
-expect_pairs "checkpoint-convict, the payer is the convictor and is paid at the payer's own address with a pointer stake reference (control)" "$work/convict-payer-pointer.ttl" "$work/convict-payer-pointer.overlay.ttl" "0=nodatum 1=tokenstake"
+expect_pairs "checkpoint-convict, the payer is the convictor and is paid at the payer's own address with a pointer stake reference (control)" "$work/convict-payer-pointer.ttl" "$work/convict-payer-pointer.overlay.ttl" "0=nodatum 1=tokenstake tx=checkpointmissing"
 # The datum names the input the conviction spends, and no other input a step repays: a return of the commitment's Reveal input in the same transaction (its input spent with the return action, resolved at the application script, with the request datum of the return fixture whose refund address is the convictor's key)
 # does not make the payment to the convictor the repayment of the conviction when its datum names that input.
 convict_prefix=$(grep -o '^_:[0-9a-f]*_redeemer1 a cardano:Redeemer' "$conviction" | sed 's/^_://; s/_redeemer1.*//')

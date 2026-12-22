@@ -61,11 +61,13 @@
 #     The checkpoint refund of a conviction is owed to `refund_to`, the address the checkpoint committed (issue 935; `flowPayments` and `paymentOf` of lean/CardanoKeri/Signer/Statements.lean, `sflowPayments` of
 #     lean/CardanoKeri/Signer/Composition.lean). `refund_to` is field 6 of `Live` (onchain/lib/cardano_keri/checkpoint/datum.ak), the ledger bytes of a whole address, read from the datum of the spent checkpoint:
 #     a live checkpoint (constructor 1), or the live record inside a claimed or a suspended one (constructor 2, forms 0 and 1). An output other than the convictor's that carries the repayment datum naming the
-#     checkpoint input is reported unless its address has those bytes (`cardano:addressBytesHex`), stake part included, as `validate_convict` of onchain/validators/checkpoint_register.ak compares them. Two other
-#     places are allowed: the payer's own change, when another output at `refund_to` carries the datum too, and, for a claimed checkpoint only, the claimant (`claim.suspender`, field 0 of the claim), whose
-#     outputs naming the checkpoint must add up to exactly the claim's stake (field 4); a claimant who is the committed address is paid both there. A checkpoint whose datum is none of the three is reported for
+#     checkpoint input is reported unless its address has those bytes (`cardano:addressBytesHex`), stake part included, as `validate_convict` of onchain/validators/checkpoint_register.ak compares them. The payer's
+#     own outputs are not judged here, whatever datum they carry (`returnsTo` drops them; an output at the payer's key at another address is reported below), so a refund moved to the payer is found as missing.
+#     For a claimed checkpoint only, the claimant (`claim.suspender`, field 0 of the claim) is also allowed, and its outputs naming the checkpoint must add up to exactly the claim's stake (field 4); a claimant who is the committed address is paid both there. A checkpoint whose datum is none of the three is reported for
 #     that reason, and the refund is not passed. The refund must be there when the graph shows that something is owed: the lovelace of the checkpoint input, less what the pending termination keeps (the output
-#     at the checkpoint script holding the same token), less the convictor's payment (the output the action indexes), less the claim's stake of a claimed checkpoint. When nothing is left, no refund is asked.
+#     at the checkpoint script holding the same token), less the convictor's payment (the output the action indexes), less the claim's stake of a claimed checkpoint. When nothing is left, no refund is asked. An output counts as the refund, or as part of the stake, only with exactly the repayment datum (no
+#     field more at either level), no token, and an address with no stake part and no pointer, as `paymentNaming` of lean/CardanoKeri/Signer/Statements.lean reads a payment. A checkpoint whose committed
+#     address has a stake part therefore cannot pass: the validator asks for that address, and the signer's statement counts no output with a stake part.
 #     What the rule does not check, and the validator does: the refund's exact amount; whether a claimant is paid at all; and whether the convictor's payment and the amount the pending output keeps are the ones owed.
 #     The presence of the refund takes both as they are, so a convictor paid too much hides a missing refund (56 ada paid instead of 50 hides a refund of 6).
 # Every refusal has its own message: a return not paid at its refund address, an output with no datum, a datum that is not exactly that shape (a datum hash only, another constructor, another number of
@@ -1471,18 +1473,6 @@
           ?payerAddress cardano:hasPaymentCredential ?payerCredential .
           ?payerCredential cardano:hasIdentifier ?payerKey .
           ?payer a cardano:Entity ; rdfs:label "signer.payer" ; cardano:hasIdentifier ?payerKey .
-          $this cardano:hasOutput ?refundOutput .
-          ?refundOutput cardano:hasIndex ?refundIndex ; cardano:hasDatum ?refundDatum ; cardano:atAddress ?refundAddress .
-          FILTER (?refundIndex != ?payoutIndex)
-          ?refundAddress cardano:addressBytesHex ?refundTo .
-          ?refundDatum cardano:hasPlutusData ?refundRepayment .
-          ?refundRepayment cardano:constrIndex 3 ; cardano:hasField ?refundRepaymentField .
-          ?refundRepaymentField cardano:fieldValue ?refundNamed .
-          ?refundNamed cardano:hasField ?refundIdField ; cardano:hasField ?refundIndexField .
-          ?refundIdField cardano:fieldIndex 0 ; cardano:fieldValue ?refundIdNode .
-          ?refundIdNode cardano:bytesHex ?hex .
-          ?refundIndexField cardano:fieldIndex 1 ; cardano:fieldValue ?refundIndexNode .
-          ?refundIndexNode cardano:integerValue ?index .
         }
       }
     """
@@ -1539,18 +1529,6 @@
           ?payerAddress cardano:hasPaymentCredential ?payerCredential .
           ?payerCredential cardano:hasIdentifier ?payerKey .
           ?payer a cardano:Entity ; rdfs:label "signer.payer" ; cardano:hasIdentifier ?payerKey .
-          $this cardano:hasOutput ?refundOutput .
-          ?refundOutput cardano:hasIndex ?refundIndex ; cardano:hasDatum ?refundDatum ; cardano:atAddress ?refundAddress .
-          FILTER (?refundIndex != ?payoutIndex)
-          ?refundAddress cardano:addressBytesHex ?refundTo .
-          ?refundDatum cardano:hasPlutusData ?refundRepayment .
-          ?refundRepayment cardano:constrIndex 3 ; cardano:hasField ?refundRepaymentField .
-          ?refundRepaymentField cardano:fieldValue ?refundNamed .
-          ?refundNamed cardano:hasField ?refundIdField ; cardano:hasField ?refundIndexField .
-          ?refundIdField cardano:fieldIndex 0 ; cardano:fieldValue ?refundIdNode .
-          ?refundIdNode cardano:bytesHex ?hex .
-          ?refundIndexField cardano:fieldIndex 1 ; cardano:fieldValue ?refundIndexNode .
-          ?refundIndexNode cardano:integerValue ?index .
         }
         FILTER NOT EXISTS {
           ?wrapped cardano:hasField ?claimField .
@@ -1616,18 +1594,6 @@
           ?payerAddress cardano:hasPaymentCredential ?payerCredential .
           ?payerCredential cardano:hasIdentifier ?payerKey .
           ?payer a cardano:Entity ; rdfs:label "signer.payer" ; cardano:hasIdentifier ?payerKey .
-          $this cardano:hasOutput ?refundOutput .
-          ?refundOutput cardano:hasIndex ?refundIndex ; cardano:hasDatum ?refundDatum ; cardano:atAddress ?refundAddress .
-          FILTER (?refundIndex != ?payoutIndex)
-          ?refundAddress cardano:addressBytesHex ?refundTo .
-          ?refundDatum cardano:hasPlutusData ?refundRepayment .
-          ?refundRepayment cardano:constrIndex 3 ; cardano:hasField ?refundRepaymentField .
-          ?refundRepaymentField cardano:fieldValue ?refundNamed .
-          ?refundNamed cardano:hasField ?refundIdField ; cardano:hasField ?refundIndexField .
-          ?refundIdField cardano:fieldIndex 0 ; cardano:fieldValue ?refundIdNode .
-          ?refundIdNode cardano:bytesHex ?hex .
-          ?refundIndexField cardano:fieldIndex 1 ; cardano:fieldValue ?refundIndexNode .
-          ?refundIndexNode cardano:integerValue ?index .
         }
       }
     """
@@ -1689,8 +1655,13 @@
           ?idNode a cardano:PlutusBytes ; cardano:bytesHex ?hex .
           ?indexField cardano:fieldIndex 1 ; cardano:fieldValue ?indexNode .
           ?indexNode a cardano:PlutusInteger ; cardano:integerValue ?index .
+          FILTER NOT EXISTS { ?repayment cardano:hasField ?extra . ?extra cardano:fieldIndex ?extraIndex . FILTER (?extraIndex != 0) }
+          FILTER NOT EXISTS { ?named cardano:hasField ?extraName . ?extraName cardano:fieldIndex ?extraNameIndex . FILTER (?extraNameIndex != 0) . FILTER (?extraNameIndex != 1) }
+          FILTER NOT EXISTS { ?value cardano:hasAssetValue ?assets }
           ?value cardano:atAddress ?paidAddress .
           ?paidAddress cardano:addressBytesHex ?refundTo .
+          FILTER NOT EXISTS { ?paidAddress cardano:hasStakeCredential ?stakeCredential }
+          FILTER NOT EXISTS { ?paidAddress cardano:hasStakePointer ?stakePointer }
         }
       }
     """
@@ -1759,8 +1730,13 @@
           ?idNode a cardano:PlutusBytes ; cardano:bytesHex ?hex .
           ?indexField cardano:fieldIndex 1 ; cardano:fieldValue ?indexNode .
           ?indexNode a cardano:PlutusInteger ; cardano:integerValue ?index .
+          FILTER NOT EXISTS { ?repayment cardano:hasField ?extra . ?extra cardano:fieldIndex ?extraIndex . FILTER (?extraIndex != 0) }
+          FILTER NOT EXISTS { ?named cardano:hasField ?extraName . ?extraName cardano:fieldIndex ?extraNameIndex . FILTER (?extraNameIndex != 0) . FILTER (?extraNameIndex != 1) }
+          FILTER NOT EXISTS { ?value cardano:hasAssetValue ?assets }
           ?value cardano:atAddress ?paidAddress .
           ?paidAddress cardano:addressBytesHex ?refundTo .
+          FILTER NOT EXISTS { ?paidAddress cardano:hasStakeCredential ?stakeCredential }
+          FILTER NOT EXISTS { ?paidAddress cardano:hasStakePointer ?stakePointer }
         }
       }
     """
@@ -1824,8 +1800,13 @@
           ?idNode a cardano:PlutusBytes ; cardano:bytesHex ?hex .
           ?indexField cardano:fieldIndex 1 ; cardano:fieldValue ?indexNode .
           ?indexNode a cardano:PlutusInteger ; cardano:integerValue ?index .
+          FILTER NOT EXISTS { ?repayment cardano:hasField ?extra . ?extra cardano:fieldIndex ?extraIndex . FILTER (?extraIndex != 0) }
+          FILTER NOT EXISTS { ?named cardano:hasField ?extraName . ?extraName cardano:fieldIndex ?extraNameIndex . FILTER (?extraNameIndex != 0) . FILTER (?extraNameIndex != 1) }
+          FILTER NOT EXISTS { ?value cardano:hasAssetValue ?assets }
           ?value cardano:atAddress ?paidAddress .
           ?paidAddress cardano:addressBytesHex ?refundTo .
+          FILTER NOT EXISTS { ?paidAddress cardano:hasStakeCredential ?stakeCredential }
+          FILTER NOT EXISTS { ?paidAddress cardano:hasStakePointer ?stakePointer }
         }
       }
     """
@@ -1891,6 +1872,12 @@
         ?indexNode a cardano:PlutusInteger ; cardano:integerValue ?index .
         ?value cardano:atAddress ?claimantAddress ; cardano:lovelace ?amount .
         ?claimantAddress cardano:addressBytesHex ?claimant .
+        FILTER NOT EXISTS { ?repayment cardano:hasField ?extra . ?extra cardano:fieldIndex ?extraIndex . FILTER (?extraIndex != 0) }
+        FILTER NOT EXISTS { ?named cardano:hasField ?extraName . ?extraName cardano:fieldIndex ?extraNameIndex . FILTER (?extraNameIndex != 0) . FILTER (?extraNameIndex != 1) }
+        FILTER NOT EXISTS { ?value cardano:hasAssetValue ?assets }
+        FILTER NOT EXISTS { ?claimantAddress cardano:hasStakeCredential ?stakeCredential }
+        FILTER NOT EXISTS { ?claimantAddress cardano:hasStakePointer ?stakePointer }
+        FILTER NOT EXISTS { ?claimantAddress cardano:hasPaymentCredential ?payerCredential . ?payerCredential cardano:hasIdentifier ?payerKey . ?payer a cardano:Entity ; rdfs:label "signer.payer" ; cardano:hasIdentifier ?payerKey }
               }
             }
           }

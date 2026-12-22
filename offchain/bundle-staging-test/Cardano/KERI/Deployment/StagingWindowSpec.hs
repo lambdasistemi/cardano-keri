@@ -279,7 +279,34 @@ spec = do
             map (\attempt -> restageAfter attempt (WindowShort 6499 "short")) [1 .. 4] `shouldBe` [RestageAfterSlot 6499, RestageAfterSlot 6499, NoRestage, NoRestage]
             map (\attempt -> restageAfter attempt (WindowRefused ["body 2: the receipt states no finite integral upper bound"])) [1 .. 3] `shouldBe` [NoRestage, NoRestage, NoRestage]
             restageAfter 1 WindowHolds `shouldBe` NoRestage
-        it "reads one identity and bound per body from the receipt, keeping a body without them in its place (partial, non-numeric, fractional, negative, huge)" $ do
+        it "lets a defect that is not the window's fail the attempt at once, beside a short window or a refused one, before any new staging" $ do
+            let short = WindowShort 6499 "short"
+                witness = "the staged body 1 carries a signing witness before anything was signed"
+                counted = "a submission was forwarded between the start of the command and the end of its staging and check"
+            -- the same short window stages again when it stands alone, and fails when a defect stands beside it, at every attempt
+            attemptOutcome 1 [] short `shouldBe` AttemptStagesAgainAfter 6499
+            attemptOutcome 1 [witness] short `shouldBe` AttemptFailsOn [witness]
+            attemptOutcome 2 [counted, witness] short `shouldBe` AttemptFailsOn [counted, witness]
+            attemptOutcome 3 [witness] short `shouldBe` AttemptFailsOn [witness]
+            attemptOutcome 1 [witness] (WindowRefused ["a refusal"]) `shouldBe` AttemptFailsOn [witness]
+            attemptOutcome 1 [witness] WindowHolds `shouldBe` AttemptFailsOn [witness]
+            -- when nothing else is wrong, the window decides
+            attemptOutcome 1 [] WindowHolds `shouldBe` AttemptProceeds
+            attemptOutcome 3 [] short `shouldBe` AttemptFailsOnWindow
+            attemptOutcome 1 [] (WindowRefused ["a refusal"]) `shouldBe` AttemptFailsOnWindow
+        it "gives every exclusive output of a command its own path at each attempt, and nothing else a new name" $ do
+            let publish = ["attestation", "publish", "--koios-url", "u", "--attestation-reference-out", "/s/reference.json", "--overlay-out", "/s/overlay.json", "--aid", "x"]
+            exclusiveOutputs publish `shouldBe` ["/s/reference.json", "/s/overlay.json"]
+            attemptArguments 1 publish `shouldBe` publish
+            attemptArguments 2 publish `shouldBe` ["attestation", "publish", "--koios-url", "u", "--attestation-reference-out", "/s/reference.json.attempt-2", "--overlay-out", "/s/overlay.json.attempt-2", "--aid", "x"]
+            attemptArguments 3 publish `shouldSatisfy` ((== ["/s/reference.json.attempt-3", "/s/overlay.json.attempt-3"]) . exclusiveOutputs)
+            -- an input that names a file, a flag with no value and a value that looks like a flag are left alone
+            let mintLine = ["attestation", "mint", "--attestation-reference", "/s/reference.json", "--replies", "/s/r.cesr"]
+            exclusiveOutputs mintLine `shouldBe` []
+            attemptArguments 2 mintLine `shouldBe` mintLine
+            attemptArguments 2 ["x", "--overlay-out"] `shouldBe` ["x", "--overlay-out"]
+            map (`attemptPath` "/s/b") [1, 2, 3] `shouldBe` ["/s/b", "/s/b.attempt-2", "/s/b.attempt-3"]
+        it "mintLine one identity and bound per body from the receipt, keeping a body without them in its place (partial, non-numeric, fractional, negative, huge)" $ do
             let receipt entries = Object (KeyMap.fromList [("bundle", Object (KeyMap.fromList [("transactions", Array (fromList entries))]))])
                 body identity deadline = Object (KeyMap.fromList [("identity", String identity), ("deadline", deadline)])
             receiptStatedBodies (receipt [body "a" (Number 2499), body "b" (Number 2999)]) `shouldBe` [(Just "a", Just 2499), (Just "b", Just 2999)]

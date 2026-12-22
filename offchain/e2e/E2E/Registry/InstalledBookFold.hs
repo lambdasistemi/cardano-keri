@@ -65,7 +65,7 @@ import Cardano.KERI.Deployment.Registry.Transaction.Types qualified as Tx
 import Cardano.KERI.Deployment.Registry.Write (registryToken)
 import Cardano.KERI.Deployment.Script (CheckpointTerms (..))
 import Cardano.KERI.Deployment.Script qualified as DeploymentScript
-import Cardano.KERI.Deployment.StagingWindow (Restage (..), WindowVerdict (..), maxStagingAttempts, postSubmitCountRefusals, preSigningCountRefusals, receiptStatedBodies, restageAfter, stagesLongBound, windowVerdict)
+import Cardano.KERI.Deployment.StagingWindow (AttemptOutcome (..), WindowVerdict (..), attemptArguments, attemptOutcome, attemptPath, exclusiveOutputs, maxStagingAttempts, postSubmitCountRefusals, preSigningCountRefusals, receiptStatedBodies, stagesLongBound, windowVerdict)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId)
 import Cardano.KERI.TestSupport.Overlay (identifierIri, overlayIdentifiers)
 import Cardano.Ledger.Address (Addr (..))
@@ -566,13 +566,13 @@ k 10 and f 1, selected by @E2E_GENESIS_DIR_PROTOCOL_11@, @devnet\/Main.hs:357-36
 
 slots. At 100 slots the best a body gets is 129 and staging nine bodies takes 128 (runs 7 and 8 of the independent-register journey, evidence-621\/note399: the staging
 duration is not the age of a body: the first body is the oldest when the receipt is complete); no phase leaves room for an offline signer, and a retry only moves the phase. The journeys that
-sign outside the run therefore run on that genesis with its epochs lengthened to 500 slots and nothing else changed (@pv11LongEpochGenesis@ of @offchain\/flake.nix@, cmp-checked
-against the pinned one), and they do not tune a sleep: 'awaitStagingPhase' waits, on a condition read from the chain (the facade's published genesis and the
-tip), until a body built now gets the long life (phase > epochLength - h, STRICTLY: when the projected slot tip + h is exactly the next epoch's first slot the horizon is that slot itself, NetworkTime.hs:368-372, so phase 470 of 500 with h = 30 still gets the short bound of 29 slots and 471 is the first with the long one, 528 slots; the rule is Singular's, computed by stagesLongBound of the bundle-inspection library and tested at the boundary there), and 'judgeWindow' asserts from the receipt, before anything is signed,
+sign outside the run therefore run on that genesis with its security parameter raised from 10 to 70 and its epochs lengthened to 500 slots, and nothing else changed (@wideWindowGenesis@ of @offchain\/flake.nix@, cmp-checked
+against the pinned one; k 70 and f 1 make @h = ceil (3k\/f)@ 210 slots), and they do not tune a sleep: 'awaitStagingPhase' waits, on a condition read from the chain (the facade's published genesis and the
+tip), until a body built now gets the long life (phase > epochLength - h, STRICTLY: when the projected slot tip + h is exactly the next epoch's first slot the horizon is that slot itself, NetworkTime.hs:368-372, so on the chain of the journeys, h = 210, phase 290 of 500 still gets the short bound of 209 slots and 291 is the first with the long one, 708 slots (the stock k 10 has h = 30: 470, 29, 471 and 528); the rule is Singular's, computed by stagesLongBound of the bundle-inspection library and tested at the boundary there), and 'judgeWindow' asserts from the receipt, before anything is signed,
 that every body's bound covers the inspection, the signing, the submit start and a margin, naming each number (slots; measured: the vault signs in 11, a submit that began four
 slots after the signing already found its bound passed, the inspection of a bundle: at most 31 slots over 21 observations of the three revisions, twice that rounded up to the next ten is 'windowInspectionSlots', 70), and fails loudly with the bound, the tip and the times.
 
-The bound is fixed when the body is built, and the staging, the bundle check and the four refused copies take a time that depends on the runner: on a loaded one the bound has passed, or come within the slots the rest of the step needs, before anything is signed (measured: the moment before signing at tip 6761 against bound 6499, and the moment after staging at tip 4032 against bound 3999). The product's refusal is right, and a person who meets it stages again. The 100-slot epoch that once made a second staging pointless is gone: on the 500-slot epoch a fresh phase gives a fresh long bound. So 'externalStep' stages again when, and only when, the window is short ('WindowShort': the bundle and the receipt agree and the time is what is missing), at most 'maxStagingAttempts' times in all. A second staging needs two things of Singular, read at the pinned revision (where its own request-command test refuses a second write before the deadline, naming the bundle, and builds anew at it): the bundle file is created exclusively, so each attempt names a new path; and a write stops at status 19 on a bundle still waiting for signatures until the chain's tip reaches the nearest upper bound of its bodies, at which Singular marks it dead and builds anew (@Reconcile.hs@, @reconcileBundles@ and @refuseUnreconciled@; there is no command that discards it). The step therefore waits for the tip to reach that bound ('awaitTipAtOrPast'), waits for the staging phase again, stages a fresh bundle and repeats every check. Every refused attempt keeps its full window line in the step's public evidence (@window-refusals.txt@, beside @phase-waits.txt@), and the final failure names every attempt. Any other failure (an exit code, a receipt, a decode, a check's refusal, the submission counts, a moved wallet, a window the receipt and the bundle disagree about) fails at once and is not tried again.
+The bound is fixed when the body is built, and the staging, the bundle check and the four refused copies take a time that depends on the runner: on a loaded one the bound has passed, or come within the slots the rest of the step needs, before anything is signed (measured: the moment before signing at tip 6761 against bound 6499, and the moment after staging at tip 4032 against bound 3999). The product's refusal is right, and a person who meets it stages again. The 100-slot epoch that once made a second staging pointless is gone: on the 500-slot epoch a fresh phase gives a fresh long bound. So 'externalStep' stages again when, and only when, the window is short ('WindowShort': the bundle and the receipt agree and the time is what is missing), at most 'maxStagingAttempts' times in all. A second staging needs two things of Singular, read at the pinned revision (where its own request-command test refuses a second write before the deadline, naming the bundle, and builds anew at it): the bundle file is created exclusively, so each attempt names a new path; and a write stops at status 19 on a bundle still waiting for signatures until the chain's tip reaches the nearest upper bound of its bodies, at which Singular marks it dead and builds anew (@Reconcile.hs@, @reconcileBundles@ and @refuseUnreconciled@; there is no command that discards it). The step therefore waits for the tip to reach that bound ('awaitTipAtOrPast'), waits for the staging phase again, stages a fresh bundle and repeats every check. Every exclusive output of the command (the bundle, and the value of any flag of its line whose name ends in @-out@, such as the attestation reference of @attestation publish@) has a name of its own at each attempt, and the files of the attempt that is signed are moved to the paths the command line names. A refusal of an attempt that is not about its window (a wallet that moved, a witness on a staged body, a submission that was forwarded) fails the step at once, before a short window may start another attempt ('attemptOutcome'). Every refused attempt keeps its full window line in the step's public evidence (@window-refusals.txt@, beside @phase-waits.txt@), and the final failure names every attempt. Any other failure (an exit code, a receipt, a decode, a check's refusal, the submission counts, a moved wallet, a window the receipt and the bundle disagree about) fails at once and is not tried again.
 -}
 windowSigningSlots, windowSubmitStartSlots, windowInspectionSlots, windowMarginSlots :: Integer
 windowSigningSlots = 11
@@ -714,7 +714,7 @@ chainTipStartMs world = do
     pure (round (utcTimeToPOSIXSeconds start * 1000) + tip * slotLength)
 
 {- | Wait, on the condition the return's refusal names, read from the chain: until the slot the tip is in starts at or after the request's process deadline. A condition on the chain's
-time, not a poll of the command: the command is then called once, and when it still refuses the caller fails loudly with the deadline, the tip's time and the refusal.
+time, not a poll of the command: the command is then called, and when it refuses for a reason of the product the caller fails loudly with the deadline, the tip's time and the refusal, and never calls it again for that. Only a short validity window before signing stages the return again ('externalStep' does that, and nothing else).
 -}
 awaitChainPastDeadline :: ExternalWorld -> String -> Integer -> IO ()
 awaitChainPastDeadline world label deadlineMs = do
@@ -744,6 +744,8 @@ submission count after the staging, the inspection and the controls.
 -}
 data StagedBundle
     = StagedBundle
+        -- | the attempt that staged it, counted from 1
+        Int
         -- | where the bundle was written
         FilePath
         -- | the receipt of the staging, as printed
@@ -756,7 +758,9 @@ data StagedBundle
         String
         -- | the bodies, in order
         [ConwayTx]
-        -- | the provider's submission count after the staging, the inspection and the controls
+        -- | the provider's submission count after the staging and the inspection
+        Int
+        -- | the count immediately before signing, after the controls
         Int
 
 {- | The harness-only variable that makes the first staging of every external step lose its window on purpose, so that the re-staging of 'externalStep' is exercised on a real chain:
@@ -792,7 +796,7 @@ violated copy), the signer's vault witnesses it offline, and Singular's own subm
 
 When the window of the staged bundle is short, before the inspection or before the signing (see 'judgeWindow'), nothing has been signed or sent and the step stages again, as the
 module's documentation says: the tip is waited for to reach the nearest upper bound of the refused bundle, the staging phase is waited for again, a bundle is staged at a new path
-and every check is made again. At most 'maxStagingAttempts' stagings in all; every attempt that is refused keeps its window line in the evidence, and the failure names them all.
+and every check is made again; the exclusive outputs of the command take a path of their own at each attempt. At most 'maxStagingAttempts' stagings in all; every attempt that is refused keeps its window line in the evidence, and the failure names them all.
 -}
 externalStep ::
     (String -> [String] -> IO (ExitCode, String, String)) ->
@@ -810,12 +814,12 @@ externalStep run world lovelaceOf label args signer = do
     sentBefore <- worldSubmissions world
     injected <- lookupEnv windowLossVariable >>= traverse (maybe (fail (windowLossVariable <> " is not a number of slots")) pure . readMaybe)
     let
-        -- one staging, and every check that comes before the signing
+        -- one staging, and every check that comes before the signing; the checks that read the chain's time wait for a window that holds
         stage attempt earlier = do
             let stepLabel = if attempt == 1 then label else label <> ", attempt " <> show attempt
-                bundlePath = worldWork world </> (if attempt == 1 then stem else stem <> "-attempt-" <> show attempt) <> ".bundle"
+                bundlePath = attemptPath attempt (worldWork world </> stem <> ".bundle")
             awaitStagingPhase world stepLabel
-            (code, out, err) <- run (stepLabel <> ", staged for " <> addressText) (args <> ["--wallet-address", addressText, "--bundle", bundlePath])
+            (code, out, err) <- run (stepLabel <> ", staged for " <> addressText) (attemptArguments attempt args <> ["--wallet-address", addressText, "--bundle", bundlePath])
             unless (code == ExitFailure 19) $ fail (stepLabel <> ": the staged command did not exit 19: " <> show code <> "\n" <> err <> take 400 out)
             receiptValue <- case eitherDecodeStrict' (B8.pack out) of
                 Right v@(Object receipt)
@@ -829,47 +833,59 @@ externalStep run world lovelaceOf label args signer = do
             either (fail . (stepLabel <>) . (": the bundle's recorded identities and deadlines are not those of its bodies: " <>) . show) pure (checkBundle bundle)
             -- the window of every body, before the inspection, the signing and the submit: the numbers are named in the failure
             afterStaging <- judgeWindow world stepLabel "after staging" receiptValue bundle [("inspection", windowInspectionSlots), ("signing", windowSigningSlots), ("submit start", windowSubmitStartSlots), ("margin", windowMarginSlots)]
-            case afterStaging of
-                Just refused -> again attempt earlier refused
-                Nothing -> do
-                    transactions <-
-                        either (fail . (stepLabel <>) . (": a body does not decode: " <>)) pure $
-                            traverse (decodeTransactionEnvelope . bundleTxEnvelope) (toList (bundleTransactions bundle))
-                    after <- lovelaceOf (offlineAddress signer)
-                    unless (before == after) $ fail (stepLabel <> ": the wallet moved before anything was signed")
-                    -- the staged bodies are unsigned: not one of them carries a key witness, ordinary or bootstrap
-                    forM_ (zip [1 :: Int ..] transactions) $ \(position, tx) ->
-                        unless (null (tx ^. witsTxL . addrTxWitsL) && null (tx ^. witsTxL . bootAddrTxWitsL)) $
-                            fail (stepLabel <> ": the staged body " <> show position <> " carries a signing witness before anything was signed")
-                    -- the owner's check, before signing: Singular's own check of every body against the live parameters, the tip and the outputs it names (it reads, opens no key, sends nothing)
-                    (checked, report, checkErr) <- Proc.readProcessWithExitCode (worldSingular world) (["bundle-check"] <> worldProvider world <> [bundlePath]) ""
-                    unless (checked == ExitSuccess) $ fail (stepLabel <> ": the pre-signing check refused the bundle: " <> take 30_000 report <> checkErr)
-                    -- nothing has left for the provider's node: the submissions it forwarded are as many as before the command ran, after the staging and the check
-                    sentStaged <- worldSubmissions world
-                    -- the check can fail: a copy of the bundle with one thing wrong is refused at the check it names, at the violated body and at no earlier one
-                    forM_ ["fee-zero", "validity-expired", "input-invented", "payer-unknown"] $ \control -> refusedAtItsCheck world stepLabel bundlePath control
-                    -- the loss of window the variable asks for, on the first staging only
-                    forM_ injected $ \left -> when (attempt == 1) $ injectWindowLoss world stepLabel receiptValue left
-                    -- and again immediately before signing, now that the check and its controls are done: the signing, the submit start and the margin are still covered
-                    beforeSigning <- judgeWindow world stepLabel "before signing" receiptValue bundle [("signing", windowSigningSlots), ("submit start", windowSubmitStartSlots), ("margin", windowMarginSlots)]
-                    case beforeSigning of
-                        Just refused -> again attempt earlier refused
-                        Nothing -> pure (StagedBundle bundlePath out receiptValue bytes report transactions sentStaged)
-        -- the window of the attempt did not hold: stage again when it is short and an attempt remains, else fail, naming every attempt
-        again attempt earlier (verdict, said) = do
-            let attemptLine = "attempt " <> show attempt <> " of " <> show maxStagingAttempts <> ": " <> said
-            keepWindowRefusal world attemptLine
-            case restageAfter attempt verdict of
-                RestageAfterSlot slot -> do
+            transactions <-
+                either (fail . (stepLabel <>) . (": a body does not decode: " <>)) pure $
+                    traverse (decodeTransactionEnvelope . bundleTxEnvelope) (toList (bundleTransactions bundle))
+            after <- lovelaceOf (offlineAddress signer)
+            sentNow <- worldSubmissions world
+            -- what this attempt shows that is not about its window, judged before the window may start another attempt: the wallet is where it was, the staged bodies are unsigned (not one of them
+            -- carries a key witness, ordinary or bootstrap), and no submission left for the provider's node
+            let untouched =
+                    ["the wallet moved before anything was signed" | before /= after]
+                        <> [ "the staged body " <> Text.pack (show position) <> " carries a signing witness before anything was signed"
+                           | (position, tx) <- zip [1 :: Int ..] transactions
+                           , not (null (tx ^. witsTxL . addrTxWitsL) && null (tx ^. witsTxL . bootAddrTxWitsL))
+                           ]
+                        <> countsOf (sentBefore, sentNow, sentNow)
+            settle attempt earlier afterStaging untouched $ do
+                -- the owner's check, before signing: Singular's own check of every body against the live parameters, the tip and the outputs it names (it reads, opens no key, sends nothing)
+                (checked, report, checkErr) <- Proc.readProcessWithExitCode (worldSingular world) (["bundle-check"] <> worldProvider world <> [bundlePath]) ""
+                unless (checked == ExitSuccess) $ fail (stepLabel <> ": the pre-signing check refused the bundle: " <> take 30_000 report <> checkErr)
+                -- nothing has left for the provider's node: the submissions it forwarded are as many as before the command ran, after the staging and the check
+                sentStaged <- worldSubmissions world
+                -- the check can fail: a copy of the bundle with one thing wrong is refused at the check it names, at the violated body and at no earlier one
+                forM_ ["fee-zero", "validity-expired", "input-invented", "payer-unknown"] $ \control -> refusedAtItsCheck world stepLabel bundlePath control
+                -- the loss of window the variable asks for, on the first staging only
+                forM_ injected $ \left -> when (attempt == 1) $ injectWindowLoss world stepLabel receiptValue left
+                -- and again immediately before signing, now that the check and its controls are done: the signing, the submit start and the margin are still covered
+                beforeSigning <- judgeWindow world stepLabel "before signing" receiptValue bundle [("signing", windowSigningSlots), ("submit start", windowSubmitStartSlots), ("margin", windowMarginSlots)]
+                -- the count again, after every probe and immediately before signing: still the count before the command ran
+                sentSigning <- worldSubmissions world
+                settle attempt earlier beforeSigning (countsOf (sentBefore, sentStaged, sentSigning)) $
+                    pure (StagedBundle attempt bundlePath out receiptValue bytes report transactions sentStaged sentSigning)
+        -- the counts of the provider's submissions must show none forwarded since the command began
+        countsOf counts@(first, staged, signing) =
+            let refusals = preSigningCountRefusals first staged signing
+             in refusals <> ["counts " <> Text.pack (show counts) | not (null refusals)]
+        -- the end of an attempt's checks: a refusal that is not the window's fails the step at once, whatever the window shows; else the window decides, to go on, to stage again or to fail
+        settle attempt earlier judged others proceed = do
+            let verdict = maybe WindowHolds fst judged
+                said = maybe "" snd judged
+                attemptLine = "attempt " <> show attempt <> " of " <> show maxStagingAttempts <> ": " <> said
+                everyAttempt = intercalate "; " (earlier <> [attemptLine | not (null said)])
+            forM_ judged $ \_ -> keepWindowRefusal world attemptLine
+            case attemptOutcome attempt others verdict of
+                AttemptProceeds -> proceed
+                AttemptFailsOn reasons ->
+                    fail (label <> ", attempt " <> show attempt <> ": " <> Text.unpack (Text.intercalate "; " reasons) <> "; nothing is signed" <> (if null everyAttempt then "" else "; " <> everyAttempt))
+                AttemptStagesAgainAfter slot -> do
                     dbg (label <> ": " <> attemptLine <> "; nothing was signed or sent, staging again once the tip is at slot " <> show slot)
                     awaitTipAtOrPast world label slot
                     stage (attempt + 1) (earlier <> [attemptLine])
-                NoRestage -> fail (label <> ": the validity window did not hold; nothing is signed; " <> intercalate "; " (earlier <> [attemptLine]))
-    StagedBundle bundlePath out receiptValue bytes report transactions sentStaged <- stage 1 []
-    -- the count again, after every probe and immediately before signing: still the count before the command ran
-    sentSigning <- worldSubmissions world
-    unless (null (preSigningCountRefusals sentBefore sentStaged sentSigning)) $
-        fail (label <> ": " <> Text.unpack (Text.intercalate "; " (preSigningCountRefusals sentBefore sentStaged sentSigning)) <> " (counts " <> show (sentBefore, sentStaged, sentSigning) <> ")")
+                AttemptFailsOnWindow -> fail (label <> ": the validity window did not hold; nothing is signed; " <> everyAttempt)
+    StagedBundle attempt bundlePath out receiptValue bytes report transactions sentStaged sentSigning <- stage 1 []
+    -- the command's exclusive outputs of the attempt that holds the signed bundle are where the caller reads them: the path the command line names
+    when (attempt > 1) $ forM_ (exclusiveOutputs args) $ \path -> Dir.renameFile (attemptPath attempt path) path
     (signed, _, signErr) <-
         Proc.readProcessWithExitCode
             "ckeri"
@@ -1096,7 +1112,7 @@ registryExternalJourney _startMs socket lsq ltxs = do
     secondBooking <- requireJust "the second booking is not a request" (registrationOfOutput secondOutput)
     let secondDeadline = requestProcessDeadline secondBooking
         refundExpected = unCoin (secondOutput ^. coinTxOutL) - minimumTip params'
-        -- the return is called once, after the condition its refusal names has held on the chain: the tip's slot starts at or after the request's process deadline
+        -- the return is called after the condition its refusal names has held on the chain (the tip's slot starts at or after the request's process deadline); a refusal of the product fails the journey at once, and only a short validity window before signing stages the return again, inside the step
         returnAfterDeadline = do
             awaitChainPastDeadline (setupWorld setup) "return of the second booking, external" secondDeadline
             attempt <- try @SomeException (step "return of the second booking, external" (returnArgs secondRef) (setupReturner setup))

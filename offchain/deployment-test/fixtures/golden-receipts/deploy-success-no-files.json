@@ -1,0 +1,145 @@
+{
+    "exit": 0,
+    "receipt": {
+        "command": "registry deploy",
+        "outcome": "success",
+        "reconciled": null,
+        "referenceOutputs": {
+            "application": {
+                "output": {
+                    "index": 0,
+                    "transaction_id": "53d4a154e6b451d0148539b99a56e3a175874f416729cf12a63b8a3d234785ca"
+                },
+                "script_hash": "d1c46b670ee06d56e4256d2bc505dae3dd268147f8d3737d281c0324"
+            },
+            "booking_attestation": {
+                "output": {
+                    "index": 0,
+                    "transaction_id": "858f3de4a96d8964891cbd8f7328179f3f19b099baad6a2cad52a6c5b9d9d006"
+                },
+                "script_hash": "2f007fa06bef0753c3ec8a388b06fbd66803a7b91c50250057b5044a"
+            },
+            "change_policy": {
+                "output": {
+                    "index": 0,
+                    "transaction_id": "6542a6d3b099d232494dc1ca3d94da7631e96ea02051d4cc9dd99d6c96d9ffdb"
+                },
+                "script_hash": "0af3fc68147a92073327fa4ee5829cd619dd14c092b6f2c2fa48a66a"
+            },
+            "checkpoint_validator": {
+                "output": {
+                    "index": 0,
+                    "transaction_id": "ebc37fade8867f46249335744e781f4daf1510c257322fd87c17b8480291b0e2"
+                },
+                "script_hash": "70adef2ffafe04f34e79bc070fadfe1584a81fce63571d60a8a09475"
+            },
+            "chunk_certificate": {
+                "output": {
+                    "index": 0,
+                    "transaction_id": "f7f4ea14b3bba2ded379269b99671403966cae9aab14a0f507a9712d5b528e75"
+                },
+                "script_hash": "5364ab9097ce4c2d83c3e9efcd36487f722bf9cbf46e8d1dae3b5c6f"
+            },
+            "claim_policy": {
+                "output": {
+                    "index": 0,
+                    "transaction_id": "c1d2d6cbfd782dd5627ce6665b93a74d667547f7a52a1ce5aeff5428b4481133"
+                },
+                "script_hash": "a5724a013f28fb94d0cedb09d6afc673b37e9bf6eacc662fff3f097d"
+            },
+            "configuration": {
+                "index": 2,
+                "transaction_id": "eb0e9771c92aec9896b0009eba164c1210a3f51a5760b705e1907fd02f31c181"
+            },
+            "fact_policy": {
+                "output": {
+                    "index": 0,
+                    "transaction_id": "593937303c0f4e587d2230d6dea278389afde539ac7c09eb5cb812f652733997"
+                },
+                "script_hash": "af4e57a8c1e04310655ecb3129aab7e1b4dd099da5a2793bd312f248"
+            },
+            "generation": "attested",
+            "genesis": "eb0e9771c92aec9896b0009eba164c1210a3f51a5760b705e1907fd02f31c181",
+            "hash_proof": {
+                "output": {
+                    "index": 0,
+                    "transaction_id": "33116290bab62cbef8cbe2c482708689f1e8ad9c0f0b3dbd9bf00d58fd3f9be8"
+                },
+                "script_hash": "dc3c1af190b8edae5de6e2ceb494d451cb90ce4f201e5f4d8dac4307"
+            },
+            "network": 0,
+            "registry_state": {
+                "index": 0,
+                "transaction_id": "eb0e9771c92aec9896b0009eba164c1210a3f51a5760b705e1907fd02f31c181"
+            },
+            "schema_version": 3,
+            "state": {
+                "output": {
+                    "index": 0,
+                    "transaction_id": "9f64d9601ff499779f4046eb70a3b626a004a6950f2a81ffd0b005c59ef15bae"
+                },
+                "script_hash": "f2eda709c815f04752ac946de58c53fe40801a34cfff99c6614b687a"
+            }
+        },
+        "registry": "singular_devnet17tk6wzwgzhcyw54vj3k7trznleqgqx35ellen3npfd5850sa0rdyr7grc0y7qlxe42e5hx9d5xeedxwc2k5829n0qkl954l3sexnxy",
+        "releaseIdentity": {
+            "amounts": {
+                "deposit": 50000000,
+                "freeze_bond": 5000000,
+                "minimum_ada": 5000000,
+                "premium": 2000000,
+                "termination_carrier": 1500000
+            },
+            "application_parameters": {
+                "booking_width": 5000,
+                "minimum_tip": 500000,
+                "process_time": 90000,
+                "registration_cost": 1000000
+            },
+            "checkpoint_validator": "70adef2ffafe04f34e79bc070fadfe1584a81fce63571d60a8a09475",
+            "claim_terms": {
+                "refuted_treasury_amount": 13200000,
+                "stake": 22000000,
+                "window_milliseconds": 604800000
+            },
+            "max_equivocators": 1,
+            "network": 0,
+            "release": {
+                "application_credential": "d1c46b670ee06d56e4256d2bc505dae3dd268147f8d3737d281c0324",
+                "application_policy": "d1c46b670ee06d56e4256d2bc505dae3dd268147f8d3737d281c0324",
+                "state_policy": "f2eda709c815f04752ac946de58c53fe40801a34cfff99c6614b687a",
+                "state_program": "f2eda709c815f04752ac946de58c53fe40801a34cfff99c6614b687a"
+            },
+            "schema_version": 2,
+            "seed": {
+                "index": 4,
+                "transaction_id": "a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3a3"
+            }
+        },
+        "stateToken": "f2eda709c815f04752ac946de58c53fe40801a34cfff99c6614b687a.3e1d78da41f903c3c9e07cd9aab34b98ada1b39699d855a875166f05be5a57f1",
+        "steps": [
+            "publish-booking-attestation",
+            "publish-application",
+            "publish-state-script",
+            "publish-hash-proof",
+            "publish-chunk-certificate",
+            "publish-fact-policy",
+            "publish-change-policy",
+            "publish-claim-policy",
+            "publish-checkpoint-validator",
+            "create-registry"
+        ],
+        "transactions": [
+            "858f3de4a96d8964891cbd8f7328179f3f19b099baad6a2cad52a6c5b9d9d006",
+            "53d4a154e6b451d0148539b99a56e3a175874f416729cf12a63b8a3d234785ca",
+            "9f64d9601ff499779f4046eb70a3b626a004a6950f2a81ffd0b005c59ef15bae",
+            "33116290bab62cbef8cbe2c482708689f1e8ad9c0f0b3dbd9bf00d58fd3f9be8",
+            "f7f4ea14b3bba2ded379269b99671403966cae9aab14a0f507a9712d5b528e75",
+            "593937303c0f4e587d2230d6dea278389afde539ac7c09eb5cb812f652733997",
+            "6542a6d3b099d232494dc1ca3d94da7631e96ea02051d4cc9dd99d6c96d9ffdb",
+            "c1d2d6cbfd782dd5627ce6665b93a74d667547f7a52a1ce5aeff5428b4481133",
+            "ebc37fade8867f46249335744e781f4daf1510c257322fd87c17b8480291b0e2",
+            "eb0e9771c92aec9896b0009eba164c1210a3f51a5760b705e1907fd02f31c181"
+        ]
+    }
+}

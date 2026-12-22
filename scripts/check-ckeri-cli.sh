@@ -104,10 +104,12 @@ retired_flags=(node-socket funding-address signing-key-file release-identity ref
 provider_and_signer_flags=(network-magic blueprint koios-url koios-token-file network-time signing-key-vault vault-identity passphrase-fd signing-key wallet-address bundle)
 registry_deploy_usage="$(registry_usage deploy)"
 require_flags deploy "$registry_deploy_usage" "${provider_and_signer_flags[@]}" \
-  reference-lovelace release-identity-out reference-record-out registration-cost minimum-tip process-time booking-width minimum-ada max-equivocators
+  reference-lovelace release-identity-out reference-record-out registration-cost minimum-tip process-time booking-width max-equivocators
 # the files a deploy writes are named by `--release-identity-out` and `--reference-record-out`: those are the deploy's own, and the only ones
 refuse_flags deploy "$registry_deploy_usage" "#351: no store, manifest, node socket, record file to read or cardano-cli" \
   node-socket funding-address signing-key-file release-identity reference-record snapshot snapshot-out koios-token store manifest cardano-cli
+# the minimum ADA of a checkpoint output is the release's, not a deploy term (#677)
+refuse_flags deploy "$registry_deploy_usage" "#677: the minimum ADA is the release's" minimum-ada
 if grep -q 'CKERI_CARDANO_CLI\|CKERI_STORE\|CKERI_MANIFEST' <<<"$registry_deploy_usage"; then
   echo 'registry deploy usage offers a retired variable (#351)' >&2; exit 1
 fi
@@ -391,7 +393,7 @@ reject_contains no-pending-fold "pending" "$no_pending_output"
 printf '{"release-identity-out":"registry-config-marker/identity.json"}\n' >"$workspace/own-key.json"
 own_refused="$("$ckeri" registry deploy --config "$workspace/own-key.json" --koios-url http://koios.invalid/api/v1 --network-magic 42 \
   --signing-key "$workspace/none.skey" --blueprint "$workspace/none.skey" --registration-cost 1 --minimum-tip 1 --process-time 1 --booking-width 1 \
-  --minimum-ada 1 --max-equivocators 0 2>&1 </dev/null || true)"
+  --max-equivocators 0 2>&1 </dev/null || true)"
 grep -qF -- 'release-identity-out" cannot come from a file' <<<"$own_refused"
 
 # The blueprint a registry command builds for is the one the line, the variable SINGULAR_BLUEPRINT or the configuration file names, in that order, observed as the

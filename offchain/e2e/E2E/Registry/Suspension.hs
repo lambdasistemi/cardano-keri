@@ -247,6 +247,7 @@ rotationOfKey key prior sn cuts adds receipted =
             { KelFixtures.rotAid = KelFixtures.madeAid prior
             , KelFixtures.rotSn = sn
             , KelFixtures.rotPrior = KelFixtures.madeDigest prior
+            , KelFixtures.rotPriorNext = KelFixtures.madeNext prior
             , KelFixtures.rotKeys = [key]
             , KelFixtures.rotThreshold = KelFixtures.Count 1
             , KelFixtures.rotNext = [key]

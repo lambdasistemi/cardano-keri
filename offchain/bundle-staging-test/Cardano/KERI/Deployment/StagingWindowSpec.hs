@@ -254,7 +254,59 @@ spec = do
             window (nine (Just 2499)) (nine (Just 2499)) 2403 96 `shouldBe` []
         it "judges the nearest bound of the bodies, not the first" $
             refused "the nearest upper bound 2499 leaves 5 slots" (window [Just 9999, Just 2499, Just 9999] [Just 9999, Just 2499, Just 9999] 2494 36)
-        it "reads one identity and bound per body from the receipt, keeping a body without them in its place (partial, non-numeric, fractional, negative, huge)" $ do
+        it "sorts a window into holding, short (the one kind a new staging cures) and refused, keeping every reason" $ do
+            let verdict bundleDeadlines receiptBounds = windowVerdict (bundleDeadlinesOf bundleDeadlines) (receiptOf receiptBounds)
+            verdict (nine (Just 2499)) (nine (Just 2499)) 1994 96 `shouldBe` WindowHolds
+            -- the measured runs: the bound passed before signing, and a bound not yet passed but too near
+            verdict (nine (Just 6499)) (nine (Just 6499)) 6761 36 `shouldSatisfy` isShort 6499
+            verdict (nine (Just 3999)) (nine (Just 3999)) 4032 56 `shouldSatisfy` isShort 3999
+            verdict (nine (Just 6499)) (nine (Just 6499)) 6480 36 `shouldSatisfy` isShort 6499
+            -- the nearest bound is the one named, not the first
+            verdict [Just 9999, Just 2499, Just 9999] [Just 9999, Just 2499, Just 9999] 2494 36 `shouldSatisfy` isShort 2499
+            -- a receipt that disagrees with its bundle is refused, also beside a short window, and no reason is lost
+            let stated = Just 2499 : Nothing : replicate 7 (Just 2499)
+            verdict (nine (Just 2499)) stated 2494 36 `shouldSatisfy` isRefusedFor ["body 2: the receipt states no finite integral upper bound", "the nearest upper bound 2499 leaves 5 slots"]
+            verdict (nine (Just 2499)) (replicate 8 (Just 2499)) 1994 36 `shouldSatisfy` isRefusedFor ["the receipt states 8 bodies for a bundle of 9"]
+            verdict [Just 2498] [Just 2499] 1994 36 `shouldSatisfy` isRefusedFor ["the receipt's bound 2499 is not the bundle's deadline 2498"]
+            -- the reasons are those of windowRefusals, whatever the kind
+            forM_ [(nine (Just 6499), nine (Just 6499), 6761), (nine (Just 2499), stated, 2494), ([Just 2498], [Just 2499], 1994)] $ \(deadlines, bounds, atTip) ->
+                case verdict deadlines bounds atTip 36 of
+                    WindowHolds -> window deadlines bounds atTip 36 `shouldBe` []
+                    WindowShort _ reason -> window deadlines bounds atTip 36 `shouldBe` [reason]
+                    WindowRefused reasons -> window deadlines bounds atTip 36 `shouldBe` reasons
+        it "stages again after a short window while an attempt remains, once the tip is at the refused bundle's nearest bound, and never after another refusal" $ do
+            maxStagingAttempts `shouldBe` 3
+            map (\attempt -> restageAfter attempt (WindowShort 6499 "short")) [1 .. 4] `shouldBe` [RestageAfterSlot 6499, RestageAfterSlot 6499, NoRestage, NoRestage]
+            map (\attempt -> restageAfter attempt (WindowRefused ["body 2: the receipt states no finite integral upper bound"])) [1 .. 3] `shouldBe` [NoRestage, NoRestage, NoRestage]
+            restageAfter 1 WindowHolds `shouldBe` NoRestage
+        it "lets a defect that is not the window's fail the attempt at once, beside a short window or a refused one, before any new staging" $ do
+            let short = WindowShort 6499 "short"
+                witness = "the staged body 1 carries a signing witness before anything was signed"
+                counted = "a submission was forwarded between the start of the command and the end of its staging and check"
+            -- the same short window stages again when it stands alone, and fails when a defect stands beside it, at every attempt
+            attemptOutcome 1 [] short `shouldBe` AttemptStagesAgainAfter 6499
+            attemptOutcome 1 [witness] short `shouldBe` AttemptFailsOn [witness]
+            attemptOutcome 2 [counted, witness] short `shouldBe` AttemptFailsOn [counted, witness]
+            attemptOutcome 3 [witness] short `shouldBe` AttemptFailsOn [witness]
+            attemptOutcome 1 [witness] (WindowRefused ["a refusal"]) `shouldBe` AttemptFailsOn [witness]
+            attemptOutcome 1 [witness] WindowHolds `shouldBe` AttemptFailsOn [witness]
+            -- when nothing else is wrong, the window decides
+            attemptOutcome 1 [] WindowHolds `shouldBe` AttemptProceeds
+            attemptOutcome 3 [] short `shouldBe` AttemptFailsOnWindow
+            attemptOutcome 1 [] (WindowRefused ["a refusal"]) `shouldBe` AttemptFailsOnWindow
+        it "gives every exclusive output of a command its own path at each attempt, and nothing else a new name" $ do
+            let publish = ["attestation", "publish", "--koios-url", "u", "--attestation-reference-out", "/s/reference.json", "--overlay-out", "/s/overlay.json", "--aid", "x"]
+            exclusiveOutputs publish `shouldBe` ["/s/reference.json", "/s/overlay.json"]
+            attemptArguments 1 publish `shouldBe` publish
+            attemptArguments 2 publish `shouldBe` ["attestation", "publish", "--koios-url", "u", "--attestation-reference-out", "/s/reference.json.attempt-2", "--overlay-out", "/s/overlay.json.attempt-2", "--aid", "x"]
+            attemptArguments 3 publish `shouldSatisfy` ((== ["/s/reference.json.attempt-3", "/s/overlay.json.attempt-3"]) . exclusiveOutputs)
+            -- an input that names a file, a flag with no value and a value that looks like a flag are left alone
+            let mintLine = ["attestation", "mint", "--attestation-reference", "/s/reference.json", "--replies", "/s/r.cesr"]
+            exclusiveOutputs mintLine `shouldBe` []
+            attemptArguments 2 mintLine `shouldBe` mintLine
+            attemptArguments 2 ["x", "--overlay-out"] `shouldBe` ["x", "--overlay-out"]
+            map (`attemptPath` "/s/b") [1, 2, 3] `shouldBe` ["/s/b", "/s/b.attempt-2", "/s/b.attempt-3"]
+        it "mintLine one identity and bound per body from the receipt, keeping a body without them in its place (partial, non-numeric, fractional, negative, huge)" $ do
             let receipt entries = Object (KeyMap.fromList [("bundle", Object (KeyMap.fromList [("transactions", Array (fromList entries))]))])
                 body identity deadline = Object (KeyMap.fromList [("identity", String identity), ("deadline", deadline)])
             receiptStatedBodies (receipt [body "a" (Number 2499), body "b" (Number 2999)]) `shouldBe` [(Just "a", Just 2499), (Just "b", Just 2999)]
@@ -293,3 +345,13 @@ spec = do
 swapFirstTwo :: [a] -> [a]
 swapFirstTwo (x : y : rest) = y : x : rest
 swapFirstTwo other = other
+
+-- | A short window whose nearest bound is this slot.
+isShort :: Integer -> WindowVerdict -> Bool
+isShort slot (WindowShort nearest _) = nearest == slot
+isShort _ _ = False
+
+-- | A refusal whose reasons, taken together, hold each of these fragments.
+isRefusedFor :: [Text] -> WindowVerdict -> Bool
+isRefusedFor fragments (WindowRefused reasons) = all (\fragment -> any (Text.isInfixOf fragment) reasons) fragments
+isRefusedFor _ _ = False

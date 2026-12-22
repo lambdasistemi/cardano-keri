@@ -56,7 +56,7 @@ import Control.Applicative ((<|>))
 import Control.Monad (forM_, join, unless, when)
 import Data.Bifunctor (first)
 import Data.List ((\\))
-import Data.Maybe (fromMaybe, isJust, listToMaybe, mapMaybe)
+import Data.Maybe (isJust, listToMaybe, mapMaybe)
 import Data.Text qualified as T
 import Paths_cardano_keri (version)
 import Singular.CLI.Command (CLIError (..), InvocationBinary (..), loadInvocationSourcesFor, readInvocationFrom, refusalHint, renderCLIError, retiredEnvironment)
@@ -164,7 +164,6 @@ ownFlags = \case
         , "--minimum-tip"
         , "--booking-width"
         , "--max-equivocators"
-        , "--minimum-ada"
         , "--reference-lovelace"
         ]
     Register -> ["--kli-export"]
@@ -428,6 +427,7 @@ ckeriProgram =
         RulesPackage -> "Write the rule set package of a registry, the same for every signer, for the wallet"
     own = \case
         (True, name) -> Needs (valued name "VALUE" "")
+        (False, name) | Just (metavar, said) <- lookup name optionalFiles -> Takes (valued name metavar said)
         (False, name) -> Takes (valued name "VALUE" "")
     -- Singular's own declaration of the three trace controls, with the one default these commands differ in: a terminal that names no level gets the level of 'terminalTraceLevel'
     tracingShape = Each [Takes traceLevel{flagDefault = Just (levelName terminalTraceLevel <> " on a terminal, otherwise off")}, Takes traceTo, Takes traceFormat]
@@ -436,11 +436,18 @@ ckeriProgram =
         TraceWhat -> "what"
         TraceHow -> "how"
 
+-- | The options that name a file the deploy writes only when asked: the metavariable and what the help says of the option, which is that it is optional and what happens without it.
+optionalFiles :: [(String, (String, String))]
+optionalFiles =
+    [ ("--release-identity-out", ("FILE", "Write the release identity to FILE, which must not exist; without it no file is written and the receipt holds the identity under releaseIdentity (a deploy staged with --bundle writes no file and its receipt holds neither this nor the record; it names the registry under expected)"))
+    , ("--reference-record-out", ("FILE", "Write the reference-output record to FILE, which must not exist; without it no file is written and the receipt holds the record under referenceOutputs (a deploy staged with --bundle writes no file and its receipt holds neither this nor the identity)"))
+    ]
+
 -- | The flags a command owns, each with whether the command needs it.
 ownShapes :: Verb -> [(Bool, String)]
 ownShapes = \case
     Deploy ->
-        [(True, "--registration-cost"), (True, "--minimum-tip"), (True, "--process-time"), (True, "--booking-width"), (True, "--max-equivocators"), (True, "--minimum-ada")]
+        [(True, "--registration-cost"), (True, "--minimum-tip"), (True, "--process-time"), (True, "--booking-width"), (True, "--max-equivocators")]
             <> [(False, "--release-identity-out"), (False, "--reference-record-out"), (False, "--reference-lovelace")]
     Register -> [(True, "--kli-export"), (False, "--deposit")]
     Advance -> [(True, "--aid"), (True, "--rotation-export")]
@@ -514,14 +521,13 @@ registrySettingsOf line = case lineVerb line of
                 <*> pure (lineConfirmTimeout line)
                 <*> pure (lineTrace line)
                 <*> optionalInteger "--reference-lovelace"
-                <*> pure (withDefault "release-identity.json" (value "--release-identity-out"))
-                <*> pure (withDefault "reference-outputs.json" (value "--reference-record-out"))
+                <*> pure (value "--release-identity-out")
+                <*> pure (value "--reference-record-out")
                 <*> requiredInteger "--registration-cost"
                 <*> requiredInteger "--minimum-tip"
                 <*> requiredInteger "--process-time"
                 <*> requiredInteger "--booking-width"
                 <*> (fromInteger <$> requiredInteger "--max-equivocators")
-                <*> requiredInteger "--minimum-ada"
     Register ->
         fmap RegisterSettingsOf $
             RegistryRegisterSettings
@@ -647,7 +653,6 @@ registrySettingsOf line = case lineVerb line of
         Just text -> maybe (Left (BadValue "--burn-attestation" notAnAttestationName)) (Right . Just) (attestationNameOf (T.pack text))
     signerOf l = maybe (Left (MissingFlag "--signing-key")) Right (lineSigner l)
     required name = maybe (Left (MissingFlag name)) Right (value name)
-    withDefault = fromMaybe
     optionalInteger name = case value name of
         Nothing -> Right Nothing
         Just text -> maybe (Left (BadValue name "is not a non-negative integer")) (Right . Just) (nonNegative text)

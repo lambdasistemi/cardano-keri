@@ -53,6 +53,7 @@ import Cardano.KERI.AID.ReleaseSpec qualified as ReleaseSpec
 import Cardano.KERI.AID.RequestShapeSpec qualified as RequestShapeSpec
 import Cardano.KERI.AID.SuspensionDatumSpec qualified as SuspensionDatumSpec
 import Cardano.KERI.ChainQuery.ReleaseIdentitySpec qualified as ReleaseIdentitySpec
+import KERI.EventLog.IndexedSignaturesSpec qualified as IndexedSignaturesSpec
 import Test.Hspec (hspec)
 
 main :: IO ()
@@ -110,3 +111,4 @@ main = hspec $ do
     ReaderStatusSpec.spec
     ReleaseIdentitySpec.spec
     MigrationTypesSpec.spec
+    IndexedSignaturesSpec.spec

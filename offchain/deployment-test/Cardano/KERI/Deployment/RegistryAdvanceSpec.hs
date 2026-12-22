@@ -13,7 +13,16 @@ with the library's own datum builder, and the command over a deployed registry o
 outputs. The events are signed by seeds the test holds ("KelFixtures"), so a partial reveal, a later sequence and
 the rotation of a rotation can be written; the matched keripy export and its negative are kept beside them.
 -}
-module Cardano.KERI.Deployment.RegistryAdvanceSpec (spec, boundSpec) where
+module Cardano.KERI.Deployment.RegistryAdvanceSpec (
+    spec,
+    boundSpec,
+    attestedWorld,
+    judgedMove,
+    liveOfStream,
+    outputWith,
+    spentRef,
+    successorOf,
+) where
 
 import Cardano.Crypto.Hash (hashFromBytes)
 import Cardano.KERI.AID.Application (RegistryIdentity (..))
@@ -32,6 +41,7 @@ import Cardano.KERI.AID.Checkpoint.Registration (EventType (..), validateIncepti
 import Cardano.KERI.AID.Checkpoint.Suspension (RecordedDatum (..), SuspensionClaim (..), recordedDatumToData)
 import Cardano.KERI.AID.Checkpoint.Threshold (Threshold (..), Weight (..), evaluate, parseThresholdSpelling, spans)
 import Cardano.KERI.AID.Ed25519 (verifyEd25519)
+import Cardano.KERI.AID.Release (ReleaseIdentity (..))
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
 import Cardano.KERI.Deployment.KEL (
     InceptionExport (..),
@@ -42,6 +52,8 @@ import Cardano.KERI.Deployment.KEL (
     parseInceptionExport,
     parseRotationExport,
     streamEvents,
+    streamReceipts,
+    streamSignatures,
     thresholdFromSpelling,
  )
 import Cardano.KERI.Deployment.KelFixtures
@@ -49,9 +61,10 @@ import Cardano.KERI.Deployment.LedgerEvaluation (Purpose (..), acceptedAt, accep
 import Cardano.KERI.Deployment.LedgerEvaluation qualified as Evaluation
 import Cardano.KERI.Deployment.Registry (RegistryScripts (..))
 import Cardano.KERI.Deployment.Registry.Advance
-import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..), ValidityEnd (..), deriveRecordedDeployment)
+import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..), ValidityEnd (..), deriveRecordedDeployment, txInOfReference)
 import Cardano.KERI.Deployment.Registry.Command.Advance (renderAdvanceFailure)
 import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..))
+import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (..))
 import Cardano.KERI.Deployment.Registry.Register (Registered (..), registerRegistration)
 import Cardano.KERI.Deployment.Registry.Transaction.Checkpoint (AttestedReferences (..), CheckpointMove (..), advanceAttested)
 import Cardano.KERI.Deployment.Registry.Transaction.Types (Payer (..), RegistryDeployment (..), activeTokenName, scriptOfProgram)
@@ -129,26 +142,30 @@ aid = TE.decodeUtf8 (madeAid base)
 the witnesses unchanged.
 -}
 rotates :: Made -> Int -> [Word8] -> [Word8] -> [Word8] -> Made
-rotates previous sn keys signers next =
-    rotation
-        Rotation
-            { rotAid = madeAid base
-            , rotSn = sn
-            , rotPrior = madeDigest previous
-            , rotKeys = keys
-            , rotThreshold = Count (length keys)
-            , rotNext = next
-            , rotNextThreshold = Count 2
-            , rotCuts = []
-            , rotAdds = []
-            , rotToad = 2
-            , rotSigners = signers
-            , rotWitnesses = witnesses
-            }
+rotates previous sn keys signers next = rotation (rotationOver previous sn keys signers next)
+
+-- | The rotation 'rotates' writes, before it is signed and written in either form of the codes.
+rotationOver :: Made -> Int -> [Word8] -> [Word8] -> [Word8] -> Rotation
+rotationOver previous sn keys signers next =
+    Rotation
+        { rotAid = madeAid base
+        , rotSn = sn
+        , rotPrior = madeDigest previous
+        , rotPriorNext = madeNext previous
+        , rotKeys = keys
+        , rotThreshold = Count (length keys)
+        , rotNext = next
+        , rotNextThreshold = Count 2
+        , rotCuts = []
+        , rotAdds = []
+        , rotToad = 2
+        , rotSigners = signers
+        , rotWitnesses = witnesses
+        }
 
 interacts :: Made -> Int -> [Word8] -> Made
 interacts previous sn keys =
-    interaction Interaction{ixnAid = madeAid base, ixnSn = sn, ixnPrior = madeDigest previous, ixnKeys = keys, ixnSigners = keys}
+    interaction Interaction{ixnAid = madeAid base, ixnSn = sn, ixnPrior = madeDigest previous, ixnNext = madeNext previous, ixnKeys = keys, ixnSigners = keys}
 
 -- | The partial reveal: two of the five prior commitments, two of two current.
 partial :: Made
@@ -280,6 +297,7 @@ rotatesNext identifier previous sn keys signers nextKeys nextRule =
             { rotAid = madeAid identifier
             , rotSn = sn
             , rotPrior = madeDigest previous
+            , rotPriorNext = madeNext previous
             , rotKeys = keys
             , rotThreshold = Count 2
             , rotNext = nextKeys
@@ -299,6 +317,7 @@ rotatesOf identifier previous sn keys signers threshold =
             { rotAid = madeAid identifier
             , rotSn = sn
             , rotPrior = madeDigest previous
+            , rotPriorNext = madeNext previous
             , rotKeys = keys
             , rotThreshold = threshold
             , rotNext = [0x30 .. 0x34]
@@ -312,6 +331,30 @@ rotatesOf identifier previous sn keys signers threshold =
 
 spec :: Spec
 spec = describe "#602 the live checkpoint is advanced by the rotation of its signed export, over the events that wrote it" $ do
+    describe "#917 a rotation's signatures carry the codes of the lists they stand in" $ do
+        let three = rotationOver base 1 [0x20, 0x21, 0x55] [0x20, 0x21, 0x55] [0x30 .. 0x34]
+            withoutNew = three{rotSigners = [0x20, 0x21]}
+            forms = [("A and 2A, with B for the key the commitments do not name", rotation), ("the big codes: 2A and 2B", rotationBig)]
+        forM_ forms $ \(name, written) -> do
+            it ("counts a signature of the current list alone toward the rotation's own threshold: " <> name) $ do
+                world <- attestedWorld
+                live <- liveOfStream (stream [base])
+                (move, _) <- either (fail . show) pure (planOver world live (writtenBy [base]) (stream [base, written three]))
+                successor <- successorOf move
+                length (kmCurKeys (lvKeys successor)) `shouldBe` 3
+            it ("needs it: without the new key's signature the three keys do not meet the rotation's threshold of three, " <> name) $ do
+                world <- attestedWorld
+                live <- liveOfStream (stream [base])
+                refusalOf (planOver world live (writtenBy [base]) (stream [base, written withoutNew])) `shouldBe` Just CurrentQuorumUnsatisfied
+        it "does not count a signature of the current list alone toward the prior next threshold, whatever key it is of" $ do
+            world <- attestedWorld
+            live <- liveOfStream (stream [base])
+            -- the partial reveal signs both keys with a code of both lists; the second written as the current list alone leaves one signer
+            let reveal = rotationOver base 1 [0x20, 0x23] [0x20, 0x23] [0x30 .. 0x34]
+                currentOnly big = rotationCurrentOnly big [0x23] reveal
+            void (either (fail . show) pure (planOver world live (writtenBy [base]) (stream [base, partial])))
+            refusalOf (planOver world live (writtenBy [base]) (stream [base, currentOnly False])) `shouldBe` Just PriorQuorumUnsatisfied
+            refusalOf (planOver world live (writtenBy [base]) (stream [base, currentOnly True])) `shouldBe` Just PriorQuorumUnsatisfied
     describe "an export whose opening spells its sequence number as a JSON number (A-011): the planning of the command reads the headers" $
         mapM_
             ( \(name, what) ->
@@ -342,7 +385,7 @@ spec = describe "#602 the live checkpoint is advanced by the rotation of its sig
             live <- liveOfStream exported
             events <- either fail pure (streamEvents exported)
             opening <- maybe (fail "no inception") pure (listToMaybe events)
-            refusalOf (planOver world live [streamRaw opening] exported) `shouldBe` Just PriorQuorumUnsatisfied
+            refusalOf (planOver world live [streamRaw opening] exported) `shouldBe` Just (PriorNextIndexRefused 1 0 0)
             rotationEvent <- maybe (fail "no rotation") pure (lastMay events)
             IntSet.fromList [i | (i, sig) <- streamSignatures rotationEvent, Just key <- [atMay controllerPublics i], verifyEd25519 key (streamRaw rotationEvent) sig]
                 `shouldBe` IntSet.fromList [0 .. 4]
@@ -391,7 +434,7 @@ spec = describe "#602 the live checkpoint is advanced by the rotation of its sig
             world <- attestedWorld
             live <- liveOfStream (stream [base])
             let strangerPrior = rotation (stranger{rotPrior = "EAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"})
-                stranger = Rotation{rotAid = madeAid base, rotSn = 1, rotPrior = madeDigest base, rotKeys = [0x20, 0x21], rotThreshold = Count 2, rotNext = [0x30 .. 0x34], rotNextThreshold = Count 2, rotCuts = [], rotAdds = [], rotToad = 2, rotSigners = [0x20, 0x21], rotWitnesses = witnesses}
+                stranger = Rotation{rotAid = madeAid base, rotSn = 1, rotPrior = madeDigest base, rotPriorNext = madeNext base, rotKeys = [0x20, 0x21], rotThreshold = Count 2, rotNext = [0x30 .. 0x34], rotNextThreshold = Count 2, rotCuts = [], rotAdds = [], rotToad = 2, rotSigners = [0x20, 0x21], rotWitnesses = witnesses}
             void (either (fail . show) pure (planOver world live (writtenBy [base]) (stream [base, strangerPrior])))
         it "refuses a rotation whose keys do not match the next-key commitments: one key the checkpoint commits to and one it does not" $ do
             world <- attestedWorld
@@ -508,6 +551,7 @@ spec = describe "#602 the live checkpoint is advanced by the rotation of its sig
                             { rotAid = madeAid base
                             , rotSn = 2
                             , rotPrior = madeDigest partial
+                            , rotPriorNext = madeNext partial
                             , rotKeys = [0x30, 0x31]
                             , rotSigners = keys
                             , rotNext = [0x40, 0x41]
@@ -767,6 +811,7 @@ spec = describe "#602 the live checkpoint is advanced by the rotation of its sig
                                 { rotAid = madeAid first'
                                 , rotSn = 1
                                 , rotPrior = madeDigest first'
+                                , rotPriorNext = madeNext first'
                                 , rotKeys = nextKeys
                                 , rotThreshold = Count 2
                                 , rotNext = [0x30, 0x31]
@@ -910,6 +955,7 @@ purpose of it: the deployed registry's scripts and policies, published as refere
 judgedMove :: World -> CheckpointMove -> IO (ConwayTx, Evaluation.Answers, PolicyID, PolicyID)
 judgedMove world move = do
     let deployed = worldDeployed world
+    ledger <- readIORef (worldChain world)
     deployment <- either (fail . show) pure (deriveRecordedDeployment (worldBlueprint world) (deployedIdentity deployed) (deployedRecord deployed))
     policies <- maybe (fail "the registry has no attestation policies") pure (deploymentPolicies deployment)
     params <- Evaluation.parameters
@@ -919,14 +965,17 @@ judgedMove world move = do
             , mkBasicTxOut (payerAddress payer) (MaryValue (Coin 20_000_000) mempty)
                 & referenceScriptTxOutL .~ SJust (scriptOfProgram (artifactProgram artifact))
             )
+        -- a registry deployed with a fault bound asks its moves for the authenticated configuration it was deployed with
+        configurationRef = txInOfReference (recordConfiguration (deployedRecord deployed))
+        configuration = (,) configurationRef <$> (riMaxEquivocators (deployedIdentity deployed) *> Map.lookup configurationRef (chainOutputs ledger))
         references =
             AttestedReferences
                 (carrying 0x91 (scriptsCheckpoint (deploymentScripts deployment)))
                 (carrying 0x92 (attestationFact policies))
                 (carrying 0x93 (attestationChange policies))
+                configuration
                 Nothing
-                Nothing
-        chain = Map.fromList ([attestedCheckpointScript references, attestedFactScript references, attestedChangeScript references, moveSpent move] <> payerFunds payer)
+        chain = Map.fromList ([attestedCheckpointScript references, attestedFactScript references, attestedChangeScript references, moveSpent move] <> toList configuration <> payerFunds payer)
     (tx, _) <- built (advanceAttested params deployment references payer move Keep Map.empty)
     pure
         ( tx
@@ -999,6 +1048,7 @@ shapedRotation count toad spelling =
             { rotAid = madeAid base
             , rotSn = 1
             , rotPrior = madeDigest base
+            , rotPriorNext = madeNext base
             , rotKeys = [0x20, 0x23]
             , rotThreshold = Raw ("[\"1\",\"" <> weight <> "\"]")
             , rotNext = [0x30 .. 0x34]

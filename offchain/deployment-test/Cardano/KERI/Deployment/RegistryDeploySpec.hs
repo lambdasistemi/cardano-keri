@@ -34,6 +34,15 @@ module Cardano.KERI.Deployment.RegistryDeploySpec (
     loadTestBlueprint,
     pricedParameters,
     chargedParameters,
+
+    -- * The units a transaction declares, as the node sees them
+    declaredBy,
+    atMeasuredWithMargin,
+    needsOneMore,
+    needsOneMoreThanDeclared,
+    memoryStatedAfter,
+    missingOverAndExtra,
+    extraPurpose,
 ) where
 
 import Cardano.Crypto.Hash (hashFromBytes, hashToBytes)
@@ -47,6 +56,7 @@ import Cardano.KERI.AID.Consumer (Release (..))
 import Cardano.KERI.AID.Release (ReleaseIdentity (..), releaseClaimTerms)
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
 import Cardano.KERI.Deployment.LedgerContext (repaymentDatum)
+import Cardano.KERI.Deployment.RefusalAt (purposeName)
 import Cardano.KERI.Deployment.Registry (
     AttestedRegistry (..),
     RegistryScripts (..),
@@ -55,6 +65,7 @@ import Cardano.KERI.Deployment.Registry (
  )
 import Cardano.KERI.Deployment.Registry.Chain (Loaded (..), Refusal (..), RegistryRuntime (..), ValidityEnd (..), loadDeployment)
 import Cardano.KERI.Deployment.Registry.Command.Common (renderTxIn)
+import Cardano.KERI.Deployment.Registry.Command.Deploy (renderFailure)
 import Cardano.KERI.Deployment.Registry.Deploy
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (..), ScriptReference (..))
 import Cardano.KERI.Deployment.Registry.SessionReads (providerOutage)
@@ -73,7 +84,7 @@ import Cardano.KERI.Deployment.TransactionRuntime.Fixtures (testPParams)
 import Cardano.Ledger.Address (AccountAddress (..), AccountId (..), Addr (..))
 import Cardano.Ledger.Alonzo.PParams (ppPricesL)
 import Cardano.Ledger.Alonzo.Plutus.Evaluate (TransactionScriptFailure (UnknownTxIn))
-import Cardano.Ledger.Alonzo.Scripts (Prices (..))
+import Cardano.Ledger.Alonzo.Scripts (AsIx (..), Prices (..))
 import Cardano.Ledger.Alonzo.TxWits (Redeemers (..))
 import Cardano.Ledger.Api.PParams (ppCoinsPerUTxOByteL)
 import Cardano.Ledger.Api.Scripts.Data (Data (..), Datum (..), binaryDataToData)
@@ -107,6 +118,7 @@ import Cardano.Ledger.BaseTypes (
 import Cardano.Ledger.Coin (Coin (..), CoinPerByte (..), compactCoinOrError)
 import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.Conway.PParams (ppMinFeeRefScriptCostPerByteL)
+import Cardano.Ledger.Conway.Scripts (ConwayPlutusPurpose (..))
 import Cardano.Ledger.Conway.TxCert (
     ConwayDelegCert (ConwayRegCert),
     ConwayTxCert (ConwayTxCertDeleg),
@@ -133,7 +145,7 @@ import Data.IORef (IORef, atomicModifyIORef', modifyIORef', newIORef, readIORef)
 import Data.List (intercalate, isInfixOf)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromJust, isJust, listToMaybe)
+import Data.Maybe (fromJust, fromMaybe, isJust, listToMaybe)
 import Data.Ratio ((%))
 import Data.Set (Set)
 import Data.Set qualified as Set
@@ -183,6 +195,8 @@ data Faults = Faults
         EvaluateTxResult ConwayEra ->
         EvaluateTxResult ConwayEra
     -- ^ what the node answers to the n-th evaluation, from what it would answer
+    , distortEvaluationOf :: ConwayTx -> EvaluateTxResult ConwayEra -> EvaluateTxResult ConwayEra
+    -- ^ what the node answers to the transaction it evaluates, from what it would answer: the units the transaction declares are in its redeemers
     }
 
 noFaults :: Faults
@@ -192,6 +206,7 @@ noFaults =
         , failObservationAt = Nothing
         , afterAccepted = const id
         , distortEvaluation = const id
+        , distortEvaluationOf = const id
         }
 
 walletAddress :: Addr
@@ -311,7 +326,7 @@ chainRuntimeWith parameters faults chainRef =
                 n <- atomicModifyIORef' chainRef (\c -> (c{chainEvaluations = chainEvaluations c + 1}, chainEvaluations c))
                 let Redeemers purposes = tx ^. witsTxL . rdmrsTxWitsL
                     honest = Map.map (const (Right (ExUnits 1_000_000 400_000_000))) purposes
-                pure (distortEvaluation faults n honest)
+                pure (distortEvaluationOf faults tx (distortEvaluation faults n honest))
             , trSign = \tx -> touch >> pure (Right tx)
             , trSubmit = \tx -> do
                 touch
@@ -1150,6 +1165,114 @@ spec = describe "#351 deploying a registry" $ do
                         other -> fail ("expected an evaluation failure, got " <> show other)
                 Right _ -> fail "a failing evaluation was accepted"
             length (chainAccepted chain) `shouldBe` 9
+    describe "#918 the units the genesis declares, and the evaluation of the genesis as it is declared" $ do
+        let genesisOf chain = case filter (not . Map.null . declaredBy) (chainAccepted chain) of
+                [genesis] -> genesis
+                other -> error ("not one transaction that runs a script: " <> show (length other))
+            -- the node measures this total of memory for the genesis, shared by its purposes (the limit of these tests is 14,000,000)
+            measuredNear total k answer =
+                if k == 0
+                    then Map.map (const (Right (ExUnits (total `div` fromIntegral (Map.size answer)) 400_000_000))) answer
+                    else answer
+        it "declares the genesis within the limits of a transaction when the units measured for it fit and the margin would not" $ do
+            blueprint <- loadTestBlueprint
+            (outcome, chain) <- runOn noFaults{distortEvaluation = measuredNear 13_500_000} blueprint testTerms walletOutputs
+            either (fail . unlines . renderFailure) (const (pure ())) outcome
+            let declared = Map.elems (declaredBy (genesisOf chain))
+                perPurpose = 13_500_000 `div` fromIntegral (length declared)
+            sum [memory | ExUnits memory _ <- declared] `shouldSatisfy` (<= 14_000_000)
+            forM_ declared $ \(ExUnits memory steps) -> do
+                memory `shouldSatisfy` (>= perPurpose)
+                steps `shouldBe` 440_000_000
+        it "refuses units that do not fit as it always has, without submitting the genesis" $ do
+            blueprint <- loadTestBlueprint
+            (outcome, chain) <- runOn noFaults{distortEvaluation = measuredNear 14_500_000} blueprint testTerms walletOutputs
+            case outcome of
+                Left failure -> do
+                    failureStoppedAt failure `shouldBe` Just CreateRegistry
+                    unlines (renderFailure failure) `shouldSatisfy` ("budget-exceeded" `isInfixOf`)
+                Right _ -> fail "units over the limit were accepted"
+            length (chainAccepted chain) `shouldBe` 9
+        it "refuses the genesis, submitting nothing of it, when the node finds that it needs more than it declares" $ do
+            blueprint <- loadTestBlueprint
+            (outcome, chain) <-
+                runOn noFaults{distortEvaluationOf = \tx -> if atMeasuredWithMargin tx then needsOneMore tx else id} blueprint testTerms walletOutputs
+            case outcome of
+                Left failure -> do
+                    failureStoppedAt failure `shouldBe` Just CreateRegistry
+                    let said = unlines (renderFailure failure)
+                    said `shouldSatisfy` ("units-under-declared" `isInfixOf`)
+                    -- what the purpose needs and what it declares, each in memory and in steps
+                    said `shouldSatisfy` ("1100001 memory and 440000000 steps" `isInfixOf`)
+                    said `shouldSatisfy` ("1100000 memory and 440000000 steps" `isInfixOf`)
+                Right _ -> fail "a genesis that needs more than it declares was accepted"
+            length (chainAccepted chain) `shouldBe` 9
+        it "refuses the genesis whose margin was brought down to the limit when the node finds that it needs one more than it declares, though that is less than the whole margin" $ do
+            blueprint <- loadTestBlueprint
+            -- the purposes of the genesis, from a deployment at the units this node measures
+            (_, honestChain) <- runOn noFaults blueprint testTerms walletOutputs
+            let purposes = fromIntegral (Map.size (declaredBy (genesisOf honestChain)))
+                perPurpose = 13_500_000 `div` purposes
+                wholeMargin = perPurpose + (perPurpose + 9) `div` 10
+                measuredTwice k answer = if k <= 1 then measuredNear 13_500_000 (0 :: Int) answer else answer
+            (outcome, chain) <-
+                runOn
+                    noFaults{distortEvaluation = measuredTwice, distortEvaluationOf = needsOneMoreThanDeclared}
+                    blueprint
+                    testTerms
+                    walletOutputs
+            case outcome of
+                Left failure -> do
+                    failureStoppedAt failure `shouldBe` Just CreateRegistry
+                    let said = unlines (renderFailure failure)
+                    said `shouldSatisfy` ("units-under-declared" `isInfixOf`)
+                    -- what it declares is the margin the limit left; what it needs is one more, still below the whole margin
+                    let declares = fromMaybe 0 (memoryStatedAfter "declares" said)
+                        needs = fromMaybe 0 (memoryStatedAfter "needs" said)
+                    declares `shouldSatisfy` (>= perPurpose)
+                    declares `shouldSatisfy` (< wholeMargin)
+                    needs `shouldBe` declares + 1
+                Right _ -> fail "a genesis that needs more than it declares was accepted"
+            length (chainAccepted chain) `shouldBe` 9
+        it "names, when the evaluation at the declared units leaves a purpose unanswered, over-asks another and answers one not declared, each of the three" $ do
+            blueprint <- loadTestBlueprint
+            (_, honestChain) <- runOn noFaults blueprint testTerms walletOutputs
+            let purposes = map purposeName (Map.keys (declaredBy (genesisOf honestChain)))
+            (outcome, chain) <-
+                runOn
+                    noFaults{distortEvaluationOf = \tx -> if atMeasuredWithMargin tx then missingOverAndExtra tx else id}
+                    blueprint
+                    testTerms
+                    walletOutputs
+            case outcome of
+                Left failure -> do
+                    failureStoppedAt failure `shouldBe` Just CreateRegistry
+                    let said = unlines (renderFailure failure)
+                    said `shouldSatisfy` ("purposes-differ" `isInfixOf`)
+                    case purposes of
+                        first : second : _ -> do
+                            said `shouldSatisfy` ((first <> " declares 1100000 memory and 440000000 steps and was not answered") `isInfixOf`)
+                            said `shouldSatisfy` ((second <> " needs 1100001 memory and 440000000 steps, and the transaction declares 1100000 memory and 440000000 steps") `isInfixOf`)
+                        _ -> fail ("a genesis of fewer than two purposes: " <> show purposes)
+                    said `shouldSatisfy` ((purposeName extraPurpose <> " was answered and is not declared") `isInfixOf`)
+                    said `shouldSatisfy` (not . ("fromList" `isInfixOf`))
+                Right _ -> fail "a genesis whose evaluation left a purpose unanswered was accepted"
+            length (chainAccepted chain) `shouldBe` 9
+        it "refuses the genesis when its evaluation at the declared units answers for other purposes, or fails a purpose" $ do
+            blueprint <- loadTestBlueprint
+            forM_
+                [ ("other purposes" :: String, const Map.empty, \case PurposesDiffer _ -> True; _ -> False)
+                , ("a failing purpose", Map.map (const (Left (UnknownTxIn (txInOf 0xee 0)))), \case EvaluationFailed _ -> True; _ -> False)
+                ]
+                $ \(label, answer, expected) -> do
+                    (outcome, chain) <-
+                        runOn noFaults{distortEvaluationOf = \tx -> if atMeasuredWithMargin tx then answer else id} blueprint testTerms walletOutputs
+                    case outcome of
+                        Left failure -> do
+                            failureStoppedAt failure `shouldBe` Just CreateRegistry
+                            (label, expected (failureCause failure)) `shouldBe` (label, True)
+                        Right _ -> fail (label <> ": a genesis refused at its declared units was accepted")
+                    length (chainAccepted chain) `shouldBe` 9
   where
     deployed = do
         blueprint <- loadTestBlueprint
@@ -1295,3 +1418,67 @@ measuredPublications = traverse (\(name, program) -> (,) name <$> publicationOf 
 -- | The publications a signed size puts above the ceiling: the gate.
 gateRefuses :: Integer -> [(String, Int)] -> [(String, Int)]
 gateRefuses ceiling' sizes = [(name, size) | (name, size) <- sizes, toInteger size > ceiling']
+
+-- ---------------------------------------------------------------------
+-- The units a transaction declares, as the node sees them
+-- ---------------------------------------------------------------------
+
+-- | The units a transaction declares for each of its purposes.
+declaredBy :: ConwayTx -> Map.Map (ConwayPlutusPurpose AsIx ConwayEra) ExUnits
+declaredBy tx = let Redeemers redeemers = tx ^. witsTxL . rdmrsTxWitsL in Map.map snd redeemers
+
+{- | Whether the transaction declares, for every purpose, the units this node measures (1,000,000 memory and 400,000,000 steps)
+with the margin of a tenth: the transaction a command built at the units it measured, which is what its settling evaluation sees.
+-}
+atMeasuredWithMargin :: ConwayTx -> Bool
+atMeasuredWithMargin tx = not (Map.null declared) && all (== ExUnits 1_100_000 440_000_000) declared
+  where
+    declared = declaredBy tx
+
+-- | What the node answers when the first purpose of the transaction needs one more memory than the transaction declares for it.
+needsOneMore :: ConwayTx -> EvaluateTxResult ConwayEra -> EvaluateTxResult ConwayEra
+needsOneMore tx = case Map.lookupMin (declaredBy tx) of
+    Just (purpose, ExUnits memory steps) -> Map.insert purpose (Right (ExUnits (memory + 1) steps))
+    Nothing -> id
+
+{- | What the node answers when the transaction is one a command built at the units the node measured, whatever margin it was left, and
+its first purpose needs one more memory than the transaction declares for it: the transaction is judged by what it declares, not by the
+margin a transaction with room would have been given. A transaction that declares, for some purpose, less than the answer measures or
+more than a tenth above it is not that transaction (the first evaluation of a command is of a transaction declared at placeholders).
+-}
+needsOneMoreThanDeclared :: ConwayTx -> EvaluateTxResult ConwayEra -> EvaluateTxResult ConwayEra
+needsOneMoreThanDeclared tx answer
+    | builtAtMeasured = needsOneMore tx answer
+    | otherwise = answer
+  where
+    declared = declaredBy tx
+    builtAtMeasured =
+        not (Map.null declared)
+            && Map.keys declared == Map.keys answer
+            && and (Map.intersectionWith within declared answer)
+    within (ExUnits memory steps) = \case
+        Right (ExUnits measuredMemory measuredSteps) ->
+            memory >= measuredMemory
+                && steps >= measuredSteps
+                && memory <= measuredMemory + (measuredMemory + 9) `div` 10
+                && steps <= measuredSteps + (measuredSteps + 9) `div` 10
+        Left _ -> False
+
+-- | The memory a refusal states after a word: the number that stands before @memory@ after the first @needs@ or @declares@.
+memoryStatedAfter :: String -> String -> Maybe Integer
+memoryStatedAfter word text = case dropWhile (/= word) (words text) of
+    _ : number : "memory" : _ | not (null number), all (`elem` ['0' .. '9']) number -> Just (read number)
+    _ -> Nothing
+
+-- | A purpose no transaction of these tests declares.
+extraPurpose :: ConwayPlutusPurpose AsIx ConwayEra
+extraPurpose = ConwayMinting (AsIx 99)
+
+{- | What the node answers when the first purpose of the transaction is left unanswered, the second needs one more memory than the
+transaction declares for it, and a purpose the transaction does not declare is answered for.
+-}
+missingOverAndExtra :: ConwayTx -> EvaluateTxResult ConwayEra -> EvaluateTxResult ConwayEra
+missingOverAndExtra tx answer = case Map.toAscList (declaredBy tx) of
+    (first, _) : (second, ExUnits memory steps) : _ ->
+        Map.insert extraPurpose (Right (ExUnits 1 1)) (Map.insert second (Right (ExUnits (memory + 1) steps)) (Map.delete first answer))
+    _ -> answer

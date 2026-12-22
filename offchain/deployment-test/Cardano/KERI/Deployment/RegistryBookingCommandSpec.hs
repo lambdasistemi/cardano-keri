@@ -173,9 +173,8 @@ spec = describe "#351 ckeri registry register and ckeri registry fold" $ around_
                 field "validity-interval-slots" `shouldBe` Just "10000..10005"
                 field "validity-interval-ms" `shouldBe` Just "1800010000000..1800010005000"
                 field "deadline-ms" `shouldBe` Just "1800010095000"
-                -- the window leaves 94900 ms; the premint is signed twice (to be evaluated, then declared at what it measured) and the booking's budget discovery once, each signed through the runtime, and the world charges
-                -- a signing 500 ms of its clock. The booking's final signing belongs to Singular's submit core and follows the report, so it is not charged.
-                field "time-left-ms" `shouldBe` Just (show (94_900 - 3 * signingCharge :: Integer))
+                -- the window leaves 94900 ms; each signing through the runtime is charged 500 ms of the world's clock: the premint is signed to be evaluated, to be evaluated again at the units it declares, and to be settled; the booking is signed to be evaluated and to be evaluated again at the units it declares. The booking's final signing belongs to Singular's submit core and follows the report, so it is not charged.
+                field "time-left-ms" `shouldBe` Just (show (94_900 - 5 * signingCharge :: Integer))
                 field "premint-transaction" `shouldBe` Just premintText
                 field "proof-output" `shouldBe` Just (premintText <> "#0")
                 field "booking-transaction" `shouldBe` Just txText
@@ -244,10 +243,10 @@ spec = describe "#351 ckeri registry register and ckeri registry fold" $ around_
                     wrapped access use = opener access (\(runtime, payer) -> use (noSlotAfterThePremint runtime, payer))
                 (code, out, _) <- withCurrentDirectory (setupDirectory setup) (runCaptured (runRegistryRegisterWith (worldResolver world) (scriptedWriter wrapped) (setupRegister setup)))
                 code `shouldBe` exitCodeOf ClientRefusal
-                -- the clock reads 10:46:41.100 UTC, one second and a tenth after the tip slot starts (the tip slot 10000 of one-second slots from the origin)
-                receiptField "reason" out `shouldSatisfy` maybe False ("no-interval-yet: the provider's forecast shows no slot to book in at the machine's clock (2027-01-15T10:46:41.100Z)" `isInfixOf`)
+                -- the clock reads 10:46:41.600 UTC, a second and six tenths after the tip slot starts (the tip slot 10000 of one-second slots from the origin): the world charges 500 ms for each of the premint's three signings, to be evaluated, to be evaluated again at the units it declares, and to be settled
+                receiptField "reason" out `shouldSatisfy` maybe False ("no-interval-yet: the provider's forecast shows no slot to book in at the machine's clock (2027-01-15T10:46:41.600Z)" `isInfixOf`)
                 -- the field is that reading to the millisecond, not seconds and not rounded
-                receiptField "machine-clock-ms" out `shouldBe` Just "1800010001100"
+                receiptField "machine-clock-ms" out `shouldBe` Just "1800010001600"
 
     describe "a request reference" $ do
         it "takes a request reference only with an index a transaction can have" $ do

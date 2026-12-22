@@ -62,6 +62,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import KERI.CESR (Primitive (..), parsePrimitive, qb64Aid)
+import Numeric.Natural (Natural)
 import OptEnvConf qualified as Opt
 import Singular.CLI.RegistryReading (completeRegistry)
 import Singular.Registry.Evidence (NoWitness)
@@ -193,7 +194,7 @@ runRegistryReadbackOver resolver open flags token blueprintPath url aid = do
                 Left failure -> dieZero ("provider-not-acquired: " <> show failure)
                 Right (Left failure) -> dieZero ("provider-read-failed: " <> failure)
                 Right (Right (readback, unverified)) -> do
-                    mapM_ putStrLn (renderReadback url aid readback)
+                    mapM_ putStrLn (renderReadback (riMaxEquivocators identity) url aid readback)
                     case (proof, unverified) of
                         (Just _, Just why) -> do
                             putStrLn ("qualified-prefix: not verified: " <> why)
@@ -207,9 +208,9 @@ runRegistryReadbackOver resolver open flags token blueprintPath url aid = do
                         (Nothing, _) -> pure ()
                     hFlush stdout
 
--- | What the readback prints: the stored state, then the links, or the link that could not be followed.
-renderReadback :: Text -> Text -> Maybe Readback -> [String]
-renderReadback url aid = \case
+-- | What the readback prints: the stored state, with the fault bound of the registry that holds it (none when the registry was deployed without one), then the links, or the link that could not be followed.
+renderReadback :: Maybe Natural -> Text -> Text -> Maybe Readback -> [String]
+renderReadback faultBound url aid = \case
     Nothing ->
         [ "source: " <> T.unpack url
         , "identifier: " <> T.unpack aid
@@ -218,6 +219,9 @@ renderReadback url aid = \case
     Just readback ->
         ["source: " <> T.unpack url, "identifier: " <> B8.unpack (readbackIdentifier readback)]
             <> ["current-key: " <> B8.unpack key | key <- readbackKeys readback]
+            <> ["sequence-number: " <> show (readbackSequence readback)]
+            <> ["witness: " <> B8.unpack witness | witness <- readbackWitnesses readback]
+            <> ["witness-threshold: " <> show (readbackWitnessThreshold readback), "fault-bound: " <> maybe "none (the registry is not protected)" show faultBound]
             <> ["checkpoint-output: " <> renderTxIn (readbackCheckpoint readback)]
             <> renderToken (readbackToken readback)
             <> case readbackLinks readback of

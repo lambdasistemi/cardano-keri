@@ -386,6 +386,7 @@ library registry-commands
     , bytestring                      >=0.11 && <0.13
     , cardano-crypto-class
     , cardano-keri
+    , cardano-keri:chain-query
     , cardano-keri:deployment
     , cardano-keri:key-source
     , cardano-keri:registry-builders
@@ -539,6 +540,7 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.AttestationReplies
     Cardano.KERI.Deployment.BountyEntitlementSpec
     Cardano.KERI.Deployment.ChunkCertificateDeploymentSpec
+    Cardano.KERI.Deployment.GleifRootSpec
     Cardano.KERI.Deployment.KelFixtures
     Cardano.KERI.Deployment.KELSpec
     Cardano.KERI.Deployment.LedgerContext
@@ -623,6 +625,7 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.TransactionRuntimeSpec
     Cardano.KERI.Deployment.WalletHoldingSpec
     Cardano.KERI.Deployment.WrongCommitmentRotation
+    KERI.EventLog.GleifRootAnswer
     Paths_cardano_keri
 
   build-depends:
@@ -873,6 +876,8 @@ test-suite unit-tests
     Cardano.KERI.AID.SuspensionDatumSpec
     Cardano.KERI.AID.SuspensionDatumVectors
     Cardano.KERI.ChainQuery.ReleaseIdentitySpec
+    KERI.EventLog.GleifRootAnswer
+    KERI.EventLog.IndexedSignaturesSpec
     Paths_cardano_keri
 
   ghc-options:      -threaded -with-rtsopts=-N

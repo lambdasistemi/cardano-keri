@@ -22,4 +22,4 @@ Sources: `docs/user/registry-journey.md` "Rotate and read again"; the usage `cke
 
 ## Prints and checks
 
-A JSON receipt with `checkpoint-spent` (the old output) and `checkpoint-output` (the successor). They must differ. Read the checkpoint again (`journey-read.md`): `checkpoint-output` equals the receipt's, `links: complete`, the identifier is unchanged, the sequence and current keys advanced (`registry-journey.md`). The registry commands have no node-socket route; the Koios provider must serve the writer history this advance needs.
+A JSON receipt with `checkpoint-spent` (the old output) and `checkpoint-output` (the successor). They must differ. Read the checkpoint again (`journey-read.md`): `checkpoint-output` equals the receipt's, `links: complete`, the identifier is unchanged, the `sequence-number` and the current keys advanced (a witness handover shows as a moved `sequence-number` and changed `witness` lines) (`registry-journey.md`). The registry commands have no node-socket route; the Koios provider must serve the writer history this advance needs.

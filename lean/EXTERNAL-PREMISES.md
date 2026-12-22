@@ -311,7 +311,7 @@ tokens. The certificates are public chain data any role can read, so nothing
 passes between roles off chain.
 
 The booking and advance bindings of an event cost memory in proportion to the length of its anchor, about 14,150 per byte
-measured, against a limit of 17.5 million per transaction. An event whose anchor is longer than about 1,100 bytes is
+measured, against a limit of 16.5 million per transaction. An event whose anchor is longer than about 1,030 bytes is
 therefore refused by cost at booking and advance, below the size bound. This is a measured limit of the implementation, not a
 rule of the model; `docs/architecture/chunk-certificate-costs.md` gives the numbers and the command that prints them.
 

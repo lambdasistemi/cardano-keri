@@ -209,21 +209,22 @@ spec = describe "the registry command line is read by Singular's reader" $ do
             forM_ signingVerbs $ \verb ->
                 firstLine (line verb ["--signing-key", "k", "--confirm-timeout", "5"] <> provider)
                     `shouldBe` Just ("ckeri: --confirm-timeout is not accepted by " <> verbGroup verb <> " " <> verbName verb)
-    describe "the release fixes the deposit, the freeze bond, the premium and the termination carrier" $ do
+    describe "the release fixes the deposit, the freeze bond, the premium, the minimum ADA and the termination carrier" $ do
         let deployLine extra = line Deploy (["--signing-key", "k"] <> extra <> provider)
-        it "reads a deploy line without the four" $
+        it "reads a deploy line without the five" $
             firstLine (deployLine []) `shouldBe` Nothing
         forM_
             [ ("--deposit", "ckeri: --deposit is not accepted by registry deploy")
             , ("--freeze-bond", "ckeri: --freeze-bond is not a flag ckeri reads")
             , ("--premium", "ckeri: --premium is not a flag ckeri reads")
             , ("--termination-carrier", "ckeri: --termination-carrier is not a flag ckeri reads")
+            , ("--minimum-ada", "ckeri: --minimum-ada is not a flag ckeri reads")
             ]
             $ \(flag, text) ->
                 it (flag <> " is refused on registry deploy, naming the option") $
                     firstLine (deployLine [flag, "1"]) `shouldBe` Just text
         it "keeps the deploy options that are not release-fixed" $
-            forM_ ["--registration-cost", "--minimum-tip", "--booking-width", "--minimum-ada", "--reference-lovelace", "--process-time"] $ \flag ->
+            forM_ ["--registration-cost", "--minimum-tip", "--booking-width", "--reference-lovelace", "--process-time"] $ \flag ->
                 firstLine (deployLine [flag, "1"]) `shouldBe` Nothing
         it "keeps --deposit on registry register, where it is the registration's own deposit" $
             firstLine (line Register ["--signing-key", "k", "--deposit", "1"] <> provider) `shouldBe` Nothing
@@ -240,6 +241,11 @@ spec = describe "the registry command line is read by Singular's reader" $ do
         it "an unknown flag: the full text, the usage and the hint of its command, exit 2" $ do
             expected <- tailOf Fold
             outcome (base <> ["--bogus", "x"]) `shouldBe` Just (ExitFailure 2, unknownText : expected)
+        it "--minimum-ada on a deploy line: the full text, the usage of registry deploy without it and its hint, exit 2" $ do
+            expected <- tailOf Deploy
+            outcome (line Deploy ["--signing-key", "k"] <> provider <> ["--minimum-ada", "5000000"])
+                `shouldBe` Just (ExitFailure 2, "ckeri: --minimum-ada is not a flag ckeri reads" : expected)
+            any ("--minimum-ada" `isInfixOf`) expected `shouldBe` False
         it "an unknown flag beside an invalid tracing value, in both orders: the unknown flag, with the same usage and hint, exit 2" $ do
             expected <- tailOf Fold
             outcome (base <> ["--bogus", "x", "--trace=bogus"]) `shouldBe` Just (ExitFailure 2, traceText : expected)

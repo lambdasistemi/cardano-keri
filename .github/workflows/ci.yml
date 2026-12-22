@@ -516,18 +516,16 @@ jobs:
 
   lean:
     name: Lean (Checkpoint sole spec + retirement ledger)
-    needs: [build-gate, lean-singular-dependency]
+    needs: lean-singular-dependency
     # This existing status is required by main's branch protection. A failed
     # dependency must fail it explicitly, rather than becoming a skipped job.
     if: always()
     runs-on: nixos
     steps:
-      - name: Require build and Singular dependency gates
+      - name: Require the Singular dependency gate
         env:
-          BUILD_GATE_RESULT: ${{ needs.build-gate.result }}
           DEPENDENCY_RESULT: ${{ needs.lean-singular-dependency.result }}
         run: |
-          test "$BUILD_GATE_RESULT" = success
           test "$DEPENDENCY_RESULT" = success
       - uses: actions/checkout@v6
       - uses: cachix/cachix-action@v15

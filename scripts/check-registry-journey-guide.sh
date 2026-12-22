@@ -38,7 +38,7 @@ vault_refusal_before_any_transaction() { [[ $1 == *"before any transaction: "*"c
 work=${CHECK_WORK:-$(mktemp -d)}
 [[ -n ${CHECK_WORK:-} ]] || trap 'rm -rf "$work"' EXIT
 
-for f in deploy-vault-receipt.json register-receipt-after-the-key-file-route.json fold-receipt-after-the-key-file-route.json checkpoint-after-fold-after-the-key-file-route.txt; do
+for f in deploy-vault-receipt.json register-receipt-after-the-key-file-route.json fold-receipt-after-the-key-file-route.json checkpoint-after-fold-after-the-key-file-route.txt checkpoint-after-advance-after-the-key-file-route.txt; do
   [[ -s $receipts/$f ]] || { printf 'FAIL the real receipt %s is missing from %s\n' "$f" "$receipts" >&2; exit 1; }
 done
 real_booking=$(jq -r '."booking-output" // empty' "$receipts/register-receipt-after-the-key-file-route.json")
@@ -170,7 +170,7 @@ if [[ \$1 == checkpoint ]]; then
   if [[ \$* == *--qualified-export* || -e "$work/advanced" ]]; then
     shown=$successor_output
     [[ -n \${STANDIN_SUCCESSOR_DIFFERS:-} && \$* != *--qualified-export* ]] && shown=$other_output
-    sed "s/^checkpoint-output: .*/checkpoint-output: \$shown/" "$receipts/checkpoint-after-fold-after-the-key-file-route.txt"
+    sed "s/^checkpoint-output: .*/checkpoint-output: \$shown/" "$receipts/checkpoint-after-advance-after-the-key-file-route.txt"
   else
     cat "$receipts/checkpoint-after-fold-after-the-key-file-route.txt"
   fi
@@ -193,9 +193,13 @@ replay() { # replay GUIDE LABEL [differs]: the guide's blocks in order, ckeri th
     mkdir -p "$work/guide-run-$label" && cd "$work/guide-run-$label" || exit 1
     printf 'stub\n' >inception.cesr
     printf 'stub\n' >rotation.cesr
+    reads_dir=$work/reads-$label
+    mkdir -p "$reads_dir"
     set -euo pipefail
     # shellcheck disable=SC1090
     source "$work/$label.run.blocks"
+    # the guide works in a directory of its own (and names it $work): keep the two reads it made
+    cp before.txt after.txt "$reads_dir"/
   ) >"$work/$label.run.out" 2>"$work/$label.run.err"
   replay_rc=$?
   replay_markers=$(wc -c <"$work/$label.markers" 2>/dev/null | tr -d ' ')
@@ -209,6 +213,30 @@ replay "$guide" new
 check "the guide's blocks run to their end on the real receipts: all $total_blocks blocks (deploy, register, fold, reads, advance and the closing field()/checkpoint comparisons), exit $replay_rc, $replay_markers markers" $?
 grep -q 'text_field checkpoint-output after.txt' "$work/new.run.blocks"
 check "the closing comparisons of the output references are among the blocks that ran (the field()/text_field block comparing the advance receipt with before.txt and after.txt)" $?
+# the reads before and after the advance show the identifier as the signed events say: the inception's witnesses and threshold at sequence 0, then, after the first rotation (the handover of the fixture:
+# the key kept, the inception's witnesses cut, new ones added), exactly the witnesses and threshold that rotation names at sequence 1, as whole lines and none of the removed ones
+handover_export=$here/../offchain/deployment-test/fixtures/keripy-joint-handover.cesr
+inception_event=$(grep -a -o '{"v":"KERI[^}]*"t":"icp"[^}]*}' "$handover_export" | head -n 1)
+rotation_event=$(grep -a -o '{"v":"KERI[^}]*"t":"rot"[^}]*"s":"1"[^}]*}' "$handover_export" | head -n 1)
+inception_witnesses=$(jq -r '.b[]' <<<"$inception_event")
+inception_threshold=$(jq -r '.bt' <<<"$inception_event")
+added_witnesses=$(jq -r '.ba[]' <<<"$rotation_event")
+removed_witnesses=$(jq -r '.br[]' <<<"$rotation_event")
+rotation_threshold=$(jq -r '.bt' <<<"$rotation_event")
+state_is() { # FILE SEQUENCE WITNESSES THRESHOLD: the file carries these lines, whole, and exactly these witness lines in this order
+  grep -qxF "sequence-number: $2" "$1" && [[ $(sed -n 's/^witness: //p' "$1") == "$3" ]] && grep -qxF "witness-threshold: $4" "$1"
+}
+[[ -n $inception_witnesses && -n $added_witnesses && -n $removed_witnesses && -n $inception_threshold && -n $rotation_threshold ]]
+check "the signed fixture names the witnesses and the threshold of its inception and of its first rotation (the handover the replayed reads are compared with)" $?
+state_is "$work/reads-new/before.txt" 0 "$inception_witnesses" "$inception_threshold"
+check "the read before the advance shows sequence-number 0, the inception's witnesses and its threshold" $?
+none_kept() { # FILE WITNESSES: none of these witnesses is a line of the file
+  local w
+  while read -r w; do grep -qxF "witness: $w" "$1" && return 1; done <<<"$2"
+  return 0
+}
+state_is "$work/reads-new/after.txt" 1 "$added_witnesses" "$rotation_threshold" && none_kept "$work/reads-new/after.txt" "$removed_witnesses"
+check "the read after the advance shows sequence-number 1, exactly the witnesses and the threshold of the first rotation, and none of the witnesses it removed" $?
 calls_missing=
 for call in 'registry deploy' 'registry register' 'registry fold' 'registry advance' 'checkpoint'; do
   [[ $(grep -c "^$call" "$work/standin.calls" 2>/dev/null) -ge 1 ]] || { echo "     no call of '$call' reached the stand-in" >&2; calls_missing=1; }

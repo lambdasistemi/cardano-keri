@@ -19,6 +19,8 @@ module Cardano.KERI.Deployment.KelFixtures (
     Rule (..),
     inception,
     rotation,
+    rotationBig,
+    rotationCurrentOnly,
     interaction,
     stream,
     commitment,
@@ -34,6 +36,7 @@ import Data.ByteArray.Encoding (Base (Base16, Base64URLUnpadded), convertToBase)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as B8
+import Data.List (elemIndex)
 import Data.Word (Word8)
 import KERI.CESR (qb64Verkey)
 import KERI.CESR.Qualified (codeB, codeD, codeE, qualify)
@@ -55,6 +58,8 @@ data Rotation = Rotation
     { rotAid :: ByteString
     , rotSn :: Int
     , rotPrior :: ByteString
+    , rotPriorNext :: [ByteString]
+    -- ^ the next-key commitments of the event before it: the positions the signatures of the keys that open them name
     , rotKeys :: [Word8]
     , rotThreshold :: Rule
     , rotNext :: [Word8]
@@ -73,6 +78,8 @@ data Interaction = Interaction
     { ixnAid :: ByteString
     , ixnSn :: Int
     , ixnPrior :: ByteString
+    , ixnNext :: [ByteString]
+    -- ^ the next-key commitments in force, which an interaction leaves as they are
     , ixnKeys :: [Word8]
     -- ^ the current keys, in order: the positions of the signatures
     , ixnSigners :: [Word8]
@@ -82,6 +89,8 @@ data Interaction = Interaction
 data Made = Made
     { madeAid :: ByteString
     , madeDigest :: ByteString
+    , madeNext :: [ByteString]
+    -- ^ the next-key commitments the event leaves in force
     , madeEvent :: ByteString
     -- ^ the exact event bytes, without its attachments
     , madeMessage :: ByteString
@@ -112,9 +121,22 @@ digit n = (['A' .. 'Z'] <> ['a' .. 'z'] <> ['0' .. '9'] <> "-_") !! n
 counter :: ByteString -> Int -> ByteString
 counter code n = code <> B8.pack [digit (n `div` 64), digit (n `mod` 64)]
 
-indexed :: Int -> ByteString -> ByteString
-indexed index signature =
-    B8.singleton 'A' <> B8.singleton (digit index) <> BS.drop 2 (convertToBase Base64URLUnpadded (BS.pack [0, 0] <> signature))
+{- | An indexed signature as keripy writes it: the small code @A@ when the key stands at the same position in the current list and in
+the prior event's next-key list, the big code @2A@ with both indices when it does not, and the code of the current list alone
+(@B@, or @2B@ in the big form) for a key the prior commitments do not name. The big form writes every code in its big spelling.
+-}
+indexed :: Bool -> Int -> Maybe Int -> ByteString -> ByteString
+indexed big index priorNext signature = code <> body
+  where
+    body = BS.drop 2 (convertToBase Base64URLUnpadded (BS.pack [0, 0] <> signature))
+    two n = B8.pack [digit (n `div` 64), digit (n `mod` 64)]
+    code = case priorNext of
+        Just position
+            | position == index && not big -> "A" <> B8.singleton (digit index)
+            | otherwise -> "2A" <> two index <> two position
+        Nothing
+            | big -> "2B" <> two index <> "AA"
+            | otherwise -> "B" <> B8.singleton (digit index)
 
 signed :: ByteString -> Word8 -> ByteString
 signed raw seed = let secret = secretOf seed in convert (Ed.sign secret (Ed.toPublic secret) raw)
@@ -136,10 +158,10 @@ sealed selfAddressed render =
         said = qualify codeE (blake3Hash (build size dummy))
      in (said, build size said)
 
-attach :: ByteString -> [(Int, Word8)] -> [(Int, Word8)] -> ByteString
-attach raw controllers receipts =
-    let group code members = counter code (length members) <> BS.concat [indexed i (signed raw s) | (i, s) <- members]
-        body = group "-A" controllers <> (if null receipts then "" else group "-B" receipts)
+attach :: Bool -> ByteString -> [(Int, Maybe Int, Word8)] -> [(Int, Word8)] -> ByteString
+attach big raw controllers receipts =
+    let group code members = counter code (length members) <> BS.concat [indexed big i o (signed raw s) | (i, o, s) <- members]
+        body = group "-A" controllers <> (if null receipts then "" else group "-B" [(i, Just i, s) | (i, s) <- receipts])
      in counter "-V" (BS.length body `div` 4) <> body
 
 inception :: Inception -> Made
@@ -169,12 +191,26 @@ inception spec =
                 , ",\"a\":[]}"
                 ]
         (said, raw) = sealed True render
-        controllers = zip [0 ..] (icpKeys spec)
+        controllers = [(i, Just i, s) | (i, s) <- zip [0 ..] (icpKeys spec)]
         receipts = zip [0 ..] (icpWitnesses spec)
-     in Made said said raw (raw <> attach raw controllers receipts)
+     in Made said said (map commitment (icpNext spec)) raw (raw <> attach False raw controllers receipts)
 
 rotation :: Rotation -> Made
-rotation spec =
+rotation = rotationIn False []
+
+-- | A rotation whose signatures are written in the big codes (@2A@, @2B@), as keripy writes them past index 63.
+rotationBig :: Rotation -> Made
+rotationBig = rotationIn True []
+
+{- | A rotation in which the signatures of the seeds given are written as keripy writes a signature of the current list alone:
+the code @B@ in the small form, @2B@ in the big one, with the key's current index and, in the big form, a zero other index.
+The signature is the same; only the code and the lists it counts in differ.
+-}
+rotationCurrentOnly :: Bool -> [Word8] -> Rotation -> Made
+rotationCurrentOnly = rotationIn
+
+rotationIn :: Bool -> [Word8] -> Rotation -> Made
+rotationIn big currentOnly spec =
     let render sizeText digestText _ =
             B8.concat
                 [ "{\"v\":\"KERI10JSON"
@@ -204,9 +240,9 @@ rotation spec =
                 , ",\"a\":[]}"
                 ]
         (said, raw) = sealed False render
-        controllers = [(i, s) | (i, s) <- zip [0 ..] (rotKeys spec), s `elem` rotSigners spec]
+        controllers = [(i, if s `elem` currentOnly then Nothing else elemIndex (commitment s) (rotPriorNext spec), s) | (i, s) <- zip [0 ..] (rotKeys spec), s `elem` rotSigners spec]
         receipts = zip [0 ..] (rotWitnesses spec)
-     in Made (rotAid spec) said raw (raw <> attach raw controllers receipts)
+     in Made (rotAid spec) said (map commitment (rotNext spec)) raw (raw <> attach big raw controllers receipts)
 
 interaction :: Interaction -> Made
 interaction spec =
@@ -225,8 +261,8 @@ interaction spec =
                 , "\",\"a\":[]}"
                 ]
         (said, raw) = sealed False render
-        controllers = [(i, s) | (i, s) <- zip [0 ..] (ixnKeys spec), s `elem` ixnSigners spec]
-     in Made (ixnAid spec) said raw (raw <> attach raw controllers [])
+        controllers = [(i, Just i, s) | (i, s) <- zip [0 ..] (ixnKeys spec), s `elem` ixnSigners spec]
+     in Made (ixnAid spec) said (ixnNext spec) raw (raw <> attach False raw controllers [])
 
 hexOf :: Int -> String
 hexOf n = let s = showHex' n in s

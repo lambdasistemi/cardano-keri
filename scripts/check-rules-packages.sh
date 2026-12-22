@@ -9,6 +9,10 @@
 # payment key; pass the examples check once the local overlay is joined; and pass every rule of the package on every example the manifest calls satisfying. Controls: a payer planted in a package's overlay is found by the first check; the same
 # package without the join fails its examples check, so the pass comes from the join and not from the package alone; a package of no examples payer is refused.
 #
+# `cq-rdf rules check` judges an example without the inputs no producer made: a satisfying example can then stay silent, and a violating one be reported for another reason. So every package
+# must also have every output an example spends or reads by reference, index included, made by one of the producers its own manifest entry lists, unless the example is named in
+# `left_unresolved`. Controls: a spent input whose producer is swapped for another is found, and so is a record read whose producer is dropped.
+#
 # Usage: check-rules-packages.sh PACKAGES_DIR
 set -euo pipefail
 
@@ -34,6 +38,68 @@ subjects() {
 every_rule() {
     jq '([.rules[].examples.satisfying[]] | unique_by(.transaction)) as $all | .rules[].examples.satisfying = $all' "$1/rule-set.json" >"$1/rule-set.json.all"
     mv "$1/rule-set.json.all" "$1/rule-set.json"
+}
+
+# The examples that leave an input unresolved on purpose, by their path in the package, separated by spaces. None does.
+left_unresolved=""
+
+# graph FILE: the path of the graph of a committed example or producer, as `cq-rdf body` writes it.
+graph() {
+    local out
+    out=$work/graph.$(sha256sum "$1" | cut -d' ' -f1).ttl
+    if [ ! -s "$out" ]; then
+        tr -d '\n' <"$1" | basenc --base16 -d >"$work/graph.cbor"
+        cq-rdf body "$work/graph.cbor" >"$out" 2>/dev/null
+    fi
+    echo "$out"
+}
+
+# needed GRAPH: the outputs a transaction spends or reads by reference, as hash#index. Fails when there is none, or when the inputs it lists and the inputs it declares differ in number.
+needed() {
+    local nodes node
+    nodes=$(grep -oE '^_:[0-9a-f]+_(input|refInput)[0-9]+ a cardano:Input' "$1" | cut -d' ' -f1) || return 1
+    [ "$(echo "$nodes" | wc -l)" -eq "$(grep -cE 'cardano:has(Reference)?Input _:' "$1")" ] || return 1
+    for node in $nodes; do
+        grep -A2 "^$node a cardano:Input" "$1" | grep -oE 'cardano:txOutRef "[0-9a-f]{64}#[0-9]+"' | grep -oE '[0-9a-f]{64}#[0-9]+' || return 1
+    done
+}
+
+# made GRAPH: the outputs a producer makes, as hash#index.
+made() {
+    grep -oE '^<urn:cardano:utxo:[0-9a-f]{64}:[0-9]+> a cardano:Output' "$1" | grep -oE '[0-9a-f]{64}:[0-9]+' | tr ':' '#'
+}
+
+# unresolved PACKAGE MANIFEST: one line for each entry of the manifest whose example spends or reads an output that no producer of that entry made, or whose inputs cannot be read.
+unresolved() {
+    local package=$1 manifest=$2 transaction producers producer missing
+    jq -r '[.rules[].examples | (.satisfying[], .violating[])] | unique_by([.transaction, .producers]) | .[] | "\(.transaction) \((.producers // []) | join(" "))"' "$manifest" >"$work/entries"
+    [ -s "$work/entries" ] || echo "the manifest lists no example"
+    while read -r transaction producers; do
+        if ! needed "$(graph "$package/$transaction")" >"$work/needed"; then
+            echo "$transaction: its inputs cannot be read"
+            continue
+        fi
+        : >"$work/made"
+        for producer in $producers; do
+            made "$(graph "$package/$producer")" >>"$work/made" || true
+        done
+        missing=$(comm -23 <(sort -u "$work/needed") <(sort -u "$work/made") | tr '\n' ' ')
+        [ -z "$missing" ] || echo "$transaction: no producer of its entry made $missing"
+    done <"$work/entries"
+}
+
+# control_unresolved NAME PACKAGE EXAMPLE FILTER WHAT: the entry of EXAMPLE, its producers changed by the jq FILTER, is reported as unresolved.
+control_unresolved() {
+    local name=$1 package=$2 example=$3 filter=$4 what=$5
+    jq --arg t "$example" \
+        "{rules: [{examples: {satisfying: [[.rules[].examples | (.satisfying[], .violating[])] | map(select(.transaction == \$t)) | .[0] | .producers |= $filter], violating: []}}]}" \
+        "$package/rule-set.json" >"$work/control.json"
+    if unresolved "$package" "$work/control.json" | grep -q "^$example: no producer"; then
+        echo "ok   control $name: $what is found"
+    else
+        echo "FAIL control $name: $what was not found" >&2
+        failures=$((failures + 1))
+    fi
 }
 
 # judged PACKAGE OUT: a copy of the package whose overlay is followed by its local overlay.
@@ -84,6 +150,25 @@ for name in $names; do
         echo "FAIL $name: the local overlay declares $keys payment keys" >&2
         failures=$((failures + 1))
     fi
+    # Guard: every input of every example is made by a producer of its entry, or the example is named as leaving one unresolved.
+    unresolved "$package" "$package/rule-set.json" >"$work/$name.unresolved"
+    unexpected=
+    while read -r line; do
+        [[ " $left_unresolved " == *" ${line%%:*} "* ]] || unexpected+="$line"$'\n'
+    done <"$work/$name.unresolved"
+    for example in $left_unresolved; do
+        grep -q "^$example: no producer" "$work/$name.unresolved" || unexpected+="$example: named as unresolved, and resolved"$'\n'
+    done
+    if [ -z "$unexpected" ]; then
+        echo "ok   $name: the producers of each entry made every input its example spends or reads"
+    else
+        echo "FAIL $name: inputs that are not resolved:" >&2
+        printf '%s' "$unexpected" >&2
+        failures=$((failures + 1))
+    fi
+    control_unresolved "$name" "$package" examples/nothing-but-payments/sweep-to-the-payer.hex '["examples/producer-application.hex"]' "a spent input whose producer was swapped"
+    control_unresolved "$name" "$package" examples/nothing-but-payments/repayment-return-beside-another-registrys-configuration.hex \
+        '(. - ["examples/producer-configuration-of-another-registry.hex"])' "a record read whose producer was dropped"
     joined "$package" "$work/$name"
     status=0
     cq-rdf rules check "$work/$name" >"$work/$name.report" 2>&1 || status=$?

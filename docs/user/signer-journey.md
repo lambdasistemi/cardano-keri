@@ -25,11 +25,11 @@ flowchart TB
     sign -->|the view is what you expected| witness["your witness<br/>handed back"]
 ```
 
-Every view and every refusal below is a file produced by `scripts/check-signer-journey.py` from the examples of the committed packages (`rules-packages/`), run with cwt 0.12.0 (the one exception is in the section on `ckeri wallet`, run with the standalone cwt 0.2.0 that `ckeri wallet` mounts), and the repository's checks write them again and compare them on every change: a page that says what a release prints stays true, or the check fails. The key is the repository's test key; the addresses are test addresses (network magic 42, a development network).
+Every view and every refusal below is a file produced by `scripts/check-signer-journey.py` from the examples of the committed packages (`rules-packages/`), run with cwt 0.13.1 (the one exception is in the section on `ckeri wallet`, run with the standalone cwt 0.2.0 that `ckeri wallet` mounts), and the repository's checks write them again and compare them on every change: a page that says what a release prints stays true, or the check fails. The key is the repository's test key; the addresses are test addresses (network magic 42, a development network).
 
 ## What you need
 
-- `cwt` [release 0.12.0](https://github.com/lambdasistemi/cardano-wallet-tools/releases/tag/v0.12.0) or later, the release the captures below come from. Release 0.8.0 is the first that reads your own overlay in `cwt sign`; release 0.10.0 is the first in which `cwt bundle check` reads it too; release 0.12.0 is the first that reads the datum of a spent output, which the refund address of a return is read from.
+- `cwt` [release 0.13.1](https://github.com/lambdasistemi/cardano-wallet-tools/releases/tag/v0.13.1) or later, the release the captures below come from. Release 0.8.0 is the first that reads your own overlay in `cwt sign`; release 0.10.0 is the first in which `cwt bundle check` reads it too; release 0.12.0 is the first that reads the datum of a spent output, which the refund address of a return is read from.
 - Your signing key, in an age vault (`--signing-key-vault`) or a plain key file (`--signing-key`, for a test key).
 - The unsigned bundle, a version 2 bundle (it carries the transactions that made the outputs the signing transaction spends, which the rules read).
 - The registry's rule set package: one folder, and its identity.
@@ -163,12 +163,12 @@ The witness file is named for the transaction it signs (its identity) and holds 
 | not in `ckeri wallet` yet | what to use instead |
 |---|---|
 | `cwt local-overlay` | `cwt local-overlay`, with `cwt` itself |
-| `cwt sign --rules` | `cwt sign --rules` of cwt 0.12.0 |
-| `cwt sign --rules-identity` | `cwt sign --rules-identity` of cwt 0.12.0 |
-| `cwt sign --local-overlay` | `cwt sign --local-overlay` of cwt 0.12.0 |
-| `cwt bundle check --rules` | `cwt bundle check --rules` of cwt 0.12.0 |
-| `cwt bundle check --rules-identity` | `cwt bundle check --rules-identity` of cwt 0.12.0 |
-| `cwt bundle check --local-overlay` | `cwt bundle check --local-overlay` of cwt 0.12.0 |
+| `cwt sign --rules` | `cwt sign --rules` of cwt 0.13.1 |
+| `cwt sign --rules-identity` | `cwt sign --rules-identity` of cwt 0.13.1 |
+| `cwt sign --local-overlay` | `cwt sign --local-overlay` of cwt 0.13.1 |
+| `cwt bundle check --rules` | `cwt bundle check --rules` of cwt 0.13.1 |
+| `cwt bundle check --rules-identity` | `cwt bundle check --rules-identity` of cwt 0.13.1 |
+| `cwt bundle check --local-overlay` | `cwt bundle check --local-overlay` of cwt 0.13.1 |
 
 Two things follow today. `ckeri wallet sign` applies no rule: it signs what it is given and shows what each transaction pays. And it reads bundles of version 1 only, while the bundles of the examples on this page are version 2 (they carry the transactions that made the outputs a step spends, which the rules read). Given one, it refuses, and writes nothing:
 

@@ -609,10 +609,11 @@ transactMeasured rt payerAddress onAttempt build = runExceptT $ do
         Map.traverseWithKey
             (\purpose outcome -> either (throwE . EvaluationFailed . renderEvaluationFailure purpose) pure outcome)
             evaluated
-    let budgets = Map.map withMargin measured
-        total = foldr addUnits (ExUnits 0 0) (Map.elems budgets)
-    unless (withinUnits total (params ^. ppMaxTxExUnitsL)) $
-        throwE (BudgetExceeded (BudgetOver total (params ^. ppMaxTxExUnitsL)) Nothing)
+    budgets <-
+        either
+            (throwE . (`BudgetExceeded` Nothing))
+            pure
+            (declareUnits (params ^. ppMaxTxExUnitsL) measured)
     (final, finalExpected) <- built budgets
     when (finalExpected /= expected) $
         throwE (PurposesDiffer "the purposes changed under the measured budgets")
@@ -694,16 +695,33 @@ withMargin (ExUnits memory steps) = ExUnits (bump memory) (bump steps)
   where
     bump value = value + max 1 ((value + 9) `div` 10)
 
-{- | The units a transaction declares for each purpose: the limit of a transaction, then the units measured for each purpose.
-Not yet the rule: the margin is added whole.
+{- | The units a transaction declares for each purpose: the units measured for it and a tenth more, brought down, in the dimension in
+which the whole margin would cross it, so that the total stays within the limits of a transaction. The margin that is left is shared
+among the purposes in proportion to the margins they would have had; no purpose declares less than it was measured at. Units that
+do not fit the limits are refused with the units they would declare with the whole margin and the limits.
 -}
 declareUnits :: ExUnits -> Map purpose ExUnits -> Either BudgetOver (Map purpose ExUnits)
 declareUnits limit measured
-    | withinUnits total limit = Right declared
-    | otherwise = Left (BudgetOver total limit)
+    | withinUnits total limit = Right (Map.map reduced measured)
+    | otherwise = Left (BudgetOver (foldr (addUnits . withMargin) (ExUnits 0 0) (Map.elems measured)) limit)
   where
-    declared = Map.map withMargin measured
-    total = foldr addUnits (ExUnits 0 0) (Map.elems declared)
+    total = foldr addUnits (ExUnits 0 0) (Map.elems measured)
+    ExUnits limitMemory limitSteps = limit
+    ExUnits memory steps = total
+    ExUnits marginMemory marginSteps = foldr (addUnits . marginOf) (ExUnits 0 0) (Map.elems measured)
+    marginOf units = let ExUnits a b = withMargin units; ExUnits c d = units in ExUnits (a - c) (b - d)
+    -- what the limit leaves of one dimension is shared in proportion to the margins when they do not all fit
+    allowed left whole mine
+        | whole <= left = mine
+        | otherwise = mine * left `div` whole
+    reduced units =
+        let ExUnits mineMemory mineSteps = marginOf units
+         in addUnits
+                units
+                ( ExUnits
+                    (allowed (limitMemory - memory) marginMemory mineMemory)
+                    (allowed (limitSteps - steps) marginSteps mineSteps)
+                )
 
 -- | A purpose that needs more than the transaction declares for it.
 data UnderDeclared purpose = UnderDeclared

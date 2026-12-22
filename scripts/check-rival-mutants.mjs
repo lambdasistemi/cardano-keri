@@ -10,6 +10,7 @@
 // `predicate` (the default) edits checkpoint/rival.ak, the flat decoded
 // predicate; `evidence` edits checkpoint/rival_evidence.ak, the signed-byte
 // opening over real keripy events. Both run every rival test.
+// `--sets` prints the names of the sets, one a line.
 //
 // Each mutant is a copy of `onchain/` with exactly one listed edit applied to
 // `checkpoint/rival.ak` (a clause removed or weakened), and the rival tests are
@@ -51,7 +52,6 @@ import { fileURLToPath } from 'node:url';
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const onchain = join(root, 'onchain');
 const SET = process.argv[2] ?? 'predicate';
-if (!['predicate', 'evidence'].includes(SET)) { console.error('set is predicate or evidence'); process.exit(2); }
 const RIVAL = SET === 'evidence' ? 'lib/cardano_keri/checkpoint/rival_evidence.ak' : 'lib/cardano_keri/checkpoint/rival.ak';
 
 const drop = (line) => ({ from: `${line}\n`, to: '' });
@@ -124,7 +124,10 @@ const evidenceMutants = [
   { name: 'receipts-against-derived-witnesses', clause: 'receipts index the derived witness set', from: 'let witnesses = derived_witnesses(previous, skeleton)', to: 'let witnesses = previous.witnesses' },
   { name: 'own-digest-carried', clause: 'the rival carries its own digest', from: 'event_digest: digest,', to: 'event_digest: claim.aid,' },
 ];
-const mutants = SET === 'evidence' ? evidenceMutants : predicateMutants;
+const sets = { predicate: predicateMutants, evidence: evidenceMutants };
+if (SET === '--sets') { console.log(Object.keys(sets).join('\n')); process.exit(0); }
+if (!Object.hasOwn(sets, SET)) { console.error(`set is ${Object.keys(sets).join(' or ')}, not "${SET}"`); process.exit(2); }
+const mutants = sets[SET];
 
 const survivorControl = SET === 'evidence'
   ? { name: 'comment-only-edit', from: 'pub fn open_digest(', to: '// an edit that changes no behaviour\npub fn open_digest(' }

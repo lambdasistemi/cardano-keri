@@ -50,7 +50,7 @@ Burn an attestation the wallet holds, by the name `read` or the mint receipt pri
 
 ## Check a burn before signing it
 
-The chain accepts any burn of attestations without evidence. A signer handed a burn can refuse one that burns something else than the attestation they chose, with the rule `rules/attestation-burn-only-chosen.shacl.ttl` of the repository, run by `cq-rdf shacl` before signing (`ckeri wallet sign` runs no rule file). `ckeri` writes the file the rule needs, taking no signer and submitting nothing:
+The chain accepts any burn of attestations without evidence. A signer handed a burn can refuse one that burns something else than the attestation they chose, with the rule `rules/attestation-burn-only-chosen.shacl.ttl` of the repository, run by `cq-rdf shacl` before signing (`ckeri wallet sign` runs a rule set package named with `--rules`, not a single rule file, and applies no rule without one). `ckeri` writes the file the rule needs, taking no signer and submitting nothing:
 
 ```bash
 "$ckeri" registry overlay --koios-url "$KOIOS_URL" --network-time "$NETWORK_TIME" --network-magic 42 \

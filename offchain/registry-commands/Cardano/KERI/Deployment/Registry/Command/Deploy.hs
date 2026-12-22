@@ -246,7 +246,7 @@ renderCause = \case
             <> show index
             <> " was spent before the genesis"
     FundsBelowRequirement needed held ->
-        "funds-below-requirement: the publications need at least " <> show needed <> " lovelace of outputs that carry no script or datum, the wallet holds " <> show held
+        "funds-below-requirement: the publications need at least " <> show needed <> " lovelace in outputs this command may spend (not a published script, nor a datum that is not a repayment of this application), the wallet holds " <> show held
     ReferenceVanished (TxIn txId (TxIx index)) ->
         "reference-vanished: " <> T.unpack (renderTransactionId txId) <> "#" <> show index
     BuildRefused refusal -> "build-refused: " <> evidence (show refusal)

@@ -1,6 +1,14 @@
 source: http://127.0.0.1:39961/api/v1
 identifier: EK2yEfOqPealBis14Qsz0SryEboxaAu9CG24ttSxUKW9
 current-key: DKKpmOwPMT0FPa1E_WWCRa7XmkcdQ4vVm8SGnGKMP1kH
+sequence-number: 0
+witness: BELkJVENFcDUYQf7zc7cQ2qm6yoft0kdhHX3CI8uWwMh
+witness: BJBzc-p2LzI22MZiT8D11u8BaPm1aa80oRY2L2yKItcl
+witness: BK8JFNRoGuvg-xC9ive3P5O7SWpnRxk-iLkmpoKWfoo4
+witness: BLVVP8SoMur4yPrY8a5H2lnppiNRJxRQyLcsPBeOhcSs
+witness: BNHoEPYdl41-7GxB-ra8e6iftDBNc_RNdrUj45GSAyZJ
+witness-threshold: 5
+fault-bound: 1
 checkpoint-output: 34f5e7d6fe8a8be6ac9e2b30402908d90ccfd9aecaedaa23091f9b14938eedba#1
 fold-transaction: 34f5e7d6fe8a8be6ac9e2b30402908d90ccfd9aecaedaa23091f9b14938eedba
 pending-output: 9912fedef002c99e691f192bcaa0b0b14c09f79d8d9c1fa1c517cb937d59ddb9#0

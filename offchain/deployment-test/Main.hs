@@ -4,6 +4,7 @@ import Cardano.KERI.Deployment.AdvanceAttestationBoundarySpec qualified as Advan
 import Cardano.KERI.Deployment.AttestationBoundarySpec qualified as AttestationBoundarySpec
 import Cardano.KERI.Deployment.BountyEntitlementSpec qualified as BountyEntitlementSpec
 import Cardano.KERI.Deployment.ChunkCertificateDeploymentSpec qualified as ChunkCertificateDeploymentSpec
+import Cardano.KERI.Deployment.GleifRootSpec qualified as GleifRootSpec
 import Cardano.KERI.Deployment.KELSpec qualified as KELSpec
 import Cardano.KERI.Deployment.ReadSettingsBuiltSpec qualified as ReadSettingsBuiltSpec
 import Cardano.KERI.Deployment.RegistrationEvidenceSpec qualified as RegistrationEvidenceSpec
@@ -51,6 +52,7 @@ import Cardano.KERI.Deployment.RegistryReadbackSpec qualified as RegistryReadbac
 import Cardano.KERI.Deployment.RegistryRecordedWalletSpec qualified as RegistryRecordedWalletSpec
 import Cardano.KERI.Deployment.RegistryRegisterSpec qualified as RegistryRegisterSpec
 import Cardano.KERI.Deployment.RegistryRegisterStagesSpec qualified as RegistryRegisterStagesSpec
+import Cardano.KERI.Deployment.RegistryRepaymentFundingSpec qualified as RegistryRepaymentFundingSpec
 import Cardano.KERI.Deployment.RegistryReplaySpec qualified as RegistryReplaySpec
 import Cardano.KERI.Deployment.RegistryRequestSpec qualified as RegistryRequestSpec
 import Cardano.KERI.Deployment.RegistryReturnCommandSpec qualified as RegistryReturnCommandSpec
@@ -58,16 +60,21 @@ import Cardano.KERI.Deployment.RegistryReturnSpec qualified as RegistryReturnSpe
 import Cardano.KERI.Deployment.RegistryScriptsSpec qualified as RegistryScriptsSpec
 import Cardano.KERI.Deployment.RegistrySessionReadsSpec qualified as RegistrySessionReadsSpec
 import Cardano.KERI.Deployment.RegistryShortDepositSpec qualified as RegistryShortDepositSpec
+import Cardano.KERI.Deployment.RegistryShownAddressSpec qualified as RegistryShownAddressSpec
 import Cardano.KERI.Deployment.RegistrySingularSignerSpec qualified as RegistrySingularSignerSpec
 import Cardano.KERI.Deployment.RegistrySuspensionEvaluationSpec qualified as RegistrySuspensionEvaluationSpec
 import Cardano.KERI.Deployment.RegistryTransactionDumpSpec qualified as RegistryTransactionDumpSpec
 import Cardano.KERI.Deployment.RegistryTransactionsSpec qualified as RegistryTransactionsSpec
+import Cardano.KERI.Deployment.RegistryUnreadSpec qualified as RegistryUnreadSpec
 import Cardano.KERI.Deployment.RegistryValidityEndSpec qualified as RegistryValidityEndSpec
 import Cardano.KERI.Deployment.RegistryVaultSpec qualified as RegistryVaultSpec
+import Cardano.KERI.Deployment.RegistryWalletBundleSpec qualified as RegistryWalletBundleSpec
+import Cardano.KERI.Deployment.RegistryWalletSendSpec qualified as RegistryWalletSendSpec
 import Cardano.KERI.Deployment.RegistryWriterEvidenceSpec qualified as RegistryWriterEvidenceSpec
 import Cardano.KERI.Deployment.ReleaseTermsSpec qualified as ReleaseTermsSpec
 import Cardano.KERI.Deployment.RulesPackageSpec qualified as RulesPackageSpec
 import Cardano.KERI.Deployment.ScriptAritySpec qualified as ScriptAritySpec
+import Cardano.KERI.Deployment.SignerFixtureBodiesSpec qualified as SignerFixtureBodiesSpec
 import Cardano.KERI.Deployment.SpellingExportSpec qualified as SpellingExportSpec
 import Cardano.KERI.Deployment.TransactionRuntimeSpec qualified as TransactionRuntimeSpec
 import Cardano.KERI.Deployment.WalletHoldingSpec qualified as WalletHoldingSpec
@@ -86,6 +93,8 @@ suite = hspec $ do
     RegistrationTraitsSpec.spec
     RegistryReadbackSpec.spec
     RegistryReadbackCommandSpec.spec
+    RegistryUnreadSpec.spec
+    RegistryShownAddressSpec.spec
     RegistryFutureDatumSpec.spec
     BountyEntitlementSpec.spec
     RegistryScriptsSpec.spec
@@ -97,6 +106,7 @@ suite = hspec $ do
     RegistryFoldDiscoverySpec.spec
     RegistryAdvanceSpec.spec
     RegistryAdvanceSpec.boundSpec
+    GleifRootSpec.spec
     RegistryWriterEvidenceSpec.spec
     RegistryFilesSpec.spec
     RegistryProviderOpenerSpec.spec
@@ -107,11 +117,14 @@ suite = hspec $ do
     RegistryRecordedWalletSpec.spec
     RegistrySessionReadsSpec.spec
     RegistryValidityEndSpec.spec
+    RegistryWalletSendSpec.spec
+    RegistryWalletBundleSpec.spec
     RegistryDeploySpec.spec
     RegistryDeployEvaluationSpec.spec
     RegistryRequestSpec.spec
     RegistryReturnSpec.spec
     RegistryReturnCommandSpec.spec
+    RegistryRepaymentFundingSpec.spec
     RegistryShortDepositSpec.spec
     RegistryShortDepositSpec.groupSpec
     RegistryChunkCertificateSpec.spec
@@ -125,6 +138,7 @@ suite = hspec $ do
     RegistryAttestationCommandSpec.spec
     RegistryOverlayCommandSpec.spec
     RulesPackageSpec.spec
+    SignerFixtureBodiesSpec.spec
     RegistryAttestationCommandsSpec.spec
     RegistryAttestationPublishSpec.spec
     RegistryAttestationSpec.spec

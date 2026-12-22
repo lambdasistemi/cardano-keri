@@ -16,7 +16,8 @@ module Cardano.KERI.Deployment.RegistryReturnCommandSpec (spec) where
 import Cardano.Crypto.Hash (hashFromBytes)
 import Cardano.KERI.AID.Application (HeldDatum (..), RegistrationData (..), heldDatumData)
 import Cardano.KERI.Deployment.LiveRuntime (decodePaymentAddress)
-import Cardano.KERI.Deployment.Registry.Chain (feeOf)
+import Cardano.KERI.Deployment.Registry.Chain (Refusal (..), feeOf)
+import Cardano.KERI.Deployment.Registry.Command.Common (renderRefusal)
 import Cardano.KERI.Deployment.Registry.Command.Return (RegistryReturnSettings (..), runRegistryReturnWith)
 import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..))
 import Cardano.KERI.Deployment.Registry.Files (writeDeploymentFiles)
@@ -190,19 +191,16 @@ spec = describe "#351 ckeri registry return" $ around_ withinOneMinute $ do
         refuses
             "before the deadline: the chain's tip slot starts before it and so does the clock"
             (\_ request _ -> pure request)
-            [ "deadline-not-reached"
-            , "1800010094000"
-            , "1800010094100"
-            , "1800010095000"
-            , "can be returned from 1800010095000 ms"
+            [ "deadline-not-reached: 1 s left until the request's deadline of 2027-01-15T10:48:15Z"
+            , "the command can be run again then"
             ]
         refuses
             "when the clock reads the deadline as reached and the chain does not: the conflict is named with the three readings, and left undetermined"
             (\world request _ -> advanceClock world 1_000 >> pure request)
             [ "time-evidence-conflicts"
-            , "1800010094000"
-            , "1800010095100"
-            , "1800010095000"
+            , "2027-01-15T10:48:14Z"
+            , "2027-01-15T10:48:15.100Z (1.1 s later)"
+            , "2027-01-15T10:48:15Z"
             , "undetermined"
             ]
         refuses
@@ -213,6 +211,31 @@ spec = describe "#351 ckeri registry return" $ around_ withinOneMinute $ do
             "an output the node does not hold"
             (\world _ _ -> setTip world 10_095 >> pure (TxIn (unsafeTxId 0x99) (TxIx 0)))
             ["request-unavailable"]
+        describe "its receipt keeps the milliseconds as fields, and its reason no longer carries them" $ do
+            let receiptOf prepare = do
+                    (world, request, record) <- returnable False
+                    target <- prepare world request record
+                    withSetup world target $ \directory settings -> do
+                        (opener, _) <- openerOver noFaults world folderAddress
+                        (code, out, _) <- withCurrentDirectory directory (runCaptured (runRegistryReturnWith (worldResolver world) (scriptedWriter opener) settings))
+                        code `shouldBe` exitCodeOf ClientRefusal
+                        pure out
+                fieldsOf out names = [(name, receiptField name out) | name <- names]
+            it "before the deadline: the deadline, the tip slot's start and the machine's clock" $ do
+                out <- receiptOf (\_ request _ -> pure request)
+                fieldsOf out ["deadline-ms", "tip-slot-start-ms", "machine-clock-ms"]
+                    `shouldBe` [("deadline-ms", Just "1800010095000"), ("tip-slot-start-ms", Just "1800010094000"), ("machine-clock-ms", Just "1800010094100")]
+                fmap ("1 s left" `isInfixOf`) (receiptField "reason" out) `shouldBe` Just True
+                fmap ("1800010095000" `isInfixOf`) (receiptField "reason" out) `shouldBe` Just False
+            it "when the clock and the chain disagree: the same three readings" $ do
+                out <- receiptOf (\world request _ -> advanceClock world 1_000 >> pure request)
+                fieldsOf out ["deadline-ms", "tip-slot-start-ms", "machine-clock-ms"]
+                    `shouldBe` [("deadline-ms", Just "1800010095000"), ("tip-slot-start-ms", Just "1800010094000"), ("machine-clock-ms", Just "1800010095100")]
+                fmap ("1800010095100" `isInfixOf`) (receiptField "reason" out) `shouldBe` Just False
+            it "at the deadline with no slot to return in: the tip slot's start" $ do
+                out <- receiptOf (\world request _ -> setTip world 10_095 >> setHorizon world 0 >> pure request)
+                receiptField "reason" out `shouldSatisfy` maybe False ("no-return-slot-yet: the chain's tip slot starts at 2027-01-15T10:48:15Z," `isInfixOf`)
+                fieldsOf out ["tip-slot-start-ms"] `shouldBe` [("tip-slot-start-ms", Just "1800010095000")]
         it "a request reference that is not one, before the node is reached" $ do
             (world, request, _) <- returnable True
             withSetup world request $ \directory settings -> do
@@ -223,6 +246,45 @@ spec = describe "#351 ckeri registry return" $ around_ withinOneMinute $ do
                 receiptField "spend" out `shouldBe` Just zeroLine
                 err `shouldSatisfy` (not . ("request-reference-invalid" `isInfixOf`))
                 reachedBy >>= (`shouldBe` [])
+    describe "the words of the time refusals, for known readings" $ do
+        let said = renderRefusal
+            deadline = 1_800_010_095_000
+        it "says the time left rounded up to the second, in minutes and seconds, and the deadline in UTC" $ do
+            said (DeadlineNotReached deadline (deadline - 1_000) (deadline - 900))
+                `shouldBe` "deadline-not-reached: 1 s left until the request's deadline of 2027-01-15T10:48:15Z, measured from the start of the chain's tip slot (2027-01-15T10:48:14Z); the command can be run again then"
+            -- a partial second counts as a whole one: 143.001 s is 144 s
+            said (DeadlineNotReached deadline (deadline - 143_001) deadline)
+                `shouldBe` "deadline-not-reached: 2 min 24 s left until the request's deadline of 2027-01-15T10:48:15Z, measured from the start of the chain's tip slot (2027-01-15T10:45:51.999Z); the command can be run again then"
+            said (DeadlineNotReached deadline (deadline - 180_000) (deadline - 1))
+                `shouldBe` "deadline-not-reached: 3 min left until the request's deadline of 2027-01-15T10:48:15Z, measured from the start of the chain's tip slot (2027-01-15T10:45:15Z); the command can be run again then"
+            -- over an hour: the minutes keep counting, there are no hours
+            said (DeadlineNotReached deadline (deadline - 3_723_000) (deadline - 1))
+                `shouldBe` "deadline-not-reached: 62 min 3 s left until the request's deadline of 2027-01-15T10:48:15Z, measured from the start of the chain's tip slot (2027-01-15T09:46:12Z); the command can be run again then"
+        it "names the other instants in UTC and the durations in seconds or minutes" $ do
+            said (TimeEvidenceConflicts (deadline + 100) deadline (deadline - 1_000))
+                `shouldBe` "time-evidence-conflicts [W2]: the chain's tip slot starts at 2027-01-15T10:48:14Z, the machine reads 2027-01-15T10:48:15.100Z (1.1 s later) and the request's deadline is 2027-01-15T10:48:15Z; these readings leave current return eligibility undetermined"
+            said (NoBookingIntervalYet (deadline - 900))
+                `shouldBe` "no-interval-yet: the node's forecast shows no slot to book in at the machine's clock (2027-01-15T10:48:14.100Z)"
+            said (NoReturnSlotYet deadline)
+                `shouldBe` "no-return-slot-yet: the chain's tip slot starts at 2027-01-15T10:48:15Z, at or after the deadline, and the node's forecast shows no slot after it to return in"
+            said (BookingWidthBelowSlotLength 5_000 6_000)
+                `shouldBe` "booking-width-below-slot-length: the registry's booking width 5 s is shorter than a slot of 6 s"
+            said (BookingWidthBelowSlotLength 90_000 120_000)
+                `shouldBe` "booking-width-below-slot-length: the registry's booking width 1 min 30 s is shorter than a slot of 2 min"
+            said (BookingWidthBelowSlotLength 5_000 5_001)
+                `shouldBe` "booking-width-below-slot-length: the registry's booking width 5 s is shorter than a slot of 5.001 s"
+    describe "a return whose registry books in a width shorter than a slot" $
+        it "keeps the two durations in milliseconds as fields of the receipt" $ do
+            world <- newWorld 6_000
+            export <- loadExport "kli-export-single.cesr"
+            (request, _) <- bookDirectly world export
+            setTip world 20_000
+            withSetup world request $ \directory settings -> do
+                (opener, _) <- openerOver noFaults world folderAddress
+                (code, out, _) <- withCurrentDirectory directory (runCaptured (runRegistryReturnWith (worldResolver world) (scriptedWriter opener) settings))
+                code `shouldBe` exitCodeOf ClientRefusal
+                receiptField "reason" out `shouldSatisfy` maybe False ("booking-width-below-slot-length: the registry's booking width 5 s is shorter than a slot of 6 s" `isInfixOf`)
+                (receiptField "booking-width-ms" out, receiptField "slot-length-ms" out) `shouldBe` (Just "5000", Just "6000")
   where
     unsafeTxId n = TxId (unsafeMakeSafeHash (fromJust (hashFromBytes (BS.replicate 32 n))))
     hashOf n = fromJust (hashFromBytes (BS.replicate 28 n))

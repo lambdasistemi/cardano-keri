@@ -11,8 +11,8 @@ ledger that balances its lovelace and its tokens:
    what its state holds, a payment exactly what the flow owes, a refund exactly what the return
    owes), not at least that;
 2. leaves the payer exactly the rest: what the payer's outputs hold, in lovelace and in every
-   token, is what the inputs and the mint hold less the fee, the donation and what the outputs
-   that leave hold. Because each of those holds exactly the step's amount, the payer receives
+   token, is what the inputs and the mint hold less the fee, exactly the dues the step owes the
+   treasury (the donation) and what the outputs that leave hold Because each of those holds exactly the step's amount, the payer receives
    exactly what the step does not place;
 3. runs only the deployment's scripts: every minting policy, invoked script and spent script
    output belongs to the deployment.
@@ -43,10 +43,10 @@ def placedAway (payer : Address) (o : Observation) : List ObservedOutput :=
   o.outputs.filter fun x => !returnsTo payer x
 
 /-- **The payer receives everything the step does not place, in lovelace.** The payer's outputs
-hold what the inputs hold less the fee, the donation and the outputs that leave. -/
-def PayerKeepsTheRest (payer : Address) (o : Observation) (fee : Nat) : Prop :=
+hold what the inputs hold less the fee, exactly the step's dues and the outputs that leave. -/
+def PayerKeepsTheRest (payer : Address) (o : Observation) (fee dues : Nat) : Prop :=
   lovelaceOf (o.inputs) = lovelaceOf (toPayer payer o) + lovelaceOf (placedAway payer o) +
-    fee + o.donation
+    fee + dues
 
 /-- The same, in every token: the payer's outputs hold what the inputs and the mint hold less
 what leaves. -/
@@ -149,10 +149,11 @@ def balancedB (o : Observation) (fee : Nat) : Bool :=
   observedBalance o.inputs o.outputs fee o.donation && tokensBalancedB o
 
 /-- The ledger's balance gives the split of the payer's money, in lovelace and in tokens. -/
-theorem payerKeepsTheRest_of_balanced (payer : Address) (o : Observation) (fee : Nat)
-    (balanced : balancedB o fee = true) :
-    PayerKeepsTheRest payer o fee ∧ PayerKeepsTheTokens payer o := by
+theorem payerKeepsTheRest_of_balanced (payer : Address) (o : Observation) (fee dues : Nat)
+    (donation : DonationIs dues o) (balanced : balancedB o fee = true) :
+    PayerKeepsTheRest payer o fee dues ∧ PayerKeepsTheTokens payer o := by
   unfold balancedB at balanced
+  unfold DonationIs at donation
   rw [Bool.and_eq_true] at balanced
   obtain ⟨hl, ht⟩ := balanced
   have hl' : lovelaceOf o.inputs = lovelaceOf o.outputs + fee + o.donation := by
@@ -185,10 +186,10 @@ theorem application_protection (i : Interpretation) (env : Application.Env)
         x.lovelace = amount) ∨ isRefund i release o x = true) ∧
     (∀ entry ∈ requiredReturns i release o, entry.2.1 ≠ payer.paymentCredential →
       paidNaming i o.outputs entry.2.1 entry.1 = owedNaming (requiredReturns i release o) entry.1) ∧
-    PayerKeepsTheRest payer o fee ∧ PayerKeepsTheTokens payer o ∧
+    PayerKeepsTheRest payer o fee (requiredTreasury i release o) ∧ PayerKeepsTheTokens payer o ∧
     OnlyDeploymentScripts d script o := by
-  obtain ⟨_, ⟨hp1, hp2⟩, hs⟩ := accepts
-  obtain ⟨k, k'⟩ := payerKeepsTheRest_of_balanced payer o fee balanced
+  obtain ⟨_, ⟨hp1, hp2, hd⟩, hs⟩ := accepts
+  obtain ⟨k, k'⟩ := payerKeepsTheRest_of_balanced payer o fee _ hd balanced
   refine ⟨?_, hp2, k, k', hs⟩
   intro index x hx hret
   rcases hp1 index x hx with h | h | h
@@ -237,10 +238,11 @@ theorem checkpoint_protection (i : Interpretation) (rp : CardanoKeri.Registry.Pa
           ((releaseTerms i rp p).economicsOf release).registry) ∨
       ∃ q ∈ flowPayments flow, paymentOf (releaseTerms i rp p) old.reference x = some q ∧
         x.lovelace = q.2) ∧
-    PayerKeepsTheRest payer tx.observation fee ∧ PayerKeepsTheTokens payer tx.observation ∧
+    PayerKeepsTheRest payer tx.observation fee (flowDonation flow) ∧
+    PayerKeepsTheTokens payer tx.observation ∧
     OnlyDeploymentScripts d script tx.observation := by
-  obtain ⟨_, ⟨hone, hnone⟩, hs⟩ := accepts
-  obtain ⟨k, k'⟩ := payerKeepsTheRest_of_balanced payer tx.observation fee balanced
+  obtain ⟨_, ⟨hone, hnone, hd⟩, hs⟩ := accepts
+  obtain ⟨k, k'⟩ := payerKeepsTheRest_of_balanced payer tx.observation fee _ hd balanced
   refine ⟨hone, ?_, k, k', hs⟩
   intro x hx hret
   by_cases hsucc : successor (releaseTerms i rp p) release token aid old state x = true
@@ -270,12 +272,13 @@ attestation steps, whose acceptance is a conjunction around `NothingButPaymentsO
 theorem placed_protection (placed : ObservedOutput → Bool) (payer : Address) (o : Observation)
     (fee : Nat) (balanced : balancedB o fee = true)
     (payments : NothingButPaymentsOf placed payer o) :
-    (∀ x ∈ placedAway payer o, placed x = true) ∧ PayerKeepsTheRest payer o fee ∧
+    (∀ x ∈ placedAway payer o, placed x = true) ∧ PayerKeepsTheRest payer o fee 0 ∧
       PayerKeepsTheTokens payer o := by
-  obtain ⟨k, k'⟩ := payerKeepsTheRest_of_balanced payer o fee balanced
+  obtain ⟨hout, hd⟩ := payments
+  obtain ⟨k, k'⟩ := payerKeepsTheRest_of_balanced payer o fee 0 hd balanced
   refine ⟨fun x hx => ?_, k, k'⟩
   obtain ⟨hm, hn⟩ := List.mem_filter.mp hx
-  rcases payments x hm with h | h
+  rcases hout x hm with h | h
   · rw [h] at hn
     exact absurd hn (by simp)
   · exact h
@@ -288,7 +291,7 @@ theorem commitmentOpen_protection (t : CommitmentTerms) (d : Scripts) (script : 
     (accepts : CommitmentOpenSignerAccepts t d script payer seed o) :
     (∀ x ∈ placedAway payer o, ∃ facts, t.decode x.datum = some facts ∧
       placedCommitment t facts x = true) ∧
-    PayerKeepsTheRest payer o fee ∧ PayerKeepsTheTokens payer o ∧
+    PayerKeepsTheRest payer o fee 0 ∧ PayerKeepsTheTokens payer o ∧
     OnlyDeploymentScripts d script o := by
   obtain ⟨_, hp, hs⟩ := accepts
   obtain ⟨hplaced, k, k'⟩ := placed_protection _ payer o fee balanced hp
@@ -307,7 +310,7 @@ theorem commitmentReveal_protection (t : CommitmentTerms) (d : Scripts) (script 
     (balanced : balancedB o fee = true)
     (accepts : CommitmentRevealSignerAccepts t d script payer own index o) :
     (∀ x ∈ placedAway payer o, placedPayout t payer.paymentCredential x = true) ∧
-    PayerKeepsTheRest payer o fee ∧ PayerKeepsTheTokens payer o ∧
+    PayerKeepsTheRest payer o fee 0 ∧ PayerKeepsTheTokens payer o ∧
     OnlyDeploymentScripts d script o := by
   obtain ⟨_, hp, hs⟩ := accepts
   obtain ⟨hplaced, k, k'⟩ := placed_protection _ payer o fee balanced hp
@@ -320,7 +323,7 @@ theorem commitmentSweep_protection (t : CommitmentTerms) (d : Scripts) (script :
     (balanced : balancedB o fee = true)
     (accepts : CommitmentSweepSignerAccepts t d script payer own index o) :
     (∀ x ∈ placedAway payer o, placedPayout t payer.paymentCredential x = true) ∧
-    PayerKeepsTheRest payer o fee ∧ PayerKeepsTheTokens payer o ∧
+    PayerKeepsTheRest payer o fee 0 ∧ PayerKeepsTheTokens payer o ∧
     OnlyDeploymentScripts d script o := by
   obtain ⟨_, hp, hs⟩ := accepts
   obtain ⟨hplaced, k, k'⟩ := placed_protection _ payer o fee balanced hp
@@ -331,7 +334,7 @@ change all return to the payer. -/
 theorem attestationMint_protection (t : AttestationTerms) (d : Scripts) (script : Nat → Bool)
     (payer : Address) (o : Observation) (fee : Nat) (balanced : balancedB o fee = true)
     (accepts : AttestationMintSignerAccepts t d script payer o) :
-    placedAway payer o = [] ∧ PayerKeepsTheRest payer o fee ∧ PayerKeepsTheTokens payer o ∧
+    placedAway payer o = [] ∧ PayerKeepsTheRest payer o fee 0 ∧ PayerKeepsTheTokens payer o ∧
     OnlyDeploymentScripts d script o := by
   obtain ⟨_, hp, hs⟩ := accepts
   obtain ⟨hplaced, k, k'⟩ := placed_protection _ payer o fee balanced hp
@@ -349,7 +352,7 @@ theorem attestationBurn_protection (t : AttestationTerms) (d : Scripts) (script 
     (balanced : balancedB o fee = true)
     (accepts : AttestationBurnSignerAccepts t d script payer chosen o) :
     placedAway payer o = [] ∧ o.assets.mint = [(⟨t.policy, chosen⟩, -1)] ∧
-    PayerKeepsTheRest payer o fee ∧ PayerKeepsTheTokens payer o ∧
+    PayerKeepsTheRest payer o fee 0 ∧ PayerKeepsTheTokens payer o ∧
     OnlyDeploymentScripts d script o := by
   obtain ⟨_, hb, hp, hs⟩ := accepts
   obtain ⟨hplaced, k, k'⟩ := placed_protection _ payer o fee balanced hp

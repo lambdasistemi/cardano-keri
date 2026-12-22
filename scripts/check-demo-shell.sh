@@ -170,10 +170,26 @@ echo "control 6: the same entry asked for another keripy version fails (exit $rc
 # copy that keeps their mode makes `kli init` load nothing (the person then finds `kli incept` unable to find a witness). `--nopasscode` asks nothing, so the entry needs no typed input;
 # the line printed before the introductions are resolved is what is asserted, so the probe does not depend on the witnesses answering.
 init_loads() { # init_loads FLAKE-REFERENCE LABEL: whether `kli init` of the shell printed that it loads the three introductions
-  local home=$work/init-home-$2 session=$work/init-session-$2.log
+  local home=$work/init-home-$2 session=$work/init-session-$2.log realize=$work/init-realize-$2.log rc=0 bound=${DEMO_SHELL_REALIZE_SECONDS:-1500}
   rm -rf "$home"; mkdir -p "$home"
-  HOME="$home" SHELL="$(command -v bash)" TERM=dumb script -qec "timeout 120 nix develop --quiet --no-write-lock-file --ignore-environment --keep HOME --keep TERM '$1' --command kli init --name probe --nopasscode" /dev/null >"$session" 2>&1 </dev/null || true
-  grep -q 'Loading 3 OOBIs' "$session"
+  # the shell is realized first, bounded only generously: evaluating and building it takes as long as the host is busy, and that is not what this probe measures. A shell that does not start
+  # in that time is reported as a shell that does not start, never as missing introductions.
+  HOME="$home" timeout "$bound" nix develop --quiet --no-write-lock-file --ignore-environment --keep HOME --keep TERM "$1" --command bash -c true >"$realize" 2>&1 </dev/null || rc=$?
+  [ "$rc" -eq 0 ] || die "probe 4: the demo shell did not start (exit $rc, bound $bound s); this is not a missing introduction; transcript: $(cat "$realize")"
+  # the bound that remains covers `kli init` alone, inside the realized shell: the timeout is the check's own program, named by path because the shell holds only its own executables
+  # the entry has its own generous outer bound; its transcript has to show the first line of kli init itself, or the entry never reached kli and that is the shell failing, not introductions missing
+  rc=0
+  HOME="$home" SHELL="$(command -v bash)" TERM=dumb timeout "$bound" script -qec "nix develop --quiet --no-write-lock-file --ignore-environment --keep HOME --keep TERM '$1' --command '$(command -v timeout)' 120 kli init --name probe --nopasscode" /dev/null >"$session" 2>&1 </dev/null || rc=$?
+  grep -q "KERI Keystore created at:" "$session" || die "probe 4: the demo shell or kli did not run (exit $rc, bound $bound s); this is not a missing introduction; transcript: $(cat "$session")"
+  # keripy prints "Loading N OOBIs" before it waits for the witnesses, so a kli that is stopped by its 120 s bound after that line has still shown what it loads; only a transcript without
+  # that line needs kli to have finished (exit 0): a kli that timed out or failed before the count says nothing about the introductions
+  local count
+  count=$(sed -n 's/^.*Loading \([0-9][0-9]*\) OOBIs.*$/\1/p' "$session" | head -n 1)
+  if [ -z "$count" ]; then
+    [ "$rc" -eq 0 ] || die "probe 4: kli init did not finish and printed no count of introductions (exit $rc, bound $bound s); this is kli failing, not introductions missing; transcript: $(cat "$session")"
+    return 1
+  fi
+  [ "$count" = 3 ] || die "probe 4: kli init loads $count introductions, not the three of the witness pool; transcript: $(cat "$session")"
 }
 init_loads "git+file://$repo?dir=offchain#demo" main || die "probe 4: kli init of the shell did not load the three witness introductions; transcript: $(cat "$work/init-session-main.log")"
 echo "probe 4: kli init loads the three witness introductions, from an empty HOME"
@@ -401,7 +417,7 @@ echo "control 18: a package with the plain bash of nixpkgs has this PATH with a 
 # ---- probe 9: the blueprint a ckeri command without --blueprint uses is the current build's
 # by content hash: the default the package's ckeri names, read from inside the form with cat, hashed here; by behaviour: a registry deploy line that reaches the blueprint is refused on the
 # another blueprint's file ("not found in production blueprint") and goes on to the provider on the current build's (here an unreachable one: "node-unavailable").
-deploy_line=(registry deploy --wallet-address addr_test1vp5d9e7k0xrqdeupuw6qsu9zmn28jvsez7j9elk8kfau8jsyw83gm --bundle "$work/deploy.bundle" --koios-url http://127.0.0.1:1 --network-magic 1 --registration-cost 1000000 --minimum-tip 1500000 --process-time 360000 --booking-width 210000 --minimum-ada 5000000 --max-equivocators 1)
+deploy_line=(registry deploy --wallet-address addr_test1vp5d9e7k0xrqdeupuw6qsu9zmn28jvsez7j9elk8kfau8jsyw83gm --bundle "$work/deploy.bundle" --koios-url http://127.0.0.1:1 --network-magic 1 --registration-cost 1000000 --minimum-tip 1500000 --process-time 360000 --booking-width 210000 --max-equivocators 1)
 form_default_blueprint() { # form_default_blueprint REFERENCE: the file the package's ckeri names as its default blueprint, empty when it names none
   "${shell_form[@]}" "$1" --command bash -c 'cat "$(command -v ckeri)"' 2>/dev/null | sed -n 's|.*CKERI_BLUEPRINT:-\(/[^}"]*\)}.*|\1|p' | head -n 1
 }

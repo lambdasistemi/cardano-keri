@@ -24,6 +24,7 @@ module Cardano.KERI.Deployment.Registry.Command.Common (
     failureRow,
     renderSubmitFailure,
     renderRefusal,
+    refusalFields,
     renderTxIn,
     hex,
     RegistryResolver,
@@ -57,6 +58,7 @@ import Cardano.KERI.Deployment.Registry.Chain (
     feeOf,
     renderBoundary,
     renderBudgetOver,
+    renderUnderDeclared,
     submitBoundary,
  )
 import Cardano.KERI.Deployment.Registry.Derivation (
@@ -95,9 +97,13 @@ import Data.ByteArray.Encoding (Base (Base16), convertFromBase)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as B8
+import Data.Foldable (toList)
+import Data.List (intercalate)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
+import Data.Time.Clock.POSIX (posixSecondsToUTCTime)
+import Data.Time.Format (defaultTimeLocale, formatTime)
 import OptEnvConf qualified as Opt
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Inspect qualified as Inspect
@@ -216,6 +222,12 @@ renderSubmitFailure command kind premintSettled failure =
                 <> "; the "
                 <> kind
                 <> " was not submitted"
+        UnitsUnderDeclared under ->
+            "units-under-declared: "
+                <> evidence (intercalate "; " (map renderUnderDeclared (toList under)))
+                <> "; the "
+                <> kind
+                <> " was not submitted"
         SigningRefused message -> "signing-refused: " <> evidence message
         NotHandedOver _ message -> "not-handed-over: " <> evidence message
         SettledReportInterrupted _ message -> "settled-report-interrupted: " <> evidence message
@@ -262,21 +274,84 @@ renderRefusal = \case
             <> show (floorPremium parts)
             <> "); nothing was staged, signed or sent"
     BookingWidthBelowSlotLength width slot ->
-        "booking-width-below-slot-length: the registry's booking width " <> show width <> " ms is shorter than a slot of " <> show slot <> " ms"
+        "booking-width-below-slot-length: the registry's booking width " <> renderSpan width <> " is shorter than a slot of " <> renderSpan slot
     TimeEvidenceConflicts now deadline tipStart ->
-        "time-evidence-conflicts [W2]: the chain's tip slot starts at " <> show tipStart <> " ms, the machine reads " <> show now <> " ms and the request's deadline is " <> show deadline <> " ms; these readings leave current return eligibility undetermined"
+        "time-evidence-conflicts [W2]: the chain's tip slot starts at "
+            <> renderInstantUtc tipStart
+            <> ", the machine reads "
+            <> renderInstantUtc now
+            <> " ("
+            <> renderSpan (now - tipStart)
+            <> " later) and the request's deadline is "
+            <> renderInstantUtc deadline
+            <> "; these readings leave current return eligibility undetermined"
     NoBookingIntervalYet now ->
-        "no-interval-yet: the node's forecast shows no slot to book in at the machine's clock (" <> show now <> " ms)"
-    DeadlineNotReached deadline tipStart now ->
-        "deadline-not-reached: the request's deadline is " <> show deadline <> " ms, the chain's tip slot starts at " <> show tipStart <> " ms and the machine reads " <> show now <> " ms; the request can be returned from " <> show deadline <> " ms"
+        "no-interval-yet: the node's forecast shows no slot to book in at the machine's clock (" <> renderInstantUtc now <> ")"
+    DeadlineNotReached deadline tipStart _ ->
+        "deadline-not-reached: "
+            <> renderWait (deadline - tipStart)
+            <> " left until the request's deadline of "
+            <> renderInstantUtc deadline
+            <> ", measured from the start of the chain's tip slot ("
+            <> renderInstantUtc tipStart
+            <> "); the command can be run again then"
     NoReturnSlotYet tipStart ->
-        "no-return-slot-yet: the chain's tip slot starts at " <> show tipStart <> " ms, at or after the deadline, and the node's forecast shows no slot after it to return in"
+        "no-return-slot-yet: the chain's tip slot starts at " <> renderInstantUtc tipStart <> ", at or after the deadline, and the node's forecast shows no slot after it to return in"
     RequestRefundUnreadable ref ->
         "request-refund-unreadable: the refund address of " <> renderTxIn ref <> " is not an address of this network; nothing is paid to a guess"
     RequestUnavailable ref -> "request-unavailable: " <> renderTxIn ref <> " is not an output the node holds unspent"
     RequestIsNotARegistration ref -> "request-is-not-a-registration: " <> renderTxIn ref
     RequestHasNoApproval ref -> "request-has-no-approval: " <> renderTxIn ref <> " holds the datum of a request and not the approval the booking minted"
     RequestIsForAnotherRegistry ref -> "request-is-for-another-registry: " <> renderTxIn ref
+
+{- | The readings a time refusal was made from, in milliseconds, as fields of the receipt: the text says them in words and in UTC, the fields keep the numbers.
+A refusal that names no time has none.
+-}
+refusalFields :: Refusal -> [(Text, Text)]
+refusalFields = \case
+    BookingWidthBelowSlotLength width slot -> [("booking-width-ms", ms width), ("slot-length-ms", ms slot)]
+    TimeEvidenceConflicts now deadline tipStart -> [("deadline-ms", ms deadline), ("tip-slot-start-ms", ms tipStart), ("machine-clock-ms", ms now)]
+    NoBookingIntervalYet now -> [("machine-clock-ms", ms now)]
+    DeadlineNotReached deadline tipStart now -> [("deadline-ms", ms deadline), ("tip-slot-start-ms", ms tipStart), ("machine-clock-ms", ms now)]
+    NoReturnSlotYet tipStart -> [("tip-slot-start-ms", ms tipStart)]
+    _ -> []
+  where
+    ms = T.pack . show
+
+{- | A POSIX instant in milliseconds as a UTC time in ISO 8601, with the milliseconds only when there are some:
+@2027-01-15T10:48:15Z@, @2027-01-15T10:48:15.100Z@.
+-}
+renderInstantUtc :: Integer -> String
+renderInstantUtc millis = formatTime defaultTimeLocale "%Y-%m-%dT%H:%M:%S" (posixSecondsToUTCTime (fromInteger whole)) <> fraction <> "Z"
+  where
+    (whole, rest) = millis `divMod` 1000
+    fraction = if rest == 0 then "" else '.' : milliDigits rest
+
+{- | A time to wait, from milliseconds: rounded up to whole seconds (a person who waits less has not waited enough), in minutes and seconds.
+A wait of an hour or more is still in minutes.
+-}
+renderWait :: Integer -> String
+renderWait millis = minutesAndSeconds ((millis + 999) `div` 1000)
+
+{- | A length of time as it is, from milliseconds: minutes and seconds when it is whole seconds, decimal seconds when it is not.
+Nothing is rounded: two lengths a millisecond apart read apart.
+-}
+renderSpan :: Integer -> String
+renderSpan millis
+    | rest == 0 = minutesAndSeconds whole
+    | otherwise = show whole <> "." <> dropTrailingZeros (milliDigits rest) <> " s"
+  where
+    (whole, rest) = millis `divMod` 1000
+    dropTrailingZeros = reverse . dropWhile (== '0') . reverse
+
+minutesAndSeconds :: Integer -> String
+minutesAndSeconds total = unwords ([show minutes <> " min" | minutes > 0] <> [show seconds <> " s" | seconds > 0 || minutes == 0])
+  where
+    (minutes, seconds) = total `divMod` 60
+
+-- | Three digits of milliseconds.
+milliDigits :: Integer -> String
+milliDigits n = let digits = show n in replicate (3 - length digits) '0' <> digits
 
 renderTxIn :: TxIn -> String
 renderTxIn (TxIn txId (TxIx index)) = T.unpack (renderTransactionId txId) <> "#" <> show index

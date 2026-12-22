@@ -11,9 +11,10 @@ integer). A refusal that is only in steps, a refusal of a threshold within the l
 module Cardano.KERI.Deployment.RegistryBudgetSpec (spec) where
 
 import Cardano.Ledger.Plutus.ExUnits (ExUnits (..))
+import Control.Monad (forM_)
 import Data.ByteString.Char8 qualified as BC
 import Data.List (isInfixOf)
-import Test.Hspec (Spec, describe, it, shouldBe, shouldSatisfy)
+import Test.Hspec (Spec, describe, expectationFailure, it, shouldBe, shouldSatisfy)
 
 import Cardano.Crypto.Hash (hashFromBytes)
 import Cardano.KERI.AID.Checkpoint.Threshold (Threshold (..), Weight (..), largestDenominatorDigits)
@@ -23,10 +24,14 @@ import Cardano.KERI.Deployment.Registry.Chain (
     BudgetOver (..),
     DenominatorNote (..),
     SubmitError (..),
+    UnderDeclared (..),
     bookingDenominatorLimit,
     budgetDimensions,
+    declareUnits,
     explainBudget,
     rotationDenominatorLimit,
+    underDeclared,
+    withMargin,
  )
 import Cardano.KERI.Deployment.Registry.Command.Advance (renderAdvanceFailure)
 import Cardano.KERI.Deployment.Registry.Command.Register (renderRegisterFailure)
@@ -35,6 +40,7 @@ import Cardano.Ledger.BaseTypes (TxIx (..))
 import Cardano.Ledger.Hashes (unsafeMakeSafeHash)
 import Cardano.Ledger.TxIn (TxId (..), TxIn (..))
 import Data.ByteString qualified as BS
+import Data.Map.Strict qualified as Map
 import Data.Maybe (fromJust)
 
 limits :: ExUnits
@@ -120,3 +126,86 @@ spec = describe "the budget refusal of a booking" $ do
             let out = advanceSaid (AdvanceTransaction (BudgetExceeded overSteps Nothing))
             out `shouldSatisfy` ("over in steps" `isInfixOf`)
             out `shouldSatisfy` (not . ("denominator" `isInfixOf`))
+    declaredUnitsWithinTheLimit
+    underDeclaredPurposes
+
+-- | The purposes of the tables, told apart by a number.
+type Measured = Map.Map Int ExUnits
+
+{- | The units a transaction declares: the measured ones plus a tenth, brought down so the total stays within the limits of a
+transaction when the measured units fit, in each dimension on its own. Every expected value is spelled out here.
+-}
+declaredUnitsWithinTheLimit :: Spec
+declaredUnitsWithinTheLimit = describe "the units a transaction declares, against the limits of a transaction" $ do
+    let measured :: [(Int, ExUnits)] -> Measured
+        measured = Map.fromList
+        declares = declareUnits limits . measured
+        total = foldr (\(ExUnits a b) (ExUnits c d) -> ExUnits (a + c) (b + d)) (ExUnits 0 0) . Map.elems
+    it "adds the whole margin of a tenth when the declared total is within the limits" $
+        declares [(1, ExUnits 1_000_000 400_000_000), (2, ExUnits 2_000_000 100)]
+            `shouldBe` Right (Map.fromList [(1, ExUnits 1_100_000 440_000_000), (2, ExUnits 2_200_000 110)])
+    it "brings the margin of a booking measured at 15,050,000 memory down to what the limit leaves, and no further" $
+        -- the GLEIF Root's inception: the margin would be 1,505,000 and the limit leaves 1,450,000
+        declares [(0, ExUnits 15_050_000 3_000_000_000)]
+            `shouldBe` Right (Map.fromList [(0, ExUnits 16_500_000 3_300_000_000)])
+    it "declares exactly the measured units when they fill a limit, in one dimension or both" $ do
+        declares [(0, ExUnits 16_500_000 1_000)] `shouldBe` Right (Map.fromList [(0, ExUnits 16_500_000 1_100)])
+        declares [(0, ExUnits 1_000 10_000_000_000)] `shouldBe` Right (Map.fromList [(0, ExUnits 1_100 10_000_000_000)])
+        declares [(0, ExUnits 16_500_000 10_000_000_000)] `shouldBe` Right (Map.fromList [(0, ExUnits 16_500_000 10_000_000_000)])
+    it "shares what the limit leaves among the purposes in proportion to their margins" $ do
+        -- 8,000,000 each: margins of 800,000 each, 500,000 left
+        declares [(1, ExUnits 8_000_000 1_000), (2, ExUnits 8_000_000 1_000)]
+            `shouldBe` Right (Map.fromList [(1, ExUnits 8_250_000 1_100), (2, ExUnits 8_250_000 1_100)])
+        -- 15,000,000 and 1,000,000: margins of 1,500,000 and 100,000 against the 500,000 left
+        declares [(1, ExUnits 15_000_000 1_000), (2, ExUnits 1_000_000 1_000)]
+            `shouldBe` Right (Map.fromList [(1, ExUnits 15_468_750 1_100), (2, ExUnits 1_031_250 1_100)])
+    it "brings down the dimension that would cross and leaves the other with its whole margin" $ do
+        declares [(1, ExUnits 15_050_000 4_000_000_000), (2, ExUnits 100_000 3_000_000_000)]
+            `shouldBe` Right
+                ( Map.fromList
+                    [ (1, ExUnits 16_391_089 4_400_000_000)
+                    , (2, ExUnits 108_910 3_300_000_000)
+                    ]
+                )
+    it "keeps every purpose at or above its measured units, at or below the whole margin, and the total within the limits"
+        $ forM_
+            [ [(1, ExUnits m1 s1), (2, ExUnits m2 s2), (3, ExUnits m3 s3)]
+            | (m1, m2, m3) <- [(1, 1, 1), (5_000_000, 5_000_000, 5_000_000), (14_000_000, 1_000_000, 1_500_000), (16_499_997, 1, 2)]
+            , (s1, s2, s3) <- [(1, 2, 3), (3_000_000_000, 3_000_000_000, 3_000_000_000), (9_000_000_000, 500_000_000, 500_000_000)]
+            ]
+        $ \cases' -> case declares cases' of
+            Left refusal -> expectationFailure ("refused though the measured units fit: " <> show (cases', refusal))
+            Right declared -> do
+                Map.keys declared `shouldBe` map fst cases'
+                forM_ cases' $ \(purpose, units@(ExUnits m s)) -> do
+                    let ExUnits dm ds = declared Map.! purpose
+                        ExUnits wm ws = withMargin units
+                    (dm >= m, ds >= s, dm <= wm, ds <= ws) `shouldBe` (True, True, True, True)
+                let ExUnits tm ts = total declared
+                (tm <= 16_500_000, ts <= 10_000_000_000) `shouldBe` (True, True)
+    it "refuses units that do not fit, as it always has: the units the margin would make and the limits, in the dimensions that are over" $ do
+        declares [(0, ExUnits 16_500_001 100)]
+            `shouldBe` Left (BudgetOver (ExUnits 18_150_002 110) limits)
+        declares [(0, ExUnits 100 10_000_000_001)]
+            `shouldBe` Left (BudgetOver (ExUnits 110 11_000_000_002) limits)
+        declares [(1, ExUnits 9_000_000 1_000), (2, ExUnits 7_500_001 1_000)]
+            `shouldBe` Left (BudgetOver (ExUnits 18_150_002 2_200) limits)
+
+-- | The purposes that need more than the transaction declares for them, named with both quantities.
+underDeclaredPurposes :: Spec
+underDeclaredPurposes = describe "the purposes a transaction declares too little for" $ do
+    let declared = Map.fromList [(1 :: Int, ExUnits 1_100_000 440_000_000), (2, ExUnits 2_200_000 880_000_000)]
+    it "names none when every purpose needs what it declares or less" $ do
+        underDeclared declared declared `shouldBe` []
+        underDeclared declared (Map.fromList [(1, ExUnits 1 1), (2, ExUnits 2_200_000 880_000_000)]) `shouldBe` []
+    it "names a purpose that needs one more memory than it declares, with what it needs and what it declares" $
+        underDeclared declared (Map.fromList [(1, ExUnits 1_000_000 400_000_000), (2, ExUnits 2_200_001 880_000_000)])
+            `shouldBe` [UnderDeclared 2 (ExUnits 2_200_001 880_000_000) (ExUnits 2_200_000 880_000_000)]
+    it "names a purpose that needs more steps only" $
+        underDeclared declared (Map.fromList [(1, ExUnits 1_100_000 440_000_001), (2, ExUnits 1 1)])
+            `shouldBe` [UnderDeclared 1 (ExUnits 1_100_000 440_000_001) (ExUnits 1_100_000 440_000_000)]
+    it "names every purpose that needs more, in the order of the purposes" $
+        underDeclared declared (Map.fromList [(1, ExUnits 2_000_000 1), (2, ExUnits 1 900_000_000)])
+            `shouldBe` [ UnderDeclared 1 (ExUnits 2_000_000 1) (ExUnits 1_100_000 440_000_000)
+                       , UnderDeclared 2 (ExUnits 1 900_000_000) (ExUnits 2_200_000 880_000_000)
+                       ]

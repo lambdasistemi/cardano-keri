@@ -20,6 +20,7 @@ build-type:    Simple
 -- Keri68OracleSpec via Paths_cardano_keri (getDataFileName).
 data-files:
   cli-test/golden/*.txt
+  deployment-test/fixtures/*.bundle
   deployment-test/fixtures/*.cesr
   deployment-test/fixtures/compiled/*.cesr
   deployment-test/fixtures/compiled/SHA256SUMS
@@ -386,6 +387,7 @@ library registry-commands
     , bytestring                      >=0.11 && <0.13
     , cardano-crypto-class
     , cardano-keri
+    , cardano-keri:chain-query
     , cardano-keri:deployment
     , cardano-keri:key-source
     , cardano-keri:registry-builders
@@ -403,15 +405,19 @@ library registry-commands
     , contra-tracer
     , directory
     , filepath
+    , http-client
     , keri-event-log
     , memory                          >=0.18 && <0.19
     , microlens
+    , network-uri
     , opt-env-conf                    >=0.13 && <0.16
+    , plutus-core
     , singular-ledger-provider
     , singular-registry
     , singular-registry:koios-http
     , singular-registry:registry-cli
     , text
+    , time
 
   exposed-modules:
     Cardano.KERI.Deployment.Registry.Command.Advance
@@ -537,6 +543,7 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.AttestationReplies
     Cardano.KERI.Deployment.BountyEntitlementSpec
     Cardano.KERI.Deployment.ChunkCertificateDeploymentSpec
+    Cardano.KERI.Deployment.GleifRootSpec
     Cardano.KERI.Deployment.KelFixtures
     Cardano.KERI.Deployment.KELSpec
     Cardano.KERI.Deployment.LedgerContext
@@ -592,6 +599,7 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RegistryRecordedWalletSpec
     Cardano.KERI.Deployment.RegistryRegisterSpec
     Cardano.KERI.Deployment.RegistryRegisterStagesSpec
+    Cardano.KERI.Deployment.RegistryRepaymentFundingSpec
     Cardano.KERI.Deployment.RegistryReplaySpec
     Cardano.KERI.Deployment.RegistryRequestSpec
     Cardano.KERI.Deployment.RegistryReturnCommandSpec
@@ -599,6 +607,7 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RegistryScriptsSpec
     Cardano.KERI.Deployment.RegistrySessionReadsSpec
     Cardano.KERI.Deployment.RegistryShortDepositSpec
+    Cardano.KERI.Deployment.RegistryShownAddressSpec
     Cardano.KERI.Deployment.RegistrySingularFold
     Cardano.KERI.Deployment.RegistrySingularSignerSpec
     Cardano.KERI.Deployment.RegistrySuspensionEvaluationSpec
@@ -606,13 +615,17 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RegistryTokenFixture
     Cardano.KERI.Deployment.RegistryTransactionDumpSpec
     Cardano.KERI.Deployment.RegistryTransactionsSpec
+    Cardano.KERI.Deployment.RegistryUnreadSpec
     Cardano.KERI.Deployment.RegistryValidityEndSpec
     Cardano.KERI.Deployment.RegistryVaultSpec
+    Cardano.KERI.Deployment.RegistryWalletBundleSpec
+    Cardano.KERI.Deployment.RegistryWalletSendSpec
     Cardano.KERI.Deployment.RegistryWriterEvidenceSpec
     Cardano.KERI.Deployment.ReleaseTermsSpec
     Cardano.KERI.Deployment.RulesPackageSpec
     Cardano.KERI.Deployment.ScriptArityFixture
     Cardano.KERI.Deployment.ScriptAritySpec
+    Cardano.KERI.Deployment.SignerFixtureBodiesSpec
     Cardano.KERI.Deployment.SpellingExportSpec
     Cardano.KERI.Deployment.TestNetworkTime
     Cardano.KERI.Deployment.TraitCorpus
@@ -620,6 +633,7 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.TransactionRuntimeSpec
     Cardano.KERI.Deployment.WalletHoldingSpec
     Cardano.KERI.Deployment.WrongCommitmentRotation
+    KERI.EventLog.GleifRootAnswer
     Paths_cardano_keri
 
   build-depends:
@@ -651,6 +665,7 @@ test-suite deployment-tests
     , cardano-strict-containers
     , cardano-tx-tools:tx-build
     , cardano-wallet-tools
+    , cardano-wallet-tools:ledger
     , cardano-wallet-tools:wallet
     , cborg
     , containers
@@ -658,6 +673,7 @@ test-suite deployment-tests
     , crypton
     , directory
     , filepath
+    , haskell-lockness
     , hinotify
     , hspec                                        >=2.11 && <2.12
     , keri-event-log
@@ -665,6 +681,7 @@ test-suite deployment-tests
     , memory                                       >=0.18 && <0.19
     , microlens
     , mtl
+    , network
     , opt-env-conf                                 >=0.13 && <0.16
     , ouroboros-consensus
     , ouroboros-network:protocols
@@ -870,6 +887,8 @@ test-suite unit-tests
     Cardano.KERI.AID.SuspensionDatumSpec
     Cardano.KERI.AID.SuspensionDatumVectors
     Cardano.KERI.ChainQuery.ReleaseIdentitySpec
+    KERI.EventLog.GleifRootAnswer
+    KERI.EventLog.IndexedSignaturesSpec
     Paths_cardano_keri
 
   ghc-options:      -threaded -with-rtsopts=-N

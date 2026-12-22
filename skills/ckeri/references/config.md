@@ -16,7 +16,7 @@ A YAML file; a key is the flag's name without its dashes.
 | key | flag | notes |
 |---|---|---|
 | `koios-url` | `--koios-url` | the Koios-compatible address the commands read the chain through; preprod: `https://preprod.koios.rest/api/v1`; the local chain prints its own as `providerUrl` when it starts |
-| `network-magic` | `--network-magic` | `1` preprod, `42` the local chain; mainnet is refused |
+| `network-magic` | `--network-magic` | `1` preprod, `42` the local chain; the registry commands refuse mainnet |
 | `network-time` | `--network-time` | the local chain only: the directory it prints as `networkTimeDirectory`; on preprod leave it out (the recording packaged with the program is the default) |
 | `koios-token-file` | `--koios-token-file` | a hosted provider that wants a token; optional; the file is never opened by the skill |
 
@@ -53,7 +53,7 @@ What differs from one command to the next, or from one role to the next, is not 
 - `--signing-key-vault` is on every line that signs: the controller, the folder and the returner each have their own vault.
 - The passphrase is never in a file (a file that names one is refused): it is typed at the terminal's hidden prompt.
 - What a command works on: `--kli-export` (a booking), `--pending` and `--request` (a request), `--aid` (a read), `--deposit`.
-- The registry terms of a deploy (`--registration-cost`, `--minimum-tip`, `--process-time`, `--booking-width`, `--minimum-ada`, `--max-equivocators`): they belong to that one command.
+- The registry terms of a deploy (`--registration-cost`, `--minimum-tip`, `--process-time`, `--booking-width`, `--max-equivocators`): they belong to that one command.
 
 ## Precedence, and the names that were removed
 

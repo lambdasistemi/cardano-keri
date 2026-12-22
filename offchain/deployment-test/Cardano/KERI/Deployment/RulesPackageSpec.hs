@@ -7,44 +7,45 @@ Description : @ckeri registry rules-package@: the package it writes, and that th
 The package is judged by the checker the wallet's rule library comes with: @cq-rdf rules check@ loads it and runs every rule on every example, a violating one
 having to be reported and a satisfying one passed. Nothing here re-implements that judgement.
 
-Four things are shown:
+Six things are shown:
 
 * the two packages of the fixture deployment, the one for a burn and the one for every other step, are the committed ones (@rules-packages/@ at the root of
   the repository), byte for byte, so a committed package is the writer's output and not a second copy that can drift;
-* a package written for any deployment and payer, by the writer over other values and by the command over a registry, passes its own examples check;
+* a package written for any deployment, by the writer over other values and by the command over a registry, passes its own examples check once the payer of its
+  examples (the local overlay beside them, in the layout of @cwt local-overlay@) is joined to its overlay, as @cwt sign --local-overlay@ joins a signer's own;
+* a package names no payer: its overlay holds no @signer.payer@ entity and no entity labelled with an address, the command takes no payer, and two runs over one
+  registry write the same bytes whoever runs them and on whichever test network;
+* the local overlay adds only: no subject of it is a subject of the package's overlay, and the key it declares is the one every example pays;
 * the examples are tied to the overlay: the examples of another deployment put into a package are refused, so a pass is not a property of the examples
   alone;
 * each example exercises what its rule judges: the satisfying example of the rule on carried scripts carries a script of the deployment, and the output of the
-  violating example of the payment rule is at an address other than the payer's, whichever payer the command is given.
+  violating example of the payment rule is at an address other than the payer's of the examples.
 -}
-module Cardano.KERI.Deployment.RulesPackageSpec (spec) where
+module Cardano.KERI.Deployment.RulesPackageSpec (spec, packageLine, runLine) where
 
+import Cardano.Crypto.DSIGN.Class (deriveVerKeyDSIGN, rawDeserialiseSignKeyDSIGN)
 import Cardano.Crypto.Hash (hashToBytes)
-import Cardano.Crypto.Hash.Class (hashFromBytes)
 import Cardano.KERI.CLI (parseInstructionsFor, registryRefusalOutcome, runInstructionsWith)
 import Cardano.KERI.Deployment.Registry.Command.Common (RegistryResolver, hex)
 import Cardano.KERI.Deployment.Registry.Command.Overlay (OverlayScripts (..))
-import Cardano.KERI.Deployment.Registry.Command.RulesPackage (PackageInputs (..), packageFiles, ruleFileNames, writePackage)
+import Cardano.KERI.Deployment.Registry.Command.RulesPackage (PackageInputs (..), examplePayerKey, examplePayerOverlayFile, packageFiles, ruleFileNames, writePackage)
 import Cardano.KERI.Deployment.Registry.Transaction.Types (scriptOfProgram)
 import Cardano.KERI.Deployment.RegistryBookingChain (newAttestedWorld)
 import Cardano.KERI.Deployment.RegistryTestSupport (receiptField)
 import Cardano.KERI.Deployment.RegistryTokenFixture (trapResolver, worldResolver, worldToken)
 import Cardano.KERI.Deployment.Script (extractCompiledCode, loadBlueprint)
 import Cardano.KERI.TestSupport.Capture (runCaptured)
-import Cardano.Ledger.Address (Addr (..))
-import Cardano.Ledger.BaseTypes (Network (..))
 import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.Core (hashScript)
-import Cardano.Ledger.Credential (Credential (..), StakeReference (..))
 import Cardano.Ledger.Hashes (ScriptHash (..))
-import Cardano.Ledger.Keys (KeyHash (..))
+import Cardano.Ledger.Keys (KeyRole (..), VKey (..), hashKey)
 import Cardano.Ledger.Mary.Value (AssetName (..), PolicyID (..))
-import Control.Monad (forM_)
+import Control.Monad (forM, forM_)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as BC
 import Data.ByteString.Short qualified as SBS
-import Data.List (isInfixOf, isPrefixOf, isSuffixOf)
+import Data.List (isInfixOf, isPrefixOf, isSuffixOf, nub, sort)
 import Data.Maybe (fromMaybe)
 import Data.Text qualified as T
 import Data.Tuple (swap)
@@ -72,9 +73,9 @@ policyHashBytes program = case hashScript @ConwayEra (scriptOfProgram program) o
 -- | The scripts of a deployment: three made of one byte each, the attestation policy (the hash of the program the examples carry), and another script the deployment published (the hash of a second program the examples carry).
 scriptsOf :: Int -> SBS.ShortByteString -> SBS.ShortByteString -> OverlayScripts
 scriptsOf byte program published =
-    OverlayScripts (BS.replicate 28 (fromIntegral byte)) (BS.replicate 28 (fromIntegral byte + 1)) (BS.replicate 28 (fromIntegral byte + 2)) (policyHashBytes program) [("ckeri.hash-proof-policy", policyHashBytes published)]
+    OverlayScripts (BS.replicate 28 (fromIntegral byte)) (BS.replicate 28 (fromIntegral byte + 1)) (BS.replicate 28 (fromIntegral byte + 2)) (policyHashBytes program) [("ckeri.hash-proof-policy", policyHashBytes published)] (BS.replicate 32 (fromIntegral byte + 4)) (BS.replicate 32 (fromIntegral byte + 5))
 
--- | The fixture deployment: a payer at an enterprise address, an attestation of 32 bytes.
+-- | The fixture deployment: an attestation of 32 bytes.
 fixtureInputs :: (SBS.ShortByteString, SBS.ShortByteString) -> [(FilePath, ByteString)] -> PackageInputs
 fixtureInputs (program, published) rules =
     PackageInputs
@@ -82,11 +83,10 @@ fixtureInputs (program, published) rules =
         , piPolicyProgram = program
         , piPublishedPrograms = [published]
         , piBurnAttestation = Just (BS.replicate 32 0x5a)
-        , piPayer = payerAt 0x10 StakeRefNull
         , piRules = rules
         }
 
--- | Another deployment and another payer, with a base address.
+-- | Another deployment.
 otherInputs :: (SBS.ShortByteString, SBS.ShortByteString) -> [(FilePath, ByteString)] -> PackageInputs
 otherInputs (program, published) rules =
     PackageInputs
@@ -94,27 +94,12 @@ otherInputs (program, published) rules =
         , piPolicyProgram = program
         , piPublishedPrograms = [published]
         , piBurnAttestation = Just (BS.replicate 32 0x6b)
-        , piPayer = payerAt 0x30 (StakeRefBase (KeyHashObj (keyHashOf 0x31)))
         , piRules = rules
         }
-
--- | The fixture deployment for a payer whose key is the one a fixed stranger once was: every byte 0xaa.
-payerOfTheOldStranger :: (SBS.ShortByteString, SBS.ShortByteString) -> [(FilePath, ByteString)] -> PackageInputs
-payerOfTheOldStranger programs' rules = (fixtureInputs programs' rules){piPayer = payerAt 0xaa StakeRefNull}
 
 -- | The same package for a step that is not a burn: no attestation is named, so no burn rule is in it.
 withoutBurn :: PackageInputs -> PackageInputs
 withoutBurn inputs = inputs{piBurnAttestation = Nothing}
-
-keyHashOf :: Int -> KeyHash r
-keyHashOf byte = KeyHash (fromMaybe (error "28 bytes form a key hash") (hashFromBytes (BS.replicate 28 (fromIntegral byte))))
-
-payerAt :: Int -> StakeReference -> Addr
-payerAt byte = Addr Testnet (KeyHashObj (keyHashOf byte))
-
--- | The address a payer is given as on a command line.
-payerEnterprise :: String
-payerEnterprise = "addr_test1vzyg8ndhzscnk7krsfrvrhvddlplsp8320qlr3x28ptphgqlxnx9d"
 
 -- | The name of a freshness attestation, as a signer gives it: thirty-two bytes.
 chosen :: String
@@ -126,11 +111,26 @@ shippedRules = do
     folder <- getEnv "KERI_SIGNER_RULES"
     traverse (\name -> (,) name <$> BS.readFile (folder </> name)) ruleFileNames
 
--- | @cq-rdf rules check@ over a package: the exit and what it said.
+{- | The files of a package with the local overlay of its examples joined to its overlay: the statements of the one after those of the other, as @cwt sign --local-overlay@
+joins a signer's own to the overlay of the package before the rules run. @cq-rdf rules check@ judges the examples under the package's overlay alone, so the payer
+the examples pay is put there for the judgement and for nothing else.
+-}
+joined :: [(FilePath, ByteString)] -> [(FilePath, ByteString)]
+joined files = [(path, if path == overlayFile then contents <> "\n" <> fromMaybe BS.empty (lookup examplePayerOverlayFile files) else contents) | (path, contents) <- files]
+
+-- | The overlay of a package, by path.
+overlayFile :: FilePath
+overlayFile = "overlay/ckeri.overlay.ttl"
+
+-- | @cq-rdf rules check@ over a package whose examples have their payer: the exit and what it said.
 checkPackage :: FilePath -> IO (ExitCode, String)
 checkPackage directory = do
-    (code, out, err) <- readProcessWithExitCode "cq-rdf" ["rules", "check", directory] ""
-    pure (code, out <> err)
+    files <- listFiles directory >>= traverse (\path -> (,) path <$> BS.readFile (directory </> path))
+    withSystemTempDirectory "rules-package-judged" $ \work -> do
+        let judged = work </> "package"
+        written judged (joined files)
+        (code, out, err) <- readProcessWithExitCode "cq-rdf" ["rules", "check", judged] ""
+        pure (code, out <> err)
 
 -- | Write a package's files into a new directory.
 written :: FilePath -> [(FilePath, ByteString)] -> IO ()
@@ -138,6 +138,18 @@ written directory files = writePackage directory files >>= either (fail . show) 
 
 filesOf :: PackageInputs -> IO [(FilePath, ByteString)]
 filesOf inputs = either (fail . T.unpack) pure (packageFiles inputs)
+
+-- | The lines that declare a payer in an overlay: an entity labelled @signer.payer@, or labelled with an address, which is how the overlay writes the payer's whole address.
+payerEntitiesIn :: ByteString -> [ByteString]
+payerEntitiesIn text = [line | line <- BC.lines text, Just label <- [labelOf line], label == "signer.payer" || "addr" `BS.isPrefixOf` label]
+  where
+    labelOf line = case BS.breakSubstring "rdfs:label \"" line of
+        (_, rest) | not (BS.null rest) -> Just (BS.takeWhile (/= 34) (BS.drop 12 rest))
+        _ -> Nothing
+
+-- | The subjects of a Turtle overlay as the writers lay it out: the words that open a line at its first column, a named node or a blank node.
+subjectsOf :: ByteString -> [ByteString]
+subjectsOf text = [BC.takeWhile (/= ' ') line | line <- BC.lines text, Just (c, _) <- [BC.uncons line], c == ':' || c == '_']
 
 -- | The paragraphs of a text: what lies between blank lines.
 paragraphs :: ByteString -> [ByteString]
@@ -165,8 +177,12 @@ tokenText (PolicyID (ScriptHash policy), AssetName name) = hex (hashToBytes poli
 
 -- | The line a signer types.
 packageLine :: FilePath -> Asset -> [String]
-packageLine blueprint token =
-    ["registry", "rules-package", "--blueprint", blueprint, "--state-token", tokenText token, "--koios-url", "http://koios.invalid", "--network-magic", "42"]
+packageLine = packageLineOn "42"
+
+-- | The line a signer types for the test network of the magic given.
+packageLineOn :: String -> FilePath -> Asset -> [String]
+packageLineOn magic blueprint token =
+    ["registry", "rules-package", "--blueprint", blueprint, "--state-token", tokenText token, "--koios-url", "http://koios.invalid", "--network-magic", magic]
 
 {- | Read the line with the program's reader and run it with the program's dispatcher, over the resolver given and no provider: the exit, what was printed
 and what was printed as an error.
@@ -178,6 +194,22 @@ runLine resolver args =
         Right instructions -> runCaptured (runInstructionsWith unreached resolver instructions)
   where
     unreached _ _ = fail "the package command reached the provider it has no use for"
+
+-- | The steps whose builders write a repayment, as satisfying examples of the payment rule: the conviction and the return paid to the refund address of the request it spends. The sweep pays bare outputs and is no repayment: it is an example of its own (see 'sweepSteps').
+repaymentSteps :: [FilePath]
+repaymentSteps = ["repayment-conviction", "repayment-return"]
+
+-- | The controls of the repayment datum, as violating examples of the payment rule: the datum names an input the transaction does not spend, another datum, no datum, a token, a stake credential, a return paid to another address than the request names, a payment of the conviction that is not the repayment it owes, and a payout index or a key that names no output.
+repaymentControls :: [FilePath]
+repaymentControls = ["repayment-names-an-input-that-is-not-repaid", "repayment-names-an-input-it-does-not-spend", "repayment-other-datum", "repayment-no-datum", "repayment-with-a-token", "repayment-with-a-stake-credential", "repayment-action-at-another-script", "repayment-to-another-key", "repayment-to-the-payer", "repayment-to-the-application", "repayment-to-a-script-of-the-key", "repayment-return-to-another-address", "repayment-conviction-payer-extra-field", "repayment-conviction-payer-with-a-token", "repayment-conviction-index-past-the-outputs", "repayment-conviction-key-of-27-bytes", "repayment-return-only-refund-to-the-payer", "repayment-two-returns-the-second-unpaid"]
+
+-- | The returns whose refund is judged beside the payment of the request: the payer's change that carries the datum of the return and pays nothing toward its refund, and the request whose refund address is the payer's own, which a return owes nothing in this check. Each is a satisfying example of the payment rule.
+refundSteps :: [FilePath]
+refundSteps = ["repayment-return-with-the-payers-change-tagged", "repayment-return-refund-address-is-the-payer", "repayment-two-returns-both-paid"]
+
+-- | The sweep of an expired commitment, built for the package: the payer is the recipient and is paid by a bare output (satisfying), and a stranger is paid by a bare output (violating). Neither holds a repayment datum.
+sweepSteps :: [FilePath]
+sweepSteps = ["sweep-to-the-payer", "sweep-to-a-stranger"]
 
 spec :: Spec
 spec = describe "#897 the rule set package ckeri writes" $ do
@@ -200,10 +232,10 @@ spec = describe "#897 the rule set package ckeri writes" $ do
                         onDisk <- BS.readFile (committed </> name </> path)
                         (name, path, onDisk) `shouldBe` (name, path, contents)
                     listFiles (committed </> name) >>= (`shouldMatchList` map fst files)
-    it "passes the examples check of the checker the wallet's rule library comes with, for deployments and payers, with and without a burn" $ do
+    it "passes the examples check of the checker the wallet's rule library comes with, for deployments, with and without a burn" $ do
         rules <- shippedRules
         pair <- programs
-        let deployments = [("fixture", fixtureInputs pair rules), ("other", otherInputs (swap pair) rules), ("payer of the old stranger", payerOfTheOldStranger pair rules)]
+        let deployments = [("fixture", fixtureInputs pair rules), ("other", otherInputs (swap pair) rules)]
         forM_ ([(label, inputs) | (label, base) <- deployments, inputs <- [base, withoutBurn base]] :: [(String, PackageInputs)]) $ \(label, inputs) ->
             withSystemTempDirectory "rules-package" $ \work -> do
                 files <- filesOf inputs
@@ -230,7 +262,7 @@ spec = describe "#897 the rule set package ckeri writes" $ do
         pair <- programs
         withSystemTempDirectory "rules-package" $ \work -> do
             mine <- filesOf (fixtureInputs pair rules)
-            forM_ [("nothing-but-payments", "stranger-output"), ("nothing-but-payments", "foreign-script-output"), ("nothing-but-payments", "output-at-a-published-policy"), ("nothing-but-payments", "burn-with-change-at-a-published-policy"), ("no-foreign-script-carried", "foreign-reference-script"), ("no-foreign-script-carried", "foreign-script-in-the-witness-set"), ("attestation-burn-only-chosen", "burn-of-another-asset")] $ \(rule, violating) -> do
+            forM_ ([("nothing-but-payments", "stranger-output"), ("nothing-but-payments", "foreign-script-output"), ("nothing-but-payments", "output-at-a-published-policy"), ("nothing-but-payments", "burn-with-change-at-a-published-policy")] <> [("nothing-but-payments", name) | name <- repaymentControls] <> [("no-foreign-script-carried", "foreign-reference-script"), ("no-foreign-script-carried", "foreign-script-in-the-witness-set"), ("attestation-burn-only-chosen", "burn-of-another-asset")]) $ \(rule, violating) -> do
                 let honest = exampleOf rule "honest" mine
                     replaced = [(path, if path == "examples" </> rule </> violating <> ".hex" then fromMaybe BS.empty honest else contents) | (path, contents) <- mine]
                     package = work </> (rule <> "-" <> violating)
@@ -263,11 +295,39 @@ spec = describe "#897 the rule set package ckeri writes" $ do
         -- each violating copy differs from the satisfying one: the foreign script is the one alteration
         get "no-foreign-script-carried" "foreign-script-in-the-witness-set" `shouldNotBe` carriedHonest
         get "no-foreign-script-carried" "foreign-reference-script" `shouldNotBe` carriedHonest
-    it "refuses a payer that is not at a payment key, a rule that is missing, and a program that is not the attestation policy" $ do
+    it "has the examples of the repayment datum (#762): the steps that pay a payee are satisfying examples of the payment rule, each refusal control a violating one" $ do
+        rules <- shippedRules
+        pair <- programs
+        mine <- filesOf (fixtureInputs pair rules)
+        let get name = fromMaybe BS.empty (exampleOf "nothing-but-payments" name mine)
+            datumOpening = "d87c9fd8799f5820"
+        -- every step that pays a payee is an example, and the repayment datum is in it
+        forM_ repaymentSteps $ \name -> do
+            exampleOf "nothing-but-payments" name mine `shouldSatisfy` (/= Nothing)
+            get name `shouldSatisfy` BS.isInfixOf datumOpening
+            get name `shouldNotBe` get "honest"
+        -- the controls differ from the steps they alter and from each other; the one with no datum carries none, and the one of another datum carries not the repayment datum
+        forM_ repaymentControls $ \name -> do
+            exampleOf "nothing-but-payments" name mine `shouldSatisfy` (/= Nothing)
+            forM_ repaymentSteps $ \step -> get name `shouldNotBe` get step
+        -- the repayment datums each example holds: a step holds its own, a control the valid one beside the altered output, which holds none of the repayment datum when its alteration is the datum
+        let datums name = length (filter (BS.isPrefixOf datumOpening) (BS.tails (get name)))
+        forM_ repaymentSteps $ \step -> datums step `shouldBe` 1
+        forM_ [("repayment-no-datum", 1), ("repayment-other-datum", 1), ("repayment-to-another-key", 1), ("repayment-with-a-token", 2), ("repayment-with-a-stake-credential", 2), ("repayment-names-an-input-it-does-not-spend", 2), ("repayment-names-an-input-that-is-not-repaid", 2), ("repayment-action-at-another-script", 1), ("repayment-to-the-payer", 1), ("repayment-to-the-application", 1), ("repayment-to-a-script-of-the-key", 1), ("repayment-return-to-another-address", 1), ("repayment-conviction-payer-extra-field", 1), ("repayment-conviction-payer-with-a-token", 1), ("repayment-conviction-index-past-the-outputs", 1), ("repayment-conviction-key-of-27-bytes", 1), ("repayment-return-only-refund-to-the-payer", 1), ("repayment-two-returns-the-second-unpaid", 1), ("repayment-two-returns-both-paid", 2), ("repayment-return-with-the-payers-change-tagged", 2), ("repayment-return-refund-address-is-the-payer", 0)] $ \(name, count) -> datums name `shouldBe` count
+        -- the returns judged beside the payer's change and the payer's own refund address are satisfying examples of the payment rule and differ from the honest one
+        forM_ refundSteps $ \name -> do
+            exampleOf "nothing-but-payments" name mine `shouldSatisfy` (/= Nothing)
+            get name `shouldNotBe` get "honest"
+        -- the sweeps are examples of the payment rule, differ from the honest one and from each other, and hold no repayment datum
+        forM_ sweepSteps $ \name -> do
+            exampleOf "nothing-but-payments" name mine `shouldSatisfy` (/= Nothing)
+            get name `shouldNotBe` get "honest"
+            datums name `shouldBe` 0
+        nub (map get sweepSteps) `shouldSatisfy` ((== length sweepSteps) . length)
+        nub (map get (repaymentSteps <> refundSteps <> repaymentControls)) `shouldSatisfy` ((== length (repaymentSteps <> refundSteps <> repaymentControls)) . length)
+    it "refuses a rule that is missing and a program that is not the attestation policy" $ do
         rules <- shippedRules
         pair@(program, published) <- programs
-        let scriptPayer = Addr Testnet (ScriptHashObj (ScriptHash (fromMaybe (error "28 bytes form a hash") (hashFromBytes (BS.replicate 28 0x07))))) StakeRefNull
-        packageFiles (fixtureInputs pair rules){piPayer = scriptPayer} `shouldSatisfy` either (isInfixOfText "payment key") (const False)
         packageFiles (fixtureInputs pair (drop 1 rules)) `shouldSatisfy` either (isInfixOfText "is missing") (const False)
         packageFiles (fixtureInputs pair rules){piScripts = (scriptsOf 0x01 program published){osAttestationPolicy = BS.replicate 28 0x04}}
             `shouldSatisfy` either (isInfixOfText "does not hash") (const False)
@@ -289,6 +349,55 @@ spec = describe "#897 the rule set package ckeri writes" $ do
             (code, said) <- checkPackage package
             code `shouldNotBe` ExitSuccess
             said `shouldContain` "no-foreign-script-carried"
+    it "names no payer: the overlay holds no signer.payer entity and no entity labelled with an address, for every deployment, with and without a burn" $ do
+        rules <- shippedRules
+        pair <- programs
+        forM_ ([inputs | base <- [fixtureInputs pair rules, otherInputs (swap pair) rules], inputs <- [base, withoutBurn base]] :: [PackageInputs]) $ \inputs -> do
+            files <- filesOf inputs
+            payerEntitiesIn (fromMaybe BS.empty (lookup overlayFile files)) `shouldBe` []
+    it "reports a payer planted in an overlay, so that the check above can fail" $ do
+        rules <- shippedRules
+        pair <- programs
+        files <- filesOf (fixtureInputs pair rules)
+        let planted = fromMaybe BS.empty (lookup overlayFile files) <> "\n" <> fromMaybe BS.empty (lookup examplePayerOverlayFile files)
+        length (payerEntitiesIn planted) `shouldBe` 2
+        payerEntitiesIn planted `shouldSatisfy` any ("\"signer.payer\"" `BS.isInfixOf`)
+    it "has a local overlay for its examples that adds only: no subject of it is a subject of the overlay, and the one key it declares is paid by every example" $ do
+        rules <- shippedRules
+        pair <- programs
+        files <- filesOf (fixtureInputs pair rules)
+        let overlay = fromMaybe BS.empty (lookup overlayFile files)
+            local = fromMaybe BS.empty (lookup examplePayerOverlayFile files)
+            keys = nub [BC.takeWhile (/= '"') (BS.drop 1 (BC.dropWhile (/= '"') (BS.drop 1 (snd (BS.breakSubstring "bytesHex" line))))) | line <- BC.lines local, "bytesHex" `BS.isInfixOf` line]
+        length (subjectsOf local) `shouldBe` 4
+        subjectsOf overlay `shouldSatisfy` (not . null)
+        filter (`elem` subjectsOf overlay) (subjectsOf local) `shouldBe` []
+        -- the transactions of the examples, not the transactions that produced the outputs they spend (those at a script pay no payer)
+        let transactions = [contents | (path, contents) <- files, ".hex" `isSuffixOf` path, not ("examples/producer" `isPrefixOf` path)]
+        length transactions `shouldSatisfy` (> 3)
+        case keys of
+            [key] -> forM_ transactions $ \transaction -> transaction `shouldSatisfy` BS.isInfixOf key
+            _ -> expectationFailure ("the local overlay declares " <> show (length keys) <> " keys, not one")
+    it "has the payer of its examples be the key of the test signing key of 32 bytes of 0x5a, derived here from that key" $ do
+        key <- maybe (fail "the signing key was not read") pure (rawDeserialiseSignKeyDSIGN (BS.replicate 32 0x5a))
+        examplePayerKey `shouldBe` hashKey (VKey (deriveVerKeyDSIGN key) :: VKey Payment)
+    it "writes the same files whoever runs the command, on every test network" $ do
+        blueprint <- getEnv "KERI_ATTESTED_BLUEPRINT"
+        rulesFolder <- getEnv "KERI_SIGNER_RULES"
+        world <- newAttestedWorld 1_000
+        withSystemTempDirectory "rules-package-identical" $ \work -> do
+            outcomes <- forM [("one", "42"), ("two", "42"), ("three", "1"), ("four", "2")] $ \(name, magic) -> do
+                let package = work </> name
+                (code, _, err) <- runLine (worldResolver world) (packageLineOn magic blueprint (worldToken world) <> ["--burn-attestation", chosen, "--rules", rulesFolder, "--package-out", package])
+                (code, err) `shouldSatisfy` ((== ExitSuccess) . fst)
+                paths <- listFiles package
+                traverse (\path -> (,) path <$> BS.readFile (package </> path)) paths
+            case outcomes of
+                first : others -> do
+                    length others `shouldBe` 3
+                    forM_ others (`shouldBe` first)
+                    length first `shouldSatisfy` (> 8)
+                [] -> expectationFailure "no package was written"
     describe "the command, run whole over a registry the mock chain deployed" $ do
         it "writes a package that passes its own examples check, and writes it nowhere else" $ do
             world <- newAttestedWorld 1_000
@@ -297,7 +406,7 @@ spec = describe "#897 the rule set package ckeri writes" $ do
             withSystemTempDirectory "rules-package-command" $ \work -> do
                 let package = work </> "package"
                 (code, _, err) <-
-                    runLine (worldResolver world) (packageLine blueprint (worldToken world) <> ["--payer", payerEnterprise, "--burn-attestation", chosen, "--rules", rulesFolder, "--package-out", package])
+                    runLine (worldResolver world) (packageLine blueprint (worldToken world) <> ["--burn-attestation", chosen, "--rules", rulesFolder, "--package-out", package])
                 (code, err) `shouldSatisfy` ((== ExitSuccess) . fst)
                 (checkCode, said) <- checkPackage package
                 (checkCode, said) `shouldSatisfy` ((== ExitSuccess) . fst)
@@ -311,35 +420,35 @@ spec = describe "#897 the rule set package ckeri writes" $ do
                 let package = work </> "package"
                 writeFile package "someone else's file"
                 (code, out, _) <-
-                    runLine (trapResolver "the registry was resolved for a path that cannot be written") (packageLine blueprint (worldToken world) <> ["--payer", payerEnterprise, "--rules", rulesFolder, "--package-out", package])
+                    runLine (trapResolver "the registry was resolved for a path that cannot be written") (packageLine blueprint (worldToken world) <> ["--rules", rulesFolder, "--package-out", package])
                 code `shouldBe` exitCodeOf ClientRefusal
                 receiptField "reason" out `shouldSatisfy` maybe False (("package-exists: " <> package) `isInfixOf`)
                 readFile package `shouldReturn` "someone else's file"
-        it "refuses a line with no payer when it is read, with nothing resolved and nothing written" $ do
+        it "refuses the payer flag by name when the line is read, with nothing resolved and nothing written" $ do
             world <- newAttestedWorld 1_000
             blueprint <- getEnv "KERI_ATTESTED_BLUEPRINT"
             rulesFolder <- getEnv "KERI_SIGNER_RULES"
             withSystemTempDirectory "rules-package-command" $ \work -> do
                 (code, _, err) <-
-                    runLine (trapResolver "the registry was resolved for a line that names no payer") (packageLine blueprint (worldToken world) <> ["--rules", rulesFolder, "--package-out", work </> "package"])
+                    runLine (trapResolver "the registry was resolved for a line that names a payer") (packageLine blueprint (worldToken world) <> ["--payer", "addr_test1vzyg8ndhzscnk7krsfrvrhvddlplsp8320qlr3x28ptphgqlxnx9d", "--rules", rulesFolder, "--package-out", work </> "package"])
                 code `shouldBe` ExitFailure 2
-                err `shouldContain` "--payer"
+                err `shouldContain` "--payer is not accepted by registry rules-package"
                 listDirectory work `shouldReturn` []
         it "refuses a rules folder that lacks a rule, with nothing written" $ do
             world <- newAttestedWorld 1_000
             blueprint <- getEnv "KERI_ATTESTED_BLUEPRINT"
             withSystemTempDirectory "rules-package-command" $ \work -> do
                 (code, out, _) <-
-                    runLine (worldResolver world) (packageLine blueprint (worldToken world) <> ["--payer", payerEnterprise, "--rules", work, "--package-out", work </> "package"])
+                    runLine (worldResolver world) (packageLine blueprint (worldToken world) <> ["--rules", work, "--package-out", work </> "package"])
                 code `shouldBe` exitCodeOf ClientRefusal
                 receiptField "reason" out `shouldSatisfy` maybe False ("rules-missing" `isInfixOf`)
                 doesPathExist (work </> "package") `shouldReturn` False
   where
     isInfixOfText needle text = T.pack needle `T.isInfixOf` text
 
--- | The files under a directory, by path relative to it.
+-- | The files under a directory, by path relative to it, in the order of their names.
 listFiles :: FilePath -> IO [FilePath]
-listFiles root = go ""
+listFiles root = sort <$> go ""
   where
     go relative = do
         names <- listDirectory (root </> relative)

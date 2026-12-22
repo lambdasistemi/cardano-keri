@@ -1,6 +1,6 @@
 # Return an expired request
 
-Sources: `docs/user/register-on-a-local-devnet.md` ("An unfolded request comes back", the table of the three steps); the usage `ckeri registry return` prints when it is refused for a missing setting (the registry commands have no help text). The demo run supplies the printed fields (`demo-452.md`).
+Sources: `docs/user/register-on-a-local-devnet.md` ("An unfolded request comes back", the table of the three steps); `ckeri registry return --help`. The demo run supplies the printed fields (`demo-452.md`).
 
 **Signs and spends.** One transaction from the returner's wallet, which may be any wallet. After the request's deadline anyone may return it: the request's refund address is paid everything but the tip, the returner keeps the tip, and a return that pays another address is refused. The refund is one output of its own, with a small inline datum naming the request (the code after issue 757, not release 0.12.0 or earlier); the receipt's `refund-output` is that output.
 
@@ -25,7 +25,7 @@ A JSON receipt: `outcome` `success`, `return-transaction`, **`refund-address`**,
 
 ## Refusals
 
-- Before the deadline: `registry return refused by the command, before any transaction: deadline-not-reached: the request's deadline is N ms, the chain's tip slot starts at … and the machine reads …; the request can be returned from N ms`, then `nothing was submitted; nothing was spent`, exit 10.
+- Before the deadline: `registry return refused by the command, before any transaction: deadline-not-reached: 3 min 44 s left until the request's deadline of 2026-12-07T19:45:30.300Z, measured from the start of the chain's tip slot (2026-12-07T19:41:46.700Z); the command can be run again then`, then `nothing was submitted; nothing was spent`, exit 10. The time left is the one printed (minutes and seconds, rounded up, measured on the chain): give it to the person and add 30 seconds. The receipt also carries `deadline-ms`, `tip-slot-start-ms` and `machine-clock-ms`.
 Other refusals: `refusals-and-exit-codes.md`.
 
 ## Provider premise, and what is not documented

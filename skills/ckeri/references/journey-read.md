@@ -13,13 +13,14 @@ Sources: `docs/user/registry-journey.md` "Read the checkpoint", "Verify the inst
 
 ## Prints (a complete read)
 
-`source`, `identifier`, one `current-key` line per key, `checkpoint-output` (`TXID#INDEX`), **`checkpoint-token-policy` and `checkpoint-token-name`** (hex: the registry-bound token the output holds), `fold-transaction`, **`fold-chain-point`** (`slot N block HASH`: where the provider places the fold), `pending-output` and `booking-transaction` (the request that was folded), `booking-output-index`, `inception-digest`, `links: complete`.
+`source`, `identifier`, one `current-key` line per key, **`sequence-number`** (the identifier's latest event), one **`witness`** line per witness in stored order, **`witness-threshold`**, **`fault-bound`** (a number, or `none (the registry is not protected)`), `checkpoint-output` (`TXID#INDEX`), **`checkpoint-token-policy` and `checkpoint-token-name`** (hex: the registry-bound token the output holds), `fold-transaction`, **`fold-chain-point`** (`slot N block HASH`: where the provider places the fold), `pending-output` and `booking-transaction` (the request that was folded), `booking-output-index`, `inception-digest`, `links: complete`.
 
 Compare with the earlier steps: `fold-transaction` and `pending-output` equal the fold's and the booking's receipts (`registry-journey.md`).
 
 ## When it is not complete
 
 - `checkpoint: none (no output holds the active token of this identifier)`: not registered (or not yet folded).
+- `ckeri: the checkpoint could not be read from the provider at HOST; …` and nothing else (exit 12): the provider did not answer. It says nothing about the identifier; run the command again.
 - `links: not linked`, with `failed-link: NAME` and `reason: …`: the provider does not show a transaction of the chain of evidence (`fold-transaction`, `pending-output`, `booking-transaction`, `booking-evidence`, `signed-identifier`), or the output does not hold the identifier's registry-bound token (`checkpoint-token`, naming the token it holds and the one it should). The inception digest is then not established. `fold-chain-point: not linked (…)` names the missing link. Do not tell the person the identifier is verified.
 - `checkpoint-token: not linked (…)` replaces the two token lines when the token does not match.
 

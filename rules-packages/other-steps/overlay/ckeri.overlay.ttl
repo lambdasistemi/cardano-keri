@@ -42,18 +42,26 @@ _:ckeri_hash_proof_policy a cardano:Identifier ;
   cardano:leafType "PaymentScript" ;
   cardano:bytesHex "889950f21c68e7b7d6a364b2b83513fa7390d658e186e88e6a730da0" .
 
-:signer_payer a cardano:Entity ;
-  rdfs:label "signer.payer" ;
-  cardano:hasIdentifier _:signer_payer .
+:ckeri_registry a cardano:Entity ;
+  rdfs:label "ckeri.registry" ;
+  cardano:hasIdentifier _:ckeri_registry .
 
-_:signer_payer a cardano:Identifier ;
-  cardano:leafType "PaymentKey" ;
-  cardano:bytesHex "10101010101010101010101010101010101010101010101010101010" .
+_:ckeri_registry a cardano:Identifier ;
+  cardano:leafType "AssetClass" ;
+  cardano:bytesHex "020202020202020202020202020202020202020202020202020202020505050505050505050505050505050505050505050505050505050505050505" .
 
-:signer_payer_address a cardano:Entity ;
-  rdfs:label "addr_test1vqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqkk6wm6" ;
-  cardano:hasIdentifier _:signer_payer_address .
+:ckeri_registry_name a cardano:Entity ;
+  rdfs:label "0505050505050505050505050505050505050505050505050505050505050505" ;
+  cardano:hasIdentifier _:ckeri_registry_name .
 
-_:signer_payer_address a cardano:Identifier ;
-  cardano:leafType "PaymentKey" ;
-  cardano:bytesHex "10101010101010101010101010101010101010101010101010101010" .
+_:ckeri_registry_name a cardano:Identifier ;
+  cardano:leafType "AssetClass" ;
+  cardano:bytesHex "020202020202020202020202020202020202020202020202020202020505050505050505050505050505050505050505050505050505050505050505" .
+
+:ckeri_registry_configuration a cardano:Entity ;
+  rdfs:label "ckeri.registry-configuration" ;
+  cardano:hasIdentifier _:ckeri_registry_configuration .
+
+_:ckeri_registry_configuration a cardano:Identifier ;
+  cardano:leafType "AssetClass" ;
+  cardano:bytesHex "010101010101010101010101010101010101010101010101010101010606060606060606060606060606060606060606060606060606060606060606" .

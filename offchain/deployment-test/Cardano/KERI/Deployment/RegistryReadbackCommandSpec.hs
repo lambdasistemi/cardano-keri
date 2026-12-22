@@ -12,11 +12,12 @@ registry mode is chosen by the release identity, the reference record and the
 blueprint; it prints the stored identifier and ordered keys and the references
 that tie them to the booking, or names the link that could not be followed.
 -}
-module Cardano.KERI.Deployment.RegistryReadbackCommandSpec (spec) where
+module Cardano.KERI.Deployment.RegistryReadbackCommandSpec (spec, runWith, stub, withFiles) where
 
 import Cardano.Crypto.Hash.Class (hashToBytes)
 import Cardano.KERI.AID.Application (OutputReference (..))
-import Cardano.KERI.AID.Checkpoint.Datum (CheckpointDatumV2 (..))
+import Cardano.KERI.AID.Checkpoint.Datum (CheckpointDatum (..), CheckpointDatumV2 (..), KeyMaterial (..), checkpointDatumFromData)
+import Cardano.KERI.AID.Checkpoint.Registration (qb64WitnessVerkey)
 import Cardano.KERI.AID.Consumer (Release (..))
 import Cardano.KERI.AID.Release (ReleaseIdentity (..))
 import Cardano.KERI.CLI (Instructions (..), runInstructionsWith)
@@ -68,12 +69,13 @@ import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId)
 import Cardano.KERI.TestSupport.Capture (capturing)
 import Cardano.Ledger.Api.Tx (bodyTxL)
 import Cardano.Ledger.Api.Tx.Body (inputsTxBodyL)
-import Cardano.Ledger.Api.Tx.Out (valueTxOutL)
+import Cardano.Ledger.Api.Tx.Out (TxOut, valueTxOutL)
 import Cardano.Ledger.Binary (decCBOR, decodeFullAnnotator, serialize')
 import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.Core (eraProtVerHigh)
 import Cardano.Ledger.Hashes (ScriptHash (..))
 import Cardano.Ledger.Mary.Value (AssetName (..), MaryValue (..), MultiAsset (..), PolicyID (..))
+import Cardano.Ledger.TxIn (TxIn)
 import Cardano.Node.Client.Provider (SlotNo (..))
 import Control.Exception (try)
 import Control.Monad (forM_, (>=>))
@@ -89,6 +91,7 @@ import Data.Map.Strict qualified as Map
 import Data.Set qualified as Set
 import Data.Text qualified as T
 import Lens.Micro ((&), (.~), (^.))
+import Numeric.Natural (Natural)
 import OptEnvConf qualified as Opt
 import OptEnvConf.Args (parseArgs)
 import OptEnvConf.Capability (allCapabilities)
@@ -101,6 +104,7 @@ import Singular.Registry.Evidence (Evidenced (..), NoWitness)
 import Singular.Registry.LedgerProvider (Asset, ChainPoint (..), HistoricalTransaction (..), HistoryFailure (..), InclusionStatus (..), OutputQuery (..), ReadFailure (..), Session (..))
 import Singular.Registry.StateToken (parseStateToken, renderStateToken)
 import Singular.Registry.TxBuilder.Internal (scriptHashBytes)
+import Singular.State.Assemble (inlineDatumOf)
 import System.Environment (getEnv)
 import System.Exit (ExitCode (..))
 import System.FilePath ((</>))
@@ -131,25 +135,7 @@ spec = describe "ckeri checkpoint and ckeri status over the rebuilt registry" $ 
                 _ <- foldedOrFail world (registeredOutput booked)
                 delivered <- Chain.checkpointHolding world (Chain.keyOf opening) >>= \case [one] -> pure one; other -> fail ("not one delivered holding: " <> show (length other))
                 registry <- either (fail . show) pure (deriveRecordedDeployment blueprint identity record)
-                let sessionWith transform ref = do
-                        txs <- Chain.accepted world
-                        let made = Map.fromList (concatMap producedBy txs)
-                            decode tx = do
-                                let original = historical tx (Map.toList (Map.restrictKeys made (tx ^. bodyTxL . inputsTxBodyL)))
-                                    wire = serialize' (eraProtVerHigh @ConwayEra) tx
-                                case decodeFullAnnotator (eraProtVerHigh @ConwayEra) "transaction" decCBOR (BSL.fromStrict wire) of
-                                    Right decoded -> pure original{historicalCbor = wire, historicalTx = decoded}
-                                    Left failure -> fail ("the transaction bytes do not decode: " <> show failure)
-                        history <- traverse decode txs
-                        held <- map (\(input, out) -> (input, transform input out)) . Map.toList <$> rtOutputs runtime (Set.singleton ref)
-                        let base = providerOf held (const (Right history))
-                            session =
-                                base
-                                    { outputs = \query -> case query of
-                                        AtTxIn ix -> Right . (`Evidenced` Nothing) . map (\(input, out) -> (input, transform input out)) . Map.toList <$> rtOutputs runtime (Set.singleton ix)
-                                        _ -> outputs base query
-                                    }
-                        pure session
+                let sessionWith = jointSession world runtime
                     sessionAt = sessionWith (const id)
                     probeWith transform command ref offered = do
                         BS.writeFile path offered
@@ -404,6 +390,104 @@ spec = describe "ckeri checkpoint and ckeri status over the rebuilt registry" $ 
                     labelled "advance-transaction: " linesOf `shouldBe` [i <> " (the spend redeemer alone: a datum of the move is not shown)" | i <- ids]
             )
             ["checkpoint", "status"]
+    describe "the state of the identifier as the registry holds it: its sequence number, its witnesses and the registry's fault bound" $
+        forM_ [(command, bound) | command <- ["checkpoint", "status"], bound <- [0, 1]] $ \(command, bound) ->
+            it (command <> " prints them from the checkpoint the fold made and again from the checkpoint an advance made of it, on a registry whose fault bound is " <> show bound) $ do
+                world <- Chain.newJointWorld bound 1_000
+                bytes <- getDataFileName "deployment-test/fixtures/keripy-joint-handover.cesr" >>= BS.readFile
+                opening <- either fail pure (parseInceptionExport bytes)
+                events <- either fail pure (streamEvents bytes)
+                case events of
+                    initial : _ -> do
+                        let runtime = Chain.runtimeOf noFaults world
+                            deployed = Chain.worldDeployed world
+                            identity = deployedIdentity deployed
+                            record = deployedRecord deployed
+                            token = either error id (registryToken identity)
+                            printedNow = do
+                                holding <- Chain.checkpointHolding world (Chain.keyOf opening) >>= \case [one] -> pure one; other -> fail ("not one holding: " <> show (length other))
+                                session <- jointSession world runtime (const id) (fst holding)
+                                blueprintFile <- getEnv "KERI_ATTESTED_BLUEPRINT"
+                                (code, out, err) <- runWith (stub session) (resolverOf token identity record) [command, "--aid", T.unpack (inceptionAid opening), "--koios-url", "http://provider.invalid", "--network-magic", "1", "--blueprint", blueprintFile, "--state-token", T.unpack (renderStateToken token)]
+                                (code, err) `shouldBe` (ExitSuccess, "")
+                                -- every line of the state is in the block after the keys: none is printed anywhere else
+                                stateLinesAnywhere (lines out) `shouldBe` stateBlock (lines out)
+                                pure (stateBlock (lines out), stateLinesOf (riMaxEquivocators identity) (snd holding))
+                            -- the five witnesses of the inception the fixture signs, as the event spells them
+                            inceptionWitnesses =
+                                [ "BELkJVENFcDUYQf7zc7cQ2qm6yoft0kdhHX3CI8uWwMh"
+                                , "BJBzc-p2LzI22MZiT8D11u8BaPm1aa80oRY2L2yKItcl"
+                                , "BK8JFNRoGuvg-xC9ive3P5O7SWpnRxk-iLkmpoKWfoo4"
+                                , "BLVVP8SoMur4yPrY8a5H2lnppiNRJxRQyLcsPBeOhcSs"
+                                , "BNHoEPYdl41-7GxB-ra8e6iftDBNc_RNdrUj45GSAyZJ"
+                                ]
+                            -- the three witnesses the first rotation of the fixture adds, in the order the event lists them
+                            handoverWitnesses =
+                                [ "BPD1iZaZEmM3pAMJW4JE9bdkNv5_17J_Zhqh9L8i_nmD"
+                                , "BL28w4ufezQ_noeSLR4l1X2xaYSWWh448WlP2Ga3JJCF"
+                                , "BNBVr-Vgjit4SYclUnpiv0wjOL6m5PFJobTkuAMq7F4J"
+                                ]
+                        riMaxEquivocators identity `shouldBe` Just bound
+                        booked <- registerRegistration runtime (const (pure ())) (Chain.registerRequestOf world opening) >>= either (fail . show) pure
+                        _ <- foldedOrFail world (registeredOutput booked)
+                        (folded, foldedState) <- printedNow
+                        folded `shouldBe` foldedState
+                        folded `shouldBe` ["sequence-number: 0"] <> ["witness: " <> w | w <- inceptionWitnesses] <> ["witness-threshold: 5", "fault-bound: " <> show bound]
+                        _ <- advanceRegistration runtime (const (pure ())) (AdvanceRequest (Chain.worldBlueprint world) identity record (inceptionAid opening) bytes (const (pure (Right [streamRaw initial]))) walletAddress Nothing) >>= either (fail . show) pure
+                        (advanced, advancedState) <- printedNow
+                        advanced `shouldBe` advancedState
+                        -- the advance is visible: the sequence number moved, and the fault bound is still the registry's
+                        advanced `shouldSatisfy` (/= folded)
+                        advanced `shouldSatisfy` ("sequence-number: 1" `elem`)
+                        -- the handover of the fixture: the five witnesses of the inception are cut and three are added, the key is kept
+                        advanced `shouldBe` ["sequence-number: 1"] <> ["witness: " <> w | w <- handoverWitnesses] <> ["witness-threshold: 1", "fault-bound: " <> show bound]
+                        advanced `shouldSatisfy` (("fault-bound: " <> show bound) `elem`)
+                    [] -> expectationFailure "expected the controlled inception"
+    describe "the state of an identifier whose witnesses were handed over, the key kept" $ do
+        let aid = "BKCapfR6Z1mAL_lV-NwtKhSlyZ0jvpf4ZBJ_-Tg0VaTw"
+            -- three witnesses, in a stored order that is not the order of their spellings
+            witnessKeys = [BS.replicate 32 0xff, BS.replicate 32 0, BS.replicate 32 1]
+            witnessSpellings = ["BP" <> replicate 42 '_', "B" <> replicate 43 'A', "BAEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEB"]
+            handover = Move (Just (advanceAction Attested 0)) (Edit (\l -> l{lvSn = 3, lvEpoch = lvEpoch l + 1, lvKeys = (lvKeys l){kmWitnesses = witnessKeys, kmToad = 2}}))
+            printedMoved command moves = do
+                (w, shown, latest) <- movedWorld moves
+                (outcome, out, err) <-
+                    withFiles w $ \(resolver, arguments) ->
+                        runWith (stub (providerOf [latest] (shownBy w (wFold w : shown) [wBooking w, wFold w]))) resolver ([command, "--aid", aid] <> arguments)
+                (outcome, err) `shouldBe` (ExitSuccess, "")
+                pure (lines out)
+        forM_ ["checkpoint", "status"] $ \command -> do
+            it (command <> " prints the sequence number, no witness and a zero threshold of an identifier with no witnesses") $ do
+                linesOf <- printedMoved command []
+                stateBlock linesOf `shouldBe` ["sequence-number: 0", "witness-threshold: 0", "fault-bound: none (the registry is not protected)"]
+                -- an empty roster has no witness line anywhere in the output
+                [l | l <- linesOf, "witness: " `isPrefixOf` l] `shouldBe` []
+                stateLinesAnywhere linesOf `shouldBe` stateBlock linesOf
+            it (command <> " prints the moved sequence number, one line for each witness in stored order, and their threshold, after the current keys and before the checkpoint output") $ do
+                before <- printedMoved command []
+                linesOf <- printedMoved command [handover]
+                stateBlock linesOf
+                    `shouldBe` ["sequence-number: 3"] <> ["witness: " <> w | w <- witnessSpellings] <> ["witness-threshold: 2", "fault-bound: none (the registry is not protected)"]
+                stateLinesAnywhere linesOf `shouldBe` stateBlock linesOf
+                -- the handover is visible: the sequence number moved and the witness lines changed, the key did not
+                [l | l <- linesOf, "current-key: " `isPrefixOf` l] `shouldBe` [l | l <- before, "current-key: " `isPrefixOf` l]
+                stateBlock linesOf `shouldSatisfy` (/= stateBlock before)
+                linesOf `shouldSatisfy` any ("checkpoint-output: " `isPrefixOf`)
+            it (command <> " does not print the checkpoint counter") $ do
+                linesOf <- printedMoved command [handover]
+                -- the handover moves the counter to 1 and the sequence number to 3
+                linesOf `shouldSatisfy` ("sequence-number: 3" `elem`)
+                filter (\l -> any (`isPrefixOf` l) ["epoch", "counter", "checkpoint-counter", "checkpoint-seq"]) linesOf `shouldBe` []
+                linesOf `shouldSatisfy` (not . ("sequence-number: 1" `elem`))
+            it (command <> " prints nothing of the state when no output holds the checkpoint") $ do
+                w <- worldOf "case:B empty"
+                (outcome, out, _) <- withFiles w $ \(resolver, arguments) -> runWith (stub (providerOf [] (const (Right [])))) resolver ([command, "--aid", aid] <> arguments)
+                outcome `shouldBe` ExitSuccess
+                lines out
+                    `shouldBe` [ "source: http://provider.invalid/api/v1"
+                               , "identifier: " <> aid
+                               , "checkpoint: none (no output holds the active token of this identifier)"
+                               ]
     describe "a link the provider cannot show" $
         it "returns the stored state marked not linked, names the link, and prints no digest" $ do
             w <- worldOf "reference:I01"
@@ -539,6 +623,54 @@ spec = describe "ckeri checkpoint and ckeri status over the rebuilt registry" $ 
             (outcome, _, err) <- withFiles w $ \(resolver, arguments) -> runWith (stub (honest w)) resolver (["checkpoint", "--aid", "not-an-identifier"] <> arguments)
             outcome `shouldBe` ExitFailure 1
             err `shouldSatisfy` ("aid-invalid" `isInfixOf`)
+
+{- | The provider session over the chain of a joint world: the transactions it accepted, read by id, and the outputs
+holding the reference, each passed through a transformation.
+-}
+jointSession :: Chain.World -> RegistryRuntime -> (TxIn -> TxOut ConwayEra -> TxOut ConwayEra) -> TxIn -> IO (Session NoWitness IO)
+jointSession world runtime transform ref = do
+    txs <- Chain.accepted world
+    let made = Map.fromList (concatMap producedBy txs)
+        decode tx = do
+            let original = historical tx (Map.toList (Map.restrictKeys made (tx ^. bodyTxL . inputsTxBodyL)))
+                wire = serialize' (eraProtVerHigh @ConwayEra) tx
+            case decodeFullAnnotator (eraProtVerHigh @ConwayEra) "transaction" decCBOR (BSL.fromStrict wire) of
+                Right decoded -> pure original{historicalCbor = wire, historicalTx = decoded}
+                Left failure -> fail ("the transaction bytes do not decode: " <> show failure)
+    history <- traverse decode txs
+    held <- map (\(input, out) -> (input, transform input out)) . Map.toList <$> rtOutputs runtime (Set.singleton ref)
+    let base = providerOf held (const (Right history))
+    pure
+        base
+            { outputs = \query -> case query of
+                AtTxIn ix -> Right . (`Evidenced` Nothing) . map (\(input, out) -> (input, transform input out)) . Map.toList <$> rtOutputs runtime (Set.singleton ix)
+                _ -> outputs base query
+            }
+
+{- | The lines the commands print for the state a checkpoint output holds, read from the datum on the chain: the
+sequence number of the event, a line for each witness in stored order, their threshold and the registry's fault bound.
+-}
+stateLinesOf :: Maybe Natural -> TxOut ConwayEra -> [String]
+stateLinesOf bound out = case inlineDatumOf out >>= checkpointDatumFromData of
+    Just (V2 Live{lvSn, lvKeys = KeyMaterial{kmWitnesses, kmToad}}) ->
+        ["sequence-number: " <> show lvSn]
+            <> ["witness: " <> B8.unpack (qb64WitnessVerkey key) | key <- kmWitnesses]
+            <> ["witness-threshold: " <> show kmToad, faultBoundLine bound]
+    _ -> error "the checkpoint output holds a live datum"
+
+-- | The line that tells the registry's fault bound: the number, or that the registry has none.
+faultBoundLine :: Maybe Natural -> String
+faultBoundLine = maybe "fault-bound: none (the registry is not protected)" (\n -> "fault-bound: " <> show n)
+
+-- | Every line of the state a command prints, wherever it stands in the output.
+stateLinesAnywhere :: [String] -> [String]
+stateLinesAnywhere = filter (\l -> any (`isPrefixOf` l) ["sequence-number: ", "witness: ", "witness-threshold: ", "fault-bound: "])
+
+-- | What a command prints between its last @current-key:@ line and its @checkpoint-output:@ line.
+stateBlock :: [String] -> [String]
+stateBlock linesOf =
+    takeWhile (not . ("checkpoint-output: " `isPrefixOf`)) $
+        dropWhile ("current-key: " `isPrefixOf`) (dropWhile (not . ("current-key: " `isPrefixOf`)) linesOf)
 
 -- | The opener a command is given: the session of a stub, in place of a provider.
 stub :: Session NoWitness IO -> ProviderReadOpener

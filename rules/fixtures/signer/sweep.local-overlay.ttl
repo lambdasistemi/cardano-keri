@@ -1,0 +1,20 @@
+@prefix cardano: <https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix : <urn:signer:overlay#> .
+
+:signer_payer a cardano:Entity ;
+  rdfs:label "signer.payer" ;
+  cardano:hasIdentifier _:signer_payer .
+
+_:signer_payer a cardano:Identifier ;
+  cardano:leafType "PaymentKey" ;
+  cardano:bytesHex "7b65bd9e9a42749ea32c43a4629eb4c71e7677c9f2a0b83ae856815c" .
+
+:signer_payer_address a cardano:Entity ;
+  rdfs:label "addr_test1vpakt0v7nfp8f84r93p6gc57knr3uanhe8e2pwp6aptgzhq48rfhx" ;
+  cardano:hasIdentifier _:signer_payer_address .
+
+_:signer_payer_address a cardano:Identifier ;
+  cardano:leafType "PaymentKey" ;
+  cardano:bytesHex "7b65bd9e9a42749ea32c43a4629eb4c71e7677c9f2a0b83ae856815c" .
+

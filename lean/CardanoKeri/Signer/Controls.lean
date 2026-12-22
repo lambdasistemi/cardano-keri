@@ -1,5 +1,6 @@
 import CardanoKeri.Signer.ShapeRefusals
 import CardanoKeri.Signer.CheckpointRefusals
+import CardanoKeri.CheckpointSuspensionWitnesses
 
 /-! # Controls: each guard has a transaction only it refuses
 
@@ -126,16 +127,19 @@ the payer's own. -/
 theorem payer_is_not_owed_itself : NothingButPayments i release runGenesis (payerOf 42) returnToSelf := by
   signer_decide
 
-/-- A fold of the run that donates nothing to the treasury, though it folds a registration. The
-statements hold of it; the application refuses it. -/
-def foldWithoutDonation : Observation := {foldedObs with donation := 0}
+/-- A fold of the run whose approval is not burnt: it donates exactly the dues, places what the fold
+places and runs the deployment's scripts, but the fold consumes the request's approval. The
+statements hold of it; the application refuses it. (The fold that donates nothing no longer
+serves: the statements fix the donation, so they refuse it.) -/
+def foldApprovalKept : Observation :=
+  {foldedObs with assets := {foldedObs.assets with mint := [(active, 1)]}}
 
 /-- The signer needs the step's own acceptance: the statements alone accept a transaction the
 step refuses. -/
 theorem signer_needs_the_step :
-    NothingButPayments i release runGenesis (payerOf 6) foldWithoutDonation ∧
-    OnlyDeploymentScripts runScripts runScript foldWithoutDonation ∧
-    ¬ appAccepts (payerOf 6) runScripts runScript foldWithoutDonation := by
+    NothingButPayments i release runGenesis (payerOf 6) foldApprovalKept ∧
+    OnlyDeploymentScripts runScripts runScript foldApprovalKept ∧
+    ¬ appAccepts (payerOf 6) runScripts runScript foldApprovalKept := by
   signer_decide
 
 /-- The rotation's successor at another address, holding a further token, or with another datum:
@@ -658,6 +662,91 @@ theorem sweep_deposit_reference_and_index_each_refuse :
     commitmentSweepAccepts commitmentTerms commitmentInput.reference 0 9 sweepInputShort = false ∧
     commitmentSweepAccepts commitmentTerms ⟨99, 0⟩ 0 9 sweepObs = false ∧
     commitmentSweepAccepts commitmentTerms commitmentInput.reference 7 9 sweepObs = false := by
+  signer_decide
+
+
+/-! ## Donation controls: the donation is exactly the step's dues
+
+The statements fix the treasury donation to the dues of the step (`requiredTreasury` for an
+application transaction, the flow's donation for a checkpoint spend, zero for every other step). A
+donation of one lovelace more or less is refused, and so is any donation by a step that owes
+none. -/
+
+/-- The run's fold donating one lovelace more than its dues. -/
+def foldOverDonated : Observation := {foldedObs with donation := foldedObs.donation + 1}
+/-- ... one lovelace less. -/
+def foldUnderDonated : Observation := {foldedObs with donation := foldedObs.donation - 1}
+/-- The run's terminating fold donating one lovelace more than its dues. -/
+def terminatedOverDonated : Observation := {terminatedObs with donation := terminatedObs.donation + 1}
+/-- A booking, which owes the treasury nothing, that donates. -/
+def bookingDonating : Observation := {regObs with donation := 1}
+/-- A return, which owes the treasury nothing, that donates. -/
+def returnDonating : Observation := {returnObs with donation := 1}
+
+/-- A fold donates exactly its dues: the honest fold passes, one more lovelace and one less are
+refused, and so is the fold that donates nothing. -/
+theorem fold_donation_is_exactly_the_dues :
+    NothingButPayments i release runGenesis (payerOf 6) foldedObs ∧
+    ¬ NothingButPayments i release runGenesis (payerOf 6) foldOverDonated ∧
+    ¬ NothingButPayments i release runGenesis (payerOf 6) foldUnderDonated ∧
+    ¬ NothingButPayments i release runGenesis (payerOf 6) {foldedObs with donation := 0} := by
+  signer_decide
+
+/-- A terminating fold donates exactly its termination dues. -/
+theorem terminating_fold_donation_is_exactly_the_dues :
+    NothingButPayments i release runGenesis (payerOf 6) terminatedObs ∧
+    ¬ NothingButPayments i release runGenesis (payerOf 6) terminatedOverDonated := by
+  signer_decide
+
+/-- An application step that owes nothing donates nothing. -/
+theorem application_step_without_dues_donates_nothing :
+    NothingButPayments i release runGenesis (payerOf 42) regObs ∧
+    ¬ NothingButPayments i release runGenesis (payerOf 42) bookingDonating ∧
+    NothingButPayments i release runGenesis (payerOf 6) returnObs ∧
+    ¬ NothingButPayments i release runGenesis (payerOf 6) returnDonating := by
+  signer_decide
+
+/-- A checkpoint spend donates what its flow donates: an ordinary flow, nothing. -/
+theorem checkpoint_spend_donates_nothing :
+    CheckpointNothingButPayments (releaseTerms i rp Checkpoint.Examples.p) release active 11 (payerOf 5)
+        carrier rotatedFlow (.present rotatedLive) rotationOfFive ∧
+    ¬ CheckpointNothingButPayments (releaseTerms i rp Checkpoint.Examples.p) release active 11 (payerOf 5)
+        carrier rotatedFlow (.present rotatedLive) {rotationOfFive with donation := 1} := by
+  signer_decide
+
+/-- The commitment and attestation steps owe the treasury nothing: each honest step passes and the
+same step donating one lovelace is refused. -/
+theorem commitment_and_attestation_steps_donate_nothing :
+    (CommitmentOpenSignerAccepts commitmentTerms scripts isScript p42 openSeed openingObs ∧
+      ¬ CommitmentOpenSignerAccepts commitmentTerms scripts isScript p42 openSeed
+        {openingObs with donation := 1}) ∧
+    (CommitmentRevealSignerAccepts commitmentTerms scripts isScript p9 commitmentInput.reference 0
+        revealObs ∧
+      ¬ CommitmentRevealSignerAccepts commitmentTerms scripts isScript p9
+        commitmentInput.reference 0 {revealObs with donation := 1}) ∧
+    (CommitmentSweepSignerAccepts commitmentTerms scripts isScript p9 commitmentInput.reference 0
+        sweepObs ∧
+      ¬ CommitmentSweepSignerAccepts commitmentTerms scripts isScript p9
+        commitmentInput.reference 0 {sweepObs with donation := 1}) ∧
+    (AttestationMintSignerAccepts attestationTerms scripts isScript p42 mintObs ∧
+      ¬ AttestationMintSignerAccepts attestationTerms scripts isScript p42 {mintObs with donation := 1}) ∧
+    (AttestationBurnSignerAccepts attestationTerms scripts isScript p42 700 burnChosenObs ∧
+      ¬ AttestationBurnSignerAccepts attestationTerms scripts isScript p42 700
+        {burnChosenObs with donation := 1}) := by
+  signer_decide
+
+/-- A refutation of a suspension claim donates the treasury amount of the recorded stake and no
+more: the flow of the model's refutation (`refutedFlow`) donates 7, the transaction that donates 7
+passes, and one lovelace more is refused. The signer accepts no suspended spend yet, so the
+statement is the clause itself over the suspended flow's donation (`SFlow.donation`, the field
+`flowDonation` reads for an ordinary flow). -/
+def refutationDonating (donation : Nat) : Observation :=
+  observation [carrier] [advanced] [] (donation := donation)
+
+theorem refutation_donates_its_treasury_amount :
+    DonationIs (Checkpoint.Suspension.Witnesses.refutedFlow 5).donation (refutationDonating 7) ∧
+    ¬ DonationIs (Checkpoint.Suspension.Witnesses.refutedFlow 5).donation (refutationDonating 8) ∧
+    ¬ DonationIs (Checkpoint.Suspension.Witnesses.refutedFlow 5).donation (refutationDonating 6) := by
   signer_decide
 
 end CardanoKeri.Signer

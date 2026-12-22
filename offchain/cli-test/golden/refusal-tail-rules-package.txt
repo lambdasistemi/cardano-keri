@@ -1,7 +1,7 @@
 Usage: ckeri registry rules-package [--config FILE] --koios-url URL
        --network-magic N [--koios-token-file FILE] [--network-time DIR]
        [--wallet-config FILE] [--blueprint FILE] [--registry ADDRESS]
-       [--state-token POLICY.NAME] --package-out VALUE --payer VALUE
-       [--burn-attestation VALUE] [--rules VALUE] [--trace LEVEL] [--trace-to
-       SINK] [--trace-format FORMAT]
+       [--state-token POLICY.NAME] --package-out VALUE [--burn-attestation
+       VALUE] [--rules VALUE] [--trace LEVEL] [--trace-to SINK]
+       [--trace-format FORMAT]
 Try 'ckeri registry rules-package --help'.

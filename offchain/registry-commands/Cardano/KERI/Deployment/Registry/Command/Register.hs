@@ -19,7 +19,7 @@ module Cardano.KERI.Deployment.Registry.Command.Register (
 
 import Cardano.KERI.AID.Application (ApplicationParameters (..))
 import Cardano.KERI.AID.Release (ReleaseIdentity (..))
-import Cardano.KERI.Deployment.Registry.Chain (Boundary (..), SubmitError (..))
+import Cardano.KERI.Deployment.Registry.Chain (Boundary (..), Refusal, SubmitError (..))
 import Cardano.KERI.Deployment.Registry.Command.Common (
     RegistryResolver,
     RegistryWriter,
@@ -31,6 +31,7 @@ import Cardano.KERI.Deployment.Registry.Command.Common (
     productionResolver,
     productionWriter,
     readExport,
+    refusalFields,
     renderRefusal,
     renderSubmitFailure,
     renderTxIn,
@@ -111,19 +112,31 @@ runRegistryRegisterWith resolver writer settings = finishCommand (rgTrace settin
                     , registerPayer = payer
                     , registerDeposit = rgDeposit settings
                     }
-        fields <- textFields . (note <>) <$> readIORef reported
+        reportedFields <- textFields . (note <>) <$> readIORef reported
         case outcome of
-            Right _ -> pure fields
+            Right _ -> pure reportedFields
             -- a run that only stages its transactions settled none: whatever it built is what it planned, and nothing was spent
-            Left failure
-                | staged ->
-                    refusedWithPlanned (registerStopClass staged failure) [] (unlines (renderRegisterFailure failure <> ["the transactions built before the refusal were only staged for the signer: none was signed or sent"])) fields
-                | otherwise ->
-                    refusedWithPlanned
-                        (registerStopClass staged failure)
-                        (["premint-transaction", "premint-fee", "proof-output", "premint-evaluated-units"] <> [label | (label, _) <- fields, "certificate-" `T.isPrefixOf` label])
-                        (unlines (renderRegisterFailure failure))
-                        fields
+            Left failure ->
+                let readings = textFields (concatMap refusalFields (registerRefusal failure))
+                    fields = reportedFields <> readings
+                    -- the readings a time refusal was made from stay at the top of the receipt, in milliseconds
+                    settledLabels = map fst readings
+                 in if staged
+                        then refusedWithPlanned (registerStopClass staged failure) settledLabels (unlines (renderRegisterFailure failure <> ["the transactions built before the refusal were only staged for the signer: none was signed or sent"])) fields
+                        else
+                            refusedWithPlanned
+                                (registerStopClass staged failure)
+                                (["premint-transaction", "premint-fee", "proof-output", "premint-evaluated-units"] <> [label | (label, _) <- reportedFields, "certificate-" `T.isPrefixOf` label] <> settledLabels)
+                                (unlines (renderRegisterFailure failure))
+                                fields
+
+-- | The refusal a booking stopped on, when it stopped on one, whatever settled before it.
+registerRefusal :: RegisterFailure -> Maybe Refusal
+registerRefusal = \case
+    RegisterRefused refusal -> Just refusal
+    RegisterRefusedAfterPremint _ _ refusal -> Just refusal
+    RegisterAfterCertificates _ inner -> registerRefusal inner
+    _ -> Nothing
 
 {- | What a booking reports as it happens, as the fields of its receipt: each is a label and the value it names, kept apart as they were made. A step that is only
 said (the handoff of the booking to the node) makes no field.
@@ -257,6 +270,7 @@ renderStop =
         EvaluationFailed _ -> True
         PurposesDiffer _ -> True
         BudgetExceeded _ _ -> True
+        UnitsUnderDeclared _ -> True
         SigningRefused _ -> True
         NodeFailed _ -> True
         NodeDown _ -> True

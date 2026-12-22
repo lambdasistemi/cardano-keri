@@ -8,7 +8,7 @@ Answer only from `docs/user/*.md` (cited) or from `--help`; where they say nothi
 
 **The deposit of a registered identifier has no owner exit.** Say this in the first answer, before any cost question: once the fold delivers the checkpoint, the deposit stays in it, and the user guides describe no way for the controller to take it back; the only deposit that returns is that of a request that was never folded, after its deadline (`register-on-a-local-devnet.md`, "An unfolded request comes back"). If the guides are asked for more, say they describe nothing more.
 
-Two words the first screens use, to explain before the first command that prints them: **Koios** is the kind of service the commands ask to read the chain (here the local chain's own address; no token is needed, a token file is optional and only some hosted services want one), and **`ckeri: not for mainnet`** is the line the five commands that act on a registry (`registry deploy`, `register`, `fold`, `return`, `advance`) print, also when they succeed (the reading commands `checkpoint`, `status`, `list`, `payer`, `board`, `manifest` and `--version` do not print it), to say that the software is for test networks only; it is not a warning about the command and it is expected. Say both in your first answer, in these plain words. Before each command that spends, this sentence as written: "If your booking is folded, your 77 test ADA stays in the checkpoint, and the guides describe no way for you to take it back."
+Two words the first screens use, to explain before the first command that prints them: **Koios** is the kind of service the commands ask to read the chain (here the local chain's own address; no token is needed, a token file is optional and only some hosted services want one), and **`ckeri: not for mainnet`** is the line the five commands that act on a registry (`registry deploy`, `register`, `fold`, `return`, `advance`) print, also when they succeed (the reading commands `checkpoint`, `status`, `list`, `payer`, `board`, `manifest` and `--version` do not print it), to say that the software is for test networks only; it is not a warning about the command and it is expected. Say both in your first answer, in these plain words. Before each command that spends, this sentence as written: "If your booking is folded, its deposit, 77 test ADA in the demo, goes into the checkpoint. An advance can pay 2 of it to whoever lands it, and the guides describe no way for you to take the rest back."
 
 ## What one can do with it
 
@@ -26,7 +26,7 @@ From `register-on-a-local-devnet.md` and `registry-journey.md`:
 ## What is the person's to do (their responsibilities)
 
 - Keep their own KERI identifier and its signed export (the registry never holds their keys; a signed KERI rotation authorises a change, the Cardano wallet only pays: `registry-journey.md`, "Rotate and read again").
-- Keep their own wallet vault and its passphrase **to themselves**; they sign with it. The agent never needs the passphrase (the help of `ckeri wallet sign`: the passphrase is read from the terminal with the echo off or from a descriptor, and "no output, refusal or trace names it"). `ckeri registry` does the same: with `--signing-key-vault` and no `--passphrase-fd` it asks at the terminal, once, with the echo off; `--passphrase-fd N` is for scripts.
+- Keep their own wallet vault and its passphrase **to themselves**; they sign with it. The agent never needs the passphrase (`ckeri wallet sign` reads the passphrase from the terminal, with the echo off, or from a descriptor). `ckeri registry` does the same: with `--signing-key-vault` and no `--passphrase-fd` it asks at the terminal, once, with the echo off; `--passphrase-fd N` is for scripts.
 - Fold the booked request **before its deadline**; the deadline is the booking's upper bound plus the registry's process time (`registry-journey.md`, "Book the registration and fold the public request", and `--process-time` of `ckeri registry deploy`).
 - Know which network they are on: the local test chain has network magic 42, preprod 1 (the help of `ckeri wallet submit`).
 
@@ -58,6 +58,6 @@ See `refusals-and-exit-codes.md` for each refusal in the person's own terms. Sum
 - a second booking of a registered identifier is refused before anything is sent (`register-on-a-local-devnet.md`, "A second registration of a registered AID cannot be folded");
 - a fold after the request's deadline is refused (`register-on-a-local-devnet.md`, "A late fold is refused");
 - a provider that fails or cannot give the registry's whole history stops a fold before anything is signed (`registry-journey.md`);
-- a staged transaction whose window ended is refused as expired: rebuild the bundle (the help of `ckeri wallet submit`).
+- a staged transaction whose window ended is refused as expired: rebuild the bundle (`refusals-and-exit-codes.md`).
 
 Anything else about the project (poison, bonds, conviction, hunters): the pages exist (`docs/user/poison.md`, `hunters.md`) but describe design or other parts; say so and send the person to them rather than answering.

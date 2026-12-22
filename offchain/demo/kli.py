@@ -1,4 +1,4 @@
-"""kli of the demo shell: keripy 1.3.5's own command line, with three things done for the person.
+"""kli of the demo shell: keripy 1.3.5's own command line, with four things done for the person.
 
 1. libsodium: pysodium finds it through ctypes.util.find_library, which finds nothing under the demo shell's PATH, so the library the
    shell ships is named here (the wrapper script of the shell passes its path in DEMO_KLI_LIBSODIUM).
@@ -9,9 +9,14 @@
 3. The passcode, asked at a hidden prompt, once per command. keripy 1.3.5 asks only after a first failed attempt, prints two lines of diagnosis
    (which land in a file when the output of `kli export` is redirected), and `kli incept` cannot ask at all: its retry finds the configuration
    file closed by the failed attempt ("File ... not opened").
+4. The witness threshold of `kli rotate`. keripy computes a new threshold when a rotation is given none: 3 for three witnesses, so a plain
+   rotation of an identifier incepted with two receipts of three asks for three. Here `kli rotate` keeps the identifier's own threshold when
+   neither the command line nor its options file gives one and the rotation leaves the witnesses as they are, also when it names
+   them all again. When it cuts, adds or replaces witnesses, keripy's default stands. No other command is touched, also where it rotates (a delegation confirmed, a credential registry).
 
-keripy's own main runs unchanged. The three things are done to the namespace its parser returns, after the command line has been parsed and
-validated: the passcode is read from the terminal (never from standard input), stored in the namespace's `bran`, and handed to the handler in
+keripy's own main runs unchanged. The library is named before keripy is imported; the pool and the passcode go into the namespace keripy's parser
+returns, after the command line has been parsed and validated; the threshold is given to the rotation once the keystore is open and before any key
+moves. The passcode, when the prompt asks for it, is read from the terminal (never from standard input), stored in the namespace's `bran`, and handed to the handler in
 this process. It is therefore never in the arguments of the process (/proc/PID/cmdline), never in Python's sys.argv (an argument error
 cannot print it), in no file and in no environment variable.
 """
@@ -31,7 +36,21 @@ ASKS_PASSCODE = {"incept", "status", "export", "oobi.resolve", "rotate"}
 find_library = ctypes.util.find_library
 ctypes.util.find_library = lambda name: LIBSODIUM if name in ("sodium", "libsodium") else find_library(name)
 
+from keri.app.cli.commands import rotate  # noqa: E402
 from keri.app.cli.kli import main  # noqa: E402
+
+prepare_rotation = rotate.RotateDoer.__init__
+
+
+def prepare_rotation_keeping_threshold(rotation, *arguments, **keywords):
+    prepare_rotation(rotation, *arguments, **keywords)
+    if rotation.toad is None and not (rotation.cuts or rotation.adds):
+        hab = rotation.hby.habByName(name=rotation.alias)
+        if hab is not None and hab.kever.wits and set(rotation.wits or hab.kever.wits) == set(hab.kever.wits):
+            rotation.toad = hab.kever.toader.num
+
+
+rotate.RotateDoer.__init__ = prepare_rotation_keeping_threshold
 
 
 def hidden_prompt(prompt):

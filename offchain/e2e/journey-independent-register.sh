@@ -69,7 +69,7 @@ timedir=$(printf '%s' "$settings" | jq -r '.networkTimeDirectory // empty')
 ok "the chain is up at $url (protocol version 11), $(( $(date +%s) - chain_started )) s after its start"
 exchange_log=$work/evidence/independent-facade-sources.jsonl
 provider=(--koios-url "$url" --network-magic 42 --network-time "$timedir")
-terms=(--registration-cost 1000000 --minimum-tip 1500000 --process-time 90000 --booking-width 60000 --minimum-ada 5000000 --max-equivocators 1)
+terms=(--registration-cost 1000000 --minimum-tip 1500000 --process-time 90000 --booking-width 60000 --max-equivocators 1)
 # the provider's own record of what it forwarded to the node
 sends() {
   [[ -f $exchange_log ]] || { echo "unreadable"; return; }

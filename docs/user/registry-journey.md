@@ -29,14 +29,14 @@ blueprint="$(nix build --no-link --print-out-paths ./offchain#plutus-blueprint)"
 If you are bringing up the private fixture, install [Singular's devnet](https://lambdasistemi.github.io/singular/docs/install/); the wallet commands are `ckeri wallet` ([the wallet commands](../wallet.md)). Create the wallets with `ckeri wallet create --out PATH --network-magic 42` and obtain each address with `ckeri wallet address --signing-key-vault PATH --network-magic 42`. In the node environment, the following starts the fixture in its own terminal. Keep it running and wait for both funding receipts.
 
 ```bash
-devnet --evidence-dir "$PWD/evidence" \
+devnet --protocol-version 11 --evidence-dir "$PWD/evidence" \
   --fund-address "$ALICE_ADDRESS:6:5000000000" \
   --fund-address "$BOB_ADDRESS:4:500000000" > fixture.json
 ```
 
-Start it with epochs of 500 slots, not the default 100: deploy publishes eight bodies in a row, and with 100-slot epochs the second body is refused as expired. Give `devnet` a copy of Singular's `genesis-protocol-11` directory whose `shelley-genesis.json` has `"epochLength": 500` and nothing else changed, with `E2E_GENESIS_DIR_PROTOCOL_11=DIR` in its environment (the flake's `pv11LongEpochGenesis` is that copy).
+Start it with epochs of 500 slots, not the default 100: deploy builds and sends ten transactions, and an epoch of 100 slots lasts 10 seconds here, so they can expire before they are sent. Give `devnet` a copy of Singular's `genesis-protocol-11` directory whose `shelley-genesis.json` has `"epochLength": 500` and nothing else changed, with `E2E_GENESIS_DIR_PROTOCOL_11=DIR` in its environment (the flake's `pv11LongEpochGenesis` is that copy). Such an epoch still lasts only 50 seconds, and a transaction built late in one can expire before it is sent: a write is then refused with `… validity upper bound N is at or before the tip slot M: rebuild the bundle`, nothing is submitted or spent, and the same command is run again.
 
-Read `providerUrl`, `networkTimeDirectory` and `privateProbeSocket` from `fixture.json`. If the fixture starts on an earlier protocol, run `scripts/local-chain/enact-pv11.sh` from this checkout in the node environment with that private socket as its argument. Wait for `time-manifest.json` in the network-time directory to report `protocolMajor` 11. The [private-chain fixture procedure](https://github.com/lambdasistemi/cardano-keri/blob/main/scripts/local-chain/link-dec9.sh) gives the funding and protocol checks.
+Read `providerUrl` and `networkTimeDirectory` from `fixture.json`. `--protocol-version 11` is what the registry's scripts need: without it the fixture starts at protocol 10. Wait for `time-manifest.json` in the network-time directory to report `protocolMajor` 11. The [private-chain fixture procedure](https://github.com/lambdasistemi/cardano-keri/blob/main/scripts/local-chain/link-dec9.sh) gives the funding and protocol checks.
 
 Set `KOIOS_URL` and `NETWORK_TIME` to the private chain's provider URL and network-time directory. Set `ALICE_ADDRESS`, `ALICE_VAULT`, `BOB_ADDRESS` and `BOB_VAULT` to the funded addresses and absolute vault paths. Each signer supplies their own passphrase. The commands below use a fresh descriptor 3 for each write, opened from the corresponding passphrase file. Set `ALICE_PASSPHRASE_FILE` and `BOB_PASSPHRASE_FILE` to protected local paths on the respective signers' machines. Use a clean shell without competing provider or signing settings.
 
@@ -55,12 +55,20 @@ bob=(--signing-key-vault "$BOB_VAULT" --passphrase-fd 3)
 
 ## Deploy
 
-Alice chooses the registry terms once. Set `MAX_EQUIVOCATORS` to her chosen nonnegative bound on the number of historical witnesses that may sign conflicting rotations. The registry records this bound at genesis. Use the protected blueprint for the deployment. The process window and booking width below are milliseconds. The monetary amounts are lovelace. The receipt names the registry by its state token (`stateToken`, `POLICY.NAME`): every later command and every other role names the registry with it, and no file of the deployment is kept or passed. The command still writes `release-identity.json` and `reference-outputs.json` into the working directory by default; nothing later reads them.
+Alice chooses the registry terms once. Two of them have a rule behind the value, and the command below uses the values the rule asks for.
+
+**The fault bound is 0** (`--max-equivocators`, recorded at genesis). With a fault bound F and N witnesses in the outgoing pool, a rotation needs receipts from floor((N + F) / 2) + 1 of them. With F = 0 that is a plain majority of the outgoing pool; two such majorities share a witness, so the guarantee holds as long as no historical witness signs both of two conflicting rotations, and that is all 0 assumes. A larger F never asks for fewer outgoing receipts, asks for more on some roster sizes (the requirement grows by one each time N + F reaches an even number: with five outgoing witnesses F = 0 asks for three receipts and F = 1 asks for four, with six both ask for four), and tolerates up to F such witnesses; a guide that uses another value says why beside the command ([joint witness confirmation](../design/joint-witness-confirmation.md)).
+
+**The minimum ADA is the release's** (5000000 lovelace, 5 ADA), and it is not chosen at deploy: the checkpoint validator holds that value, so the deploy takes it from the release and the command has no flag for it. The release's termination carrier (1500000 lovelace) plus `--minimum-tip` must also fit within the minimum ADA, so the minimum tip is at most 3500000 lovelace.
+
+**The booking width leaves time to sign outside the run** (`--booking-width 90000`, with `--process-time 120000`, at least as long). The booking width is how long a staged booking's transactions stay valid: the booking's validity interval starts at the chain tip and is no wider than the width. A booking staged for signing elsewhere ([Stage a transaction, sign it elsewhere, send it](#stage-a-transaction-sign-it-elsewhere-send-it)) is signed and sent after the command has returned, so the width must cover that time; with a width of 5000 (5 seconds) the bundle expired before it was signed on a local devnet. On a public network the width must also be wide enough to hold a block: a width of 5000 is 5 slots, preprod makes a block about every 20 seconds (active-slot coefficient 0.05), and 5 slots hold a block with probability 1 - 0.95^5, about 23 %, so about four bookings in five expire unplaced (90000 is 90 slots there, and 1 - 0.95^90 is above 99 %; [issue 666](https://github.com/lambdasistemi/cardano-keri/issues/666)). The terms are fixed at the deploy, so a registry with a narrow width has to be replaced. The interval is as many whole slots as fit in the width and in the node's forecast horizon, counted from the tip, so it can be shorter than the width; the receipt of the booking prints both, `intended-width-ms` and `actual-width-ms`.
+
+Use the protected blueprint for the deployment. The process window and booking width below are milliseconds. The monetary amounts are lovelace. The receipt names the registry by its state token (`stateToken`, `POLICY.NAME`): every later command and every other role names the registry with it, and no file of the deployment is kept or passed. The command writes no file unless asked: `--release-identity-out FILE` and `--reference-record-out FILE` each write one of its two files (the release identity and the reference-output record), and without them the receipt holds that content under `releaseIdentity` and `referenceOutputs`, so a second deploy in the same folder is not refused. Nothing later reads either file.
 
 ```bash
 "$ckeri" registry deploy "${chain[@]}" "${alice[@]}" --blueprint "$blueprint" \
-  --registration-cost 1000000 --minimum-tip 500000 --process-time 90000 --booking-width 5000 \
-  --minimum-ada 2000000 --max-equivocators "${MAX_EQUIVOCATORS:?}" \
+  --registration-cost 1000000 --minimum-tip 500000 --process-time 120000 --booking-width 90000 \
+  --max-equivocators 0 \
   3<"$ALICE_PASSPHRASE_FILE" | tee deploy.json
 STATE_TOKEN="$(jq -r '.stateToken // empty' deploy.json)"
 [[ $STATE_TOKEN =~ ^[0-9a-f]{56}\.[0-9a-f]{64}$ ]]
@@ -88,7 +96,7 @@ jq -e --arg booked "$pending" 'any(.folded[]; .output == $booked)' fold.json
 
 ## Read the checkpoint
 
-A reader needs the provider, identifier, blueprint and the registry's state token. No signing credential is involved. Check the `current-key` lines and the `checkpoint-output`. The read also prints the token the checkpoint output holds (`checkpoint-token-policy` and `checkpoint-token-name`, in hex) and, with the links, the slot and block hash the provider places the fold in (`fold-chain-point`; `not linked` with the reason when the provider does not give it). With `links: complete`, compare `fold-transaction` and `pending-output` with the preceding steps. A response of `links: not linked` identifies the failed link and leaves the inception digest unestablished.
+A reader needs the provider, identifier, blueprint and the registry's state token. No signing credential is involved. Check the `current-key` lines and the `checkpoint-output`. After the keys the read prints the state the registry holds: the `sequence-number` of the identifier's latest event, one `witness` line for each witness in stored order, the `witness-threshold`, and the registry's `fault-bound` (its maximum number of equivocators, or `none (the registry is not protected)`). A witness handover, the same key with other witnesses, shows as a moved sequence number and changed `witness` lines. The read also prints the token the checkpoint output holds (`checkpoint-token-policy` and `checkpoint-token-name`, in hex) and, with the links, the slot and block hash the provider places the fold in (`fold-chain-point`; `not linked` with the reason when the provider does not give it). With `links: complete`, compare `fold-transaction` and `pending-output` with the preceding steps. A response of `links: not linked` identifies the failed link and leaves the inception digest unestablished.
 
 ```bash
 "$ckeri" checkpoint "${chain[@]}" "${release[@]}" --state-token "$STATE_TOKEN" --aid "$AID" | tee before.txt
@@ -133,7 +141,7 @@ A successful read prints the checkpoint output and confirms qualification throug
 
 ## Return a request that was never folded
 
-A request that was not folded before its deadline can be returned by anyone with a wallet: the deposit goes back to the address committed in the request and the returner keeps the tip. The refund is one output of its own, holding only ada and a small inline datum that names the request it repays (the transaction id and output index); this is the code after issue 757, not release 0.12.0, which pays the refund without the datum ([how a payment arrives](../what-it-does.md#how-a-payment-arrives)). The command refuses before any transaction while the deadline has not passed, and says from when the request can be returned.
+A request that was not folded before its deadline can be returned by anyone with a wallet: the deposit goes back to the address committed in the request and the returner keeps the tip. The refund is one output of its own, holding only ada and a small inline datum that names the request it repays (the transaction id and output index); this is the code after issue 757, not release 0.12.0, which pays the refund without the datum ([how a payment arrives](../what-it-does.md#how-a-payment-arrives)). The command refuses before any transaction while the deadline has not passed, and says how long is left, measured on the chain, and the deadline as a UTC time.
 
 ```console
 $ ckeri registry return --koios-url "$KOIOS_URL" --network-time "$NETWORK_TIME" --network-magic 42 \
@@ -141,16 +149,27 @@ $ ckeri registry return --koios-url "$KOIOS_URL" --network-time "$NETWORK_TIME" 
     --request "$BOOKING_OUTPUT" 3<passphrase-file
 ```
 
-Too early, exit 10: `registry return refused by the command, before any transaction: deadline-not-reached: the request's deadline is N ms, …; the request can be returned from N ms`, then `nothing was submitted; nothing was spent`. After the deadline, exit 0: `return-transaction`, `refund-address`, `refund-lovelace` (the deposit and the registration cost: 60,000,000 for a 59,000,000 deposit), `tip-lovelace` (500,000, the returner's) and `return-fee`. On the local test chain the return fee measured 787,127 lovelace.
+Too early, exit 10: `registry return refused by the command, before any transaction: deadline-not-reached: 3 min 44 s left until the request's deadline of 2026-12-07T19:45:30.300Z, measured from the start of the chain's tip slot (2026-12-07T19:41:46.700Z); the command can be run again then`, then `nothing was submitted; nothing was spent`. After the deadline, exit 0: `return-transaction`, `refund-address`, `refund-lovelace` (the deposit and the registration cost: 60,000,000 for a 59,000,000 deposit), `tip-lovelace` (500,000, the returner's) and `return-fee`. On the local test chain the return fee measured 787,127 lovelace. A refusal carries the readings it was made from, in milliseconds, as the receipt fields `deadline-ms`, `tip-slot-start-ms` and `machine-clock-ms`.
 
 ## Stage a transaction, sign it elsewhere, send it
 
-A write command takes `--wallet-address ADDR --bundle FILE` in place of `--signing-key-vault`: it stages the transactions, writes the bundle (the file must not exist) and exits with status 19, waiting for signatures, which is the expected result of this route and not a failure. Nothing is signed or sent.
+A write command takes `--wallet-address ADDR --bundle FILE` in place of `--signing-key-vault`: it stages the transactions, writes the bundle (the file must not exist) and exits with status 19, waiting for signatures, which is the expected result of this route and not a failure. Nothing is signed or sent. The bundle is version 2, carrying the transactions that made what its transactions spend: signing it needs `ckeri` 0.14.0 or later, or `cwt` 0.3.0 or later, and an older one refuses it before anything is signed, with `the bundle's version is 2, and this codec reads only version 1`. A payment bundle that `ckeri wallet send --bundle` writes is version 2 too, or version 1 when the transactions that produced its inputs cannot be read. Register from an address without a stake part: the refund and the checkpoint refund are then owed to it, and the signer's rules report an honest return or conviction of a registration made from an address with one ([why](signer-rules.md#what-counts-as-a-payment)).
+
+The lines below use the variables of the sections above. `inception.cesr` is registered by now, so they book another identifier: `second.cesr` is its signed inception, made and exported in the same way.
 
 ```console
-$ ckeri registry register --koios-url "$KOIOS_URL" --network-time "$NETWORK_TIME" --network-magic 42 \
-    --blueprint "$BLUEPRINT" --state-token "$STATE_TOKEN" --wallet-address "$CONTROLLER_ADDRESS" \
-    --bundle booking.bundle --kli-export inception.cesr
+$ "$ckeri" registry register "${chain[@]}" "${release[@]}" --state-token "$STATE_TOKEN" \
+    --wallet-address "$ALICE_ADDRESS" --bundle booking.bundle --kli-export second.cesr
 ```
 
-The receipt names the bundle (`bundle.written`), the address that must sign (`bundle.signers`) and what the transactions will produce (`expected`). The bundle can be read before it is signed: each transaction has its step, its identity, its deadline and its signer. The signature is made with `ckeri wallet sign`, which opens the person's own vault, and the signed bundle is sent with `ckeri wallet submit`; both are described in [Singular's documentation](https://lambdasistemi.github.io/singular/). A body whose deadline has passed is refused as expired and has to be staged again.
+The receipt names the bundle (`bundle.written`), the address that must sign (`bundle.signers`) and what the transactions will produce (`expected`). The bundle can be read before it is signed: each transaction has its step, its identity, its deadline and its signer. The signature is made with `ckeri wallet sign`, which opens the person's own vault, and the signed bundle is sent with `ckeri wallet submit` (the lines are below); both are described in [the wallet commands](../wallet.md). A body whose deadline has passed is refused as expired and has to be staged again; the booking width chosen at the deploy (see [Deploy](#deploy)) is how long it stays valid at most; the receipt's `actual-width-ms` is the booking's own interval, and each body's deadline in the bundle is what decides whether it is still valid.
+
+```console
+$ "$ckeri" wallet bundle check booking.bundle
+$ "$ckeri" wallet sign booking.bundle --signing-key-vault "$ALICE_VAULT"
+$ "$ckeri" wallet submit booking.bundle --witnesses . "${chain[@]}"
+```
+
+`sign` writes one witness file for each transaction beside the bundle, and `submit` looks for them there; `--witnesses` names another folder. A bundle with a witness missing is refused with `needs a witness for the key hash … and none was given`, and nothing is sent.
+
+While a bundle waits for signatures, the same wallet stages nothing else for that registry: the command exits 19 again with the reason `the journal holds bundle …` and does not write the new bundle. The receipt's `pendingBundle` names the waiting bundle, the copy kept of it (`saved`) and each transaction's `deadline`, a slot. Sign and send it, or stage again once the first deadline has passed.

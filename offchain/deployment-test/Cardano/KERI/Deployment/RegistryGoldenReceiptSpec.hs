@@ -31,7 +31,7 @@ import Cardano.KERI.Deployment.Registry.Return (ReturnEvent (..))
 import Cardano.KERI.Deployment.Registry.Write (DeployRun (..), textFields)
 import Cardano.KERI.Deployment.RegistryBookingChain
 import Cardano.KERI.Deployment.RegistryBookingCommandSpec (Setup (..), keyAddressText, openerOver, runCaptured, withSetup)
-import Cardano.KERI.Deployment.RegistryCommandSpec (settingsIn)
+import Cardano.KERI.Deployment.RegistryCommandSpec (settingsFromLine, settingsIn)
 import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), chainRuntime, newChain, noFaults, pricedParameters, walletAddress, walletOutputs)
 import Cardano.KERI.Deployment.RegistrySingularFold (sessionOf)
 import Cardano.KERI.Deployment.RegistryTestSupport (Provided (..), noSessionProvider, providerOver, receiptField, scriptedDeployWriter, scriptedFoldWriter, scriptedWriter, settleByScript, testKeyFile, unreadableProvider)
@@ -59,7 +59,7 @@ import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Receipt (OutcomeClass (..), exitCodeOf)
 import Singular.CLI.Trace (noTraceRequest)
 import Singular.Registry.LedgerProvider (AcquireFailure (..), HistoryFailure (..), ReadFailure (..), Session (..))
-import System.Directory (withCurrentDirectory)
+import System.Directory (listDirectory, withCurrentDirectory)
 import System.Environment (getEnv, lookupEnv)
 import System.Exit (ExitCode (..))
 import System.FilePath ((</>))
@@ -141,6 +141,15 @@ spec = describe "the receipt and the exit status of each registry command, succe
                 let opener _ use = use (chainRuntime noFaults chainRef, walletAddress)
                 outcome <- withCurrentDirectory directory (ended (runRegistryDeployWith (scriptedDeployWriter opener) (settingsIn blueprintPath directory)))
                 golden "deploy-success" (actualOf [(directory, "<directory>")] outcome)
+        it "a deployment asked for no file: the content of both in the receipt and no file written, exit 0" $
+            withSystemTempDirectory "golden-deploy-no-files" $ \directory -> do
+                blueprintPath <- getEnv "KERI_ATTESTED_BLUEPRINT"
+                chainRef <- newIORef ((newChain walletOutputs){chainParameters = pricedParameters})
+                settings <- settingsFromLine blueprintPath []
+                let opener _ use = use (chainRuntime noFaults chainRef, walletAddress)
+                outcome <- withCurrentDirectory directory (ended (runRegistryDeployWith (scriptedDeployWriter opener) settings))
+                golden "deploy-success-no-files" (actualOf [(directory, "<directory>")] outcome)
+                listDirectory directory `shouldReturn` []
         it "a blueprint that is not there: the receipt of a client refusal, exit 10" $
             withSystemTempDirectory "golden-deploy-refused" $ \directory -> do
                 chainRef <- newIORef ((newChain walletOutputs){chainParameters = pricedParameters})

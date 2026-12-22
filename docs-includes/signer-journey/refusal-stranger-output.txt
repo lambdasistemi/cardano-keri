@@ -1,3 +1,3 @@
-$ cwt sign step.bundle --rules registry-package --rules-identity sha256:8e8c58bd5967e19bc32e61646f386b527c1aded967cb6f2250a7bec3bce09d95 --local-overlay me.overlay.ttl --signing-key signer.skey --network-magic 42 --out witnesses
+$ cwt sign step.bundle --rules registry-package --rules-identity sha256:fcb97eee729e8db4f15ec4e0b0e267f1ae9e8648bbadbf912e4ede762075426d --local-overlay me.overlay.ttl --signing-key signer.skey --network-magic 42 --out witnesses
 cwt: transaction 28e13db2ef66d85377b9cafc3277c270f31e1813c9a50c5305229ec9262b7d4f: violation: shape <urn:ckeri:rule#NothingButPayments>, focus <urn:cardano:tx:28e13db2ef66d85377b9cafc3277c270f31e1813c9a50c5305229ec9262b7d4f>: an output at a credential that is neither the payer's nor a script of the deployment repays no input: it carries no datum
 exit status: 25

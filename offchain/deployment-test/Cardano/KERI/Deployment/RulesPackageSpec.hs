@@ -201,7 +201,11 @@ repaymentSteps = ["repayment-conviction", "repayment-return"]
 
 -- | The controls of the repayment datum, as violating examples of the payment rule: the datum names an input the transaction does not spend, another datum, no datum, a token, a stake credential, a return paid to another address than the request names, a payment of the conviction that is not the repayment it owes, and a payout index or a key that names no output.
 repaymentControls :: [FilePath]
-repaymentControls = ["repayment-names-an-input-that-is-not-repaid", "repayment-names-an-input-it-does-not-spend", "repayment-other-datum", "repayment-no-datum", "repayment-with-a-token", "repayment-with-a-stake-credential", "repayment-action-at-another-script", "repayment-to-another-key", "repayment-to-the-payer", "repayment-to-the-application", "repayment-to-a-script-of-the-key", "repayment-return-to-another-address", "repayment-conviction-payer-extra-field", "repayment-conviction-payer-with-a-token", "repayment-conviction-index-past-the-outputs", "repayment-conviction-key-of-27-bytes"]
+repaymentControls = ["repayment-names-an-input-that-is-not-repaid", "repayment-names-an-input-it-does-not-spend", "repayment-other-datum", "repayment-no-datum", "repayment-with-a-token", "repayment-with-a-stake-credential", "repayment-action-at-another-script", "repayment-to-another-key", "repayment-to-the-payer", "repayment-to-the-application", "repayment-to-a-script-of-the-key", "repayment-return-to-another-address", "repayment-conviction-payer-extra-field", "repayment-conviction-payer-with-a-token", "repayment-conviction-index-past-the-outputs", "repayment-conviction-key-of-27-bytes", "repayment-return-only-refund-to-the-payer", "repayment-two-returns-the-second-unpaid"]
+
+-- | The returns whose refund is judged beside the payment of the request: the payer's change that carries the datum of the return and pays nothing toward its refund, and the request whose refund address is the payer's own, which a return owes nothing in this check. Each is a satisfying example of the payment rule.
+refundSteps :: [FilePath]
+refundSteps = ["repayment-return-with-the-payers-change-tagged", "repayment-return-refund-address-is-the-payer", "repayment-two-returns-both-paid"]
 
 -- | The sweep of an expired commitment, built for the package: the payer is the recipient and is paid by a bare output (satisfying), and a stranger is paid by a bare output (violating). Neither holds a repayment datum.
 sweepSteps :: [FilePath]
@@ -309,14 +313,18 @@ spec = describe "#897 the rule set package ckeri writes" $ do
         -- the repayment datums each example holds: a step holds its own, a control the valid one beside the altered output, which holds none of the repayment datum when its alteration is the datum
         let datums name = length (filter (BS.isPrefixOf datumOpening) (BS.tails (get name)))
         forM_ repaymentSteps $ \step -> datums step `shouldBe` 1
-        forM_ [("repayment-no-datum", 1), ("repayment-other-datum", 1), ("repayment-to-another-key", 1), ("repayment-with-a-token", 2), ("repayment-with-a-stake-credential", 2), ("repayment-names-an-input-it-does-not-spend", 2), ("repayment-names-an-input-that-is-not-repaid", 2), ("repayment-action-at-another-script", 1), ("repayment-to-the-payer", 1), ("repayment-to-the-application", 1), ("repayment-to-a-script-of-the-key", 1), ("repayment-return-to-another-address", 1), ("repayment-conviction-payer-extra-field", 1), ("repayment-conviction-payer-with-a-token", 1), ("repayment-conviction-index-past-the-outputs", 1), ("repayment-conviction-key-of-27-bytes", 1)] $ \(name, count) -> datums name `shouldBe` count
+        forM_ [("repayment-no-datum", 1), ("repayment-other-datum", 1), ("repayment-to-another-key", 1), ("repayment-with-a-token", 2), ("repayment-with-a-stake-credential", 2), ("repayment-names-an-input-it-does-not-spend", 2), ("repayment-names-an-input-that-is-not-repaid", 2), ("repayment-action-at-another-script", 1), ("repayment-to-the-payer", 1), ("repayment-to-the-application", 1), ("repayment-to-a-script-of-the-key", 1), ("repayment-return-to-another-address", 1), ("repayment-conviction-payer-extra-field", 1), ("repayment-conviction-payer-with-a-token", 1), ("repayment-conviction-index-past-the-outputs", 1), ("repayment-conviction-key-of-27-bytes", 1), ("repayment-return-only-refund-to-the-payer", 1), ("repayment-two-returns-the-second-unpaid", 1), ("repayment-two-returns-both-paid", 2), ("repayment-return-with-the-payers-change-tagged", 2), ("repayment-return-refund-address-is-the-payer", 0)] $ \(name, count) -> datums name `shouldBe` count
+        -- the returns judged beside the payer's change and the payer's own refund address are satisfying examples of the payment rule and differ from the honest one
+        forM_ refundSteps $ \name -> do
+            exampleOf "nothing-but-payments" name mine `shouldSatisfy` (/= Nothing)
+            get name `shouldNotBe` get "honest"
         -- the sweeps are examples of the payment rule, differ from the honest one and from each other, and hold no repayment datum
         forM_ sweepSteps $ \name -> do
             exampleOf "nothing-but-payments" name mine `shouldSatisfy` (/= Nothing)
             get name `shouldNotBe` get "honest"
             datums name `shouldBe` 0
         nub (map get sweepSteps) `shouldSatisfy` ((== length sweepSteps) . length)
-        nub (map get (repaymentSteps <> repaymentControls)) `shouldSatisfy` ((== length (repaymentSteps <> repaymentControls)) . length)
+        nub (map get (repaymentSteps <> refundSteps <> repaymentControls)) `shouldSatisfy` ((== length (repaymentSteps <> refundSteps <> repaymentControls)) . length)
     it "refuses a rule that is missing and a program that is not the attestation policy" $ do
         rules <- shippedRules
         pair@(program, published) <- programs

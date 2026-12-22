@@ -194,6 +194,7 @@ kind_of() {
     *"$m_missing"*) echo missing ;;
     *"$m_return_refund"*) echo returnrefund ;;
     *"$m_refund_unread"*) echo refundunread ;;
+    *"$m_refund_missing"*) echo refundmissing ;;
     *"$m_owed"*) echo owed ;;
     *"$m_token_or_stake"*) echo tokenstake ;;
     *) echo unknown ;;
@@ -428,6 +429,7 @@ m_not_repayment="the payment to the convictor is not the repayment its convictio
 m_missing="the payment to the convictor is missing"
 m_return_refund="an output pays a return to an address the request does not name"
 m_refund_unread="an output repays a request whose refund address cannot be read"
+m_refund_missing="a return is not paid at the refund address its request names"
 m_token_or_stake='a payment carries a token or a stake reference'
 # the pairing of a result with its output and its transaction, tried on reports written by hand (control): a result with no output does not take the output of the next, and an output of another transaction is not a pair
 printf '<urn:cardano:tx:%064d> a cardano:Transaction ;\n  cardano:hasOutput <urn:cardano:utxo:%064d:5> .\n' 1 1 >"$work/graph.ttl"
@@ -438,9 +440,9 @@ else
     echo "FAIL control: the pairing of results read '$(report_pairs | tr '\n' ' ')'" >&2
     failures=$((failures + 1))
 fi
-# expect_message LABEL MESSAGE GRAPH: the payment rule reports GRAPH, with MESSAGE among the messages of its report and none of the other kinds.
+# expect_message LABEL MESSAGE GRAPH [unpaid]: the payment rule reports GRAPH, with MESSAGE among the messages of its report and none of the other kinds; with unpaid, the return is also reported as not paid at its refund address (the output that was its refund is no longer a repayment at that address).
 expect_message() {
-    expect_pairs "$1" "$3" "$payment_overlay" "$payment_output=$(kind_of "$2")"
+    expect_pairs "$1" "$3" "$payment_overlay" "$payment_output=$(kind_of "$2")${4:+ tx=$(kind_of "$m_refund_missing")}"
 }
 # derive FILE OUT SED...: the file with the sed script applied; a derivation that changes nothing ends the check.
 derive() {
@@ -471,18 +473,18 @@ if ! [[ $payment_output =~ ^[0-9]+$ ]]; then
 fi
 expect "$payment_name, nothing-but-payments, the refund as built" passes "$work/nothing-but-payments" "$payment_overlay" "$payment"
 derive "$payment" "$work/payee-no-datum.ttl" "s/cardano:hasDatum ${datum_node} \./cardano:hasDatumHidden ${datum_node} ./"
-expect_message "$payment_name, the refund with no datum (control)" "$m_no_datum" "$work/payee-no-datum.ttl"
+expect_message "$payment_name, the refund with no datum (control)" "$m_no_datum" "$work/payee-no-datum.ttl" unpaid
 derive "$payment" "$work/payee-datum-hash.ttl" "s/cardano:hasPlutusData ${datum} \./cardano:hasPlutusDataHidden ${datum} ./"
-expect_message "$payment_name, the refund with a datum hash only (control)" "$m_other_datum" "$work/payee-datum-hash.ttl"
+expect_message "$payment_name, the refund with a datum hash only (control)" "$m_other_datum" "$work/payee-datum-hash.ttl" unpaid
 derive "$payment" "$work/payee-other-constructor.ttl" "/^${datum} a cardano:PlutusConstr/{n;s/constrIndex 3/constrIndex 2/}"
-expect_message "$payment_name, the refund with another constructor (control)" "$m_other_datum" "$work/payee-other-constructor.ttl"
+expect_message "$payment_name, the refund with another constructor (control)" "$m_other_datum" "$work/payee-other-constructor.ttl" unpaid
 derive "$payment" "$work/payee-extra-field.ttl" "s/^  cardano:hasField ${datum}_f0 \./  cardano:hasField ${datum}_f0 ;\n  cardano:hasField ${datum}_f1 ./"
 printf '\n%s_f1 cardano:fieldIndex 1 ;\n  cardano:fieldValue %s_f1v .\n\n%s_f1v a cardano:PlutusInteger ;\n  cardano:integerValue 0 .\n' "$datum" "$datum" "$datum" >>"$work/payee-extra-field.ttl"
-expect_message "$payment_name, the refund with an extra field (control)" "$m_other_datum" "$work/payee-extra-field.ttl"
+expect_message "$payment_name, the refund with an extra field (control)" "$m_other_datum" "$work/payee-extra-field.ttl" unpaid
 derive "$payment" "$work/payee-wrong-id.ttl" "/^${datum}_f0v_f0v a cardano:PlutusBytes/{n;s/\"[0-9a-f]*\"/\"$(printf '0%.0s' $(seq 64))\"/}"
-expect_message "$payment_name, the refund naming a transaction it does not spend (control)" "$m_wrong_input" "$work/payee-wrong-id.ttl"
+expect_message "$payment_name, the refund naming a transaction it does not spend (control)" "$m_wrong_input" "$work/payee-wrong-id.ttl" unpaid
 derive "$payment" "$work/payee-wrong-index.ttl" "/^${datum}_f0v_f1v a cardano:PlutusInteger/{n;s/integerValue [0-9]*/integerValue 7/}"
-expect_message "$payment_name, the refund naming an index it does not spend (control)" "$m_wrong_input" "$work/payee-wrong-index.ttl"
+expect_message "$payment_name, the refund naming an index it does not spend (control)" "$m_wrong_input" "$work/payee-wrong-index.ttl" unpaid
 # A reference input is in the transaction and is not spent by it: a datum that names it names an input the transaction does not spend (the collateral of this return is one of the inputs it spends, so it is no control).
 # Each is read from the graph (the transaction id of its reference), never typed.
 for kind in refInput; do
@@ -492,11 +494,11 @@ for kind in refInput; do
         exit 2
     fi
     derive "$payment" "$work/payee-names-$kind.ttl" "/^${datum}_f0v_f0v a cardano:PlutusBytes/{n;s/\"[0-9a-f]*\"/\"$id\"/}"
-    expect_message "$payment_name, the refund naming the $kind of the transaction (control)" "$m_wrong_input" "$work/payee-names-$kind.ttl"
+    expect_message "$payment_name, the refund naming the $kind of the transaction (control)" "$m_wrong_input" "$work/payee-names-$kind.ttl" unpaid
 done
 derive "$payment" "$work/payee-token.ttl" "s/^  cardano:hasDatum ${datum_node} \./  cardano:hasAssetValue _:payee_assets ;\n  cardano:hasDatum ${datum_node} ./"
 printf '\n_:payee_assets rdf:first _:payee_asset ;\n  rdf:rest rdf:nil .\n\n_:payee_asset a cardano:Asset ;\n  cardano:hasIdentifier <urn:cardano:id:AssetClass:f2eda709c815f04752ac946de58c53fe40801a34cfff99c6614b687ae54a3c93ab98b4fe8a557b46ba8828437ce2383e35f2f446b0855c8fa50455b0> ;\n  cardano:quantity 1 .\n' >>"$work/payee-token.ttl"
-expect_message "$payment_name, the refund carrying a token (control)" "$m_token_or_stake" "$work/payee-token.ttl"
+expect_message "$payment_name, the refund carrying a token (control)" "$m_token_or_stake" "$work/payee-token.ttl" unpaid
 # the address node of the refund and the node of its payment credential, read from the output that carries the datum
 payee_address=$(perl -0ne 'print $1 if /<urn:cardano:utxo:[^>]+> a cardano:Output ;\n(?:  [^\n]*\n)*?  cardano:atAddress (\S+) ;\n(?:  [^\n]*\n)*?  cardano:hasDatum '"$datum_node"' \./' "$payment")
 payee_credential=$(sed -n "s/^${payee_address} a cardano:Address ;\$/&/p;" "$payment" >/dev/null; grep -A3 "^${payee_address} a cardano:Address" "$payment" | grep -o 'cardano:hasPaymentCredential [^ ;.]*' | cut -d' ' -f2)
@@ -513,10 +515,10 @@ at_other_address() { # NAME NODE: the refund of the payment at the address NODE
 }
 at_other_address payee-stake _:payee_with_stake
 printf '\n_:payee_with_stake a cardano:Address ;\n  cardano:hasPaymentCredential %s ;\n  cardano:hasStakeCredential _:payee_stake_credential .\n\n_:payee_stake_credential a cardano:StakeCredential ;\n  cardano:hasIdentifier <urn:cardano:id:StakeKey:9493315cd92eb5d8c4304e67b7e16ae36d61d34502694657811a2c8e> .\n' "$payee_credential" >>"$work/payee-stake.ttl"
-expect_message "$payment_name, the refund at an address with a stake credential (control)" "$m_token_or_stake" "$work/payee-stake.ttl"
+expect_message "$payment_name, the refund at an address with a stake credential (control)" "$m_token_or_stake" "$work/payee-stake.ttl" unpaid
 at_other_address payee-pointer _:payee_with_pointer
 printf '\n_:payee_with_pointer a cardano:Address ;\n  cardano:hasPaymentCredential %s ;\n  cardano:hasStakePointer _:payee_stake_pointer .\n\n_:payee_stake_pointer a cardano:StakePointer ;\n  cardano:pointerSlot 1 ;\n  cardano:pointerTransactionIndex 0 ;\n  cardano:pointerCertificateIndex 0 .\n' "$payee_credential" >>"$work/payee-pointer.ttl"
-expect_message "$payment_name, the refund at an address with a pointer stake reference (control)" "$m_token_or_stake" "$work/payee-pointer.ttl"
+expect_message "$payment_name, the refund at an address with a pointer stake reference (control)" "$m_token_or_stake" "$work/payee-pointer.ttl" unpaid
 # The controls of the repaid input, on the return (request-return) and on the conviction (checkpoint-convict). The input a step repays is the one whose spend redeemer is the repaying action;
 # the return spends a second input (the payer's), which has no such redeemer, and a repayment that names it names an input the step does not repay.
 other_id=$(grep -A1 "^_:${tx_prefix}_inputTxOutRef2 a cardano:TxOutRef" "$payment" | grep -o 'TxId:[0-9a-f]*' | cut -d: -f2)
@@ -526,13 +528,13 @@ if ! [[ $other_id =~ ^[0-9a-f]{64}$ ]] || [ "$repaid_ref" = "_:${tx_prefix}_inpu
     exit 2
 fi
 derive "$payment" "$work/payee-names-other-spent-input.ttl" "/^${datum}_f0v_f0v a cardano:PlutusBytes/{n;s/\"[0-9a-f]*\"/\"$other_id\"/}"
-expect_message "$payment_name, the refund naming the other input it spends, which it does not repay (control)" "$m_wrong_input" "$work/payee-names-other-spent-input.ttl"
+expect_message "$payment_name, the refund naming the other input it spends, which it does not repay (control)" "$m_wrong_input" "$work/payee-names-other-spent-input.ttl" unpaid
 # The refund address of a return is in the datum of the request it spends: the graph of a bundle of version 2 gives that datum on the resolved input (cardano-ledger-rdf 0.7.0.0), and the rule reads the address from it.
 # The return is paid to the refund address of its request as built; a return paid to a stranger's key, the datum unchanged, is reported by its own message. The controls below change the refund address of the request or its datum, and
 # the output stays where it is.
 at_other_address payee-moved _:payee_stranger
 printf '\n_:payee_stranger a cardano:Address ;\n  cardano:hasPaymentCredential _:payee_stranger_credential .\n\n_:payee_stranger_credential a cardano:PaymentCredential ;\n  cardano:hasIdentifier <urn:cardano:id:PaymentKey:abababababababababababababababababababababababababababab> .\n\n<urn:cardano:id:PaymentKey:abababababababababababababababababababababababababababab> a cardano:Identifier ;\n  cardano:leafType "PaymentKey" ;\n  cardano:bytesHex "abababababababababababababababababababababababababababab" .\n' >>"$work/payee-moved.ttl"
-expect_message "$payment_name, the refund moved to a stranger's key, the datum unchanged (control)" "$m_return_refund" "$work/payee-moved.ttl"
+expect_message "$payment_name, the refund moved to a stranger's key, the datum unchanged (control)" "$m_return_refund" "$work/payee-moved.ttl" unpaid
 # the refund address of the request, read from the graph of the resolved input: its key, and its parts as the datum holds them
 resolved_datum="_plutusData_resolvedInputDatum1"
 refund_key=$(perl -0ne 'print $1 if /'"$resolved_datum"'_f0v_f3v_f0v_f0v a cardano:PlutusBytes ;\n  cardano:bytesHex "([0-9a-f]{56})"/' "$payment")
@@ -548,7 +550,7 @@ fi
 # the refund at a script credential of the same bytes as the key the request names
 at_other_address payee-script-of-the-key _:payee_script
 printf '\n_:payee_script a cardano:Address ;\n  cardano:hasPaymentCredential _:payee_script_credential .\n\n_:payee_script_credential a cardano:PaymentCredential ;\n  cardano:hasIdentifier <urn:cardano:id:PaymentScript:%s> .\n\n<urn:cardano:id:PaymentScript:%s> a cardano:Identifier ;\n  cardano:leafType "PaymentScript" ;\n  cardano:bytesHex "%s" .\n' "$refund_key" "$refund_key" "$refund_key" >>"$work/payee-script-of-the-key.ttl"
-expect_message "$payment_name, the refund at a script credential of the same bytes as the key the request names (control)" "$m_return_refund" "$work/payee-script-of-the-key.ttl"
+expect_message "$payment_name, the refund at a script credential of the same bytes as the key the request names (control)" "$m_return_refund" "$work/payee-script-of-the-key.ttl" unpaid
 # the payer's change carries the datum of the refund as well: it is at the payer's own exact address, is not counted toward the refund, and is not reported; the same change moved to a stranger's key is a tagged output elsewhere
 change_address=$(perl -0ne 'print $1 if /<urn:cardano:utxo:[0-9a-f]+:1> a cardano:Output ;\n(?:  [^\n]*\n)*?  cardano:atAddress (\S+) ;/' "$payment")
 derive "$payment" "$work/payee-change-tagged.ttl" "/^<urn:cardano:utxo:[0-9a-f]*:1> a cardano:Output/,/\.\$/ s/^  cardano:lovelace \([0-9]*\) \./  cardano:lovelace \1 ;\n  cardano:hasDatum ${datum_node} ./"
@@ -559,7 +561,7 @@ printf '\n_:payee_stranger a cardano:Address ;\n  cardano:hasPaymentCredential _
 expect_pairs "$payment_name, the payer's change carrying the datum, moved to a stranger's key (control)" "$work/payee-change-tagged-stranger.ttl" "$payment_overlay" "1=returnrefund"
 # the request names a refund address at a script of the same bytes, and the refund is paid at the key
 derive "$payment" "$work/request-refund-script.ttl" "/^_:[0-9a-f]*${resolved_datum}_f0v_f3v_f0v a cardano:PlutusConstr/{n;s/constrIndex 0/constrIndex 1/}"
-expect_message "$payment_name, the request names a refund address at a script of the bytes the refund is paid to (control)" "$m_return_refund" "$work/request-refund-script.ttl"
+expect_message "$payment_name, the request names a refund address at a script of the bytes the refund is paid to (control)" "$m_return_refund" "$work/request-refund-script.ttl" unpaid
 # the request names a refund address with a stake credential: the refund address of the request is not an address the rule can match to an output with no stake part
 derive "$payment" "$work/request-refund-staked.ttl" "/^_:[0-9a-f]*${resolved_datum}_f0v_f3v_f1v a cardano:PlutusConstr/{n;s/constrIndex 1/constrIndex 0/}"
 expect_message "$payment_name, the request names a refund address with a stake credential (control)" "$m_return_refund" "$work/request-refund-staked.ttl"
@@ -568,6 +570,83 @@ derive "$payment" "$work/request-datum-absent.ttl" "/^_:[0-9a-f]*_resolvedInput1
 expect_message "$payment_name, the request datum not given by the graph (control)" "$m_refund_unread" "$work/request-datum-absent.ttl"
 derive "$payment" "$work/request-not-a-registration.ttl" "/^_:[0-9a-f]*${resolved_datum} a cardano:PlutusConstr/{n;s/constrIndex 1/constrIndex 0/}"
 expect_message "$payment_name, the request datum of another constructor than a registration (control)" "$m_refund_unread" "$work/request-not-a-registration.ttl"
+
+# The controls of the refund a return owes (issue 929). A return whose refund address is not the payer's must pay that address in an output that carries the repayment datum naming the request (the
+# exact datum, no token, no stake part); the report has no output to name, so it is paired with the transaction (tx=refundmissing). The payer's own change may carry the datum and pays nothing toward the refund.
+#   the only refund moved to the payer's own address, the datum unchanged: the output is the payer's change, the request is not paid
+#   the request names the payer's own address as its refund address: nothing is owed (accepted), with the refund output tagged and with it untagged
+#   two returns to one refund address, the outputs naming only the first: the second request is not paid (a rule that asks for one output at the address, or one for the transaction, passes it)
+#   the same two returns, each named by an output at the refund address: accepted
+#   the request names a script credential and the refund is paid at that script: accepted
+# The amount the refund must carry (the request's lovelace less the registry's minimum tip) is not checked: the tip is in the registry's configuration record, which a return reads by reference and which the
+# graph does not resolve.
+payer_key=$(awk '/rdfs:label "signer.payer"/ { found = 1 } found && /bytesHex/ { gsub(/[";]/, "", $2); print $2; exit }' "$payment_overlay")
+if ! [[ $payer_key =~ ^[0-9a-f]{56}$ ]] || [ "$change_address" != "_:60${payer_key}Addr" ]; then
+    echo "FAIL the payer of the $payment_name is '$payer_key', and its change is at '$change_address'" >&2
+    exit 2
+fi
+at_other_address payee-only-refund-at-payer "$change_address"
+expect_pairs "$payment_name, the only refund moved to the payer's own address, the datum unchanged (control)" "$work/payee-only-refund-at-payer.ttl" "$payment_overlay" "tx=$(kind_of "$m_refund_missing")"
+refund_is_payer="/^_:[0-9a-f]*${resolved_datum}_f0v_f3v_f0v_f0v a cardano:PlutusBytes/{n;s/\"[0-9a-f]*\"/\"$payer_key\"/}"
+derive "$work/payee-only-refund-at-payer.ttl" "$work/request-refund-is-payer-tagged.ttl" "$refund_is_payer"
+expect "$payment_name, the request names the payer's own address as its refund address, the payment tagged" passes "$work/nothing-but-payments" "$payment_overlay" "$work/request-refund-is-payer-tagged.ttl"
+derive "$work/request-refund-is-payer-tagged.ttl" "$work/request-refund-is-payer-untagged.ttl" "s/cardano:hasDatum ${datum_node} \./cardano:hasDatumHidden ${datum_node} ./"
+expect "$payment_name, the request names the payer's own address as its refund address, the payment not tagged" passes "$work/nothing-but-payments" "$payment_overlay" "$work/request-refund-is-payer-untagged.ttl"
+# the same transactions with no spent output resolved (`cq-rdf body`, a bundle of version 1): the rule cannot tell which input is repaid, so it judges the outputs alone: the refund as built is reported as
+# an output of no repaid input, and the refund is not required, so the only refund moved to the payer passes. That is the limit of what the rule reads without the transactions that produced the inputs
+derive "$payment" "$work/body-only-honest.ttl" '/ cardano:resolvedTo /d'
+expect_pairs "$payment_name, no input resolved, the refund as built (control)" "$work/body-only-honest.ttl" "$payment_overlay" "$payment_output=$(kind_of "$m_wrong_input")"
+derive "$work/payee-only-refund-at-payer.ttl" "$work/body-only-refund-at-payer.ttl" '/ cardano:resolvedTo /d'
+expect "$payment_name, no input resolved, the only refund moved to the payer's own address" passes "$work/nothing-but-payments" "$payment_overlay" "$work/body-only-refund-at-payer.ttl"
+# the second return of two to the refund address: a copy of the request the return spends (input 3, at another output reference, with the datum of the first and so the same refund address), spent with the same action; with
+# PAID, the output 2 repays it as the first output repays the first
+second_id=$(printf 'a%.0s' $(seq 64))
+second_return() { # OUT paid|unpaid
+    local out=$1 paid=$2 t=$tx_prefix o="<urn:cardano:utxo:$tx_prefix:2>" d="_:${tx_prefix}_plutusData_outputDatum3"
+    cat "$payment" >"$out"
+    {
+        printf '\n<urn:cardano:tx:%s> cardano:hasInput _:%s_input3 ;\n  cardano:hasRedeemer _:%s_redeemer3' "$t" "$t" "$t"
+        if [ "$paid" = paid ]; then printf ' ;\n  cardano:hasOutput %s' "$o"; fi
+        printf ' .\n\n_:%s_input3 a cardano:Input ;\n  cardano:fromTxOutRef _:%s_inputTxOutRef3 ;\n  cardano:txOutRef "%s#0" ;\n  cardano:resolvedTo _:%s_resolvedInput3 .\n' "$t" "$t" "$second_id" "$t"
+        printf '\n_:%s_inputTxOutRef3 a cardano:TxOutRef ;\n  cardano:hasTxId <urn:cardano:id:TxId:%s> ;\n  cardano:hasIndex 0 .\n' "$t" "$second_id"
+        printf '\n<urn:cardano:id:TxId:%s> a cardano:Identifier ;\n  cardano:leafType "TxId" ;\n  cardano:bytesHex "%s" .\n' "$second_id" "$second_id"
+        printf '\n_:%s_resolvedInput3 a cardano:Output ;\n  cardano:atAddress _:%s_resolvedInput1Addr ;\n  cardano:hasDatum _:%s_resolvedInputDatum3 .\n' "$t" "$t" "$t"
+        printf '\n_:%s_redeemer3 a cardano:Redeemer ;\n  cardano:hasPurpose "Spend" ;\n  cardano:hasIndex 1 ;\n  cardano:redeemerFor _:%s_inputTxOutRef3 ;\n  cardano:hasData _:%s_redeemerData1 .\n' "$t" "$t" "$t"
+        # the datum of the request the return spends and its tree, as the first request's, under the names of the third input
+        perl -e '
+            my ($t) = @ARGV; my $text = do { local $/; <STDIN> };
+            for my $block (split /\n\n/, $text) {
+                next unless $block =~ /^_:\Q$t\E_(?:plutusData_)?resolvedInputDatum1(?:_|\s)/;
+                (my $copy = $block) =~ s/resolvedInputDatum1/resolvedInputDatum3/g;
+                print "\n$copy\n";
+            }' "$t" <"$payment"
+        if [ "$paid" = paid ]; then
+            printf '\n%s a cardano:Output ;\n  cardano:hasIndex 2 ;\n  cardano:atAddress %s ;\n  cardano:lovelace 1013000000 ;\n  cardano:hasDatum _:%s_outputDatum3 .\n' "$o" "$payee_address" "$t"
+            printf '\n_:%s_outputDatum3 a cardano:Datum ;\n  cardano:hasPlutusData %s .\n' "$t" "$d"
+            printf '\n%s a cardano:PlutusConstr ;\n  cardano:constrIndex 3 ;\n  cardano:hasField %s_f0 .\n' "$d" "$d"
+            printf '\n%s_f0 cardano:fieldIndex 0 ;\n  cardano:fieldValue %s_f0v .\n' "$d" "$d"
+            printf '\n%s_f0v a cardano:PlutusConstr ;\n  cardano:constrIndex 0 ;\n  cardano:hasField %s_f0v_f0 ;\n  cardano:hasField %s_f0v_f1 .\n' "$d" "$d" "$d"
+            printf '\n%s_f0v_f0 cardano:fieldIndex 0 ;\n  cardano:fieldValue %s_f0v_f0v .\n' "$d" "$d"
+            printf '\n%s_f0v_f0v a cardano:PlutusBytes ;\n  cardano:bytesHex "%s" .\n' "$d" "$second_id"
+            printf '\n%s_f0v_f1 cardano:fieldIndex 1 ;\n  cardano:fieldValue %s_f0v_f1v .\n' "$d" "$d"
+            printf '\n%s_f0v_f1v a cardano:PlutusInteger ;\n  cardano:integerValue 0 .\n' "$d"
+        fi
+    } >>"$out"
+}
+second_return "$work/two-returns-the-second-unpaid.ttl" unpaid
+second_return "$work/two-returns-both-paid.ttl" paid
+expect_pairs "$payment_name, two returns to one refund address, the outputs naming only the first (control)" "$work/two-returns-the-second-unpaid.ttl" "$payment_overlay" "tx=$(kind_of "$m_refund_missing")"
+expect "$payment_name, two returns to one refund address, each named by an output at that address" passes "$work/nothing-but-payments" "$payment_overlay" "$work/two-returns-both-paid.ttl"
+# the second request is a return of the graph (control of the construction): its output moved to a stranger's key is reported for that output, as the first request's is
+{ cat "$work/two-returns-both-paid.ttl"; echo; sed -n '/^_:payee_stranger a cardano:Address/,$p' "$work/payee-moved.ttl"; } >"$work/two-returns-the-second-at-a-stranger.ttl"
+perl -0pi -e 's/(<urn:cardano:utxo:\Q'"$tx_prefix"'\E:2> a cardano:Output ;\n(?:  [^\n]*\n)*?  cardano:atAddress )\Q'"$payee_address"'\E( ;)/$1_:payee_stranger$2/' "$work/two-returns-the-second-at-a-stranger.ttl"
+if ! grep -q 'payee_stranger ;' "$work/two-returns-the-second-at-a-stranger.ttl" || ! grep -q '^_:payee_stranger a cardano:Address' "$work/two-returns-the-second-at-a-stranger.ttl"; then
+    echo "FAIL the derivation of the second return paid at a stranger's key changed nothing" >&2
+    exit 2
+fi
+expect_pairs "$payment_name, two returns to one refund address, the second paid at a stranger's key (control)" "$work/two-returns-the-second-at-a-stranger.ttl" "$payment_overlay" "2=$(kind_of "$m_return_refund") tx=$(kind_of "$m_refund_missing")"
+derive "$work/payee-script-of-the-key.ttl" "$work/request-refund-script-paid-at-script.ttl" "/^_:[0-9a-f]*${resolved_datum}_f0v_f3v_f0v a cardano:PlutusConstr/{n;s/constrIndex 0/constrIndex 1/}"
+expect "$payment_name, the request names a script credential and the refund is paid at that script" passes "$work/nothing-but-payments" "$payment_overlay" "$work/request-refund-script-paid-at-script.ttl"
 
 # The conviction as built is reported for its commitment deposit refund alone (output 0). Its payment to the convictor (output 1) is judged by its action: the repayment names the checkpoint input and is paid to the key the action names.
 conviction=$fixtures/checkpoint-convict.unaltered.ttl

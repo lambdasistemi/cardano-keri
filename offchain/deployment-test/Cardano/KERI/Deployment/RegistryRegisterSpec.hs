@@ -523,19 +523,23 @@ spec = describe "#351 booking a registration" $ around_ withinOneMinute $ do
                         ( runtimeOf
                             noFaults
                                 { distortEvaluation = \_ answer -> measuredNear 13_500_000 answer
-                                , distortEvaluationOf = needsOneMoreThanDeclared
+                                , distortEvaluationOf = \tx answer -> if isBooking answer then needsOneMoreThanDeclared tx answer else answer
                                 }
                             world
                         )
                         (\_ -> pure ())
                         (registerRequestOf world export)
                 case outcome of
-                    Left failure@RegisterAfterPremint{} -> do
+                    Left failure@(RegisterAfterPremint premintId _ _) -> do
+                        -- the premint settled and is the last transaction submitted: it is the booking that is refused
+                        settledLast <- last <$> accepted world
+                        premintId `shouldBe` transactionId settledLast
                         let said = unlines (renderRegisterFailure failure)
                             declares = fromMaybe 0 (memoryStatedAfter "declares" said)
                             needs = fromMaybe 0 (memoryStatedAfter "needs" said)
                         said `shouldSatisfy` ("units-under-declared" `isInfixOf`)
                         declares `shouldSatisfy` (>= perPurpose)
+                        said `shouldSatisfy` ("the booking was not submitted" `isInfixOf`)
                         declares `shouldSatisfy` (< wholeMargin)
                         needs `shouldBe` declares + 1
                     other -> expectationFailure ("not a refusal of the booking: " <> show other)

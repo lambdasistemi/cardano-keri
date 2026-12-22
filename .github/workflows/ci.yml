@@ -397,10 +397,28 @@ jobs:
         working-directory: aiken-singular-consumer
         run: nix build --quiet --no-write-lock-file -L .#checks.x86_64-linux.onchain-deposit-mutants
 
-  # The conviction steps read specs/573-conviction, which the scope prune above deletes, so they run in a job that does not prune. The job has no scope condition: a change
-  # to specs/ alone is a skippable path, and a condition would skip the only job that reads it. The required status below needs it to succeed on every run.
-  onchain-conviction:
-    name: Onchain conviction checks
+  # The conviction steps read specs/573-conviction, which the scope prune above deletes, so they run in jobs that do not prune. No conviction job has a scope condition: a change
+  # to specs/ alone is a skippable path, and a condition would skip the only jobs that read it. The required status below needs the aggregate to succeed on every run.
+  # Two jobs, one for each set of mutation controls, and "Onchain conviction checks" as their aggregate.
+  onchain-conviction-predicate:
+    name: Onchain conviction mutation controls (predicate)
+    runs-on: nixos
+    steps:
+      - uses: actions/checkout@v6
+      - uses: cachix/cachix-action@v15
+        with:
+          name: paolino
+          authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
+      # The public Singular registry package is a dependency of onchain/ that
+      # Aiken cannot fetch by name: stage it at the pinned commit, before every
+      # step that compiles onchain/ (the mutation controls copy the staged tree).
+      - name: Stage the Singular registry package
+        run: bash onchain/stage-dependencies.sh
+      - name: Conviction mutation controls
+        run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#aiken github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#util-linux --command node scripts/check-rival-mutants.mjs predicate
+
+  onchain-conviction-evidence:
+    name: Onchain conviction drift checks and signed-byte controls
     runs-on: nixos
     steps:
       - uses: actions/checkout@v6
@@ -417,16 +435,28 @@ jobs:
         run: nix shell --no-write-lock-file path:./lean#lean github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#diffutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnugrep --command bash scripts/check-conviction-model-pin.sh
       - name: Conviction rows drift
         run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#just github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#aiken --command just check-rival-vectors
-      - name: Every conviction set is run exactly once
-        run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#diffutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#jq github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#yq-go github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs --command bash scripts/check-conviction-sets.sh --self-test
-      - name: Conviction mutation controls
-        run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#aiken github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#util-linux --command node scripts/check-rival-mutants.mjs predicate
       - name: Conviction signed-byte cases drift
         run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#just github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#aiken --command just check-rival-bytes-vectors
       - name: Conviction signed-byte mutation controls
         run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#aiken github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#util-linux --command node scripts/check-rival-mutants.mjs evidence
       - name: Conviction label regression tests drift
         run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs --command node scripts/check-rival-label-tests.mjs
+
+  onchain-conviction:
+    name: Onchain conviction checks
+    needs: [onchain-conviction-predicate, onchain-conviction-evidence]
+    if: always()
+    runs-on: nixos
+    steps:
+      - name: Every conviction job succeeded
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#jq --command jq -rn 'env.NEEDS | fromjson | to_entries[] | "\(.key): \(.value.result)"'
+          nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#jq --command jq -en 'env.NEEDS | fromjson | length > 0 and all(.[]; .result == "success")'
+      - uses: actions/checkout@v6
+      - name: Every conviction set is run exactly once
+        run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#diffutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#jq github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#yq-go github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs --command bash scripts/check-conviction-sets.sh --self-test
 
   # The package consumer is a Nix build of fixed sources (aiken-singular-consumer and onchain/lib): it reads nothing else, so it keeps the whole checkout and its receipts name the commit.
   onchain-consumer:

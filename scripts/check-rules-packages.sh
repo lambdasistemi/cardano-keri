@@ -29,64 +29,11 @@ subjects() {
     grep -E '^[:_]' "$1" | cut -d' ' -f1 | sort -u
 }
 
-# resolve_input GRAPH SCRIPT PRODUCER: the graph of a transaction as `cq-rdf body` writes it has its inputs unresolved. A bundle of version 2 resolves them from the transactions that produced them, and
-# `cwt` joins the output each input spends to the graph (its type and its address, as `emitResolvedInput` of cardano-ledger-rdf writes them). The examples that repay an input spend, each, the inputs
-# at the script their action belongs to, which the manifest names by the producer file (one transaction, which may pay several of them); the same statements are appended here, for that script, input by
-# input, so the package is judged as a signer's wallet judges it; the datum of each spent output, when it has one, is the datum of that output of the producer the example names, read from the producer as
-# `cq-rdf body` writes it and renamed as cardano-ledger-rdf 0.7.0.0 names the datum of a resolved input (docs/vocab/cardano/resolved-datum.md).
-resolve_input() {
-    local graph=$1 script=$2 producer=$3 line prefix count k
-    line=$(grep -o '^_:[0-9a-f]*_input1 a cardano:Input' "$graph" | head -1) || true
-    prefix=${line#_:}
-    prefix=${prefix%%_input1*}
-    if [ -z "$prefix" ] || ! [[ $script =~ ^[0-9a-f]{56}$ ]]; then
-        echo "FAIL the input of the example was not resolved: prefix '$prefix', script '$script'" >&2
-        exit 2
-    fi
-    tr -d "\n" <"$producer" | basenc --base16 -d >"$work/producer.cbor"
-    cq-rdf body "$work/producer.cbor" >"$work/producer.ttl" 2>/dev/null
-    count=$(grep -c "^_:${prefix}_input[0-9]* a cardano:Input" "$graph" || true)
-    for k in $(seq 1 "$count"); do
-        resolve_one "$graph" "$script" "$producer" "$prefix" "$k"
-    done
-}
-
-# resolve_one GRAPH SCRIPT PRODUCER PREFIX K: the input K of the graph, resolved from the producer.
-resolve_one() {
-    local graph=$1 script=$2 producer=$3 prefix=$4 k=$5 ptx ix
-    ptx=$(grep -A2 "^_:${prefix}_inputTxOutRef${k} a cardano:TxOutRef" "$graph" | grep -o 'TxId:[0-9a-f]*' | head -1 | cut -d: -f2)
-    ix=$(grep -A2 "^_:${prefix}_inputTxOutRef${k} a cardano:TxOutRef" "$graph" | grep -o 'hasIndex [0-9]*' | head -1 | cut -d' ' -f2)
-    if ! [[ $ptx =~ ^[0-9a-f]{64}$ && $ix =~ ^[0-9]+$ ]] || ! grep -q "^<urn:cardano:tx:$ptx> a cardano:Transaction" "$work/producer.ttl"; then
-        echo "FAIL the producer $producer is not the transaction that produced the input $k of the example: input $ptx#$ix" >&2
-        exit 2
-    fi
-    {
-        printf '\n_:%s_input%s cardano:resolvedTo _:%s_resolvedInput%s .\n\n' "$prefix" "$k" "$prefix" "$k"
-        printf '_:%s_resolvedInput%s a cardano:Output ;\n  cardano:atAddress _:%s_resolvedInput%sAddr .\n\n' "$prefix" "$k" "$prefix" "$k"
-        printf '_:%s_resolvedInput%sAddr a cardano:Address ;\n  cardano:network 0 ;\n  cardano:hasPaymentCredential _:%s_resolvedInput%sCred .\n\n' "$prefix" "$k" "$prefix" "$k"
-        printf '_:%s_resolvedInput%sCred a cardano:PaymentCredential ;\n  cardano:hasIdentifier <urn:cardano:id:PaymentScript:%s> .\n\n' "$prefix" "$k" "$script"
-        printf '<urn:cardano:id:PaymentScript:%s> a cardano:Identifier ;\n  cardano:leafType "PaymentScript" ;\n  cardano:bytesHex "%s" .\n' "$script" "$script"
-        perl -0777 -e '
-            my ($prefix, $ptx, $ix, $k) = @ARGV; my $t = <STDIN>;
-            my ($num) = $t =~ /<urn:cardano:utxo:\Q$ptx\E:\Q$ix\E> a cardano:Output ;\n(?:  [^\n]*\n)*?  cardano:hasDatum _:\Q$ptx\E_outputDatum(\d+) \./ or exit 0;
-            my @keep;
-            for my $b (split /\n\n/, $t) {
-                my ($s) = $b =~ /^(\S+)/ or next;
-                next unless $s =~ /^_:\Q$ptx\E_outputDatum$num$/ || $s =~ /^_:\Q$ptx\E_plutusData_outputDatum$num(_|$)/ || $s =~ /^<urn:cardano:id:DatumHash:/;
-                $b =~ s/_:\Q$ptx\E_outputDatum$num(?!\d)/_:${prefix}_resolvedInputDatum${k}/g;
-                $b =~ s/_:\Q$ptx\E_plutusData_outputDatum$num(?!\d)/_:${prefix}_plutusData_resolvedInputDatum${k}/g;
-                push @keep, $b;
-            }
-            my ($hash) = join("\n\n", @keep) =~ /_resolvedInputDatum${k} a cardano:Datum ;\n  cardano:hasHash <urn:cardano:id:DatumHash:([0-9a-f]+)>/ or die "no datum hash";
-            @keep = grep { !/^<urn:cardano:id:DatumHash:/ || /DatumHash:\Q$hash\E/ } @keep;
-            print "\n_:${prefix}_resolvedInput${k} cardano:hasDatum _:${prefix}_resolvedInputDatum${k} .\n\n", join("\n\n", @keep), "\n";
-        ' "$prefix" "$ptx" "$ix" "$k" <"$work/producer.ttl"
-    } >>"$graph"
-}
-
-# script_of OVERLAY LABEL: the hash of the script the overlay names with the label, the identifier of the entity `:LABEL`.
-script_of() {
-    grep -A4 "^_:$2 a cardano:Identifier" "$1" | grep -o 'bytesHex "[0-9a-f]*"' | head -1 | cut -d'"' -f2
+# every_rule PACKAGE: rewrite the manifest of the copy so that every rule is shown every example the manifest calls satisfying, whichever rule it was listed under: `cwt sign` runs all the rules on a
+# bundle, and the manifest's own check judges an example by its rule alone. `cq-rdf rules check` resolves what an example spends and reads by reference from the producers the manifest names.
+every_rule() {
+    jq '([.rules[].examples.satisfying[]] | unique_by(.transaction)) as $all | .rules[].examples.satisfying = $all' "$1/rule-set.json" >"$1/rule-set.json.all"
+    mv "$1/rule-set.json.all" "$1/rule-set.json"
 }
 
 # judged PACKAGE OUT: a copy of the package whose overlay is followed by its local overlay.
@@ -147,40 +94,35 @@ for name in $names; do
         cat "$work/$name.report" >&2
         failures=$((failures + 1))
     fi
-    # Guard: a satisfying example of any rule passes every rule of the package, joined as the wallet joins them (`cwt sign` runs all of them on a bundle).
-    # The manifest's own check judges an example by its rule alone, so it cannot see a package that refuses an example it calls satisfying.
-    satisfying=$(grep -oE '"satisfying": .*' "$package/rule-set.json" | grep -oE '"transaction": "[^"]*"' | cut -d'"' -f4)
+    # Guard: a satisfying example of any rule passes every rule of the package, joined as the wallet joins them.
+    satisfying=$(jq -r '[.rules[].examples.satisfying[].transaction] | unique[]' "$package/rule-set.json")
     if [ -z "$satisfying" ]; then
         echo "FAIL $name: the manifest lists no satisfying example" >&2
         failures=$((failures + 1))
     fi
+    joined "$package" "$work/$name.all"
+    every_rule "$work/$name.all"
+    status=0
+    cq-rdf rules check "$work/$name.all" >"$work/$name.all.report" 2>&1 || status=$?
+    # Control: the same examples judged by the package without the local overlay are refused, each by some rule, so a pass above is a verdict and not an absence of rules.
+    cp -r "$package" "$work/$name.all.unjoined"
+    chmod -R u+w "$work/$name.all.unjoined"
+    every_rule "$work/$name.all.unjoined"
+    cq-rdf rules check "$work/$name.all.unjoined" >"$work/$name.all.unjoined.report" 2>&1 || true
     for example in $satisfying; do
-        tr -d "\n" <"$package/$example" | basenc --base16 -d >"$work/example.cbor"
-        cq-rdf body "$work/example.cbor" >"$work/example.ttl" 2>/dev/null
-        producer=$(grep -o "\"transaction\": \"$example\", \"producers\": \[\"[^\"]*\"" "$package/rule-set.json" | cut -d'"' -f8)
-        case $producer in
-        examples/producer-application.hex | examples/producer-application-payer-refund.hex | examples/producer-application-two-requests.hex) resolve_input "$work/example.ttl" "$(script_of "$package/$overlay" ckeri_application)" "$package/$producer" ;;
-        examples/producer-checkpoint.hex) resolve_input "$work/example.ttl" "$(script_of "$package/$overlay" ckeri_checkpoint)" "$package/$producer" ;;
-        examples/producer-foreign.hex) resolve_input "$work/example.ttl" "$(printf 'a%.0s' $(seq 56))" "$package/$producer" ;;
-        examples/producer.hex) ;;
-        *) echo "FAIL $name: the example $example names the producer '$producer', which the check does not know" >&2; exit 2 ;;
-        esac
-        status=0
-        cq-rdf shacl --rules "$work/$name" <"$work/example.ttl" >"$work/example.report" 2>&1 || status=$?
-        if [ "$status" -eq 0 ]; then
+        rules=$(jq -r '.rules | length' "$package/rule-set.json")
+        passed=$(grep -c "^ok: [^ ]* $example: silent\$" "$work/$name.all.report" || true)
+        if [ "$status" -eq 0 ] && [ "$passed" -eq "$rules" ]; then
             echo "ok   $name: $example passes every rule of the package"
         else
-            echo "FAIL $name: $example, which the manifest calls satisfying, is refused by the package (exit $status)" >&2
-            cat "$work/example.report" >&2
+            echo "FAIL $name: $example, which the manifest calls satisfying, is not passed by all $rules rules (the check ended $status, $passed passed it)" >&2
+            grep -F "$example" "$work/$name.all.report" >&2 || cat "$work/$name.all.report" >&2
             failures=$((failures + 1))
         fi
-        # Control: the same example judged by the package without the local overlay is refused, so the pass above is a verdict and not an absence of rules.
-        status=0
-        cq-rdf shacl --rules "$package" <"$work/example.ttl" >"$work/example.unjoined" 2>&1 || status=$?
-        if [ "$status" -eq 1 ]; then
+        if grep -q "^FAIL: [^ ]* $example: expected silent, observed fires\$" "$work/$name.all.unjoined.report"; then
             echo "ok   control $name: $example without the local overlay is refused"
         else
-            echo "FAIL control $name: $example without the local overlay ended $status, wanted 1" >&2
+            echo "FAIL control $name: $example without the local overlay is refused by no rule" >&2
             failures=$((failures + 1))
         fi
     done

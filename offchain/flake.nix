@@ -570,7 +570,7 @@
               pkgs.bash
               pkgs.coreutils
               pkgs.gnugrep
-              pkgs.perl
+              pkgs.jq
               # the wrapper of Apache Jena's shacl finds java with which
               pkgs.which
             ];

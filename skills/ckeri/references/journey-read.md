@@ -20,6 +20,7 @@ Compare with the earlier steps: `fold-transaction` and `pending-output` equal th
 ## When it is not complete
 
 - `checkpoint: none (no output holds the active token of this identifier)`: not registered (or not yet folded).
+- `ckeri: the checkpoint could not be read from the provider at HOST; …` and nothing else (exit 12): the provider did not answer. It says nothing about the identifier; run the command again.
 - `links: not linked`, with `failed-link: NAME` and `reason: …`: the provider does not show a transaction of the chain of evidence (`fold-transaction`, `pending-output`, `booking-transaction`, `booking-evidence`, `signed-identifier`), or the output does not hold the identifier's registry-bound token (`checkpoint-token`, naming the token it holds and the one it should). The inception digest is then not established. `fold-chain-point: not linked (…)` names the missing link. Do not tell the person the identifier is verified.
 - `checkpoint-token: not linked (…)` replaces the two token lines when the token does not match.
 

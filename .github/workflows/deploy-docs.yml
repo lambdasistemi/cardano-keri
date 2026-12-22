@@ -22,6 +22,7 @@ jobs:
         run: |
           # Check file existence on GitHub's raw host to avoid throttling the blob viewer.
           # Links with a query or fragment still need the original page.
+          # The Koios API's base address answers 404 to a plain visit; docs/wallet.md, the wallet library's own page, names it.
           nix run nixpkgs#lychee -- \
             --no-progress \
             --include-fragments \
@@ -29,6 +30,7 @@ jobs:
             --remap '^https://github\.com/([^/?#]+)/([^/?#]+)/blob/([^?#]+)$ https://raw.githubusercontent.com/$1/$2/$3' \
             --user-agent "Mozilla/5.0 (X11; Linux x86_64) cardano-keri-linkcheck" \
             --max-retries 3 \
+            --exclude '^https://preprod\.koios\.rest/api/v1$' \
             docs
 
   build:

@@ -1,3 +1,4 @@
+{-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE OverloadedStrings #-}
 
 {- |
@@ -5,15 +6,26 @@ Module      : Cardano.KERI.Deployment.StagingWindow
 Description : What the journeys judge about the staging of a bundle before anything is signed: the slots left, the submissions counted
 
 The unsigned bundle of a registry command is checked against the chain by Singular's @singular bundle-check@ before it is signed. What is left to the
-journeys is judged here, from the numbers they gather: the window of validity slots left once the staging, the check, its controls, the signing and the
-start of the submission have taken theirs, and the count of the submissions the provider forwarded, which must not move until the wallet signs and must
+journeys is judged here, from the numbers they gather: the phase of an epoch a staging starts at, the slots each part of a step is allowed and took, the
+window of validity slots left for the parts still to run, and the count of the submissions the provider forwarded, which must not move until the wallet signs and must
 rise by exactly the bodies of the bundle afterwards. Nothing here reads the chain or opens a key.
 -}
 module Cardano.KERI.Deployment.StagingWindow (
     preSigningCountRefusals,
     postSubmitCountRefusals,
     ledgerHorizonSlot,
-    stagesLongBound,
+    StepPart (..),
+    partName,
+    partAllowance,
+    needsAfterStaging,
+    needsBeforeSigning,
+    minimumStagedLifetime,
+    stagedLifetime,
+    admitsStaging,
+    partLine,
+    timedPart,
+    timedPartFrom,
+    timedPartBy,
     windowRefusals,
     WindowVerdict (..),
     windowVerdict,
@@ -28,6 +40,7 @@ module Cardano.KERI.Deployment.StagingWindow (
     receiptStatedBodies,
 ) where
 
+import Control.Exception (SomeAsyncException (..), SomeException, fromException, onException, tryJust)
 import Data.Aeson (Result (..), Value (..), fromJSON)
 import Data.Aeson.KeyMap qualified as KeyMap
 import Data.Foldable (toList)
@@ -36,6 +49,105 @@ import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import Data.Text qualified as Text
 import Data.Word (Word64)
+import GHC.Clock (getMonotonicTime)
+import Text.Printf (printf)
+
+{- | The parts of an external step whose time the journeys measure: the staging by the command, the inspection of the bundle (Singular's check and the four
+refused copies), and the signing by the wallet with the handing over to Singular's submit.
+-}
+data StepPart
+    = Staging
+    | Inspection
+    | SigningAndHandingOver
+    deriving (Eq, Show, Enum, Bounded)
+
+-- | How a part is named in the lines the journeys print.
+partName :: StepPart -> String
+partName = \case
+    Staging -> "staging"
+    Inspection -> "inspection"
+    SigningAndHandingOver -> "signing and handing over"
+
+{- | The slots a part is allowed, from the times measured on run 51027059931 (slots of 0.1 s, eleven staged steps of the journeys that sign outside the run):
+staging took 206 to 631, the bundle check and the four refused copies 161 to 426, signing and handing over at least 55 in one step. The inspection and the
+signing with handing over are allowed a little more than the slowest seen; staging is what the fewest slots a step is admitted with ('minimumStagedLifetime')
+leaves for it once the other two and the margin are kept.
+-}
+partAllowance :: StepPart -> Integer
+partAllowance = \case
+    Staging -> minimumStagedLifetime - sum (map snd needsAfterStaging)
+    Inspection -> 430
+    SigningAndHandingOver -> 60
+
+-- | What a bundle's nearest upper bound must still leave after the tip once it is staged: every part still to run and a margin, each named.
+needsAfterStaging :: [(String, Integer)]
+needsAfterStaging = (partName Inspection, partAllowance Inspection) : needsBeforeSigning
+
+-- | What it must still leave immediately before signing.
+needsBeforeSigning :: [(String, Integer)]
+needsBeforeSigning = [(partName SigningAndHandingOver, partAllowance SigningAndHandingOver), ("margin", 20)]
+
+{- | The fewest slots there must be from the slot a step is admitted at to the upper bound of the bodies it stages. They are counted from that slot, not from a
+body's build: the command builds a body some tens of slots later, with a bound no earlier, so the body itself lives that much less. The slowest step measured
+needed about 1,112 from its start: 631 to stage, 426 to inspect and 55 to
+sign and hand over.
+-}
+minimumStagedLifetime :: Integer
+minimumStagedLifetime = 1_200
+
+{- | The slots a body built at this tip lives: its upper bound is the slot before Singular's horizon ('ledgerHorizonSlot'). On epochs of @E@ slots with
+@h = ceil (3k\/f)@ that is @2E - 1 - p@ at a phase @p > E - h@ and @E - 1 - p@ otherwise: on the chain of the journeys that sign outside the run
+(@E = 900@, @h = 870@) 1,768 slots at phase 31, 1,200 at phase 599.
+-}
+stagedLifetime :: Integer -> Integer -> Integer -> Integer
+stagedLifetime epochLength horizonSlots tip = ledgerHorizonSlot epochLength horizonSlots tip - 1 - tip
+
+-- | Whether a step starts staging at this tip: from it to the bound of a body built at it there are 'minimumStagedLifetime' slots or more.
+admitsStaging :: Integer -> Integer -> Integer -> Bool
+admitsStaging epochLength horizonSlots tip = stagedLifetime epochLength horizonSlots tip >= minimumStagedLifetime
+
+-- | The line a step prints for one of its parts: the slots it took against the slots it was allowed.
+partLine :: String -> StepPart -> Integer -> String
+partLine label part took =
+    label <> ": " <> partName part <> " took " <> show took <> " slots, allowed " <> show allowed <> (if took > allowed then ", over the allowance" else "")
+  where
+    allowed = partAllowance part
+
+{- | Run a part of a step and report its line, whether the part passes or fails. The first argument reads the tip's slot, the second takes the line; the part
+starts at the tip as it is now. 'timedPartFrom' says what becomes of a failure.
+-}
+timedPart :: IO Integer -> (String -> IO ()) -> String -> StepPart -> IO a -> IO a
+timedPart tipOf report label part action = do
+    start <- tipOf
+    timedPartFrom start tipOf report label part action
+
+{- | 'timedPart' for a part that starts at a slot already read: the one a step was admitted at. The part's own failure comes out as it was, after its line, whether
+or not the line can be written. When the tip cannot be read at the end, as with a node that is going down, the line says so and gives the part's time from the
+clock.
+-}
+timedPartFrom :: Integer -> IO Integer -> (String -> IO ()) -> String -> StepPart -> IO a -> IO a
+timedPartFrom = timedPartBy getMonotonicTime
+
+-- | 'timedPartFrom' on a given clock, in seconds.
+timedPartBy :: IO Double -> Integer -> IO Integer -> (String -> IO ()) -> String -> StepPart -> IO a -> IO a
+timedPartBy clock start tipOf report label part action = do
+    began <- clock
+    let line = do
+            now <- clock
+            end <- tryJust synchronous tipOf
+            report $ case end of
+                Right slot -> partLine label part (slot - start)
+                Left reason ->
+                    label <> ": " <> partName part <> " took " <> printf "%.1f" (now - began) <> " s by the clock, allowed " <> show (partAllowance part) <> " slots; the chain's tip could not be read: " <> show reason
+    value <- action `onException` tryJust synchronous line
+    line
+    pure value
+  where
+    -- an interruption of the journey is not a tip that cannot be read: it goes on
+    synchronous :: SomeException -> Maybe SomeException
+    synchronous failure = case fromException failure of
+        Just (SomeAsyncException _) -> Nothing
+        Nothing -> Just failure
 
 {- | What the provider's own count of forwarded submissions must show before anything is signed: as many as before the command ran, both after the staging
 and the bundle check and again after every control, immediately before the wallet signs. The reasons it does not.
@@ -63,13 +175,6 @@ ledgerHorizonSlot epochLength horizonSlots tip
   where
     future = tip + horizonSlots
     anchor = (future `div` epochLength) * epochLength
-
-{- | Whether a body built at this tip gets the long bound: the horizon lies beyond the end of the epoch the tip is in. Not a phase written by hand: the strict result of
-'ledgerHorizonSlot', so the equality case (the projected slot is exactly the next epoch's first slot, phase @epochLength - horizonSlots@) is the SHORT one, and the first
-long phase is @epochLength - horizonSlots + 1@ (471 at 500 slots with @ceil (3k\/f) = 30@; 291 with @ceil (3k\/f) = 210@, the security parameter 70 of the chain the external journeys run on).
--}
-stagesLongBound :: Integer -> Integer -> Integer -> Bool
-stagesLongBound epochLength horizonSlots tip = ledgerHorizonSlot epochLength horizonSlots tip > (tip `div` epochLength + 1) * epochLength
 
 {- | What the validity window of a staged bundle must show before anything is signed. One integral deadline is bound to each staged body identity before any bound is
 reduced to a minimum: the bundle's bodies are the expected ones (each with the hexadecimal identity and the deadline the bundle records, which Singular proves against the

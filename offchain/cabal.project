@@ -89,22 +89,22 @@ source-repository-package
 source-repository-package
   type: git
   location: https://github.com/lambdasistemi/singular
-  tag: 668b7ac3cbee5afc4bc845b486d0529efaad0d1f
-  --sha256: 1kw1zkd0qid4xwkgzq4wawsd82ad5ivyvbg32d51n7a9pwgnyld5
+  tag: d191ee32531854257f888557d490dfd4a19ab879
+  --sha256: 01w80j63i3lzp5ilq105hxrqwnznn7ik3prsnm1hfza89zdwkfk1
   subdir: offchain
 
 source-repository-package
   type: git
   location: https://github.com/lambdasistemi/singular
-  tag: 668b7ac3cbee5afc4bc845b486d0529efaad0d1f
-  --sha256: 1kw1zkd0qid4xwkgzq4wawsd82ad5ivyvbg32d51n7a9pwgnyld5
+  tag: d191ee32531854257f888557d490dfd4a19ab879
+  --sha256: 01w80j63i3lzp5ilq105hxrqwnznn7ik3prsnm1hfza89zdwkfk1
   subdir: offchain/singular-ledger-provider
 
 source-repository-package
   type: git
   location: https://github.com/lambdasistemi/singular
-  tag: 668b7ac3cbee5afc4bc845b486d0529efaad0d1f
-  --sha256: 1kw1zkd0qid4xwkgzq4wawsd82ad5ivyvbg32d51n7a9pwgnyld5
+  tag: d191ee32531854257f888557d490dfd4a19ab879
+  --sha256: 01w80j63i3lzp5ilq105hxrqwnznn7ik3prsnm1hfza89zdwkfk1
   subdir: offchain/lockness-ledger-provider
 
 source-repository-package
@@ -133,12 +133,22 @@ source-repository-package
 
 -- The wallet command tree the program mounts under `wallet`, and the chain
 -- provider and submitter it submits through (the Koios backend of
--- haskell-lockness): release v0.2.0 of cardano-wallet-tools.
+-- haskell-lockness): release v0.13.1 of cardano-wallet-tools.
 source-repository-package
   type: git
   location: https://github.com/lambdasistemi/cardano-wallet-tools
-  tag: cb9ba31c544b65df35a6ab11031094c67c57c230
-  --sha256: 1ph7zijjyl9m9x103zr1njlwhwv7ia3slcvgp3mdfsx6pr1649z3
+  tag: 6917aba3ebf734ac710fbabe3538b7983bf53618
+  --sha256: 0xspdn7f6abw5rlw89gnjdlsm9l4dhgx362324a61hkb4j2lg5lz
+
+-- The transaction graph and the rule checker the wallet's `sign` and
+-- `bundle check` apply to a bundle: release v0.7.2.0 of cardano-ledger-rdf.
+-- Only these two subdirectories, as cardano-wallet-tools pins them.
+source-repository-package
+  type: git
+  location: https://github.com/lambdasistemi/cardano-ledger-rdf
+  tag: 586593f3aa393deccb8798f84307b950378c4a4f
+  --sha256: 19cbs780g8gb33z1cyj2rghwbqpvlywlxb3fz4g1cmifcxxbaxcc
+  subdir: tx-rdf-core tx-rdf-rules
 
 source-repository-package
   type: git

@@ -592,6 +592,12 @@ derive "$work/payee-only-refund-at-payer.ttl" "$work/request-refund-is-payer-tag
 expect "$payment_name, the request names the payer's own address as its refund address, the payment tagged" passes "$work/nothing-but-payments" "$payment_overlay" "$work/request-refund-is-payer-tagged.ttl"
 derive "$work/request-refund-is-payer-tagged.ttl" "$work/request-refund-is-payer-untagged.ttl" "s/cardano:hasDatum ${datum_node} \./cardano:hasDatumHidden ${datum_node} ./"
 expect "$payment_name, the request names the payer's own address as its refund address, the payment not tagged" passes "$work/nothing-but-payments" "$payment_overlay" "$work/request-refund-is-payer-untagged.ttl"
+# the same transactions with no spent output resolved (`cq-rdf body`, a bundle of version 1): the rule cannot tell which input is repaid, so it judges the outputs alone: the refund as built is reported as
+# an output of no repaid input, and the refund is not required, so the only refund moved to the payer passes. That is the limit of what the rule reads without the transactions that produced the inputs
+derive "$payment" "$work/body-only-honest.ttl" '/ cardano:resolvedTo /d'
+expect_pairs "$payment_name, no input resolved, the refund as built (control)" "$work/body-only-honest.ttl" "$payment_overlay" "$payment_output=$(kind_of "$m_wrong_input")"
+derive "$work/payee-only-refund-at-payer.ttl" "$work/body-only-refund-at-payer.ttl" '/ cardano:resolvedTo /d'
+expect "$payment_name, no input resolved, the only refund moved to the payer's own address" passes "$work/nothing-but-payments" "$payment_overlay" "$work/body-only-refund-at-payer.ttl"
 # the second return of two to the refund address: a copy of the request the return spends (input 3, at another output reference, with the datum of the first and so the same refund address), spent with the same action; with
 # PAID, the output 2 repays it as the first output repays the first
 second_id=$(printf 'a%.0s' $(seq 64))

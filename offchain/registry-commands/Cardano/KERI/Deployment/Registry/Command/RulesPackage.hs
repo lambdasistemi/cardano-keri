@@ -258,6 +258,7 @@ packageFiles inputs = do
             <> [("examples/producer.hex", hexOf (producer setting) <> "\n")]
             <> [("examples/" <> name <> ".hex", hexOf (producerAt setting script) <> "\n") | (name, script) <- [("producer-application", settingApplication setting), ("producer-checkpoint", settingCheckpoint setting), ("producer-foreign", foreignScriptHash)]]
             <> [("examples/producer-application-payer-refund.hex", hexOf (payerRefundProducer setting) <> "\n")]
+            <> [("examples/producer-application-two-requests.hex", hexOf (twoRequestsProducer setting) <> "\n")]
             <> exampleFiles
             <> [("examples/README.md", TE.encodeUtf8 (exampleNotes entries))]
   where
@@ -418,12 +419,15 @@ repaymentSteps setting =
     , Example "repayment-return" (repaying setting applicationInput (spendActionData ReturnRegistration) (honestOutputs setting <> [repaymentOutput (otherKeyAddress setting) 9000000 applicationInput])) Nothing "the return of a request is paid by one output with the repayment datum naming it"
     , Example "repayment-return-with-the-payers-change-tagged" (repaying setting applicationInput (spendActionData ReturnRegistration) (honestOutputs setting <> [repaymentOutput (otherKeyAddress setting) 9000000 applicationInput, repaymentOutput (settingPayer setting) 1000000 applicationInput])) Nothing "the return as above and a second output at the payer's own address that carries the same repayment datum: the payer's change may carry the datum and pays nothing toward the refund, which the first output pays"
     , Example "repayment-return-refund-address-is-the-payer" (repaying setting payerRefundInput (spendActionData ReturnRegistration) (honestOutputs setting)) Nothing "the request names the payer's own address as its refund address (the producer of this example, `examples/producer-application-payer-refund.hex`), so the return owes it nothing in this check, and it pays the payer by the change alone"
+    , Example "repayment-two-returns-both-paid" (repayingMany setting [(firstRequest, spendActionData ReturnRegistration), (secondRequest, spendActionData ReturnRegistration)] (honestOutputs setting <> [repaymentOutput (otherKeyAddress setting) 9000000 firstRequest, repaymentOutput (otherKeyAddress setting) 9000000 secondRequest])) Nothing "two requests to one refund address are returned together (the producer of this example, `examples/producer-application-two-requests.hex`, pays both), and each is paid by an output of its own that names it"
     , Example "sweep-to-the-payer" (sweptWith setting (output (settingPayer setting))) Nothing "synthetic, built for the package and not captured from a run: the sweep of an expired commitment whose recipient is the payer, with a bare payout at the payer and the change at the payer too, which the rule passes (the payer is paid, nothing else is)"
     ]
   where
     checkpointInput = producedAt setting (settingCheckpoint setting)
     applicationInput = producedAt setting (settingApplication setting)
     payerRefundInput = TxIn (txIdTx (payerRefundProducer setting)) (TxIx 0)
+    firstRequest = TxIn (txIdTx (twoRequestsProducer setting)) (TxIx 0)
+    secondRequest = TxIn (txIdTx (twoRequestsProducer setting)) (TxIx 1)
 
 {- | The sweep of an expired commitment, as the commitment program takes it (@BountySpend@, constructor 1 holding the recipient and the index of the output that pays it): the recipient is the payer and the payout
 is the first output, the change the second. The commitment is spent at a script the overlay does not name, so the input is the output of the foreign producer.
@@ -455,6 +459,7 @@ repaymentControls setting =
     , Example "repayment-to-a-script-of-the-key" (convictionPaidTo (scriptAddress setting (ScriptHash (fromMaybe (error "28 bytes form a script hash") (hashFromBytes (convictorKey setting)))))) (Just "the payment to the convictor is made to a script credential of the same 28 bytes as the key the action names, which is not the key's address") owedMessage
     , Example "repayment-return-to-another-address" (repaying setting applicationInput (spendActionData ReturnRegistration) (honestOutputs setting <> [repaymentOutput (keyAddress setting) 9000000 applicationInput])) (Just "the return is paid to a key that is not the refund address the request names (field 3 of its datum)") refundMessage
     , Example "repayment-return-only-refund-to-the-payer" (repaying setting applicationInput (spendActionData ReturnRegistration) (honestOutputs setting <> [repaymentOutput (settingPayer setting) 9000000 applicationInput])) (Just "the only output that carries the repayment datum is at the payer's own address, the change, and none is at the refund address the request names (field 3 of its datum)") refundMissingMessage
+    , Example "repayment-two-returns-the-second-unpaid" (repayingMany setting [(firstRequest, spendActionData ReturnRegistration), (secondRequest, spendActionData ReturnRegistration)] (honestOutputs setting <> [repaymentOutput (otherKeyAddress setting) 9000000 firstRequest])) (Just "two requests to one refund address are returned together and the only output at that address names the first request, so the second is not paid (the producer of this example is `examples/producer-application-two-requests.hex`)") refundMissingMessage
     , Example "repayment-conviction-payer-extra-field" (convictingThePayer (payerOutput (extraFieldDatum checkpointInput))) (Just "the convictor is the payer and the payment to the convictor is at the payer's own address, with the repayment datum and one more field") notRepaymentMessage
     , Example "repayment-conviction-payer-with-a-token" (convictingThePayer tokenPayment) (Just "the convictor is the payer and the payment to the convictor at the payer's own address carries a token") "reported: a payment carries a token or a stake reference"
     , Example "repayment-conviction-index-past-the-outputs" (repaying setting checkpointInput (convictSpendRedeemerData (convictorKey setting) 9) (honestOutputs setting <> [repaymentOutput (otherKeyAddress setting) 50000000 checkpointInput])) (Just "the payout index of the conviction's action names no output of the transaction") "reported: the payment to the convictor is missing"
@@ -477,6 +482,8 @@ repaymentControls setting =
     applicationInput = producedAt setting (settingApplication setting)
     checkpointInput = producedAt setting (settingCheckpoint setting)
     foreignInput = producedAt setting foreignScriptHash
+    firstRequest = TxIn (txIdTx (twoRequestsProducer setting)) (TxIx 0)
+    secondRequest = TxIn (txIdTx (twoRequestsProducer setting)) (TxIx 1)
     control name = controlWith name applicationInput (spendActionData ReturnRegistration)
     controlWith name spent action altered alteration =
         Example name (repaying setting spent action (honestOutputs setting <> [repaymentOutput (otherKeyAddress setting) 9000000 spent, altered])) (Just alteration)
@@ -498,13 +505,21 @@ payerRefundProducer :: Setting -> ConwayTx
 payerRefundProducer setting =
     producerWith setting (settingApplication setting) (Just (heldDatumData (Registration (requestOf setting){requestRefundAddress = unstakedAddress (KeyCredential (payerKeyBytes setting))})))
 
+-- | The producer of two requests to one refund address: the producer of the application script with the request at two outputs, which the return of both spends together.
+twoRequestsProducer :: Setting -> ConwayTx
+twoRequestsProducer setting = producerOutputs setting (settingApplication setting) 2 (heldDatum setting (settingApplication setting))
+
 -- | A transaction that pays one output at the script given, holding the datum given (none for a bare output).
 producerWith :: Setting -> ScriptHash -> Maybe PlutusCore.Data -> ConwayTx
-producerWith setting script@(ScriptHash scriptDigest) heldDatumOf =
+producerWith setting script = producerOutputs setting script 1
+
+-- | A transaction that pays the given number of outputs at the script given, each holding the datum given (none for a bare output).
+producerOutputs :: Setting -> ScriptHash -> Int -> Maybe PlutusCore.Data -> ConwayTx
+producerOutputs setting script@(ScriptHash scriptDigest) count heldDatumOf =
     mkBasicTx
         ( mkBasicTxBody
             & inputsTxBodyL .~ Set.singleton (TxIn (TxId (unsafeMakeSafeHash (fromMaybe (error "32 bytes form a transaction id") (hashFromBytes (hashToBytes scriptDigest <> BS.replicate 4 0x33))))) (TxIx 0))
-            & outputsTxBodyL .~ StrictSeq.singleton (maybe id (\datum -> datumTxOutL .~ mkInlineDatum datum) heldDatumOf (mkBasicTxOut (scriptAddress setting script) (inject (Coin 50000000))))
+            & outputsTxBodyL .~ StrictSeq.fromList (replicate count (maybe id (\datum -> datumTxOutL .~ mkInlineDatum datum) heldDatumOf (mkBasicTxOut (scriptAddress setting script) (inject (Coin 50000000)))))
             & feeTxBodyL .~ Coin 200000
         )
 
@@ -553,15 +568,21 @@ producedAt setting script = TxIn (txIdTx (producerAt setting script)) (TxIx 0)
 
 -- | A transaction that spends the output given with the spend redeemer given, the action of the step, and pays the outputs.
 repaying :: Setting -> TxIn -> PlutusCore.Data -> [TxOut ConwayEra] -> ConwayTx
-repaying setting spent action outputs =
+repaying setting spent action = repayingMany setting [(spent, action)]
+
+-- | A transaction that spends the outputs given, each with the spend redeemer given (at the position of its input in the ledger order of the inputs), and pays the outputs.
+repayingMany :: Setting -> [(TxIn, PlutusCore.Data)] -> [TxOut ConwayEra] -> ConwayTx
+repayingMany setting spends outputs =
     mkBasicTx
         ( mkBasicTxBody
-            & inputsTxBodyL .~ Set.singleton spent
+            & inputsTxBodyL .~ inputs
             & outputsTxBodyL .~ StrictSeq.fromList outputs
             & feeTxBodyL .~ Coin 200000
             & mintTxBodyL .~ settingMint setting
         )
-        & witsTxL . rdmrsTxWitsL .~ redeemerMap Map.empty [(ConwaySpending (AsIx 0), action, scriptExUnits)]
+        & witsTxL . rdmrsTxWitsL .~ redeemerMap Map.empty [(ConwaySpending (AsIx (fromIntegral (Set.findIndex spent inputs))), action, scriptExUnits) | (spent, action) <- spends]
+  where
+    inputs = Set.fromList (map fst spends)
 
 -- | The stranger's address with a stake credential: the key of the stranger as the stake credential too.
 stakedAddress :: Setting -> Addr
@@ -752,6 +773,8 @@ producerOf example = case exampleName example of
     "repayment-to-a-script-of-the-key" -> "examples/producer-checkpoint.hex"
     "repayment-action-at-another-script" -> "examples/producer-foreign.hex"
     "repayment-return-refund-address-is-the-payer" -> "examples/producer-application-payer-refund.hex"
+    "repayment-two-returns-both-paid" -> "examples/producer-application-two-requests.hex"
+    "repayment-two-returns-the-second-unpaid" -> "examples/producer-application-two-requests.hex"
     "sweep-to-the-payer" -> "examples/producer-foreign.hex"
     "sweep-to-a-stranger" -> "examples/producer-foreign.hex"
     name

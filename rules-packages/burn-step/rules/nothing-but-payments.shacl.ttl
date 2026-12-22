@@ -40,14 +40,15 @@
 #     The graph of a bundle of version 2 gives the datum of a spent output (cardano-ledger-rdf 0.7.0.0, docs/vocab/cardano/resolved-datum.md: `cardano:resolvedTo`, then `cardano:hasDatum`), and the rule reads the
 #     refund address from that datum tree: an output that carries the repayment datum naming the request is reported unless it is at the key or the script of that address, which has no stake part, or at the payer's own address (the change of the payer may carry the datum and is not counted). A
 #     request whose datum cannot be read that way is reported for that reason, and the return is not passed.
-#     The refund is also required (issue 929, `CardanoKeri.Signer.NothingButPayments`, second conjunct): a return whose refund address is not the payer's is reported when no output of the transaction
+#     The refund is also required (issue 929, `CardanoKeri.Signer.NothingButPayments`, second conjunct), with the spent request resolved as above (a bundle of version 2; with no input resolved the rule cannot tell a return, and the refund is
+#     not required): a return whose refund address is not the payer's is reported when no output of the transaction
 #     is at the payment credential of that address (the key, or the script hash) and carries exactly the repayment datum naming that request, with no token and no stake reference or pointer. The report is for the
 #     transaction, with its own message, because the missing payment has no output to name; two returns to one refund address are judged one request at a time, so an output naming only the first leaves the second
 #     unpaid. The payer's own change may carry the datum and counts for nothing toward the refund. A return whose refund address has the payer's payment key is owed nothing here (the Lean test compares the
 #     payment credential alone). The stake part of the refund address of a request is not read by this requirement: the output is judged on its payment credential and held to no stake part, and a request that names
 #     a stake part is reported by the rule above.
-#     Declared gap, for exactly that refund: its amount. A return owes the request's lovelace less the registry's minimum tip (`requiredReturns`, lean/CardanoKeri/Application.lean; `owed` of
-#     onchain/lib/cardano_keri/application/spend.ak). The lovelace of the request is in the graph (the resolved output), and the rule language can add the outputs (`SUM` with `GROUP BY`), but the minimum tip is
+#     Declared gap, for exactly that refund: its amount. A return owes the request's lovelace less the registry's minimum tip (`requiredReturns`, lean/CardanoKeri/Application.lean: exactly that amount is the signer's statement; `owed` of
+#     onchain/lib/cardano_keri/application/spend.ak: the validator requires at least that amount). The lovelace of the request is in the graph (the resolved output), and the rule language can add the outputs (`SUM` with `GROUP BY`), but the minimum tip is
 #     `minimum_tip`, field 1 of the parameters in the configuration record of the registry (`ApplicationParameters` of held.ak), which a return reads from a reference input, and the graph of cardano-ledger-rdf
 #     0.7.0.0 gives a reference input no `cardano:resolvedTo`, so its datum is not there. A refund short or over by any amount passes this rule; the validators still require the amount. Upstream request:
 #     https://github.com/lambdasistemi/cardano-ledger-rdf/issues/159 (a reference input carries its resolved output).

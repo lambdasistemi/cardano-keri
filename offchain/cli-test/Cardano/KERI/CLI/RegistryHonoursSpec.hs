@@ -63,7 +63,7 @@ complete verb = [verbGroup verb, verbName verb] <> signer <> provider <> own ver
     provider = ["--koios-url", "http://127.0.0.1:9/api/v1", "--network-magic", "42"]
     registry = ["--state-token", token, "--blueprint", "b.json"]
     own = \case
-        Deploy -> ["--blueprint", "b.json", "--registration-cost", "1", "--minimum-tip", "1", "--process-time", "1", "--booking-width", "1", "--max-equivocators", "1", "--minimum-ada", "1"]
+        Deploy -> ["--blueprint", "b.json", "--registration-cost", "1", "--minimum-tip", "1", "--process-time", "1", "--booking-width", "1", "--max-equivocators", "1"]
         Register -> registry <> ["--kli-export", "e.cesr"]
         Advance -> registry <> ["--aid", "Dexample", "--rotation-export", "r.cesr"]
         Fold -> registry

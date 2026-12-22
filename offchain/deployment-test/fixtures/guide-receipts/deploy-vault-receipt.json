@@ -89,7 +89,7 @@
         "recovery": [],
         "rolledBack": []
     },
-    "referenceRecord": "reference-outputs.json",
+    "referenceOutputs": "reference-outputs.json",
     "registry": "singular_devnet10kq2fujwl5g3w8vvhw5663k077d5gj73x9jrp0qq7r2h7uaw7r5vuzjn53gphee7vtllmaujcuysjc67ezwdusph2ydp7ekx4ua7tf",
     "releaseIdentity": "release-identity.json",
     "stateToken": "7d80a4f24efd11171d8cbba9ad46cff79b444bd1316430bc00f0d57f.73aef0e8ce0a53a4501be73e62fffdf792c70909635ec89cde4037511a1f66c6",

@@ -100,14 +100,14 @@ spec = describe "#559 what register says of the stage it stopped at" $ around_ w
         it ("names minting purpose " <> show purpose <> " when the evaluation refuses that purpose, and attributes it to no policy") $ do
             world <- newWorld 1_000
             export <- loadExport "kli-export-single.cesr"
-            -- the premint is evaluated too, now: the refusal is of the booking's evaluation, the second one of the run
+            -- the premint is evaluated twice (at the units it measured, then at the units it declares): the refusal is of the booking's first evaluation, the third of the run
             firstEvaluation <- chainEvaluations <$> readIORef (worldChain world)
             let missing = TxIn (TxId (unsafeMakeSafeHash (fromJust (hashFromBytes (BS.replicate 32 0xee))))) (TxIx 0)
                 refusingOnly =
                     noFaults
                         { distortEvaluation = \n ->
                             Map.mapWithKey
-                                (\p answer -> if n == firstEvaluation + 1 && p == ConwayMinting (AsIx (fromInteger purpose)) then Left (UnknownTxIn missing) else answer)
+                                (\p answer -> if n == firstEvaluation + 2 && p == ConwayMinting (AsIx (fromInteger purpose)) then Left (UnknownTxIn missing) else answer)
                         }
             outcome <- registerRegistration (runtimeOf refusingOnly world) (\_ -> pure ()) (registerRequestOf world export)
             case outcome of

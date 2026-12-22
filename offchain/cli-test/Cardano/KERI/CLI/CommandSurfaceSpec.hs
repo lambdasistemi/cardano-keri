@@ -1,3 +1,5 @@
+{-# LANGUAGE LambdaCase #-}
+
 {- |
 Module      : Cardano.KERI.CLI.CommandSurfaceSpec
 Description : The production ckeri parser offers no owner exit
@@ -16,15 +18,17 @@ refusal is detectable at all.
 module Cardano.KERI.CLI.CommandSurfaceSpec (spec) where
 
 import Cardano.KERI.CLI (Instructions)
+import Data.List (isInfixOf)
 import Data.List.NonEmpty (NonEmpty)
 import Data.List.NonEmpty qualified as NE
 import OptEnvConf qualified as Opt
 import OptEnvConf.Args (parseArgs)
 import OptEnvConf.Capability (allCapabilities)
+import OptEnvConf.Doc (AnyDocs (..), CommandDoc (..), parserDocs)
 import OptEnvConf.EnvMap qualified as EnvMap
 import OptEnvConf.Error (ParseError (..), ParseErrorMessage (..))
 import OptEnvConf.Run (runParserOn)
-import Test.Hspec (Spec, describe, it, shouldBe)
+import Test.Hspec (Spec, describe, it, shouldBe, shouldSatisfy)
 
 spec :: Spec
 spec = describe "ckeri command surface" $ do
@@ -57,6 +61,15 @@ spec = describe "ckeri command surface" $ do
         unrecognisedCommands ["list"] >>= (`shouldBe` ["list"])
     it "refuses payer: the first deployment's backends are removed" $
         unrecognisedCommands ["payer"] >>= (`shouldBe` ["payer"])
+    describe "the help of the two read commands says what each is for" $ do
+        let helpOf name = lookup name helps
+        it "tells that status reports an identifier as the registry holds it" $
+            helpOf "status" `shouldSatisfy` maybe False ("as the registry holds it" `isInfixOf`)
+        it "tells that checkpoint reports the checkpoint output to spend" $
+            helpOf "checkpoint" `shouldSatisfy` maybe False ("checkpoint output to spend" `isInfixOf`)
+        it "does not give either command the other's purpose" $ do
+            helpOf "status" `shouldSatisfy` maybe False (not . ("output to spend" `isInfixOf`))
+            helpOf "checkpoint" `shouldSatisfy` maybe False (not . ("as the registry holds it" `isInfixOf`))
 
 {- | The command names the production parser reports as unrecognised for
 these arguments, with no environment and no configuration file.
@@ -79,3 +92,15 @@ unrecognised errors =
     | ParseError{parseErrorMessage = ParseErrorUnrecognisedCommand name _} <-
         NE.toList errors
     ]
+
+{- | The help each command of the production parser gives, by command name: the line its overview lists and the one its
+own @--help@ opens with.
+-}
+helps :: [(String, String)]
+helps = commandsOf (parserDocs (Opt.settingsParser :: Opt.Parser Instructions))
+  where
+    commandsOf = \case
+        AnyDocsCommands _ commands -> [(commandDocArgument c, commandDocHelp c) | c <- commands]
+        AnyDocsAnd docs -> concatMap commandsOf docs
+        AnyDocsOr docs -> concatMap commandsOf docs
+        AnyDocsSingle _ -> []

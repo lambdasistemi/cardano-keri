@@ -111,8 +111,8 @@ spec = describe "#452 a booking whose deposit is below the registry's floor is r
             outcome <- booked runtime (registerRequestOf world export){registerDeposit = Just initialFloor}
             registered <- either (fail . show) pure outcome
             requestDeposit (registeredRecord registered) `shouldBe` initialFloor
-            -- the premint is asked of the node, then the booking
-            askedOf >>= (`shouldBe` 2) . length
+            -- the premint is asked of the node, then the booking, each at the units it measured and at the units it declares
+            askedOf >>= (`shouldBe` 4) . length
     describe "the command" $ do
         let run faults deposit = do
                 world <- newWorld 1_000

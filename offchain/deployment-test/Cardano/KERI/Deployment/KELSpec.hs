@@ -26,6 +26,7 @@ import Cardano.KERI.Deployment.KEL (
     parseRotationExport,
     replayJointWriter,
     streamEvents,
+    streamReceipts,
  )
 import Data.ByteString qualified as BS
 import Data.Either (isLeft)

@@ -215,7 +215,8 @@
           # Read only when a stamped executable is built, so a commit never rebuilds the Haskell package.
           commit = self.rev or (self.dirtyRev or "unknown");
 
-          # The files the packages are built from: the project and package descriptions, their licences, the Haskell modules of each source directory, and the files the data-files patterns name.
+          # The files the packages are built from: the project and package descriptions, their licences, every Haskell file under each source directory, compiled or not, and the files the data-files
+          # patterns name.
           # Nothing else in this folder is a build input (this flake, the demo wrapper, the shard scripts, the notes beside the fixtures), so editing it rebuilds no component. A file the build
           # needs that is not here fails the build: a module does not resolve, and a data-files pattern or a named file that matches nothing is refused.
           # It is given as a plain store path: haskell.nix filters a cleaned source value again, component by component.

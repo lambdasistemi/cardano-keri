@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# The Haskell components are built from their own files only: the package source is the files the two package descriptions name, and an edit in offchain/ to any other
+# The Haskell components are built from their own files only: the package source is the descriptions, licences and data files the two package descriptions name and every
+# Haskell file under their source folders, compiled or not; an edit in offchain/ to any other
 # file changes the derivation of no library and not of ckeri.
 #   check-package-source.sh REPOSITORY_ROOT
 #
@@ -48,7 +49,7 @@ components() {
 # patterns: the lines under the data-files field of the description of the main package
 patterns() { awk '/^data-files:/ { field = 1; next } field && /^  / { print $1; next } field { exit }' "$work/tree/offchain/cardano-keri.cabal"; }
 
-# named: the files the project and the two package descriptions name, relative to offchain/
+# named: the files the source must hold, relative to offchain/: the project file, each description, the licence and data files it names, and every Haskell file under its source folders
 named() (
   cd "$work/tree/offchain"
   {
@@ -83,12 +84,12 @@ edited() {
 
 components "$work/tree" "$work/base"
 
-# the source of the components of the main package is exactly the named files: none missing, none that no description names
+# the source of the components of the main package is exactly those files: none missing, none besides
 source=$(awk '$1 ~ /^cardano-keri-/ { print $2 }' "$work/base" | xargs -n 1 nix-store --query --binding src | sort -u)
 [ -d "$source" ] || die "the components of the main package do not share one source: $source"
 diff <(named) <(cd "$source" && find . ! -type d | sed 's|^\./||' | sort) >"$work/files.diff" ||
-  die "the package source is not the files the package descriptions name (< named and absent, > present and unnamed): $(grep '^[<>]' "$work/files.diff" | tr '\n' ' ')"
-echo "package source: its $(named | wc -l) files are those the package descriptions name"
+  die "the package source is not the files expected (< expected and absent, > present and not expected): $(grep '^[<>]' "$work/files.diff" | tr '\n' ' ')"
+echo "package source: its $(named | wc -l) files are the project and package descriptions, their licences and data files, and the Haskell files under the source folders"
 
 # the flake, the demo wrapper and a shell script that lies in a Haskell source directory; and a new file no description names, in the second package and in each folder
 # the data-files patterns take files from, so that a folder taken whole would let it in

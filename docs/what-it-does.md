@@ -123,6 +123,8 @@ This section describes the code after issue 757, which is in no release up to 0.
 
 The builders, and `ckeri registry return`, pay every amount a step owes (the refund of a returned request, the premium, the freeze bond, the stake, the convictor's share, the hunter's share) as one output per step and payee, at the owed address as it was booked, a stake part included. The output holds only ada and a small inline datum that names the spent input it repays: the transaction id and the output index of the checkpoint or request. When a transaction pays one address for several steps, the address receives one output per step, never one merged output. The freeze bond and the stake that a settlement pays the claimant are one payment of one step, so they arrive as one output. The datum does not restrict who may spend the output: the key of the address spends it as before.
 
+At a wallet's own key address, one with no stake part, such an output is that wallet's money: a later `ckeri registry` command may spend it, to pay what it owes and its fee and as collateral, without the wallet moving it first.
+
 The validators check less than the builders build, and they check a payout and a refund differently:
 
 - A payout to a named payee is one output at the position the transaction names, holding the datum naming the spent checkpoint and not the identifier's registry token. For the convictor's deposit that output holds exactly the deposit in ada and nothing else; for the advance premium and the freeze bond it holds at least the amount owed; at settlement it pays the claimant at least the freeze bond plus the stake.

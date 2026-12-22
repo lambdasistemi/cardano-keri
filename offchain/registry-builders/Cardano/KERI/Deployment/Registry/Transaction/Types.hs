@@ -42,6 +42,7 @@ module Cardano.KERI.Deployment.Registry.Transaction.Types (
     endOnly,
     outputReferenceOf,
     repaymentDatumOf,
+    repaymentNamedBy,
     repaymentOutput,
     ledgerAddressOf,
     plutusAddressOf,
@@ -77,7 +78,7 @@ import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.Conway.Scripts (ConwayPlutusPurpose (..))
 import Cardano.Ledger.Core (Script)
 import Cardano.Ledger.Credential (Credential (..), StakeReference (..))
-import Cardano.Ledger.Hashes (ScriptHash (..), extractHash)
+import Cardano.Ledger.Hashes (ScriptHash (..), extractHash, unsafeMakeSafeHash)
 import Cardano.Ledger.Keys (KeyHash (..))
 import Cardano.Ledger.Mary.Value (AssetName (..), PolicyID (..))
 import Cardano.Ledger.Plutus.ExUnits (ExUnits (..))
@@ -88,6 +89,7 @@ import Data.ByteString (ByteString)
 import Data.ByteString.Short qualified as SBS
 import Data.Map.Strict (Map)
 import Data.Set (Set)
+import Data.Word (Word16)
 import Lens.Micro ((&), (.~))
 import PlutusCore.Data qualified as PlutusCore
 import PlutusLedgerApi.V3 qualified as V3
@@ -262,6 +264,18 @@ standard output reference (Aiken `application/repayment`, Lean `Interpretation.r
 -}
 repaymentDatumOf :: TxIn -> PlutusCore.Data
 repaymentDatumOf spent = PlutusCore.Constr 3 [outputReferenceData (outputReferenceOf spent)]
+
+{- | The input a repayment datum names: the exact inverse of 'repaymentDatumOf'. It takes what that function writes and
+nothing else: another constructor or number of fields, a transaction identifier that is not 32 bytes and an index no
+transaction output has name no input.
+-}
+repaymentNamedBy :: PlutusCore.Data -> Maybe TxIn
+repaymentNamedBy = \case
+    PlutusCore.Constr 3 [PlutusCore.Constr 0 [PlutusCore.B transaction, PlutusCore.I index]]
+        | index >= 0
+        , index <= toInteger (maxBound :: Word16) ->
+            (\hash -> TxIn (TxId (unsafeMakeSafeHash hash)) (TxIx (fromInteger index))) <$> hashFromBytes transaction
+    _ -> Nothing
 
 {- | A payment a step owes for the input it spends: lovelace alone and exactly the repayment datum naming the spent input
 inline. Two steps never share one output, and several payments to one address are several of these.

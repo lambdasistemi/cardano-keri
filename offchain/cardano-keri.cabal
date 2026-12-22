@@ -597,6 +597,7 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RegistryRegisterSpec
     Cardano.KERI.Deployment.RegistryRegisterStagesSpec
     Cardano.KERI.Deployment.RegistryReplaySpec
+    Cardano.KERI.Deployment.RegistryRepaymentFundingSpec
     Cardano.KERI.Deployment.RegistryRequestSpec
     Cardano.KERI.Deployment.RegistryReturnCommandSpec
     Cardano.KERI.Deployment.RegistryReturnSpec
@@ -657,6 +658,7 @@ test-suite deployment-tests
     , cardano-strict-containers
     , cardano-tx-tools:tx-build
     , cardano-wallet-tools
+    , cardano-wallet-tools:ledger
     , cardano-wallet-tools:wallet
     , cborg
     , containers

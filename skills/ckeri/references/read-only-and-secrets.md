@@ -27,7 +27,7 @@ Nothing else is on the list. In particular these are **not** on it; give them to
 
 | command | why not |
 |---|---|
-| `ckeri registry deploy`, `register`, `fold`, `advance`, `return` | each builds and stages or sends transactions; with `--bundle FILE` it writes the bundle, and with a signer it spends. They are read as writes by Singular (`ckeri registry` writes need a signer; the registry commands have no help text, and a `--help` on a registry line is read as a line of that command, refused for what it lacks, exit 2, and a complete line with it is a write). |
+| `ckeri registry deploy`, `register`, `fold`, `advance`, `return` | each builds and stages or sends transactions; with `--bundle FILE` it writes the bundle, and with a signer it spends. They are read as writes by Singular (`ckeri registry` writes need a signer; `ckeri registry <command> --help` prints the help and does nothing else). |
 | `ckeri wallet create` | writes a new vault file and asks for a passphrase |
 | `ckeri wallet address`, `ckeri wallet sign` | open the vault, so they need its passphrase: secret material is in play (the help of `ckeri wallet address`, the help of `ckeri wallet sign`) |
 | `ckeri wallet submit` | sends the signed bundle (the help of `ckeri wallet submit`) |

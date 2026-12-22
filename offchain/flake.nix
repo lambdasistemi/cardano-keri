@@ -215,9 +215,47 @@
           # Read only when a stamped executable is built, so a commit never rebuilds the Haskell package.
           commit = self.rev or (self.dirtyRev or "unknown");
 
+          # The files the packages are built from: the project and package descriptions, the Haskell modules of each source directory, and the directories the data-files patterns name.
+          # Nothing else in this folder is a build input (this flake, the demo wrapper, the shard scripts), so editing it rebuilds no component. A file the build needs that is not here
+          # fails the build: a module does not resolve, and a data-files pattern that matches nothing is refused.
+          # It is given as a plain store path: haskell.nix filters a cleaned source value again, component by component.
+          packageSource = let
+            fs = pkgs.lib.fileset;
+            modules = fs.fileFilter (file: file.hasExt "hs");
+          in (fs.toSource {
+            root = ./.;
+            fileset = fs.unions ([
+              ./cabal.project
+              ./cardano-keri.cabal
+              ./LICENSE
+              ./keri-event-log
+              ./cli-test/golden
+              ./deployment-test/fixtures
+              ./test/keri-fixtures/fixtures
+            ] ++ map modules [
+              ./app
+              ./bundle-staging
+              ./bundle-staging-test
+              ./cli
+              ./cli-test
+              ./deployment
+              ./deployment-test
+              ./e2e
+              ./lib
+              ./query
+              ./query-test
+              ./registry-builders
+              ./registry-commands
+              ./registry-runtime
+              ./test
+              ./test-support
+              ./wallet-docs
+            ]);
+          }).outPath;
+
           project = pkgs.haskell-nix.cabalProject' {
             name = "cardano-keri";
-            src = ./.;
+            src = packageSource;
             compiler-nix-name = "ghc9123";
             modules = [ fix-libs singular-license-file ];
             inputMap = { "https://chap.intersectmbo.org/" = CHaP; };

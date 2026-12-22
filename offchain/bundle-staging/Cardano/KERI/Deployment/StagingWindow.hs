@@ -15,6 +15,11 @@ module Cardano.KERI.Deployment.StagingWindow (
     ledgerHorizonSlot,
     stagesLongBound,
     windowRefusals,
+    WindowVerdict (..),
+    windowVerdict,
+    Restage (..),
+    maxStagingAttempts,
+    restageAfter,
     receiptStatedBodies,
 ) where
 
@@ -70,6 +75,12 @@ The reasons the window does not hold.
 -}
 windowRefusals :: [(Text, Maybe Word64)] -> [(Maybe Text, Maybe Integer)] -> Integer -> Integer -> [Text]
 windowRefusals bundleBodies receiptBodies tip needed =
+    structuralRefusals bundleBodies receiptBodies
+        <> [reason | Just (_, reason) <- [shortfall receiptBodies tip needed]]
+
+-- | The refusals that say the receipt and the bundle do not agree: nothing about the time left. A later staging cannot cure them.
+structuralRefusals :: [(Text, Maybe Word64)] -> [(Maybe Text, Maybe Integer)] -> [Text]
+structuralRefusals bundleBodies receiptBodies =
     ["the bundle holds no body" | null bundleBodies]
         <> ["the receipt states " <> shown (length receiptBodies) <> " bodies for a bundle of " <> shown (length bundleBodies) | length receiptBodies /= length bundleBodies]
         <> concat
@@ -79,13 +90,55 @@ windowRefusals bundleBodies receiptBodies tip needed =
                 <> ["body " <> shown position <> ": the receipt's bound " <> shown s <> " is not the bundle's deadline " <> shown (toInteger r) | Just s <- [stated], Just r <- [recorded], s /= toInteger r]
             | (position, (identity, recorded), (receiptIdentity, stated)) <- zip3 [1 :: Int ..] bundleBodies receiptBodies
             ]
-        <> [ "the nearest upper bound " <> shown nearest <> " leaves " <> shown (nearest - tip) <> " slots after the tip " <> shown tip <> "; needed " <> shown needed
-           | (nearest : _) <- [sort [b | (_, Just b) <- receiptBodies]]
-           , nearest - tip < needed
-           ]
-  where
-    shown :: (Show a) => a -> Text
-    shown = Text.pack . show
+
+-- | The nearest upper bound the receipt states and the reason, when it leaves fewer slots after the tip than the rest of the step needs.
+shortfall :: [(Maybe Text, Maybe Integer)] -> Integer -> Integer -> Maybe (Integer, Text)
+shortfall receiptBodies tip needed = case sort [b | (_, Just b) <- receiptBodies] of
+    nearest : _
+        | nearest - tip < needed ->
+            Just (nearest, "the nearest upper bound " <> shown nearest <> " leaves " <> shown (nearest - tip) <> " slots after the tip " <> shown tip <> "; needed " <> shown needed)
+    _ -> Nothing
+
+shown :: (Show a) => a -> Text
+shown = Text.pack . show
+
+{- | What the window of a staged bundle came to. 'WindowShort' is the one thing a later staging cures: the bundle and the receipt agree, and the nearest upper bound (the
+slot it carries) leaves fewer slots than the rest of the step needs, the time having gone to a slow runner. 'WindowRefused' is every other reason, alone or beside a short
+window: the receipt and the bundle disagree, and a new bundle would not change that.
+-}
+data WindowVerdict
+    = WindowHolds
+    | WindowShort Integer Text
+    | WindowRefused [Text]
+    deriving (Eq, Show)
+
+-- | The verdict on the same arguments as 'windowRefusals'; its reasons are the same ones, so that no refusal is lost by sorting it into a kind.
+windowVerdict :: [(Text, Maybe Word64)] -> [(Maybe Text, Maybe Integer)] -> Integer -> Integer -> WindowVerdict
+windowVerdict bundleBodies receiptBodies tip needed =
+    case (structuralRefusals bundleBodies receiptBodies, shortfall receiptBodies tip needed) of
+        ([], Nothing) -> WindowHolds
+        ([], Just (nearest, reason)) -> WindowShort nearest reason
+        (structural, Nothing) -> WindowRefused structural
+        (structural, Just (_, reason)) -> WindowRefused (structural <> [reason])
+
+-- | What an external step does after a window verdict that did not hold.
+data Restage
+    = -- | Stage a new bundle once the chain's tip is at or past this slot: the nearest upper bound of the bundle just refused, at which Singular counts that bundle dead (a write stops on a pending bundle until then).
+      RestageAfterSlot Integer
+    | -- | Fail now, naming every attempt.
+      NoRestage
+    deriving (Eq, Show)
+
+-- | The most times an external step stages its bundle: the first and two more.
+maxStagingAttempts :: Int
+maxStagingAttempts = 3
+
+{- | Whether the attempt (counted from 1) that came to this verdict is staged again: only a short window, and only while an attempt remains. A refusal of any other kind, at any attempt, fails the step at
+once.
+-}
+restageAfter :: Int -> WindowVerdict -> Restage
+restageAfter attempt (WindowShort nearest _) | attempt < maxStagingAttempts = RestageAfterSlot nearest
+restageAfter _ _ = NoRestage
 
 {- | The identity and the validity upper bound the receipt of a staged bundle states for each body, in the receipt's order: @bundle.transactions[]@, @identity@ and
 @deadline@. An identity that is not text, or a deadline that is not a finite non-negative integer of the slot range (text, a fraction, a negative, null, a number beyond

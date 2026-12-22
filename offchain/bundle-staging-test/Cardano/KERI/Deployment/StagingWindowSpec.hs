@@ -254,6 +254,31 @@ spec = do
             window (nine (Just 2499)) (nine (Just 2499)) 2403 96 `shouldBe` []
         it "judges the nearest bound of the bodies, not the first" $
             refused "the nearest upper bound 2499 leaves 5 slots" (window [Just 9999, Just 2499, Just 9999] [Just 9999, Just 2499, Just 9999] 2494 36)
+        it "sorts a window into holding, short (the one kind a new staging cures) and refused, keeping every reason" $ do
+            let verdict bundleDeadlines receiptBounds = windowVerdict (bundleDeadlinesOf bundleDeadlines) (receiptOf receiptBounds)
+            verdict (nine (Just 2499)) (nine (Just 2499)) 1994 96 `shouldBe` WindowHolds
+            -- the measured runs: the bound passed before signing, and a bound not yet passed but too near
+            verdict (nine (Just 6499)) (nine (Just 6499)) 6761 36 `shouldSatisfy` isShort 6499
+            verdict (nine (Just 3999)) (nine (Just 3999)) 4032 56 `shouldSatisfy` isShort 3999
+            verdict (nine (Just 6499)) (nine (Just 6499)) 6480 36 `shouldSatisfy` isShort 6499
+            -- the nearest bound is the one named, not the first
+            verdict [Just 9999, Just 2499, Just 9999] [Just 9999, Just 2499, Just 9999] 2494 36 `shouldSatisfy` isShort 2499
+            -- a receipt that disagrees with its bundle is refused, also beside a short window, and no reason is lost
+            let stated = Just 2499 : Nothing : replicate 7 (Just 2499)
+            verdict (nine (Just 2499)) stated 2494 36 `shouldSatisfy` isRefusedFor ["body 2: the receipt states no finite integral upper bound", "the nearest upper bound 2499 leaves 5 slots"]
+            verdict (nine (Just 2499)) (replicate 8 (Just 2499)) 1994 36 `shouldSatisfy` isRefusedFor ["the receipt states 8 bodies for a bundle of 9"]
+            verdict [Just 2498] [Just 2499] 1994 36 `shouldSatisfy` isRefusedFor ["the receipt's bound 2499 is not the bundle's deadline 2498"]
+            -- the reasons are those of windowRefusals, whatever the kind
+            forM_ [(nine (Just 6499), nine (Just 6499), 6761), (nine (Just 2499), stated, 2494), ([Just 2498], [Just 2499], 1994)] $ \(deadlines, bounds, atTip) ->
+                case verdict deadlines bounds atTip 36 of
+                    WindowHolds -> window deadlines bounds atTip 36 `shouldBe` []
+                    WindowShort _ reason -> window deadlines bounds atTip 36 `shouldBe` [reason]
+                    WindowRefused reasons -> window deadlines bounds atTip 36 `shouldBe` reasons
+        it "stages again after a short window while an attempt remains, once the tip is at the refused bundle's nearest bound, and never after another refusal" $ do
+            maxStagingAttempts `shouldBe` 3
+            map (\attempt -> restageAfter attempt (WindowShort 6499 "short")) [1 .. 4] `shouldBe` [RestageAfterSlot 6499, RestageAfterSlot 6499, NoRestage, NoRestage]
+            map (\attempt -> restageAfter attempt (WindowRefused ["body 2: the receipt states no finite integral upper bound"])) [1 .. 3] `shouldBe` [NoRestage, NoRestage, NoRestage]
+            restageAfter 1 WindowHolds `shouldBe` NoRestage
         it "reads one identity and bound per body from the receipt, keeping a body without them in its place (partial, non-numeric, fractional, negative, huge)" $ do
             let receipt entries = Object (KeyMap.fromList [("bundle", Object (KeyMap.fromList [("transactions", Array (fromList entries))]))])
                 body identity deadline = Object (KeyMap.fromList [("identity", String identity), ("deadline", deadline)])
@@ -293,3 +318,13 @@ spec = do
 swapFirstTwo :: [a] -> [a]
 swapFirstTwo (x : y : rest) = y : x : rest
 swapFirstTwo other = other
+
+-- | A short window whose nearest bound is this slot.
+isShort :: Integer -> WindowVerdict -> Bool
+isShort slot (WindowShort nearest _) = nearest == slot
+isShort _ _ = False
+
+-- | A refusal whose reasons, taken together, hold each of these fragments.
+isRefusedFor :: [Text] -> WindowVerdict -> Bool
+isRefusedFor fragments (WindowRefused reasons) = all (\fragment -> any (Text.isInfixOf fragment) reasons) fragments
+isRefusedFor _ _ = False

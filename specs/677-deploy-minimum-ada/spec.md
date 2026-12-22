@@ -18,7 +18,7 @@ As a person deploying a registry, I want `ckeri registry deploy` to ask only for
 - **minimum-ada-from-release**: the deploy's registry terms carry the release's minimum ADA (`releaseMinimumAda`) without the person naming it. A deploy line without `--minimum-ada` is accepted by the argument checks and passes the term checks with every other term unchanged; the release identity the deploy records names that minimum ADA.
 - **minimum-ada-flag-gone**: `--minimum-ada` is not a flag of `ckeri registry deploy`. It is absent from the command's usage and `--help`, and a line carrying it is refused before anything is read or built, the way ckeri refuses any flag it does not read: one line naming the flag, the command's usage, the pointer to its `--help`, exit 2.
 - **deploy-lines-without-flag**: every deploy command line in this repository's tests, end-to-end programs, scripts, goldens and checks drops `--minimum-ada`, and each still passes the check that runs it.
-- **guides-without-flag**: every copyable deploy command in docs/ and skills/ckeri/ drops `--minimum-ada`, and the skill's description of the terms says the minimum ADA of a checkpoint output is the release's (5 ADA) and is not chosen at deploy. Past preprod records (docs/architecture/*-preprod-record.md) stay as recorded. Order with issue 908 (pull request 910) is set by the desk.
+- **guides-without-flag**: every copyable deploy command in docs/ and skills/ckeri/ drops `--minimum-ada`, and the skill's description of the terms says the minimum ADA of a checkpoint output is the release's (5 ADA) and is not chosen at deploy. Past preprod records (docs/architecture/*-preprod-record.md) stay as recorded. Pull request 910 (issue 908) landed first; this change builds on it.
 
 ## Model position
 

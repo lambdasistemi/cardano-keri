@@ -68,6 +68,9 @@ module Cardano.KERI.Deployment.Registry.Chain (
 
     -- * Measured budgets
     withMargin,
+    declareUnits,
+    UnderDeclared (..),
+    underDeclared,
     addUnits,
     withinUnits,
 ) where
@@ -690,6 +693,29 @@ withMargin :: ExUnits -> ExUnits
 withMargin (ExUnits memory steps) = ExUnits (bump memory) (bump steps)
   where
     bump value = value + max 1 ((value + 9) `div` 10)
+
+{- | The units a transaction declares for each purpose: the limit of a transaction, then the units measured for each purpose.
+Not yet the rule: the margin is added whole.
+-}
+declareUnits :: ExUnits -> Map purpose ExUnits -> Either BudgetOver (Map purpose ExUnits)
+declareUnits limit measured
+    | withinUnits total limit = Right declared
+    | otherwise = Left (BudgetOver total limit)
+  where
+    declared = Map.map withMargin measured
+    total = foldr addUnits (ExUnits 0 0) (Map.elems declared)
+
+-- | A purpose that needs more than the transaction declares for it.
+data UnderDeclared purpose = UnderDeclared
+    { underPurpose :: !purpose
+    , underNeeds :: !ExUnits
+    , underDeclares :: !ExUnits
+    }
+    deriving stock (Eq, Show)
+
+-- | The purposes that need more than they declare: what each declares, then what each needs.
+underDeclared :: Map purpose ExUnits -> Map purpose ExUnits -> [UnderDeclared purpose]
+underDeclared _ _ = []
 
 addUnits :: ExUnits -> ExUnits -> ExUnits
 addUnits (ExUnits a b) (ExUnits c d) = ExUnits (a + c) (b + d)

@@ -35,6 +35,9 @@ import Cardano.KERI.Deployment.RegistryChunkCertificateSpec (chunksOf, groupInce
 import Cardano.KERI.Deployment.RegistryDeploySpec (
     Chain (..),
     Faults (..),
+    atMeasuredWithMargin,
+    declaredBy,
+    needsOneMore,
     noFaults,
     walletAddress,
  )
@@ -437,6 +440,105 @@ spec = describe "#351 booking a registration" $ around_ withinOneMinute $ do
                 text `shouldSatisfy` (("the local evaluation refused " <> name) `isInfixOf`)
                 forM_ [other | (other, _) <- names, other /= name] $ \other ->
                     text `shouldSatisfy` (not . (("the local evaluation refused " <> other) `isInfixOf`))
+
+    describe "#918 the units a transaction of the registration declares, and its evaluation as it is declared" $ do
+        let
+            -- the booking is the evaluation that answers for more than one purpose; the premint answers for one
+            isBooking = (> 1) . Map.size
+            -- the node measures this total of memory for the booking, shared by its purposes (the limit of these tests is 14,000,000)
+            measuredNear total answer
+                | isBooking answer = Map.map (const (Right (ExUnits (total `div` fromIntegral (Map.size answer)) 400_000_000))) answer
+                | otherwise = answer
+            bookingFinal tx = atMeasuredWithMargin tx && Map.size (declaredBy tx) > 1
+            premintFinal tx = atMeasuredWithMargin tx && Map.size (declaredBy tx) == 1
+            missing = TxIn (TxId (unsafeMakeSafeHash (fromJust (hashFromBytes (BS.replicate 32 0xee))))) (TxIx 0)
+        it "declares the booking within the limits of a transaction when the units measured for it fit and the margin would not" $ do
+            world <- newJointWorld 1 1_000
+            export <- loadExport "kli-export-2-of-5.cesr"
+            outcome <-
+                registerRegistration
+                    (runtimeOf noFaults{distortEvaluation = \_ answer -> measuredNear 13_500_000 answer} world)
+                    (\_ -> pure ())
+                    (registerRequestOf world export)
+            either (fail . unlines . renderRegisterFailure) (const (pure ())) outcome
+            booking <- last <$> accepted world
+            let declared = Map.elems (declaredBy booking)
+                perPurpose = 13_500_000 `div` fromIntegral (length declared)
+            sum [memory | ExUnits memory _ <- declared] `shouldSatisfy` (<= 14_000_000)
+            forM_ declared $ \(ExUnits memory steps) -> do
+                memory `shouldSatisfy` (>= perPurpose)
+                steps `shouldBe` 440_000_000
+        it "refuses a booking whose measured units do not fit, naming the declared units and the limits, before submitting it" $ do
+            world <- newJointWorld 1 1_000
+            export <- loadExport "kli-export-2-of-5.cesr"
+            sent0 <- submissionsMade world
+            outcome <-
+                registerRegistration
+                    (runtimeOf noFaults{distortEvaluation = \_ answer -> measuredNear 14_500_000 answer} world)
+                    (\_ -> pure ())
+                    (registerRequestOf world export)
+            case outcome of
+                Left failure@(RegisterAfterPremint _ _ (BudgetExceeded (BudgetOver (ExUnits memory _) limit) Nothing)) -> do
+                    limit `shouldBe` ExUnits 14_000_000 10_000_000_000
+                    memory `shouldSatisfy` (> 14_000_000)
+                    unlines (renderRegisterFailure failure) `shouldSatisfy` ("budget-exceeded: the declared units are" `isInfixOf`)
+                other -> expectationFailure ("not a budget refusal of the booking: " <> show other)
+            submissionsMade world >>= (`shouldBe` (sent0 + 1))
+        describe "refuses, before submitting it, a transaction that needs more than it declares" $ do
+            it "the booking: naming what a purpose needs and what it declares" $ do
+                world <- newJointWorld 1 1_000
+                export <- loadExport "kli-export-2-of-5.cesr"
+                sent0 <- submissionsMade world
+                outcome <-
+                    registerRegistration
+                        (runtimeOf noFaults{distortEvaluationOf = \tx -> if bookingFinal tx then needsOneMore tx else id} world)
+                        (\_ -> pure ())
+                        (registerRequestOf world export)
+                case outcome of
+                    Left failure@(RegisterAfterPremint _ _ inner) -> do
+                        submitBoundary inner `shouldBe` NodeEvaluation
+                        let said = unlines (renderRegisterFailure failure)
+                        said `shouldSatisfy` ("units-under-declared" `isInfixOf`)
+                        said `shouldSatisfy` ("1100001 memory and 440000000 steps" `isInfixOf`)
+                        said `shouldSatisfy` ("1100000 memory and 440000000 steps" `isInfixOf`)
+                        said `shouldSatisfy` ("the booking was not submitted" `isInfixOf`)
+                    other -> expectationFailure ("not a refusal of the booking: " <> show other)
+                -- the premint, which settled, is the only submission
+                submissionsMade world >>= (`shouldBe` (sent0 + 1))
+            it "the premint of the hash proof" $ do
+                world <- newJointWorld 1 1_000
+                export <- loadExport "kli-export-2-of-5.cesr"
+                sent0 <- submissionsMade world
+                outcome <-
+                    registerRegistration
+                        (runtimeOf noFaults{distortEvaluationOf = \tx -> if premintFinal tx then needsOneMore tx else id} world)
+                        (\_ -> pure ())
+                        (registerRequestOf world export)
+                case outcome of
+                    Left failure -> do
+                        let said = unlines (renderRegisterFailure failure)
+                        said `shouldSatisfy` ("units-under-declared" `isInfixOf`)
+                        said `shouldSatisfy` ("1100001 memory and 440000000 steps" `isInfixOf`)
+                    other -> expectationFailure ("not a refusal of the premint: " <> show other)
+                submissionsMade world >>= (`shouldBe` sent0)
+            it "a booking whose evaluation at the declared units answers for other purposes, or fails a purpose"
+                $ forM_
+                    [ ("other purposes" :: String, const Map.empty, "purposes-differ")
+                    , ("a failing purpose", Map.map (const (Left (UnknownTxIn missing))), "refused the booking")
+                    ]
+                $ \(label, answer, named) -> do
+                    world <- newJointWorld 1 1_000
+                    export <- loadExport "kli-export-2-of-5.cesr"
+                    sent0 <- submissionsMade world
+                    outcome <-
+                        registerRegistration
+                            (runtimeOf noFaults{distortEvaluationOf = \tx -> if bookingFinal tx then answer else id} world)
+                            (\_ -> pure ())
+                            (registerRequestOf world export)
+                    case outcome of
+                        Left failure -> unlines (renderRegisterFailure failure) `shouldSatisfy` (named `isInfixOf`)
+                        other -> expectationFailure (label <> ": not refused: " <> show other)
+                    submissionsMade world >>= (`shouldBe` (sent0 + 1))
   where
     lastThree transactions = drop (length transactions - 3) transactions
     firstOutputOf tx = case toList (tx ^. bodyTxL . outputsTxBodyL) of

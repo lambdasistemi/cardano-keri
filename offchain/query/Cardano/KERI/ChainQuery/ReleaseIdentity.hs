@@ -30,6 +30,7 @@ answers one error per kind of problem, naming the field by its dotted path.
 module Cardano.KERI.ChainQuery.ReleaseIdentity (
     ReleaseIdentityError (..),
     encodeReleaseIdentity,
+    releaseIdentityValue,
     decodeReleaseIdentity,
     readReleaseIdentity,
 ) where
@@ -76,44 +77,47 @@ data ReleaseIdentityError
       NetworkOutOfRange !Integer
     deriving stock (Eq, Show)
 
--- | The document of an identity.
+-- | The document of an identity, as the text of its file.
 encodeReleaseIdentity :: ReleaseIdentity -> ByteString
-encodeReleaseIdentity ReleaseIdentity{..} =
-    BL.toStrict . Aeson.encode $
-        object $
-            [ "schema_version" .= maybe (1 :: Integer) (const 2) riMaxEquivocators
-            , "network" .= riNetwork
-            , "release"
-                .= object
-                    [ "application_policy" .= hex (rlApplicationPolicy riRelease)
-                    , "application_credential" .= hex (rlApplicationCredential riRelease)
-                    , "state_program" .= hex (rlStateProgram riRelease)
-                    , "state_policy" .= hex (rlStatePolicy riRelease)
-                    ]
-            , "seed"
-                .= object
-                    [ "transaction_id" .= hex (outputTransactionId riSeed)
-                    , "index" .= outputIndex riSeed
-                    ]
-            , "checkpoint_validator" .= hex riCheckpointValidator
-            , "amounts"
-                .= object
-                    [ "deposit" .= riDeposit
-                    , "freeze_bond" .= riFreezeBond
-                    , "premium" .= riPremium
-                    , "minimum_ada" .= riMinimumAda
-                    , "termination_carrier" .= riTerminationCarrier
-                    ]
-            , "application_parameters"
-                .= object
-                    [ "registration_cost" .= registrationCost riApplicationParameters
-                    , "minimum_tip" .= minimumTip riApplicationParameters
-                    , "process_time" .= processTime riApplicationParameters
-                    , "booking_width" .= bookingWidth riApplicationParameters
-                    ]
-            ]
-                <> maybe [] (\bound -> ["max_equivocators" .= bound]) riMaxEquivocators
-                <> maybe [] (\claim -> ["claim_terms" .= claimObject claim]) riClaimTerms
+encodeReleaseIdentity = BL.toStrict . Aeson.encode . releaseIdentityValue
+
+-- | The document of an identity, as a JSON value: what its file holds.
+releaseIdentityValue :: ReleaseIdentity -> Value
+releaseIdentityValue ReleaseIdentity{..} =
+    object $
+        [ "schema_version" .= maybe (1 :: Integer) (const 2) riMaxEquivocators
+        , "network" .= riNetwork
+        , "release"
+            .= object
+                [ "application_policy" .= hex (rlApplicationPolicy riRelease)
+                , "application_credential" .= hex (rlApplicationCredential riRelease)
+                , "state_program" .= hex (rlStateProgram riRelease)
+                , "state_policy" .= hex (rlStatePolicy riRelease)
+                ]
+        , "seed"
+            .= object
+                [ "transaction_id" .= hex (outputTransactionId riSeed)
+                , "index" .= outputIndex riSeed
+                ]
+        , "checkpoint_validator" .= hex riCheckpointValidator
+        , "amounts"
+            .= object
+                [ "deposit" .= riDeposit
+                , "freeze_bond" .= riFreezeBond
+                , "premium" .= riPremium
+                , "minimum_ada" .= riMinimumAda
+                , "termination_carrier" .= riTerminationCarrier
+                ]
+        , "application_parameters"
+            .= object
+                [ "registration_cost" .= registrationCost riApplicationParameters
+                , "minimum_tip" .= minimumTip riApplicationParameters
+                , "process_time" .= processTime riApplicationParameters
+                , "booking_width" .= bookingWidth riApplicationParameters
+                ]
+        ]
+            <> maybe [] (\bound -> ["max_equivocators" .= bound]) riMaxEquivocators
+            <> maybe [] (\claim -> ["claim_terms" .= claimObject claim]) riClaimTerms
   where
     claimObject ClaimTerms{..} =
         object

@@ -33,6 +33,8 @@ failed=0
 check() { # check DESCRIPTION CONDITION-EXIT-STATUS
   if [[ $2 -eq 0 ]]; then printf 'ok   %s\n' "$1"; else printf 'FAIL %s\n' "$1" >&2; failed=$((failed + 1)); fi
 }
+# the refusal a write command prints for a vault that is not there: it says it came before any transaction, then which vault, then why
+vault_refusal_before_any_transaction() { [[ $1 == *"before any transaction: "*"cannot read the vault file"* ]]; }
 work=${CHECK_WORK:-$(mktemp -d)}
 [[ -n ${CHECK_WORK:-} ]] || trap 'rm -rf "$work"' EXIT
 
@@ -123,7 +125,7 @@ while IFS= read -r line; do
   elif [[ $line == *'"$ckeri" checkpoint'* ]]; then
     [[ $st_rc -eq 1 && $st_out == *"blueprint-unreadable"* ]] || { problems=$((problems + 1)); printf '     new: not the expected downstream refusal (blueprint-unreadable): exit %s: %s\n' "$st_rc" "$(printf '%s' "$st_out" | head -c 200 | tr '\n' ' ')"; }
   else
-    [[ $st_rc -eq 10 && $st_out == *"before any transaction: cannot read the vault file"* ]] || { problems=$((problems + 1)); printf '     new: not the expected downstream refusal (missing vault): exit %s: %s\n' "$st_rc" "$(printf '%s' "$st_out" | head -c 200 | tr '\n' ' ')"; }
+    [[ $st_rc -eq 10 ]] && vault_refusal_before_any_transaction "$st_out" || { problems=$((problems + 1)); printf '     new: not the expected downstream refusal (missing vault): exit %s: %s\n' "$st_rc" "$(printf '%s' "$st_out" | head -c 200 | tr '\n' ' ')"; }
   fi
 done <"$work/new.statements"
 [[ $n -ge 6 && $problems -eq 0 ]]
@@ -133,7 +135,7 @@ run_statement new "$fold_line --release-identity $work/release.json"
 [[ $st_calls -eq 1 && $st_rc -eq 2 && $st_out == *"--release-identity is not a flag ckeri reads"* ]]
 check "CONTROL: the guide's fold with a retired flag appended REACHES the same packaged reader and exits 2: '--release-identity is not a flag ckeri reads'" $?
 run_statement new "$fold_line"
-[[ $st_calls -eq 1 && $st_rc -eq 10 && $st_out == *"registry fold refused by the command, before any transaction: cannot read the vault file $work/bob.vault"* ]]
+[[ $st_calls -eq 1 && $st_rc -eq 10 && $st_out == *"registry fold refused by the command, before any transaction: $work/bob.vault: cannot read the vault file"* ]]
 check "the guide's fold, as written (it names no --pending), reaches the packaged fold and stops at the expected missing-Bob-vault refusal before any transaction" $?
 if [[ -n $old_guide ]]; then
   statement_files "$old_guide" old
@@ -215,8 +217,8 @@ done
 check "every command of the guide was invoked by the replay (deploy, register, fold, advance, the three checkpoint reads): no block ended before ckeri" $?
 [[ -s $work/fold.args ]] && ! grep -qx -e '--pending' "$work/fold.args" && ! grep -qF -e "$real_booking" -e "${real_booking%#*}" "$work/fold.args"
 check "the arguments the replay recorded for Bob's fold hold no --pending and nothing of the registration receipt's booking-output ($real_booking); that the command then finds the request on the chain is shown by journey-independent-register, not by this replay" $?
-[[ -s $work/fold.args ]] && [[ $(awk '$0 == "--vault" { getline; print; exit }' "$work/fold.args") == "$work/bob.vault" ]] &&
-  [[ $(awk '$0 == "--vault" { getline; print; exit }' "$work/register.args") == "$work/alice.vault" ]]
+[[ -s $work/fold.args ]] && [[ $(awk '$0 == "--signing-key-vault" { getline; print; exit }' "$work/fold.args") == "$work/bob.vault" ]] &&
+  [[ $(awk '$0 == "--signing-key-vault" { getline; print; exit }' "$work/register.args") == "$work/alice.vault" ]]
 check "Bob's fold uses Bob's own vault and the registration uses Alice's (two different wallets)" $?
 fold_token=$(awk '$0 == "--state-token" { getline; print; exit }' "$work/fold.args" 2>/dev/null)
 [[ $fold_token == "$real_token" ]]
@@ -227,8 +229,10 @@ check "no retired flag reaches the fold or the registration" $?
 mapfile -t fold_argv <"$work/fold.args"
 packaged_out=$(cd "$work" && "$ckeri_bin" "${fold_argv[@]}" 3</dev/null 2>&1)
 packaged_rc=$?
-[[ ${#fold_argv[@]} -gt 4 && $packaged_rc -eq 10 && $packaged_out == *"registry fold refused by the command, before any transaction: cannot read the vault file $work/bob.vault"* ]]
+[[ ${#fold_argv[@]} -gt 4 && $packaged_rc -eq 10 && $packaged_out == *"registry fold refused by the command, before any transaction: $work/bob.vault: cannot read the vault file"* ]]
 check "the fold arguments the replay captured, handed to the packaged ckeri, reach its reader and stop at the missing Bob vault before any transaction" $?
+vault_refusal_before_any_transaction "$packaged_out" && ! vault_refusal_before_any_transaction "${packaged_out//before any transaction/}" && ! vault_refusal_before_any_transaction "${packaged_out//cannot read the vault file/}"
+check "CONTROL: the vault refusal condition holds for the packaged fold's own refusal and fails when 'before any transaction' is removed from it, and when 'cannot read the vault file' is" $?
 # the successor reference of the closing read differs from the advance receipt's: the replay fails AT the closing block
 replay "$guide" mismatch differs
 [[ $replay_rc -ne 0 && -n $closing_index && $replay_markers -eq $((closing_index - 1)) ]]

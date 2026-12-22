@@ -701,11 +701,11 @@ check() {
 }
 
 mkdir "$work/key" "$work/vault"
-( cd "$work/key" && "$ckeri" registry deploy --blueprint "$blueprint" --signing-key "$work/payment.skey" "${provider[@]}" "${terms[@]}" >"$work/key.out" 2>"$work/key.err" )
+( cd "$work/key" && "$ckeri" registry deploy --blueprint "$blueprint" --signing-key "$work/payment.skey" "${provider[@]}" "${terms[@]}" --release-identity-out release-identity.json --reference-record-out reference-outputs.json >"$work/key.out" 2>"$work/key.err" )
 code=$?
 if [[ $code -eq 0 ]]; then check "the key file route" "$work/key" "$work/key.out"; fresh_role_discovery "the key file route" "$work/key"; else fail "the key file route: exit $code: $(tail -c 300 "$work/key.err") $(jq -c "{outcome, reason}" "$work/key.out" 2>/dev/null | head -c 600)"; fi
 
-( cd "$work/vault" && "$ckeri" registry deploy --blueprint "$blueprint" --vault "$work/wallet.vault" --passphrase-fd 3 "${provider[@]}" "${terms[@]}" >"$work/vault.out" 2>"$work/vault.err" 3<<<'journey-passphrase' )
+( cd "$work/vault" && "$ckeri" registry deploy --blueprint "$blueprint" --signing-key-vault "$work/wallet.vault" --passphrase-fd 3 "${provider[@]}" "${terms[@]}" --release-identity-out release-identity.json --reference-record-out reference-outputs.json >"$work/vault.out" 2>"$work/vault.err" 3<<<'journey-passphrase' )
 code=$?
 # the receipt of the vault route is public data (no key, no passphrase): kept when asked, as the real receipt the user guide's parser is exercised on (check-registry-journey-guide.sh)
 [[ -z ${JOURNEY_KEEP_RECEIPTS:-} ]] || cp "$work/vault.out" "$JOURNEY_KEEP_RECEIPTS/deploy-vault-receipt.json" 2>/dev/null

@@ -258,8 +258,8 @@ runners =
                     , rdConfirmTimeout = Nothing
                     , rdTrace = noTraceRequest
                     , rdReferenceLovelace = Nothing
-                    , rdReleaseIdentityOut = unreadable directory "identity"
-                    , rdReferenceRecordOut = unreadable directory "record"
+                    , rdReleaseIdentityOut = Just (unreadable directory "identity")
+                    , rdReferenceRecordOut = Just (unreadable directory "record")
                     , rdRegistrationCost = 1_000_000
                     , rdMinimumTip = 500_000
                     , rdProcessTime = 90_000
@@ -983,7 +983,7 @@ recordedReceipts :: [(String, [String], [String])]
 recordedReceipts =
     [
         ( "registry deploy"
-        , ["bundle", "command", "outcome", "reconciled", "referenceRecord", "registry", "releaseIdentity", "stateToken", "steps", "submissions", "transactions"]
+        , ["bundle", "command", "outcome", "reconciled", "referenceOutputs", "registry", "releaseIdentity", "stateToken", "steps", "submissions", "transactions"]
         , ["stateToken"]
         )
     ,

@@ -9,12 +9,14 @@ The command reads chain state only through the ledger provider its command line 
 protocol parameters, the outputs a transaction created. It opens no follower
 store and reads no manifest of the first deployment. The registry's amounts are the
 release's ("Cardano.KERI.Deployment.ReleaseTerms"); the command line gives the
-registry's own configuration and where its two files go.
+registry's own configuration and, when it wants them, where its two files go.
 
-A deployment that completes leaves two files: the release identity and the
-reference-output record ("Cardano.KERI.Deployment.Registry.Files"). Neither is
-overwritten, and the command asks that both can be written before it submits
-anything.
+A deployment writes a file only when asked: the release identity and the
+reference-output record ("Cardano.KERI.Deployment.Registry.Files") each have an
+option, and a file whose option is not given is not written; its content is in the
+receipt, under the key that names the file's path when the option is given. A file
+that is asked for is never overwritten, and the command asks that the files asked
+for can be written before it submits anything.
 -}
 module Cardano.KERI.Deployment.Registry.Command.Deploy (
     RegistryDeploySettings (..),
@@ -27,6 +29,7 @@ module Cardano.KERI.Deployment.Registry.Command.Deploy (
 
 import Cardano.Crypto.Hash (hashFromBytes)
 import Cardano.KERI.AID.Application (ApplicationParameters (..), OutputReference (..))
+import Cardano.KERI.ChainQuery.ReleaseIdentity (releaseIdentityValue)
 import Cardano.KERI.Deployment.Registry (RegistryTerms (..), registryCreationPolicy)
 import Cardano.KERI.Deployment.Registry.Command.Common (loadPrimaryBlueprint, openSignerFor, orRefuse)
 import Cardano.KERI.Deployment.Registry.Deploy (
@@ -40,7 +43,7 @@ import Cardano.KERI.Deployment.Registry.Deploy (
     deployRegistry,
     stepName,
  )
-import Cardano.KERI.Deployment.Registry.Files (FilesError (..), checkFilesWritable, writeDeploymentFiles)
+import Cardano.KERI.Deployment.Registry.Files (FilesError (..), checkRequestedFilesWritable, referenceRecordValue, writeRequestedFiles)
 import Cardano.KERI.Deployment.Registry.KeySource (OpenedSigner (..), refuseTakenBundleOf)
 import Cardano.KERI.Deployment.Registry.Provider (evidence, inProviderWords)
 import Cardano.KERI.Deployment.Registry.Write (DeployRun (..), DeployWriter, finishCommand, preflight, productionDeployWriter, registryToken, stopClass, zeroSpend)
@@ -76,8 +79,10 @@ data RegistryDeploySettings = RegistryDeploySettings
     , rdConfirmTimeout :: !(Maybe Int)
     , rdTrace :: !TraceRequest
     , rdReferenceLovelace :: !(Maybe Integer)
-    , rdReleaseIdentityOut :: !FilePath
-    , rdReferenceRecordOut :: !FilePath
+    , rdReleaseIdentityOut :: !(Maybe FilePath)
+    -- ^ where to write the release identity; none writes no file and the receipt carries it
+    , rdReferenceRecordOut :: !(Maybe FilePath)
+    -- ^ where to write the reference-output record; none writes no file and the receipt carries it
     , rdRegistrationCost :: !Integer
     , rdMinimumTip :: !Integer
     , rdProcessTime :: !Integer
@@ -126,7 +131,7 @@ runRegistryDeployWith writer settings = finishCommand (rdTrace settings) "regist
 writeDeployment :: DeployWriter -> Tracer IO Trace -> OpenedSigner -> RegistryDeploySettings -> IO Value
 writeDeployment writer tracer opened settings = do
     blueprint <- loadPrimaryBlueprint (rdBlueprint settings) >>= orRefuse
-    writable <- checkFilesWritable (rdReleaseIdentityOut settings) (rdReferenceRecordOut settings)
+    writable <- checkRequestedFilesWritable (rdReleaseIdentityOut settings) (rdReferenceRecordOut settings)
     either (failWith ClientRefusal . renderFilesError) pure writable
     let terms = registryTermsOf settings
     policy <- either (failWith ClientRefusal . ("scripts-refused: " <>)) pure (registryCreationPolicy terms blueprint)
@@ -156,7 +161,7 @@ writeDeployment writer tracer opened settings = do
                 )
                 pure
                 outcome
-        -- the two files are written when the whole deployment settled: here for the key file, whose steps settled one by one; after
+        -- the files asked for are written when the whole deployment settled: here for the key file, whose steps settled one by one; after
         -- the run for the vault, which signs and sends the staged bodies at its end; never for the external signer, whose run only stages
         writeIORef outcomeRef (Just deployed)
         unless (deployStaged run) (writeFiles deployed)
@@ -173,8 +178,13 @@ writeDeployment writer tracer opened settings = do
                    | Right token <- [registryToken (deployedIdentity deployed)]
                    , Just address <- [renderRegistryAddress (fromIntegral (providerMagic (rdProvider settings))) token]
                    ]
-                <> [("releaseIdentity", toJSON (rdReleaseIdentityOut settings)) | writesFiles]
-                <> [("referenceRecord", toJSON (rdReferenceRecordOut settings)) | writesFiles]
+                -- each file, by the path it was written to when asked for, and by what it holds when not
+                <> if writesFiles
+                    then
+                        [ ("releaseIdentity", maybe (releaseIdentityValue (deployedIdentity deployed)) toJSON (rdReleaseIdentityOut settings))
+                        , ("referenceOutputs", maybe (referenceRecordValue (deployedRecord deployed)) toJSON (rdReferenceRecordOut settings))
+                        ]
+                    else []
     case openedSigner opened of
         SignerVaultOpened{} -> readIORef outcomeRef >>= mapM_ writeFiles
         _ -> pure ()
@@ -185,7 +195,7 @@ writeDeployment writer tracer opened settings = do
         _ -> True
     writeFiles deployed = do
         written <-
-            writeDeploymentFiles
+            writeRequestedFiles
                 (rdReleaseIdentityOut settings)
                 (rdReferenceRecordOut settings)
                 (deployedIdentity deployed)

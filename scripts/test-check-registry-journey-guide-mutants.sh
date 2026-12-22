@@ -21,7 +21,7 @@ mutant() { # mutant NAME PERL-SUBSTITUTION
 mutant line-parser-restored 's/pending="\$\(jq -r [^\n]*\n\[\[ \$pending =~ [^\n]*\n/pending="\$(sed -n \x27s\/^booking-output: \/\/p\x27 booking.json)"\ntest -n "\$pending"\n/'
 mutant retired-flag-in-register 's/--kli-export inception\.cesr \\/--kli-export inception.cesr --release-identity "\$work\/release.json" \\/'
 mutant retired-flag-in-fold 's/"\$ckeri" registry fold "\$\{chain\[@\]\}" "\$\{release\[@\]\}"/"\$ckeri" registry fold "\${chain[@]}" "\${release[@]}" --funding-address "\$BOB_ADDRESS"/'
-mutant bob-uses-alices-wallet 's/bob=\(--vault "\$BOB_VAULT" --passphrase-fd 3\)/bob=(--vault "\$ALICE_VAULT" --passphrase-fd 3)/'
+mutant bob-uses-alices-wallet 's/bob=\(--signing-key-vault "\$BOB_VAULT" --passphrase-fd 3\)/bob=(--signing-key-vault "\$ALICE_VAULT" --passphrase-fd 3)/'
 mutant fold-names-the-reference 's/(registry fold "\$\{chain\[@\]\}" "\$\{release\[@\]\}" --state-token "\$STATE_TOKEN" "\$\{bob\[@\]\}")/$1 --pending "\$pending"/'
 mutant fold-without-the-token 's/registry fold "\$\{chain\[@\]\}" "\$\{release\[@\]\}" --state-token "\$STATE_TOKEN"/registry fold "\${chain[@]}" "\${release[@]}"/'
 mutant deploy-token-not-read 's/STATE_TOKEN="\$\(jq -r \x27\.stateToken \/\/ empty\x27 deploy\.json\)"/STATE_TOKEN="\$(jq -r \x27.token \/\/ empty\x27 deploy.json)"/'

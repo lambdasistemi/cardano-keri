@@ -4,7 +4,7 @@
         "command": "registry deploy",
         "outcome": "success",
         "reconciled": null,
-        "referenceRecord": "<directory>/reference-outputs.json",
+        "referenceOutputs": "<directory>/reference-outputs.json",
         "registry": "singular_devnet17tk6wzwgzhcyw54vj3k7trznleqgqx35ellen3npfd5850sa0rdyr7grc0y7qlxe42e5hx9d5xeedxwc2k5829n0qkl954l3sexnxy",
         "releaseIdentity": "<directory>/release-identity.json",
         "stateToken": "f2eda709c815f04752ac946de58c53fe40801a34cfff99c6614b687a.3e1d78da41f903c3c9e07cd9aab34b98ada1b39699d855a875166f05be5a57f1",

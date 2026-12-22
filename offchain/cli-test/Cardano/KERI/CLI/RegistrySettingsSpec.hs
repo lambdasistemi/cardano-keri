@@ -34,7 +34,7 @@ files :: [String]
 files = ["--state-token", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"]
 
 deployFlags :: [String]
-deployFlags = ["--registration-cost", "1000000", "--minimum-tip", "500000", "--process-time", "90000", "--booking-width", "5000", "--minimum-ada", "2000000", "--max-equivocators", "1"]
+deployFlags = ["--registration-cost", "1000000", "--minimum-tip", "500000", "--process-time", "90000", "--booking-width", "5000", "--max-equivocators", "1"]
 
 parsed :: [String] -> IO (Either String Instructions)
 parsed args = either (Left . unlines . registryRefusalLines) Right <$> parseInstructionsFor args
@@ -64,7 +64,6 @@ spec = describe "#621 the settings of each registry command, from the line the s
                             , rdProcessTime = 90_000
                             , rdBookingWidth = 5_000
                             , rdMaxEquivocators = 1
-                            , rdMinimumAda = 2_000_000
                             }
                 other -> expectationFailure ("not a deploy: " <> fromLeft "another command" other)
         it "reads the output paths and the reference lovelace it is given" $

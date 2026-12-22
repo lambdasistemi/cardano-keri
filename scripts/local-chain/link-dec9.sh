@@ -72,7 +72,7 @@ STAGE=deploy
 "$CKERI" registry deploy "${common[@]}" "${provider[@]}" --funding-address "$BOOKER" --vault "$WORK/booker.vault" \
     --release-identity-out "$WORK/release-identity.json" --reference-record-out "$WORK/reference-outputs.json" \
     --registration-cost 1000000 --minimum-tip 1500000 --process-time 90000 --booking-width 5000 \
-    --deposit 1000000000 --freeze-bond 5000000 --premium 2000000 --minimum-ada 5000000 --termination-carrier 1500000 \
+    --deposit 1000000000 --freeze-bond 5000000 --premium 2000000 --termination-carrier 1500000 \
     >"$WORK/deploy.out" 2>"$WORK/deploy.err" || fail "registry deploy: $(tail -5 "$WORK/deploy.err")"
 log "ok: registry deployed; release identity and reference record kept:"
 sed 's/^/  release-identity: /' "$WORK/release-identity.json" | tee -a "$WORK/link.log" >/dev/null

@@ -44,7 +44,7 @@ import Cardano.KERI.Deployment.Registry.Files (FilesError (..), checkFilesWritab
 import Cardano.KERI.Deployment.Registry.KeySource (OpenedSigner (..), refuseTakenBundleOf)
 import Cardano.KERI.Deployment.Registry.Provider (evidence, inProviderWords)
 import Cardano.KERI.Deployment.Registry.Write (DeployRun (..), DeployWriter, finishCommand, preflight, productionDeployWriter, registryToken, stopClass, zeroSpend)
-import Cardano.KERI.Deployment.ReleaseTerms (releaseCheckpointTerms, releaseTerminationCarrier)
+import Cardano.KERI.Deployment.ReleaseTerms (releaseCheckpointTerms, releaseMinimumAda, releaseTerminationCarrier)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId)
 import Cardano.Ledger.BaseTypes (TxIx (..))
 import Cardano.Ledger.Hashes (ScriptHash (..))
@@ -83,11 +83,10 @@ data RegistryDeploySettings = RegistryDeploySettings
     , rdProcessTime :: !Integer
     , rdBookingWidth :: !Integer
     , rdMaxEquivocators :: !Natural
-    , rdMinimumAda :: !Integer
     }
     deriving stock (Show, Eq)
 
-{- | The terms the settings name. The checkpoint amounts and the termination carrier are the
+{- | The terms the settings name. The checkpoint amounts, the minimum ADA and the termination carrier are the
 release's; the chain is a test network, so the network discriminator is 0.
 -}
 registryTermsOf :: RegistryDeploySettings -> RegistryTerms
@@ -101,7 +100,7 @@ registryTermsOf settings =
                 , processTime = rdProcessTime settings
                 , bookingWidth = rdBookingWidth settings
                 }
-        , registryMinimumAda = rdMinimumAda settings
+        , registryMinimumAda = releaseMinimumAda
         , registryMaxEquivocators = Just (rdMaxEquivocators settings)
         , registryTerminationCarrier = releaseTerminationCarrier
         }

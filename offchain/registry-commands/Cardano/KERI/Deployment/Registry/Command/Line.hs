@@ -164,7 +164,6 @@ ownFlags = \case
         , "--minimum-tip"
         , "--booking-width"
         , "--max-equivocators"
-        , "--minimum-ada"
         , "--reference-lovelace"
         ]
     Register -> ["--kli-export"]
@@ -440,7 +439,7 @@ ckeriProgram =
 ownShapes :: Verb -> [(Bool, String)]
 ownShapes = \case
     Deploy ->
-        [(True, "--registration-cost"), (True, "--minimum-tip"), (True, "--process-time"), (True, "--booking-width"), (True, "--max-equivocators"), (True, "--minimum-ada")]
+        [(True, "--registration-cost"), (True, "--minimum-tip"), (True, "--process-time"), (True, "--booking-width"), (True, "--max-equivocators")]
             <> [(False, "--release-identity-out"), (False, "--reference-record-out"), (False, "--reference-lovelace")]
     Register -> [(True, "--kli-export"), (False, "--deposit")]
     Advance -> [(True, "--aid"), (True, "--rotation-export")]
@@ -521,7 +520,6 @@ registrySettingsOf line = case lineVerb line of
                 <*> requiredInteger "--process-time"
                 <*> requiredInteger "--booking-width"
                 <*> (fromInteger <$> requiredInteger "--max-equivocators")
-                <*> requiredInteger "--minimum-ada"
     Register ->
         fmap RegisterSettingsOf $
             RegistryRegisterSettings

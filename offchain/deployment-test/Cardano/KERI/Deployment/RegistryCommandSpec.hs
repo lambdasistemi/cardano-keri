@@ -36,7 +36,7 @@ import Cardano.KERI.Deployment.RegistryDeploySpec (
     walletOutputs,
  )
 import Cardano.KERI.Deployment.RegistryTestSupport (receiptList, scriptedDeployWriter, testKeyFile, testProvider)
-import Cardano.KERI.Deployment.ReleaseTerms (releaseDeposit, releaseFreezeBond, releasePremium, releaseTerminationCarrier)
+import Cardano.KERI.Deployment.ReleaseTerms (releaseDeposit, releaseFreezeBond, releaseMinimumAda, releasePremium, releaseTerminationCarrier)
 import Cardano.KERI.Deployment.Script (CheckpointTerms (..), artifactScriptHash, loadBlueprint, scriptHashBytes)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId, transactionId)
 import Cardano.KERI.TestSupport.Capture (capturing)
@@ -79,7 +79,6 @@ settingsIn blueprint directory =
         , rdMinimumTip = 500_000
         , rdProcessTime = 90_000
         , rdBookingWidth = 5_000
-        , rdMinimumAda = 5_000_000
         , rdMaxEquivocators = 1
         }
 
@@ -101,14 +100,13 @@ spec = describe "#351 ckeri registry deploy" $ do
                 (equivocators, made == published) `shouldBe` (equivocators, True)
             unprotected <- created (registryTermsOf (settingsIn "b" "d")){registryMaxEquivocators = Nothing} (seedOf 5)
             unprotected == published `shouldBe` False
-        it "are the settings, each its own, except the release's amounts, which are the release's whatever the settings say" $ do
+        it "are the settings, each its own, except the release's amounts and minimum ADA, which are the release's whatever the settings say" $ do
             let distinct =
                     (settingsIn "b" "d")
                         { rdRegistrationCost = 11
                         , rdMinimumTip = 12
                         , rdProcessTime = 13
                         , rdBookingWidth = 14
-                        , rdMinimumAda = 18
                         , rdMaxEquivocators = 1
                         }
                 terms = registryTermsOf distinct
@@ -119,7 +117,7 @@ spec = describe "#351 ckeri registry deploy" $ do
             termsDeposit (registryCheckpointTerms terms) `shouldBe` releaseDeposit
             termsFreezeBond (registryCheckpointTerms terms) `shouldBe` releaseFreezeBond
             termsPremium (registryCheckpointTerms terms) `shouldBe` releasePremium
-            registryMinimumAda terms `shouldBe` 18
+            registryMinimumAda terms `shouldBe` releaseMinimumAda
             registryTerminationCarrier terms `shouldBe` releaseTerminationCarrier
             -- the settings leave the rest as the fixture has it; the deposit is the release's, whatever the fixture says
             registryTermsOf (settingsIn "b" "d")

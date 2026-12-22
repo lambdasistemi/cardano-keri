@@ -237,7 +237,6 @@ withDeploy use = do
                     , rdMinimumTip = 500_000
                     , rdProcessTime = 90_000
                     , rdBookingWidth = 5_000
-                    , rdMinimumAda = 5_000_000
                     , rdMaxEquivocators = 1
                     }
         use

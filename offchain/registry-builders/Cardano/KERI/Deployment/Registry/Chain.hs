@@ -74,8 +74,6 @@ module Cardano.KERI.Deployment.Registry.Chain (
     underDeclaredIn,
     declaredUnitsOf,
     renderUnderDeclared,
-    addUnits,
-    withinUnits,
 ) where
 
 import Cardano.Crypto.Hash (hashFromBytes)
@@ -779,7 +777,6 @@ renderUnderDeclared (UnderDeclared purpose (ExUnits needMemory needSteps) (ExUni
         <> " memory and "
         <> show haveSteps
         <> " steps for it"
-
 
 addUnits :: ExUnits -> ExUnits -> ExUnits
 addUnits (ExUnits a b) (ExUnits c d) = ExUnits (a + c) (b + d)

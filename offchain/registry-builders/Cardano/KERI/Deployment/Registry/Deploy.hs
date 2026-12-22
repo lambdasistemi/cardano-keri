@@ -68,10 +68,11 @@ import Cardano.KERI.Deployment.Registry (
  )
 import Cardano.KERI.Deployment.Registry.Chain (
     RegistryRuntime (..),
+    UnderDeclared,
     ValidityEnd (..),
-    addUnits,
-    withMargin,
-    withinUnits,
+    declareUnits,
+    renderBudgetOver,
+    underDeclaredIn,
  )
 import Cardano.KERI.Deployment.Registry.Files (
     ReferenceRecord (..),
@@ -126,12 +127,13 @@ import Cardano.Ledger.TxIn (TxId, TxIn (..), unTxId)
 import Cardano.Node.Client.Ledger (ConwayTx)
 import Cardano.Node.Client.Provider (EvaluateTxResult, SlotNo (..))
 import Control.Exception (Exception, SomeException, throwIO, try)
-import Control.Monad (unless, when)
+import Control.Monad (forM_, unless, when)
 import Data.ByteString (ByteString)
 import Data.ByteString.Short qualified as SBS
 import Data.Foldable (toList)
 import Data.IORef (modifyIORef', newIORef, readIORef)
 import Data.List (find, sortOn)
+import Data.List.NonEmpty (NonEmpty, nonEmpty)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust)
@@ -254,6 +256,10 @@ data DeployError
       PurposesDiffer !String
     | -- | the budgets measured exceed what a transaction may declare
       BudgetExceeded !String
+    | {- | the transaction at the units it declares was evaluated before it was signed for submission, and a purpose needs more than it
+      declares for it
+      -}
+      UnitsUnderDeclared !(NonEmpty (UnderDeclared String))
     | -- | the node or the key refused the signature
       SigningRefused !String
     | -- | the node could not be read
@@ -508,13 +514,20 @@ deployRegistry runtime onLanded request = do
                 >>= either (stop (Just step) . SigningRefused . show) pure
         evaluated <- onNode (Just step) (trEvaluate transactions signedDiscovery)
         measured <- measure step expected evaluated
-        let budgets = Map.map withMargin measured
-            total = foldr addUnits (ExUnits 0 0) (Map.elems budgets)
-        unless (withinUnits total (params ^. ppMaxTxExUnitsL)) $
-            stop (Just step) (BudgetExceeded (show total))
+        budgets <-
+            either
+                (stop (Just step) . BudgetExceeded . renderBudgetOver)
+                pure
+                (declareUnits (params ^. ppMaxTxExUnitsL) measured)
         (final, finalExpected) <- built budgets
         when (finalExpected /= expected) $
             stop (Just step) (PurposesDiffer "the purposes changed under the measured budgets")
+        -- the transaction as it will be submitted is evaluated at the units it declares before it is signed for submission
+        signedFinal <-
+            onNode (Just step) (trSign transactions final)
+                >>= either (stop (Just step) . SigningRefused . show) pure
+        needed <- onNode (Just step) (trEvaluate transactions signedFinal) >>= measure step finalExpected
+        forM_ (nonEmpty (underDeclaredIn final needed)) (stop (Just step) . UnitsUnderDeclared)
         settle landedRef step (Map.fromList wallet) final
 
     run landedRef = do

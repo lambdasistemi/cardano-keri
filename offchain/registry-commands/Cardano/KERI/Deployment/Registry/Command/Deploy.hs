@@ -28,6 +28,7 @@ module Cardano.KERI.Deployment.Registry.Command.Deploy (
 import Cardano.Crypto.Hash (hashFromBytes)
 import Cardano.KERI.AID.Application (ApplicationParameters (..), OutputReference (..))
 import Cardano.KERI.Deployment.Registry (RegistryTerms (..), registryCreationPolicy)
+import Cardano.KERI.Deployment.Registry.Chain (renderUnderDeclared)
 import Cardano.KERI.Deployment.Registry.Command.Common (loadPrimaryBlueprint, openSignerFor, orRefuse)
 import Cardano.KERI.Deployment.Registry.Deploy (
     DeployError (..),
@@ -54,7 +55,9 @@ import Control.Tracer (Tracer)
 import Data.Aeson (Value, toJSON)
 import Data.ByteArray.Encoding (Base (Base16), convertToBase)
 import Data.ByteString.Char8 qualified as B8
+import Data.Foldable (toList)
 import Data.IORef (newIORef, readIORef, writeIORef)
+import Data.List (intercalate)
 import Data.Text qualified as T
 import Numeric.Natural (Natural)
 import Singular.CLI.Failure (failWith, failWithFields)
@@ -241,6 +244,7 @@ renderCause = \case
     EvaluationFailed message -> "evaluation-failed: " <> evidence message
     PurposesDiffer message -> "purposes-differ: " <> evidence message
     BudgetExceeded message -> "budget-exceeded: " <> evidence message
+    UnitsUnderDeclared under -> "units-under-declared: " <> evidence (intercalate "; " (map renderUnderDeclared (toList under)))
     SigningRefused message -> "signing-refused: " <> evidence message
     NodeFailed message -> "node-failed: " <> evidence message
     NodeDown message -> "node-failed: " <> evidence message

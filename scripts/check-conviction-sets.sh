@@ -3,6 +3,8 @@
 #   check-conviction-sets.sh              the workflow as it is
 #   check-conviction-sets.sh --self-test  the same, then copies it must refuse: a set left out, run twice, misspelt, run outside the aggregate
 # The names are read from the script that holds the sets, so a new set needs no edit here.
+# The calling step and its job carry no `if:`, no matrix and no `continue-on-error`: each would let a set run not at all, several times or without effect.
+# Not seen: a condition written inside the step's shell text, and a run reached through a `just` recipe or another script (that runs a set a second time, it loses none).
 set -euo pipefail
 root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 work=$(mktemp -d)
@@ -18,13 +20,18 @@ check() {
   jq -r --arg harness "$harness" --arg aggregate "$aggregate" --rawfile sets "$work/sets" '
     ($sets | split("\n") | map(select(. != ""))) as $names
     | ([.jobs[$aggregate].needs] | flatten + [$aggregate]) as $covered
-    | [ .jobs | to_entries[] | .key as $job | .value.steps[]?.run // "" | split("\n")[]
+    | [ .jobs | to_entries[] | .key as $job | .value as $body | $body.steps[]? as $step | $step.run // "" | split("\n")[]
         | select((test("^\\s*#") | not) and contains($harness))
-        | {job: $job, set: (split($harness)[1] | gsub("^\\s+|\\s+$"; ""))} ] as $calls
+        | {job: $job, set: (split($harness)[1] | gsub("^\\s+|\\s+$"; "")),
+           guards: [ (["step", $step], ["job", $body]) as [$where, $node]
+             | (if ($node | has("if")) then "an if: on the \($where)" else empty end),
+               (if ($node | has("continue-on-error")) then "continue-on-error on the \($where)" else empty end),
+               (if ($node.strategy.matrix? != null) then "a matrix on the \($where)" else empty end) ]} ] as $calls
     | ( $names[] as $name | ([$calls[] | select(.set == $name)] | length) as $count
         | select($count != 1) | "set \($name) is run \($count) times, not once" ),
       ( $calls[] | select(.set as $set | $names | index([$set]) | not) | "job \(.job) runs a set that is not listed: \"\(.set)\"" ),
-      ( $calls[] | select(.job as $job | $covered | index([$job]) | not) | "job \(.job) runs set \(.set) and \($aggregate) does not need it" )
+      ( $calls[] | select(.job as $job | $covered | index([$job]) | not) | "job \(.job) runs set \(.set) and \($aggregate) does not need it" ),
+      ( $calls[] | . as $call | .guards[] | "job \($call.job) runs set \($call.set) under \(.)" )
   ' "$1" >"$work/problems"
   [[ ! -s $work/problems ]] || { cat "$work/problems"; return 1; }
 }
@@ -47,6 +54,9 @@ step='(.jobs[].steps[]? | select((.run // "") | endswith($harness + " " + $set))
 refused left-out "\"$first\" as \$set | $step.run = \"true\"" "set $first is run 0 times"
 refused run-twice "\"$first\" as \$set | $step.run |= . + \"\\n\" + ." "set $first is run 2 times"
 refused misspelt "\"$first\" as \$set | $step.run |= . + \"x\"" "runs a set that is not listed: \"${first}x\""
+refused step-condition "\"$first\" as \$set | $step.if = \"github.event_name == 'push'\"" "set $first under an if: on the step"
+refused job-matrix "\"$first\" as \$set | (.jobs[] | select(any(.steps[]?; (.run // \"\") | endswith(\$harness + \" \" + \$set)))).strategy.matrix.round = [1, 2]" "set $first under a matrix on the job"
+refused continue-on-error "\"$first\" as \$set | $step.\"continue-on-error\" = true" "set $first under continue-on-error on the step"
 refused outside-the-aggregate ".jobs.stray = {steps: [{run: (\"node scripts/\" + \$harness + \" $first\")}]}" "and $aggregate does not need it"
 for name in "${first}x" ""; do
   rc=0

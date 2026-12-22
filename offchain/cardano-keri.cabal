@@ -413,6 +413,7 @@ library registry-commands
     , singular-registry:koios-http
     , singular-registry:registry-cli
     , text
+    , time
 
   exposed-modules:
     Cardano.KERI.Deployment.Registry.Command.Advance

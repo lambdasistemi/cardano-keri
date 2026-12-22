@@ -10,7 +10,7 @@
 set -uo pipefail
 
 # the tools this check reads with: one that is missing fails the check, it never makes a sweep silently empty
-for tool in awk cp grep mktemp sed sha1sum sort tr yq; do
+for tool in awk cp grep mktemp mv sed sha1sum sort tr yq; do
   command -v "$tool" >/dev/null || {
     echo "FAIL: the tool $tool is not on the PATH of this check" >&2
     exit 1
@@ -34,12 +34,17 @@ cache=${CKERI_SKILL_CHECK_CACHE:-$work/cache}
 export CKERI_SKILL_CHECK_CACHE=$cache
 mkdir -p "$cache"
 help_of() { # help_of BINARY WORDS...: the help text, whatever the exit status
-  local bin=$1 file
+  local bin=$1 file tmp
   shift
   file=$cache/$(printf '%s' "$bin $*" | sha1sum | cut -c1-20)
   if [[ ! -f $file ]]; then
-    XDG_STATE_HOME=$work/state "$bin" "$@" --help >"$file" 2>&1
-    echo "$? $bin $*" >"$file.status"
+    # renamed into place: controls running side by side share this cache. The name is bound here: in the redirection of a program,
+    # BASHPID would be the program's own
+    tmp=$file.tmp$BASHPID
+    XDG_STATE_HOME=$work/state "$bin" "$@" --help >"$tmp" 2>&1
+    echo "$? $bin $*" >"$file.status.tmp$BASHPID"
+    mv "$file.status.tmp$BASHPID" "$file.status"
+    mv "$tmp" "$file"
   fi
   cat "$file"
 }
@@ -415,22 +420,94 @@ if [[ $failures -ne 0 ]]; then
 fi
 
 if [[ $selftest -eq 1 ]]; then
-  # the check can fail: a copy of the skill with one invented flag, and one with an invented command, must each be refused, naming it
-  copy=$work/control-frontmatter/$(basename "$skill")
-  mkdir -p "$copy"
-  cp -r "$skill"/. "$copy"/
-  chmod -R u+w "$copy"
-  sed -i -E '/^description: >-$/{N;s/^description: >-\n  (.*)$/description: \1: x/}' "$copy/SKILL.md"
-  if bash "$0" "$copy" "$ckeri" "$singular" "$kli" >"$work/control.out" 2>&1; then
-    echo "FAIL: the control 'broken-frontmatter' passed: the check cannot fail" >&2
-    exit 1
-  fi
-  grep -qF "not valid YAML" "$work/control.out" || {
-    echo "FAIL: the control 'broken-frontmatter' failed for another reason" >&2
-    cat "$work/control.out" >&2
-    exit 1
+  # The controls: the check can fail. Each is a run of this script over its own copy of the skill, with a folder, a HOME and a TMPDIR of its own, at most
+  # CKERI_SKILL_CHECK_JOBS of them at once (four: the host is shared, and each is one busy shell). They share the cache of helps, which is written by renaming.
+  jobs_at_once=${CKERI_SKILL_CHECK_JOBS:-4}
+  running=0
+  launched=()
+  side_by_side() { # side_by_side NAME FUNCTION [ARGUMENT...]: run FUNCTION ARGUMENT... NAME FOLDER as one control, keeping its output and status
+    local name=$1 dir=$work/control-$1
+    shift
+    mkdir "$dir" "$dir/home" "$dir/tmp" || { echo "FAIL: two controls are named '$name'" >&2; exit 1; }
+    launched+=("$name")
+    if [[ $running -ge $jobs_at_once ]]; then
+      wait -n
+      running=$((running - 1))
+    fi
+    (
+      export HOME=$dir/home TMPDIR=$dir/tmp
+      "$@" "$name" "$dir" >"$dir/log" 2>&1
+      echo $? >"$dir/status"
+    ) &
+    running=$((running + 1))
   }
-  echo "control broken-frontmatter: refused, naming the YAML error"
+  skill_copy() { # skill_copy FOLDER: a writable copy of the skill in it, whose path is printed
+    local copy
+    copy=$1/$(basename "$skill")
+    mkdir -p "$copy"
+    cp -r "$skill"/. "$copy"/
+    chmod -R u+w "$copy"
+    echo "$copy"
+  }
+  refused() { # refused NAME FOLDER SKILL CKERI NEEDLE: this script over SKILL with CKERI fails, and says NEEDLE
+    if bash "$0" "$3" "$4" "$singular" "$kli" >"$2/run.out" 2>&1; then
+      echo "FAIL: the control '$1' passed: the check cannot fail" >&2
+      exit 1
+    fi
+    grep -qF -- "$5" "$2/run.out" || {
+      echo "FAIL: the control '$1' failed without saying: $5" >&2
+      cat "$2/run.out" >&2
+      exit 1
+    }
+  }
+
+  # a copy of the skill whose frontmatter is not YAML
+  broken_frontmatter() { # NAME FOLDER
+    local copy
+    copy=$(skill_copy "$2")
+    sed -i -E '/^description: >-$/{N;s/^description: >-\n  (.*)$/description: \1: x/}' "$copy/SKILL.md"
+    refused "$1" "$2" "$copy" "$ckeri" "not valid YAML"
+    echo "control $1: refused, naming the YAML error"
+  }
+  # a copy of the skill with one invented flag, command or operand: refused, naming it
+  invented() { # LINE NEEDLE NAME FOLDER
+    local copy
+    copy=$(skill_copy "$4")
+    printf '\n%s\n' "$1" >>"$copy/SKILL.md"
+    refused "$3" "$4" "$copy" "$ckeri" "$2"
+    echo "control $3: refused, naming $2"
+  }
+  # a help that fails is refused: a ckeri whose `wallet sign --help` exits with status 3 (and prints a usage, so nothing else is wrong) fails the check, naming the help
+  failing_help() { # NAME FOLDER
+    local broken=$2/broken-ckeri
+    # the interpreter is the bash running this check: a wrapper that asks /usr/bin/env for it cannot start where there is none (the Nix build sandbox)
+    printf '#!%s\nif [ "$*" = "wallet sign --help" ]; then "%s" "$@"; exit 3; fi\nexec "%s" "$@"\n' "$BASH" "$ckeri" "$ckeri" >"$broken"
+    chmod +x "$broken"
+    CKERI_SKILL_CHECK_CACHE=$2/cache refused "$1" "$2" "$skill" "$broken" "wallet sign --help' failed with status 3"
+    echo "control $1: refused, naming the help and its status"
+  }
+  # a skill that names none of a command the built help has is refused, naming the command
+  unnamed() { # SED-ADDRESS NAMED NAME FOLDER
+    local copy
+    copy=$(skill_copy "$4")
+    sed -i "/$1/d" "$copy"/SKILL.md "$copy"/references/*.md
+    refused "$3" "$4" "$copy" "$ckeri" "the skill names no '$2'"
+    echo "control $3: refused, naming $2"
+  }
+  operand_after_leaf() { # NAME FOLDER
+    local copy
+    copy=$(skill_copy "$2")
+    # shellcheck disable=SC2016
+    printf '\n`ckeri wallet sign bundle.json --signing-key-vault v.vault` and `ckeri wallet submit bundle.json --witnesses w.json --koios-url http://x --network-magic 42` and `singular registry inspect --key my-key 2>/dev/null` and `ckeri wallet sign --signing-key-vault v.vault 3<passphrase bundle.json 2>&1`\n' >>"$copy/SKILL.md"
+    bash "$0" "$copy" "$ckeri" "$singular" "$kli" >"$2/run.out" 2>&1 || {
+      echo "FAIL: a valid operand after wallet sign and submit was refused" >&2
+      cat "$2/run.out" >&2
+      exit 1
+    }
+    echo "control $1: accepted (the valid bundle lines of wallet sign and submit)"
+  }
+
+  side_by_side broken-frontmatter broken_frontmatter
   for control in "invented-flag:\`ckeri registry fold --frobnicate\`:--frobnicate" \
     "invented-subcommand:\`ckeri registry frobnicate\`:frobnicate" \
     "nix-flag-on-a-program-line:\`ckeri status --ignore-environment\`:--ignore-environment" \
@@ -451,90 +528,24 @@ if [[ $selftest -eq 1 ]]; then
     "invented-kli-command:\`kli frobnicate --name x\`:frobnicate"; do
     name=${control%%:*}
     rest=${control#*:}
-    line=${rest%:*}
-    needle=${rest##*:}
-    copy=$work/control-$name/$(basename "$skill")
-    mkdir -p "$copy"
-    cp -r "$skill"/. "$copy"/
-    chmod -R u+w "$copy"
-    printf '\n%s\n' "$line" >>"$copy/SKILL.md"
-    if bash "$0" "$copy" "$ckeri" "$singular" "$kli" >"$work/control.out" 2>&1; then
-      echo "FAIL: the control '$name' passed: the check cannot fail" >&2
-      exit 1
-    fi
-    grep -qF -- "$needle" "$work/control.out" || {
-      echo "FAIL: the control '$name' failed without naming $needle" >&2
-      cat "$work/control.out" >&2
-      exit 1
-    }
-    echo "control $name: refused, naming $needle"
+    side_by_side "$name" invented "${rest%:*}" "${rest##*:}"
   done
-fi
-if [[ $selftest -eq 1 ]]; then
-  # a help that fails is refused: a ckeri whose `wallet sign --help` exits with status 3 (and prints a usage, so nothing else is wrong) fails the check, naming the help
-  broken=$work/broken-ckeri
-  # the interpreter is the bash running this check: a wrapper that asks /usr/bin/env for it cannot start where there is none (the Nix build sandbox)
-  printf '#!%s\nif [ "$*" = "wallet sign --help" ]; then "%s" "$@"; exit 3; fi\nexec "%s" "$@"\n' "$BASH" "$ckeri" "$ckeri" >"$broken"
-  chmod +x "$broken"
-  if CKERI_SKILL_CHECK_CACHE=$work/cache-broken bash "$0" "$skill" "$broken" "$singular" "$kli" >"$work/control.out" 2>&1; then
-    echo "FAIL: the control 'failing-help' passed: a help that fails is read as a help" >&2
-    exit 1
-  fi
-  grep -qF "wallet sign --help' failed with status 3" "$work/control.out" || {
-    echo "FAIL: the control 'failing-help' failed for another reason" >&2
-    cat "$work/control.out" >&2
-    exit 1
-  }
-  echo "control failing-help: refused, naming the help and its status"
-fi
-if [[ $selftest -eq 1 ]]; then
-  # a skill that names none of an attestation command is refused, naming the command: the built help has it and no statement of the skill does
-  copy=$work/control-unnamed/$(basename "$skill")
-  mkdir -p "$copy"
-  cp -r "$skill"/. "$copy"/
-  chmod -R u+w "$copy"
-  sed -i '/attestation burn/d' "$copy"/SKILL.md "$copy"/references/*.md
-  if bash "$0" "$copy" "$ckeri" "$singular" "$kli" >"$work/control.out" 2>&1; then
-    echo "FAIL: the control 'unnamed-attestation-command' passed: the check cannot fail" >&2
-    exit 1
-  fi
-  grep -qF "the skill names no 'ckeri attestation burn'" "$work/control.out" || {
-    echo "FAIL: the control 'unnamed-attestation-command' failed without naming the command" >&2
-    cat "$work/control.out" >&2
+  side_by_side failing-help failing_help
+  side_by_side unnamed-attestation-command unnamed 'attestation burn' 'ckeri attestation burn'
+  side_by_side unnamed-wallet-command unnamed 'ckeri wallet sign' 'ckeri wallet sign'
+  side_by_side operand-after-leaf operand_after_leaf
+
+  wait
+  failed=()
+  # each control's output whole, one after the other, in the order they are named above
+  for name in "${launched[@]}"; do
+    cat "$work/control-$name/log"
+    [[ -f $work/control-$name/status && $(<"$work/control-$name/status") -eq 0 ]] || failed+=("$name")
+  done
+  echo "controls run: ${#launched[@]}, at most $jobs_at_once at once"
+  [[ ${#failed[@]} -eq 0 ]] || {
+    echo "FAIL: ${#failed[@]} control(s) failed: ${failed[*]}" >&2
     exit 1
   }
-  echo "control unnamed-attestation-command: refused, naming ckeri attestation burn"
-fi
-if [[ $selftest -eq 1 ]]; then
-  # a skill that names no ckeri wallet sign is refused, naming the command: the mounted tree has it and no statement of the skill does
-  copy=$work/control-unnamed-wallet/$(basename "$skill")
-  mkdir -p "$copy"
-  cp -r "$skill"/. "$copy"/
-  chmod -R u+w "$copy"
-  sed -i '/ckeri wallet sign/d' "$copy"/SKILL.md "$copy"/references/*.md
-  if bash "$0" "$copy" "$ckeri" "$singular" "$kli" >"$work/control.out" 2>&1; then
-    echo "FAIL: the control 'unnamed-wallet-command' passed: the check cannot fail" >&2
-    exit 1
-  fi
-  grep -qF "the skill names no 'ckeri wallet sign'" "$work/control.out" || {
-    echo "FAIL: the control 'unnamed-wallet-command' failed without naming the command" >&2
-    cat "$work/control.out" >&2
-    exit 1
-  }
-  echo "control unnamed-wallet-command: refused, naming ckeri wallet sign"
-fi
-if [[ $selftest -eq 1 ]]; then
-  copy=$work/control-operand/$(basename "$skill")
-  mkdir -p "$copy"
-  cp -r "$skill"/. "$copy"/
-  chmod -R u+w "$copy"
-  # shellcheck disable=SC2016
-  printf '\n`ckeri wallet sign bundle.json --signing-key-vault v.vault` and `ckeri wallet submit bundle.json --witnesses w.json --koios-url http://x --network-magic 42` and `singular registry inspect --key my-key 2>/dev/null` and `ckeri wallet sign --signing-key-vault v.vault 3<passphrase bundle.json 2>&1`\n' >>"$copy/SKILL.md"
-  bash "$0" "$copy" "$ckeri" "$singular" "$kli" >"$work/control.out" 2>&1 || {
-    echo "FAIL: a valid operand after wallet sign and submit was refused" >&2
-    cat "$work/control.out" >&2
-    exit 1
-  }
-  echo "control operand-after-leaf: accepted (the valid bundle lines of wallet sign and submit)"
 fi
 echo "ok: every ckeri, singular and kli command and flag of the skill is in the built help"

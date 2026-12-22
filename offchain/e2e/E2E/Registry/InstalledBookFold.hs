@@ -24,7 +24,7 @@ module E2E.Registry.InstalledBookFold (
 import Cardano.Crypto.DSIGN (SignKeyDSIGN, rawSerialiseSignKeyDSIGN)
 import Cardano.Crypto.DSIGN.Ed25519 (Ed25519DSIGN)
 import Cardano.Crypto.Hash (hashFromBytes, hashToBytes)
-import Cardano.KERI.AID.Application (Action (..), ApplicationParameters (..), OutputReference (..), RegistrationData (..), actionData)
+import Cardano.KERI.AID.Application (Action (..), ApplicationParameters (..), OutputReference (..), RegistrationData (..), actionData, configurationRecord)
 import Cardano.KERI.AID.Checkpoint.Advance (AdvanceEvidence (..))
 import Cardano.KERI.AID.Checkpoint.Datum (CheckpointDatum (..), KeyStateView (..), datumKeyState, rotatedLive)
 import Cardano.KERI.AID.Checkpoint.Deposit (BondOption (..))
@@ -2004,6 +2004,14 @@ attestationCommandsJourney _startMs socket lsq ltxs = do
         exactlyOne what = \case
             [one] -> pure one
             other -> fail (what <> " stages " <> show (length other) <> " transactions, not one")
+        -- the one token of the one output found, as its name and as the whole asset, the policy followed by the name, both in hexadecimal
+        tokenOfTheOne what = \case
+            [out]
+                | MaryValue _ (MultiAsset assets) <- out ^. valueTxOutL
+                , [(PolicyID (ScriptHash policy), names)] <- Map.toList assets
+                , [(AssetName name, 1)] <- Map.toList names ->
+                    pure (hexOf (SBS.fromShort name), hexOf (hashToBytes policy) <> hexOf (SBS.fromShort name))
+            found -> fail (what <> " is not one output holding one token: " <> show found)
         activeToken datum = do
             outputs <- withinSecs 30 "query the checkpoint address" (queryUTxOs provider (roleAddress env0 Active))
             case [held | held@(_, out) <- outputs, holdsCheckpointToken env0 datum out] of
@@ -2151,6 +2159,12 @@ attestationCommandsJourney _startMs socket lsq ltxs = do
                 unless (unpaidCode == ExitSuccess) $ fail ("registry overlay without a payer failed: " <> show unpaidCode <> " " <> unpaidErr <> take 1500 unpaidOut)
                 -- read as the rule checker reads it: each name followed to the identifier it references
                 written <- overlayIdentifiers chosenOverlay
+                -- the registry's two tokens, read from the outputs that hold them and not derived as the overlay derives them: the state token from the state
+                -- output, whose datum is the root of the registered identifier, and the configuration token from the record held at the application address
+                stateOutputs <- withinSecs 30 "query the registry state" (queryUTxOs provider (Tx.stateAddress (deploymentOf env0)))
+                (stateName, stateToken) <- tokenOfTheOne "the registry state" [out | (_, out) <- stateOutputs, inlineDatumOf out == Just (stateDatum (registryRoot [checkpointKey env0 inception]))]
+                applicationOutputs <- withinSecs 30 "query the application address" (queryUTxOs provider (Tx.applicationAddress (deploymentOf env0)))
+                (_, configurationToken) <- tokenOfTheOne "the configuration record" [out | (_, out) <- applicationOutputs, isJust (inlineDatumOf out >>= configurationRecord)]
                 let deployed =
                         [ ("ckeri.application", "PaymentScript", hashHex (envApplicationHash env0))
                         , ("ckeri.state-program", "PaymentScript", hashHex (envStateHash env0))
@@ -2158,7 +2172,10 @@ attestationCommandsJourney _startMs socket lsq ltxs = do
                         , ("ckeri.freshness-attestation-policy", "PaymentScript", hashHex (DeploymentScript.artifactScriptHash expected))
                         ]
                             <> publishedEntries (setupRecord setup) (deploymentOf env0)
-                            <> [ ("signer.burn-attestation", "AssetClass", hashHex (DeploymentScript.artifactScriptHash expected) <> nameHex)
+                            <> [ ("ckeri.registry", "AssetClass", stateToken)
+                               , (stateName, "AssetClass", stateToken)
+                               , ("ckeri.registry-configuration", "AssetClass", configurationToken)
+                               , ("signer.burn-attestation", "AssetClass", hashHex (DeploymentScript.artifactScriptHash expected) <> nameHex)
                                , ("signer.payer", "PaymentKey", payerKeyHex)
                                , (addressText, "PaymentKey", payerKeyHex)
                                ]

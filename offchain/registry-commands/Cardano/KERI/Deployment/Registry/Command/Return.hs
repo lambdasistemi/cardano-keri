@@ -36,6 +36,7 @@ import Cardano.KERI.Deployment.Registry.Command.Common (
     phrase,
     productionResolver,
     productionWriter,
+    refusalFields,
     renderAddress,
     renderRefusal,
     renderSubmitFailure,
@@ -114,7 +115,9 @@ runRegistryReturnWith resolver writer settings = finishCommand (rnTrace settings
         fields <- textFields <$> readIORef reported
         case outcome of
             Right _ -> pure fields
-            Left stopped -> refusedWithPlanned (returnStopClass staged stopped) [] (unlines (renderReturnStopped stopped)) fields
+            Left stopped ->
+                let readings = textFields (concatMap refusalFields (returnRefusal stopped))
+                 in refusedWithPlanned (returnStopClass staged stopped) (map fst readings) (unlines (renderReturnStopped stopped)) (fields <> readings)
 
 -- | What a return reports as it happens, as the fields of its receipt: each is a label and the value it names, kept apart as they were made. The handoff to the node is only said.
 returnEventFields :: ReturnEvent -> [(Text, Text)]
@@ -135,6 +138,12 @@ returnEventFields = \case
         , ("refund-output", T.pack (renderTxIn refundOutput))
         , ("return-fee", T.pack (show fee))
         ]
+
+-- | The refusal a return stopped on, when it stopped on one.
+returnRefusal :: ReturnStopped -> Maybe Refusal
+returnRefusal stopped = case returnCause stopped of
+    ReturnRefused refusal -> Just refusal
+    _ -> Nothing
 
 {- | The class a stopped return ends in: node-unavailable when the provider was down and the transaction had not been sent (a settled attempt of a run that is not staged
 is a send), a client refusal otherwise.

@@ -429,7 +429,7 @@ registryBookingJourney foldKey _startMs socket lsq ltxs = do
     refused
         "return of the second booking before its deadline"
         (returnArgs secondRef)
-        ["deadline-not-reached", "can be returned from", "refused by the command, before any transaction", "nothing was submitted; nothing was spent"]
+        ["deadline-not-reached", "left until the request's deadline of", "the command can be run again then", "refused by the command, before any transaction", "nothing was submitted; nothing was spent"]
     -- a booking whose deposit does not cover the initial floor is refused by the command before it builds the premint: nothing is staged,
     -- signed or sent, and nothing is spent. The initial floor is the registry's minimum ADA, checkpoint deposit, freeze bond and one premium.
     -- The application's own refusal of such a deposit is shown by the ledger evaluation of the deployment tests. Another identity is booked,

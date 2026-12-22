@@ -1,5 +1,5 @@
-$ cwt bundle check step.bundle --rules registry-package --rules-identity sha256:add8d8d29cc34a72dba7c8220b1b2d0a9317a08326c8066f2c5fbe232fe964f1 --local-overlay me.overlay.ttl
-rule set: ckeri-signer-rules 1 sha256:add8d8d29cc34a72dba7c8220b1b2d0a9317a08326c8066f2c5fbe232fe964f1, identity matched, vocabulary https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano/transactions 0.1.0-phaseA
+$ cwt bundle check step.bundle --rules registry-package --rules-identity sha256:404b7fdbf1f11aec6ec1cdf925a6e8f087bc87006296c6e4f79cee3a5bfae64b --local-overlay me.overlay.ttl
+rule set: ckeri-signer-rules 1 sha256:404b7fdbf1f11aec6ec1cdf925a6e8f087bc87006296c6e4f79cee3a5bfae64b, identity matched, vocabulary https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano/transactions 0.1.0-phaseA
 local overlay: me.overlay.ttl sha256:195a4be68f0467f6dde9250788c4f1fab5a15619e88df372da3d24a0155d687c
 local overlay: the payment key ce1453c4b0d9d85e3ecbb0d7d60c00efebbbad5e24262f4c4e75165e (addr_test1vr8pg57ykrvash37ewcd04svqrh7hwadtcjzvt6vfe63vhsmlgumq, signer.payer) is checked when signing
 ok: transactions=1 signers=1 networkMagic=42

@@ -1,5 +1,5 @@
-$ cwt sign step.bundle --rules registry-package --rules-identity sha256:add8d8d29cc34a72dba7c8220b1b2d0a9317a08326c8066f2c5fbe232fe964f1 --local-overlay me.overlay.ttl --signing-key signer.skey --network-magic 42 --out witnesses
-rule set: ckeri-signer-rules 1 sha256:add8d8d29cc34a72dba7c8220b1b2d0a9317a08326c8066f2c5fbe232fe964f1, identity matched
+$ cwt sign step.bundle --rules registry-package --rules-identity sha256:404b7fdbf1f11aec6ec1cdf925a6e8f087bc87006296c6e4f79cee3a5bfae64b --local-overlay me.overlay.ttl --signing-key signer.skey --network-magic 42 --out witnesses
+rule set: ckeri-signer-rules 1 sha256:404b7fdbf1f11aec6ec1cdf925a6e8f087bc87006296c6e4f79cee3a5bfae64b, identity matched
 local overlay: me.overlay.ttl sha256:195a4be68f0467f6dde9250788c4f1fab5a15619e88df372da3d24a0155d687c
 transaction 1 of 1: a9f5d43f99801d23b476692a2c9cb91ea9e1c62253224a7e481d21860ab973da
   fee 200000 lovelace

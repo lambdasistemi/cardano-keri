@@ -94,25 +94,57 @@ none_fail() {
 }
 total=$((rounds + 16))
 sockets=$(((rounds + 1) / 2 + 16))
-failed=$(repetition "git+file://$repo?dir=offchain#demo" main)
-[ "$failed" -eq 0 ] || die "$failed of $total entries of the new form failed"
-echo "$total entries of the new form ($rounds one after the other from new folders, 16 in four rounds of four at once; $sockets with a socket on standard input): none failed"
-# controls on copies of the flake of the working tree
+# the copies of the controls, made before anything runs: the flake of the working tree without its ckeri link, and with the plain bash of nixpkgs
 mkdir "$work/copy"
 (cd "$repo" && git archive HEAD) | tar -x -C "$work/copy"
 cp "$repo/offchain/flake.nix" "$work/copy/offchain/flake.nix"
 cp -r "$work/copy" "$work/copy-bash"
 sed -i '/ln -s \${e2eWiring.ckeriRunner}\/bin\/ckeri \$out\/bin\/ckeri$/d' "$work/copy/offchain/flake.nix"
 if grep -q 'ln -s \${e2eWiring.ckeriRunner}/bin/ckeri \$out/bin/ckeri$' "$work/copy/offchain/flake.nix"; then die "control: the ckeri link was not removed from the copy"; fi
-failed=$(repetition "path:$work/copy?dir=offchain#demo" controlnockeri 2>/dev/null)
-[ "$failed" -eq "$total" ] || die "control: a package without its ckeri link failed $failed of $total entries, not all, so the repetition cannot be trusted to turn red"
-boundary_holds controlnockeri socket 'missing ckeri on the PATH /nix/store/'
-boundary_holds controlnockeri null 'missing ckeri on the PATH /nix/store/'
-echo "control: a package without its ckeri link fails all $total entries, each because ckeri is not on the package's PATH"
 sed -i 's|ln -s \${demoBash}/bin/bash \$out/bin/bash|ln -s ${pkgs.bashInteractive}/bin/bash $out/bin/bash|' "$work/copy-bash/offchain/flake.nix"
 if grep -q 'ln -s \${demoBash}/bin/bash' "$work/copy-bash/offchain/flake.nix"; then die "control: the bash of the copy was not changed to the plain one"; fi
-failed=$(repetition "path:$work/copy-bash?dir=offchain#demo" controlbash 2>/dev/null)
-[ "$failed" -eq "$sockets" ] || die "control: a package with the plain bash of nixpkgs failed $failed entries, not the $sockets with a socket on standard input, so the socket entries cannot be trusted to turn red"
-boundary_holds controlbash socket 'missing ckeri on the PATH /run/wrappers/bin'
-none_fail controlbash null
-echo "control: a package with the plain bash of nixpkgs fails the $sockets entries that have a socket on standard input, each with the login PATH, and passes the others"
+
+entries_of_the_tree() {
+  failed=$(repetition "git+file://$repo?dir=offchain#demo" main)
+  [ "$failed" -eq 0 ] || die "$failed of $total entries of the new form failed"
+  echo "$total entries of the new form ($rounds one after the other from new folders, 16 in four rounds of four at once; $sockets with a socket on standard input): none failed"
+}
+control_without_ckeri() {
+  failed=$(repetition "path:$work/copy?dir=offchain#demo" controlnockeri 2>/dev/null)
+  [ "$failed" -eq "$total" ] || die "control: a package without its ckeri link failed $failed of $total entries, not all, so the repetition cannot be trusted to turn red"
+  boundary_holds controlnockeri socket 'missing ckeri on the PATH /nix/store/'
+  boundary_holds controlnockeri null 'missing ckeri on the PATH /nix/store/'
+  echo "control: a package without its ckeri link fails all $total entries, each because ckeri is not on the package's PATH"
+}
+control_plain_bash() {
+  failed=$(repetition "path:$work/copy-bash?dir=offchain#demo" controlbash 2>/dev/null)
+  [ "$failed" -eq "$sockets" ] || die "control: a package with the plain bash of nixpkgs failed $failed entries, not the $sockets with a socket on standard input, so the socket entries cannot be trusted to turn red"
+  boundary_holds controlbash socket 'missing ckeri on the PATH /run/wrappers/bin'
+  none_fail controlbash null
+  echo "control: a package with the plain bash of nixpkgs fails the $sockets entries that have a socket on standard input, each with the login PATH, and passes the others"
+}
+
+# The three repetitions run side by side, so at most twelve entries at once (four in each, in their concurrent rounds) and three otherwise. Each has a HOME and a TMPDIR of
+# its own, which is what an entry keeps of them; nix itself goes on reading the caller's cache and configuration.
+export XDG_CACHE_HOME=${XDG_CACHE_HOME:-$HOME/.cache} XDG_CONFIG_HOME=${XDG_CONFIG_HOME:-$HOME/.config}
+export XDG_DATA_HOME=${XDG_DATA_HOME:-$HOME/.local/share} XDG_STATE_HOME=${XDG_STATE_HOME:-$HOME/.local/state}
+names=()
+pids=()
+for name in entries_of_the_tree control_without_ckeri control_plain_bash; do
+  mkdir "$work/$name.home" "$work/$name.tmp"
+  (
+    export HOME=$work/$name.home TMPDIR=$work/$name.tmp
+    "$name"
+  ) >"$work/$name.log" 2>&1 &
+  names+=("$name")
+  pids+=($!)
+done
+red=()
+# each one's output whole, one after the other
+for i in "${!pids[@]}"; do
+  rc=0
+  wait "${pids[$i]}" || rc=$?
+  cat "$work/${names[$i]}.log"
+  [ "$rc" -eq 0 ] || red+=("${names[$i]}")
+done
+[ "${#red[@]}" -eq 0 ] || die "failed: ${red[*]}"

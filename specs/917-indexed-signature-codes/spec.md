@@ -28,4 +28,4 @@ Inside the model, in its declared technical boundary: the reader's index handlin
 
 - Non-Ed25519 indexed codes (ECDSA, Ed448): still refused, now by name and event.
 - The booking of the GLEIF Root's inception over the memory margin (issue 918).
-- Preprod: the desk decides after the devnet evidence.
+- A preprod run: it follows the devnet evidence, as its own step.

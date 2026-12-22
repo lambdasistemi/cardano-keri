@@ -37,7 +37,9 @@ import Cardano.KERI.Deployment.RegistryDeploySpec (
     Faults (..),
     atMeasuredWithMargin,
     declaredBy,
+    memoryStatedAfter,
     needsOneMore,
+    needsOneMoreThanDeclared,
     noFaults,
     walletAddress,
  )
@@ -60,7 +62,7 @@ import Data.Foldable (toList)
 import Data.IORef (modifyIORef', newIORef, readIORef)
 import Data.List (isInfixOf)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromJust)
+import Data.Maybe (fromJust, fromMaybe)
 import Data.Text qualified as T
 import Data.Word (Word64)
 import Lens.Micro ((^.))
@@ -504,6 +506,39 @@ spec = describe "#351 booking a registration" $ around_ withinOneMinute $ do
                         said `shouldSatisfy` ("the booking was not submitted" `isInfixOf`)
                     other -> expectationFailure ("not a refusal of the booking: " <> show other)
                 -- the premint, which settled, is the only submission
+                submissionsMade world >>= (`shouldBe` (sent0 + 1))
+            it "the booking whose margin was brought down to the limit: needing one more than it declares, though that is less than the whole margin" $ do
+                export <- loadExport "kli-export-2-of-5.cesr"
+                -- the purposes of the booking, from a registration at the units this node measures
+                honest <- newJointWorld 1 1_000
+                _ <- booked honest (registerRequestOf honest export)
+                honestBooking <- last <$> accepted honest
+                let purposes = fromIntegral (Map.size (declaredBy honestBooking))
+                    perPurpose = 13_500_000 `div` purposes
+                    wholeMargin = perPurpose + (perPurpose + 9) `div` 10
+                world <- newJointWorld 1 1_000
+                sent0 <- submissionsMade world
+                outcome <-
+                    registerRegistration
+                        ( runtimeOf
+                            noFaults
+                                { distortEvaluation = \_ answer -> measuredNear 13_500_000 answer
+                                , distortEvaluationOf = needsOneMoreThanDeclared
+                                }
+                            world
+                        )
+                        (\_ -> pure ())
+                        (registerRequestOf world export)
+                case outcome of
+                    Left failure@RegisterAfterPremint{} -> do
+                        let said = unlines (renderRegisterFailure failure)
+                            declares = fromMaybe 0 (memoryStatedAfter "declares" said)
+                            needs = fromMaybe 0 (memoryStatedAfter "needs" said)
+                        said `shouldSatisfy` ("units-under-declared" `isInfixOf`)
+                        declares `shouldSatisfy` (>= perPurpose)
+                        declares `shouldSatisfy` (< wholeMargin)
+                        needs `shouldBe` declares + 1
+                    other -> expectationFailure ("not a refusal of the booking: " <> show other)
                 submissionsMade world >>= (`shouldBe` (sent0 + 1))
             it "the premint of the hash proof" $ do
                 world <- newJointWorld 1 1_000

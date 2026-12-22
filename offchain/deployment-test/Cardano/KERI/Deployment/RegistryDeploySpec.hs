@@ -39,6 +39,8 @@ module Cardano.KERI.Deployment.RegistryDeploySpec (
     declaredBy,
     atMeasuredWithMargin,
     needsOneMore,
+    needsOneMoreThanDeclared,
+    memoryStatedAfter,
 ) where
 
 import Cardano.Crypto.Hash (hashFromBytes, hashToBytes)
@@ -140,7 +142,7 @@ import Data.IORef (IORef, atomicModifyIORef', modifyIORef', newIORef, readIORef)
 import Data.List (intercalate, isInfixOf)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromJust, isJust, listToMaybe)
+import Data.Maybe (fromJust, fromMaybe, isJust, listToMaybe)
 import Data.Ratio ((%))
 import Data.Set (Set)
 import Data.Set qualified as Set
@@ -1202,6 +1204,33 @@ spec = describe "#351 deploying a registry" $ do
                     said `shouldSatisfy` ("1100000 memory and 440000000 steps" `isInfixOf`)
                 Right _ -> fail "a genesis that needs more than it declares was accepted"
             length (chainAccepted chain) `shouldBe` 9
+        it "refuses the genesis whose margin was brought down to the limit when the node finds that it needs one more than it declares, though that is less than the whole margin" $ do
+            blueprint <- loadTestBlueprint
+            -- the purposes of the genesis, from a deployment at the units this node measures
+            (_, honestChain) <- runOn noFaults blueprint testTerms walletOutputs
+            let purposes = fromIntegral (Map.size (declaredBy (genesisOf honestChain)))
+                perPurpose = 13_500_000 `div` purposes
+                wholeMargin = perPurpose + (perPurpose + 9) `div` 10
+                measuredTwice k answer = if k <= 1 then measuredNear 13_500_000 (0 :: Int) answer else answer
+            (outcome, chain) <-
+                runOn
+                    noFaults{distortEvaluation = measuredTwice, distortEvaluationOf = needsOneMoreThanDeclared}
+                    blueprint
+                    testTerms
+                    walletOutputs
+            case outcome of
+                Left failure -> do
+                    failureStoppedAt failure `shouldBe` Just CreateRegistry
+                    let said = unlines (renderFailure failure)
+                    said `shouldSatisfy` ("units-under-declared" `isInfixOf`)
+                    -- what it declares is the margin the limit left; what it needs is one more, still below the whole margin
+                    let declares = fromMaybe 0 (memoryStatedAfter "declares" said)
+                        needs = fromMaybe 0 (memoryStatedAfter "needs" said)
+                    declares `shouldSatisfy` (>= perPurpose)
+                    declares `shouldSatisfy` (< wholeMargin)
+                    needs `shouldBe` declares + 1
+                Right _ -> fail "a genesis that needs more than it declares was accepted"
+            length (chainAccepted chain) `shouldBe` 9
         it "refuses the genesis when its evaluation at the declared units answers for other purposes, or fails a purpose" $ do
             blueprint <- loadTestBlueprint
             forM_
@@ -1384,3 +1413,32 @@ needsOneMore :: ConwayTx -> EvaluateTxResult ConwayEra -> EvaluateTxResult Conwa
 needsOneMore tx = case Map.lookupMin (declaredBy tx) of
     Just (purpose, ExUnits memory steps) -> Map.insert purpose (Right (ExUnits (memory + 1) steps))
     Nothing -> id
+
+{- | What the node answers when the transaction is one a command built at the units the node measured, whatever margin it was left, and
+its first purpose needs one more memory than the transaction declares for it: the transaction is judged by what it declares, not by the
+margin a transaction with room would have been given. A transaction that declares, for some purpose, less than the answer measures or
+more than a tenth above it is not that transaction (the first evaluation of a command is of a transaction declared at placeholders).
+-}
+needsOneMoreThanDeclared :: ConwayTx -> EvaluateTxResult ConwayEra -> EvaluateTxResult ConwayEra
+needsOneMoreThanDeclared tx answer
+    | builtAtMeasured = needsOneMore tx answer
+    | otherwise = answer
+  where
+    declared = declaredBy tx
+    builtAtMeasured =
+        not (Map.null declared)
+            && Map.keys declared == Map.keys answer
+            && and (Map.intersectionWith within declared answer)
+    within (ExUnits memory steps) = \case
+        Right (ExUnits measuredMemory measuredSteps) ->
+            memory >= measuredMemory
+                && steps >= measuredSteps
+                && memory <= measuredMemory + (measuredMemory + 9) `div` 10
+                && steps <= measuredSteps + (measuredSteps + 9) `div` 10
+        Left _ -> False
+
+-- | The memory a refusal states after a word: the number that stands before @memory@ after the first @needs@ or @declares@.
+memoryStatedAfter :: String -> String -> Maybe Integer
+memoryStatedAfter word text = case dropWhile (/= word) (words text) of
+    _ : number : "memory" : _ | not (null number), all (`elem` ['0' .. '9']) number -> Just (read number)
+    _ -> Nothing

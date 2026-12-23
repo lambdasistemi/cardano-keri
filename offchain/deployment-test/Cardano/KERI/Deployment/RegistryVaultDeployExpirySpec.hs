@@ -174,5 +174,5 @@ provider made parameters pageRow transactionRow slot blockTime seen _ = case see
         Just (Object body) | Just (Array texts) <- KeyMap.lookup key body -> [text | String text <- toList texts]
         _ -> []
     with fields = \case
-        Object row -> Object (foldr (\(key, value) -> KeyMap.insert key value) row fields)
+        Object row -> Object (foldr (uncurry KeyMap.insert) row fields)
         other -> other

@@ -625,6 +625,7 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RegistryUnreadSpec
     Cardano.KERI.Deployment.RegistryValidityEndSpec
     Cardano.KERI.Deployment.RegistryVaultDeployExpirySpec
+    Cardano.KERI.Deployment.RegistryVaultRecoverySpec
     Cardano.KERI.Deployment.RegistryVaultSpec
     Cardano.KERI.Deployment.RegistryWalletBundleSpec
     Cardano.KERI.Deployment.RegistryWalletSendSpec

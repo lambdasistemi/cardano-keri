@@ -8,7 +8,7 @@ Description : a deploy signed from a vault, run as the packaged command runs it,
 The command is the one the package runs, with its own write: the vault is a real file opened by its passphrase, the provider is
 a loopback service at the test's tip, and nothing here says how the run is staged.
 -}
-module Cardano.KERI.Deployment.RegistryVaultDeployExpirySpec (spec, From (..), deployAnswering) where
+module Cardano.KERI.Deployment.RegistryVaultDeployExpirySpec (spec, From (..), deployAnswering, recordedProvider, deployThrough) where
 
 import Cardano.KERI.Deployment.LiveRuntime (decodePaymentAddress)
 import Cardano.KERI.Deployment.Registry.Command.Deploy (RegistryDeploySettings (..), runRegistryDeploy)
@@ -86,7 +86,35 @@ deployAt = deployAnswering Nothing
 -- | The same run against a provider that answers a submission with the status and body given.
 deployAnswering :: Maybe (Int, ByteString) -> From -> Integer -> IO (ExitCode, String, [T.Text])
 deployAnswering submission from phase = do
-    blueprint <- getEnv "KERI_ATTESTED_BLUEPRINT"
+    made <- newIORef []
+    (shape, recorded) <- recordedProvider made phase
+    -- a run that is answered at submission is also told which of its wallet's outputs are unspent, which the sender asks first
+    let answering seen state = case (submission, seenPath seen) of
+            (Just (status, body), "/submittx") -> respond status [("content-type", "application/json")] body
+            (Just _, "/utxo_info") -> readIORef made >>= \known -> unspent shape known seen state
+            (Just _, "/genesis") -> respond 200 [("content-type", "application/json")] (BL.toStrict (encode [object ["networkmagic" .= (42 :: Int)]]))
+            -- none of the transactions asked about is on the chain
+            (Just _, "/tx_status") -> respond 200 [("content-type", "application/json"), ("content-range", "0-0/1")] (BL.toStrict (encode (confirmations (seenBody seen))))
+            _ -> recorded seen state
+    withSystemTempDirectory "vault-deploy" $ \directory ->
+        withVariable "XDG_STATE_HOME" (Just (directory </> "state")) $ do
+            writeTimeSource directory devnet500
+            signerAt <- case from of
+                Vault -> do
+                    vault <- sealed rightPassphrase keyA >>= vaultFileIn directory
+                    pure (\use -> descriptorHolding rightPassphrase >>= \fd -> use (SignerVault vault (Just fd) Nothing Nothing))
+                KeyFile -> pure (\use -> use (SignerKeyFile testKeyFile))
+            withFakeService answering $ \base seen ->
+                signerAt $ \signer -> do
+                    (code, out, _) <- deployThrough base directory signer
+                    asked <- map seenPath <$> seen
+                    pure (code, out, asked)
+
+{- | The reads of a deploy at a tip this many slots into an epoch of 500: the recorded protocol parameters, six outputs of lovelace at whatever address is asked for, and the
+transaction made here to pay that address, kept in the reference given. With them, the row an unspent output takes its shape from.
+-}
+recordedProvider :: IORef [(T.Text, Value)] -> Integer -> IO (Value, Scene)
+recordedProvider made phase = do
     time <- testNetworkTime devnet500
     recorded <- recordedDirectory >>= loadFixtureSet >>= either (fail . show) (pure . setFixtures)
     let answerOf path = case [answer | Fixture{fixtureRequest = request, fixtureAnswer = answer} <- recorded, fixturePath request == path] of
@@ -104,46 +132,30 @@ deployAnswering submission from phase = do
     parameters <- answerOf "/cli_protocol_params"
     pageRow <- rowOf "/address_utxos" plain
     transactionRow <- rowOf "/tx_cbor" (const True)
-    made <- newIORef []
-    -- a run that is answered at submission is also told which of its wallet's outputs are unspent, which the sender asks first
-    let answering shape scene seen state = case (submission, seenPath seen) of
-            (Just (status, body), "/submittx") -> respond status [("content-type", "application/json")] body
-            (Just _, "/utxo_info") -> readIORef made >>= \known -> unspent shape known seen state
-            (Just _, "/genesis") -> respond 200 [("content-type", "application/json")] (BL.toStrict (encode [object ["networkmagic" .= (42 :: Int)]]))
-            -- none of the transactions asked about is on the chain
-            (Just _, "/tx_status") -> respond 200 [("content-type", "application/json"), ("content-range", "0-0/1")] (BL.toStrict (encode (confirmations (seenBody seen))))
-            _ -> scene seen state
     start <- either (fail . show) pure (slotStartMs time (SlotNo (fromInteger (100_000 + phase))))
-    withSystemTempDirectory "vault-deploy" $ \directory ->
-        withVariable "XDG_STATE_HOME" (Just (directory </> "state")) $ do
-            writeTimeSource directory devnet500
-            signerAt <- case from of
-                Vault -> do
-                    vault <- sealed rightPassphrase keyA >>= vaultFileIn directory
-                    pure (\use -> descriptorHolding rightPassphrase >>= \fd -> use (SignerVault vault (Just fd) Nothing Nothing))
-                KeyFile -> pure (\use -> use (SignerKeyFile testKeyFile))
-            withFakeService (answering pageRow (provider made parameters pageRow transactionRow (100_000 + phase) (start `div` 1_000))) $ \base seen ->
-                signerAt $ \signer -> do
-                    (code, out, _) <-
-                        runCaptured $
-                            runRegistryDeploy
-                                RegistryDeploySettings
-                                    { rdProvider = ProviderSettings{providerUrl = T.unpack base, providerMagic = 42, providerTokenFile = Nothing, providerTimeDirectory = Just directory}
-                                    , rdBlueprint = blueprint
-                                    , rdSigner = signer
-                                    , rdConfirmTimeout = Nothing
-                                    , rdTrace = noTraceRequest
-                                    , rdReferenceLovelace = Nothing
-                                    , rdReleaseIdentityOut = Nothing
-                                    , rdReferenceRecordOut = Nothing
-                                    , rdRegistrationCost = 1_000_000
-                                    , rdMinimumTip = 500_000
-                                    , rdProcessTime = 90_000
-                                    , rdBookingWidth = 5_000
-                                    , rdMaxEquivocators = 0
-                                    }
-                    asked <- map seenPath <$> seen
-                    pure (code, out, asked)
+    pure (pageRow, provider made parameters pageRow transactionRow (100_000 + phase) (start `div` 1_000))
+
+-- | The deploy the package runs, against the provider at this address, with the network time kept in the directory.
+deployThrough :: T.Text -> FilePath -> Signer -> IO (ExitCode, String, String)
+deployThrough base directory signer = do
+    blueprint <- getEnv "KERI_ATTESTED_BLUEPRINT"
+    runCaptured $
+        runRegistryDeploy
+            RegistryDeploySettings
+                { rdProvider = ProviderSettings{providerUrl = T.unpack base, providerMagic = 42, providerTokenFile = Nothing, providerTimeDirectory = Just directory}
+                , rdBlueprint = blueprint
+                , rdSigner = signer
+                , rdConfirmTimeout = Nothing
+                , rdTrace = noTraceRequest
+                , rdReferenceLovelace = Nothing
+                , rdReleaseIdentityOut = Nothing
+                , rdReferenceRecordOut = Nothing
+                , rdRegistrationCost = 1_000_000
+                , rdMinimumTip = 500_000
+                , rdProcessTime = 90_000
+                , rdBookingWidth = 5_000
+                , rdMaxEquivocators = 0
+                }
 
 -- | The outputs asked for, as unspent ones of the transaction made to pay the wallet.
 unspent :: Value -> [(T.Text, Value)] -> Scene

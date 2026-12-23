@@ -1211,6 +1211,7 @@
               ];
               text = ''
                 export KERI_SIGNER_RULES="''${KERI_SIGNER_RULES:-${../rules}}"
+                export KERI_RECOVERY_PAGE="''${KERI_RECOVERY_PAGE:-${../skills/ckeri/references/koios-recovery.md}}"
                 export KERI_RULES_PACKAGES="''${KERI_RULES_PACKAGES:-${
                   ../rules-packages
                 }}"

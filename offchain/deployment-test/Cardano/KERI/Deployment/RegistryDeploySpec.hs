@@ -1193,7 +1193,7 @@ spec = describe "#351 deploying a registry" $ do
         it "declares the genesis within the limits of a transaction when the units measured for it fit and the margin would not" $ do
             blueprint <- loadTestBlueprint
             (outcome, chain) <- runOn noFaults{distortEvaluation = measuredNear 13_500_000} blueprint testTerms walletOutputs
-            either (fail . unlines . renderFailure) (const (pure ())) outcome
+            either (fail . unlines . renderFailure False) (const (pure ())) outcome
             let declared = Map.elems (declaredBy (genesisOf chain))
                 perPurpose = 13_500_000 `div` fromIntegral (length declared)
             sum [memory | ExUnits memory _ <- declared] `shouldSatisfy` (<= 14_000_000)
@@ -1206,7 +1206,7 @@ spec = describe "#351 deploying a registry" $ do
             case outcome of
                 Left failure -> do
                     failureStoppedAt failure `shouldBe` Just CreateRegistry
-                    unlines (renderFailure failure) `shouldSatisfy` ("budget-exceeded" `isInfixOf`)
+                    unlines (renderFailure False failure) `shouldSatisfy` ("budget-exceeded" `isInfixOf`)
                 Right _ -> fail "units over the limit were accepted"
             length (chainAccepted chain) `shouldBe` 9
         it "refuses the genesis, submitting nothing of it, when the node finds that it needs more than it declares" $ do
@@ -1216,7 +1216,7 @@ spec = describe "#351 deploying a registry" $ do
             case outcome of
                 Left failure -> do
                     failureStoppedAt failure `shouldBe` Just CreateRegistry
-                    let said = unlines (renderFailure failure)
+                    let said = unlines (renderFailure False failure)
                     said `shouldSatisfy` ("units-under-declared" `isInfixOf`)
                     -- what the purpose needs and what it declares, each in memory and in steps
                     said `shouldSatisfy` ("1100001 memory and 440000000 steps" `isInfixOf`)
@@ -1240,7 +1240,7 @@ spec = describe "#351 deploying a registry" $ do
             case outcome of
                 Left failure -> do
                     failureStoppedAt failure `shouldBe` Just CreateRegistry
-                    let said = unlines (renderFailure failure)
+                    let said = unlines (renderFailure False failure)
                     said `shouldSatisfy` ("units-under-declared" `isInfixOf`)
                     -- what it declares is the margin the limit left; what it needs is one more, still below the whole margin
                     let declares = fromMaybe 0 (memoryStatedAfter "declares" said)
@@ -1263,7 +1263,7 @@ spec = describe "#351 deploying a registry" $ do
             case outcome of
                 Left failure -> do
                     failureStoppedAt failure `shouldBe` Just CreateRegistry
-                    let said = unlines (renderFailure failure)
+                    let said = unlines (renderFailure False failure)
                     said `shouldSatisfy` ("purposes-differ" `isInfixOf`)
                     case purposes of
                         first : second : _ -> do

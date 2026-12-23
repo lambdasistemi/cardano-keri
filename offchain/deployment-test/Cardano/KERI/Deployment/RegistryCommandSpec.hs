@@ -509,7 +509,7 @@ spec = describe "#351 ckeri registry deploy" $ do
                         , failureNotLanded = drop 1 allSteps
                         , failureCause = SeedSpent seedRef
                         }
-                text = unlines (renderFailure seedSpent)
+                text = unlines (renderFailure False seedSpent)
             text `shouldSatisfy` (("landed: publish-booking-attestation " <> hexOf 1) `isInfixOf`)
             text `shouldSatisfy` ("stopped at: create-registry" `isInfixOf`)
             text `shouldSatisfy` ("not landed: create-registry" `isInfixOf`)

@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - the demo's page, the `ckeri` skill and the contributor instructions open the demo shell by the last release instead of the main branch, which could give two commands of one session two builds; the release pull request moves that name with the version
 
+### Fixed
+
+- a registry deploy signed from a vault that stops while it builds no longer says `landed` for transactions it never sent: it says `built, not sent: <step>`, and that none of them is on the chain
+
 ## 0.14.1
 
 This release makes `ckeri` easier to try and safer to install. The demo runs on any test chain, a local one included. A registry deploy that cannot finish in time refuses before it sends anything, and one that stops part way says what is on the chain. A terminal shows one line for each transaction instead of the trace. The DEB and the RPM install files that root alone can change.

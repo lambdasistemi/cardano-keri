@@ -7,6 +7,8 @@
 #   2. CHANGELOG.md has a section for the Cabal version
 #   3. If a git tag v<version> exists, it points to a commit reachable from HEAD
 #   4. .release-channel.json is valid
+#   5. No release-please state
+#   6. Every page that opens the demo names the release of the Cabal version
 #
 # Usage:
 #   scripts/release/check-version-consistency [tag]
@@ -62,6 +64,11 @@ for f in release-please-config.json .release-please-manifest.json; do
   fi
 done
 [[ $rp_found -eq 0 ]] && pass "no release-please state"
+
+# ── 6. The demo's entry names this release ─────────────────────────────
+scripts/release/demo-entry check "$VERSION" \
+  && pass "the demo's entry names v$VERSION" \
+  || fail "the demo's entry does not name v$VERSION"
 
 # ── Summary ────────────────────────────────────────────────────────────
 echo ""

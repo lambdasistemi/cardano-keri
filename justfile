@@ -749,6 +749,7 @@ ci-release-scripts:
     ./scripts/release/test-changelog
     ./scripts/release/test-plan
     ./scripts/release/test-next-version
+    ./scripts/release/test-version-consistency
 
 # Exact consumer model corpus, simulator, properties and targeted JavaScript mutations.
 check-consumer-design:

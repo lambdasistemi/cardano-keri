@@ -329,13 +329,16 @@ spec = describe "#351 ckeri registry deploy" $ do
                         stopped _ _ _ _ _ _ = refuseWrites >> throwIO (refusedBy closedWindow (ofVault ["sent", "sent", "submission-refused"]))
                     (outcome, _) <- atATerminal (try (runRegistryDeployWith stopped (settingsIn blueprintPath directory)))
                     outcome `shouldBe` (Left (exitCodeOf LedgerRefusal) :: Either ExitCode ())
-        it "counts what the run handed over and saw when a wait ends it and no submission is listed" $ do
-            blueprintPath <- getEnv "KERI_ATTESTED_BLUEPRINT"
-            withSystemTempDirectory "registry-command" $ \directory -> do
-                chainRef <- newIORef (newChain walletOutputs)
-                let opener _ use = use (chainRuntime noFaults{failObservationAt = Just 2} chainRef, walletAddress)
-                (_, said) <- atATerminal (try @ExitCode (runRegistryDeployWith (scriptedDeployWriter opener) (settingsIn blueprintPath directory)))
-                said `shouldContain` "2 of its 10 transactions are on the chain, one unknown: "
+        forM_ [(1, "1 of its 10 transactions is on the chain, one unknown: its fee is spent, and the ada in a script it published is tied up"), (2, "2 of its 10 transactions are on the chain, one unknown: their fees are spent, and the ada in the scripts they published is tied up")] $ \(seen, line) ->
+            it ("counts what the run handed over and saw when a wait ends it and no submission is listed, " <> show seen <> " seen") $ do
+                blueprintPath <- getEnv "KERI_ATTESTED_BLUEPRINT"
+                withSystemTempDirectory "registry-command" $ \directory -> do
+                    chainRef <- newIORef (newChain walletOutputs)
+                    let opener _ use = use (chainRuntime noFaults{failObservationAt = Just seen} chainRef, walletAddress)
+                    (_, said) <- atATerminal (try @ExitCode (runRegistryDeployWith (scriptedDeployWriter opener) (settingsIn blueprintPath directory)))
+                    said `shouldContain` line
+                    -- the outputs of those were read on the chain, so their scripts passed
+                    said `shouldSatisfy` (not . ("collateral" `isInfixOf`))
         it "does not call a body unknown that a fresh view showed off the chain" $
             stoppedSays (CommandFailure Timeout "no block took it in time" [("submissions", toJSON (ofKeyFileOf [("aa", "included"), ("bb", "included"), ("cc", "timeout")])), ("transaction", toJSON ("cc" :: T.Text)), ("shown-off-chain", toJSON True)]) $ \said -> do
                 said `shouldContain` "2 of its 10 transactions are on the chain: "
@@ -364,11 +367,11 @@ spec = describe "#351 ckeri registry deploy" $ do
         it "says its time ran out, that 2 of its 10 transactions are on the chain, and what to do" $
             stoppedSays (refusedBy closedWindow (ofVault ["sent", "sent", "submission-refused"])) $ \said -> do
                 said `shouldContain` "this deploy stopped: its time ran out"
-                said `shouldContain` "2 of its 10 transactions are on the chain: their fees are spent, and the ada in the scripts they published is tied up"
+                said `shouldContain` ("2 of its 10 transactions are on the chain: " <> spentUnseenByMany)
                 said `shouldContain` ("the same command can be typed again: " <> costOfRunningAgain)
         it "says it of one transaction" $
             stoppedSays (refusedBy closedWindow (ofVault ["sent", "submission-refused"])) $ \said -> do
-                said `shouldContain` "1 of its 10 transactions is on the chain: its fee is spent, and the ada in a script it published is tied up"
+                said `shouldContain` ("1 of its 10 transactions is on the chain: " <> spentUnseenByOne)
         it "says nothing of the kind when none was accepted" $
             stoppedSays (refusedBy closedWindow (ofVault ["submission-refused"])) $ \said -> do
                 said `shouldSatisfy` (not . ("this deploy stopped" `isInfixOf`))
@@ -394,7 +397,7 @@ spec = describe "#351 ckeri registry deploy" $ do
         it "says the same of a deploy signed with a key file, from the journal of its run" $
             stoppedSays (CommandFailure LedgerRefusal "publish-hash-proof refused by the node: OutsideValidityIntervalUTxO" [("submissions", toJSON (ofKeyFile ["included", "included", "included", "rejected"]))]) $ \said -> do
                 said `shouldContain` "this deploy stopped: its time ran out"
-                said `shouldContain` "3 of its 10 transactions are on the chain: "
+                said `shouldContain` ("3 of its 10 transactions are on the chain: " <> spentUnseenByMany)
 
     describe "a deployment that cannot begin" $ do
         it "stops before it asks the node anything when a file it would write is already there" $ do
@@ -506,7 +509,7 @@ spec = describe "#351 ckeri registry deploy" $ do
                         , failureNotLanded = drop 1 allSteps
                         , failureCause = SeedSpent seedRef
                         }
-                text = unlines (renderFailure seedSpent)
+                text = unlines (renderFailure False seedSpent)
             text `shouldSatisfy` (("landed: publish-booking-attestation " <> hexOf 1) `isInfixOf`)
             text `shouldSatisfy` ("stopped at: create-registry" `isInfixOf`)
             text `shouldSatisfy` ("not landed: create-registry" `isInfixOf`)
@@ -532,6 +535,35 @@ spec = describe "#351 ckeri registry deploy" $ do
                     ]
                 out `shouldSatisfy` ("not landed: create-registry" `isInfixOf`)
                 listDirectory directory `shouldBe'` []
+        it "says of the same stop in a run signed from a vault that what it built was not sent, and never that it landed" $ do
+            blueprintPath <- getEnv "KERI_ATTESTED_BLUEPRINT"
+            withSystemTempDirectory "registry-command" $ \directory -> do
+                vault <- sealed rightPassphrase keyA >>= vaultFileIn directory
+                chainRef <- newIORef (newChain walletOutputs)
+                let spendSeed accepted chain
+                        | accepted == 2 = chain{chainOutputs = Map.delete expectedSeedIn (chainOutputs chain)}
+                        | otherwise = chain
+                    base = chainRuntime noFaults{afterAccepted = spendSeed} chainRef
+                    runtime = base{rtStaged = True, rtSettle = settleByScript (rtTransactions base)}
+                    writer :: DeployWriter
+                    writer _ _ _ _ _ body = body DeployRun{deployReconciled = Null, deployRuntime = runtime, deployPayer = walletAddress}
+                ((outcome, out), said) <-
+                    descriptorHolding rightPassphrase >>= \fd ->
+                        atATerminal (capturing stdout (try @ExitCode (runRegistryDeployWith writer (settingsIn blueprintPath directory){rdSigner = SignerVault vault (Just fd) Nothing Nothing})))
+                outcome `shouldBe` Left (exitCodeOf ClientRefusal)
+                out `shouldSatisfy` ("seed-spent: the registry's seed " `isInfixOf`)
+                out `shouldSatisfy` ("nothing of this run was sent, so none of it is on the chain" `isInfixOf`)
+                -- the receipt is JSON, so a line of its reason ends with the two characters \n
+                sequence_
+                    [ out `shouldSatisfy` (("built, not sent: " <> renderStep step <> "\\n") `isInfixOf`)
+                    | step <- take (length currentSteps - 1) currentSteps
+                    ]
+                out `shouldSatisfy` ("stopped at: create-registry" `isInfixOf`)
+                out `shouldSatisfy` ("not built: create-registry" `isInfixOf`)
+                out `shouldSatisfy` (not . ("landed" `isInfixOf`))
+                -- nor does the terminal count them as transactions of a deploy
+                said `shouldSatisfy` (not . ("this deploy stopped" `isInfixOf`))
+                said `shouldSatisfy` (not . ("of its 10 transactions" `isInfixOf`))
   where
     shouldBe' action expected = action >>= (`shouldBe` expected)
     transactionIdOf n = TxId (unsafeMakeSafeHash (fromJust (hashFromBytes (BS.replicate 32 n))))
@@ -595,6 +627,13 @@ currentSteps = withChunkCertificate allSteps
 -- | The end of the last line a stopped deploy says: what running it again costs.
 costOfRunningAgain :: String
 costOfRunningAgain = "it publishes everything anew, so the wallet needs the whole amount again"
+
+{- | What is said of what was spent for transactions on the chain whose outputs the run did not read itself: the receipt does not say
+whether their scripts passed.
+-}
+spentUnseenByOne, spentUnseenByMany :: String
+spentUnseenByOne = "if its scripts passed, its fee is spent and the ada in a script it published is tied up; if they failed, its collateral is spent instead"
+spentUnseenByMany = "if their scripts passed, their fees are spent and the ada in the scripts they published is tied up; where they failed, collateral is spent instead"
 
 -- | What a deploy whose write ends in this failure says on standard error; its exit status stays the one of the failure's class.
 stoppedSays :: CommandFailure -> (String -> IO ()) -> IO ()

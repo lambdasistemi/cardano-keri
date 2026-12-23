@@ -28,7 +28,7 @@ fail() { echo "SMOKE FAIL: $*" >&2; FAIL=1; }
 pass() { echo "SMOKE PASS: $*"; }
 
 # shipped_exe ROOT ENTRY: the executable the artifact's own command runs. ENTRY is the command the format installs (the AppImage's entrypoint, the package's
-# bin/ckeri): a link, or a wrapper whose exec line names the executable. The closure also holds the executable before it was stamped, which nobody runs, so the
+# usr/bin/ckeri): a link, or a wrapper whose exec line names the executable. The closure also holds the executable before it was stamped, which nobody runs, so the
 # file is not looked up by name; it is read from the wrapper, inside ROOT and never on the host, so the bytes checked are the artifact's.
 shipped_exe() {
   local root=$1 entry=$2 wrapper target
@@ -89,7 +89,7 @@ if [[ -n "$deb" ]]; then
   echo "--- DEB: $(basename "$deb")"
   extract_dir="$(mktemp -d)"
   dpkg-deb -x "$deb" "$extract_dir"
-  bin="$(shipped_exe "$extract_dir" "$extract_dir/bin/ckeri")"
+  bin="$(shipped_exe "$extract_dir" "$extract_dir/usr/bin/ckeri")"
   if [[ -n "$bin" ]]; then
     pass "DEB command leads to a program the package holds"
     # CA bundle check: look for ssl/certs/ca-bundle.crt in the extracted tree
@@ -117,7 +117,7 @@ if [[ -n "$rpm" ]]; then
   rpm="$(cd "$(dirname "$rpm")" && pwd)/$(basename "$rpm")"
   extract_dir="$(mktemp -d)"
   (cd "$extract_dir" && rpm2cpio "$rpm" | cpio -idm 2>/dev/null)
-  bin="$(shipped_exe "$extract_dir" "$extract_dir/bin/ckeri")"
+  bin="$(shipped_exe "$extract_dir" "$extract_dir/usr/bin/ckeri")"
   if [[ -n "$bin" ]]; then
     pass "RPM command leads to a program the package holds"
   else

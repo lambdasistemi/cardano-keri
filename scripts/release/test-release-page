@@ -17,6 +17,8 @@
 # shellcheck disable=SC2016
 set -euo pipefail
 
+. "$(dirname "$0")/../scratch-git-env.sh"
+
 repo="$(cd "$(dirname "$0")/../.." && pwd)"
 scratch="$(mktemp -d)"
 trap 'rm -rf "$scratch"' EXIT
@@ -63,8 +65,8 @@ publish() {
   {
     git -C "$F" init -q -b main &&
       git -C "$F" add scripts offchain CHANGELOG.md .release-channel.json &&
-      git -C "$F" -c user.email=test@test.invalid -c user.name=test -c commit.gpgsign=false commit -q -m "chore(release): prepare $version" &&
-      git -C "$F" -c tag.gpgsign=false tag "v$version"
+      git -C "$F" commit -q -m "chore(release): prepare $version" &&
+      git -C "$F" tag "v$version"
   } || exit 2
   cat >"$F/.bin/gh" <<'GH'
 #!/usr/bin/env bash
@@ -221,7 +223,7 @@ unpublishable() {
 tree="$scratch/release-tree"
 mkdir -p "$tree/scripts" "$tree/offchain"
 cp -r "$repo/scripts/release" "$tree/scripts/release"
-in_tree() { git -C "$tree" -c user.email=test@test.invalid -c user.name=test -c commit.gpgsign=false -c tag.gpgsign=false "$@"; }
+in_tree() { git -C "$tree" "$@"; }
 printf 'version: 0.0.1\n' >"$tree/offchain/cardano-keri.cabal"
 "$tree/scripts/release/changelog" init >/dev/null
 in_tree init -q -b main

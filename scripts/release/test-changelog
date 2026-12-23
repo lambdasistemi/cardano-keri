@@ -9,6 +9,8 @@
 # Usage: scripts/release/test-changelog
 set -euo pipefail
 
+. "$(dirname "$0")/../scratch-git-env.sh"
+
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 
 FAIL=0
@@ -24,8 +26,6 @@ setup_repo() {
   local workdir="$1"
 
   git -C "$workdir" init -q
-  git -C "$workdir" config user.email "test@test.com"
-  git -C "$workdir" config user.name "Test"
 
   mkdir -p "$workdir/scripts/release"
   cp "$SCRIPT_DIR/changelog" "$workdir/scripts/release/"

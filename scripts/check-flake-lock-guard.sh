@@ -793,18 +793,18 @@ mut_onchain_pair_present() { # <root> — advisory value control: onchain/ gains
 # `--assert-lock-unchanged`'s own mechanism (git-diff-based) is not
 # fixture-shaped — proved separately against a real temporary git repo:
 # GREEN (unchanged tracked lock) must exit 0, RED (dirtied tracked lock)
-# must exit 1. `-c commit.gpgsign=false` per this repo's seed-commit
-# convention, so a signing agent can never wedge this self-test.
+# must exit 1. The scratch repository is kept from the caller's repository and from
+# anybody's git settings, so neither can wedge this self-test.
 run_assert_mechanism_legs() {
   local root rc_green rc_red out
+  . "$SCRIPT_DIR/scratch-git-env.sh"
   root=$(mktemp -d "${TMPDIR:-/tmp}/flake-lock-guard-assert.XXXXXXXX") \
     || fail "COULD-NOT-EVALUATE: assert-mechanism legs: mktemp failed"
   git -C "$root" init -q
-  git -C "$root" -c user.email=t@t -c user.name=t config commit.gpgsign false
   mkdir -p "$root/offchain"
   printf '{"a":1}\n' > "$root/$LOCK_REL"
   git -C "$root" add "$LOCK_REL"
-  git -C "$root" -c commit.gpgsign=false -c user.email=t@t -c user.name=t commit -q -m seed
+  git -C "$root" commit -q -m seed
 
   set +e
   out=$("$SELF" --repo-root "$root" --assert-lock-unchanged 2>&1); rc_green=$?

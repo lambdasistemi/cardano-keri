@@ -168,10 +168,13 @@ self_test() {
   # Each shape of tag, in a repository of our own, with a Releases API of our own (a folder of answers): an annotated release, a lightweight release, a tag whose release job
   # failed (no release), a draft, a pre-release, a pre-release tag, a tag of four components, a tag that is no version, a branch.
   local own=$work/singular.git api_dir=$work/api
+  # from here on every repository is a scratch one. The controls above read the real tags of Singular and keep the caller's git variables and settings
+  # (a proxy, certificates).
+  . "$here/scratch-git-env.sh"
   git init -q --bare "$own"
   local workdir=$work/singular-work
   git init -q "$workdir"
-  git_in() { git -C "$workdir" -c commit.gpgsign=false -c tag.gpgsign=false -c user.name=control -c user.email=control@example.invalid "$@"; }
+  git_in() { git -C "$workdir" "$@"; }
   local annotated lightweight prerelease word branch untagged tagonly draft preflagged fourpart truncated emptied bare incomplete stringy
   for n in annotated lightweight prerelease word branch untagged tagonly draft preflagged fourpart truncated emptied bare incomplete stringy; do
     git_in commit -q --allow-empty -m "$n"

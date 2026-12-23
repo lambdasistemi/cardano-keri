@@ -14,6 +14,7 @@ module Cardano.KERI.Deployment.Registry.Register (
     RegisterFailure (..),
     RegisterStep (..),
     SettledCertificate (..),
+    FundsShort (..),
     Registered (..),
     registerRegistration,
 ) where
@@ -162,8 +163,25 @@ data RegisterFailure
       RegisterStoppedAfterPremint !TxId !TxIn !String
     | -- | the booking, built and evaluated before anything was sent or staged, cannot be sent: what stops it
       RegisterBookingForeseen !SubmitError
+    | -- | the wallet's spendable outputs do not cover what the whole chain takes: said before anything is sent or staged
+      RegisterFundsShort !FundsShort
     | -- | a transaction built before anything was sent or staged is one the node would refuse although its scripts pass: the step it is of (the booking when none) and why
       RegisterUnsendable !(Maybe RegisterStep) !Unsendable
+    deriving stock (Eq, Show)
+
+-- | What a wallet too small for a registration is told, in lovelace.
+data FundsShort = FundsShort
+    { fundsNeeded :: !Integer
+    -- ^ what the outputs that fund the chain must hold, at least
+    , fundsSpendable :: !Integer
+    -- ^ what the outputs the command may spend hold
+    , fundsBesideTokens :: !Integer
+    -- ^ the part of the spendable that sits in outputs holding tokens
+    , fundsBesideScripts :: !Integer
+    -- ^ what outputs holding a published script hold, which are not spent
+    , fundsUnderData :: !Integer
+    -- ^ what outputs under a datum that is not a repayment of this application hold, which are not spent
+    }
     deriving stock (Eq, Show)
 
 -- | A booking that settled.

@@ -245,6 +245,7 @@ renderStop =
             [ "ckeri: registry register stopped, " <> phrase NodeEvaluation <> ": the node's evaluation refused " <> stepName step <> ": " <> evidence message
             , zeroSpend
             ]
+        RegisterFundsShort _ -> []
         RegisterUnsendable step refused ->
             [ "ckeri: registry register stopped, " <> phrase Command <> " before the " <> maybe "booking" stepKind step <> " was sent: build-refused: " <> unsendableWords refused
             , zeroSpend

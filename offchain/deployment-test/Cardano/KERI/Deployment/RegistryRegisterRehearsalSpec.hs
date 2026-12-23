@@ -1,3 +1,4 @@
+{-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE NumericUnderscores #-}
 {-# LANGUAGE OverloadedStrings #-}
 
@@ -33,7 +34,7 @@ import Cardano.Ledger.Alonzo.Scripts (AsIx)
 import Cardano.Ledger.Api.PParams (ppCoinsPerUTxOByteL)
 import Cardano.Ledger.Api.Tx (bodyTxL, evalTxExUnits, mkBasicTx)
 import Cardano.Ledger.Api.Tx.Body (collateralInputsTxBodyL, collateralReturnTxBodyL, inputsTxBodyL, mkBasicTxBody, outputsTxBodyL, referenceInputsTxBodyL)
-import Cardano.Ledger.Api.Tx.Out (TxOut, addrTxOutL, mkBasicTxOut, referenceScriptTxOutL)
+import Cardano.Ledger.Api.Tx.Out (TxOut, addrTxOutL, coinTxOutL, datumTxOutL, mkBasicTxOut, referenceScriptTxOutL)
 import Cardano.Ledger.BaseTypes (StrictMaybe (..), TxIx (..))
 import Cardano.Ledger.Coin (Coin (..), CoinPerByte (..), compactCoinOrError)
 import Cardano.Ledger.Conway (ConwayEra)
@@ -63,10 +64,12 @@ import Data.Set qualified as Set
 import Data.Time.Clock.POSIX (posixSecondsToUTCTime)
 import Data.Word (Word8)
 import Lens.Micro ((&), (.~), (^.))
+import PlutusCore.Data qualified as PLC
 import Singular.CLI.Live (receipt)
 import Singular.CLI.Receipt (OutcomeClass (..), exitCodeOf)
 import Singular.CLI.Session (loadKeyFileWallet)
 import Singular.Registry.Signing (signTx, signedTx)
+import Singular.Registry.TxBuilder.Internal (mkInlineDatum)
 import System.Directory (withCurrentDirectory)
 import System.Exit (ExitCode (..))
 import Test.Hspec
@@ -152,7 +155,10 @@ sentBy world request = do
     drop landed <$> accepted world
 
 spec :: Spec
-spec = describe "#934 register refuses before it spends" $ around_ withinOneMinute $ do
+spec = funds >> fits
+
+fits :: Spec
+fits = describe "#934 register refuses before it spends" $ around_ withinOneMinute $ do
     it "sends a fitting booking as it was: the fee not yet known does not make the premint take a second output" $ do
         export <- loadExport "kli-export-single.cesr"
         world <- newWorld 1_000
@@ -406,6 +412,54 @@ spec = describe "#934 register refuses before it spends" $ around_ withinOneMinu
                 limit `shouldBe` 204_800
                 size `shouldSatisfy` (> limit)
             other -> expectationFailure ("not refused for the size of its reference scripts: " <> show other)
+
+funds :: Spec
+funds = describe "#925 register names the funds before it spends" $ around_ withinOneMinute $ do
+    it "names what the chain needs, what may be spent and what is held beside it, before anything is sent" $ do
+        export <- loadExport "kli-export-single.cesr"
+        world <- newWorld 1_000
+        let program = scriptOfProgram (SBS.toShort (BS.replicate 10 0))
+        holdOnly
+            world
+            [ (0xb1, plainOut 59_000_000)
+            , (0xb2, plainOut 460_000_000 & referenceScriptTxOutL .~ SJust program)
+            , (0xb3, plainOut 7_000_000 & datumTxOutL .~ mkInlineDatum (PLC.I 7))
+            , (0xb4, tokensOut 1 5_000_000)
+            ]
+        published <- publishedLovelace world
+        sent0 <- submissionsMade world
+        outcome <- registerRegistration (runtimeOf noFaults world) (\_ -> pure ()) (registerRequestOf world export)
+        short <- shortOf outcome
+        (fundsSpendable short, fundsBesideTokens short) `shouldBe` (64_000_000, 5_000_000)
+        (fundsBesideScripts short, fundsUnderData short) `shouldBe` (published, 7_000_000)
+        fundsNeeded short `shouldSatisfy` (> 64_000_000)
+        let said = either (unlines . renderRegisterFailure) (const "") outcome
+        said `shouldSatisfy` (("funds-below-requirement: the registration needs at least " <> show (fundsNeeded short) <> " lovelace in outputs this command may spend (not a published script, nor a datum that is not a repayment of this application), the wallet holds 64000000") `isInfixOf`)
+        said `shouldSatisfy` (("5000000 of them beside tokens") `isInfixOf`)
+        said `shouldSatisfy` ((show published <> " lovelace with published scripts") `isInfixOf`)
+        said `shouldSatisfy` ("7000000 lovelace under other data" `isInfixOf`)
+        said `shouldSatisfy` (zeroLine `isInfixOf`)
+        submissionsMade world >>= (`shouldBe` sent0)
+
+    forM_ [("one chunk", loadExport "kli-export-single.cesr"), ("two chunks", groupInception)] $ \(label, getExport) ->
+        it ("books an event of " <> label <> " from a wallet of the figure it named, and refuses one two ada short of it") $ do
+            export <- getExport
+            let booking lovelace = do
+                    world <- newWorld 1_000
+                    holdOnly world [(0xb1, plainOut lovelace)]
+                    registerRegistration (runtimeOf noFaults world) (\_ -> pure ()) (registerRequestOf world export)
+            needed <- fundsNeeded <$> (shortOf =<< booking 20_000_000)
+            booking needed >>= either (expectationFailure . show) (const (pure ()))
+            short <- shortOf =<< booking (needed - 2_000_000)
+            (fundsSpendable short, fundsNeeded short) `shouldBe` (needed - 2_000_000, needed)
+  where
+    shortOf = \case
+        Left (RegisterFundsShort short) -> pure short
+        other -> fail ("not a refusal for funds: " <> show other)
+    -- the lovelace of the booking wallet's outputs that hold a published script
+    publishedLovelace world = do
+        chain <- readIORef (worldChain world)
+        pure (sum [lovelace | out <- Map.elems (chainOutputs chain), out ^. addrTxOutL == walletAddress, out ^. referenceScriptTxOutL /= SNothing, let Coin lovelace = out ^. coinTxOutL])
 
 -- | Singular's write as a run for an external signer meets it: what the command settles is kept and counted, and nothing is sent.
 stagingWriter :: IORef Int -> RegistryRuntime -> RegistryWriter

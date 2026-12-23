@@ -251,7 +251,7 @@ run --show --force
 fresh show-comments
 mkdir -p "$XDG_CONFIG_HOME/cwt"
 printf '{}\n' >singular.json
-for empty in "" "''" '""' "# private-value" "'' # private-value"; do
+for empty in "" "''" '""' "# private-value" "'' # private-value" null Null '~' 'null # private-value'; do
   printf '%s\n' "koios-url: $empty" "network-magic: 1" >"$wallet"
   run --show
   [ "$status" -ne 0 ] || fail "show: the address [$empty] is accepted"

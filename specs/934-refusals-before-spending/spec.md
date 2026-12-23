@@ -25,3 +25,5 @@ Below. No rule of the registry, no datum and no validator changes. A command ref
 ## Out of scope
 
 The deploy's refusals (912, 914, 920), the rebuild of an expired body (911), and reasons lost inside Singular or cardano-wallet-tools: those are named with their evidence for an upstream report.
+
+**booking-fits-before-spending** does not cover another program spending from the same wallet between the rehearsal and the sending: a second `ckeri` on that wallet and registry is refused by Singular's lock, and for anything else the same gap exists between any two steps of any write.

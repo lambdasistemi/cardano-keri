@@ -93,7 +93,7 @@ The rule judges the burn side of the statement the model makes of a burn (`Burns
 
 ## The payment rule
 
-The file `rules/nothing-but-payments.shacl.ttl` reports a violation when an output is placed at a payment credential that is neither the payer's nor the key of one of the credentials the deployment's scripts guard (the application, the state program, the checkpoint validator and the freshness attestation policy), unless the output is a payment of an input the step repays (see "What counts as a payment" below). The other scripts the overlay names (below) are policies that may run and not credentials that may receive an output, so an output at one of them that is not such a payment is reported, a burn included, and when an output at the payer's key is at any address other than the payer's own. The change is judged by the whole address text, as the model's `returnsTo` is (`x.address == payer`): the same key on the other network, with another stake credential, with none when the payer's has one, and with a pointer stake reference are all reported. It reports, and does not pass, an overlay that holds no payer, no address of the payer, or lacks any one of the four scripts of the release (the others the overlay names are named only when the registry has them), and it reports a return that owes another than the payer when the overlay does not name the registry's state token and configuration token. It states `NothingButPaymentsOf` and the change part of `NothingButPayments` of the model. The whole file:
+The file `rules/nothing-but-payments.shacl.ttl` reports a violation when an output is placed at a payment credential that is neither the payer's nor the key of one of the credentials the deployment's scripts guard (the application, the state program, the checkpoint validator and the freshness attestation policy), unless the output is a payment of an input the step repays (see "What counts as a payment" below). The other scripts the overlay names (below) are policies that may run and not credentials that may receive an output, so an output at one of them that is not such a payment is reported, a burn included, and when an output at the payer's key is at any address other than the payer's own. The change is judged by the whole address text, as the model's `returnsTo` is (`x.address == payer`): the same key on the other network, with another stake credential, with none when the payer's has one, and with a pointer stake reference are all reported. It reports, and does not pass, an overlay that holds no payer, no address of the payer, or lacks any one of the four scripts of the release (the others the overlay names are named only when the registry has them), and it reports a return that owes another than the payer when the overlay does not name the registry's state token and configuration token. It also reports a treasury donation that is not what the step owes (see "What a step gives the treasury" below). It states `NothingButPaymentsOf`, and of `NothingButPayments` the change, the returns and the donation, of the model. The whole file:
 
 ```turtle
 --8<-- "rules/nothing-but-payments.shacl.ttl"
@@ -101,7 +101,7 @@ The file `rules/nothing-but-payments.shacl.ttl` reports a violation when an outp
 
 ## The rule on carried scripts
 
-The file `rules/no-foreign-script-carried.shacl.ttl` reports a violation when the transaction carries a script, in its witness set or as a reference script on an output, that is not one of the scripts the deployment published (the overlay names them all). It is a signing policy beside the model's `OnlyDeploymentScripts`, which is about the policies a transaction mints, the scripts it runs and the script credentials it spends: the graph of a transaction alone shows none of the three, and this rule reads none of them (not the policies it mints, not the scripts it runs, not the script credentials it spends, which only a graph with the spent outputs could show), so no row of that statement is checked. The whole file:
+The file `rules/no-foreign-script-carried.shacl.ttl` reports a violation when the transaction carries a script, in its witness set or as a reference script on an output, that is not one of the scripts the deployment published (the overlay names them all). It is a signing policy beside the model's `OnlyDeploymentScripts`, which is about the policies a transaction mints, the scripts it runs and the script credentials it spends: this rule reads none of the three (not the policies it mints, not the scripts it runs, not the script credentials it spends), so no row of that statement is checked. The whole file:
 
 ```turtle
 --8<-- "rules/no-foreign-script-carried.shacl.ttl"
@@ -236,6 +236,28 @@ The two returns to the refund address pass as the builders make them: the refund
 - the sweep is reported for the change of the end-to-end harness funding wallet, at a key that is not the recipient, who signs and is the payer of the sweep; the body is kept as captured and awaits a capture of a sweep the recipient pays for.
 
 The transactions of both are in `rules/fixtures/signer`, each with a file that names the outputs it is reported for. The returns and the checkpoint refund, and a control for most rows above, are examples of the rule set package (`ckeri registry rules-package`): a return to another address, an output with no datum, another datum, a datum naming an input the transaction does not spend or does not repay, a token, a stake credential, a return whose only refund is at the payer's own address, two returns to one refund address of which only the first is paid, a refund short by one lovelace, a return that reads only another registry's record (with the refund that record's tip would leave, and with the right refund), a checkpoint refund at another address and a missing one, and for a conviction an extra field, a token, an index past the outputs and a key of another length. The satisfying examples beside them are the return with the payer's change carrying the datum next to the refund, the return of a request whose refund address is the payer's own, the return of two requests to one refund address, each paid by an output naming it, the return that reads this registry's record beside another registry's, and the conviction that refunds the checkpoint at the committed address. These cases are checked only by the repository (`scripts/check-signer-rules.sh`), not as package examples: a return whose request datum the graph does not give or is not a registration, a request whose refund address is at a script or has a stake part, the payer's change carrying the datum of the refund at a stranger's key, the payer's address with a pointer stake reference, and the same returns with no input resolved.
+
+## What a step gives the treasury
+
+The fold of a registration gives the treasury the registry's registration cost, and the fold of a termination gives it what the request holds above the minimum tip. No other step owes anything. The validators ask for at least that amount, so a transaction whose builder raised the donation settles, and the difference comes out of your funds. The payment rule asks for exactly it (`CardanoKeri.Signer.DonationIs`).
+
+| you are asked to sign | the donation it may carry |
+|---|---|
+| a fold of registrations | `registration_cost` for each request folded |
+| a fold of terminations | for each request, its lovelace less `minimum_tip` |
+| a fold of both | the sum of the two |
+| any other step: a booking, a return, a top-up, an advance, a conviction, a freeze, a claim, an attestation, a registry deploy | none |
+
+Both parameters are read from the registry's configuration record, which the fold reads by a reference input, found by the configuration token the overlay names.
+
+| the transaction | the rule says |
+|---|---|
+| donates another amount than its folds owe, or nothing | the treasury donation is not what the step owes, with the lovelace found and owed |
+| donates, and folds nothing | the treasury donation is not what the step owes: the lovelace found, and that the step owes nothing |
+| folds, and the overlay does not name the configuration token, or the record is not among the resolved reference inputs, or a folded request is not one of the overlay's registry |
+| donates or folds, and spends with an action an output that the bundle does not give | what the step owes the treasury cannot be checked, with no amount owed | what the step owes the treasury cannot be checked, with the case |
+
+One donation is not judged. A transaction that advances a claimed checkpoint, or refutes an earlier event of it, donates an amount that is compiled into the validator and written in no datum. The validator asks for exactly that amount, so a raised one does not settle; the rule says nothing about the donation of such a transaction.
 
 ## Checks that wait for the graph
 

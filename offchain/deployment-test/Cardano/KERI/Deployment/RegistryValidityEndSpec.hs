@@ -40,7 +40,7 @@ import Control.Monad (forM_)
 import Data.Aeson (encode, object, (.=))
 import Data.ByteString.Lazy qualified as BSL
 import Data.IORef (IORef, modifyIORef', newIORef, readIORef)
-import Data.List (isInfixOf, isPrefixOf, tails)
+import Data.List (isInfixOf, isPrefixOf, nub, tails)
 import Data.Text qualified as T
 import Lens.Micro ((^.))
 import Singular.CLI.Receipt (OutcomeClass (..), exitCodeOf)
@@ -102,6 +102,8 @@ data Env = Env
     -- ^ the slot the provider's tip is at
     , envTipShape :: (Int, [(T.Text, T.Text)])
     -- ^ the status and the headers of the provider's answer to the tip
+    , envTipStep :: Integer
+    -- ^ how far the tip moves after each answer
     }
 
 -- | The answers of the service: the tip where the test put it, and nothing for a question the window has no reason to ask.
@@ -109,7 +111,8 @@ service :: Env -> Scene
 service env seen _ = do
     slot <- readIORef (envTip env)
     case seenPath seen of
-        "/tip" ->
+        "/tip" -> do
+            modifyIORef' (envTip env) (+ envTipStep env)
             case slotStartMs (envTime env) (SlotNo (fromInteger slot)) of
                 Right start ->
                     uncurry
@@ -141,7 +144,10 @@ data Setup = Setup
     { setNetwork :: TestNetwork
     , setStartSlot :: Integer
     , setStep :: Integer
-    -- ^ the slots the tip moves by as each transaction is handed over
+    , setTipMoves :: Integer
+    {- ^ how far the tip moves each time it is asked for, as a chain's does while a command waits
+    ^ the slots the tip moves by as each transaction is handed over
+    -}
     , setTipShape :: (Int, [(T.Text, T.Text)])
     -- ^ the status and the headers of the provider's answer to the tip
     , setNoWindowFrom :: Maybe Int
@@ -156,6 +162,7 @@ standard =
         { setNetwork = longNetwork
         , setStartSlot = 100_000
         , setStep = 10
+        , setTipMoves = 0
         , setTipShape = (200, [("content-type", "application/json"), ("content-range", "0-0/*")])
         , setNoWindowFrom = Nothing
         , setStaged = False
@@ -198,7 +205,7 @@ run :: Setup -> IO Ran
 run setup = withDeploy $ \c -> do
     time <- testNetworkTime (setNetwork setup)
     tip <- newIORef (setStartSlot setup)
-    let env = Env{envTime = time, envTip = tip, envTipShape = setTipShape setup}
+    let env = Env{envTime = time, envTip = tip, envTipShape = setTipShape setup, envTipStep = setTipMoves setup}
     builds <- newIORef (0 :: Int)
     withSystemTempDirectory "network-time" $ \timeDirectory -> do
         writeTimeSource timeDirectory (setNetwork setup)
@@ -357,7 +364,7 @@ partialTipSpec = describe "a tip the provider does not give, and a tip it gives 
     windowWith shape = do
         time <- testNetworkTime longNetwork
         tip <- newIORef standardSlot
-        let env = Env{envTime = time, envTip = tip, envTipShape = shape}
+        let env = Env{envTime = time, envTip = tip, envTipShape = shape, envTipStep = 0}
         withSystemTempDirectory "network-time" $ \timeDirectory -> do
             writeTimeSource timeDirectory longNetwork
             withFakeService (service env) $ \base _ -> try @SomeException (windowOver (T.unpack base) timeDirectory)
@@ -395,29 +402,45 @@ over url timeDirectory reading = do
         Right (Left failure) -> fail (show failure)
         Right (Right answer) -> pure answer
 
-{- | A run is refused before anything is built when a body built now would expire before the run has sent it. The life
-of a body is public Singular's window from the tip; it jumps to the next epoch where the tip comes within thirty slots
-of the end of its own, on the chain of five hundred slots at slot 470 of an epoch.
+{- | A run is refused before anything is built when a body built now would expire before the run has sent what it
+builds. The life of a body is public Singular's window from the tip: it ends one slot before the ledger's horizon, on the
+chain of five hundred slots one slot before the end of the tip's epoch. Where fewer than ten seconds are left, from slot
+399 on, Singular waits for the horizon to move, which it does at slot 471, and gives a window into the next
+epoch. So the run that loses money is the one that starts building with more than ten seconds left and is still
+building, or sending, when they are gone: its first bodies end with this epoch and it cannot send them in time.
 -}
 lifeSpec :: Spec
 lifeSpec = describe "a deploy whose transactions would expire before they are sent" $ do
     it "is refused before anything is built on the chain of 500 slots, saying how long a body lives, what the run needs and what to do" $ do
-        ran <- at devnet500 True 469
+        ran <- at devnet500 True 340
         ranCode ran `shouldBe` exitCodeOf ClientRefusal
-        ranOut ran `shouldSatisfy` ("window-too-short: a transaction built now can still reach the chain for 3 s" `isInfixOf`)
+        ranOut ran `shouldSatisfy` ("window-too-short: a transaction built now can still reach the chain for 15 s" `isInfixOf`)
         ranOut ran `shouldSatisfy` ("this run of 10 transactions needs 25 s" `isInfixOf`)
-        ranOut ran `shouldSatisfy` ("Wait 4 s and run it again" `isInfixOf`)
+        ranOut ran `shouldSatisfy` ("Wait 16 s and run it again" `isInfixOf`)
         ranOut ran `shouldSatisfy` ("start the chain with longer epochs" `isInfixOf`)
         length (ranHanded ran) `shouldBe` 0
         length (ranAccepted ran) `shouldBe` 0
         length (ranFiles ran) `shouldBe` 0
-    forM_ [(249, "25 s of life", ExitSuccess, 10), (250, "24.9 s of life", exitCodeOf ClientRefusal, 0), (469, "the last slot before the life jumps", exitCodeOf ClientRefusal, 0), (470, "the first slot whose bodies live into the next epoch", ExitSuccess, 10)] $ \(phase, what, code, handed) ->
+    forM_ [(249, "25 s of life", ExitSuccess, 10), (250, "24.9 s of life", exitCodeOf ClientRefusal, 0), (398, "the last tip that is answered with this epoch's end at once", exitCodeOf ClientRefusal, 0), (471, "the first tip whose bodies live into the next epoch", ExitSuccess, 10)] $ \(phase, what, code, handed) ->
         it ("is judged at slot " <> show phase <> " of an epoch of 500, " <> what) $ do
             ran <- at devnet500 True phase
             ranCode ran `shouldBe` code
             length (ranHanded ran) `shouldBe` handed
-    it "is not refused at slot 469 when each body is sent as it is built: one body's 3 s are enough, the control" $ do
-        ran <- at devnet500 False 469
+    forM_ [(250, 25, "the first refused slot"), (398, 11, "the last refused slot")] $ \(phase, seconds, what) ->
+        it ("names the wait in whole seconds, rounded up, after which the same command passes, at " <> what) $ do
+            refusedRun <- at devnet500 True phase
+            ranOut refusedRun `shouldSatisfy` (("Wait " <> show seconds <> " s and run it again") `isInfixOf`)
+            -- ten slots a second: the same command again, that long after
+            again <- at devnet500 True (phase + 10 * seconds)
+            ranCode again `shouldBe` ExitSuccess
+            length (ranHanded again) `shouldBe` 10
+    it "is not refused inside the last ten seconds of an epoch: the command waits for the next one, and every body ends together" $ do
+        ran <- run standard{setNetwork = devnet500, setStartSlot = 100_400, setStep = 0, setStaged = True, setTipMoves = 5}
+        ranCode ran `shouldBe` ExitSuccess
+        length (ranHanded ran) `shouldBe` 10
+        length (nub (map upperOf (ranHanded ran))) `shouldBe` 1
+    it "is not refused at slot 398 when each body is sent as it is built: 10 s are enough for one, the control" $ do
+        ran <- at devnet500 False 398
         ranCode ran `shouldBe` ExitSuccess
         length (ranHanded ran) `shouldBe` 10
     it "never refuses on the chain of 900 slots: at every slot of an epoch a body lives longer than a staged run needs" $ do
@@ -427,7 +450,34 @@ lifeSpec = describe "a deploy whose transactions would expire before they are se
     it "never refuses on preprod's terms: a body lives the whole hour, at the end of an epoch too" $ do
         lives <- livesAt longNetwork [100_000, 302_399, 302_400, 431_999]
         lives `shouldBe` replicate 4 (Just 3_600_000)
+    it "refuses every start measured to fail on the chain of 500 slots, before a transaction is built" $ do
+        lives <- livesAt devnet500 [100_000 + readAt start | (start, False) <- measured500]
+        length lives `shouldBe` 6
+        map refused lives `shouldBe` replicate 6 True
+    it "refuses three of the starts measured to succeed there, those read between 10 and 25 s before the epoch's end" $ do
+        let succeeded = [start | (start, True) <- measured500, readAt start < 399 || readAt start > 470]
+        lives <- livesAt devnet500 [100_000 + readAt start | start <- succeeded]
+        zip succeeded (map refused lives) `shouldBe` [(5.5, False), (29.2, True), (31.9, True), (38.2, True), (46.3, False)]
+    it "refuses the tip read by every measured run whose bodies ended with two different epochs, the runs that failed" $ do
+        let split = [(tip, succeeded) | (tip, this, next, succeeded) <- measuredTips, this > 0, next > 0]
+        map snd split `shouldBe` replicate 6 False
+        length [() | (_, _, _, False) <- measuredTips] `shouldBe` 6
+        lives <- livesAt devnet500 [100_000 + tip | (tip, _) <- split]
+        map refused lives `shouldBe` replicate 6 True
+    it "of the measured runs that succeeded, refuses only those that read their tip between 10 and 25 s before the epoch's end" $ do
+        -- a tip from slot 399 to 470 is not judged here: there the command waits for the next epoch
+        let succeeded = [tip | (tip, _, _, True) <- measuredTips, tip < 399 || tip > 470]
+        length succeeded `shouldBe` 10
+        lives <- livesAt devnet500 [100_000 + tip | tip <- succeeded]
+        [tip | (tip, life) <- zip succeeded lives, refused life] `shouldBe` [305, 331]
+    it "refuses none of the five starts measured on the chain of 900 slots, all of which succeeded" $ do
+        lives <- livesAt devnet900 [99_900 + readAt start | start <- [2.4, 25.4, 45.2, 70.2, 88.3]]
+        map refused lives `shouldBe` replicate 5 False
   where
+    -- the slot of its epoch at which a command typed at this second of it reads the tip
+    readAt :: Rational -> Integer
+    readAt start = floor ((start + 1.5) * 10)
+    refused = maybe True (< deployNeedMs True 10)
     at network staged phase = run standard{setNetwork = network, setStartSlot = 100_000 + phase, setStep = 0, setStaged = staged}
 
 -- | How long a body built now lives, at each of these tips of the network.
@@ -435,8 +485,58 @@ livesAt :: TestNetwork -> [Integer] -> IO [Maybe Integer]
 livesAt network slots = do
     time <- testNetworkTime network
     tip <- newIORef 0
-    let env = Env{envTime = time, envTip = tip, envTipShape = setTipShape standard}
+    let env = Env{envTime = time, envTip = tip, envTipShape = setTipShape standard, envTipStep = 0}
     withSystemTempDirectory "network-time" $ \timeDirectory -> do
         writeTimeSource timeDirectory network
         withFakeService (service env) $ \base _ ->
             traverse (\slot -> modifyIORef' tip (const slot) >> bodyLifeOver (T.unpack base) timeDirectory) slots
+
+{- | Every first start of a deploy with release 0.14.0 on the chain of 500 slots, 23 December 2026: the second of the
+epoch at which the command was typed, and whether it succeeded. The receipts of those runs have the first read of the
+tip about a second and a half after the command was typed.
+-}
+measured500 :: [(Rational, Bool)]
+measured500 =
+    [ (5.5, True)
+    , (29.2, True)
+    , (31.9, True)
+    , (32.4, False)
+    , (32.9, False)
+    , (33.4, False)
+    , (34.0, False)
+    , (34.4, False)
+    , (36.8, False)
+    , (38.2, True)
+    , (38.4, True)
+    , (38.5, True)
+    , (43.2, True)
+    , (46.3, True)
+    ]
+
+{- | The same day's runs on the chain of 500 slots that left their built bodies: the slot of its epoch at which the run
+first read the tip, how many of its ten bodies ended with that epoch and how many with the next, and whether it
+succeeded.
+-}
+measuredTips :: [(Integer, Int, Int, Bool)]
+measuredTips =
+    [ (22, 10, 0, True)
+    , (24, 10, 0, True)
+    , (25, 10, 0, True)
+    , (26, 10, 0, True)
+    , (29, 10, 0, True)
+    , (62, 10, 0, True)
+    , (72, 10, 0, True)
+    , (305, 10, 0, True)
+    , (331, 10, 0, True)
+    , (336, 9, 1, False)
+    , (341, 8, 2, False)
+    , (347, 7, 3, False)
+    , (353, 6, 4, False)
+    , (357, 5, 5, False)
+    , (382, 1, 9, False)
+    , (399, 0, 10, True)
+    , (400, 0, 10, True)
+    , (400, 0, 10, True)
+    , (445, 0, 10, True)
+    , (476, 0, 10, True)
+    ]

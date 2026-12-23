@@ -119,13 +119,14 @@ check-close-acceptance:
 
 # Build the whole offchain project (incl. e2e test component) from the dev shell,
 # CHaP-offline via the Nix-local CHaP repo (issue #99 S9c) — no fetch of the
-# secure https CHaP index (hackage over http + the git SRPs stay live). `cabal
-# update` first generates the CHaP index cache from the nix-store repo (offline)
-# and refreshes hackage (http); the build then compiles the CHaP stack + local
-# project + e2e-tests from local source. cabal.project.devshell drops the https
-# CHaP repository.
+# secure https CHaP index (hackage over http + the git SRPs stay live). The
+# package lists come first, when they are missing or older than the index-state
+# (scripts/cabal-package-lists.sh): the CHaP index cache is generated from the
+# nix-store repo (offline) and hackage refreshed (http); the build then compiles
+# the CHaP stack + local project + e2e-tests from local source.
+# cabal.project.devshell drops the https CHaP repository.
 devshell-offchain:
-    cd offchain && nix develop --quiet --no-write-lock-file -c bash -c 'cabal update --project-file=cabal.project.devshell && cabal build all --enable-tests -O0 --project-file=cabal.project.devshell'
+    cd offchain && nix develop --quiet --no-write-lock-file -c bash -c '../scripts/cabal-package-lists.sh ensure && cabal build all --enable-tests -O0 --project-file=cabal.project.devshell'
 
 # Run all live-boundary withDevnet smokes (Linux-only): the existing #99 cage
 # positive plus the #114 permissionless checkpoint lifecycle boundary.
@@ -144,7 +145,7 @@ e2e-checkpoint:
 # the emitted module so it also satisfies `format-check-onchain`.
 gen-checkpoint-vectors:
     mkdir -p onchain/lib/cardano_keri/checkpoint
-    cd offchain && nix develop --quiet --no-write-lock-file -c bash -c 'cabal update --project-file=cabal.project.devshell && cabal run -v0 -O0 --project-file=cabal.project.devshell gen-checkpoint-vectors -- ../onchain/lib/cardano_keri/checkpoint/vectors.ak'
+    cd offchain && nix develop --quiet --no-write-lock-file -c bash -c '../scripts/cabal-package-lists.sh ensure && cabal run -v0 -O0 --project-file=cabal.project.devshell gen-checkpoint-vectors -- ../onchain/lib/cardano_keri/checkpoint/vectors.ak'
     cd onchain && nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#aiken --command aiken fmt lib/cardano_keri/checkpoint/vectors.ak
 
 # Drift check: regenerate the fixtures and fail if the committed copy diverges
@@ -159,7 +160,7 @@ check-checkpoint-vectors: gen-checkpoint-vectors
 # then canonicalizes the emitted module.
 gen-enforcement-vectors:
     mkdir -p onchain/lib/cardano_keri/checkpoint
-    cd offchain && nix develop --quiet --no-write-lock-file -c bash -c 'cabal update --project-file=cabal.project.devshell && cabal run -v0 -O0 --project-file=cabal.project.devshell gen-enforcement-vectors -- ../onchain/lib/cardano_keri/checkpoint/enforcement_vectors.ak'
+    cd offchain && nix develop --quiet --no-write-lock-file -c bash -c '../scripts/cabal-package-lists.sh ensure && cabal run -v0 -O0 --project-file=cabal.project.devshell gen-enforcement-vectors -- ../onchain/lib/cardano_keri/checkpoint/enforcement_vectors.ak'
     cd onchain && nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#aiken --command aiken fmt lib/cardano_keri/checkpoint/enforcement_vectors.ak
 
 # Drift check: regenerate the enforcement vectors and fail if the committed copy
@@ -175,7 +176,7 @@ check-enforcement-vectors: gen-enforcement-vectors
 # predicate verdict before emitting); `aiken fmt` then canonicalizes the module.
 gen-registration-vectors:
     mkdir -p onchain/lib/cardano_keri/checkpoint
-    cd offchain && nix develop --quiet --no-write-lock-file -c bash -c 'cabal update --project-file=cabal.project.devshell && cabal run -v0 -O0 --project-file=cabal.project.devshell gen-registration-vectors -- ../onchain/lib/cardano_keri/checkpoint/registration_vectors.ak'
+    cd offchain && nix develop --quiet --no-write-lock-file -c bash -c '../scripts/cabal-package-lists.sh ensure && cabal run -v0 -O0 --project-file=cabal.project.devshell gen-registration-vectors -- ../onchain/lib/cardano_keri/checkpoint/registration_vectors.ak'
     cd onchain && nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#aiken --command aiken fmt lib/cardano_keri/checkpoint/registration_vectors.ak
 
 # Drift check: regenerate the registration vectors and fail if the committed
@@ -192,7 +193,7 @@ check-registration-vectors: gen-registration-vectors
 # the module.
 gen-advance-vectors:
     mkdir -p onchain/lib/cardano_keri/checkpoint
-    cd offchain && nix develop --quiet --no-write-lock-file -c bash -c 'cabal update --project-file=cabal.project.devshell && cabal run -v0 -O0 --project-file=cabal.project.devshell gen-advance-vectors -- ../onchain/lib/cardano_keri/checkpoint/advance_vectors.ak'
+    cd offchain && nix develop --quiet --no-write-lock-file -c bash -c '../scripts/cabal-package-lists.sh ensure && cabal run -v0 -O0 --project-file=cabal.project.devshell gen-advance-vectors -- ../onchain/lib/cardano_keri/checkpoint/advance_vectors.ak'
     cd onchain && nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#aiken --command aiken fmt lib/cardano_keri/checkpoint/advance_vectors.ak
 
 # Drift check: regenerate the advance vectors and fail if the committed copy
@@ -206,7 +207,7 @@ check-advance-vectors: gen-advance-vectors
 # tree roots, certificate names and event decoder are the source of truth.
 gen-multi-chunk-vectors:
     mkdir -p onchain/lib/cardano_keri/checkpoint
-    cd offchain && nix develop --quiet --no-write-lock-file -c bash -c 'cabal update --project-file=cabal.project.devshell && cabal run -v0 -O0 --project-file=cabal.project.devshell gen-multi-chunk-vectors -- test/keri-fixtures/fixtures ../onchain/lib/cardano_keri/checkpoint/multi_chunk_vectors.ak'
+    cd offchain && nix develop --quiet --no-write-lock-file -c bash -c '../scripts/cabal-package-lists.sh ensure && cabal run -v0 -O0 --project-file=cabal.project.devshell gen-multi-chunk-vectors -- test/keri-fixtures/fixtures ../onchain/lib/cardano_keri/checkpoint/multi_chunk_vectors.ak'
     cd onchain && nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#aiken --command aiken fmt lib/cardano_keri/checkpoint/multi_chunk_vectors.ak
 
 # Drift check: regenerate the multi-chunk vectors and fail if the committed copy
@@ -219,7 +220,7 @@ check-multi-chunk-vectors: gen-multi-chunk-vectors
 # parameter verdicts, and raw deadline-boundary verdicts.
 gen-freeze-bond-vectors:
     mkdir -p onchain/lib/cardano_keri/checkpoint
-    cd offchain && nix develop --quiet --no-write-lock-file -c bash -c 'cabal update --project-file=cabal.project.devshell && cabal run -v0 -O0 --project-file=cabal.project.devshell gen-freeze-bond-vectors -- ../onchain/lib/cardano_keri/checkpoint/freeze_bond_vectors.ak'
+    cd offchain && nix develop --quiet --no-write-lock-file -c bash -c '../scripts/cabal-package-lists.sh ensure && cabal run -v0 -O0 --project-file=cabal.project.devshell gen-freeze-bond-vectors -- ../onchain/lib/cardano_keri/checkpoint/freeze_bond_vectors.ak'
     cd onchain && nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#aiken --command aiken fmt lib/cardano_keri/checkpoint/freeze_bond_vectors.ak
 
 # Drift check: a fresh Haskell regenerate must reproduce the committed module.
@@ -233,7 +234,7 @@ check-freeze-bond-vectors: gen-freeze-bond-vectors
 # beside the typed inputs the Aiken suite serialises and compares.
 gen-freeze-vectors:
     mkdir -p onchain/lib/cardano_keri/checkpoint
-    cd offchain && nix develop --quiet --no-write-lock-file -c bash -c 'cabal update --project-file=cabal.project.devshell && cabal run -v0 -O0 --project-file=cabal.project.devshell gen-freeze-vectors -- ../onchain/lib/cardano_keri/checkpoint/freeze_vectors.ak'
+    cd offchain && nix develop --quiet --no-write-lock-file -c bash -c '../scripts/cabal-package-lists.sh ensure && cabal run -v0 -O0 --project-file=cabal.project.devshell gen-freeze-vectors -- ../onchain/lib/cardano_keri/checkpoint/freeze_vectors.ak'
     cd onchain && nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#aiken --command aiken fmt lib/cardano_keri/checkpoint/freeze_vectors.ak
 
 # Drift check: a fresh Haskell regenerate must reproduce the committed module.
@@ -320,7 +321,7 @@ check-checkpoint-topup-vectors:
 # set, beside the typed inputs the Aiken suite serialises and compares.
 gen-topup-vectors:
     mkdir -p onchain/lib/cardano_keri/checkpoint
-    cd offchain && nix develop --quiet --no-write-lock-file -c bash -c 'cabal update --project-file=cabal.project.devshell && cabal run -v0 -O0 --project-file=cabal.project.devshell gen-topup-vectors -- ../onchain/lib/cardano_keri/checkpoint/topup_vectors.ak'
+    cd offchain && nix develop --quiet --no-write-lock-file -c bash -c '../scripts/cabal-package-lists.sh ensure && cabal run -v0 -O0 --project-file=cabal.project.devshell gen-topup-vectors -- ../onchain/lib/cardano_keri/checkpoint/topup_vectors.ak'
     cd onchain && nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#aiken --command aiken fmt lib/cardano_keri/checkpoint/topup_vectors.ak
 
 # Drift check: a fresh Haskell regenerate must reproduce the committed module.
@@ -351,7 +352,7 @@ check-checkpoint-deposit-vectors:
 # intent beside the typed inputs the Aiken suite serialises and compares.
 gen-deposit-vectors:
     mkdir -p onchain/lib/cardano_keri/checkpoint
-    cd offchain && nix develop --quiet --no-write-lock-file -c bash -c 'cabal update --project-file=cabal.project.devshell && cabal run -v0 -O0 --project-file=cabal.project.devshell gen-deposit-vectors -- ../onchain/lib/cardano_keri/checkpoint/deposit_wire_vectors.ak'
+    cd offchain && nix develop --quiet --no-write-lock-file -c bash -c '../scripts/cabal-package-lists.sh ensure && cabal run -v0 -O0 --project-file=cabal.project.devshell gen-deposit-vectors -- ../onchain/lib/cardano_keri/checkpoint/deposit_wire_vectors.ak'
     cd onchain && nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#aiken --command aiken fmt lib/cardano_keri/checkpoint/deposit_wire_vectors.ak
 
 # Drift check: a fresh Haskell regenerate must reproduce the committed module.
@@ -382,7 +383,7 @@ check-checkpoint-deposit-corpus:
 # mutations collide. `aiken fmt` then canonicalizes the emitted module.
 gen-migration-types-vectors:
     mkdir -p onchain/lib/cardano_keri/migration
-    cd offchain && nix develop --quiet --no-write-lock-file -c bash -c 'cabal update --project-file=cabal.project.devshell && cabal run -v0 -O0 --project-file=cabal.project.devshell gen-migration-types-vectors -- ../onchain/lib/cardano_keri/migration/types_vectors.ak'
+    cd offchain && nix develop --quiet --no-write-lock-file -c bash -c '../scripts/cabal-package-lists.sh ensure && cabal run -v0 -O0 --project-file=cabal.project.devshell gen-migration-types-vectors -- ../onchain/lib/cardano_keri/migration/types_vectors.ak'
     cd onchain && nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#aiken --command aiken fmt lib/cardano_keri/migration/types_vectors.ak
 
 # Drift check: Haskell is the sole source of the shared migration wire bytes,
@@ -404,7 +405,7 @@ check-bounty-commitment-vectors:
 # verdict row is not accepted, or in which every verdict row agrees — so a
 # vector set that could not distinguish anything never ships.
 gen-bounty-entitlement-vectors:
-    cd offchain && nix develop --quiet --no-write-lock-file -c bash -c 'cabal update --project-file=cabal.project.devshell && cabal run -v0 -O0 --project-file=cabal.project.devshell gen-bounty-entitlement-vectors -- ../onchain/lib/cardano_keri/checkpoint/entitlement_vectors.ak'
+    cd offchain && nix develop --quiet --no-write-lock-file -c bash -c '../scripts/cabal-package-lists.sh ensure && cabal run -v0 -O0 --project-file=cabal.project.devshell gen-bounty-entitlement-vectors -- ../onchain/lib/cardano_keri/checkpoint/entitlement_vectors.ak'
     cd onchain && nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#aiken --command aiken fmt lib/cardano_keri/checkpoint/entitlement_vectors.ak
 
 # Drift check: Haskell is the sole source of the canonical enforcement-evidence

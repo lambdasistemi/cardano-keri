@@ -750,14 +750,21 @@ jobs:
       # https CHaP index a fresh CHaP-empty runner cannot reach (issue #99 S9c).
       # (hackage over http + the git SRPs stay live, as on the passing runner;
       # only the secure https CHaP index was the failure.) The dev shell injects a
-      # Nix-LOCAL CHaP repository (from the CHaP flake input); `cabal update`
-      # generates its index cache offline + refreshes hackage (plain http), then
-      # the build compiles the CHaP stack + local project from local source.
+      # Nix-LOCAL CHaP repository (from the CHaP flake input). The package lists
+      # are updated once, in the step before the build, which tries again when a
+      # mirror refuses: the CHaP index cache is generated offline and hackage
+      # refreshed (plain http). The build then compiles the CHaP stack + local
+      # project from local source.
       # --enable-tests covers the offchain/e2e test component + the
       # cardano-node-clients `devnet` sublibrary (a real full build, not reduced).
+      - name: The package lists are updated in one place and a refusal is tried again
+        run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#just github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#git github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnused github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gawk github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnugrep --command bash scripts/check-cabal-package-lists.sh
+      - name: Package lists
+        working-directory: offchain
+        run: nix develop --quiet --no-write-lock-file -c ../scripts/cabal-package-lists.sh update
       - name: Dev-shell cabal build
         working-directory: offchain
-        run: nix develop --quiet --no-write-lock-file -c bash -c 'cabal update --project-file=cabal.project.devshell && cabal build all --enable-tests -O0 --project-file=cabal.project.devshell'
+        run: nix develop --quiet --no-write-lock-file -c bash -c 'cabal build all --enable-tests -O0 --project-file=cabal.project.devshell'
       - name: Freeze wire vectors drift
         run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#just --command just check-freeze-vectors
       - name: Deposit wire vectors drift

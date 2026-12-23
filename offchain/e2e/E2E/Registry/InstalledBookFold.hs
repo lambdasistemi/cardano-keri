@@ -1798,15 +1798,13 @@ spellingExportJourney _startMs socket lsq ltxs = do
         fail ("the refusal before the premint does not say what it is: " <> againErr)
     fundsAfterRefusal <- fmap (Set.fromList . map fst) (withinSecs 30 "payer funds" (queryUTxOs provider genesisAddr))
     unless (fundsAfterRefusal == funds) $ fail "the payer's outputs changed on a refusal before the premint"
-    -- the booking refused after the premint: the threshold spells a denominator of 700 digits, the booking declares more memory than a
-    -- transaction may hold, the premint has settled and its fee is spent, the proof output is retained, the booking was not submitted
+    -- the booking that does not fit is refused before anything is sent: the threshold spells a denominator of 700 digits, the booking would
+    -- declare more memory than a transaction may hold, so no premint is made, no proof output exists and the payer's outputs stay
     longPath <- getDataFileName "deployment-test/fixtures/long-denominator-inception.cesr"
     (longCode, longOut, longErr) <- attempt "ckeri registry register of the long denominator" (registerArgsFor longPath)
     unless (longCode /= ExitSuccess) $ fail "the booking of a denominator of 700 digits was not refused"
-    premintText <- requireJust "no premint transaction printed" (lineValue "premint-transaction" longOut)
-    proofText <- requireJust "no proof output printed" (lineValue "proof-output" longOut)
-    _ <- requireJust "no premint fee printed" (lineValue "premint-fee" longOut)
-    unless (null (lineValue "booking-output" longOut)) $ fail "a booking output was printed for a refused booking"
+    forM_ ["premint-transaction", "proof-output", "booking-output"] $ \label ->
+        unless (null (lineValue label longOut)) $ fail (label <> " was printed for a booking refused before anything was sent: " <> longOut)
     let said needle = unless (needle `isInfixOf` longErr) $ fail ("the refusal does not say " <> show needle <> ": " <> longErr)
     said "budget-exceeded: the declared units are"
     said "over in memory"
@@ -1815,12 +1813,9 @@ spellingExportJourney _startMs socket lsq ltxs = do
     said "702 bytes"
     said "above 673 denominator digits is stated as not fitting"
     said "the booking was not submitted"
-    said ("the premint of the hash proof settled: " <> premintText)
-    said "its fee is spent"
-    said ("the proof output " <> proofText <> " stays with the controller")
-    when ("nothing was spent" `isInfixOf` longErr) $ fail "the refusal after the premint says nothing was spent"
-    proofRef <- outputReferenceText proofText
-    _ <- read' proofRef
+    said "nothing was submitted; nothing was spent"
+    fundsAfterLong <- fmap (Set.fromList . map fst) (withinSecs 30 "payer funds" (queryUTxOs provider genesisAddr))
+    unless (fundsAfterLong == funds) $ fail "the payer's outputs changed on a booking refused before anything was sent"
     Dir.removeDirectoryRecursive scratch
 
 -- ---------------------------------------------------------------------

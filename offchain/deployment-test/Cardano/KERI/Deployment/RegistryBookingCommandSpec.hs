@@ -233,12 +233,13 @@ spec = describe "#351 ckeri registry register and ckeri registry fold" $ around_
             withSetup world $ \setup -> do
                 (opener, _) <- openerOver noFaults world walletAddress
                 calls <- newIORef (0 :: Int)
+                -- the first two observations are read before anything is sent, the third is the premint's as it is sent
                 let noSlotAfterThePremint runtime =
                         runtime
                             { rtObserve = do
                                 n <- atomicModifyIORef' calls (\c -> (c + 1, c))
                                 observed <- rtObserve runtime
-                                pure (if n >= 1 then observed{obsHorizonSlot = obsTipSlot observed} else observed)
+                                pure (if n >= 3 then observed{obsHorizonSlot = obsTipSlot observed} else observed)
                             }
                     wrapped access use = opener access (\(runtime, payer) -> use (noSlotAfterThePremint runtime, payer))
                 (code, out, _) <- withCurrentDirectory (setupDirectory setup) (runCaptured (runRegistryRegisterWith (worldResolver world) (scriptedWriter wrapped) (setupRegister setup)))

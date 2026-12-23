@@ -241,6 +241,7 @@ library registry-builders
     Cardano.KERI.Deployment.Registry.Files
     Cardano.KERI.Deployment.Registry.Rebuild
     Cardano.KERI.Deployment.Registry.Register
+    Cardano.KERI.Deployment.Registry.Rehearsal
     Cardano.KERI.Deployment.Registry.Request
     Cardano.KERI.Deployment.Registry.Return
     Cardano.KERI.Deployment.Registry.Transaction.Attestation

@@ -67,6 +67,7 @@ providerRegistryRuntime parts = do
                 TransactionRuntime
                     { trQueryProtocolParams = readProtocolParameters reads'
                     , trEvaluate = readEvaluation reads'
+                    , trForesee = readForeseen reads'
                     , trSign = partSign parts
                     , trSubmit = leavesThroughTheWrite
                     , trObserve = leavesThroughTheWrite

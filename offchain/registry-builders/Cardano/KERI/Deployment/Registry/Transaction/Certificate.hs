@@ -29,6 +29,7 @@ import Cardano.KERI.Deployment.Registry.Transaction.Balance (
     fundings,
     hashProofExUnits,
     tokenValue,
+    withinSize,
  )
 import Cardano.KERI.Deployment.Registry.Transaction.Types (
     Budgets,
@@ -170,8 +171,8 @@ mintingTransaction ::
     Funding ->
     Either RegistryTransactionError ConwayTx
 mintingTransaction parameters payer validity artifact minted output referenced redeemers funding =
-    balancedTx
-        <$> first
+    withinSize parameters . balancedTx
+        =<< first
             (BalanceRefused . show)
             ( balanceTxWith
                 parameters

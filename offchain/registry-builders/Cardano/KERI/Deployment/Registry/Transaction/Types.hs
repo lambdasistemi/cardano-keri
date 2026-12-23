@@ -173,6 +173,8 @@ data RegistryTransactionError
       SeedIsNotTheRegistrys
     | -- | the transaction, with the outputs that fund it, exceeds the largest size a transaction may have: its size and that limit
       TransactionTooLarge !Integer !Integer
+    | -- | the reference scripts of the outputs the transaction spends or reads are over the largest total one transaction may name: their size and that limit
+      ReferenceScriptsTooLarge !Integer !Integer
     | -- | a booking of no request
       NothingToBook
     | InceptionCannotBeBooked !String

@@ -37,16 +37,18 @@ import Test.Hspec
 zeroLine :: String
 zeroLine = "nothing was submitted; nothing was spent"
 
--- | A runtime whose observations after the first (the premint's) have no slot left to book in.
-horizonAtTheTipAfterTheFirst :: RegistryRuntime -> IO RegistryRuntime
-horizonAtTheTipAfterTheFirst runtime = do
+{- | A runtime whose observations after the third have no slot left to book in: the premint's and the booking's before anything is sent, and the
+premint's as it is sent.
+-}
+horizonAtTheTipFromTheSentBooking :: RegistryRuntime -> IO RegistryRuntime
+horizonAtTheTipFromTheSentBooking runtime = do
     calls <- newIORef (0 :: Int)
     pure
         runtime
             { rtObserve = do
                 n <- atomicModifyIORef' calls (\c -> (c + 1, c))
                 observed <- rtObserve runtime
-                pure (if n >= 1 then observed{obsHorizonSlot = obsTipSlot observed} else observed)
+                pure (if n >= 3 then observed{obsHorizonSlot = obsTipSlot observed} else observed)
             }
 
 spec :: Spec
@@ -55,7 +57,7 @@ spec = describe "#559 what register says of the stage it stopped at" $ around_ w
         world <- newWorld 1_000
         export <- loadExport "kli-export-single.cesr"
         sent0 <- submissionsMade world
-        runtime <- horizonAtTheTipAfterTheFirst (runtimeOf noFaults world)
+        runtime <- horizonAtTheTipFromTheSentBooking (runtimeOf noFaults world)
         outcome <- registerRegistration runtime (\_ -> pure ()) (registerRequestOf world export)
         transactions <- accepted world
         case outcome of

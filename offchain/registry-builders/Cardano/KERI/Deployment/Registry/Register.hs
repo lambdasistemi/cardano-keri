@@ -48,6 +48,7 @@ import Cardano.KERI.Deployment.Registry.Chain (
  )
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord)
 import Cardano.KERI.Deployment.Registry.Rebuild (rebuildingExpired)
+import Cardano.KERI.Deployment.Registry.Rehearsal (rehearsal)
 import Cardano.KERI.Deployment.Registry.Transaction.Certificate (ChunkCertificate (..), chunkCertificatesOf, mintChunkCertificate)
 import Cardano.KERI.Deployment.Registry.Transaction.Register (bookRegistrations, premintHashProof)
 import Cardano.KERI.Deployment.Registry.Transaction.Registration (BookedRequest (..), eligibleOpening, registrationRecord)
@@ -134,6 +135,11 @@ data RegisterEvent
         , eventFee :: !Integer
         , eventEvaluated :: !ExUnits
         }
+    | -- | the evaluation of a step as it was sent differs from the one made before anything was sent: the step (the booking when none) and the units then
+      EvaluationDiffers
+        { eventStep :: !(Maybe RegisterStep)
+        , eventForeseen :: !ExUnits
+        }
     deriving stock (Eq, Show)
 
 data RegisterFailure
@@ -152,6 +158,8 @@ data RegisterFailure
       RegisterRefusedAfterPremint !TxId !TxIn !Refusal
     | -- | the command stopped after the premint settled and before the booking was built (its report failed): the premint, its proof output and what failed
       RegisterStoppedAfterPremint !TxId !TxIn !String
+    | -- | the booking, built and evaluated before anything was sent or staged, cannot be sent: what stops it
+      RegisterBookingForeseen !SubmitError
     deriving stock (Eq, Show)
 
 -- | A booking that settled.
@@ -165,12 +173,88 @@ data Registered = Registered
     }
     deriving stock (Eq, Show)
 
+{- | Book a registration: the chunk certificates, the premint and the booking. The whole chain of them is built and evaluated first, each over the outputs the
+earlier ones make (see "Cardano.KERI.Deployment.Registry.Rehearsal"), and nothing is sent or staged unless all of them can be; then they are built again and
+leave one by one.
+-}
 registerRegistration ::
     RegistryRuntime ->
     (RegisterEvent -> IO ()) ->
     RegisterRequest ->
     IO (Either RegisterFailure Registered)
-registerRegistration rt report request = do
+registerRegistration rt report request =
+    rehearsed rt request >>= \case
+        Left failure -> pure (Left failure)
+        Right foreseen -> sent rt foreseen report request
+
+-- | The units of each step, by the step (the booking when none).
+type StepUnits = [(Maybe RegisterStep, ExUnits)]
+
+{- | The whole chain of a registration built and evaluated with nothing leaving: the units each step was evaluated at, or what stops it. A stop of the booking
+itself is said as the booking's; a stop of a step before it is the step's, and nothing was sent either way.
+-}
+rehearsed :: RegistryRuntime -> RegisterRequest -> IO (Either RegisterFailure StepUnits)
+rehearsed rt request = do
+    attemptRef <- newIORef Nothing
+    premintRef <- newIORef Nothing
+    certificatesRef <- newIORef []
+    kept <- newIORef []
+    units <- newIORef []
+    let note event = mapM_ (\step -> modifyIORef' units (<> [step])) (unitsOfStep event)
+    ran <- tryNode (booking attemptRef premintRef certificatesRef (rehearsal kept rt) note request)
+    premint <- readIORef premintRef
+    case ran of
+        Left failure -> pure (Left (ofBooking premint (RegisterTransaction (nodeFailure rt failure))))
+        Right (Left failure) -> pure (Left (ofBooking premint failure))
+        Right (Right _) -> Right <$> readIORef units
+  where
+    ofBooking (Just _) (RegisterTransaction failure) | not (ofNode failure) = RegisterBookingForeseen failure
+    ofBooking _ failure = failure
+    -- a node that failed a read says nothing of the transaction: it is a failure of the run, as it is everywhere else
+    ofNode = \case
+        NodeFailed _ -> True
+        NodeDown _ -> True
+        _ -> False
+
+-- | The step an event settles and the units it was evaluated at.
+unitsOfStep :: RegisterEvent -> Maybe (Maybe RegisterStep, ExUnits)
+unitsOfStep = \case
+    CertificateSettled settled -> Just (Just (CertificateStep (settledChunk settled)), settledEvaluated settled)
+    PremintSettledForBooking{eventEvaluated = units} -> Just (Just PremintStep, units)
+    BookingSettled{eventEvaluated = units} -> Just (Nothing, units)
+    _ -> Nothing
+
+-- | The step whose transaction the evaluation refused, when a stop is such a refusal.
+stepRefused :: RegisterFailure -> Maybe (Maybe RegisterStep)
+stepRefused = \case
+    RegisterAfterCertificates _ inner -> stepRefused inner
+    RegisterStepEvaluationRefused step _ -> Just (Just step)
+    RegisterStepStopped step failure | evaluating failure -> Just (Just step)
+    RegisterTransaction failure | evaluating failure -> Just (Just PremintStep)
+    RegisterAfterPremint _ _ failure | evaluating failure -> Just Nothing
+    _ -> Nothing
+  where
+    evaluating = \case
+        EvaluationFailed _ -> True
+        PurposesDiffer _ -> True
+        BudgetExceeded _ _ -> True
+        UnitsUnderDeclared _ -> True
+        _ -> False
+
+-- | The registration as it is sent, after the rehearsal that evaluated its steps at the units given; a step evaluated otherwise now is reported.
+sent ::
+    RegistryRuntime ->
+    StepUnits ->
+    (RegisterEvent -> IO ()) ->
+    RegisterRequest ->
+    IO (Either RegisterFailure Registered)
+sent rt foreseen reportAsGiven request = do
+    let differs step = mapM_ (reportAsGiven . EvaluationDiffers step) (lookup step foreseen)
+        report event = do
+            reportAsGiven event
+            case unitsOfStep event of
+                Just (step, units) | lookup step foreseen /= Just units -> differs step
+                _ -> pure ()
     attemptRef <- newIORef Nothing
     premintRef <- newIORef Nothing
     certificatesRef <- newIORef []
@@ -180,7 +264,7 @@ registerRegistration rt report request = do
     premint <- readIORef premintRef
     certificates <- readIORef certificatesRef
     let finished = if rtStaged rt then unstaged else id
-    fmap finished $ case ran of
+    result <- case ran of
         Right result -> pure (afterCertificates certificates (afterPremint premint result))
         Left failure -> do
             attempt <- readIORef attemptRef
@@ -189,6 +273,9 @@ registerRegistration rt report request = do
                 (Just (premintId, proofIn), Nothing, Just (ReportFailed message)) ->
                     Left (RegisterStoppedAfterPremint premintId proofIn message)
                 _ -> afterPremint premint (Left (RegisterTransaction (failureOfAttempt rt attempt failure)))
+    -- a step the rehearsal evaluated and the run refuses: what the rehearsal measured is said beside the refusal
+    either (mapM_ differs . stepRefused) (const (pure ())) result
+    pure (finished result)
   where
     -- once the premint has settled, a stop of the run says so
     afterPremint (Just (premintId, proofIn)) (Left (RegisterTransaction failure)) =

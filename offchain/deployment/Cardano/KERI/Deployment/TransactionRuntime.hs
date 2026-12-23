@@ -378,6 +378,8 @@ transaction evolution. The higher composition layer supplies the real
 data TransactionRuntime m = TransactionRuntime
     { trQueryProtocolParams :: m (PParams ConwayEra)
     , trEvaluate :: ConwayTx -> m (EvaluateTxResult ConwayEra)
+    , trForesee :: [ConwayTx] -> ConwayTx -> m (EvaluateTxResult ConwayEra)
+    -- ^ the evaluation of a transaction as if those given, none of them sent, had landed in the order given
     , trSign :: ConwayTx -> m (Either TransactionSigningError ConwayTx)
     , trSubmit :: ConwayTx -> m SubmitResult
     , trObserve :: TxId -> m ()

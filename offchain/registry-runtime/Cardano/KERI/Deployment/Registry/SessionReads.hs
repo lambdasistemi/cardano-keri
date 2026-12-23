@@ -44,7 +44,7 @@ import Data.Maybe (isJust)
 import Data.Set (Set)
 import Data.Set qualified as Set
 import Lens.Micro ((^.))
-import Singular.Registry.ChainedView (StagedTransaction, chainedSession)
+import Singular.Registry.ChainedView (StagedTransaction (..), chainedSession)
 import Singular.Registry.Evidence (Evidenced (..), NoWitness)
 import Singular.Registry.LedgerProvider (AcquireFailure (..), HistoryFailure (..), OutputQuery (..), ReadFailure (..), Session (..), TipObservation (..))
 import Singular.Registry.LocalEvaluation (EvaluationFailure)
@@ -62,6 +62,8 @@ data SessionReads = SessionReads
     -- ^ the tip, the clock and the horizon, each read once
     , readEvaluation :: ConwayTx -> IO (EvaluateTxResult ConwayEra)
     -- ^ the units of every script purpose of a transaction, from facts read here
+    , readForeseen :: [ConwayTx] -> ConwayTx -> IO (EvaluateTxResult ConwayEra)
+    -- ^ the same, as if the transactions given, none of them sent, had landed in the order given
     }
 
 -- | Why a read stopped, in Singular's terms where Singular decided it.
@@ -137,8 +139,18 @@ sessionReads acquire' clock =
         , readOutputs = outputsOf acquire'
         , readProtocolParameters = acquire' (fact . protocolParameters)
         , readObservation = observe acquire' clock
-        , readEvaluation = \tx -> acquire' (\session -> served (evaluateTx session tx))
+        , readEvaluation = evaluatedOver acquire'
+        , readForeseen = \kept -> evaluatedOver (chainedOver (pure (map unsent kept)) acquire')
         }
+  where
+    evaluatedOver :: Acquire -> ConwayTx -> IO (EvaluateTxResult ConwayEra)
+    evaluatedOver reached tx = reached (\session -> served (evaluateTx session tx))
+
+{- | A transaction built and not sent, as Singular's chained view takes it. The view answers output reads from the body alone; the resolved inputs
+it also records serve only the walk of a token's history, which no evaluation reads.
+-}
+unsent :: ConwayTx -> StagedTransaction
+unsent body = StagedTransaction{stagedBody = body, stagedSpentOutputs = [], stagedReferenceOutputs = []}
 
 {- | The exact-reference read of a staged run: what the provider holds under the references, with the transactions the run has staged and not
 sent laid over it. A staged transaction's outputs are readable by reference and the outputs its inputs spend are not. The other reads of a staged run

@@ -127,7 +127,7 @@ runRegistryRegisterWith resolver writer settings = finishCommand (rgTrace settin
                         else
                             refusedWithPlanned
                                 (registerStopClass staged failure)
-                                (["premint-transaction", "premint-fee", "proof-output", "premint-evaluated-units"] <> [label | (label, _) <- reportedFields, "certificate-" `T.isPrefixOf` label] <> settledLabels)
+                                (["premint-transaction", "premint-fee", "proof-output", "premint-evaluated-units"] <> [label | (label, _) <- reportedFields, "certificate-" `T.isPrefixOf` label || "-foreseen-units" `T.isSuffixOf` label] <> settledLabels)
                                 (unlines (renderRegisterFailure failure))
                                 fields
 
@@ -173,6 +173,13 @@ registerEventFields intended = \case
         , ("booking-fee", T.pack (show fee))
         , ("booking-evaluated-units", T.pack (renderUnits units))
         ]
+    EvaluationDiffers{eventStep = step, eventForeseen = units} ->
+        [(stepLabel step <> "-foreseen-units", T.pack (renderUnits units))]
+  where
+    stepLabel = \case
+        Just (CertificateStep index) -> "certificate-" <> T.pack (show index)
+        Just PremintStep -> "premint"
+        Nothing -> "booking"
 
 -- | The units the node measured for a transaction: its memory and its steps, as the limits are stated.
 renderUnits :: ExUnits -> String
@@ -217,6 +224,13 @@ renderStop :: RegisterFailure -> [String]
 renderStop =
     map inProviderWords . \case
         RegisterAfterCertificates _ inner -> renderStop inner
+        -- the whole chain was evaluated before anything was sent: what stops the booking, and that nothing was spent
+        RegisterBookingForeseen (EvaluationFailed message) ->
+            [ "ckeri: registry register stopped, " <> phrase NodeEvaluation <> ": the node's evaluation refused the booking: " <> evidence message
+            , zeroSpend
+            ]
+        RegisterBookingForeseen failure ->
+            renderSubmitFailure "registry register" "booking" False failure <> [zeroSpend]
         RegisterStepStopped step failure ->
             renderSubmitFailure "registry register" (stepKind step) False failure <> [zeroSpend | knownNothingSpent failure]
         RegisterStepEvaluationRefused step message ->

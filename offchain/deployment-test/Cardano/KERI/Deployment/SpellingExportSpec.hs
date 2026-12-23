@@ -42,7 +42,7 @@ import Data.Char (digitToInt)
 import Data.Text (Text)
 import Data.Text.Encoding qualified as TE
 import Paths_cardano_keri (getDataFileName)
-import Test.Hspec (Spec, describe, it, shouldBe, shouldContain)
+import Test.Hspec (Spec, describe, it, shouldBe, shouldContain, shouldNotBe)
 
 load :: FilePath -> IO ByteString
 load name = getDataFileName ("deployment-test/fixtures/" <> name) >>= BS.readFile
@@ -103,6 +103,7 @@ spec = describe "signed exports of the spellings keripy admits" $ do
     describe "the exports are the ones the generator wrote" $
         it "every file has the recorded hash" $ do
             recorded <- B8.lines <$> load "spelling-exports.sha256"
+            recorded `shouldNotBe` []
             forM_ recorded $ \line -> do
                 let (digest, rest) = B8.break (== ' ') line
                     name = B8.unpack (B8.dropWhile (== ' ') rest)

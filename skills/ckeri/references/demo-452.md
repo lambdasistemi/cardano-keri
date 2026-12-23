@@ -22,7 +22,7 @@ Roles: **controller** (deploys the registry, books, owns the identifier), **fold
 |---|---|---|
 | 0 | the entry of the shell, then `kli version` | no |
 | 1, preprod | `demo-settings`, `demo-settings --show`, then `ckeri wallet create --out controller.vault --network-magic 1` and the same for `folder.vault` and `returner.vault`; fund each from the faucet | no (the faucet pays) |
-| 1, local test chain | `ckeri wallet create --out controller.vault --network-magic 42` and the same for the two others, then `devnet …`, which funds them, `demo-settings` with the chain's three values, `demo-settings --show` | no (the local chain pays) |
+| 1, local test chain | `ckeri wallet create --out controller.vault --network-magic 42` and the same for the two others, then `devnet` in a second terminal, which funds them, then `demo-settings` with the chain's three values, `demo-settings --show` | no (the local chain pays) |
 | 2 | `ckeri registry deploy --signing-key-vault controller.vault` and five terms (skipped by a person given a registry) | yes, controller |
 | 3 | `kli init --name alice`, `kli incept --name alice --alias alice`, `kli status --name alice --alias alice`, `kli export --name alice --alias alice --files` | the identifier's own witnessed inception, no chain cost |
 | 4 | `ckeri registry register --signing-key-vault controller.vault --kli-export <EXPORT_FILE> --deposit 77000000` | yes, controller |

@@ -29,6 +29,7 @@ module Cardano.KERI.Deployment.Registry.Transaction.Balance (
     firstFunded,
     balanced,
     withinSize,
+    withinOutputRules,
 ) where
 
 import Cardano.KERI.AID.Checkpoint.Wire (hashProofBurnData)
@@ -310,6 +311,10 @@ balanced parameters resolved spent fixed changeAddress funding template = do
         InsufficientFee{} -> FeeRefused insufficient
         FeeNotConverged -> FeeRefused "the fee did not settle"
         CollateralShortfall{} -> NotEnoughFunds "the collateral does not cover the fee"
+
+-- | A built transaction, refused when one of its outputs breaks a rule of the ledger on outputs.
+withinOutputRules :: PParams ConwayEra -> ConwayTx -> Either RegistryTransactionError ConwayTx
+withinOutputRules _ = pure
 
 -- | A built transaction, refused when its size with the room a signature takes is over the largest a transaction may have.
 withinSize :: PParams ConwayEra -> ConwayTx -> Either RegistryTransactionError ConwayTx

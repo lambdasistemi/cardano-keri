@@ -15,27 +15,29 @@ module Cardano.KERI.Deployment.RegistryRegisterRehearsalSpec (spec) where
 import Cardano.Crypto.Hash (hashFromBytes)
 import Cardano.KERI.Deployment.LedgerEvaluation (parameters)
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..), SubmitError (..))
+import Cardano.KERI.Deployment.Registry.Command.Common (RegistryWriter)
 import Cardano.KERI.Deployment.Registry.Command.Register (renderRegisterFailure, runRegistryRegisterWith)
 import Cardano.KERI.Deployment.Registry.Register
-import Cardano.KERI.Deployment.Registry.Transaction.Balance (Funding (..), balanced)
+import Cardano.KERI.Deployment.Registry.Transaction.Balance (Funding (..), balanced, withinOutputRules, withinSize)
 import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryTransactionError (..), scriptOfProgram)
 import Cardano.KERI.Deployment.RegistryBookingChain
 import Cardano.KERI.Deployment.RegistryBookingCommandSpec (Setup (..), openerOver, withSetup)
 import Cardano.KERI.Deployment.RegistryChunkCertificateSpec (groupInception)
 import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), Faults (..), noFaults, pricedParameters, walletAddress)
-import Cardano.KERI.Deployment.RegistryTestSupport (receiptField, scriptedWriter)
+import Cardano.KERI.Deployment.RegistryTestSupport (noSessionProvider, receiptField, scriptedWriter, testKeyFile)
 import Cardano.KERI.Deployment.RegistryTokenFixture (worldResolver)
 import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..), transactionId)
 import Cardano.KERI.TestSupport.Capture (runCaptured)
-import Cardano.Ledger.Alonzo.PParams (ppMaxTxExUnitsL)
+import Cardano.Ledger.Alonzo.PParams (ppMaxTxExUnitsL, ppMaxValSizeL)
 import Cardano.Ledger.Alonzo.Scripts (AsIx)
+import Cardano.Ledger.Api.PParams (ppCoinsPerUTxOByteL)
 import Cardano.Ledger.Api.Tx (bodyTxL, evalTxExUnits, mkBasicTx)
-import Cardano.Ledger.Api.Tx.Body (collateralInputsTxBodyL, inputsTxBodyL, mkBasicTxBody, outputsTxBodyL, referenceInputsTxBodyL)
+import Cardano.Ledger.Api.Tx.Body (collateralInputsTxBodyL, collateralReturnTxBodyL, inputsTxBodyL, mkBasicTxBody, outputsTxBodyL, referenceInputsTxBodyL)
 import Cardano.Ledger.Api.Tx.Out (mkBasicTxOut, referenceScriptTxOutL)
 import Cardano.Ledger.BaseTypes (StrictMaybe (..), TxIx (..))
-import Cardano.Ledger.Coin (Coin (..))
+import Cardano.Ledger.Coin (Coin (..), CoinPerByte (..), compactCoinOrError)
 import Cardano.Ledger.Conway.Scripts (ConwayPlutusPurpose)
-import Cardano.Ledger.Core (ppMaxTxSizeL, sizeTxF)
+import Cardano.Ledger.Core (getMinCoinTxOut, ppMaxTxSizeL, sizeTxF)
 import Cardano.Ledger.Hashes (unsafeMakeSafeHash)
 import Cardano.Ledger.Mary.Value (MaryValue (..))
 import Cardano.Ledger.Plutus.ExUnits (ExUnits (..))
@@ -50,15 +52,19 @@ import Data.ByteString qualified as BS
 import Data.ByteString.Short qualified as SBS
 import Data.Either (isLeft)
 import Data.Foldable (toList)
-import Data.IORef (modifyIORef', newIORef, readIORef)
+import Data.IORef (IORef, modifyIORef', newIORef, readIORef)
 import Data.List (isInfixOf)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromJust)
+import Data.Sequence.Strict qualified as StrictSeq
 import Data.Set qualified as Set
 import Data.Time.Clock.POSIX (posixSecondsToUTCTime)
 import Lens.Micro ((&), (.~), (^.))
+import Singular.CLI.Live (receipt)
 import Singular.CLI.Receipt (OutcomeClass (..), exitCodeOf)
+import Singular.CLI.Session (loadKeyFileWallet)
+import Singular.Registry.Signing (signTx, signedTx)
 import System.Directory (withCurrentDirectory)
 import System.Exit (ExitCode (..))
 import Test.Hspec
@@ -150,6 +156,72 @@ spec = describe "#934 register refuses before it spends" $ around_ withinOneMinu
             snd (last rehearsal) `shouldSatisfy` (>= 1)
             submissionsMade world >>= (`shouldBe` (sent0 + length sent))
             [() | EvaluationDiffers{} <- events] `shouldBe` []
+
+    it "says that nothing was staged when the rehearsal refuses a run that only stages" $ do
+        world <- newWorld 1_000
+        narrowTheLimit world
+        staged <- newIORef (0 :: Int)
+        withSetup world $ \setup -> do
+            let writer = stagingWriter staged (runtimeOf noFaults world){rtStaged = True}
+            (code, out, _) <- withCurrentDirectory (setupDirectory setup) (runCaptured (runRegistryRegisterWith (worldResolver world) writer (setupRegister setup)))
+            code `shouldBe` ExitFailure 10
+            out `shouldSatisfy` ("against limits of 2000000 and 10000000000" `isInfixOf`)
+            out `shouldSatisfy` ("nothing was staged for the signer: nothing was signed or sent" `isInfixOf`)
+            out `shouldSatisfy` (not . ("only staged for the signer" `isInfixOf`))
+        readIORef staged >>= (`shouldBe` 0)
+
+    forM_
+        [
+            ( "holds less than the ledger's least for it"
+            , ppCoinsPerUTxOByteL .~ CoinPerByte (compactCoinOrError (Coin 25_000))
+            , "output 0 of the transaction holds 5000000 lovelace, under the ledger's least for it, "
+            )
+        ,
+            ( "has a value over the largest an output may hold"
+            , ppMaxValSizeL .~ 40
+            , " bytes, over the largest an output may hold, 40"
+            )
+        ]
+        $ \(what, narrowed, words') ->
+            it ("sends nothing when an output of the premint " <> what <> ", and names the output, the measure and the limit") $ do
+                export <- loadExport "kli-export-single.cesr"
+                world <- newWorld 1_000
+                modifyIORef' (worldChain world) (\chain -> chain{chainParameters = chainParameters chain & narrowed})
+                sent0 <- submissionsMade world
+                outcome <- registerRegistration (runtimeOf noFaults world) (\_ -> pure ()) (registerRequestOf world export)
+                case outcome of
+                    Left failure -> do
+                        unlines (renderRegisterFailure failure) `shouldSatisfy` (words' `isInfixOf`)
+                        unlines (renderRegisterFailure failure) `shouldSatisfy` ("output 0 of the transaction" `isInfixOf`)
+                    Right _ -> expectationFailure "a premint the ledger's output rules refuse was not refused"
+                submissionsMade world >>= (`shouldBe` sent0)
+
+    it "passes an output at the ledger's least and at its largest value, and refuses one lovelace less or one byte more, the collateral's return as well" $ do
+        let out coin = mkBasicTxOut walletAddress (MaryValue (Coin coin) mempty)
+            paying outputs = mkBasicTx (mkBasicTxBody & outputsTxBodyL .~ StrictSeq.fromList outputs)
+            Coin least = getMinCoinTxOut pricedParameters (out 1_000_000)
+            refusal under tx = either Just (const Nothing) (withinOutputRules under tx)
+            -- a value of lovelace alone this large is five bytes
+            holding bytes = pricedParameters & ppMaxValSizeL .~ bytes
+        refusal pricedParameters (paying [out least]) `shouldBe` Nothing
+        refusal pricedParameters (paying [out (least - 1)]) `shouldBe` Just (OutputUnderMinimum 0 (least - 1) least)
+        refusal (holding 5) (paying [out least]) `shouldBe` Nothing
+        refusal (holding 4) (paying [out least]) `shouldBe` Just (OutputValueTooLarge 0 5 4)
+        refusal pricedParameters (paying [out least] & bodyTxL . collateralReturnTxBodyL .~ SJust (out (least - 1)))
+            `shouldBe` Just (OutputUnderMinimum 1 (least - 1) least)
+
+    it "holds a transaction to the largest size with the room one signature takes, to the byte" $ do
+        export <- loadExport "kli-export-single.cesr"
+        world <- newWorld 1_000
+        _ <- either (fail . show) pure =<< registerRegistration (runtimeOf noFaults world) (\_ -> pure ()) (registerRequestOf world export)
+        premint <- last . init <$> accepted world
+        wallet <- loadKeyFileWallet 42 testKeyFile
+        let signed = toInteger (signedTx (signTx wallet premint) ^. sizeTxF)
+            holding bytes = pricedParameters & ppMaxTxSizeL .~ fromInteger bytes
+            refusal bytes = either Just (const Nothing) (withinSize (holding bytes) premint)
+        signed - toInteger (premint ^. sizeTxF) `shouldBe` 106
+        refusal signed `shouldBe` Nothing
+        refusal (signed - 1) `shouldBe` Just (TransactionTooLarge signed (signed - 1))
 
     it "names the script and the limit when one script alone needs more than a transaction may use" $ do
         export <- loadExport "kli-export-single.cesr"
@@ -253,3 +325,9 @@ spec = describe "#934 register refuses before it spends" $ around_ withinOneMinu
                 limit `shouldBe` 204_800
                 size `shouldSatisfy` (> limit)
             other -> expectationFailure ("not refused for the size of its reference scripts: " <> show (fmap transactionId other))
+
+-- | Singular's write as a run for an external signer meets it: what the command settles is kept and counted, and nothing is sent.
+stagingWriter :: IORef Int -> RegistryRuntime -> RegistryWriter
+stagingWriter staged runtime _tracer command _opened _provider _timeout _token body = do
+    fields <- body True noSessionProvider runtime{rtSettle = \_ tx -> modifyIORef' staged (+ 1) >> pure tx} walletAddress
+    pure (receipt command Success fields)

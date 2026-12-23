@@ -17,6 +17,8 @@ pass() { echo "PASS: $*"; }
 
 # ── helpers ───────────────────────────────────────────────────────────
 
+demo_pages="AGENTS.md skills/ckeri/SKILL.md skills/ckeri/references/demo-452.md"
+
 # setup_repo <workdir> <bare>
 # Initialises a git repo with the release scripts, a cabal file carrying
 # version 0.1.0, a changelog with a ## 0.1.0 section, a v0.1.0 tag, and
@@ -36,7 +38,15 @@ setup_repo() {
   cp "$SCRIPT_DIR"/plan "$SCRIPT_DIR"/version \
      "$SCRIPT_DIR"/next-version "$SCRIPT_DIR"/changelog \
      "$workdir/scripts/release/"
+  [[ ! -f "$SCRIPT_DIR/demo-entry" ]] || cp "$SCRIPT_DIR/demo-entry" "$workdir/scripts/release/"
   chmod +x "$workdir/scripts/release/"*
+
+  # The pages that open the demo, at the same release.
+  mkdir -p "$workdir/skills/ckeri/references"
+  local page
+  for page in $demo_pages; do
+    echo "nix shell 'github:lambdasistemi/cardano-keri/v0.1.0?dir=offchain#demo'" > "$workdir/$page"
+  done
 
   # Cabal file (single source of truth for the version).
   mkdir -p "$workdir/offchain"
@@ -359,6 +369,25 @@ if [[ $rc -ne 0 && "$(git -C "$bare" rev-parse refs/heads/release/cabal-release)
 else
   fail "#312: PR listing fails → rc=$rc, origin's release branch moved: $output"
 fi
+rm -rf "$workdir" "$(dirname "$bare")"
+
+# 14. #924: the release commit moves the release the demo's entry names, in
+#     every page that gives it, together with the Cabal version.
+workdir="$(mktemp -d)"; bare="$(mktemp -d)/origin.git"
+setup_repo "$workdir" "$bare"
+stub_gh "$workdir"
+echo "fix" >> "$workdir/file.txt"
+git -C "$workdir" add file.txt
+git -C "$workdir" commit -q -m "fix: correct edge case in parser"
+output="$(cd "$workdir" && PATH="$workdir/bin:$PATH" scripts/release/plan 2>&1)" || true
+for page in $demo_pages; do
+  named="$(git -C "$bare" show "refs/heads/release/cabal-release:$page" 2>/dev/null || true)"
+  if [[ "$named" == "nix shell 'github:lambdasistemi/cardano-keri/v0.1.1?dir=offchain#demo'" ]]; then
+    pass "#924: the release commit opens the demo by v0.1.1 in $page"
+  else
+    fail "#924: the release commit leaves $page at: $named"
+  fi
+done
 rm -rf "$workdir" "$(dirname "$bare")"
 
 echo ""

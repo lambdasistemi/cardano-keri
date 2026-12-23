@@ -5,14 +5,19 @@
 #   scripts/release/check-linux-install.sh <artifact-dir> <expected-version> <expected-commit> [<earlier-dir>]
 #
 # Needs docker and nix on the host. Containers have no network. The upgrade cases start from the DEB and the RPM of <earlier-dir>. Without an input
-# directory, the check builds an upgrade fixture containing one shared store path and its own command. Each case of
-# each package runs in its own container, and installs and removes with the commands of the install page (docs/user/releases.md), run as written:
-#   fresh             a clean system. Everything the package brought is /bin/ckeri, under /opt/ckeri or its documentation under /usr/share/doc/ckeri, root's and writable by root alone; there is no
+# directory, the check builds an upgrade fixture containing one shared store path and its own command. The upgrade-published cases start from the DEB and the RPM
+# of the release 0.14.1, fetched here by their SHA-256. Each case of each package runs in its own container, and installs and removes with the commands of the
+# install page (docs/user/releases.md), run as written:
+#   fresh             a clean system. Everything the package brought is /usr/bin/ckeri, under /opt/ckeri or its documentation under /usr/share/doc/ckeri, root's and writable by root alone; the package
+#                     records nothing under /bin, and /bin/ckeri answers where /bin leads to /usr/bin; there is no
 #                     /nix, and no file or link brought names /nix/store; nothing the system already had changes its mode or owner; an ordinary user tries
 #                     to write to every file and into every folder brought, and to the installed program (the same trial is refused on a file and a folder
 #                     of the system, and succeeds on the user's own, so that a trial that cannot run is not read as a refusal); `ckeri --version` run by
 #                     root and by an ordinary user with an empty HOME succeeds and names the release and the commit, the ordinary user makes a wallet, and
-#                     the certificates the program reads are there; removal takes away everything the package brought.
+#                     the certificates the program reads are there; removal takes away everything the package brought. With the DEB, further: removal leaves a
+#                     folder in /opt with the name of its removal marker that was there before; installing takes the write bits of group and others from an empty
+#                     /bin.usr-is-merged of root's, leaves one that holds anything, is another's or is a link, and succeeds when what it calls there fails.
+#   upgrade-published installed over the release 0.14.1, whose command was /bin/ckeri (the DEB on Ubuntu too): as fresh, and nothing of the old package stays.
 #   upgrade           installed over the earlier package: the same as fresh, entry for entry, and under /nix no file or link stays and nothing an
 #                     ordinary user writes.
 #   beside-nix        a real Nix store: the package installs, runs and is removed, nothing under /nix but Nix's database changes, and Nix's store
@@ -27,6 +32,10 @@ set -euo pipefail
 # debian:stable-slim and fedora:latest, by digest
 debian_image=debian@sha256:09afc6087a444deec19abd798c3329eb75ced50e45e37455e4fe638ef4bc84db
 fedora_image=fedora@sha256:a7d72ba2745b100a3351087472e5ee7b2450af7cf331e7673007e3817612839c
+ubuntu_image=ubuntu@sha256:541f4bc68ba6724c7bbf055e3f8e9fd1be134f690a5521a22e7904249ed82f09
+
+# the release whose DEB and RPM put the command at /bin/ckeri
+published=https://github.com/lambdasistemi/cardano-keri/releases/download/v0.14.1
 
 export LC_ALL=C
 failed=0
@@ -147,6 +156,23 @@ installed_version() {
   esac 2>/dev/null
 }
 
+# package_record: the paths the package manager records for the installed package
+package_record() {
+  case $format in
+    deb) dpkg -L ckeri ;;
+    rpm) rpm -ql ckeri ;;
+  esac
+}
+
+# the command is where the system's own commands are, and /bin/ckeri answers where /bin leads there
+command_in_usr_bin() {
+  package_record >/tmp/record || fail "the package manager lists no files for ckeri"
+  grep -qx /usr/bin/ckeri /tmp/record || fail "the package's record does not hold /usr/bin/ckeri"
+  grep -E '^/bin(/|$)' /tmp/record >/tmp/bad || true
+  report /tmp/bad "the package records files under /bin"
+  [ ! -L /bin ] || /bin/ckeri --version >/tmp/version 2>&1 || fail "/bin leads to /usr/bin here and /bin/ckeri does not answer: $(tr '\n' ' ' </tmp/version)"
+}
+
 # ckeri_runs: the installed command runs for root and for an ordinary user with an empty HOME, and names the release and the commit
 ckeri_runs() {
   local root_home user_home user
@@ -197,6 +223,7 @@ installed_as_required() {
   report /tmp/bad "an ordinary user wrote to what the package installed"
   { grep -rlF /nix/store /opt/ckeri; find /opt/ckeri /usr/bin/ckeri -type l -lname '/nix/*'; } >/tmp/bad || true
   report /tmp/bad "names /nix/store"
+  command_in_usr_bin
 
   local program binary certificates
   program=$(readlink -f "$(command -v ckeri)") || program=
@@ -231,6 +258,90 @@ case_fresh() {
   [ ! -e /nix ] || fail "the package made /nix on a system that had none"
   # for the host to compare with the store
   cp -a /opt/ckeri /work/out/tree
+  removed_entirely
+  [ "$format" = deb ] || return 0
+  removal_keeps_a_folder
+  usr_is_merged_folder
+}
+
+# a folder with the name of the DEB's removal marker that was there before is not the package's to take away
+removal_keeps_a_folder() {
+  mkdir /opt/.ckeri-removal
+  run_page "Verifying a release" DEB /tmp/install.log || return 0
+  run_page "Removing" DEB /tmp/remove.log || return 0
+  [ -d /opt/.ckeri-removal ] || fail "removal took away a folder it did not make: /opt/.ckeri-removal"
+}
+
+# Ubuntu keeps a /bin folder a package brings as /bin.usr-is-merged. Installing closes an empty one of root's to group and others and leaves any other as it
+# is, and nothing there stops the installation. The paths below are written out: this case removes them.
+usr_is_merged_folder() {
+  local left=/bin.usr-is-merged postinst=/var/lib/dpkg/info/ckeri.postinst holds want mode tool
+  if [ -e "$left" ] || [ -L "$left" ]; then
+    fail "setup: $left is there already"
+    return 0
+  fi
+  for holds in "nothing in it" "a file in it" "another owner" "a link to another folder"; do
+    want=775
+    if [ "$holds" = "a link to another folder" ]; then
+      mkdir /tmp/linked
+      chmod 775 /tmp/linked
+      ln -s /tmp/linked "$left"
+    else
+      mkdir "$left"
+      chmod 775 "$left"
+    fi
+    case $holds in
+      "nothing in it") want=755 ;;
+      # a name that a command substitution reads as no output
+      "a file in it") : >/bin.usr-is-merged/$'\n' ;;
+      "another owner") chown 65534:65534 "$left" ;;
+    esac
+    run_page "Verifying a release" DEB /tmp/install.log || return 0
+    mode=$(stat -L -c %a "$left")
+    [ "$mode" = "$want" ] || fail "with $holds, $left is $mode after the install, not $want"
+    run_page "Removing" DEB /tmp/remove.log || return 0
+    if [ -L "$left" ]; then
+      unlink /bin.usr-is-merged
+      rmdir /tmp/linked
+    else
+      [ "$holds" != "a file in it" ] || unlink /bin.usr-is-merged/$'\n'
+      rmdir /bin.usr-is-merged
+    fi
+  done
+
+  # each command the DEB's postinst calls there fails in turn, and the postinst still succeeds
+  run_page "Verifying a release" DEB /tmp/install.log || return 0
+  if [ ! -x "$postinst" ]; then
+    fail "the DEB has no postinst"
+    return 0
+  fi
+  mkdir "$left"
+  for tool in stat ls chmod; do
+    chmod 775 "$left"
+    mkdir -p "/tmp/stub/$tool"
+    printf '#!/bin/sh\n: >/tmp/stub/%s.called\nexit 1\n' "$tool" >"/tmp/stub/$tool/$tool"
+    chmod 755 "/tmp/stub/$tool/$tool"
+    PATH="/tmp/stub/$tool:$PATH" "$postinst" configure >/tmp/postinst.log 2>&1 || fail "a failing $tool makes the DEB's postinst fail: $(tail -n 3 /tmp/postinst.log | tr '\n' ' ')"
+    [ -e "/tmp/stub/$tool.called" ] || fail "setup: the DEB's postinst did not call $tool, so its failure says nothing"
+  done
+  rmdir /bin.usr-is-merged
+}
+
+# the published release whose command was /bin/ckeri, upgraded by the install page's commands
+case_upgrade_published() {
+  local left=/bin.usr-is-merged
+  controls
+  snapshot /tmp/before
+  install_earlier
+  package_record >/tmp/record || fail "setup: the package manager lists no files for the published package"
+  grep -qx /bin/ckeri /tmp/record || fail "setup: the published package does not record /bin/ckeri, so the move of the command is not put to the test"
+  run_page "Verifying a release" "${format^^}" /tmp/install.log || return 0
+  # Ubuntu leaves the folder the earlier package's /bin was given, closed to others and empty; dpkg lists it for no package
+  if [ -d "$left" ]; then
+    [ "$(stat -c '%a %u' "$left")" = "755 0" ] || fail "after the upgrade $left is $(stat -c '%a, owner %u' "$left")"
+    rmdir "$left" || fail "$left is not empty after the upgrade"
+  fi
+  installed_as_required
   removed_entirely
 }
 
@@ -386,14 +497,16 @@ case_list() {
 }
 
 inside() {
-  local format=$1 case_name=$2 version=$3 commit=$4
+  local format=$1 case_name=$2 version=$3 commit=$4 run
   where="$format $case_name"
   # the page writes `sudo`; a system without it gets one that runs the command, the check being root already
   if ! command -v sudo >/dev/null; then
     printf '#!/bin/sh\nexec "$@"\n' >/usr/local/bin/sudo
     chmod 755 /usr/local/bin/sudo
   fi
-  "case_${case_name//-/_}"
+  # a case that ends in -ubuntu is the same case in an Ubuntu container
+  run=${case_name%-ubuntu}
+  "case_${run//-/_}"
 }
 
 # ── on the host ───────────────────────────────────────────────────────
@@ -459,6 +572,16 @@ against_store() {
   [ "$(find "$tree" -type f | wc -l)" -eq "$(awk -F '\t' '$2 == "f" && $1 ~ /^\/opt\/ckeri\//' "$brought" | wc -l)" ] || fail "not every file brought was compared with the store"
 }
 
+# published_package FORMAT: the path of that release's package, fetched into the store unless it is there already; the SHA-256 is the one its release page shows
+published_package() {
+  local name hash
+  case $1 in
+    deb) name=ckeri_0.14.1_amd64.deb hash=0b05a4a29b23a1e14624b6a5eb3cb68d0bed53f32a967102b6130c0398de201b ;;
+    rpm) name=ckeri-0.14.1-1.x86_64.rpm hash=70ffca5aa8e50359ab8e44c3fb4d7d85330e2f7df8bc1b009a02b057a3797997 ;;
+  esac
+  nix-prefetch-url --type sha256 --print-path "$published/$name" "$hash" 2>"$scratch/$1.prefetch" | tail -n 1
+}
+
 # container FORMAT CASE: a container for it, the package, the page and, for the cases after fresh, the earlier package inside, not yet started
 container() {
   local format=$1 case_name=$2 image stage name
@@ -466,6 +589,7 @@ container() {
     deb) image=$debian_image ;;
     rpm) image=$fedora_image ;;
   esac
+  [[ $case_name != *-ubuntu ]] || image=$ubuntu_image
   stage=$scratch/$format-$case_name
   name=ckeri-install-check-$format-$case_name-$$
   mkdir -p "$stage/work/pkg" "$stage/work/out" "$stage/work/earlier"
@@ -599,12 +723,27 @@ host() {
     fi
     where=$format
 
-    if [ -s "$scratch/$format-upgrade/out/brought.tsv" ]; then
-      comm -3 <(cut -f1-5 "$brought" | sort) <(cut -f1-5 "$scratch/$format-upgrade/out/brought.tsv" | sort) >"$scratch/$format.lines"
-      report "$scratch/$format.lines" "an upgrade does not leave what a fresh install leaves"
+    echo "--- $format: upgrading from the published release"
+    if earlier=$(published_package "$format") && [ -f "$earlier" ]; then
+      container "$format" upgrade-published
+      run_case "$format" upgrade-published
+      if [ "$format" = deb ]; then
+        container deb upgrade-published-ubuntu
+        run_case deb upgrade-published-ubuntu
+      fi
     else
-      fail "no list of what an upgrade leaves, so it was not compared with a fresh install"
+      fail "setup: the published package could not be fetched: $(tail -n 3 "$scratch/$format.prefetch" | tr '\n' ' ')"
     fi
+    where=$format
+
+    for case_name in upgrade upgrade-published; do
+      if [ -s "$scratch/$format-$case_name/out/brought.tsv" ]; then
+        comm -3 <(cut -f1-5 "$brought" | sort) <(cut -f1-5 "$scratch/$format-$case_name/out/brought.tsv" | sort) >"$scratch/$format.lines"
+        report "$scratch/$format.lines" "after the case $case_name, not what a fresh install leaves"
+      else
+        fail "the case $case_name gave no list of what it leaves, so it was not compared with a fresh install"
+      fi
+    done
     if [ "$failed" -eq 0 ]; then
       echo "install-check PASS [$format]: $(awk -F '\t' '$2 == "f"' "$brought" | wc -l) files and $(awk -F '\t' '$2 == "d"' "$brought" | wc -l) folders under /opt/ckeri, root's to write alone, as a fresh install and as an upgrade; Nix's store left as it was"
     fi

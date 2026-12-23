@@ -48,9 +48,9 @@ import Cardano.Slotting.Time (SystemStart (..), mkSlotLength)
 import Control.Monad (forM_, unless)
 import Data.ByteString qualified as BS
 import Data.ByteString.Short qualified as SBS
+import Data.Either (isLeft)
 import Data.Foldable (toList)
 import Data.IORef (modifyIORef', newIORef, readIORef)
-import Data.Either (isLeft)
 import Data.List (isInfixOf)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map

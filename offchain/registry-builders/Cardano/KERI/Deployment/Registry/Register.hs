@@ -54,8 +54,9 @@ import Cardano.KERI.Deployment.Registry.Transaction.Register (bookRegistrations,
 import Cardano.KERI.Deployment.Registry.Transaction.Registration (BookedRequest (..), eligibleOpening, registrationRecord)
 import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..), ValidityPlan, activeTokenName, checkpointAddress, statePolicyId)
 import Cardano.KERI.Deployment.Script (Blueprint, Observers (..), ScriptArtifact (..))
-import Cardano.KERI.Deployment.TransactionRuntime (transactionId)
+import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..), transactionId)
 import Cardano.Ledger.Address (Addr)
+import Cardano.Ledger.Alonzo.PParams (ppMaxTxExUnitsL)
 import Cardano.Ledger.Api.Tx (bodyTxL)
 import Cardano.Ledger.Api.Tx.Body (outputsTxBodyL)
 import Cardano.Ledger.Api.Tx.Out (TxOut, valueTxOutL)
@@ -73,7 +74,7 @@ import Data.ByteString (ByteString)
 import Data.ByteString.Short qualified as SBS
 import Data.Foldable (toList)
 import Data.IORef (IORef, modifyIORef', newIORef, readIORef, writeIORef)
-import Data.List (find)
+import Data.List (find, isInfixOf)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe)
 import Data.Text qualified as T
@@ -205,7 +206,7 @@ rehearsed rt request = do
     premint <- readIORef premintRef
     case ran of
         Left failure -> pure (Left (ofBooking premint (RegisterTransaction (nodeFailure rt failure))))
-        Right (Left failure) -> pure (Left (ofBooking premint failure))
+        Right (Left failure) -> Left . ofBooking premint <$> atTheLimit rt failure
         Right (Right _) -> Right <$> readIORef units
   where
     ofBooking (Just _) (RegisterTransaction failure) | not (ofNode failure) = RegisterBookingForeseen failure
@@ -215,6 +216,35 @@ rehearsed rt request = do
         NodeFailed _ -> True
         NodeDown _ -> True
         _ -> False
+
+{- | A script the evaluation stopped for want of units ran under the most one transaction may use, whatever its purpose declared: the
+stop names the purpose and that limit, in place of the evaluator's dump, which names neither.
+-}
+atTheLimit :: RegistryRuntime -> RegisterFailure -> IO RegisterFailure
+atTheLimit rt failure =
+    tryNode (trQueryProtocolParams (rtTransactions rt)) >>= \case
+        Left _ -> pure failure
+        Right parameters -> pure (mapEvaluation (overLimit (parameters ^. ppMaxTxExUnitsL)) failure)
+  where
+    overLimit (ExUnits memory steps) message
+        | "overspending the budget" `isInfixOf` message =
+            "budget-exceeded: the script of "
+                <> takeWhile (/= ':') message
+                <> " alone needs more than the "
+                <> show memory
+                <> " memory and "
+                <> show steps
+                <> " steps one transaction may use"
+        | otherwise = message
+
+-- | A change of what the evaluation said, wherever a stop before anything was sent carries it.
+mapEvaluation :: (String -> String) -> RegisterFailure -> RegisterFailure
+mapEvaluation change = \case
+    RegisterAfterCertificates settled inner -> RegisterAfterCertificates settled (mapEvaluation change inner)
+    RegisterStepEvaluationRefused step message -> RegisterStepEvaluationRefused step (change message)
+    RegisterStepStopped step (EvaluationFailed message) -> RegisterStepStopped step (EvaluationFailed (change message))
+    RegisterTransaction (EvaluationFailed message) -> RegisterTransaction (EvaluationFailed (change message))
+    other -> other
 
 -- | The step an event settles and the units it was evaluated at.
 unitsOfStep :: RegisterEvent -> Maybe (Maybe RegisterStep, ExUnits)

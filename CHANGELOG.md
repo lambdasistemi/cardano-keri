@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+### Added
+
+- the demo on any test chain: `demo-settings --koios-url URL --network-magic N --network-time DIR` writes the settings of a local chain, `--state-token` changes the registry alone, and `demo-settings --show` prints what is set and what is missing
+- at a terminal with no `--trace`, `ckeri` writes one line for each transaction it sends, and one line before a batch signed from a vault; any `--trace` flag gives the trace as before
+
+### Fixed
+
+- the demo shell's `devnet` starts a local chain with epochs of 900 slots, long enough for a registry deploy
+- `ckeri registry deploy` refuses, before it builds anything, a run whose transactions would expire before they are sent (`window-too-short`), and says how long to wait
+- a deploy that stops part way says at the terminal how many of its transactions are on the chain, and what running it again costs
+
 ## 0.14.0
 
 ### Breaking Changes

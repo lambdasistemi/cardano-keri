@@ -7,7 +7,7 @@ The values that stay the same from one command to the next are typed **once**, i
 
 The demo shell keeps the folder it was entered from, so `singular.json` sits beside the vaults and the identifier's export. No other file of the skill holds a setting.
 
-**Who writes them.** The person, once, before the first command, with the demo shell's own command `demo-settings` (preprod's Koios address and network magic 1 are built in; `--state-token` adds the registry's token; `--force` replaces files that exist), which prints what it wrote in both files. For a chain that is not preprod (the local test chain) there is no such command: the person saves the examples below with their own editor. In advisor mode you give them the command; the files hold no secret, so you may read them afterwards, and you never write them yourself. They are the person's own files: they never go into the repository.
+**Who writes them.** The person, once, before the first command, with the demo shell's own command `demo-settings`, which prints what it wrote. With no chain flag it is preprod (its Koios address and network magic 1 are built in); for any other test chain it takes `--koios-url`, `--network-magic` and `--network-time` together. `--state-token` alone writes the registry's token and changes nothing else; `--force` replaces files that exist. `demo-settings --show` prints what both files hold and names what is missing, unreadable or unknown; it writes nothing, does not ask the provider, and exits 0 only when the files are complete. In advisor mode you give them the command; the files hold no secret, so you may read them afterwards, and you never write them yourself. They are the person's own files: they never go into the repository.
 
 ## The wallet configuration file
 
@@ -27,7 +27,7 @@ koios-url: https://preprod.koios.rest/api/v1
 network-magic: 1
 ```
 
-(On the local chain the file has `network-time` as well, and `network-magic` is 42.)
+(On the local chain the file has `network-time` as well, and `network-magic` is 42: `demo-settings --koios-url <PROVIDER_URL> --network-magic 42 --network-time <NETWORK_TIME_DIRECTORY>`.)
 
 ## `singular.json`
 
@@ -65,7 +65,7 @@ A file that is not JSON (or not YAML), not one object, or holds a key the progra
 
 ## Asking for the values
 
-If the wallet configuration file does not exist, ask, one at a time: "Is this the local test chain (network magic 42) or preprod (network magic 1)?"; "What is the Koios address?" (**say first what Koios is: the service the commands read the chain through; the local chain needs no token; only some hosted services want one, so do not ask for a token file unless the person names one**); for the local chain, "Which directory is the chain's network time?". Then give them the text to save, as in the example. Mainnet: refuse. **Paths and addresses only: never a passphrase, key, seed or vault content.** The written go for preprod is not a setting: it is a message in the conversation, quoted back, each time.
+If the wallet configuration file does not exist, ask, one at a time: "Is this the local test chain (network magic 42) or preprod (network magic 1)?"; "What is the Koios address?" (**say first what Koios is: the service the commands read the chain through; the local chain needs no token; only some hosted services want one, so do not ask for a token file unless the person names one**); for the local chain, "Which directory is the chain's network time?". Then give them the `demo-settings` command with those values. Mainnet: refuse. **Paths and addresses only: never a passphrase, key, seed or vault content.** The written go for preprod is not a setting: it is a message in the conversation, quoted back, each time.
 
 ## What is not a setting: the person's own notes
 

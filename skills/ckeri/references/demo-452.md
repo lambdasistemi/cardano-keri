@@ -20,8 +20,8 @@ Roles: **controller** (deploys the registry, books, owns the identifier), **fold
 
 | step | command | signs or spends |
 |---|---|---|
-| 0 | the entry of the shell, then `kli version` and `demo-settings` (it writes the wallet configuration file and `singular.json`) | no |
-| 1 | `ckeri wallet create --out controller.vault --network-magic 1`, then the same for `folder.vault` and `returner.vault`; fund each from the faucet | no (the faucet pays) |
+| 0 | the entry of the shell, then `kli version`; on preprod `demo-settings` (it writes the wallet configuration file and `singular.json`) | no |
+| 1 | `ckeri wallet create --out controller.vault --network-magic 1`, then the same for `folder.vault` and `returner.vault`; fund each from the faucet. On a local test chain: `--network-magic 42`, then `devnet …`, which funds them, then `demo-settings` with the chain's three values | no (the faucet or the local chain pays) |
 | 2 | `ckeri registry deploy --signing-key-vault controller.vault` and five terms (skipped by a person given a registry) | yes, controller |
 | 3 | `kli init --name alice`, `kli incept --name alice --alias alice`, `kli status --name alice --alias alice`, `kli export --name alice --alias alice --files` | the identifier's own witnessed inception, no chain cost |
 | 4 | `ckeri registry register --signing-key-vault controller.vault --kli-export <EXPORT_FILE> --deposit 77000000` | yes, controller |
@@ -38,7 +38,7 @@ Roles: **controller** (deploys the registry, books, owns the identifier), **fold
 
 **Ask first, in one question, before anything else: "Does your shell stay open between the commands I give you, or does each command run on its own?"** Every step below is typed by the person in an open terminal, because the prompts for a passphrase need their keyboard; with a tool that runs one command per call, each command is given in the per-command form: `nix shell --ignore-env --keep-env-var HOME --keep-env-var TERM 'github:lambdasistemi/cardano-keri?dir=offchain#demo' --command bash -c 'cd ckeri-demo && <COMMAND>'`, and the person runs it in their own terminal. Each call starts in the folder the person runs it from, not in `ckeri-demo`, so the form itself names the folder once, with the `cd` inside the quotes: it belongs to the tool's wrapper and the person does not type it at an open shell. The folder must exist first: the `mkdir ckeri-demo` below is run once, outside the shell, in the folder the person will run the calls from, and the vaults, `singular.json` and the identifier's export are all in `ckeri-demo`.
 
-First an empty folder, **outside** the demo shell (the shell holds no `mkdir`). Which lines apply depends on the way of working the first question found out: **a shell that stays open** runs both blocks below, so the shell is entered from inside `ckeri-demo`; **one command per call** runs the first block only, once, in the folder where every call will run, and never the second: each call's form enters `ckeri-demo` itself, so a second `cd` would look for `ckeri-demo/ckeri-demo`.
+First an empty folder, **before** entering the demo shell. Which lines apply depends on the way of working the first question found out: **a shell that stays open** runs both blocks below, so the shell is entered from inside `ckeri-demo`; **one command per call** runs the first block only, once, in the folder where every call will run, and never the second: each call's form enters `ckeri-demo` itself, so a second `cd` would look for `ckeri-demo/ckeri-demo`.
 
 ```sh outside
 mkdir ckeri-demo
@@ -88,11 +88,19 @@ It prints what it wrote (the same text as the examples of `references/config.md`
 demo-settings --state-token <STATE_TOKEN>
 ```
 
-**The organisers' written go.** Signing on preprod needs it: the message in which the organisers say, in writing, that this person may sign and spend on preprod. The person gets it from the organisers **before starting**, and has it to hand (quoted back to you in the conversation) before the first command that signs: step 2, or step 4 for a person given a registry. Without it, stop there; nothing before that step signs or spends.
+At any later time this prints what both files hold, and names what is missing, unreadable or unknown; it writes nothing and does not ask the provider:
+
+```sh
+demo-settings --show
+```
+
+**On a local test chain, do not type it yet:** the chain does not exist until step 1 starts it, and step 1 ends with the command that writes both files for it.
+
+**The organisers' written go (preprod only).** A local test chain needs none: its coins are made by whoever starts it. Signing on preprod needs it: the message in which the organisers say, in writing, that this person may sign and spend on preprod. The person gets it from the organisers **before starting**, and has it to hand (quoted back to you in the conversation) before the first command that signs: step 2, or step 4 for a person given a registry. Without it, stop there; nothing before that step signs or spends.
 
 Nothing is signed or spent in this step. Not observed: the preprod entry from the reference the organisers give (it must point at a revision that holds the package `demo`).
 
-## Step 1. Three wallets, and the faucet (nothing signed)
+## Step 1. Three wallets, and their funds (nothing signed)
 
 A wallet is a vault: a file holding a key, locked by a passphrase the person chooses. For each role (the same passphrase may be used for all three in a demo; it is typed at a hidden prompt, never in a command):
 
@@ -101,6 +109,8 @@ ckeri wallet create --out controller.vault --network-magic 1
 ckeri wallet create --out folder.vault --network-magic 1
 ckeri wallet create --out returner.vault --network-magic 1
 ```
+
+On a local test chain the number is 42: `--network-magic 42` in each of the three.
 
 Each asks `New vault passphrase:` and `Confirm vault passphrase:` (the echo is off: nothing appears while typing) and prints one line, the address of the new wallet. Expected shape (observed, local chain; a preprod address also starts `addr_test1`):
 
@@ -116,17 +126,40 @@ The address is the one value of this step to keep, per wallet (the vault file's 
 
 **See that the funds arrived, before step 2.** No command of the demo shell shows a wallet's balance or outputs: `singular` has none. So the person opens the address in a browser (not observed): `https://preprod.cardanoscan.io/address/<ADDRESS>` with the wallet's address in place of `<ADDRESS>` (the line step 1 printed for it; `ckeri wallet address --signing-key-vault controller.vault --network-magic 1` prints it again). The balance shows within a minute or two of the faucet's answer. What each wallet must show before the deploy: the **controller** at least **650 tADA** (the faucet request above is at least 700; the deploy ties up 460.8 of it), and the **folder** and the **returner** **20 tADA** each; for a person given a registry with the terms of step 2, the controller **200 tADA**. Less than that: ask the faucet again, to the same address, and look again; do not start step 2 on a short balance. A person who cannot open a browser, or whose wallets someone else funded (the organisers at a demonstration), takes the funder's confirmation of the transaction that paid each address, its transaction reference and the amounts, in place of the explorer check; and for the controller the deploy's own refusal is the backstop: with too little money it stops before anything is submitted or spent (22 December, local chain, with a wallet given 20 tADA, exit 10: `funds-below-requirement: the publications need at least 460756240 lovelace of outputs that carry no script or datum, the wallet holds 10000000`, under the line `refused by the client: nothing was submitted`); it checks what the deploy ties up, not the bookings after it. From 0.14.0 the line reads: `funds-below-requirement: the publications need at least N lovelace in outputs this command may spend (not a published script, nor a datum that is not a repayment of this application), the wallet holds M`.
 
+### On a local test chain: start the chain, which funds the wallets
+
+There is no faucet and no explorer: the chain is started with the three addresses and pays them as it starts. Open a second terminal in the same `ckeri-demo` folder, enter the demo shell there with the same line, and type, with the three addresses pasted:
+
+```sh
+devnet --protocol-version 11 --evidence-dir evidence --fund-address <CONTROLLER_ADDRESS>:6:5000000000 --fund-address <FOLDER_ADDRESS>:4:500000000 --fund-address <RETURNER_ADDRESS>:4:500000000
+```
+
+The start takes about five minutes (4 min 37 s on a second start of a warm machine, 23 December), nearly all of it the chain raising its protocol version, which waits for three of its own 90-second epochs; nothing on the machine shortens it. Start it before the people watching arrive. It prints many lines of its own: say so before the person types it, and have them wait. When the chain is up and the wallets are paid it prints one line of JSON, the one that begins `{"independentSourceDirectory"`, and it keeps running: leave that terminal alone until the demo ends (Ctrl-C there stops the chain, and everything on it is gone). From that line take `providerUrl` and `networkTimeDirectory`, and in the first terminal type:
+
+```sh
+demo-settings --koios-url <PROVIDER_URL> --network-magic 42 --network-time <NETWORK_TIME_DIRECTORY>
+demo-settings --show
+```
+
+The demo shell's `devnet` makes epochs of 90 seconds, long enough for every command of this page.
+
 ## Step 2. Deploy a registry of the demo's own (signs and spends, controller)
 
-**If you were given a registry, skip this step; its state token is already in `singular.json` if step 0 was run with `demo-settings --state-token <STATE_TOKEN>`, and otherwise `demo-settings --state-token <STATE_TOKEN> --force` puts it there.** It is a registry of this shell's own release: the shell refuses to work with one whose contracts or minimum ada are another release's, the first demo registry among them. The other terms are the ones its deployer chose; the waits below are those of the line of this step, so ask the organisers for the process time if the registry was deployed with another line, and go by the `deadline-ms` each booking prints: request 1 must be folded before its own, and the return of request 2 waits for its own (steps 8 and 9). Not observed on preprod: if a fold is refused because its deadline passed, start again from step 4.
+**If you were given a registry, skip this step; `demo-settings --state-token <STATE_TOKEN>` puts its state token in `singular.json`, if step 0 did not.** It is a registry of this shell's own release: the shell refuses to work with one whose contracts or minimum ada are another release's, the first demo registry among them. The other terms are the ones its deployer chose; the waits below are those of the line of this step, so ask the organisers for the process time if the registry was deployed with another line, and go by the `deadline-ms` each booking prints: request 1 must be folded before its own, and the return of request 2 waits for its own (steps 8 and 9). Not observed on preprod: if a fold is refused because its deadline passed, start again from step 4.
 
-The registry's terms are chosen once, here; they stay on the line because they belong to this one command. Say them in plain words: the registration cost (what a booking pays the registry, in lovelace), the minimum tip (what the folder keeps for folding), the process time (how long, in milliseconds, a booking stays open before it can be returned), the booking width, and the fault bound, the number of historical witnesses that may sign conflicting rotations (here 0). The minimum ADA of a checkpoint output is the release's (5 ADA) and is not chosen at deploy. **Why 0:** with a fault bound F and N witnesses in the outgoing pool, a rotation needs receipts from floor((N + F) / 2) + 1 of them; with F = 0 that is a plain majority of the outgoing pool, and two such majorities share a witness, so the guarantee holds as long as no historical witness signs both of two conflicting rotations, which is all 0 assumes (a larger F never asks for fewer outgoing receipts, asks for more on some roster sizes (the requirement grows by one each time N + F reaches an even number: with five outgoing witnesses F = 0 asks for three receipts and F = 1 asks for four, with six both ask for four), and tolerates up to F such witnesses; use another value only with a reason written beside the command). **The minimum ada is the release's, 5000000:** the line does not carry it, and a line that adds a flag for it is refused as a flag ckeri does not read (exit 2, with the usage and the pointer to its help). The release's termination carrier (1500000 lovelace) plus the minimum tip must fit within the minimum ada, so the minimum tip is at most 3500000. The process time and the booking width are the two terms that depend on how fast the chain makes blocks. On preprod (a block about every 20 seconds) a booking is two transactions that each need a block, and a fold needs one, so the booking width is 210000, time for about ten blocks, and the process time 360000, counted from the end of that width: request 1 can be folded for at least six minutes after its booking lands (seven and a half on 21 December), and the exact end is its `deadline-ms`. **On the local test chain (blocks every 0.1 second) the same line takes `--process-time 240000 --booking-width 90000`**; the other terms do not depend on the block time. A booking width of 5000 leaves five seconds to build a booking and send it: on a busy machine it was refused as expired (22 December). **On the local chain any write may be refused now and then with `… validity upper bound N is at or before the tip slot M: rebuild the bundle`** (exit 10): that chain's epochs last 50 seconds and a transaction built late in one can expire before it is sent. Nothing was submitted or spent: type the same command again.
+The registry's terms are chosen once, here; they stay on the line because they belong to this one command. Say them in plain words: the registration cost (what a booking pays the registry, in lovelace), the minimum tip (what the folder keeps for folding), the process time (how long, in milliseconds, a booking stays open before it can be returned), the booking width, and the fault bound, the number of historical witnesses that may sign conflicting rotations (here 0). The minimum ADA of a checkpoint output is the release's (5 ADA) and is not chosen at deploy. **Why 0:** with a fault bound F and N witnesses in the outgoing pool, a rotation needs receipts from floor((N + F) / 2) + 1 of them; with F = 0 that is a plain majority of the outgoing pool, and two such majorities share a witness, so the guarantee holds as long as no historical witness signs both of two conflicting rotations, which is all 0 assumes (a larger F never asks for fewer outgoing receipts, asks for more on some roster sizes (the requirement grows by one each time N + F reaches an even number: with five outgoing witnesses F = 0 asks for three receipts and F = 1 asks for four, with six both ask for four), and tolerates up to F such witnesses; use another value only with a reason written beside the command). **The minimum ada is the release's, 5000000:** the line does not carry it, and a line that adds a flag for it is refused as a flag ckeri does not read (exit 2, with the usage and the pointer to its help). The release's termination carrier (1500000 lovelace) plus the minimum tip must fit within the minimum ada, so the minimum tip is at most 3500000. The process time and the booking width are the two terms that depend on how fast the chain makes blocks. On preprod (a block about every 20 seconds) a booking is two transactions that each need a block, and a fold needs one, so the booking width is 210000, time for about ten blocks, and the process time 360000, counted from the end of that width: request 1 can be folded for at least six minutes after its booking lands (seven and a half on 21 December), and the exact end is its `deadline-ms`. **On the local test chain (blocks every 0.1 second) type the second line below, with `--process-time 240000 --booking-width 90000`**; the other terms do not depend on the block time. A booking width of 5000 leaves five seconds to build a booking and send it: on a busy machine it was refused as expired (22 December).
 
 ```sh
 ckeri registry deploy --signing-key-vault controller.vault --registration-cost 1000000 --minimum-tip 500000 --process-time 360000 --booking-width 210000 --max-equivocators 0
 ```
 
-The command asks `Vault passphrase:` (hidden), then works: ten transactions, one after the other (18.3 seconds on the local chain on 22 December; on preprod each needs a block, so expect several minutes). Expected (22 December): `ckeri: not for mainnet`, the prompt, then
+On a local test chain, whose blocks come every 0.1 second, type this line in its place:
+
+```sh
+ckeri registry deploy --signing-key-vault controller.vault --registration-cost 1000000 --minimum-tip 500000 --process-time 240000 --booking-width 90000 --max-equivocators 0
+```
+
+The command asks `Vault passphrase:` (hidden), says `signing and sending 10 transactions; this can take a minute`, then works: ten transactions, one after the other (18.3 seconds on the local chain on 22 December; on preprod each needs a block, so expect several minutes). Expected (22 December): `ckeri: not for mainnet`, the prompt, then
 
 ```text
 registry deploy success ................................................ 18.3s
@@ -134,10 +167,10 @@ registry deploy success ................................................ 18.3s
 
 and then a short summary: the command, `success` and the time it took, then **the value to keep, `stateToken`** (`POLICY.NAME`, two hex words joined by a dot, 56 and 64 characters), and one line `receipt:` naming the file that holds the whole receipt (a JSON document of over a thousand lines under the state directory's receipts; it also names `"outcome": "success"` and the ten `steps`). When the output is not a terminal, the whole receipt is printed instead. The deploy writes no file of its own (the receipt holds the release identity and the reference outputs): nothing later needs them. Cost (22 December): 7.3 tADA of fees, 9.0 in the registry's own three outputs, and nine outputs worth 460.8 tADA created for the controller itself (the amounts of step 1). Mistakes: `scripts-refused: booking-attestation compiled code not found in production blueprint` means the shell does not hold the blueprint of its own build (a shell older than this page: stop and say so); `partially configured write: missing --koios-url` means no provider was found: the wallet configuration file (`config.yaml` under `cwt` in `$XDG_CONFIG_HOME` or `~/.config`) is absent or has no `koios-url` key, and neither `--koios-url` nor `CWT_KOIOS_URL` was given (`demo-settings` writes that file; `singular.json` holds the registry only and never the provider).
 
-**Put the state token into the file.** The person pastes the `stateToken` value that the summary shows into one command, which writes the file again with the token in it (`--force` says that the file may be replaced):
+**Put the state token into the file.** The person pastes the `stateToken` value that the summary shows into one command, which writes it into `singular.json` and changes nothing else:
 
 ```sh
-demo-settings --state-token <STATE_TOKEN> --force
+demo-settings --state-token <STATE_TOKEN>
 ```
 
 Every registry command after this one reads it from the file.

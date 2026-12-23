@@ -29,7 +29,6 @@ module Cardano.KERI.Deployment.Registry.Write (
     noticeBeforeSending,
     leaveThrough,
     writeRegistry,
-    stagedSoFar,
     registryToken,
 ) where
 
@@ -60,7 +59,7 @@ import Data.Either (fromRight)
 import Data.Foldable (toList)
 import Data.IORef (IORef, atomicModifyIORef', newIORef, readIORef)
 import Data.List (partition)
-import Data.Maybe (isJust, isNothing)
+import Data.Maybe (isNothing)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Lens.Micro ((^.))
@@ -129,10 +128,10 @@ writeRegistry tracer command opened provider confirmTimeout token body = do
     let writeSettings = WriteSettings provider (openedSigner opened) confirmTimeout
     stateWrite (serviceEnv tracer) Nothing token command writeSettings $ \wc reconciled -> do
         built <- withTracedRegistryProvider tracer provider $ \ledger -> do
-            runtime <- providerRuntimeOf (providerMagic provider) (openedSigner opened) (stagedSoFar wc) ledger
+            runtime <- providerRuntimeOf (providerMagic provider) (openedSigner opened) (stagedReader wc) ledger
             counter <- newIORef 1
             payer <- either (failWith ClientRefusal) pure (decodePaymentAddress (openedPayer opened))
-            body (isJust (wcStaged wc)) ledger runtime{rtStaged = isJust (wcStaged wc), rtSettle = leaveThrough wc counter} payer
+            body (rtStaged runtime) ledger runtime{rtSettle = leaveThrough wc counter} payer
         fields <- either (failWith ClientRefusal . renderProviderNotBuilt) pure built
         announceSend wc
         -- the reconciliation of the earlier run, as Singular's own write reports it, stays in the receipt
@@ -272,16 +271,15 @@ refusedWithPlanned class' settled why fields =
   where
     (kept, planned) = partition ((`elem` settled) . fst) fields
 
-{- | The transactions the staged run of a write holds so far, in the order they were built: Singular's own record of them, none when the run is
-not staged. The reads of the command are laid over them.
+{- | The transactions the staged run of a write holds, read as they stand, in the order they were built: Singular's own record of them.
+A write that is not staged has none to give, which is how the runtime knows it is not. The reads of the command are laid over them.
 -}
-stagedSoFar :: WriteContext -> IO [StagedTransaction]
-stagedSoFar wc = maybe (pure []) (fmap (map snd) . readIORef . srTxs) (wcStaged wc)
+stagedReader :: WriteContext -> Maybe (IO [StagedTransaction])
+stagedReader wc = fmap (map snd) . readIORef . srTxs <$> wcStaged wc
 
--- | What the body of a deployment is given by the write it runs through: whether the run is staged for an external signer, the reconciliation of an earlier run, the runtime over the provider with its transactions leaving through the write, and the paying address.
+-- | What the body of a deployment is given by the write it runs through: the reconciliation of an earlier run, the runtime over the provider with its transactions leaving through the write, and the paying address.
 data DeployRun = DeployRun
-    { deployStaged :: !Bool
-    , deployReconciled :: !Value
+    { deployReconciled :: !Value
     , deployRuntime :: !RegistryRuntime
     , deployPayer :: !Addr
     }
@@ -296,13 +294,12 @@ productionDeployWriter :: DeployWriter
 productionDeployWriter tracer opened provider confirmTimeout token body =
     stateWrite (serviceEnv tracer) Nothing token "registry deploy" (WriteSettings provider (openedSigner opened) confirmTimeout) $ \wc reconciled -> do
         built <- withTracedRegistryProvider tracer provider $ \ledger -> do
-            runtime <- providerRuntimeOf (providerMagic provider) (openedSigner opened) (stagedSoFar wc) ledger
+            runtime <- providerRuntimeOf (providerMagic provider) (openedSigner opened) (stagedReader wc) ledger
             counter <- newIORef 1
             payer <- either (failWith ClientRefusal) pure (decodePaymentAddress (openedPayer opened))
             body
                 DeployRun
-                    { deployStaged = isJust (wcStaged wc)
-                    , deployReconciled = reconciled
+                    { deployReconciled = reconciled
                     , deployRuntime = runtime{rtSettle = leaveThrough wc counter}
                     , deployPayer = payer
                     }

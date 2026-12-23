@@ -155,8 +155,7 @@ deployOver reads' = do
     let writer _ _ _ _ _ body =
             body
                 DeployRun
-                    { deployStaged = False
-                    , deployReconciled = Null
+                    { deployReconciled = Null
                     , deployRuntime = runtime{rtSettle = \_ tx -> modifyIORef' handed (<> [tx]) >> failWith ClientRefusal "stop here"}
                     , deployPayer = payer
                     }

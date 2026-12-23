@@ -208,7 +208,7 @@ scriptedDeployWriter script _tracer opened provider confirmTimeout token body = 
     answered <- newIORef Nothing
     script (Reached "registry deploy" (openedSigner opened) provider (openedPayer opened) confirmTimeout token) $ \(runtime, payer) -> do
         let settling = runtime{rtSettle = settleByScript (rtTransactions runtime)}
-        body DeployRun{deployStaged = False, deployReconciled = Null, deployRuntime = settling, deployPayer = payer}
+        body DeployRun{deployReconciled = Null, deployRuntime = settling, deployPayer = payer}
             >>= writeIORef answered . Just
     readIORef answered >>= maybe (failWith ClientRefusal "the script did not run the deployment") pure
 

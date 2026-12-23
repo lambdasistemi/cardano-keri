@@ -412,7 +412,7 @@ spec = describe "a provider that refuses a read before anything is submitted end
                                 { rtUtxosAt = \address -> readIORef settled >>= \gone -> if gone then writeIORef fired True >> throwIO failure else rtUtxosAt base address
                                 , rtSettle = \name tx -> settleByScript (rtTransactions base) name tx <* writeIORef settled True
                                 }
-                        writer _ _ _ _ _ body = body DeployRun{deployStaged = False, deployReconciled = Null, deployRuntime = runtime, deployPayer = walletAddress}
+                        writer _ _ _ _ _ body = body DeployRun{deployReconciled = Null, deployRuntime = runtime, deployPayer = walletAddress}
                     (code, out, err) <- withCurrentDirectory directory (runCaptured (runRegistryDeployWith writer (settingsIn blueprintPath directory)))
                     -- the send happened and the refusal fired after it
                     readIORef settled `shouldReturn` True

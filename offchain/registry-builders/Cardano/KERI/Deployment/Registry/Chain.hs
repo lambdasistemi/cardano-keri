@@ -160,7 +160,7 @@ data RegistryRuntime = RegistryRuntime
     rest, because it is the provider that cannot be used and not the command that is refused
     -}
     , rtStaged :: !Bool
-    -- ^ whether the run only stages its transactions for an external signer: none is signed or sent, so none has settled
+    -- ^ whether the run builds every transaction before any is sent, as a run that signs from a vault or writes a bundle does, so none has settled
     , rtSettle :: !(Text -> ConwayTx -> IO ConwayTx)
     {- ^ the way a built transaction leaves a deployment: the journal step it is named for and the transaction, answered with the transaction as it
     left (signed, or unsigned when a staged run keeps it for an external signer). Singular's write path: it signs, journals, hands over and confirms (or stages),

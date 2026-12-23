@@ -1703,7 +1703,7 @@ spellingExportJourney _startMs socket lsq ltxs = do
             seen <- pollOutput provider txId [0] (const True)
             maybe (fail (step <> ": the transaction " <> show txId <> " was not seen on the node")) (const (pure (addKeyWitness genesisSignKey tx))) seen
     deployedOver <- withRegistryProvider providerSettings $ \ledger -> do
-        base <- providerRuntimeOf 42 (SignerKeyFile payerKeyFile) (pure []) ledger
+        base <- providerRuntimeOf 42 (SignerKeyFile payerKeyFile) Nothing ledger
         Deploy.deployRegistry base{rtSettle = settleOnDevnet} (const (pure ())) (Deploy.DeployRequest terms historicalBlueprint genesisAddr Nothing)
     deployed <- either (fail . Text.unpack) pure deployedOver >>= either (fail . show) pure
     Files.writeDeploymentFiles identityFile recordFile (Deploy.deployedIdentity deployed) (Deploy.deployedRecord deployed) >>= either (fail . show) pure

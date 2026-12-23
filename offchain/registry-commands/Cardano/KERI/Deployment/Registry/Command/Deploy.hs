@@ -162,7 +162,7 @@ writeDeployment writer tracer opened settings = do
             either
                 ( \failure ->
                     let said = unlines (renderFailure failure)
-                     in case deployStopClass (deployStaged run) failure of
+                     in case deployStopClass (rtStaged runtime) failure of
                             NodeUnavailable -> failWithFields NodeUnavailable said [("spend", toJSON zeroSpend)]
                             class' -> failWith class' said
                 )
@@ -171,7 +171,7 @@ writeDeployment writer tracer opened settings = do
         -- the files asked for are written when the whole deployment settled: here for the key file, whose steps settled one by one; after
         -- the run for the vault, which signs and sends the staged bodies at its end; never for the external signer, whose run only stages
         writeIORef outcomeRef (Just deployed)
-        unless (deployStaged run) (writeFiles deployed)
+        unless (rtStaged runtime) (writeFiles deployed)
         rebuilds <- readIORef rebuilt
         pure . receipt "registry deploy" Success $
             [ ("reconciled", reconciled)

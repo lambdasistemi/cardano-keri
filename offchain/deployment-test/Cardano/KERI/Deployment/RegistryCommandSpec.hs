@@ -22,6 +22,7 @@ import Cardano.KERI.Deployment.Registry.Command.Line (RegistrySettings (..), rea
 import Cardano.KERI.Deployment.Registry.Deploy
 import Cardano.KERI.Deployment.Registry.Files (decodeReferenceRecord, readDeploymentFiles)
 import Cardano.KERI.Deployment.Registry.Transaction.Attestation (AttestationContext (..), deriveFreshnessPolicy)
+import Cardano.KERI.Deployment.Registry.Write (DeployWriter)
 import Cardano.KERI.Deployment.RegistryDeploySpec (
     Chain (..),
     Faults (..),
@@ -43,9 +44,9 @@ import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId, transact
 import Cardano.KERI.TestSupport.Capture (capturing)
 import Cardano.Ledger.Hashes (unsafeMakeSafeHash)
 import Cardano.Ledger.TxIn (TxId (..))
-import Control.Exception (finally, try)
+import Control.Exception (finally, throwIO, try)
 import Control.Monad (forM_)
-import Data.Aeson (Value (..), decode, encode)
+import Data.Aeson (Value (..), decode, encode, object, toJSON, (.=))
 import Data.Aeson.Key qualified as Key
 import Data.Aeson.KeyMap qualified as KeyMap
 import Data.ByteString qualified as BS
@@ -58,6 +59,7 @@ import Data.Maybe (fromJust)
 import Data.Set qualified as Set
 import Data.Text qualified as T
 import Data.Text.Encoding (encodeUtf8)
+import Singular.CLI.Failure (CommandFailure (..))
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Receipt (OutcomeClass (..), exitCodeOf)
 import Singular.CLI.Trace (noTraceRequest)
@@ -69,7 +71,7 @@ import System.IO (stderr, stdout)
 import System.IO.Temp (withSystemTempDirectory)
 import System.Posix.Files (createSymbolicLink, setFileMode)
 import System.Posix.User (getEffectiveUserID)
-import Test.Hspec (Spec, describe, it, pendingWith, shouldBe, shouldReturn, shouldSatisfy)
+import Test.Hspec (Spec, describe, it, pendingWith, shouldBe, shouldContain, shouldReturn, shouldSatisfy)
 
 settingsIn :: FilePath -> FilePath -> RegistryDeploySettings
 settingsIn blueprint directory =
@@ -303,6 +305,32 @@ spec = describe "#351 ckeri registry deploy" $ do
             receiptList "steps" "{\"steps\": [\"a\", 3]}" `shouldBe` Nothing
             receiptList "steps" "{\"other\": []}" `shouldBe` Nothing
 
+    describe "a deployment that stops after a transaction was accepted says so at the terminal" $ do
+        -- the rows are the two deploys of the measurement of 23 December 2026 that cost money, and the shapes beside them
+        it "says its time ran out, that 2 of its 10 transactions are on the chain, and what to do" $
+            stoppedSays (refusedBy closedWindow (ofVault ["sent", "sent", "submission-refused"])) $ \said -> do
+                said `shouldContain` "this deploy stopped: its time ran out"
+                said `shouldContain` "2 of its 10 transactions are on the chain: their fees are spent, and the ada in the scripts they published is tied up"
+                said `shouldContain` "the same command can be typed again: it publishes everything anew, so the wallet needs the whole amount again"
+        it "says it of one transaction" $
+            stoppedSays (refusedBy closedWindow (ofVault ["sent", "submission-refused"])) $ \said -> do
+                said `shouldContain` "1 of its 10 transactions is on the chain: its fee is spent, and the ada in a script it published is tied up"
+        it "says nothing of the kind when none was accepted" $
+            stoppedSays (refusedBy closedWindow (ofVault ["submission-refused"])) $ \said -> do
+                said `shouldSatisfy` (not . ("this deploy stopped" `isInfixOf`))
+                said `shouldSatisfy` (not . ("on the chain" `isInfixOf`))
+        it "counts a transaction whose fate is not known neither as landed nor as lost" $
+            stoppedSays (CommandFailure Timeout "no block took it in time" [("submissions", toJSON (ofVault ["sent", "sent", "sent-unknown"]))]) $ \said -> do
+                said `shouldContain` "this deploy stopped: no block took it in time"
+                said `shouldContain` "2 of its 10 transactions are on the chain, one unknown: "
+        it "gives the reason of the ledger when the window was not the cause" $
+            stoppedSays (refusedBy "ValueNotConservedUTxO" (ofVault ["sent", "submission-refused"])) $ \said -> do
+                said `shouldContain` "this deploy stopped: ValueNotConservedUTxO"
+        it "says the same of a deploy signed with a key file, from the journal of its run" $
+            stoppedSays (CommandFailure LedgerRefusal "publish-hash-proof refused by the node: OutsideValidityIntervalUTxO" [("submissions", toJSON (ofKeyFile ["included", "included", "included", "rejected"]))]) $ \said -> do
+                said `shouldContain` "this deploy stopped: its time ran out"
+                said `shouldContain` "3 of its 10 transactions are on the chain: "
+
     describe "a deployment that cannot begin" $ do
         it "stops before it asks the node anything when a file it would write is already there" $ do
             blueprintPath <- getEnv "KERI_ATTESTED_BLUEPRINT"
@@ -498,3 +526,37 @@ policy after the proof policy's.
 -}
 currentSteps :: [Step]
 currentSteps = withChunkCertificate allSteps
+
+-- | What a deploy whose write ends in this failure says on standard error; its exit status stays the one of the failure's class.
+stoppedSays :: CommandFailure -> (String -> IO ()) -> IO ()
+stoppedSays failure@(CommandFailure class' _ _) judge = do
+    blueprintPath <- getEnv "KERI_ATTESTED_BLUEPRINT"
+    withSystemTempDirectory "registry-command" $ \directory -> do
+        let stopped :: DeployWriter
+            stopped _ _ _ _ _ _ = throwIO failure
+        (outcome, said) <- capturing stderr (try (runRegistryDeployWith stopped (settingsIn blueprintPath directory)))
+        outcome `shouldBe` (Left (exitCodeOf class') :: Either ExitCode ())
+        judge said
+
+-- | A refusal by the ledger of the transaction it refused, with its answer.
+refusedBy :: String -> [Value] -> CommandFailure
+refusedBy answer rows =
+    CommandFailure
+        LedgerRefusal
+        "c5f9d329 was refused by the ledger"
+        [("submissions", toJSON (map answered rows))]
+  where
+    answered (Object row)
+        | KeyMap.lookup "how" row == Just "submission-refused" = Object (KeyMap.insert "ledgerAnswer" (toJSON answer) row)
+    answered row = row
+
+closedWindow :: String
+closedWindow = "ConwayUtxowFailure (UtxoFailure (OutsideValidityIntervalUTxO (ValidityInterval {invalidHereafter = SJust (SlotNo 1999)}) (SlotNo 2004)))"
+
+-- | The submissions of a run signed from a vault: the ten transactions, those after the ones named not sent.
+ofVault :: [T.Text] -> [Value]
+ofVault hows = [object ["how" .= how] | how <- take 10 (hows <> repeat "not-sent")]
+
+-- | The submissions of a run signed with a key file: the transactions its journal prepared, each with the case it met.
+ofKeyFile :: [T.Text] -> [Value]
+ofKeyFile cases = [object ["case" .= met, "observed" .= (met == "included")] | met <- cases]

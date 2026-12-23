@@ -26,20 +26,21 @@ import Cardano.KERI.Deployment.RegistryChunkCertificateSpec (groupInception)
 import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), Faults (..), noFaults, pricedParameters, walletAddress)
 import Cardano.KERI.Deployment.RegistryTestSupport (noSessionProvider, receiptField, scriptedWriter, testKeyFile)
 import Cardano.KERI.Deployment.RegistryTokenFixture (worldResolver)
-import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..), transactionId)
+import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..), renderTransactionId, transactionId)
 import Cardano.KERI.TestSupport.Capture (runCaptured)
 import Cardano.Ledger.Alonzo.PParams (ppMaxTxExUnitsL, ppMaxValSizeL)
 import Cardano.Ledger.Alonzo.Scripts (AsIx)
 import Cardano.Ledger.Api.PParams (ppCoinsPerUTxOByteL)
 import Cardano.Ledger.Api.Tx (bodyTxL, evalTxExUnits, mkBasicTx)
 import Cardano.Ledger.Api.Tx.Body (collateralInputsTxBodyL, collateralReturnTxBodyL, inputsTxBodyL, mkBasicTxBody, outputsTxBodyL, referenceInputsTxBodyL)
-import Cardano.Ledger.Api.Tx.Out (mkBasicTxOut, referenceScriptTxOutL)
+import Cardano.Ledger.Api.Tx.Out (TxOut, addrTxOutL, mkBasicTxOut, referenceScriptTxOutL)
 import Cardano.Ledger.BaseTypes (StrictMaybe (..), TxIx (..))
 import Cardano.Ledger.Coin (Coin (..), CoinPerByte (..), compactCoinOrError)
+import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.Conway.Scripts (ConwayPlutusPurpose)
 import Cardano.Ledger.Core (getMinCoinTxOut, ppMaxTxSizeL, sizeTxF)
-import Cardano.Ledger.Hashes (unsafeMakeSafeHash)
-import Cardano.Ledger.Mary.Value (MaryValue (..))
+import Cardano.Ledger.Hashes (ScriptHash (..), unsafeMakeSafeHash)
+import Cardano.Ledger.Mary.Value (AssetName (..), MaryValue (..), MultiAsset (..), PolicyID (..))
 import Cardano.Ledger.Plutus.ExUnits (ExUnits (..))
 import Cardano.Ledger.State (UTxO (..))
 import Cardano.Ledger.TxIn (TxId (..), TxIn (..))
@@ -60,6 +61,7 @@ import Data.Maybe (fromJust)
 import Data.Sequence.Strict qualified as StrictSeq
 import Data.Set qualified as Set
 import Data.Time.Clock.POSIX (posixSecondsToUTCTime)
+import Data.Word (Word8)
 import Lens.Micro ((&), (.~), (^.))
 import Singular.CLI.Live (receipt)
 import Singular.CLI.Receipt (OutcomeClass (..), exitCodeOf)
@@ -119,8 +121,77 @@ halved = Map.map (fmap (\(ExUnits memory steps) -> ExUnits (memory `div` 2) (ste
 zeroLine :: String
 zeroLine = "nothing was submitted; nothing was spent"
 
+-- | The reference of an output planted beside what the deployment published, by its tag.
+besideRef :: Word8 -> TxIn
+besideRef tag = TxIn (TxId (unsafeMakeSafeHash (fromJust (hashFromBytes (BS.replicate 32 tag))))) (TxIx 0)
+
+-- | The booking wallet keeps what the deployment published and holds, beside it, the outputs given.
+holdOnly :: World -> [(Word8, TxOut ConwayEra)] -> IO ()
+holdOnly world beside =
+    modifyIORef' (worldChain world) $ \chain ->
+        let published out = out ^. addrTxOutL /= walletAddress || out ^. referenceScriptTxOutL /= SNothing
+            given = Map.fromList [(besideRef tag, out) | (tag, out) <- beside]
+         in chain{chainOutputs = Map.union given (Map.filter published (chainOutputs chain))}
+
+-- | An output of the booking wallet holding lovelace alone.
+plainOut :: Integer -> TxOut ConwayEra
+plainOut lovelace = mkBasicTxOut walletAddress (MaryValue (Coin lovelace) mempty)
+
+-- | An output of the booking wallet holding lovelace beside this many tokens of one policy, each with a name of 32 bytes.
+tokensOut :: Int -> Integer -> TxOut ConwayEra
+tokensOut count lovelace = mkBasicTxOut walletAddress (MaryValue (Coin lovelace) (MultiAsset (Map.singleton policy (Map.fromList names))))
+  where
+    policy = PolicyID (ScriptHash (fromJust (hashFromBytes (BS.replicate 28 0x77))))
+    names = [(AssetName (SBS.toShort (BS.replicate 30 0x61 <> BS.pack [fromIntegral (i `div` 256), fromIntegral i])), 1) | i <- [1 .. count]]
+
+-- | The transactions a registration of the single-signer export sends from this world, which must succeed.
+sentBy :: World -> RegisterRequest -> IO [ConwayTx]
+sentBy world request = do
+    landed <- length <$> accepted world
+    _ <- either (fail . show) pure =<< registerRegistration (runtimeOf noFaults world) (\_ -> pure ()) request
+    drop landed <$> accepted world
+
 spec :: Spec
 spec = describe "#934 register refuses before it spends" $ around_ withinOneMinute $ do
+    it "sends a fitting booking as it was: the fee not yet known does not make the premint take a second output" $ do
+        export <- loadExport "kli-export-single.cesr"
+        world <- newWorld 1_000
+        holdOnly world [(0xb1, plainOut 7_600_000), (0xb2, plainOut 7_500_000), (0xb3, tokensOut 1 2_000_000_000)]
+        sent <- sentBy world (registerRequestOf world export)
+        map (Set.toList . (^. bodyTxL . inputsTxBodyL)) (take 1 sent) `shouldBe` [[besideRef 0xb1]]
+        -- the two transactions the builder gave for this wallet before any check was made on what it builds
+        map (renderTransactionId . transactionId) sent
+            `shouldBe` ["d29984a7180026f5cd645609846dfc8b5f68db9274efc3955f5fc9a020a48e25", "7117b4faab6aa87630fb1b103fc5f36f080d735a21a8c76b2b40f91609bc39ff"]
+
+    it "refuses a booking whose change would hold more than an output may, naming the output, its size and the limit" $ do
+        export <- loadExport "kli-export-single.cesr"
+        world <- newWorld 1_000
+        holdOnly world [(0xb1, plainOut 100_000_000), (0xb2, tokensOut 141 2_000_000_000)]
+        sent0 <- submissionsMade world
+        outcome <- registerRegistration (runtimeOf noFaults world) (\_ -> pure ()) (registerRequestOf world export)
+        case outcome of
+            Left failure -> do
+                let said = unlines (renderRegisterFailure failure)
+                said `shouldSatisfy` ("before the booking was sent" `isInfixOf`)
+                said `shouldSatisfy` ("output " `isInfixOf`)
+                said `shouldSatisfy` (" bytes, over the largest an output may hold, 5000" `isInfixOf`)
+                said `shouldSatisfy` (zeroLine `isInfixOf`)
+            Right _ -> expectationFailure "a booking with a change over the largest value was not refused"
+        submissionsMade world >>= (`shouldBe` sent0)
+
+    it "sends a premint exactly at the largest size with its signature, though its first build is over it" $ do
+        export <- loadExport "kli-export-single.cesr"
+        signedSize <- do
+            world <- newWorld 1_000
+            sent <- sentBy world (registerRequestOf world export)
+            case sent of
+                premint : _ -> pure (fromIntegral (premint ^. sizeTxF) + 106)
+                [] -> fail "nothing was sent"
+        world <- newWorld 1_000
+        modifyIORef' (worldChain world) (\chain -> chain{chainParameters = chainParameters chain & ppMaxTxSizeL .~ signedSize})
+        sent <- sentBy world (registerRequestOf world export)
+        length sent `shouldBe` 2
+
     forM_ [("one chunk", loadExport "kli-export-single.cesr"), ("two chunks", groupInception)] $ \(label, getExport) -> do
         it ("sends and stages nothing when the booking of an event of " <> label <> " does not fit, and names its units and the limits") $ do
             world <- newWorld 1_000

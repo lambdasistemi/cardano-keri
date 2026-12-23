@@ -5,9 +5,10 @@ on:
     branches: ["main"]
   pull_request:
 
+# As in ci.yml: only a pull request's older run is replaced.
 concurrency:
-  group: docs-${{ github.ref }}
-  cancel-in-progress: true
+  group: docs-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   links:
@@ -72,23 +73,43 @@ jobs:
     needs: build
     if: github.ref == 'refs/heads/main'
     runs-on: nixos
+    # Runs of main all go to their end, so their deploys wait in one line, one running and up to 100 waiting; an outdated one deploys nothing.
+    concurrency:
+      group: pages-main
+      queue: max
     permissions:
+      contents: read
       pages: write
       id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
+      - name: Deploy only the commit main is at now
+        id: head
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          head=$(nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gh --command gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          if [ "$head" = "$GITHUB_SHA" ]; then
+            echo "current=true" >>"$GITHUB_OUTPUT"
+          else
+            echo "main is at $head: the site of $GITHUB_SHA is outdated and is not deployed"
+          fi
+
       - uses: actions/download-artifact@v4
+        if: steps.head.outputs.current == 'true'
         with:
           name: site
           path: site/
 
       - uses: actions/upload-pages-artifact@v3
+        if: steps.head.outputs.current == 'true'
         with:
           path: site/
 
       - id: deployment
+        if: steps.head.outputs.current == 'true'
         uses: actions/deploy-pages@v4
 
   preview:

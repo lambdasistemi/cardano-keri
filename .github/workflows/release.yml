@@ -9,9 +9,11 @@ on:
 permissions:
   contents: write
 
+# A push to a pull request replaces that request's older run. Every other run has a group of its own: none is cancelled, and none is
+# dropped while waiting, as a shared group keeps only one waiting run. scripts/check-runs-not-cancelled.sh holds this.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   linux-release:

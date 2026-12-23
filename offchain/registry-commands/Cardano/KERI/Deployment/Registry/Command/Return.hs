@@ -41,6 +41,7 @@ import Cardano.KERI.Deployment.Registry.Command.Common (
     renderRefusal,
     renderSubmitFailure,
     renderTxIn,
+    reportingRebuilds,
     resolveRegistryFor,
     zeroSpend,
  )
@@ -99,7 +100,7 @@ runRegistryReturnWith resolver writer settings = finishCommand (rnTrace settings
         (identity, record) <- resolveRegistryFor tracer resolver "return" (rnBlueprint settings) (rnProvider settings) primary (rnRegistry settings) >>= orRefuse
         request <- either refuse pure (parseRequestReference (T.unpack (rnRequest settings)))
         pure (opened, primary, identity, record, request)
-    writer tracer "registry return" opened (rnProvider settings) (rnConfirmTimeout settings) (rnRegistry settings) $ \staged _ runtime payer -> do
+    reportingRebuilds writer tracer "registry return" opened (rnProvider settings) (rnConfirmTimeout settings) (rnRegistry settings) $ \staged _ runtime payer -> do
         reported <- newIORef []
         outcome <-
             returnBookedRequest

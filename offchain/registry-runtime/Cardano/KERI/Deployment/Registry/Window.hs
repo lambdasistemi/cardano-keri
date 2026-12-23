@@ -10,13 +10,17 @@ here is a window rule of its own.
 -}
 module Cardano.KERI.Deployment.Registry.Window (
     resolveTimeSource,
+    bodyLifeIn,
     validityEndIn,
 ) where
 
 import Cardano.KERI.Deployment.Registry.Chain (ValidityEnd (..))
+import Cardano.KERI.Deployment.Registry.SessionReads (served)
+import Data.Traversable (forM)
 import Data.Word (Word32)
 import Singular.Registry.Evidence (NoWitness)
 import Singular.Registry.LedgerProvider (ReadFailure, Session)
+import Singular.Registry.SessionServices (slotStart)
 import Singular.Registry.TimeSource (TimeSource, loadPinnedSource)
 import Singular.State.Assemble (usualSpan, windowFromTip)
 
@@ -36,3 +40,12 @@ validityEndIn acquired = do
     pure $ case window of
         Just (_, upper) -> EndAt upper
         Nothing -> NoUsableWindow
+
+{- | How long, in milliseconds of the network's time, a body built now can still be put on the chain: the window 'validityEndIn' reads, from the tip's slot to its exclusive upper slot.
+Absent when no window is usable, which the build of the body says itself.
+-}
+bodyLifeIn :: Session NoWitness IO -> IO (Maybe Integer)
+bodyLifeIn acquired = do
+    window <- windowFromTip acquired usualSpan
+    forM window $ \(tip, upper) ->
+        (-) <$> served (slotStart acquired upper) <*> served (slotStart acquired tip)

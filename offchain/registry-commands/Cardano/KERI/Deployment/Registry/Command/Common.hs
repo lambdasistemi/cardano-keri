@@ -16,6 +16,12 @@ module Cardano.KERI.Deployment.Registry.Command.Common (
     intSetting,
     RegistryWriter,
     productionWriter,
+    reportingRebuilds,
+    noteRebuild,
+    carryingRebuilds,
+    sayingClosedWindow,
+    sayingWhatLanded,
+    Handled (..),
     phrase,
     zeroSpend,
     orRefuse,
@@ -52,8 +58,9 @@ import Cardano.KERI.Deployment.Registry.Chain (
     AttemptStatus (..),
     Boundary (..),
     DenominatorNote (..),
+    Rebuilt,
     Refusal (..),
-    RegistryRuntime,
+    RegistryRuntime (..),
     SubmitError (..),
     feeOf,
     renderBoundary,
@@ -81,7 +88,8 @@ import Cardano.KERI.Deployment.Registry.Readback (
     TransitionEvidence (..),
     TransitionKind (..),
  )
-import Cardano.KERI.Deployment.Registry.Write (refuse, writeRegistry, zeroSpend)
+import Cardano.KERI.Deployment.Registry.Rebuild (ClosedWindowEnd (..), endOf, rebuildsField, renderRebuilt)
+import Cardano.KERI.Deployment.Registry.Write (errorsAreATerminal, refuse, say, writeRegistry, zeroSpend)
 import Cardano.KERI.Deployment.Script (Blueprint, loadBlueprint)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId, transactionId)
 import Cardano.Ledger.Address (Addr, getNetwork, serialiseAddr)
@@ -89,29 +97,39 @@ import Cardano.Ledger.BaseTypes (Network (..), TxIx (..))
 import Cardano.Ledger.Hashes (unsafeMakeSafeHash)
 import Cardano.Ledger.TxIn (TxId (..), TxIn (..))
 import Codec.Binary.Bech32 qualified as Bech32
-import Control.Exception (IOException, try)
+import Control.Applicative ((<|>))
+import Control.Exception (IOException, SomeAsyncException, SomeException, catch, fromException, throwIO, toException, try)
+import Control.Monad (unless)
 import Control.Tracer (Tracer)
-import Data.Aeson (Value)
+import Data.Aeson (Value (..), toJSON)
+import Data.Aeson.KeyMap qualified as KeyMap
 import Data.Bifunctor (first)
 import Data.ByteArray.Encoding (Base (Base16), convertFromBase)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as B8
 import Data.Foldable (toList)
-import Data.List (intercalate)
+import Data.IORef (IORef, modifyIORef', newIORef, readIORef)
+import Data.List (intercalate, isInfixOf, nub, (\\))
+import Data.Maybe (fromMaybe, isJust, isNothing, listToMaybe, mapMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Time.Clock.POSIX (posixSecondsToUTCTime)
 import Data.Time.Format (defaultTimeLocale, formatTime)
 import OptEnvConf qualified as Opt
+import Singular.CLI.Failure (CommandFailure (..), failWithFields, markedLike, reportedOf)
+import Singular.CLI.Finish (waitEnding)
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Inspect qualified as Inspect
+import Singular.CLI.Receipt (OutcomeClass (..))
 import Singular.CLI.RegistryReading (RegistryRefusal (..))
 import Singular.CLI.Trace (Trace)
 import Singular.Registry.Evidence (NoWitness)
 import Singular.Registry.LedgerProvider (Asset, LedgerProvider)
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
+import Singular.Registry.WaitTypes (WaitFailure (..))
+import System.IO (hPutStrLn, stderr)
 import System.IO.Error (ioeGetErrorString, isDoesNotExistError, isPermissionError)
 
 -- | A setting that names a directory: an empty value is refused by name, by the rule every provider command of ckeri shares.
@@ -489,3 +507,174 @@ attestationNameOf spelled = case convertFromBase Base16 (TE.encodeUtf8 spelled) 
 -- | What is said of a spelling that is not such a name.
 notAnAttestationName :: String
 notAnAttestationName = "is not the 64 hexadecimal digits of an attestation's name"
+
+{- | A write that tells the person of each body it rebuilt after its validity window closed: one line on the terminal as the rebuilt body is handed over, and the rebuilds as
+a field of the receipt, however the run ends. A run with no closed window has the receipt it always had.
+-}
+reportingRebuilds :: RegistryWriter -> RegistryWriter
+reportingRebuilds writer tracer command opened provider timeout token body = do
+    rebuilt <- newIORef []
+    carryingRebuilds rebuilt $
+        writer tracer command opened provider timeout token $ \staged ledger runtime payer -> do
+            fields <- sayingClosedWindow rebuilt (body staged ledger runtime{rtRebuilt = noteRebuild rebuilt} payer)
+            (fields <>) . rebuildsField <$> readIORef rebuilt
+
+-- | Keep a rebuild for the receipt and say it at the terminal, on one line.
+noteRebuild :: IORef [Rebuilt] -> Rebuilt -> IO ()
+noteRebuild kept rebuilt = do
+    modifyIORef' kept (<> [rebuilt])
+    hPutStrLn stderr (renderRebuilt rebuilt)
+
+{- | A run that ends on a body whose validity window closed and that was not rebuilt ends as a timeout, as Singular's wait ends it, and says what a fresh view of the chain showed. A body
+shown off the chain (an input it spends is unspent) was taken by no block and spent nothing. Of one that could not be shown off the chain only this is known: the wait ended without seeing it and its
+window has closed; it may be on the chain, so the chain is read for it before the command is run again. The receipt holds the transaction, the stage and the bounds of that wait. Any other failure passes.
+-}
+sayingClosedWindow :: IORef [Rebuilt] -> IO a -> IO a
+sayingClosedWindow kept action =
+    action `catch` \failure -> case endOf failure of
+        Just (ClosedWindowEnd waited shown) -> do
+            made <- length <$> readIORef kept
+            let transaction = renderTransactionId (waitTxId waited)
+                before
+                    | made == 0 = ""
+                    | otherwise = " (" <> show made <> (if made == 1 then " rebuild" else " rebuilds") <> " of this run came before it)"
+                said
+                    | shown =
+                        "transaction "
+                            <> T.unpack transaction
+                            <> " was accepted by the node and no block took it before its validity window closed"
+                            <> before
+                            <> "; an input it spends is still unspent, so it is not on the chain and nothing was spent by it: run the command again"
+                    | otherwise =
+                        "the wait for transaction "
+                            <> T.unpack transaction
+                            <> " ended without seeing it and its validity window has closed"
+                            <> before
+                            <> "; it may be on the chain (an input it spends is no longer unspent, or the node could not be read): read the chain for it before running the command again"
+            failWithFields
+                Timeout
+                said
+                [ ("transaction", toJSON transaction)
+                , ("stage", toJSON ("session-confirmation" :: T.Text))
+                , ("waited-seconds", toJSON (waitElapsed waited))
+                , ("bound-seconds", toJSON (waitBound waited))
+                , ("shown-off-chain", toJSON shown)
+                ]
+        Nothing -> throwIO failure
+
+{- | A run that ends after it rebuilt bodies says the rebuilds in its receipt, however it ends: the class, the reason and the fields of the failure stay what they would have been and the rebuilds are
+added to them. A run that rebuilt nothing ends as it did. The failure is read where the write of the command lets it out, after Singular has said what it sent.
+-}
+carryingRebuilds :: IORef [Rebuilt] -> IO a -> IO a
+carryingRebuilds kept action =
+    action `catch` \failure -> do
+        rebuilt <- readIORef kept
+        if null rebuilt || isJust (fromException failure :: Maybe SomeAsyncException)
+            then throwIO failure
+            else do
+                let (reported, inner) = reportedOf failure
+                    CommandFailure class' why fields = endingOf inner
+                throwIO (markedLike reported (toException (CommandFailure class' why (fields <> rebuildsField rebuilt))))
+
+-- | What the run of a deploy itself knows of its transactions, beside what Singular's receipt says of them.
+data Handled = Handled
+    { handledOver :: ![T.Text]
+    -- ^ the bodies handed over to be sent, by their transaction's identifier
+    , handledSeen :: ![T.Text]
+    -- ^ the bodies seen on the chain
+    , handledBatch :: !Bool
+    -- ^ whether every body was built to be sent in one batch after the run, so that only the batch can say how each went
+    }
+
+{- | A deploy that ends after the ledger may have accepted one of its transactions says why it stopped, how many of its transactions are
+on the chain, and what to do. It is said to a person: at a terminal only, and a terminal that cannot be written to does not change how the
+run ends. The failure passes unchanged: its class, its reason and its receipt are Singular's.
+-}
+sayingWhatLanded :: Int -> IO Handled -> IO a -> IO a
+sayingWhatLanded transactions handled action =
+    action `catch` \failure -> do
+        terminal <- errorsAreATerminal
+        unless (not terminal || isJust (fromException failure :: Maybe SomeAsyncException)) $ do
+            known <- handled
+            mapM_ (say stderr) (stoppedLines transactions known (endingOf (snd (reportedOf failure))))
+        throwIO failure
+
+-- | Where one listed submission left its transaction.
+data Fate = OnChain | FateUnknown | NotOnChain
+    deriving (Eq)
+
+{- | What is said of a deploy of this many transactions that ended in this failure: nothing when none of them can be on the chain. A run
+signed from a vault says of each transaction how it was sent, a run signed with a key file says what case its journal records, and
+where the failure lists none, what the run handed over and saw stands for it. A body shown off the chain, or expired and built again, is
+not one whose fate is unknown. With a transaction whose fate is not known, or none said of any, running the command again may pay twice for
+what already stands: the last line then says to look on the chain first.
+-}
+stoppedLines :: Int -> Handled -> CommandFailure -> [String]
+stoppedLines transactions handled (CommandFailure _ why fields)
+    | handledBatch handled && isNothing listed =
+        [ stopped
+        , "how many of its " <> show transactions <> " transactions are on the chain is not known"
+        , lookFirst "what it sent"
+        ]
+    | landed == 0 && unknown == 0 = []
+    | otherwise =
+        [ stopped
+        , counted <> ": " <> spent
+        , if unknown == 0 then "the same command can be typed again: " <> again else lookFirst unknownOnes
+        ]
+  where
+    stopped = "this deploy stopped: " <> reason
+    again = "it publishes everything anew, so the wallet needs the whole amount again"
+    lookFirst what = "look on the chain for " <> what <> " first; only then run the command again: " <> again
+    listed = lookup "submissions" fields
+    rows = [row | Just (Array submissions) <- [listed], Object row <- toList submissions]
+    word key row = case KeyMap.lookup key row of
+        Just (String said) -> Just said
+        _ -> Nothing
+    named row = word "tx" row <|> word "identity" row
+    fateOf row
+        | word "how" row `elem` [Just "sent", Just "found"] || word "case" row == Just "included" = OnChain
+        | word "how" row == Just "sent-unknown" || word "case" row `elem` [Just "acknowledged", Just "timeout", Just "unknown"] = FateUnknown
+        | otherwise = NotOnChain
+    -- shown off the chain by a fresh view, or expired there and built again
+    offChain =
+        [body | Just (Bool True) <- [lookup "shown-off-chain" fields], Just (String body) <- [lookup "transaction" fields]]
+            <> [body | Just (Array rebuilds) <- [lookup "rebuilds" fields], Object rebuild <- toList rebuilds, Just body <- [word "expired" rebuild]]
+    namedAs fate = [body | row <- rows, fateOf row == fate, Just body <- [named row]]
+    unnamed fate = length [() | row <- rows, fateOf row == fate, isNothing (named row)]
+    onChain = nub (handledSeen handled <> namedAs OnChain)
+    unlisted = handledOver handled \\ mapMaybe named rows
+    landed = length onChain + unnamed OnChain
+    unknownNamed = map T.unpack (nub (namedAs FateUnknown <> unlisted) \\ (onChain <> offChain))
+    unknown = length unknownNamed + unnamed FateUnknown
+    -- by their identifiers when each of them has one
+    unknownOnes
+        | unnamed FateUnknown > 0 = if unknown == 1 then "the unknown transaction" else "the unknown transactions"
+        | [one] <- unknownNamed = "transaction " <> one
+        | otherwise = "transactions " <> intercalate ", " unknownNamed
+    counted =
+        show landed
+            <> " of its "
+            <> show transactions
+            <> (if landed == 1 then " transactions is on the chain" else " transactions are on the chain")
+            <> case unknown of
+                0 -> ""
+                1 -> ", one unknown"
+                _ -> ", " <> show unknown <> " unknown"
+    spent
+        | landed == 0 = "what was spent is not known until the chain shows it"
+        | landed == 1 = "its fee is spent, and the ada in a script it published is tied up"
+        | otherwise = "their fees are spent, and the ada in the scripts they published is tied up"
+    answer = listToMaybe [T.unpack said | row <- rows, Just said <- [word "ledgerAnswer" row]]
+    reason
+        -- the ledger names the closed validity window so
+        | any ("OutsideValidityInterval" `isInfixOf`) (why : maybe [] pure answer) = "its time ran out"
+        | otherwise = fromMaybe why answer
+
+{- | The class, the reason and the fields Singular's receipt gives a failure: the failure's own when a command classified it, those Singular exports for a wait that gave up
+('waitEnding'), and a client refusal in the failure's words otherwise.
+-}
+endingOf :: SomeException -> CommandFailure
+endingOf failure = case fromException failure of
+    Just classified -> classified
+    Nothing -> maybe (CommandFailure ClientRefusal (show failure) []) waitEnding (fromException failure)

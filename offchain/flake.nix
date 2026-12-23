@@ -1861,7 +1861,8 @@
               shardChecks shardCoverage sweepRunner sweepConsistency
               timingRunner deployRoutesRunner referenceInputMarginsRunner
               recordLookupBlueprint independentRegisterRunner
-              keripyAdmissionCheck testReleaseBlueprint testReleaseCheck;
+              keripyAdmissionCheck testReleaseBlueprint testReleaseCheck
+              externalWindowGenesis;
           });
 
           # S1 exact-artifact and complete pinned-toolchain surface. This is
@@ -2400,6 +2401,7 @@
             if system == "x86_64-linux" && e2eWiring ? ckeriRunner then
               import ./nix/linux-release.nix {
                 lib = pkgs.lib;
+                inherit pkgs;
                 bundlers = bundlers.bundlers.${system};
                 exePackage = e2eWiring.ckeriRunner;
                 version = cabalVersion;
@@ -2410,6 +2412,7 @@
             if system == "x86_64-linux" && e2eWiring ? ckeriRunner then
               import ./nix/linux-release.nix {
                 lib = pkgs.lib;
+                inherit pkgs;
                 bundlers = bundlers.bundlers.${system};
                 exePackage = e2eWiring.ckeriRunner;
                 version = cabalVersion;
@@ -2432,6 +2435,13 @@
                 nativeBuildInputs = [ pkgs.makeBinaryWrapper ];
               }
                 "makeBinaryWrapper ${pkgs.bashInteractive}/bin/bash $out/bin/bash --add-flags --norc";
+              # The chain a typed `devnet --protocol-version 11` starts in the demo shell: epochs of 900 slots, the genesis of the hosted journeys that sign outside the run. Singular's
+              # own has epochs of 100, in which a body built now expires before a deploy has sent it. A genesis folder named in the environment still wins.
+              demoDevnet = pkgs.runCommand "ckeri-demo-devnet" {
+                nativeBuildInputs = [ pkgs.makeBinaryWrapper ];
+              } "makeBinaryWrapper ${
+                inputs.singularDevnet.packages.${system}.devnet
+              }/bin/devnet $out/bin/devnet --set-default E2E_GENESIS_DIR_PROTOCOL_11 ${e2eWiring.externalWindowGenesis}";
             in pkgs.runCommand "ckeri-demo-bin" { } ''
               mkdir -p $out/bin
               ln -s ${e2eWiring.ckeriRunner}/bin/ckeri $out/bin/ckeri
@@ -2440,9 +2450,7 @@
               ln -s ${
                 inputs.singularDevnet.packages.${system}.singular
               }/bin/singular $out/bin/singular
-              ln -s ${
-                inputs.singularDevnet.packages.${system}.devnet
-              }/bin/devnet $out/bin/devnet
+              ln -s ${demoDevnet}/bin/devnet $out/bin/devnet
               # the ordinary tools the runbook reads and checks files with; the bash is the one with line editing, for the interactive form
               ln -s ${pkgs.coreutils}/bin/cat $out/bin/cat
               ln -s ${pkgs.coreutils}/bin/ls $out/bin/ls
@@ -2534,7 +2542,7 @@
             (name: shardCheck: pkgs.lib.nameValuePair "e2e-${name}" shardCheck)
             (e2eWiring.shardChecks or { })
             // pkgs.lib.optionalAttrs (e2eWiring ? ckeriRunner) {
-              # #643: the agent skill names only commands and flags that the built ckeri, singular and kli (the demo shell's) have, and the check can fail (controls).
+              # #643: the agent skill names only commands and flags that the built ckeri, singular and the demo shell's kli, demo-settings and devnet have, and the check can fail (controls).
               ckeri-skill = pkgs.runCommand "ckeri-skill-commands" {
                 nativeBuildInputs = [
                   pkgs.bash
@@ -2550,7 +2558,10 @@
                 } --self-test ${../skills/ckeri} \
                   ${e2eWiring.ckeriRunner}/bin/ckeri ${
                     inputs.singularDevnet.packages.${system}.singular
-                  }/bin/singular ${demoKli}
+                  }/bin/singular ${demoKli} \
+                  ${demoSettings} ${
+                    inputs.singularDevnet.packages.${system}.devnet
+                  }/bin/devnet
                 touch "$out"
               '';
               # the demo shell's kli keeps the witness threshold of an identifier it rotates (local witnesses, over loopback); the reading is controlled by a rotation that changes it

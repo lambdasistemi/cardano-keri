@@ -49,6 +49,7 @@ import Cardano.KERI.Deployment.RegistryProviderSpec qualified as RegistryProvide
 import Cardano.KERI.Deployment.RegistryProviderTraceSpec qualified as RegistryProviderTraceSpec
 import Cardano.KERI.Deployment.RegistryReadbackCommandSpec qualified as RegistryReadbackCommandSpec
 import Cardano.KERI.Deployment.RegistryReadbackSpec qualified as RegistryReadbackSpec
+import Cardano.KERI.Deployment.RegistryRebuildSpec qualified as RegistryRebuildSpec
 import Cardano.KERI.Deployment.RegistryRecordedWalletSpec qualified as RegistryRecordedWalletSpec
 import Cardano.KERI.Deployment.RegistryRegisterSpec qualified as RegistryRegisterSpec
 import Cardano.KERI.Deployment.RegistryRegisterStagesSpec qualified as RegistryRegisterStagesSpec
@@ -67,6 +68,7 @@ import Cardano.KERI.Deployment.RegistryTransactionDumpSpec qualified as Registry
 import Cardano.KERI.Deployment.RegistryTransactionsSpec qualified as RegistryTransactionsSpec
 import Cardano.KERI.Deployment.RegistryUnreadSpec qualified as RegistryUnreadSpec
 import Cardano.KERI.Deployment.RegistryValidityEndSpec qualified as RegistryValidityEndSpec
+import Cardano.KERI.Deployment.RegistryVaultDeployExpirySpec qualified as RegistryVaultDeployExpirySpec
 import Cardano.KERI.Deployment.RegistryVaultSpec qualified as RegistryVaultSpec
 import Cardano.KERI.Deployment.RegistryWalletBundleSpec qualified as RegistryWalletBundleSpec
 import Cardano.KERI.Deployment.RegistryWalletSendSpec qualified as RegistryWalletSendSpec
@@ -117,6 +119,7 @@ suite = hspec $ do
     RegistryRecordedWalletSpec.spec
     RegistrySessionReadsSpec.spec
     RegistryValidityEndSpec.spec
+    RegistryVaultDeployExpirySpec.spec
     RegistryWalletSendSpec.spec
     RegistryWalletBundleSpec.spec
     RegistryDeploySpec.spec
@@ -131,6 +134,7 @@ suite = hspec $ do
     RegistryProtectedRefutationSpec.spec
     RegistryRegisterSpec.spec
     RegistryRegisterStagesSpec.spec
+    RegistryRebuildSpec.spec
     WalletHoldingSpec.spec
     RegistryFoldSpec.spec
     RegistryReplaySpec.spec

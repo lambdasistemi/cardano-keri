@@ -187,12 +187,13 @@ spec = describe "#682 the registry command line honours what it accepts" $ do
                     Right (RegistryHelp text) -> pure text
                     _ -> expectationFailure "the line did not read to a page" >> pure ""
                 filter (not . (`isInfixOf` page)) (acceptedFlags verb) `shouldBe` []
-            it (verbGroup verb <> " " <> verbName verb <> ": the page states the level the command traces at on a terminal when the line names none (how, not Singular's what)") $ do
+            it (verbGroup verb <> " " <> verbName verb <> ": the page states what a terminal says when the line names no level (a line for each transaction sent, one before a batch from a vault, not a trace)") $ do
                 result <- parseInstructionsFor [verbGroup verb, verbName verb, "--help"]
                 page <- case result of
                     Right (RegistryHelp text) -> pure text
                     _ -> expectationFailure "the line did not read to a page" >> pure ""
-                traceDefault page `shouldSatisfy` ("how on a terminal" `isInfixOf`)
+                unwords (words (traceDefault page)) `shouldSatisfy` ("on a terminal, one line for each transaction sent" `isInfixOf`)
+                unwords (words (traceDefault page)) `shouldSatisfy` ("from a vault, one line before they are sent" `isInfixOf`)
             it (verbGroup verb <> " " <> verbName verb <> ": the reader's list is the command's (control: its own flags, not the other commands')") $ do
                 let accepted = acceptedFlags verb
                     othersOnly = concatMap (filter (`notElem` ownFlags verb) . ownFlags) [other | other <- [minBound .. maxBound], other /= verb]

@@ -20,6 +20,8 @@ module Cardano.KERI.Deployment.RegistryLedgerCommandSpec (
     plainHooks,
     wireWith,
     withDeploy,
+    withRegisterIn,
+    withReturn,
     idText,
     providerAt,
 ) where
@@ -98,11 +100,15 @@ data Hooks = Hooks
     -- ^ what is done to a transaction before it is signed
     , hookIncludes :: IO Bool
     -- ^ whether the chain includes a transaction that was handed to it
+    , hookBodyLife :: IO (Maybe Integer)
+    -- ^ how long the runtime says a body built now lives
+    , hookStaged :: Bool
+    -- ^ whether the run builds every body before it sends one
     }
 
 -- | No validity end asked for, a world that does not move, a chain that includes what it is handed.
 plainHooks :: Hooks
-plainHooks = Hooks{hookWindow = pure EndNotSet, hookAfterHandoff = pure (), hookIncludes = pure True, hookPrepare = pure}
+plainHooks = Hooks{hookWindow = pure EndNotSet, hookAfterHandoff = pure (), hookIncludes = pure True, hookPrepare = pure, hookBodyLife = pure Nothing, hookStaged = False}
 
 -- | The runtime of a case, the hooks given, and a note of how the write was reached and what it handed over.
 wireWith :: Hooks -> RegistryRuntime -> Addr -> IO Wired
@@ -116,6 +122,8 @@ wireWith hooks base payer = do
             use
                 ( base
                     { rtValidityEnd = hookWindow hooks
+                    , rtBodyLife = hookBodyLife hooks
+                    , rtStaged = hookStaged hooks
                     , rtTransactions =
                         transactions
                             { trSign = \tx -> modifyIORef' events (<> ["sign"]) >> hookPrepare hooks tx >>= trSign transactions
@@ -158,7 +166,11 @@ data Case = Case
 
 -- | A registry with the registration booked by the command: register.
 withRegister :: (Case -> IO a) -> IO a
-withRegister use = do
+withRegister use = withRegisterIn (const use)
+
+-- | The same, with the world the registration is booked in, whose tip a spec may move.
+withRegisterIn :: (World -> Case -> IO a) -> IO a
+withRegisterIn use = do
     world <- newWorld 1_000
     withFiles world $ \work blueprint -> do
         export <- getDataFileName "deployment-test/fixtures/kli-export-single.cesr"
@@ -175,6 +187,7 @@ withRegister use = do
                     , rgDeposit = Nothing
                     }
         use
+            world
             Case
                 { caseRuntime = runtimeOf noFaults world
                 , casePayer = walletAddress

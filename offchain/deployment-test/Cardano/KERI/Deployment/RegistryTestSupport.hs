@@ -68,6 +68,7 @@ import Singular.CLI.Receipt (OutcomeClass (..))
 import Singular.Registry.Evidence (NoWitness)
 import Singular.Registry.LedgerProvider (AcquireFailure, Asset, LedgerProvider (..), Session)
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
+import Singular.Registry.WaitTypes (WaitFailure)
 import Singular.Registry.Wallet (Wallet (..), bech32Address, walletFromSignKey)
 import System.Directory (getTemporaryDirectory)
 import System.FilePath ((</>))
@@ -171,6 +172,8 @@ settleByScript transactions name tx = do
                 Right () -> pure signed
                 Left failure
                     | Just (cancellation :: SomeAsyncException) <- fromException failure -> throwIO cancellation
+                    -- a wait that gave up keeps its own type for the caller to recognise, as Singular's submit core lets it out
+                    | Just (_ :: WaitFailure) <- fromException failure -> throwIO failure
                     | otherwise ->
                         -- as Singular's submit core words an accepted transaction whose confirmation wait failed: named, journalled unresolved, never resubmitted
                         failWith Partial (T.unpack (renderTransactionId (transactionId signed)) <> " was accepted by the node, but waiting for its confirmation failed (" <> show failure <> "); it is journalled unresolved and never resubmitted")
@@ -205,7 +208,7 @@ scriptedDeployWriter script _tracer opened provider confirmTimeout token body = 
     answered <- newIORef Nothing
     script (Reached "registry deploy" (openedSigner opened) provider (openedPayer opened) confirmTimeout token) $ \(runtime, payer) -> do
         let settling = runtime{rtSettle = settleByScript (rtTransactions runtime)}
-        body DeployRun{deployStaged = False, deployReconciled = Null, deployRuntime = settling, deployPayer = payer}
+        body DeployRun{deployReconciled = Null, deployRuntime = settling, deployPayer = payer}
             >>= writeIORef answered . Just
     readIORef answered >>= maybe (failWith ClientRefusal "the script did not run the deployment") pure
 

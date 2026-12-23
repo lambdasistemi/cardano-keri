@@ -312,9 +312,11 @@ chainRuntimeWith parameters faults chainRef =
         , rtObserve = fail "a deployment reads no time"
         , rtNowMs = fail "a deployment reads no time"
         , rtValidityEnd = pure EndNotSet
+        , rtBodyLife = pure Nothing
         , rtFunding = singularFundingRules
         , rtProviderOutage = providerOutage
         , rtStaged = False
+        , rtRebuilt = \_ -> pure ()
         , rtSettle = settleByScript transactions
         }
   where
@@ -844,6 +846,20 @@ spec = describe "#351 deploying a registry" $ do
             (outcome, chain) <- runOn noFaults blueprint other walletOutputs
             outcome `shouldBe` Left (DeployFailure [] Nothing (stepsFor blueprint) (NetworkDisagrees 1))
             chainSubmissions chain `shouldBe` 0
+        it "refuses, before any transaction, a run that needs a body to live longer than one built now does: a staged run, the whole run; else one transaction" $ do
+            blueprint <- loadTestBlueprint
+            let steps = fromIntegral (length (stepsFor blueprint))
+            forM_ [(True, 2_500 * steps), (False, 2_500)] $ \(staged, need) -> do
+                let deployWith life = do
+                        chainRef <- newIORef (newChain walletOutputs)
+                        outcome <- deployRegistry (chainRuntime noFaults chainRef){rtBodyLife = pure (Just life), rtStaged = staged} (\_ -> pure ()) (requestFor blueprint testTerms)
+                        (,) outcome <$> readIORef chainRef
+                (short, untouched) <- deployWith (need - 1)
+                short `shouldBe` Left (DeployFailure [] Nothing (stepsFor blueprint) (WindowEndsTooSoon (need - 1) need))
+                chainSubmissions untouched `shouldBe` 0
+                (enough, _) <- deployWith need
+                _ <- expectDeployed enough
+                pure ()
         it "stops by name when the wallet holds no output to create the registry from" $ do
             blueprint <- loadTestBlueprint
             (outcome, chain) <- runOn noFaults blueprint testTerms (take 2 walletOutputs)

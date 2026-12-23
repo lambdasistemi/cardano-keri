@@ -121,6 +121,7 @@ scripted ref =
         , partSign = \tx -> noted ref "sign" >> pure (Right tx)
         , partClock = noted ref "clock" >> pure 1_700_000_009_000
         , partWindow = noted ref "window" >> pure (EndAt (SlotNo 9_999))
+        , partBodyLife = noted ref "body-life" >> pure (Just 4_321)
         }
 
 routingSpec :: Spec
@@ -154,6 +155,9 @@ routingSpec = describe "every field of the runtime" $ do
         end <- rtValidityEnd runtime
         end `shouldBe` EndAt (SlotNo 9_999)
         afterwards ["window"]
+        life <- rtBodyLife runtime
+        life `shouldBe` Just 4_321
+        afterwards ["body-life"]
 
 -- ---------------------------------------------------------------------
 -- The provider the settings name, over a loopback service

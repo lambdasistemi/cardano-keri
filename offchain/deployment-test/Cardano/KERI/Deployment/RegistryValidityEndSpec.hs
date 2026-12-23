@@ -11,7 +11,7 @@ tip over its usual span, over a network time the test chooses, read through the 
 thing the test moves is the tip: from one hand-over to the next. What is checked is what the command hands
 over (the bodies of the signed transactions), how far it gets, and what it says where it stops.
 -}
-module Cardano.KERI.Deployment.RegistryValidityEndSpec (spec) where
+module Cardano.KERI.Deployment.RegistryValidityEndSpec (spec, devnet500) where
 
 import Cardano.KERI.Deployment.Registry.Chain (ValidityEnd (..))
 import Cardano.KERI.Deployment.Registry.Deploy (deployNeedMs)

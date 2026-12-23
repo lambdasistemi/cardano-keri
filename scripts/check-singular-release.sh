@@ -168,10 +168,9 @@ self_test() {
   # Each shape of tag, in a repository of our own, with a Releases API of our own (a folder of answers): an annotated release, a lightweight release, a tag whose release job
   # failed (no release), a draft, a pre-release, a pre-release tag, a tag of four components, a tag that is no version, a branch.
   local own=$work/singular.git api_dir=$work/api
-  # from here on every repository is a scratch one: it reads nobody's git settings, neither the person's (configuration, ignore and attribute files)
-  # nor the system's. The controls above read the real tags of Singular and keep them (a proxy, certificates).
-  export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 XDG_CONFIG_HOME=/dev/null
-  export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@test.invalid GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@test.invalid
+  # from here on every repository is a scratch one. The controls above read the real tags of Singular and keep the caller's git variables and settings
+  # (a proxy, certificates).
+  . "$here/scratch-git-env.sh"
   git init -q --bare "$own"
   local workdir=$work/singular-work
   git init -q "$workdir"

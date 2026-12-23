@@ -15,9 +15,7 @@
 # Usage: scripts/release/test-tag-shape        (needs bash, git, jq, yq on PATH)
 set -euo pipefail
 
-# The scratch repositories made here read nobody's git settings, neither the person's (configuration, ignore and attribute files) nor the system's.
-export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 XDG_CONFIG_HOME=/dev/null
-export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@test.invalid GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@test.invalid
+. "$(dirname "$0")/../scratch-git-env.sh"
 
 here="$(cd "$(dirname "$0")" && pwd)"
 repo="$(cd "$here/../.." && pwd)"

@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# scripts/test-scratch-repositories — a test never writes into a repository it did not make.
+#
+# Every script here that commits, tags or pushes in a scratch repository is started the way a git alias, a hook or `git rebase --exec` starts it: GIT_DIR names the
+# caller's repository, and signing settings are brought in past the configuration files. Each must pass and leave that repository's config, HEAD, refs and index
+# byte for byte as they were. The repository that stands for the caller's is made here; it is never this checkout. A new script of that kind is added to the list.
+#
+# Usage: scripts/test-scratch-repositories    (needs bash, git, jq, yq, curl, awk, cmp, find on PATH; the Singular self-test asks GitHub, with GITHUB_TOKEN when set)
+set -euo pipefail
+
+here="$(cd "$(dirname "$0")" && pwd)"
+. "$here/scratch-git-env.sh"
+scratch="$(mktemp -d)"
+trap 'rm -rf "$scratch"' EXIT
+
+caller="$scratch/caller"
+# a new repository standing for the caller's, so that what one script did to it says nothing about the next
+make_caller() {
+  rm -rf "$caller"
+  git init -q "$caller"
+  echo caller >"$caller/file"
+  git -C "$caller" add file
+  git -C "$caller" commit -q -m caller
+}
+# keep DIR: the caller's config, HEAD, refs and index as they are now
+keep() {
+  mkdir -p "$1"
+  cp "$caller/.git/config" "$caller/.git/HEAD" "$caller/.git/index" "$1/"
+  git --git-dir="$caller/.git" for-each-ref >"$1/refs"
+}
+
+signing=(GIT_CONFIG_COUNT=4 GIT_CONFIG_KEY_0=commit.gpgsign GIT_CONFIG_VALUE_0=true GIT_CONFIG_KEY_1=tag.gpgsign GIT_CONFIG_VALUE_1=true
+  GIT_CONFIG_KEY_2=push.gpgsign GIT_CONFIG_VALUE_2=true GIT_CONFIG_KEY_3=gpg.program GIT_CONFIG_VALUE_3=false)
+
+failed=0
+for script in release/test-changelog release/test-plan release/test-next-version release/test-tag-shape release/test-release-page \
+  "check-release-pinned-upstreams.sh --self-test" "check-singular-release.sh --self-test" "check-flake-lock-guard.sh --self-test"; do
+  read -r name option <<<"$script"
+  make_caller
+  keep "$scratch/before"
+  status=0
+  (cd "$scratch" && env "${signing[@]}" GIT_DIR="$caller/.git" bash "$here/$name" ${option:+"$option"}) >"$scratch/out" 2>&1 || status=$?
+  keep "$scratch/after"
+  changed=
+  for part in config HEAD refs index; do
+    cmp -s "$scratch/before/$part" "$scratch/after/$part" || changed+=" $part"
+  done
+  if [[ -n "$changed" ]]; then
+    echo "FAIL: scripts/$script changed the caller's repository:$changed" >&2
+    failed=1
+  fi
+  if ((status)); then
+    echo "FAIL: scripts/$script exits $status when started from a caller's repository:" >&2
+    tail -4 "$scratch/out" | cut -c1-200 >&2
+    failed=1
+  fi
+  [[ -n "$changed" ]] || ((status)) || echo "PASS: scripts/$script"
+done
+
+# A scratch folder that is no repository, inside a checkout, with the temporary folder there too: git must not take the checkout for it.
+make_caller
+mkdir -p "$caller/temporary/no-repository"
+if TMPDIR="$caller/temporary" bash -c '. "$1/scratch-git-env.sh" && git -C "$TMPDIR/no-repository" rev-parse --git-dir' _ "$here" >"$scratch/out" 2>&1; then
+  echo "FAIL: git climbed out of the temporary folder into $(cat "$scratch/out")" >&2
+  failed=1
+else
+  echo "PASS: git does not climb out of the temporary folder"
+fi
+
+((failed == 0)) || {
+  echo "scratch repositories: FAILED" >&2
+  exit 1
+}
+echo "scratch repositories: all passed"

@@ -210,6 +210,25 @@ jobs:
           nixpkgs#git
           nixpkgs#jq
           --command bash -c 'scripts/release/test-changelog && scripts/release/test-plan && scripts/release/test-next-version && scripts/release/test-version-consistency'
+      # A test never writes into a repository it did not make: every script that commits in a scratch repository is started with GIT_DIR naming another
+      # repository, which must stay byte for byte as it was.
+      - name: Scratch repositories never reach the caller's repository
+        run: >-
+          nix shell
+          github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash
+          github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils
+          github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#diffutils
+          github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#findutils
+          github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gawk
+          github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnugrep
+          github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnused
+          github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#git
+          github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#jq
+          github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#yq-go
+          github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#curl
+          --command bash scripts/test-scratch-repositories
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
       # #924: every page that opens the demo names the release of the Cabal version, and no page a person reads opens it from a branch; the release pull request moves
       # the name with the version. Names are compared: on that pull request the tag does not exist yet.
       - name: The versions agree, and the demo's entry names the release

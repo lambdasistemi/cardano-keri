@@ -152,10 +152,8 @@ run_check() {
 # --self-test : the check over a repository of our own whose upstreams hold each shape of release (a folder of repositories and a folder of Releases API answers), one thing wrong at a time.
 self_test() {
   local work=$1 base=$work/upstream apis=$work/api
-  # every repository here is a scratch one: it reads nobody's git settings, neither the person's (configuration, ignore and attribute files) nor the
-  # system's. The check itself, which asks GitHub, is not run from here and keeps them.
-  export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 XDG_CONFIG_HOME=/dev/null
-  export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@test.invalid GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@test.invalid
+  # every repository here is a scratch one. The check itself, which asks GitHub, is not run from here and keeps the caller's git variables and settings.
+  . "$here/scratch-git-env.sh"
   mkdir -p "$base" "$apis"
   git_in() { local dir=$1; shift; git -C "$dir" "$@"; }
   # make_upstream <owner/repository> : sets released, four, tagonly, draft, untagged (the commits) for it

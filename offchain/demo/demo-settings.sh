@@ -112,6 +112,8 @@ read_setting() {
     [[ $text != '#'* ]] || text=
     text=${text%%[[:space:]]#*}
     value=${text%"${text##*[![:space:]]}"}
+    # YAML's ways of writing no value, unquoted
+    [[ $value != @(null|Null|NULL|'~') ]] || value=
   fi
 }
 # shown_address TEXT: TEXT without what an address may carry of a password: everything up to the last @, and everything from the first ?

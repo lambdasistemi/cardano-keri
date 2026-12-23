@@ -77,6 +77,7 @@ import Cardano.KERI.Deployment.Registry.Derivation (
  )
 import Cardano.KERI.Deployment.Registry.Files (FilesError (..), ReferenceRecord)
 import Cardano.KERI.Deployment.Registry.KeySource (OpenedSigner, openSigner)
+import Cardano.KERI.Deployment.Registry.LedgerRefusal (ledgerFailureNames, namingRefusal, refusedForFailures)
 import Cardano.KERI.Deployment.Registry.Provider (
     evidence,
     nonEmptyDirectory,
@@ -111,7 +112,7 @@ import Data.ByteString.Char8 qualified as B8
 import Data.Foldable (toList)
 import Data.IORef (IORef, modifyIORef', newIORef, readIORef)
 import Data.List (intercalate, isInfixOf, nub, (\\))
-import Data.Maybe (fromMaybe, isJust, isNothing, listToMaybe, mapMaybe)
+import Data.Maybe (isJust, isNothing, listToMaybe, mapMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
@@ -596,7 +597,7 @@ sayingWhatLanded transactions handled action =
         terminal <- errorsAreATerminal
         unless (not terminal || isJust (fromException failure :: Maybe SomeAsyncException)) $ do
             known <- handled
-            mapM_ (say stderr) (stoppedLines transactions known (endingOf (snd (reportedOf failure))))
+            mapM_ (say stderr) (stoppedLines transactions known (namingRefusal (endingOf (snd (reportedOf failure)))))
         throwIO failure
 
 -- | Where one listed submission left its transaction.
@@ -659,7 +660,11 @@ stoppedLines transactions handled (CommandFailure _ why fields)
     reason
         -- the ledger names the closed validity window so
         | any ("OutsideValidityInterval" `isInfixOf`) (why : maybe [] pure answer) = "its time ran out"
-        | otherwise = fromMaybe why answer
+        | otherwise = maybe why byName answer
+    -- an answer in which no failure is named is said as it stands
+    byName said = case ledgerFailureNames (T.pack said) of
+        [] -> said
+        names -> T.unpack (refusedForFailures names)
 
 {- | The class, the reason and the fields Singular's receipt gives a failure: the failure's own when a command classified it, those Singular exports for a wait that gave up
 ('waitEnding'), and a client refusal in the failure's words otherwise.

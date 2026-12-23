@@ -435,6 +435,7 @@ library registry-commands
     Cardano.KERI.Deployment.Registry.Command.Retired
     Cardano.KERI.Deployment.Registry.Command.Return
     Cardano.KERI.Deployment.Registry.Command.RulesPackage
+    Cardano.KERI.Deployment.Registry.LedgerRefusal
     Cardano.KERI.Deployment.Registry.Provider
     Cardano.KERI.Deployment.Registry.Write
 
@@ -589,6 +590,7 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RegistryFutureDatumSpec
     Cardano.KERI.Deployment.RegistryGoldenReceiptSpec
     Cardano.KERI.Deployment.RegistryLedgerCommandSpec
+    Cardano.KERI.Deployment.RegistryLedgerRefusalSpec
     Cardano.KERI.Deployment.RegistryLegacyRecordCommandSpec
     Cardano.KERI.Deployment.RegistryOneOutputSpec
     Cardano.KERI.Deployment.RegistryOverlayCommandSpec

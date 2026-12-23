@@ -374,6 +374,10 @@ spec = describe "#351 ckeri registry deploy" $ do
             stoppedSays (CommandFailure Timeout "no block took it in time" [("submissions", toJSON (ofVault ["sent", "sent", "sent-unknown"]))]) $ \said -> do
                 said `shouldContain` "this deploy stopped: no block took it in time"
                 said `shouldContain` "2 of its 10 transactions are on the chain, one unknown: "
+        it "names the ledger's failures when the answer holds them, and not the answer whole" $
+            stoppedSays (refusedBy "ConwayApplyTxError (ConwayUtxowFailure (UtxoFailure (BadInputsUTxO (NonEmptySet (fromList [])))) :| [])" (ofVault ["sent", "submission-refused"])) $ \said -> do
+                said `shouldContain` "this deploy stopped: refused by the provider for the ledger's failures BadInputsUTxO"
+                said `shouldSatisfy` (not . ("NonEmptySet" `isInfixOf`))
         it "gives the reason of the ledger when the window was not the cause" $
             stoppedSays (refusedBy "ValueNotConservedUTxO" (ofVault ["sent", "submission-refused"])) $ \said -> do
                 said `shouldContain` "this deploy stopped: ValueNotConservedUTxO"

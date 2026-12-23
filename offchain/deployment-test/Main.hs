@@ -39,6 +39,7 @@ import Cardano.KERI.Deployment.RegistryFoldV3Spec qualified as RegistryFoldV3Spe
 import Cardano.KERI.Deployment.RegistryFutureDatumSpec qualified as RegistryFutureDatumSpec
 import Cardano.KERI.Deployment.RegistryGoldenReceiptSpec qualified as RegistryGoldenReceiptSpec
 import Cardano.KERI.Deployment.RegistryLedgerCommandSpec qualified as RegistryLedgerCommandSpec
+import Cardano.KERI.Deployment.RegistryLedgerRefusalSpec qualified as RegistryLedgerRefusalSpec
 import Cardano.KERI.Deployment.RegistryLegacyRecordCommandSpec qualified as RegistryLegacyRecordCommandSpec
 import Cardano.KERI.Deployment.RegistryOneOutputSpec qualified as RegistryOneOutputSpec
 import Cardano.KERI.Deployment.RegistryOverlayCommandSpec qualified as RegistryOverlayCommandSpec
@@ -121,6 +122,7 @@ suite = hspec $ do
     RegistrySessionReadsSpec.spec
     RegistryValidityEndSpec.spec
     RegistryVaultDeployExpirySpec.spec
+    RegistryLedgerRefusalSpec.spec
     RegistryWalletSendSpec.spec
     RegistryWalletBundleSpec.spec
     RegistryDeploySpec.spec

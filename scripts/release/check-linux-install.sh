@@ -17,7 +17,8 @@
 #                     the certificates the program reads are there; removal takes away everything the package brought. With the DEB, further: removal leaves a
 #                     folder in /opt with the name of its removal marker that was there before; installing takes the write bits of group and others from an empty
 #                     /bin.usr-is-merged of root's, leaves one that holds anything, is another's or is a link, and succeeds when what it calls there fails.
-#   upgrade-published installed over the release 0.14.1, whose command was /bin/ckeri (the DEB on Ubuntu too): as fresh, and nothing of the old package stays.
+#   upgrade-published installed over the release 0.14.1, whose command was /bin/ckeri (the DEB on Ubuntu too, where a fresh install is run as well): as fresh,
+#                     and nothing of the old package stays.
 #   upgrade           installed over the earlier package: the same as fresh, entry for entry, and under /nix no file or link stays and nothing an
 #                     ordinary user writes.
 #   beside-nix        a real Nix store: the package installs, runs and is removed, nothing under /nix but Nix's database changes, and Nix's store
@@ -25,7 +26,8 @@
 #   beside-nix-earlier a real Nix store with the earlier package installed in it: the new package does not install and prints the page's commands for
 #                     this case; run, they leave nothing under /nix that an ordinary user writes, delete no file, drop the package's record and leave
 #                     Nix's store verifying clean; then the package installs, runs and is removed there.
-# On the host, against a copy of what was installed: every file is the store's with /nix/store replaced by /opt/ckeri, compressed files read and compared
+# On the host, what every upgrade leaves is compared, entry for entry, with what a fresh install leaves on the same system; and against a copy of what was
+# installed: every file is the store's with /nix/store replaced by /opt/ckeri, compressed files read and compared
 # unpacked, none of them naming /nix/store; every file is executable exactly when the store's is, and every link points where the store's does.
 set -euo pipefail
 
@@ -281,14 +283,15 @@ usr_is_merged_folder() {
     return 0
   fi
   for holds in "nothing in it" "a file in it" "another owner" "a link to another folder"; do
-    want=775
+    # open to all, as older packages left it: taking the write bit from the group alone would not close it
+    want=777
     if [ "$holds" = "a link to another folder" ]; then
       mkdir /tmp/linked
-      chmod 775 /tmp/linked
+      chmod 777 /tmp/linked
       ln -s /tmp/linked "$left"
     else
       mkdir "$left"
-      chmod 775 "$left"
+      chmod 777 "$left"
     fi
     case $holds in
       "nothing in it") want=755 ;;
@@ -317,7 +320,7 @@ usr_is_merged_folder() {
   fi
   mkdir "$left"
   for tool in stat ls chmod; do
-    chmod 775 "$left"
+    chmod 777 "$left"
     mkdir -p "/tmp/stub/$tool"
     printf '#!/bin/sh\n: >/tmp/stub/%s.called\nexit 1\n' "$tool" >"/tmp/stub/$tool/$tool"
     chmod 755 "/tmp/stub/$tool/$tool"
@@ -582,6 +585,22 @@ published_package() {
   nix-prefetch-url --type sha256 --print-path "$published/$name" "$hash" 2>"$scratch/$1.prefetch" | tail -n 1
 }
 
+# against_fresh SCRATCH FORMAT: what each upgrade case that has a folder there left is what a fresh install on the same system leaves; a case on Ubuntu, which
+# its name says, is compared with the fresh install on Ubuntu. A missing or empty list is a failure.
+against_fresh() {
+  local scratch=$1 format=$2 stage fresh
+  for stage in "$scratch/$format"-upgrade*; do
+    fresh=$scratch/$format-fresh
+    [[ $stage != *-ubuntu ]] || fresh=$fresh-ubuntu
+    if [ -s "$stage/out/brought.tsv" ] && [ -s "$fresh/out/brought.tsv" ]; then
+      comm -3 <(cut -f1-5 "$fresh/out/brought.tsv" | sort) <(cut -f1-5 "$stage/out/brought.tsv" | sort) >"$stage.lines"
+      report "$stage.lines" "after the case ${stage##*/}, not what a fresh install leaves"
+    else
+      fail "no list of what ${stage##*/} or ${fresh##*/} leaves, so they were not compared"
+    fi
+  done
+}
+
 # container FORMAT CASE: a container for it, the package, the page and, for the cases after fresh, the earlier package inside, not yet started
 container() {
   local format=$1 case_name=$2 image stage name
@@ -728,6 +747,8 @@ host() {
       container "$format" upgrade-published
       run_case "$format" upgrade-published
       if [ "$format" = deb ]; then
+        container deb fresh-ubuntu
+        run_case deb fresh-ubuntu
         container deb upgrade-published-ubuntu
         run_case deb upgrade-published-ubuntu
       fi
@@ -736,14 +757,7 @@ host() {
     fi
     where=$format
 
-    for case_name in upgrade upgrade-published; do
-      if [ -s "$scratch/$format-$case_name/out/brought.tsv" ]; then
-        comm -3 <(cut -f1-5 "$brought" | sort) <(cut -f1-5 "$scratch/$format-$case_name/out/brought.tsv" | sort) >"$scratch/$format.lines"
-        report "$scratch/$format.lines" "after the case $case_name, not what a fresh install leaves"
-      else
-        fail "the case $case_name gave no list of what it leaves, so it was not compared with a fresh install"
-      fi
-    done
+    against_fresh "$scratch" "$format"
     if [ "$failed" -eq 0 ]; then
       echo "install-check PASS [$format]: $(awk -F '\t' '$2 == "f"' "$brought" | wc -l) files and $(awk -F '\t' '$2 == "d"' "$brought" | wc -l) folders under /opt/ckeri, root's to write alone, as a fresh install and as an upgrade; Nix's store left as it was"
     fi

@@ -28,6 +28,7 @@ module Cardano.KERI.Deployment.RegistryBookingChain (
     runtimeOfUnder,
     folderAddress,
     folderOutputs,
+    newAttestedWorldFunding,
     originMs,
     slotStart,
     setTip,
@@ -256,8 +257,15 @@ incompleteHandovers bytes = do
         _ -> Left "controlled export is missing a receipt frame"
 
 newWorldWith :: RegistryTerms -> Blueprint -> Integer -> IO World
-newWorldWith terms blueprint slotMs = do
-    chainRef <- newIORef (newChain (walletOutputs <> folderOutputs))
+newWorldWith = newWorldHolding folderOutputs
+
+-- | 'newAttestedWorld' with the folder's funds given: outputs of a transaction of the caller's, so that a wallet can be given the producer of what a fold spends.
+newAttestedWorldFunding :: [(TxIn, TxOut ConwayEra)] -> Integer -> IO World
+newAttestedWorldFunding funds slotMs = getEnv "KERI_ATTESTED_BLUEPRINT" >>= loadBlueprint >>= either fail pure >>= \blueprint -> newWorldHolding funds testTerms blueprint slotMs
+
+newWorldHolding :: [(TxIn, TxOut ConwayEra)] -> RegistryTerms -> Blueprint -> Integer -> IO World
+newWorldHolding funds terms blueprint slotMs = do
+    chainRef <- newIORef (newChain (walletOutputs <> funds))
     outcome <-
         deployOn
             noFaults

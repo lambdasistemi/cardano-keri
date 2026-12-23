@@ -600,6 +600,7 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RegistryReadbackSpec
     Cardano.KERI.Deployment.RegistryRebuildSpec
     Cardano.KERI.Deployment.RegistryRecordedWalletSpec
+    Cardano.KERI.Deployment.RegistryRegisterRehearsalSpec
     Cardano.KERI.Deployment.RegistryRegisterSpec
     Cardano.KERI.Deployment.RegistryRegisterStagesSpec
     Cardano.KERI.Deployment.RegistryRepaymentFundingSpec

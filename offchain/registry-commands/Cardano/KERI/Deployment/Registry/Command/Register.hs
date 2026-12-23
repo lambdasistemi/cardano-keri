@@ -45,6 +45,7 @@ import Cardano.KERI.Deployment.Registry.Provider (
     inProviderWords,
  )
 import Cardano.KERI.Deployment.Registry.Register (
+    FundsShort (..),
     RegisterEvent (..),
     RegisterFailure (..),
     RegisterRequest (..),
@@ -245,9 +246,12 @@ renderStop =
             [ "ckeri: registry register stopped, " <> phrase NodeEvaluation <> ": the node's evaluation refused " <> stepName step <> ": " <> evidence message
             , zeroSpend
             ]
-        RegisterFundsShort _ -> []
+        RegisterFundsShort short ->
+            [ "ckeri: registry register " <> phrase Command <> ": " <> fundsWords short
+            , zeroSpend
+            ]
         RegisterUnsendable step refused ->
-            [ "ckeri: registry register stopped, " <> phrase Command <> " before the " <> maybe "booking" stepKind step <> " was sent: build-refused: " <> unsendableWords refused
+            [ "ckeri: registry register " <> phrase Command <> ": build-refused: the " <> maybe "booking" stepKind step <> " cannot be sent: " <> unsendableWords refused
             , zeroSpend
             ]
         RegisterRefused refusal ->
@@ -304,6 +308,24 @@ renderStop =
         NodeDown _ -> True
         NotHandedOver _ _ -> True
         _ -> False
+
+{- | What a wallet lacks, in words: the figure it needs and the figure it has, both of the outputs the command may spend, and what it
+holds beside them.
+-}
+fundsWords :: FundsShort -> String
+fundsWords short =
+    "funds-below-requirement: the registration needs at least "
+        <> show (fundsNeeded short)
+        <> " lovelace in outputs this command may spend (not a published script, nor a datum that is not a repayment of this application), the wallet holds "
+        <> show (fundsSpendable short)
+        <> intercalate "" ["; " <> said | said <- beside]
+  where
+    beside =
+        [show (fundsBesideTokens short) <> " of them beside tokens" | fundsBesideTokens short > 0]
+            <> ["held and not spent: " <> intercalate ", " unspent | not (null unspent)]
+    unspent =
+        [show (fundsBesideScripts short) <> " lovelace with published scripts" | fundsBesideScripts short > 0]
+            <> [show (fundsUnderData short) <> " lovelace under other data" | fundsUnderData short > 0]
 
 -- | Why the node would refuse a transaction as it was built, in words.
 unsendableWords :: Unsendable -> String

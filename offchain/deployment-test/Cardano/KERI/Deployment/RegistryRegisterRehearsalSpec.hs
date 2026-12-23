@@ -178,7 +178,7 @@ fits = describe "#934 register refuses before it spends" $ around_ withinOneMinu
         case outcome of
             Left failure -> do
                 let said = unlines (renderRegisterFailure failure)
-                said `shouldSatisfy` ("before the booking was sent" `isInfixOf`)
+                said `shouldSatisfy` ("refused by the command, before any transaction: build-refused: the booking cannot be sent: output " `isInfixOf`)
                 said `shouldSatisfy` ("output " `isInfixOf`)
                 said `shouldSatisfy` (" bytes, over the largest an output may hold, 5000" `isInfixOf`)
                 said `shouldSatisfy` (zeroLine `isInfixOf`)
@@ -434,8 +434,8 @@ funds = describe "#925 register names the funds before it spends" $ around_ with
         (fundsBesideScripts short, fundsUnderData short) `shouldBe` (published, 7_000_000)
         fundsNeeded short `shouldSatisfy` (> 64_000_000)
         let said = either (unlines . renderRegisterFailure) (const "") outcome
-        said `shouldSatisfy` (("funds-below-requirement: the registration needs at least " <> show (fundsNeeded short) <> " lovelace in outputs this command may spend (not a published script, nor a datum that is not a repayment of this application), the wallet holds 64000000") `isInfixOf`)
-        said `shouldSatisfy` (("5000000 of them beside tokens") `isInfixOf`)
+        said `shouldSatisfy` (("refused by the command, before any transaction: funds-below-requirement: the registration needs at least " <> show (fundsNeeded short) <> " lovelace in outputs this command may spend (not a published script, nor a datum that is not a repayment of this application), the wallet holds 64000000") `isInfixOf`)
+        said `shouldSatisfy` ("5000000 of them beside tokens" `isInfixOf`)
         said `shouldSatisfy` ((show published <> " lovelace with published scripts") `isInfixOf`)
         said `shouldSatisfy` ("7000000 lovelace under other data" `isInfixOf`)
         said `shouldSatisfy` (zeroLine `isInfixOf`)

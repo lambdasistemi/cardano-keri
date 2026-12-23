@@ -50,6 +50,7 @@ import Cardano.KERI.Deployment.Registry.Chain (
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord)
 import Cardano.KERI.Deployment.Registry.Rebuild (rebuildingExpired)
 import Cardano.KERI.Deployment.Registry.Rehearsal (RehearsalStop (..), Unsendable, rehearsal)
+import Cardano.KERI.Deployment.Registry.Transaction.Balance (isFundable)
 import Cardano.KERI.Deployment.Registry.Transaction.Certificate (ChunkCertificate (..), chunkCertificatesOf, mintChunkCertificate)
 import Cardano.KERI.Deployment.Registry.Transaction.Register (bookRegistrations, premintHashProof)
 import Cardano.KERI.Deployment.Registry.Transaction.Registration (BookedRequest (..), eligibleOpening, registrationRecord)
@@ -58,11 +59,13 @@ import Cardano.KERI.Deployment.Script (Blueprint, Observers (..), ScriptArtifact
 import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..), transactionId)
 import Cardano.Ledger.Address (Addr)
 import Cardano.Ledger.Alonzo.PParams (ppMaxTxExUnitsL)
-import Cardano.Ledger.Api.Tx (bodyTxL)
-import Cardano.Ledger.Api.Tx.Body (outputsTxBodyL)
-import Cardano.Ledger.Api.Tx.Out (TxOut, valueTxOutL)
-import Cardano.Ledger.BaseTypes (TxIx (..))
+import Cardano.Ledger.Api.Tx (bodyTxL, mkBasicTx)
+import Cardano.Ledger.Api.Tx.Body (mkBasicTxBody, outputsTxBodyL)
+import Cardano.Ledger.Api.Tx.Out (TxOut, coinTxOutL, mkBasicTxOut, referenceScriptTxOutL, valueTxOutL)
+import Cardano.Ledger.BaseTypes (StrictMaybe (SNothing), TxIx (..))
+import Cardano.Ledger.Coin (Coin (..))
 import Cardano.Ledger.Conway (ConwayEra)
+import Cardano.Ledger.Core (PParams, getMinCoinTxOut)
 import Cardano.Ledger.Mary.Value (AssetName (..), MaryValue (..), MultiAsset (..), PolicyID (..))
 import Cardano.Ledger.Plutus.ExUnits (ExUnits (..))
 import Cardano.Ledger.TxIn (TxId, TxIn (..))
@@ -79,9 +82,10 @@ import Data.IORef (IORef, modifyIORef', newIORef, readIORef, writeIORef)
 import Data.List (find, isInfixOf)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, listToMaybe)
+import Data.Sequence.Strict qualified as StrictSeq
 import Data.Text qualified as T
 import Data.Word (Word64)
-import Lens.Micro ((^.))
+import Lens.Micro ((&), (.~), (^.))
 
 -- | What a booking is given.
 data RegisterRequest = RegisterRequest
@@ -212,30 +216,53 @@ registerRegistration rt report request =
 -- | The units of each step, by the step (the booking when none).
 type StepUnits = [(Maybe RegisterStep, ExUnits)]
 
-{- | The whole chain of a registration built and evaluated with nothing leaving: the units each step was evaluated at, or what stops it. A stop of the booking
-itself is said as the booking's; a stop of a step before it is the step's, and nothing was sent either way.
+{- | The whole chain of a registration built and evaluated with nothing leaving: the units each step was evaluated at, or what stops it. A
+stop that another wallet would not have met is said as what this one lacks ('shortOfFunds').
 -}
 rehearsed :: RegistryRuntime -> RegisterRequest -> IO (Either RegisterFailure StepUnits)
 rehearsed rt request =
     -- the protocol parameters of the whole rehearsal are one read: what stops it is said under the parameters it was built under
     tryNode (trQueryProtocolParams (rtTransactions rt)) >>= \case
-        Left failure -> pure (Left (unread failure))
-        Right parameters -> do
-            attemptRef <- newIORef Nothing
-            premintRef <- newIORef Nothing
-            certificatesRef <- newIORef []
-            kept <- newIORef []
-            units <- newIORef []
-            let note event = mapM_ (\step -> modifyIORef' units (<> [step])) (unitsOfStep event)
-            ran <- try (tryNode (booking attemptRef premintRef certificatesRef (rehearsal parameters kept rt) note request))
-            premint <- readIORef premintRef
-            certificates <- readIORef certificatesRef
-            case ran of
-                Left (StoppedUnsendable refused) -> pure (Left (RegisterUnsendable (stepAt premint certificates) refused))
-                Left (StoppedUnread failure) -> pure (Left (ofBooking premint (unread failure)))
-                Right (Left failure) -> pure (Left (ofBooking premint (unread failure)))
-                Right (Right (Left failure)) -> pure (Left (ofBooking premint (atTheLimit (parameters ^. ppMaxTxExUnitsL) failure)))
-                Right (Right (Right _)) -> Right <$> readIORef units
+        Left failure -> pure (Left (RegisterTransaction (nodeFailure rt failure)))
+        Right parameters ->
+            rehearsal' parameters rt request [] >>= \case
+                Left failure | ofTheWallet failure -> Left . fromMaybe failure <$> shortOfFunds parameters rt request
+                outcome -> pure outcome
+  where
+    -- a transaction that could not be built, or that would not be accepted, may be so for want of funds
+    ofTheWallet = \case
+        RegisterBookingForeseen (BuildRefused _) -> True
+        RegisterTransaction (BuildRefused _) -> True
+        RegisterStepStopped _ (BuildRefused _) -> True
+        RegisterUnsendable _ _ -> True
+        _ -> False
+
+{- | One rehearsal over the runtime given, as if the transactions given had landed before it: the units each step was evaluated at, or
+what stops it. A stop of the booking itself is said as the booking's; a stop of a step before it is the step's, and nothing was sent either
+way.
+-}
+rehearsal' ::
+    PParams ConwayEra ->
+    RegistryRuntime ->
+    RegisterRequest ->
+    [ConwayTx] ->
+    IO (Either RegisterFailure StepUnits)
+rehearsal' parameters rt request landed = do
+    attemptRef <- newIORef Nothing
+    premintRef <- newIORef Nothing
+    certificatesRef <- newIORef []
+    kept <- newIORef landed
+    units <- newIORef []
+    let note event = mapM_ (\step -> modifyIORef' units (<> [step])) (unitsOfStep event)
+    ran <- try (tryNode (booking attemptRef premintRef certificatesRef (rehearsal parameters kept rt) note request))
+    premint <- readIORef premintRef
+    certificates <- readIORef certificatesRef
+    case ran of
+        Left (StoppedUnsendable refused) -> pure (Left (RegisterUnsendable (stepAt premint certificates) refused))
+        Left (StoppedUnread failure) -> pure (Left (ofBooking premint (unread failure)))
+        Right (Left failure) -> pure (Left (ofBooking premint (unread failure)))
+        Right (Right (Left failure)) -> pure (Left (ofBooking premint (atTheLimit (parameters ^. ppMaxTxExUnitsL) failure)))
+        Right (Right (Right _)) -> Right <$> readIORef units
   where
     unread = RegisterTransaction . nodeFailure rt
     -- the step whose transaction was about to leave: the booking after the premint, else the first certificate not yet made, else the premint
@@ -250,6 +277,62 @@ rehearsed rt request =
         NodeFailed _ -> True
         NodeDown _ -> True
         _ -> False
+
+{- | What the wallet lacks, when funds are what stops it. The chain is rehearsed again from one large output of lovelace in place of
+what the wallet may spend: the most any transaction built then takes out of that output, with the least a change output holds, is what the
+outputs that fund the chain must hold at least. Nothing is said when the chain cannot be built from that output either, or when the wallet
+holds as much.
+-}
+shortOfFunds :: PParams ConwayEra -> RegistryRuntime -> RegisterRequest -> IO (Maybe RegisterFailure)
+shortOfFunds parameters rt request =
+    tryNode (rtUtxosAt rt payer) >>= \case
+        Left _ -> pure Nothing
+        Right wallet -> do
+            built <- newIORef []
+            let transactions = rtTransactions rt
+                probe =
+                    rt
+                        { rtUtxosAt = \address ->
+                            (if address == payer then filter (not . isFundable . snd) else id) <$> rtUtxosAt rt address
+                        , rtTransactions =
+                            transactions
+                                { trForesee = \held tx -> do
+                                    modifyIORef' built ((held <> [tx]) :)
+                                    trForesee transactions held tx
+                                }
+                        }
+            rehearsal' parameters probe request [funding] >>= \case
+                Left _ -> pure Nothing
+                Right _ -> do
+                    chains <- readIORef built
+                    let needed = maximum (0 : concatMap taken chains) + leastChange
+                        short =
+                            FundsShort
+                                { fundsNeeded = needed
+                                , fundsSpendable = lovelaceOf isFundable wallet
+                                , fundsBesideTokens = lovelaceOf (\out -> isFundable out && holdsTokens out) wallet
+                                , fundsBesideScripts = lovelaceOf hasScript wallet
+                                , fundsUnderData = lovelaceOf (\out -> not (isFundable out) && not (hasScript out)) wallet
+                                }
+                    pure (if needed > fundsSpendable short then Just (RegisterFundsShort short) else Nothing)
+  where
+    payer = registerPayer request
+    -- more than the chain of a registration takes, whatever deposit is asked
+    ample = 4_000_000_000 + 2 * fromMaybe 0 (registerDeposit request)
+    large = mkBasicTxOut payer (MaryValue (Coin ample) mempty)
+    funding = mkBasicTx (mkBasicTxBody & outputsTxBodyL .~ StrictSeq.singleton large)
+    Coin leastChange = getMinCoinTxOut parameters large
+    -- what the last transaction of a chain takes of the large output: all of it but the change it gives back, its last output
+    taken chain =
+        [ ample - change
+        | tx <- take 1 (reverse chain)
+        , out <- take 1 (reverse (toList (tx ^. bodyTxL . outputsTxBodyL)))
+        , let Coin change = out ^. coinTxOutL
+        ]
+    lovelaceOf :: (TxOut ConwayEra -> Bool) -> [(TxIn, TxOut ConwayEra)] -> Integer
+    lovelaceOf counted outputs = sum [lovelace | (_, out) <- outputs, counted out, let Coin lovelace = out ^. coinTxOutL]
+    hasScript out = out ^. referenceScriptTxOutL /= SNothing
+    holdsTokens out = case out ^. valueTxOutL of MaryValue _ assets -> assets /= mempty
 
 {- | A script the evaluation stopped for want of units ran under the most one transaction may use, whatever its purpose declared: the
 stop names the purpose and that limit, in place of the evaluator's dump, which names neither.

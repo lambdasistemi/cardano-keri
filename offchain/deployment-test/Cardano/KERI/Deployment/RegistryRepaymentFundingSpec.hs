@@ -174,7 +174,7 @@ that follows it: it learns that before it sends the premint.
 -}
 cannotPay :: String
 cannotPay =
-    "refused by the command, before any transaction: build-refused: FeeRefused \\\"the outputs that fund the transaction do not hold its payments, its fee and a change output\\\""
+    "refused by the command, before any transaction: funds-below-requirement: the registration needs at least "
 
 bookingBy :: World -> Addr -> IO (ExitCode, String, Submitted)
 bookingBy world payer = booking world payer (\_ settings -> settings)

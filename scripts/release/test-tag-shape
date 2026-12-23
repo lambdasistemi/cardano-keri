@@ -44,6 +44,9 @@ fixture() {
   BARE="$(mktemp -d "$scratch/origin.XXXXXX")"
   BIN="$F/.bin"
   git -C "$F" init -q -b main
+  # throwaway repository: it never signs, whatever the machine's configuration says
+  git -C "$F" config commit.gpgsign false
+  git -C "$F" config tag.gpgsign false
   git -C "$F" config user.email test@test.invalid
   git -C "$F" config user.name test
   mkdir -p "$F/scripts" "$F/offchain" "$F/dist" "$F/result" "$BIN"

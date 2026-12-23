@@ -26,6 +26,9 @@ assert_seed() {
   local tmpdir
   tmpdir="$(mktemp -d)"
   git -C "$tmpdir" init -q
+  # throwaway repository: it never signs, whatever the machine's configuration says
+  git -C "$tmpdir" config commit.gpgsign false
+  git -C "$tmpdir" config tag.gpgsign false
   git -C "$tmpdir" config user.email "test@test.com"
   git -C "$tmpdir" config user.name "Test"
   echo "init" > "$tmpdir/file.txt"
@@ -56,6 +59,9 @@ assert_bump() {
   local tmpdir
   tmpdir="$(mktemp -d)"
   git -C "$tmpdir" init -q
+  # throwaway repository: it never signs, whatever the machine's configuration says
+  git -C "$tmpdir" config commit.gpgsign false
+  git -C "$tmpdir" config tag.gpgsign false
   git -C "$tmpdir" config user.email "test@test.com"
   git -C "$tmpdir" config user.name "Test"
   echo "init" > "$tmpdir/file.txt"
@@ -94,6 +100,9 @@ assert_bump_large() {
   local tmpdir
   tmpdir="$(mktemp -d)"
   git -C "$tmpdir" init -q
+  # throwaway repository: it never signs, whatever the machine's configuration says
+  git -C "$tmpdir" config commit.gpgsign false
+  git -C "$tmpdir" config tag.gpgsign false
   git -C "$tmpdir" config user.email "test@test.com"
   git -C "$tmpdir" config user.name "Test"
   echo "init" > "$tmpdir/file.txt"

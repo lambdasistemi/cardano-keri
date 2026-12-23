@@ -24,6 +24,9 @@ setup_repo() {
   local workdir="$1"
 
   git -C "$workdir" init -q
+  # throwaway repository: it never signs, whatever the machine's configuration says
+  git -C "$workdir" config commit.gpgsign false
+  git -C "$workdir" config tag.gpgsign false
   git -C "$workdir" config user.email "test@test.com"
   git -C "$workdir" config user.name "Test"
 

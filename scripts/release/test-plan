@@ -25,6 +25,9 @@ setup_repo() {
   local workdir="$1" bare="$2"
 
   git -C "$workdir" init -q
+  # throwaway repository: it never signs, whatever the machine's configuration says
+  git -C "$workdir" config commit.gpgsign false
+  git -C "$workdir" config tag.gpgsign false
   git -C "$workdir" config user.email "test@test.com"
   git -C "$workdir" config user.name "Test"
 
@@ -155,6 +158,9 @@ rm -rf "$workdir" "$(dirname "$bare")"
 workdir="$(mktemp -d)"
 bare="$(mktemp -d)/origin.git"
 git -C "$workdir" init -q
+# throwaway repository: it never signs, whatever the machine's configuration says
+git -C "$workdir" config commit.gpgsign false
+git -C "$workdir" config tag.gpgsign false
 git -C "$workdir" config user.email "test@test.com"
 git -C "$workdir" config user.name "Test"
 mkdir -p "$workdir/scripts/release" "$workdir/offchain"

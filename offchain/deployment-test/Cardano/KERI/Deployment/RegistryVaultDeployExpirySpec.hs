@@ -15,7 +15,7 @@ import Cardano.KERI.Deployment.Registry.Command.Deploy (RegistryDeploySettings (
 import Cardano.KERI.Deployment.RegistryRecordedWalletSpec (recordedDirectory)
 import Cardano.KERI.Deployment.RegistryTestSupport (testKeyFile)
 import Cardano.KERI.Deployment.RegistryValidityEndSpec (devnet500)
-import Cardano.KERI.Deployment.RegistryVaultSpec (descriptorHolding, keyA, release, rightPassphrase, sealed, vaultFileIn, withVariable)
+import Cardano.KERI.Deployment.RegistryVaultSpec (descriptorHolding, keyA, rightPassphrase, sealed, vaultFileIn, withVariable)
 import Cardano.KERI.Deployment.TestNetworkTime (testNetworkTime, writeTimeSource)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId, transactionId)
 import Cardano.KERI.TestSupport.Capture (runCaptured)
@@ -29,7 +29,6 @@ import Cardano.Ledger.Core (eraProtVerHigh)
 import Cardano.Ledger.Mary.Value (MaryValue (..))
 import Cardano.Node.Client.Ledger (ConwayTx)
 import Cardano.Node.Client.Provider (SlotNo (..))
-import Control.Exception (bracket)
 import Control.Monad (forM_)
 import Data.Aeson (Value (..), decodeStrict', encode, object, toJSON, (.=))
 import Data.Aeson.KeyMap qualified as KeyMap
@@ -108,7 +107,7 @@ deployAt from phase = do
             signerAt <- case from of
                 Vault -> do
                     vault <- sealed rightPassphrase keyA >>= vaultFileIn directory
-                    pure (\use -> bracket (descriptorHolding rightPassphrase) release $ \fd -> use (SignerVault vault (Just fd) Nothing Nothing))
+                    pure (\use -> descriptorHolding rightPassphrase >>= \fd -> use (SignerVault vault (Just fd) Nothing Nothing))
                 KeyFile -> pure (\use -> use (SignerKeyFile testKeyFile))
             withFakeService (provider made parameters pageRow transactionRow (100_000 + phase) (start `div` 1_000)) $ \base seen ->
                 signerAt $ \signer -> do

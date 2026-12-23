@@ -40,14 +40,14 @@ import Cardano.KERI.Deployment.RegistryDeploySpec (
     walletOutputs,
  )
 import Cardano.KERI.Deployment.RegistryTestSupport (receiptList, scriptedDeployWriter, settleByScript, testKeyFile, testProvider)
-import Cardano.KERI.Deployment.RegistryVaultSpec (descriptorHolding, keyA, release, rightPassphrase, sealed, vaultFileIn)
+import Cardano.KERI.Deployment.RegistryVaultSpec (descriptorHolding, keyA, rightPassphrase, sealed, vaultFileIn)
 import Cardano.KERI.Deployment.ReleaseTerms (releaseDeposit, releaseFreezeBond, releaseMinimumAda, releasePremium, releaseTerminationCarrier)
 import Cardano.KERI.Deployment.Script (CheckpointTerms (..), artifactScriptHash, loadBlueprint, scriptHashBytes)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId, transactionId)
 import Cardano.KERI.TestSupport.Capture (capturing)
 import Cardano.Ledger.Hashes (unsafeMakeSafeHash)
 import Cardano.Ledger.TxIn (TxId (..))
-import Control.Exception (IOException, bracket, finally, throwIO, try)
+import Control.Exception (IOException, finally, throwIO, try)
 import Control.Monad (forM_, void)
 import Data.Aeson (Value (..), decode, encode, object, toJSON, (.=))
 import Data.Aeson.Key qualified as Key
@@ -353,8 +353,9 @@ spec = describe "#351 ckeri registry deploy" $ do
                     stopped _ _ _ _ _ body = do
                         _ <- body DeployRun{deployReconciled = Null, deployRuntime = runtime, deployPayer = walletAddress}
                         throwIO (CommandFailure Timeout "no block took it in time" [])
-                (_, said) <- bracket (descriptorHolding rightPassphrase) release $ \fd ->
-                    atATerminal (try @ExitCode (runRegistryDeployWith stopped (settingsIn blueprintPath directory){rdSigner = SignerVault vault (Just fd) Nothing Nothing}))
+                (_, said) <-
+                    descriptorHolding rightPassphrase >>= \fd ->
+                        atATerminal (try @ExitCode (runRegistryDeployWith stopped (settingsIn blueprintPath directory){rdSigner = SignerVault vault (Just fd) Nothing Nothing}))
                 said `shouldContain` "this deploy stopped: no block took it in time"
                 said `shouldContain` "how many of its 10 transactions are on the chain is not known"
                 said `shouldContain` ("look on the chain for what it sent first; only then run the command again: " <> costOfRunningAgain)

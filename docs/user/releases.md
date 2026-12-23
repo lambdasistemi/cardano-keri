@@ -57,9 +57,10 @@ ckeri --version
 ```
 
 `--version` prints two rows. The first names the release and the commit the
-executable was built from, `ckeri 0.11.0 (commit <40 hexadecimal digits>)`. Nix
-reads the commit from git when it builds the package, so the row depends on how
-the tree was handed to Nix:
+executable was built from, `ckeri 0.11.0 (commit <40 hexadecimal digits>)`.
+Every help page of `ckeri` opens with that row; the pages of `ckeri wallet`
+belong to the wallet library. Nix reads the commit from git when it builds the
+package, so the row depends on how the tree was handed to Nix:
 
 | the tree built | the commit the row names |
 |---|---|

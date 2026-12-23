@@ -35,6 +35,7 @@ module Cardano.KERI.Deployment.Registry.Command.Line (
     RegistrySettings (..),
     registrySettingsOf,
     ckeriProgram,
+    ckeriIdentityLine,
     ownFlags,
     traceDefaultStated,
 ) where
@@ -58,6 +59,7 @@ import Data.Bifunctor (first)
 import Data.List ((\\))
 import Data.Maybe (isJust, listToMaybe, mapMaybe)
 import Data.Text qualified as T
+import Data.Version (Version)
 import Paths_cardano_keri (version)
 import Singular.CLI.Command (CLIError (..), InvocationBinary (..), loadInvocationSourcesFor, readInvocationFrom, refusalHint, renderCLIError, retiredEnvironment)
 import Singular.CLI.Declared (blueprint, nodeShape, registryShape, signerShape, traceFormat, traceLevel, traceTo)
@@ -80,14 +82,13 @@ import Singular.CLI.Options (
     helpText,
     hintLines,
     identityLine,
-    releaseCommitVariable,
     resolvePath,
     valued,
  )
 import Singular.CLI.RegistryReading (RegistryRefusal (..), completeRegistry)
 import Singular.CLI.Sources (Sources (..), noSources)
 import Singular.CLI.Trace (TraceRequest, noTraceRequest)
-import Singular.CLI.Version (releaseVersion)
+import Singular.CLI.Version (builtCommit, stampedEnvironment)
 import Singular.CLI.WalletMount (walletIdentityLine)
 import Singular.Registry.LedgerProvider (Asset)
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
@@ -313,10 +314,10 @@ data RegistryRequest
     deriving stock (Show)
 
 {- | The shipped command's reading of a registry command line. A request for help (@--help@, @-h@) or for the version (@--version@) is answered before any source is read: no configuration file is opened, no
-variable of the settings is consulted (only the commit the identity line shows), and nothing of the line but the request matters, as in Singular's own binary. Every other line is read by 'readRegistryLineIn'.
+variable is consulted, and nothing of the line but the request matters, as in Singular's own binary. Every other line is read by 'readRegistryLineIn'.
 -}
 readRegistryRequestIn :: [(String, String)] -> [String] -> IO (Either CLIError RegistryRequest)
-readRegistryRequestIn environment args = case askedFor environment args of
+readRegistryRequestIn environment args = case askedFor args of
     Just page -> pure (Right (AskedHelp page))
     Nothing -> case retiredRefusal environment args of
         Just refused -> pure (Left refused)
@@ -325,15 +326,14 @@ readRegistryRequestIn environment args = case askedFor environment args of
 {- | The page a line asks for, if it asks for one: the help page of the command or group it names (the nearest group when it names none that exists) for @--help@ or @-h@, the identity line for
 @--version@. The line is read over no source; a line that cannot be read, or that asks for neither, is left to the full reading.
 -}
-askedFor :: [(String, String)] -> [String] -> Maybe String
-askedFor environment args = case readInvocationFrom ckeriBinary decide isJust (noSources shown) args of
+askedFor :: [String] -> Maybe String
+askedFor args = case readInvocationFrom ckeriBinary decide isJust (noSources stampedOnly) args of
     Right (page, _) -> page
     Left _ -> Nothing
   where
-    shown = [(releaseCommitVariable, commit) | Just commit <- [lookup releaseCommitVariable environment]]
     decide (Raw ws flags)
-        | any ((`elem` ["--help", "-h"]) . fst) flags = Right (Just (helpText ckeriProgram shown (fst (resolvePath ckeriProgram ws))))
-        | any ((== "--version") . fst) flags = Right (Just (identityLine ckeriProgram shown <> "\n" <> walletIdentityLine <> "\n"))
+        | any ((`elem` ["--help", "-h"]) . fst) flags = Right (Just (helpText ckeriProgram stampedOnly (fst (resolvePath ckeriProgram ws))))
+        | any ((== "--version") . fst) flags = Right (Just (ckeriIdentityLine version <> "\n" <> walletIdentityLine <> "\n"))
         | otherwise = Right Nothing
 
 {- | The blueprint of a line that names none by flag, by SINGULAR_BLUEPRINT or by the configuration file is the file CKERI_BLUEPRINT names: the
@@ -374,6 +374,16 @@ refusalLines :: [String] -> CLIError -> [String]
 refusalLines args err =
     ("ckeri: " <> renderRefusal err) : refusalHint err <> blueprintVariableHint err <> hintLines ckeriProgram args
 
+{- | The line every help page of ckeri opens with and the first row of @ckeri --version@: the version given and the commit stamped into
+the executable, or @unknown@ in a build nobody stamped.
+-}
+ckeriIdentityLine :: Version -> String
+ckeriIdentityLine release = identityLine ckeriProgram{programVersion = release} stampedOnly
+
+-- | The environment the identity line reads: the stamped commit and nothing of the person's, so no variable changes what a build says it is.
+stampedOnly :: [(String, String)]
+stampedOnly = stampedEnvironment builtCommit []
+
 -- | A missing blueprint also names the variable ckeri reads it from.
 blueprintVariableHint :: CLIError -> [String]
 blueprintVariableHint = \case
@@ -390,7 +400,7 @@ ckeriProgram =
     Program
         { programName = "ckeri"
         , programSummary = "Register and rotate KERI identities on Cardano."
-        , programVersion = releaseVersion version
+        , programVersion = version
         , programNodes =
             [ Group "registry" "Create and use a registry of KERI identities" [] (map leaf registryVerbs)
             , Group "attestation" "Attest the freshness of a checkpoint, and read, and burn, the attestations" [] (map leaf attestationVerbs)

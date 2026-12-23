@@ -7,13 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+### Security
+
+- on Ubuntu, installing the DEB leaves `/bin.usr-is-merged` writable by root alone, when it is empty and root's. The DEB of 0.14.0 and of the releases before it left that folder writable by every user of the machine
+
 ### Changed
 
+- the DEB and the RPM put the command at `/usr/bin/ckeri`. Where `/bin` leads to `/usr/bin`, as on current Debian, Ubuntu and Fedora, `/bin/ckeri` still answers; on a system where `/bin` is a folder of its own, `/bin/ckeri` is gone after the upgrade
 - the demo's page, the `ckeri` skill and the contributor instructions open the demo shell by the last release instead of the main branch, which could give two commands of one session two builds; the release pull request moves that name with the version
 
 ### Fixed
 
 - a registry deploy signed from a vault that stops while it builds no longer says `landed` for transactions it never sent: it says `built, not sent: <step>`, and that none of them is on the chain
+- removing the DEB takes away only the folder in `/opt` that the removal itself made
 - a stopped deploy no longer says that a fee was spent by every transaction on the chain: one whose scripts failed took its collateral instead and published nothing. Where the run did not read a transaction's outputs itself, the line gives both cases
 
 ## 0.14.1

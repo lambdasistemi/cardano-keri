@@ -41,7 +41,7 @@ This page runs on **preprod** (the public test network, whose coins come from a 
 
 ## Step 0. The demo shell and the folder (nothing signed)
 
-**Ask first, in one question, before anything else: "Does your shell stay open between the commands I give you, or does each command run on its own?"** Every step below is typed by the person in an open terminal, because the prompts for a passphrase need their keyboard; with a tool that runs one command per call, each command is given in the per-command form: `nix shell --ignore-env --keep-env-var HOME --keep-env-var TERM 'github:lambdasistemi/cardano-keri?dir=offchain#demo' --command bash -c 'cd ckeri-demo && <COMMAND>'`, and the person runs it in their own terminal. Each call starts in the folder the person runs it from, not in `ckeri-demo`, so the form itself names the folder once, with the `cd` inside the quotes: it belongs to the tool's wrapper and the person does not type it at an open shell. The folder must exist first: the `mkdir ckeri-demo` below is run once, outside the shell, in the folder the person will run the calls from, and the vaults, `singular.json` and the identifier's export are all in `ckeri-demo`.
+**Ask first, in one question, before anything else: "Does your shell stay open between the commands I give you, or does each command run on its own?"** Every step below is typed by the person in an open terminal, because the prompts for a passphrase need their keyboard; with a tool that runs one command per call, each command is given in the per-command form: `nix shell --ignore-env --keep-env-var HOME --keep-env-var TERM 'github:lambdasistemi/cardano-keri/v0.14.1?dir=offchain#demo' --command bash -c 'cd ckeri-demo && <COMMAND>'`, and the person runs it in their own terminal. Each call starts in the folder the person runs it from, not in `ckeri-demo`, so the form itself names the folder once, with the `cd` inside the quotes: it belongs to the tool's wrapper and the person does not type it at an open shell. The folder must exist first: the `mkdir ckeri-demo` below is run once, outside the shell, in the folder the person will run the calls from, and the vaults, `singular.json` and the identifier's export are all in `ckeri-demo`.
 
 First an empty folder, **before** entering the demo shell. Which lines apply depends on the way of working the first question found out: **a shell that stays open** runs both blocks below, so the shell is entered from inside `ckeri-demo`; **one command per call** runs the first block only, once, in the folder where every call will run, and never the second: each call's form enters `ckeri-demo` itself, so a second `cd` would look for `ckeri-demo/ckeri-demo`.
 
@@ -60,10 +60,10 @@ Expected: one path, and it ends in `ckeri-demo`. If it does not, the `cd` did no
 
 Every command of this page is typed at a terminal, with its input as it comes from the keyboard: not redirected from a file, not piped, not run by a script (kli and ckeri ask for a passphrase or passcode at the terminal, and `kli` itself would read an ordinary input line where there is no terminal).
 
-Entry (pasted as written; it clears the person's environment, keeps `HOME` and `TERM`, does not read the person's `~/.bashrc`, and prints nothing; the first time it unpacks and builds for several minutes):
+Entry, by the last release: enter once and type every command inside this shell (pasted as written; it clears the person's environment, keeps `HOME` and `TERM`, does not read the person's `~/.bashrc`, and prints nothing; the first time it unpacks and builds for several minutes):
 
 ```sh outside
-nix shell --ignore-env --keep-env-var HOME --keep-env-var TERM 'github:lambdasistemi/cardano-keri?dir=offchain#demo' --command bash --noprofile --norc
+nix shell --ignore-env --keep-env-var HOME --keep-env-var TERM 'github:lambdasistemi/cardano-keri/v0.14.1?dir=offchain#demo' --command bash --noprofile --norc
 ```
 
 A registry created before design E (the 9 December demo's) is read with the tag's own shell, `nix develop --ignore-environment --keep HOME --keep TERM 'github:lambdasistemi/cardano-keri/demo-2026-12-09?dir=offchain#demo'`; the current entry does not read it.

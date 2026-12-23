@@ -20,6 +20,7 @@ module Cardano.KERI.Deployment.Registry.Chain (
     RegistryRuntime (..),
     WriteStopped (..),
     ValidityEnd (..),
+    Rebuilt (..),
 
     -- * The registry
     Loaded (..),
@@ -150,6 +151,8 @@ data RegistryRuntime = RegistryRuntime
     -- ^ the machine's clock now, in POSIX milliseconds (time left, as a transaction is about to leave)
     , rtValidityEnd :: IO ValidityEnd
     -- ^ the upper slot a transaction built now carries, read once for each build
+    , rtBodyLife :: IO (Maybe Integer)
+    -- ^ how long, in milliseconds, a body built now can still be put on the chain; absent when bodies carry no end or no window is usable
     , rtFunding :: !FundingRules
     -- ^ how the seed, the funding and the collateral are chosen: Singular's, handed in by the caller that depends on it
     , rtProviderOutage :: SomeException -> Maybe String
@@ -157,13 +160,34 @@ data RegistryRuntime = RegistryRuntime
     rest, because it is the provider that cannot be used and not the command that is refused
     -}
     , rtStaged :: !Bool
-    -- ^ whether the run only stages its transactions for an external signer: none is signed or sent, so none has settled
+    -- ^ whether the run builds every transaction before any is sent, as a run that signs from a vault or writes a bundle does, so none has settled
     , rtSettle :: !(Text -> ConwayTx -> IO ConwayTx)
     {- ^ the way a built transaction leaves a deployment: the journal step it is named for and the transaction, answered with the transaction as it
     left (signed, or unsigned when a staged run keeps it for an external signer). Singular's write path: it signs, journals, hands over and confirms (or stages),
     and a failure it names is its own, not a step's.
     -}
+    , rtRebuilt :: !(Rebuilt -> IO ())
+    -- ^ told of each rebuild of a body whose validity window closed, as the rebuilt body is about to be handed over (see "Cardano.KERI.Deployment.Registry.Rebuild"); a runtime that reports nothing ignores it
     }
+
+-- | One rebuild: a body whose validity window closed with nothing of it on the chain, and the body built again from the tip that replaces it.
+data Rebuilt = Rebuilt
+    { rebuiltStep :: !Text
+    -- ^ the step of the command the body belongs to
+    , rebuiltCount :: !Int
+    -- ^ how many times this body was rebuilt, this one included (one or two)
+    , rebuiltExpired :: !TxId
+    -- ^ the body whose window closed
+    , rebuiltSent :: !TxId
+    -- ^ the body handed in its place
+    , rebuiltClosedAtMs :: !(Maybe Integer)
+    -- ^ the time the window was seen to close, in POSIX milliseconds
+    , rebuiltExpiredBefore :: !(Maybe Integer)
+    -- ^ the slot the expired body was valid before (the exclusive upper bound of its window)
+    , rebuiltSentBefore :: !(Maybe Integer)
+    -- ^ the slot the rebuilt body is valid before
+    }
+    deriving stock (Eq, Show)
 
 {- | The validity end of a transaction about to be built.
 

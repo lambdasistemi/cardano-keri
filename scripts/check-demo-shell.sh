@@ -239,6 +239,31 @@ sed -i '/ln -s .*demoSettings.* \$out\/bin\/demo-settings$/d' "$work/copy8/offch
 if grep -q 'bin/demo-settings' "$work/copy8/offchain/flake.nix"; then die "control: the demo-settings link was not removed from the copy"; fi
 if settings_probe "path:$work/copy8?dir=offchain#demo" >/dev/null 2>&1; then die "control: a shell without demo-settings passed probe 5, so it cannot fail"; fi
 echo "control 8: on a copy of the shell without demo-settings, probe 5 fails"
+# ---- probe 5b: a chain that is not preprod, the state token alone and a failed write (scripts/check-demo-settings.sh), inside the shell, in an empty folder
+chain_settings_dir=$work/settings-chain
+chain_settings_probe() { # chain_settings_probe FLAKE-REFERENCE: the checks of scripts/check-demo-settings.sh with the demo-settings of that reference
+  rm -rf "$chain_settings_dir"
+  mkdir -p "$chain_settings_dir"
+  nix develop --quiet --no-write-lock-file --ignore-environment --keep HOME --keep TERM "$1" --command bash "$repo/scripts/check-demo-settings.sh" "$chain_settings_dir" "$(command -v ln)" "$(command -v chmod)"
+}
+rc=0
+chain_settings_probe "git+file://$repo?dir=offchain#demo" >"$work/chain-settings.out" 2>"$work/chain-settings.stderr" || rc=$?
+grep -v '^warning:' "$work/chain-settings.stderr" >"$work/chain-settings.filtered" || true
+{ [ "$rc" -eq 0 ] && [ ! -s "$work/chain-settings.filtered" ]; } || die "probe 5b: demo-settings inside the shell exited $rc: $(cat "$work/chain-settings.filtered")"
+echo "probe 5b: $(cat "$work/chain-settings.out")"
+# control 8b: on a copy whose demo-settings writes preprod's settings whatever it is given, probe 5b fails
+cp -r "$work/copy" "$work/copy8b"
+cp "$repo/offchain/flake.nix" "$work/copy8b/offchain/flake.nix"
+cat >"$work/copy8b/offchain/demo/demo-settings.sh" <<'ALWAYSPREPROD'
+mkdir -p "$XDG_CONFIG_HOME/cwt"
+printf 'koios-url: https://preprod.koios.rest/api/v1\nnetwork-magic: 1\n' >"$XDG_CONFIG_HOME/cwt/config.yaml"
+printf '{}\n' >singular.json
+ALWAYSPREPROD
+rc=0
+chain_settings_probe "path:$work/copy8b?dir=offchain#demo" >"$work/copy8b.said" 2>&1 || rc=$?
+{ [ "$rc" -ne 0 ] && grep -q "check-demo-settings: local chain: config.yaml holds" "$work/copy8b.said"; } ||
+  die "control: a demo-settings that always writes preprod's settings was not refused by probe 5b for the chain it writes (exit $rc): $(cat "$work/copy8b.said")"
+echo "control 8b: a demo-settings that writes preprod's settings whatever it is given is found"
 # ---- probe 6: every command the runbook runs inside the shell is one the shell holds
 # One convention marks what is typed where, in the runbook and here. In a code block: ```sh is typed inside the shell and ```sh outside is typed outside it. In a sentence: an inline code span
 # that starts with the name of a program followed by an option (`kli status --name alice`, `command -v ckeri`) is typed inside the shell, unless its program is nix or date, which are the person's
@@ -451,6 +476,33 @@ other=$(form_default_blueprint "path:$work/copy14?dir=offchain#demo")
 outcome=$(form_outcome "path:$work/copy14?dir=offchain#demo")
 case $outcome in *"not found in production blueprint"*) ;; *) die "control: a package that names another blueprint did not reach the refusal of that blueprint ('$outcome'), so probe 9b cannot fail" ;; esac
 echo "control 13: a package that names another blueprint differs by hash and is refused ('$outcome')"
+
+# ---- probe 9d: the chain the package's devnet starts at protocol version 11, as the page starts it, has epochs of 900 slots, long enough for the deploy; the same devnet without the flag does not,
+# so the reading can tell them apart
+devnet_epoch() { # devnet_epoch DIR [FLAG...]: the epoch length in slots that the network time of a chain started by the package's devnet names, empty when it did not come up
+  local dir=$1 pid tries folder
+  shift
+  mkdir -p "$dir"
+  setsid "${shell_form[@]}" "git+file://$repo?dir=offchain#demo" --command devnet "$@" --evidence-dir "$dir/evidence" >"$dir/line" 2>"$dir/said" &
+  pid=$!
+  for ((tries = 0; tries < 600; tries++)); do
+    ! grep -q networkTimeDirectory "$dir/line" || break
+    kill -0 "$pid" 2>/dev/null || break
+    sleep 1
+  done
+  folder=$(sed -n 's/.*"networkTimeDirectory":[[:space:]]*"\([^"]*\)".*/\1/p' "$dir/line" | head -n 1)
+  [ -z "$folder" ] || sed -n 's/.*"epochLength":[[:space:]]*\([0-9]*\).*/\1/p' "$folder/shelley-genesis.json" | head -n 1
+  # the chain and its node are one process group
+  kill -TERM -- "-$pid" 2>/dev/null || true
+  sleep 3
+  kill -KILL -- "-$pid" 2>/dev/null || true
+  wait "$pid" 2>/dev/null || true
+}
+epoch=$(devnet_epoch "$work/devnet-11" --protocol-version 11)
+[ "$epoch" = 900 ] || die "probe 9d: the package's devnet at protocol version 11 has epochs of '$epoch' slots, not 900: $(cat "$work/devnet-11/said")"
+echo "probe 9d: the package's devnet at protocol version 11 has epochs of 900 slots"
+epoch=$(devnet_epoch "$work/devnet-10")
+{ [ -n "$epoch" ] && [ "$epoch" != 900 ]; } || die "control: the package's devnet without --protocol-version 11 has epochs of '$epoch' slots, so probe 9d cannot tell one chain from another"
 
 # ---- probe 10: the interactive form: `nix shell ... --command bash --noprofile --norc`
 # The person's ~/.bashrc is not read (--norc); the bash is the one with line editing. The fixture HOME's .bashrc prepends and appends the marker directory; the measurement is run at the first prompt

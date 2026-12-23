@@ -17,7 +17,7 @@ files the command leaves.
 -}
 module Cardano.KERI.Deployment.RegistryCommandLineBuiltSpec (spec) where
 
-import Cardano.KERI.Deployment.Registry.Command.Line (Verb (..))
+import Cardano.KERI.Deployment.Registry.Command.Line (Verb (..), traceDefaultStated)
 import Cardano.KERI.TestSupport.PipeWatch (withWatchedPipe)
 import Cardano.KERI.TestSupport.RegistryFlags (acceptedFlags)
 import Control.Monad (forM_)
@@ -169,9 +169,10 @@ spec = describe "#682 the built ckeri registry honours the help, the version and
 
     describe "the page of a command lists every flag its reader accepts" $
         forM_ commands $ \command -> do
-            it ("ckeri registry " <> commandName command <> ": the page the built command prints states the level it traces at on a terminal when the line names none (how, not Singular's what)") $ do
+            it ("ckeri registry " <> commandName command <> ": the page the built command prints states what a terminal says when the line names no trace level") $ do
                 ran <- runIn [] (const (pure ())) ["registry", commandName command, "--help"]
-                traceDefault (ranOut ran) `shouldSatisfy` ("how on a terminal" `isInfixOf`)
+                -- the page wraps the sentence; the words are compared, not the lines
+                unwords (words (traceDefault (ranOut ran))) `shouldSatisfy` (("default: " <> traceDefaultStated) `isInfixOf`)
             it ("ckeri registry " <> commandName command <> ": each flag the reader takes for it, found by asking the reader, is on the page the built command prints") $ do
                 ran <- runIn [] (const (pure ())) ["registry", commandName command, "--help"]
                 filter (not . (`isInfixOf` ranOut ran)) (acceptedFlags (verbOf command)) `shouldBe` []

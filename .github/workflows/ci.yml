@@ -6,9 +6,11 @@ on:
     branches: [main]
   pull_request:
 
+# A push to a pull request replaces that request's older run. Every other run has a group of its own: none is cancelled, and none is
+# dropped while waiting, as a shared group keeps only one waiting run. scripts/check-runs-not-cancelled.sh holds this.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   preprod-witnesses:
@@ -75,6 +77,8 @@ jobs:
         with:
           name: paolino
           authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
+      - name: No later run cancels or replaces a run outside a pull request
+        run: nix shell github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnugrep github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnused github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#jq github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#yq-go --command bash scripts/check-runs-not-cancelled.sh --self-test
       - name: Warm offchain store (derivations + dev shell)
         working-directory: offchain
         run: >-
@@ -218,6 +222,20 @@ jobs:
           github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#jq
           github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#yq-go
           --command bash scripts/release/test-tag-shape
+      # #950: the release workflow's publishing step is run in a fixture checkout, and the text it hands to gh is the version's section of CHANGELOG.md byte for byte; a
+      # missing or empty section publishes nothing. The Cabal version must have an entry in CHANGELOG.md, so that a release pull request without one is not merged and tagged.
+      - name: The release page is the version's changelog section
+        run: >-
+          nix shell
+          github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash
+          github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils
+          github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#diffutils
+          github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnugrep
+          github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnused
+          github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#git
+          github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#jq
+          github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#yq-go
+          --command bash scripts/release/test-release-page
 
   # #656: the Onchain (Aiken) check is several parallel jobs, and the required status "Onchain (Aiken)" is the last job below, which needs them all. On a pull request
   # whose changed paths are all ones the jobs never read (scripts/onchain-scope.sh), the jobs are skipped and the required status still reports success.

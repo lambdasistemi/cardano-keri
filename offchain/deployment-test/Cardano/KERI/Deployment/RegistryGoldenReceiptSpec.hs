@@ -381,7 +381,7 @@ spec = describe "the receipt and the exit status of each registry command, succe
                                 { rtUtxosAt = \address -> readIORef settled >>= \gone -> if gone then throwIO down else rtUtxosAt base address
                                 , rtSettle = \name tx -> settleByScript (rtTransactions base) name tx <* writeIORef settled True
                                 }
-                        writer _ _ _ _ _ body = body DeployRun{deployStaged = staged, deployReconciled = Null, deployRuntime = runtime, deployPayer = walletAddress}
+                        writer _ _ _ _ _ body = body DeployRun{deployReconciled = Null, deployRuntime = runtime{rtStaged = staged}, deployPayer = walletAddress}
                     withCurrentDirectory directory (ended (runRegistryDeployWith writer (settingsIn blueprintPath directory)))
         it "a staged run (external signing: the bodies are staged, none is sent): node-unavailable, exit 12" $ do
             (code, out) <- deployAfterFirstSettle True

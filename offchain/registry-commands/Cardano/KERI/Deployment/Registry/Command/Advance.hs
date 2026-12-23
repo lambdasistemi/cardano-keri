@@ -44,6 +44,7 @@ import Cardano.KERI.Deployment.Registry.Command.Common (
     renderRefusal,
     renderSubmitFailure,
     renderTxIn,
+    reportingRebuilds,
     resolveRegistryFor,
     zeroSpend,
  )
@@ -104,7 +105,7 @@ runRegistryAdvanceWith resolver writer settings = finishCommand (raTrace setting
         deployment <- either (refuse . ("deployment-refused: " <>) . renderRefusal) pure (deriveRecordedDeployment primary identity record)
         pure (opened, primary, identity, record, export, deployment)
     let identifier = TE.encodeUtf8 (raAid settings)
-    writer tracer "registry advance" opened (raProvider settings) (raConfirmTimeout settings) (raRegistry settings) $ \_ ledger runtime payer -> do
+    reportingRebuilds writer tracer "registry advance" opened (raProvider settings) (raConfirmTimeout settings) (raRegistry settings) $ \_ ledger runtime payer -> do
         reported <- newIORef []
         outcome <-
             advanceRegistration

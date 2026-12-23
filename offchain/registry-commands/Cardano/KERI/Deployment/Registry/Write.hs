@@ -25,11 +25,13 @@ module Cardano.KERI.Deployment.Registry.Write (
     DeployWriter,
     productionDeployWriter,
     withCommandTracing,
-    terminalTraceLevel,
+    withCommandTracingOn,
+    noticeBeforeSending,
     leaveThrough,
     writeRegistry,
-    stagedSoFar,
     registryToken,
+    errorsAreATerminal,
+    say,
 ) where
 
 import Cardano.Crypto.Hash (hashFromBytes)
@@ -49,7 +51,8 @@ import Cardano.Ledger.Hashes (ScriptHash (..))
 import Cardano.Ledger.Mary.Value (AssetName (..), PolicyID (..))
 import Cardano.Node.Client.Ledger (ConwayTx)
 import Control.Exception (IOException, SomeAsyncException, catch, fromException, throwIO, try)
-import Control.Tracer (Tracer)
+import Control.Monad (forM_, void)
+import Control.Tracer (Tracer (..))
 import Data.Aeson (Value (..), toJSON)
 import Data.Aeson.Key qualified as Key
 import Data.Aeson.KeyMap qualified as KeyMap
@@ -58,7 +61,7 @@ import Data.Either (fromRight)
 import Data.Foldable (toList)
 import Data.IORef (IORef, atomicModifyIORef', newIORef, readIORef)
 import Data.List (partition)
-import Data.Maybe (isJust, isNothing)
+import Data.Maybe (isNothing)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Lens.Micro ((^.))
@@ -68,16 +71,16 @@ import Singular.CLI.Finish (finishNaming)
 import Singular.CLI.Live (receipt)
 import Singular.CLI.Promise (matchesOutput, renderPromise)
 import Singular.CLI.Receipt (OutcomeClass (..))
-import Singular.CLI.Session (StagedRun (..), WriteContext (..), confirmedTx, expecting, serviceEnv, submitBuilt)
+import Singular.CLI.Session (StagedEnd (..), StagedRun (..), WriteContext (..), confirmedTx, expecting, serviceEnv, submitBuilt)
 import Singular.CLI.Steps (observeOutput, stateWrite)
-import Singular.CLI.Trace (Trace, TraceLevel (..), TraceRequest (..), withTracing)
+import Singular.CLI.Trace (Event (..), How (..), SubmitVerdict (..), Trace (..), TraceLevel (..), TraceRequest (..), TxEvent (..), noTraceRequest, withTracing)
 import Singular.Registry.ChainedView (StagedTransaction)
 import Singular.Registry.Evidence (NoWitness)
 import Singular.Registry.LedgerProvider (Asset, LedgerProvider)
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
 import System.Environment (lookupEnv)
 import System.Exit (exitWith)
-import System.IO (hIsTerminalDevice, stderr)
+import System.IO (Handle, hFlush, hIsTerminalDevice, hPutStrLn, stderr)
 
 {- | The token of a registry the release identity names: the state policy of the release and the name its seed gives, the asset the registry's
 journal is kept under.
@@ -127,32 +130,76 @@ writeRegistry tracer command opened provider confirmTimeout token body = do
     let writeSettings = WriteSettings provider (openedSigner opened) confirmTimeout
     stateWrite (serviceEnv tracer) Nothing token command writeSettings $ \wc reconciled -> do
         built <- withTracedRegistryProvider tracer provider $ \ledger -> do
-            runtime <- providerRuntimeOf (providerMagic provider) (openedSigner opened) (stagedSoFar wc) ledger
+            runtime <- providerRuntimeOf (providerMagic provider) (openedSigner opened) (stagedReader wc) ledger
             counter <- newIORef 1
             payer <- either (failWith ClientRefusal) pure (decodePaymentAddress (openedPayer opened))
-            body (isJust (wcStaged wc)) ledger runtime{rtStaged = isJust (wcStaged wc), rtSettle = leaveThrough wc counter} payer
+            body (rtStaged runtime) ledger runtime{rtSettle = leaveThrough wc counter} payer
         fields <- either (failWith ClientRefusal . renderProviderNotBuilt) pure built
+        announceSend wc
         -- the reconciliation of the earlier run, as Singular's own write reports it, stays in the receipt
         pure (receipt command Success (("reconciled", reconciled) : fields))
+
+{- | The line a run says before it sends what it built: on a terminal, for a run that signs from a vault, whose submissions are not traced. The
+arguments are whether standard error is a terminal, whether this run signs what it built itself, and how many transactions it built.
+-}
+noticeBeforeSending :: Bool -> Bool -> Int -> Maybe String
+noticeBeforeSending terminal signsHere transactions
+    | terminal && signsHere && transactions > 0 =
+        Just ("signing and sending " <> show transactions <> (if transactions == 1 then " transaction" else " transactions") <> "; this can take a minute")
+    | otherwise = Nothing
+
+-- | Say the line of 'noticeBeforeSending' for a run that has built all it will send: a run that signs from a vault sends after its body returns.
+announceSend :: WriteContext -> IO ()
+announceSend wc = forM_ (wcStaged wc) $ \staged -> do
+    terminal <- errorsAreATerminal
+    built <- readIORef (srTxs staged)
+    let signsHere = case srEnd staged of
+            SignFromVault _ -> True
+            WriteBundleFile _ -> False
+    forM_ (noticeBeforeSending terminal signsHere (length built)) (say stderr)
+
+-- | Whether standard error is a terminal; a handle that cannot be asked is not one.
+errorsAreATerminal :: IO Bool
+errorsAreATerminal = fromRight False <$> try @IOException (hIsTerminalDevice stderr)
+
+-- | A line for the person at the terminal; a terminal that cannot be written to does not stop the command.
+say :: Handle -> String -> IO ()
+say errors line = void (try @IOException (hPutStrLn errors line >> hFlush errors))
+
+{- | What a terminal says with no trace flag: one line for each transaction the node accepted, as it is sent. The summary the command ends
+with says everything else.
+-}
+sentLines :: Handle -> Tracer IO Trace
+sentLines errors = Tracer $ \case
+    Trace _ (How (Tx TxSubmitted{submitVerdict = Accepted, submitTxId = sent})) ->
+        say errors ("transaction " <> T.unpack sent <> " sent; waiting until it is on the chain")
+    _ -> pure ()
 
 -- | The fields of a receipt that are text: a label and the value it names, kept apart as they were made.
 textFields :: [(Text, Text)] -> [(Text, Value)]
 textFields fields = [(label, toJSON value) | (label, value) <- fields]
 
--- | The level a terminal gets when the command line names none: the level that shows each transaction of the command, because the commands of this program have no protocol events of their own and Singular's default level (what) shows only those.
-terminalTraceLevel :: TraceLevel
-terminalTraceLevel = TraceHow
-
 {- | Run a command with the tracing Singular's own commands run with, as Singular's binary composes it: the request of the command line (the flags @--trace@, @--trace-to@ and @--trace-format@), the process's
-standard error, whether it is a terminal, and the phase log @SINGULAR_LOG@ names. With no level asked for, a terminal gets the level that shows each transaction of the command as it is built, signed,
-submitted and confirmed, and the command's end, because the commands of this program have no protocol events of their own and Singular's default level shows only those; a level that is asked for,
-including @off@, is the level used. The receipt on standard output and the exit status are as they were.
+standard error, whether it is a terminal, and the phase log @SINGULAR_LOG@ names. With no trace flag, a terminal gets one line for each transaction as it is sent ('sentLines') and nothing of
+Singular's own trace, and off a terminal nothing is written. With a flag, the trace is Singular's, at the level asked for; a destination or a format without a level gets the level
+@how@, which shows every transaction. The receipt on standard output and the exit status do not depend on any of this.
 -}
 withCommandTracing :: TraceRequest -> (Tracer IO Trace -> IO a) -> IO a
 withCommandTracing request body = do
-    terminal <- fromRight False <$> try @IOException (hIsTerminalDevice stderr)
+    terminal <- errorsAreATerminal
+    withCommandTracingOn stderr terminal request body
+
+-- | 'withCommandTracing' with the handle it writes to and whether that handle is a terminal.
+withCommandTracingOn :: Handle -> Bool -> TraceRequest -> (Tracer IO Trace -> IO a) -> IO a
+withCommandTracingOn errors terminal request body = do
     phaseLog <- lookupEnv "SINGULAR_LOG"
-    withTracing (Just stderr) terminal (phaseLog >>= \path -> if null path then Nothing else Just path) (if terminal && isNothing (requestLevel request) then request{requestLevel = Just terminalTraceLevel} else request) body
+    let plain = terminal && request == noTraceRequest
+        level
+            | plain = Just TraceOff
+            | terminal && isNothing (requestLevel request) = Just TraceHow
+            | otherwise = requestLevel request
+    withTracing (Just errors) terminal (phaseLog >>= \path -> if null path then Nothing else Just path) request{requestLevel = level} $
+        \tracer -> body (if plain then tracer <> sentLines errors else tracer)
 
 {- | Run a command to its receipt: the tracing of 'withCommandTracing', the receipt Singular's write of the command makes (or the failure it ends in) printed on
 standard output, and the exit status of its class. Every step of the command that can refuse is inside it, so every refusal leaves the same way.
@@ -226,16 +273,15 @@ refusedWithPlanned class' settled why fields =
   where
     (kept, planned) = partition ((`elem` settled) . fst) fields
 
-{- | The transactions the staged run of a write holds so far, in the order they were built: Singular's own record of them, none when the run is
-not staged. The reads of the command are laid over them.
+{- | The transactions the staged run of a write holds, read as they stand, in the order they were built: Singular's own record of them.
+A write that is not staged has none to give, which is how the runtime knows it is not. The reads of the command are laid over them.
 -}
-stagedSoFar :: WriteContext -> IO [StagedTransaction]
-stagedSoFar wc = maybe (pure []) (fmap (map snd) . readIORef . srTxs) (wcStaged wc)
+stagedReader :: WriteContext -> Maybe (IO [StagedTransaction])
+stagedReader wc = fmap (map snd) . readIORef . srTxs <$> wcStaged wc
 
--- | What the body of a deployment is given by the write it runs through: whether the run is staged for an external signer, the reconciliation of an earlier run, the runtime over the provider with its transactions leaving through the write, and the paying address.
+-- | What the body of a deployment is given by the write it runs through: the reconciliation of an earlier run, the runtime over the provider with its transactions leaving through the write, and the paying address.
 data DeployRun = DeployRun
-    { deployStaged :: !Bool
-    , deployReconciled :: !Value
+    { deployReconciled :: !Value
     , deployRuntime :: !RegistryRuntime
     , deployPayer :: !Addr
     }
@@ -250,14 +296,15 @@ productionDeployWriter :: DeployWriter
 productionDeployWriter tracer opened provider confirmTimeout token body =
     stateWrite (serviceEnv tracer) Nothing token "registry deploy" (WriteSettings provider (openedSigner opened) confirmTimeout) $ \wc reconciled -> do
         built <- withTracedRegistryProvider tracer provider $ \ledger -> do
-            runtime <- providerRuntimeOf (providerMagic provider) (openedSigner opened) (stagedSoFar wc) ledger
+            runtime <- providerRuntimeOf (providerMagic provider) (openedSigner opened) (stagedReader wc) ledger
             counter <- newIORef 1
             payer <- either (failWith ClientRefusal) pure (decodePaymentAddress (openedPayer opened))
             body
                 DeployRun
-                    { deployStaged = isJust (wcStaged wc)
-                    , deployReconciled = reconciled
+                    { deployReconciled = reconciled
                     , deployRuntime = runtime{rtSettle = leaveThrough wc counter}
                     , deployPayer = payer
                     }
-        either (failWith ClientRefusal . renderProviderNotBuilt) pure built
+        answered <- either (failWith ClientRefusal . renderProviderNotBuilt) pure built
+        announceSend wc
+        pure answered

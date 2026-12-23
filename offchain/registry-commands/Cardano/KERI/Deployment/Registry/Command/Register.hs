@@ -35,6 +35,7 @@ import Cardano.KERI.Deployment.Registry.Command.Common (
     renderRefusal,
     renderSubmitFailure,
     renderTxIn,
+    reportingRebuilds,
     resolveRegistryFor,
     zeroSpend,
  )
@@ -97,7 +98,7 @@ runRegistryRegisterWith resolver writer settings = finishCommand (rgTrace settin
         (identity, record) <- resolveRegistryFor tracer resolver "register" (rgBlueprint settings) (rgProvider settings) primary (rgRegistry settings) >>= orRefuse
         export <- readExport identity (rgKliExport settings)
         pure (opened, primary, identity, record, export)
-    writer tracer "registry register" opened (rgProvider settings) (rgConfirmTimeout settings) (rgRegistry settings) $ \staged _ runtime payer -> do
+    reportingRebuilds writer tracer "registry register" opened (rgProvider settings) (rgConfirmTimeout settings) (rgRegistry settings) $ \staged _ runtime payer -> do
         reported <- newIORef []
         let note = [("note", "this checks the registry's checkpoint address only: it cannot see a terminal key or another pending booking of this identity; the fold is where a duplicate is stopped")]
         outcome <-

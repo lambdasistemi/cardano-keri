@@ -402,7 +402,7 @@
             } ${ckeri-exe}/bin/ckeri ${cwt}/bin/cwt ${walletCommit}
             touch "$out"
           '';
-          # #732: `ckeri --version` names its version and the commit the executable was built from, and the check refuses each planted defect.
+          # #732, #922: `ckeri --version` and every help page name the version and the commit the executable was built from, and the check refuses each planted defect.
           ckeri-version-commit-check = pkgs.runCommand "ckeri-version-commit" {
             nativeBuildInputs =
               [ pkgs.bash pkgs.coreutils pkgs.gnused pkgs.gnugrep ];

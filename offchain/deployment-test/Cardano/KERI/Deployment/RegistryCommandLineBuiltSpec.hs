@@ -14,6 +14,7 @@ files the command leaves.
 * @--version@ on a registry line prints the identity line with the package's version.
 * A trace flag on a registry line produces the trace Singular documents for it.
 * The summary @ckeri --help@ prints says what the program does.
+* The overview and every help page open with the first row of @ckeri --version@, whatever commit the person's environment names.
 -}
 module Cardano.KERI.Deployment.RegistryCommandLineBuiltSpec (spec) where
 
@@ -131,9 +132,13 @@ filesUnder root relative = do
 check :: Bool -> String -> Expectation
 check ok message = if ok then pure () else expectationFailure message
 
--- | The identity line the help pages and the version answer open with: the program, the package's version, the commit.
-identity :: String
-identity = "ckeri " <> showVersion version <> " (commit unknown)"
+-- | The first row of @ckeri --version@, as the built command prints it: the identity line every help page opens with. It names the package's version.
+versionLine :: IO String
+versionLine = do
+    ran <- runIn [] (const (pure ())) ["--version"]
+    case lines (ranOut ran) of
+        row : _ | ("ckeri " <> showVersion version <> " (commit ") `isPrefixOf` row -> pure row
+        _ -> fail ("ckeri --version does not open with the program and the package's version: " <> said ran)
 
 -- | The event a line of a JSON trace names, and the outcome it carries, if any.
 eventOf :: String -> (Maybe String, Maybe String)
@@ -156,7 +161,8 @@ spec = describe "#682 the built ckeri registry honours the help, the version and
                     check (ranStatus ran == ExitSuccess) ("the exit status was not 0: " <> said ran)
                     check (("Usage: ckeri registry " <> commandName command) `isInfixOf` ranOut ran) ("the page is not the command's: " <> said ran)
                     check ("CKERI_BLUEPRINT" `isInfixOf` ranOut ran) ("the notes declared for the page are not shown: " <> said ran)
-                    check (identity `isPrefixOf` ranOut ran) ("the page does not open with the identity line " <> show identity <> ": " <> said ran)
+                    expected <- versionLine
+                    check (expected `isPrefixOf` ranOut ran) ("the page does not open with the identity line " <> show expected <> ": " <> said ran)
                     check (null (ranErr ran)) ("a help request wrote to standard error: " <> said ran)
 
                 it ("prints the same page for " <> flag <> " on a complete line, and runs nothing: no receipt, no file, no provider") $ do
@@ -208,11 +214,12 @@ spec = describe "#682 the built ckeri registry honours the help, the version and
     describe "version" $ do
         it "prints the identity line with the package's version and ends with status 0, whatever else the line carries" $
             forM_ [["registry", "fold", "--version"], ["registry", "fold", "--version", "--state-token", token]] $ \args -> do
+                expected <- versionLine
                 ran <- runIn [] (const (pure ())) args
                 -- the identity line of ckeri, then the row that names the wallet library the program embeds, with its release and the commit it was built from
                 let rows = lines (ranOut ran)
                 check (ranStatus ran == ExitSuccess && null (ranErr ran)) (show args <> ": " <> said ran)
-                check (take 1 rows == [identity] && length rows == 2 && any ("cardano-wallet-tools " `isPrefixOf`) (drop 1 rows) && any ("-commit-" `isInfixOf`) (drop 1 rows)) (show args <> ": the identity line and the wallet row were not printed: " <> said ran)
+                check (take 1 rows == [expected] && length rows == 2 && any ("cardano-wallet-tools " `isPrefixOf`) (drop 1 rows) && any ("-commit-" `isInfixOf`) (drop 1 rows)) (show args <> ": the identity line and the wallet row were not printed: " <> said ran)
 
     describe "trace" $ do
         it "control: a refusing registry fold with no trace flag writes no trace file and prints its receipt" $ do
@@ -239,6 +246,18 @@ spec = describe "#682 the built ckeri registry honours the help, the version and
         it "--trace-format json on standard error shows the events as JSON lines" $ do
             ran <- runIn [] (const (pure ())) (["registry", "fold"] <> commandComplete foldCommand "." <> ["--trace", "how", "--trace-format", "json"])
             check ("command-ended" `isInfixOf` ranErr ran) ("no JSON event on standard error: " <> said ran)
+
+    describe "#922 every help page opens with the line ckeri --version prints first" $ do
+        forM_ [[], ["--help"], ["-h"], ["status", "--help"], ["checkpoint", "-h"]] $ \args ->
+            it (unwords ("ckeri" : args) <> " opens with it") $ do
+                expected <- versionLine
+                ran <- runIn [] (const (pure ())) args
+                check (take 1 (lines (ranOut ran <> ranErr ran)) == [expected]) ("the page does not open with " <> show expected <> ": " <> said ran)
+        it "a commit variable in the person's environment does not change the line of a registry or attestation page" $ do
+            expected <- versionLine
+            forM_ [["registry", "--help"], ["registry", "fold", "--help"], ["attestation", "mint", "-h"], ["registry", "fold", "--version"]] $ \args -> do
+                ran <- runIn [("SINGULAR_RELEASE_COMMIT", replicate 40 'c')] (const (pure ())) args
+                check (take 1 (lines (ranOut ran)) == [expected]) (show args <> " does not open with " <> show expected <> ": " <> said ran)
 
     describe "ckeri --help" $
         it "says what the program does now, not that it publishes releases" $ do

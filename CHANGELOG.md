@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Security
 
-- the DEB and the RPM of every release before 0.14.1 install their files writable by every user of the machine, so another user could replace `ckeri`, which opens vaults and signs. Those of 0.14.0 were withdrawn on 23 December. From 0.14.1 on they install under `/opt/ckeri` and `/bin/ckeri`, writable by root alone. **If you installed one of them, install the DEB or the RPM of 0.14.1 over it** (`docs/user/releases.md`, "Verifying a release"): the old files go. On a machine that also has Nix the new package stops first and prints the lines to run ("On a machine with Nix"). The AppImage and the demo shell never had the problem
+- the DEB and the RPM of every release before 0.14.1 install their files writable by every user of the machine, so another user could replace `ckeri`, which opens vaults and signs. Those of 0.14.0 were withdrawn on 23 December. From 0.14.1 on they install under `/opt/ckeri` and `/bin/ckeri`, writable by root alone. **If you installed one of them, install the DEB or the RPM of 0.14.1 over it** (`docs/user/releases.md`, "Verifying a release"): the old files are removed. On a machine that also has Nix the new package stops first and prints the lines to run: they leave the old files to root alone and to Nix's next garbage collection, and then the new package installs ("On a machine with Nix"). The AppImage and the demo shell never had the problem
 
 ### Added
 

@@ -32,10 +32,12 @@ case "${1:-}" in
     for page in "${pages[@]}"; do
       grep -qF -- "$named" "$page" || { echo "$page does not open the demo by v$2" >&2; failed=1; }
     done
-    # every entry in a page a person reads; the recorded rehearsal under docs/demos keeps the reference it was run with
+    # every reference to this repository that ends in #demo, however it is spelled, on a page a person reads; the recorded
+    # rehearsal under docs/demos keeps the reference it was run with
     read_by_people=()
     for path in README.md AGENTS.md skills docs; do [[ ! -e "$path" ]] || read_by_people+=("$path"); done
-    entries="$(grep -rnoE --include='*.md' --exclude-dir=demos "$repository(/[^?'\"\` ]*)?\\?dir=offchain#demo" "${read_by_people[@]}")" || [[ $? -eq 1 ]]
+    part="[^[:space:]'\"\`<>()]"
+    entries="$(grep -rnoiE --include='*.md' --exclude-dir=demos "$part*${repository#github:}$part*#demo" "${read_by_people[@]}")" || [[ $? -eq 1 ]]
     while IFS=: read -r file line entry; do
       [[ -z "$file" || "$entry" == "$named" || "$entry" == "$dated" ]] && continue
       echo "$file:$line opens the demo by $entry, not by v$2" >&2

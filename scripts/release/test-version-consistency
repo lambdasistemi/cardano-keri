@@ -73,6 +73,14 @@ entry /main >>"$dir/skills/ckeri/references/demo-452.md"
 refuses "an entry that names a branch" "$dir" "skills/ckeri/references/demo-452.md:3"
 
 dir="$(tree)"
+echo "nix shell 'github:lambdasistemi/cardano-keri?ref=v0.1.0&dir=offchain#demo'" >>"$dir/AGENTS.md"
+refuses "another release asked for in the query" "$dir" "AGENTS.md:3"
+
+dir="$(tree)"
+echo "nix shell 'git+https://github.com/lambdasistemi/cardano-keri?dir=offchain#demo'" >>"$dir/AGENTS.md"
+refuses "the repository by git+https" "$dir" "AGENTS.md:3"
+
+dir="$(tree)"
 entry /demo-2026-12-09 >"$dir/skills/ckeri/references/demo-452.md"
 refuses "a page that no longer opens the release" "$dir" "skills/ckeri/references/demo-452.md does not open the demo by v0.1.1"
 

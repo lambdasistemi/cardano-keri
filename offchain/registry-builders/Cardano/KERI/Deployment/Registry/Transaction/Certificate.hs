@@ -29,8 +29,6 @@ import Cardano.KERI.Deployment.Registry.Transaction.Balance (
     fundings,
     hashProofExUnits,
     tokenValue,
-    withinOutputRules,
-    withinSize,
  )
 import Cardano.KERI.Deployment.Registry.Transaction.Types (
     Budgets,
@@ -69,7 +67,6 @@ import Cardano.Ledger.Plutus.Language (Language (PlutusV3))
 import Cardano.Ledger.TxIn (TxIn)
 import Cardano.Node.Client.Ledger (ConwayTx)
 import Cardano.Tx.Balance (BalanceResult (..), CollateralUtxos (..), balanceTxWith, computeScriptIntegrity)
-import Control.Monad ((<=<))
 import Data.Bifunctor (first)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
@@ -173,8 +170,8 @@ mintingTransaction ::
     Funding ->
     Either RegistryTransactionError ConwayTx
 mintingTransaction parameters payer validity artifact minted output referenced redeemers funding =
-    (withinSize parameters <=< withinOutputRules parameters) . balancedTx
-        =<< first
+    balancedTx
+        <$> first
             (BalanceRefused . show)
             ( balanceTxWith
                 parameters

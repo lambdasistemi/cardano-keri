@@ -173,12 +173,6 @@ data RegistryTransactionError
       SeedIsNotTheRegistrys
     | -- | the transaction, with the outputs that fund it, exceeds the largest size a transaction may have: its size and that limit
       TransactionTooLarge !Integer !Integer
-    | -- | the reference scripts of the outputs the transaction spends or reads are over the largest total one transaction may name: their size and that limit
-      ReferenceScriptsTooLarge !Integer !Integer
-    | -- | an output holds less lovelace than the ledger's least for it: its index, what it holds and that least
-      OutputUnderMinimum !Int !Integer !Integer
-    | -- | the value of an output is larger than the largest an output may hold: its index, its size in bytes and that largest
-      OutputValueTooLarge !Int !Integer !Integer
     | -- | a booking of no request
       NothingToBook
     | InceptionCannotBeBooked !String

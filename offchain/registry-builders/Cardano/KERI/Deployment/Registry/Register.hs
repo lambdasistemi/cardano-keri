@@ -48,7 +48,7 @@ import Cardano.KERI.Deployment.Registry.Chain (
  )
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord)
 import Cardano.KERI.Deployment.Registry.Rebuild (rebuildingExpired)
-import Cardano.KERI.Deployment.Registry.Rehearsal (rehearsal)
+import Cardano.KERI.Deployment.Registry.Rehearsal (RehearsalStop (..), Unsendable, rehearsal)
 import Cardano.KERI.Deployment.Registry.Transaction.Certificate (ChunkCertificate (..), chunkCertificatesOf, mintChunkCertificate)
 import Cardano.KERI.Deployment.Registry.Transaction.Register (bookRegistrations, premintHashProof)
 import Cardano.KERI.Deployment.Registry.Transaction.Registration (BookedRequest (..), eligibleOpening, registrationRecord)
@@ -72,11 +72,12 @@ import Control.Monad.IO.Class (liftIO)
 import Control.Monad.Trans.Except (ExceptT (..), runExceptT, throwE, withExceptT)
 import Data.ByteString (ByteString)
 import Data.ByteString.Short qualified as SBS
+import Data.Either (fromRight)
 import Data.Foldable (toList)
 import Data.IORef (IORef, modifyIORef', newIORef, readIORef, writeIORef)
 import Data.List (find, isInfixOf)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromMaybe)
+import Data.Maybe (fromMaybe, listToMaybe)
 import Data.Text qualified as T
 import Data.Word (Word64)
 import Lens.Micro ((^.))
@@ -161,6 +162,8 @@ data RegisterFailure
       RegisterStoppedAfterPremint !TxId !TxIn !String
     | -- | the booking, built and evaluated before anything was sent or staged, cannot be sent: what stops it
       RegisterBookingForeseen !SubmitError
+    | -- | a transaction built before anything was sent or staged is one the node would refuse although its scripts pass: the step it is of (the booking when none) and why
+      RegisterUnsendable !(Maybe RegisterStep) !Unsendable
     deriving stock (Eq, Show)
 
 -- | A booking that settled.
@@ -195,20 +198,33 @@ type StepUnits = [(Maybe RegisterStep, ExUnits)]
 itself is said as the booking's; a stop of a step before it is the step's, and nothing was sent either way.
 -}
 rehearsed :: RegistryRuntime -> RegisterRequest -> IO (Either RegisterFailure StepUnits)
-rehearsed rt request = do
-    attemptRef <- newIORef Nothing
-    premintRef <- newIORef Nothing
-    certificatesRef <- newIORef []
-    kept <- newIORef []
-    units <- newIORef []
-    let note event = mapM_ (\step -> modifyIORef' units (<> [step])) (unitsOfStep event)
-    ran <- tryNode (booking attemptRef premintRef certificatesRef (rehearsal kept rt) note request)
-    premint <- readIORef premintRef
-    case ran of
-        Left failure -> pure (Left (ofBooking premint (RegisterTransaction (nodeFailure rt failure))))
-        Right (Left failure) -> Left . ofBooking premint <$> atTheLimit rt failure
-        Right (Right _) -> Right <$> readIORef units
+rehearsed rt request =
+    -- the protocol parameters of the whole rehearsal are one read: what stops it is said under the parameters it was built under
+    tryNode (trQueryProtocolParams (rtTransactions rt)) >>= \case
+        Left failure -> pure (Left (unread failure))
+        Right parameters -> do
+            attemptRef <- newIORef Nothing
+            premintRef <- newIORef Nothing
+            certificatesRef <- newIORef []
+            kept <- newIORef []
+            units <- newIORef []
+            let note event = mapM_ (\step -> modifyIORef' units (<> [step])) (unitsOfStep event)
+            ran <- try (tryNode (booking attemptRef premintRef certificatesRef (rehearsal parameters kept rt) note request))
+            premint <- readIORef premintRef
+            certificates <- readIORef certificatesRef
+            case ran of
+                Left (StoppedUnsendable refused) -> pure (Left (RegisterUnsendable (stepAt premint certificates) refused))
+                Left (StoppedUnread failure) -> pure (Left (ofBooking premint (unread failure)))
+                Right (Left failure) -> pure (Left (ofBooking premint (unread failure)))
+                Right (Right (Left failure)) -> pure (Left (ofBooking premint (atTheLimit (parameters ^. ppMaxTxExUnitsL) failure)))
+                Right (Right (Right _)) -> Right <$> readIORef units
   where
+    unread = RegisterTransaction . nodeFailure rt
+    -- the step whose transaction was about to leave: the booking after the premint, else the first certificate not yet made, else the premint
+    stepAt (Just _) _ = Nothing
+    stepAt Nothing certificates =
+        let needed = fromRight [] (chunkCertificatesOf (registerExport request))
+         in Just (maybe PremintStep (CertificateStep . certificateIndex) (listToMaybe (drop (length certificates) needed)))
     ofBooking (Just _) (RegisterTransaction failure) | not (ofNode failure) = RegisterBookingForeseen failure
     ofBooking _ failure = failure
     -- a node that failed a read says nothing of the transaction: it is a failure of the run, as it is everywhere else
@@ -220,11 +236,8 @@ rehearsed rt request = do
 {- | A script the evaluation stopped for want of units ran under the most one transaction may use, whatever its purpose declared: the
 stop names the purpose and that limit, in place of the evaluator's dump, which names neither.
 -}
-atTheLimit :: RegistryRuntime -> RegisterFailure -> IO RegisterFailure
-atTheLimit rt failure =
-    tryNode (trQueryProtocolParams (rtTransactions rt)) >>= \case
-        Left _ -> pure failure
-        Right parameters -> pure (mapEvaluation (overLimit (parameters ^. ppMaxTxExUnitsL)) failure)
+atTheLimit :: ExUnits -> RegisterFailure -> RegisterFailure
+atTheLimit limit = mapEvaluation (overLimit limit)
   where
     overLimit (ExUnits memory steps) message
         | "overspending the budget" `isInfixOf` message =

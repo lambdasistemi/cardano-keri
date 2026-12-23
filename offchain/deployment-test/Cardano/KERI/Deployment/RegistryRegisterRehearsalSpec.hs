@@ -18,8 +18,8 @@ import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..), SubmitError
 import Cardano.KERI.Deployment.Registry.Command.Common (RegistryWriter)
 import Cardano.KERI.Deployment.Registry.Command.Register (renderRegisterFailure, runRegistryRegisterWith)
 import Cardano.KERI.Deployment.Registry.Register
-import Cardano.KERI.Deployment.Registry.Transaction.Balance (Funding (..), balanced, withinOutputRules, withinSize)
-import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryTransactionError (..), scriptOfProgram)
+import Cardano.KERI.Deployment.Registry.Rehearsal (Unsendable (..), unsendable)
+import Cardano.KERI.Deployment.Registry.Transaction.Types (scriptOfProgram)
 import Cardano.KERI.Deployment.RegistryBookingChain
 import Cardano.KERI.Deployment.RegistryBookingCommandSpec (Setup (..), openerOver, withSetup)
 import Cardano.KERI.Deployment.RegistryChunkCertificateSpec (groupInception)
@@ -53,7 +53,7 @@ import Data.ByteString qualified as BS
 import Data.ByteString.Short qualified as SBS
 import Data.Either (isLeft)
 import Data.Foldable (toList)
-import Data.IORef (IORef, modifyIORef', newIORef, readIORef)
+import Data.IORef (IORef, atomicModifyIORef', modifyIORef', newIORef, readIORef)
 import Data.List (isInfixOf)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
@@ -271,7 +271,7 @@ spec = describe "#934 register refuses before it spends" $ around_ withinOneMinu
         let out coin = mkBasicTxOut walletAddress (MaryValue (Coin coin) mempty)
             paying outputs = mkBasicTx (mkBasicTxBody & outputsTxBodyL .~ StrictSeq.fromList outputs)
             Coin least = getMinCoinTxOut pricedParameters (out 1_000_000)
-            refusal under tx = either Just (const Nothing) (withinOutputRules under tx)
+            refusal under = unsendable under Map.empty
             -- a value of lovelace alone this large is five bytes
             holding bytes = pricedParameters & ppMaxValSizeL .~ bytes
         refusal pricedParameters (paying [out least]) `shouldBe` Nothing
@@ -289,32 +289,43 @@ spec = describe "#934 register refuses before it spends" $ around_ withinOneMinu
         wallet <- loadKeyFileWallet 42 testKeyFile
         let signed = toInteger (signedTx (signTx wallet premint) ^. sizeTxF)
             holding bytes = pricedParameters & ppMaxTxSizeL .~ fromInteger bytes
-            refusal bytes = either Just (const Nothing) (withinSize (holding bytes) premint)
+            refusal bytes = unsendable (holding bytes) Map.empty premint
         signed - toInteger (premint ^. sizeTxF) `shouldBe` 106
         refusal signed `shouldBe` Nothing
-        refusal (signed - 1) `shouldBe` Just (TransactionTooLarge signed (signed - 1))
+        refusal (signed - 1) `shouldBe` Just (SizeOverLimit signed (signed - 1))
 
-    it "names the script and the limit when one script alone needs more than a transaction may use" $ do
+    it "names the script and the limit it was evaluated under when one script alone needs more than a transaction may use" $ do
         export <- loadExport "kli-export-single.cesr"
+        let scarce = ExUnits 1_000 1_000_000
         -- what the ledger's own evaluator answers for a premint a builder wrote, when a transaction may use almost nothing
         exhausted <- do
             world <- newWorld 1_000
             held <- chainOutputs <$> readIORef (worldChain world)
             _ <- either (fail . show) pure =<< registerRegistration (runtimeOf noFaults world) (\_ -> pure ()) (registerRequestOf world export)
             premint <- last . init <$> accepted world
-            scarce <- (ppMaxTxExUnitsL .~ ExUnits 1_000 1_000_000) <$> parameters
+            under <- (ppMaxTxExUnitsL .~ scarce) <$> parameters
             let start = SystemStart (posixSecondsToUTCTime (fromInteger (originMs `div` 1_000)))
-                answers = evalTxExUnits scarce premint (UTxO held) (fixedEpochInfo (EpochSize 432_000) (mkSlotLength 1)) start
+                answers = evalTxExUnits under premint (UTxO held) (fixedEpochInfo (EpochSize 432_000) (mkSlotLength 1)) start
             Map.filter isLeft answers `shouldSatisfy` (not . Map.null)
             pure answers
         world <- newWorld 1_000
-        narrowTheLimit world
+        reads' <- newIORef (0 :: Int)
+        let runtime = runtimeOf noFaults{distortForeseen = \_ _ -> exhausted} world
+            transactions = rtTransactions runtime
+            -- the limit is the scarce one at the first read of the parameters and the chain's own at any later one
+            moving =
+                transactions
+                    { trQueryProtocolParams = do
+                        earlier <- atomicModifyIORef' reads' (\n -> (n + 1, n))
+                        current <- trQueryProtocolParams transactions
+                        pure (if earlier == 0 then current & ppMaxTxExUnitsL .~ scarce else current)
+                    }
         sent0 <- submissionsMade world
-        outcome <- registerRegistration (runtimeOf noFaults{distortForeseen = \_ _ -> exhausted} world) (\_ -> pure ()) (registerRequestOf world export)
+        outcome <- registerRegistration runtime{rtTransactions = moving} (\_ -> pure ()) (registerRequestOf world export)
         case outcome of
             Left failure -> do
                 let said = unlines (renderRegisterFailure failure)
-                said `shouldSatisfy` ("the script of minting purpose 0 alone needs more than the 2000000 memory and 10000000000 steps one transaction may use" `isInfixOf`)
+                said `shouldSatisfy` ("the script of minting purpose 0 alone needs more than the 1000 memory and 1000000 steps one transaction may use" `isInfixOf`)
                 said `shouldSatisfy` (zeroLine `isInfixOf`)
                 -- the evaluator's dump, which names no limit and echoes the units the purpose declared, is not what is said
                 said `shouldSatisfy` (not . ("PlutusWithContext" `isInfixOf`))
@@ -376,26 +387,25 @@ spec = describe "#934 register refuses before it spends" $ around_ withinOneMinu
         sent0 <- submissionsMade world
         outcome <- registerRegistration (runtimeOf noFaults world) (\_ -> pure ()) (registerRequestOf world export)
         case outcome of
-            Left failure@(RegisterTransaction (BuildRefused (TransactionTooLarge size limit))) -> do
+            Left failure@(RegisterUnsendable (Just PremintStep) (SizeOverLimit size limit)) -> do
                 limit `shouldBe` toInteger largest
                 size `shouldSatisfy` (> limit)
                 let said = unlines (renderRegisterFailure failure)
-                said `shouldSatisfy` (("TransactionTooLarge " <> show size <> " " <> show limit) `isInfixOf`)
+                said `shouldSatisfy` ((show size <> " bytes with its signature, over the largest a transaction may have, " <> show limit) `isInfixOf`)
                 said `shouldSatisfy` (zeroLine `isInfixOf`)
             other -> expectationFailure ("not a refusal of the premint's size before anything was sent: " <> show other)
         submissionsMade world >>= (`shouldBe` sent0)
 
     it "refuses a transaction whose reference scripts are over the largest total one transaction may name" $ do
         let spentOrRead tag = TxIn (TxId (unsafeMakeSafeHash (fromJust (hashFromBytes (BS.replicate 32 tag))))) (TxIx 0)
-            funds = (spentOrRead 1, mkBasicTxOut walletAddress (MaryValue (Coin 10_000_000_000) mempty))
             large = scriptOfProgram (SBS.toShort (BS.replicate 204_801 0))
             readByReference = (spentOrRead 2, mkBasicTxOut walletAddress (MaryValue (Coin 5_000_000_000) mempty) & referenceScriptTxOutL .~ SJust large)
             template = mkBasicTx (mkBasicTxBody & referenceInputsTxBodyL .~ Set.singleton (fst readByReference))
-        case balanced pricedParameters [readByReference] [funds] [] walletAddress (Funding [funds] funds) template of
-            Left (ReferenceScriptsTooLarge size limit) -> do
+        case unsendable pricedParameters (Map.fromList [readByReference]) template of
+            Just (ReferenceScriptsOverLimit size limit) -> do
                 limit `shouldBe` 204_800
                 size `shouldSatisfy` (> limit)
-            other -> expectationFailure ("not refused for the size of its reference scripts: " <> show (fmap transactionId other))
+            other -> expectationFailure ("not refused for the size of its reference scripts: " <> show other)
 
 -- | Singular's write as a run for an external signer meets it: what the command settles is kept and counted, and nothing is sent.
 stagingWriter :: IORef Int -> RegistryRuntime -> RegistryWriter

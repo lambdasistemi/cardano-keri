@@ -52,7 +52,8 @@ import Cardano.KERI.Deployment.Registry.Register (
     SettledCertificate (..),
     registerRegistration,
  )
-import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryTransactionError (..), ValidityPlan (..))
+import Cardano.KERI.Deployment.Registry.Rehearsal (Unsendable (..))
+import Cardano.KERI.Deployment.Registry.Transaction.Types (ValidityPlan (..))
 import Cardano.KERI.Deployment.Registry.Write (finishCommand, preflight, refusedWithPlanned, stopClass, textFields)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId)
 import Cardano.Ledger.Plutus.ExUnits (ExUnits (..))
@@ -228,13 +229,8 @@ renderRegisterFailure = \case
 
 -- | The report of one stop that is not preceded by certificates.
 renderStop :: RegisterFailure -> [String]
-renderStop stop
-    | Just (transaction, refused) <- refusedOutput stop =
-        map
-            inProviderWords
-            ["ckeri: registry register stopped, " <> phrase Command <> " before the " <> transaction <> " was sent: build-refused: " <> refused, zeroSpend]
-renderStop stop =
-    map inProviderWords $ case stop of
+renderStop =
+    map inProviderWords . \case
         RegisterAfterCertificates _ inner -> renderStop inner
         -- the whole chain was evaluated before anything was sent: what stops the booking, and that nothing was spent
         RegisterBookingForeseen (EvaluationFailed message) ->
@@ -247,6 +243,10 @@ renderStop stop =
             renderSubmitFailure "registry register" (stepKind step) False failure <> [zeroSpend | knownNothingSpent failure]
         RegisterStepEvaluationRefused step message ->
             [ "ckeri: registry register stopped, " <> phrase NodeEvaluation <> ": the node's evaluation refused " <> stepName step <> ": " <> evidence message
+            , zeroSpend
+            ]
+        RegisterUnsendable step refused ->
+            [ "ckeri: registry register stopped, " <> phrase Command <> " before the " <> maybe "booking" stepKind step <> " was sent: build-refused: " <> unsendableWords refused
             , zeroSpend
             ]
         RegisterRefused refusal ->
@@ -304,20 +304,18 @@ renderStop stop =
         NotHandedOver _ _ -> True
         _ -> False
 
--- | The stop before anything was sent in which a transaction was built with an output the ledger refuses: which transaction, and the words.
-refusedOutput :: RegisterFailure -> Maybe (String, String)
-refusedOutput = \case
-    RegisterTransaction (BuildRefused refusal) -> ("premint",) <$> ofOutput refusal
-    RegisterBookingForeseen (BuildRefused refusal) -> ("booking",) <$> ofOutput refusal
-    RegisterStepStopped step (BuildRefused refusal) -> (stepKind step,) <$> ofOutput refusal
-    _ -> Nothing
+-- | Why the node would refuse a transaction as it was built, in words.
+unsendableWords :: Unsendable -> String
+unsendableWords = \case
+    OutputUnderMinimum index holds least ->
+        the index <> " holds " <> show holds <> " lovelace, under the ledger's least for it, " <> show least
+    OutputValueTooLarge index size largest ->
+        the index <> " has a value of " <> show size <> " bytes, over the largest an output may hold, " <> show largest
+    SizeOverLimit size largest ->
+        "the transaction is " <> show size <> " bytes with its signature, over the largest a transaction may have, " <> show largest
+    ReferenceScriptsOverLimit size largest ->
+        "the reference scripts of the outputs the transaction spends or reads are " <> show size <> " bytes, over the largest total one transaction may name, " <> show largest
   where
-    ofOutput = \case
-        OutputUnderMinimum index holds least ->
-            Just (the index <> " holds " <> show holds <> " lovelace, under the ledger's least for it, " <> show least)
-        OutputValueTooLarge index size largest ->
-            Just (the index <> " has a value of " <> show size <> " bytes, over the largest an output may hold, " <> show largest)
-        _ -> Nothing
     the index = "output " <> show index <> " of the transaction"
 
 -- | What a step before the booking is called where a transaction is said not to have been submitted.

@@ -12,7 +12,7 @@
 set -euo pipefail
 
 # the files under test go into a repository of this check's own
-export GIT_CONFIG_GLOBAL=/dev/null
+. "$(dirname "${BASH_SOURCE[0]}")/scratch-git-env.sh"
 
 tree=$(cd "${1:-$(dirname "${BASH_SOURCE[0]}")/..}" && pwd)
 work=$(mktemp -d)

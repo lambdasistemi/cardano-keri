@@ -230,6 +230,7 @@ jobs:
           github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#jq
           github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#yq-go
           github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#curl
+          github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#just
           --command bash scripts/test-scratch-repositories
         env:
           GITHUB_TOKEN: ${{ github.token }}

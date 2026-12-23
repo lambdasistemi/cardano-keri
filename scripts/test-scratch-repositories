@@ -34,7 +34,7 @@ signing=(GIT_CONFIG_COUNT=4 GIT_CONFIG_KEY_0=commit.gpgsign GIT_CONFIG_VALUE_0=t
   GIT_CONFIG_KEY_2=push.gpgsign GIT_CONFIG_VALUE_2=true GIT_CONFIG_KEY_3=gpg.program GIT_CONFIG_VALUE_3=false)
 
 failed=0
-for script in release/test-changelog release/test-plan release/test-next-version release/test-tag-shape release/test-release-page \
+for script in check-cabal-package-lists.sh release/test-changelog release/test-plan release/test-next-version release/test-tag-shape release/test-release-page \
   "check-release-pinned-upstreams.sh --self-test" "check-singular-release.sh --self-test" "check-flake-lock-guard.sh --self-test"; do
   read -r name option <<<"$script"
   make_caller

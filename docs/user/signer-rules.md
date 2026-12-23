@@ -246,7 +246,7 @@ The fold of a registration gives the treasury the registry's registration cost, 
 | a fold of registrations | `registration_cost` for each request folded |
 | a fold of terminations | for each request, its lovelace less `minimum_tip` |
 | a fold of both | the sum of the two |
-| any other step: a booking, a return, a top-up, an advance, a conviction, a freeze, a claim, an attestation, a registry deploy | none |
+| any other step: a booking, a return, a top-up, an advance of a checkpoint with no open claim, a conviction, a freeze, a claim, an attestation, a registry deploy | none |
 
 Both parameters are read from the registry's configuration record, which the fold reads by a reference input, found by the configuration token the overlay names.
 
@@ -254,10 +254,15 @@ Both parameters are read from the registry's configuration record, which the fol
 |---|---|
 | donates another amount than its folds owe, or nothing | the treasury donation is not what the step owes, with the lovelace found and owed |
 | donates, and folds nothing | the treasury donation is not what the step owes: the lovelace found, and that the step owes nothing |
-| folds, and the overlay does not name the configuration token, or the record is not among the resolved reference inputs, or a folded request is not one of the overlay's registry |
-| donates or folds, and spends with an action an output that the bundle does not give | what the step owes the treasury cannot be checked, with no amount owed | what the step owes the treasury cannot be checked, with the case |
+| donates and folds, and the overlay does not name the configuration token, or the record is not among the resolved reference inputs | what the step owes the treasury cannot be checked, with the lovelace found and the case, and no amount owed |
+| donates and folds, and a folded request is not one of the overlay's registry, or a request whose lovelace is not given is terminated | the same |
+| donates, and spends with an action an output that the bundle does not give | the same |
 
-One donation is not judged. A transaction that advances a claimed checkpoint, or refutes an earlier event of it, donates an amount that is compiled into the validator and written in no datum. The validator asks for exactly that amount, so a raised one does not settle; the rule says nothing about the donation of such a transaction.
+A request and a configuration record are read whole: one with a field more, or a field less, is not read. Each fold is priced at the record of its own registry, so when one request of a transaction is of another registry than your overlay's, no amount owed is said for any of it.
+
+A transaction that donates nothing is not reported for what the rule cannot read. Without the spent outputs, or without the configuration record, nothing is said about a missing donation: it takes nothing from you beyond what the step shows, and the chain refuses a fold that does not pay what it owes.
+
+One donation is not judged: a suspension's refutation, which spends a claimed checkpoint with an advance, or with the refutation of an earlier event. It donates an amount that is compiled into the validator and written in no datum. The validator asks for exactly that amount, so a raised one does not settle; the rule says nothing about the donation of such a transaction. The rule recognises it by the whole action and the whole claimed record; a spend that only looks like one is judged as any other step.
 
 ## Checks that wait for the graph
 
@@ -267,7 +272,7 @@ The shipped rules read only some of the fields inside `ckeri`'s datums and redee
 |---|---|
 | registry deploy | the registration cost, minimum tip, processing time and booking width; the checkpoint credential and fault bound |
 | register | the deposit you chose, the refund address, the identifier and the registry |
-| fold, return | that the registry named is the one you meant. One case is checked: the payment rule reports a return that owes a refund to someone else than you when the request names another registry than your overlay's |
+| fold, return | that the registry named is the one you meant. Two cases are checked: the payment rule reports a return that owes a refund to someone else than you, and a fold that donates, when the request names another registry than your overlay's |
 | advance | which output gets the premium, and whether the freeze bond is funded |
 | the amount of a payment | the payment rule reads which input an output repays and, for a return, the refund address and the amount of the refund, for a conviction the convictor's key and the refund address of the checkpoint. Of a conviction's amounts it checks only a claim's stake paid to a claimant: it does not check the amount of the checkpoint refund, that the convictor's payment or what a pending termination keeps is the one owed (it reads both only to tell whether a refund is owed), or that a claimant is paid at all (see "What counts as a payment"). A conviction with two signers is outside the rule |
 | a transaction that spends a suspended checkpoint (a claim, a refutation, a settlement, a lift, a conviction of a claimed checkpoint) | the signer's statements refuse it whatever its outputs are, as before issue 757; the wallet command does not run them, and no rule of a package refuses every such spend, so the refusal binds a person who checks before signing, and it is a follow-up of issue 754 ([issue 766](https://github.com/lambdasistemi/cardano-keri/issues/766)) |

@@ -11,7 +11,7 @@ module Cardano.KERI.Deployment.RegistryLedgerRefusalSpec (spec) where
 
 import Cardano.KERI.Deployment.Registry.LedgerRefusal (ledgerFailureNames, namingRefusal)
 import Cardano.KERI.Deployment.RegistryVaultDeployExpirySpec (From (..), deployAnswering)
-import Control.Monad (unless)
+import Control.Monad (forM_, unless)
 import Data.Aeson (Value (..), decodeStrict', encode, object, (.=))
 import Data.Aeson.KeyMap qualified as KeyMap
 import Data.ByteString (ByteString)
@@ -64,6 +64,36 @@ spec = describe "#923 a write the ledger refuses says the ledger's reason" $ do
                 reason `shouldSatisfy` (not . ("Coin" `T.isInfixOf`))
                 textOf "ledger-answer" receipt >>= (`shouldBe` TE.decodeUtf8 answer)
             _ -> expectationFailure ("no receipt: " <> out)
+
+    it "leaves a stop of another class as it is, though its reason holds the same words" $ do
+        let why = "blueprint: /copy refused by the node: \"ConwayMempoolFailure\" does not exist"
+        forM_ [ClientRefusal, Partial, NodeUnavailable] $ \outcome -> do
+            let CommandFailure _ said fields = namingRefusal (CommandFailure outcome why [])
+            (said, fields) `shouldBe` (why, [])
+
+    it "takes no name from text quoted in the answer, or from another field of the service's answer" $ do
+        ledgerFailureNames "ConwayApplyTxError (ConwayMempoolFailure \"no \\\"ConwayTreasuryValueMismatch here\" :| [])"
+            `shouldBe` ["ConwayMempoolFailure"]
+        let answer = object ["contents" .= object ["error" .= ["ConwayMempoolFailure \"spent\"" :: Text]], "hint" .= ("ConwayTreasuryValueMismatch" :: Text)]
+        ledgerFailureNames (TE.decodeUtf8 (BL.toStrict (encode answer))) `shouldBe` ["ConwayMempoolFailure"]
+
+    it "names a wrapped failure that has no arguments, and keeps the wrapper's name before a word that is no failure" $ do
+        ledgerFailureNames "ConwayApplyTxError (ConwayUtxowFailure (UtxoFailure NoCollateralInputs) :| [ConwayUtxowFailure (UtxoFailure InputSetEmptyUTxO),ConwayUtxowFailure InvalidMetadata])"
+            `shouldBe` ["NoCollateralInputs", "InputSetEmptyUTxO", "InvalidMetadata"]
+        ledgerFailureNames "ConwayApplyTxError (ConwayUtxowFailure (Something went wrong) :| [])" `shouldBe` ["ConwayUtxowFailure"]
+
+    it "says that an answer names no failure it knows, on a deploy by key file and one signed from a vault" $ do
+        let answer = submissionService (String "validation failed")
+        forM_ [(KeyFile, 341), (Vault, 249)] $ \(from, seconds) -> do
+            (code, out, _) <- deployAnswering (Just (400, answer)) from seconds
+            code `shouldBe` exitCodeOf LedgerRefusal
+            case decodeStrict' (TE.encodeUtf8 (T.pack out)) of
+                Just (Object receipt) -> do
+                    reason <- textOf "reason" receipt
+                    reason `shouldSatisfy` ("refused by the provider for the ledger, whose answer names no failure known to ckeri; " `T.isInfixOf`)
+                    reason `shouldSatisfy` (not . ("validation failed" `T.isInfixOf`))
+                    textOf "ledger-answer" receipt >>= (`shouldBe` TE.decodeUtf8 answer)
+                _ -> expectationFailure ("no receipt: " <> out)
   where
     textOf key receipt = case KeyMap.lookup key receipt of
         Just (String said) -> pure said

@@ -393,8 +393,12 @@ spec = describe "#351 ckeri registry deploy" $ do
                 said `shouldContain` "this deploy stopped: refused by the provider for the ledger's failures BadInputsUTxO"
                 said `shouldSatisfy` (not . ("NonEmptySet" `isInfixOf`))
         it "gives the reason of the ledger when the window was not the cause" $
-            stoppedSays (refusedBy "ValueNotConservedUTxO" (ofVault ["sent", "submission-refused"])) $ \said -> do
-                said `shouldContain` "this deploy stopped: ValueNotConservedUTxO"
+            stoppedSays (refusedBy "ConwayApplyTxError (ConwayUtxowFailure (UtxoFailure (ValueNotConservedUTxO (Mismatch {}))) :| [])" (ofVault ["sent", "submission-refused"])) $ \said -> do
+                said `shouldContain` "this deploy stopped: refused by the provider for the ledger's failures ValueNotConservedUTxO"
+        it "says that the ledger's answer names no failure it knows" $
+            stoppedSays (refusedBy "the transaction is not wanted" (ofVault ["sent", "submission-refused"])) $ \said -> do
+                said `shouldContain` "this deploy stopped: refused by the provider for the ledger, whose answer names no failure known to ckeri"
+                said `shouldSatisfy` (not . ("not wanted" `isInfixOf`))
         it "says the same of a deploy signed with a key file, from the journal of its run" $
             stoppedSays (CommandFailure LedgerRefusal "publish-hash-proof refused by the node: OutsideValidityIntervalUTxO" [("submissions", toJSON (ofKeyFile ["included", "included", "included", "rejected"]))]) $ \said -> do
                 said `shouldContain` "this deploy stopped: its time ran out"
@@ -497,7 +501,8 @@ spec = describe "#351 ckeri registry deploy" $ do
                 -- the refused third transaction is the one more submission, and none follows it
                 chainSubmissions chain `shouldBe` 3
                 -- the write's own classification of a definite ledger rejection, as Singular's submit core words it, for the step that was refused
-                out `shouldSatisfy` ((renderStep (currentSteps !! 2) <> " refused by the node") `isInfixOf`)
+                out `shouldSatisfy` ((renderStep (currentSteps !! 2) <> " refused by the provider for the ledger, whose answer names no failure known to ckeri") `isInfixOf`)
+                out `shouldSatisfy` ("the node refuses this transaction" `isInfixOf`)
                 listDirectory directory `shouldBe'` []
 
     describe "what a stopped deployment tells" $ do

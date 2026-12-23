@@ -20,6 +20,7 @@ module Cardano.KERI.Deployment.Registry.Command.Common (
     noteRebuild,
     carryingRebuilds,
     sayingClosedWindow,
+    sayingWhatLanded,
     phrase,
     zeroSpend,
     orRefuse,
@@ -96,8 +97,10 @@ import Cardano.Ledger.Hashes (unsafeMakeSafeHash)
 import Cardano.Ledger.TxIn (TxId (..), TxIn (..))
 import Codec.Binary.Bech32 qualified as Bech32
 import Control.Exception (IOException, SomeAsyncException, SomeException, catch, fromException, throwIO, toException, try)
+import Control.Monad (unless)
 import Control.Tracer (Tracer)
 import Data.Aeson (Value (..), toJSON)
+import Data.Aeson.KeyMap qualified as KeyMap
 import Data.Bifunctor (first)
 import Data.ByteArray.Encoding (Base (Base16), convertFromBase)
 import Data.ByteString (ByteString)
@@ -105,8 +108,8 @@ import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as B8
 import Data.Foldable (toList)
 import Data.IORef (IORef, modifyIORef', newIORef, readIORef)
-import Data.List (intercalate)
-import Data.Maybe (isJust)
+import Data.List (intercalate, isInfixOf)
+import Data.Maybe (fromMaybe, isJust, listToMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
@@ -570,6 +573,53 @@ carryingRebuilds kept action =
                 let (reported, inner) = reportedOf failure
                     CommandFailure class' why fields = endingOf inner
                 throwIO (markedLike reported (toException (CommandFailure class' why (fields <> rebuildsField rebuilt))))
+
+{- | A deploy that ends after the ledger accepted one of its transactions says at the terminal why it stopped, how many of its
+transactions are on the chain, and what to do. The failure passes unchanged: its class, its reason and its receipt are Singular's.
+-}
+sayingWhatLanded :: Int -> IO a -> IO a
+sayingWhatLanded transactions action =
+    action `catch` \failure -> do
+        unless (isJust (fromException failure :: Maybe SomeAsyncException)) $
+            mapM_ (hPutStrLn stderr) (stoppedLines transactions (endingOf (snd (reportedOf failure))))
+        throwIO failure
+
+{- | What is said of a deploy of this many transactions that ended in this failure: nothing when none of them can be on the chain. A run
+signed from a vault says of each transaction how it was sent; a run signed with a key file says what case its journal records.
+-}
+stoppedLines :: Int -> CommandFailure -> [String]
+stoppedLines transactions (CommandFailure _ why fields)
+    | landed == 0 && unknown == 0 = []
+    | otherwise =
+        [ "this deploy stopped: " <> reason
+        , counted <> ": " <> spent
+        , "the same command can be typed again: it publishes everything anew, so the wallet needs the whole amount again"
+        ]
+  where
+    rows = [row | ("submissions", Array submissions) <- fields, Object row <- toList submissions]
+    word key row = case KeyMap.lookup key row of
+        Just (String said) -> Just said
+        _ -> Nothing
+    landed = length [() | row <- rows, word "how" row `elem` [Just "sent", Just "found"] || word "case" row == Just "included"]
+    unknown = length [() | row <- rows, word "how" row == Just "sent-unknown" || word "case" row `elem` [Just "acknowledged", Just "timeout", Just "unknown"]]
+    counted =
+        show landed
+            <> " of its "
+            <> show transactions
+            <> (if landed == 1 then " transactions is on the chain" else " transactions are on the chain")
+            <> case unknown of
+                0 -> ""
+                1 -> ", one unknown"
+                _ -> ", " <> show unknown <> " unknown"
+    spent
+        | landed == 0 = "what was spent is not known until the chain shows it"
+        | landed == 1 = "its fee is spent, and the ada in a script it published is tied up"
+        | otherwise = "their fees are spent, and the ada in the scripts they published is tied up"
+    answer = listToMaybe [T.unpack said | row <- rows, Just said <- [word "ledgerAnswer" row]]
+    reason
+        -- the ledger names the closed validity window so
+        | any ("OutsideValidityInterval" `isInfixOf`) (why : maybe [] pure answer) = "its time ran out"
+        | otherwise = fromMaybe why answer
 
 {- | The class, the reason and the fields Singular's receipt gives a failure: the failure's own when a command classified it, those Singular exports for a wait that gave up
 ('waitEnding'), and a client refusal in the failure's words otherwise.

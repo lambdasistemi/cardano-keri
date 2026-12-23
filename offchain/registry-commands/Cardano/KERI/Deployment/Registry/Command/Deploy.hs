@@ -32,7 +32,7 @@ import Cardano.KERI.AID.Application (ApplicationParameters (..), OutputReference
 import Cardano.KERI.ChainQuery.ReleaseIdentity (releaseIdentityValue)
 import Cardano.KERI.Deployment.Registry (RegistryTerms (..), registryCreationPolicy)
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..), renderUnderDeclared)
-import Cardano.KERI.Deployment.Registry.Command.Common (carryingRebuilds, loadPrimaryBlueprint, noteRebuild, openSignerFor, orRefuse, sayingClosedWindow)
+import Cardano.KERI.Deployment.Registry.Command.Common (carryingRebuilds, loadPrimaryBlueprint, noteRebuild, openSignerFor, orRefuse, sayingClosedWindow, sayingWhatLanded)
 import Cardano.KERI.Deployment.Registry.Deploy (
     DeployError (..),
     DeployFailure (..),
@@ -43,6 +43,7 @@ import Cardano.KERI.Deployment.Registry.Deploy (
     TermRefusal (..),
     deployRegistry,
     stepName,
+    stepsFor,
  )
 import Cardano.KERI.Deployment.Registry.Files (FilesError (..), checkRequestedFilesWritable, referenceRecordValue, writeRequestedFiles)
 import Cardano.KERI.Deployment.Registry.KeySource (OpenedSigner (..), refuseTakenBundleOf)
@@ -142,7 +143,7 @@ writeDeployment writer tracer opened settings = do
     hash <- maybe (failWith ClientRefusal "scripts-refused: the registry's state policy is not a script hash") (pure . ScriptHash) (hashFromBytes policy)
     outcomeRef <- newIORef Nothing
     rebuilt <- newIORef []
-    receiptValue <- carryingRebuilds rebuilt $ writer tracer opened (rdProvider settings) (rdConfirmTimeout settings) (creationToken hash) $ \run -> do
+    receiptValue <- sayingWhatLanded (length (stepsFor blueprint)) $ carryingRebuilds rebuilt $ writer tracer opened (rdProvider settings) (rdConfirmTimeout settings) (creationToken hash) $ \run -> do
         let runtime = (deployRuntime run){rtRebuilt = noteRebuild rebuilt}
             payer = deployPayer run
             reconciled = deployReconciled run

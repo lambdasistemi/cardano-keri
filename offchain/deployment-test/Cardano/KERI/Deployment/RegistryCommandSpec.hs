@@ -532,6 +532,34 @@ spec = describe "#351 ckeri registry deploy" $ do
                     ]
                 out `shouldSatisfy` ("not landed: create-registry" `isInfixOf`)
                 listDirectory directory `shouldBe'` []
+        it "says of the same stop in a run signed from a vault that what it built was not sent, and never that it landed" $ do
+            blueprintPath <- getEnv "KERI_ATTESTED_BLUEPRINT"
+            withSystemTempDirectory "registry-command" $ \directory -> do
+                vault <- sealed rightPassphrase keyA >>= vaultFileIn directory
+                chainRef <- newIORef (newChain walletOutputs)
+                let spendSeed accepted chain
+                        | accepted == 2 = chain{chainOutputs = Map.delete expectedSeedIn (chainOutputs chain)}
+                        | otherwise = chain
+                    base = chainRuntime noFaults{afterAccepted = spendSeed} chainRef
+                    runtime = base{rtStaged = True, rtSettle = settleByScript (rtTransactions base)}
+                    writer :: DeployWriter
+                    writer _ _ _ _ _ body = body DeployRun{deployReconciled = Null, deployRuntime = runtime, deployPayer = walletAddress}
+                ((outcome, out), said) <-
+                    descriptorHolding rightPassphrase >>= \fd ->
+                        atATerminal (capturing stdout (try @ExitCode (runRegistryDeployWith writer (settingsIn blueprintPath directory){rdSigner = SignerVault vault (Just fd) Nothing Nothing})))
+                outcome `shouldBe` Left (exitCodeOf ClientRefusal)
+                out `shouldSatisfy` ("seed-spent: the registry's seed " `isInfixOf`)
+                out `shouldSatisfy` ("nothing of this run was sent, so none of it is on the chain" `isInfixOf`)
+                sequence_
+                    [ out `shouldSatisfy` (("built, not sent: " <> renderStep step <> "\n") `isInfixOf`)
+                    | step <- take (length currentSteps - 1) currentSteps
+                    ]
+                out `shouldSatisfy` ("stopped at: create-registry" `isInfixOf`)
+                out `shouldSatisfy` ("not built: create-registry" `isInfixOf`)
+                out `shouldSatisfy` (not . ("landed" `isInfixOf`))
+                -- nor does the terminal count them as transactions of a deploy
+                said `shouldSatisfy` (not . ("this deploy stopped" `isInfixOf`))
+                said `shouldSatisfy` (not . ("of its 10 transactions" `isInfixOf`))
   where
     shouldBe' action expected = action >>= (`shouldBe` expected)
     transactionIdOf n = TxId (unsafeMakeSafeHash (fromJust (hashFromBytes (BS.replicate 32 n))))

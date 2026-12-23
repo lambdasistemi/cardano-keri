@@ -275,45 +275,36 @@ bearingOfTheWallet = \case
         TransactionTooLarge _ _ -> Just Measured
         _ -> Nothing
 
-{- | What one output holding nothing else would be enough with, and what the wallet holds beside it. The chain is rehearsed again from one
-large output in place of what the wallet may spend, large enough for twice what the booking locks under the registry's terms and more: the
-most any transaction built then takes out of it, with the least a change output holds, is enough. Nothing is said when the chain cannot be
-built from that output either, or when the terms ask for more than all the ada there is. A read that fails is the answer.
+{- | What one output holding nothing else would be enough with, and what the wallet holds beside it. The chain is rehearsed from one large
+output in place of what the wallet may spend, large enough for twice what the booking locks under the registry's terms and more. The most
+any transaction built then takes out of it, with the least a change output holds, is rounded up to a whole ada with at least one ada to
+spare: the output a person adds sits at another position than the one rehearsed, and its bytes cost a little. The chain is then rehearsed
+once more from one output of exactly that figure. Nothing is said when the chain cannot be built from either output, or when the terms or
+the figure ask for more than all the ada there is. A read that fails is the answer.
 -}
 fundsFigures :: PParams ConwayEra -> RegistryRuntime -> RegisterRequest -> IO (Either SubmitError (Maybe FundsShort))
 fundsFigures parameters rt request
-    | ample > allAda = pure (Right Nothing)
+    | locked > allAda = pure (Right Nothing)
     | otherwise =
         tryNode (rtUtxosAt rt payer) >>= \case
             Left failure -> pure (Left (nodeFailure rt failure))
-            Right wallet -> do
-                built <- newIORef []
-                let transactions = rtTransactions rt
-                    probe =
-                        rt
-                            { rtUtxosAt = \address ->
-                                (if address == payer then filter (not . isFundable . snd) else id) <$> rtUtxosAt rt address
-                            , rtTransactions =
-                                transactions
-                                    { trForesee = \held tx -> do
-                                        modifyIORef' built ((held <> [tx]) :)
-                                        trForesee transactions held tx
+            Right wallet ->
+                rehearsedFrom ample >>= \case
+                    Left failure -> pure (Left failure)
+                    Right Nothing -> pure (Right Nothing)
+                    Right (Just chains) -> do
+                        let enough = wholeAdaAbove (maximum (0 : concatMap taken chains) + leastChange)
+                            short =
+                                FundsShort
+                                    { fundsEnough = enough
+                                    , fundsSpendable = lovelaceOf isFundable wallet
+                                    , fundsBesideTokens = lovelaceOf (\out -> isFundable out && holdsTokens out) wallet
+                                    , fundsBesideScripts = lovelaceOf hasScript wallet
+                                    , fundsUnderData = lovelaceOf (\out -> not (isFundable out) && not (hasScript out)) wallet
                                     }
-                            }
-                rehearsal' parameters probe request [funding] >>= \case
-                    Left (RegisterTransaction failure) | ofNode failure -> pure (Left failure)
-                    Left (RegisterStepStopped _ failure) | ofNode failure -> pure (Left failure)
-                    Left _ -> pure (Right Nothing)
-                    Right _ -> do
-                        chains <- readIORef built
-                        pure . Right . Just $
-                            FundsShort
-                                { fundsEnough = maximum (0 : concatMap taken chains) + leastChange
-                                , fundsSpendable = lovelaceOf isFundable wallet
-                                , fundsBesideTokens = lovelaceOf (\out -> isFundable out && holdsTokens out) wallet
-                                , fundsBesideScripts = lovelaceOf hasScript wallet
-                                , fundsUnderData = lovelaceOf (\out -> not (isFundable out) && not (hasScript out)) wallet
-                                }
+                        if enough > allAda
+                            then pure (Right Nothing)
+                            else fmap (short <$) <$> rehearsedFrom enough
   where
     payer = registerPayer request
     terms = termsOfIdentity (registerIdentity request)
@@ -323,9 +314,30 @@ fundsFigures parameters rt request
             + minimumTip (registryParameters terms)
     ample = 2 * locked + 1_000_000_000
     allAda = 45_000_000_000_000_000
-    large = mkBasicTxOut payer (MaryValue (Coin ample) mempty)
-    funding = mkBasicTx (mkBasicTxBody & outputsTxBodyL .~ StrictSeq.singleton large)
-    Coin leastChange = getMinCoinTxOut parameters large
+    wholeAdaAbove lovelace = ((lovelace + 1_999_999) `div` 1_000_000) * 1_000_000
+    plain lovelace = mkBasicTxOut payer (MaryValue (Coin lovelace) mempty)
+    Coin leastChange = getMinCoinTxOut parameters (plain ample)
+    -- one rehearsal from one output of this amount in place of what the wallet may spend: the chains it built, when it succeeds
+    rehearsedFrom amount = do
+        built <- newIORef []
+        let transactions = rtTransactions rt
+            probe =
+                rt
+                    { rtUtxosAt = \address ->
+                        (if address == payer then filter (not . isFundable . snd) else id) <$> rtUtxosAt rt address
+                    , rtTransactions =
+                        transactions
+                            { trForesee = \held tx -> do
+                                modifyIORef' built ((held <> [tx]) :)
+                                trForesee transactions held tx
+                            }
+                    }
+            funding = mkBasicTx (mkBasicTxBody & outputsTxBodyL .~ StrictSeq.singleton (plain amount))
+        rehearsal' parameters probe request [funding] >>= \case
+            Left (RegisterTransaction failure) | ofNode failure -> pure (Left failure)
+            Left (RegisterStepStopped _ failure) | ofNode failure -> pure (Left failure)
+            Left _ -> pure (Right Nothing)
+            Right _ -> Right . Just <$> readIORef built
     -- what the last transaction of a chain takes of the large output: all of it but the change it gives back, its last output
     taken chain =
         [ ample - change

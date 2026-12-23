@@ -31,7 +31,7 @@ import Cardano.KERI.Deployment.RegistryTestSupport (noSessionProvider, receiptFi
 import Cardano.KERI.Deployment.RegistryTokenFixture (worldResolver)
 import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..), renderTransactionId, transactionId)
 import Cardano.KERI.TestSupport.Capture (runCaptured)
-import Cardano.Ledger.Alonzo.PParams (ppMaxTxExUnitsL, ppMaxValSizeL)
+import Cardano.Ledger.Alonzo.PParams (ppCollateralPercentageL, ppMaxTxExUnitsL, ppMaxValSizeL)
 import Cardano.Ledger.Alonzo.Scripts (AsIx)
 import Cardano.Ledger.Api.PParams (ppCoinsPerUTxOByteL)
 import Cardano.Ledger.Api.Tx (bodyTxL, evalTxExUnits, mkBasicTx)
@@ -436,6 +436,7 @@ funds = describe "#925 register says what would be enough before it spends" $ ar
         (fundsSpendable short, fundsBesideTokens short) `shouldBe` (64_000_000, 5_000_000)
         (fundsBesideScripts short, fundsUnderData short) `shouldBe` (published, 7_000_000)
         fundsEnough short `shouldSatisfy` (> 64_000_000)
+        fundsEnough short `mod` 1_000_000 `shouldBe` 0
         let said = either (unlines . renderRegisterFailure) (const "") outcome
         said `shouldSatisfy` (("refused by the command, before any transaction: funds-below-requirement: " <> enoughIs short " is enough for this registration") `isInfixOf`)
         said `shouldSatisfy` ("the wallet holds 64000000 lovelace in outputs this command may spend (not a published script, nor a datum that is not a repayment of this application)" `isInfixOf`)
@@ -457,7 +458,7 @@ funds = describe "#925 register says what would be enough before it spends" $ ar
             booking world export >>= either (expectationFailure . show) (const (pure ()))
 
     forM_ [("one chunk", loadExport "kli-export-single.cesr"), ("two chunks", groupInception)] $ \(label, getExport) ->
-        it ("books an event of " <> label <> " from one output of the figure it named, and refuses one two ada short of it") $ do
+        it ("books an event of " <> label <> " from one output of the figure it named, and refuses one five ada short of it") $ do
             export <- getExport
             let from lovelace = do
                     world <- newWorld 1_000
@@ -465,8 +466,40 @@ funds = describe "#925 register says what would be enough before it spends" $ ar
                     booking world export
             enough <- fundsEnough <$> (shortOf =<< from 20_000_000)
             from enough >>= either (expectationFailure . show) (const (pure ()))
-            short <- shortOf =<< from (enough - 2_000_000)
-            (fundsSpendable short, fundsEnough short) `shouldBe` (enough - 2_000_000, enough)
+            short <- shortOf =<< from (enough - 5_000_000)
+            (fundsSpendable short, fundsEnough short) `shouldBe` (enough - 5_000_000, enough)
+
+    forM_ [24, 300] $ \position ->
+        it ("books when the output of the figure it named is the one at position " <> show position <> " of its payment") $ do
+            export <- loadExport "kli-export-single.cesr"
+            world <- newWorld 1_000
+            holdOnly world []
+            short <- shortOf =<< booking world export
+            addOutputs world [(TxIn (txIdOfTag 0xee) (TxIx position), plainOut (fundsEnough short))]
+            booking world export >>= either (expectationFailure . show) (const (pure ()))
+
+    it "names a figure that books, or none, when the network asks for a collateral of 400 times the fee" $ do
+        export <- loadExport "kli-export-single.cesr"
+        world <- newWorld 1_000
+        modifyIORef' (worldChain world) (\chain -> chain{chainParameters = chainParameters chain & ppCollateralPercentageL .~ 40_000})
+        holdOnly world []
+        booking world export >>= \case
+            Left (RegisterFundsShort short) -> do
+                addOutputs world [(besideRef 0xee, plainOut (fundsEnough short))]
+                booking world export >>= either (expectationFailure . show) (const (pure ()))
+            Left _ -> pure ()
+            Right _ -> expectationFailure "a wallet holding nothing to spend booked"
+
+    it "names a figure for a deposit of 23 billion ada, which is under all the ada there is" $ do
+        export <- loadExport "kli-export-single.cesr"
+        world <- newWorld 1_000
+        holdOnly world [(0xb1, plainOut 20_000_000)]
+        let large = (registerRequestOf world export){registerDeposit = Just 23_000_000_000_000_000}
+            bookingLarge = registerRegistration (runtimeOf noFaults world) (\_ -> pure ()) large
+        short <- shortOf =<< bookingLarge
+        fundsEnough short `shouldSatisfy` (> 23_000_000_000_000_000)
+        addOutputs world [(besideRef 0xee, plainOut (fundsEnough short))]
+        bookingLarge >>= either (expectationFailure . show) (const (pure ()))
 
     it "derives the figure from the registry's terms: a registration cost of 5,000 ada is in it" $ do
         export <- loadExport "kli-export-single.cesr"

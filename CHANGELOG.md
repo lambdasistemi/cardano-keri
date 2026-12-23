@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+### Security
+
+- the DEB and the RPM of every release before 0.14.1 install their files writable by every user of the machine, so another user could replace `ckeri`, which opens vaults and signs. Those of 0.14.0 were withdrawn on 23 December. From 0.14.1 on they install under `/opt/ckeri` and `/bin/ckeri`, writable by root alone. **If you installed one of them, install the DEB or the RPM of 0.14.1 over it** (`docs/user/releases.md`, "Verifying a release"): the old files are removed. On a machine that also has Nix the new package stops first and prints the lines to run: they leave the old files to root alone and to Nix's next garbage collection, and then the new package installs ("On a machine with Nix"). The AppImage and the demo shell never had the problem
+
+### Added
+
+- the demo on any test chain: `demo-settings --koios-url URL --network-magic N --network-time DIR` writes the settings of a local chain, `--state-token` changes the registry alone, and `demo-settings --show` prints what is set and what is missing
+- at a terminal with no `--trace`, `ckeri` writes one line for each transaction it sends, and one line before a batch signed from a vault; any `--trace` flag gives the trace as before
+
+### Fixed
+
+- the demo shell's `devnet` starts a local chain with epochs of 900 slots, long enough for a registry deploy
+- `ckeri registry deploy` refuses, before it builds anything, a run whose transactions would expire before they are sent (`window-too-short`), and says how long to wait
+- a deploy that stops part way says at the terminal how many of its transactions are on the chain, and what running it again costs
+
 ## 0.14.0
 
 ### Breaking Changes

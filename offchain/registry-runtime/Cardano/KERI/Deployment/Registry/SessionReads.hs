@@ -21,6 +21,7 @@ module Cardano.KERI.Deployment.Registry.SessionReads (
     Acquire,
     chainedOver,
     checkingAddresses,
+    served,
 ) where
 
 import Cardano.KERI.Deployment.Registry.Chain (Observation (..))

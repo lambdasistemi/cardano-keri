@@ -63,6 +63,7 @@ import Cardano.KERI.Deployment.Registry.Command.Common (
     renderRefusal,
     renderSubmitFailure,
     renderTxIn,
+    reportingRebuilds,
     resolveRegistryFor,
     zeroSpend,
  )
@@ -173,7 +174,7 @@ runAttestationPublishWith resolver writer settings = finishCommand (apTrace sett
         either (refuse . renderFilesError) pure written
         deployment <- deploymentOf tracer resolver "publish" (apBlueprint settings) (apProvider settings) primary (apRegistry settings)
         pure (opened, primary, deployment)
-    writer tracer "attestation publish" opened (apProvider settings) (apConfirmTimeout settings) (apRegistry settings) $ \staged _ runtime payer -> do
+    reportingRebuilds writer tracer "attestation publish" opened (apProvider settings) (apConfirmTimeout settings) (apRegistry settings) $ \staged _ runtime payer -> do
         outcome <- publishPolicy runtime (\_ -> pure ()) PublishRequest{publishBlueprint = blueprint, publishDeployment = deployment, publishPayer = payer}
         case outcome of
             Left failure -> refusedWithPlanned (stopClass failure) [] (unlines (renderAttestationFailure "attestation publish" "publish" failure)) []
@@ -224,7 +225,7 @@ runAttestationMintWith resolver writer settings = finishCommand (amTrace setting
                 Right stream -> pure stream
         deployment <- deploymentOf tracer resolver "mint" (amBlueprint settings) (amProvider settings) primary (amRegistry settings)
         pure (opened, primary, deployment, record, aid, replies)
-    writer tracer "attestation mint" opened (amProvider settings) (amConfirmTimeout settings) (amRegistry settings) $ \_ _ runtime payer -> do
+    reportingRebuilds writer tracer "attestation mint" opened (amProvider settings) (amConfirmTimeout settings) (amRegistry settings) $ \_ _ runtime payer -> do
         outcome <-
             mintFromReplies
                 runtime
@@ -265,7 +266,7 @@ runAttestationBurnWith resolver writer settings = finishCommand (abTrace setting
         record <- readRecord (abReference settings)
         deployment <- deploymentOf tracer resolver "burn" (abBlueprint settings) (abProvider settings) primary (abRegistry settings)
         pure (opened, primary, deployment, record, name)
-    writer tracer "attestation burn" opened (abProvider settings) (abConfirmTimeout settings) (abRegistry settings) $ \_ _ runtime payer -> do
+    reportingRebuilds writer tracer "attestation burn" opened (abProvider settings) (abConfirmTimeout settings) (abRegistry settings) $ \_ _ runtime payer -> do
         outcome <-
             burnHeld
                 runtime

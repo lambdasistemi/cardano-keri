@@ -31,8 +31,8 @@ import Cardano.Crypto.Hash (hashFromBytes)
 import Cardano.KERI.AID.Application (ApplicationParameters (..), OutputReference (..))
 import Cardano.KERI.ChainQuery.ReleaseIdentity (releaseIdentityValue)
 import Cardano.KERI.Deployment.Registry (RegistryTerms (..), registryCreationPolicy)
-import Cardano.KERI.Deployment.Registry.Chain (renderUnderDeclared)
-import Cardano.KERI.Deployment.Registry.Command.Common (loadPrimaryBlueprint, openSignerFor, orRefuse)
+import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..), renderUnderDeclared)
+import Cardano.KERI.Deployment.Registry.Command.Common (Handled (..), carryingRebuilds, loadPrimaryBlueprint, noteRebuild, openSignerFor, orRefuse, sayingClosedWindow, sayingWhatLanded)
 import Cardano.KERI.Deployment.Registry.Deploy (
     DeployError (..),
     DeployFailure (..),
@@ -43,13 +43,15 @@ import Cardano.KERI.Deployment.Registry.Deploy (
     TermRefusal (..),
     deployRegistry,
     stepName,
+    stepsFor,
  )
 import Cardano.KERI.Deployment.Registry.Files (FilesError (..), checkRequestedFilesWritable, referenceRecordValue, writeRequestedFiles)
 import Cardano.KERI.Deployment.Registry.KeySource (OpenedSigner (..), refuseTakenBundleOf)
 import Cardano.KERI.Deployment.Registry.Provider (evidence, inProviderWords)
+import Cardano.KERI.Deployment.Registry.Rebuild (rebuildsField)
 import Cardano.KERI.Deployment.Registry.Write (DeployRun (..), DeployWriter, finishCommand, preflight, productionDeployWriter, registryToken, stopClass, zeroSpend)
 import Cardano.KERI.Deployment.ReleaseTerms (releaseCheckpointTerms, releaseMinimumAda, releaseTerminationCarrier)
-import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId)
+import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId, transactionId)
 import Cardano.Ledger.BaseTypes (TxIx (..))
 import Cardano.Ledger.Hashes (ScriptHash (..))
 import Cardano.Ledger.TxIn (TxIn (..))
@@ -59,8 +61,9 @@ import Data.Aeson (Value, toJSON)
 import Data.ByteArray.Encoding (Base (Base16), convertToBase)
 import Data.ByteString.Char8 qualified as B8
 import Data.Foldable (toList)
-import Data.IORef (newIORef, readIORef, writeIORef)
+import Data.IORef (modifyIORef', newIORef, readIORef, writeIORef)
 import Data.List (intercalate)
+import Data.Maybe (isJust)
 import Data.Text qualified as T
 import Numeric.Natural (Natural)
 import Singular.CLI.Failure (failWith, failWithFields)
@@ -140,25 +143,44 @@ writeDeployment writer tracer opened settings = do
     policy <- either (failWith ClientRefusal . ("scripts-refused: " <>)) pure (registryCreationPolicy terms blueprint)
     hash <- maybe (failWith ClientRefusal "scripts-refused: the registry's state policy is not a script hash") (pure . ScriptHash) (hashFromBytes policy)
     outcomeRef <- newIORef Nothing
-    receiptValue <- writer tracer opened (rdProvider settings) (rdConfirmTimeout settings) (creationToken hash) $ \run -> do
-        let runtime = deployRuntime run
+    rebuilt <- newIORef []
+    -- what this run hands over and sees on the chain, for what is said when it stops
+    handed <- newIORef []
+    seen <- newIORef []
+    let handledSoFar = do
+            built <- readIORef outcomeRef
+            over <- readIORef handed
+            settled <- readIORef seen
+            let batch = case openedSigner opened of
+                    SignerVaultOpened{} -> isJust built
+                    _ -> False
+            pure Handled{handledOver = over, handledSeen = settled, handledBatch = batch}
+    receiptValue <- sayingWhatLanded (length (stepsFor blueprint)) handledSoFar $ carryingRebuilds rebuilt $ writer tracer opened (rdProvider settings) (rdConfirmTimeout settings) (creationToken hash) $ \run -> do
+        let base = deployRuntime run
+            runtime = base{rtRebuilt = noteRebuild rebuilt, rtSettle = if rtStaged base then rtSettle base else counted (rtSettle base)}
+            counted settle name tx = do
+                modifyIORef' handed (<> [renderTransactionId (transactionId tx)])
+                left <- settle name tx
+                modifyIORef' seen (<> [renderTransactionId (transactionId left)])
+                pure left
             payer = deployPayer run
             reconciled = deployReconciled run
         outcome <-
-            deployRegistry
-                runtime
-                (\_ -> pure ())
-                DeployRequest
-                    { requestTerms = terms
-                    , requestBlueprint = blueprint
-                    , requestPayer = payer
-                    , requestReferenceLovelace = rdReferenceLovelace settings
-                    }
+            sayingClosedWindow rebuilt $
+                deployRegistry
+                    runtime
+                    (\_ -> pure ())
+                    DeployRequest
+                        { requestTerms = terms
+                        , requestBlueprint = blueprint
+                        , requestPayer = payer
+                        , requestReferenceLovelace = rdReferenceLovelace settings
+                        }
         deployed <-
             either
                 ( \failure ->
                     let said = unlines (renderFailure failure)
-                     in case deployStopClass (deployStaged run) failure of
+                     in case deployStopClass (rtStaged runtime) failure of
                             NodeUnavailable -> failWithFields NodeUnavailable said [("spend", toJSON zeroSpend)]
                             class' -> failWith class' said
                 )
@@ -167,7 +189,8 @@ writeDeployment writer tracer opened settings = do
         -- the files asked for are written when the whole deployment settled: here for the key file, whose steps settled one by one; after
         -- the run for the vault, which signs and sends the staged bodies at its end; never for the external signer, whose run only stages
         writeIORef outcomeRef (Just deployed)
-        unless (deployStaged run) (writeFiles deployed)
+        unless (rtStaged runtime) (writeFiles deployed)
+        rebuilds <- readIORef rebuilt
         pure . receipt "registry deploy" Success $
             [ ("reconciled", reconciled)
             , ("steps", toJSON [stepName (landedStep landed) | landed <- deployedLanded deployed])
@@ -181,6 +204,7 @@ writeDeployment writer tracer opened settings = do
                    | Right token <- [registryToken (deployedIdentity deployed)]
                    , Just address <- [renderRegistryAddress (fromIntegral (providerMagic (rdProvider settings))) token]
                    ]
+                <> rebuildsField rebuilds
                 -- each file, by the path it was written to when asked for, and by what it holds when not
                 <> if writesFiles
                     then
@@ -224,7 +248,7 @@ still land is said to be uncertain.
 renderFailure :: DeployFailure -> [String]
 renderFailure failure =
     map inProviderWords $
-        ["ckeri: registry deployment stopped: " <> renderCause (failureCause failure)]
+        ["ckeri: registry deployment stopped: " <> renderCause (length (failureNotLanded failure)) (failureCause failure)]
             <> [ "landed: " <> renderStep step <> " " <> T.unpack (renderTransactionId txId)
                | Landed{landedStep = step, landedTransaction = txId} <- failureLanded failure
                ]
@@ -233,8 +257,27 @@ renderFailure failure =
                | step <- failureNotLanded failure
                ]
 
-renderCause :: DeployError -> String
-renderCause = \case
+{- | What a run refused for the time a body built now has to live says: how long that is, how long the run needs, and what to do. The wait
+it names, the whole life rounded up, takes the tip into the next epoch, where a body lives longer, unless the epochs themselves are shorter
+than the run.
+-}
+shortWindow :: Int -> Integer -> Integer -> String
+shortWindow transactions life need =
+    "window-too-short: a transaction built now can still reach the chain for "
+        <> seconds (life `div` 1_000)
+        <> ", and this run of "
+        <> show transactions
+        <> " transactions needs "
+        <> seconds ((need + 999) `div` 1_000)
+        <> "; nothing was built or sent. Wait "
+        <> seconds ((life + 999) `div` 1_000)
+        <> " and run it again; if it refuses again, start the chain with longer epochs"
+  where
+    seconds n = show n <> " s"
+
+-- | The cause in one line; the number is how many transactions the run that stopped had still to send.
+renderCause :: Int -> DeployError -> String
+renderCause transactions = \case
     TermsRefused refusals -> "terms-refused: " <> unwords (map renderRefusal refusals)
     NetworkDisagrees discriminator -> "network-disagrees: the terms name network " <> show discriminator
     ScriptsRefused message -> "scripts-refused: " <> evidence message
@@ -258,6 +301,7 @@ renderCause = \case
     NodeFailed message -> "node-failed: " <> evidence message
     NodeDown message -> "node-failed: " <> evidence message
     NoWindow -> "no-usable-window: no validity interval at the tip is usable; the transaction was not built or handed over"
+    WindowEndsTooSoon life need -> shortWindow transactions life need
 
 renderRefusal :: TermRefusal -> String
 renderRefusal = \case

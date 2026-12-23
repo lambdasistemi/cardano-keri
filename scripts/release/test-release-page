@@ -1,0 +1,249 @@
+#!/usr/bin/env bash
+# scripts/release/test-release-page — the release page is the version's section of CHANGELOG.md, byte for byte.
+#
+# The step of .github/workflows/release.yml that calls `gh release create|edit` is read out of the workflow and run, as it stands, in a throwaway checkout of one
+# commit with a recording `gh`; the text it hands to `gh` is compared with the section written into that checkout's changelog.
+#
+# Refused, each by name: a page that differs from the section, on creation or on edit; a release created or edited for a version with no section, with a section
+# without an entry, or whose section is only that of a longer or shorter version; a refusal that is not one line naming the version.
+#
+# After the real files, the same run is made over copies altered in one way at a time, and each alteration must be refused by its own diagnostic.
+#
+# Last, the repository's own CHANGELOG.md must hold a page for the version its Cabal file names. A version is tagged as soon as its section exists, and a tag whose
+# publication stops cannot be repaired by a rerun, so the section of a release pull request is refused here, before it is merged.
+#
+# Usage: scripts/release/test-release-page        (needs bash, cmp, diff, git, jq, sed, yq on PATH)
+# the single-quoted texts of this file are meant literally
+# shellcheck disable=SC2016
+set -euo pipefail
+
+repo="$(cd "$(dirname "$0")/../.." && pwd)"
+scratch="$(mktemp -d)"
+trap 'rm -rf "$scratch"' EXIT
+
+# A section whose bytes a shell or a formatter would be tempted to change.
+section() {
+  printf '## %s\n\n### Breaking Changes\n\n- `ckeri send` takes "$HOME", $(id), %%s and \\n as they are  \n- second entry — ₳ & <tag>\n\n### Fixed\n\n- third entry\n\n' "$1"
+}
+
+section 0.14.0 >"$scratch/section"
+{
+  printf '# Changelog\n\n## Unreleased\n\n'
+  section 0.14.01
+  cat "$scratch/section"
+  section 0.1.4
+} >"$scratch/between"
+{
+  printf '# Changelog\n\n## Unreleased\n\n'
+  section 0.14.01
+  cat "$scratch/section"
+} >"$scratch/last"
+printf '# Changelog\n\n## Unreleased\n\n## 0.13.1\n\n- older\n' >"$scratch/absent"
+printf '# Changelog\n\n## 0.14.0\n\n## 0.13.1\n\n- older\n' >"$scratch/bare"
+printf '# Changelog\n\n## 0.14.0\n\n### Added\n\n## 0.13.1\n\n- older\n' >"$scratch/headings-only"
+{ printf '# Changelog\n\n'; section 0.14.01; } >"$scratch/longer"
+{ printf '# Changelog\n\n'; section 0.14.0; } >"$scratch/shorter"
+{ printf '# Changelog\n\n'; section 0.1.4; } >"$scratch/other"
+
+# publish ROOT VERSION CHANGELOG VIEW_STATUS: run the publishing step of ROOT in a fresh checkout of VERSION; `gh release view` ends with VIEW_STATUS (0: the
+# release exists). Sets F (the checkout), STATUS (the step's) and F/.out (what it printed); F/.bin holds the calls made to gh and the page handed to it.
+publish() {
+  local root=$1 version=$2 changelog=$3 view=$4 steps
+  steps="$(yq -o=json -I=0 '.jobs[].steps[] | select(.run) | select(.run | test("gh release (create|edit)"))' "$root/.github/workflows/release.yml")" || exit 2
+  if [ "$(jq -s length <<<"$steps")" != 1 ]; then
+    echo "setup: release.yml does not hold exactly one step that calls gh release create or edit" >&2
+    exit 2
+  fi
+  F="$(mktemp -d "$scratch/checkout.XXXXXX")"
+  mkdir -p "$F/scripts" "$F/offchain" "$F/.bin"
+  cp -r "$root/scripts/release" "$F/scripts/release"
+  cp "$root/.release-channel.json" "$F/"
+  printf 'name: cardano-keri\nversion: %s\n' "$version" >"$F/offchain/cardano-keri.cabal"
+  cp "$changelog" "$F/CHANGELOG.md"
+  {
+    git -C "$F" init -q -b main &&
+      git -C "$F" add scripts offchain CHANGELOG.md .release-channel.json &&
+      git -C "$F" -c user.email=test@test.invalid -c user.name=test -c commit.gpgsign=false commit -q -m "chore(release): prepare $version" &&
+      git -C "$F" -c tag.gpgsign=false tag "v$version"
+  } || exit 2
+  cat >"$F/.bin/gh" <<'GH'
+#!/usr/bin/env bash
+bin="$(dirname "$0")"
+echo "$1 $2" >>"$bin/calls"
+case "$1 $2" in
+  "release view") exit "$VIEW_STATUS" ;;
+  "release create" | "release edit")
+    while [ $# -gt 0 ]; do
+      case $1 in
+        --notes-file) cp "$2" "$bin/page" ;;
+      esac
+      shift
+    done
+    ;;
+esac
+GH
+  # a nix that runs the command of `nix shell ... --command CMD`
+  cat >"$F/.bin/nix" <<'NIX'
+#!/usr/bin/env bash
+while [ $# -gt 0 ] && [ "$1" != --command ]; do shift; done
+shift
+exec "$@"
+NIX
+  chmod +x "$F/.bin/gh" "$F/.bin/nix"
+  : >"$F/.bin/calls"
+  jq -r '.run' <<<"$steps" >"$F/.bin/step.sh"
+  STATUS=0
+  (cd "$F" && PATH="$F/.bin:$PATH" VIEW_STATUS=$view publish=true GITHUB_EVENT_NAME=push GITHUB_REF="refs/tags/v$version" GH_TOKEN=x \
+    bash -e .bin/step.sh) >"$F/.out" 2>&1 || STATUS=$?
+}
+
+# published: the calls of the last run that create or edit a release
+published() {
+  grep -E '^release (create|edit)$' "$F/.bin/calls" || true
+}
+
+# page_case ROOT NAME CHANGELOG VIEW_STATUS CALL: publishing 0.14.0 makes exactly CALL and hands it the section
+page_case() {
+  local root=$1 name=$2 changelog=$3 view=$4 call=$5
+  publish "$root" 0.14.0 "$changelog" "$view"
+  if [ "$STATUS" -ne 0 ] || [ "$(published)" != "$call" ]; then
+    echo "refused: $name: the step did not end well with one '$call' (status $STATUS): $(tail -3 "$F/.out" | tr '\n' ' ')"
+    return 1
+  fi
+  if ! cmp -s "$scratch/section" "$F/.bin/page"; then
+    echo "refused: $name: the page differs from the section"
+    diff "$scratch/section" "$F/.bin/page" | head -8 || true
+    return 1
+  fi
+}
+
+# refusal_case ROOT NAME VERSION CHANGELOG: publishing VERSION stops with one line naming it, and no release is created or edited
+refusal_case() {
+  local root=$1 name=$2 version=$3 changelog=$4 view
+  for view in 1 0; do
+    publish "$root" "$version" "$changelog" "$view"
+    if [ -n "$(published)" ] || [ "$STATUS" -eq 0 ]; then
+      echo "refused: $name: a release of $version is published (status $STATUS)"
+      return 1
+    fi
+    if [ "$(wc -l <"$F/.out")" -ne 1 ] || ! grep -qF -- "$version" "$F/.out"; then
+      echo "refused: $name: the step does not stop with one line naming $version: $(tr '\n' ' ' <"$F/.out")"
+      return 1
+    fi
+  done
+}
+
+# verdict ROOT: 0 when every case holds; the refusals are printed
+verdict() {
+  local root=$1 bad=0
+  page_case "$root" "on creation" "$scratch/between" 1 "release create" || bad=1
+  page_case "$root" "on edit" "$scratch/between" 0 "release edit" || bad=1
+  page_case "$root" "the last section of the file" "$scratch/last" 1 "release create" || bad=1
+  refusal_case "$root" "no section" 0.14.0 "$scratch/absent" || bad=1
+  refusal_case "$root" "a heading and nothing else" 0.14.0 "$scratch/bare" || bad=1
+  refusal_case "$root" "sub-headings and no entry" 0.14.0 "$scratch/headings-only" || bad=1
+  refusal_case "$root" "only the section of 0.14.01" 0.14.0 "$scratch/longer" || bad=1
+  refusal_case "$root" "only the section of 0.14.0" 0.14.01 "$scratch/shorter" || bad=1
+  refusal_case "$root" "only the section of 0.1.4" 0.14.0 "$scratch/other" || bad=1
+  return "$bad"
+}
+
+# altered NAME FILE BEFORE AFTER: a copy of the release machinery with the text BEFORE of FILE replaced by AFTER; fails when nothing changed
+altered() {
+  local dir="$scratch/altered-$1" file=$2 before=$3 after=$4 content new
+  mkdir -p "$dir/.github" "$dir/scripts"
+  cp -r "$repo/.github/workflows" "$dir/.github/workflows"
+  cp -r "$repo/scripts/release" "$dir/scripts/release"
+  cp "$repo/.release-channel.json" "$dir/"
+  content="$(cat "$dir/$file")"
+  new="${content//"$before"/"$after"}"
+  if [ "$new" = "$content" ]; then
+    echo "control: the alteration '$before' did not apply to $file" >&2
+    exit 2
+  fi
+  printf '%s\n' "$new" >"$dir/$file"
+  echo "$dir"
+}
+
+# expect_refused NAME NEEDLE FILE BEFORE AFTER: the altered copy is refused with a diagnostic holding NEEDLE
+expect_refused() {
+  local name=$1 needle=$2 root out status=0
+  root="$(altered "$name" "$3" "$4" "$5")"
+  out="$(verdict "$root" 2>&1)" || status=$?
+  if [ "$status" -ne 1 ] || ! grep -qF -- "$needle" <<<"$out"; then
+    echo "undetected: the control '$name' (status $status, wanted 1 and: $needle)" >&2
+    echo "$out" >&2
+    exit 1
+  fi
+  echo "control: $name is refused: $needle"
+}
+
+status=0
+out="$(verdict "$repo" 2>&1)" || status=$?
+[ -z "$out" ] || echo "$out"
+if [ "$status" -ne 0 ]; then
+  echo "release page: the release workflow does not publish the version's section of CHANGELOG.md" >&2
+  exit "$status"
+fi
+
+workflow=.github/workflows/release.yml
+notes=scripts/release/extract-notes
+expect_refused a-line-more "on creation: the page differs from the section" \
+  "$workflow" 'prerelease_flag=""' 'prerelease_flag=""; echo "one line more" >>"$notes_file"'
+expect_refused a-line-less "on creation: the page differs from the section" \
+  "$workflow" 'prerelease_flag=""' 'prerelease_flag=""; sed -i 3d "$notes_file"'
+expect_refused a-missing-section-goes-on "no section: a release of 0.14.0 is published" \
+  "$workflow" '> "$notes_file"' '> "$notes_file" || true'
+expect_refused an-empty-section-goes-on "sub-headings and no entry: a release of 0.14.0 is published" \
+  "$notes" '[ "$entries" -eq 0 ]' 'false'
+expect_refused the-refusal-names-no-version "no section: the step does not stop with one line naming 0.14.0" \
+  "$notes" 'has no section for $version' 'has no section'
+expect_refused a-prefix-is-taken "only the section of 0.14.01: a release of 0.14.0 is published" \
+  "$notes" '= "$version" ]]' '= "$version"* ]]'
+
+# publishable ROOT: the changelog of ROOT holds a page for the version its Cabal file names; extract-notes says why when it does not
+publishable() {
+  "$1/scripts/release/extract-notes" >/dev/null
+}
+
+# unpublishable NAME NEEDLE: the release tree is refused with one line holding NEEDLE
+unpublishable() {
+  local name=$1 needle=$2 out status=0
+  out="$(publishable "$tree" 2>&1)" || status=$?
+  if [ "$status" -ne 1 ] || [ "$(wc -l <<<"$out")" -ne 1 ] || ! grep -qF -- "$needle" <<<"$out"; then
+    echo "undetected: the control '$name' (status $status, wanted 1 and: $needle): $out" >&2
+    exit 1
+  fi
+  echo "control: $name is refused: $needle"
+}
+
+# The tree of a release pull request, its section written by scripts/release/changelog, for a release of build and ci commits only.
+tree="$scratch/release-tree"
+mkdir -p "$tree/scripts" "$tree/offchain"
+cp -r "$repo/scripts/release" "$tree/scripts/release"
+in_tree() { git -C "$tree" -c user.email=test@test.invalid -c user.name=test -c commit.gpgsign=false -c tag.gpgsign=false "$@"; }
+printf 'version: 0.0.1\n' >"$tree/offchain/cardano-keri.cabal"
+"$tree/scripts/release/changelog" init >/dev/null
+in_tree init -q -b main
+in_tree add scripts offchain CHANGELOG.md
+in_tree commit -q -m "chore(release): prepare 0.0.1"
+in_tree tag v0.0.1
+in_tree commit -q --allow-empty -m "build: pin an upstream"
+in_tree commit -q --allow-empty -m "ci: move a job"
+printf 'version: 0.0.2\n' >"$tree/offchain/cardano-keri.cabal"
+"$tree/scripts/release/changelog" add 0.0.2 >/dev/null
+unpublishable a-release-of-build-and-ci-commits "the CHANGELOG.md section for 0.0.2 has no entry"
+sed -i 's/^## 0\.0\.2$/## 0.0.2\n\n- the upstream pin moves/' "$tree/CHANGELOG.md"
+if ! publishable "$tree"; then
+  echo "undetected: an entry written under the version's heading does not make the release publishable" >&2
+  exit 1
+fi
+printf 'version: 0.0.3\n' >"$tree/offchain/cardano-keri.cabal"
+unpublishable a-version-without-a-section "has no section for 0.0.3"
+
+if ! publishable "$repo"; then
+  echo "release page: the Cabal version has no page; write its entry under its heading in CHANGELOG.md before the release is merged" >&2
+  exit 1
+fi
+
+echo "release page: the release workflow publishes the version's section of CHANGELOG.md, byte for byte, and the Cabal version has one"

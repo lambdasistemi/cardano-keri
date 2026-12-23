@@ -198,8 +198,8 @@ library registry-builders
   build-depends:
     , aeson
     , async
-    , base                       >=4.18 && <5
-    , bytestring                 >=0.11 && <0.13
+    , base                            >=4.18 && <5
+    , bytestring                      >=0.11 && <0.13
     , cardano-crypto-class
     , cardano-keri
     , cardano-keri:chain-query
@@ -216,7 +216,7 @@ library registry-builders
     , containers
     , directory
     , filepath
-    , memory                     >=0.18 && <0.19
+    , memory                          >=0.18 && <0.19
     , microlens
     , plutus-core
     , plutus-ledger-api
@@ -224,6 +224,7 @@ library registry-builders
     , scientific
     , singular-ledger-provider
     , singular-registry
+    , singular-registry:registry-cli
     , text
     , transformers
     , unix
@@ -238,6 +239,7 @@ library registry-builders
     Cardano.KERI.Deployment.Registry.Chain
     Cardano.KERI.Deployment.Registry.Deploy
     Cardano.KERI.Deployment.Registry.Files
+    Cardano.KERI.Deployment.Registry.Rebuild
     Cardano.KERI.Deployment.Registry.Register
     Cardano.KERI.Deployment.Registry.Request
     Cardano.KERI.Deployment.Registry.Return
@@ -596,6 +598,7 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RegistryProviderTraceSpec
     Cardano.KERI.Deployment.RegistryReadbackCommandSpec
     Cardano.KERI.Deployment.RegistryReadbackSpec
+    Cardano.KERI.Deployment.RegistryRebuildSpec
     Cardano.KERI.Deployment.RegistryRecordedWalletSpec
     Cardano.KERI.Deployment.RegistryRegisterSpec
     Cardano.KERI.Deployment.RegistryRegisterStagesSpec
@@ -617,6 +620,7 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RegistryTransactionsSpec
     Cardano.KERI.Deployment.RegistryUnreadSpec
     Cardano.KERI.Deployment.RegistryValidityEndSpec
+    Cardano.KERI.Deployment.RegistryVaultDeployExpirySpec
     Cardano.KERI.Deployment.RegistryVaultSpec
     Cardano.KERI.Deployment.RegistryWalletBundleSpec
     Cardano.KERI.Deployment.RegistryWalletSendSpec
@@ -751,6 +755,7 @@ test-suite cli-tests
     Cardano.KERI.CLI.RegistryRulesPackageLineSpec
     Cardano.KERI.CLI.RegistrySelectorSpec
     Cardano.KERI.CLI.RegistrySettingsSpec
+    Cardano.KERI.CLI.RegistryTerminalSpec
     Cardano.KERI.CLI.WalletMountSpec
     Paths_cardano_keri
 

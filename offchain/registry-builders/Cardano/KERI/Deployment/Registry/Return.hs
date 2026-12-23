@@ -35,6 +35,7 @@ import Cardano.KERI.Deployment.Registry.Chain (
     tryNode,
  )
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord)
+import Cardano.KERI.Deployment.Registry.Rebuild (rebuildingExpired)
 import Cardano.KERI.Deployment.Registry.Request (registrationOfOutput)
 import Cardano.KERI.Deployment.Registry.Transaction.Registration (Booking (..), holdsExactlyApproval)
 import Cardano.KERI.Deployment.Registry.Transaction.Return (returnRequests)
@@ -169,33 +170,34 @@ returnBookedRequest rt report input = do
         -- the refund goes to the address the request names, never to a guess
         refundTo <-
             maybe (refuse (RequestRefundUnreadable requestRef)) pure (ledgerAddressOf (rtNetwork rt) (requestRefundAddress booked))
-        -- one observation decides the interval
-        observed <- liftIO (rtObserve rt)
         let deadline = requestProcessDeadline booked
-        plan <- either refuse pure (returnWindow observed width deadline)
-        let tip = minimumTip (registryParameters terms)
+            tip = minimumTip (registryParameters terms)
             refund = unCoin (requestOut ^. coinTxOutL) - tip
-        liftIO . reporting $
-            ReturnPlanned
-                { plannedRequest = requestRef
-                , plannedRefundAddress = refundTo
-                , plannedRefundLovelace = refund
-                , plannedTipLovelace = tip
-                , plannedPlan = plan
-                , plannedDeadline = deadline
-                }
+        -- one observation decides the interval; a return whose window closed is built again from the tip, with an interval of its own
         returned <-
-            withExceptT ReturnTransaction . ExceptT $
-                transactBudgeted rt payer (followed attemptRef) $ \params funds budgets ->
-                    returnRequests
-                        params
-                        deployment
-                        (loadedReferences loaded)
-                        funds
-                        Booking{bookingOutput = (requestRef, requestOut), bookingRecord = booked, bookingValidity = plan}
-                        plan
-                        refundTo
-                        budgets
+            ExceptT . rebuildingExpired rt "return" $ \rt' -> runExceptT $ do
+                observed <- liftIO (rtObserve rt')
+                plan <- either refuse pure (returnWindow observed width deadline)
+                liftIO . reporting $
+                    ReturnPlanned
+                        { plannedRequest = requestRef
+                        , plannedRefundAddress = refundTo
+                        , plannedRefundLovelace = refund
+                        , plannedTipLovelace = tip
+                        , plannedPlan = plan
+                        , plannedDeadline = deadline
+                        }
+                withExceptT ReturnTransaction . ExceptT $
+                    transactBudgeted rt' payer (followed attemptRef) $ \params funds budgets ->
+                        returnRequests
+                            params
+                            deployment
+                            (loadedReferences loaded)
+                            funds
+                            Booking{bookingOutput = (requestRef, requestOut), bookingRecord = booked, bookingValidity = plan}
+                            plan
+                            refundTo
+                            budgets
         let returnId = transactionId returned
             refundOutput = TxIn returnId (TxIx 0)
         liftIO . reporting $ ReturnSettled{settledTransaction = returnId, settledRefundOutput = refundOutput, settledFee = feeOf returned}

@@ -21,7 +21,7 @@ module Cardano.KERI.Deployment.Registry.ProviderRuntime (
 
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..), ValidityEnd (..))
 import Cardano.KERI.Deployment.Registry.SessionReads (Acquire, SessionFailure (..), SessionReads (..), chainedOver, checkingAddresses, overlayReads, providerOutage, sessionReads)
-import Cardano.KERI.Deployment.Registry.Window (validityEndIn)
+import Cardano.KERI.Deployment.Registry.Window (bodyLifeIn, validityEndIn)
 import Cardano.KERI.Deployment.SingularFunding (singularFundingRules)
 import Cardano.KERI.Deployment.TransactionRuntime (
     TransactionRuntime (..),
@@ -30,6 +30,7 @@ import Cardano.KERI.Deployment.TransactionRuntime (
 import Cardano.Ledger.BaseTypes qualified as Ledger (Network (Testnet))
 import Cardano.Node.Client.Ledger (ConwayTx)
 import Control.Exception (throwIO)
+import Data.Maybe (fromMaybe, isJust)
 import Data.Time.Clock.POSIX (getPOSIXTime)
 import Data.Word (Word32)
 import Singular.CLI.FlagGroup (OpenedVault (..), Signer (..))
@@ -48,6 +49,8 @@ data ProviderParts = ProviderParts
     -- ^ the machine's clock in POSIX milliseconds
     , partWindow :: IO ValidityEnd
     -- ^ the validity end of a transaction built now, read once for each build
+    , partBodyLife :: IO (Maybe Integer)
+    -- ^ how long, in milliseconds, a body built now can still be put on the chain
     }
 
 -- | The runtime over parts.
@@ -71,27 +74,34 @@ providerRegistryRuntime parts = do
             , rtObserve = readObservation reads'
             , rtNowMs = partClock parts
             , rtValidityEnd = partWindow parts
+            , rtBodyLife = partBodyLife parts
             , rtFunding = singularFundingRules
             , rtProviderOutage = providerOutage
             , rtStaged = False
+            , rtRebuilt = \_ -> pure ()
             , rtSettle = \_ _ -> leavesThroughTheWrite ()
             }
 
-{- | The registry runtime over a provider: the network it serves, the signer of the command, and the transactions a staged run has made and not sent,
-laid over its reads (Singular's own record of them, and an empty one when the run is not staged).
+{- | The registry runtime over a provider: the network it serves and the signer of the command. A staged run is one that gives the
+transactions it has made and not sent: they are laid over its reads (Singular's own record of them), and the runtime says that it is
+staged, from that one value.
 -}
-providerRuntimeOf :: Word32 -> Signer -> IO [StagedTransaction] -> LedgerProvider NoWitness IO -> IO RegistryRuntime
-providerRuntimeOf magic signer stagedNow provider = do
+providerRuntimeOf :: Word32 -> Signer -> Maybe (IO [StagedTransaction]) -> LedgerProvider NoWitness IO -> IO RegistryRuntime
+providerRuntimeOf magic signer staged provider = do
     let latest = acquireLatest provider (Network magic)
-    providerRegistryRuntime
-        ProviderParts
-            { partReads = overlayReads (map stagedBody <$> stagedNow) (sessionReads (chainedOver stagedNow latest) clock)
-            , partSign = \tx -> case signer of
-                SignerExternal{} -> pure (Right tx)
-                _ -> signerWallet magic signer >>= \wallet -> pure (Right (signedTx (signTx wallet tx)))
-            , partClock = clock
-            , partWindow = latest validityEndIn
-            }
+        stagedNow = fromMaybe (pure []) staged
+    runtime <-
+        providerRegistryRuntime
+            ProviderParts
+                { partReads = overlayReads (map stagedBody <$> stagedNow) (sessionReads (chainedOver stagedNow latest) clock)
+                , partSign = \tx -> case signer of
+                    SignerExternal{} -> pure (Right tx)
+                    _ -> signerWallet magic signer >>= \wallet -> pure (Right (signedTx (signTx wallet tx)))
+                , partClock = clock
+                , partWindow = latest validityEndIn
+                , partBodyLife = latest bodyLifeIn
+                }
+    pure runtime{rtStaged = isJust staged}
   where
     clock = (\t -> floor (t * 1_000)) <$> getPOSIXTime
 

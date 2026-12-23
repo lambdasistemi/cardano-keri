@@ -315,9 +315,11 @@ runtimeOfUnder faults world readRef =
                     }
         , rtNowMs = clockNow world
         , rtValidityEnd = pure EndNotSet
+        , rtBodyLife = pure Nothing
         , rtFunding = singularFundingRules
         , rtProviderOutage = providerOutage
         , rtStaged = False
+        , rtRebuilt = \_ -> pure ()
         , rtSettle = settleByScript transactions
         }
   where

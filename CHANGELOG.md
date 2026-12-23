@@ -6,6 +6,34 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
+## 0.15.0
+
+### Added
+
+- report a treasury donation that is not what the step owes (#899)
+
+### Fixed
+
+- match the donation's datums whole and price each fold at its own registry (#899)
+
+### Documentation
+
+- say what a new direct dependency costs the CI runners (#899)
+- say what a refutation is read by and what it leaves unread (#899)
+- which checkpoint spends are a refutation, and what an unreadable step without a donation means (#899)
+- specify the donation as exactly what the step owes (#899)
+
+### Testing
+
+- add examples of folds with their dues and of wrong donations (#899)
+- expect whole-shape matches and one price per registry (#899)
+- pin what each donation report says (#899)
+- expect a treasury donation other than the step's dues to be reported (#899)
+
+### Maintenance
+
+- regenerate with the donation rule that reads whole shapes (#899)
+
 
 ## 0.14.1
 

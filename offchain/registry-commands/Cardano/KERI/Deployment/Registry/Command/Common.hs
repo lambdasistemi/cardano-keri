@@ -671,10 +671,7 @@ stoppedLines transactions handled (CommandFailure _ why fields)
         -- the ledger names the closed validity window so
         | any ("OutsideValidityInterval" `isInfixOf`) (why : maybe [] pure answer) = "its time ran out"
         | otherwise = maybe why byName answer
-    -- an answer in which no failure is named is said as it stands
-    byName said = case ledgerFailureNames (T.pack said) of
-        [] -> said
-        names -> T.unpack (refusedForFailures names)
+    byName = T.unpack . refusedForFailures . ledgerFailureNames . T.pack
 
 {- | The class, the reason and the fields Singular's receipt gives a failure: the failure's own when a command classified it, those Singular exports for a wait that gave up
 ('waitEnding'), and a client refusal in the failure's words otherwise.

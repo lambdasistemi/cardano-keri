@@ -10,6 +10,7 @@ here is a window rule of its own.
 -}
 module Cardano.KERI.Deployment.Registry.Window (
     resolveTimeSource,
+    bodyLifeIn,
     validityEndIn,
 ) where
 
@@ -36,3 +37,7 @@ validityEndIn acquired = do
     pure $ case window of
         Just (_, upper) -> EndAt upper
         Nothing -> NoUsableWindow
+
+-- | How long, in milliseconds, a body built now can still be put on the chain; absent when no window is usable.
+bodyLifeIn :: Session NoWitness IO -> IO (Maybe Integer)
+bodyLifeIn _ = pure Nothing

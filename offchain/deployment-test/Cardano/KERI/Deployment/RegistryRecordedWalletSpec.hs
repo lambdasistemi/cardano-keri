@@ -150,6 +150,7 @@ deployOver reads' = do
                 , partSign = pure . Right
                 , partClock = pure recordedTipStart
                 , partWindow = pure EndNotSet
+                , partBodyLife = pure Nothing
                 }
     let writer _ _ _ _ _ body =
             body

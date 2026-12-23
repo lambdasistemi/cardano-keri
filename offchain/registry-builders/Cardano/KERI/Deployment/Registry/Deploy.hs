@@ -31,6 +31,7 @@ module Cardano.KERI.Deployment.Registry.Deploy (
     stepName,
     allSteps,
     stepsFor,
+    deployNeedMs,
     withChunkCertificate,
     Landed (..),
     DeployError (..),
@@ -219,6 +220,10 @@ stepsFor blueprint
     base = allSteps
     hasCertificate = isJust (extractCompiledCodeExact "chunk_certificate.chunk_certificate.mint" blueprint)
 
+-- | How long, in milliseconds, a deploy of this many steps needs a body built now to live: a staged run or a run that sends each body as it is built.
+deployNeedMs :: Bool -> Int -> Integer
+deployNeedMs _ _ = 0
+
 -- | A transaction that settled, with what it cost and what it leaves locked.
 data Landed = Landed
     { landedStep :: !Step
@@ -270,6 +275,9 @@ data DeployError
       NodeDown !String
     | -- | the interval from the tip is too short for a finite validity end: the step was not built or handed over
       NoWindow
+    | {- | a body built now can be put on the chain for less than this run needs, both in milliseconds: nothing was built
+      -}
+      WindowEndsTooSoon !Integer !Integer
     deriving stock (Eq, Show)
 
 -- | A deployment that did not complete: what landed, where it stopped and what did not land.

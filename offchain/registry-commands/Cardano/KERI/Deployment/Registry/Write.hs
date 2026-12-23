@@ -25,6 +25,8 @@ module Cardano.KERI.Deployment.Registry.Write (
     DeployWriter,
     productionDeployWriter,
     withCommandTracing,
+    withCommandTracingOn,
+    noticeBeforeSending,
     terminalTraceLevel,
     leaveThrough,
     writeRegistry,
@@ -77,7 +79,7 @@ import Singular.Registry.LedgerProvider (Asset, LedgerProvider)
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
 import System.Environment (lookupEnv)
 import System.Exit (exitWith)
-import System.IO (hIsTerminalDevice, stderr)
+import System.IO (Handle, hIsTerminalDevice, stderr)
 
 {- | The token of a registry the release identity names: the state policy of the release and the name its seed gives, the asset the registry's
 journal is kept under.
@@ -135,6 +137,11 @@ writeRegistry tracer command opened provider confirmTimeout token body = do
         -- the reconciliation of the earlier run, as Singular's own write reports it, stays in the receipt
         pure (receipt command Success (("reconciled", reconciled) : fields))
 
+{- | The line a run says before it sends what it built: on a terminal, for a run that signs from a vault and so traces no transaction of its own.
+-}
+noticeBeforeSending :: Bool -> Bool -> Int -> Maybe String
+noticeBeforeSending _ _ _ = Nothing
+
 -- | The fields of a receipt that are text: a label and the value it names, kept apart as they were made.
 textFields :: [(Text, Text)] -> [(Text, Value)]
 textFields fields = [(label, toJSON value) | (label, value) <- fields]
@@ -151,8 +158,13 @@ including @off@, is the level used. The receipt on standard output and the exit 
 withCommandTracing :: TraceRequest -> (Tracer IO Trace -> IO a) -> IO a
 withCommandTracing request body = do
     terminal <- fromRight False <$> try @IOException (hIsTerminalDevice stderr)
+    withCommandTracingOn stderr terminal request body
+
+-- | 'withCommandTracing' with the handle it writes to and whether that handle is a terminal.
+withCommandTracingOn :: Handle -> Bool -> TraceRequest -> (Tracer IO Trace -> IO a) -> IO a
+withCommandTracingOn errors terminal request body = do
     phaseLog <- lookupEnv "SINGULAR_LOG"
-    withTracing (Just stderr) terminal (phaseLog >>= \path -> if null path then Nothing else Just path) (if terminal && isNothing (requestLevel request) then request{requestLevel = Just terminalTraceLevel} else request) body
+    withTracing (Just errors) terminal (phaseLog >>= \path -> if null path then Nothing else Just path) (if terminal && isNothing (requestLevel request) then request{requestLevel = Just terminalTraceLevel} else request) body
 
 {- | Run a command to its receipt: the tracing of 'withCommandTracing', the receipt Singular's write of the command makes (or the failure it ends in) printed on
 standard output, and the exit status of its class. Every step of the command that can refuse is inside it, so every refusal leaves the same way.

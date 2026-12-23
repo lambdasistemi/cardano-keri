@@ -151,6 +151,8 @@ data RegistryRuntime = RegistryRuntime
     -- ^ the machine's clock now, in POSIX milliseconds (time left, as a transaction is about to leave)
     , rtValidityEnd :: IO ValidityEnd
     -- ^ the upper slot a transaction built now carries, read once for each build
+    , rtBodyLife :: IO (Maybe Integer)
+    -- ^ how long, in milliseconds, a body built now can still be put on the chain; absent when bodies carry no end or no window is usable
     , rtFunding :: !FundingRules
     -- ^ how the seed, the funding and the collateral are chosen: Singular's, handed in by the caller that depends on it
     , rtProviderOutage :: SomeException -> Maybe String

@@ -14,9 +14,10 @@ over (the bodies of the signed transactions), how far it gets, and what it says 
 module Cardano.KERI.Deployment.RegistryValidityEndSpec (spec) where
 
 import Cardano.KERI.Deployment.Registry.Chain (ValidityEnd (..))
+import Cardano.KERI.Deployment.Registry.Deploy (deployNeedMs)
 import Cardano.KERI.Deployment.Registry.Provider (withRegistryProvider)
 import Cardano.KERI.Deployment.Registry.ProviderRuntime (latestSessionOf)
-import Cardano.KERI.Deployment.Registry.Window (resolveTimeSource, validityEndIn)
+import Cardano.KERI.Deployment.Registry.Window (bodyLifeIn, resolveTimeSource, validityEndIn)
 import Cardano.KERI.Deployment.RegistryLedgerCommandSpec (
     Case (..),
     Hooks (..),
@@ -43,7 +44,8 @@ import Data.List (isInfixOf, isPrefixOf, tails)
 import Data.Text qualified as T
 import Lens.Micro ((^.))
 import Singular.CLI.Receipt (OutcomeClass (..), exitCodeOf)
-import Singular.Registry.LedgerProvider (ReadFailure (..))
+import Singular.Registry.Evidence (NoWitness)
+import Singular.Registry.LedgerProvider (ReadFailure (..), Session)
 import Singular.Registry.NetworkTime (NetworkTime, NetworkTimeFailure (..), NetworkTimeManifest (..), slotStartMs)
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
 import Singular.Registry.TimeSource (TimeSource (..))
@@ -78,6 +80,13 @@ two thousand, then slots of two seconds.
 -}
 changingNetwork :: TestNetwork
 changingNetwork = longNetwork{epochLength = 1_000, laterEra = Just (2, 2)}
+
+{- | The two chains of the demo, at their slots of a tenth of a second: a security parameter of ten and epochs of five
+hundred slots, and the chain of the hosted jobs that sign outside the run, two hundred and ninety and nine hundred.
+-}
+devnet500, devnet900 :: TestNetwork
+devnet500 = longNetwork{slotSeconds = 0.1, epochLength = 500, securityParam = 10, activeSlotsCoeff = 1.0}
+devnet900 = devnet500{epochLength = 900, securityParam = 290}
 
 -- | The block hash the service gives its tip.
 tipHash :: T.Text
@@ -137,6 +146,8 @@ data Setup = Setup
     -- ^ the status and the headers of the provider's answer to the tip
     , setNoWindowFrom :: Maybe Int
     -- ^ the build from which the window is not usable, whatever the tip
+    , setStaged :: Bool
+    -- ^ whether the run builds every body before it sends one, as a run that signs from a vault does
     }
 
 standard :: Setup
@@ -147,6 +158,7 @@ standard =
         , setStep = 10
         , setTipShape = (200, [("content-type", "application/json"), ("content-range", "0-0/*")])
         , setNoWindowFrom = Nothing
+        , setStaged = False
         }
 
 -- | What a run left.
@@ -195,6 +207,8 @@ run setup = withDeploy $ \c -> do
                     plainHooks
                         { hookWindow = limited setup builds (windowOver (T.unpack base) timeDirectory)
                         , hookAfterHandoff = modifyIORef' tip (+ setStep setup)
+                        , hookBodyLife = bodyLifeOver (T.unpack base) timeDirectory
+                        , hookStaged = setStaged setup
                         }
             wired <- wireWith hooks (caseRuntime c) (casePayer c)
             (code, out, _) <- caseRun c (wiredScript wired) (providerAt base)
@@ -218,6 +232,7 @@ occurrences needle haystack = length [() | rest <- tails haystack, needle `isPre
 spec :: Spec
 spec = describe "#546 registry deploy: every transaction carries public Singular's finite validity end" $ do
     endsSpec
+    lifeSpec
     timeSourceSpec
     partialTipSpec
 
@@ -357,7 +372,15 @@ partialTipSpec = describe "a tip the provider does not give, and a tip it gives 
 
 -- | The end of a transaction built now over the provider the settings name: the window of a session of its latest chain state.
 windowOver :: String -> FilePath -> IO ValidityEnd
-windowOver url timeDirectory = do
+windowOver url timeDirectory = over url timeDirectory validityEndIn
+
+-- | How long a transaction built now lives, over the same session.
+bodyLifeOver :: String -> FilePath -> IO (Maybe Integer)
+bodyLifeOver url timeDirectory = over url timeDirectory bodyLifeIn
+
+-- | A read of a session of the latest chain state of the provider the settings name.
+over :: String -> FilePath -> (Session NoWitness IO -> IO a) -> IO a
+over url timeDirectory reading = do
     built <-
         withRegistryProvider
             ProviderSettings
@@ -366,8 +389,54 @@ windowOver url timeDirectory = do
                 , providerTokenFile = Nothing
                 , providerTimeDirectory = Just timeDirectory
                 }
-            $ \ledger -> latestSessionOf ledger 42 validityEndIn
+            $ \ledger -> latestSessionOf ledger 42 reading
     case built of
         Left refusal -> fail (T.unpack refusal)
         Right (Left failure) -> fail (show failure)
-        Right (Right end) -> pure end
+        Right (Right answer) -> pure answer
+
+{- | A run is refused before anything is built when a body built now would expire before the run has sent it. The life
+of a body is public Singular's window from the tip; it jumps to the next epoch where the tip comes within thirty slots
+of the end of its own, on the chain of five hundred slots at slot 470 of an epoch.
+-}
+lifeSpec :: Spec
+lifeSpec = describe "a deploy whose transactions would expire before they are sent" $ do
+    it "is refused before anything is built on the chain of 500 slots, saying how long a body lives, what the run needs and what to do" $ do
+        ran <- at devnet500 True 469
+        ranCode ran `shouldBe` exitCodeOf ClientRefusal
+        ranOut ran `shouldSatisfy` ("window-too-short: a transaction built now can still reach the chain for 3 s" `isInfixOf`)
+        ranOut ran `shouldSatisfy` ("this run of 10 transactions needs 25 s" `isInfixOf`)
+        ranOut ran `shouldSatisfy` ("Wait 4 s and run it again" `isInfixOf`)
+        ranOut ran `shouldSatisfy` ("start the chain with longer epochs" `isInfixOf`)
+        length (ranHanded ran) `shouldBe` 0
+        length (ranAccepted ran) `shouldBe` 0
+        length (ranFiles ran) `shouldBe` 0
+    forM_ [(249, "25 s of life", ExitSuccess, 10), (250, "24.9 s of life", exitCodeOf ClientRefusal, 0), (469, "the last slot before the life jumps", exitCodeOf ClientRefusal, 0), (470, "the first slot whose bodies live into the next epoch", ExitSuccess, 10)] $ \(phase, what, code, handed) ->
+        it ("is judged at slot " <> show phase <> " of an epoch of 500, " <> what) $ do
+            ran <- at devnet500 True phase
+            ranCode ran `shouldBe` code
+            length (ranHanded ran) `shouldBe` handed
+    it "is not refused at slot 469 when each body is sent as it is built: one body's 3 s are enough, the control" $ do
+        ran <- at devnet500 False 469
+        ranCode ran `shouldBe` ExitSuccess
+        length (ranHanded ran) `shouldBe` 10
+    it "never refuses on the chain of 900 slots: at every slot of an epoch a body lives longer than a staged run needs" $ do
+        lives <- livesAt devnet900 [99_900 + phase | phase <- [0 .. 899]]
+        length lives `shouldBe` 900
+        filter (maybe True (< deployNeedMs True 10)) lives `shouldBe` []
+    it "never refuses on preprod's terms: a body lives the whole hour, at the end of an epoch too" $ do
+        lives <- livesAt longNetwork [100_000, 302_399, 302_400, 431_999]
+        lives `shouldBe` replicate 4 (Just 3_600_000)
+  where
+    at network staged phase = run standard{setNetwork = network, setStartSlot = 100_000 + phase, setStep = 0, setStaged = staged}
+
+-- | How long a body built now lives, at each of these tips of the network.
+livesAt :: TestNetwork -> [Integer] -> IO [Maybe Integer]
+livesAt network slots = do
+    time <- testNetworkTime network
+    tip <- newIORef 0
+    let env = Env{envTime = time, envTip = tip, envTipShape = setTipShape standard}
+    withSystemTempDirectory "network-time" $ \timeDirectory -> do
+        writeTimeSource timeDirectory network
+        withFakeService (service env) $ \base _ ->
+            traverse (\slot -> modifyIORef' tip (const slot) >> bodyLifeOver (T.unpack base) timeDirectory) slots

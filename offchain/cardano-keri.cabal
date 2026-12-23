@@ -754,6 +754,7 @@ test-suite cli-tests
     Cardano.KERI.CLI.RegistryRulesPackageLineSpec
     Cardano.KERI.CLI.RegistrySelectorSpec
     Cardano.KERI.CLI.RegistrySettingsSpec
+    Cardano.KERI.CLI.RegistryTerminalSpec
     Cardano.KERI.CLI.WalletMountSpec
     Paths_cardano_keri
 

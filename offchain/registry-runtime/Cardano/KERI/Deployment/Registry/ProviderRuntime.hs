@@ -21,7 +21,7 @@ module Cardano.KERI.Deployment.Registry.ProviderRuntime (
 
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..), ValidityEnd (..))
 import Cardano.KERI.Deployment.Registry.SessionReads (Acquire, SessionFailure (..), SessionReads (..), chainedOver, checkingAddresses, overlayReads, providerOutage, sessionReads)
-import Cardano.KERI.Deployment.Registry.Window (validityEndIn)
+import Cardano.KERI.Deployment.Registry.Window (bodyLifeIn, validityEndIn)
 import Cardano.KERI.Deployment.SingularFunding (singularFundingRules)
 import Cardano.KERI.Deployment.TransactionRuntime (
     TransactionRuntime (..),
@@ -48,6 +48,8 @@ data ProviderParts = ProviderParts
     -- ^ the machine's clock in POSIX milliseconds
     , partWindow :: IO ValidityEnd
     -- ^ the validity end of a transaction built now, read once for each build
+    , partBodyLife :: IO (Maybe Integer)
+    -- ^ how long, in milliseconds, a body built now can still be put on the chain
     }
 
 -- | The runtime over parts.
@@ -71,6 +73,7 @@ providerRegistryRuntime parts = do
             , rtObserve = readObservation reads'
             , rtNowMs = partClock parts
             , rtValidityEnd = partWindow parts
+            , rtBodyLife = partBodyLife parts
             , rtFunding = singularFundingRules
             , rtProviderOutage = providerOutage
             , rtStaged = False
@@ -92,6 +95,7 @@ providerRuntimeOf magic signer stagedNow provider = do
                 _ -> signerWallet magic signer >>= \wallet -> pure (Right (signedTx (signTx wallet tx)))
             , partClock = clock
             , partWindow = latest validityEndIn
+            , partBodyLife = latest bodyLifeIn
             }
   where
     clock = (\t -> floor (t * 1_000)) <$> getPOSIXTime

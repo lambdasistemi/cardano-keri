@@ -263,6 +263,7 @@ renderCause = \case
     NodeFailed message -> "node-failed: " <> evidence message
     NodeDown message -> "node-failed: " <> evidence message
     NoWindow -> "no-usable-window: no validity interval at the tip is usable; the transaction was not built or handed over"
+    WindowEndsTooSoon _ _ -> "window-too-short"
 
 renderRefusal :: TermRefusal -> String
 renderRefusal = \case

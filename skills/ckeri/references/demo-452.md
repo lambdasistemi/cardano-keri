@@ -66,6 +66,8 @@ Entry, by the last release: enter once and type every command inside this shell 
 nix shell --ignore-env --keep-env-var HOME --keep-env-var TERM 'github:lambdasistemi/cardano-keri/v0.14.1?dir=offchain#demo' --command bash --noprofile --norc
 ```
 
+The first time, this line asks GitHub which commit the release is. GitHub answers 60 such questions an hour for one network address without a login, then refuses (`HTTP error 403`, `API rate limit exceeded`). So **open the shell once before the talk**, on the computer and with the account you will use: after that the shell opens also when GitHub refuses or the network is gone. That is said of the shell alone, not of the demonstration: the later commands of this page talk to the chain and to the witnesses.
+
 A registry created before design E (the 9 December demo's) is read with the tag's own shell, `nix develop --ignore-environment --keep HOME --keep TERM 'github:lambdasistemi/cardano-keri/demo-2026-12-09?dir=offchain#demo'`; the current entry does not read it.
 
 Then, inside it, the check:

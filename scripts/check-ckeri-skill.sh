@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # The ckeri agent skill names only commands and flags that the built binaries have.
-#   check-ckeri-skill.sh SKILL_DIR CKERI SINGULAR KLI      the check
-#   check-ckeri-skill.sh --self-test SKILL_DIR CKERI SINGULAR KLI   the check, and controls that it can fail
+#   check-ckeri-skill.sh SKILL_DIR CKERI SINGULAR KLI DEMO_SETTINGS DEVNET      the check
+#   check-ckeri-skill.sh --self-test SKILL_DIR CKERI SINGULAR KLI DEMO_SETTINGS DEVNET   the check, and controls that it can fail
 #
 # Every `ckeri ...`, `singular ...` and `kli ...` statement in SKILL.md and references/*.md (fenced blocks, continuation lines joined, and inline code) is read:
 # its command words must be commands of the binary (ckeri's from `ckeri --help`, `ckeri registry COMMAND` from the usage that command prints, singular's
-# from `singular --help`, kli's from `kli --help`, the demo shell's keripy 1.3.5), and each --flag of the statement must be in that command's own help. Every other --flag in the skill (prose, tables) must be a
-# flag of some command of the three binaries. The check refuses to pass when it found no statement, or fewer than six distinct commands.
+# from `singular --help`, kli's from `kli --help`, the demo shell's keripy 1.3.5), and each --flag of the statement must be in that command's own help. The demo shell's two other
+# programs are judged the same way by their own help: `demo-settings` takes flags only, `devnet` the commands its usage lines name. Every other --flag in the skill (prose, tables) must be a
+# flag of some command of these programs. The check refuses to pass when it found no statement, or fewer than six distinct commands.
 set -uo pipefail
 
 # the tools this check reads with: one that is missing fails the check, it never makes a sweep silently empty
@@ -22,10 +23,12 @@ if [[ ${1:-} == --self-test ]]; then
   selftest=1
   shift
 fi
-skill=${1:?usage: check-ckeri-skill.sh [--self-test] SKILL_DIR CKERI SINGULAR KLI}
+skill=${1:?usage: check-ckeri-skill.sh [--self-test] SKILL_DIR CKERI SINGULAR KLI DEMO_SETTINGS DEVNET}
 ckeri=${2:?}
 singular=${3:?}
 kli=${4:?}
+demo_settings=${5:?}
+devnet=${6:?}
 work=$(mktemp -d)
 trap 'chmod -R u+w "$work" 2>/dev/null; rm -rf "$work"' EXIT
 
@@ -136,10 +139,17 @@ allowed_for() { # allowed_for BIN-NAME WORDS...
   shift
   key="$name $*"
   if [[ -z ${allowed[$key]+x} ]]; then
-    case $name in ckeri) bin=$ckeri ;; kli) bin=$kli ;; *) bin=$singular ;; esac
+    case $name in ckeri) bin=$ckeri ;; kli) bin=$kli ;; demo-settings) bin=$demo_settings ;; devnet) bin=$devnet ;; *) bin=$singular ;; esac
     allowed[$key]=$(help_of "$bin" "$@" | flags_in | tr '\n' ' ')
   fi
   printf '%s' "${allowed[$key]}"
+}
+
+# the demo shell's two other programs: their flags come from their own help, and devnet's commands from its usage lines
+devnet_cmds=$(help_of "$devnet" | sed -nE 's/^(Usage:)? +devnet ([a-z][a-z-]*).*/\2/p')
+[[ -n $devnet_cmds && -n $(allowed_for demo-settings) && -n $(allowed_for devnet) ]] || {
+  echo "FAIL: the help of demo-settings or devnet gave no flags or no command" >&2
+  exit 1
 }
 
 usage_of() { # usage_of BIN WORDS...: the usage block of the command's own --help, on one line
@@ -249,7 +259,7 @@ while IFS=$'\t' read -r file statement; do
   normalise_tokens
   [[ ${#tokens[@]} -gt 0 ]] || continue
   bin=${tokens[0]}
-  [[ $bin == ckeri || $bin == singular || $bin == kli ]] || continue
+  [[ $bin == ckeri || $bin == singular || $bin == kli || $bin == demo-settings || $bin == devnet ]] || continue
   words=()
   for t in "${tokens[@]:1}"; do
     [[ $t == -* || $t == "<"*">" ]] && break
@@ -257,6 +267,21 @@ while IFS=$'\t' read -r file statement; do
   done
   checked=$((checked + 1))
   path=("${words[@]}")
+  if [[ $bin == demo-settings || $bin == devnet ]]; then
+    if [[ ${#words[@]} -gt 0 ]] && ! { [[ $bin == devnet ]] && grep -qxF "${words[0]}" <<<"$devnet_cmds"; }; then
+      fail "$file: $bin has no command '${words[0]}': $statement"
+      continue
+    fi
+    seen_commands["$bin${words[0]:+ ${words[0]}}"]=1
+    allow=$(allowed_for "$bin")
+    for t in "${tokens[@]:1}"; do
+      if [[ $t =~ ^\"?(--[a-z][a-z0-9-]*) ]]; then
+        flag=${BASH_REMATCH[1]}
+        [[ " $allow " == *" $flag "* ]] || fail "$file: '$bin' has no flag $flag: $statement"
+      fi
+    done
+    continue
+  fi
   if [[ $bin == kli ]]; then
     # kli is keripy's: the first word must be one of its commands and, for a group (oobi), the second one of the group's; each flag is in the leaf's own help
     [[ ${#words[@]} -gt 0 ]] || continue
@@ -361,7 +386,7 @@ while IFS=$'\t' read -r file statement; do
   done
 done < <(statements)
 
-# a flag anywhere in the skill must belong to some command of the two binaries
+# a flag anywhere in the skill must belong to some command of the programs
 # (inline code spans, and lines of a code block, that start with `nix ` are another program's command line and are not judged; a nix flag on a ckeri or singular line is still refused)
 union=""
 union+=" $(allowed_for ckeri)"
@@ -379,6 +404,7 @@ while IFS= read -r c; do
   union+=" $(allowed_for singular "${p[@]}")"
 done <<<"$singular_cmds"
 union+=" $(allowed_for singular)"
+union+=" $(allowed_for demo-settings) $(allowed_for devnet)"
 while IFS= read -r c; do
   [[ -n $c ]] || continue
   union+=" $(allowed_for kli "$c")"
@@ -391,7 +417,7 @@ for f in "$skill"/SKILL.md "$skill"/references/*.md; do
   [[ -f $f ]] || continue
   # shellcheck disable=SC2016
   while IFS= read -r flag; do
-    [[ " $union " == *" $flag "* ]] || fail "$(basename "$f"): the flag $flag is a flag of no ckeri or singular command"
+    [[ " $union " == *" $flag "* ]] || fail "$(basename "$f"): the flag $flag is a flag of no command of the skill's programs"
   done < <(sed -E 's/`nix [^`]*`//g' <"$f" | sed -E '/^nix /d' | sed -E '/removed/{s/--wallet-skey//g; s/--vault([^-a-z]|$)/\1/g}' | flags_in)
 done
 
@@ -497,7 +523,7 @@ if [[ $selftest -eq 1 ]]; then
   }
   refused() { # refused NAME FOLDER SKILL CKERI NEEDLE: this script over SKILL with CKERI fails, and says NEEDLE
     local rc=0
-    bash "$0" "$3" "$4" "$singular" "$kli" >"$2/run.out" 2>&1 || rc=$?
+    bash "$0" "$3" "$4" "$singular" "$kli" "$demo_settings" "$devnet" >"$2/run.out" 2>&1 || rc=$?
     if [[ $rc -eq 0 ]]; then
       echo "FAIL: the control '$1' passed: the check cannot fail" >&2
       exit 1
@@ -548,7 +574,7 @@ if [[ $selftest -eq 1 ]]; then
     copy=$(skill_copy "$2")
     # shellcheck disable=SC2016
     printf '\n`ckeri wallet sign bundle.json --signing-key-vault v.vault` and `ckeri wallet submit bundle.json --witnesses w.json --koios-url http://x --network-magic 42` and `singular registry inspect --key my-key 2>/dev/null` and `ckeri wallet sign --signing-key-vault v.vault 3<passphrase bundle.json 2>&1`\n' >>"$copy/SKILL.md"
-    bash "$0" "$copy" "$ckeri" "$singular" "$kli" >"$2/run.out" 2>&1 || {
+    bash "$0" "$copy" "$ckeri" "$singular" "$kli" "$demo_settings" "$devnet" >"$2/run.out" 2>&1 || {
       echo "FAIL: a valid operand after wallet sign and submit was refused" >&2
       cat "$2/run.out" >&2
       exit 1
@@ -574,7 +600,13 @@ if [[ $selftest -eq 1 ]]; then
     "removed-wallet-flag:\`ckeri wallet sign bundle.json --vault v.vault\`:--vault" \
     "removed-singular-command:\`singular submit bundle.json\`:submit" \
     "invented-kli-flag:\`kli incept --frobnicate-witnesses\`:--frobnicate-witnesses" \
-    "invented-kli-command:\`kli frobnicate --name x\`:frobnicate"; do
+    "invented-kli-command:\`kli frobnicate --name x\`:frobnicate" \
+    "invented-demo-settings-flag:\`demo-settings --frobnicate\`:--frobnicate" \
+    "flag-of-another-program-on-demo-settings:\`demo-settings --signing-key-vault v.vault\`:'demo-settings' has no flag --signing-key-vault" \
+    "invented-demo-settings-word:\`demo-settings frobnicate\`:demo-settings has no command 'frobnicate'" \
+    "invented-devnet-flag:\`devnet --frobnicate-witnesses\`:--frobnicate-witnesses" \
+    "flag-of-another-program-on-devnet:\`devnet --koios-url x\`:'devnet' has no flag --koios-url" \
+    "invented-devnet-command:\`devnet frobnicate\`:devnet has no command 'frobnicate'"; do
     name=${control%%:*}
     rest=${control#*:}
     side_by_side "$name" control_invented "${rest%:*}" "${rest##*:}"
@@ -606,4 +638,4 @@ if [[ $selftest -eq 1 ]]; then
     exit 1
   }
 fi
-echo "ok: every ckeri, singular and kli command and flag of the skill is in the built help"
+echo "ok: every ckeri, singular, kli, demo-settings and devnet command and flag of the skill is in the built help"

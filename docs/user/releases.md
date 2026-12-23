@@ -98,7 +98,13 @@ Releases are driven by the Cabal version in `offchain/cardano-keri.cabal`
 
 2. **Linux Release** (`release.yml`) — triggered by `v*` tag pushes,
    pull requests, and manual dispatch. Tag pushes build release artifacts
-   and publish them to the GitHub release. PRs and manual dispatches build dev
+   and publish them to the GitHub release. The text of the release page is the
+   version's section of `CHANGELOG.md`; a version with no section, or with a
+   section without an entry, is not published. When a release holds only commits
+   the changelog does not list, such as `build:` or `ci:` ones, the hosted check
+   fails on the release pull request, and whoever releases writes an entry under
+   the version's heading in that pull request before merging it. PRs and manual
+   dispatches build dev
    artifacts and smoke-test them without publishing; the dev artifacts are kept
    as workflow artifacts for 14 days, never as a release, so the only tags the
    release machinery creates are version tags (`v<version>`).

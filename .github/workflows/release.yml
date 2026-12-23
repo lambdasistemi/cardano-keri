@@ -84,7 +84,8 @@ jobs:
           prerelease="$(jq -r '.prerelease' .release-channel.json)"
 
           notes_file="$(mktemp)"
-          scripts/release/notes "$version" > "$notes_file"
+          # the page is the version's changelog section; a missing or empty section ends the step here, before any release exists
+          scripts/release/extract-notes "$version" > "$notes_file"
 
           prerelease_flag=""
           [ "$prerelease" = "true" ] && prerelease_flag="--prerelease"

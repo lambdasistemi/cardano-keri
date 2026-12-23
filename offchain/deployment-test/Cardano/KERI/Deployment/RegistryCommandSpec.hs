@@ -1,3 +1,4 @@
+{-# LANGUAGE LambdaCase #-}
 {-# LANGUAGE NumericUnderscores #-}
 {-# LANGUAGE OverloadedStrings #-}
 
@@ -17,12 +18,13 @@ import Cardano.KERI.AID.Application (ApplicationParameters (..), OutputReference
 import Cardano.KERI.ChainQuery.ReleaseIdentity (decodeReleaseIdentity)
 import Cardano.KERI.Deployment.Registry (AttestedRegistry (..), RegistryScripts (..), RegistryTerms (..), deriveAttestedRegistryScripts)
 import Cardano.KERI.Deployment.Registry.Attestation (deployedFreshnessPolicy)
+import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..))
 import Cardano.KERI.Deployment.Registry.Command.Deploy
 import Cardano.KERI.Deployment.Registry.Command.Line (RegistrySettings (..), readRegistryLine, registrySettingsOf)
 import Cardano.KERI.Deployment.Registry.Deploy
 import Cardano.KERI.Deployment.Registry.Files (decodeReferenceRecord, readDeploymentFiles)
 import Cardano.KERI.Deployment.Registry.Transaction.Attestation (AttestationContext (..), deriveFreshnessPolicy)
-import Cardano.KERI.Deployment.Registry.Write (DeployWriter)
+import Cardano.KERI.Deployment.Registry.Write (DeployRun (..), DeployWriter)
 import Cardano.KERI.Deployment.RegistryDeploySpec (
     Chain (..),
     Faults (..),
@@ -37,15 +39,16 @@ import Cardano.KERI.Deployment.RegistryDeploySpec (
     walletAddress,
     walletOutputs,
  )
-import Cardano.KERI.Deployment.RegistryTestSupport (receiptList, scriptedDeployWriter, testKeyFile, testProvider)
+import Cardano.KERI.Deployment.RegistryTestSupport (receiptList, scriptedDeployWriter, settleByScript, testKeyFile, testProvider)
+import Cardano.KERI.Deployment.RegistryVaultSpec (descriptorHolding, keyA, release, rightPassphrase, sealed, vaultFileIn)
 import Cardano.KERI.Deployment.ReleaseTerms (releaseDeposit, releaseFreezeBond, releaseMinimumAda, releasePremium, releaseTerminationCarrier)
 import Cardano.KERI.Deployment.Script (CheckpointTerms (..), artifactScriptHash, loadBlueprint, scriptHashBytes)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId, transactionId)
 import Cardano.KERI.TestSupport.Capture (capturing)
 import Cardano.Ledger.Hashes (unsafeMakeSafeHash)
 import Cardano.Ledger.TxIn (TxId (..))
-import Control.Exception (finally, throwIO, try)
-import Control.Monad (forM_)
+import Control.Exception (IOException, bracket, finally, throwIO, try)
+import Control.Monad (forM_, void)
 import Data.Aeson (Value (..), decode, encode, object, toJSON, (.=))
 import Data.Aeson.Key qualified as Key
 import Data.Aeson.KeyMap qualified as KeyMap
@@ -67,9 +70,12 @@ import System.Directory (createDirectory, createDirectoryIfMissing, doesDirector
 import System.Environment (getEnv)
 import System.Exit (ExitCode (..))
 import System.FilePath ((</>))
-import System.IO (stderr, stdout)
+import System.IO (hClose, hFlush, stderr, stdout)
 import System.IO.Temp (withSystemTempDirectory)
 import System.Posix.Files (createSymbolicLink, setFileMode)
+import System.Posix.IO (OpenFileFlags (..), OpenMode (ReadOnly), closeFd, defaultFileFlags, dup, dupTo, fdToHandle, openFd, stdError)
+import System.Posix.Terminal (getSlaveTerminalName, openPseudoTerminal)
+import System.Posix.Types (Fd)
 import System.Posix.User (getEffectiveUserID)
 import Test.Hspec (Spec, describe, it, pendingWith, shouldBe, shouldContain, shouldReturn, shouldSatisfy)
 
@@ -306,6 +312,51 @@ spec = describe "#351 ckeri registry deploy" $ do
             receiptList "steps" "{\"other\": []}" `shouldBe` Nothing
 
     describe "a deployment that stops after a transaction was accepted says so at the terminal" $ do
+        it "says nothing of it when standard error is not a terminal" $ do
+            blueprintPath <- getEnv "KERI_ATTESTED_BLUEPRINT"
+            withSystemTempDirectory "registry-command" $ \directory -> do
+                let stopped :: DeployWriter
+                    stopped _ _ _ _ _ _ = throwIO (refusedBy closedWindow (ofVault ["sent", "sent", "submission-refused"]))
+                (outcome, said) <- capturing stderr (try (runRegistryDeployWith stopped (settingsIn blueprintPath directory)))
+                outcome `shouldBe` (Left (exitCodeOf LedgerRefusal) :: Either ExitCode ())
+                said `shouldSatisfy` (not . ("this deploy stopped" `isInfixOf`))
+        it "leaves the run's failure as it was when the terminal cannot be written to" $ do
+            blueprintPath <- getEnv "KERI_ATTESTED_BLUEPRINT"
+            withSystemTempDirectory "registry-command" $ \directory ->
+                withTerminalRefusingWrites $ \refuseWrites -> do
+                    -- the terminal refuses writes only from the moment the run stops: what the command said before it got there
+                    let stopped :: DeployWriter
+                        stopped _ _ _ _ _ _ = refuseWrites >> throwIO (refusedBy closedWindow (ofVault ["sent", "sent", "submission-refused"]))
+                    (outcome, _) <- atATerminal (try (runRegistryDeployWith stopped (settingsIn blueprintPath directory)))
+                    outcome `shouldBe` (Left (exitCodeOf LedgerRefusal) :: Either ExitCode ())
+        it "counts what the run handed over and saw when a wait ends it and no submission is listed" $ do
+            blueprintPath <- getEnv "KERI_ATTESTED_BLUEPRINT"
+            withSystemTempDirectory "registry-command" $ \directory -> do
+                chainRef <- newIORef (newChain walletOutputs)
+                let opener _ use = use (chainRuntime noFaults{failObservationAt = Just 2} chainRef, walletAddress)
+                (_, said) <- atATerminal (try @ExitCode (runRegistryDeployWith (scriptedDeployWriter opener) (settingsIn blueprintPath directory)))
+                said `shouldContain` "2 of its 10 transactions are on the chain, one unknown: "
+        it "does not call a body unknown that a fresh view showed off the chain" $
+            stoppedSays (CommandFailure Timeout "no block took it in time" [("submissions", toJSON (ofKeyFileOf [("aa", "included"), ("bb", "included"), ("cc", "timeout")])), ("transaction", toJSON ("cc" :: T.Text)), ("shown-off-chain", toJSON True)]) $ \said -> do
+                said `shouldContain` "2 of its 10 transactions are on the chain: "
+        it "does not call an expired body unknown that was rebuilt" $
+            stoppedSays (CommandFailure LedgerRefusal "publish-hash-proof refused by the node: BadInputsUTxO" [("submissions", toJSON (ofKeyFileOf [("aa", "included"), ("bb", "timeout"), ("cc", "rejected")])), ("rebuilds", toJSON [object ["expired" .= ("bb" :: T.Text), "sent" .= ("cc" :: T.Text)]])]) $ \said -> do
+                said `shouldContain` "1 of its 10 transactions is on the chain: "
+        it "says the count is not known when a vault's batch ends with nothing said of its transactions" $ do
+            blueprintPath <- getEnv "KERI_ATTESTED_BLUEPRINT"
+            withSystemTempDirectory "registry-command" $ \directory -> do
+                vault <- sealed rightPassphrase keyA >>= vaultFileIn directory
+                chainRef <- newIORef (newChain walletOutputs)
+                let base = chainRuntime noFaults chainRef
+                    runtime = base{rtStaged = True, rtSettle = settleByScript (rtTransactions base)}
+                    stopped :: DeployWriter
+                    stopped _ _ _ _ _ body = do
+                        _ <- body DeployRun{deployReconciled = Null, deployRuntime = runtime, deployPayer = walletAddress}
+                        throwIO (CommandFailure Timeout "no block took it in time" [])
+                (_, said) <- bracket (descriptorHolding rightPassphrase) release $ \fd ->
+                    atATerminal (try @ExitCode (runRegistryDeployWith stopped (settingsIn blueprintPath directory){rdSigner = SignerVault vault (Just fd) Nothing Nothing}))
+                said `shouldContain` "this deploy stopped: no block took it in time"
+                said `shouldContain` "how many of its 10 transactions are on the chain is not known: read the chain before running it again"
         -- the rows are the two deploys of the measurement of 23 December 2026 that cost money, and the shapes beside them
         it "says its time ran out, that 2 of its 10 transactions are on the chain, and what to do" $
             stoppedSays (refusedBy closedWindow (ofVault ["sent", "sent", "submission-refused"])) $ \said -> do
@@ -534,9 +585,42 @@ stoppedSays failure@(CommandFailure class' _ _) judge = do
     withSystemTempDirectory "registry-command" $ \directory -> do
         let stopped :: DeployWriter
             stopped _ _ _ _ _ _ = throwIO failure
-        (outcome, said) <- capturing stderr (try (runRegistryDeployWith stopped (settingsIn blueprintPath directory)))
+        (outcome, said) <- atATerminal (try (runRegistryDeployWith stopped (settingsIn blueprintPath directory)))
         outcome `shouldBe` (Left (exitCodeOf class') :: Either ExitCode ())
         judge said
+
+-- | Run an action with a pseudo-terminal as its standard error, and give what it wrote there.
+atATerminal :: IO a -> IO (a, String)
+atATerminal action = do
+    (master, slave) <- openPseudoTerminal
+    outcome <- errorsOn slave action `finally` closeFd slave
+    reading <- fdToHandle master
+    let drain read' =
+            try @IOException (BS.hGetSome reading 4096) >>= \case
+                Right chunk | not (BS.null chunk) -> drain (read' <> chunk)
+                _ -> pure read'
+    said <- drain BS.empty `finally` hClose reading
+    pure (outcome, B8.unpack said)
+
+-- | A second terminal that refuses every write, being open for reading only: the action given puts standard error on it.
+withTerminalRefusingWrites :: (IO () -> IO a) -> IO a
+withTerminalRefusingWrites use = do
+    (master, slave) <- openPseudoTerminal
+    name <- getSlaveTerminalName master
+    readOnly <- openFd name ReadOnly defaultFileFlags{noctty = True}
+    use (void (dupTo readOnly stdError)) `finally` mapM_ closeFd [readOnly, slave, master]
+
+-- | Run an action with standard error on a descriptor, and put it back.
+errorsOn :: Fd -> IO a -> IO a
+errorsOn descriptor action = do
+    hFlush stderr
+    saved <- dup stdError
+    _ <- dupTo descriptor stdError
+    action `finally` (dupTo saved stdError >> closeFd saved)
+
+-- | The submissions of a run signed with a key file, each with the transaction it names and the case it met.
+ofKeyFileOf :: [(T.Text, T.Text)] -> [Value]
+ofKeyFileOf rows = [object ["tx" .= named, "case" .= met, "observed" .= (met == "included")] | (named, met) <- rows]
 
 -- | A refusal by the ledger of the transaction it refused, with its answer.
 refusedBy :: String -> [Value] -> CommandFailure

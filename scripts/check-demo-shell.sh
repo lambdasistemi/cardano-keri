@@ -239,6 +239,28 @@ sed -i '/ln -s .*demoSettings.* \$out\/bin\/demo-settings$/d' "$work/copy8/offch
 if grep -q 'bin/demo-settings' "$work/copy8/offchain/flake.nix"; then die "control: the demo-settings link was not removed from the copy"; fi
 if settings_probe "path:$work/copy8?dir=offchain#demo" >/dev/null 2>&1; then die "control: a shell without demo-settings passed probe 5, so it cannot fail"; fi
 echo "control 8: on a copy of the shell without demo-settings, probe 5 fails"
+# ---- probe 5b: a chain that is not preprod, the state token alone and a failed write (scripts/check-demo-settings.sh), inside the shell, in an empty folder
+chain_settings_dir=$work/settings-chain
+chain_settings_probe() { # chain_settings_probe FLAKE-REFERENCE: the checks of scripts/check-demo-settings.sh with the demo-settings of that reference
+  rm -rf "$chain_settings_dir"
+  mkdir -p "$chain_settings_dir"
+  nix develop --quiet --no-write-lock-file --ignore-environment --keep HOME --keep TERM "$1" --command bash "$repo/scripts/check-demo-settings.sh" "$chain_settings_dir"
+}
+rc=0
+chain_settings_probe "git+file://$repo?dir=offchain#demo" >"$work/chain-settings.out" 2>"$work/chain-settings.stderr" || rc=$?
+grep -v '^warning:' "$work/chain-settings.stderr" >"$work/chain-settings.filtered" || true
+{ [ "$rc" -eq 0 ] && [ ! -s "$work/chain-settings.filtered" ]; } || die "probe 5b: demo-settings inside the shell exited $rc: $(cat "$work/chain-settings.filtered")"
+echo "probe 5b: $(cat "$work/chain-settings.out")"
+# control 8b: on a copy whose demo-settings writes preprod's settings whatever it is given, probe 5b fails
+cp -r "$work/copy" "$work/copy8b"
+cp "$repo/offchain/flake.nix" "$work/copy8b/offchain/flake.nix"
+cat >"$work/copy8b/offchain/demo/demo-settings.sh" <<'ALWAYSPREPROD'
+mkdir -p "$XDG_CONFIG_HOME/cwt"
+printf 'koios-url: https://preprod.koios.rest/api/v1\nnetwork-magic: 1\n' >"$XDG_CONFIG_HOME/cwt/config.yaml"
+printf '{}\n' >singular.json
+ALWAYSPREPROD
+if chain_settings_probe "path:$work/copy8b?dir=offchain#demo" >/dev/null 2>&1; then die "control: a demo-settings that always writes preprod's settings passed probe 5b, so it cannot fail"; fi
+echo "control 8b: a demo-settings that writes preprod's settings whatever it is given is found"
 # ---- probe 6: every command the runbook runs inside the shell is one the shell holds
 # One convention marks what is typed where, in the runbook and here. In a code block: ```sh is typed inside the shell and ```sh outside is typed outside it. In a sentence: an inline code span
 # that starts with the name of a program followed by an option (`kli status --name alice`, `command -v ckeri`) is typed inside the shell, unless its program is nix or date, which are the person's

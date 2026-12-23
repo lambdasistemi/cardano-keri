@@ -40,11 +40,12 @@ import Cardano.KERI.Deployment.Registry.Transaction.Types (
     repaymentNamedBy,
  )
 import Cardano.Ledger.Address (Addr (..))
+import Cardano.Ledger.Alonzo.Rules (AlonzoUtxoPredFailure (..), validateOutputTooBigUTxO)
 import Cardano.Ledger.Alonzo.Scripts (AsIx (..))
 import Cardano.Ledger.Alonzo.TxWits (Redeemers (..))
 import Cardano.Ledger.Api.Scripts.Data qualified as Ledger
 import Cardano.Ledger.Api.Tx (bodyTxL)
-import Cardano.Ledger.Api.Tx.Body (collateralInputsTxBodyL, mintTxBodyL, outputsTxBodyL)
+import Cardano.Ledger.Api.Tx.Body (collateralInputsTxBodyL, collateralReturnTxBodyL, mintTxBodyL, outputsTxBodyL)
 import Cardano.Ledger.Api.Tx.Out (
     TxOut,
     addrTxOutL,
@@ -82,13 +83,15 @@ import Cardano.Tx.Balance (
     balanceTxWith,
  )
 import Control.Applicative ((<|>))
-import Control.Monad (when)
+import Control.Monad (forM_, when)
+import Data.Bifoldable (bifoldMap)
 import Data.Bifunctor (first)
 import Data.ByteString (ByteString)
 import Data.ByteString.Short qualified as SBS
 import Data.Either (lefts, rights)
 import Data.Foldable (toList)
 import Data.List (elemIndex, sortOn)
+import Data.List.NonEmpty (NonEmpty (..))
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust)
@@ -280,7 +283,7 @@ balanced parameters resolved spent fixed changeAddress funding template = do
         scriptsLimit = fromIntegral (parameters ^. ppMaxRefScriptSizePerTxG)
     when (scripts > scriptsLimit) $
         Left (ReferenceScriptsTooLarge scripts scriptsLimit)
-    withinSize parameters tx
+    withinSize parameters =<< withinOutputRules parameters tx
   where
     -- the public builder takes the inputs, adds the change, prices the fee with the reference scripts resolved, takes
     -- the donation out of the change and, at the fee it ends with, declares the total collateral and returns the rest
@@ -312,9 +315,23 @@ balanced parameters resolved spent fixed changeAddress funding template = do
         FeeNotConverged -> FeeRefused "the fee did not settle"
         CollateralShortfall{} -> NotEnoughFunds "the collateral does not cover the fee"
 
--- | A built transaction, refused when one of its outputs breaks a rule of the ledger on outputs.
+{- | A built transaction, refused when one of its outputs, the return of the collateral among them, breaks one of the ledger's two rules on an
+output, which the evaluation of the scripts does not look at: the least lovelace it may hold and the largest value it may have. Both are asked of
+the ledger's own functions under the run's parameters, so nothing the node accepts is refused.
+-}
 withinOutputRules :: PParams ConwayEra -> ConwayTx -> Either RegistryTransactionError ConwayTx
-withinOutputRules _ = pure
+withinOutputRules parameters tx = do
+    forM_ (zip [0 ..] outputs) $ \(index, out) -> do
+        let holds = out ^. coinTxOutL
+            least = getMinCoinTxOut parameters out
+        when (holds < least) $
+            Left (OutputUnderMinimum index (unCoin holds) (unCoin least))
+        forM_ (bifoldMap toList (const []) (validateOutputTooBigUTxO parameters [out])) $ \case
+            OutputTooBigUTxO ((size, largest, _) :| _) -> Left (OutputValueTooLarge index (toInteger size) (toInteger largest))
+            _ -> pure ()
+    pure tx
+  where
+    outputs = toList (tx ^. bodyTxL . outputsTxBodyL) <> toList (tx ^. bodyTxL . collateralReturnTxBodyL)
 
 -- | A built transaction, refused when its size with the room a signature takes is over the largest a transaction may have.
 withinSize :: PParams ConwayEra -> ConwayTx -> Either RegistryTransactionError ConwayTx
@@ -325,6 +342,8 @@ withinSize parameters tx = do
         Left (TransactionTooLarge size limit)
     pure tx
 
--- | The bytes one signature of the payer adds to a transaction, with headroom.
+{- | The most one signature of the payer adds to a transaction: the key of the witness set's entry (1 byte), the tag of a set (3), the headers of
+the list and of the pair (2), the verification key (34) and the signature (66).
+-}
 signatureAllowance :: Integer
-signatureAllowance = 128
+signatureAllowance = 106

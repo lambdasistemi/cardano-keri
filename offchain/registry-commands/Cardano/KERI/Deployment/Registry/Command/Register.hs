@@ -19,7 +19,7 @@ module Cardano.KERI.Deployment.Registry.Command.Register (
 
 import Cardano.KERI.AID.Application (ApplicationParameters (..))
 import Cardano.KERI.AID.Release (ReleaseIdentity (..))
-import Cardano.KERI.Deployment.Registry.Chain (Boundary (..), Refusal, SubmitError (..))
+import Cardano.KERI.Deployment.Registry.Chain (Boundary (..), Refusal, RegistryRuntime (..), SubmitError (..))
 import Cardano.KERI.Deployment.Registry.Command.Common (
     RegistryResolver,
     RegistryWriter,
@@ -52,7 +52,7 @@ import Cardano.KERI.Deployment.Registry.Register (
     SettledCertificate (..),
     registerRegistration,
  )
-import Cardano.KERI.Deployment.Registry.Transaction.Types (ValidityPlan (..))
+import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryTransactionError (..), ValidityPlan (..))
 import Cardano.KERI.Deployment.Registry.Write (finishCommand, preflight, refusedWithPlanned, stopClass, textFields)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId)
 import Cardano.Ledger.Plutus.ExUnits (ExUnits (..))
@@ -100,10 +100,12 @@ runRegistryRegisterWith resolver writer settings = finishCommand (rgTrace settin
         pure (opened, primary, identity, record, export)
     reportingRebuilds writer tracer "registry register" opened (rgProvider settings) (rgConfirmTimeout settings) (rgRegistry settings) $ \staged _ runtime payer -> do
         reported <- newIORef []
-        let note = [("note", "this checks the registry's checkpoint address only: it cannot see a terminal key or another pending booking of this identity; the fold is where a duplicate is stopped")]
+        stagedSoFar <- newIORef (0 :: Int)
+        let counted = runtime{rtSettle = \name tx -> rtSettle runtime name tx <* modifyIORef' stagedSoFar (+ 1)}
+            note = [("note", "this checks the registry's checkpoint address only: it cannot see a terminal key or another pending booking of this identity; the fold is where a duplicate is stopped")]
         outcome <-
             registerRegistration
-                runtime
+                counted
                 (\event -> modifyIORef' reported (<> registerEventFields (bookingWidth (riApplicationParameters identity)) event))
                 RegisterRequest
                     { registerBlueprint = blueprint
@@ -114,6 +116,11 @@ runRegistryRegisterWith resolver writer settings = finishCommand (rgTrace settin
                     , registerDeposit = rgDeposit settings
                     }
         reportedFields <- textFields . (note <>) <$> readIORef reported
+        stagedCount <- readIORef stagedSoFar
+        -- a run that stages says what it left with the signer: a refusal before the first transaction leaves nothing
+        let leftForSigner
+                | stagedCount == 0 = "nothing was staged for the signer: nothing was signed or sent"
+                | otherwise = "the transactions built before the refusal were only staged for the signer: none was signed or sent"
         case outcome of
             Right _ -> pure reportedFields
             -- a run that only stages its transactions settled none: whatever it built is what it planned, and nothing was spent
@@ -123,7 +130,7 @@ runRegistryRegisterWith resolver writer settings = finishCommand (rgTrace settin
                     -- the readings a time refusal was made from stay at the top of the receipt, in milliseconds
                     settledLabels = map fst readings
                  in if staged
-                        then refusedWithPlanned (registerStopClass staged failure) settledLabels (unlines (renderRegisterFailure failure <> ["the transactions built before the refusal were only staged for the signer: none was signed or sent"])) fields
+                        then refusedWithPlanned (registerStopClass staged failure) settledLabels (unlines (renderRegisterFailure failure <> [leftForSigner])) fields
                         else
                             refusedWithPlanned
                                 (registerStopClass staged failure)
@@ -221,8 +228,13 @@ renderRegisterFailure = \case
 
 -- | The report of one stop that is not preceded by certificates.
 renderStop :: RegisterFailure -> [String]
-renderStop =
-    map inProviderWords . \case
+renderStop stop
+    | Just (transaction, refused) <- refusedOutput stop =
+        map
+            inProviderWords
+            ["ckeri: registry register stopped, " <> phrase Command <> " before the " <> transaction <> " was sent: build-refused: " <> refused, zeroSpend]
+renderStop stop =
+    map inProviderWords $ case stop of
         RegisterAfterCertificates _ inner -> renderStop inner
         -- the whole chain was evaluated before anything was sent: what stops the booking, and that nothing was spent
         RegisterBookingForeseen (EvaluationFailed message) ->
@@ -291,6 +303,22 @@ renderStop =
         NodeDown _ -> True
         NotHandedOver _ _ -> True
         _ -> False
+
+-- | The stop before anything was sent in which a transaction was built with an output the ledger refuses: which transaction, and the words.
+refusedOutput :: RegisterFailure -> Maybe (String, String)
+refusedOutput = \case
+    RegisterTransaction (BuildRefused refusal) -> ("premint",) <$> ofOutput refusal
+    RegisterBookingForeseen (BuildRefused refusal) -> ("booking",) <$> ofOutput refusal
+    RegisterStepStopped step (BuildRefused refusal) -> (stepKind step,) <$> ofOutput refusal
+    _ -> Nothing
+  where
+    ofOutput = \case
+        OutputUnderMinimum index holds least ->
+            Just (the index <> " holds " <> show holds <> " lovelace, under the ledger's least for it, " <> show least)
+        OutputValueTooLarge index size largest ->
+            Just (the index <> " has a value of " <> show size <> " bytes, over the largest an output may hold, " <> show largest)
+        _ -> Nothing
+    the index = "output " <> show index <> " of the transaction"
 
 -- | What a step before the booking is called where a transaction is said not to have been submitted.
 stepKind :: RegisterStep -> String

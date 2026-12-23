@@ -21,6 +21,7 @@ module Cardano.KERI.Deployment.Registry.Command.Common (
     carryingRebuilds,
     sayingClosedWindow,
     sayingWhatLanded,
+    Handled (..),
     phrase,
     zeroSpend,
     orRefuse,
@@ -88,7 +89,7 @@ import Cardano.KERI.Deployment.Registry.Readback (
     TransitionKind (..),
  )
 import Cardano.KERI.Deployment.Registry.Rebuild (ClosedWindowEnd (..), endOf, rebuildsField, renderRebuilt)
-import Cardano.KERI.Deployment.Registry.Write (refuse, writeRegistry, zeroSpend)
+import Cardano.KERI.Deployment.Registry.Write (errorsAreATerminal, refuse, say, writeRegistry, zeroSpend)
 import Cardano.KERI.Deployment.Script (Blueprint, loadBlueprint)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId, transactionId)
 import Cardano.Ledger.Address (Addr, getNetwork, serialiseAddr)
@@ -96,6 +97,7 @@ import Cardano.Ledger.BaseTypes (Network (..), TxIx (..))
 import Cardano.Ledger.Hashes (unsafeMakeSafeHash)
 import Cardano.Ledger.TxIn (TxId (..), TxIn (..))
 import Codec.Binary.Bech32 qualified as Bech32
+import Control.Applicative ((<|>))
 import Control.Exception (IOException, SomeAsyncException, SomeException, catch, fromException, throwIO, toException, try)
 import Control.Monad (unless)
 import Control.Tracer (Tracer)
@@ -108,8 +110,8 @@ import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as B8
 import Data.Foldable (toList)
 import Data.IORef (IORef, modifyIORef', newIORef, readIORef)
-import Data.List (intercalate, isInfixOf)
-import Data.Maybe (fromMaybe, isJust, listToMaybe)
+import Data.List (intercalate, isInfixOf, nub, (\\))
+import Data.Maybe (fromMaybe, isJust, isNothing, listToMaybe, mapMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
@@ -574,34 +576,72 @@ carryingRebuilds kept action =
                     CommandFailure class' why fields = endingOf inner
                 throwIO (markedLike reported (toException (CommandFailure class' why (fields <> rebuildsField rebuilt))))
 
-{- | A deploy that ends after the ledger accepted one of its transactions says at the terminal why it stopped, how many of its
-transactions are on the chain, and what to do. The failure passes unchanged: its class, its reason and its receipt are Singular's.
+-- | What the run of a deploy itself knows of its transactions, beside what Singular's receipt says of them.
+data Handled = Handled
+    { handledOver :: ![T.Text]
+    -- ^ the bodies handed over to be sent, by their transaction's identifier
+    , handledSeen :: ![T.Text]
+    -- ^ the bodies seen on the chain
+    , handledBatch :: !Bool
+    -- ^ whether every body was built to be sent in one batch after the run, so that only the batch can say how each went
+    }
+
+{- | A deploy that ends after the ledger may have accepted one of its transactions says why it stopped, how many of its transactions are
+on the chain, and what to do. It is said to a person: at a terminal only, and a terminal that cannot be written to does not change how the
+run ends. The failure passes unchanged: its class, its reason and its receipt are Singular's.
 -}
-sayingWhatLanded :: Int -> IO a -> IO a
-sayingWhatLanded transactions action =
+sayingWhatLanded :: Int -> IO Handled -> IO a -> IO a
+sayingWhatLanded transactions handled action =
     action `catch` \failure -> do
-        unless (isJust (fromException failure :: Maybe SomeAsyncException)) $
-            mapM_ (hPutStrLn stderr) (stoppedLines transactions (endingOf (snd (reportedOf failure))))
+        terminal <- errorsAreATerminal
+        unless (not terminal || isJust (fromException failure :: Maybe SomeAsyncException)) $ do
+            known <- handled
+            mapM_ (say stderr) (stoppedLines transactions known (endingOf (snd (reportedOf failure))))
         throwIO failure
 
+-- | Where one listed submission left its transaction.
+data Fate = OnChain | FateUnknown | NotOnChain
+    deriving (Eq)
+
 {- | What is said of a deploy of this many transactions that ended in this failure: nothing when none of them can be on the chain. A run
-signed from a vault says of each transaction how it was sent; a run signed with a key file says what case its journal records.
+signed from a vault says of each transaction how it was sent, a run signed with a key file says what case its journal records, and
+where the failure lists none, what the run handed over and saw stands for it. A body shown off the chain, or expired and built again, is
+not one whose fate is unknown.
 -}
-stoppedLines :: Int -> CommandFailure -> [String]
-stoppedLines transactions (CommandFailure _ why fields)
+stoppedLines :: Int -> Handled -> CommandFailure -> [String]
+stoppedLines transactions handled (CommandFailure _ why fields)
+    | handledBatch handled && isNothing listed =
+        [ stopped
+        , "how many of its " <> show transactions <> " transactions are on the chain is not known: read the chain before running it again"
+        ]
     | landed == 0 && unknown == 0 = []
     | otherwise =
-        [ "this deploy stopped: " <> reason
+        [ stopped
         , counted <> ": " <> spent
         , "the same command can be typed again: it publishes everything anew, so the wallet needs the whole amount again"
         ]
   where
-    rows = [row | ("submissions", Array submissions) <- fields, Object row <- toList submissions]
+    stopped = "this deploy stopped: " <> reason
+    listed = lookup "submissions" fields
+    rows = [row | Just (Array submissions) <- [listed], Object row <- toList submissions]
     word key row = case KeyMap.lookup key row of
         Just (String said) -> Just said
         _ -> Nothing
-    landed = length [() | row <- rows, word "how" row `elem` [Just "sent", Just "found"] || word "case" row == Just "included"]
-    unknown = length [() | row <- rows, word "how" row == Just "sent-unknown" || word "case" row `elem` [Just "acknowledged", Just "timeout", Just "unknown"]]
+    named row = word "tx" row <|> word "identity" row
+    fateOf row
+        | word "how" row `elem` [Just "sent", Just "found"] || word "case" row == Just "included" = OnChain
+        | word "how" row == Just "sent-unknown" || word "case" row `elem` [Just "acknowledged", Just "timeout", Just "unknown"] = FateUnknown
+        | otherwise = NotOnChain
+    -- shown off the chain by a fresh view, or expired there and built again
+    offChain =
+        [body | Just (Bool True) <- [lookup "shown-off-chain" fields], Just (String body) <- [lookup "transaction" fields]]
+            <> [body | Just (Array rebuilds) <- [lookup "rebuilds" fields], Object rebuild <- toList rebuilds, Just body <- [word "expired" rebuild]]
+    namedAs fate = [body | row <- rows, fateOf row == fate, Just body <- [named row]]
+    unnamed fate = length [() | row <- rows, fateOf row == fate, isNothing (named row)]
+    onChain = nub (handledSeen handled <> namedAs OnChain)
+    unlisted = handledOver handled \\ mapMaybe named rows
+    landed = length onChain + unnamed OnChain
+    unknown = length (nub (namedAs FateUnknown <> unlisted) \\ (onChain <> offChain)) + unnamed FateUnknown
     counted =
         show landed
             <> " of its "

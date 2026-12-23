@@ -32,7 +32,7 @@ import Cardano.KERI.AID.Application (ApplicationParameters (..), OutputReference
 import Cardano.KERI.ChainQuery.ReleaseIdentity (releaseIdentityValue)
 import Cardano.KERI.Deployment.Registry (RegistryTerms (..), registryCreationPolicy)
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..), renderUnderDeclared)
-import Cardano.KERI.Deployment.Registry.Command.Common (carryingRebuilds, loadPrimaryBlueprint, noteRebuild, openSignerFor, orRefuse, sayingClosedWindow, sayingWhatLanded)
+import Cardano.KERI.Deployment.Registry.Command.Common (Handled (..), carryingRebuilds, loadPrimaryBlueprint, noteRebuild, openSignerFor, orRefuse, sayingClosedWindow, sayingWhatLanded)
 import Cardano.KERI.Deployment.Registry.Deploy (
     DeployError (..),
     DeployFailure (..),
@@ -51,7 +51,7 @@ import Cardano.KERI.Deployment.Registry.Provider (evidence, inProviderWords)
 import Cardano.KERI.Deployment.Registry.Rebuild (rebuildsField)
 import Cardano.KERI.Deployment.Registry.Write (DeployRun (..), DeployWriter, finishCommand, preflight, productionDeployWriter, registryToken, stopClass, zeroSpend)
 import Cardano.KERI.Deployment.ReleaseTerms (releaseCheckpointTerms, releaseMinimumAda, releaseTerminationCarrier)
-import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId)
+import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId, transactionId)
 import Cardano.Ledger.BaseTypes (TxIx (..))
 import Cardano.Ledger.Hashes (ScriptHash (..))
 import Cardano.Ledger.TxIn (TxIn (..))
@@ -61,8 +61,9 @@ import Data.Aeson (Value, toJSON)
 import Data.ByteArray.Encoding (Base (Base16), convertToBase)
 import Data.ByteString.Char8 qualified as B8
 import Data.Foldable (toList)
-import Data.IORef (newIORef, readIORef, writeIORef)
+import Data.IORef (modifyIORef', newIORef, readIORef, writeIORef)
 import Data.List (intercalate)
+import Data.Maybe (isJust)
 import Data.Text qualified as T
 import Numeric.Natural (Natural)
 import Singular.CLI.Failure (failWith, failWithFields)
@@ -143,8 +144,25 @@ writeDeployment writer tracer opened settings = do
     hash <- maybe (failWith ClientRefusal "scripts-refused: the registry's state policy is not a script hash") (pure . ScriptHash) (hashFromBytes policy)
     outcomeRef <- newIORef Nothing
     rebuilt <- newIORef []
-    receiptValue <- sayingWhatLanded (length (stepsFor blueprint)) $ carryingRebuilds rebuilt $ writer tracer opened (rdProvider settings) (rdConfirmTimeout settings) (creationToken hash) $ \run -> do
-        let runtime = (deployRuntime run){rtRebuilt = noteRebuild rebuilt}
+    -- what this run hands over and sees on the chain, for what is said when it stops
+    handed <- newIORef []
+    seen <- newIORef []
+    let handledSoFar = do
+            built <- readIORef outcomeRef
+            over <- readIORef handed
+            settled <- readIORef seen
+            let batch = case openedSigner opened of
+                    SignerVaultOpened{} -> isJust built
+                    _ -> False
+            pure Handled{handledOver = over, handledSeen = settled, handledBatch = batch}
+    receiptValue <- sayingWhatLanded (length (stepsFor blueprint)) handledSoFar $ carryingRebuilds rebuilt $ writer tracer opened (rdProvider settings) (rdConfirmTimeout settings) (creationToken hash) $ \run -> do
+        let base = deployRuntime run
+            runtime = base{rtRebuilt = noteRebuild rebuilt, rtSettle = if rtStaged base then rtSettle base else counted (rtSettle base)}
+            counted settle name tx = do
+                modifyIORef' handed (<> [renderTransactionId (transactionId tx)])
+                left <- settle name tx
+                modifyIORef' seen (<> [renderTransactionId (transactionId left)])
+                pure left
             payer = deployPayer run
             reconciled = deployReconciled run
         outcome <-

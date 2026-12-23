@@ -429,7 +429,7 @@ ckeriProgram =
         (False, name) | Just (metavar, said) <- lookup name optionalFiles -> Takes (valued name metavar said)
         (False, name) -> Takes (valued name "VALUE" "")
     -- Singular's own declaration of the three trace controls, with the one default these commands differ in: what a terminal says when no flag is given ('withCommandTracing')
-    tracingShape = Each [Takes traceLevel{flagDefault = Just "off; on a terminal, one line for each transaction sent"}, Takes traceTo, Takes traceFormat]
+    tracingShape = Each [Takes traceLevel{flagDefault = Just "off; on a terminal, one line for each transaction sent; from a vault, one line before they are sent"}, Takes traceTo, Takes traceFormat]
 
 -- | The options that name a file the deploy writes only when asked: the metavariable and what the help says of the option, which is that it is optional and what happens without it.
 optionalFiles :: [(String, (String, String))]

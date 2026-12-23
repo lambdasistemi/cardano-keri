@@ -30,6 +30,8 @@ module Cardano.KERI.Deployment.Registry.Write (
     leaveThrough,
     writeRegistry,
     registryToken,
+    errorsAreATerminal,
+    say,
 ) where
 
 import Cardano.Crypto.Hash (hashFromBytes)

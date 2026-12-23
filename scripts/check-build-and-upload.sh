@@ -64,7 +64,14 @@ echo "cachix ${CACHIX_AUTH_TOKEN:+has-token}" >>"$case/env"
 shift 2 # push CACHE
 [ -e "$case/lost" ] || printf '%s\n' "$@" >>"$case/cache"
 EOF
+cat >"$work/bin/rm" <<'EOF'
+#!/usr/bin/env bash
+[ ! -e "$case/rm-fails" ] || exit 1
+exec "$real_rm" "$@"
+EOF
 chmod +x "$work/bin/"*
+real_rm=$(command -v rm)
+export real_rm
 
 one=/nix/store/aaaa-one two=/nix/store/bbbb-two
 
@@ -241,6 +248,16 @@ for verdict in 0 17; do
     grep -qxF "nix build ${args[*]}" "$case/calls" || fail "${case##*/}: the build did not run"
     says "::warning::"
     ! grep -q has-token "$case/env" || fail "${case##*/}: the token reaches the build"
+done
+
+# the temporary file cannot be removed: the verdict is still the build's
+for verdict in 0 17; do
+    failed "file-not-removed-$verdict"
+    echo "$verdict" >"$case/status"
+    : >"$case/rm-fails"
+    scratch=$case
+    run "${args[@]}"
+    exits "$verdict"
 done
 
 # a failed build of a job whose upload time is used up, or with no token, looks

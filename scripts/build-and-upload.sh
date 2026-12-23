@@ -34,7 +34,7 @@ if ! printed=$(mktemp); then
     echo "::warning::no temporary file: the results of this build are not uploaded"
     exec nix build "$@"
 fi
-trap 'rm -f "$printed"' EXIT
+trap 'rm -f "$printed" || :' EXIT
 status=0
 nix build --print-out-paths "$@" >"$printed" || status=$?
 

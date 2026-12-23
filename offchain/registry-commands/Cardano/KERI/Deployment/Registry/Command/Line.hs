@@ -49,7 +49,6 @@ import Cardano.KERI.Deployment.Registry.Command.Retired (retiredName, retiredSen
 import Cardano.KERI.Deployment.Registry.Command.Return (RegistryReturnSettings (..))
 import Cardano.KERI.Deployment.Registry.Command.RulesPackage (RegistryRulesPackageSettings (..))
 import Cardano.KERI.Deployment.Registry.Provider (networkTimeNeedsValue, nonEmptyDirectory)
-import Cardano.KERI.Deployment.Registry.Write (terminalTraceLevel)
 import Cardano.Ledger.Address (Addr (..))
 import Cardano.Ledger.BaseTypes (Network (..))
 import Control.Applicative ((<|>))
@@ -86,7 +85,7 @@ import Singular.CLI.Options (
  )
 import Singular.CLI.RegistryReading (RegistryRefusal (..), completeRegistry)
 import Singular.CLI.Sources (Sources (..), noSources)
-import Singular.CLI.Trace (TraceLevel (..), TraceRequest, noTraceRequest)
+import Singular.CLI.Trace (TraceRequest, noTraceRequest)
 import Singular.CLI.Version (releaseVersion)
 import Singular.CLI.WalletMount (walletIdentityLine)
 import Singular.Registry.LedgerProvider (Asset)
@@ -429,12 +428,8 @@ ckeriProgram =
         (True, name) -> Needs (valued name "VALUE" "")
         (False, name) | Just (metavar, said) <- lookup name optionalFiles -> Takes (valued name metavar said)
         (False, name) -> Takes (valued name "VALUE" "")
-    -- Singular's own declaration of the three trace controls, with the one default these commands differ in: a terminal that names no level gets the level of 'terminalTraceLevel'
-    tracingShape = Each [Takes traceLevel{flagDefault = Just (levelName terminalTraceLevel <> " on a terminal, otherwise off")}, Takes traceTo, Takes traceFormat]
-    levelName = \case
-        TraceOff -> "off"
-        TraceWhat -> "what"
-        TraceHow -> "how"
+    -- Singular's own declaration of the three trace controls, with the one default these commands differ in: what a terminal says when no flag is given ('withCommandTracing')
+    tracingShape = Each [Takes traceLevel{flagDefault = Just "off; on a terminal, one line for each transaction sent"}, Takes traceTo, Takes traceFormat]
 
 -- | The options that name a file the deploy writes only when asked: the metavariable and what the help says of the option, which is that it is optional and what happens without it.
 optionalFiles :: [(String, (String, String))]

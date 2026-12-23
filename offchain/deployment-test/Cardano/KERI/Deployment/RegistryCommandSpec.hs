@@ -40,14 +40,14 @@ import Cardano.KERI.Deployment.RegistryDeploySpec (
     walletOutputs,
  )
 import Cardano.KERI.Deployment.RegistryTestSupport (receiptList, scriptedDeployWriter, settleByScript, testKeyFile, testProvider)
-import Cardano.KERI.Deployment.RegistryVaultSpec (descriptorHolding, keyA, release, rightPassphrase, sealed, vaultFileIn)
+import Cardano.KERI.Deployment.RegistryVaultSpec (descriptorHolding, keyA, rightPassphrase, sealed, vaultFileIn)
 import Cardano.KERI.Deployment.ReleaseTerms (releaseDeposit, releaseFreezeBond, releaseMinimumAda, releasePremium, releaseTerminationCarrier)
 import Cardano.KERI.Deployment.Script (CheckpointTerms (..), artifactScriptHash, loadBlueprint, scriptHashBytes)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId, transactionId)
 import Cardano.KERI.TestSupport.Capture (capturing)
 import Cardano.Ledger.Hashes (unsafeMakeSafeHash)
 import Cardano.Ledger.TxIn (TxId (..))
-import Control.Exception (IOException, bracket, finally, throwIO, try)
+import Control.Exception (IOException, finally, throwIO, try)
 import Control.Monad (forM_, void)
 import Data.Aeson (Value (..), decode, encode, object, toJSON, (.=))
 import Data.Aeson.Key qualified as Key
@@ -353,16 +353,19 @@ spec = describe "#351 ckeri registry deploy" $ do
                     stopped _ _ _ _ _ body = do
                         _ <- body DeployRun{deployReconciled = Null, deployRuntime = runtime, deployPayer = walletAddress}
                         throwIO (CommandFailure Timeout "no block took it in time" [])
-                (_, said) <- bracket (descriptorHolding rightPassphrase) release $ \fd ->
-                    atATerminal (try @ExitCode (runRegistryDeployWith stopped (settingsIn blueprintPath directory){rdSigner = SignerVault vault (Just fd) Nothing Nothing}))
+                (_, said) <-
+                    descriptorHolding rightPassphrase >>= \fd ->
+                        atATerminal (try @ExitCode (runRegistryDeployWith stopped (settingsIn blueprintPath directory){rdSigner = SignerVault vault (Just fd) Nothing Nothing}))
                 said `shouldContain` "this deploy stopped: no block took it in time"
-                said `shouldContain` "how many of its 10 transactions are on the chain is not known: read the chain before running it again"
+                said `shouldContain` "how many of its 10 transactions are on the chain is not known"
+                said `shouldContain` ("look on the chain for what it sent first; only then run the command again: " <> costOfRunningAgain)
+                said `shouldSatisfy` (not . ("can be typed again" `isInfixOf`))
         -- the rows are the two deploys of the measurement of 23 December 2026 that cost money, and the shapes beside them
         it "says its time ran out, that 2 of its 10 transactions are on the chain, and what to do" $
             stoppedSays (refusedBy closedWindow (ofVault ["sent", "sent", "submission-refused"])) $ \said -> do
                 said `shouldContain` "this deploy stopped: its time ran out"
                 said `shouldContain` "2 of its 10 transactions are on the chain: their fees are spent, and the ada in the scripts they published is tied up"
-                said `shouldContain` "the same command can be typed again: it publishes everything anew, so the wallet needs the whole amount again"
+                said `shouldContain` ("the same command can be typed again: " <> costOfRunningAgain)
         it "says it of one transaction" $
             stoppedSays (refusedBy closedWindow (ofVault ["sent", "submission-refused"])) $ \said -> do
                 said `shouldContain` "1 of its 10 transactions is on the chain: its fee is spent, and the ada in a script it published is tied up"
@@ -374,6 +377,17 @@ spec = describe "#351 ckeri registry deploy" $ do
             stoppedSays (CommandFailure Timeout "no block took it in time" [("submissions", toJSON (ofVault ["sent", "sent", "sent-unknown"]))]) $ \said -> do
                 said `shouldContain` "this deploy stopped: no block took it in time"
                 said `shouldContain` "2 of its 10 transactions are on the chain, one unknown: "
+                said `shouldContain` ("look on the chain for the unknown transaction first; only then run the command again: " <> costOfRunningAgain)
+                said `shouldSatisfy` (not . ("can be typed again" `isInfixOf`))
+        it "names the one unknown transaction to look for, when none is confirmed" $
+            stoppedSays (CommandFailure Timeout "no block took it in time" [("submissions", toJSON (ofKeyFileOf [("5be1f0", "timeout")]))]) $ \said -> do
+                said `shouldContain` "0 of its 10 transactions are on the chain, one unknown: what was spent is not known until the chain shows it"
+                said `shouldContain` ("look on the chain for transaction 5be1f0 first; only then run the command again: " <> costOfRunningAgain)
+                said `shouldSatisfy` (not . ("can be typed again" `isInfixOf`))
+        it "names each unknown transaction when several are" $
+            stoppedSays (CommandFailure Timeout "no block took it in time" [("submissions", toJSON (ofKeyFileOf [("aa", "included"), ("bb", "timeout"), ("cc", "unknown")]))]) $ \said -> do
+                said `shouldContain` ("look on the chain for transactions bb, cc first; only then run the command again: " <> costOfRunningAgain)
+                said `shouldSatisfy` (not . ("can be typed again" `isInfixOf`))
         it "names the ledger's failures when the answer holds them, and not the answer whole" $
             stoppedSays (refusedBy "ConwayApplyTxError (ConwayUtxowFailure (UtxoFailure (BadInputsUTxO (NonEmptySet (fromList [])))) :| [])" (ofVault ["sent", "submission-refused"])) $ \said -> do
                 said `shouldContain` "this deploy stopped: refused by the provider for the ledger's failures BadInputsUTxO"
@@ -581,6 +595,10 @@ policy after the proof policy's.
 -}
 currentSteps :: [Step]
 currentSteps = withChunkCertificate allSteps
+
+-- | The end of the last line a stopped deploy says: what running it again costs.
+costOfRunningAgain :: String
+costOfRunningAgain = "it publishes everything anew, so the wallet needs the whole amount again"
 
 -- | What a deploy whose write ends in this failure says on standard error; its exit status stays the one of the failure's class.
 stoppedSays :: CommandFailure -> (String -> IO ()) -> IO ()

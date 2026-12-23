@@ -50,7 +50,6 @@ import Cardano.KERI.Deployment.RegistryVaultSpec (
     envelopeOf,
     keyA,
     lineOn,
-    release,
     rightPassphrase,
     runCaptured,
     sealed,
@@ -58,7 +57,7 @@ import Cardano.KERI.Deployment.RegistryVaultSpec (
     withVariable,
  )
 import Cardano.Wallet.Tools.Wallet.Passphrase (passphraseVariable)
-import Control.Exception (IOException, bracket, try)
+import Control.Exception (IOException, try)
 import Control.Monad (forM_, void, when)
 import Data.Aeson (encode)
 import Data.ByteString qualified as BS
@@ -304,7 +303,7 @@ enteringWriters :: IORef Bool -> Writers
 enteringWriters entered = Writers (scriptedFoldWriter (\_ _ -> writeIORef entered True)) (scriptedDeployWriter (\_ _ -> writeIORef entered True))
 
 withDescriptor :: (Int -> IO a) -> IO a
-withDescriptor = bracket (descriptorHolding rightPassphrase) release
+withDescriptor use = descriptorHolding rightPassphrase >>= use
 
 -- | The address of a key on the test magic, as Singular's wallet shows it: a valid payment-key address other than the fixtures'.
 keyAAddress :: Text

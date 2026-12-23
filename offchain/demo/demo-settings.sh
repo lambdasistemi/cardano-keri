@@ -8,10 +8,11 @@
 # time is the recording packaged with the commands, so none is written; any other test chain needs all three. The registry is the other file: singular.json in the working directory holds
 # the state token, which is left out before the registry exists (the deploy prints it) and given once it does or when the registry was given to the person.
 # --state-token alone changes the state token and nothing else: the wallet configuration file is made (preprod's) only when there is none, and singular.json is written only when
-# it is absent or holds nothing but {} or one state token; any other content is left as it is. Otherwise an existing file is not overwritten unless --force says so.
-# Both files are looked at before either is written. What was written is printed.
+# it is absent or holds nothing but {} or one state token; any other content is left as it is. Otherwise an existing file is not overwritten unless --force says so, and a forced
+# write says first what it drops: the names of the keys, and the state token.
+# Both files are looked at before either is written. What was written is printed, an address without what it may carry of a password.
 # --show writes nothing: it prints what the two files hold of what this script knows, names what is missing, unreadable or unknown, and exits 0 only when all is well. It does not ask
-# the provider, and it prints no value of a key it does not know.
+# the provider, it prints no comment, and no value of a key it does not know.
 # Only the shell's own builtins, mkdir and rm are used: the shell holds no other program for this.
 usage() {
   printf 'usage: demo-settings [--koios-url URL --network-magic N --network-time DIR] [--state-token POLICY.NAME] [--force]\n       demo-settings --show\n' >&2
@@ -62,7 +63,7 @@ while [ $# -gt 0 ]; do
         '  --network-magic N          number of the test network (default: 1, preprod); mainnet is refused' \
         '  --network-time DIR         network time folder of the chain; needed for every chain but preprod' \
         '  --state-token POLICY.NAME  the registry; alone, it changes nothing else' \
-        '  --force                    replace files that exist' \
+        '  --force                    replace files that exist; what is not kept is said first' \
         '  --show                     print what the two files hold and whether they are complete; writes nothing' \
         '' \
         'example: demo-settings --koios-url http://127.0.0.1:39145/api/v1 --network-magic 42 --network-time /home/me/time'
@@ -88,6 +89,52 @@ yaml_value() {
     printf '%s' "$quote${1//$quote/$quote$quote}$quote"
   fi
 }
+# read_setting LINE: sets key and value of one line of the wallet configuration file, the value without its quotes and without a comment;
+# fails on a line that is not a key and a value
+read_setting() {
+  local text quoted rest quote="'" comment='^[[:space:]]*(#.*)?$'
+  [[ $1 =~ ^([A-Za-z0-9_-]+):[[:space:]]*(.*)$ ]] || return 1
+  key=${BASH_REMATCH[1]}
+  text=${BASH_REMATCH[2]}
+  # a quoted value ends at its closing quote; what follows is taken only when it is a comment
+  if [[ $text =~ ^$quote(([^$quote]|$quote$quote)*)$quote(.*)$ ]]; then
+    quoted=${BASH_REMATCH[1]//$quote$quote/$quote}
+    rest=${BASH_REMATCH[3]}
+  elif [[ $text =~ ^\"([^\"]*)\"(.*)$ ]]; then
+    quoted=${BASH_REMATCH[1]}
+    rest=${BASH_REMATCH[2]}
+  else
+    rest=none
+  fi
+  if [[ $rest =~ $comment ]]; then
+    value=$quoted
+  else
+    [[ $text != '#'* ]] || text=
+    text=${text%%[[:space:]]#*}
+    value=${text%"${text##*[![:space:]]}"}
+    # YAML's ways of writing no value, unquoted
+    [[ $value != @(null|Null|NULL|'~') ]] || value=
+  fi
+}
+# shown_address TEXT: TEXT without what an address may carry of a password: everything up to the last @, and everything from the first ?
+# or # on. When an @ comes after a ? or #, nothing tells which part is the password, and only the scheme is left
+shown_address() {
+  local scheme= rest=$1 query=
+  if [[ $1 =~ ^([A-Za-z][A-Za-z0-9+.-]*://)(.*)$ ]]; then
+    scheme=${BASH_REMATCH[1]}
+    rest=${BASH_REMATCH[2]}
+  fi
+  if [[ $rest =~ [?#].*@ ]]; then
+    printf '%s…' "$scheme"
+    return
+  fi
+  if [[ $rest == *[?#]* ]]; then
+    rest=${rest%%[?#]*}
+    query='?…'
+  fi
+  [[ $rest != *@* ]] || rest="…@${rest##*@}"
+  printf '%s%s%s' "$scheme" "$rest" "$query"
+}
 
 chain_given=no
 if [ -n "$url$magic$time_folder" ]; then
@@ -99,18 +146,21 @@ if [ -n "$url$magic$time_folder" ]; then
   [ -z "$missing" ] || refuse "a chain is --koios-url, --network-magic and, when it is not preprod, --network-time; missing:$missing" 2
   [[ $magic =~ ^(0|[1-9][0-9]{0,9})$ ]] || refuse "--network-magic is a number, written without a leading zero; $magic is not" 2
   [ "$magic" -ne 764824073 ] || refuse "--network-magic $magic is mainnet; the demo is for test networks only" 2
-  [[ $url =~ ^https?://[^[:space:]\"\'#{}\\]+$ ]] || refuse "--koios-url is an http or https address without spaces, quotes or #; $url is not" 2
-  wallet_text="koios-url: $(yaml_value "$url")"$'\n'"network-magic: $magic"
+  [[ $url =~ ^https?://[^[:space:]\"\'#{}\\]+$ ]] || refuse "--koios-url is an http or https address without spaces, quotes or #; $(shown_address "$url") is not" 2
+  chain_text="network-magic: $magic"
   if [ -n "$time_folder" ]; then
     [[ $time_folder == /* ]] || time_folder=$PWD/$time_folder
     [[ $time_folder != *$'\n'* ]] || refuse "--network-time is one folder; its name holds a line break" 2
     for part in time-manifest.json shelley-genesis.json era-history.cbor; do
       [ -r "$time_folder/$part" ] || refuse "--network-time $time_folder is not a network time folder: no readable $part in it" 2
     done
-    wallet_text="$wallet_text"$'\n'"network-time: $(yaml_value "$time_folder")"
+    chain_text="$chain_text"$'\n'"network-time: $(yaml_value "$time_folder")"
   fi
+  wallet_text="koios-url: $(yaml_value "$url")"$'\n'"$chain_text"
+  shown_text="koios-url: $(yaml_value "$(shown_address "$url")")"$'\n'"$chain_text"
 else
   wallet_text=$'koios-url: https://preprod.koios.rest/api/v1\nnetwork-magic: 1'
+  shown_text=$wallet_text
 fi
 registry_text='{}'
 if [ -n "$token" ]; then
@@ -122,15 +172,6 @@ wallet_file=$wallet_directory/config.yaml
 space='[[:space:]]*'
 written_registry="^$space\{$space(\"state-token\"$space:$space\"[0-9a-f]{56}\.[0-9a-f]{64}\"$space)?\}$space\$"
 
-# shown_address TEXT: TEXT without what an address may carry of a password: the part before @ and the part after ?
-shown_address() {
-  local address=$1
-  [[ $address != *\?* ]] || address="${address%%\?*}?…"
-  if [[ $address =~ ^([^/]*//)[^/]*@(.*)$ ]]; then
-    address="${BASH_REMATCH[1]}…@${BASH_REMATCH[2]}"
-  fi
-  printf '%s' "$address"
-}
 wrong=0
 problem() {
   printf 'demo-settings: %s\n' "$1" >&2
@@ -138,7 +179,7 @@ problem() {
 }
 # show_chain: the lines of the wallet configuration file, and what the chain lacks
 show_chain() {
-  local line key value quote="'" shown_url= shown_magic= shown_time= part
+  local line key value shown_url= shown_magic= shown_time= part
   if ! { [ -f "$wallet_file" ] && [ -r "$wallet_file" ]; }; then
     problem "there is no readable wallet configuration file at $wallet_file"
     return
@@ -146,27 +187,32 @@ show_chain() {
   printf '%s:\n' "$wallet_file"
   while IFS= read -r line || [ -n "$line" ]; do
     [[ ! $line =~ ^[[:space:]]*(#.*)?$ ]] || continue
-    if ! [[ $line =~ ^([A-Za-z0-9_-]+):[[:space:]]*(.*)$ ]]; then
+    if ! read_setting "$line"; then
       problem "$wallet_file holds a line this script does not read"
       continue
     fi
-    key=${BASH_REMATCH[1]}
-    value=${BASH_REMATCH[2]}
-    if [[ $value == "$quote"*"$quote" ]]; then
-      value=${value:1:${#value}-2}
-      value=${value//$quote$quote/$quote}
+    case $key in
+      koios-url | network-magic | network-time | koios-token-file | signing-key | signing-key-vault | vault-identity) ;;
+      *)
+        problem "$wallet_file holds a key this script does not know: $key"
+        continue
+        ;;
+    esac
+    if [ -z "$value" ]; then
+      # the two that every chain needs are named as missing after the last line
+      [[ $key == koios-url || $key == network-magic ]] || problem "$key has no value in $wallet_file"
+      continue
     fi
     case $key in
       koios-url)
         shown_url=$value
         printf '  %s: %s\n' "$key" "$(shown_address "$value")"
         ;;
-      network-magic | network-time | koios-token-file | signing-key | signing-key-vault | vault-identity)
+      *)
         [ "$key" != network-magic ] || shown_magic=$value
         [ "$key" != network-time ] || shown_time=$value
         printf '  %s: %s\n' "$key" "$value"
         ;;
-      *) problem "$wallet_file holds a key this script does not know: $key" ;;
     esac
   done <"$wallet_file"
   [ -n "$shown_url" ] || problem "koios-url is missing from $wallet_file"
@@ -250,6 +296,29 @@ write_file() {
     create_file "$1" "$2"
   fi
 }
+# say_dropped: before a forced write, what the files hold that the new ones will not: the keys of the wallet configuration file by name,
+# and the state token of singular.json, which is no secret and is what gives the registry back
+say_dropped() {
+  local line key value gone= former former_token=
+  if [ -e "$wallet_file" ]; then
+    while IFS= read -r line || [ -n "$line" ]; do
+      [[ ! $line =~ ^[[:space:]]*(#.*)?$ ]] || continue
+      if ! read_setting "$line"; then
+        gone="$gone, a line this script does not read"
+      elif [[ $'\n'$wallet_text$'\n' != *$'\n'"$key: $(yaml_value "$value")"$'\n'* ]]; then
+        gone="$gone, $key"
+      fi
+    done <"$wallet_file"
+    [ -z "$gone" ] || printf 'demo-settings: --force replaces %s; what it holds for these is not kept: %s\n' "$wallet_file" "${gone#, }"
+  fi
+  [ -e singular.json ] || return 0
+  former=$(<singular.json)
+  [[ $former =~ $written_registry ]] ||
+    printf 'demo-settings: --force replaces singular.json, which holds more than a state token: all of it is dropped\n'
+  [[ ! $former =~ \"state-token\"[[:space:]]*:[[:space:]]*\"([0-9a-f]{56}\.[0-9a-f]{64})\" ]] || former_token=${BASH_REMATCH[1]}
+  [ -z "$former_token" ] || [ "$former_token" = "$token" ] ||
+    printf 'demo-settings: the state token of singular.json is dropped; put it back with: demo-settings --state-token %s\n' "$former_token"
+}
 
 mkdir -p "$wallet_directory" || refuse "cannot make $wallet_directory"
 
@@ -278,13 +347,9 @@ if [ -n "$token" ] && [ "$chain_given" = no ]; then
 else
   look "$wallet_file" "$wallet_text" "$force"
   look singular.json "$registry_text" "$force"
-  former_registry=
-  [ ! -e singular.json ] || former_registry=$(<singular.json)
+  [ "$force" != yes ] || say_dropped
   write_file "$wallet_file" "$wallet_text" "$force"
   write_file singular.json "$registry_text" "$force"
-  printf 'demo-settings: wrote %s:\n%s\n' "$wallet_file" "$wallet_text"
+  printf 'demo-settings: wrote %s:\n%s\n' "$wallet_file" "$shown_text"
   printf 'demo-settings: wrote singular.json:\n%s\n' "$registry_text"
-  if [ -n "$former_registry" ] && [ "$former_registry" != '{}' ]; then
-    printf 'demo-settings: what singular.json held before is replaced\n'
-  fi
 fi

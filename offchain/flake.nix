@@ -2401,6 +2401,7 @@
             if system == "x86_64-linux" && e2eWiring ? ckeriRunner then
               import ./nix/linux-release.nix {
                 lib = pkgs.lib;
+                inherit pkgs;
                 bundlers = bundlers.bundlers.${system};
                 exePackage = e2eWiring.ckeriRunner;
                 version = cabalVersion;
@@ -2411,6 +2412,7 @@
             if system == "x86_64-linux" && e2eWiring ? ckeriRunner then
               import ./nix/linux-release.nix {
                 lib = pkgs.lib;
+                inherit pkgs;
                 bundlers = bundlers.bundlers.${system};
                 exePackage = e2eWiring.ckeriRunner;
                 version = cabalVersion;
@@ -2540,7 +2542,7 @@
             (name: shardCheck: pkgs.lib.nameValuePair "e2e-${name}" shardCheck)
             (e2eWiring.shardChecks or { })
             // pkgs.lib.optionalAttrs (e2eWiring ? ckeriRunner) {
-              # #643: the agent skill names only commands and flags that the built ckeri, singular and kli (the demo shell's) have, and the check can fail (controls).
+              # #643: the agent skill names only commands and flags that the built ckeri, singular and the demo shell's kli, demo-settings and devnet have, and the check can fail (controls).
               ckeri-skill = pkgs.runCommand "ckeri-skill-commands" {
                 nativeBuildInputs = [
                   pkgs.bash
@@ -2556,7 +2558,10 @@
                 } --self-test ${../skills/ckeri} \
                   ${e2eWiring.ckeriRunner}/bin/ckeri ${
                     inputs.singularDevnet.packages.${system}.singular
-                  }/bin/singular ${demoKli}
+                  }/bin/singular ${demoKli} \
+                  ${demoSettings} ${
+                    inputs.singularDevnet.packages.${system}.devnet
+                  }/bin/devnet
                 touch "$out"
               '';
               # the demo shell's kli keeps the witness threshold of an identifier it rotates (local witnesses, over loopback); the reading is controlled by a rotation that changes it

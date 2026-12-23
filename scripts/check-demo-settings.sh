@@ -58,7 +58,6 @@ own_wallet() {
 }
 own_text=$local_text$'\nsigning-key-vault: /v'
 token_text=$'{\n  "state-token": "'"$token"$'"\n}'
-replaced='what singular.json held before is replaced'
 
 # ---- a chain that is not preprod is written from typed flags
 fresh local
@@ -195,23 +194,6 @@ left=(singular.json.new-*)
 expect_file "a file in the way of the trial" "${left[0]}" kept
 [ ! -e singular.json ] || fail "a file in the way of the trial: singular.json was written"
 
-# ---- a chain written over a singular.json that held anything but {} says that what it held is replaced
-fresh former-replaced
-run --force
-[[ $out != *"$replaced"* ]] || fail "a chain on an empty folder says something was replaced: $out"
-run --force
-[[ $out != *"$replaced"* ]] || fail "a chain over {} says something was replaced: $out"
-for content in "{\"state-token\": \"$token\"}" '{"state\u002dtoken": "x"}' '{"blueprint": "private value"}'; do
-  printf '%s\n' "$content" >singular.json
-  run --koios-url "$url" --network-magic 42 --network-time "$chain" --force
-  [ "$status" -eq 0 ] || fail "a chain over [$content]: refused: $said"
-  expect_file "a chain over [$content]" singular.json '{}'
-  [[ $out == *"$replaced"* ]] || fail "a chain over [$content] does not say it is replaced: $out"
-  [[ $out$said != *"private value"* ]] || fail "a chain over [$content]: the former content is printed"
-done
-
-
-
 fresh token-empty-home
 run --state-token "$token"
 [ "$status" -eq 0 ] || fail "token on an empty folder: refused: $said"
@@ -264,6 +246,71 @@ run --show
 [ "$status" -ne 0 ] && [[ $out$said == *singular.json* && $out$said != *"private value"* ]] || fail "show of a singular.json with more in it: $out$said"
 run --show --force
 [ "$status" -eq 2 ] || fail "show with another flag: not refused as a usage error"
+
+# ---- --show: a value that is empty or only a comment is missing, and a comment after a value is not printed
+fresh show-comments
+mkdir -p "$XDG_CONFIG_HOME/cwt"
+printf '{}\n' >singular.json
+for empty in "" "''" '""' "# private-value" "'' # private-value" null Null '~' 'null # private-value'; do
+  printf '%s\n' "koios-url: $empty" "network-magic: 1" >"$wallet"
+  run --show
+  [ "$status" -ne 0 ] || fail "show: the address [$empty] is accepted"
+  [[ $said == *"koios-url is missing"* ]] || fail "show: the address [$empty] is not named as missing: $said"
+  [[ $out$said != *private-value* ]] || fail "show prints a comment: [$empty]"
+done
+printf '%s\n' "koios-url: $url" "network-magic: # private-value" >"$wallet"
+run --show
+[ "$status" -ne 0 ] && [[ $said == *"network-magic is missing"* && $out$said != *private-value* ]] || fail "show: a magic that is only a comment: $out$said"
+printf '%s\n' "koios-url: $url" "network-magic: 1" "signing-key-vault: # private-value" >"$wallet"
+run --show
+[ "$status" -ne 0 ] && [[ $said == *signing-key-vault* && $out$said != *private-value* ]] || fail "show: a vault that is only a comment: $out$said"
+printf '%s\n' "koios-url: $url # private-value" "network-magic: 42  # private-value" "network-time: '$chain' # private-value" >"$wallet"
+run --show
+[ "$status" -eq 0 ] || fail "show: comments after values are not accepted: $said"
+[[ $out == *"koios-url: $url"$'\n'* && $out == *"network-magic: 42"$'\n'* && $out == *"network-time: $chain"$'\n'* ]] || fail "show does not show the values without their comments: $out"
+[[ $out$said != *private-value* ]] || fail "show prints a comment after a value"
+
+# ---- an address with a password is printed without it, when it is written, shown or refused; the file holds it whole
+fresh masked-write
+secret='https://private-user:private-word@host.example/api/v1?token=private-key'
+run --koios-url "$secret" --network-magic 42 --network-time "$chain"
+[ "$status" -eq 0 ] || fail "an address with a password: refused: $said"
+[[ $out$said != *private-* && $out == *host.example* ]] || fail "the confirmation of a write prints what the address carries: $out"
+expect_file "an address with a password" "$wallet" "koios-url: '$secret'"$'\nnetwork-magic: 42\nnetwork-time: '"$chain"
+run --show
+[[ $out$said != *private-* && $out == *host.example* ]] || fail "show prints what the address carries: $out"
+for address in 'https://private-user:private?word@host.example/api' 'https://private-user:private/word@host.example/api' 'https://host.example/api?key=private-a@private-b'; do
+  run --koios-url "$address" --network-magic 42 --network-time "$chain" --force
+  [[ $out$said != *private* ]] || fail "the confirmation prints a part of [$address]: $out$said"
+done
+run --koios-url 'ftp://private-user:private-word@host.example' --network-magic 42 --network-time "$chain" --force
+expect_refusal "an address that is not http" --koios-url
+[[ $said != *private-* ]] || fail "a refusal prints what the address carries: $said"
+
+# ---- --force says what it drops, before it writes
+# before_writing: what the run printed before it said it wrote anything
+before_writing() { printf '%s' "${out%%demo-settings: wrote*}"; }
+fresh force-drops
+mkdir -p "$XDG_CONFIG_HOME/cwt"
+printf '%s\n' "koios-url: https://u:private-word@host.example" "network-magic: 42" "network-time: $chain" "signing-key-vault: /private-vault" >"$wallet"
+printf '%s\n' "$token_text" >singular.json
+run --force
+[ "$status" -eq 0 ] || fail "preprod over a local chain: refused: $said"
+for named in koios-url network-magic network-time signing-key-vault "demo-settings --state-token $token"; do
+  [[ $(before_writing) == *"$named"* ]] || fail "--force does not say before it writes that it drops $named: $out"
+done
+[[ $out$said != *private-* ]] || fail "--force prints a value it drops: $out"
+run --force
+[ -z "$(before_writing)" ] || fail "--force with nothing to drop says something is dropped: $out"
+run --state-token "$token"
+run --koios-url "$url" --network-magic 42 --network-time "$chain" --state-token "$token" --force
+[[ $(before_writing) != *state-token* && $(before_writing) == *koios-url* && $(before_writing) != *signing-key* ]] || fail "--force that keeps the token: $out"
+printf '%s\n' '{"blueprint": "private value", "state-token": "'"$other"'"}' >singular.json
+run --koios-url "$url" --network-magic 42 --network-time "$chain" --force
+[[ $(before_writing) == *"more than a state token"* && $(before_writing) == *"demo-settings --state-token $other"* && $out$said != *"private value"* ]] || fail "--force over a singular.json with more in it: $out"
+printf '%s\n' '{"blueprint": "private value"}' >singular.json
+run --force
+[[ $(before_writing) == *"more than a state token"* && $out$said != *"private value"* ]] || fail "--force over a singular.json without a token: $out"
 
 [ "$failures" -eq 0 ] || { printf 'check-demo-settings: %s checks failed\n' "$failures" >&2; exit 1; }
 printf 'check-demo-settings: another chain, the state token alone, a failed write and --show are as stated\n'

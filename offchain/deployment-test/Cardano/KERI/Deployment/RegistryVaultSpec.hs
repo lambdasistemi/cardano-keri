@@ -24,7 +24,6 @@ module Cardano.KERI.Deployment.RegistryVaultSpec (
     runIn,
     descriptorHolding,
     lineOn,
-    release,
     withVariable,
     developmentMagic,
     zeroLine,
@@ -61,7 +60,7 @@ import Cardano.Wallet.Tools.Vault.Scrypt (sealVault, vaultWorkFactorCap)
 import Cardano.Wallet.Tools.Wallet.Passphrase (passphraseVariable, publicNetworks)
 import Control.Concurrent (threadDelay)
 import Control.Exception (IOException, bracket, finally, try)
-import Control.Monad (forM_, unless, void, when)
+import Control.Monad (forM_, unless, when)
 import Crypto.Random (getRandomBytes)
 import Data.Aeson (Value, encode, object, (.=))
 import Data.ByteArray.Encoding (Base (Base16), convertToBase)
@@ -140,7 +139,9 @@ vaultFileIn directory bytes = do
     createVaultFile path bytes >>= either (fail . T.unpack . renderVaultRefusal) pure
     pure path
 
--- | A descriptor of this process that holds one line, as @--passphrase-fd@ is given one.
+{- | A descriptor of this process that holds one line, as @--passphrase-fd@ is given one. The number belongs to whoever reads it, and that read
+closes it: nothing here closes it by number afterwards, when it may name something else. One that is not read stays open until the tests end.
+-}
 descriptorHolding :: ByteString -> IO Int
 descriptorHolding line = do
     (readEnd, writeEnd) <- createPipe
@@ -156,10 +157,6 @@ lineOn descriptor = do
     line <- B8.hGetLine handle
     hClose handle
     pure line
-
--- | Release a descriptor that no command read.
-release :: Int -> IO ()
-release descriptor = either (\(_ :: IOError) -> ()) id <$> try (void (closeFd (Fd (fromIntegral descriptor))))
 
 {- | An empty working directory for a command, and the directory beside it that holds what the command
 is given: for each path a command takes, a named pipe that this process holds open and keeps empty,
@@ -895,17 +892,21 @@ terminalSpec = describe "#659 the built ckeri at a terminal" $ beforeAll termina
             claim secrets "no line begins with the prompt" screen (any (terminalPrompt `isPrefixOf`) . linesOf)
             claim secrets "the banner and the prompt share a line" screen (not . any (\l -> bannerLine `isInfixOf` l && terminalPrompt `isInfixOf` l) . linesOf)
             neverShownOn secrets ran
-    it "T3: on a terminal a command shows its progress on standard error, and with standard error on a file it shows none" $ \_ ->
+    it "T3: on a terminal a command that sends nothing says no more than the banner, --trace how shows its progress there, and with standard error on a file it shows none" $ \_ ->
         withSystemTempDirectory "registry-terminal" $ \dir -> do
             BL.writeFile (dir </> "payment.skey") (encode (envelopeOf keyA))
             shown <- runBuilt ErrorOnTerminal [] (deployLine dir) Nothing dir
+            traced <- runBuilt ErrorOnTerminal [] (deployLine dir <> ["--trace", "how"]) Nothing dir
             quiet <- runBuilt NoTerminal [] (deployLine dir) Nothing dir
             let progress = any (("registry deploy " `isPrefixOf`) . dropWhile (== ' ')) . linesOf
-            claim [] "the terminal shows no progress line" (ranScreen shown) progress
+            claim [] "the terminal says more than the banner for a command that sent nothing" (ranScreen shown) ((== [bannerLine]) . linesOf)
+            claim [] "--trace how shows no progress line on the terminal" (ranScreen traced) progress
             claim [] "a standard error that is not a terminal shows a progress line" (ranStderr quiet) (not . progress)
             -- the receipt is the same either way: one document on standard output, the exit status of its class
             claim [] "the receipts of the two runs differ, or the redirected run printed none" (ranStdout quiet) (\out -> not (null out) && out == ranStdout shown)
+            claim [] "--trace how changed the receipt" (ranStdout traced) (== ranStdout shown)
             ranStatus shown `shouldBe` ranStatus quiet
+            ranStatus traced `shouldBe` ranStatus quiet
             claim [] "standard error that is not a terminal is more than the banner" (ranStderr quiet) ((== [bannerLine]) . lines)
     it "T6: with standard output a terminal the receipt is a summary and a file: the command, its outcome and a time, the reason, the file, and not the whole document" $ \_ ->
         withSystemTempDirectory "registry-terminal" $ \dir -> do

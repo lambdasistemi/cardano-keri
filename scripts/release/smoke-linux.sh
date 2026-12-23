@@ -6,14 +6,16 @@
 #
 # For each artifact found in <artifact-dir>:
 #   - AppImage: extract with --appimage-extract (no FUSE), run the binary
-#   - DEB: extract with dpkg-deb, run the binary
-#   - RPM: extract with rpm2cpio, run the binary
+#   - DEB: extract with dpkg-deb
+#   - RPM: extract with rpm2cpio
 #
 # Checks:
-#   1. The binary runs and prints a version string
+#   1. The AppImage's binary runs and prints a version string
 #   2. The version string contains <expected-version>, and its first row names <expected-commit>
 #      (scripts/check-ckeri-version.sh: the commit the artifact was built from)
-#   3. The CA bundle (SSL_CERT_FILE target) is present in the closure
+#   3. The DEB's and the RPM's command leads to a program the package holds. That program runs only installed, under /opt/ckeri:
+#      scripts/release/check-linux-install.sh installs it and checks its version and commit.
+#   4. The CA bundle (SSL_CERT_FILE target) is present in the closure
 set -euo pipefail
 
 artifact_dir="${1:?usage: smoke-linux.sh <artifact-dir> <expected-version> <expected-commit>}"
@@ -33,7 +35,7 @@ shipped_exe() {
   wrapper="$entry"
   if [[ -L "$entry" ]]; then wrapper="$root$(readlink "$entry")"; fi
   [[ -f "$wrapper" ]] || return 0
-  target="$(grep -oE '^exec /nix/store/[^ ]+' "$wrapper" | head -1 | cut -d' ' -f2 || true)"
+  target="$(grep -oE '^exec /(nix/store|opt/ckeri)/[^ ]+' "$wrapper" | head -1 | cut -d' ' -f2 || true)"
   if [[ -n "$target" && -f "$root$target" ]]; then echo "$root$target"; fi
 }
 
@@ -89,17 +91,7 @@ if [[ -n "$deb" ]]; then
   dpkg-deb -x "$deb" "$extract_dir"
   bin="$(shipped_exe "$extract_dir" "$extract_dir/bin/ckeri")"
   if [[ -n "$bin" ]]; then
-    chmod +x "$bin"
-    if output="$("$bin" --version 2>&1)"; then
-      if echo "$output" | grep -q "$expected_version"; then
-        pass "DEB ckeri --version contains $expected_version"
-        commit_named DEB "$bin"
-      else
-        fail "DEB ckeri --version output '$output' does not contain $expected_version"
-      fi
-    else
-      fail "DEB ckeri --version exited non-zero: $output"
-    fi
+    pass "DEB command leads to a program the package holds"
     # CA bundle check: look for ssl/certs/ca-bundle.crt in the extracted tree
     if find "$extract_dir" -path '*/ssl/certs/ca-bundle.crt' -o -path '*/etc/ssl/certs/ca-certificates.crt' | grep -q .; then
       pass "DEB contains CA bundle"
@@ -127,17 +119,7 @@ if [[ -n "$rpm" ]]; then
   (cd "$extract_dir" && rpm2cpio "$rpm" | cpio -idm 2>/dev/null)
   bin="$(shipped_exe "$extract_dir" "$extract_dir/bin/ckeri")"
   if [[ -n "$bin" ]]; then
-    chmod +x "$bin"
-    if output="$("$bin" --version 2>&1)"; then
-      if echo "$output" | grep -q "$expected_version"; then
-        pass "RPM ckeri --version contains $expected_version"
-        commit_named RPM "$bin"
-      else
-        fail "RPM ckeri --version output '$output' does not contain $expected_version"
-      fi
-    else
-      fail "RPM ckeri --version exited non-zero: $output"
-    fi
+    pass "RPM command leads to a program the package holds"
   else
     fail "no ckeri binary found in RPM"
   fi

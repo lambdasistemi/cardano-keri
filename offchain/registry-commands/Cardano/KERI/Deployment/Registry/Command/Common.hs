@@ -607,22 +607,26 @@ data Fate = OnChain | FateUnknown | NotOnChain
 {- | What is said of a deploy of this many transactions that ended in this failure: nothing when none of them can be on the chain. A run
 signed from a vault says of each transaction how it was sent, a run signed with a key file says what case its journal records, and
 where the failure lists none, what the run handed over and saw stands for it. A body shown off the chain, or expired and built again, is
-not one whose fate is unknown.
+not one whose fate is unknown. With a transaction whose fate is not known, or none said of any, running the command again may pay twice for
+what already stands: the last line then says to look on the chain first.
 -}
 stoppedLines :: Int -> Handled -> CommandFailure -> [String]
 stoppedLines transactions handled (CommandFailure _ why fields)
     | handledBatch handled && isNothing listed =
         [ stopped
-        , "how many of its " <> show transactions <> " transactions are on the chain is not known: read the chain before running it again"
+        , "how many of its " <> show transactions <> " transactions are on the chain is not known"
+        , lookFirst "what it sent"
         ]
     | landed == 0 && unknown == 0 = []
     | otherwise =
         [ stopped
         , counted <> ": " <> spent
-        , "the same command can be typed again: it publishes everything anew, so the wallet needs the whole amount again"
+        , if unknown == 0 then "the same command can be typed again: " <> again else lookFirst unknownOnes
         ]
   where
     stopped = "this deploy stopped: " <> reason
+    again = "it publishes everything anew, so the wallet needs the whole amount again"
+    lookFirst what = "look on the chain for " <> what <> " first; only then run the command again: " <> again
     listed = lookup "submissions" fields
     rows = [row | Just (Array submissions) <- [listed], Object row <- toList submissions]
     word key row = case KeyMap.lookup key row of
@@ -642,7 +646,13 @@ stoppedLines transactions handled (CommandFailure _ why fields)
     onChain = nub (handledSeen handled <> namedAs OnChain)
     unlisted = handledOver handled \\ mapMaybe named rows
     landed = length onChain + unnamed OnChain
-    unknown = length (nub (namedAs FateUnknown <> unlisted) \\ (onChain <> offChain)) + unnamed FateUnknown
+    unknownNamed = map T.unpack (nub (namedAs FateUnknown <> unlisted) \\ (onChain <> offChain))
+    unknown = length unknownNamed + unnamed FateUnknown
+    -- by their identifiers when each of them has one
+    unknownOnes
+        | unnamed FateUnknown > 0 = if unknown == 1 then "the unknown transaction" else "the unknown transactions"
+        | [one] <- unknownNamed = "transaction " <> one
+        | otherwise = "transactions " <> intercalate ", " unknownNamed
     counted =
         show landed
             <> " of its "

@@ -5,10 +5,12 @@ on:
     branches: [main]
   workflow_dispatch: {}
 
-# The lease push in scripts/release/plan relies on planner runs never overlapping.
+# The lease push in scripts/release/plan relies on planner runs never overlapping. They wait in one line, one running and up to 100 waiting, and
+# none is replaced by a later one. The line follows arrival, not merge order, and each run plans the commit that started it.
 concurrency:
   group: release-plan
   cancel-in-progress: false
+  queue: max
 
 permissions:
   actions: write

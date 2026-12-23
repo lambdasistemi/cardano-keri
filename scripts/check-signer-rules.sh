@@ -206,7 +206,6 @@ kind_of() {
     *"$m_claimant_stake"*) echo claimantstake ;;
     *"$m_token_or_stake"*) echo tokenstake ;;
     *"$m_donation"*) echo donation ;;
-    *"$m_no_dues"*) echo nodues ;;
     *"$m_dues_unread"*) echo duesunread ;;
     *) echo unknown ;;
     esac
@@ -451,7 +450,6 @@ m_checkpoint_unread='an output repays a checkpoint whose refund address cannot b
 m_checkpoint_missing='the checkpoint refund of a conviction is missing'
 m_claimant_stake="the outputs naming the checkpoint at the claimant's address do not pay the claim's stake"
 m_donation='the treasury donation is not what the step owes'
-m_no_dues='its step owes no donation'
 m_dues_unread='what the step owes the treasury cannot be checked'
 # the pairing of a result with its output and its transaction, tried on reports written by hand (control): a result with no output does not take the output of the next, and an output of another transaction is not a pair
 printf '<urn:cardano:tx:%064d> a cardano:Transaction ;\n  cardano:hasOutput <urn:cardano:utxo:%064d:5> .\n' 1 1 >"$work/graph.ttl"
@@ -1126,12 +1124,12 @@ expect_pairs "checkpoint-convict, the payout index of the action names no output
 donation_of() {
     grep -o 'cardano:hasDonation [0-9]*' "$1" | cut -d' ' -f2
 }
-# expect_amounts LABEL FOUND OWED: the last report says what was found and what is owed.
+# expect_amounts LABEL FOUND OWED: one result of the last report says both what was found and what is owed.
 expect_amounts() {
-    if grep -q "donates $2 lovelace" "$work/report" && grep -qF "owe $3\"" "$work/report"; then
+    local found="donates $2 lovelace"
+    [ "$2" = nothing ] && found="donates nothing"
+    if grep -qF "$found and its folds owe $3\"" "$work/report"; then
         echo "ok   $1: the report says $2 found and $3 owed"
-    elif [ "$2" = nothing ] && grep -qF "donates nothing and its folds owe $3\"" "$work/report"; then
-        echo "ok   $1: the report says nothing found and $3 owed"
     else
         echo "FAIL $1: the report does not say $2 found and $3 owed" >&2
         grep 'resultMessage' "$work/report" >&2 || true
@@ -1148,22 +1146,18 @@ for fold_name in registration-fold registration-fold-pair termination-fold regis
     fi
     if [ "$fold_name" = registration-and-termination-fold ]; then
         cost=$(donation_of "$fixtures/registration-fold.unaltered.ttl")
-        owed_text=("for the registrations and $((given - cost)) for the terminations")
+        owed="$cost for the registrations and $((given - cost)) for the terminations"
     else
-        owed_text=("$given")
+        owed=$given
     fi
     for found in $((given + 1)) $((given - 1)); do
         derive "$fold" "$work/$fold_name.donates-$found.ttl" "s/cardano:hasDonation $given /cardano:hasDonation $found /"
         expect_pairs "$fold_name, one lovelace from what is owed: $found (control)" "$work/$fold_name.donates-$found.ttl" "$fold_overlay" "tx=donation"
-        if [ "$fold_name" != registration-and-termination-fold ]; then
-            expect_amounts "$fold_name, $found" "$found" "$given"
-        fi
+        expect_amounts "$fold_name, $found" "$found" "$owed"
     done
     derive "$fold" "$work/$fold_name.donates-nothing.ttl" "/cardano:hasDonation $given /d"
     expect_pairs "$fold_name, no donation (control)" "$work/$fold_name.donates-nothing.ttl" "$fold_overlay" "tx=donation"
-    if [ "$fold_name" != registration-and-termination-fold ]; then
-        expect_amounts "$fold_name, nothing" nothing "$given"
-    fi
+    expect_amounts "$fold_name, nothing" nothing "$owed"
 done
 # a sum is owed: two registrations owe twice the cost, not once; a fold of both kinds owes both, and neither part alone
 pair_given=$(donation_of "$fixtures/registration-fold-pair.unaltered.ttl")
@@ -1175,12 +1169,7 @@ registration_given=$(donation_of "$fixtures/registration-fold.unaltered.ttl")
 for part in "$registration_given" "$((mixed_given - registration_given))"; do
     derive "$mixed" "$work/mixed-part-$part.ttl" "s/cardano:hasDonation $mixed_given /cardano:hasDonation $part /"
     expect_pairs "registration-and-termination-fold, the dues of one kind only: $part (control)" "$work/mixed-part-$part.ttl" "$(joined registration-and-termination-fold)" "tx=donation"
-    if grep -qF "owe $registration_given for the registrations and $((mixed_given - registration_given)) for the terminations" "$work/report"; then
-        echo "ok   registration-and-termination-fold: the report says both parts owed"
-    else
-        echo "FAIL registration-and-termination-fold: the report does not say both parts owed" >&2
-        failures=$((failures + 1))
-    fi
+    expect_amounts "registration-and-termination-fold, $part" "$part" "$registration_given for the registrations and $((mixed_given - registration_given)) for the terminations"
 done
 
 # Dues that cannot be read are reported and never guessed.
@@ -1195,27 +1184,127 @@ without "$fold_overlay" "$work/fold-no-token.ttl" ckeri.registry-configuration
 expect_pairs "registration-fold, the overlay does not name the configuration token (control)" "$fold" "$work/fold-no-token.ttl" "tx=duesunread"
 derive "$fold_overlay" "$work/fold-other-registry.ttl" '/^_:ckeri_registry a cardano:Identifier/,/\.$/s/bytesHex "[0-9a-f]*"/bytesHex "00"/'
 expect_pairs "registration-fold, the request names another registry than the overlay's (control)" "$fold" "$work/fold-other-registry.ttl" "tx=duesunread"
+# One of the two folded requests is not given: what is owed is not the cost of the other one.
+pair=$fixtures/registration-fold-pair.unaltered.ttl
+derive "$pair" "$work/pair-one-unread.ttl" "0,/\(_input[0-9]*\) cardano:resolvedTo /s//\1 cardano:resolvedToHidden /"
+expect_pairs "registration-fold-pair, one spent output is not given (control)" "$work/pair-one-unread.ttl" "$(joined registration-fold-pair)" "tx=duesunread"
 
-# A step that owes nothing gives nothing: every fixture that folds nothing, with a donation added, is reported for that donation.
-non_folds=0
+# A step that owes nothing gives nothing. Every fixture that folds nothing is given a donation of 5 lovelace, and each is in one of two lists.
+# Known to owe nothing: it spends with no action (attestation-mint, burn, registration-booking, registry-genesis), or the outputs it spends with one are given (registration-return, request-return).
+# Unknown: it spends with an action an output the graph does not give (the captures of those steps hold no resolved inputs, and their actions name no input).
+owes_nothing="attestation-mint burn registration-booking registration-return registry-genesis request-return"
+dues_unknown="checkpoint-advance checkpoint-convict checkpoint-deposit checkpoint-freeze checkpoint-top-up sweep termination-booking"
+donated() { # GRAPH OUT: the graph with a donation of 5 lovelace
+    derive "$1" "$2" '0,/^  cardano:hasFee [0-9]* ;$/s//&\n  cardano:hasDonation 5 ;/'
+}
+judged=""
 for name in $names; do
     case $name in *fold*) continue ;; esac
-    step=$fixtures/$name.unaltered.ttl
-    derive "$step" "$work/$name.donates.ttl" '0,/^  cardano:hasFee [0-9]* ;$/s//&\n  cardano:hasDonation 5 ;/'
+    donated "$fixtures/$name.unaltered.ttl" "$work/$name.donates.ttl"
+    # what the fixture is reported for without a donation (checkpoint-convict and sweep are reported on purpose); the donation adds one result and changes none
     status=0
-    run_case "$work/nothing-but-payments" "$(joined "$name")" "$work/$name.donates.ttl" || status=$?
-    if [ "$status" -eq 1 ] && grep -qE "$m_no_dues|$m_dues_unread" "$work/report"; then
-        echo "ok   $name, a donation where no fold is (control): reported"
+    run_case "$work/nothing-but-payments" "$(joined "$name")" "$fixtures/$name.unaltered.ttl" || status=$?
+    as_built=$(report_pairs | tr '\n' ' ')
+    case " $owes_nothing " in
+        *" $name "*)
+            expect_pairs "$name, a donation where no fold is (control)" "$work/$name.donates.ttl" "$(joined "$name")" "$as_built tx=donation"
+            if grep -qF 'donates 5 lovelace and its step owes nothing' "$work/report"; then
+                echo "ok   $name: the report says 5 found and nothing owed"
+            else
+                echo "FAIL $name: the report does not say 5 found and nothing owed" >&2
+                failures=$((failures + 1))
+            fi
+            ;;
+        *)
+            case " $dues_unknown " in
+                *" $name "*) ;;
+                *)
+                    echo "FAIL $name folds nothing and is in neither list: say whether what it owes can be read" >&2
+                    failures=$((failures + 1))
+                    ;;
+            esac
+            expect_pairs "$name, a donation where the spent outputs are not given (control)" "$work/$name.donates.ttl" "$(joined "$name")" "$as_built tx=duesunread"
+            ;;
+    esac
+    judged="$judged $name"
+done
+for name in $owes_nothing $dues_unknown; do
+    case " $judged " in
+        *" $name "*) ;;
+        *)
+            echo "FAIL no fixture $name was judged with a donation" >&2
+            failures=$((failures + 1))
+            ;;
+    esac
+done
+
+# What a refutation donates is compiled into the checkpoint validator, which asks for exactly that: a claimed checkpoint spent by Advance (action 0) or RefuteEarlier (action 8) is not judged.
+# Every other spend of a checkpoint is: the return fixture, which owes nothing, is given one more input, at the checkpoint script, with a datum of each form and each action, and a donation.
+return_overlay=$(joined registration-return)
+checkpoint_script=$(sed -n '/^_:ckeri_checkpoint a cardano:Identifier/,/\.$/s/.*bytesHex "\([0-9a-f]*\)".*/\1/p' "$fixtures/registration-return.overlay.ttl")
+return_tx=$(grep -o '^<urn:cardano:tx:[0-9a-f]*>' "$fixtures/registration-return.unaltered.ttl" | head -1)
+if [ -z "$checkpoint_script" ] || [ -z "$return_tx" ]; then
+    echo "FAIL the checkpoint script or the transaction of the return fixture was not read" >&2
+    exit 2
+fi
+checkpoint_spend() { # OUT DATUM FORM ACTION: DATUM is the constructor of the datum (1 live, 2 claimed or suspended), FORM that of its first field (of a claimed or suspended one: 0 claimed, 1 suspended)
+    donated "$fixtures/registration-return.unaltered.ttl" "$1"
+    cat >>"$1" <<TURTLE
+
+$return_tx cardano:hasInput _:checkpointInput .
+$return_tx cardano:hasRedeemer _:checkpointRedeemer .
+_:checkpointRedeemer a cardano:Redeemer ;
+  cardano:hasPurpose "Spend" ;
+  cardano:redeemerFor _:checkpointRef ;
+  cardano:hasData _:checkpointRedeemerData .
+_:checkpointRedeemerData a cardano:Datum ;
+  cardano:hasPlutusData _:checkpointAction .
+_:checkpointAction a cardano:PlutusConstr ;
+  cardano:constrIndex $4 .
+_:checkpointInput a cardano:Input ;
+  cardano:fromTxOutRef _:checkpointRef ;
+  cardano:resolvedTo _:checkpointOutput .
+_:checkpointOutput a cardano:Output ;
+  cardano:atAddress _:checkpointAddress ;
+  cardano:lovelace 5000000 ;
+  cardano:hasDatum _:checkpointDatum .
+_:checkpointAddress a cardano:Address ;
+  cardano:hasPaymentCredential _:checkpointCredential .
+_:checkpointCredential a cardano:PaymentCredential ;
+  cardano:hasIdentifier <urn:cardano:id:PaymentScript:$checkpoint_script> .
+_:checkpointDatum a cardano:Datum ;
+  cardano:hasPlutusData _:checkpointData .
+_:checkpointData a cardano:PlutusConstr ;
+  cardano:constrIndex $2 ;
+  cardano:hasField _:checkpointFormField .
+_:checkpointFormField cardano:fieldIndex 0 ;
+  cardano:fieldValue _:checkpointForm .
+_:checkpointForm a cardano:PlutusConstr ;
+  cardano:constrIndex $3 .
+TURTLE
+}
+for spend in "advance 0" "earlier refutation 8"; do
+    checkpoint_spend "$work/refutation-${spend##* }.ttl" 2 0 "${spend##* }"
+    status=0
+    run_case "$work/nothing-but-payments" "$return_overlay" "$work/refutation-${spend##* }.ttl" || status=$?
+    if [ "$status" -eq 0 ]; then
+        echo "ok   a claimed checkpoint, ${spend% *} with a donation: not judged"
     else
-        echo "FAIL $name, a donation where no fold is (control): cq-rdf shacl ended $status without a report of the donation" >&2
+        echo "FAIL a claimed checkpoint, ${spend% *} with a donation: cq-rdf shacl ended $status" >&2
+        grep 'resultMessage' "$work/report" >&2 || true
         failures=$((failures + 1))
     fi
-    non_folds=$((non_folds + 1))
 done
-if [ "$non_folds" -lt 9 ]; then
-    echo "FAIL only $non_folds fixtures without a fold were judged with a donation" >&2
-    failures=$((failures + 1))
-fi
+# DATUM FORM ACTION and what the spend is
+while read -r datum form action label; do
+    checkpoint_spend "$work/judged-$datum-$form-$action.ttl" "$datum" "$form" "$action"
+    expect_pairs "$label, with a donation (control)" "$work/judged-$datum-$form-$action.ttl" "$return_overlay" "tx=donation"
+done <<'SPENDS'
+1 0 0 an ordinary advance of a live checkpoint
+2 1 0 the lift of a suspended checkpoint
+2 0 7 the settlement of a claim
+2 0 1 the conviction of a claimed checkpoint
+SPENDS
 
 # The control of the conversion: an overlay that is not Turtle ends the check for that reason, and is not counted as a passing case.
 printf 'this is not turtle {\n' >"$work/malformed.overlay.ttl"

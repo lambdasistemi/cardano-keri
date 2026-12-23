@@ -25,7 +25,7 @@ Each release produces three packages from the same Nix build:
 |--------|------|---------|
 | AppImage | `ckeri-<version>-x86_64.AppImage` | `chmod +x` and run directly |
 | DEB | `ckeri_<version>_amd64.deb` | `sudo dpkg -i <file>` |
-| RPM | `ckeri-<version>-1.x86_64.rpm` | `sudo rpm -i <file>` |
+| RPM | `ckeri-<version>-1.x86_64.rpm` | `sudo rpm -U --nosignature <file>` |
 
 All artifacts bundle the `ckeri` command-line runner (a wrapper that sets
 `CKERI_BLUEPRINT` and the CA certificate bundle, then runs `ckeri`) together with its
@@ -34,18 +34,26 @@ TLS verification.
 
 ## Verifying a release
 
+The DEB and the RPM install the `ckeri` command, `/bin/ckeri`, and keep the
+program and its libraries under `/opt/ckeri`; everything they bring is root's.
+They need no Nix and leave `/nix` alone. They carry no signature, which is why
+`rpm` is told not to look for one: before installing, compare the file's SHA-256
+with the digest the release page shows.
+
+Each block runs in the folder that holds the downloaded file.
+
 ```bash
 # AppImage
 chmod +x ckeri-*-x86_64.AppImage
 ./ckeri-*-x86_64.AppImage --version
 
 # DEB
-dpkg-deb -x ckeri_*_amd64.deb /tmp/ckeri
-/tmp/ckeri/usr/bin/ckeri --version
+sudo dpkg -i ckeri_*_amd64.deb
+ckeri --version
 
 # RPM
-rpm2cpio ckeri-*.rpm | cpio -idmv
-./usr/bin/ckeri --version
+sudo rpm -U --nosignature ckeri-*.x86_64.rpm
+ckeri --version
 ```
 
 `--version` prints two rows. The first names the release and the commit the
@@ -65,6 +73,43 @@ pinned at. The packages the release workflow builds, the AppImage, the DEB and
 the RPM, come from a git checkout of the tagged commit and name it. The Nix
 package and the `ckeri` of the demo shell are the same executable, so they follow
 the table.
+
+## Removing
+
+The AppImage is one file: delete it. A package is removed by the system's
+package manager:
+
+```bash
+# DEB
+sudo dpkg -r ckeri
+
+# RPM
+sudo rpm -e ckeri
+```
+
+## On a machine with Nix
+
+A machine with Nix installs the DEB and the RPM like any other. One case
+differs: an earlier `ckeri` package with files under `/nix/store` is installed
+there. Removing that package would delete files Nix uses, so the DEB and the RPM
+stop before unpacking anything. Do not remove it with the package manager: run
+the lines for its format, then install again. Nobody else should be logged in
+while the lines run. They act on that package's own
+list of files, delete its command and its package record without deleting its
+other files, and have Nix verify and repair its store. The files that stay under
+`/nix/store` and that Nix does not know go with Nix's next garbage collection.
+
+```bash
+# DEB
+sudo sh -c 'set -e; list=$(dpkg -L ckeri); printf "%s\n" "$list" | grep "^/nix/store/." | cut -d/ -f1-4 | sort -u | while IFS= read -r top; do if [ -L "$top" ]; then echo "stopped: $top is a link" >&2; exit 1; fi; if [ -e "$top" ]; then chown -R -h -P root "$top"; chmod -R go-w "$top"; fi; done' &&
+  sudo rm -f /bin/ckeri && sudo sh -c ': > /var/lib/dpkg/info/ckeri.list' && sudo dpkg --remove ckeri
+sudo "$(command -v nix-store)" --verify --check-contents --repair
+
+# RPM
+sudo sh -c 'set -e; list=$(rpm -ql ckeri); printf "%s\n" "$list" | grep "^/nix/store/." | cut -d/ -f1-4 | sort -u | while IFS= read -r top; do if [ -L "$top" ]; then echo "stopped: $top is a link" >&2; exit 1; fi; if [ -e "$top" ]; then chown -R -h -P root "$top"; chmod -R go-w "$top"; fi; done' &&
+  sudo rm -f /bin/ckeri && sudo rpm -e --justdb ckeri
+sudo "$(command -v nix-store)" --verify --check-contents --repair
+```
 
 ## Upstreams a release is built on
 

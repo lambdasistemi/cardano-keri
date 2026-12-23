@@ -54,7 +54,7 @@ jobs:
 
       - name: Smoke-test artifacts
         run: |
-          # smoke-linux.sh extracts the DEB/RPM to run the binary inside, so it
+          # smoke-linux.sh extracts the DEB/RPM to look inside, so it
           # needs dpkg-deb, rpm2cpio, and cpio on PATH. The bare runner shell
           # does not guarantee these; provide them via a nix shell (it augments
           # PATH, so the script's host tools stay available too).
@@ -69,6 +69,19 @@ jobs:
           nix shell --extra-experimental-features 'nix-command flakes' \
             nixpkgs#dpkg nixpkgs#rpm nixpkgs#cpio --command \
             scripts/release/smoke-linux.sh dist "$version" "$(git rev-parse HEAD)"
+
+      - name: Install the DEB and the RPM and check what they leave
+        run: |
+          # A package that installs other than the system's own must not be
+          # published. The check installs both in containers, so it needs the
+          # docker client; the other tools are named because the bare runner
+          # shell does not guarantee them.
+          version="$(scripts/release/version)"
+          nix shell --extra-experimental-features 'nix-command flakes' \
+            nixpkgs#docker-client nixpkgs#coreutils nixpkgs#findutils nixpkgs#gawk \
+            nixpkgs#gnugrep nixpkgs#gnused nixpkgs#gnutar nixpkgs#diffutils \
+            nixpkgs#gzip nixpkgs#xz nixpkgs#bzip2 nixpkgs#zstd nixpkgs#unzip --command \
+            scripts/release/check-linux-install.sh dist "$version" "$(git rev-parse HEAD)"
 
       - name: Create GitHub release (tag-push only)
         if: env.publish == 'true' && github.event_name == 'push'

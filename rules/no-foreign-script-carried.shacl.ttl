@@ -1,10 +1,10 @@
 # A transaction carries no script that is not one of the deployment's; checked before it is signed (issue 754).
 #
 # This is a signing policy beside the statement `CardanoKeri.Signer.OnlyDeploymentScripts`, not an implementation of it. The statement
-# (lean/CardanoKeri/Signer/Statements.lean) is about the policies a transaction mints, the scripts it invokes and the script credentials it spends; none of
-# those three is visible in the graph of the body (below). What the graph does show, and what this rule judges, is a script carried in the transaction: a
-# script in the witness set and a script attached to an output as a reference script. A transaction that carries a foreign script without using it, or
-# that uses a foreign script through a reference input, is judged by this rule and by the statement differently.
+# (lean/CardanoKeri/Signer/Statements.lean) is about the policies a transaction mints, the scripts it invokes and the script credentials it spends; this rule
+# reads none of those three. It judges a script carried in the transaction: a script in the witness set and a script attached to an output as a reference
+# script. A transaction that carries a foreign script without using it, or that uses a foreign script through a reference input, is judged by this rule and by
+# the statement differently.
 #
 # The overlay is the one `ckeri registry overlay` writes: the scripts of the deployment are the entities labelled ckeri.application, ckeri.state-program,
 # ckeri.checkpoint and ckeri.freshness-attestation-policy, and the others the deployment published (ckeri.booking-attestation-policy, ckeri.hash-proof-policy,
@@ -12,9 +12,9 @@
 # through the shared `cardano:bytesHex` literal. A rule that lacks an input reports it: each of the four labels of the release that is missing is reported, not
 # passed; a published script that the record does not name is simply not among the scripts the rule lets through.
 #
-# Waiting, because the graph does not carry it (docs/user/signer-rules.md, "Checks that wait for the graph"): every row of the statement. The policy of a
-# mint entry is glued to the asset name, so "every mint is under a deployment policy" cannot be asked; a spent output's script credential is the ledger's, not
-# the body's; and a redeemer names its purpose and index, not the script it runs.
+# Not checked (docs/user/signer-rules.md, "Checks that wait for the graph"): every row of the statement. The graph of a transaction with its producers
+# (cardano-ledger-rdf 0.7.2.0) carries what the rows read: the policy of a mint entry (`cardano:hasPolicy` of its asset class), what a redeemer is for
+# (`cardano:redeemerFor`) and the address of a spent output (`cardano:resolvedTo`). No constraint here reads them.
 #
 # Necessity witnesses: the altered transactions run on a devnet by the end-to-end tests of branch explore/rdf-nothing-but-payments (commit 2659e018,
 # offchain/e2e/E2E/Smuggle.hs, lean/CardanoKeri/Necessity/Scripts.lean): a foreign mint, a foreign spend and a foreign script run, each of which also carries

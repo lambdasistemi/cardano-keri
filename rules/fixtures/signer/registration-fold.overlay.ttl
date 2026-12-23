@@ -1,7 +1,3 @@
-# The overlay of the registry the registration fold runs against, in the layout `ckeri registry overlay` writes, with no payer (the renderer `renderOverlay`), filled in by hand from
-# the hashes the harness holds by name for that registry (envApplicationHash, envStateHash, envCheckpointHash, and the attestation policy derived from the first two). The
-# payer is not here: it is in the signer's own overlay beside this file, which names the payment key the harness pays from and the address text of the change output of the transaction as built. Origin: a devnet run of the end-to-end tests of branch
-# explore/rdf-nothing-but-payments (commit 2659e018), scenario "the checkpoint shard (e2e-checkpoint-3: examples #345, #522, #350)".
 @prefix cardano: <https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
 @prefix : <urn:ckeri:overlay#> .
@@ -12,7 +8,7 @@
 
 _:ckeri_application a cardano:Identifier ;
   cardano:leafType "PaymentScript" ;
-  cardano:bytesHex "ed4886fb366fa3171ad26aad950b72e89a24f5006546b7180b4b6e59" .
+  cardano:bytesHex "6a9f3a56eae303956de79a5a8f2ca1cc878d322726c5451bf1a39af4" .
 
 :ckeri_state_program a cardano:Entity ;
   rdfs:label "ckeri.state-program" ;
@@ -28,7 +24,7 @@ _:ckeri_state_program a cardano:Identifier ;
 
 _:ckeri_checkpoint a cardano:Identifier ;
   cardano:leafType "PaymentScript" ;
-  cardano:bytesHex "f9020f8b41f379bd4a5956ecd7e418974522aaaf32f834dcd32bfc9f" .
+  cardano:bytesHex "a2485749c2b7815b59e0e77446ff463bd8aa6ec330eb0711249c8db2" .
 
 :ckeri_freshness_attestation_policy a cardano:Entity ;
   rdfs:label "ckeri.freshness-attestation-policy" ;
@@ -36,4 +32,76 @@ _:ckeri_checkpoint a cardano:Identifier ;
 
 _:ckeri_freshness_attestation_policy a cardano:Identifier ;
   cardano:leafType "PaymentScript" ;
-  cardano:bytesHex "ef3f65441f99657ffc4780ee4b3960ec5e1f8d966a5f43cc6792ffa5" .
+  cardano:bytesHex "55ef1718443994898b8d1c74881fe5f20a92f5aadd2c99f8b6d3909b" .
+
+:ckeri_booking_attestation_policy a cardano:Entity ;
+  rdfs:label "ckeri.booking-attestation-policy" ;
+  cardano:hasIdentifier _:ckeri_booking_attestation_policy .
+
+_:ckeri_booking_attestation_policy a cardano:Identifier ;
+  cardano:leafType "PaymentScript" ;
+  cardano:bytesHex "ce99b3b9682d70f63c9ac7e93a05b50219f57395d3528a0be14dc50a" .
+
+:ckeri_hash_proof_policy a cardano:Entity ;
+  rdfs:label "ckeri.hash-proof-policy" ;
+  cardano:hasIdentifier _:ckeri_hash_proof_policy .
+
+_:ckeri_hash_proof_policy a cardano:Identifier ;
+  cardano:leafType "PaymentScript" ;
+  cardano:bytesHex "dc3c1af190b8edae5de6e2ceb494d451cb90ce4f201e5f4d8dac4307" .
+
+:ckeri_chunk_certificate_policy a cardano:Entity ;
+  rdfs:label "ckeri.chunk-certificate-policy" ;
+  cardano:hasIdentifier _:ckeri_chunk_certificate_policy .
+
+_:ckeri_chunk_certificate_policy a cardano:Identifier ;
+  cardano:leafType "PaymentScript" ;
+  cardano:bytesHex "5364ab9097ce4c2d83c3e9efcd36487f722bf9cbf46e8d1dae3b5c6f" .
+
+:ckeri_fact_policy a cardano:Entity ;
+  rdfs:label "ckeri.fact-policy" ;
+  cardano:hasIdentifier _:ckeri_fact_policy .
+
+_:ckeri_fact_policy a cardano:Identifier ;
+  cardano:leafType "PaymentScript" ;
+  cardano:bytesHex "af4e57a8c1e04310655ecb3129aab7e1b4dd099da5a2793bd312f248" .
+
+:ckeri_change_policy a cardano:Entity ;
+  rdfs:label "ckeri.change-policy" ;
+  cardano:hasIdentifier _:ckeri_change_policy .
+
+_:ckeri_change_policy a cardano:Identifier ;
+  cardano:leafType "PaymentScript" ;
+  cardano:bytesHex "d68e7877bcd55715258be8f2eb65fc9ca1e6f2ceb98d530e928055a8" .
+
+:ckeri_claim_policy a cardano:Entity ;
+  rdfs:label "ckeri.claim-policy" ;
+  cardano:hasIdentifier _:ckeri_claim_policy .
+
+_:ckeri_claim_policy a cardano:Identifier ;
+  cardano:leafType "PaymentScript" ;
+  cardano:bytesHex "a5724a013f28fb94d0cedb09d6afc673b37e9bf6eacc662fff3f097d" .
+
+:ckeri_registry a cardano:Entity ;
+  rdfs:label "ckeri.registry" ;
+  cardano:hasIdentifier _:ckeri_registry .
+
+_:ckeri_registry a cardano:Identifier ;
+  cardano:leafType "AssetClass" ;
+  cardano:bytesHex "f2eda709c815f04752ac946de58c53fe40801a34cfff99c6614b687a7d31b149eb9ad0a23a8d8594d1c03cf65cad68134a1de4a3c013e0fb8c5a03bb" .
+
+:ckeri_registry_name a cardano:Entity ;
+  rdfs:label "7d31b149eb9ad0a23a8d8594d1c03cf65cad68134a1de4a3c013e0fb8c5a03bb" ;
+  cardano:hasIdentifier _:ckeri_registry_name .
+
+_:ckeri_registry_name a cardano:Identifier ;
+  cardano:leafType "AssetClass" ;
+  cardano:bytesHex "f2eda709c815f04752ac946de58c53fe40801a34cfff99c6614b687a7d31b149eb9ad0a23a8d8594d1c03cf65cad68134a1de4a3c013e0fb8c5a03bb" .
+
+:ckeri_registry_configuration a cardano:Entity ;
+  rdfs:label "ckeri.registry-configuration" ;
+  cardano:hasIdentifier _:ckeri_registry_configuration .
+
+_:ckeri_registry_configuration a cardano:Identifier ;
+  cardano:leafType "AssetClass" ;
+  cardano:bytesHex "6a9f3a56eae303956de79a5a8f2ca1cc878d322726c5451bf1a39af42697d27f638f63cccefbaa9b213cedbb45b5bdc26d2497e2bc08571009f9c3b2" .

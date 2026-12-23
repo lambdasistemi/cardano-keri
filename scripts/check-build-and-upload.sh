@@ -25,6 +25,7 @@ mkdir -p "$work/bin"
 cat >"$work/bin/nix" <<'EOF'
 #!/usr/bin/env bash
 echo "nix $*" >>"$case/calls"
+echo "nix $1 $2 ${CACHIX_AUTH_TOKEN:+has-token}" >>"$case/env"
 case "$1 $2" in
 "build "*)
     echo "building, says nix" >&2
@@ -32,24 +33,32 @@ case "$1 $2" in
     if [ "$status" = 0 ]; then cat "$case/built"; else echo "error: a check failed, says nix" >&2; fi
     exit "$status"
     ;;
-"path-info --derivation") [ -s "$case/drvs" ] && cat "$case/drvs" ;;
+"path-info --derivation")
+    [ ! -e "$case/hang-derivation" ] || exec sleep 300
+    [ -s "$case/drvs" ] && cat "$case/drvs"
+    ;;
 "path-info --store")
     [ ! -e "$case/hang-ask" ] || exec sleep 300
     # unless told otherwise, nix answers from what it heard before: here, yes
     [[ "$*" == *"narinfo-cache-positive-ttl 0"* ]] || exit 0
     grep -qxF -- "${!#}" "$case/cache"
     ;;
-"path-info "*) grep -qxF -- "${!#}" "$case/valid" ;;
+"path-info "*)
+    [ ! -e "$case/hang-valid" ] || exec sleep 300
+    grep -qxF -- "${!#}" "$case/valid"
+    ;;
 *) exit 64 ;;
 esac
 EOF
 cat >"$work/bin/nix-store" <<'EOF'
 #!/usr/bin/env bash
+echo "nix-store ${CACHIX_AUTH_TOKEN:+has-token}" >>"$case/env"
 cat "$case/outputs"
 EOF
 cat >"$work/bin/cachix" <<'EOF'
 #!/usr/bin/env bash
 echo "$*" >>"$case/pushed"
+echo "cachix ${CACHIX_AUTH_TOKEN:+has-token}" >>"$case/env"
 [ ! -e "$case/hang-push" ] || exec sleep 300
 [ ! -e "$case/refuse" ] || exit 1
 shift 2 # push CACHE
@@ -72,6 +81,8 @@ new() {
     : >"$case/outputs"
     : >"$case/valid"
     token=a-token
+    scratch=${TMPDIR:-/tmp}
+    : >"$case/env"
     export case
 }
 
@@ -79,7 +90,7 @@ new() {
 run() {
     local from=$SECONDS
     got=0
-    PATH="$work/bin:$PATH" CACHIX_AUTH_TOKEN=$token CHECK_UPLOAD_SECONDS=8 RUNNER_TEMP=$case \
+    PATH="$work/bin:$PATH" CACHIX_AUTH_TOKEN=$token CHECK_UPLOAD_SECONDS=8 RUNNER_TEMP=$case TMPDIR=$scratch \
         timeout 60 bash "$script" "$@" >"$case/out" 2>"$case/err" || got=$?
     took=$((SECONDS - from))
     out=$(cat "$case/out" "$case/err")
@@ -89,6 +100,10 @@ exits() { [ "$got" = "$1" ] || fail "${case##*/}: exit $got, not $1"; }
 says() { grep -qF -- "$1" <<<"$out" || fail "${case##*/}: does not say '$1'"; }
 never_says() { ! grep -qF -- "$1" <<<"$out" || fail "${case##*/}: says '$1'"; }
 pushed() { [ "$(cat "$case/pushed")" = "$1" ] || fail "${case##*/}: pushed '$(cat "$case/pushed")', not '$1'"; }
+token_to_cachix_alone() {
+    grep -q '^cachix has-token$' "$case/env" || fail "${case##*/}: cachix push is not given the token"
+    ! grep -v '^cachix ' "$case/env" | grep -q has-token || fail "${case##*/}: the token reaches $(grep -v '^cachix ' "$case/env" | grep -m1 has-token)"
+}
 warns() { grep -qE "^::warning::.*$1" <<<"$out" || fail "${case##*/}: no warning names $1"; }
 
 args=(--quiet --no-write-lock-file -L '.#checks.x86_64-linux.one' './offchain#checks.x86_64-linux.two')
@@ -101,6 +116,7 @@ says "200 $one"
 says "200 $two"
 never_says "::warning"
 grep -qxF "nix build --print-out-paths ${args[*]}" "$case/calls" || fail "the build is not asked for as given"
+token_to_cachix_alone
 
 new refused
 : >"$case/refuse"
@@ -170,6 +186,10 @@ pushed "push paolino $one"
 says "200 $one"
 never_says "$two"
 
+failed token-of-a-failed-build
+run "${args[@]}"
+token_to_cachix_alone
+
 failed nothing-finished
 : >"$case/valid"
 run "${args[@]}"
@@ -195,12 +215,64 @@ run "${args[@]}"
 exits 17
 pushed ""
 
+# nothing after the build may replace its verdict: the file of used seconds
+# empty, holding junk, or not a file at all
+for broken in empty junk directory; do
+    for verdict in 0 17; do
+        failed "used-seconds-$broken-$verdict"
+        echo "$verdict" >"$case/status"
+        case $broken in
+        empty) : >"$case/check-upload-seconds" ;;
+        junk) echo 'not a number' >"$case/check-upload-seconds" ;;
+        directory) mkdir "$case/check-upload-seconds" ;;
+        esac
+        run "${args[@]}"
+        exits "$verdict"
+    done
+done
+
+# no temporary file to be had: the build still runs, plainly, and says so
+for verdict in 0 17; do
+    new "no-temporary-file-$verdict"
+    echo "$verdict" >"$case/status"
+    scratch=$work/no-such-folder
+    run "${args[@]}"
+    exits "$verdict"
+    grep -qxF "nix build ${args[*]}" "$case/calls" || fail "${case##*/}: the build did not run"
+    says "::warning::"
+    ! grep -q has-token "$case/env" || fail "${case##*/}: the token reaches the build"
+done
+
+# a failed build of a job whose upload time is used up, or with no token, looks
+# nothing up
+for spent in time token; do
+    failed "failed-no-$spent-left"
+    : >"$case/hang-derivation"
+    if [ $spent = time ]; then echo 8 >"$case/check-upload-seconds"; else token=; fi
+    run "${args[@]}"
+    exits 17
+    [ "$took" -le 3 ] || fail "${case##*/}: took $took s"
+    ! grep -q 'path-info' "$case/calls" || fail "${case##*/}: still looks up what had finished"
+done
+
+# its lookups are inside the job's time
+for hang in derivation valid; do
+    failed "hanging-lookup-$hang"
+    : >"$case/hang-$hang"
+    run "${args[@]}"
+    exits 17
+    [ "$took" -le 14 ] || fail "${case##*/}: a hanging lookup held the job $took s, over its 8 s limit"
+    says "::warning::"
+done
+
 # --- the workflows
 
-# faults FOLDER: one line for each way a check could be built and not uploaded
+# faults FOLDER: one line for each way a check could be built and not uploaded.
+# It reads what a person would write in a step, not all a shell could.
 faults() {
     local file
-    for file in "$1"/*.yml; do
+    for file in "$1"/*.yml "$1"/*.yaml; do
+        [ -e "$file" ] || continue
         yq -o=json '.' "$file" | jq -r --arg file "${file##*/}" '
             (.env // {}) as $top
             | (.jobs // {}) | to_entries[]
@@ -211,9 +283,14 @@ faults() {
             | ( $steps[]
                 | . as $step
                 | (.run // "") | gsub("\\\\\n"; " ") | . as $run
-                | ( ($run | split("\n")[]
-                      | select(test("nix +(--[a-z-]+ +)*build\\b") and test("#checks\\."))
-                      | "\($at) builds a check with a bare nix build"),
+                | ( # a bare nix build may name only written-out targets that are
+                    # not checks; an output link may be any word
+                    ($run | split("\n")[]
+                      | gsub("(--out-link|-o) +(\"[^\"]*\"|[^ ]+)"; "")
+                      | scan("\\bnix(?: +-[^ ]*(?: +[^- ][^ ]*){0,2})* +build\\b[^|;&)]*")
+                      | if test("#checks\\.") then "\($at) builds a check with a bare nix build"
+                        elif test("\\$") then "\($at) builds what cannot be read with a bare nix build"
+                        else empty end),
                     (select(($run | test("nix +flake +check")) and $calls == 0)
                       | "\($at) runs nix flake check and uploads nothing"),
                     (select($run | test("/build-and-upload\\.sh"))
@@ -237,9 +314,32 @@ control() {
     local copy=$work/control-$1
     mkdir -p "$copy"
     cp "$tree"/.github/workflows/*.yml "$copy/"
-    printf '\n%s\n' "$3" >>"$copy/ci.yml"
+    if [ "${4:-ci.yml}" = ci.yml ]; then
+        printf '\n%s\n' "$3" >>"$copy/ci.yml"
+    else
+        printf 'on: push\njobs:\n%s\n' "$3" >"$copy/$4"
+    fi
     faults "$copy" | grep -qF "job control $2" || fail "control $1: a new job '$2' is not refused"
 }
+control other-suffix 'builds a check' "  control:
+    steps:
+      - run: nix build .#checks.x86_64-linux.new" more.yaml
+control option-with-a-value 'builds a check' "  control:
+    steps:
+      - run: nix --option max-jobs 2 build .#checks.x86_64-linux.new"
+control shell-variable 'builds what cannot be read' "  control:
+    steps:
+      - run: |
+          check=.#checks.x86_64-linux.new
+          nix build --no-write-lock-file \"\$check\""
+control step-variable 'builds what cannot be read' "  control:
+    steps:
+      - run: nix build \"\$CHECK\"
+        env:
+          CHECK: .#checks.x86_64-linux.new"
+control matrix-target 'builds what cannot be read' "  control:
+    steps:
+      - run: nix build \${{ matrix.target }}"
 control bare 'builds a check' "  control:
     steps:
       - run: nix build --quiet .#checks.x86_64-linux.new"
@@ -269,6 +369,22 @@ control no-action 'calls the script and has no cachix-action' "  control:
       - run: bash scripts/build-and-upload.sh .#checks.x86_64-linux.new
         env:
           CACHIX_AUTH_TOKEN: x"
+
+# a written-out target that is not a check needs no script
+allowed=$work/allowed
+mkdir -p "$allowed"
+cat >"$allowed/more.yml" <<'EOF'
+on: push
+jobs:
+  control:
+    steps:
+      - run: nix build --quiet ./offchain#ckeri --out-link "$RUNNER_TEMP/ckeri"
+      - run: |
+          bin=$(nix build --no-link --print-out-paths ./offchain#ckeri)
+          nix build ./offchain#packages.x86_64-linux.e2e --extra-experimental-features 'nix-command flakes' 2>&1 | tee log
+      - run: nix shell ./lean#lean --command lake build
+EOF
+[ -z "$(faults "$allowed")" ] || fail "a build that names no check is refused: $(faults "$allowed")"
 
 if [ "$failures" -ne 0 ]; then
     echo "build-and-upload: $failures failures" >&2

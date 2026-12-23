@@ -84,6 +84,37 @@ dir="$(tree)"
 entry /docs/ckeri-skill >"$dir/docs/demos/registration-rehearsal.md"
 holds "the rehearsal's page keeps its own name" "$dir"
 
+# The shell checks enter the checked-out tree by the address the page gives: the entry line is read from the page.
+page_entry="nix shell --ignore-env --keep-env-var HOME --keep-env-var TERM 'github:lambdasistemi/cardano-keri/v0.1.1?dir=offchain#demo' --command bash --noprofile --norc"
+dir="$(tree)"
+echo "$page_entry" >>"$dir/skills/ckeri/references/demo-452.md"
+read_back="$("$dir/scripts/release/demo-entry" tree-reference 2>&1)" || true
+if [[ "$read_back" == "git+file://$dir?dir=offchain#demo" ]]; then
+  pass "the page's entry line, with the checked-out tree for its repository"
+else
+  fail "the page's entry line, with the checked-out tree for its repository: $read_back"
+fi
+rm -rf "$dir"
+
+# cannot LABEL LINE...: with these lines and no other entry line on the page, nothing is read and the call fails
+cannot() {
+  local label=$1 dir output
+  shift
+  dir="$(tree)"
+  printf '%s\n' "$@" >"$dir/skills/ckeri/references/demo-452.md"
+  if output="$("$dir/scripts/release/demo-entry" tree-reference 2>&1)"; then
+    fail "$label: read $output"
+  elif grep -qF -- "the entry line of the demo's page" <<<"$output"; then
+    pass "$label"
+  else
+    fail "$label: failed for another reason: $output"
+  fi
+  rm -rf "$dir"
+}
+cannot "a page without an entry line is a failure" "no entry here"
+cannot "an entry line of another form is not the one" "${page_entry/--ignore-env/--impure}"
+cannot "two entry lines are not one" "$page_entry" "$page_entry"
+
 if [[ $FAIL -ne 0 ]]; then
   echo "version-consistency tests: FAILED" >&2
   exit 1

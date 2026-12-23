@@ -8,6 +8,9 @@
 #                                              it any other way; names are compared and no shell is opened, since on a release
 #                                              pull request the tag does not exist yet
 #   scripts/release/demo-entry name VERSION    makes the pages open it by vVERSION
+#   scripts/release/demo-entry tree-reference  the address of the page's entry line with this checkout for its repository, so
+#                                              the shell checks test the commit under review in the form the page gives;
+#                                              fails when the page has no such line, or more than one
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -44,8 +47,17 @@ case "${1:-}" in
     : "${2:?usage: demo-entry name VERSION}"
     sed -i -E "s|($repository)(/v[0-9]+\\.[0-9]+\\.[0-9]+)?\\?dir=offchain#demo|\\1/v$2$demo|g" "${pages[@]}"
     ;;
+  tree-reference)
+    line="^nix shell --ignore-env --keep-env-var HOME --keep-env-var TERM '($repository/v[0-9.]+\?dir=offchain#demo)' --command bash --noprofile --norc\$"
+    published="$(sed -n -E "s|$line|\1|p" "${pages[2]}")"
+    if [[ -z "$published" || "$published" == *$'\n'* ]]; then
+      echo "the entry line of the demo's page is not in ${pages[2]} exactly once" >&2
+      exit 1
+    fi
+    echo "git+file://$repo_root?${published#*\?}"
+    ;;
   *)
-    echo "usage: demo-entry pages | check VERSION | name VERSION" >&2
+    echo "usage: demo-entry pages | check VERSION | name VERSION | tree-reference" >&2
     exit 2
     ;;
 esac

@@ -14,7 +14,9 @@ staged, and sends nothing when one of them cannot be.
 module Cardano.KERI.Deployment.RegistryRegisterRehearsalSpec (spec) where
 
 import Cardano.Crypto.Hash (hashFromBytes)
+import Cardano.KERI.AID.Application (ApplicationParameters (..))
 import Cardano.KERI.Deployment.LedgerEvaluation (parameters)
+import Cardano.KERI.Deployment.Registry (RegistryTerms (..))
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..), SubmitError (..))
 import Cardano.KERI.Deployment.Registry.Command.Common (RegistryWriter)
 import Cardano.KERI.Deployment.Registry.Command.Register (renderRegisterFailure, runRegistryRegisterWith)
@@ -24,7 +26,7 @@ import Cardano.KERI.Deployment.Registry.Transaction.Types (scriptOfProgram)
 import Cardano.KERI.Deployment.RegistryBookingChain
 import Cardano.KERI.Deployment.RegistryBookingCommandSpec (Setup (..), openerOver, withSetup)
 import Cardano.KERI.Deployment.RegistryChunkCertificateSpec (groupInception)
-import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), Faults (..), noFaults, pricedParameters, walletAddress)
+import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), Faults (..), loadTestBlueprint, noFaults, pricedParameters, testTerms, walletAddress)
 import Cardano.KERI.Deployment.RegistryTestSupport (noSessionProvider, receiptField, scriptedWriter, testKeyFile)
 import Cardano.KERI.Deployment.RegistryTokenFixture (worldResolver)
 import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..), renderTransactionId, transactionId)
@@ -49,7 +51,8 @@ import Cardano.Node.Client.Ledger (ConwayTx)
 import Cardano.Slotting.EpochInfo (fixedEpochInfo)
 import Cardano.Slotting.Slot (EpochSize (..))
 import Cardano.Slotting.Time (SystemStart (..), mkSlotLength)
-import Control.Monad (forM_, unless)
+import Control.Exception (throwIO)
+import Control.Monad (forM_, unless, when)
 import Data.ByteString qualified as BS
 import Data.ByteString.Short qualified as SBS
 import Data.Either (isLeft, isRight)
@@ -124,9 +127,18 @@ halved = Map.map (fmap (\(ExUnits memory steps) -> ExUnits (memory `div` 2) (ste
 zeroLine :: String
 zeroLine = "nothing was submitted; nothing was spent"
 
+-- | A transaction id made of one byte.
+txIdOfTag :: Word8 -> TxId
+txIdOfTag tag = TxId (unsafeMakeSafeHash (fromJust (hashFromBytes (BS.replicate 32 tag))))
+
 -- | The reference of an output planted beside what the deployment published, by its tag.
 besideRef :: Word8 -> TxIn
-besideRef tag = TxIn (TxId (unsafeMakeSafeHash (fromJust (hashFromBytes (BS.replicate 32 tag))))) (TxIx 0)
+besideRef tag = TxIn (txIdOfTag tag) (TxIx 0)
+
+-- | The outputs given, planted on the chain beside what is there.
+addOutputs :: World -> [(TxIn, TxOut ConwayEra)] -> IO ()
+addOutputs world outputs =
+    modifyIORef' (worldChain world) (\chain -> chain{chainOutputs = Map.union (Map.fromList outputs) (chainOutputs chain)})
 
 -- | The booking wallet keeps what the deployment published and holds, beside it, the outputs given.
 holdOnly :: World -> [(Word8, TxOut ConwayEra)] -> IO ()
@@ -181,6 +193,7 @@ fits = describe "#934 register refuses before it spends" $ around_ withinOneMinu
                 said `shouldSatisfy` ("refused by the command, before any transaction: build-refused: the booking cannot be sent: output " `isInfixOf`)
                 said `shouldSatisfy` ("output " `isInfixOf`)
                 said `shouldSatisfy` (" bytes, over the largest an output may hold, 5000" `isInfixOf`)
+                said `shouldSatisfy` ("lovelace that holds nothing else would be enough for this registration" `isInfixOf`)
                 said `shouldSatisfy` (zeroLine `isInfixOf`)
             Right _ -> expectationFailure "a booking with a change over the largest value was not refused"
         submissionsMade world >>= (`shouldBe` sent0)
@@ -404,8 +417,8 @@ fits = describe "#934 register refuses before it spends" $ around_ withinOneMinu
             other -> expectationFailure ("not refused for the size of its reference scripts: " <> show other)
 
 funds :: Spec
-funds = describe "#925 register names the funds before it spends" $ around_ withinOneMinute $ do
-    it "names what the chain needs, what may be spent and what is held beside it, before anything is sent" $ do
+funds = describe "#925 register says what would be enough before it spends" $ around_ withinOneMinute $ do
+    it "says what one plain output is enough with, what may be spent and what is held beside it, before anything is sent" $ do
         export <- loadExport "kli-export-single.cesr"
         world <- newWorld 1_000
         let program = scriptOfProgram (SBS.toShort (BS.replicate 10 0))
@@ -422,34 +435,98 @@ funds = describe "#925 register names the funds before it spends" $ around_ with
         short <- shortOf outcome
         (fundsSpendable short, fundsBesideTokens short) `shouldBe` (64_000_000, 5_000_000)
         (fundsBesideScripts short, fundsUnderData short) `shouldBe` (published, 7_000_000)
-        fundsNeeded short `shouldSatisfy` (> 64_000_000)
+        fundsEnough short `shouldSatisfy` (> 64_000_000)
         let said = either (unlines . renderRegisterFailure) (const "") outcome
-        said `shouldSatisfy` (("refused by the command, before any transaction: funds-below-requirement: the registration needs at least " <> show (fundsNeeded short) <> " lovelace in outputs this command may spend (not a published script, nor a datum that is not a repayment of this application), the wallet holds 64000000") `isInfixOf`)
+        said `shouldSatisfy` (("refused by the command, before any transaction: funds-below-requirement: " <> enoughIs short " is enough for this registration") `isInfixOf`)
+        said `shouldSatisfy` ("the wallet holds 64000000 lovelace in outputs this command may spend (not a published script, nor a datum that is not a repayment of this application)" `isInfixOf`)
         said `shouldSatisfy` ("5000000 of them beside tokens" `isInfixOf`)
         said `shouldSatisfy` ((show published <> " lovelace with published scripts") `isInfixOf`)
         said `shouldSatisfy` ("7000000 lovelace under other data" `isInfixOf`)
+        said `shouldSatisfy` (not . ("at least" `isInfixOf`))
         said `shouldSatisfy` (zeroLine `isInfixOf`)
         submissionsMade world >>= (`shouldBe` sent0)
 
+    forM_ shortWallets $ \(label, held) ->
+        it ("refuses " <> label <> ", and books once the output it named is added, the rest in place") $ do
+            export <- loadExport "kli-export-single.cesr"
+            world <- newWorld 1_000
+            holdOnly world []
+            addOutputs world held
+            short <- shortOf =<< booking world export
+            addOutputs world [(besideRef 0xee, plainOut (fundsEnough short))]
+            booking world export >>= either (expectationFailure . show) (const (pure ()))
+
     forM_ [("one chunk", loadExport "kli-export-single.cesr"), ("two chunks", groupInception)] $ \(label, getExport) ->
-        it ("books an event of " <> label <> " from a wallet of the figure it named, and refuses one two ada short of it") $ do
+        it ("books an event of " <> label <> " from one output of the figure it named, and refuses one two ada short of it") $ do
             export <- getExport
-            let booking lovelace = do
+            let from lovelace = do
                     world <- newWorld 1_000
                     holdOnly world [(0xb1, plainOut lovelace)]
-                    registerRegistration (runtimeOf noFaults world) (\_ -> pure ()) (registerRequestOf world export)
-            needed <- fundsNeeded <$> (shortOf =<< booking 20_000_000)
-            booking needed >>= either (expectationFailure . show) (const (pure ()))
-            short <- shortOf =<< booking (needed - 2_000_000)
-            (fundsSpendable short, fundsNeeded short) `shouldBe` (needed - 2_000_000, needed)
+                    booking world export
+            enough <- fundsEnough <$> (shortOf =<< from 20_000_000)
+            from enough >>= either (expectationFailure . show) (const (pure ()))
+            short <- shortOf =<< from (enough - 2_000_000)
+            (fundsSpendable short, fundsEnough short) `shouldBe` (enough - 2_000_000, enough)
+
+    it "derives the figure from the registry's terms: a registration cost of 5,000 ada is in it" $ do
+        export <- loadExport "kli-export-single.cesr"
+        blueprint <- loadTestBlueprint
+        let costly = testTerms{registryParameters = (registryParameters testTerms){registrationCost = 5_000_000_000}}
+        world <- newWorldWith costly blueprint 1_000
+        holdOnly world [(0xb1, plainOut 20_000_000)]
+        short <- shortOf =<< booking world export
+        fundsEnough short `shouldSatisfy` (> 6_000_000_000)
+        addOutputs world [(besideRef 0xee, plainOut (fundsEnough short))]
+        booking world export >>= either (expectationFailure . show) (const (pure ()))
+
+    it "refuses as before, with no figure, a deposit that no ada there is could cover" $ do
+        export <- loadExport "kli-export-single.cesr"
+        world <- newWorld 1_000
+        outcome <- registerRegistration (runtimeOf noFaults world) (\_ -> pure ()) (registerRequestOf world export){registerDeposit = Just 10_000_000_000_000_000_000}
+        case outcome of
+            Left failure -> unlines (renderRegisterFailure failure) `shouldSatisfy` (not . ("is enough" `isInfixOf`))
+            Right _ -> expectationFailure "a deposit of more than all ada was booked"
+
+    it "says why no figure follows the refusal when a read fails while the figures are made, whichever read it is" $ do
+        export <- loadExport "kli-export-single.cesr"
+        -- a registration that is refused for funds, whose read of the wallet numbered as given (from 0) fails
+        let reading failing = do
+                world <- newWorld 1_000
+                holdOnly world [(0xb1, plainOut 20_000_000)]
+                readsMade <- newIORef (0 :: Int)
+                let runtime = runtimeOf noFaults world
+                    faulty =
+                        runtime
+                            { rtUtxosAt = \address -> do
+                                earlier <- atomicModifyIORef' readsMade (\n -> (n + 1, n))
+                                when (earlier == failing) (throwIO (userError "the provider went away"))
+                                rtUtxosAt runtime address
+                            }
+                outcome <- registerRegistration faulty (\_ -> pure ()) (registerRequestOf world export)
+                (,) (either (unlines . renderRegisterFailure) (const "") outcome) <$> readIORef readsMade
+        (_, total) <- reading (-1)
+        said <- mapM (fmap fst . reading) [0 .. total - 1]
+        said `shouldSatisfy` all ("the provider went away" `isInfixOf`)
+        filter ("what would be enough could not be read: " `isInfixOf`) said `shouldSatisfy` (not . null)
+        filter ("what would be enough could not be read: " `isInfixOf`) said `shouldSatisfy` all ("build-refused: FeeRefused" `isInfixOf`)
   where
     shortOf = \case
         Left (RegisterFundsShort short) -> pure short
         other -> fail ("not a refusal for funds: " <> show other)
+    booking world export = registerRegistration (runtimeOf noFaults world) (\_ -> pure ()) (registerRequestOf world export)
+    shortWallets =
+        [ ("59 ada plain beside 25 ada with 100 tokens", [(besideRef 0xb1, plainOut 59_000_000), (besideRef 0xb2, tokensOut 100 25_000_000)])
+        , ("a wallet whose one output holds a token beside 2,000 ada", [(besideRef 0xb1, tokensOut 1 2_000_000_000)])
+        , ("1,200 outputs of 1 ada", [(TxIn (txIdOfTag 0xc0) (TxIx index), plainOut 1_000_000) | index <- [0 .. 1_199]])
+        ]
     -- the lovelace of the booking wallet's outputs that hold a published script
     publishedLovelace world = do
         chain <- readIORef (worldChain world)
         pure (sum [lovelace | out <- Map.elems (chainOutputs chain), out ^. addrTxOutL == walletAddress, out ^. referenceScriptTxOutL /= SNothing, let Coin lovelace = out ^. coinTxOutL])
+
+-- | How the advice names the figure.
+enoughIs :: FundsShort -> String -> String
+enoughIs short rest = "one output of " <> show (fundsEnough short) <> " lovelace that holds nothing else" <> rest
 
 -- | What the line of a registration refused for limits that would not stand still says.
 limitsMoved :: String

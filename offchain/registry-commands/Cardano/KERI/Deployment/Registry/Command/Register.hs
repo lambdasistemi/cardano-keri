@@ -143,6 +143,7 @@ runRegistryRegisterWith resolver writer settings = finishCommand (rgTrace settin
 -- | The refusal a booking stopped on, when it stopped on one, whatever settled before it.
 registerRefusal :: RegisterFailure -> Maybe Refusal
 registerRefusal = \case
+    RegisterWalletAdvice failure _ -> registerRefusal failure
     RegisterRefused refusal -> Just refusal
     RegisterRefusedAfterPremint _ _ refusal -> Just refusal
     RegisterAfterCertificates _ inner -> registerRefusal inner
@@ -199,6 +200,7 @@ partial when its journal records a send) when the premint had been sent. A premi
 -}
 registerStopClass :: Bool -> RegisterFailure -> OutcomeClass
 registerStopClass staged = \case
+    RegisterWalletAdvice failure _ -> registerStopClass staged failure
     RegisterTransaction (NodeDown _) -> NodeUnavailable
     RegisterStepStopped _ (NodeDown _) -> NodeUnavailable
     -- a stop after certificates settled: the provider being down is then a refusal that names what was sent, as after the premint
@@ -248,8 +250,14 @@ renderStop =
             ]
         RegisterLimitsChanged ->
             ["ckeri: registry register " <> phrase Command <> ": the network's limits changed while the registration was prepared; nothing was sent"]
+        -- the advice is the second sentence, before the line that says nothing was spent
+        RegisterWalletAdvice failure advice ->
+            let second = either unreadWords (\short -> enoughWords short <> " would be enough for this registration; " <> holdingWords short) advice
+             in case renderStop failure of
+                    refusal : rest -> refusal : second : rest
+                    [] -> [second]
         RegisterFundsShort short ->
-            [ "ckeri: registry register " <> phrase Command <> ": " <> fundsWords short
+            [ "ckeri: registry register " <> phrase Command <> ": funds-below-requirement: " <> enoughWords short <> " is enough for this registration; " <> holdingWords short
             , zeroSpend
             ]
         RegisterUnsendable step refused ->
@@ -311,23 +319,30 @@ renderStop =
         NotHandedOver _ _ -> True
         _ -> False
 
-{- | What a wallet lacks, in words: the figure it needs and the figure it has, both of the outputs the command may spend, and what it
-holds beside them.
--}
-fundsWords :: FundsShort -> String
-fundsWords short =
-    "funds-below-requirement: the registration needs at least "
-        <> show (fundsNeeded short)
-        <> " lovelace in outputs this command may spend (not a published script, nor a datum that is not a repayment of this application), the wallet holds "
+-- | The figure the advice names.
+enoughWords :: FundsShort -> String
+enoughWords short = "one output of " <> show (fundsEnough short) <> " lovelace that holds nothing else"
+
+-- | What the wallet holds: what the command may spend and what of it sits beside tokens, and what it may not spend.
+holdingWords :: FundsShort -> String
+holdingWords short =
+    "the wallet holds "
         <> show (fundsSpendable short)
-        <> intercalate "" ["; " <> said | said <- beside]
+        <> " lovelace in outputs this command may spend (not a published script, nor a datum that is not a repayment of this application)"
+        <> intercalate "" [", " <> show (fundsBesideTokens short) <> " of them beside tokens" | fundsBesideTokens short > 0]
+        <> intercalate "" ["; held and not spent: " <> intercalate ", " unspent | not (null unspent)]
   where
-    beside =
-        [show (fundsBesideTokens short) <> " of them beside tokens" | fundsBesideTokens short > 0]
-            <> ["held and not spent: " <> intercalate ", " unspent | not (null unspent)]
     unspent =
         [show (fundsBesideScripts short) <> " lovelace with published scripts" | fundsBesideScripts short > 0]
             <> [show (fundsUnderData short) <> " lovelace under other data" | fundsUnderData short > 0]
+
+-- | What is said after a refusal whose figures could not be read.
+unreadWords :: SubmitError -> String
+unreadWords failure = "what would be enough could not be read: " <> evidence said
+  where
+    said = case failure of
+        NodeFailed message -> message
+        other -> show other
 
 -- | Why the node would refuse a transaction as it was built, in words.
 unsendableWords :: Unsendable -> String

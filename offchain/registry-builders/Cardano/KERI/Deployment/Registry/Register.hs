@@ -54,7 +54,7 @@ import Cardano.KERI.Deployment.Registry.Transaction.Balance (isFundable)
 import Cardano.KERI.Deployment.Registry.Transaction.Certificate (ChunkCertificate (..), chunkCertificatesOf, mintChunkCertificate)
 import Cardano.KERI.Deployment.Registry.Transaction.Register (bookRegistrations, premintHashProof)
 import Cardano.KERI.Deployment.Registry.Transaction.Registration (BookedRequest (..), eligibleOpening, registrationRecord)
-import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..), ValidityPlan, activeTokenName, checkpointAddress, statePolicyId)
+import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..), RegistryTransactionError (..), ValidityPlan, activeTokenName, checkpointAddress, statePolicyId)
 import Cardano.KERI.Deployment.Script (Blueprint, Observers (..), ScriptArtifact (..))
 import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..), transactionId)
 import Cardano.Ledger.Address (Addr)
@@ -170,6 +170,8 @@ data RegisterFailure
       RegisterBookingForeseen !SubmitError
     | -- | the wallet's spendable outputs do not cover what the whole chain takes: said before anything is sent or staged
       RegisterFundsShort !FundsShort
+    | -- | a refusal kept as it stands, followed by what one more output would be enough with, or by why that could not be read
+      RegisterWalletAdvice !RegisterFailure !(Either SubmitError FundsShort)
     | -- | the network's parameters changed during the rehearsal, and again during the one made over the new ones
       RegisterLimitsChanged
     | -- | a transaction built before anything was sent or staged is one the node would refuse although its scripts pass: the step it is of (the booking when none) and why
@@ -178,8 +180,8 @@ data RegisterFailure
 
 -- | What a wallet too small for a registration is told, in lovelace.
 data FundsShort = FundsShort
-    { fundsNeeded :: !Integer
-    -- ^ what the outputs that fund the chain must hold, at least
+    { fundsEnough :: !Integer
+    -- ^ what one output holding nothing else is enough with for this registration
     , fundsSpendable :: !Integer
     -- ^ what the outputs the command may spend hold
     , fundsBesideTokens :: !Integer
@@ -232,23 +234,116 @@ rehearsed rt request = readParameters >>= either (pure . Left) (over False)
     readParameters = first unread <$> tryNode (trQueryProtocolParams (rtTransactions rt))
     unread = RegisterTransaction . nodeFailure rt
     over again parameters = do
-        outcome <-
-            rehearsal' parameters rt request [] >>= \case
-                Left failure | ofTheWallet failure -> Left . fromMaybe failure <$> shortOfFunds parameters rt request
-                found -> pure found
+        outcome <- rehearsal' parameters rt request [] >>= either (fmap Left . advised parameters rt request) (pure . Right)
         readParameters >>= \case
             Left failure -> pure (Left failure)
             Right now
                 | now == parameters -> pure outcome
                 | again -> pure (Left RegisterLimitsChanged)
                 | otherwise -> over True now
-    -- a transaction that could not be built, or that would not be accepted, may be so for want of funds
-    ofTheWallet = \case
-        RegisterBookingForeseen (BuildRefused _) -> True
-        RegisterTransaction (BuildRefused _) -> True
-        RegisterStepStopped _ (BuildRefused _) -> True
-        RegisterUnsendable _ _ -> True
-        _ -> False
+
+{- | A stop of the rehearsal with what another wallet would change about it. A transaction that could not be funded is said as the funds it
+lacks; a transaction built and refused for a measure keeps that refusal, followed by what would be enough; a stop that no wallet would
+change stands alone. When the figures cannot be read the refusal stands, followed by why.
+-}
+advised :: PParams ConwayEra -> RegistryRuntime -> RegisterRequest -> RegisterFailure -> IO RegisterFailure
+advised parameters rt request failure = case bearingOfTheWallet failure of
+    Nothing -> pure failure
+    Just bearing ->
+        fundsFigures parameters rt request >>= \case
+            Left unread -> pure (RegisterWalletAdvice failure (Left unread))
+            Right Nothing -> pure failure
+            Right (Just short) -> pure $ case bearing of
+                Unfunded -> RegisterFundsShort short
+                Measured -> RegisterWalletAdvice failure (Right short)
+
+-- | How the wallet bears on a stop: no transaction could be funded from it, or one was built and refused for a measure of it.
+data Bearing = Unfunded | Measured
+
+bearingOfTheWallet :: RegisterFailure -> Maybe Bearing
+bearingOfTheWallet = \case
+    RegisterBookingForeseen (BuildRefused refusal) -> ofBuild refusal
+    RegisterTransaction (BuildRefused refusal) -> ofBuild refusal
+    RegisterStepStopped _ (BuildRefused refusal) -> ofBuild refusal
+    RegisterUnsendable _ _ -> Just Measured
+    _ -> Nothing
+  where
+    ofBuild = \case
+        FeeRefused _ -> Just Unfunded
+        NotEnoughFunds _ -> Just Unfunded
+        BalanceRefused _ -> Just Unfunded
+        TransactionTooLarge _ _ -> Just Measured
+        _ -> Nothing
+
+{- | What one output holding nothing else would be enough with, and what the wallet holds beside it. The chain is rehearsed again from one
+large output in place of what the wallet may spend, large enough for twice what the booking locks under the registry's terms and more: the
+most any transaction built then takes out of it, with the least a change output holds, is enough. Nothing is said when the chain cannot be
+built from that output either, or when the terms ask for more than all the ada there is. A read that fails is the answer.
+-}
+fundsFigures :: PParams ConwayEra -> RegistryRuntime -> RegisterRequest -> IO (Either SubmitError (Maybe FundsShort))
+fundsFigures parameters rt request
+    | ample > allAda = pure (Right Nothing)
+    | otherwise =
+        tryNode (rtUtxosAt rt payer) >>= \case
+            Left failure -> pure (Left (nodeFailure rt failure))
+            Right wallet -> do
+                built <- newIORef []
+                let transactions = rtTransactions rt
+                    probe =
+                        rt
+                            { rtUtxosAt = \address ->
+                                (if address == payer then filter (not . isFundable . snd) else id) <$> rtUtxosAt rt address
+                            , rtTransactions =
+                                transactions
+                                    { trForesee = \held tx -> do
+                                        modifyIORef' built ((held <> [tx]) :)
+                                        trForesee transactions held tx
+                                    }
+                            }
+                rehearsal' parameters probe request [funding] >>= \case
+                    Left (RegisterTransaction failure) | ofNode failure -> pure (Left failure)
+                    Left (RegisterStepStopped _ failure) | ofNode failure -> pure (Left failure)
+                    Left _ -> pure (Right Nothing)
+                    Right _ -> do
+                        chains <- readIORef built
+                        pure . Right . Just $
+                            FundsShort
+                                { fundsEnough = maximum (0 : concatMap taken chains) + leastChange
+                                , fundsSpendable = lovelaceOf isFundable wallet
+                                , fundsBesideTokens = lovelaceOf (\out -> isFundable out && holdsTokens out) wallet
+                                , fundsBesideScripts = lovelaceOf hasScript wallet
+                                , fundsUnderData = lovelaceOf (\out -> not (isFundable out) && not (hasScript out)) wallet
+                                }
+  where
+    payer = registerPayer request
+    terms = termsOfIdentity (registerIdentity request)
+    locked =
+        fromMaybe (depositFloorTotal (depositFloor terms)) (registerDeposit request)
+            + registrationCost (registryParameters terms)
+            + minimumTip (registryParameters terms)
+    ample = 2 * locked + 1_000_000_000
+    allAda = 45_000_000_000_000_000
+    large = mkBasicTxOut payer (MaryValue (Coin ample) mempty)
+    funding = mkBasicTx (mkBasicTxBody & outputsTxBodyL .~ StrictSeq.singleton large)
+    Coin leastChange = getMinCoinTxOut parameters large
+    -- what the last transaction of a chain takes of the large output: all of it but the change it gives back, its last output
+    taken chain =
+        [ ample - change
+        | tx <- take 1 (reverse chain)
+        , out <- take 1 (reverse (toList (tx ^. bodyTxL . outputsTxBodyL)))
+        , let Coin change = out ^. coinTxOutL
+        ]
+    lovelaceOf :: (TxOut ConwayEra -> Bool) -> [(TxIn, TxOut ConwayEra)] -> Integer
+    lovelaceOf counted outputs = sum [lovelace | (_, out) <- outputs, counted out, let Coin lovelace = out ^. coinTxOutL]
+    hasScript out = out ^. referenceScriptTxOutL /= SNothing
+    holdsTokens out = case out ^. valueTxOutL of MaryValue _ assets -> assets /= mempty
+
+-- | Whether a stop is a read of the node that failed, which says nothing of a transaction.
+ofNode :: SubmitError -> Bool
+ofNode = \case
+    NodeFailed _ -> True
+    NodeDown _ -> True
+    _ -> False
 
 {- | One rehearsal over the runtime given, as if the transactions given had landed before it: the units each step was evaluated at, or
 what stops it. A stop of the booking itself is said as the booking's; a stop of a step before it is the step's, and nothing was sent either
@@ -284,68 +379,8 @@ rehearsal' parameters rt request landed = do
         let needed = fromRight [] (chunkCertificatesOf (registerExport request))
          in Just (maybe PremintStep (CertificateStep . certificateIndex) (listToMaybe (drop (length certificates) needed)))
     ofBooking (Just _) (RegisterTransaction failure) | not (ofNode failure) = RegisterBookingForeseen failure
-    ofBooking _ failure = failure
     -- a node that failed a read says nothing of the transaction: it is a failure of the run, as it is everywhere else
-    ofNode = \case
-        NodeFailed _ -> True
-        NodeDown _ -> True
-        _ -> False
-
-{- | What the wallet lacks, when funds are what stops it. The chain is rehearsed again from one large output of lovelace in place of
-what the wallet may spend: the most any transaction built then takes out of that output, with the least a change output holds, is what the
-outputs that fund the chain must hold at least. Nothing is said when the chain cannot be built from that output either, or when the wallet
-holds as much.
--}
-shortOfFunds :: PParams ConwayEra -> RegistryRuntime -> RegisterRequest -> IO (Maybe RegisterFailure)
-shortOfFunds parameters rt request =
-    tryNode (rtUtxosAt rt payer) >>= \case
-        Left _ -> pure Nothing
-        Right wallet -> do
-            built <- newIORef []
-            let transactions = rtTransactions rt
-                probe =
-                    rt
-                        { rtUtxosAt = \address ->
-                            (if address == payer then filter (not . isFundable . snd) else id) <$> rtUtxosAt rt address
-                        , rtTransactions =
-                            transactions
-                                { trForesee = \held tx -> do
-                                    modifyIORef' built ((held <> [tx]) :)
-                                    trForesee transactions held tx
-                                }
-                        }
-            rehearsal' parameters probe request [funding] >>= \case
-                Left _ -> pure Nothing
-                Right _ -> do
-                    chains <- readIORef built
-                    let needed = maximum (0 : concatMap taken chains) + leastChange
-                        short =
-                            FundsShort
-                                { fundsNeeded = needed
-                                , fundsSpendable = lovelaceOf isFundable wallet
-                                , fundsBesideTokens = lovelaceOf (\out -> isFundable out && holdsTokens out) wallet
-                                , fundsBesideScripts = lovelaceOf hasScript wallet
-                                , fundsUnderData = lovelaceOf (\out -> not (isFundable out) && not (hasScript out)) wallet
-                                }
-                    pure (if needed > fundsSpendable short then Just (RegisterFundsShort short) else Nothing)
-  where
-    payer = registerPayer request
-    -- more than the chain of a registration takes, whatever deposit is asked
-    ample = 4_000_000_000 + 2 * fromMaybe 0 (registerDeposit request)
-    large = mkBasicTxOut payer (MaryValue (Coin ample) mempty)
-    funding = mkBasicTx (mkBasicTxBody & outputsTxBodyL .~ StrictSeq.singleton large)
-    Coin leastChange = getMinCoinTxOut parameters large
-    -- what the last transaction of a chain takes of the large output: all of it but the change it gives back, its last output
-    taken chain =
-        [ ample - change
-        | tx <- take 1 (reverse chain)
-        , out <- take 1 (reverse (toList (tx ^. bodyTxL . outputsTxBodyL)))
-        , let Coin change = out ^. coinTxOutL
-        ]
-    lovelaceOf :: (TxOut ConwayEra -> Bool) -> [(TxIn, TxOut ConwayEra)] -> Integer
-    lovelaceOf counted outputs = sum [lovelace | (_, out) <- outputs, counted out, let Coin lovelace = out ^. coinTxOutL]
-    hasScript out = out ^. referenceScriptTxOutL /= SNothing
-    holdsTokens out = case out ^. valueTxOutL of MaryValue _ assets -> assets /= mempty
+    ofBooking _ failure = failure
 
 {- | A script the evaluation stopped for want of units ran under the most one transaction may use, whatever its purpose declared: the
 stop names the purpose and that limit, in place of the evaluator's dump, which names neither.
@@ -384,6 +419,7 @@ unitsOfStep = \case
 -- | The step whose transaction the evaluation refused, when a stop is such a refusal.
 stepRefused :: RegisterFailure -> Maybe (Maybe RegisterStep)
 stepRefused = \case
+    RegisterWalletAdvice failure _ -> stepRefused failure
     RegisterAfterCertificates _ inner -> stepRefused inner
     RegisterStepEvaluationRefused step _ -> Just (Just step)
     RegisterStepStopped step failure | evaluating failure -> Just (Just step)

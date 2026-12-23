@@ -244,7 +244,7 @@ chain_settings_dir=$work/settings-chain
 chain_settings_probe() { # chain_settings_probe FLAKE-REFERENCE: the checks of scripts/check-demo-settings.sh with the demo-settings of that reference
   rm -rf "$chain_settings_dir"
   mkdir -p "$chain_settings_dir"
-  nix develop --quiet --no-write-lock-file --ignore-environment --keep HOME --keep TERM "$1" --command bash "$repo/scripts/check-demo-settings.sh" "$chain_settings_dir"
+  nix develop --quiet --no-write-lock-file --ignore-environment --keep HOME --keep TERM "$1" --command bash "$repo/scripts/check-demo-settings.sh" "$chain_settings_dir" "$(command -v ln)" "$(command -v chmod)"
 }
 rc=0
 chain_settings_probe "git+file://$repo?dir=offchain#demo" >"$work/chain-settings.out" 2>"$work/chain-settings.stderr" || rc=$?
@@ -259,7 +259,10 @@ mkdir -p "$XDG_CONFIG_HOME/cwt"
 printf 'koios-url: https://preprod.koios.rest/api/v1\nnetwork-magic: 1\n' >"$XDG_CONFIG_HOME/cwt/config.yaml"
 printf '{}\n' >singular.json
 ALWAYSPREPROD
-if chain_settings_probe "path:$work/copy8b?dir=offchain#demo" >/dev/null 2>&1; then die "control: a demo-settings that always writes preprod's settings passed probe 5b, so it cannot fail"; fi
+rc=0
+chain_settings_probe "path:$work/copy8b?dir=offchain#demo" >"$work/copy8b.said" 2>&1 || rc=$?
+{ [ "$rc" -ne 0 ] && grep -q "check-demo-settings: local chain: config.yaml holds" "$work/copy8b.said"; } ||
+  die "control: a demo-settings that always writes preprod's settings was not refused by probe 5b for the chain it writes (exit $rc): $(cat "$work/copy8b.said")"
 echo "control 8b: a demo-settings that writes preprod's settings whatever it is given is found"
 # ---- probe 6: every command the runbook runs inside the shell is one the shell holds
 # One convention marks what is typed where, in the runbook and here. In a code block: ```sh is typed inside the shell and ```sh outside is typed outside it. In a sentence: an inline code span

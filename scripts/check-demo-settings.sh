@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # demo-settings on a chain that is not preprod, the state token alone, and a write that fails
-#   check-demo-settings.sh FOLDER
+#   check-demo-settings.sh FOLDER [LN CHMOD]
 #
 # FOLDER is empty and is the caller's to remove. The `demo-settings` judged is the one on the PATH; check-demo-shell.sh runs this inside the demo shell,
-# so only the shell's own builtins and programs are used here (cat, mkdir, rm).
+# so only the shell's own builtins and programs are used here (cat, mkdir, rm). LN and CHMOD make two fixtures the shell has no program for; they judge nothing.
 set -u
-work=${1:?usage: check-demo-settings.sh FOLDER}
+work=${1:?usage: check-demo-settings.sh FOLDER [LN CHMOD]}
+ln=${2:-ln}
+chmod=${3:-chmod}
 failures=0
 fail() {
   printf 'check-demo-settings: %s\n' "$*" >&2
@@ -27,10 +29,11 @@ fresh() {
   export XDG_CONFIG_HOME="$work/$1/config"
   wallet=$XDG_CONFIG_HOME/cwt/config.yaml
 }
-# run ARGS...: demo-settings, its status in $status and its standard error in $said
+# run ARGS...: demo-settings, its status in $status, its standard output in $out and its standard error in $said
 run() {
-  said=$(demo-settings "$@" 2>&1 >/dev/null)
+  out=$(demo-settings "$@" 2>"$work/said")
   status=$?
+  said=$(<"$work/said")
 }
 read_file() { [ -e "$1" ] && printf '%s' "$(<"$1")"; }
 expect_file() { # expect_file CASE PATH TEXT
@@ -48,6 +51,14 @@ expect_refusal() { # expect_refusal CASE WORD...: the run failed, said one line,
 expect_nothing_written() { # expect_nothing_written CASE
   [ ! -e "$wallet" ] && [ ! -e singular.json ] || fail "$1: a file was written"
 }
+# own_wallet: a wallet configuration file the person already has, with a setting this command does not write
+own_wallet() {
+  mkdir -p "$XDG_CONFIG_HOME/cwt"
+  printf '%s\nsigning-key-vault: /v\n' "$local_text" >"$wallet"
+}
+own_text=$local_text$'\nsigning-key-vault: /v'
+token_text=$'{\n  "state-token": "'"$token"$'"\n}'
+dropped='state token singular.json held before is not in it'
 
 # ---- a chain that is not preprod is written from typed flags
 fresh local
@@ -76,6 +87,13 @@ run --koios-url "$url" --network-magic 764824073 --network-time "$chain"
 expect_refusal "mainnet" mainnet
 expect_nothing_written "mainnet"
 
+for spelled in 0764824073 042; do
+  fresh "leading-zero-$spelled"
+  run --koios-url "$url" --network-magic "$spelled" --network-time "$chain"
+  expect_refusal "the magic $spelled" --network-magic "leading zero"
+  expect_nothing_written "the magic $spelled"
+done
+
 fresh no-time-folder
 run --koios-url "$url" --network-magic 42 --network-time "$work/absent"
 expect_refusal "network time folder that does not exist" "$work/absent"
@@ -98,15 +116,99 @@ expect_file "a second token" singular.json $'{\n  "state-token": "'"$other"$'"\n
 run --state-token "$token" --force
 expect_file "token alone with --force" "$wallet" "$local_text"
 
-fresh token-keeps-keys
-printf '{"blueprint": "/x/plutus.json"}\n' >singular.json
-mkdir -p "$XDG_CONFIG_HOME/cwt"
-printf '%s\nsigning-key-vault: /v\n' "$local_text" >"$wallet"
+# singular.json that holds more than this command writes is left as it is, its content not printed, and no other file is made
+n=0
+for content in \
+  '{"passphrase": "private value"}' \
+  '{"blueprint": "/private value/plutus.json"}' \
+  '{"registry": "private value"}' \
+  '{"state-token": "'"$other"'", "blueprint": "private value"}' \
+  '{"state\u002dtoken": "'"$other"'"}' \
+  '{"state-token": "private value"}' \
+  '{"state-token": "'"$other"'"}{}' \
+  'not json: private value' \
+  ''; do
+  n=$((n + 1))
+  fresh "token-beside-$n"
+  printf '%s\n' "$content" >singular.json
+  for flags in "" --force; do
+    run --state-token "$token" $flags
+    expect_refusal "token alone on [$content] $flags" singular.json
+    expect_file "token alone on [$content] $flags" singular.json "$content"
+    [[ $out$said != *"private value"* ]] || fail "token alone on [$content] $flags: the content is printed"
+    [ ! -e "$wallet" ] || fail "token alone on [$content] $flags: the wallet configuration file was made"
+  done
+done
+
+# what this command writes is taken, white space aside, and the wallet configuration file that exists is kept
+n=0
+for content in '{}' '  { }  ' '{"state-token":"'"$other"'"}' $'{\n\t"state-token" : "'"$other"$'"\n}'; do
+  n=$((n + 1))
+  fresh "token-over-$n"
+  own_wallet
+  printf '%s\n' "$content" >singular.json
+  run --state-token "$token"
+  [ "$status" -eq 0 ] || fail "token alone on [$content]: refused: $said"
+  expect_file "token alone on [$content]" singular.json "$token_text"
+  expect_file "token alone on [$content]" "$wallet" "$own_text"
+done
+
+# ---- both files are looked at before either is written
+fresh registry-read-only
+own_wallet
+printf '{}\n' >singular.json
+"$chmod" a-w singular.json
+run --force
+expect_refusal "a registry file that cannot be written, with --force" singular.json
+expect_file "a registry file that cannot be written, with --force" "$wallet" "$own_text"
+expect_file "a registry file that cannot be written, with --force" singular.json '{}'
 run --state-token "$token"
-expect_file "token beside another key" singular.json '{"state-token": "'"$token"'", "blueprint": "/x/plutus.json"}'
-expect_file "token beside another key" "$wallet" "$local_text"$'\nsigning-key-vault: /v'
-run --state-token "$other"
-expect_file "token replaced beside another key" singular.json '{"state-token": "'"$other"'", "blueprint": "/x/plutus.json"}'
+expect_refusal "a registry file that cannot be written, the token alone" singular.json
+rm -f "$wallet"
+run --state-token "$token"
+expect_refusal "a registry file that cannot be written, the token alone and no wallet file" singular.json
+[ ! -e "$wallet" ] || fail "a registry file that cannot be written: the wallet configuration file was made"
+
+fresh registry-link
+own_wallet
+printf '{}\n' >elsewhere.json
+"$ln" -s elsewhere.json singular.json
+for flags in --force "--state-token $token"; do
+  run $flags
+  expect_refusal "a registry file that is a link ($flags)" singular.json link
+  expect_file "a registry file that is a link ($flags)" "$wallet" "$own_text"
+  expect_file "a registry file that is a link ($flags)" elsewhere.json '{}'
+done
+
+fresh registry-without-wallet
+printf '{}\n' >singular.json
+run
+expect_refusal "a registry file that exists and no wallet file" singular.json
+[ ! -e "$wallet" ] || fail "a registry file that exists and no wallet file: the wallet configuration file was made"
+
+# ---- the file of a trial is removed only by the run that made it: the script run by `exec` has the number of the shell that made this one
+fresh trial-of-another
+said=$(bash -c 'printf kept >"singular.json.new-$$"; exec demo-settings --state-token "$1"' bash "$token" 2>&1 >/dev/null)
+status=$?
+expect_refusal "a file in the way of the trial" singular.json
+left=(singular.json.new-*)
+expect_file "a file in the way of the trial" "${left[0]}" kept
+[ ! -e singular.json ] || fail "a file in the way of the trial: singular.json was written"
+
+# ---- a chain written over a registry says that its state token is gone
+fresh token-dropped
+run --state-token "$token"
+run --force
+[ "$status" -eq 0 ] || fail "a chain over a registry: refused: $said"
+expect_file "a chain over a registry" singular.json '{}'
+[[ $out == *"$dropped"* ]] || fail "a chain over a registry does not say the state token is gone: $out"
+run --force
+[[ $out != *"$dropped"* ]] || fail "a chain over no state token says one is gone: $out"
+run --state-token "$token"
+run --koios-url "$url" --network-magic 42 --network-time "$chain" --state-token "$token" --force
+[[ $out != *"$dropped"* ]] || fail "a chain over the same state token says it is gone: $out"
+run --koios-url "$url" --network-magic 42 --network-time "$chain" --state-token "$other" --force
+[[ $out == *"$dropped"* ]] || fail "a chain with another state token does not say the former one is gone: $out"
 
 fresh token-empty-home
 run --state-token "$token"
@@ -114,13 +216,7 @@ run --state-token "$token"
 expect_file "token on an empty folder" "$wallet" "$preprod_text"
 expect_file "token on an empty folder" singular.json $'{\n  "state-token": "'"$token"$'"\n}'
 
-# ---- what cannot be edited or written is refused in one line and the former file is still there
-fresh not-an-object
-printf 'not json\n' >singular.json
-run --state-token "$token"
-expect_refusal "a settings file that is not an object" singular.json
-expect_file "a settings file that is not an object" singular.json 'not json'
-
+# ---- a write that fails is refused in one line and the former file is still there
 fresh failed-write
 run --state-token "$token"
 # a file size limit of nothing makes every write of a byte fail, as a full disk does

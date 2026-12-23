@@ -6,8 +6,9 @@
 # configuration file $XDG_CONFIG_HOME/cwt/config.yaml (under $HOME/.config when the variable is not set). With no chain flag it is preprod (its Koios address and magic 1), whose network
 # time is the recording packaged with the commands, so none is written; any other test chain needs all three. The registry is the other file: singular.json in the working directory holds
 # the state token, which is left out before the registry exists (the deploy prints it) and given once it does or when the registry was given to the person.
-# --state-token alone changes the state token and nothing else: the wallet configuration file is made (preprod's) only when there is none, and every other key of singular.json is kept.
-# Otherwise an existing file is not overwritten unless --force says so. What was written is printed.
+# --state-token alone changes the state token and nothing else: the wallet configuration file is made (preprod's) only when there is none, and singular.json is written only when
+# it is absent or holds nothing but {} or one state token; any other content is left as it is. Otherwise an existing file is not overwritten unless --force says so.
+# Both files are looked at before either is written. What was written is printed.
 # Only the shell's own builtins, mkdir and rm are used: the shell holds no other program for this.
 usage() {
   printf 'usage: demo-settings [--koios-url URL --network-magic N --network-time DIR] [--state-token POLICY.NAME] [--force]\n' >&2
@@ -81,8 +82,8 @@ if [ -n "$url$magic$time_folder" ]; then
   [ -n "$magic" ] || missing="$missing --network-magic"
   [ -n "$time_folder" ] || [ "$magic" = 1 ] || missing="$missing --network-time"
   [ -z "$missing" ] || refuse "a chain is --koios-url, --network-magic and, when it is not preprod, --network-time; missing:$missing" 2
-  [[ $magic =~ ^[0-9]+$ ]] || refuse "--network-magic is a number; $magic is not" 2
-  [ "$magic" != 764824073 ] || refuse "--network-magic $magic is mainnet; the demo is for test networks only" 2
+  [[ $magic =~ ^(0|[1-9][0-9]{0,9})$ ]] || refuse "--network-magic is a number, written without a leading zero; $magic is not" 2
+  [ "$magic" -ne 764824073 ] || refuse "--network-magic $magic is mainnet; the demo is for test networks only" 2
   [[ $url =~ ^https?://[^[:space:]\"\'#{}\\]+$ ]] || refuse "--koios-url is an http or https address without spaces, quotes or #; $url is not" 2
   wallet_text="koios-url: $(yaml_value "$url")"$'\n'"network-magic: $magic"
   if [ -n "$time_folder" ]; then
@@ -103,20 +104,33 @@ fi
 wallet_directory=${XDG_CONFIG_HOME:-${HOME:?demo-settings: HOME is not set}/.config}/cwt
 wallet_file=$wallet_directory/config.yaml
 
-# can_write PATH TEXT: TEXT can be written beside PATH: a full disk or a folder that is not writable is found before PATH is touched
+# can_write PATH TEXT: TEXT can be written beside PATH: a full disk or a folder that is not writable is found before PATH is touched. The file of the trial is removed only when this
+# run made it
 can_write() {
   local trial=$1.new-$$ written=0
   set -o noclobber
-  { printf '%s\n' "$2" >"$trial"; } 2>/dev/null || written=1
+  if { : >"$trial"; } 2>/dev/null; then
+    { printf '%s\n' "$2" >>"$trial"; } 2>/dev/null || written=1
+    rm -f "$trial" 2>/dev/null
+  else
+    written=1
+  fi
   set +o noclobber
-  rm -f "$trial" 2>/dev/null
   return "$written"
+}
+# look PATH TEXT MAY_REPLACE: refuses a PATH this run cannot write TEXT to. Both files are looked at before either is written, so a refusal leaves both as they were
+look() {
+  [ ! -L "$1" ] || refuse "$1 is a link; settings are not written through it, and nothing was written"
+  if [ -e "$1" ]; then
+    [ "$3" = yes ] || refuse "$1 exists and is left as it is; run it again with --force to replace it"
+    [ -f "$1" ] && [ -r "$1" ] && [ -w "$1" ] || refuse "cannot write $1; nothing was written"
+  fi
+  can_write "$1" "$2" || refuse "cannot write $1; nothing was written"
 }
 # replace_file PATH TEXT: the file that exists is replaced; when it cannot be written it is left as it was
 replace_file() {
   local former
   former=$(<"$1")
-  can_write "$1" "$2" || refuse "cannot write $1; it is left as it was"
   if ! { printf '%s\n' "$2" >|"$1"; } 2>/dev/null; then
     { printf '%s\n' "$former" >|"$1"; } 2>/dev/null
     refuse "cannot write $1; check what it holds before the next command"
@@ -126,7 +140,6 @@ replace_file() {
 # in which another run or a link can make the write land on something that exists: a file, a file made a moment ago, a link, even a link to nothing, is left as it is
 create_file() {
   local made=0
-  can_write "$1" "$2" || refuse "cannot write $1"
   set -o noclobber
   { printf '%s\n' "$2" >"$1"; } 2>/dev/null || made=1
   set +o noclobber
@@ -136,59 +149,51 @@ create_file() {
   fi
   refuse "cannot write $1"
 }
-# write_file PATH TEXT: told to replace (--force), an existing file is replaced; not told, the file must be new
+# write_file PATH TEXT MAY_REPLACE: a file that exists is replaced only when it may be; any other file must be new
 write_file() {
-  if [ "$force" = yes ] && [ -e "$1" ]; then
+  if [ "$3" = yes ] && [ -e "$1" ]; then
     replace_file "$1" "$2"
   else
     create_file "$1" "$2"
   fi
 }
 
-# with_token TEXT: the flat JSON object TEXT with the state token set and every other key as it was; it fails when TEXT is not such an object
-with_token() {
-  local string='"([^"\\]|\\.)*"' value member body held
-  value="($string|-?[0-9]+(\\.[0-9]+)?([eE][+-]?[0-9]+)?|true|false|null)"
-  member="[[:space:]]*$string[[:space:]]*:[[:space:]]*$value[[:space:]]*"
-  [[ $1 =~ ^[[:space:]]*\{(($member,)*$member|[[:space:]]*)\}[[:space:]]*$ ]] || return 1
-  body=${BASH_REMATCH[1]}
-  if [[ $1 =~ (\"state-token\"[[:space:]]*:[[:space:]]*)$value ]]; then
-    held=${BASH_REMATCH[0]}
-    printf '%s' "${1/"$held"/"${BASH_REMATCH[1]}\"$token\""}"
-  elif [[ $body =~ ^[[:space:]]*$ ]]; then
-    printf '%s' "$registry_text"
-  else
-    printf '%s' "${1%%\{*}{\"state-token\": \"$token\", ${1#*\{}"
-  fi
-}
-
 mkdir -p "$wallet_directory" || refuse "cannot make $wallet_directory"
 
 if [ -n "$token" ] && [ "$chain_given" = no ]; then
-  # the state token alone
-  [ ! -L singular.json ] || refuse "singular.json is a link; the state token is not written through it"
-  if [ -e singular.json ]; then
-    registry_text=$(with_token "$(<singular.json)") ||
-      refuse "singular.json is not one JSON object of text and number values; it is left as it is"
+  # the state token alone. The shell has no program that reads JSON, so singular.json is written only when it holds nothing this command would have to keep: what this command
+  # itself writes, {} or one state token
+  there=no
+  wallet_there=no
+  { [ ! -e "$wallet_file" ] && [ ! -L "$wallet_file" ]; } || wallet_there=yes
+  if [ -e singular.json ] && [ ! -L singular.json ]; then
+    there=yes
+    space='[[:space:]]*'
+    written_registry="^$space\{$space(\"state-token\"$space:$space\"[0-9a-f]{56}\.[0-9a-f]{64}\"$space)?\}$space\$"
+    [ -f singular.json ] && [ -r singular.json ] || refuse "cannot read singular.json; nothing was written"
+    [[ $(<singular.json) =~ $written_registry ]] ||
+      refuse "singular.json holds more than a state token, which this command cannot keep; it is left as it is"
   fi
-  wallet_written=no
-  if ! [ -e "$wallet_file" ] && ! [ -L "$wallet_file" ]; then
-    create_file "$wallet_file" "$wallet_text"
-    wallet_written=yes
-  fi
-  if [ -e singular.json ]; then
-    replace_file singular.json "$registry_text"
-  else
-    create_file singular.json "$registry_text"
-  fi
-  if [ "$wallet_written" = yes ]; then
-    printf 'demo-settings: wrote %s:\n%s\n' "$wallet_file" "$wallet_text"
-  else
+  look singular.json "$registry_text" "$there"
+  [ "$wallet_there" = yes ] || look "$wallet_file" "$wallet_text" no
+  [ "$wallet_there" = yes ] || create_file "$wallet_file" "$wallet_text"
+  write_file singular.json "$registry_text" "$there"
+  if [ "$wallet_there" = yes ]; then
     printf 'demo-settings: %s is left as it is\n' "$wallet_file"
+  else
+    printf 'demo-settings: wrote %s:\n%s\n' "$wallet_file" "$wallet_text"
   fi
+  printf 'demo-settings: wrote singular.json:\n%s\n' "$registry_text"
 else
-  write_file "$wallet_file" "$wallet_text"
-  write_file singular.json "$registry_text"
+  look "$wallet_file" "$wallet_text" "$force"
+  look singular.json "$registry_text" "$force"
+  former_registry=
+  [ ! -e singular.json ] || former_registry=$(<singular.json)
+  write_file "$wallet_file" "$wallet_text" "$force"
+  write_file singular.json "$registry_text" "$force"
   printf 'demo-settings: wrote %s:\n%s\n' "$wallet_file" "$wallet_text"
+  printf 'demo-settings: wrote singular.json:\n%s\n' "$registry_text"
+  if [[ $former_registry == *'"state-token"'* ]] && { [ -z "$token" ] || [[ $former_registry != *"$token"* ]]; }; then
+    printf 'demo-settings: the state token singular.json held before is not in it any more\n'
+  fi
 fi
-printf 'demo-settings: wrote singular.json:\n%s\n' "$registry_text"

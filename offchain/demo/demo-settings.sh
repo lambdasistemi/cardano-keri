@@ -1,6 +1,7 @@
 # demo-settings: write the settings of the demo: the wallet configuration file of the shared wallet settings (the chain), and singular.json in the working directory (the registry)
 #
 #   demo-settings [--koios-url URL --network-magic N --network-time DIR] [--state-token POLICY.NAME] [--force]
+#   demo-settings --show
 #
 # The chain (provider address, network magic, network time folder) is made of shared wallet settings, read by every ckeri command, by `ckeri wallet` and by Singular from the wallet
 # configuration file $XDG_CONFIG_HOME/cwt/config.yaml (under $HOME/.config when the variable is not set). With no chain flag it is preprod (its Koios address and magic 1), whose network
@@ -9,9 +10,11 @@
 # --state-token alone changes the state token and nothing else: the wallet configuration file is made (preprod's) only when there is none, and singular.json is written only when
 # it is absent or holds nothing but {} or one state token; any other content is left as it is. Otherwise an existing file is not overwritten unless --force says so.
 # Both files are looked at before either is written. What was written is printed.
+# --show writes nothing: it prints what the two files hold of what this script knows, names what is missing, unreadable or unknown, and exits 0 only when all is well. It does not ask
+# the provider, and it prints no value of a key it does not know.
 # Only the shell's own builtins, mkdir and rm are used: the shell holds no other program for this.
 usage() {
-  printf 'usage: demo-settings [--koios-url URL --network-magic N --network-time DIR] [--state-token POLICY.NAME] [--force]\n' >&2
+  printf 'usage: demo-settings [--koios-url URL --network-magic N --network-time DIR] [--state-token POLICY.NAME] [--force]\n       demo-settings --show\n' >&2
 }
 refuse() {
   printf 'demo-settings: %s\n' "$1" >&2
@@ -22,6 +25,12 @@ url=
 magic=
 time_folder=
 force=no
+if [ $# -gt 1 ]; then
+  for given in "$@"; do
+    [ "$given" != --show ] || { printf 'demo-settings: --show takes no other flag\n' >&2; usage; exit 2; }
+  done
+fi
+show_only=no
 while [ $# -gt 0 ]; do
   case $1 in
     --state-token | --koios-url | --network-magic | --network-time)
@@ -34,6 +43,10 @@ while [ $# -gt 0 ]; do
       esac
       shift 2
       ;;
+    --show)
+      show_only=yes
+      shift
+      ;;
     --force)
       force=yes
       shift
@@ -43,12 +56,14 @@ while [ $# -gt 0 ]; do
         'demo-settings writes the settings the demo commands read: the chain in the wallet configuration file, the registry in singular.json.' \
         '' \
         'usage: demo-settings [--koios-url URL --network-magic N --network-time DIR] [--state-token POLICY.NAME] [--force]' \
+        '       demo-settings --show' \
         '' \
         '  --koios-url URL            address the commands read the chain through (default: preprod'"'"'s)' \
         '  --network-magic N          number of the test network (default: 1, preprod); mainnet is refused' \
         '  --network-time DIR         network time folder of the chain; needed for every chain but preprod' \
         '  --state-token POLICY.NAME  the registry; alone, it changes nothing else' \
         '  --force                    replace files that exist' \
+        '  --show                     print what the two files hold and whether they are complete; writes nothing' \
         '' \
         'example: demo-settings --koios-url http://127.0.0.1:39145/api/v1 --network-magic 42 --network-time /home/me/time'
       exit 0
@@ -103,6 +118,84 @@ if [ -n "$token" ]; then
 fi
 wallet_directory=${XDG_CONFIG_HOME:-${HOME:?demo-settings: HOME is not set}/.config}/cwt
 wallet_file=$wallet_directory/config.yaml
+# what this script itself writes to singular.json: {} or one state token, white space aside
+space='[[:space:]]*'
+written_registry="^$space\{$space(\"state-token\"$space:$space\"[0-9a-f]{56}\.[0-9a-f]{64}\"$space)?\}$space\$"
+
+# shown_address TEXT: TEXT without what an address may carry of a password: the part before @ and the part after ?
+shown_address() {
+  local address=$1
+  [[ $address != *\?* ]] || address="${address%%\?*}?…"
+  if [[ $address =~ ^([^/]*//)[^/]*@(.*)$ ]]; then
+    address="${BASH_REMATCH[1]}…@${BASH_REMATCH[2]}"
+  fi
+  printf '%s' "$address"
+}
+wrong=0
+problem() {
+  printf 'demo-settings: %s\n' "$1" >&2
+  wrong=1
+}
+# show_chain: the lines of the wallet configuration file, and what the chain lacks
+show_chain() {
+  local line key value quote="'" shown_url= shown_magic= shown_time= part
+  if ! { [ -f "$wallet_file" ] && [ -r "$wallet_file" ]; }; then
+    problem "there is no readable wallet configuration file at $wallet_file"
+    return
+  fi
+  printf '%s:\n' "$wallet_file"
+  while IFS= read -r line || [ -n "$line" ]; do
+    [[ ! $line =~ ^[[:space:]]*(#.*)?$ ]] || continue
+    if ! [[ $line =~ ^([A-Za-z0-9_-]+):[[:space:]]*(.*)$ ]]; then
+      problem "$wallet_file holds a line this script does not read"
+      continue
+    fi
+    key=${BASH_REMATCH[1]}
+    value=${BASH_REMATCH[2]}
+    if [[ $value == "$quote"*"$quote" ]]; then
+      value=${value:1:${#value}-2}
+      value=${value//$quote$quote/$quote}
+    fi
+    case $key in
+      koios-url)
+        shown_url=$value
+        printf '  %s: %s\n' "$key" "$(shown_address "$value")"
+        ;;
+      network-magic | network-time | koios-token-file | signing-key | signing-key-vault | vault-identity)
+        [ "$key" != network-magic ] || shown_magic=$value
+        [ "$key" != network-time ] || shown_time=$value
+        printf '  %s: %s\n' "$key" "$value"
+        ;;
+      *) problem "$wallet_file holds a key this script does not know: $key" ;;
+    esac
+  done <"$wallet_file"
+  [ -n "$shown_url" ] || problem "koios-url is missing from $wallet_file"
+  [ -n "$shown_magic" ] || problem "network-magic is missing from $wallet_file"
+  [ "$shown_magic" != 764824073 ] || problem "network-magic $shown_magic is mainnet; the demo is for test networks only"
+  if [ -n "$shown_time" ]; then
+    for part in time-manifest.json shelley-genesis.json era-history.cbor; do
+      [ -r "$shown_time/$part" ] || problem "network-time $shown_time has no readable $part"
+    done
+  elif [ -n "$shown_magic" ] && [ "$shown_magic" != 1 ]; then
+    problem "network-time is missing from $wallet_file: every chain but preprod needs it"
+  fi
+}
+# show_registry: singular.json of this folder, when it holds only what this script writes
+show_registry() {
+  if ! { [ -f singular.json ] && [ -r singular.json ]; }; then
+    problem "there is no readable singular.json in this folder"
+  elif [[ $(<singular.json) =~ $written_registry ]]; then
+    printf 'singular.json:\n%s\n' "$(<singular.json)"
+  else
+    problem "singular.json holds more than a state token, which this script does not show"
+  fi
+}
+if [ "$show_only" = yes ]; then
+  show_chain
+  show_registry
+  printf 'demo-settings: the provider was not asked: this script cannot reach it\n'
+  exit "$wrong"
+fi
 
 # can_write PATH TEXT: TEXT can be written beside PATH: a full disk or a folder that is not writable is found before PATH is touched. The file of the trial is removed only when this
 # run made it
@@ -168,8 +261,6 @@ if [ -n "$token" ] && [ "$chain_given" = no ]; then
   { [ ! -e "$wallet_file" ] && [ ! -L "$wallet_file" ]; } || wallet_there=yes
   if [ -e singular.json ] && [ ! -L singular.json ]; then
     there=yes
-    space='[[:space:]]*'
-    written_registry="^$space\{$space(\"state-token\"$space:$space\"[0-9a-f]{56}\.[0-9a-f]{64}\"$space)?\}$space\$"
     [ -f singular.json ] && [ -r singular.json ] || refuse "cannot read singular.json; nothing was written"
     [[ $(<singular.json) =~ $written_registry ]] ||
       refuse "singular.json holds more than a state token, which this command cannot keep; it is left as it is"

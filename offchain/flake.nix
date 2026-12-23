@@ -1861,7 +1861,8 @@
               shardChecks shardCoverage sweepRunner sweepConsistency
               timingRunner deployRoutesRunner referenceInputMarginsRunner
               recordLookupBlueprint independentRegisterRunner
-              keripyAdmissionCheck testReleaseBlueprint testReleaseCheck;
+              keripyAdmissionCheck testReleaseBlueprint testReleaseCheck
+              externalWindowGenesis;
           });
 
           # S1 exact-artifact and complete pinned-toolchain surface. This is
@@ -2432,6 +2433,13 @@
                 nativeBuildInputs = [ pkgs.makeBinaryWrapper ];
               }
                 "makeBinaryWrapper ${pkgs.bashInteractive}/bin/bash $out/bin/bash --add-flags --norc";
+              # The chain a typed `devnet --protocol-version 11` starts in the demo shell: epochs of 900 slots, the genesis of the hosted journeys that sign outside the run. Singular's
+              # own has epochs of 100, in which a body built now expires before a deploy has sent it. A genesis folder named in the environment still wins.
+              demoDevnet = pkgs.runCommand "ckeri-demo-devnet" {
+                nativeBuildInputs = [ pkgs.makeBinaryWrapper ];
+              } "makeBinaryWrapper ${
+                inputs.singularDevnet.packages.${system}.devnet
+              }/bin/devnet $out/bin/devnet --set-default E2E_GENESIS_DIR_PROTOCOL_11 ${e2eWiring.externalWindowGenesis}";
             in pkgs.runCommand "ckeri-demo-bin" { } ''
               mkdir -p $out/bin
               ln -s ${e2eWiring.ckeriRunner}/bin/ckeri $out/bin/ckeri
@@ -2440,9 +2448,7 @@
               ln -s ${
                 inputs.singularDevnet.packages.${system}.singular
               }/bin/singular $out/bin/singular
-              ln -s ${
-                inputs.singularDevnet.packages.${system}.devnet
-              }/bin/devnet $out/bin/devnet
+              ln -s ${demoDevnet}/bin/devnet $out/bin/devnet
               # the ordinary tools the runbook reads and checks files with; the bash is the one with line editing, for the interactive form
               ln -s ${pkgs.coreutils}/bin/cat $out/bin/cat
               ln -s ${pkgs.coreutils}/bin/ls $out/bin/ls

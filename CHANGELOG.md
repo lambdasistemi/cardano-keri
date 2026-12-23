@@ -6,12 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
+
 ## 0.14.1
 
-### Testing
+This release makes `ckeri` easier to try and safer to install. The demo runs on any test chain, a local one included. A registry deploy that cannot finish in time refuses before it sends anything, and one that stops part way says what is on the chain. A terminal shows one line for each transaction instead of the trace. The DEB and the RPM install files that root alone can change.
 
-- refuse an empty spelling export hash list
-
+**If you installed the DEB or the RPM of an earlier release, replace it.** The DEB and the RPM of 0.14.0 were withdrawn on 23 December, because every user of the machine could overwrite the files they install; the older ones have the same fault. Download the package of this release and install it over the old one, `sudo dpkg -i ckeri_0.14.1_amd64.deb` or `sudo rpm -U --nosignature ckeri-0.14.1-1.x86_64.rpm`: the old files are removed. No package repository carries `ckeri`, so an upgrade of the whole system does not replace it. On a machine that also has Nix the new package stops first and prints the lines to run; do not remove the old package with the package manager there. The AppImage never had the fault.
 
 ### Security
 
@@ -21,12 +21,63 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - the demo on any test chain: `demo-settings --koios-url URL --network-magic N --network-time DIR` writes the settings of a local chain, `--state-token` changes the registry alone, and `demo-settings --show` prints what is set and what is missing
 - at a terminal with no `--trace`, `ckeri` writes one line for each transaction it sends, and one line before a batch signed from a vault; any `--trace` flag gives the trace as before
+- the DEB and the RPM install under /opt/ckeri, root's alone
+- show the present settings and start a local chain that lasts
+- say on a terminal one line for each transaction sent
+- say what is on the chain when a deploy stops part way
+- refuse a run whose transactions would expire before they are sent
+- write the settings of any test chain, and change the state token alone
 
 ### Fixed
 
 - the demo shell's `devnet` starts a local chain with epochs of 900 slots, long enough for a registry deploy
 - `ckeri registry deploy` refuses, before it builds anything, a run whose transactions would expire before they are sent (`window-too-short`), and says how long to wait
 - a deploy that stops part way says at the terminal how many of its transactions are on the chain, and what running it again costs
+- say to look on the chain first when a stopped deploy has an unknown transaction
+- read an unquoted null in the settings as a missing value
+- read settings without their comments, mask an address when it is written, and say what --force drops
+- count what a stopped deploy left on the chain from what the run knows
+- refuse a vault deploy whose transactions would expire before they are sent
+- say that what singular.json held is replaced
+- look at both settings files before writing, and edit no JSON in the shell
+- publish the version's changelog section as the release page
+- a write that signs in the run rebuilds a body whose window closed
+
+### Changed
+
+- name the trace default the registry help states
+
+### Documentation
+
+- close the specification of the demo on any chain
+- copy a fuller singular.json before --force, and say what --show does not check
+- name devnet in the step table without an elision
+- one block for each chain from the first write, and recovery that keeps the registry
+- the packages of earlier releases, and what their owners do
+- the demo on a local test chain, and what a refused or stopped deploy says
+- specify the Linux packages installing as a system package does
+- specify the demo on any chain and a terminal that speaks plainly
+- specify the release page being the changelog section
+- specify an in-run write rebuilding a body whose window closed
+
+### Testing
+
+- leave the passphrase descriptor to the read that closes it
+- a stopped deploy with an unknown transaction says to look on the chain first
+- a settings value of null is a missing value
+- ask the registry help and the terminal for the plain trace default
+- judge demo-settings and devnet by their own help
+- settings that are comments, addresses with a password, and what --force drops
+- what a stopped deploy says off a terminal, when it cannot write, and when a wait ends it
+- a vault deploy run as packaged is refused near the end of an epoch
+- show the settings, and a local chain whose epochs suffice
+- the help says what a terminal prints, and how writes five lines
+- a stopped deploy says at the terminal what is on the chain
+- judge the expiry refusal at the tips the measured runs read
+- answer the life of a body from the scripted provider parts
+- state the refusal of a deploy that would expire, and a terminal that says one line
+- state what demo-settings does for another chain and for the token alone
+- refuse an empty spelling export hash list
 
 ## 0.14.0
 

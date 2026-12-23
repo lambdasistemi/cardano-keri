@@ -2400,6 +2400,7 @@
             if system == "x86_64-linux" && e2eWiring ? ckeriRunner then
               import ./nix/linux-release.nix {
                 lib = pkgs.lib;
+                inherit pkgs;
                 bundlers = bundlers.bundlers.${system};
                 exePackage = e2eWiring.ckeriRunner;
                 version = cabalVersion;
@@ -2410,6 +2411,7 @@
             if system == "x86_64-linux" && e2eWiring ? ckeriRunner then
               import ./nix/linux-release.nix {
                 lib = pkgs.lib;
+                inherit pkgs;
                 bundlers = bundlers.bundlers.${system};
                 exePackage = e2eWiring.ckeriRunner;
                 version = cabalVersion;

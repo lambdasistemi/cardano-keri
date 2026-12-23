@@ -5,6 +5,9 @@
 # many as it is told to, and writes the lists when it does not. A stand-in for
 # nix runs what a recipe would run inside the shell.
 #
+# Over the justfile, scripts/ and the workflows, one call of the script says
+# `update`, in the job "Dev shell" of ci.yml; every other call says `ensure`.
+#
 #   check-cabal-package-lists.sh [TREE]   the tree to check, default this one
 set -euo pipefail
 
@@ -133,6 +136,46 @@ expect "a recipe, refused once" ok 2
 others=$(cd "$tree" && grep -rnE 'cabal +update' justfile scripts .github/workflows |
     grep -vE '^scripts/(check-)?cabal-package-lists\.sh:|:[0-9]+: *#' || true)
 [ -z "$others" ] || fail "cabal update outside the script: $others"
+
+# every call of the script, one line each: file:line, the word after it, the job
+cd "$tree"
+mapfile -t callers < <(grep -rlF cabal-package-lists.sh justfile scripts .github/workflows |
+    grep -vxE 'scripts/(check-)?cabal-package-lists\.sh' | sort)
+calls=$(awk '
+    FNR == 1 { job = "-" }
+    FILENAME ~ /^\.github\/workflows\// && /^  [A-Za-z0-9_-]+:[ \t]*$/ {
+        job = $1
+        sub(/:$/, "", job)
+    }
+    /^[ \t]*#/ { next }
+    {
+        rest = $0
+        while (match(rest, /(^|[^A-Za-z0-9_-])cabal-package-lists\.sh/)) {
+            rest = substr(rest, RSTART + RLENGTH)
+            word = "other"
+            if (rest ~ /^["\047]?[ \t]+ensure([ \t;&|"\047)]|$)/) word = "ensure"
+            if (rest ~ /^["\047]?[ \t]+update([ \t;&|"\047)]|$)/) word = "update"
+            print FILENAME ":" FNR, word, job
+        }
+    }
+' "${callers[@]}" </dev/null)
+updaters=()
+while read -r at word job; do
+    case $word in
+    ensure) ;;
+    update)
+        if [[ $at == .github/workflows/ci.yml:* && $job == devshell ]]; then
+            updaters+=("$at")
+        else
+            fail "$at says update: only the step of the job \"Dev shell\" may"
+        fi
+        ;;
+    "") ;;
+    *) fail "$at calls the script without saying ensure or update" ;;
+    esac
+done <<<"$calls"
+((${#updaters[@]} == 1)) ||
+    fail ".github/workflows/ci.yml: the job \"Dev shell\" says update at ${#updaters[@]} places, expected one: ${updaters[*]}"
 
 if ((failures)); then
     echo "cabal-package-lists: FAIL $failures cases did not hold" >&2

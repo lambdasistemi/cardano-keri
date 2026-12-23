@@ -31,8 +31,8 @@ import Cardano.Crypto.Hash (hashFromBytes)
 import Cardano.KERI.AID.Application (ApplicationParameters (..), OutputReference (..))
 import Cardano.KERI.ChainQuery.ReleaseIdentity (releaseIdentityValue)
 import Cardano.KERI.Deployment.Registry (RegistryTerms (..), registryCreationPolicy)
-import Cardano.KERI.Deployment.Registry.Chain (renderUnderDeclared)
-import Cardano.KERI.Deployment.Registry.Command.Common (loadPrimaryBlueprint, openSignerFor, orRefuse)
+import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..), renderUnderDeclared)
+import Cardano.KERI.Deployment.Registry.Command.Common (carryingRebuilds, loadPrimaryBlueprint, noteRebuild, openSignerFor, orRefuse, sayingClosedWindow)
 import Cardano.KERI.Deployment.Registry.Deploy (
     DeployError (..),
     DeployFailure (..),
@@ -47,6 +47,7 @@ import Cardano.KERI.Deployment.Registry.Deploy (
 import Cardano.KERI.Deployment.Registry.Files (FilesError (..), checkRequestedFilesWritable, referenceRecordValue, writeRequestedFiles)
 import Cardano.KERI.Deployment.Registry.KeySource (OpenedSigner (..), refuseTakenBundleOf)
 import Cardano.KERI.Deployment.Registry.Provider (evidence, inProviderWords)
+import Cardano.KERI.Deployment.Registry.Rebuild (rebuildsField)
 import Cardano.KERI.Deployment.Registry.Write (DeployRun (..), DeployWriter, finishCommand, preflight, productionDeployWriter, registryToken, stopClass, zeroSpend)
 import Cardano.KERI.Deployment.ReleaseTerms (releaseCheckpointTerms, releaseMinimumAda, releaseTerminationCarrier)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId)
@@ -140,20 +141,22 @@ writeDeployment writer tracer opened settings = do
     policy <- either (failWith ClientRefusal . ("scripts-refused: " <>)) pure (registryCreationPolicy terms blueprint)
     hash <- maybe (failWith ClientRefusal "scripts-refused: the registry's state policy is not a script hash") (pure . ScriptHash) (hashFromBytes policy)
     outcomeRef <- newIORef Nothing
-    receiptValue <- writer tracer opened (rdProvider settings) (rdConfirmTimeout settings) (creationToken hash) $ \run -> do
-        let runtime = deployRuntime run
+    rebuilt <- newIORef []
+    receiptValue <- carryingRebuilds rebuilt $ writer tracer opened (rdProvider settings) (rdConfirmTimeout settings) (creationToken hash) $ \run -> do
+        let runtime = (deployRuntime run){rtRebuilt = noteRebuild rebuilt}
             payer = deployPayer run
             reconciled = deployReconciled run
         outcome <-
-            deployRegistry
-                runtime
-                (\_ -> pure ())
-                DeployRequest
-                    { requestTerms = terms
-                    , requestBlueprint = blueprint
-                    , requestPayer = payer
-                    , requestReferenceLovelace = rdReferenceLovelace settings
-                    }
+            sayingClosedWindow rebuilt $
+                deployRegistry
+                    runtime
+                    (\_ -> pure ())
+                    DeployRequest
+                        { requestTerms = terms
+                        , requestBlueprint = blueprint
+                        , requestPayer = payer
+                        , requestReferenceLovelace = rdReferenceLovelace settings
+                        }
         deployed <-
             either
                 ( \failure ->
@@ -168,6 +171,7 @@ writeDeployment writer tracer opened settings = do
         -- the run for the vault, which signs and sends the staged bodies at its end; never for the external signer, whose run only stages
         writeIORef outcomeRef (Just deployed)
         unless (deployStaged run) (writeFiles deployed)
+        rebuilds <- readIORef rebuilt
         pure . receipt "registry deploy" Success $
             [ ("reconciled", reconciled)
             , ("steps", toJSON [stepName (landedStep landed) | landed <- deployedLanded deployed])
@@ -181,6 +185,7 @@ writeDeployment writer tracer opened settings = do
                    | Right token <- [registryToken (deployedIdentity deployed)]
                    , Just address <- [renderRegistryAddress (fromIntegral (providerMagic (rdProvider settings))) token]
                    ]
+                <> rebuildsField rebuilds
                 -- each file, by the path it was written to when asked for, and by what it holds when not
                 <> if writesFiles
                     then

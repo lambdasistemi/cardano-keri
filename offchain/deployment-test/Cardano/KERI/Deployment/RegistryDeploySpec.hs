@@ -315,6 +315,7 @@ chainRuntimeWith parameters faults chainRef =
         , rtFunding = singularFundingRules
         , rtProviderOutage = providerOutage
         , rtStaged = False
+        , rtRebuilt = \_ -> pure ()
         , rtSettle = settleByScript transactions
         }
   where

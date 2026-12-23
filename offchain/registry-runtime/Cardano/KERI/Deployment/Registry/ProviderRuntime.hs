@@ -74,6 +74,7 @@ providerRegistryRuntime parts = do
             , rtFunding = singularFundingRules
             , rtProviderOutage = providerOutage
             , rtStaged = False
+            , rtRebuilt = \_ -> pure ()
             , rtSettle = \_ _ -> leavesThroughTheWrite ()
             }
 

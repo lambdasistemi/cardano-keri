@@ -60,6 +60,7 @@ import Cardano.KERI.Deployment.Registry.Chain (
     txInOfReference,
  )
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (..), ScriptReference (..))
+import Cardano.KERI.Deployment.Registry.Rebuild (rebuildingExpired)
 import Cardano.KERI.Deployment.Registry.Transaction.Checkpoint (AttestedReferences (..), CheckpointMove (..), advanceAttestedUntil)
 import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..), RegistryReferences (..), activeTokenName, checkpointAddress, statePolicyId)
 import Cardano.KERI.Deployment.Script (Blueprint)
@@ -249,16 +250,18 @@ advancing attemptRef rt report request = runExceptT $ do
             , eventSequence = sequenceOf spent
             , eventNextSequence = cdNativeSn (rotationDatum rotation)
             }
-    end <-
-        reading (rtValidityEnd rt) >>= \case
-            EndNotSet -> pure Nothing
-            EndAt slot -> pure (Just slot)
-            NoUsableWindow -> refuse (NoValidityWindow (fst spent))
     let references = AttestedReferences checkpointScript fact change (Just (referenceConfiguration (loadedReferences loaded))) (loadedClaimReference loaded)
+    -- an advance whose window closed is built again from the tip, with a window of its own
     advanced <-
-        withExceptT (AdvanceTransaction . explainBudget rotationDenominatorLimit (denominatorDigitsOf rotation) (signedThresholdBytes rotation)) . ExceptT $
-            transactBudgeted rt (advancePayer request) (recordAttempt (followed report)) $ \params payer budgets ->
-                advanceAttestedUntil end params deployment references payer move Keep budgets
+        ExceptT . rebuildingExpired rt "advance" $ \rt' -> runExceptT $ do
+            end <-
+                reading (rtValidityEnd rt') >>= \case
+                    EndNotSet -> pure Nothing
+                    EndAt slot -> pure (Just slot)
+                    NoUsableWindow -> refuse (NoValidityWindow (fst spent))
+            withExceptT (AdvanceTransaction . explainBudget rotationDenominatorLimit (denominatorDigitsOf rotation) (signedThresholdBytes rotation)) . ExceptT $
+                transactBudgeted rt' (advancePayer request) (recordAttempt (followed report)) $ \params payer budgets ->
+                    advanceAttestedUntil end params deployment references payer move Keep budgets
     let txId = transactionId advanced
         successor = TxIn txId (TxIx 0)
     liftIO . report $ AdvanceSettled{eventTransaction = txId, eventSuccessor = successor, eventFee = feeOf advanced}

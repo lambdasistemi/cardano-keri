@@ -58,7 +58,7 @@ own_wallet() {
 }
 own_text=$local_text$'\nsigning-key-vault: /v'
 token_text=$'{\n  "state-token": "'"$token"$'"\n}'
-dropped='state token singular.json held before is not in it'
+replaced='what singular.json held before is replaced'
 
 # ---- a chain that is not preprod is written from typed flags
 fresh local
@@ -195,20 +195,22 @@ left=(singular.json.new-*)
 expect_file "a file in the way of the trial" "${left[0]}" kept
 [ ! -e singular.json ] || fail "a file in the way of the trial: singular.json was written"
 
-# ---- a chain written over a registry says that its state token is gone
-fresh token-dropped
-run --state-token "$token"
+# ---- a chain written over a singular.json that held anything but {} says that what it held is replaced
+fresh former-replaced
 run --force
-[ "$status" -eq 0 ] || fail "a chain over a registry: refused: $said"
-expect_file "a chain over a registry" singular.json '{}'
-[[ $out == *"$dropped"* ]] || fail "a chain over a registry does not say the state token is gone: $out"
+[[ $out != *"$replaced"* ]] || fail "a chain on an empty folder says something was replaced: $out"
 run --force
-[[ $out != *"$dropped"* ]] || fail "a chain over no state token says one is gone: $out"
-run --state-token "$token"
-run --koios-url "$url" --network-magic 42 --network-time "$chain" --state-token "$token" --force
-[[ $out != *"$dropped"* ]] || fail "a chain over the same state token says it is gone: $out"
-run --koios-url "$url" --network-magic 42 --network-time "$chain" --state-token "$other" --force
-[[ $out == *"$dropped"* ]] || fail "a chain with another state token does not say the former one is gone: $out"
+[[ $out != *"$replaced"* ]] || fail "a chain over {} says something was replaced: $out"
+for content in "{\"state-token\": \"$token\"}" '{"state\u002dtoken": "x"}' '{"blueprint": "private value"}'; do
+  printf '%s\n' "$content" >singular.json
+  run --koios-url "$url" --network-magic 42 --network-time "$chain" --force
+  [ "$status" -eq 0 ] || fail "a chain over [$content]: refused: $said"
+  expect_file "a chain over [$content]" singular.json '{}'
+  [[ $out == *"$replaced"* ]] || fail "a chain over [$content] does not say it is replaced: $out"
+  [[ $out$said != *"private value"* ]] || fail "a chain over [$content]: the former content is printed"
+done
+
+
 
 fresh token-empty-home
 run --state-token "$token"

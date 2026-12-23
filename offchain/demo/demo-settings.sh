@@ -193,7 +193,7 @@ else
   write_file singular.json "$registry_text" "$force"
   printf 'demo-settings: wrote %s:\n%s\n' "$wallet_file" "$wallet_text"
   printf 'demo-settings: wrote singular.json:\n%s\n' "$registry_text"
-  if [[ $former_registry == *'"state-token"'* ]] && { [ -z "$token" ] || [[ $former_registry != *"$token"* ]]; }; then
-    printf 'demo-settings: the state token singular.json held before is not in it any more\n'
+  if [ -n "$former_registry" ] && [ "$former_registry" != '{}' ]; then
+    printf 'demo-settings: what singular.json held before is replaced\n'
   fi
 fi

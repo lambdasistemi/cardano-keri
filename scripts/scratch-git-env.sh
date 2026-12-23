@@ -10,6 +10,7 @@ unset $git_repository_variables
 
 # git does not climb out of the temporary folder into a checkout around it, where a scratch repository is missing that a script expects
 temporary_folder="$(cd "${TMPDIR:-/tmp}" && pwd -P)"
+[[ "$temporary_folder" != *:* ]] || { echo "the temporary folder $temporary_folder has a colon in its path, which git reads as a list of folders: set TMPDIR to one without" >&2; exit 1; }
 export GIT_CEILING_DIRECTORIES="$temporary_folder"
 
 # no global or system configuration, and none of the person's ignore or attribute files; the author is given here

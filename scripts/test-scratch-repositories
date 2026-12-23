@@ -2,10 +2,10 @@
 # scripts/test-scratch-repositories — a test never writes into a repository it did not make.
 #
 # Every script here that commits, tags or pushes in a scratch repository is started the way a git alias, a hook or `git rebase --exec` starts it: GIT_DIR names the
-# caller's repository, and signing settings are brought in past the configuration files. Each must pass and leave that repository's config, HEAD, refs and index
+# caller's repository, and signing settings are brought in past the configuration files. Each must pass and leave that repository's config, HEAD, index and ref files
 # byte for byte as they were. The repository that stands for the caller's is made here; it is never this checkout. A new script of that kind is added to the list.
 #
-# Usage: scripts/test-scratch-repositories    (needs bash, git, jq, yq, curl, awk, cmp, find on PATH; the Singular self-test asks GitHub, with GITHUB_TOKEN when set)
+# Usage: scripts/test-scratch-repositories    (needs bash, git, jq, yq, curl, awk, diff, find on PATH; the Singular self-test asks GitHub, with GITHUB_TOKEN when set)
 set -euo pipefail
 
 here="$(cd "$(dirname "$0")" && pwd)"
@@ -22,11 +22,12 @@ make_caller() {
   git -C "$caller" add file
   git -C "$caller" commit -q -m caller
 }
-# keep DIR: the caller's config, HEAD, refs and index as they are now
+# keep DIR: the caller's config, HEAD, index, packed-refs and every file under refs/, as they are now
 keep() {
+  rm -rf "$1"
   mkdir -p "$1"
-  cp "$caller/.git/config" "$caller/.git/HEAD" "$caller/.git/index" "$1/"
-  git --git-dir="$caller/.git" for-each-ref >"$1/refs"
+  cp -r "$caller/.git/config" "$caller/.git/HEAD" "$caller/.git/index" "$caller/.git/refs" "$1/"
+  [[ ! -e "$caller/.git/packed-refs" ]] || cp "$caller/.git/packed-refs" "$1/"
 }
 
 signing=(GIT_CONFIG_COUNT=4 GIT_CONFIG_KEY_0=commit.gpgsign GIT_CONFIG_VALUE_0=true GIT_CONFIG_KEY_1=tag.gpgsign GIT_CONFIG_VALUE_1=true
@@ -41,12 +42,9 @@ for script in release/test-changelog release/test-plan release/test-next-version
   status=0
   (cd "$scratch" && env "${signing[@]}" GIT_DIR="$caller/.git" bash "$here/$name" ${option:+"$option"}) >"$scratch/out" 2>&1 || status=$?
   keep "$scratch/after"
-  changed=
-  for part in config HEAD refs index; do
-    cmp -s "$scratch/before/$part" "$scratch/after/$part" || changed+=" $part"
-  done
+  changed="$(cd "$scratch" && diff -rq before after 2>&1)" || true
   if [[ -n "$changed" ]]; then
-    echo "FAIL: scripts/$script changed the caller's repository:$changed" >&2
+    echo "FAIL: scripts/$script changed the caller's repository: ${changed//$'\n'/; }" >&2
     failed=1
   fi
   if ((status)); then

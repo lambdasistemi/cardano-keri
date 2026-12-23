@@ -477,6 +477,33 @@ outcome=$(form_outcome "path:$work/copy14?dir=offchain#demo")
 case $outcome in *"not found in production blueprint"*) ;; *) die "control: a package that names another blueprint did not reach the refusal of that blueprint ('$outcome'), so probe 9b cannot fail" ;; esac
 echo "control 13: a package that names another blueprint differs by hash and is refused ('$outcome')"
 
+# ---- probe 9d: the chain the package's devnet starts at protocol version 11, as the page starts it, has epochs of 900 slots, long enough for the deploy; the same devnet without the flag does not,
+# so the reading can tell them apart
+devnet_epoch() { # devnet_epoch DIR [FLAG...]: the epoch length in slots that the network time of a chain started by the package's devnet names, empty when it did not come up
+  local dir=$1 pid tries folder
+  shift
+  mkdir -p "$dir"
+  setsid "${shell_form[@]}" "git+file://$repo?dir=offchain#demo" --command devnet "$@" --evidence-dir "$dir/evidence" >"$dir/line" 2>"$dir/said" &
+  pid=$!
+  for ((tries = 0; tries < 600; tries++)); do
+    ! grep -q networkTimeDirectory "$dir/line" || break
+    kill -0 "$pid" 2>/dev/null || break
+    sleep 1
+  done
+  folder=$(sed -n 's/.*"networkTimeDirectory":[[:space:]]*"\([^"]*\)".*/\1/p' "$dir/line" | head -n 1)
+  [ -z "$folder" ] || sed -n 's/.*"epochLength":[[:space:]]*\([0-9]*\).*/\1/p' "$folder/shelley-genesis.json" | head -n 1
+  # the chain and its node are one process group
+  kill -TERM -- "-$pid" 2>/dev/null || true
+  sleep 3
+  kill -KILL -- "-$pid" 2>/dev/null || true
+  wait "$pid" 2>/dev/null || true
+}
+epoch=$(devnet_epoch "$work/devnet-11" --protocol-version 11)
+[ "$epoch" = 900 ] || die "probe 9d: the package's devnet at protocol version 11 has epochs of '$epoch' slots, not 900: $(cat "$work/devnet-11/said")"
+echo "probe 9d: the package's devnet at protocol version 11 has epochs of 900 slots"
+epoch=$(devnet_epoch "$work/devnet-10")
+{ [ -n "$epoch" ] && [ "$epoch" != 900 ]; } || die "control: the package's devnet without --protocol-version 11 has epochs of '$epoch' slots, so probe 9d cannot tell one chain from another"
+
 # ---- probe 10: the interactive form: `nix shell ... --command bash --noprofile --norc`
 # The person's ~/.bashrc is not read (--norc); the bash is the one with line editing. The fixture HOME's .bashrc prepends and appends the marker directory; the measurement is run at the first prompt
 # through PROMPT_COMMAND, which this harness (not the form) lets through with one more --keep-env-var, because a terminal discards input typed before the shell starts.

@@ -235,5 +235,35 @@ for left in *; do
   [ "$left" = singular.json ] || [ "$left" = config ] || fail "failed write: left $left behind"
 done
 
+# ---- --show: the present settings of both files and whether they are complete, printing nothing it does not know
+fresh show-nothing
+run --show
+[ "$status" -ne 0 ] || fail "show with no files: reported as complete"
+[[ $out$said == *"$wallet"* && $out$said == *singular.json* ]] || fail "show with no files: does not name both: $out$said"
+[ ! -e "$wallet" ] && [ ! -e singular.json ] || fail "show wrote a file"
+run --koios-url "$url" --network-magic 42 --network-time "$chain"
+run --show
+[ "$status" -eq 0 ] || fail "show of a local chain: $said"
+[[ $out == *"koios-url: $url"* && $out == *"network-magic: 42"* && $out == *"network-time: $chain"* ]] || fail "show does not show the chain: $out"
+[[ $out == *"not asked"* ]] || fail "show does not say the provider was not asked: $out"
+run --state-token "$token"
+run --show
+[ "$status" -eq 0 ] && [[ $out == *"$token"* ]] || fail "show does not show the state token: $out$said"
+printf '%s\n' "network-magik: private value" >>"$wallet"
+run --show
+[ "$status" -ne 0 ] || fail "show: a key it does not know is accepted"
+[[ $out$said == *network-magik* ]] || fail "show does not name the key it does not know: $out$said"
+[[ $out$said != *"private value"* ]] || fail "show prints the value of a key it does not know"
+printf '%s\n' "koios-url: https://name:private-value@host.example/api/v1" "network-magic: 42" >"$wallet"
+run --show
+[ "$status" -ne 0 ] || fail "show: a local chain without network time is complete"
+[[ $out$said == *network-time* ]] || fail "show does not name the missing network-time: $out$said"
+[[ $out$said != *private-value* ]] || fail "show prints a password of an address"
+printf '%s\n' '{"blueprint": "private value"}' >singular.json
+run --show
+[ "$status" -ne 0 ] && [[ $out$said == *singular.json* && $out$said != *"private value"* ]] || fail "show of a singular.json with more in it: $out$said"
+run --show --force
+[ "$status" -eq 2 ] || fail "show with another flag: not refused as a usage error"
+
 [ "$failures" -eq 0 ] || { printf 'check-demo-settings: %s checks failed\n' "$failures" >&2; exit 1; }
-printf 'check-demo-settings: another chain, the state token alone and a failed write are as stated\n'
+printf 'check-demo-settings: another chain, the state token alone, a failed write and --show are as stated\n'

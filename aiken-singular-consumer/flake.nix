@@ -196,11 +196,14 @@
           cp -r ${onchainStaged} onchain
           chmod -R u+w onchain
           cd onchain
-          aiken check || {
+          aiken check > "$TMPDIR/results.json" || {
             status=$?
+            cat "$TMPDIR/results.json"
             script -qec "aiken check -m 'no_such_module_selects_no_test'" /dev/null < /dev/null || true
             exit "$status"
           }
+          cat "$TMPDIR/results.json"
+          PATH=${pkgs.jq}/bin:$PATH bash ${../scripts/check-mpf-proof.sh} . "$TMPDIR/results.json"
         '';
         onchain-source-keying = sourceKeying;
         onchain-freeze-mutants = onchainMutants "check-freeze-mutants";

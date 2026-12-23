@@ -211,6 +211,11 @@ refundSteps = ["repayment-return-with-the-payers-change-tagged", "repayment-retu
 sweepSteps :: [FilePath]
 sweepSteps = ["sweep-to-the-payer", "sweep-to-a-stranger"]
 
+-- | The folds, each giving the treasury what it owes (satisfying), and the donations the rule refuses (violating, #899).
+foldSteps, foldControls :: [FilePath]
+foldSteps = ["fold-of-a-registration", "fold-of-two-registrations", "fold-of-a-termination", "fold-of-a-registration-and-a-termination"]
+foldControls = ["fold-of-a-registration-donating-one-lovelace-more", "fold-of-a-registration-donating-one-lovelace-less", "fold-of-a-registration-donating-nothing", "fold-of-two-registrations-donating-one-lovelace-more", "fold-of-two-registrations-donating-one-lovelace-less", "fold-of-two-registrations-donating-the-cost-of-one", "fold-of-a-termination-donating-one-lovelace-more", "fold-of-a-termination-donating-one-lovelace-less", "fold-of-a-registration-without-this-registrys-configuration", "donation-on-a-step-that-owes-none", "donation-on-a-return"]
+
 spec :: Spec
 spec = describe "#897 the rule set package ckeri writes" $ do
     it "is, for the fixture deployment, the two committed packages byte for byte: one for a burn, one for every other step" $ do
@@ -262,7 +267,7 @@ spec = describe "#897 the rule set package ckeri writes" $ do
         pair <- programs
         withSystemTempDirectory "rules-package" $ \work -> do
             mine <- filesOf (fixtureInputs pair rules)
-            forM_ ([("nothing-but-payments", "stranger-output"), ("nothing-but-payments", "foreign-script-output"), ("nothing-but-payments", "output-at-a-published-policy"), ("nothing-but-payments", "burn-with-change-at-a-published-policy")] <> [("nothing-but-payments", name) | name <- repaymentControls] <> [("no-foreign-script-carried", "foreign-reference-script"), ("no-foreign-script-carried", "foreign-script-in-the-witness-set"), ("attestation-burn-only-chosen", "burn-of-another-asset")]) $ \(rule, violating) -> do
+            forM_ ([("nothing-but-payments", "stranger-output"), ("nothing-but-payments", "foreign-script-output"), ("nothing-but-payments", "output-at-a-published-policy"), ("nothing-but-payments", "burn-with-change-at-a-published-policy")] <> [("nothing-but-payments", name) | name <- repaymentControls <> foldControls] <> [("no-foreign-script-carried", "foreign-reference-script"), ("no-foreign-script-carried", "foreign-script-in-the-witness-set"), ("attestation-burn-only-chosen", "burn-of-another-asset")]) $ \(rule, violating) -> do
                 let honest = exampleOf rule "honest" mine
                     replaced = [(path, if path == "examples" </> rule </> violating <> ".hex" then fromMaybe BS.empty honest else contents) | (path, contents) <- mine]
                     package = work </> (rule <> "-" <> violating)
@@ -324,6 +329,11 @@ spec = describe "#897 the rule set package ckeri writes" $ do
             get name `shouldNotBe` get "honest"
             datums name `shouldBe` 0
         nub (map get sweepSteps) `shouldSatisfy` ((== length sweepSteps) . length)
+        -- the folds and the donations are examples of the payment rule, no two the same transaction, none the honest one
+        forM_ (foldSteps <> foldControls) $ \name -> do
+            exampleOf "nothing-but-payments" name mine `shouldSatisfy` (/= Nothing)
+            get name `shouldNotBe` get "honest"
+        nub (map get (foldSteps <> foldControls)) `shouldSatisfy` ((== length (foldSteps <> foldControls)) . length)
         nub (map get (repaymentSteps <> refundSteps <> repaymentControls)) `shouldSatisfy` ((== length (repaymentSteps <> refundSteps <> repaymentControls)) . length)
     it "refuses a rule that is missing and a program that is not the attestation policy" $ do
         rules <- shippedRules

@@ -81,14 +81,17 @@
 #   - A report says the lovelace found and, where it can be read, the lovelace owed.
 #   - Never guessed: a transaction that donates and cannot be read is reported, with the lovelace found and no amount owed. A fold cannot be read when the overlay does not name the configuration
 #     token; when the configuration record of the overlay's registry is not among the resolved reference inputs; when the request of a registration is not a request of the overlay's registry; when a
-#     termination names another registry than the overlay's, or the lovelace of its request is not given. A record and a request are read whole. Each fold is priced at the record of its own registry,
+#     termination names another registry than the overlay's, or the lovelace of its request is not given. A record is read whole; a request field by field, without looking inside its two addresses or its
+#     initial datum, which no amount comes from. Each fold is priced at the record of its own registry,
 #     so one fold that the overlay's record does not price leaves no amount owed for the transaction. A transaction that spends with an action an output the graph does not give cannot be read either,
 #     whatever it folds. A transaction that donates nothing is not reported for what cannot be read: a fold without its dues takes nothing from the signer beyond what the step shows, and the chain
 #     refuses it.
 #   - Not judged: a suspension's refutation, which spends a claimed checkpoint with `Advance` (constructor 0: the payee index, the bond option, the successor index) or with `RefuteEarlier`
-#     (constructor 8: the payee index, the successor index). The action is read with exactly those fields, and the claimed record whole, its live record and its claim
-#     (onchain/validators/checkpoint_register.ak, onchain/lib/cardano_keri/checkpoint/datum.ak). What it donates is a parameter compiled into the validator and is in no datum, and
-#     `validate_advance` asks that amount exactly.
+#     (constructor 8: the payee index, the successor index). What it donates is a parameter compiled into the validator and is in no datum, and `validate_advance` asks that amount exactly
+#     (onchain/validators/checkpoint_register.ak, onchain/lib/cardano_keri/checkpoint/datum.ak). The rule reads the action's constructor and fields, and the claimed record's: its live record and its
+#     claim, field by field. It does not read the elements of the lists (the signatures of a deposit, the keys, the witnesses) or inside the two thresholds. A spend malformed only there is not reported
+#     here, and it takes nothing from the signer: it cannot settle, because the validator decodes the redeemer and the claimed record whole before it looks at the donation
+#     (`expect spend_redeemer: SpendRedeemer = redeemer` and `read_recorded`).
 #
 # Every refusal has its own message: a return not paid at its refund address, an output with no datum, a datum that is not exactly that shape (a datum hash only, another constructor, another number of
 # fields), a datum that names an input the step does not repay, a payment to the convictor at an address the conviction does not name, a payment to the convictor that is not the repayment the conviction owes, a payout index that names no output, a refund of another amount than the return owes, a return whose amount cannot be checked (three reasons above), a checkpoint refund at another address than the committed one,

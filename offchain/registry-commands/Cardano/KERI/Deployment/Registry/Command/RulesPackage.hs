@@ -70,6 +70,7 @@ import Cardano.Ledger.Binary (serialize')
 import Cardano.Ledger.Coin (Coin (..))
 import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.Conway.Scripts (ConwayPlutusPurpose (..))
+import Cardano.Ledger.Conway.TxBody (treasuryDonationTxBodyL)
 import Cardano.Ledger.Core (Script, eraProtVerLow, hashScript)
 import Cardano.Ledger.Credential (Credential (..), StakeReference (..))
 import Cardano.Ledger.Hashes (ScriptHash (..), unsafeMakeSafeHash)
@@ -83,7 +84,7 @@ import Data.ByteArray.Encoding (Base (Base16), convertFromBase, convertToBase)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Short qualified as SBS
-import Data.List (isPrefixOf)
+import Data.List (isPrefixOf, nub)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe)
 import Data.Sequence.Strict qualified as StrictSeq
@@ -239,7 +240,7 @@ packageFiles inputs = do
     let unburning = Setting{settingNetwork = Testnet, settingPayer = examplePayer, settingApplication = application, settingCheckpoint = checkpoint, settingPolicy = policyHash, settingCarried = policyScript : publishedScripts, settingPublishedPolicy = published, settingMint = mempty, settingRegistry = RegistryIdentity (osStateProgram scripts) (osStateTokenName scripts), settingConfigurationName = osConfigurationName scripts}
         setting = unburning{settingMint = maybe mempty (burnOf unburning) (piBurnAttestation inputs)}
         entries =
-            [ Entry "nothing-but-payments.shacl.ttl" paymentsText (strangerExamples setting <> publishedPolicyExamples setting (piBurnAttestation inputs) <> repaymentControls setting) (honestPayments setting : repaymentSteps setting)
+            [ Entry "nothing-but-payments.shacl.ttl" paymentsText (strangerExamples setting <> publishedPolicyExamples setting (piBurnAttestation inputs) <> repaymentControls setting <> foldControls setting) (honestPayments setting : repaymentSteps setting <> foldSteps setting)
             , Entry "no-foreign-script-carried.shacl.ttl" carriedText (foreignScriptExamples setting) [honestCarried setting]
             ]
                 <> [ Entry "attestation-burn-only-chosen.shacl.ttl" burnText [burnOfAnother setting name] [burnOfChosen setting name]
@@ -261,6 +262,7 @@ packageFiles inputs = do
             <> [("examples/producer-application-two-requests.hex", hexOf (twoRequestsProducer setting) <> "\n")]
             <> [(file, hexOf tx <> "\n") | (file, tx) <- configurationProducers setting]
             <> [("examples/producer-checkpoint-refunding.hex", hexOf (refundingProducer setting) <> "\n")]
+            <> [(terminationProducerFile, hexOf (terminationProducer setting) <> "\n")]
             <> exampleFiles
             <> [("examples/README.md", TE.encodeUtf8 (exampleNotes entries))]
   where
@@ -445,6 +447,79 @@ tip = 1000000
 otherTip = 900000
 refundAmount = contributed - tip
 
+-- | The registration costs of this registry and of another, and what the termination request of the examples holds above the minimum tip: what its fold gives the treasury.
+registrationFee, otherRegistrationFee, carrier :: Integer
+registrationFee = 2000000
+otherRegistrationFee = 3000000
+carrier = 2500000
+
+-- | The payment rule's satisfying examples for the folds. What each gives the treasury is what it owes, the registration cost for each request folded and, for a termination, the request's lovelace less the minimum tip, both from the configuration record it reads by reference.
+foldSteps :: Setting -> [Example]
+foldSteps setting =
+    [ Example "fold-of-a-registration" (folding setting [registrationAt (applicationRequest setting)] registrationFee) Nothing "synthetic, built for the package and not captured from a run: the fold of one booked request, which gives the treasury the registration cost in the configuration record it reads by reference"
+    , Example "fold-of-two-registrations" (folding setting (map registrationAt (twoRequests setting)) (2 * registrationFee)) Nothing "synthetic: two requests folded in one transaction, which gives the treasury the registration cost of each"
+    , Example "fold-of-a-termination" (folding setting [terminationOf setting] carrier) Nothing "synthetic: the fold of a termination, which gives the treasury what its request holds above the minimum tip (the producer of this example is `examples/producer-termination.hex`)"
+    , Example "fold-of-a-registration-and-a-termination" (folding setting [registrationAt (applicationRequest setting), terminationOf setting] (registrationFee + carrier)) Nothing "synthetic: one transaction that folds a registration and a termination and gives the treasury the sum of what each owes"
+    ]
+
+-- | The payment rule's violating examples for the donation: a fold that gives the treasury another amount than it owes, a donation where nothing is owed, and a fold whose dues cannot be checked. Each differs from a satisfying example in one thing.
+foldControls :: Setting -> [Example]
+foldControls setting =
+    [ control "fold-of-a-registration-donating-one-lovelace-more" registration (registrationFee + 1) "the fold of `fold-of-a-registration` gives the treasury one lovelace more than it owes" donationMessage
+    , control "fold-of-a-registration-donating-one-lovelace-less" registration (registrationFee - 1) "the fold gives the treasury one lovelace less than it owes" donationMessage
+    , control "fold-of-a-registration-donating-nothing" registration 0 "the fold gives the treasury nothing" donationMessage
+    , control "fold-of-two-registrations-donating-one-lovelace-more" pair (2 * registrationFee + 1) "two folds give the treasury one lovelace more than the two costs" donationMessage
+    , control "fold-of-two-registrations-donating-one-lovelace-less" pair (2 * registrationFee - 1) "two folds give the treasury one lovelace less than the two costs" donationMessage
+    , control "fold-of-two-registrations-donating-the-cost-of-one" pair registrationFee "two folds give the treasury the cost of one" donationMessage
+    , control "fold-of-a-termination-donating-one-lovelace-more" termination (carrier + 1) "the fold of a termination gives the treasury one lovelace more than the request holds above the tip" donationMessage
+    , control "fold-of-a-termination-donating-one-lovelace-less" termination (carrier - 1) "the fold of a termination gives the treasury one lovelace less than it owes" donationMessage
+    , Example "fold-of-a-registration-without-this-registrys-configuration" (reading [snd (otherConfigurationProducer setting)] (folding setting registration registrationFee)) (Just "the only configuration record read is another registry's, so what is owed cannot be read") "reported: what the step owes the treasury cannot be checked"
+    , Example "donation-on-a-step-that-owes-none" (donating 5000000 (transaction setting (honestOutputs setting) (settingMint setting) [])) (Just "the honest transaction with a treasury donation, which no step of it owes") noneMessage
+    , Example "donation-on-a-return" (donating 5000000 (returned setting (applicationRequest setting) (honestOutputs setting <> [repaymentOutput (otherKeyAddress setting) refundAmount (applicationRequest setting)]))) (Just "the return of `repayment-return` with a treasury donation, which a return owes none") noneMessage
+    ]
+  where
+    registration = [registrationAt (applicationRequest setting)]
+    pair = map registrationAt (twoRequests setting)
+    termination = [terminationOf setting]
+    control name spends given alteration = Example name (folding setting spends given) (Just alteration)
+    donationMessage = "reported: the treasury donation is not what the step owes"
+    noneMessage = "reported: the treasury donation is not what the step owes, and the step owes nothing"
+
+-- | A fold of the requests given, each with its action, which reads this registry's configuration record and gives the treasury the lovelace given.
+folding :: Setting -> [(TxIn, PlutusCore.Data)] -> Integer -> ConwayTx
+folding setting spends given = donating given (reading [configurationProducer setting] (repayingMany setting spends (honestOutputs setting)))
+
+donating :: Integer -> ConwayTx -> ConwayTx
+donating given = bodyTxL . treasuryDonationTxBodyL .~ Coin given
+
+registrationAt :: TxIn -> (TxIn, PlutusCore.Data)
+registrationAt request = (request, spendActionData (FoldRegistration 0))
+
+applicationRequest :: Setting -> TxIn
+applicationRequest setting = producedAt setting (settingApplication setting)
+
+twoRequests :: Setting -> [TxIn]
+twoRequests setting = [TxIn (txIdTx (twoRequestsProducer setting)) (TxIx index) | index <- [0, 1]]
+
+terminationOf :: Setting -> (TxIn, PlutusCore.Data)
+terminationOf setting = (terminationRequest setting, spendActionData (FoldTermination (settingRegistry setting) (constantBytes 32 0x22)))
+
+terminationRequest :: Setting -> TxIn
+terminationRequest setting = TxIn (txIdTx (terminationProducer setting)) (TxIx 0)
+
+terminationProducerFile :: FilePath
+terminationProducerFile = "examples/producer-termination.hex"
+
+-- | The producer of the termination request of the examples: an output at the application script holding the minimum tip and the carrier.
+terminationProducer :: Setting -> ConwayTx
+terminationProducer setting =
+    mkBasicTx
+        ( mkBasicTxBody
+            & inputsTxBodyL .~ Set.singleton (TxIn (TxId (unsafeMakeSafeHash (fromMaybe (error "32 bytes form a transaction id") (hashFromBytes (constantBytes 32 0x15))))) (TxIx 0))
+            & outputsTxBodyL .~ StrictSeq.singleton (mkBasicTxOut (scriptAddress setting (settingApplication setting)) (inject (Coin (tip + carrier))))
+            & feeTxBodyL .~ Coin 200000
+        )
+
 -- | A transaction that reads, by reference, the first output of each transaction given.
 reading :: [ConwayTx] -> ConwayTx -> ConwayTx
 reading producers tx = tx & bodyTxL . referenceInputsTxBodyL .~ Set.fromList [TxIn (txIdTx read') (TxIx 0) | read' <- producers]
@@ -460,13 +535,13 @@ configurationProducers :: Setting -> [(FilePath, ConwayTx)]
 configurationProducers setting = [("examples/producer-configuration.hex", configurationProducer setting), otherConfigurationProducer setting]
 
 configurationProducer :: Setting -> ConwayTx
-configurationProducer setting = recordProducer setting 0x12 (settingConfigurationName setting) tip
+configurationProducer setting = recordProducer setting 0x12 (settingConfigurationName setting) registrationFee tip
 
 otherConfigurationProducer :: Setting -> (FilePath, ConwayTx)
-otherConfigurationProducer setting = ("examples/producer-configuration-of-another-registry.hex", recordProducer setting 0x13 (BS.map (`xor` 1) (settingConfigurationName setting)) otherTip)
+otherConfigurationProducer setting = ("examples/producer-configuration-of-another-registry.hex", recordProducer setting 0x13 (BS.map (`xor` 1) (settingConfigurationName setting)) otherRegistrationFee otherTip)
 
-recordProducer :: Setting -> Word8 -> ByteString -> Integer -> ConwayTx
-recordProducer setting made name minimumTipOf =
+recordProducer :: Setting -> Word8 -> ByteString -> Integer -> Integer -> ConwayTx
+recordProducer setting made name costOf minimumTipOf =
     mkBasicTx
         ( mkBasicTxBody
             & inputsTxBodyL .~ Set.singleton (TxIn (TxId (unsafeMakeSafeHash (fromMaybe (error "32 bytes form a transaction id") (hashFromBytes (constantBytes 32 made))))) (TxIx 0))
@@ -475,7 +550,7 @@ recordProducer setting made name minimumTipOf =
         )
   where
     ScriptHash checkpointDigest = settingCheckpoint setting
-    record = Configuration (ApplicationParameters 0 minimumTipOf 90000 5000) (ScriptCredential (hashToBytes checkpointDigest))
+    record = Configuration (ApplicationParameters costOf minimumTipOf 90000 5000) (ScriptCredential (hashToBytes checkpointDigest))
 
 -- | Lovelace and one token of the policy.
 holding :: Coin -> ScriptHash -> ByteString -> MaryValue
@@ -803,7 +878,11 @@ manifest setting entries =
         ]
     list entry examples = "[" <> T.intercalate ", " ["{\"transaction\": \"" <> T.pack (exampleDirectory entry </> exampleName example <> ".hex") <> "\", \"producers\": [" <> T.intercalate ", " ["\"" <> T.pack producerFile <> "\"" | producerFile <- producersOf example] <> "]}" | example <- examples] <> "]"
     -- the producer of what the example spends, and of each configuration record it reads by reference
-    producersOf example = producerOf example : [file | (file, tx) <- configurationProducers setting, Set.member (TxIn (txIdTx tx) (TxIx 0)) (exampleTransaction example ^. bodyTxL . referenceInputsTxBodyL)]
+    producersOf example =
+        nub $
+            producerOf example
+                : [file | (file, tx) <- configurationProducers setting, Set.member (TxIn (txIdTx tx) (TxIx 0)) (exampleTransaction example ^. bodyTxL . referenceInputsTxBodyL)]
+                    <> [terminationProducerFile | Set.member (terminationRequest setting) (exampleTransaction example ^. bodyTxL . inputsTxBodyL)]
 
 -- | Lines of several items, the separator after every item but the last.
 joinWith :: Text -> [[Text]] -> [Text]
@@ -819,7 +898,7 @@ exampleNotes entries =
     T.unlines $
         [ "# Examples"
         , ""
-        , "Every transaction here is unsigned and spends the one output of `examples/producer.hex`, a transaction that pays the payer and spends a made-up input. The examples that repay an input (the names that begin with `repayment`) spend instead an output of a transaction that pays the script their action belongs to (`examples/producer-application.hex`, `examples/producer-application-payer-refund.hex` (the same, for a request whose refund address is the payer's), `examples/producer-application-two-requests.hex` (the same, with the request at two outputs, both of which the examples of two returns to one refund address spend, each with a spend redeemer of its own), `examples/producer-checkpoint.hex`, or `examples/producer-foreign.hex`, a script the deployment does not name), with the spend redeemer of the repaying action; that output holds the datum the script holds in a deployment (a booked request at the application script, whose refund address the return of the step pays, a live checkpoint at the checkpoint script); the sweeps of an expired commitment (the names that begin with `sweep`) spend one at a script the deployment does not name, with the commitment program's sweep redeemer. `repayment-conviction` and the two `sweep` examples are synthetic: built by the command for this package from the action of the step, not captured from a run, because the conviction and the sweep as the end-to-end harness builds them are reported on purpose (the co-signer's deposit refund of the conviction, the harness funding wallet's change of the sweep). The refund of a return is read from the datum of the request the return spends, which the producer of an example carries, and its amount from the minimum tip in the configuration record the return reads by reference (`examples/producer-configuration.hex`; `examples/producer-configuration-of-another-registry.hex` is the record of a second registry); the manifest names those producers too. The checkpoint refund of a conviction is read from the datum of the spent checkpoint (`Live.refund_to`, the ledger bytes of an address), which `examples/producer-checkpoint-refunding.hex` carries for a checkpoint that owes one."
+        , "Every transaction here is unsigned and spends the one output of `examples/producer.hex`, a transaction that pays the payer and spends a made-up input. The examples that repay an input (the names that begin with `repayment`) spend instead an output of a transaction that pays the script their action belongs to (`examples/producer-application.hex`, `examples/producer-application-payer-refund.hex` (the same, for a request whose refund address is the payer's), `examples/producer-application-two-requests.hex` (the same, with the request at two outputs, both of which the examples of two returns to one refund address spend, each with a spend redeemer of its own), `examples/producer-checkpoint.hex`, or `examples/producer-foreign.hex`, a script the deployment does not name), with the spend redeemer of the repaying action; that output holds the datum the script holds in a deployment (a booked request at the application script, whose refund address the return of the step pays, a live checkpoint at the checkpoint script); the sweeps of an expired commitment (the names that begin with `sweep`) spend one at a script the deployment does not name, with the commitment program's sweep redeemer. `repayment-conviction` and the two `sweep` examples are synthetic: built by the command for this package from the action of the step, not captured from a run, because the conviction and the sweep as the end-to-end harness builds them are reported on purpose (the co-signer's deposit refund of the conviction, the harness funding wallet's change of the sweep). The refund of a return is read from the datum of the request the return spends, which the producer of an example carries, and its amount from the minimum tip in the configuration record the return reads by reference (`examples/producer-configuration.hex`; `examples/producer-configuration-of-another-registry.hex` is the record of a second registry); the manifest names those producers too. The folds (the names that begin with `fold`) are synthetic too: each spends booked requests at the application script with a fold action, or the termination request of `examples/producer-termination.hex`, reads the configuration record, and gives the treasury an amount; what a fold owes is the registration cost of that record for each registration and, for a termination, the request's lovelace less the minimum tip. The checkpoint refund of a conviction is read from the datum of the spent checkpoint (`Live.refund_to`, the ledger bytes of an address), which `examples/producer-checkpoint-refunding.hex` carries for a checkpoint that owes one."
         , "`ckeri registry rules-package` builds them from the overlay of this package: the deployment's scripts and the chosen attestation, and a payer of their own: the test key of the end-to-end journeys,"
         , "which `payer.local-overlay.ttl` names in the layout `cwt local-overlay` writes. The overlay of the package names no payer. A check joins `payer.local-overlay.ttl`"
         , "to the overlay of the package, as `cwt sign --local-overlay` joins a signer's own, before it judges an example."
@@ -882,7 +961,11 @@ producerOf example = case exampleName example of
     "repayment-two-returns-the-second-unpaid" -> "examples/producer-application-two-requests.hex"
     "sweep-to-the-payer" -> "examples/producer-foreign.hex"
     "sweep-to-a-stranger" -> "examples/producer-foreign.hex"
+    "donation-on-a-return" -> "examples/producer-application.hex"
     name
+        | "fold-of-two-registrations" `isPrefixOf` name -> "examples/producer-application-two-requests.hex"
+        | "fold-of-a-termination" `isPrefixOf` name -> terminationProducerFile
+        | "fold-of-a-registration" `isPrefixOf` name -> "examples/producer-application.hex"
         | "repayment-conviction" `isPrefixOf` name -> "examples/producer-checkpoint.hex"
         | "repayment-" `isPrefixOf` name -> "examples/producer-application.hex"
         | otherwise -> "examples/producer.hex"

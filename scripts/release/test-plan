@@ -9,6 +9,10 @@
 # Usage: scripts/release/test-plan
 set -euo pipefail
 
+# The scratch repositories made here read nobody's git settings, neither the person's (configuration, ignore and attribute files) nor the system's.
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 XDG_CONFIG_HOME=/dev/null
+export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@test.invalid GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@test.invalid
+
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 
 FAIL=0
@@ -27,11 +31,6 @@ setup_repo() {
   local workdir="$1" bare="$2"
 
   git -C "$workdir" init -q
-  # throwaway repository: it never signs, whatever the machine's configuration says
-  git -C "$workdir" config commit.gpgsign false
-  git -C "$workdir" config tag.gpgsign false
-  git -C "$workdir" config user.email "test@test.com"
-  git -C "$workdir" config user.name "Test"
 
   # Copy the release scripts so repo_root resolves to $workdir.
   mkdir -p "$workdir/scripts/release"
@@ -168,11 +167,6 @@ rm -rf "$workdir" "$(dirname "$bare")"
 workdir="$(mktemp -d)"
 bare="$(mktemp -d)/origin.git"
 git -C "$workdir" init -q
-# throwaway repository: it never signs, whatever the machine's configuration says
-git -C "$workdir" config commit.gpgsign false
-git -C "$workdir" config tag.gpgsign false
-git -C "$workdir" config user.email "test@test.com"
-git -C "$workdir" config user.name "Test"
 mkdir -p "$workdir/scripts/release" "$workdir/offchain"
 cp "$SCRIPT_DIR"/plan "$SCRIPT_DIR"/version \
    "$SCRIPT_DIR"/next-version "$SCRIPT_DIR"/changelog \

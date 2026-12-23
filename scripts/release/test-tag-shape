@@ -15,6 +15,10 @@
 # Usage: scripts/release/test-tag-shape        (needs bash, git, jq, yq on PATH)
 set -euo pipefail
 
+# The scratch repositories made here read nobody's git settings, neither the person's (configuration, ignore and attribute files) nor the system's.
+export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 XDG_CONFIG_HOME=/dev/null
+export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@test.invalid GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@test.invalid
+
 here="$(cd "$(dirname "$0")" && pwd)"
 repo="$(cd "$here/../.." && pwd)"
 shape='^v[0-9]+\.[0-9]+\.[0-9]+$'
@@ -44,11 +48,6 @@ fixture() {
   BARE="$(mktemp -d "$scratch/origin.XXXXXX")"
   BIN="$F/.bin"
   git -C "$F" init -q -b main
-  # throwaway repository: it never signs, whatever the machine's configuration says
-  git -C "$F" config commit.gpgsign false
-  git -C "$F" config tag.gpgsign false
-  git -C "$F" config user.email test@test.invalid
-  git -C "$F" config user.name test
   mkdir -p "$F/scripts" "$F/offchain" "$F/dist" "$F/result" "$BIN"
   cp -r "$root/scripts/release" "$F/scripts/release"
   cp "$root/.release-channel.json" "$F/"

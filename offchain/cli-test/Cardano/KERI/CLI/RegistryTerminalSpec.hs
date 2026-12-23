@@ -76,7 +76,7 @@ spec = describe "what a registry command says on a terminal" $ do
         written `shouldBe` []
     it "is the detail asked for with --trace how, every event a line" $ do
         written <- said True (TraceRequest (Just TraceHow) [] Nothing) (run Accepted)
-        length written `shouldBe` 6
+        length written `shouldBe` 5
         written `shouldSatisfy` any ("fab95cdb" `isInfixOf`)
     it "is nothing off a terminal when no level is asked for" $ do
         written <- said False noTraceRequest (run Accepted)

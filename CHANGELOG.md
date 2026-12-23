@@ -7,17 +7,183 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+## 0.14.0
+
 ### Breaking Changes
 
 - `ckeri wallet` is the wallet of cardano-wallet-tools 0.13.1. A bundle that a registry command stages is written as version 2, carrying the transactions that made what its bodies spend: signing it needs `ckeri` 0.14.0 or later, or `cwt` 0.3.0 or later. An older one refuses it before anything is signed: `the bundle's version is 2, and this codec reads only version 1`. A payment bundle that `ckeri wallet send --bundle` writes is version 2 too, or version 1 when the transactions that produced its inputs cannot be read. A version 1 bundle is still read
 - a bundle that holds an address of the other kind of network than its network magic is refused
 - `ckeri wallet send` and `submit` look for a transaction the provider accepted until `--confirm-timeout` (600 s) and then end with status 13; status 15 is left for a submission whose own answer was lost
 - `ckeri wallet send` never spends an output that carries a reference script or a datum, so the scripts a deploy published stay where they are
+- `ckeri registry deploy` takes the minimum ADA from the release (5 ADA) and no longer accepts `--minimum-ada`: a line that carries it is refused with status 2
+- `ckeri registry deploy` writes `release-identity.json` and `reference-outputs.json` only when `--release-identity-out` and `--reference-record-out` name them. The receipt carries their content under `releaseIdentity` and `referenceOutputs`, and the key `referenceRecord` is gone
+- the signer's payment rule checks the amount of a returned request's refund and the address of a conviction's checkpoint refund. An overlay written by an older `ckeri` lacks the names it needs, and every return that owes a refund to another than the payer is then reported: write the overlay again
+
+### Added
+
+- show the exact refund and the checkpoint refund in the package examples (#935)
+- do not judge the payer's own outputs as refunds, and count only an exact repayment as a refund or a stake (#935)
+- take the tip from the registry's own record, hold a claimant to the claim's stake and ask for an owed checkpoint refund (#935)
+- name the registry's state token and its configuration token (#935)
+- a return's refund must be the amount it owes and a conviction's checkpoint refund at the committed address (#935)
+- a return is reported unless its refund address is paid an output naming the request (#929)
+- the payment to the convictor is the repayment whoever is paid, a return is paid to the refund address of its request, and the packages carry the datums the scripts hold (#762)
+- the packages carry a synthetic sweep, a stranger's sweep and the owed payment controls (#762)
+- the payment to the convictor is owed to the convictor's key before any exemption, and the conviction's action is typed (#762)
+- the action that repays is named by the script of the input it spends (#762)
+- the payment rule reads the repayment datum, the repaid input and the convictor's payee (#762)
+- rules-package names no payer; the payer comes from the signer's own overlay (#903)
+- the signer's statements fix the treasury donation to exactly the dues (#899)
+- registry rules-package writes the rule set package the wallet loads (#897)
 
 ### Fixed
 
 - `ckeri status`, `ckeri checkpoint` and `ckeri attestation read` end with status 12 and one line when the provider cannot be read, also while the links are followed; before, status 1 with an exception, or status 0 with `links: not linked`
 - what the read commands and `ckeri`'s own refusals print of the provider's address holds no user, password, query or fragment. Known limit: a write that cannot open its provider still prints the whole address in its receipt (https://github.com/lambdasistemi/singular/issues/903)
+- ada this application paid a wallet (the refund of a returned request, the premium of an advance) pays for its next registry command, and serves as its collateral; before, a wallet that held only a refund could not book again
+- the deploy's refusal for funds says which outputs count
+- the journeys that sign outside the run fit a loaded runner
+- the demo shell's kli rotate keeps the witness threshold
+- show this registry's record missing alone, and say when nothing is reported (#935)
+- run the Onchain jobs when a pull request moves a file they read (#941)
+- a retried step keeps its own output files and fails on a defect before staging again (#927)
+- status and checkpoint show the sequence number, the witnesses and the fault bound
+- stage an external step again when its validity window runs out (#927)
+- a refusal for purposes that differ names what differs
+- deploy declares its units and evaluates its final transaction by the same rules as every other write
+- a transaction is evaluated at its declared units before it is signed for submission
+- a transaction whose measured units fit the chain's limits is not refused for its margin
+- read the indexed signature codes of a partial rotation
+- the demo shell check bounds kli init, not the shell's realization
+- the payer's change may carry the datum of a return and is not counted as its refund (#762)
+- time refusals say how long is left and when, in UTC
+- the signer journey command check reads every invocation the page source holds (#904)
+- the signer journey checks refuse a misspelled command or flag and compare the files the page includes (#904)
+- the package check judges every satisfying example of every package; the page says what cwt bundle check reports without a payer (#903)
+- every example of a burn package burns the chosen attestation, and a check judges each satisfying example by every rule of its package (#903)
+- the payment rule reads the credentials the deployment's scripts guard, not the policies it published (#897)
+- the overlay and the rules name every script the deployment published (#897)
+- the package examples exercise what their rule judges, and there is one package per kind of step
+- the registry help names rules-package among its commands (#897)
+- focus every typed subject so a transaction with nothing else said of it is judged (#897)
+- the shipped rules load in the wallet's rule library (#897)
+
+### Changed
+
+- eta-reduce the repayment control builders
+
+### Documentation
+
+- specify what is shown of the provider's address
+- specify a read that cannot reach the provider saying so in one line
+- the guides say what the 0.13.1 wallet prints and does
+- keep the observed refusal as it was and give the new line after it
+- the demo guide rotates the key, and its figures are the measured ones
+- specify the move to the wallet of cardano-wallet-tools 0.13.1
+- a report on an unreadable record needs an output that names the input, and an old package carries its old rule (#935)
+- which returns the unreadable reports cover, and what can hide a missing refund (#935)
+- only a return that owes another than the payer is reported when its amount cannot be checked (#935)
+- say whose claim stake is not added up (#935)
+- the configuration is found by the registry's token, and what a conviction's payments may be (#935)
+- specify that ada this application paid a wallet pays for its next command
+- describe the amount and checkpoint refund checks and their limits (#935)
+- specify the external journeys fitting a loaded runner
+- the identities page names the last commit that changed lean/
+- say what the presence of a conviction's refund does not check (#935)
+- preprod allows 16,500,000 memory per transaction since epoch 333
+- the signer's rules check a return's refund amount and a conviction's checkpoint refund address (#935)
+- name where the pending-bundle refusal of a second staging is shown (#927)
+- say a preprod run follows the devnet evidence
+- state that the guide change builds on pull request 910
+- specify status and checkpoint showing the sequence number, the witnesses and the fault bound
+- specify declared units within the chain's limits and the final transaction evaluated
+- the package notes name the producer of the two returns; the page says what is reported with no input resolved (#929)
+- what the payment rule reports with and without the resolved inputs; the package examples of the refund (#929)
+- the refund amount waits for reference inputs in the graph (#929)
+- the rules require a return's refund at its refund address; its amount waits for the graph (#929)
+- the refund a return owes reaches the refund address (#929)
+- the signer journey page and its captures move to cwt 0.12.0
+- specify the deploy writing its files only when asked
+- deploy guides and skill no longer pass --minimum-ada
+- the refund a return owes is not yet required at the refund address
+- the payee of a return is read from the request, the convictor's output is the repayment whoever is paid, and the checkpoint refund of a conviction is a declared gap (#762)
+- specify the KEL reader for the indexed codes of a partial rotation
+- two steps are recognised as paying a payee, the owed payment is judged first, and the fixtures say where they come from (#762)
+- the declared gap says that its upstream is released and that cwt links the earlier release (#762)
+- the declared gap says its upstream release
+- the wallet check joins the local overlay from cwt 0.10.0 (#762)
+- the signer journey follows cwt 0.10.0, where bundle check reads your overlay (#904)
+- the declared gap names its upstream request
+- a repayment is owed to one address
+- a repayment names the input the step repays
+- mark the booking width task done
+- say only what the builder shows about the booking's actual width
+- specify time refusals that say how long is left, in UTC
+- give the deploy guides a booking width that covers signing outside the run
+- specify the deploy taking the minimum ADA from the release
+- plan a booking width that covers signing outside the run
+- mark the deploy guides' tasks done
+- make the demo's below-floor step right for both registries
+- recompute the demo's amounts for the minimum ADA of its deploy line
+- say what a larger fault bound asks for, exactly
+- the payment rule reads the repayment datum (#762)
+- deploy guides use fault bound 0 and the minimum ADA the deploy accepts
+- say why the registry fault bound is 0
+- the page says what the exit status and the message of cwt sign mean together (#904)
+- plan the deploy guides' fault bound and minimum ADA
+- the signer journey says when the key opens, what each example is and which program printed each capture (#904)
+- the command check builds cwt 0.9.1
+- the captured views live outside the checked docs tree (#904)
+- a signer's journey with cwt alone, and two hosted checks of it (#904)
+- a signer's journey with cwt alone (#904)
+- the payer reaches the rules only when signing
+- one rule set package per registry, the payer from the signer's own overlay (#903)
+- the cardano-wallet-tools 0.8.0 commit in full
+- ckeri's wallet moves to cardano-wallet-tools 0.8.0 (#902)
+- the overlay keeps the scripts that may run apart from the credentials that may receive an output
+- the signer rules page names cardano-ledger-rdf 0.6.0.0 and cwt 0.6.0
+- the overlay names every script the deployment published
+- which package to use for which step, the one-transaction check with the wallet, and what the rules are shown
+- the identities page names the Lean revision of the donation clause; tasks stamped (#899)
+- the signer rules page shows how the wallet runs the package (#897)
+- the signer accepts a donation only when it is exactly the dues (#899)
+- the rules of issue 897 load in the wallet
+
+### Testing
+
+- the repayment bundle example is a version 1 bundle
+- expect the overlay to name the registry's state token and configuration record (#935)
+- remove a spec no component compiles
+- require every input of a package example to be made by its producers (#935)
+- run the journey captures with cwt 0.13.1 (#935)
+- the payer's change is not judged, and only the exact repayment counts as a refund or a stake (#935)
+- the premint's third signing is on the clock a refusal reads
+- the refund is computed from this registry's record, and a claim's stake is not the checkpoint refund (#935)
+- the overlay names the registry's state token and its configuration token (#935)
+- a return's refund amount and a conviction's checkpoint refund address have their controls (#935)
+- the capped booking is the transaction that needs one more than it declares
+- a transaction whose margin was brought down to the limit is judged by the units it declares
+- a transaction that fits the chain's limits is declared within them, and its final evaluation refuses an under-declared purpose
+- the package carries the two returns to one refund address, and the refund with no input resolved is controlled (#929)
+- controls for the refund a return owes its refund address (#929)
+- a return whose request names a refund address at a script is refused when the refund is paid elsewhere (#762)
+- the payment to the convictor is the repayment whoever is paid, a return is paid to the refund address of its request, and the returns carry the datum of the request they spend (#762)
+- the owed payment to the convictor is judged before any exemption, the conviction's action is typed, and each result is paired with its output and transaction (#762)
+- the declared gap says its upstream release (#762)
+- the package check resolves the input an example spends, and a constructor number alone does not name the action (#762)
+- the repaid input is resolved at the script its action belongs to, and each result is matched to its message (#762)
+- the payment rule reads the repaid input and the convictor's payee (#762)
+- judge a deploy with the array definition in effect at the statement
+- read every deploy statement of a line and match a fault-bound reason to its value
+- check that the guides' registry deploy commands are accepted and use fault bound 0
+- a rule set package names no payer; its examples carry a local overlay for theirs (#903)
+- the expected scripts of the overlay come from the blueprint and the record, with the attested policies (#897)
+- mutant campaign for the donation clause, and a Decidable instance that survives its mutants (#899)
+
+### Maintenance
+
+- open the re-stage on a passed validity window (#927)
+- the rule checker comes from cardano-ledger-rdf 0.6.2.0 (#902)
 
 ## 0.13.1
 

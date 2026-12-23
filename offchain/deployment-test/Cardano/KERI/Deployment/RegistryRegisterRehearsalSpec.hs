@@ -13,6 +13,7 @@ staged, and sends nothing when one of them cannot be.
 module Cardano.KERI.Deployment.RegistryRegisterRehearsalSpec (spec) where
 
 import Cardano.Crypto.Hash (hashFromBytes)
+import Cardano.KERI.Deployment.LedgerEvaluation (parameters)
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..), SubmitError (..))
 import Cardano.KERI.Deployment.Registry.Command.Register (renderRegisterFailure, runRegistryRegisterWith)
 import Cardano.KERI.Deployment.Registry.Register
@@ -28,7 +29,7 @@ import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..), tran
 import Cardano.KERI.TestSupport.Capture (runCaptured)
 import Cardano.Ledger.Alonzo.PParams (ppMaxTxExUnitsL)
 import Cardano.Ledger.Alonzo.Scripts (AsIx)
-import Cardano.Ledger.Api.Tx (bodyTxL, mkBasicTx)
+import Cardano.Ledger.Api.Tx (bodyTxL, evalTxExUnits, mkBasicTx)
 import Cardano.Ledger.Api.Tx.Body (collateralInputsTxBodyL, inputsTxBodyL, mkBasicTxBody, outputsTxBodyL, referenceInputsTxBodyL)
 import Cardano.Ledger.Api.Tx.Out (mkBasicTxOut, referenceScriptTxOutL)
 import Cardano.Ledger.BaseTypes (StrictMaybe (..), TxIx (..))
@@ -38,18 +39,24 @@ import Cardano.Ledger.Core (ppMaxTxSizeL, sizeTxF)
 import Cardano.Ledger.Hashes (unsafeMakeSafeHash)
 import Cardano.Ledger.Mary.Value (MaryValue (..))
 import Cardano.Ledger.Plutus.ExUnits (ExUnits (..))
+import Cardano.Ledger.State (UTxO (..))
 import Cardano.Ledger.TxIn (TxId (..), TxIn (..))
 import Cardano.Node.Client.Ledger (ConwayTx)
+import Cardano.Slotting.EpochInfo (fixedEpochInfo)
+import Cardano.Slotting.Slot (EpochSize (..))
+import Cardano.Slotting.Time (SystemStart (..), mkSlotLength)
 import Control.Monad (forM_, unless)
 import Data.ByteString qualified as BS
 import Data.ByteString.Short qualified as SBS
 import Data.Foldable (toList)
 import Data.IORef (modifyIORef', newIORef, readIORef)
+import Data.Either (isLeft)
 import Data.List (isInfixOf)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromJust)
 import Data.Set qualified as Set
+import Data.Time.Clock.POSIX (posixSecondsToUTCTime)
 import Lens.Micro ((&), (.~), (^.))
 import Singular.CLI.Receipt (OutcomeClass (..), exitCodeOf)
 import System.Directory (withCurrentDirectory)
@@ -143,6 +150,33 @@ spec = describe "#934 register refuses before it spends" $ around_ withinOneMinu
             snd (last rehearsal) `shouldSatisfy` (>= 1)
             submissionsMade world >>= (`shouldBe` (sent0 + length sent))
             [() | EvaluationDiffers{} <- events] `shouldBe` []
+
+    it "names the script and the limit when one script alone needs more than a transaction may use" $ do
+        export <- loadExport "kli-export-single.cesr"
+        -- what the ledger's own evaluator answers for a premint a builder wrote, when a transaction may use almost nothing
+        exhausted <- do
+            world <- newWorld 1_000
+            held <- chainOutputs <$> readIORef (worldChain world)
+            _ <- either (fail . show) pure =<< registerRegistration (runtimeOf noFaults world) (\_ -> pure ()) (registerRequestOf world export)
+            premint <- last . init <$> accepted world
+            scarce <- (ppMaxTxExUnitsL .~ ExUnits 1_000 1_000_000) <$> parameters
+            let start = SystemStart (posixSecondsToUTCTime (fromInteger (originMs `div` 1_000)))
+                answers = evalTxExUnits scarce premint (UTxO held) (fixedEpochInfo (EpochSize 432_000) (mkSlotLength 1)) start
+            Map.filter isLeft answers `shouldSatisfy` (not . Map.null)
+            pure answers
+        world <- newWorld 1_000
+        narrowTheLimit world
+        sent0 <- submissionsMade world
+        outcome <- registerRegistration (runtimeOf noFaults{distortForeseen = \_ _ -> exhausted} world) (\_ -> pure ()) (registerRequestOf world export)
+        case outcome of
+            Left failure -> do
+                let said = unlines (renderRegisterFailure failure)
+                said `shouldSatisfy` ("the script of minting purpose 0 alone needs more than the 2000000 memory and 10000000000 steps one transaction may use" `isInfixOf`)
+                said `shouldSatisfy` (zeroLine `isInfixOf`)
+                -- the evaluator's dump, which names no limit and echoes the units the purpose declared, is not what is said
+                said `shouldSatisfy` (not . ("PlutusWithContext" `isInfixOf`))
+            Right _ -> expectationFailure "a premint the evaluation could not finish was not refused"
+        submissionsMade world >>= (`shouldBe` sent0)
 
     it "refuses a premint the rehearsal's evaluation refuses, with nothing sent" $ do
         world <- newWorld 1_000

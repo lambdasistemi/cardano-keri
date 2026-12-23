@@ -258,11 +258,11 @@ Both parameters are read from the registry's configuration record, which the fol
 | donates and folds, and a folded request is not one of the overlay's registry, or a request whose lovelace is not given is terminated | the same |
 | donates, and spends with an action an output that the bundle does not give | the same |
 
-A request and a configuration record are read whole: one with a field more, or a field less, is not read. Each fold is priced at the record of its own registry, so when one request of a transaction is of another registry than your overlay's, no amount owed is said for any of it.
+A configuration record is read whole, and a request field by field: one with a field more, or a field less, is not read. Inside a request's addresses and initial datum, from which no amount comes, the rule reads nothing. Each fold is priced at the record of its own registry, so when one request of a transaction is of another registry than your overlay's, no amount owed is said for any of it.
 
 A transaction that donates nothing is not reported for what the rule cannot read. Without the spent outputs, or without the configuration record, nothing is said about a missing donation: it takes nothing from you beyond what the step shows, and the chain refuses a fold that does not pay what it owes.
 
-One donation is not judged: a suspension's refutation, which spends a claimed checkpoint with an advance, or with the refutation of an earlier event. It donates an amount that is compiled into the validator and written in no datum. The validator asks for exactly that amount, so a raised one does not settle; the rule says nothing about the donation of such a transaction. The rule recognises it by the whole action and the whole claimed record; a spend that only looks like one is judged as any other step.
+One donation is not judged: a suspension's refutation, which spends a claimed checkpoint with an advance, or with the refutation of an earlier event. It donates an amount that is compiled into the validator and written in no datum. The validator asks for exactly that amount, so a raised one does not settle; the rule says nothing about the donation of such a transaction. The rule recognises it by the action and its fields and by the claimed record and its fields. It does not read the elements of the signature list, the key lists or the witness list, nor inside a threshold: a spend malformed only there is not reported. That costs you nothing, because such a spend cannot settle: the validator decodes the redeemer and the claimed record whole before it looks at the donation. Any other checkpoint spend is judged as a step that owes nothing.
 
 ## Checks that wait for the graph
 

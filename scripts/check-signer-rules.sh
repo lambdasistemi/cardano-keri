@@ -1355,7 +1355,7 @@ for name in $owes_nothing $dues_unknown; do
 done
 
 # What a refutation donates is compiled into the checkpoint validator, which asks for exactly that: a claimed checkpoint spent by `Advance` or by `RefuteEarlier` is not judged. The action and the claimed
-# record are each matched whole. Every other spend of a checkpoint is judged, and so is one that has only the constructors of a refutation: the return fixture, which owes nothing, is given one more input,
+# record are each matched by their constructors and fields. Every other spend of a checkpoint is judged, and so is one that has only the constructors of a refutation: the return fixture, which owes nothing, is given one more input,
 # at the checkpoint script, with a datum and an action, and then a donation.
 return_overlay=$(joined registration-return)
 checkpoint_script=$(script_of "$fixtures/registration-return.overlay.ttl" ckeri_checkpoint)

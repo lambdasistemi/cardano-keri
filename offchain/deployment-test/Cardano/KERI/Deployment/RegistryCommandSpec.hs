@@ -553,8 +553,9 @@ spec = describe "#351 ckeri registry deploy" $ do
                 outcome `shouldBe` Left (exitCodeOf ClientRefusal)
                 out `shouldSatisfy` ("seed-spent: the registry's seed " `isInfixOf`)
                 out `shouldSatisfy` ("nothing of this run was sent, so none of it is on the chain" `isInfixOf`)
+                -- the receipt is JSON, so a line of its reason ends with the two characters \n
                 sequence_
-                    [ out `shouldSatisfy` (("built, not sent: " <> renderStep step <> "\n") `isInfixOf`)
+                    [ out `shouldSatisfy` (("built, not sent: " <> renderStep step <> "\\n") `isInfixOf`)
                     | step <- take (length currentSteps - 1) currentSteps
                     ]
                 out `shouldSatisfy` ("stopped at: create-registry" `isInfixOf`)

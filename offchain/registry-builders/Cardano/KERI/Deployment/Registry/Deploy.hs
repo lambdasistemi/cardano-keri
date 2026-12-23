@@ -139,7 +139,7 @@ import Data.List (find, sortOn)
 import Data.List.NonEmpty (NonEmpty, nonEmpty)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromMaybe, isJust)
+import Data.Maybe (fromMaybe, isJust, listToMaybe)
 import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Text (Text)
@@ -220,9 +220,21 @@ stepsFor blueprint
     base = allSteps
     hasCertificate = isJust (extractCompiledCodeExact "chunk_certificate.chunk_certificate.mint" blueprint)
 
--- | How long, in milliseconds, a deploy of this many steps needs a body built now to live: a staged run or a run that sends each body as it is built.
+{- | What a deploy gives one transaction, in milliseconds. Measured with release 0.14.0 on a chain of five hundred slots
+of 0.1 s: from the moment a run of ten transactions signed from a vault reads the tip to the last of them on the chain,
+15 to 19 s, and 24 s on a loaded machine. Ten of these are 25 s.
+
+A deploy runs out of time when its bodies end with two different epochs: each step reads its end as it is built, and a step built in
+the last ten seconds of an epoch waits for the next epoch's window, so the bodies before it are too old by the time they are sent.
+-}
+transactionAllowanceMs :: Integer
+transactionAllowanceMs = 2_500
+
+{- | How long, in milliseconds, a deploy of this many steps needs a body built now to live. A staged run builds every body first and sends them one after another, so the first has
+to live until the last is sent; a run that sends each body as it is built needs one transaction's time.
+-}
 deployNeedMs :: Bool -> Int -> Integer
-deployNeedMs _ _ = 0
+deployNeedMs staged steps = transactionAllowanceMs * if staged then toInteger steps else 1
 
 -- | A transaction that settled, with what it cost and what it leaves locked.
 data Landed = Landed
@@ -275,8 +287,7 @@ data DeployError
       NodeDown !String
     | -- | the interval from the tip is too short for a finite validity end: the step was not built or handed over
       NoWindow
-    | {- | a body built now can be put on the chain for less than this run needs, both in milliseconds: nothing was built
-      -}
+    | -- | a body built now can be put on the chain for less than this run needs, both in milliseconds: nothing was built
       WindowEndsTooSoon !Integer !Integer
     deriving stock (Eq, Show)
 
@@ -592,6 +603,10 @@ deployRegistry runtime onLanded request = do
                 | otherwise = sum [coinOf out | (ref, out) <- wallet0, ref /= candidate, isFundable out]
         when (held < needed) $
             stop Nothing (FundsBelowRequirement needed held)
+        -- nothing is built yet: a body built now has to live until this run has sent what it builds
+        life <- onNode (listToMaybe (stepsFor (requestBlueprint request))) (rtBodyLife runtime)
+        let need = deployNeedMs (rtStaged runtime) (length (stepsFor (requestBlueprint request)))
+        forM_ life $ \left -> when (left < need) $ stop Nothing (WindowEndsTooSoon left need)
         let attestationScript = scriptOfProgram (artifactProgram (scriptsAttestation scripts0))
         (attestationIn, seedIn) <-
             if chained

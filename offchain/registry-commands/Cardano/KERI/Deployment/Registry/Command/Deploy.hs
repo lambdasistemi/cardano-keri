@@ -229,7 +229,7 @@ still land is said to be uncertain.
 renderFailure :: DeployFailure -> [String]
 renderFailure failure =
     map inProviderWords $
-        ["ckeri: registry deployment stopped: " <> renderCause (failureCause failure)]
+        ["ckeri: registry deployment stopped: " <> renderCause (length (failureNotLanded failure)) (failureCause failure)]
             <> [ "landed: " <> renderStep step <> " " <> T.unpack (renderTransactionId txId)
                | Landed{landedStep = step, landedTransaction = txId} <- failureLanded failure
                ]
@@ -238,8 +238,27 @@ renderFailure failure =
                | step <- failureNotLanded failure
                ]
 
-renderCause :: DeployError -> String
-renderCause = \case
+{- | What a run refused for the time a body built now has to live says: how long that is, how long the run needs, and what to do. The wait
+it names, the whole life rounded up, takes the tip into the next epoch, where a body lives longer, unless the epochs themselves are shorter
+than the run.
+-}
+shortWindow :: Int -> Integer -> Integer -> String
+shortWindow transactions life need =
+    "window-too-short: a transaction built now can still reach the chain for "
+        <> seconds (life `div` 1_000)
+        <> ", and this run of "
+        <> show transactions
+        <> " transactions needs "
+        <> seconds ((need + 999) `div` 1_000)
+        <> "; nothing was built or sent. Wait "
+        <> seconds ((life + 999) `div` 1_000)
+        <> " and run it again; if it refuses again, start the chain with longer epochs"
+  where
+    seconds n = show n <> " s"
+
+-- | The cause in one line; the number is how many transactions the run that stopped had still to send.
+renderCause :: Int -> DeployError -> String
+renderCause transactions = \case
     TermsRefused refusals -> "terms-refused: " <> unwords (map renderRefusal refusals)
     NetworkDisagrees discriminator -> "network-disagrees: the terms name network " <> show discriminator
     ScriptsRefused message -> "scripts-refused: " <> evidence message
@@ -263,7 +282,7 @@ renderCause = \case
     NodeFailed message -> "node-failed: " <> evidence message
     NodeDown message -> "node-failed: " <> evidence message
     NoWindow -> "no-usable-window: no validity interval at the tip is usable; the transaction was not built or handed over"
-    WindowEndsTooSoon _ _ -> "window-too-short"
+    WindowEndsTooSoon life need -> shortWindow transactions life need
 
 renderRefusal :: TermRefusal -> String
 renderRefusal = \case

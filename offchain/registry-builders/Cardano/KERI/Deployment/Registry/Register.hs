@@ -47,6 +47,7 @@ import Cardano.KERI.Deployment.Registry.Chain (
     tryNode,
  )
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord)
+import Cardano.KERI.Deployment.Registry.Rebuild (rebuildingExpired)
 import Cardano.KERI.Deployment.Registry.Transaction.Certificate (ChunkCertificate (..), chunkCertificatesOf, mintChunkCertificate)
 import Cardano.KERI.Deployment.Registry.Transaction.Register (bookRegistrations, premintHashProof)
 import Cardano.KERI.Deployment.Registry.Transaction.Registration (BookedRequest (..), eligibleOpening, registrationRecord)
@@ -74,6 +75,7 @@ import Data.IORef (IORef, modifyIORef', newIORef, readIORef, writeIORef)
 import Data.List (find)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe)
+import Data.Text qualified as T
 import Data.Word (Word64)
 import Lens.Micro ((^.))
 
@@ -254,11 +256,12 @@ booking attemptRef premintRef certificatesRef rt report request = runExceptT $ d
     -- each in its own interval from the tip, before the premint reads them by reference
     needed <- either (throwE . RegisterRefused . IneligibleInception . show) pure (chunkCertificatesOf export)
     certified <- forM needed $ \certificate -> do
-        window <- windowFrom width
         (certificateTx, certificateUnits) <-
-            withExceptT (stepFailure (CertificateStep (certificateIndex certificate))) . ExceptT $
-                transactMeasured rt refund (recordAttempt (\_ _ -> pure ())) $ \params payer budgets ->
-                    mintChunkCertificate params deployment payer (certificateIndex certificate) (certificateChunk certificate) window budgets
+            ExceptT . rebuildingExpired rt ("certificate " <> T.pack (show (certificateIndex certificate))) $ \rt' -> runExceptT $ do
+                window <- windowFrom width
+                withExceptT (stepFailure (CertificateStep (certificateIndex certificate))) . ExceptT $
+                    transactMeasured rt' refund (recordAttempt (\_ _ -> pure ())) $ \params payer budgets ->
+                        mintChunkCertificate params deployment payer (certificateIndex certificate) (certificateChunk certificate) window budgets
         held' <-
             maybe
                 (throwE (RegisterTransaction (NodeFailed "the certificate transaction made no output")))
@@ -277,11 +280,12 @@ booking attemptRef premintRef certificatesRef rt report request = runExceptT $ d
         liftIO . report $ CertificateSettled settled
         pure (certificate, held')
     -- the premint of the hash proof the booking spends and burns: its own interval, from the tip
-    preminted <- windowFrom width
     (premintTx, premintUnits) <-
-        withExceptT (stepFailure PremintStep) . ExceptT $
-            transactMeasured rt refund (recordAttempt (\_ _ -> pure ())) $ \params payer budgets ->
-                premintHashProof params deployment payer export certified preminted budgets
+        ExceptT . rebuildingExpired rt "premint" $ \rt' -> runExceptT $ do
+            preminted <- windowFrom width
+            withExceptT (stepFailure PremintStep) . ExceptT $
+                transactMeasured rt' refund (recordAttempt (\_ _ -> pure ())) $ \params payer budgets ->
+                    premintHashProof params deployment payer export certified preminted budgets
     proofIn <-
         maybe
             (throwE (RegisterTransaction (NodeFailed "the premint made no hash-proof output")))
@@ -292,15 +296,18 @@ booking attemptRef premintRef certificatesRef rt report request = runExceptT $ d
     -- the booking's own attempts start here: the premint's settled attempt is not one of them
     liftIO (writeIORef attemptRef Nothing)
     liftIO . report $ PremintSettledForBooking premintId (fst proofIn) (feeOf premintTx) premintUnits
-    -- the booking's own interval, from the tip as it is after the premint
-    plan <- windowFrom width
-    let record = registrationRecord deployment refund deposit export plan
-    let deadline = requestProcessDeadline record
-    liftIO . report $ BookingWindow{eventPlan = plan, eventDeadline = deadline}
-    (booked, bookingUnits) <-
-        withExceptT (RegisterTransaction . explainBudget bookingDenominatorLimit (denominatorDigitsOf export) (signedThresholdBytes export)) . ExceptT $
-            transactMeasured rt refund (recordAttempt (followed deadline)) $ \params payer budgets ->
-                bookRegistrations params deployment (loadedReferences loaded) payer [BookedRequest record export proofIn] plan 0 budgets
+    -- the booking's own interval, from the tip as it is after the premint; a booking whose window closed is built again with a new interval and a deadline of its own
+    (plan, record, booked, bookingUnits) <-
+        ExceptT . rebuildingExpired rt "booking" $ \rt' -> runExceptT $ do
+            plan <- windowFrom width
+            let record = registrationRecord deployment refund deposit export plan
+            let deadline = requestProcessDeadline record
+            liftIO . report $ BookingWindow{eventPlan = plan, eventDeadline = deadline}
+            (booked, bookingUnits) <-
+                withExceptT (RegisterTransaction . explainBudget bookingDenominatorLimit (denominatorDigitsOf export) (signedThresholdBytes export)) . ExceptT $
+                    transactMeasured rt' refund (recordAttempt (followed deadline)) $ \params payer budgets ->
+                        bookRegistrations params deployment (loadedReferences loaded) payer [BookedRequest record export proofIn] plan 0 budgets
+            pure (plan, record, booked, bookingUnits)
     let txId = transactionId booked
         output = TxIn txId (TxIx 0)
     liftIO . report $

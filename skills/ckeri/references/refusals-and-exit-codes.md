@@ -15,7 +15,7 @@ Sources: the wallet page (`docs/wallet.md`, "Exit statuses"), the help of `ckeri
 | 10 | `client-refusal` | the command refused by name, and nothing was sent (the usual refusal); what it had built or signed by then was not sent either |
 | 11 | `ledger-refusal` | the chain's ledger refused a transaction |
 | 12 | `node-unavailable` | the provider could not be reached or answered with an error |
-| 13 | `timeout` | a transaction was accepted and not seen on the chain in time; the command does not send it again: follow `koios-recovery.md` |
+| 13 | `timeout` | a transaction was accepted and not seen on the chain in time; the command does not send it again: follow `koios-recovery.md`. With `--signing-key FILE`, also a body whose validity window closed and was not built again (see "A closed validity window" below) |
 | 14 | `stale-state` | |
 | 15 | `partial` | something was sent and the run stopped: nothing is sent again by the command; follow `koios-recovery.md` |
 | 16 | `concurrent-writer` | another writer |
@@ -58,6 +58,27 @@ The commands of `ckeri wallet` end with the library's own statuses (the table "E
 | `the bundle's version is 2, and this codec reads only version 1` | `ckeri wallet sign`, `bundle check` or `submit` of an older release | a bundle that a registry command of `ckeri` 0.14.0 stages is version 2 (`wallet send --bundle` writes version 2 too, or version 1 when it cannot read the transactions that produced its inputs): for version 2 the signer needs `ckeri` 0.14.0 or `cwt` 0.3.0 or later; nothing was signed or sent | exit 25 from `sign`, 22 from `bundle check`, 10 from `submit` |
 | `…, and the bundle declares network magic N, …; an address tells mainnet from a test network only, not one test network from another` | wallet sign, bundle check, submit | the bundle holds an address of the other kind of network than its network magic: do not sign it; ask whoever made it to stage it again on the right network | nothing was signed or sent |
 | a body "the tip has expired" (`ckeri wallet submit`) | submit | the bundle's window ended: rebuild (stage again) | before the first send |
+
+## A closed validity window (`--signing-key FILE` only)
+
+Source: `docs/user/registry-journey.md`, "When a body's validity window closes".
+
+With a key file, `ckeri registry deploy`, `register`, `return` and `advance`, and `ckeri attestation publish`, `mint` and `burn`, build an expired body again from the tip and send it, at most twice for one body, and only when the chain shows it is not there and all its inputs are unspent. The person sees one line on standard error per rebuild (`ckeri: <step>: the validity window of <id> closed …; rebuilt from the tip (1 of 2) as <id>, valid before slot N`) and a `rebuilds` list in the receipt. A rebuild is not an error and needs no action.
+
+The run ends with exit 13 after the second rebuild (the third closed window), or without one when the chain does not show the body off it. A receipt of a run that rebuilt a body keeps its `rebuilds`, however the run ends. Read `shown-off-chain` in the receipt:
+
+- `true`: that body is not on the chain: `… no block took it before its validity window closed; … run the command again`. The steps before it stay on the chain and paid for: a new `register` run mints the chunk certificates and the premint again and pays their fees again (`journey-register.md`), so tell the person what was spent before they run it.
+- `false`: `the wait for transaction <id> ended without seeing it and its validity window has closed; it may be on the chain …`. Read the chain for the `transaction` of the receipt before anything is run again (`koios-recovery.md`).
+
+With `--signing-key-vault` nothing is rebuilt. The run signs the whole set from the vault and sends it, and ends as that sending ends:
+
+- `the transaction <id> is not on the chain and its validity upper bound <slot> is at or before the tip slot <slot>: rebuild the bundle` (exit 10): its window had passed before anything was sent, nothing was sent: run the command again.
+- `<id> was accepted and not seen on the chain within 600 seconds; it is not sent again in this run; to check it, run submit on the bundle again: …` (exit 13). A failed read is tried again until the 600 s run out; when one failed, `, the last failed read of the chain: …` follows `600 seconds`.
+- `the outcome of <id> is not known; it may or may not have been accepted, and nothing is sent again: …` (exit 15): the submission itself got no answer that could be understood.
+
+The receipt of each of these names `bundle.saved`: the unsigned bundle, saved beside the journal as a record. It holds no signatures, so `ckeri wallet submit` cannot send it: do not run `submit` on it, whatever the message says. After exit 13 or 15 it may be on the chain: read the chain for that transaction before anything is run again; never say it is not there.
+
+A staged bundle is unchanged: an expired body is staged again.
 
 ## The provider's request limit (`RateLimited`)
 

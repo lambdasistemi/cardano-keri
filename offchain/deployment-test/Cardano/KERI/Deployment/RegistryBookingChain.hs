@@ -318,6 +318,7 @@ runtimeOfUnder faults world readRef =
         , rtFunding = singularFundingRules
         , rtProviderOutage = providerOutage
         , rtStaged = False
+        , rtRebuilt = \_ -> pure ()
         , rtSettle = settleByScript transactions
         }
   where

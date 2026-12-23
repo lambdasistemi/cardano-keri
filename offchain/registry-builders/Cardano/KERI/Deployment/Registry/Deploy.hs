@@ -79,6 +79,7 @@ import Cardano.KERI.Deployment.Registry.Files (
     ReferenceRecord (..),
     ScriptReference (..),
  )
+import Cardano.KERI.Deployment.Registry.Rebuild (rebuildingExpired)
 import Cardano.KERI.Deployment.Registry.Transaction.Balance (isFundable, isPlainFunding)
 import Cardano.KERI.Deployment.Registry.Transaction.Checkpoint (premiumOutputMinimum)
 import Cardano.KERI.Deployment.Registry.Transaction.Deploy (createConfiguration, publishReferenceScript, publishReferenceScriptAndSeed)
@@ -462,30 +463,31 @@ deployRegistry runtime onLanded request = do
         try @SomeException action >>= either (stop step . (\failure -> maybe (NodeFailed (show failure)) NodeDown (rtProviderOutage runtime failure))) pure
 
     -- the wallet as the node holds it now, without the seed
-    spendable step withheld = do
-        wallet <- onNode step (rtUtxosAt runtime payerAddress')
+    spendable runtime' step withheld = do
+        wallet <- onNode step (rtUtxosAt runtime' payerAddress')
         pure [output | output@(ref, out) <- wallet, ref `notElem` withheld, isFundable out]
 
     -- leave one transaction through the write path of the command, then report it
-    settle landedRef step known tx = do
+    settle runtime' landedRef step known tx = do
         -- a failure the write path names is its own and ends the run as it names it
-        signed <- rtSettle runtime (stepName step) tx
+        signed <- rtSettle runtime' (stepName step) tx
         let landed = Landed step (transactionId signed) (feeOf signed) (lockedBy signed) (collateralOf known signed) (validUntilOf signed)
         modifyIORef' landedRef (landed :)
         onLanded landed
         pure signed
 
     -- a transaction without scripts: built once, from the wallet as it stands
-    publication landedRef withheld step build = do
+    -- (a body whose validity window closed is built again from the tip, with a window of its own)
+    publication landedRef withheld step build = rebuildingExpired runtime (stepName step) $ \runtime' -> do
         end <- endOf step
         params <- onNode (Just step) (trQueryProtocolParams transactions)
-        wallet <- spendable (Just step) withheld
+        wallet <- spendable runtime' (Just step) withheld
         tx <-
             either
                 (stop (Just step) . BuildRefused)
                 pure
                 (build params (Payer payerAddress' wallet (rtFunding runtime)) end)
-        signed <- settle landedRef step Map.empty tx
+        signed <- settle runtime' landedRef step Map.empty tx
         pure (TxIn (transactionId signed) (TxIx 0))
 
     publishScript landedRef withheld lovelace step script =
@@ -503,10 +505,10 @@ deployRegistry runtime onLanded request = do
                 script
 
     -- a transaction with script purposes: measured, then built under the measured budgets
-    budgeted landedRef withheld step build = do
+    budgeted landedRef withheld step build = rebuildingExpired runtime (stepName step) $ \runtime' -> do
         end <- endOf step
         params <- onNode (Just step) (trQueryProtocolParams transactions)
-        wallet <- spendable (Just step) withheld
+        wallet <- spendable runtime' (Just step) withheld
         let built budgets =
                 either (stop (Just step) . BuildRefused) pure (build params wallet budgets end)
         (discovery, expected) <- built Map.empty
@@ -529,7 +531,7 @@ deployRegistry runtime onLanded request = do
                 >>= either (stop (Just step) . SigningRefused . show) pure
         needed <- onNode (Just step) (trEvaluate transactions signedFinal) >>= measure True signedFinal step finalExpected
         forM_ (nonEmpty (underDeclaredIn final needed)) (stop (Just step) . UnitsUnderDeclared)
-        settle landedRef step (Map.fromList wallet) final
+        settle runtime' landedRef step (Map.fromList wallet) final
 
     run landedRef = do
         let refusals = refuseTerms terms

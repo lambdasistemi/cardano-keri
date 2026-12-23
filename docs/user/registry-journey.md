@@ -151,6 +151,27 @@ $ ckeri registry return --koios-url "$KOIOS_URL" --network-time "$NETWORK_TIME" 
 
 Too early, exit 10: `registry return refused by the command, before any transaction: deadline-not-reached: 3 min 44 s left until the request's deadline of 2026-12-07T19:45:30.300Z, measured from the start of the chain's tip slot (2026-12-07T19:41:46.700Z); the command can be run again then`, then `nothing was submitted; nothing was spent`. After the deadline, exit 0: `return-transaction`, `refund-address`, `refund-lovelace` (the deposit and the registration cost: 60,000,000 for a 59,000,000 deposit), `tip-lovelace` (500,000, the returner's) and `return-fee`. On the local test chain the return fee measured 787,127 lovelace. A refusal carries the readings it was made from, in milliseconds, as the receipt fields `deadline-ms`, `tip-slot-start-ms` and `machine-clock-ms`.
 
+## When a body's validity window closes
+
+A body is valid only before a slot fixed when it is built. With `--signing-key FILE` the command signs and sends each body itself, and when no block has taken one by that slot the wait for it ends with its window closed. `ckeri registry deploy`, `register`, `return` and `advance`, and `ckeri attestation publish`, `mint` and `burn`, then build that body again from the current tip and send it, at most twice for one body. The command reads the chain first: a body is built again only when its first output is not there and every input it spends is still unspent, and the new body spends those same inputs, so the expired one and the new one cannot both land.
+
+Each rebuild is one line on standard error, `ckeri: <step>: the validity window of <expired id> closed (it was valid before slot N) with nothing of it on the chain; rebuilt from the tip (1 of 2) as <sent id>, valid before slot M`, and one entry of the receipt's `rebuilds` list: `step`, `count`, `expired`, `sent`, `closed-at-ms`, `expired-valid-before-slot`, `sent-valid-before-slot`.
+
+The run ends with status 13 (`timeout`) when the third window of one body closes, or when the chain does not show a body off it with all its inputs unspent. The receipt then holds `transaction`, `stage`, `waited-seconds`, `bound-seconds` and `shown-off-chain`; whatever ends a run that rebuilt a body, its receipt keeps the `rebuilds`.
+
+- `shown-off-chain` true: an input of that body is still unspent, so that body is not on the chain: `transaction <id> was accepted by the node and no block took it before its validity window closed; … run the command again`. This says nothing of the steps before it, which stay on the chain and paid for. A new `register` run mints the chunk certificates and the premint again and pays their fees again.
+- `shown-off-chain` false: `the wait for transaction <id> ended without seeing it and its validity window has closed; it may be on the chain (an input it spends is no longer unspent, or the node could not be read): read the chain for it before running the command again`.
+
+With `--signing-key-vault` nothing is rebuilt. The run stages every body, signs them from the vault and sends the signed bundle, and it ends as that sending ends:
+
+- A body whose window had passed before anything was sent: `the transaction <id> is not on the chain and its validity upper bound <slot> is at or before the tip slot <slot>: rebuild the bundle` (status 10), with nothing of the bundle sent. Run the command again.
+- A body the node accepted and the run then did not see (status 13): `<id> was accepted and not seen on the chain within 600 seconds; it is not sent again in this run; to check it, run submit on the bundle again: …`. The run looks for 600 seconds and reads again after a read that fails; when one failed, `, the last failed read of the chain: …` follows `600 seconds`.
+- A body whose submission got no answer that could be understood (status 15): `the outcome of <id> is not known; it may or may not have been accepted, and nothing is sent again: …`.
+
+The receipt of each of these names `bundle.saved`: the unsigned bundle, saved beside the journal as a record. It holds no signatures, so `ckeri wallet submit` cannot send it as it is, whatever the message of status 13 says. After status 13 or 15 the body may be on the chain: read the chain for that transaction before anything is run again.
+
+A staged run (`--wallet-address` with `--bundle`) is unchanged: an expired body is staged again.
+
 ## Stage a transaction, sign it elsewhere, send it
 
 A write command takes `--wallet-address ADDR --bundle FILE` in place of `--signing-key-vault`: it stages the transactions, writes the bundle (the file must not exist) and exits with status 19, waiting for signatures, which is the expected result of this route and not a failure. Nothing is signed or sent. The bundle is version 2, carrying the transactions that made what its transactions spend: signing it needs `ckeri` 0.14.0 or later, or `cwt` 0.3.0 or later, and an older one refuses it before anything is signed, with `the bundle's version is 2, and this codec reads only version 1`. A payment bundle that `ckeri wallet send --bundle` writes is version 2 too, or version 1 when the transactions that produced its inputs cannot be read. Register from an address without a stake part: the refund and the checkpoint refund are then owed to it, and the signer's rules report an honest return or conviction of a registration made from an address with one ([why](signer-rules.md#what-counts-as-a-payment)).

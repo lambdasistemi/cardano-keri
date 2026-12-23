@@ -81,6 +81,7 @@ import Cardano.KERI.Deployment.Registry.Chain (
     txInOfReference,
  )
 import Cardano.KERI.Deployment.Registry.Files (AttestationPolicyRecord (..))
+import Cardano.KERI.Deployment.Registry.Rebuild (rebuildingExpired)
 import Cardano.KERI.Deployment.Registry.Transaction.Attestation (
     AttestationContext (..),
     AttestationError (BuildRefused, CheckpointNotRead),
@@ -281,16 +282,18 @@ publishPolicy rt onAttempt request = do
         artifact <-
             either (throwE . AttestationRefused . PolicyNotDerived) pure $
                 deriveFreshnessPolicy (publishBlueprint request) (contextOfDeployment (publishDeployment request))
-        end <-
-            reading rt (rtValidityEnd rt) >>= \case
-                EndNotSet -> pure Nothing
-                EndAt slot -> pure (Just slot)
-                NoUsableWindow -> throwE (AttestationRefused NoValidityWindow)
         let script = scriptOfProgram (artifactProgram artifact)
+        -- a publication whose window closed is built again from the tip, with a window of its own
         signed <-
-            withExceptT AttestationTransaction . ExceptT $
-                transactPlain rt (publishPayer request) (\attempt -> writeIORef attemptRef (Just attempt) >> onAttempt attempt) $ \params payer ->
-                    publishReferenceScript end params payer (Coin (minimumHolding params (publishPayer request) script)) script
+            ExceptT . rebuildingExpired rt "publication" $ \rt' -> runExceptT $ do
+                end <-
+                    reading rt' (rtValidityEnd rt') >>= \case
+                        EndNotSet -> pure Nothing
+                        EndAt slot -> pure (Just slot)
+                        NoUsableWindow -> throwE (AttestationRefused NoValidityWindow)
+                withExceptT AttestationTransaction . ExceptT $
+                    transactPlain rt' (publishPayer request) (\attempt -> writeIORef attemptRef (Just attempt) >> onAttempt attempt) $ \params payer ->
+                        publishReferenceScript end params payer (Coin (minimumHolding params (publishPayer request) script)) script
         let outputs = toList (signed ^. bodyTxL . outputsTxBodyL)
             index = [ix | (ix, out) <- zip [0 ..] outputs, out ^. referenceScriptTxOutL /= SNothing]
         ix <- case index of
@@ -444,14 +447,18 @@ mintFromReplies rt onAttempt request = do
         Prepared context policy <- prepare rt (mintBlueprint request) (mintDeployment request) (mintRecord request)
         checkpoint <- checkpointOf rt (mintDeployment request) context (mintAid request)
         redeemer <- either (throwE . AttestationRefused . BuilderRefused) pure (mintRequest (seedOf (mintDeployment request)) (mintAid request) (snd checkpoint) (mintReplies request))
-        plan <- validityFrom rt
-        facts <-
-            either (throwE . AttestationRefused . PolicyRefused) pure $
-                mintVerdict (acStatePolicy context) (acApplicationPolicy context) redeemer [observedOutputOf (snd checkpoint)] (Just (UpperBound (upperPosixMs plan) False))
-        signed <-
-            withExceptT AttestationTransaction . ExceptT $
-                transactBudgeted rt (mintPayer request) (\attempt -> writeIORef attemptRef (Just attempt) >> onAttempt attempt) $ \params payer budgets ->
-                    first builderError (mintAttestation params context policy payer checkpoint redeemer plan budgets)
+        -- a mint whose window closed is built again from the tip, with a window and a verdict of its own
+        (plan, facts, signed) <-
+            ExceptT . rebuildingExpired rt "mint" $ \rt' -> runExceptT $ do
+                plan <- validityFrom rt'
+                facts <-
+                    either (throwE . AttestationRefused . PolicyRefused) pure $
+                        mintVerdict (acStatePolicy context) (acApplicationPolicy context) redeemer [observedOutputOf (snd checkpoint)] (Just (UpperBound (upperPosixMs plan) False))
+                signed <-
+                    withExceptT AttestationTransaction . ExceptT $
+                        transactBudgeted rt' (mintPayer request) (\attempt -> writeIORef attemptRef (Just attempt) >> onAttempt attempt) $ \params payer budgets ->
+                            first builderError (mintAttestation params context policy payer checkpoint redeemer plan budgets)
+                pure (plan, facts, signed)
         let txId = transactionId signed
         pure
             Minted
@@ -601,20 +608,22 @@ burnHeld rt onAttempt request = do
   where
     burning attemptRef = do
         Prepared _ policy <- prepare rt (burnBlueprint request) (burnDeployment request) (burnRecord request)
-        end <-
-            reading rt (rtValidityEnd rt) >>= \case
-                EndNotSet -> pure Nothing
-                EndAt slot -> pure (Just slot)
-                NoUsableWindow -> throwE (AttestationRefused NoValidityWindow)
-        wallet <- reading rt (rtUtxosAt rt (burnPayer request))
-        let held = [holder | holder@(_, out) <- wallet, burnName request `elem` attestationHeld policy out]
-        when (null held) $ throwE (AttestationRefused (NothingHeld (burnName request)))
-        let chosen = take 1 held
-            policyId = PolicyID (artifactScriptHash (policyArtifact policy))
+        -- a burn whose window closed is built again from the tip, with a window of its own, from the wallet as it then is
         signed <-
-            withExceptT AttestationTransaction . ExceptT $
-                transactBudgeted rt (burnPayer request) (\attempt -> writeIORef attemptRef (Just attempt) >> onAttempt attempt) $ \params payer budgets ->
-                    first builderError (burnQuantitiesUntil end params policy payer chosen (continuingAfter policyId (burnName request) chosen) [(burnName request, 1)] budgets)
+            ExceptT . rebuildingExpired rt "burn" $ \rt' -> runExceptT $ do
+                end <-
+                    reading rt' (rtValidityEnd rt') >>= \case
+                        EndNotSet -> pure Nothing
+                        EndAt slot -> pure (Just slot)
+                        NoUsableWindow -> throwE (AttestationRefused NoValidityWindow)
+                wallet <- reading rt' (rtUtxosAt rt' (burnPayer request))
+                let held = [holder | holder@(_, out) <- wallet, burnName request `elem` attestationHeld policy out]
+                when (null held) $ throwE (AttestationRefused (NothingHeld (burnName request)))
+                let chosen = take 1 held
+                    policyId = PolicyID (artifactScriptHash (policyArtifact policy))
+                withExceptT AttestationTransaction . ExceptT $
+                    transactBudgeted rt' (burnPayer request) (\attempt -> writeIORef attemptRef (Just attempt) >> onAttempt attempt) $ \params payer budgets ->
+                        first builderError (burnQuantitiesUntil end params policy payer chosen (continuingAfter policyId (burnName request) chosen) [(burnName request, 1)] budgets)
         pure Burnt{burntTransaction = transactionId signed, burntFee = feeOf signed}
 
 {- | What the outputs hold of the policy after one unit of the name is burnt, as outputs of the same address that keep the same datum: an attestation that is still held

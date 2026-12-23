@@ -16,6 +16,10 @@ module Cardano.KERI.Deployment.Registry.Command.Common (
     intSetting,
     RegistryWriter,
     productionWriter,
+    reportingRebuilds,
+    noteRebuild,
+    carryingRebuilds,
+    sayingClosedWindow,
     phrase,
     zeroSpend,
     orRefuse,
@@ -52,8 +56,9 @@ import Cardano.KERI.Deployment.Registry.Chain (
     AttemptStatus (..),
     Boundary (..),
     DenominatorNote (..),
+    Rebuilt,
     Refusal (..),
-    RegistryRuntime,
+    RegistryRuntime (..),
     SubmitError (..),
     feeOf,
     renderBoundary,
@@ -81,6 +86,7 @@ import Cardano.KERI.Deployment.Registry.Readback (
     TransitionEvidence (..),
     TransitionKind (..),
  )
+import Cardano.KERI.Deployment.Registry.Rebuild (ClosedWindowEnd (..), endOf, rebuildsField, renderRebuilt)
 import Cardano.KERI.Deployment.Registry.Write (refuse, writeRegistry, zeroSpend)
 import Cardano.KERI.Deployment.Script (Blueprint, loadBlueprint)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId, transactionId)
@@ -89,29 +95,36 @@ import Cardano.Ledger.BaseTypes (Network (..), TxIx (..))
 import Cardano.Ledger.Hashes (unsafeMakeSafeHash)
 import Cardano.Ledger.TxIn (TxId (..), TxIn (..))
 import Codec.Binary.Bech32 qualified as Bech32
-import Control.Exception (IOException, try)
+import Control.Exception (IOException, SomeAsyncException, SomeException, catch, fromException, throwIO, toException, try)
 import Control.Tracer (Tracer)
-import Data.Aeson (Value)
+import Data.Aeson (Value (..), toJSON)
 import Data.Bifunctor (first)
 import Data.ByteArray.Encoding (Base (Base16), convertFromBase)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as B8
 import Data.Foldable (toList)
+import Data.IORef (IORef, modifyIORef', newIORef, readIORef)
 import Data.List (intercalate)
+import Data.Maybe (isJust)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Time.Clock.POSIX (posixSecondsToUTCTime)
 import Data.Time.Format (defaultTimeLocale, formatTime)
 import OptEnvConf qualified as Opt
+import Singular.CLI.Failure (CommandFailure (..), failWithFields, markedLike, reportedOf)
+import Singular.CLI.Finish (waitEnding)
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Inspect qualified as Inspect
+import Singular.CLI.Receipt (OutcomeClass (..))
 import Singular.CLI.RegistryReading (RegistryRefusal (..))
 import Singular.CLI.Trace (Trace)
 import Singular.Registry.Evidence (NoWitness)
 import Singular.Registry.LedgerProvider (Asset, LedgerProvider)
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
+import Singular.Registry.WaitTypes (WaitFailure (..))
+import System.IO (hPutStrLn, stderr)
 import System.IO.Error (ioeGetErrorString, isDoesNotExistError, isPermissionError)
 
 -- | A setting that names a directory: an empty value is refused by name, by the rule every provider command of ckeri shares.
@@ -489,3 +502,79 @@ attestationNameOf spelled = case convertFromBase Base16 (TE.encodeUtf8 spelled) 
 -- | What is said of a spelling that is not such a name.
 notAnAttestationName :: String
 notAnAttestationName = "is not the 64 hexadecimal digits of an attestation's name"
+
+{- | A write that tells the person of each body it rebuilt after its validity window closed: one line on the terminal as the rebuilt body is handed over, and the rebuilds as
+a field of the receipt, however the run ends. A run with no closed window has the receipt it always had.
+-}
+reportingRebuilds :: RegistryWriter -> RegistryWriter
+reportingRebuilds writer tracer command opened provider timeout token body = do
+    rebuilt <- newIORef []
+    carryingRebuilds rebuilt $
+        writer tracer command opened provider timeout token $ \staged ledger runtime payer -> do
+            fields <- sayingClosedWindow rebuilt (body staged ledger runtime{rtRebuilt = noteRebuild rebuilt} payer)
+            (fields <>) . rebuildsField <$> readIORef rebuilt
+
+-- | Keep a rebuild for the receipt and say it at the terminal, on one line.
+noteRebuild :: IORef [Rebuilt] -> Rebuilt -> IO ()
+noteRebuild kept rebuilt = do
+    modifyIORef' kept (<> [rebuilt])
+    hPutStrLn stderr (renderRebuilt rebuilt)
+
+{- | A run that ends on a body whose validity window closed and that was not rebuilt ends as a timeout, as Singular's wait ends it, and says what a fresh view of the chain showed. A body
+shown off the chain (an input it spends is unspent) was taken by no block and spent nothing. Of one that could not be shown off the chain only this is known: the wait ended without seeing it and its
+window has closed; it may be on the chain, so the chain is read for it before the command is run again. The receipt holds the transaction, the stage and the bounds of that wait. Any other failure passes.
+-}
+sayingClosedWindow :: IORef [Rebuilt] -> IO a -> IO a
+sayingClosedWindow kept action =
+    action `catch` \failure -> case endOf failure of
+        Just (ClosedWindowEnd waited shown) -> do
+            made <- length <$> readIORef kept
+            let transaction = renderTransactionId (waitTxId waited)
+                before
+                    | made == 0 = ""
+                    | otherwise = " (" <> show made <> (if made == 1 then " rebuild" else " rebuilds") <> " of this run came before it)"
+                said
+                    | shown =
+                        "transaction "
+                            <> T.unpack transaction
+                            <> " was accepted by the node and no block took it before its validity window closed"
+                            <> before
+                            <> "; an input it spends is still unspent, so it is not on the chain and nothing was spent by it: run the command again"
+                    | otherwise =
+                        "the wait for transaction "
+                            <> T.unpack transaction
+                            <> " ended without seeing it and its validity window has closed"
+                            <> before
+                            <> "; it may be on the chain (an input it spends is no longer unspent, or the node could not be read): read the chain for it before running the command again"
+            failWithFields
+                Timeout
+                said
+                [ ("transaction", toJSON transaction)
+                , ("stage", toJSON ("session-confirmation" :: T.Text))
+                , ("waited-seconds", toJSON (waitElapsed waited))
+                , ("bound-seconds", toJSON (waitBound waited))
+                , ("shown-off-chain", toJSON shown)
+                ]
+        Nothing -> throwIO failure
+
+{- | A run that ends after it rebuilt bodies says the rebuilds in its receipt, however it ends: the class, the reason and the fields of the failure stay what they would have been and the rebuilds are
+added to them. A run that rebuilt nothing ends as it did. The failure is read where the write of the command lets it out, after Singular has said what it sent.
+-}
+carryingRebuilds :: IORef [Rebuilt] -> IO a -> IO a
+carryingRebuilds kept action =
+    action `catch` \failure -> do
+        rebuilt <- readIORef kept
+        if null rebuilt || isJust (fromException failure :: Maybe SomeAsyncException)
+            then throwIO failure
+            else do
+                let (reported, inner) = reportedOf failure
+                    CommandFailure class' why fields = endingOf inner
+                throwIO (markedLike reported (toException (CommandFailure class' why (fields <> rebuildsField rebuilt))))
+
+{- | The class, the reason and the fields Singular's receipt gives a failure: the failure's own when a command classified it, those Singular exports for a wait that gave up
+('waitEnding'), and a client refusal in the failure's words otherwise.
+-}
+endingOf :: SomeException -> CommandFailure
+endingOf failure = case fromException failure of
+    Just classified -> classified
+    Nothing -> maybe (CommandFailure ClientRefusal (show failure) []) waitEnding (fromException failure)

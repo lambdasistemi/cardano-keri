@@ -20,6 +20,8 @@ module Cardano.KERI.Deployment.RegistryLedgerCommandSpec (
     plainHooks,
     wireWith,
     withDeploy,
+    withRegisterIn,
+    withReturn,
     idText,
     providerAt,
 ) where
@@ -158,7 +160,11 @@ data Case = Case
 
 -- | A registry with the registration booked by the command: register.
 withRegister :: (Case -> IO a) -> IO a
-withRegister use = do
+withRegister use = withRegisterIn (const use)
+
+-- | The same, with the world the registration is booked in, whose tip a spec may move.
+withRegisterIn :: (World -> Case -> IO a) -> IO a
+withRegisterIn use = do
     world <- newWorld 1_000
     withFiles world $ \work blueprint -> do
         export <- getDataFileName "deployment-test/fixtures/kli-export-single.cesr"
@@ -175,6 +181,7 @@ withRegister use = do
                     , rgDeposit = Nothing
                     }
         use
+            world
             Case
                 { caseRuntime = runtimeOf noFaults world
                 , casePayer = walletAddress

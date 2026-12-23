@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
+## 0.14.1
+
+### Testing
+
+- refuse an empty spelling export hash list
+
 
 ## 0.14.0
 

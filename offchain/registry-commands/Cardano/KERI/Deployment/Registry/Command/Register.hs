@@ -246,6 +246,8 @@ renderStop =
             [ "ckeri: registry register stopped, " <> phrase NodeEvaluation <> ": the node's evaluation refused " <> stepName step <> ": " <> evidence message
             , zeroSpend
             ]
+        RegisterLimitsChanged ->
+            ["ckeri: registry register " <> phrase Command <> ": the network's limits changed while the registration was prepared; nothing was sent"]
         RegisterFundsShort short ->
             [ "ckeri: registry register " <> phrase Command <> ": " <> fundsWords short
             , zeroSpend

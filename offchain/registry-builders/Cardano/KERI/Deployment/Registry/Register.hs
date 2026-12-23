@@ -74,6 +74,7 @@ import Control.Exception (Exception, SomeAsyncException, fromException, throwIO,
 import Control.Monad (forM, when)
 import Control.Monad.IO.Class (liftIO)
 import Control.Monad.Trans.Except (ExceptT (..), runExceptT, throwE, withExceptT)
+import Data.Bifunctor (first)
 import Data.ByteString (ByteString)
 import Data.ByteString.Short qualified as SBS
 import Data.Either (fromRight)
@@ -169,6 +170,8 @@ data RegisterFailure
       RegisterBookingForeseen !SubmitError
     | -- | the wallet's spendable outputs do not cover what the whole chain takes: said before anything is sent or staged
       RegisterFundsShort !FundsShort
+    | -- | the network's parameters changed during the rehearsal, and again during the one made over the new ones
+      RegisterLimitsChanged
     | -- | a transaction built before anything was sent or staged is one the node would refuse although its scripts pass: the step it is of (the booking when none) and why
       RegisterUnsendable !(Maybe RegisterStep) !Unsendable
     deriving stock (Eq, Show)
@@ -218,17 +221,27 @@ type StepUnits = [(Maybe RegisterStep, ExUnits)]
 
 {- | The whole chain of a registration built and evaluated with nothing leaving: the units each step was evaluated at, or what stops it. A
 stop that another wallet would not have met is said as what this one lacks ('shortOfFunds').
+
+The network's parameters are read before and after. When they changed in between, what was found over the first ones is set aside and the
+chain is rehearsed once more over the new ones; when they changed again during that, the registration is refused. What changes after the
+rehearsal is not looked for.
 -}
 rehearsed :: RegistryRuntime -> RegisterRequest -> IO (Either RegisterFailure StepUnits)
-rehearsed rt request =
-    -- the protocol parameters of the whole rehearsal are one read: what stops it is said under the parameters it was built under
-    tryNode (trQueryProtocolParams (rtTransactions rt)) >>= \case
-        Left failure -> pure (Left (RegisterTransaction (nodeFailure rt failure)))
-        Right parameters ->
+rehearsed rt request = readParameters >>= either (pure . Left) (over False)
+  where
+    readParameters = first unread <$> tryNode (trQueryProtocolParams (rtTransactions rt))
+    unread = RegisterTransaction . nodeFailure rt
+    over again parameters = do
+        outcome <-
             rehearsal' parameters rt request [] >>= \case
                 Left failure | ofTheWallet failure -> Left . fromMaybe failure <$> shortOfFunds parameters rt request
-                outcome -> pure outcome
-  where
+                found -> pure found
+        readParameters >>= \case
+            Left failure -> pure (Left failure)
+            Right now
+                | now == parameters -> pure outcome
+                | again -> pure (Left RegisterLimitsChanged)
+                | otherwise -> over True now
     -- a transaction that could not be built, or that would not be accepted, may be so for want of funds
     ofTheWallet = \case
         RegisterBookingForeseen (BuildRefused _) -> True

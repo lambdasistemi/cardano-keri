@@ -137,6 +137,7 @@ spec = describe "#351 how far a signed transaction got" $ around_ withinOneMinut
                         RegisterRefused _ -> (0, Nothing)
                         RegisterUnsendable{} -> (0, Nothing)
                         RegisterFundsShort _ -> (0, Nothing)
+                        RegisterLimitsChanged -> (0, Nothing)
                         RegisterRefusedAfterPremint{} -> (1, Nothing)
                         RegisterStoppedAfterPremint{} -> (1, Nothing)
                         RegisterAfterCertificates{} -> (0, Nothing)

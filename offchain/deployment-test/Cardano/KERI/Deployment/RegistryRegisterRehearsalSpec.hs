@@ -52,7 +52,7 @@ import Cardano.Slotting.Time (SystemStart (..), mkSlotLength)
 import Control.Monad (forM_, unless)
 import Data.ByteString qualified as BS
 import Data.ByteString.Short qualified as SBS
-import Data.Either (isLeft)
+import Data.Either (isLeft, isRight)
 import Data.Foldable (toList)
 import Data.IORef (IORef, atomicModifyIORef', modifyIORef', newIORef, readIORef)
 import Data.List (isInfixOf)
@@ -155,7 +155,7 @@ sentBy world request = do
     drop landed <$> accepted world
 
 spec :: Spec
-spec = funds >> fits
+spec = funds >> rereading >> fits
 
 fits :: Spec
 fits = describe "#934 register refuses before it spends" $ around_ withinOneMinute $ do
@@ -315,19 +315,9 @@ fits = describe "#934 register refuses before it spends" $ around_ withinOneMinu
             Map.filter isLeft answers `shouldSatisfy` (not . Map.null)
             pure answers
         world <- newWorld 1_000
-        reads' <- newIORef (0 :: Int)
-        let runtime = runtimeOf noFaults{distortForeseen = \_ _ -> exhausted} world
-            transactions = rtTransactions runtime
-            -- the limit is the scarce one at the first read of the parameters and the chain's own at any later one
-            moving =
-                transactions
-                    { trQueryProtocolParams = do
-                        earlier <- atomicModifyIORef' reads' (\n -> (n + 1, n))
-                        current <- trQueryProtocolParams transactions
-                        pure (if earlier == 0 then current & ppMaxTxExUnitsL .~ scarce else current)
-                    }
+        modifyIORef' (worldChain world) (\chain -> chain{chainParameters = chainParameters chain & ppMaxTxExUnitsL .~ scarce})
         sent0 <- submissionsMade world
-        outcome <- registerRegistration runtime{rtTransactions = moving} (\_ -> pure ()) (registerRequestOf world export)
+        outcome <- registerRegistration (runtimeOf noFaults{distortForeseen = \_ _ -> exhausted} world) (\_ -> pure ()) (registerRequestOf world export)
         case outcome of
             Left failure -> do
                 let said = unlines (renderRegisterFailure failure)
@@ -460,6 +450,53 @@ funds = describe "#925 register names the funds before it spends" $ around_ with
     publishedLovelace world = do
         chain <- readIORef (worldChain world)
         pure (sum [lovelace | out <- Map.elems (chainOutputs chain), out ^. addrTxOutL == walletAddress, out ^. referenceScriptTxOutL /= SNothing, let Coin lovelace = out ^. coinTxOutL])
+
+-- | What the line of a registration refused for limits that would not stand still says.
+limitsMoved :: String
+limitsMoved = "ckeri: registry register refused by the command, before any transaction: the network's limits changed while the registration was prepared; nothing was sent"
+
+rereading :: Spec
+rereading = describe "#934 register reads the network's parameters again when its rehearsal ends" $ around_ withinOneMinute $ do
+    it "rehearses once when they stand" $ do
+        (outcome, evaluations, _) <- under (\_ current -> current)
+        outcome `shouldSatisfy` isRight
+        evaluations `shouldBe` 4
+
+    it "rehearses once more when they changed, and the second rehearsal decides" $ do
+        -- a booking that did not fit under the limits first read fits under those read after
+        (outcome, _, sent) <- under (\n current -> if n == 0 then current & ppMaxTxExUnitsL .~ ExUnits 2_000_000 10_000_000_000 else current)
+        outcome `shouldSatisfy` isRight
+        sent `shouldBe` 2
+        -- and the other way round
+        (refused, _, unsent) <- under (\n current -> if n == 0 then current else current & ppMaxTxExUnitsL .~ ExUnits 2_000_000 10_000_000_000)
+        either (unlines . renderRegisterFailure) (const "") refused `shouldSatisfy` ("against limits of 2000000 and 10000000000" `isInfixOf`)
+        unsent `shouldBe` 0
+
+    it "refuses in one line, with nothing sent, when they changed again during the second" $ do
+        (outcome, evaluations, sent) <- under (\n current -> current & ppMaxTxExUnitsL .~ ExUnits (20_000_000 + fromIntegral n) 10_000_000_000)
+        either renderRegisterFailure (const []) outcome `shouldBe` [limitsMoved]
+        (evaluations, sent) `shouldBe` (8, 0)
+  where
+    -- a registration whose nth read of the parameters (from 0) answers what the chain holds, changed as given: its outcome, the
+    -- evaluations made before anything was sent and the transactions sent
+    under changed = do
+        export <- loadExport "kli-export-single.cesr"
+        world <- newWorld 1_000
+        readsMade <- newIORef (0 :: Int)
+        evaluations <- newIORef (0 :: Int)
+        let runtime = runtimeOf noFaults world
+            transactions = rtTransactions runtime
+            moving =
+                transactions
+                    { trQueryProtocolParams = do
+                        earlier <- atomicModifyIORef' readsMade (\n -> (n + 1, n))
+                        changed earlier <$> trQueryProtocolParams transactions
+                    , trForesee = \held tx -> modifyIORef' evaluations (+ 1) >> trForesee transactions held tx
+                    }
+        sent0 <- length <$> accepted world
+        outcome <- registerRegistration runtime{rtTransactions = moving} (\_ -> pure ()) (registerRequestOf world export)
+        sent <- subtract sent0 . length <$> accepted world
+        (,,) outcome <$> readIORef evaluations <*> pure sent
 
 -- | Singular's write as a run for an external signer meets it: what the command settles is kept and counted, and nothing is sent.
 stagingWriter :: IORef Int -> RegistryRuntime -> RegistryWriter

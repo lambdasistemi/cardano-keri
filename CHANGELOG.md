@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Fixed
 
 - a registry deploy signed from a vault that stops while it builds no longer says `landed` for transactions it never sent: it says `built, not sent: <step>`, and that none of them is on the chain
+- a stopped deploy no longer says that a fee was spent by every transaction on the chain: one whose scripts failed took its collateral instead and published nothing. Where the run did not read a transaction's outputs itself, the line gives both cases
 
 ## 0.14.1
 

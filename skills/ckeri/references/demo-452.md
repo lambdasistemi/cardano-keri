@@ -216,7 +216,7 @@ KERI Credential Store created at: /home/you/.keri/reg/alice
 Loading 3 OOBIs...
 ```
 
-The demo shell's `kli init` already knows the three witnesses of the preprod pool (`deploy/preprod/witnesses.json`) and resolves their introductions while it creates the keystore, so there is no separate resolve step. keripy then prints each one with `succeeded` (observed against the three preprod witnesses, from an empty home): the three lines `https://witness-1.preprod.plutimus.com/oobi/.../controller succeeded`, then `witness-2` and `witness-3`. **If `kli init` printed no `Loading 3 OOBIs...` line, the shell is older than this page: stop and say so (the recovery below resolves them by hand).** **If the witnesses do not answer, `kli init` does not return** (observed against an address nobody listens on: it kept waiting). Normally the three lines come within a second or two. **If they do not come within 20 seconds, press Ctrl-C and type the same command again, with the same passcode** (observed 24 December: the same keystore, the three introductions `succeeded`).
+The demo shell's `kli init` already knows the three witnesses of the preprod pool (`deploy/preprod/witnesses.json`) and resolves their introductions while it creates the keystore, so there is no separate resolve step. keripy then prints each one with `succeeded` (observed against the three preprod witnesses, from an empty home): the three lines `https://witness-1.preprod.plutimus.com/oobi/.../controller succeeded`, then `witness-2` and `witness-3`. **If `kli init` printed no `Loading 3 OOBIs...` line, the shell is older than this page: stop and say so (the recovery below resolves them by hand).** **If the witnesses do not answer, `kli init` does not return** (observed against an address nobody listens on: it kept waiting). Normally the three lines come within a second or two. **If they do not come within 20 seconds, press Ctrl-C and type the same command again, with the same passcode, once** (observed 24 December: the same keystore, the three introductions `succeeded`). Still nothing: stop, and say the witnesses do not answer.
 
 ```sh
 kli incept --name alice --alias alice
@@ -230,7 +230,7 @@ Prefix  EH_IC5Komc6gaD5okE8e6eCMrqwHZeI0UZHlHX1PbYDn
 	Public key 1:  DGv0s5jppNpEVlGQXrXlkplZme6HhoqRtGV8j7Ma80cD
 ```
 
-**If `kli incept` hangs.** Normally it takes a few seconds. If it does not end within 20 seconds, press Ctrl-C and **do not type `kli incept` again** (it is refused, `ERR: AID already exists with that name`). Type `kli witness submit --name alice --alias alice`, then the status command below: `Receipts: 3` means the step is complete, go on. With the second identifier of the recovery further down, type `alice-2` for the alias. `kli witness submit` asks `Passcode:` once. **If `kli witness submit` does not end within 20 seconds either,** one witness is silent: press Ctrl-C; the status command shows `Receipts: 2` with `Threshold: 2` (observed 24 December), which is enough to go on with the export, the booking and the advance (the threshold rule of step 3; not yet seen on a chain).
+**The 20-second rule, for `kli incept` and `kli rotate`.** Normally each takes a few seconds. If it has not ended after 20: Ctrl-C, then `kli witness submit --name alice --alias alice` (`alice-2` when that is the alias in use; it asks `Passcode:` once), which gets 20 seconds too before Ctrl-C, then the status command below. Go by what that shows, never by guessing how many witnesses are silent: `Receipts: 3`, go on; `Receipts: 2`, enough to go on (the threshold is 2; a booking or an advance after this is not yet seen on a chain); fewer than 2, stop, say the witnesses do not answer, and type `kli witness submit` again when they do. **Never type `kli incept` a second time** (it is refused, `ERR: AID already exists with that name`).
 
 **The identifier is the `Prefix`**: 44 characters, starting with `E`. It differs on every run; keep it (it is `<AID>` below). Check:
 
@@ -400,7 +400,7 @@ Before the identifier is registered the same read answers `checkpoint: none (no 
 
 A rotation replaces the identifier's signing key with the one its inception committed to. It is made with the identifier's own keys, in `kli`, and the witnesses sign for it; the registry learns of it when the checkpoint is **advanced**. Say both sentences first, and that the Cardano wallet only pays for the advance: the signed rotation is what authorises it.
 
-**Before `kli rotate`, run the status command of step 3: it must show `Receipts: 3`.** If it shows 2, type `kli witness submit --name alice --alias alice` (or `alice-2`, the alias in use) first; it ends once the third witness answers again. Otherwise the rotation hangs although all three witnesses answer (observed 24 December); the shell's `kli rotate` says so in one `WARNING:` line.
+**Before `kli rotate`, run the status command of step 3: `Receipts: 3` is expected.** With 2, type `kli witness submit --name alice --alias alice` (or `alice-2`), with its 20 seconds. Still 2: the rotation can be made all the same, and it is expected to hang (the shell prints a `WARNING:` line): Ctrl-C after 20 seconds, and the status command must then show `Seq No: 1` and `Receipts: 2` (observed 24 December). A witness that stays away during a demo is not a reason to stop.
 
 ```sh
 kli rotate --name alice --alias alice
@@ -415,7 +415,7 @@ New Sequence No.  1
 	Public key 1:  DBCGudqcIXYS3lMDNyWzlYT5QpqLtnRvm-H3G4JlxDcM
 ```
 
-**If `kli rotate` hangs.** Normally it takes a few seconds. If it does not end within 20 seconds, press Ctrl-C and type `kli witness submit --name alice --alias alice` (or `alice-2`, the alias in use), then the status command below: `Seq No: 1` and `Receipts: 3` mean the step is complete, go on. If `kli witness submit` hangs too, do as after `kli incept`: Ctrl-C after 20 seconds, and `Seq No: 1` with `Receipts: 2` is enough to go on. **Never type `kli rotate` a second time after stopping it.** This shell refuses it and names the `kli witness submit` line to type. A `kli` from anywhere else does not refuse: it rotates again, the witnesses have not seen the first rotation and do not answer the second, and the identifier is stuck (observed 24 December; `witness submit` did not help after the second one). Not observed: a booking or an advance with an identifier recovered this way.
+**If `kli rotate` has not ended after 20 seconds**, the 20-second rule of step 3 holds, with `Seq No: 1` in the status. **Never type `kli rotate` a second time after stopping it:** below two receipts this shell refuses it; at two it warns and rotates again. A `kli` from elsewhere does neither, and a second rotation over one with no receipt leaves the identifier stuck (observed 24 December, all three witnesses silent).
 
 The `Prefix` is the identifier and has not changed; the public key is new. Check it with the status command of step 3:
 
@@ -423,7 +423,7 @@ The `Prefix` is the identifier and has not changed; the public key is new. Check
 kli status --name alice --alias alice
 ```
 
-Expected (22 December): `Seq No: 1`, `Count: 3`, `Receipts: 3`, `Threshold: 2`. **The threshold is still two:** the shell's `kli rotate` keeps the identifier's own threshold when the witnesses stay the same, unless `--toad` or an options file (`--file`) gives another. A `kli` from elsewhere (keripy 1.3.5 as it comes) raises it to three here, and a rotation with a threshold of three needs the receipts of all three witnesses, where two are enough for this one; with such a `kli`, add `--toad 2`.
+Expected (22 December): `Seq No: 1`, `Count: 3`, `Receipts: 3` (2 while a witness is away), `Threshold: 2`. **The threshold is still two:** the shell's `kli rotate` keeps the identifier's own threshold when the witnesses stay the same, unless `--toad` or an options file (`--file`) gives another. A `kli` from elsewhere (keripy 1.3.5 as it comes) raises it to three here, and a rotation with a threshold of three needs the receipts of all three witnesses, where two are enough for this one; with such a `kli`, add `--toad 2`.
 
 Export again; the command writes the same file, `<AID>-kel.cesr`, which now holds the inception and the rotation with their receipts:
 

@@ -16,7 +16,7 @@
 
 5. A rotation after a stopped one. `kli rotate` stopped while the witnesses do not answer leaves an event the identifier holds and they have no receipt for; a
    second rotation on top of it is one they cannot receipt, and the identifier is stuck. `kli rotate` refuses while the identifier's last event has fewer receipts
-   than its threshold, and names the `kli witness submit` line that sends that event again. With the threshold met and a receipt still missing, a witness has not seen the event and the next rotation may hang: one line says so, names the same command, and the rotation goes on. The receipts are read where `kli status` reads them. An identifier with no
+   than its threshold, and names the `kli witness submit` line that sends that event again. With the threshold met and a receipt still missing, a witness may have missed the event and the next rotation may hang: one line says so, names the same command, and the rotation goes on. The receipts are read where `kli status` reads them. An identifier with no
    witnesses needs none. One whose receipts cannot be read (a delegated identifier not yet approved has no accepted event) is not rotated either.
 
 6. A passcode keripy cannot read, such as one with spaces between its groups. keripy's error for it holds the passcode, and it goes to the terminal. Before keripy turns a
@@ -90,7 +90,7 @@ def check_receipts(hab, name, base):
     if receipts < threshold:
         raise ValueError(f"the last event of {hab.name} has {receipts} of the {threshold} witness receipts it needs, so nothing was rotated. Type `{typed}`, then rotate")
     if receipts < witnesses:  # the threshold is met: the person decides nothing, and is told what a rotation that hangs would have needed
-        print(f"WARNING: the last event of {hab.name} has {receipts} of its {witnesses} witness receipts: a witness has not seen it, and this rotation may hang. "
+        print(f"WARNING: the last event of {hab.name} has {receipts} of its {witnesses} witness receipts: a witness may have missed it, and this rotation may hang. "
               f"The line for that, to type before a rotation, is `{typed}`", file=sys.stderr, flush=True)
 
 

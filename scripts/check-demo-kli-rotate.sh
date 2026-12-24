@@ -237,7 +237,7 @@ echo "a passcode with hyphens, with _ + and /, and none at all are taken as befo
 
 # The threshold met and one receipt missing: the rotation is made, after one line. The third witness is a process of its own here, so that it alone can be
 # paused; wan and wil stay in the pool's process.
-missing='a witness has not seen it, and this rotation may hang'
+missing='a witness may have missed it, and this rotation may hang'
 rotated() { # rotated NAME ALIAS OPTIONS...: a rotation that succeeds, its standard error kept apart; said is 1 when the line is on it
   local name=$1 alias=$2
   shift 2

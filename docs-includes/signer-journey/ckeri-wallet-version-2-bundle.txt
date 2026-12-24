@@ -1,5 +1,5 @@
 $ cwt sign step.bundle --signing-key signer.skey --network-magic 42 --out mounted-witnesses
-# run with the release 0.14.0 that is mounted as ckeri wallet
+# run with the release 0.15.0 that is mounted as ckeri wallet
 network: Development network (magic 42)
 no rules applied
 names: none, no rule set package is applied; every address and key is unnamed

@@ -1,13 +1,13 @@
 {
-  description = "The wallet cwt, built from the commit this branch pins: what the signer's journey page and its hosted checks run";
+  description = "The wallet cwt, built from its release tag: what the signer's journey page and its hosted checks run";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46";
-    # cardano-wallet-tools main at 37b0892ccba234836407a93ee49fe93a9ecf97dc, not yet released; it still reports 0.14.0. Moving this moves the checks with it.
-    cardano-wallet-tools.url = "github:lambdasistemi/cardano-wallet-tools/37b0892ccba234836407a93ee49fe93a9ecf97dc";
-    # The wallet that `ckeri wallet` mounts, the pin of offchain/cabal.project: the same commit. The page shows it signing a bundle of version 2; the
+    # cardano-wallet-tools release 0.15.0 (tag commit e152026734f81178c1b22d61e408298e1466ce43). The page names this release; moving the tag here moves the checks with it.
+    cardano-wallet-tools.url = "github:lambdasistemi/cardano-wallet-tools/v0.15.0";
+    # The release that `ckeri wallet` mounts, the pin of offchain/cabal.project: 0.15.0 too (the same tag commit). The page shows it signing a bundle of version 2; the
     # check requires this to be the commit the cabal pin names, so that the two may part again without the page going stale.
-    cardano-wallet-tools-mounted.url = "github:lambdasistemi/cardano-wallet-tools/37b0892ccba234836407a93ee49fe93a9ecf97dc";
+    cardano-wallet-tools-mounted.url = "github:lambdasistemi/cardano-wallet-tools/v0.15.0";
   };
 
   outputs =

@@ -266,17 +266,17 @@
         ]
       },
       "locked": {
-        "lastModified": 1798107839,
-        "narHash": "sha256-FK1AHS0AOpiM+gpE1D7aIqnXnDa2j0TWuEtEn08mV5U=",
+        "lastModified": 1798120665,
+        "narHash": "sha256-+Tu1Br0VBoeOHUWjup8/PfKfxn+GKCNGdY8jCJ0LCOs=",
         "owner": "lambdasistemi",
         "repo": "cardano-wallet-tools",
-        "rev": "37b0892ccba234836407a93ee49fe93a9ecf97dc",
+        "rev": "e152026734f81178c1b22d61e408298e1466ce43",
         "type": "github"
       },
       "original": {
         "owner": "lambdasistemi",
+        "ref": "v0.15.0",
         "repo": "cardano-wallet-tools",
-        "rev": "37b0892ccba234836407a93ee49fe93a9ecf97dc",
         "type": "github"
       }
     },
@@ -298,17 +298,17 @@
         ]
       },
       "locked": {
-        "lastModified": 1798107839,
-        "narHash": "sha256-FK1AHS0AOpiM+gpE1D7aIqnXnDa2j0TWuEtEn08mV5U=",
+        "lastModified": 1798120665,
+        "narHash": "sha256-+Tu1Br0VBoeOHUWjup8/PfKfxn+GKCNGdY8jCJ0LCOs=",
         "owner": "lambdasistemi",
         "repo": "cardano-wallet-tools",
-        "rev": "37b0892ccba234836407a93ee49fe93a9ecf97dc",
+        "rev": "e152026734f81178c1b22d61e408298e1466ce43",
         "type": "github"
       },
       "original": {
         "owner": "lambdasistemi",
+        "ref": "v0.15.0",
         "repo": "cardano-wallet-tools",
-        "rev": "37b0892ccba234836407a93ee49fe93a9ecf97dc",
         "type": "github"
       }
     },

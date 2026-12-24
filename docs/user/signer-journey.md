@@ -100,17 +100,22 @@ What each part means:
 
 | line | what it tells you |
 |---|---|
+| `network: Development network (magic 42)` | the network that the magic you gave stands for. On a public network the line is `network: Mainnet · real ADA`, `network: Preprod` or `network: Preview` |
 | `rule set: ckeri-signer-rules 1 sha256:…` | the package that was read and its identity; it is the one you pinned |
 | `local overlay: me.overlay.ttl sha256:…` | your overlay was joined to the package's, and which bytes of it |
+| `names: …` | where the names in the view come from: the package, or your overlay where a name is marked `[mine]`. An address or a key that neither names is marked `(unnamed)` |
+| `bundle signers listed: N` | every signer the bundle lists, numbered; `[bundle signer N]` beside an address further down says it belongs to one of them |
 | `transaction 1 of 1: …` | the transaction's identity, the hash of its body; your witness is a signature over exactly this |
+| `net flow by owner:` | what the transaction takes from or gives to each owner in total, in ada, with what that owner spends and receives under it; tokens have their own lines. `does not balance` says what the inputs hold that no output and no fee takes, which the ledger would refuse: this made-up step has it, a real step does not |
+| `valid from:`, `valid until:` | when the transaction can be included. The line `valid until:` is its deadline, or says `no deadline`. On a development network a bound is shown as a slot, without a date |
 | `fee`, and `donation` | what leaves the transaction without going to an output; a treasury donation shows as its own line right after the fee and is absent when there is none, as here |
-| `output N: <address> <lovelace>, <n> assets` | each place the transaction pays. An address that the package or your overlay names is followed by its names in brackets (`signer.payer [local]` for your address, `ckeri.application` for the registry's script), as in the `output` rows of the asset flow below. An address with no name in brackets is one that neither you nor the package named. Under an output come its datum (`datum:` for an inline one, `datum hash:` for one given by hash) and a `reference script` row when it carries one; this example's outputs have neither |
-| `inputs` | each spent output, with its address and value. `[local]` after a name means the name came from your overlay, not from the package: here the input is at your address, which you named `signer.payer` |
-| `collateral inputs`, `reference inputs`, `certificates`, `withdrawals`, `metadata`, `required signers`, validity | a section with nothing in it says `none`, so its absence cannot be mistaken for an omission |
+| `output N: <address> … <amount> ADA, <n> assets` | each place the transaction pays. An address that the package or your overlay names is followed by its names in brackets (`signer.payer [mine]` for your address, `ckeri.application` for the registry's script), and by `[bundle signer N]` when the bundle lists it as a signer. An address that neither you nor the package named is marked `(unnamed)`. Under an output come its datum (`datum:` for an inline one, `datum hash:` for one given by hash) and a `reference script` row when it carries one; this example's outputs have neither |
+| `inputs` | each spent output, with its address and value. `[mine]` after a name means the name came from your overlay, not from the package: here the input is at your address, which you named `signer.payer` |
+| `collateral inputs`, `reference inputs`, `certificates`, `withdrawals`, `metadata`, `required signers` | a section with nothing in it says `none`, so its absence cannot be mistaken for an omission |
 | `witness scripts` | the scripts the transaction carries, by hash and language, with their names from the package |
 | `redeemers` | for each script the transaction runs, what it drives (a `spend` of an input, a `mint`, a `reward`, a `certifying`, a `voting`, a `proposing`) and the data it is given, shown as carried; this step runs none |
-| the tab-separated rows | the asset flow: one row for the fee and each input, output and mint, with the asset, its quantity and the address, and the name the package or your overlay gives a credential, so a token that moves shows as a row. An output row whose address has no name in brackets is one that neither you nor the package named |
-| `cwt: signing with key file signer.skey` | the rules passed, the view is complete, and the key is opened now |
+| the tab-separated rows | the asset flow: one row for the fee and each input, output and mint, with the asset, its quantity and the address, and the name the package or your overlay gives a credential, so a token that moves shows as a row. These rows give ada in lovelace (1 ada is 1,000,000 lovelace) and mark a name from your overlay `[local]`. An output row whose address has no name in brackets is one that neither you nor the package named |
+| `cwt: signing with key file signer.skey, bundle signer 1` | the rules passed, the view is complete, and the key is opened now; it is the signer of that number in the list above |
 
 Two more examples of the package show the rows that this one has none of. The example that carries scripts, in its witnesses and as a reference script on an output, shows each with its name from the package:
 

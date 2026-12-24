@@ -7,7 +7,7 @@ ckeri checkpoint --aid "$AID" --koios-url "$KOIOS_URL" --network-time "$NETWORK_
   --blueprint "$BLUEPRINT" --state-token "$STATE_TOKEN"
 ```
 
-Both commands read the chain through the ledger provider that Singular builds from `--koios-url`, `--network-magic`, `--koios-token-file` and `--network-time`. A provider that cannot be built is refused as `provider-not-built: …`, and the path of the token file is never shown. The `source:` line of an answer shows the address's scheme, host, port and path, never a user, a password, a query or a fragment, and an address that cannot be read as a URL is refused without being repeated. This holds for these reads and for `ckeri`'s own refusals: a registry command that writes can print Singular's message about a provider it could not use, which carries the whole address, so read its output before showing it.
+Both commands read the chain through the ledger provider that Singular builds from `--koios-url`, `--network-magic`, `--koios-token-file` and `--network-time`. The address is an `http` or `https` one with no `@` after its host: anything else is refused as `--koios-url is not an http or https address`, with status 2, before anything is read, and is not repeated. A provider that cannot be built is refused as `provider-not-built: …`, and the path of the token file is never shown. The `source:` line of an answer shows the address's scheme, host, port and path, never a user, a password, a query or a fragment, and the messages of the registry commands about their provider show no more. `ckeri wallet submit` and `ckeri wallet send` can still repeat an address they cannot read, so keep secrets out of the address and give a token with `--koios-token-file`.
 
 ## When the provider cannot be read
 

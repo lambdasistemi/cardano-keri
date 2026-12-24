@@ -161,6 +161,7 @@ The run ends with status 13 (`timeout`) when the third window of one body closes
 
 - `shown-off-chain` true: an input of that body is still unspent, so that body is not on the chain: `transaction <id> was accepted by the node and no block took it before its validity window closed; … run the command again`. This says nothing of the steps before it, which stay on the chain and paid for. A new `register` run mints the chunk certificates and the premint again and pays their fees again.
 - `shown-off-chain` false: `the wait for transaction <id> ended without seeing it and its validity window has closed; it may be on the chain (an input it spends is no longer unspent, or the node could not be read): read the chain for it before running the command again`.
+- No `shown-off-chain`: the window closed and the chain did not show whether a block took the body: `transaction <id> was accepted by the node and its validity window has closed, but the chain did not show whether a block took it, so it may be on the chain: look for it on the chain before running the command again`. Nothing is built again.
 
 With `--signing-key-vault` nothing is rebuilt. The run stages every body, signs them from the vault and sends the signed bundle, and it ends as that sending ends:
 

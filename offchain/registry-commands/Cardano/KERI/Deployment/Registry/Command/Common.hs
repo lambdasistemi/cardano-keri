@@ -664,8 +664,12 @@ stoppedLines transactions handled (CommandFailure _ why fields)
                 _ -> ", " <> show unknown <> " unknown"
     spent
         | landed == 0 = "what was spent is not known until the chain shows it"
-        | landed == 1 = "its fee is spent, and the ada in a script it published is tied up"
-        | otherwise = "their fees are spent, and the ada in the scripts they published is tied up"
+        | passed, landed == 1 = "its fee is spent, and the ada in a script it published is tied up"
+        | passed = "their fees are spent, and the ada in the scripts they published is tied up"
+        | landed == 1 = "if its scripts passed, its fee is spent and the ada in a script it published is tied up; if they failed, its collateral is spent instead"
+        | otherwise = "if their scripts passed, their fees are spent and the ada in the scripts they published is tied up; where they failed, collateral is spent instead"
+    -- the receipt does not say whether a transaction's scripts passed; an output the run itself read on the chain shows they did
+    passed = unnamed OnChain == 0 && all (`elem` handledSeen handled) onChain
     answer = listToMaybe [T.unpack said | row <- rows, Just said <- [word "ledgerAnswer" row]]
     reason
         -- the ledger names the closed validity window so

@@ -327,9 +327,11 @@
               # hackage; hackage is plain http, which the CHaP-empty runner CAN reach
               # (only the secure https CHaP index was ever the failure), and the
               # source-repository-package git clones stay live too. `just
-              # devshell-offchain` and CI run `cabal update
-              # --project-file=cabal.project.devshell` first (hackage over http + the
-              # local CHaP index generated offline). The augmented config is written
+              # devshell-offchain` and CI first update the package lists through
+              # scripts/cabal-package-lists.sh (hackage over http + the local CHaP
+              # index generated offline): CI in a step of its own, a recipe only
+              # when a list is missing or older than the index-state. The
+              # augmented config is written
               # under $PWD/dist-newstyle/, which is gitignored both at the repo root
               # (/dist-newstyle/) and under offchain/ (offchain/dist-newstyle/). root-keys
               # mirror offchain/cabal.project.

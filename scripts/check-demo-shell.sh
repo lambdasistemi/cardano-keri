@@ -3,7 +3,7 @@
 #   check-demo-shell.sh REPOSITORY_ROOT
 #
 # The published entry is the command of AGENTS.md (--ignore-environment, --keep HOME, --keep TERM, the subdirectory reference of the repository,
-# shell demo); here the same form on the checked-out tree, through its git+file reference, always with --no-write-lock-file. Two probes, each with a control that
+# shell demo); here the same form on the checked-out tree, the address read from the page's entry line and given this checkout for its repository, always with --no-write-lock-file. Two probes, each with a control that
 # must make it fail:
 #   1. the --command form, from a caller PATH that holds an extra directory with a marker executable: inside, exactly those executables, entering prints nothing on
 #      standard error, the marker is not found, ckeri and singular answer --help, kli prints the keripy version. Control: on a copy of the tree without the postHook and shellHook lines the
@@ -22,6 +22,8 @@ die() {
   exit 1
 }
 repo=$(cd "${1:?usage: check-demo-shell.sh REPOSITORY_ROOT}" && pwd)
+# the checked-out tree, addressed as the entry line of the demo's page addresses the release
+tree=$(bash "$repo/scripts/release/demo-entry" tree-reference)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 marker_dir=$work/marker
@@ -48,7 +50,7 @@ EOS
 # ---- probe 1: the --command form
 err=$work/entry.stderr
 rc=0
-PATH="$marker_dir:$PATH" nix develop --quiet --no-write-lock-file --ignore-environment --keep HOME --keep TERM "git+file://$repo?dir=offchain#demo" --command bash -c '
+PATH="$marker_dir:$PATH" nix develop --quiet --no-write-lock-file --ignore-environment --keep HOME --keep TERM "$tree" --command bash -c '
   set -eu
   count=$1; version=$2; shift 2
   n=0
@@ -89,7 +91,7 @@ probe() { # probe FLAKE-REFERENCE LABEL: the measurement of one interactive entr
   fi
   cat "$result"
 }
-measured=$(probe "git+file://$repo?dir=offchain#demo" main)
+measured=$(probe "$tree" main)
 [ "$measured" = "$count absent" ] || die "probe 2: the interactive entry measured '$measured', expected '$count absent' (the count of executables on the PATH and whether the caller's marker is found); transcript: $(cat "$work/session-main.log")"
 echo "probe 2: $count executables, no marker, with a startup file that adds the marker directory"
 
@@ -140,7 +142,7 @@ shell_blueprint() {
 current=$(nix build --quiet --no-write-lock-file --no-link --print-out-paths "git+file://$repo?dir=offchain#plutus-blueprint")
 [ -f "$current" ] || die "probe 3: the current build's blueprint is not a file: $current"
 want=$(sha256sum <"$current" | cut -d' ' -f1)
-named=$(shell_blueprint "git+file://$repo?dir=offchain#demo")
+named=$(shell_blueprint "$tree")
 [ -n "$named" ] && [ -f "$named" ] || die "probe 3: CKERI_BLUEPRINT inside the shell is '$named', not a file"
 got=$(sha256sum <"$named" | cut -d' ' -f1)
 [ "$got" = "$want" ] || die "probe 3: CKERI_BLUEPRINT names a file of hash $got, the current build's is $want"
@@ -162,7 +164,7 @@ other=$(shell_blueprint "path:$work/copy5?dir=offchain#demo")
 echo "control 5: on a copy that exports another blueprint's file (the release blueprint of Singular) the hash differs from the current build's"
 # control 6: the version check can fail. The entry of probe 1 asked for another version says so and exits non-zero.
 rc=0
-nix develop --quiet --no-write-lock-file --ignore-environment --keep HOME --keep TERM "git+file://$repo?dir=offchain#demo" --command bash -c '[ "$(kli version)" = "$1" ]' bash "Library version: 0.0.0" 2>/dev/null || rc=$?
+nix develop --quiet --no-write-lock-file --ignore-environment --keep HOME --keep TERM "$tree" --command bash -c '[ "$(kli version)" = "$1" ]' bash "Library version: 0.0.0" 2>/dev/null || rc=$?
 [ "$rc" -ne 0 ] || die "control: the shell's kli matched the version Library version: 0.0.0, so the version check of probe 1 cannot fail"
 echo "control 6: the same entry asked for another keripy version fails (exit $rc)"
 # ---- probe 4: kli init loads the witness introductions, from an empty HOME
@@ -191,7 +193,7 @@ init_loads() { # init_loads FLAKE-REFERENCE LABEL: whether `kli init` of the she
   fi
   [ "$count" = 3 ] || die "probe 4: kli init loads $count introductions, not the three of the witness pool; transcript: $(cat "$session")"
 }
-init_loads "git+file://$repo?dir=offchain#demo" main || die "probe 4: kli init of the shell did not load the three witness introductions; transcript: $(cat "$work/init-session-main.log")"
+init_loads "$tree" main || die "probe 4: kli init of the shell did not load the three witness introductions; transcript: $(cat "$work/init-session-main.log")"
 echo "probe 4: kli init loads the three witness introductions, from an empty HOME"
 # control 7: on a copy whose wrapper stages the configuration with the mode of the store file, init loads nothing, so probe 4 fails
 cp -r "$work/copy" "$work/copy7"
@@ -228,7 +230,7 @@ settings_probe() { # settings_probe FLAKE-REFERENCE: run the checks of demo-sett
   ' bash "$settings_dir" "$token"
 }
 rc=0
-settings_probe "git+file://$repo?dir=offchain#demo" 2>"$work/settings.stderr" || rc=$?
+settings_probe "$tree" 2>"$work/settings.stderr" || rc=$?
 grep -v '^warning:' "$work/settings.stderr" >"$work/settings.filtered" || true
 { [ "$rc" -eq 0 ] && [ ! -s "$work/settings.filtered" ]; } || die "probe 5: demo-settings inside the shell exited $rc: $(cat "$work/settings.filtered")"
 echo "probe 5: demo-settings writes the preprod settings, refuses to overwrite, takes the state token, refuses one that is not a token"
@@ -247,7 +249,7 @@ chain_settings_probe() { # chain_settings_probe FLAKE-REFERENCE: the checks of s
   nix develop --quiet --no-write-lock-file --ignore-environment --keep HOME --keep TERM "$1" --command bash "$repo/scripts/check-demo-settings.sh" "$chain_settings_dir" "$(command -v ln)" "$(command -v chmod)"
 }
 rc=0
-chain_settings_probe "git+file://$repo?dir=offchain#demo" >"$work/chain-settings.out" 2>"$work/chain-settings.stderr" || rc=$?
+chain_settings_probe "$tree" >"$work/chain-settings.out" 2>"$work/chain-settings.stderr" || rc=$?
 grep -v '^warning:' "$work/chain-settings.stderr" >"$work/chain-settings.filtered" || true
 { [ "$rc" -eq 0 ] && [ ! -s "$work/chain-settings.filtered" ]; } || die "probe 5b: demo-settings inside the shell exited $rc: $(cat "$work/chain-settings.filtered")"
 echo "probe 5b: $(cat "$work/chain-settings.out")"
@@ -293,14 +295,14 @@ missing_in_shell() { # missing_in_shell FLAKE-REFERENCE WORDS...: the words the 
   sed '$d' <<<"$answer"
 }
 # shellcheck disable=SC2086
-absent=$(missing_in_shell "git+file://$repo?dir=offchain#demo" $words) || die "probe 6: the lookup in the shell did not run: $(cat "$work/lookup.stderr")"
+absent=$(missing_in_shell "$tree" $words) || die "probe 6: the lookup in the shell did not run: $(cat "$work/lookup.stderr")"
 [ -z "$absent" ] || die "probe 6: the runbook runs these inside the shell, which does not hold them: $(echo $absent)"
 echo "probe 6: every command the runbook runs inside the shell, in its blocks and its sentences, is in the shell ($(echo $words))"
 # control 9: a command the shell does not hold is found, in a block and in a sentence
 printf '```sh\nfrobnicate --now\n```\nand type `blorp --later` in the shell, but `nix develop --keep HOME` and `date -u` outside it.\n' >"$work/runbook-control.md"
 [ "$(typed_inside_words "$work/runbook-control.md" | tr '\n' ' ')" = "blorp frobnicate " ] || die "control: the convention did not read the block and the sentence of the control runbook (got '$(typed_inside_words "$work/runbook-control.md" | tr '\n' ' ')')"
 # shellcheck disable=SC2086
-absent=$(missing_in_shell "git+file://$repo?dir=offchain#demo" $(typed_inside_words "$work/runbook-control.md")) || die "control: the lookup did not run"
+absent=$(missing_in_shell "$tree" $(typed_inside_words "$work/runbook-control.md")) || die "control: the lookup did not run"
 [ "$(echo $absent)" = "blorp frobnicate" ] || die "control: a runbook line with a command the shell does not hold was not found (got '$(echo $absent)'), so probe 6 cannot fail"
 echo "control 9: a command the shell does not hold is found, written in a block and written in a sentence"
 # control 9b: a lookup that cannot run is a failure
@@ -333,7 +335,7 @@ settings_atomic_probe() { # settings_atomic_probe FLAKE-REFERENCE: the checks, i
   ' bash "$atomic_dir"
 }
 rc=0
-settings_atomic_probe "git+file://$repo?dir=offchain#demo" 2>"$work/atomic.stderr" || rc=$?
+settings_atomic_probe "$tree" 2>"$work/atomic.stderr" || rc=$?
 grep -v '^warning:' "$work/atomic.stderr" >"$work/atomic.filtered" || true
 { [ "$rc" -eq 0 ] && [ ! -s "$work/atomic.filtered" ]; } || die "probe 7: demo-settings is not atomic (exit $rc): $(cat "$work/atomic.filtered")"
 echo "probe 7: demo-settings leaves a link to nothing alone, and of eight simultaneous runs exactly one writes"
@@ -390,12 +392,12 @@ changed_copy() {
   sed -i "$2" "$work/$1/offchain/flake.nix"
   if [[ $(<"$repo/offchain/flake.nix") == "$(<"$work/$1/offchain/flake.nix")" ]]; then die "control: the copy $1 was not changed ($3)"; fi
 }
-failure=$(new_form_probe "git+file://$repo?dir=offchain#demo")
+failure=$(new_form_probe "$tree")
 [ -z "$failure" ] || die "probe 8: the new form failed: $failure"
 echo "probe 8: nix shell of the package holds $count executables and nothing of the caller's (no marker, no caller variable, only HOME and TERM crossed), ckeri and singular answer, kli prints $keripy_version, nothing on standard error"
 # control 11: without --ignore-env the caller's marker and variable are visible, so the probe fails
 rc=0
-failure=$(PATH="$marker_dir:$PATH" DEMO_CALLER_VARIABLE=1 nix shell --quiet --no-write-lock-file "git+file://$repo?dir=offchain#demo" --command bash -c 'command -v demo-marker-executable > /dev/null && [ -n "${DEMO_CALLER_VARIABLE+x}" ] && echo both-visible' 2>/dev/null) || rc=$?
+failure=$(PATH="$marker_dir:$PATH" DEMO_CALLER_VARIABLE=1 nix shell --quiet --no-write-lock-file "$tree" --command bash -c 'command -v demo-marker-executable > /dev/null && [ -n "${DEMO_CALLER_VARIABLE+x}" ] && echo both-visible' 2>/dev/null) || rc=$?
 [ "$failure" = both-visible ] || die "control: the entry without --ignore-env did not show the caller's marker and variable ('$failure', exit $rc), so probe 8 cannot fail on them"
 echo "control 11: without --ignore-env the caller's marker and variable are visible"
 # control 12: a package without one of its executables, and a package with one more, fail the probe
@@ -429,7 +431,7 @@ socket_path() { # socket_path FLAKE-REFERENCE nix-shell|nix-develop: the PATH a 
   fi
 }
 for kind in nix-shell nix-develop; do
-  seen=$(socket_path "git+file://$repo?dir=offchain#demo" "$kind")
+  seen=$(socket_path "$tree" "$kind")
   [[ $seen == /nix/store/*-ckeri-demo-bin/bin ]] || die "probe 8c: with a socket on standard input the PATH inside the $kind entry is '$seen', not the package's"
 done
 echo "probe 8c: with a socket on standard input the PATH inside the nix shell entry and the nix develop entry is the package's"
@@ -451,12 +453,12 @@ form_outcome() { # form_outcome REFERENCE [ckeri-argument...]: the outcome the d
   shift
   "${shell_form[@]}" "$reference" --command ckeri "${deploy_line[@]}" "$@" 2>/dev/null | sed -n 's/^    "outcome": "\(.*\)",$/\1/p; s/^ *"reason": "\(scripts-refused: booking-attestation[^"]*\)".*$/ \1/p' | tr -d '\n' || true
 }
-named=$(form_default_blueprint "git+file://$repo?dir=offchain#demo")
+named=$(form_default_blueprint "$tree")
 [ -f "$named" ] || die "probe 9: the default blueprint the package's ckeri names is '$named', not a file"
 got=$(sha256sum <"$named" | cut -d' ' -f1)
 [ "$got" = "$want" ] || die "probe 9: the package's ckeri names a blueprint of hash $got, the current build's is $want"
 echo "probe 9: the package's ckeri names the current build's blueprint (sha256 $got)"
-outcome=$(form_outcome "git+file://$repo?dir=offchain#demo")
+outcome=$(form_outcome "$tree")
 [ "$outcome" = node-unavailable ] || die "probe 9: the deploy line without --blueprint reached '$outcome', expected node-unavailable (the current build's blueprint, provider unreachable)"
 echo "probe 9b: a deploy line without --blueprint inside the form is read against the current build's blueprint (reaches the provider: $outcome)"
 # the person's explicit settings keep working: --blueprint, and CKERI_BLUEPRINT set inside the form
@@ -464,9 +466,9 @@ echo "probe 9b: a deploy line without --blueprint inside the form is read agains
 deployed=$work/other-blueprint.json
 perl -MJSON::PP -0777 -e 'my $blueprint = decode_json(<STDIN>); @{$blueprint->{validators}} = grep { index($_->{title}, "booking_attestation.") != 0 } @{$blueprint->{validators}}; print JSON::PP->new->utf8->canonical->encode($blueprint)' <"$current" >"$deployed"
 [ "$(sha256sum <"$deployed" | cut -d' ' -f1)" != "$want" ] || die "control: the blueprint without the booking attestation validators has the current build's hash"
-outcome=$(form_outcome "git+file://$repo?dir=offchain#demo" --blueprint "$deployed")
+outcome=$(form_outcome "$tree" --blueprint "$deployed")
 case $outcome in *"not found in production blueprint"*) ;; *) die "probe 9: --blueprint of another blueprint was not honoured inside the form ('$outcome')" ;; esac
-outcome=$("${shell_form[@]}" "git+file://$repo?dir=offchain#demo" --command bash -c 'export CKERI_BLUEPRINT="$1"; shift; ckeri "$@"' bash "$deployed" "${deploy_line[@]}" 2>/dev/null | sed -n 's/^ *"reason": "\(.*\)",\{0,1\}$/\1/p' | head -n 1 || true)
+outcome=$("${shell_form[@]}" "$tree" --command bash -c 'export CKERI_BLUEPRINT="$1"; shift; ckeri "$@"' bash "$deployed" "${deploy_line[@]}" 2>/dev/null | sed -n 's/^ *"reason": "\(.*\)",\{0,1\}$/\1/p' | head -n 1 || true)
 case $outcome in *"not found in production blueprint"*) ;; *) die "probe 9: CKERI_BLUEPRINT set inside the form was not honoured ('$outcome')" ;; esac
 echo "probe 9c: --blueprint and CKERI_BLUEPRINT given by the person still win over the default"
 # control 13: a package whose default is another blueprint's file fails both halves of the probe
@@ -483,7 +485,7 @@ devnet_epoch() { # devnet_epoch DIR [FLAG...]: the epoch length in slots that th
   local dir=$1 pid tries folder
   shift
   mkdir -p "$dir"
-  setsid "${shell_form[@]}" "git+file://$repo?dir=offchain#demo" --command devnet "$@" --evidence-dir "$dir/evidence" >"$dir/line" 2>"$dir/said" &
+  setsid "${shell_form[@]}" "$tree" --command devnet "$@" --evidence-dir "$dir/evidence" >"$dir/line" 2>"$dir/said" &
   pid=$!
   for ((tries = 0; tries < 600; tries++)); do
     ! grep -q networkTimeDirectory "$dir/line" || break
@@ -523,13 +525,13 @@ interactive_entry() { # interactive_entry REFERENCE BASH-ARGUMENTS: the measurem
   [ -s "$work/result-interactive" ] || die "probe 10: the interactive session made no measurement (script exited $status); its transcript: $(cat "$session")"
   cat "$work/result-interactive"
 }
-measured=$(interactive_entry "git+file://$repo?dir=offchain#demo" --noprofile --norc)
+measured=$(interactive_entry "$tree" --noprofile --norc)
 [ "$measured" = "$count absent edit" ] || die "probe 10: the interactive entry measured '$measured', expected '$count absent edit' (executables on the PATH, the caller's marker, line editing); transcript: $(cat "$work/session-interactive.log")"
 printed=$(tr -d '\r' <"$work/session-interactive.log" | grep -v '^warning:' || true)
 [ -z "$printed" ] || die "probe 10: the interactive entry printed '$printed'"
 echo "probe 10: the interactive entry has $count executables, no marker, line editing, and prints nothing, with a startup file that adds the marker directory"
 # probe 10b: the package's bash reads no startup file whatever its arguments are: a bare `bash` command (the form without --noprofile --norc) does not read the person's .bashrc either
-measured=$(interactive_entry "git+file://$repo?dir=offchain#demo")
+measured=$(interactive_entry "$tree")
 [ "$measured" = "$count absent edit" ] || die "probe 10b: the interactive entry with a bare bash measured '$measured', expected '$count absent edit'; transcript: $(cat "$work/session-interactive.log")"
 echo "probe 10b: a bare bash command of the package reads no startup file either: $count executables, no marker, line editing"
 # control 15: the fixture startup file bites. On the package with the plain bash of nixpkgs (the copy of control 18) the bare bash command reads it and the marker is found

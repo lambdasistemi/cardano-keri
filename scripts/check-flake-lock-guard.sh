@@ -367,6 +367,8 @@ classify_workflow() { # <ci.yml> -> emits TSV per classified invocation: populat
   emit_if_offchain_or_unknown() { # <buf> <startline>
     local buf=$1 startline=$2 pop="unknown" guarded=0
     [[ -z "$buf" ]] && return 0
+    # a call of scripts/build-and-upload.sh is a `nix build` of the same arguments
+    buf="$(printf '%s' "$buf" | sed -E 's#(bash +)?"?[^ "]*scripts/build-and-upload\.sh"?#nix build#g')"
     [[ "$buf" == *nix* ]] || return 0
     local probe_stripped
     probe_stripped="$(printf '%s' "$buf" | sed -E 's/command[[:space:]]+-v[[:space:]]+[A-Za-z0-9_-]+/command -v PROBE/g')"
@@ -695,6 +697,18 @@ mut_unguarded_invocation() { # <root> — strip --no-write-lock-file from the on
   sed -i 's/ --no-write-lock-file//' "$root/$JUST_REL"
 }
 
+# A build behind scripts/build-and-upload.sh stays a classified invocation.
+mut_script_call() { # <root>
+  local root=$1
+  # shellcheck disable=SC2016 # the workflow text, not this shell's variable
+  sed -i 's#run: nix build \(--quiet\)#run: bash "$GITHUB_WORKSPACE/scripts/build-and-upload.sh" \1#' "$root/$CI_REL"
+}
+mut_script_call_unguarded() { # <root>
+  local root=$1
+  mut_script_call "$root"
+  sed -i '/build-and-upload/s/ --no-write-lock-file//' "$root/$CI_REL"
+}
+
 # Audit finding (submission 1, INV-259-NOWRITE): a `nix \`-continued command
 # whose SUBCOMMAND WORD lands on the next physical line, with the guard flag
 # dropped in the same edit — a realistic "someone reformatted this and
@@ -779,18 +793,18 @@ mut_onchain_pair_present() { # <root> — advisory value control: onchain/ gains
 # `--assert-lock-unchanged`'s own mechanism (git-diff-based) is not
 # fixture-shaped — proved separately against a real temporary git repo:
 # GREEN (unchanged tracked lock) must exit 0, RED (dirtied tracked lock)
-# must exit 1. `-c commit.gpgsign=false` per this repo's seed-commit
-# convention, so a signing agent can never wedge this self-test.
+# must exit 1. The scratch repository is kept from the caller's repository and from
+# anybody's git settings, so neither can wedge this self-test.
 run_assert_mechanism_legs() {
   local root rc_green rc_red out
+  . "$SCRIPT_DIR/scratch-git-env.sh"
   root=$(mktemp -d "${TMPDIR:-/tmp}/flake-lock-guard-assert.XXXXXXXX") \
     || fail "COULD-NOT-EVALUATE: assert-mechanism legs: mktemp failed"
   git -C "$root" init -q
-  git -C "$root" -c user.email=t@t -c user.name=t config commit.gpgsign false
   mkdir -p "$root/offchain"
   printf '{"a":1}\n' > "$root/$LOCK_REL"
   git -C "$root" add "$LOCK_REL"
-  git -C "$root" -c commit.gpgsign=false -c user.email=t@t -c user.name=t commit -q -m seed
+  git -C "$root" commit -q -m seed
 
   set +e
   out=$("$SELF" --repo-root "$root" --assert-lock-unchanged 2>&1); rc_green=$?
@@ -854,6 +868,9 @@ self_test_mode() {
     "unsupported declaration form" mut_unsupported_declaration
   run_seed_leg unguarded_invocation "RED leg (unguarded invocation)" \
     "missing --no-write-lock-file" mut_unguarded_invocation
+  run_seed_leg script_call "GREEN leg (the build behind the upload script)" "" mut_script_call
+  run_seed_leg script_call_unguarded "RED leg (the upload script without the guard flag)" \
+    "missing --no-write-lock-file" mut_script_call_unguarded
   run_seed_leg continued_unguarded_command "RED leg (continuation drops guard flag)" \
     "missing --no-write-lock-file" mut_continued_unguarded_command
   run_seed_leg commented_caller_justfile "RED leg (justfile caller commented out)" \

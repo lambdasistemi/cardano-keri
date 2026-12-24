@@ -17,6 +17,8 @@ die() {
 }
 repo=$(cd "${1:?usage: check-demo-entries.sh REPOSITORY_ROOT [ROUNDS]}" && pwd)
 rounds=${2:-12}
+# the checked-out tree, addressed as the entry line of the demo's page addresses the release
+tree=$(bash "$repo/scripts/release/demo-entry" tree-reference)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 executables=(ckeri singular devnet kli demo-settings cat ls sleep mkdir bash mktemp rm)
@@ -105,7 +107,7 @@ sed -i 's|ln -s \${demoBash}/bin/bash \$out/bin/bash|ln -s ${pkgs.bashInteractiv
 if grep -q 'ln -s \${demoBash}/bin/bash' "$work/copy-bash/offchain/flake.nix"; then die "control: the bash of the copy was not changed to the plain one"; fi
 
 repeats_of_the_tree() {
-  failed=$(repetition "git+file://$repo?dir=offchain#demo" main)
+  failed=$(repetition "$tree" main)
   [ "$failed" -eq 0 ] || die "$failed of $total entries of the new form failed"
   echo "$total entries of the new form ($rounds one after the other from new folders, 16 in four rounds of four at once; $sockets with a socket on standard input): none failed"
 }

@@ -179,7 +179,7 @@ writeDeployment writer tracer opened settings = do
         deployed <-
             either
                 ( \failure ->
-                    let said = unlines (renderFailure failure)
+                    let said = unlines (renderFailure (rtStaged runtime) failure)
                      in case deployStopClass (rtStaged runtime) failure of
                             NodeUnavailable -> failWithFields NodeUnavailable said [("spend", toJSON zeroSpend)]
                             class' -> failWith class' said
@@ -242,20 +242,25 @@ renderStep :: Step -> String
 renderStep = T.unpack . stepName
 
 {- | What a failed deployment tells the person running the command: what landed, where it stopped
-and why, and what did not land. Nothing is retried and a transaction that may
-still land is said to be uncertain.
+and why, and what did not land. A staged run sends what it built only after it built all of it, so
+one that stops while it builds has sent nothing: it says so, and names what it built and what it did
+not. Nothing is retried and a transaction that may still land is said to be uncertain.
 -}
-renderFailure :: DeployFailure -> [String]
-renderFailure failure =
+renderFailure :: Bool -> DeployFailure -> [String]
+renderFailure staged failure =
     map inProviderWords $
         ["ckeri: registry deployment stopped: " <> renderCause (length (failureNotLanded failure)) (failureCause failure)]
-            <> [ "landed: " <> renderStep step <> " " <> T.unpack (renderTransactionId txId)
-               | Landed{landedStep = step, landedTransaction = txId} <- failureLanded failure
-               ]
+            <> ["nothing of this run was sent, so none of it is on the chain" | staged]
+            <> map done (failureLanded failure)
             <> maybe [] (\step -> ["stopped at: " <> renderStep step]) (failureStoppedAt failure)
-            <> [ "not landed: " <> renderStep step
+            <> [ missing <> renderStep step
                | step <- failureNotLanded failure
                ]
+  where
+    done Landed{landedStep = step, landedTransaction = txId}
+        | staged = "built, not sent: " <> renderStep step
+        | otherwise = "landed: " <> renderStep step <> " " <> T.unpack (renderTransactionId txId)
+    missing = if staged then "not built: " else "not landed: "
 
 {- | What a run refused for the time a body built now has to live says: how long that is, how long the run needs, and what to do. The wait
 it names, the whole life rounded up, takes the tip into the next epoch, where a body lives longer, unless the epochs themselves are shorter

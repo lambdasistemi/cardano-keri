@@ -8,13 +8,12 @@
 
 _:signer_payer a cardano:Identifier ;
   cardano:leafType "PaymentKey" ;
-  cardano:bytesHex "5498007601236973ef3d082b6e7c6c92636b0d68ca23e29149e4dcd1" .
+  cardano:bytesHex "22222222222222222222222222222222222222222222222222222222" .
 
 :signer_payer_address a cardano:Entity ;
-  rdfs:label "addr_test1vp2fsqrkqy3kjul085yzkmnudjfxx6cddr9z8c53f8jde5g6hjxvr" ;
+  rdfs:label "addr_test1vq3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zyg3zygswahgq5" ;
   cardano:hasIdentifier _:signer_payer_address .
 
 _:signer_payer_address a cardano:Identifier ;
   cardano:leafType "PaymentKey" ;
-  cardano:bytesHex "5498007601236973ef3d082b6e7c6c92636b0d68ca23e29149e4dcd1" .
-
+  cardano:bytesHex "22222222222222222222222222222222222222222222222222222222" .

@@ -34,11 +34,18 @@ TLS verification.
 
 ## Verifying a release
 
-The DEB and the RPM install the `ckeri` command, `/bin/ckeri`, and keep the
+The DEB and the RPM install the `ckeri` command, `/usr/bin/ckeri`, and keep the
 program and its libraries under `/opt/ckeri`; everything they bring is root's.
 They need no Nix and leave `/nix` alone. They carry no signature, which is why
 `rpm` is told not to look for one: before installing, compare the file's SHA-256
 with the digest the release page shows.
+
+The packages up to 0.14.1 put the command at `/bin/ckeri`. Where `/bin` leads to
+`/usr/bin`, as on current Debian, Ubuntu and Fedora, `/bin/ckeri` still answers.
+On a system where `/bin` is a folder of its own there is no `/bin/ckeri`, and
+whatever names that path has to name `/usr/bin/ckeri`. On Ubuntu, installing the
+DEB leaves `/bin.usr-is-merged` writable by root alone, when it is empty and
+root's.
 
 Each block runs in the folder that holds the downloaded file.
 

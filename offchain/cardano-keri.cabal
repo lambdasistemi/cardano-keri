@@ -52,6 +52,10 @@ library
   import:           warnings
   default-language: GHC2021
   hs-source-dirs:   lib
+
+  -- Add a dependency only when the code needs it. A package that no cabal file of the project lists yet, or the last use of one removed, makes every CI runner compile
+  -- all its dependencies again (about 36 minutes each, once); a changed pin costs 7 to 10 packages. The dev shell hands the direct dependencies over as one set,
+  -- whose path enters the identity of every compiled package.
   build-depends:
     , base                  >=4.18 && <5
     , bytestring            >=0.11 && <0.13

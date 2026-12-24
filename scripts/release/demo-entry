@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# scripts/release/demo-entry — the release that the demo's entry names. A person given the default branch would run whatever it
+# holds that day, two commands of one session possibly two builds, so every page that opens the demo names the last release.
+#
+# Usage:
+#   scripts/release/demo-entry pages           the pages that open the demo
+#   scripts/release/demo-entry check VERSION   fails unless each of them opens it by vVERSION and no page a person reads opens
+#                                              it any other way; names are compared and no shell is opened, since on a release
+#                                              pull request the tag does not exist yet
+#   scripts/release/demo-entry name VERSION    makes the pages open it by vVERSION
+#   scripts/release/demo-entry tree-reference  the address of the page's entry line with this checkout for its repository, so
+#                                              the shell checks test the commit under review in the form the page gives;
+#                                              fails when the page has no such line, or more than one
+set -euo pipefail
+
+repo_root="$(cd "$(dirname "$0")/../.." && pwd)"
+cd "$repo_root"
+
+pages=(AGENTS.md skills/ckeri/SKILL.md skills/ckeri/references/demo-452.md)
+repository="github:lambdasistemi/cardano-keri"
+demo="?dir=offchain#demo"
+# the tag a registry of the 9 December 2026 demonstration is read with keeps its own name
+dated="$repository/demo-2026-12-09$demo"
+
+case "${1:-}" in
+  pages)
+    printf '%s\n' "${pages[@]}"
+    ;;
+  check)
+    named="$repository/v${2:?usage: demo-entry check VERSION}$demo"
+    failed=0
+    for page in "${pages[@]}"; do
+      grep -qF -- "$named" "$page" || { echo "$page does not open the demo by v$2" >&2; failed=1; }
+    done
+    # every reference to this repository that ends in #demo, however it is spelled, on a page a person reads; the recorded
+    # rehearsal under docs/demos keeps the reference it was run with
+    read_by_people=()
+    for path in README.md AGENTS.md skills docs; do [[ ! -e "$path" ]] || read_by_people+=("$path"); done
+    part="[^[:space:]'\"\`<>()]"
+    entries="$(grep -rnoiE --include='*.md' --exclude-dir=demos "$part*${repository#github:}$part*#demo" "${read_by_people[@]}")" || [[ $? -eq 1 ]]
+    while IFS=: read -r file line entry; do
+      [[ -z "$file" || "$entry" == "$named" || "$entry" == "$dated" ]] && continue
+      echo "$file:$line opens the demo by $entry, not by v$2" >&2
+      failed=1
+    done <<<"$entries"
+    exit "$failed"
+    ;;
+  name)
+    : "${2:?usage: demo-entry name VERSION}"
+    sed -i -E "s|($repository)(/v[0-9]+\\.[0-9]+\\.[0-9]+)?\\?dir=offchain#demo|\\1/v$2$demo|g" "${pages[@]}"
+    ;;
+  tree-reference)
+    line="^nix shell --ignore-env --keep-env-var HOME --keep-env-var TERM '($repository/v[0-9.]+\?dir=offchain#demo)' --command bash --noprofile --norc\$"
+    published="$(sed -n -E "s|$line|\1|p" "${pages[2]}")"
+    if [[ -z "$published" || "$published" == *$'\n'* ]]; then
+      echo "the entry line of the demo's page is not in ${pages[2]} exactly once" >&2
+      exit 1
+    fi
+    echo "git+file://$repo_root?${published#*\?}"
+    ;;
+  *)
+    echo "usage: demo-entry pages | check VERSION | name VERSION | tree-reference" >&2
+    exit 2
+    ;;
+esac

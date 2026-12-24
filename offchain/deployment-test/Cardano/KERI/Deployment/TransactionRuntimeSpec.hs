@@ -325,6 +325,7 @@ runOrderSpec = describe "runTransactionOperation" $ do
                 TransactionRuntime
                     { trQueryProtocolParams =
                         recordCall callsRef "query" >> pure (error "unused pparams")
+                    , trForesee = \_ _ -> fail "nothing here evaluates over transactions it has not sent"
                     , trEvaluate = \_ -> recordCall callsRef "evaluate" >> pure Map.empty
                     , trSign = \tx -> recordCall callsRef "sign" >> pure (Right tx)
                     , trSubmit = \_ ->
@@ -343,6 +344,7 @@ runOrderSpec = describe "runTransactionOperation" $ do
         let runtime =
                 TransactionRuntime
                     { trQueryProtocolParams = pure (error "unused pparams")
+                    , trForesee = \_ _ -> fail "nothing here evaluates over transactions it has not sent"
                     , trEvaluate = \_ -> pure Map.empty
                     , trSign = \tx -> recordCall callsRef "sign" >> pure (Right tx)
                     , trSubmit = \_ ->
@@ -537,6 +539,7 @@ buildKernelSpec = describe "runTransactionBuild" $ do
                 TransactionRuntime
                     { trQueryProtocolParams =
                         recordCall callsRef "query" >> pure testPParams
+                    , trForesee = \_ _ -> fail "nothing here evaluates over transactions it has not sent"
                     , trEvaluate = evaluate
                     , trSign = sign
                     , trSubmit = submit
@@ -1066,6 +1069,7 @@ runKernel pparams contract program = do
             TransactionRuntime
                 { trQueryProtocolParams =
                     recordCall callsRef "query" >> pure pparams
+                , trForesee = \_ _ -> fail "nothing here evaluates over transactions it has not sent"
                 , trEvaluate = \_ ->
                     recordCall callsRef "evaluate" >> pure Map.empty
                 , trSign = \tx -> do
@@ -1156,6 +1160,7 @@ plutusKernelSpec = describe "#232 runPlutusTransactionBuild" $ do
                 TransactionRuntime
                     { trQueryProtocolParams =
                         recordCall callsRef "query" >> pure testPParams
+                    , trForesee = \_ _ -> fail "nothing here evaluates over transactions it has not sent"
                     , trEvaluate = \_ -> pure Map.empty
                     , trSign = \tx -> do
                         let signed = signWithPaymentKey goodEnvelope tx

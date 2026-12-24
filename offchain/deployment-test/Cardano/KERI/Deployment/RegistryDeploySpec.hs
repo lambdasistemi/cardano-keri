@@ -197,6 +197,8 @@ data Faults = Faults
     -- ^ what the node answers to the n-th evaluation, from what it would answer
     , distortEvaluationOf :: ConwayTx -> EvaluateTxResult ConwayEra -> EvaluateTxResult ConwayEra
     -- ^ what the node answers to the transaction it evaluates, from what it would answer: the units the transaction declares are in its redeemers
+    , distortForeseen :: ConwayTx -> EvaluateTxResult ConwayEra -> EvaluateTxResult ConwayEra
+    -- ^ what the evaluation made before anything is sent answers for a transaction, from what it would answer
     }
 
 noFaults :: Faults
@@ -207,6 +209,7 @@ noFaults =
         , afterAccepted = const id
         , distortEvaluation = const id
         , distortEvaluationOf = const id
+        , distortForeseen = const id
         }
 
 walletAddress :: Addr
@@ -326,9 +329,10 @@ chainRuntimeWith parameters faults chainRef =
             , trEvaluate = \tx -> do
                 touch
                 n <- atomicModifyIORef' chainRef (\c -> (c{chainEvaluations = chainEvaluations c + 1}, chainEvaluations c))
-                let Redeemers purposes = tx ^. witsTxL . rdmrsTxWitsL
-                    honest = Map.map (const (Right (ExUnits 1_000_000 400_000_000))) purposes
-                pure (distortEvaluationOf faults tx (distortEvaluation faults n honest))
+                pure (distortEvaluationOf faults tx (distortEvaluation faults n (honestEvaluation tx)))
+            , trForesee = \_ tx -> do
+                touch
+                pure (distortForeseen faults tx (honestEvaluation tx))
             , trSign = \tx -> touch >> pure (Right tx)
             , trSubmit = \tx -> do
                 touch
@@ -339,6 +343,9 @@ chainRuntimeWith parameters faults chainRef =
                 when (Just n == failObservationAt faults) $
                     throwIO (userError ("transaction not seen settled: " <> show txId))
             }
+    honestEvaluation tx =
+        let Redeemers purposes = tx ^. witsTxL . rdmrsTxWitsL
+         in Map.map (const (Right (ExUnits 1_000_000 400_000_000))) purposes
     touch = modifyIORef' chainRef (\c -> c{chainCalls = chainCalls c + 1})
     submit tx = do
         modifyIORef' chainRef (\c -> c{chainReportedAtSubmission = length (chainReported c) : chainReportedAtSubmission c})

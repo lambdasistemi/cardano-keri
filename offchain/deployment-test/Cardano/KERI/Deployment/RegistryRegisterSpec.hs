@@ -210,29 +210,31 @@ spec = describe "#351 booking a registration" $ around_ withinOneMinute $ do
             bookingWindow observed' 5_000 `shouldBe` Nothing
 
     describe "a failed read of the node" $ do
-        it "ends the run with nothing submitted when the first read fails, and with only the premint landed when a later one does, as a node failure; a cancellation passes through" $ do
+        it "ends the run with nothing submitted when a read before the premint is sent fails, and with only the premint landed when a later one does, as a node failure; a cancellation passes through" $ do
             world <- newWorld 1_000
             export <- loadExport "kli-export-single.cesr"
             sent0 <- submissionsMade world
-            -- the first observation is the premint's: nothing of the run has left
-            first' <- failingObservation 1 (toException ConnectionLost) (runtimeOf noFaults world)
-            outcome0 <- registerRegistration first' (\_ -> pure ()) (registerRequestOf world export)
-            outcome0 `shouldBe` Left (RegisterTransaction (NodeFailed (show ConnectionLost)))
-            submissionsMade world >>= (`shouldBe` sent0)
-            -- the second is the booking's: the premint settled
-            runtime <- failingObservation 2 (toException ConnectionLost) (runtimeOf noFaults world)
+            -- the first and second observations are the premint's and the booking's before anything is sent, the third the premint's as it is
+            -- sent: nothing of the run has left
+            forM_ [1, 2, 3] $ \observation -> do
+                early <- failingObservation observation (toException ConnectionLost) (runtimeOf noFaults world)
+                outcome0 <- registerRegistration early (\_ -> pure ()) (registerRequestOf world export)
+                outcome0 `shouldBe` Left (RegisterTransaction (NodeFailed (show ConnectionLost)))
+                submissionsMade world >>= (`shouldBe` sent0)
+            -- the fourth is the booking's as it is sent: the premint settled
+            runtime <- failingObservation 4 (toException ConnectionLost) (runtimeOf noFaults world)
             outcome <- registerRegistration runtime (\_ -> pure ()) (registerRequestOf world export)
             case outcome of
                 Left (RegisterAfterPremint _ _ (NodeFailed failure)) -> failure `shouldSatisfy` ("ConnectionLost" `isInfixOf`)
                 other -> expectationFailure ("not a node failure after the premint: " <> show other)
             submissionsMade world >>= (`shouldBe` (sent0 + 1))
-            linked <- withClient (failingObservationBy 2 . connectionEnds) (runtimeOf noFaults world)
+            linked <- withClient (failingObservationBy 4 . connectionEnds) (runtimeOf noFaults world)
             linkedOutcome <- registerRegistration linked (\_ -> pure ()) (registerRequestOf world export)
             case linkedOutcome of
                 Left (RegisterAfterPremint _ _ (NodeFailed failure)) -> failure `shouldSatisfy` ("ConnectionLost" `isInfixOf`)
                 other -> expectationFailure ("not a node failure: " <> show other)
             submissionsMade world >>= (`shouldBe` (sent0 + 2))
-            interrupted <- failingObservation 2 (toException UserInterrupt) (runtimeOf noFaults world)
+            interrupted <- failingObservation 4 (toException UserInterrupt) (runtimeOf noFaults world)
             result <- try @AsyncException (registerRegistration interrupted (\_ -> pure ()) (registerRequestOf world export))
             either show (const "an outcome") result `shouldBe` show UserInterrupt
 

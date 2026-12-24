@@ -51,6 +51,7 @@ import Cardano.Ledger.Api.PParams (
     ppKeyDepositL,
     ppMaxCollateralInputsL,
     ppMaxTxExUnitsL,
+    ppMaxValSizeL,
     ppTxFeeFixedL,
     ppTxFeePerByteL,
  )
@@ -99,6 +100,8 @@ testPParams =
         emptyPParams
             & ppTxFeePerByteL .~ CoinPerByte (compactCoinOrError (Coin 44))
             & ppTxFeeFixedL .~ Coin 155_381
+            -- the largest value an output may hold, as the networks set it: at zero a node refuses every output
+            & ppMaxValSizeL .~ 5_000
             & ppCoinsPerUTxOByteL .~ CoinPerByte (compactCoinOrError (Coin 4_310))
             & ppKeyDepositL .~ Coin 2_000_000
             & ppMaxTxExUnitsL .~ ExUnits 14_000_000 10_000_000_000

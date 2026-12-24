@@ -35,6 +35,9 @@ module Cardano.KERI.Deployment.RegistryVaultSpec (
     keyA,
     envelopeOf,
     rightPassphrase,
+    Wiring (..),
+    Ran (..),
+    runBuilt,
 ) where
 
 import Cardano.Crypto.DSIGN (Ed25519DSIGN, SignKeyDSIGN)

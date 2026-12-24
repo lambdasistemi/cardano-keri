@@ -193,6 +193,10 @@ openResources linked config fundingAddress keyEnvelope observeTransaction = do
             TransactionRuntime
                 { trQueryProtocolParams = queryProtocolParams provider
                 , trEvaluate = evaluateTx provider
+                , trForesee = \kept tx ->
+                    if null kept
+                        then evaluateTx provider tx
+                        else fail "the node cannot evaluate over transactions it has not been sent"
                 , trSign = pure . signWithPaymentKey keyEnvelope
                 , trSubmit = submitTx submitter
                 , trObserve = observeTransaction

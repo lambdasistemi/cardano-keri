@@ -1,17 +1,21 @@
 #!/usr/bin/env bash
-# The rule rules/nothing-outside-the-outputs.shacl.ttl, run by cq-rdf over the devnet transactions of rules/fixtures/signer.
+# The rule rules/nothing-outside-the-outputs.shacl.ttl, run by cq-rdf over transactions of local networks.
 #
-# Every one of them, as its step built it, must pass: they are the honest transactions, and there is one for every kind of step. Then each alteration below adds to one of them what a hostile
-# builder would add, in the words cq-rdf writes for a body that carries it, and must be reported with the sentence that names it, and with no other.
+# The honest transactions of rules/fixtures/signer-with-producers carry the outputs they spend, as a bundle of version 2 gives them to the wallet: each must pass, as its step built it. Those of
+# rules/fixtures/signer were captured without the transactions that made their collateral, so nobody can say who paid it: each of them that has a collateral return must be reported for that and for
+# nothing else, and the others must pass. Then each alteration below adds to one of them what a hostile builder would add, in the words cq-rdf writes for a body that carries it, and must be reported
+# with the sentence that names it, and with no other but the one of an untraced collateral when the transaction altered has it.
 #
 # Controls: the same alterations pass under a rule that never fires (rules/fixtures/never-fires.shacl.ttl), so the reports come from the rule; and with any one constraint of the rule
-# removed, at least one alteration is no longer reported with its sentence, so no constraint is idle. A transaction whose collateral input is not resolved is judged by the payer's address.
+# removed, at least one alteration is no longer reported with its sentence, so no constraint is idle. The producers are what lets the honest ones pass: without what the
+# collateral spends, each that has a return is reported.
 #
 # Usage: check-outside-the-outputs-rule.sh RULES_DIR
 set -euo pipefail
 
 rules=${1:?usage: check-outside-the-outputs-rule.sh RULES_DIR}
 fixtures=$rules/fixtures/signer
+complete=$rules/fixtures/signer-with-producers
 rule=$rules/nothing-outside-the-outputs.shacl.ttl
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -62,9 +66,12 @@ not_conviction="which only the conviction of a checkpoint needs"
 amount="withdraws an amount"
 not_observer="not one of the deployment's two observer scripts"
 owner="does not come back to whoever paid it"
-untraced="the bundle does not say who paid"
+untraced="does not carry the transaction that made the collateral"
 
-# tx NAME, bnode NAME: the subject of the fixture's transaction, and the prefix of its blank nodes.
+# also_untraced NAME: the sentence of an untraced collateral, after a separator, when the captured transaction has a collateral return.
+also_untraced() { if grep -q 'cardano:hasCollateralReturn ' "$fixtures/$1.unaltered.ttl"; then echo "|$untraced"; fi; }
+
+# tx NAME: the subject of the fixture's transaction.
 tx() { grep -oE '^<urn:cardano:tx:[0-9a-f]+>' "$fixtures/$1.unaltered.ttl" | head -1; }
 
 builder=urn:cardano:id:StakeKey:aa000000000000000000000000000000000000000000000000000001
@@ -133,65 +140,89 @@ booking=$(tx registration-booking)
 conviction=$(tx checkpoint-convict)
 [ -n "$booking" ] && [ -n "$conviction" ] || { echo "FAIL the booking or the conviction has no transaction" >&2; exit 2; }
 
-### honest transactions
-honest=0
+### honest transactions, with the outputs they spend
+honest=0 returns=0
+for file in "$complete"/*.ttl; do
+    name=$(basename "$file" .ttl)
+    case $name in
+    *.overlay) continue ;;
+    checkpoint-freeze | checkpoint-top-up | checkpoint-deposit | checkpoint-convict | termination-*) names=$complete/harness.overlay.ttl ;;
+    *) names=$complete/registry.overlay.ttl ;;
+    esac
+    [ -s "$work/$(basename "$names")" ] || cq-rdf overlay --in "$names" >"$work/$(basename "$names")"
+    cat "$file" "$work/$(basename "$names")" >"$work/$name.complete.ttl"
+    got=$(judge "$work/rule" "$work/$name.complete.ttl")
+    if [ -z "$got" ]; then echo "ok   $name, with the outputs it spends: passes"; else fail "$name, with the outputs it spends, is reported: $got"; fi
+    honest=$((honest + 1))
+    if grep -q 'cardano:hasCollateralReturn ' "$file"; then
+        returns=$((returns + 1))
+        # control: the same transaction without what its collateral spends
+        grep -vE '_collateral[0-9]+ cardano:resolvedTo ' "$work/$name.complete.ttl" >"$work/$name.untraced.ttl"
+        got=$(judge "$work/rule" "$work/$name.untraced.ttl")
+        if matches "$got" "$untraced"; then echo "ok   $name, without what its collateral spends (control): $untraced"; else fail "$name, without what its collateral spends: reported '$got'"; fi
+    fi
+done
+# what the honest ones show of this rule's subject: without these the passes above would say nothing about it
+[ "$honest" -ge 15 ] || fail "only $honest honest transactions were judged"
+[ "$returns" -ge 10 ] || fail "only $returns honest transactions have a collateral return"
+[ "$(grep -c 'cardano:hasWithdrawal ' "$complete/checkpoint-convict.ttl")" -eq 2 ] || fail "the honest conviction does not have its two withdrawals"
+
+### the transactions captured without what their collateral spends
+captured=0 joined=0
 for file in "$fixtures"/*.unaltered.ttl; do
     name=$(basename "$file" .unaltered.ttl)
     cat "$file" "$(overlay_of "$name")" >"$work/$name.graph.ttl"
-    # The sweep is a body somebody else funded: its payer is the recipient, and the harness that built it put up the collateral from its own wallet. Its graph does not resolve the collateral, so it is
-    # reported as untraced; with the output the collateral spends given, which is the harness wallet's as the return is, it passes. Every other one passes as it is.
-    if [ "$name" = sweep ]; then
-        got=$(judge "$work/rule" "$work/$name.graph.ttl")
-        if matches "$got" "$untraced"; then echo "ok   $name, as captured, its collateral not resolved: $untraced"; else fail "$name, as captured: reported '$got'"; fi
-        back=$(grep -A1 'collateralReturn1 a cardano:Output' "$file" | grep -oE '_:[0-9a-f]+Addr')
-        collateral_input=$(grep -oE '^_:[0-9a-z]+_collateral1 a cardano:Input' "$file" | cut -d' ' -f1)
-        [ -n "$back" ] && [ -n "$collateral_input" ] || { echo "FAIL the collateral of the sweep was not found" >&2; exit 2; }
-        printf '\n%s cardano:resolvedTo _:added_paid . _:added_paid cardano:atAddress %s . %s cardano:addressBytesHex "%s" .\n' "$collateral_input" "$back" "$back" "$stranger_hex" >>"$work/$name.graph.ttl"
-    fi
+    want=$(also_untraced "$name")
+    want=${want#|}
     got=$(judge "$work/rule" "$work/$name.graph.ttl")
-    if [ -z "$got" ]; then echo "ok   $name, as built: passes"; else fail "$name, as built, is reported: $got"; fi
-    honest=$((honest + 1))
+    if matches "$got" "$want"; then echo "ok   $name, as captured: ${want:-passes}"; else fail "$name, as captured: wanted '${want:-a pass}', reported '$got'"; fi
+    captured=$((captured + 1))
+    # A transaction that also spends its collateral output as an input already holds that output when the input is resolved: the collateral is the same output, and with the two joined it passes.
+    spent=$(perl -0ne '
+        my ($c, $ref) = /\n(_:\S+_collateral1) a cardano:Input ;[^.]*?cardano:txOutRef "([^"]+)"/ or exit;
+        while (/\n(_:\S+_input\d+) a cardano:Input ;[^.]*?cardano:txOutRef "\Q$ref\E"/g) { my $i = $1; print "$c cardano:resolvedTo $1 .\n" if /\n\Q$i\E cardano:resolvedTo (\S+) \./ }' "$file")
+    if [ -n "$want" ] && [ -n "$spent" ]; then
+        { cat "$work/$name.graph.ttl"; echo; echo "$spent"; } >"$work/$name.joined-graph.ttl"
+        got=$(judge "$work/rule" "$work/$name.joined-graph.ttl")
+        if [ -z "$got" ]; then echo "ok   $name, its collateral read from the same output among its inputs: passes"; joined=$((joined + 1)); else fail "$name, its collateral read from the same output among its inputs, is reported: $got"; fi
+    fi
 done
-[ "$honest" -ge 17 ] || fail "only $honest honest transactions were judged"
-# what the honest ones show of this rule's subject: without these the passes above would say nothing about it
-[ "$(grep -lc 'cardano:hasCollateralReturn' "$fixtures"/*.unaltered.ttl | wc -l)" -ge 10 ] || fail "too few honest transactions have a collateral return"
-[ "$(grep -c 'cardano:hasWithdrawal ' "$fixtures/checkpoint-convict.unaltered.ttl")" -eq 2 ] || fail "the honest conviction does not have its two withdrawals"
+[ "$joined" -ge 3 ] || fail "only $joined captured transactions hold the output their collateral spends, and three did"
+[ "$captured" -ge 17 ] || fail "only $captured captured transactions were judged"
 
 ### a certificate, a proposal, a vote, on a booking; a certificate on every other honest transaction
-altered "a booking with an old-form registration certificate of the builder's key" registration-booking "$certificate" <<EOT
+altered "a booking with an old-form registration certificate of the builder's key" registration-booking "$certificate|$untraced" <<EOT
 $booking cardano:hasCertificate _:added_cert1 .
 _:added_cert1 a cardano:Certificate ; a cardano:OpaqueLeaf ; cardano:leafType "ConwayLegacyCertPassThrough" ; cardano:hasRawBytes "82008200581c$builder_hex" .
 EOT
-altered "a booking with a proposal whose deposit returns to the builder" registration-booking "$proposal" <<EOT
+altered "a booking with a proposal whose deposit returns to the builder" registration-booking "$proposal|$untraced" <<EOT
 $booking cardano:hasProposal _:added_proposal1 .
 $key_account
 _:added_proposal1 a cardano:Proposal ; cardano:network 0 ; cardano:hasDeposit 1000000000 ; cardano:hasReturnAddress <$builder> .
 EOT
-altered "a booking with a vote" registration-booking "$vote" <<EOT
+altered "a booking with a vote" registration-booking "$vote|$untraced" <<EOT
 $booking cardano:hasVote _:added_vote1 .
 _:added_vote1 a cardano:Vote .
 EOT
 for file in "$fixtures"/*.unaltered.ttl; do
     name=$(basename "$file" .unaltered.ttl)
-    also=
-    [ "$name" != sweep ] || also="|$untraced"
-    altered "$name with a certificate, a proposal and a vote" "$name" "$certificate|$proposal|$vote$also" <<EOT
+    altered "$name with a certificate, a proposal and a vote" "$name" "$certificate|$proposal|$vote$(also_untraced "$name")" <<EOT
 $(tx "$name") cardano:hasCertificate _:added_cert1 ; cardano:hasProposal _:added_proposal1 ; cardano:hasVote _:added_vote1 .
 EOT
 done
 
 ### withdrawals
-altered "a booking that withdraws from a key's account" registration-booking "$not_conviction|$amount|$not_observer" <<EOT
+altered "a booking that withdraws from a key's account" registration-booking "$not_conviction|$amount|$not_observer|$untraced" <<EOT
 $booking cardano:hasWithdrawal _:added_withdrawal1 .
 $key_account
 $(withdrawal _:added_withdrawal1 "$builder" 5000000)
 EOT
-altered "a booking with an empty withdrawal at another script" registration-booking "$not_conviction|$not_observer" <<EOT
+altered "a booking with an empty withdrawal at another script" registration-booking "$not_conviction|$not_observer|$untraced" <<EOT
 $booking cardano:hasWithdrawal _:added_withdrawal1 .
 $(script_account "$builder_hex")
 $(withdrawal _:added_withdrawal1 "urn:cardano:id:StakeScript:$builder_hex" 0)
 EOT
-altered "a booking with the conviction's two empty withdrawals" registration-booking "$not_conviction" <<EOT
+altered "a booking with the conviction's two empty withdrawals" registration-booking "$not_conviction|$untraced" <<EOT
 $booking cardano:hasWithdrawal _:added_withdrawal1 ; cardano:hasWithdrawal _:added_withdrawal2 .
 $(observers=0; for hex in $(observer_hashes registration-booking); do observers=$((observers + 1)); script_account "$hex"; withdrawal "_:added_withdrawal$observers" "urn:cardano:id:StakeScript:$hex" 0; done)
 EOT
@@ -274,7 +305,7 @@ $(address _:added_paidAddress2 $stranger_hex addr_test1stranger)
 $(address _:added_returnAddress $payer_hex $payer_text)
 EOT
 untraced_input="$booking cardano:hasCollateralInput _:added_input1 . _:added_input1 a cardano:Input ."
-collateral "collateral nobody can trace that comes back to the payer" "" <<EOT
+collateral "collateral nobody can trace that comes back to the payer" "$untraced" <<EOT
 $untraced_input $return
 $(address _:added_returnAddress $payer_hex $payer_text)
 EOT
@@ -282,11 +313,15 @@ collateral "collateral nobody can trace that comes back to the builder" "$untrac
 $untraced_input $return
 $(address _:added_returnAddress $stranger_hex addr_test1stranger)
 EOT
-label="collateral nobody can trace that comes back to the payer, when the overlay names no payer"
-cases+=("$label")
-want_of[$label]=$untraced
-graph_of[$label]=$work/no-payer.ttl
-{ cat "$fixtures/registration-booking.unaltered.ttl"; echo; cq-rdf overlay --in "$fixtures/registration-booking.overlay.ttl"; } >"${graph_of[$label]}"
+collateral "collateral nobody can trace with no return" "" <<EOT
+$untraced_input
+EOT
+collateral "collateral of the payer and collateral nobody can trace, that comes back to the payer" "$untraced" <<EOT
+$input $return
+$booking cardano:hasCollateralInput _:added_input2 . _:added_input2 a cardano:Input .
+$(address _:added_paidAddress1 $payer_hex $payer_text)
+$(address _:added_returnAddress $payer_hex $payer_text)
+EOT
 
 for label in "${cases[@]}"; do
     got=$(judge "$work/rule" "${graph_of[$label]}")
@@ -317,4 +352,4 @@ if [ "$failures" -ne 0 ]; then
     echo "$failures failures" >&2
     exit 1
 fi
-echo "the rule on what lies outside the outputs: $honest honest transactions pass, ${#cases[@]} altered or constructed ones are judged as they must be, each of the $constraints constraints is needed"
+echo "the rule on what lies outside the outputs: $honest honest transactions pass with the outputs they spend, $captured captured ones and ${#cases[@]} altered or constructed ones are judged as they must be, each of the $constraints constraints is needed"

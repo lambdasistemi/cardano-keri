@@ -1,5 +1,5 @@
-$ cwt sign step.bundle --rules registry-package --rules-identity sha256:68a966d76b972d8a3d8bdf8e8e1e18a17561523c4206783621f2a58ac45bddfa --local-overlay me.overlay.ttl --signing-key signer.skey --network-magic 42 --out witnesses
-rule set: ckeri-signer-rules 1 sha256:68a966d76b972d8a3d8bdf8e8e1e18a17561523c4206783621f2a58ac45bddfa, identity matched
+$ cwt sign step.bundle --rules registry-package --rules-identity sha256:bfd5c95b6e27db54c6c456cf945379dc7a8029516fbf627da66fc49f891992a7 --local-overlay me.overlay.ttl --signing-key signer.skey --network-magic 42 --out witnesses
+rule set: ckeri-signer-rules 1 sha256:bfd5c95b6e27db54c6c456cf945379dc7a8029516fbf627da66fc49f891992a7, identity matched
 cwt: transaction 263970afc9d9c28ecf68b411c2f9bc0141af6620555a939c2aacc6485cca790f: violation: shape <urn:ckeri:rule#AttestationBurnOnlyChosen>, focus <urn:cardano:tx:263970afc9d9c28ecf68b411c2f9bc0141af6620555a939c2aacc6485cca790f>: the chosen attestation is not burnt with quantity -1
 cwt: transaction 263970afc9d9c28ecf68b411c2f9bc0141af6620555a939c2aacc6485cca790f: violation: shape <urn:ckeri:rule#AttestationBurnOnlyChosen>, focus <urn:cardano:tx:263970afc9d9c28ecf68b411c2f9bc0141af6620555a939c2aacc6485cca790f>: an asset other than the chosen attestation is burnt
 exit status: 25

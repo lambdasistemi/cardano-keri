@@ -6,10 +6,13 @@
 # The level stands on each shape (sh:severity sh:Warning): the wallet shows a warning after the whole view of the bundle, just before it asks for the passphrase, and `check` and `sign`
 # still succeed. The levels are named in the model, CardanoKeri.Signer.level (lean/CardanoKeri/Signer/RuleLevels.lean), with the two amounts, feeWarnedAbove and collateralWarnedAbove.
 #
-# No transaction within the parameters of preprod on 24 November 2026 is warned of: its fee is at most 8.942675 ADA, and the collateral the chain asks for at most 13.414013 ADA.
+# The chain sets no highest fee, so a builder can write any. With the parameters of preprod on 24 November 2026 the most a step has to pay is 8.942675 ADA, for the largest transaction with
+# the most script work, and the most collateral it has to put at risk is 13.414013 ADA: a step that asks for no more than it has to is not warned of
+# (`no_warning_up_to_what_a_step_has_to_pay`).
 #
 # What can be lost is the total the transaction declares: the chain accepts it only when it is the collateral less what comes back. When none is declared it is counted here, from the
-# outputs the collateral inputs spend. When the bundle does not carry one of those, the warning says that the amount is not known.
+# outputs the collateral inputs spend. When it declares none and the bundle does not carry one of those, a third warning says that the
+# amount is not known, whatever it is.
 
 @prefix sh: <http://www.w3.org/ns/shacl#> .
 @prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .

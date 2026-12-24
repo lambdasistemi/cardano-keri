@@ -1,8 +1,8 @@
 # A transaction carries no staking certificate, governance proposal, vote or reward withdrawal beyond those its step needs, and what comes back of its collateral comes back to whoever
 # paid it; checked before it is signed.
 #
-# A transaction can take money from the person who signs it through fields that are neither inputs nor outputs: the deposit of a certificate, which whoever holds the certificate's key
-# collects later; the deposit of a proposal, which the chain pays back to the account the proposal names; and the collateral, whose return the transaction can send anywhere when a script
+# A transaction can take money from the person who signs it through fields that are neither inputs nor outputs: the deposit some kinds of certificate take, which whoever holds the
+# certificate's key collects later; the deposit of a proposal, which the chain pays back to the account the proposal names; and the collateral, whose return the transaction can send anywhere when a script
 # fails. The chain accepts all three with the payer's signature alone. The payment rule (nothing-but-payments.shacl.ttl) reads the outputs and sees none of them.
 #
 # What a step needs is a list, and it is empty for every step but one:
@@ -14,18 +14,18 @@
 #
 # The collateral: when the transaction has a collateral return, the whole address of the return (`cardano:addressBytesHex`: network, payment part and stake part) must be the whole address of
 # every collateral input, read from the output that input spends (`cardano:resolvedTo`; a bundle of version 2 carries the transactions that made them). Collateral of two owners admits
-# no return. When the graph does not give the output a collateral input spends, nobody can tell who paid it: the return is then accepted at the payer's own address, the one the overlay names,
-# and nowhere else.
+# no return. When the graph does not give the output a collateral input spends, nobody can tell who paid it, and every return is refused, one at the payer's own address included: whoever builds
+# the bundle chooses what it carries, so what is missing must never help. Every bundle `ckeri` writes for a step of a registry carries those transactions. The graph `cq-rdf body` makes of a transaction alone does not.
 #
 # Every report is one sentence that says what the transaction carries and what it would cost. An overlay that names no checkpoint script or no observer (one an older
-# `ckeri` wrote) accepts no withdrawal, and one that names no payer accepts no return of collateral it cannot trace: a missing name reports and never passes.
+# `ckeri` wrote) accepts no withdrawal: a missing name reports and never passes. The rule does not read the payer.
 #
 # Features used: those of nothing-but-payments.shacl.ttl.
 #
 # Enforces `CardanoKeri.Signer.NothingBesideTheStep` and `CardanoKeri.Signer.CollateralReturnsToItsOwner` (lean/CardanoKeri/Signer/OutsideOutputs.lean).
 #
 # Not checked: the fee, and how much of the collateral a failed script gives up: the return may be small, or absent. That money goes to the chain and to nobody else
-# (`collateral_given_up_is_not_bounded`, lean/CardanoKeri/Signer/OutsideControls.lean).
+# (`the_whole_collateral_can_be_given_up`, lean/CardanoKeri/Signer/OutsideControls.lean).
 
 @prefix sh: <http://www.w3.org/ns/shacl#> .
 @prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
@@ -36,7 +36,7 @@
   sh:targetSubjectsOf rdf:type ;
   sh:sparql [
     a sh:SPARQLConstraint ;
-    sh:message "the transaction carries a staking certificate, which no step of ckeri needs: its deposit is taken from your money, and whoever holds the key it names can collect it" ;
+    sh:message "the transaction carries a staking certificate, which no step of ckeri needs: some kinds take a deposit from your money, which whoever holds the key the certificate names can collect" ;
     sh:severity sh:Violation ;
     sh:select """
       PREFIX cardano: <https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano#>
@@ -152,20 +152,14 @@
   ] ;
   sh:sparql [
     a sh:SPARQLConstraint ;
-    sh:message "what comes back of the collateral does not come back to your address, and the bundle does not say who paid the collateral: if a script fails, somebody else may keep that money" ;
+    sh:message "a part of the collateral comes back and the bundle does not carry the transaction that made the collateral: nobody can say who paid it, so if a script fails somebody else may keep that money" ;
     sh:severity sh:Violation ;
     sh:select """
       PREFIX cardano: <https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano#>
-      PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
       SELECT $this WHERE {
         $this a cardano:Transaction .
         $this cardano:hasCollateralReturn ?return ; cardano:hasCollateralInput ?input .
         FILTER NOT EXISTS { ?input cardano:resolvedTo ?paid }
-        FILTER NOT EXISTS {
-          ?return cardano:atAddress ?returnAddress . ?returnAddress cardano:bech32 ?text .
-          ?payer a cardano:Entity ; rdfs:label "signer.payer" ; cardano:hasIdentifier ?key . ?key cardano:bytesHex ?keyHex .
-          ?payerAddress a cardano:Entity ; rdfs:label ?text ; cardano:hasIdentifier ?addressKey . ?addressKey cardano:bytesHex ?keyHex
-        }
       }
     """
   ] .

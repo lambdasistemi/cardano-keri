@@ -127,7 +127,7 @@ import Data.ByteString.Lazy qualified as BSL
 import Data.ByteString.Short qualified as SBS
 import Data.Either (fromRight, isRight)
 import Data.Foldable (toList)
-import Data.List (intercalate, isInfixOf, isPrefixOf, sort)
+import Data.List (intercalate, isInfixOf, isPrefixOf, isSuffixOf, sort)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, listToMaybe)
 import Data.Set qualified as Set
@@ -2231,7 +2231,19 @@ attestationCommandsJourney _startMs socket lsq ltxs = do
                     fail ("the burn is not one unit of the attestation burnt: " <> show burnedAssets)
                 -- the shipped rule, run by cq-rdf over the burn as it was signed: it passes under the overlay that chose this attestation, and under the overlay
                 -- that chose another it reports a violation, so the pass comes from the two naming the same asset
-                rules <- requiredEnvironment "KERI_SIGNER_RULES"
+                -- the rule on what lies outside the outputs is judged apart: the graph of a transaction alone does not say who paid its collateral, so that rule refuses this honest burn
+                -- here, whose collateral comes back, and for that alone; the wallet, which is given the producers, is where it passes
+                shipped <- requiredEnvironment "KERI_SIGNER_RULES"
+                let rules = scratch </> "rules-by-hand"
+                    outsideRules = scratch </> "rule-outside-the-outputs"
+                    outsideRule = "nothing-outside-the-outputs.shacl.ttl"
+                shippedFiles <- filter (".shacl.ttl" `isSuffixOf`) <$> Dir.listDirectory shipped
+                unless (outsideRule `elem` shippedFiles) $ fail ("the shipped rules do not hold " <> outsideRule <> ": " <> show shippedFiles)
+                forM_ [rules, outsideRules] Dir.createDirectory
+                forM_ shippedFiles $ \file -> Dir.copyFile (shipped </> file) ((if file == outsideRule then outsideRules else rules) </> file)
+                (outsideCode, outsideReport) <- signerRulesOn scratch outsideRules burnTx chosenOverlay
+                unless (outsideCode == ExitFailure 1 && "does not carry the transaction that made the collateral" `isInfixOf` outsideReport && length (filter (== "sh:resultMessage") (words outsideReport)) == 1) $
+                    fail ("the rule on what lies outside the outputs does not refuse the burn for its untraced collateral alone: " <> show outsideCode <> " " <> take 1500 outsideReport)
                 (chosenCode, chosenReport) <- signerRulesOn scratch rules burnTx chosenOverlay
                 unless (chosenCode == ExitSuccess) $ fail ("the rule refuses the burn of the chosen attestation: " <> take 1500 chosenReport)
                 (otherCode, otherReport) <- signerRulesOn scratch rules burnTx otherOverlay

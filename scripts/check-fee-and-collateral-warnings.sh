@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# The rule rules/fee-and-collateral-warnings.shacl.ttl, run by cq-rdf over the devnet transactions of rules/fixtures/signer and over the same booking with other fees and collateral.
+# The rule rules/fee-and-collateral-warnings.shacl.ttl, run by cq-rdf over the devnet transactions of rules/fixtures/signer, over those of rules/fixtures/signer-with-producers, which carry the outputs
+# they spend, and over the booking of the first with other fees and collateral.
 #
 # The amounts are those of the model (lean/CardanoKeri/Signer/RuleLevels.lean, feeWarnedAbove and collateralWarnedAbove): nothing is reported at the amount, and one lovelace above it is.
 # Every finding must be a warning: the wallet refuses on sh:Violation alone, so one finding of that level would stop a signing the operator ruled is only warned of.
@@ -66,6 +67,21 @@ for file in "$fixtures"/*.unaltered.ttl; do
     honest=$((honest + 1))
 done
 [ "$honest" -ge 17 ] || fail "only $honest devnet transactions were judged"
+
+### the devnet transactions with the outputs they spend: no step ckeri builds is warned of
+for file in "$rules"/fixtures/signer-with-producers/*.ttl; do
+    name=$(basename "$file" .ttl)
+    # The four the end-to-end harness built with a whole output as collateral, no return and no declared total: what is put up is known here, and it is above the amount.
+    case $name in
+    *.overlay) continue ;;
+    checkpoint-convict | checkpoint-top-up | termination-booking | termination-fold) want=$all ;;
+    *) want= ;;
+    esac
+    got=$(judge "$work/rule" "$file")
+    if matches "$got" "$want"; then echo "ok   $name, with the outputs it spends: ${want:-no warning}"; else fail "$name, with the outputs it spends: wanted '${want:-no warning}', reported '$got'"; fi
+    honest=$((honest + 1))
+done
+[ "$honest" -ge 32 ] || fail "only $honest devnet transactions were judged"
 
 ### the booking with another fee, and with collateral of its own
 booking=$(grep -oE '^<urn:cardano:tx:[0-9a-f]+>' "$fixtures/registration-booking.unaltered.ttl" | head -1)

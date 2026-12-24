@@ -11,6 +11,7 @@ need in common: provider settings, a signing-key file the command can really loa
 reached), and the scripted node-style opener presented as the writer the command takes.
 -}
 module Cardano.KERI.Deployment.RegistryTestSupport (
+    addressOf,
     testProvider,
     testKeyFile,
     testPayer,
@@ -56,7 +57,7 @@ import Data.ByteString.Char8 qualified as B8
 import Data.ByteString.Lazy qualified as BL
 import Data.Foldable (toList)
 import Data.IORef (newIORef, readIORef, writeIORef)
-import Data.Maybe (fromJust)
+import Data.Maybe (fromJust, fromMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding (decodeUtf8With, encodeUtf8)
@@ -67,6 +68,7 @@ import Singular.CLI.Live (receipt)
 import Singular.CLI.Receipt (OutcomeClass (..))
 import Singular.Registry.Evidence (NoWitness)
 import Singular.Registry.LedgerProvider (AcquireFailure, Asset, LedgerProvider (..), Session)
+import Singular.Registry.ProviderAddress (ProviderAddress, providerAddress)
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
 import Singular.Registry.WaitTypes (WaitFailure)
 import Singular.Registry.Wallet (Wallet (..), bech32Address, walletFromSignKey)
@@ -82,11 +84,15 @@ seedName seed application = either (error . ("the seed of a test registry: " <>)
 seedInputOf :: OutputReference -> TxIn
 seedInputOf seed = either (error . ("the seed of a test registry: " <>)) id (seedInput seed)
 
+-- | The provider address of a text a test knows to be one.
+addressOf :: String -> ProviderAddress
+addressOf given = fromMaybe (error ("not a provider address: " <> given)) (providerAddress given)
+
 -- | Provider settings of a network magic: a URL no command connects to in these specs.
 testProvider :: Int -> ProviderSettings
 testProvider magic =
     ProviderSettings
-        { providerUrl = "http://koios.invalid"
+        { providerUrl = addressOf "http://koios.invalid"
         , providerMagic = fromIntegral magic
         , providerTokenFile = Nothing
         , providerTimeDirectory = Nothing

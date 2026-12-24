@@ -13,7 +13,7 @@ module Cardano.KERI.Deployment.RegistryVaultDeployExpirySpec (spec) where
 import Cardano.KERI.Deployment.LiveRuntime (decodePaymentAddress)
 import Cardano.KERI.Deployment.Registry.Command.Deploy (RegistryDeploySettings (..), runRegistryDeploy)
 import Cardano.KERI.Deployment.RegistryRecordedWalletSpec (recordedDirectory)
-import Cardano.KERI.Deployment.RegistryTestSupport (testKeyFile)
+import Cardano.KERI.Deployment.RegistryTestSupport (addressOf, testKeyFile)
 import Cardano.KERI.Deployment.RegistryValidityEndSpec (devnet500)
 import Cardano.KERI.Deployment.RegistryVaultSpec (descriptorHolding, keyA, rightPassphrase, sealed, vaultFileIn, withVariable)
 import Cardano.KERI.Deployment.TestNetworkTime (testNetworkTime, writeTimeSource)
@@ -115,7 +115,7 @@ deployAt from phase = do
                         runCaptured $
                             runRegistryDeploy
                                 RegistryDeploySettings
-                                    { rdProvider = ProviderSettings{providerUrl = T.unpack base, providerMagic = 42, providerTokenFile = Nothing, providerTimeDirectory = Just directory}
+                                    { rdProvider = ProviderSettings{providerUrl = addressOf (T.unpack base), providerMagic = 42, providerTokenFile = Nothing, providerTimeDirectory = Just directory}
                                     , rdBlueprint = blueprint
                                     , rdSigner = signer
                                     , rdConfirmTimeout = Nothing

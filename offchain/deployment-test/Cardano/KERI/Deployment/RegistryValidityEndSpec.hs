@@ -28,6 +28,7 @@ import Cardano.KERI.Deployment.RegistryLedgerCommandSpec (
     wireWith,
     withDeploy,
  )
+import Cardano.KERI.Deployment.RegistryTestSupport (addressOf)
 import Cardano.KERI.Deployment.TestNetworkTime (TestNetwork (..), testNetworkTime, writeTimeSource)
 import Cardano.Ledger.Allegra.Scripts (ValidityInterval (..))
 import Cardano.Ledger.Api.Tx (bodyTxL)
@@ -391,7 +392,7 @@ over url timeDirectory reading = do
     built <-
         withRegistryProvider
             ProviderSettings
-                { providerUrl = url
+                { providerUrl = addressOf url
                 , providerMagic = 42
                 , providerTokenFile = Nothing
                 , providerTimeDirectory = Just timeDirectory

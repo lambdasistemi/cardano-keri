@@ -25,7 +25,7 @@ import Cardano.KERI.Deployment.Registry.SessionReads (SessionReads (..), session
 import Cardano.KERI.Deployment.Registry.Transaction.Deploy (publishReferenceScript)
 import Cardano.KERI.Deployment.Registry.Transaction.Types (Payer (..))
 import Cardano.KERI.Deployment.Registry.Write (DeployRun (..))
-import Cardano.KERI.Deployment.RegistryTestSupport (testKeyFile, testProvider)
+import Cardano.KERI.Deployment.RegistryTestSupport (addressOf, testKeyFile, testProvider)
 import Cardano.KERI.Deployment.SingularFunding (singularFundingRules)
 import Cardano.KERI.TestSupport.Capture (capturing)
 import Cardano.Ledger.Address (Addr (..))
@@ -212,7 +212,7 @@ withRecordedReads act = do
         built <-
             withRegistryProvider
                 ProviderSettings
-                    { providerUrl = T.unpack base
+                    { providerUrl = addressOf (T.unpack base)
                     , providerMagic = 1
                     , providerTokenFile = Nothing
                     , providerTimeDirectory = Nothing

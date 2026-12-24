@@ -45,7 +45,7 @@ import Cardano.KERI.Deployment.RegistryBookingChain (
     withinOneMinute,
  )
 import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), chainRuntime, newChain, noFaults, walletAddress, walletOutputs)
-import Cardano.KERI.Deployment.RegistryTestSupport (Reached (..), Scripted, scriptedDeployWriter, scriptedWriter, testKeyFile, testPayer, testProvider)
+import Cardano.KERI.Deployment.RegistryTestSupport (Reached (..), Scripted, addressOf, scriptedDeployWriter, scriptedWriter, testKeyFile, testPayer, testProvider)
 import Cardano.KERI.Deployment.RegistryTokenFixture (worldResolver, worldToken)
 import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..), renderTransactionId, transactionId)
 import Cardano.KERI.TestSupport.Capture (runCaptured)
@@ -287,7 +287,7 @@ requestText (TxIn txId (TxIx ix)) = T.unpack (renderTransactionId txId) <> "#" <
 -- ---------------------------------------------------------------------
 
 providerAt :: Text -> ProviderSettings
-providerAt url = (testProvider 42){providerUrl = T.unpack url}
+providerAt url = (testProvider 42){providerUrl = addressOf (T.unpack url)}
 
 -- | The three commands, each with a case of its own.
 commands :: [(String, Scenario)]

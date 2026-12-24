@@ -389,7 +389,7 @@ spec = describe "#943 ada this application paid a wallet pays for its next comma
             -- check of witnesses or collateral. It shows that the inspection of a bundle and the
             -- wallet's signing take such bodies.
             let bundle = bundleOf (map fst submitted)
-            signers <- either fail pure (traverse signerAddress (toList (bundleSigners bundle)))
+            signers <- either fail pure (traverse (signerAddress (bundleNetworkMagic bundle)) (toList (bundleSigners bundle)))
             let report =
                     inspectBundle
                         ChainView

@@ -186,10 +186,9 @@ spec = describe "#631 ckeri registry fold: the booked request is found on the ch
     describe "a fold built against a registry state another fold has since spent, through the fold command" $ do
         it "is refused by the ledger at its one attempt, for the registry state input alone, and not retried" $ do
             (code, out, oldState, sent, sentAfter) <- secondFold True
-            -- as the shipped fold prints a refusal of the write path today: a client refusal whose reason carries the ledger's words
-            code `shouldBe` exitCodeOf ClientRefusal
-            out `shouldSatisfy` ("\"outcome\": \"client-refusal\"" `isInfixOf`)
-            out `shouldSatisfy` ("CommandFailure LedgerRefusal" `isInfixOf`)
+            -- a refusal by the node, as every other write ends it: the class of a ledger refusal, its reason carrying the ledger's words
+            code `shouldBe` exitCodeOf LedgerRefusal
+            out `shouldSatisfy` ("\"outcome\": \"ledger-refusal\"" `isInfixOf`)
             -- the one unspent input the ledger names is the registry state the second folder read; its funding was live
             unspentNamed out `shouldBe` Just [renderTxIn oldState]
             -- one submission, the fold, and nothing after

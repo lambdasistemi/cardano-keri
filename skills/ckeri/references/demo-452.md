@@ -216,7 +216,7 @@ KERI Credential Store created at: /home/you/.keri/reg/alice
 Loading 3 OOBIs...
 ```
 
-The demo shell's `kli init` already knows the three witnesses of the preprod pool (`deploy/preprod/witnesses.json`) and resolves their introductions while it creates the keystore, so there is no separate resolve step. keripy then prints each one with `succeeded` (observed against the three preprod witnesses, from an empty home): the three lines `https://witness-1.preprod.plutimus.com/oobi/.../controller succeeded`, then `witness-2` and `witness-3`. **If `kli init` printed no `Loading 3 OOBIs...` line, the shell is older than this page: stop and say so (the recovery below resolves them by hand).** **If the witnesses do not answer, `kli init` does not return** (observed against an address nobody listens on: it kept waiting); stop it with Ctrl-C and say the pool did not answer.
+The demo shell's `kli init` already knows the three witnesses of the preprod pool (`deploy/preprod/witnesses.json`) and resolves their introductions while it creates the keystore, so there is no separate resolve step. keripy then prints each one with `succeeded` (observed against the three preprod witnesses, from an empty home): the three lines `https://witness-1.preprod.plutimus.com/oobi/.../controller succeeded`, then `witness-2` and `witness-3`. **If `kli init` printed no `Loading 3 OOBIs...` line, the shell is older than this page: stop and say so (the recovery below resolves them by hand).** **If the witnesses do not answer, `kli init` does not return** (observed against an address nobody listens on: it kept waiting). Normally the three lines come within a second or two. **If they do not come within 20 seconds, press Ctrl-C and type the same command again, with the same passcode** (observed 24 December: the same keystore, the three introductions `succeeded`).
 
 ```sh
 kli incept --name alice --alias alice
@@ -229,6 +229,8 @@ Waiting for witness receipts...
 Prefix  EH_IC5Komc6gaD5okE8e6eCMrqwHZeI0UZHlHX1PbYDn
 	Public key 1:  DGv0s5jppNpEVlGQXrXlkplZme6HhoqRtGV8j7Ma80cD
 ```
+
+**If `kli incept` hangs.** Normally it takes a few seconds. If it does not end within 20 seconds, press Ctrl-C and **do not type `kli incept` again** (it is refused, `ERR: AID already exists with that name`). Type `kli witness submit --name alice --alias alice`, then the status command below: `Receipts: 3` means the step is complete, go on. With the second identifier of the recovery further down, type `alice-2` for the alias. `kli witness submit` asks `Passcode:` once.
 
 **The identifier is the `Prefix`**: 44 characters, starting with `E`. It differs on every run; keep it (it is `<AID>` below). Check:
 
@@ -408,6 +410,8 @@ Prefix  EOP1VRoBSqroZKNLEbqzt-Do3l37gU17D1HpFu6h28dv
 New Sequence No.  1
 	Public key 1:  DBCGudqcIXYS3lMDNyWzlYT5QpqLtnRvm-H3G4JlxDcM
 ```
+
+**If `kli rotate` hangs.** Normally it takes a few seconds. If it does not end within 20 seconds, press Ctrl-C and type `kli witness submit --name alice --alias alice` (or `alice-2`, the alias in use), then the status command below: `Seq No: 1` and `Receipts: 3` mean the step is complete, go on. **Never type `kli rotate` a second time after stopping it.** This shell refuses it and names the `kli witness submit` line to type. A `kli` from anywhere else does not refuse: it rotates again, the witnesses have not seen the first rotation and do not answer the second, and the identifier is stuck (observed 24 December; `witness submit` did not help after the second one). Not observed: a booking or an advance with an identifier recovered this way.
 
 The `Prefix` is the identifier and has not changed; the public key is new. Check it with the status command of step 3:
 

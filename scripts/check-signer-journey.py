@@ -30,9 +30,9 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-RELEASE = "0.14.0"
-RELEASE_COMMIT = "e66c0eb65ed333f13f411b7f85c920dae1fb8e9d"
-MOUNTED = "0.14.0"
+RELEASE = "0.15.0"
+RELEASE_COMMIT = "e152026734f81178c1b22d61e408298e1466ce43"
+MOUNTED = "0.15.0"
 PAGE = ROOT / "docs/user/signer-journey.md"
 CAPTURED = ROOT / "docs-includes/signer-journey"
 WALLET_PAGE = ROOT / "docs/wallet.md"
@@ -650,7 +650,7 @@ def self_test():
         controls.append(("commands: an invocation written as prose", "commands", page("prose.md", appended("Then run cwt sign to check it.")), "written as prose"))
         controls.append(("commands: a misspelled overlay flag of bundle check", "commands", page("overlay-flag.md", appended("```bash\ncwt bundle check x.bundle --local-overlya me.overlay.ttl\n```")), "no flag --local-overlya"))
         controls.append(("view: one digit of a view changed, in a copy elsewhere with the same names", "view",
-                         with_copy_of_captured("copy-digit", change("view-payments.txt", "fee 200000 lovelace", "fee 200001 lovelace")), "view-payments.txt: the file the page includes"))
+                         with_copy_of_captured("copy-digit", change("view-payments.txt", "fee 0.200000 ADA", "fee 0.200001 ADA")), "view-payments.txt: the file the page includes"))
         controls.append(("view: a refusal recorded as a success", "view",
                          with_copy_of_captured("copy-status", change("refusal-stranger-output.txt", "exit status: 25", "exit status: 0")), "refusal-stranger-output.txt: the file the page includes"))
         controls.append(("view: a view typed by hand on the page", "view", page("typed.md", appended("```text\ntransaction 1 of 1: " + "0" * 64 + "\n```")), "typed by hand"))

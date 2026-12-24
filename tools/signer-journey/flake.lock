@@ -266,16 +266,16 @@
         ]
       },
       "locked": {
-        "lastModified": 1798006066,
-        "narHash": "sha256-pKIi+rQQzWGfylfUbWZIOjHMPrqUgq7/nfA1XNnNENE=",
+        "lastModified": 1798120665,
+        "narHash": "sha256-+Tu1Br0VBoeOHUWjup8/PfKfxn+GKCNGdY8jCJ0LCOs=",
         "owner": "lambdasistemi",
         "repo": "cardano-wallet-tools",
-        "rev": "e66c0eb65ed333f13f411b7f85c920dae1fb8e9d",
+        "rev": "e152026734f81178c1b22d61e408298e1466ce43",
         "type": "github"
       },
       "original": {
         "owner": "lambdasistemi",
-        "ref": "v0.14.0",
+        "ref": "v0.15.0",
         "repo": "cardano-wallet-tools",
         "type": "github"
       }
@@ -298,16 +298,16 @@
         ]
       },
       "locked": {
-        "lastModified": 1798006066,
-        "narHash": "sha256-pKIi+rQQzWGfylfUbWZIOjHMPrqUgq7/nfA1XNnNENE=",
+        "lastModified": 1798120665,
+        "narHash": "sha256-+Tu1Br0VBoeOHUWjup8/PfKfxn+GKCNGdY8jCJ0LCOs=",
         "owner": "lambdasistemi",
         "repo": "cardano-wallet-tools",
-        "rev": "e66c0eb65ed333f13f411b7f85c920dae1fb8e9d",
+        "rev": "e152026734f81178c1b22d61e408298e1466ce43",
         "type": "github"
       },
       "original": {
         "owner": "lambdasistemi",
-        "ref": "v0.14.0",
+        "ref": "v0.15.0",
         "repo": "cardano-wallet-tools",
         "type": "github"
       }
@@ -325,17 +325,17 @@
         ]
       },
       "locked": {
-        "lastModified": 1793209174,
-        "narHash": "sha256-zzZ+P8Dd/gzbbifR/50PPC1BFYoo/Jj/IKWcrXgiFVU=",
+        "lastModified": 1798096858,
+        "narHash": "sha256-gvQGDFM5N+nBcnDh2drUylyC3M89HBML4iLq+uXS7cc=",
         "owner": "paolino",
         "repo": "dev-assets",
-        "rev": "03598aca12f569acb7c21556806b16887272634b",
+        "rev": "4f1bd82c535b1f4d74c61ee83bad064d2f851e30",
         "type": "github"
       },
       "original": {
         "owner": "paolino",
         "repo": "dev-assets",
-        "rev": "03598aca12f569acb7c21556806b16887272634b",
+        "rev": "4f1bd82c535b1f4d74c61ee83bad064d2f851e30",
         "type": "github"
       }
     },
@@ -352,17 +352,17 @@
         ]
       },
       "locked": {
-        "lastModified": 1793209174,
-        "narHash": "sha256-zzZ+P8Dd/gzbbifR/50PPC1BFYoo/Jj/IKWcrXgiFVU=",
+        "lastModified": 1798096858,
+        "narHash": "sha256-gvQGDFM5N+nBcnDh2drUylyC3M89HBML4iLq+uXS7cc=",
         "owner": "paolino",
         "repo": "dev-assets",
-        "rev": "03598aca12f569acb7c21556806b16887272634b",
+        "rev": "4f1bd82c535b1f4d74c61ee83bad064d2f851e30",
         "type": "github"
       },
       "original": {
         "owner": "paolino",
         "repo": "dev-assets",
-        "rev": "03598aca12f569acb7c21556806b16887272634b",
+        "rev": "4f1bd82c535b1f4d74c61ee83bad064d2f851e30",
         "type": "github"
       }
     },

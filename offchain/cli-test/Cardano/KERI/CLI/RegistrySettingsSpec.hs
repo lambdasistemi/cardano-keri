@@ -20,14 +20,15 @@ import Cardano.KERI.Deployment.Registry.Command.Return (RegistryReturnSettings (
 import Control.Monad (forM_)
 import Data.Either (fromLeft)
 import Data.List (isInfixOf, isPrefixOf, tails)
-import Data.Maybe (isJust)
+import Data.Maybe (fromJust, isJust)
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Trace (noTraceRequest)
+import Singular.Registry.ProviderAddress (providerAddress)
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
 import Test.Hspec
 
 provider :: ProviderSettings
-provider = ProviderSettings{providerUrl = "http://koios.invalid", providerMagic = 42, providerTokenFile = Nothing, providerTimeDirectory = Nothing}
+provider = ProviderSettings{providerUrl = fromJust (providerAddress "http://koios.invalid"), providerMagic = 42, providerTokenFile = Nothing, providerTimeDirectory = Nothing}
 
 signedBy :: [String]
 signedBy = ["--signing-key", "payment.skey", "--koios-url", "http://koios.invalid", "--network-magic", "42", "--blueprint", "plutus.json"]

@@ -4,6 +4,23 @@ Every block is the help page of the command, as the program prints it.
 The page lists each option; the environment variables and the
 configuration keys are in the table under it.
 
+## Vaults and memory
+
+A program that has taken a vault passphrase writes no core dump
+(the file holding its memory that a crash can leave) from then
+until it ends. When the system refuses the setting that sees to
+it, the program says so in one line on standard error and goes on
+without that protection.
+
+The development variable `CWT_PASSPHRASE` is in the process
+from its start: for it this holds only from the moment a command
+starts to open or make a vault, and a crash before that can leave
+it in a core dump.
+
+Memory can still be written to swap, so swap should be encrypted
+or off. A key cannot be erased for certain from the memory of
+these programs: it is gone when the program has ended.
+
 ## `ckeri wallet`
 
 ```text
@@ -68,7 +85,7 @@ ckeri wallet seal --signing-key payment.skey --out payment.age
 ## `ckeri wallet sign-tx`
 
 ```text
-Usage: ckeri wallet sign-tx [--signing-key-vault FILE [--passphrase-fd N] [--vault-identity LABEL] | --signing-key FILE]
+Usage: ckeri wallet sign-tx [--signing-key-vault FILE [--passphrase-fd N] [--vault-identity LABEL] | --signing-key FILE] [--expected-key-hash HASH] [--allow-unlisted-key]
 
 Attach a vkey witness to a transaction: CBOR hex on stdin, signed hex on stdout
 
@@ -78,6 +95,8 @@ Options:
   --passphrase-fd N          Read the passphrase from the inherited descriptor N (default: ask on /dev/tty)
   --vault-identity LABEL     Identity to sign with, in a vault holding several
   --signing-key FILE         Plaintext cardano-cli signing key (a key not kept in a vault)
+  --expected-key-hash HASH   Refuse to sign unless the key opened has this key hash (56 hexadecimal characters) (example: f3af2802b3df828e7b2f2c60d6d63cd0d0697dee1d551c6a7087a826)
+  --allow-unlisted-key       Sign with a key that is not a required signer of the transaction, which is refused otherwise, and say so on standard error (default: False)
   --wallet-config FILE_PATH  Wallet configuration file (default: $XDG_CONFIG_HOME/cwt/config.yaml)
 
 Variables and configuration keys: https://lambdasistemi.github.io/cardano-wallet-tools/wallet/
@@ -89,13 +108,18 @@ Variables and configuration keys: https://lambdasistemi.github.io/cardano-wallet
 | `--passphrase-fd N` | - | - | Read the passphrase from the inherited descriptor N (default: ask on /dev/tty) |
 | `--vault-identity LABEL` | `CWT_VAULT_IDENTITY` | `vault-identity` | Identity to sign with, in a vault holding several |
 | `--signing-key FILE` | `CWT_SIGNING_KEY` | `signing-key` | Plaintext cardano-cli signing key (a key not kept in a vault) |
+| `--expected-key-hash HASH` | - | - | Refuse to sign unless the key opened has this key hash (56 hexadecimal characters); a flag only, no variable or configuration key sets it. Example: f3af2802b3df828e7b2f2c60d6d63cd0d0697dee1d551c6a7087a826. |
+| `--allow-unlisted-key` | - | - | Sign with a key that is not a required signer of the transaction, which is refused otherwise, and say so on standard error; a flag only, no variable or configuration key sets it. Default: False. |
 | `--wallet-config FILE_PATH` | `CWT_CONFIG_FILE` | - | Wallet configuration file (default: $XDG_CONFIG_HOME/cwt/config.yaml) |
 
 Example:
 
 ```sh
-ckeri wallet sign-tx --signing-key-vault payment.age < tx.hex > signed.hex
+ckeri wallet sign-tx --signing-key-vault payment.age --expected-key-hash f3af2802b3df828e7b2f2c60d6d63cd0d0697dee1d551c6a7087a826 < tx.hex > signed.hex
+ckeri wallet sign-tx --signing-key-vault payment.age --allow-unlisted-key < tx.hex > signed.hex
 ```
+
+`sign-tx` reads only the transaction on standard input, so the one role it can prove for the key is that the key hash is among the body's required signers. A key that is not one is refused with status 21, and nothing is written, unless `--allow-unlisted-key` is given: then it signs and standard error says so. This changes the default: `sign-tx` used to sign any transaction with any key, so a caller that signs a transaction with no required signers adds `--allow-unlisted-key` or lists the key as a required signer. `--expected-key-hash` refuses a key whose hash is another, with or without the flag, and takes 56 hexadecimal characters. Neither flag has a variable or a configuration key.
 
 ## `ckeri wallet bundle`
 
@@ -306,7 +330,7 @@ ckeri wallet sign bundle.json --rules operator-rules --rules-identity sha256:e3b
 
 If another program replaces a witness file while `sign` is rolling back after a failure, the replacement may be removed: the file is checked to be the one this command wrote just before it is removed, and not at the instant of removal.
 
-The rule set package of `--rules` is read as the [rule set package](https://lambdasistemi.github.io/cardano-ledger-rdf/rule-set-package/) specifies, and `--rules-identity` pins its identity before the bundle, the key or the passphrase is read. The lines `sign` shows before it asks for the passphrase begin with the line that says which rules were applied, and a bundle refused by the rules is preceded, before the violations, by the line of the package that refused it:
+The rule set package of `--rules` is read as the [rule set package](https://lambdasistemi.github.io/cardano-ledger-rdf/rule-set-package/) specifies, and `--rules-identity` pins its identity before the bundle, the key or the passphrase is read. The lines `sign` shows before it asks for the passphrase begin with the line that names the network and then the line that says which rules were applied, and a bundle refused by the rules is preceded, before the violations, by the line of the package that refused it:
 
 ```
 rule set: <name> <version> <identity>, identity matched

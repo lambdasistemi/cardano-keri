@@ -1,16 +1,25 @@
 $ cwt sign step.bundle --signing-key signer.skey --network-magic 42 --out mounted-witnesses
-# run with the release 0.13.1 that is mounted as ckeri wallet
+# run with the release 0.15.0 that is mounted as ckeri wallet
+network: Development network (magic 42)
 no rules applied
+names: none, no rule set package is applied; every address and key is unnamed
+bundle signers listed: 1
+  1: addr_test1vr8pg57ykrvash37ewcd04svqrh7hwadtcjzvt6vfe63vhsmlgumq (unnamed)
 transaction 1 of 1: c450d139a82a2f4cc71652abfb1f8e9179aa7f95cc8fd83143cb794ad10a780d
-  fee 200000 lovelace
-  output 0: addr_test1vr8pg57ykrvash37ewcd04svqrh7hwadtcjzvt6vfe63vhsmlgumq 2000000 lovelace, 0 assets
-  output 1: addr_test1wqqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqg5c4z9t 2000000 lovelace, 0 assets
+  net flow by owner:
+    -48.000000 ADA  addr_test1vr8pg57ykrvash37ewcd04svqrh7hwadtcjzvt6vfe63vhsmlgumq (unnamed) [bundle signer 1]
+      ADA: spends 50.000000, receives 2.000000
+    +2.000000 ADA  addr_test1wqqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqg5c4z9t (unnamed)
+    does not balance: +45.800000 ADA unaccounted, the ledger would refuse it
+  valid from: any time
+  valid until: no deadline
+  fee 0.200000 ADA
+  output 0: addr_test1vr8pg57ykrvash37ewcd04svqrh7hwadtcjzvt6vfe63vhsmlgumq (unnamed) [bundle signer 1] 2.000000 ADA, 0 assets
+  output 1: addr_test1wqqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqg5c4z9t (unnamed) 2.000000 ADA, 0 assets
   metadata: none
   required signers: none
-  invalid before: none
-  invalid hereafter: none
   inputs: 1
-    030ab33fa9201dc2f5ec9756ca8b500f5156459b705a38e89f6ffa6042e2fb3d#0 addr_test1vr8pg57ykrvash37ewcd04svqrh7hwadtcjzvt6vfe63vhsmlgumq 50000000 lovelace, 0 assets
+    030ab33fa9201dc2f5ec9756ca8b500f5156459b705a38e89f6ffa6042e2fb3d#0 addr_test1vr8pg57ykrvash37ewcd04svqrh7hwadtcjzvt6vfe63vhsmlgumq (unnamed) [bundle signer 1] 50.000000 ADA, 0 assets
   collateral inputs: none
   total collateral: none
   collateral return: none
@@ -23,6 +32,6 @@ transaction 1 of 1: c450d139a82a2f4cc71652abfb1f8e9179aa7f95cc8fd83143cb794ad10a
   input	c450d139a82a2f4cc71652abfb1f8e9179aa7f95cc8fd83143cb794ad10a780d	030ab33fa9201dc2f5ec9756ca8b500f5156459b705a38e89f6ffa6042e2fb3d#0	ada	-	50000000	addr_test1vr8pg57ykrvash37ewcd04svqrh7hwadtcjzvt6vfe63vhsmlgumq	resolved
   output	c450d139a82a2f4cc71652abfb1f8e9179aa7f95cc8fd83143cb794ad10a780d	0	ada	-	2000000	addr_test1vr8pg57ykrvash37ewcd04svqrh7hwadtcjzvt6vfe63vhsmlgumq	body
   output	c450d139a82a2f4cc71652abfb1f8e9179aa7f95cc8fd83143cb794ad10a780d	1	ada	-	2000000	addr_test1wqqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqg5c4z9t	body
-cwt: signing with key file signer.skey
+cwt: signing with key file signer.skey, bundle signer 1
 mounted-witnesses/c450d139a82a2f4cc71652abfb1f8e9179aa7f95cc8fd83143cb794ad10a780d.witness
 exit status: 0

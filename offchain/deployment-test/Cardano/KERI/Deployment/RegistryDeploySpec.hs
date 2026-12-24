@@ -197,6 +197,8 @@ data Faults = Faults
     -- ^ what the node answers to the n-th evaluation, from what it would answer
     , distortEvaluationOf :: ConwayTx -> EvaluateTxResult ConwayEra -> EvaluateTxResult ConwayEra
     -- ^ what the node answers to the transaction it evaluates, from what it would answer: the units the transaction declares are in its redeemers
+    , distortForeseen :: ConwayTx -> EvaluateTxResult ConwayEra -> EvaluateTxResult ConwayEra
+    -- ^ what the evaluation made before anything is sent answers for a transaction, from what it would answer
     }
 
 noFaults :: Faults
@@ -207,6 +209,7 @@ noFaults =
         , afterAccepted = const id
         , distortEvaluation = const id
         , distortEvaluationOf = const id
+        , distortForeseen = const id
         }
 
 walletAddress :: Addr
@@ -326,9 +329,10 @@ chainRuntimeWith parameters faults chainRef =
             , trEvaluate = \tx -> do
                 touch
                 n <- atomicModifyIORef' chainRef (\c -> (c{chainEvaluations = chainEvaluations c + 1}, chainEvaluations c))
-                let Redeemers purposes = tx ^. witsTxL . rdmrsTxWitsL
-                    honest = Map.map (const (Right (ExUnits 1_000_000 400_000_000))) purposes
-                pure (distortEvaluationOf faults tx (distortEvaluation faults n honest))
+                pure (distortEvaluationOf faults tx (distortEvaluation faults n (honestEvaluation tx)))
+            , trForesee = \_ tx -> do
+                touch
+                pure (distortForeseen faults tx (honestEvaluation tx))
             , trSign = \tx -> touch >> pure (Right tx)
             , trSubmit = \tx -> do
                 touch
@@ -339,6 +343,9 @@ chainRuntimeWith parameters faults chainRef =
                 when (Just n == failObservationAt faults) $
                     throwIO (userError ("transaction not seen settled: " <> show txId))
             }
+    honestEvaluation tx =
+        let Redeemers purposes = tx ^. witsTxL . rdmrsTxWitsL
+         in Map.map (const (Right (ExUnits 1_000_000 400_000_000))) purposes
     touch = modifyIORef' chainRef (\c -> c{chainCalls = chainCalls c + 1})
     submit tx = do
         modifyIORef' chainRef (\c -> c{chainReportedAtSubmission = length (chainReported c) : chainReportedAtSubmission c})
@@ -1193,7 +1200,7 @@ spec = describe "#351 deploying a registry" $ do
         it "declares the genesis within the limits of a transaction when the units measured for it fit and the margin would not" $ do
             blueprint <- loadTestBlueprint
             (outcome, chain) <- runOn noFaults{distortEvaluation = measuredNear 13_500_000} blueprint testTerms walletOutputs
-            either (fail . unlines . renderFailure) (const (pure ())) outcome
+            either (fail . unlines . renderFailure False) (const (pure ())) outcome
             let declared = Map.elems (declaredBy (genesisOf chain))
                 perPurpose = 13_500_000 `div` fromIntegral (length declared)
             sum [memory | ExUnits memory _ <- declared] `shouldSatisfy` (<= 14_000_000)
@@ -1206,7 +1213,7 @@ spec = describe "#351 deploying a registry" $ do
             case outcome of
                 Left failure -> do
                     failureStoppedAt failure `shouldBe` Just CreateRegistry
-                    unlines (renderFailure failure) `shouldSatisfy` ("budget-exceeded" `isInfixOf`)
+                    unlines (renderFailure False failure) `shouldSatisfy` ("budget-exceeded" `isInfixOf`)
                 Right _ -> fail "units over the limit were accepted"
             length (chainAccepted chain) `shouldBe` 9
         it "refuses the genesis, submitting nothing of it, when the node finds that it needs more than it declares" $ do
@@ -1216,7 +1223,7 @@ spec = describe "#351 deploying a registry" $ do
             case outcome of
                 Left failure -> do
                     failureStoppedAt failure `shouldBe` Just CreateRegistry
-                    let said = unlines (renderFailure failure)
+                    let said = unlines (renderFailure False failure)
                     said `shouldSatisfy` ("units-under-declared" `isInfixOf`)
                     -- what the purpose needs and what it declares, each in memory and in steps
                     said `shouldSatisfy` ("1100001 memory and 440000000 steps" `isInfixOf`)
@@ -1240,7 +1247,7 @@ spec = describe "#351 deploying a registry" $ do
             case outcome of
                 Left failure -> do
                     failureStoppedAt failure `shouldBe` Just CreateRegistry
-                    let said = unlines (renderFailure failure)
+                    let said = unlines (renderFailure False failure)
                     said `shouldSatisfy` ("units-under-declared" `isInfixOf`)
                     -- what it declares is the margin the limit left; what it needs is one more, still below the whole margin
                     let declares = fromMaybe 0 (memoryStatedAfter "declares" said)
@@ -1263,7 +1270,7 @@ spec = describe "#351 deploying a registry" $ do
             case outcome of
                 Left failure -> do
                     failureStoppedAt failure `shouldBe` Just CreateRegistry
-                    let said = unlines (renderFailure failure)
+                    let said = unlines (renderFailure False failure)
                     said `shouldSatisfy` ("purposes-differ" `isInfixOf`)
                     case purposes of
                         first : second : _ -> do

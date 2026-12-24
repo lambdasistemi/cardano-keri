@@ -5,7 +5,7 @@ import OptEnvConf (runSettingsParser)
 import Paths_cardano_keri (version)
 import System.Environment (getArgs, getEnvironment, withArgs)
 import System.Exit (exitWith)
-import System.IO (hPutStrLn, stderr)
+import System.IO (hPutStrLn, stderr, stdout)
 
 {- | @ckeri wallet …@ is the wallet command tree of cardano-wallet-tools, run by the library before anything of ckeri reads the line. The five registry
 commands (@ckeri registry deploy|register|advance|fold|return@) are read by Singular's reader through 'parseInstructionsFor', outside opt-env-conf; a refusal is printed as the reader prints it and ends
@@ -22,11 +22,19 @@ main = do
             shared <- sharedReadArgs args
             either refuse run shared
   where
+    -- opt-env-conf renders the overview and the pages of checkpoint and status: each opens with the line the registry pages open with, on the
+    -- stream the page goes to. It is decided on the arguments opt-env-conf is given, so a refused setting prints no heading over no page
+    openPage args
+        | any (`elem` ["--help", "-h"]) args = heading stdout
+        | null args = heading stderr
+        | otherwise = pure ()
+    heading stream = mapM_ (hPutStrLn stream) (take 1 (versionRows version) <> [""])
     refuse errors = do
         let (status, printed) = registryRefusalOutcome errors
         mapM_ (hPutStrLn stderr) printed
         exitWith status
     run readArgs = do
+        openPage readArgs
         instructions <-
             withArgs readArgs $
                 runSettingsParser

@@ -53,11 +53,11 @@
     # Singular's own development chain, with the Koios-shaped provider in front of it (its `devnet` package): what the registry commands' write
     # journeys run against. The revision is the one of the cabal pin; the check `singular-pin-agreement` fails when the two differ.
     singularDevnet.url =
-      "github:lambdasistemi/singular/d191ee32531854257f888557d490dfd4a19ab879?dir=offchain";
+      "github:lambdasistemi/singular/5ec8ec77353336e543146a5deed3a97f32bbe631?dir=offchain";
     # The deployment blueprint (plutus.json) Singular ships for its registry commands, built from the same revision: what Singular's own
     # `registry create` is given when a journey needs a bundle Singular wrote. Same revision as the input above, checked by `singular-pin-agreement`.
     singularBlueprint.url =
-      "github:lambdasistemi/singular/d191ee32531854257f888557d490dfd4a19ab879?dir=applications/open-datum/onchain";
+      "github:lambdasistemi/singular/5ec8ec77353336e543146a5deed3a97f32bbe631?dir=applications/open-datum/onchain";
     # cardano-ledger-rdf at its 0.7.2.0 release: its `cq-rdf` runs the shipped rule files (rules/) in checks and tests only; nothing the
     # packaged commands build depends on it.
     cardanoLedgerRdf.url =
@@ -327,9 +327,11 @@
               # hackage; hackage is plain http, which the CHaP-empty runner CAN reach
               # (only the secure https CHaP index was ever the failure), and the
               # source-repository-package git clones stay live too. `just
-              # devshell-offchain` and CI run `cabal update
-              # --project-file=cabal.project.devshell` first (hackage over http + the
-              # local CHaP index generated offline). The augmented config is written
+              # devshell-offchain` and CI first update the package lists through
+              # scripts/cabal-package-lists.sh (hackage over http + the local CHaP
+              # index generated offline): CI in a step of its own, a recipe only
+              # when a list is missing or older than the index-state. The
+              # augmented config is written
               # under $PWD/dist-newstyle/, which is gitignored both at the repo root
               # (/dist-newstyle/) and under offchain/ (offchain/dist-newstyle/). root-keys
               # mirror offchain/cabal.project.
@@ -402,7 +404,7 @@
             } ${ckeri-exe}/bin/ckeri ${cwt}/bin/cwt ${walletCommit}
             touch "$out"
           '';
-          # #732: `ckeri --version` names its version and the commit the executable was built from, and the check refuses each planted defect.
+          # #732, #922: `ckeri --version` and every help page name the version and the commit the executable was built from, and the check refuses each planted defect.
           ckeri-version-commit-check = pkgs.runCommand "ckeri-version-commit" {
             nativeBuildInputs =
               [ pkgs.bash pkgs.coreutils pkgs.gnused pkgs.gnugrep ];
@@ -1211,6 +1213,7 @@
               ];
               text = ''
                 export KERI_SIGNER_RULES="''${KERI_SIGNER_RULES:-${../rules}}"
+                export KERI_RECOVERY_PAGE="''${KERI_RECOVERY_PAGE:-${../skills/ckeri/references/koios-recovery.md}}"
                 export KERI_RULES_PACKAGES="''${KERI_RULES_PACKAGES:-${
                   ../rules-packages
                 }}"
@@ -2566,7 +2569,8 @@
               '';
               # the demo shell's kli keeps the witness threshold of an identifier it rotates (local witnesses, over loopback); the reading is controlled by a rotation that changes it
               demo-kli-rotate = pkgs.runCommand "demo-kli-rotate" {
-                nativeBuildInputs = [ pkgs.bash pkgs.coreutils pkgs.gnused ];
+                nativeBuildInputs =
+                  [ pkgs.bash pkgs.coreutils pkgs.gnugrep pkgs.gnused pkgs.util-linux ];
               } ''
                 bash ${../scripts/check-demo-kli-rotate.sh} ${demoKli}
                 touch "$out"

@@ -39,7 +39,9 @@ spec = do
     describe "#351 ckeri registry deploy creates a registry the library books and folds into" $
         it
             "deploys from an empty directory with two files, books with the payer's wallet, folds with another wallet and delivers the checkpoint"
-            (stagedFacadeDevnetStarted True 300 (registryDeployJourney HostedTiming . Just))
+            -- The limit is for the whole run. Five measured runs took 225, 230, 228, 235 and 238 s; on 23 December 2026 it
+            -- took 221 s run alone and more than 300 s on a loaded host.
+            (stagedFacadeDevnetStarted True 600 (registryDeployJourney HostedTiming . Just))
     describe "#629 protected registry installation and handover" $
         it
             "deploys a joint-witness registry (its locator is read by Singular's reader and its configuration by KERI's decoder), books and folds a witnessed inception and advances its checkpoint through a full handover"
@@ -77,7 +79,7 @@ spec = do
             (stagedFacadeDevnetStarted True 1_200 (registryBookingJourney FoldWithVault))
     describe "#607 the signed exports of the spellings keripy admits, through the entry points of a controller" $
         it
-            "books and folds six inceptions with the installed commands, reads each checkpoint from the node, submits the rotation of four exports with their signatures attached and reads the successor, refuses a second booking before the premint with nothing spent, and refuses a booking whose threshold spells 700 denominator digits after the premint with the premint's fee spent and its proof output retained"
+            "books and folds six inceptions with the installed commands, reads each checkpoint from the node, submits the rotation of four exports with their signatures attached and reads the successor, refuses a second booking before the premint with nothing spent, and refuses a booking whose threshold spells 700 denominator digits before the premint with nothing spent"
             (stagedFacadeDevnetStarted True 1_800 spellingExportJourney)
     describe "#351 measurement: the registry deploy journey at preprod's timing" $
         it

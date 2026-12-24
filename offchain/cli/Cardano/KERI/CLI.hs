@@ -37,6 +37,7 @@ import Cardano.KERI.Deployment.Registry.Command.Fold (RegistryFoldSettings, runR
 import Cardano.KERI.Deployment.Registry.Command.Line (
     RegistryRequest (..),
     RegistrySettings (..),
+    ckeriIdentityLine,
     readRegistryRequestIn,
     refusalExit,
     refusalLines,
@@ -51,7 +52,7 @@ import Cardano.KERI.Deployment.Registry.Command.Return (RegistryReturnSettings, 
 import Cardano.KERI.Deployment.Registry.Command.RulesPackage (RegistryRulesPackageSettings, runRegistryRulesPackageWith)
 import Data.List (intercalate)
 import Data.List.NonEmpty (NonEmpty (..))
-import Data.Version (Version, showVersion)
+import Data.Version (Version)
 import OptEnvConf qualified as Opt
 import OptEnvConf.Args (parseArgs)
 import OptEnvConf.Capability (allCapabilities)
@@ -59,7 +60,6 @@ import OptEnvConf.EnvMap qualified as EnvMap
 import OptEnvConf.Error (ParseError (..), ParseErrorMessage (..))
 import OptEnvConf.Run (runParserOn)
 import Singular.CLI.Command (CLIError, refuseRetiredSettings, renderCLIError)
-import Singular.CLI.Version (builtCommit)
 import Singular.CLI.WalletMount (runWalletTree, walletIdentityLine)
 import System.Environment (getEnvironment)
 import System.Exit (ExitCode, exitFailure)
@@ -238,4 +238,4 @@ runWalletMount environment args = case retiredRefusal environment args of
 
 -- | What @ckeri --version@ prints: the version of ckeri and the commit it was built from (the commit the packaging stamped into the executable, @unknown@ for a build nobody stamped), then the wallet library the program embeds, its release and the commit it was built from, as Singular's own @--version@ does.
 versionRows :: Version -> [String]
-versionRows version = ["ckeri " <> showVersion version <> " (commit " <> builtCommit <> ")", walletIdentityLine]
+versionRows version = [ckeriIdentityLine version, walletIdentityLine]

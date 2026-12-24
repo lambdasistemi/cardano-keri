@@ -1,0 +1,130 @@
+#!/usr/bin/env bash
+# scripts/release/test-version-consistency — fixture tests for the part of scripts/release/check-version-consistency that
+# holds the demo's entry to the release: every page that opens the demo names the release of the Cabal file.
+#
+# Usage: scripts/release/test-version-consistency
+set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+
+FAIL=0
+fail() { echo "FAIL: $*" >&2; FAIL=1; }
+pass() { echo "PASS: $*"; }
+
+entry() { # entry REF: the line a page gives, for a reference such as /v0.1.1, or nothing for the default branch
+  printf "nix shell --ignore-env --keep-env-var HOME 'github:lambdasistemi/cardano-keri%s?dir=offchain#demo'\n" "$1"
+}
+
+# tree: a repository at release 0.1.1 whose three pages name it, with the dated tag of the 9 December demo beside it
+tree() {
+  local dir
+  dir="$(mktemp -d)"
+  mkdir -p "$dir/scripts/release" "$dir/offchain" "$dir/skills/ckeri/references" "$dir/docs/demos"
+  local script
+  for script in check-version-consistency version channel demo-entry; do
+    [[ ! -f "$SCRIPT_DIR/$script" ]] || cp "$SCRIPT_DIR/$script" "$dir/scripts/release/"
+  done
+  printf 'name:          cardano-keri\nversion:       0.1.1\n' >"$dir/offchain/cardano-keri.cabal"
+  printf '# Changelog\n\n## Unreleased\n\n## 0.1.1\n' >"$dir/CHANGELOG.md"
+  printf '{"channel":"latest","prerelease":false}\n' >"$dir/.release-channel.json"
+  local page
+  for page in AGENTS.md skills/ckeri/SKILL.md skills/ckeri/references/demo-452.md; do
+    { entry /v0.1.1; entry /demo-2026-12-09; } >"$dir/$page"
+  done
+  printf '%s\n' "$dir"
+}
+
+# holds LABEL DIR: the check passes on the tree
+holds() {
+  local output
+  if output="$("$2/scripts/release/check-version-consistency" 2>&1)"; then pass "$1"; else fail "$1: refused: $output"; fi
+  rm -rf "$2"
+}
+# refuses LABEL DIR TEXT: the check fails on the tree, and says TEXT
+refuses() {
+  local output
+  if output="$("$2/scripts/release/check-version-consistency" 2>&1)"; then
+    fail "$1: the check passed"
+  elif grep -qF -- "$3" <<<"$output"; then
+    pass "$1"
+  else
+    fail "$1: failed for another reason: $output"
+  fi
+  rm -rf "$2"
+}
+
+dir="$(tree)"
+holds "every page names the release, the dated tag beside it" "$dir"
+
+dir="$(tree)"
+entry "" >>"$dir/AGENTS.md"
+refuses "an entry without a release comes back" "$dir" "AGENTS.md:3"
+
+dir="$(tree)"
+entry /v0.1.0 >>"$dir/skills/ckeri/SKILL.md"
+refuses "a page names another release" "$dir" "skills/ckeri/SKILL.md:3"
+
+dir="$(tree)"
+entry /v0.1.10 >>"$dir/skills/ckeri/SKILL.md"
+refuses "a release that only begins like this one" "$dir" "skills/ckeri/SKILL.md:3"
+
+dir="$(tree)"
+entry /main >>"$dir/skills/ckeri/references/demo-452.md"
+refuses "an entry that names a branch" "$dir" "skills/ckeri/references/demo-452.md:3"
+
+dir="$(tree)"
+echo "nix shell 'github:lambdasistemi/cardano-keri?ref=v0.1.0&dir=offchain#demo'" >>"$dir/AGENTS.md"
+refuses "another release asked for in the query" "$dir" "AGENTS.md:3"
+
+dir="$(tree)"
+echo "nix shell 'git+https://github.com/lambdasistemi/cardano-keri?dir=offchain#demo'" >>"$dir/AGENTS.md"
+refuses "the repository by git+https" "$dir" "AGENTS.md:3"
+
+dir="$(tree)"
+entry /demo-2026-12-09 >"$dir/skills/ckeri/references/demo-452.md"
+refuses "a page that no longer opens the release" "$dir" "skills/ckeri/references/demo-452.md does not open the demo by v0.1.1"
+
+dir="$(tree)"
+entry "" >"$dir/docs/what-it-does.md"
+refuses "another page of the documentation gives an entry without a release" "$dir" "docs/what-it-does.md:1"
+
+dir="$(tree)"
+entry /docs/ckeri-skill >"$dir/docs/demos/registration-rehearsal.md"
+holds "the rehearsal's page keeps its own name" "$dir"
+
+# The shell checks enter the checked-out tree by the address the page gives: the entry line is read from the page.
+page_entry="nix shell --ignore-env --keep-env-var HOME --keep-env-var TERM 'github:lambdasistemi/cardano-keri/v0.1.1?dir=offchain#demo' --command bash --noprofile --norc"
+dir="$(tree)"
+echo "$page_entry" >>"$dir/skills/ckeri/references/demo-452.md"
+read_back="$("$dir/scripts/release/demo-entry" tree-reference 2>&1)" || true
+if [[ "$read_back" == "git+file://$dir?dir=offchain#demo" ]]; then
+  pass "the page's entry line, with the checked-out tree for its repository"
+else
+  fail "the page's entry line, with the checked-out tree for its repository: $read_back"
+fi
+rm -rf "$dir"
+
+# cannot LABEL LINE...: with these lines and no other entry line on the page, nothing is read and the call fails
+cannot() {
+  local label=$1 dir output
+  shift
+  dir="$(tree)"
+  printf '%s\n' "$@" >"$dir/skills/ckeri/references/demo-452.md"
+  if output="$("$dir/scripts/release/demo-entry" tree-reference 2>&1)"; then
+    fail "$label: read $output"
+  elif grep -qF -- "the entry line of the demo's page" <<<"$output"; then
+    pass "$label"
+  else
+    fail "$label: failed for another reason: $output"
+  fi
+  rm -rf "$dir"
+}
+cannot "a page without an entry line is a failure" "no entry here"
+cannot "an entry line of another form is not the one" "${page_entry/--ignore-env/--impure}"
+cannot "two entry lines are not one" "$page_entry" "$page_entry"
+
+if [[ $FAIL -ne 0 ]]; then
+  echo "version-consistency tests: FAILED" >&2
+  exit 1
+fi
+echo "version-consistency tests: all passed"

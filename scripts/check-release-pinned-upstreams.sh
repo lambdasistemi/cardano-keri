@@ -152,8 +152,10 @@ run_check() {
 # --self-test : the check over a repository of our own whose upstreams hold each shape of release (a folder of repositories and a folder of Releases API answers), one thing wrong at a time.
 self_test() {
   local work=$1 base=$work/upstream apis=$work/api
+  # every repository here is a scratch one. The check itself, which asks GitHub, is not run from here and keeps the caller's git variables and settings.
+  . "$here/scratch-git-env.sh"
   mkdir -p "$base" "$apis"
-  git_in() { local dir=$1; shift; git -C "$dir" -c commit.gpgsign=false -c tag.gpgsign=false -c user.name=control -c user.email=control@example.invalid "$@"; }
+  git_in() { local dir=$1; shift; git -C "$dir" "$@"; }
   # make_upstream <owner/repository> : sets released, four, tagonly, draft, untagged (the commits) for it
   make_upstream() {
     local repository=$1 dir=$work/make/$1 n

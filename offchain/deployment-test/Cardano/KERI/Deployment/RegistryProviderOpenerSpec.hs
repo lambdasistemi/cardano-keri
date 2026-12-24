@@ -22,6 +22,7 @@ import Cardano.KERI.Deployment.Registry.Provider (withRegistryProvider)
 import Cardano.KERI.Deployment.Registry.ProviderRuntime (ProviderParts (..), acquireLatest, providerRegistryRuntime)
 import Cardano.KERI.Deployment.Registry.SessionReads (SessionFailure (..), SessionReads (..), sessionReads)
 import Cardano.KERI.Deployment.RegistryRecordedWalletSpec (recordedDirectory, recordedTipStart, replayed, walletAddress)
+import Cardano.KERI.Deployment.RegistryTestSupport (addressOf)
 import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..))
 import Cardano.Ledger.Alonzo.Scripts (AsIx (..))
 import Cardano.Ledger.Api.PParams (ppTxFeeFixedL)
@@ -117,6 +118,7 @@ scripted ref =
                 , readProtocolParameters = noted ref "reads:parameters" >> pure sentinelParameters
                 , readObservation = noted ref "reads:observation" >> pure sentinelObservation
                 , readEvaluation = \_ -> noted ref "reads:evaluation" >> pure sentinelEvaluation
+                , readForeseen = \_ _ -> noted ref "reads:foreseen" >> pure sentinelEvaluation
                 }
         , partSign = \tx -> noted ref "sign" >> pure (Right tx)
         , partClock = noted ref "clock" >> pure 1_700_000_009_000
@@ -149,6 +151,9 @@ routingSpec = describe "every field of the runtime" $ do
         evaluated <- trEvaluate (rtTransactions runtime) firstTx
         Map.keys evaluated `shouldBe` Map.keys sentinelEvaluation
         afterwards ["reads:evaluation"]
+        foreseen <- trForesee (rtTransactions runtime) [] firstTx
+        Map.keys foreseen `shouldBe` Map.keys sentinelEvaluation
+        afterwards ["reads:foreseen"]
         signed <- trSign (rtTransactions runtime) firstTx
         either (const False) (== firstTx) signed `shouldBe` True
         afterwards ["sign"]
@@ -167,7 +172,7 @@ routingSpec = describe "every field of the runtime" $ do
 settingsAt :: Text -> Maybe FilePath -> Word32 -> ProviderSettings
 settingsAt base token magic =
     ProviderSettings
-        { providerUrl = T.unpack base
+        { providerUrl = addressOf (T.unpack base)
         , providerMagic = magic
         , providerTokenFile = token
         , providerTimeDirectory = Nothing

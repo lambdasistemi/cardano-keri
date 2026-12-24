@@ -11,7 +11,7 @@
 # command is a link to it.
 #
 # The DEB and the RPM hold the runtime closure under /opt/ckeri and the link
-# /bin/ckeri, root's and writable by root alone. /nix is Nix's: the closure is
+# /usr/bin/ckeri, root's and writable by root alone. /nix is Nix's: the closure is
 # relocated by replacing the store's path, in every file and link, with one of
 # the same length, so that no offset or string table moves.
 { lib, pkgs, bundlers, exePackage, version, shortRev ? null }:
@@ -52,7 +52,7 @@ let
     } ''
       set -euo pipefail
       export HOME="$TMPDIR" LC_ALL=C
-      mkdir -p root${root} root/bin scripts "$out"
+      mkdir -p root${root} root/usr/bin scripts "$out"
       # links stay links; hard links are not kept, dpkg refusing an archive
       # whose hard links point into a package path it has not unpacked yet
       while IFS= read -r path; do
@@ -76,7 +76,7 @@ let
           gzip -dc "$file" | perl -pe 's{${builtins.storeDir}}{${root}}g' | gzip -n -9 >rewritten
           cat rewritten >"$file"
         done
-      ln -s ${root}/${builtins.baseNameOf "${target}"}/bin/ckeri root/bin/ckeri
+      ln -s ${root}/${builtins.baseNameOf "${target}"}/bin/ckeri root/usr/bin/ckeri
       left=$({ grep -rlF ${builtins.storeDir} root || true; } | head -n 5)
       [ -z "$left" ] || { echo "still names the store: $left" >&2; exit 1; }
       # the store gives every file the same time, and compiled Python files are
@@ -90,7 +90,7 @@ let
         sed -i 's/%/%%/g' scripts/*
       ''}
       fpm -s dir -t ${format} -n ckeri -v ${lib.escapeShellArg packageVersion} \
-        -C root -p "$out/" "''${options[@]}" opt bin
+        -C root -p "$out/" "''${options[@]}" opt usr
     '';
 in {
   appimage = bundlers.toAppImage target;
@@ -105,13 +105,15 @@ in {
           "sudo rm -f /bin/ckeri && sudo sh -c ': > /var/lib/dpkg/info/ckeri.list' && sudo dpkg --remove ckeri";
       }
     } scripts/preinstall
+    install -m 644 ${./linux-deb-postinst.sh} scripts/postinst
     install -m 644 ${./linux-deb-prerm.sh} scripts/prerm
     install -m 644 ${./linux-deb-postrm.sh} scripts/postrm
     options=(--deb-no-default-config-files --before-install scripts/preinstall
-      --before-remove scripts/prerm --after-remove scripts/postrm)
+      --after-install scripts/postinst --before-remove scripts/prerm
+      --after-remove scripts/postrm)
   '';
   # the RPM owns every folder it brings below /opt, so that removing it takes
-  # them away
+  # them away; the system's folders stay the system's
   rpm = package "rpm" ''
     install -m 644 ${
       preinstall {
@@ -121,6 +123,9 @@ in {
     } scripts/preinstall
     options=(--before-install scripts/preinstall
       --rpm-auto-add-directories
-      --rpm-auto-add-exclude-directories /opt)
+      --rpm-auto-add-exclude-directories /opt
+      --rpm-auto-add-exclude-directories /usr
+      --rpm-auto-add-exclude-directories /usr/bin
+      --rpm-auto-add-exclude-directories /usr/share)
   '';
 }

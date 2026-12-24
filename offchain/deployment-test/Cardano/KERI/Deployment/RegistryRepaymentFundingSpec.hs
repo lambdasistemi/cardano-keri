@@ -170,11 +170,11 @@ booking world payer change = do
     (,,) code (if code == ExitSuccess then out else out <> err) <$> readIORef seen
 
 {- | What the command says of a wallet whose outputs pay for the premint and not for the booking
-that follows it.
+that follows it: it learns that before it sends the premint.
 -}
 cannotPay :: String
 cannotPay =
-    "refused by the command after the premint settled: the booking was not submitted: build-refused: FeeRefused \\\"the outputs that fund the transaction do not hold its payments, its fee and a change output\\\""
+    "refused by the command, before any transaction: funds-below-requirement: one output of "
 
 bookingBy :: World -> Addr -> IO (ExitCode, String, Submitted)
 bookingBy world payer = booking world payer (\_ settings -> settings)
@@ -389,7 +389,7 @@ spec = describe "#943 ada this application paid a wallet pays for its next comma
             -- check of witnesses or collateral. It shows that the inspection of a bundle and the
             -- wallet's signing take such bodies.
             let bundle = bundleOf (map fst submitted)
-            signers <- either fail pure (traverse signerAddress (toList (bundleSigners bundle)))
+            signers <- either fail pure (traverse (signerAddress (bundleNetworkMagic bundle)) (toList (bundleSigners bundle)))
             let report =
                     inspectBundle
                         ChainView
@@ -541,15 +541,13 @@ spec = describe "#943 ada this application paid a wallet pays for its next comma
         keepOnly world payer [reference 0xd1, reference 0xd3]
         bookingBy world payer
 
-    -- refused as the command always refuses a wallet that cannot pay: the premint alone was
-    -- submitted, and the other output is untouched
+    -- refused as the command always refuses a wallet that cannot pay: nothing was submitted, and
+    -- the other output is untouched
     leftAlone label world payer other = do
         (code, said, submitted) <- beside world payer other
         (label, code) `shouldBe` (label, exitCodeOf ClientRefusal)
         (label, said) `shouldSatisfy` ((cannotPay `isInfixOf`) . snd)
-        (label, length submitted) `shouldBe` (label, 1)
-        map fst submitted `spends` reference 0xd3 `shouldBe` False
-        map fst submitted `pledges` reference 0xd3 `shouldBe` False
+        (label, length submitted) `shouldBe` (label, 0)
         Map.member (reference 0xd3) <$> outputsNow world `shouldReturn` True
 
     deployingFrom out = do

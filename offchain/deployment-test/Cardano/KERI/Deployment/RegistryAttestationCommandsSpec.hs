@@ -43,6 +43,7 @@ import Cardano.KERI.Deployment.Registry.Transaction.Attestation (AttestationCont
 import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..), seedOf)
 import Cardano.KERI.Deployment.RegistryBookingChain
 import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), noFaults, walletAddress)
+import Cardano.KERI.Deployment.RegistryTestSupport (addressOf)
 import Cardano.KERI.Deployment.TransactionRuntime (transactionId)
 import Cardano.Ledger.Address (Addr (..))
 import Cardano.Ledger.Allegra.Scripts (ValidityInterval (..))
@@ -377,7 +378,7 @@ readSpec = describe "read" $ do
         let from = tipStartMs (rgWorld r) - 30_000
         _ <- mintFromReplies (runtimeIn (rgWorld r)) (const (pure ())) (mintRequestOf r (repliesFrom (rgMade r) from)) >>= either (fail . show) pure
         observed <- observedAt r (from + 45_000) >>= either (fail . show) pure
-        let printed = renderObserved "http://provider" "the-identifier" (attestationPolicy (rgRecord r)) observed
+        let printed = renderObserved (addressOf "http://provider") "the-identifier" (attestationPolicy (rgRecord r)) observed
             field label = [drop (length label + 2) line | line <- printed, (label <> ": ") `isPrefixOf` line]
         field "attestations" `shouldBe` ["1"]
         field "attestation-next-keys" `shouldBe` [map toLower (concatMap (\byte -> [hexDigit (byte `div` 16), hexDigit (byte `mod` 16)]) (BS.unpack (blake3Hash (qb64Verkey (publicRaw 2)))))]
@@ -386,7 +387,7 @@ readSpec = describe "read" $ do
         printed `shouldSatisfy` all (all (\c -> c >= ' ' && c <= '~'))
         -- a key that is not text is shown as hexadecimal, as the datum of a token is no authority over what a terminal receives
         let odd' = observed{observedReports = [report{reportedFacts = (reportedFacts report){paAttestation = (paAttestation (reportedFacts report)){atK = Keys [BS.pack [0x01, 0xb5, 0xff]] (PLC.I 1)}}} | report <- observedReports observed]}
-        field' "attestation-keys" (renderObserved "u" "i" (attestationPolicy (rgRecord r)) odd') `shouldBe` ["0x01b5ff"]
+        field' "attestation-keys" (renderObserved (addressOf "http://u") "i" (attestationPolicy (rgRecord r)) odd') `shouldBe` ["0x01b5ff"]
     it "refuses a registry's identifier that has no checkpoint, and a read the provider cannot answer, by name" $ do
         r <- registered
         absent <- readAttestations (readerOver (rgWorld r)) (pure 0) (contextOfDeployment (rgDeployment r)) (seedOf (rgDeployment r)) (BS.replicate 44 0x45) (attestationPolicy (rgRecord r))

@@ -63,7 +63,7 @@ trap 'rm -rf "$work"' EXIT
 (
     cd offchain
     nix develop --quiet --no-write-lock-file -c bash -c \
-        "cabal update --project-file=cabal.project.devshell >/dev/null && cabal run -v0 -O0 --project-file=cabal.project.devshell $generator -- $work/regenerated.ak"
+        "../scripts/cabal-package-lists.sh ensure && cabal run -v0 -O0 --project-file=cabal.project.devshell $generator -- $work/regenerated.ak"
 )
 test -s "$work/regenerated.ak" || {
     echo "bounty-entitlement-vectors: generator produced no output" >&2

@@ -12,14 +12,14 @@ The three ways a provider cannot be read are made on this machine, with no netwo
 connection and never answers, and a port that answers with a body that is not the service's. A drop part of the way is made by a
 session that answers its first reads and refuses a later one.
 -}
-module Cardano.KERI.Deployment.RegistryUnreadSpec (spec, refusing) where
+module Cardano.KERI.Deployment.RegistryUnreadSpec (spec) where
 
 import Cardano.KERI.CLI (parseInstructionsFor, runInstructions)
 import Cardano.KERI.Deployment.Registry.Command.Common (loadPrimaryBlueprint, productionResolver)
 import Cardano.KERI.Deployment.Registry.Command.Read (ProviderReadOpener, resolvingUnread, sayingUnread)
 import Cardano.KERI.Deployment.RegistryReadbackCommandSpec (runWith, stub, withFiles)
 import Cardano.KERI.Deployment.RegistryReadbackSpec (World (..), honest, providerOf, worldOf)
-import Cardano.KERI.Deployment.RegistryTestSupport (unreadableProvider)
+import Cardano.KERI.Deployment.RegistryTestSupport (addressOf, unreadableProvider)
 import Cardano.KERI.TestSupport.Capture (capturing)
 import Control.Concurrent.Async (withAsync)
 import Control.Exception (bracket, try)
@@ -56,6 +56,7 @@ import Singular.Registry.LedgerProvider (
     Session (..),
     WithheldText (..),
  )
+import Singular.Registry.ProviderAddress (shownAddress)
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
 import Singular.Registry.StateToken (parseStateToken)
 import System.Environment (getEnv)
@@ -109,8 +110,8 @@ spec = describe "a read that cannot reach the provider" $ do
         token <- either (fail . T.unpack) pure (parseStateToken (T.pack stateToken))
         let released = (providerOf [] (const (Right []))){outputs = \_ -> pure (Left (ReleasedSession (SessionId "released")))}
             ledger = LedgerProvider{acquire = \_ use -> Right <$> use released, submitTx = \_ _ -> fail "a transaction was submitted"}
-            settings = ProviderSettings{providerUrl = "http://provider.invalid/api/v1", providerMagic = 1, providerTokenFile = Nothing, providerTimeDirectory = Nothing}
-        ran <- captured (sayingUnread "the checkpoint" (providerUrl settings) (void (resolvingUnread productionResolver settings ledger blueprint token)))
+            settings = ProviderSettings{providerUrl = addressOf "http://provider.invalid/api/v1", providerMagic = 1, providerTokenFile = Nothing, providerTimeDirectory = Nothing}
+        ran <- captured (sayingUnread "the checkpoint" (shownAddress (providerUrl settings)) (void (resolvingUnread productionResolver settings ledger blueprint token)))
         unreadFrom "the checkpoint" ran
 
     describe "what the provider answers keeps its words" $ do

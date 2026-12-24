@@ -9,6 +9,8 @@
 # Usage: scripts/release/test-next-version
 set -euo pipefail
 
+. "$(dirname "$0")/../scratch-git-env.sh"
+
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 NEXT_VERSION="$SCRIPT_DIR/next-version"
 
@@ -26,8 +28,6 @@ assert_seed() {
   local tmpdir
   tmpdir="$(mktemp -d)"
   git -C "$tmpdir" init -q
-  git -C "$tmpdir" config user.email "test@test.com"
-  git -C "$tmpdir" config user.name "Test"
   echo "init" > "$tmpdir/file.txt"
   git -C "$tmpdir" add .
   git -C "$tmpdir" commit -q -m "init"
@@ -56,8 +56,6 @@ assert_bump() {
   local tmpdir
   tmpdir="$(mktemp -d)"
   git -C "$tmpdir" init -q
-  git -C "$tmpdir" config user.email "test@test.com"
-  git -C "$tmpdir" config user.name "Test"
   echo "init" > "$tmpdir/file.txt"
   git -C "$tmpdir" add .
   git -C "$tmpdir" commit -q -m "init"
@@ -94,8 +92,6 @@ assert_bump_large() {
   local tmpdir
   tmpdir="$(mktemp -d)"
   git -C "$tmpdir" init -q
-  git -C "$tmpdir" config user.email "test@test.com"
-  git -C "$tmpdir" config user.name "Test"
   echo "init" > "$tmpdir/file.txt"
   git -C "$tmpdir" add .
   git -C "$tmpdir" commit -q -m "init"

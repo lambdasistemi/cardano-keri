@@ -12,7 +12,7 @@
 # Checks:
 #   1. The AppImage's binary runs and prints a version string
 #   2. The version string contains <expected-version>, and its first row names <expected-commit>
-#      (scripts/check-ckeri-version.sh: the commit the artifact was built from)
+#      (scripts/check-ckeri-version.sh: --version and every help page name the commit the artifact was built from)
 #   3. The DEB's and the RPM's command leads to a program the package holds. That program runs only installed, under /opt/ckeri:
 #      scripts/release/check-linux-install.sh installs it and checks its version and commit.
 #   4. The CA bundle (SSL_CERT_FILE target) is present in the closure
@@ -28,7 +28,7 @@ fail() { echo "SMOKE FAIL: $*" >&2; FAIL=1; }
 pass() { echo "SMOKE PASS: $*"; }
 
 # shipped_exe ROOT ENTRY: the executable the artifact's own command runs. ENTRY is the command the format installs (the AppImage's entrypoint, the package's
-# bin/ckeri): a link, or a wrapper whose exec line names the executable. The closure also holds the executable before it was stamped, which nobody runs, so the
+# usr/bin/ckeri): a link, or a wrapper whose exec line names the executable. The closure also holds the executable before it was stamped, which nobody runs, so the
 # file is not looked up by name; it is read from the wrapper, inside ROOT and never on the host, so the bytes checked are the artifact's.
 shipped_exe() {
   local root=$1 entry=$2 wrapper target
@@ -39,12 +39,12 @@ shipped_exe() {
   if [[ -n "$target" && -f "$root$target" ]]; then echo "$root$target"; fi
 }
 
-# commit_named LABEL BINARY: the binary's --version names the commit the artifact was built from
+# commit_named LABEL BINARY: the binary's --version and help pages name the commit the artifact was built from
 commit_named() {
   if out="$(bash "$here/../check-ckeri-version.sh" "$2" "$expected_version" "$expected_commit" 2>&1)"; then
-    pass "$1 --version names commit $expected_commit"
+    pass "$1 --version and help pages name commit $expected_commit"
   else
-    fail "$1 --version does not name commit $expected_commit: $out"
+    fail "$1 --version or a help page does not name commit $expected_commit: $out"
   fi
 }
 
@@ -89,7 +89,7 @@ if [[ -n "$deb" ]]; then
   echo "--- DEB: $(basename "$deb")"
   extract_dir="$(mktemp -d)"
   dpkg-deb -x "$deb" "$extract_dir"
-  bin="$(shipped_exe "$extract_dir" "$extract_dir/bin/ckeri")"
+  bin="$(shipped_exe "$extract_dir" "$extract_dir/usr/bin/ckeri")"
   if [[ -n "$bin" ]]; then
     pass "DEB command leads to a program the package holds"
     # CA bundle check: look for ssl/certs/ca-bundle.crt in the extracted tree
@@ -117,7 +117,7 @@ if [[ -n "$rpm" ]]; then
   rpm="$(cd "$(dirname "$rpm")" && pwd)/$(basename "$rpm")"
   extract_dir="$(mktemp -d)"
   (cd "$extract_dir" && rpm2cpio "$rpm" | cpio -idm 2>/dev/null)
-  bin="$(shipped_exe "$extract_dir" "$extract_dir/bin/ckeri")"
+  bin="$(shipped_exe "$extract_dir" "$extract_dir/usr/bin/ckeri")"
   if [[ -n "$bin" ]]; then
     pass "RPM command leads to a program the package holds"
   else

@@ -17,7 +17,8 @@
 #      tag; if none, nothing to do; otherwise fall through.
 #   5. Compute the NEXT version via scripts/release/next-version
 #      (which seeds 0.1.0 when no v* tag exists, or classifies commits
-#      since the last tag), write it into the Cabal file, add a changelog
+#      since the last tag), write it into the Cabal file and into the
+#      demo's entry, add a changelog
 #      section, create the release branch, push, and open a PR.
 set -euo pipefail
 
@@ -119,6 +120,9 @@ fi
 # Write the new version into the Cabal file (single source of truth).
 sed -i "s/^version:.*/version:       ${version}/" offchain/cardano-keri.cabal
 
+# The demo's entry names the release, so the pages move with the version.
+scripts/release/demo-entry name "$version"
+
 # Add a changelog section if not already present (the seed-path replacement
 # above may have already created it).
 if ! grep -qE "^## ${version//./\\.}" CHANGELOG.md; then
@@ -126,7 +130,8 @@ if ! grep -qE "^## ${version//./\\.}" CHANGELOG.md; then
 fi
 
 git checkout -b "$branch"
-git add CHANGELOG.md offchain/cardano-keri.cabal
+mapfile -t demo_pages < <(scripts/release/demo-entry pages)
+git add CHANGELOG.md offchain/cardano-keri.cabal "${demo_pages[@]}"
 git commit -m "chore(release): prepare ${version}"
 # A closed release PR leaves its branch on origin.  No PR is open here (the
 # open-PR path above has returned), so whatever origin holds under this name

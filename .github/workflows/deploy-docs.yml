@@ -39,6 +39,10 @@ jobs:
     runs-on: nixos
     steps:
       - uses: actions/checkout@v4
+      - uses: cachix/cachix-action@v15
+        with:
+          name: paolino
+          authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
 
       - name: Check architecture scenarios and negative controls
         run: nix shell nixpkgs#nodejs -c node scripts/check-architecture-scenarios.mjs --selftest
@@ -51,7 +55,9 @@ jobs:
 
       # #740: docs/wallet.md is the page cardano-wallet-tools renders for its own tree with the words `ckeri wallet`, included unchanged; the check refuses a page with a line gone and one with a word changed.
       - name: The wallet page is the page of the mounted tree
-        run: nix build --quiet --no-write-lock-file ./offchain#checks.x86_64-linux.wallet-docs
+        run: bash "$GITHUB_WORKSPACE/scripts/build-and-upload.sh" --quiet --no-write-lock-file ./offchain#checks.x86_64-linux.wallet-docs
+        env:
+          CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
 
       - name: Build docs
         run: |

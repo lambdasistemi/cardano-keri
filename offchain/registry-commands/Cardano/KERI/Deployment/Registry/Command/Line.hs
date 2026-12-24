@@ -35,6 +35,7 @@ module Cardano.KERI.Deployment.Registry.Command.Line (
     RegistrySettings (..),
     registrySettingsOf,
     ckeriProgram,
+    ckeriIdentityLine,
     ownFlags,
     traceDefaultStated,
 ) where
@@ -50,14 +51,15 @@ import Cardano.KERI.Deployment.Registry.Command.Retired (retiredName, retiredSen
 import Cardano.KERI.Deployment.Registry.Command.Return (RegistryReturnSettings (..))
 import Cardano.KERI.Deployment.Registry.Command.RulesPackage (RegistryRulesPackageSettings (..))
 import Cardano.KERI.Deployment.Registry.Provider (networkTimeNeedsValue, nonEmptyDirectory)
-import Cardano.Ledger.Address (Addr (..))
-import Cardano.Ledger.BaseTypes (Network (..))
 import Control.Applicative ((<|>))
 import Control.Monad (forM_, join, unless, when)
 import Data.Bifunctor (first)
+import Data.Either (isRight)
 import Data.List ((\\))
 import Data.Maybe (isJust, listToMaybe, mapMaybe)
 import Data.Text qualified as T
+import Data.Version (Version)
+import Data.Word (Word32)
 import Paths_cardano_keri (version)
 import Singular.CLI.Command (CLIError (..), InvocationBinary (..), loadInvocationSourcesFor, readInvocationFrom, refusalHint, renderCLIError, retiredEnvironment)
 import Singular.CLI.Declared (blueprint, nodeShape, registryShape, signerShape, traceFormat, traceLevel, traceTo)
@@ -80,16 +82,16 @@ import Singular.CLI.Options (
     helpText,
     hintLines,
     identityLine,
-    releaseCommitVariable,
     resolvePath,
     valued,
  )
 import Singular.CLI.RegistryReading (RegistryRefusal (..), completeRegistry)
 import Singular.CLI.Sources (Sources (..), noSources)
 import Singular.CLI.Trace (TraceRequest, noTraceRequest)
-import Singular.CLI.Version (releaseVersion)
+import Singular.CLI.Version (builtCommit, stampedEnvironment)
 import Singular.CLI.WalletMount (walletIdentityLine)
 import Singular.Registry.LedgerProvider (Asset)
+import Singular.Registry.ProviderAddress (shownWord)
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
 import Singular.Registry.StateToken (parseStateToken)
 import System.Exit (ExitCode (..))
@@ -250,7 +252,8 @@ readRegistryLineFrom sources args = do
             ["attestation", "burn"] -> Right Burn
             ["registry", "overlay"] -> Right Overlay
             ["registry", "rules-package"] -> Right RulesPackage
-            _ -> Left (UnknownCommand ws)
+            -- a word may be an address pasted out of its flag: it is repeated as Singular repeats one
+            _ -> Left (UnknownCommand (map shownWord ws))
         let accepted = commonTaken verb <> ownFlags verb <> commonSwitches <> ["--config", "--wallet-config"]
         forM_ flags $ \(flag, _) ->
             unless (flag `elem` accepted) $
@@ -269,10 +272,10 @@ readRegistryLineFrom sources args = do
                     case lookup "--state-token" completed of
                         Just (Just _) -> Right completed
                         _ -> Left (MissingFlag "--state-token")
-        line <-
-            if not (spends verb)
-                then readOnlyLine verb named
-                else
+        if not (spends verb)
+            then readOnlyLine verb named
+            else
+                first (shortNetworkRefusal named) $
                     parseFlagGroup
                         MissingFlag
                         BadValue
@@ -280,7 +283,6 @@ readRegistryLineFrom sources args = do
                         (\provider signer confirm -> RegistryLine verb provider (Just signer) confirm noTraceRequest named)
                         (sourceEnvironment sources)
                         named
-        refuseMainNetworkExternal line
 
 -- | The line of a command that spends nothing: the provider and no signer. The main network is refused as it is for a write, before anything is read.
 readOnlyLine :: Verb -> [(String, Maybe String)] -> Either CLIError RegistryLine
@@ -313,10 +315,10 @@ data RegistryRequest
     deriving stock (Show)
 
 {- | The shipped command's reading of a registry command line. A request for help (@--help@, @-h@) or for the version (@--version@) is answered before any source is read: no configuration file is opened, no
-variable of the settings is consulted (only the commit the identity line shows), and nothing of the line but the request matters, as in Singular's own binary. Every other line is read by 'readRegistryLineIn'.
+variable is consulted, and nothing of the line but the request matters, as in Singular's own binary. Every other line is read by 'readRegistryLineIn'.
 -}
 readRegistryRequestIn :: [(String, String)] -> [String] -> IO (Either CLIError RegistryRequest)
-readRegistryRequestIn environment args = case askedFor environment args of
+readRegistryRequestIn environment args = case askedFor args of
     Just page -> pure (Right (AskedHelp page))
     Nothing -> case retiredRefusal environment args of
         Just refused -> pure (Left refused)
@@ -325,15 +327,14 @@ readRegistryRequestIn environment args = case askedFor environment args of
 {- | The page a line asks for, if it asks for one: the help page of the command or group it names (the nearest group when it names none that exists) for @--help@ or @-h@, the identity line for
 @--version@. The line is read over no source; a line that cannot be read, or that asks for neither, is left to the full reading.
 -}
-askedFor :: [(String, String)] -> [String] -> Maybe String
-askedFor environment args = case readInvocationFrom ckeriBinary decide isJust (noSources shown) args of
+askedFor :: [String] -> Maybe String
+askedFor args = case readInvocationFrom ckeriBinary decide isJust (noSources stampedOnly) args of
     Right (page, _) -> page
     Left _ -> Nothing
   where
-    shown = [(releaseCommitVariable, commit) | Just commit <- [lookup releaseCommitVariable environment]]
     decide (Raw ws flags)
-        | any ((`elem` ["--help", "-h"]) . fst) flags = Right (Just (helpText ckeriProgram shown (fst (resolvePath ckeriProgram ws))))
-        | any ((== "--version") . fst) flags = Right (Just (identityLine ckeriProgram shown <> "\n" <> walletIdentityLine <> "\n"))
+        | any ((`elem` ["--help", "-h"]) . fst) flags = Right (Just (helpText ckeriProgram stampedOnly (fst (resolvePath ckeriProgram ws))))
+        | any ((== "--version") . fst) flags = Right (Just (ckeriIdentityLine version <> "\n" <> walletIdentityLine <> "\n"))
         | otherwise = Right Nothing
 
 {- | The blueprint of a line that names none by flag, by SINGULAR_BLUEPRINT or by the configuration file is the file CKERI_BLUEPRINT names: the
@@ -374,6 +375,16 @@ refusalLines :: [String] -> CLIError -> [String]
 refusalLines args err =
     ("ckeri: " <> renderRefusal err) : refusalHint err <> blueprintVariableHint err <> hintLines ckeriProgram args
 
+{- | The line every help page of ckeri opens with and the first row of @ckeri --version@: the version given and the commit stamped into
+the executable, or @unknown@ in a build nobody stamped.
+-}
+ckeriIdentityLine :: Version -> String
+ckeriIdentityLine release = identityLine ckeriProgram{programVersion = release} stampedOnly
+
+-- | The environment the identity line reads: the stamped commit and nothing of the person's, so no variable changes what a build says it is.
+stampedOnly :: [(String, String)]
+stampedOnly = stampedEnvironment builtCommit []
+
 -- | A missing blueprint also names the variable ckeri reads it from.
 blueprintVariableHint :: CLIError -> [String]
 blueprintVariableHint = \case
@@ -390,7 +401,7 @@ ckeriProgram =
     Program
         { programName = "ckeri"
         , programSummary = "Register and rotate KERI identities on Cardano."
-        , programVersion = releaseVersion version
+        , programVersion = version
         , programNodes =
             [ Group "registry" "Create and use a registry of KERI identities" [] (map leaf registryVerbs)
             , Group "attestation" "Attest the freshness of a checkpoint, and read, and burn, the attestations" [] (map leaf attestationVerbs)
@@ -460,25 +471,27 @@ ownShapes = \case
     Overlay -> [(True, "--overlay-out"), (False, "--burn-attestation"), (False, "--payer")]
     RulesPackage -> [(True, "--package-out"), (False, "--burn-attestation"), (False, "--rules")]
 
-{- | An external signer's address must belong to a test network, as the mainnet magic is refused by the shared reader: the refusal comes right after
-the reader returns the external signer, before any provider read, build or write, in the reader's class and words. Key-file and vault routes derive
-their address from the wallet and have nothing to check.
+{- | An external signer's address must be of the network of the run: the shared reader refuses one of the other kind of network in a longer
+sentence, and ckeri says it in its own short one. The reader refuses the main-network magic before it looks at the address, so the other kind here
+is the main network. Any other refusal is the reader's. Key-file and vault routes derive their address from the wallet and have nothing to check.
 -}
-refuseMainNetworkExternal :: RegistryLine -> Either CLIError RegistryLine
-refuseMainNetworkExternal line = case lineSigner line of
-    Just (SignerExternal address _) -> case signerAddress address of
-        Right (Addr Mainnet _ _) ->
-            Left
-                ( BadValue
-                    "--wallet-address"
-                    ( T.unpack address
-                        <> " is a main-network address, but --network-magic "
-                        <> show (providerMagic (lineProvider line))
-                        <> " names a test network"
-                    )
-                )
-        _ -> Right line
-    _ -> Right line
+shortNetworkRefusal :: [(String, Maybe String)] -> CLIError -> CLIError
+shortNetworkRefusal flags = \case
+    BadValue "--wallet-address" _
+        | Right provider <- readProviderSettings MissingFlag BadValue flags
+        , Just (Just address) <- lookup "--wallet-address" flags
+        , Left _ <- signerAddress (providerMagic provider) (T.pack address)
+        , ofMainNetwork address ->
+            BadValue "--wallet-address" (mainNetworkAddress (providerMagic provider) address)
+    refusal -> refusal
+
+-- | Whether a text is a payment-key address of the main network, by the reader's own rule asked for the main-network magic.
+ofMainNetwork :: String -> Bool
+ofMainNetwork = isRight . signerAddress 764824073 . T.pack
+
+-- | What is said of a main-network address given to a run of a test network.
+mainNetworkAddress :: Word32 -> String -> String
+mainNetworkAddress magic address = address <> " is a main-network address, but --network-magic " <> show magic <> " names a test network"
 
 -- | A registry that cannot be read, in Singular's words.
 registryBad :: RegistryRefusal -> CLIError
@@ -635,18 +648,10 @@ registrySettingsOf line = case lineVerb line of
     value name = join (lookup name (lineFlags line))
     payerAddress = case value "--payer" of
         Nothing -> Right Nothing
-        Just text -> case signerAddress (T.pack text) of
-            Left why -> Left (BadValue "--payer" why)
-            Right (Addr Mainnet _ _) ->
-                Left
-                    ( BadValue
-                        "--payer"
-                        ( text
-                            <> " is a main-network address, but --network-magic "
-                            <> show (providerMagic (lineProvider line))
-                            <> " names a test network"
-                        )
-                    )
+        Just text -> case signerAddress (providerMagic (lineProvider line)) (T.pack text) of
+            Left why
+                | ofMainNetwork text -> Left (BadValue "--payer" (mainNetworkAddress (providerMagic (lineProvider line)) text))
+                | otherwise -> Left (BadValue "--payer" why)
             Right address -> Right (Just address)
     burnName = case value "--burn-attestation" of
         Nothing -> Right Nothing

@@ -877,6 +877,7 @@ outsideControls setting =
     , control "conviction-with-a-third-withdrawal" (convictionWithdrawing setting (empties <> [(AccountId (ScriptHashObj foreignScriptHash), Coin 0)])) "an empty withdrawal at a third script is added to the conviction" "reported: the account is not one of the two observers"
     , control "collateral-return-to-another-key" (withCollateral setting (keyAddress setting) plain) "what comes back of the payer's collateral comes back to another key" "reported: if a script fails, somebody else keeps that money"
     , control "collateral-return-with-another-stake-credential" (withCollateral setting (stakedPayer strangerStake) plain) "what comes back of the collateral comes back to the payer's key with a stake credential that is not the payer's" "reported: the whole address must be the one that paid"
+    , control "collateral-return-that-nobody-paid" (honest & bodyTxL . collateralInputsTxBodyL .~ Set.empty) "the collateral is taken off and its return to the payer stays" "reported: nobody paid it, so it cannot come back to whoever paid"
     ]
   where
     control name transacted alteration = Example name transacted (Just alteration)

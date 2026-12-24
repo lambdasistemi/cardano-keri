@@ -16,6 +16,7 @@
 # every collateral input, read from the output that input spends (`cardano:resolvedTo`; a bundle of version 2 carries the transactions that made them). Collateral of two owners admits
 # no return. When the graph does not give the output a collateral input spends, nobody can tell who paid it, and every return is refused, one at the payer's own address included: whoever builds
 # the bundle chooses what it carries, so what is missing must never help. Every bundle `ckeri` writes for a step of a registry carries those transactions. The graph `cq-rdf body` makes of a transaction alone does not.
+# A return in a transaction that puts up no collateral is refused too: nobody paid it.
 #
 # Every report is one sentence that says what the transaction carries and what it would cost. An overlay that names no checkpoint script or no observer (one an older
 # `ckeri` wrote) accepts no withdrawal: a missing name reports and never passes. The rule does not read the payer.
@@ -160,6 +161,19 @@
         $this a cardano:Transaction .
         $this cardano:hasCollateralReturn ?return ; cardano:hasCollateralInput ?input .
         FILTER NOT EXISTS { ?input cardano:resolvedTo ?paid }
+      }
+    """
+  ] ;
+  sh:sparql [
+    a sh:SPARQLConstraint ;
+    sh:message "the transaction gives back collateral and puts up none: nobody paid it, so it cannot come back to whoever paid" ;
+    sh:severity sh:Violation ;
+    sh:select """
+      PREFIX cardano: <https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano#>
+      SELECT $this WHERE {
+        $this a cardano:Transaction .
+        $this cardano:hasCollateralReturn ?return .
+        FILTER NOT EXISTS { $this cardano:hasCollateralInput ?input }
       }
     """
   ] .

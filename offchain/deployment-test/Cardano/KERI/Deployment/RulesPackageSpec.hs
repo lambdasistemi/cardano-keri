@@ -242,6 +242,7 @@ outsideControls =
     , "conviction-with-a-third-withdrawal"
     , "collateral-return-to-another-key"
     , "collateral-return-with-another-stake-credential"
+    , "collateral-return-that-nobody-paid"
     ]
 
 spec :: Spec

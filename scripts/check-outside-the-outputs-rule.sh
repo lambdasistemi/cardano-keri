@@ -67,6 +67,7 @@ amount="withdraws an amount"
 not_observer="not one of the deployment's two observer scripts"
 owner="does not come back to whoever paid it"
 untraced="does not carry the transaction that made the collateral"
+unpaid="gives back collateral and puts up none"
 
 # also_untraced NAME: the sentence of an untraced collateral, after a separator, when the captured transaction has a collateral return.
 also_untraced() { if grep -q 'cardano:hasCollateralReturn ' "$fixtures/$1.unaltered.ttl"; then echo "|$untraced"; fi; }
@@ -313,6 +314,14 @@ collateral "collateral nobody can trace that comes back to the builder" "$untrac
 $untraced_input $return
 $(address _:added_returnAddress $stranger_hex addr_test1stranger)
 EOT
+collateral "a return to the payer and no collateral" "$unpaid" <<EOT
+$return
+$(address _:added_returnAddress $payer_hex $payer_text)
+EOT
+collateral "a return to the builder and no collateral" "$unpaid" <<EOT
+$return
+$(address _:added_returnAddress $stranger_hex addr_test1stranger)
+EOT
 collateral "collateral nobody can trace with no return" "" <<EOT
 $untraced_input
 EOT
@@ -335,7 +344,7 @@ done
 
 ### no constraint is idle: without it, a case is no longer judged as it must be
 constraints=$(grep -c '^  sh:sparql \[' "$rule")
-[ "$constraints" -eq 8 ] || fail "the rule has $constraints constraints and the check knows 8: add its cases"
+[ "$constraints" -eq 9 ] || fail "the rule has $constraints constraints and the check knows 9: add its cases"
 for n in $(seq 1 "$constraints"); do
     mkdir "$work/without-$n"
     n=$n perl -0ne 'my ($head, @parts) = split /(?=^  sh:sparql \[)/m; splice(@parts, $ENV{n} - 1, 1); my $text = join "", $head, @parts; $text =~ s/;\s*\z/.\n/; print $text' "$rule" >"$work/without-$n/rule.shacl.ttl"

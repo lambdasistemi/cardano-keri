@@ -90,6 +90,7 @@ import Singular.CLI.Trace (TraceRequest, noTraceRequest)
 import Singular.CLI.Version (releaseVersion)
 import Singular.CLI.WalletMount (walletIdentityLine)
 import Singular.Registry.LedgerProvider (Asset)
+import Singular.Registry.ProviderAddress (shownWord)
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
 import Singular.Registry.StateToken (parseStateToken)
 import System.Exit (ExitCode (..))
@@ -250,7 +251,8 @@ readRegistryLineFrom sources args = do
             ["attestation", "burn"] -> Right Burn
             ["registry", "overlay"] -> Right Overlay
             ["registry", "rules-package"] -> Right RulesPackage
-            _ -> Left (UnknownCommand ws)
+            -- a word may be an address pasted out of its flag: it is repeated as Singular repeats one
+            _ -> Left (UnknownCommand (map shownWord ws))
         let accepted = commonTaken verb <> ownFlags verb <> commonSwitches <> ["--config", "--wallet-config"]
         forM_ flags $ \(flag, _) ->
             unless (flag `elem` accepted) $

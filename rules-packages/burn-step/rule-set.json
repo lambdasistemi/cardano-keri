@@ -24,6 +24,13 @@
       }
     },
     {
+      "file": "rules/nothing-outside-the-outputs.shacl.ttl",
+      "examples": {
+        "violating": [{"transaction": "examples/nothing-outside-the-outputs/staking-certificate.hex", "producers": ["examples/producer.hex"]}, {"transaction": "examples/nothing-outside-the-outputs/governance-proposal.hex", "producers": ["examples/producer.hex"]}, {"transaction": "examples/nothing-outside-the-outputs/governance-vote.hex", "producers": ["examples/producer.hex"]}, {"transaction": "examples/nothing-outside-the-outputs/withdrawal-from-a-key-account.hex", "producers": ["examples/producer.hex"]}, {"transaction": "examples/nothing-outside-the-outputs/the-withdrawals-of-a-conviction-in-another-step.hex", "producers": ["examples/producer.hex"]}, {"transaction": "examples/nothing-outside-the-outputs/conviction-withdrawing-one-lovelace.hex", "producers": ["examples/producer-checkpoint-refunding.hex", "examples/producer.hex"]}, {"transaction": "examples/nothing-outside-the-outputs/conviction-with-a-third-withdrawal.hex", "producers": ["examples/producer-checkpoint-refunding.hex", "examples/producer.hex"]}, {"transaction": "examples/nothing-outside-the-outputs/collateral-return-to-another-key.hex", "producers": ["examples/producer.hex"]}, {"transaction": "examples/nothing-outside-the-outputs/collateral-return-with-another-stake-credential.hex", "producers": ["examples/producer.hex"]}],
+        "satisfying": [{"transaction": "examples/nothing-outside-the-outputs/honest.hex", "producers": ["examples/producer.hex"]}, {"transaction": "examples/nothing-outside-the-outputs/collateral-with-no-return.hex", "producers": ["examples/producer.hex"]}, {"transaction": "examples/nothing-outside-the-outputs/conviction-with-its-two-empty-withdrawals.hex", "producers": ["examples/producer-checkpoint-refunding.hex", "examples/producer.hex"]}]
+      }
+    },
+    {
       "file": "rules/attestation-burn-only-chosen.shacl.ttl",
       "examples": {
         "violating": [{"transaction": "examples/attestation-burn-only-chosen/burn-of-another-asset.hex", "producers": ["examples/producer.hex"]}],

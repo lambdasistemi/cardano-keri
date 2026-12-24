@@ -1,5 +1,6 @@
 {-# LANGUAGE DataKinds #-}
 {-# LANGUAGE OverloadedStrings #-}
+{-# LANGUAGE PatternSynonyms #-}
 
 {- |
 Module      : Cardano.KERI.Deployment.Registry.Command.RulesPackage
@@ -19,7 +20,7 @@ example is judged under the package's one overlay, so the examples of one deploy
 and the package a user writes passes its own examples check.
 
 Each satisfying example holds the shape its rule accepts; each violating example is that transaction with one alteration. The alterations are the ones the
-Turtle fixtures of @rules/fixtures@ use: a stranger output, an output at a foreign script, a foreign script carried, a burn of another asset. The
+Turtle fixtures of @rules/fixtures@ use: a stranger output, an output at a foreign script, a foreign script carried, a burn of another asset, and what a builder can add outside the outputs. The
 transactions are unsigned and carry made-up inputs: they are examples of what a rule judges, not steps of the registry.
 -}
 module Cardano.KERI.Deployment.Registry.Command.RulesPackage (
@@ -58,19 +59,35 @@ import Cardano.KERI.Deployment.Registry.Transaction.Balance (redeemerMap, script
 import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..), repaymentDatumOf, repaymentOutput, scriptOfProgram)
 import Cardano.KERI.Deployment.Registry.Write (finishCommand, preflight, refuse, textFields)
 import Cardano.KERI.Deployment.Script (Observers (..), ScriptArtifact (..), scriptHashBytes)
-import Cardano.Ledger.Address (Addr (..))
+import Cardano.Ledger.Address (AccountAddress (..), AccountId (..), Addr (..), Withdrawals (..))
 import Cardano.Ledger.Allegra.Scripts (mkRequireAllOfTimelock)
 import Cardano.Ledger.Alonzo.Scripts (AlonzoScript (NativeScript), AsIx (..))
 import Cardano.Ledger.Api.Tx (bodyTxL, mkBasicTx, txIdTx, witsTxL)
-import Cardano.Ledger.Api.Tx.Body (feeTxBodyL, inputsTxBodyL, mintTxBodyL, mkBasicTxBody, outputsTxBodyL, referenceInputsTxBodyL)
+import Cardano.Ledger.Api.Tx.Body (
+    certsTxBodyL,
+    collateralInputsTxBodyL,
+    collateralReturnTxBodyL,
+    feeTxBodyL,
+    inputsTxBodyL,
+    mintTxBodyL,
+    mkBasicTxBody,
+    outputsTxBodyL,
+    proposalProceduresTxBodyL,
+    referenceInputsTxBodyL,
+    totalCollateralTxBodyL,
+    votingProceduresTxBodyL,
+    withdrawalsTxBodyL,
+ )
 import Cardano.Ledger.Api.Tx.Out (TxOut, datumTxOutL, mkBasicTxOut, referenceScriptTxOutL, valueTxOutL)
 import Cardano.Ledger.Api.Tx.Wits (rdmrsTxWitsL, scriptTxWitsL)
-import Cardano.Ledger.BaseTypes (Inject (..), Network (..), StrictMaybe (SJust), TxIx (..))
+import Cardano.Ledger.BaseTypes (Anchor (..), Inject (..), Network (..), StrictMaybe (SJust, SNothing), TxIx (..), textToUrl)
 import Cardano.Ledger.Binary (serialize')
 import Cardano.Ledger.Coin (Coin (..))
 import Cardano.Ledger.Conway (ConwayEra)
+import Cardano.Ledger.Conway.Governance (GovAction (InfoAction), GovActionId (..), GovActionIx (..), ProposalProcedure (..), Vote (VoteYes), Voter (DRepVoter), VotingProcedure (..), VotingProcedures (..))
 import Cardano.Ledger.Conway.Scripts (ConwayPlutusPurpose (..))
 import Cardano.Ledger.Conway.TxBody (treasuryDonationTxBodyL)
+import Cardano.Ledger.Conway.TxCert (pattern RegDepositTxCert)
 import Cardano.Ledger.Core (Script, eraProtVerLow, hashScript)
 import Cardano.Ledger.Credential (Credential (..), StakeReference (..))
 import Cardano.Ledger.Hashes (ScriptHash (..), unsafeMakeSafeHash)
@@ -93,6 +110,7 @@ import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Word (Word8)
+import GHC.IsList (fromList)
 import Lens.Micro ((&), (.~), (^.))
 import PlutusCore.Data qualified as PlutusCore
 import Singular.CLI.Live (receipt)
@@ -138,7 +156,7 @@ runRegistryRulesPackageWith resolver settings = finishCommand (rpTrace settings)
     deployment <- either (refuse . ("deployment-refused: " <>) . renderRefusal) pure (deriveRecordedDeployment primary identity record)
     policy <- either (refuse . ("policy-not-derived: " <>)) pure (deriveFreshnessPolicy primary (contextOfDeployment deployment))
     rules <- readRules (rpRules settings) >>= either refuse pure
-    let overlayScripts = overlayScriptsOf identity record (scriptHashBytes (artifactScriptHash policy)) (scriptsRegistry (deploymentScripts deployment))
+    let overlayScripts = overlayScriptsOf identity record (scriptHashBytes (artifactScriptHash policy)) (deploymentScripts deployment)
         inputs =
             PackageInputs
                 { piScripts = overlayScripts
@@ -181,11 +199,12 @@ publishedPrograms overlay deployment =
             <> map artifactOf (maybe [] pure (observerChunkCertificate (scriptsObservers scripts)))
             <> concat [[artifactOf (attestationFact attested), artifactOf (attestationChange attested)] | Just attested <- [deploymentPolicies deployment]]
 
--- | The shipped rule files, by name: the payment rule, the rule on carried scripts, and the burn rule.
+-- | The shipped rule files, by name: the payment rule, the rule on carried scripts, the rule on what lies outside the outputs, and the burn rule.
 ruleFileNames :: [FilePath]
 ruleFileNames =
     [ "nothing-but-payments.shacl.ttl"
     , "no-foreign-script-carried.shacl.ttl"
+    , "nothing-outside-the-outputs.shacl.ttl"
     , "attestation-burn-only-chosen.shacl.ttl"
     ]
 
@@ -227,21 +246,24 @@ packageFiles inputs = do
         [] -> Right Nothing
         (label, hash) : _ -> Just <$> scriptHashOf label hash
     policyHash <- scriptHashOf "ckeri.freshness-attestation-policy" (osAttestationPolicy scripts)
+    enforcement <- scriptHashOf "ckeri.enforcement-observer" (osEnforcementObserver scripts)
+    entitlement <- scriptHashOf "ckeri.entitlement-observer" (osEntitlementObserver scripts)
     texts <- traverse (\name -> maybe (Left ("the rule " <> T.pack name <> " is missing")) Right (lookup name (piRules inputs))) ruleFileNames
-    (paymentsText, carriedText, burnText) <- case texts of
-        [a, b, c] -> Right (a, b, c)
-        _ -> Left "the rules are not the three the package carries"
+    (paymentsText, carriedText, outsideText, burnText) <- case texts of
+        [a, b, c, d] -> Right (a, b, c, d)
+        _ -> Left "the rules are not the four the package carries"
     let policyScript = scriptOfProgram (piPolicyProgram inputs)
         publishedScripts = map scriptOfProgram (piPublishedPrograms inputs)
         named = [osApplication scripts, osStateProgram scripts, osCheckpoint scripts, osAttestationPolicy scripts] <> map snd (osPublished scripts)
     when (hashScript @ConwayEra policyScript /= policyHash) $ Left "the policy program does not hash to the attestation policy of the overlay"
     forM_ publishedScripts $ \script ->
         unless (scriptHashBytes (hashScript @ConwayEra script) `elem` named) $ Left "a published script is carried that the overlay does not name"
-    let unburning = Setting{settingNetwork = Testnet, settingPayer = examplePayer, settingApplication = application, settingCheckpoint = checkpoint, settingPolicy = policyHash, settingCarried = policyScript : publishedScripts, settingPublishedPolicy = published, settingMint = mempty, settingRegistry = RegistryIdentity (osStateProgram scripts) (osStateTokenName scripts), settingConfigurationName = osConfigurationName scripts}
+    let unburning = Setting{settingNetwork = Testnet, settingPayer = examplePayer, settingApplication = application, settingCheckpoint = checkpoint, settingPolicy = policyHash, settingObservers = [enforcement, entitlement], settingCarried = policyScript : publishedScripts, settingPublishedPolicy = published, settingMint = mempty, settingRegistry = RegistryIdentity (osStateProgram scripts) (osStateTokenName scripts), settingConfigurationName = osConfigurationName scripts}
         setting = unburning{settingMint = maybe mempty (burnOf unburning) (piBurnAttestation inputs)}
         entries =
             [ Entry "nothing-but-payments.shacl.ttl" paymentsText (strangerExamples setting <> publishedPolicyExamples setting (piBurnAttestation inputs) <> repaymentControls setting <> foldControls setting) (honestPayments setting : repaymentSteps setting <> foldSteps setting)
             , Entry "no-foreign-script-carried.shacl.ttl" carriedText (foreignScriptExamples setting) [honestCarried setting]
+            , Entry "nothing-outside-the-outputs.shacl.ttl" outsideText (outsideControls setting) (outsideSteps setting)
             ]
                 <> [ Entry "attestation-burn-only-chosen.shacl.ttl" burnText [burnOfAnother setting name] [burnOfChosen setting name]
                    | Just name <- [piBurnAttestation inputs]
@@ -295,6 +317,8 @@ data Setting = Setting
     , settingApplication :: !ScriptHash
     , settingCheckpoint :: !ScriptHash
     , settingPolicy :: !ScriptHash
+    , settingObservers :: ![ScriptHash]
+    -- ^ the two observers a conviction runs, whose reward accounts it withdraws 0 lovelace from
     , settingPublishedPolicy :: !(Maybe ScriptHash)
     -- ^ a script the deployment published that is a policy and not a credential its scripts guard: the hash proof policy, when the overlay names one
     , settingCarried :: ![Script ConwayEra]
@@ -827,6 +851,72 @@ foreignScriptExamples setting =
         "reported: a reference script on an output is not one of the deployment"
     ]
 
+{- | The satisfying examples of the rule on what lies outside the outputs: a step with collateral that comes back to the payer, the same step with collateral and no return, and the conviction,
+the one step that withdraws: 0 lovelace from the account of each of its two observers.
+-}
+outsideSteps :: Setting -> [Example]
+outsideSteps setting =
+    [ Example "honest" (withCollateral setting (settingPayer setting) (honestTransaction setting)) Nothing "the payer puts up the collateral and what comes back of it comes back to the payer's own address; there is no certificate, proposal, vote or withdrawal"
+    , Example "collateral-with-no-return" (collateralOnly setting (honestTransaction setting)) Nothing "the payer puts up the collateral and nothing comes back of it: the rule passes it, and if a script fails the chain keeps the whole collateral"
+    , Example "conviction-with-its-two-empty-withdrawals" (convictionWithdrawing setting [(observer, Coin 0) | observer <- observerAccounts setting]) Nothing "synthetic: the conviction of a checkpoint withdraws 0 lovelace from the account of each of its two observers, which is how its validator makes them run"
+    ]
+
+{- | The violating examples of the rule on what lies outside the outputs. Each is one of the transactions of 'outsideSteps' with one thing added or changed. The controls of the list of what a
+step needs are the last four of the withdrawals: the conviction's own two in another step, one lovelace more, a third account, and a key's account.
+-}
+outsideControls :: Setting -> [Example]
+outsideControls setting =
+    [ control "staking-certificate" (honest & bodyTxL . certsTxBodyL .~ StrictSeq.singleton (RegDepositTxCert strangerStake (Coin 2000000))) "the registration of a staking key that is not the payer's, with its deposit, is added" "reported: the deposit is paid from the payer's money and whoever holds that key collects it"
+    , control "governance-proposal" (honest & bodyTxL . proposalProceduresTxBodyL .~ fromList [proposal]) "a proposal whose deposit returns to an account that is not the payer's is added" "reported: the deposit is paid from the payer's money and is paid back to that account"
+    , control "governance-vote" (honest & bodyTxL . votingProceduresTxBodyL .~ vote) "a vote is added" "reported: no step of ckeri votes"
+    , control "withdrawal-from-a-key-account" (withdrawingFrom setting [(AccountId strangerStake, Coin 3000000)] honest) "a withdrawal of a reward from a key's account is added" "reported: no step but the conviction withdraws, and the conviction withdraws nothing from such an account"
+    , control "the-withdrawals-of-a-conviction-in-another-step" (withdrawingFrom setting empties honest) "the two empty withdrawals of a conviction are added to a transaction that is not one" "reported: only the conviction needs them"
+    , control "conviction-withdrawing-one-lovelace" (convictionWithdrawing setting (drop 1 empties <> [(account, Coin 1) | (account, _) <- take 1 empties])) "one of the two withdrawals of the conviction is of 1 lovelace" "reported: the two withdrawals a conviction needs are of 0 lovelace"
+    , control "conviction-with-a-third-withdrawal" (convictionWithdrawing setting (empties <> [(AccountId (ScriptHashObj foreignScriptHash), Coin 0)])) "an empty withdrawal at a third script is added to the conviction" "reported: the account is not one of the two observers"
+    , control "collateral-return-to-another-key" (withCollateral setting (keyAddress setting) plain) "what comes back of the payer's collateral comes back to another key" "reported: if a script fails, somebody else keeps that money"
+    , control "collateral-return-with-another-stake-credential" (withCollateral setting (stakedPayer strangerStake) plain) "what comes back of the collateral comes back to the payer's key with a stake credential that is not the payer's" "reported: the whole address must be the one that paid"
+    ]
+  where
+    control name transacted alteration = Example name transacted (Just alteration)
+    plain = honestTransaction setting
+    honest = withCollateral setting (settingPayer setting) plain
+    empties = [(observer, Coin 0) | observer <- observerAccounts setting]
+    strangerStake = KeyHashObj (KeyHash (fromMaybe (error "28 bytes form a key hash") (hashFromBytes (constantBytes 28 0x33))))
+    stakedPayer stake = case settingPayer setting of
+        Addr network payment _ -> Addr network payment (StakeRefBase stake)
+        other -> other
+    anchor = Anchor (fromMaybe (error "a web address") (textToUrl 64 "https://example.invalid")) (unsafeMakeSafeHash (fromMaybe (error "32 bytes form a hash") (hashFromBytes (constantBytes 32 0x44))))
+    proposal = ProposalProcedure{pProcDeposit = Coin 100000000000, pProcReturnAddr = AccountAddress (settingNetwork setting) (AccountId strangerStake), pProcGovAction = InfoAction, pProcAnchor = anchor}
+    vote = VotingProcedures (Map.singleton (DRepVoter (KeyHashObj (KeyHash (fromMaybe (error "28 bytes form a key hash") (hashFromBytes (constantBytes 28 0x33)))))) (Map.singleton (GovActionId (txIdTx (producer setting)) (GovActionIx 0)) (VotingProcedure VoteYes SNothing)))
+
+-- | The payment rule's satisfying transaction, to which the examples of the rule on what lies outside the outputs add.
+honestTransaction :: Setting -> ConwayTx
+honestTransaction setting = transaction setting (honestOutputs setting) (settingMint setting) []
+
+-- | The reward accounts of the two observers.
+observerAccounts :: Setting -> [AccountId]
+observerAccounts setting = map (AccountId . ScriptHashObj) (settingObservers setting)
+
+-- | The transaction with the output that pays the payer as its collateral, and nothing that comes back of it.
+collateralOnly :: Setting -> ConwayTx -> ConwayTx
+collateralOnly setting tx = tx & bodyTxL . collateralInputsTxBodyL .~ Set.singleton (producedInput setting)
+
+-- | The transaction with that collateral, of which all but 5 ada comes back to the address given.
+withCollateral :: Setting -> Addr -> ConwayTx -> ConwayTx
+withCollateral setting address tx =
+    collateralOnly setting tx
+        & bodyTxL . collateralReturnTxBodyL .~ SJust (mkBasicTxOut address (inject (Coin 45000000)))
+        & bodyTxL . totalCollateralTxBodyL .~ SJust (Coin 5000000)
+
+-- | The transaction with the withdrawals given and no others.
+withdrawingFrom :: Setting -> [(AccountId, Coin)] -> ConwayTx -> ConwayTx
+withdrawingFrom setting rewards tx = tx & bodyTxL . withdrawalsTxBodyL .~ Withdrawals (Map.fromList [(AccountAddress (settingNetwork setting) account, amount) | (account, amount) <- rewards])
+
+-- | The conviction that refunds the checkpoint, with collateral that comes back to the payer and the withdrawals given.
+convictionWithdrawing :: Setting -> [(AccountId, Coin)] -> ConwayTx
+convictionWithdrawing setting rewards =
+    withdrawingFrom setting rewards (withCollateral setting (settingPayer setting) (convicting setting [repaymentOutput (refundKeyAddress setting) 6000000 (TxIn (txIdTx (refundingProducer setting)) (TxIx 0))]))
+
 -- | The burn rule's satisfying example: the chosen attestation burnt, one of it, and nothing else.
 burnOfChosen :: Setting -> ByteString -> Example
 burnOfChosen setting name =
@@ -877,11 +967,12 @@ manifest setting entries =
         , "    }"
         ]
     list entry examples = "[" <> T.intercalate ", " ["{\"transaction\": \"" <> T.pack (exampleDirectory entry </> exampleName example <> ".hex") <> "\", \"producers\": [" <> T.intercalate ", " ["\"" <> T.pack producerFile <> "\"" | producerFile <- producersOf example] <> "]}" | example <- examples] <> "]"
-    -- the producer of what the example spends, and of each configuration record it reads by reference
+    -- the producer of what the example spends, of each configuration record it reads by reference, and of the collateral it puts up
     producersOf example =
         nub $
             producerOf example
                 : [file | (file, tx) <- configurationProducers setting, Set.member (TxIn (txIdTx tx) (TxIx 0)) (exampleTransaction example ^. bodyTxL . referenceInputsTxBodyL)]
+                    <> ["examples/producer.hex" | Set.member (producedInput setting) (exampleTransaction example ^. bodyTxL . collateralInputsTxBodyL)]
                     <> [terminationProducerFile | Set.member (terminationRequest setting) (exampleTransaction example ^. bodyTxL . inputsTxBodyL)]
 
 -- | Lines of several items, the separator after every item but the last.
@@ -962,6 +1053,9 @@ producerOf example = case exampleName example of
     "sweep-to-the-payer" -> "examples/producer-foreign.hex"
     "sweep-to-a-stranger" -> "examples/producer-foreign.hex"
     "donation-on-a-return" -> "examples/producer-application.hex"
+    "conviction-with-its-two-empty-withdrawals" -> "examples/producer-checkpoint-refunding.hex"
+    "conviction-withdrawing-one-lovelace" -> "examples/producer-checkpoint-refunding.hex"
+    "conviction-with-a-third-withdrawal" -> "examples/producer-checkpoint-refunding.hex"
     name
         | "fold-of-two-registrations" `isPrefixOf` name -> "examples/producer-application-two-requests.hex"
         | "fold-of-a-termination" `isPrefixOf` name -> terminationProducerFile

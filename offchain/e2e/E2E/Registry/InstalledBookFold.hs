@@ -1008,6 +1008,15 @@ publishedEntries record deployment =
     scripts = Tx.deploymentScripts deployment
     entry label artifact = (label, "PaymentScript", hexOf (scriptHashBytes (DeploymentScript.artifactScriptHash artifact)))
 
+-- | The two observers a conviction withdraws 0 lovelace from, as the overlay names them, with the hashes the blueprint derives for the deployment.
+observerEntries :: Tx.RegistryDeployment -> [(String, String, String)]
+observerEntries deployment =
+    [ entry "ckeri.enforcement-observer" DeploymentScript.observerEnforcement
+    , entry "ckeri.entitlement-observer" DeploymentScript.observerEntitlement
+    ]
+  where
+    entry label observer = (label, "StakeScript", hexOf (scriptHashBytes (DeploymentScript.artifactScriptHash (observer (scriptsObservers (Tx.deploymentScripts deployment))))))
+
 -- | Deploy the registry in run by key file and make the parties that will sign offline.
 externalSetup :: FilePath -> LSQChannel -> LTxSChannel -> IO ExternalSetup
 externalSetup socket lsq ltxs = do
@@ -2202,6 +2211,7 @@ attestationCommandsJourney _startMs socket lsq ltxs = do
                         , ("ckeri.freshness-attestation-policy", "PaymentScript", hashHex (DeploymentScript.artifactScriptHash expected))
                         ]
                             <> publishedEntries (setupRecord setup) (deploymentOf env0)
+                            <> observerEntries (deploymentOf env0)
                             <> [ ("ckeri.registry", "AssetClass", stateToken)
                                , (stateName, "AssetClass", stateToken)
                                , ("ckeri.registry-configuration", "AssetClass", configurationToken)

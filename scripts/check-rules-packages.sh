@@ -10,8 +10,8 @@
 # package without the join fails its examples check, so the pass comes from the join and not from the package alone; a package of no examples payer is refused.
 #
 # `cq-rdf rules check` judges an example without the inputs no producer made: a satisfying example can then stay silent, and a violating one be reported for another reason. So every package
-# must also have every output an example spends or reads by reference, index included, made by one of the producers its own manifest entry lists, unless the example is named in
-# `left_unresolved`. Controls: a spent input whose producer is swapped for another is found, and so is a record read whose producer is dropped.
+# must also have every output an example spends, reads by reference or puts up as collateral, index included, made by one of the producers its own manifest entry lists, unless the example is named in
+# `left_unresolved`. Controls: a spent input whose producer is swapped for another is found, and so are a record read and a collateral whose producer is dropped.
 #
 # Usage: check-rules-packages.sh PACKAGES_DIR
 set -euo pipefail
@@ -54,11 +54,11 @@ graph() {
     echo "$out"
 }
 
-# needed GRAPH: the outputs a transaction spends or reads by reference, as hash#index. Fails when there is none, or when the inputs it lists and the inputs it declares differ in number.
+# needed GRAPH: the outputs a transaction spends, reads by reference or puts up as collateral, as hash#index. Fails when there is none, or when the inputs it lists and the inputs it declares differ in number.
 needed() {
     local nodes node
-    nodes=$(grep -oE '^_:[0-9a-f]+_(input|refInput)[0-9]+ a cardano:Input' "$1" | cut -d' ' -f1) || return 1
-    [ "$(echo "$nodes" | wc -l)" -eq "$(grep -cE 'cardano:has(Reference)?Input _:' "$1")" ] || return 1
+    nodes=$(grep -oE '^_:[0-9a-f]+_(input|refInput|collateral)[0-9]+ a cardano:Input' "$1" | cut -d' ' -f1) || return 1
+    [ "$(echo "$nodes" | wc -l)" -eq "$(grep -cE 'cardano:has(Reference|Collateral)?Input _:' "$1")" ] || return 1
     for node in $nodes; do
         grep -A2 "^$node a cardano:Input" "$1" | grep -oE 'cardano:txOutRef "[0-9a-f]{64}#[0-9]+"' | grep -oE '[0-9a-f]{64}#[0-9]+' || return 1
     done
@@ -69,7 +69,7 @@ made() {
     grep -oE '^<urn:cardano:utxo:[0-9a-f]{64}:[0-9]+> a cardano:Output' "$1" | grep -oE '[0-9a-f]{64}:[0-9]+' | tr ':' '#'
 }
 
-# unresolved PACKAGE MANIFEST: one line for each entry of the manifest whose example spends or reads an output that no producer of that entry made, or whose inputs cannot be read.
+# unresolved PACKAGE MANIFEST: one line for each entry of the manifest whose example spends, reads or puts up as collateral an output that no producer of that entry made, or whose inputs cannot be read.
 unresolved() {
     local package=$1 manifest=$2 transaction producers producer missing
     jq -r '[.rules[].examples | (.satisfying[], .violating[])] | unique_by([.transaction, .producers]) | .[] | "\(.transaction) \((.producers // []) | join(" "))"' "$manifest" >"$work/entries"
@@ -169,6 +169,8 @@ for name in $names; do
     control_unresolved "$name" "$package" examples/nothing-but-payments/sweep-to-the-payer.hex '["examples/producer-application.hex"]' "a spent input whose producer was swapped"
     control_unresolved "$name" "$package" examples/nothing-but-payments/repayment-return-beside-another-registrys-configuration.hex \
         '(. - ["examples/producer-configuration-of-another-registry.hex"])' "a record read whose producer was dropped"
+    control_unresolved "$name" "$package" examples/nothing-outside-the-outputs/conviction-with-its-two-empty-withdrawals.hex \
+        '(. - ["examples/producer.hex"])' "a collateral whose producer was dropped"
     joined "$package" "$work/$name"
     status=0
     cq-rdf rules check "$work/$name" >"$work/$name.report" 2>&1 || status=$?

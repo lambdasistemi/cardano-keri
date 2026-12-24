@@ -48,7 +48,7 @@ import Control.Monad (forM_)
 import Data.ByteString qualified as BS
 import Data.ByteString.Short qualified as SBS
 import Data.Char (digitToInt)
-import Data.List (isInfixOf, sort)
+import Data.List (isInfixOf, nub, sort)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe)
 import Data.Text.IO qualified as TIO
@@ -83,7 +83,7 @@ payerStakeKey = "9493315cd92eb5d8c4304e67b7e16ae36d61d34502694657811a2c8e"
 
 -- | The scripts and tokens the rendering examples name, and the entities the two tokens of the registry are written as.
 renderedScripts :: OverlayScripts
-renderedScripts = OverlayScripts (BS.replicate 28 1) (BS.replicate 28 2) (BS.replicate 28 3) (BS.replicate 28 4) [] (BS.replicate 32 5) (BS.replicate 32 6)
+renderedScripts = OverlayScripts (BS.replicate 28 1) (BS.replicate 28 2) (BS.replicate 28 3) (BS.replicate 28 4) [] (BS.replicate 32 5) (BS.replicate 32 6) (BS.replicate 28 7) (BS.replicate 28 8)
 
 renderedRegistry :: [(String, String)]
 renderedRegistry = [("ckeri.registry", stateToken), (hex (BS.replicate 32 5), stateToken), ("ckeri.registry-configuration", asset 1 6)]
@@ -152,6 +152,7 @@ deploymentIdentifiers world work = do
           , script "ckeri.freshness-attestation-policy" policy
           ]
             <> publishedOf deployment
+            <> observersOf deployment
             <> [("ckeri.registry", stateToken), (hex (SBS.fromShort stateName), stateToken), ("ckeri.registry-configuration", configurationToken)]
         , policy
         )
@@ -171,6 +172,17 @@ publishedOf deployment =
   where
     scripts = deploymentScripts deployment
     named label artifact = (label, identifierIri "PaymentScript" (hex (scriptHashBytes (artifactScriptHash artifact))))
+
+{- | The two observers a conviction runs, as the blueprint derives them for the deployment: identifiers of stake scripts, the kind of a withdrawal's account. That they are the
+two its checkpoint validator is applied to is an example of its own in 'spec', which reads the hashes in the program.
+-}
+observersOf :: RegistryDeployment -> [(String, String)]
+observersOf deployment =
+    [ ("ckeri.enforcement-observer", identifierIri "StakeScript" (hashOf observerEnforcement))
+    , ("ckeri.entitlement-observer", identifierIri "StakeScript" (hashOf observerEntitlement))
+    ]
+  where
+    hashOf observer = hex (scriptHashBytes (artifactScriptHash (observer (scriptsObservers (deploymentScripts deployment)))))
 
 {- | An overlay as written, with the identifiers two of its names reference exchanged and everything else left as it was: each name then resolves to the
 other's hash.
@@ -242,6 +254,8 @@ spec = describe "#749 ckeri registry overlay, run whole" $ around_ withinOneMinu
                     , ("ckeri.state-program", identifierIri "PaymentScript" (hex (BS.replicate 28 2)))
                     , ("ckeri.checkpoint", identifierIri "PaymentScript" (hex (BS.replicate 28 3)))
                     , ("ckeri.freshness-attestation-policy", identifierIri "PaymentScript" (hex (BS.replicate 28 4)))
+                    , ("ckeri.enforcement-observer", identifierIri "StakeScript" (hex (BS.replicate 28 7)))
+                    , ("ckeri.entitlement-observer", identifierIri "StakeScript" (hex (BS.replicate 28 8)))
                     ]
                         <> renderedRegistry
                 payer = ("signer.payer", identifierIri "PaymentKey" payerKey)
@@ -255,7 +269,17 @@ spec = describe "#749 ckeri registry overlay, run whole" $ around_ withinOneMinu
             let out = work </> "rendered.ttl"
             TIO.writeFile out (renderOverlay renderedScripts Nothing Nothing)
             named <- overlayIdentifiers out
-            map fst named `shouldMatchList` (["ckeri.application", "ckeri.state-program", "ckeri.checkpoint", "ckeri.freshness-attestation-policy"] <> map fst renderedRegistry)
+            map fst named `shouldMatchList` (["ckeri.application", "ckeri.state-program", "ckeri.checkpoint", "ckeri.freshness-attestation-policy", "ckeri.enforcement-observer", "ckeri.entitlement-observer"] <> map fst renderedRegistry)
+    it "names as observers two scripts the deployed checkpoint validator is applied to: their hashes are in its program, and the same bytes in reverse are not" $ do
+        world <- newAttestedWorld 1_000
+        deployment <- either (const (fail "the deployment of the world is not derived from its record")) pure (deriveRecordedDeployment (worldBlueprint world) (deployedIdentity (worldDeployed world)) (deployedRecord (worldDeployed world)))
+        let program = SBS.fromShort (artifactProgram (scriptsCheckpoint (deploymentScripts deployment)))
+            hashOf observer = scriptHashBytes (artifactScriptHash (observer (scriptsObservers (deploymentScripts deployment))))
+            hashes = [hashOf observerEnforcement, hashOf observerEntitlement]
+        length (nub hashes) `shouldBe` 2
+        forM_ hashes $ \hash -> do
+            hash `shouldSatisfy` (`BS.isInfixOf` program)
+            BS.reverse hash `shouldNotSatisfy` (`BS.isInfixOf` program)
     it "refuses a state token the chain does not resolve, with nothing spent and nothing written" $ do
         world <- newAttestedWorld 1_000
         blueprint <- getEnv "KERI_ATTESTED_BLUEPRINT"

@@ -1,0 +1,171 @@
+# A transaction carries no staking certificate, governance proposal, vote or reward withdrawal beyond those its step needs, and what comes back of its collateral comes back to whoever
+# paid it; checked before it is signed.
+#
+# A transaction can take money from the person who signs it through fields that are neither inputs nor outputs: the deposit of a certificate, which whoever holds the certificate's key
+# collects later; the deposit of a proposal, which the chain pays back to the account the proposal names; and the collateral, whose return the transaction can send anywhere when a script
+# fails. The chain accepts all three with the payer's signature alone. The payment rule (nothing-but-payments.shacl.ttl) reads the outputs and sees none of them.
+#
+# What a step needs is a list, and it is empty for every step but one:
+#   - no step of ckeri, the ten transactions of a deployment included, needs a certificate, a proposal, a vote or a withdrawal;
+#   - the conviction of a checkpoint needs two withdrawals of no lovelace, one for each of the two observer scripts its validator makes run (`ran_observed_enforcement` of
+#     onchain/validators/checkpoint_register.ak). A transaction is a conviction when it spends an input resolved to the checkpoint script with the action `Convict` (constructor 1 with
+#     exactly two fields, a key and a payout index), read as the payment rule reads it. Its withdrawals must be of 0 lovelace, at the two observers the overlay names
+#     (ckeri.enforcement-observer and ckeri.entitlement-observer); the ledger allows one withdrawal for each account, so there is at most one of each.
+#
+# The collateral: when the transaction has a collateral return, the whole address of the return (`cardano:addressBytesHex`: network, payment part and stake part) must be the whole address of
+# every collateral input, read from the output that input spends (`cardano:resolvedTo`; a bundle of version 2 carries the transactions that made them). Collateral of two owners admits
+# no return. When the graph does not give the output a collateral input spends, nobody can tell who paid it: the return is then accepted at the payer's own address, the one the overlay names,
+# and nowhere else.
+#
+# Every report is one sentence that says what the transaction carries and what it would cost. An overlay that names no checkpoint script or no observer (one an older
+# `ckeri` wrote) accepts no withdrawal, and one that names no payer accepts no return of collateral it cannot trace: a missing name reports and never passes.
+#
+# Features used: those of nothing-but-payments.shacl.ttl.
+#
+# Enforces `CardanoKeri.Signer.NothingBesideTheStep` and `CardanoKeri.Signer.CollateralReturnsToItsOwner` (lean/CardanoKeri/Signer/OutsideOutputs.lean).
+#
+# Not checked: the fee, and how much of the collateral a failed script gives up: the return may be small, or absent. That money goes to the chain and to nobody else
+# (`collateral_given_up_is_not_bounded`, lean/CardanoKeri/Signer/OutsideControls.lean).
+
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix cardano: <https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano#> .
+@prefix : <urn:ckeri:rule#> .
+
+:NothingOutsideTheOutputs a sh:NodeShape ;
+  sh:targetSubjectsOf rdf:type ;
+  sh:sparql [
+    a sh:SPARQLConstraint ;
+    sh:message "the transaction carries a staking certificate, which no step of ckeri needs: its deposit is taken from your money, and whoever holds the key it names can collect it" ;
+    sh:severity sh:Violation ;
+    sh:select """
+      PREFIX cardano: <https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano#>
+      SELECT $this WHERE {
+        $this a cardano:Transaction .
+        $this cardano:hasCertificate ?certificate .
+      }
+    """
+  ] ;
+  sh:sparql [
+    a sh:SPARQLConstraint ;
+    sh:message "the transaction carries a governance proposal, which no step of ckeri needs: its deposit is taken from your money and is paid back later to the account the proposal names" ;
+    sh:severity sh:Violation ;
+    sh:select """
+      PREFIX cardano: <https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano#>
+      SELECT $this WHERE {
+        $this a cardano:Transaction .
+        $this cardano:hasProposal ?proposal .
+      }
+    """
+  ] ;
+  sh:sparql [
+    a sh:SPARQLConstraint ;
+    sh:message "the transaction carries a governance vote, which no step of ckeri needs" ;
+    sh:severity sh:Violation ;
+    sh:select """
+      PREFIX cardano: <https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano#>
+      SELECT $this WHERE {
+        $this a cardano:Transaction .
+        $this cardano:hasVote ?vote .
+      }
+    """
+  ] ;
+  sh:sparql [
+    a sh:SPARQLConstraint ;
+    sh:message "the transaction withdraws from a reward account, which only the conviction of a checkpoint needs, and this transaction is not one" ;
+    sh:severity sh:Violation ;
+    sh:select """
+      PREFIX cardano: <https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano#>
+      PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+      SELECT $this WHERE {
+        $this a cardano:Transaction .
+        $this cardano:hasWithdrawal ?withdrawal .
+        FILTER NOT EXISTS {
+          $this cardano:hasRedeemer ?redeemer ; cardano:hasInput ?input .
+          ?redeemer cardano:hasPurpose "Spend" ; cardano:redeemerFor ?spent ; cardano:hasData ?redeemerData .
+          ?input cardano:fromTxOutRef ?spent ; cardano:resolvedTo ?resolved .
+          ?resolved cardano:atAddress ?spentAddress .
+          ?spentAddress cardano:hasPaymentCredential ?spentCredential .
+          ?spentCredential cardano:hasIdentifier ?spentScript .
+          ?script a cardano:Entity ; rdfs:label "ckeri.checkpoint" ; cardano:hasIdentifier ?spentScript .
+          ?redeemerData cardano:hasPlutusData ?action .
+          ?action a cardano:PlutusConstr ; cardano:constrIndex 1 ; cardano:hasField ?keyField ; cardano:hasField ?payoutField .
+          ?keyField cardano:fieldIndex 0 ; cardano:fieldValue ?keyNode .
+          ?keyNode a cardano:PlutusBytes .
+          ?payoutField cardano:fieldIndex 1 ; cardano:fieldValue ?payoutNode .
+          ?payoutNode a cardano:PlutusInteger .
+          FILTER NOT EXISTS { ?action cardano:hasField ?extraActionField . ?extraActionField cardano:fieldIndex ?extraActionIndex . FILTER (?extraActionIndex != 0) . FILTER (?extraActionIndex != 1) }
+        }
+      }
+    """
+  ] ;
+  sh:sparql [
+    a sh:SPARQLConstraint ;
+    sh:message "the transaction withdraws an amount from a reward account: the two withdrawals the conviction of a checkpoint needs are of 0 lovelace" ;
+    sh:severity sh:Violation ;
+    sh:select """
+      PREFIX cardano: <https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano#>
+      SELECT $this WHERE {
+        $this a cardano:Transaction .
+        $this cardano:hasWithdrawal ?withdrawal .
+        FILTER NOT EXISTS { ?withdrawal cardano:lovelace 0 }
+      }
+    """
+  ] ;
+  sh:sparql [
+    a sh:SPARQLConstraint ;
+    sh:message "the transaction withdraws from a reward account that is not one of the deployment's two observer scripts, the only two the conviction of a checkpoint needs" ;
+    sh:severity sh:Violation ;
+    sh:select """
+      PREFIX cardano: <https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano#>
+      PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+      SELECT $this WHERE {
+        $this a cardano:Transaction .
+        $this cardano:hasWithdrawal ?withdrawal .
+        FILTER NOT EXISTS {
+          ?withdrawal cardano:withdrawalAccount ?account . ?account cardano:leafType "StakeScript" ; cardano:bytesHex ?hex .
+          ?observer a cardano:Entity ; rdfs:label "ckeri.enforcement-observer" ; cardano:hasIdentifier ?known . ?known cardano:bytesHex ?hex
+        }
+        FILTER NOT EXISTS {
+          ?withdrawal cardano:withdrawalAccount ?account . ?account cardano:leafType "StakeScript" ; cardano:bytesHex ?hex .
+          ?observer a cardano:Entity ; rdfs:label "ckeri.entitlement-observer" ; cardano:hasIdentifier ?known . ?known cardano:bytesHex ?hex
+        }
+      }
+    """
+  ] ;
+  sh:sparql [
+    a sh:SPARQLConstraint ;
+    sh:message "what comes back of the collateral does not come back to whoever paid it: if a script fails, somebody else keeps that money" ;
+    sh:severity sh:Violation ;
+    sh:select """
+      PREFIX cardano: <https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano#>
+      SELECT $this WHERE {
+        $this a cardano:Transaction .
+        $this cardano:hasCollateralReturn ?return ; cardano:hasCollateralInput ?input .
+        ?input cardano:resolvedTo ?paid .
+        FILTER NOT EXISTS {
+          ?paid cardano:atAddress ?paidAddress . ?paidAddress cardano:addressBytesHex ?hex .
+          ?return cardano:atAddress ?returnAddress . ?returnAddress cardano:addressBytesHex ?hex
+        }
+      }
+    """
+  ] ;
+  sh:sparql [
+    a sh:SPARQLConstraint ;
+    sh:message "what comes back of the collateral does not come back to your address, and the bundle does not say who paid the collateral: if a script fails, somebody else may keep that money" ;
+    sh:severity sh:Violation ;
+    sh:select """
+      PREFIX cardano: <https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano#>
+      PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+      SELECT $this WHERE {
+        $this a cardano:Transaction .
+        $this cardano:hasCollateralReturn ?return ; cardano:hasCollateralInput ?input .
+        FILTER NOT EXISTS { ?input cardano:resolvedTo ?paid }
+        FILTER NOT EXISTS {
+          ?return cardano:atAddress ?returnAddress . ?returnAddress cardano:bech32 ?text .
+          ?payer a cardano:Entity ; rdfs:label "signer.payer" ; cardano:hasIdentifier ?key . ?key cardano:bytesHex ?keyHex .
+          ?payerAddress a cardano:Entity ; rdfs:label ?text ; cardano:hasIdentifier ?addressKey . ?addressKey cardano:bytesHex ?keyHex
+        }
+      }
+    """
+  ] .

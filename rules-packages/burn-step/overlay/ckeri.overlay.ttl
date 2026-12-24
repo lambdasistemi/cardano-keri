@@ -42,6 +42,22 @@ _:ckeri_hash_proof_policy a cardano:Identifier ;
   cardano:leafType "PaymentScript" ;
   cardano:bytesHex "889950f21c68e7b7d6a364b2b83513fa7390d658e186e88e6a730da0" .
 
+:ckeri_enforcement_observer a cardano:Entity ;
+  rdfs:label "ckeri.enforcement-observer" ;
+  cardano:hasIdentifier _:ckeri_enforcement_observer .
+
+_:ckeri_enforcement_observer a cardano:Identifier ;
+  cardano:leafType "StakeScript" ;
+  cardano:bytesHex "07070707070707070707070707070707070707070707070707070707" .
+
+:ckeri_entitlement_observer a cardano:Entity ;
+  rdfs:label "ckeri.entitlement-observer" ;
+  cardano:hasIdentifier _:ckeri_entitlement_observer .
+
+_:ckeri_entitlement_observer a cardano:Identifier ;
+  cardano:leafType "StakeScript" ;
+  cardano:bytesHex "08080808080808080808080808080808080808080808080808080808" .
+
 :signer_burn_attestation a cardano:Entity ;
   rdfs:label "signer.burn-attestation" ;
   cardano:hasIdentifier _:signer_burn_attestation .

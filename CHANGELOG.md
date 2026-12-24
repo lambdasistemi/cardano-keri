@@ -11,8 +11,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - on Ubuntu, installing the DEB leaves `/bin.usr-is-merged` writable by root alone, when it is empty and root's. The DEB of 0.14.0 and of the releases before it left that folder writable by every user of the machine
 
+- the rule set packages for signers refuse a transaction that carries a staking certificate, a governance proposal, a vote or a withdrawal the step does not need, or whose collateral comes back to somebody else than whoever paid it. A builder could take a signer's money through these fields, and the packages of 0.14.1 and earlier pass them. **Packages you already have keep the older checks: write them again with this `ckeri`, for every registry you sign for** (`ckeri registry rules-package`). The guide says [how to see which package you have](docs/user/signer-rules.md#an-older-package-keeps-the-older-checks)
+
 ### Changed
 
+- the packages warn of a fee above 10 ADA and of more than 15 ADA of collateral at risk, or an amount of collateral the bundle does not tell. A warning does not stop the signing
+- a package or an overlay written again names the two observers of the registry. The new rule beside an overlay written by an older `ckeri` refuses every conviction until the overlay is written again
 - the DEB and the RPM put the command at `/usr/bin/ckeri`. Where `/bin` leads to `/usr/bin`, as on current Debian, Ubuntu and Fedora, `/bin/ckeri` still answers; on a system where `/bin` is a folder of its own, `/bin/ckeri` is gone after the upgrade
 - the demo's page, the `ckeri` skill and the contributor instructions open the demo shell by the last release instead of the main branch, which could give two commands of one session two builds; the release pull request moves that name with the version
 

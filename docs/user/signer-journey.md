@@ -45,10 +45,10 @@ Which package to use for the step you are asked to sign:
 
 | step you are about to sign | package | rules in it |
 |---|---|---|
-| the burn of an attestation you chose | the package of that registry written for that attestation (`burn-step`) | the burn rule, the payment rule, the rule on carried scripts |
-| any other step | the package of the registry (`other-steps`) | the payment rule, the rule on carried scripts |
+| the burn of an attestation you chose | the package of that registry written for that attestation (`burn-step`) | the burn rule, the payment rule, the rule on carried scripts, the rule on what lies outside the outputs, the two warnings |
+| any other step | the package of the registry (`other-steps`) | the payment rule, the rule on carried scripts, the rule on what lies outside the outputs, the two warnings |
 
-The burn package is one per attestation burned, because the burn rule needs to know which attestation you chose; a bundle for any other step is always refused by it. A burn checked with the other package passes the burn although it burns more than you chose, because that package has no burn rule: use the burn package for a burn. The page [Check a transaction before you sign it](signer-rules.md#let-the-wallet-run-the-rules) says what is in each.
+The burn package is one per attestation burned, because the burn rule needs to know which attestation you chose; a bundle for any other step is always refused by it. A burn checked with the other package passes the burn although it burns more than you chose, because that package has no burn rule: use the burn package for a burn. The page [Check a transaction before you sign it](signer-rules.md#let-the-wallet-run-the-rules) says what is in each. **A package written by `ckeri` 0.14.1 or earlier does not have the last two**, and nothing says so when you use it: [how to see which package you have](signer-rules.md#an-older-package-keeps-the-older-checks).
 
 Pin the identity you were given when you check and when you sign (steps 3 and 4, `--rules-identity`): a folder that differs by one byte is refused before anything else is read. The identity of a folder you hold is on the first line of what `cwt bundle check` prints, `rule set: <name> <version> <identity>`, so you can compare it with the published one before you trust the folder.
 
@@ -82,7 +82,7 @@ The example `stranger-output` of the package, the same step with a third output 
 --8<-- "docs-includes/signer-journey/bundle-check-refused.txt"
 ```
 
-A rule can also only warn. A fee above 10 ADA, or more than 15 ADA of collateral that is lost if a script fails, goes to the network and to nobody else, so it is shown and refuses nothing: the check ends with status 0. When you sign, the warning is the last thing printed before your passphrase is asked. **Read it before you type the passphrase**: no honest step comes near these amounts.
+A rule can also only warn. A fee above 10 ADA, or more than 15 ADA of collateral that is lost if a script fails, goes to the network and to nobody else, so it is shown and refuses nothing: the check ends with status 0. When you sign, the warning is the last thing printed before your passphrase is asked. **Read it before you type the passphrase**: with the parameters of preprod on 24 November 2026 no step has to pay more than 8.942675 ADA, or to put more than 13.414013 ADA of collateral at risk, so whoever built this one asks for more than it needs.
 
 ```text
 --8<-- "docs-includes/signer-journey/bundle-check-warned.txt"

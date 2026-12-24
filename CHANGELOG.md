@@ -6,34 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
+
 ## 0.15.0
-
-### Added
-
-- report a treasury donation that is not what the step owes (#899)
-
-### Fixed
-
-- match the donation's datums whole and price each fold at its own registry (#899)
-
-### Documentation
-
-- say what a new direct dependency costs the CI runners (#899)
-- say what a refutation is read by and what it leaves unread (#899)
-- which checkpoint spends are a refutation, and what an unreadable step without a donation means (#899)
-- specify the donation as exactly what the step owes (#899)
-
-### Testing
-
-- add examples of folds with their dues and of wrong donations (#899)
-- expect whole-shape matches and one price per registry (#899)
-- pin what each donation report says (#899)
-- expect a treasury donation other than the step's dues to be reported (#899)
-
-### Maintenance
-
-- regenerate with the donation rule that reads whole shapes (#899)
-
 
 This release makes `ckeri` check a registration before it spends. One it finds cannot be sent is refused with nothing sent, a wallet too small for one is told what to add when that can be worked out, and a write the ledger refuses says why in one line when `ckeri` knows the reason. A signer who checks with the rule set package is now told when a treasury donation is not what the step owes. `ckeri` runs on Singular 4.0.0 and on the wallet of cardano-wallet-tools 0.15.0. The contracts did not change: a registry deployed with 0.14.x is used as it is, with its journals and saved bundles.
 
@@ -48,6 +22,7 @@ This release makes `ckeri` check a registration before it spends. One it finds c
 
 - the payment rule of the rule set package reports a treasury donation that is not what the step owes: the registration cost for each registration folded, what the request holds above the minimum tip for each termination folded, and nothing for any other step. The validators accept more than that, and the difference comes out of the signer's money. The donation of a suspension's refutation is not judged
 - `ckeri wallet sign-tx --expected-key-hash HASH` refuses to sign with any other key, and `--allow-unlisted-key` signs with a key that the transaction does not list
+- the demo page of the `ckeri` skill has a step for the day before: turn on the two features of Nix that the entry needs, have the two caches of built programs added, and check that Nix takes programs from them. Without the caches the first entry builds from source, which takes hours
 
 ### Changed
 
@@ -74,6 +49,7 @@ This release makes `ckeri` check a registration before it spends. One it finds c
 - `ckeri wallet sign-tx` reads the whole transaction from standard input before it names the signer, so a script must not wait for that line before it sends it. Input that is not a complete transaction is refused with status 21, with `--allow-unlisted-key` too
 - the DEB and the RPM put the command at `/usr/bin/ckeri`. Where `/bin` leads to `/usr/bin`, as on current Debian, Ubuntu and Fedora, `/bin/ckeri` still answers; on a system where `/bin` is a folder of its own, `/bin/ckeri` is gone after the upgrade
 - the demo's page, the `ckeri` skill and the contributor instructions open the demo shell by the last release instead of the main branch, which could give two commands of one session two builds; the release pull request moves that name with the version
+- `offchain/flake.nix` names no binary cache any more. To have `nix build` and `nix develop` download haskell.nix's compilers and libraries instead of building them, add `https://cache.iog.io` to `extra-substituters` and its key `cache.iog.io:WRJe6Seo/cztEAe2f1vTQw26eX+7A37tnps9jdUsgJA=` to `extra-trusted-public-keys` in your own Nix configuration (with a multi-user Nix that is the system's file). Nix then accepts anything signed with that key
 
 ### Fixed
 

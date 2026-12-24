@@ -623,6 +623,7 @@
               inputs.cardanoLedgerRdf.packages.${system}.cq-rdf
               pkgs.bash
               pkgs.coreutils
+              pkgs.diffutils
               pkgs.gnugrep
               pkgs.jq
               # the wrapper of Apache Jena's shacl finds java with which

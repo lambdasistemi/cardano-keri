@@ -579,10 +579,11 @@ made with its Bool mirror. The controls are in `Controls.lean`: `fold_donation_i
 
 `OutsideOutputs.lean` states what a signer checks of the fields that are neither inputs nor outputs:
 no certificate, proposal or vote, and no withdrawal but the ones the step needs
-(`NothingBesideTheStep`), and a collateral return at the whole address of every collateral input
-(`CollateralReturnsToItsOwner`). A fourth campaign of fifteen mutants, one per guard and two for the
+(`NothingBesideTheStep`), and a collateral return at the whole address of every collateral input, of
+which there is at least one
+(`CollateralReturnsToItsOwner`). A fourth campaign of sixteen mutants, one per guard and two for the
 list of what a step needs (`signer-mutants/mutants4.sh`, results in
-`signer-mutants/results-fourth-campaign.txt`): fifteen killed, none survived. Each edit to a statement
+`signer-mutants/results-fourth-campaign.txt`): sixteen killed, none survived. Each edit to a statement
 is made with its Bool mirror. The controls are in `OutsideControls.lean`. The campaign names, for
 each mutant, the control that must be judged the other way, and only that is a kill; it is the first
 of the third column, and the others failed too.
@@ -603,6 +604,7 @@ of the third column, and the others failed too.
 | `return-owner-dropped` | the collateral may come back to anybody | `collateral_return_elsewhere_is_refused`, `collateral_return_with_another_stake_reference_is_refused`, `collateral_of_two_owners_admits_no_return` |
 | `return-owner-by-key-only` | the payment part of the address is compared and the stake part is not | `collateral_return_with_another_stake_reference_is_refused` |
 | `return-to-one-owner-suffices` | the return may be at one of several owners | `collateral_of_two_owners_admits_no_return` |
+| `return-that-nobody-paid-allowed` | a return with no collateral input is accepted | `collateral_return_that_nobody_paid_is_refused` |
 | `withdrawal-need-not-run` | the two observations of a transaction need not agree on the scripts that run | `withdrawal_of_a_script_that_does_not_run_is_another_transaction` |
 
 ### Reading the campaign

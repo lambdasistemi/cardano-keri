@@ -22,7 +22,7 @@ The campaigns recorded in `../SIGNER-STATEMENTS-MUTANTS.md`: one edit to one gua
 * `gen-table.pl SCRIPT RESULTS...`: the tables of `../SIGNER-STATEMENTS-MUTANTS.md`, classified from
   the evidence of each result line, less what the campaign's `nothing-changed` line also reports.
 * `mutants3.sh`: the third, the guards of the donation clause (10 mutants). `ONLY` as above.
-* `mutants4.sh`: the fourth, what a signer checks outside the inputs and the outputs (15 mutants, and
+* `mutants4.sh`: the fourth, what a signer checks outside the inputs and the outputs (16 mutants, and
   one edit that changes nothing, which must not be a kill). `ONLY` as above.
 * `mutants5.sh`: the fifth, the level of each row and the two amounts above which a signer is warned
   (10 mutants, and one edit that changes nothing). `ONLY` as above.

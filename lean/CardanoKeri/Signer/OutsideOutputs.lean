@@ -142,13 +142,16 @@ theorem nothingBesideTheStepB_iff (v : Observers) (step : SignedStep) (b : Besid
   simp only [Bool.and_eq_true, List.isEmpty_iff, List.all_eq_true, decide_eq_true_eq, and_assoc]
 
 /-- **The collateral comes back to whoever paid it**: a collateral return is at the full address of
-every collateral input. Collateral of two owners admits no return. -/
+every collateral input, and there is at least one: when nobody paid, no return can go to whoever
+paid. Collateral of two owners admits no return. -/
 def CollateralReturnsToItsOwner (b : BesideOutputs) : Prop :=
-  ∀ back ∈ b.collateralReturn, ∀ paid ∈ b.collateralInputs, back.address = paid.address
+  ∀ back ∈ b.collateralReturn,
+    b.collateralInputs ≠ [] ∧ ∀ paid ∈ b.collateralInputs, back.address = paid.address
 
 def collateralReturnsToItsOwnerB (b : BesideOutputs) : Bool :=
   match b.collateralReturn with
-  | some back => b.collateralInputs.all fun paid => back.address == paid.address
+  | some back =>
+    !b.collateralInputs.isEmpty && b.collateralInputs.all fun paid => back.address == paid.address
   | none => true
 
 /-- The Bool mirror of `CollateralReturnsToItsOwner` agrees with it. -/
@@ -224,17 +227,17 @@ theorem nothing_beside_leaves_the_models_balance (v : Observers) (step : SignedS
 def collateralGivenUp (b : BesideOutputs) : Nat :=
   (b.collateralInputs.map (·.lovelace)).sum - ((b.collateralReturn.map (·.lovelace)).getD 0)
 
-/-- **Whose the collateral return is.** When there is collateral and the payer put up all of it,
-what comes back is at the payer's address. The statement says who receives the return; it is no
+/-- **Whose the collateral return is.** When all the collateral is the payer's, what comes back is at
+the payer's address. The statement says who receives the return; it is no
 balance of a failed transaction and does not say how much is given up. -/
 theorem the_collateral_return_is_the_payers (b : BesideOutputs) (payer : Address)
     (posted : ∀ paid ∈ b.collateralInputs, returnsTo payer paid = true)
-    (some_ : b.collateralInputs ≠ [])
     (owned : CollateralReturnsToItsOwner b) :
     ∀ back ∈ b.collateralReturn, returnsTo payer back = true := by
   intro back hb
+  obtain ⟨some_, all_⟩ := owned back hb
   obtain ⟨paid, hp⟩ := List.exists_mem_of_ne_nil _ some_
-  have same := owned back hb paid hp
+  have same := all_ paid hp
   have mine := posted paid hp
   simp only [returnsTo, beq_iff_eq] at mine ⊢
   exact same.trans mine

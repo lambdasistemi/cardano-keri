@@ -133,6 +133,15 @@ theorem collateral_of_two_owners_admits_no_return :
         collateralInputs := [bookerFunds, cash 102 1 builder 2]
         collateralReturn := some (cash 102 0 builder 9)} := by decide
 
+/-- A return with no collateral input: nobody paid, so it is refused at any address, the payer's
+own included. -/
+theorem collateral_return_that_nobody_paid_is_refused :
+    ¬ CollateralReturnsToItsOwner {bookingBeside with collateralInputs := []} ∧
+    ¬ CollateralReturnsToItsOwner
+      {bookingBeside with
+        collateralInputs := []
+        collateralReturn := some (cash 102 0 builder 9)} := by decide
+
 /-- A withdrawal at a script's account that the first observation does not show running belongs to another
 transaction: the two observations are read of one. -/
 theorem withdrawal_of_a_script_that_does_not_run_is_another_transaction :

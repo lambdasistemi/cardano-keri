@@ -32,6 +32,7 @@ mu termination-fold-needs-the-convictions no_application_action_needs_a_withdraw
 mu return-owner-dropped collateral_return_elsewhere_is_refused $O '∀ paid ∈ b.collateralInputs, back.address = paid.address' '∀ paid ∈ b.collateralInputs, back.address = back.address' $O 'b.collateralInputs.all fun paid => back.address == paid.address' 'b.collateralInputs.all fun _ => true'
 mu return-owner-by-key-only collateral_return_with_another_stake_reference_is_refused $O '∀ paid ∈ b.collateralInputs, back.address = paid.address' '∀ paid ∈ b.collateralInputs, back.credential = paid.credential' $O 'b.collateralInputs.all fun paid => back.address == paid.address' 'b.collateralInputs.all fun paid => back.credential == paid.credential'
 mu return-to-one-owner-suffices collateral_of_two_owners_admits_no_return $O '∀ paid ∈ b.collateralInputs, back.address = paid.address' '∃ paid ∈ b.collateralInputs, back.address = paid.address' $O 'b.collateralInputs.all fun paid => back.address == paid.address' 'b.collateralInputs.any fun paid => back.address == paid.address'
+mu return-that-nobody-paid-allowed collateral_return_that_nobody_paid_is_refused $O 'b.collateralInputs ≠ [] ∧ ∀ paid' '∀ paid' $O '!b.collateralInputs.isEmpty && b.collateralInputs.all' 'b.collateralInputs.all'
 # --- the two observations of one transaction
 mu withdrawal-need-not-run withdrawal_of_a_script_that_does_not_run_is_another_transaction $O '→ w.account ∈ o.assets.invoked' '→ True'
 # --- the control of the campaign itself: an edit that changes nothing must not be a kill

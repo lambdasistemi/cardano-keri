@@ -610,3 +610,26 @@ killed, none survived. Each edit to a statement is made with its Bool mirror. Th
 * **What the statements do not bound.** The fee, and how much of the collateral a failed script gives
   up: `collateral_given_up_is_not_bounded` exhibits a transaction with no return, and one that
   returns a single lovelace, that both statements accept.
+
+## Which rows refuse, and which warn
+
+`RuleLevels.lean` names the level of each row of the rule on what lies outside the outputs: what can
+take the signer's money refuses, what can only waste it warns. A fifth campaign of ten mutants
+(`signer-mutants/mutants5.sh`, results in `signer-mutants/results-fifth-campaign.txt`): ten killed,
+none survived. The controls are in the same file, under `Outside`.
+
+| mutant | what it changes | killed by |
+|---|---|---|
+| `certificates-only-warn` | a certificate is warned of and not refused | `the_rows_that_refuse`, `a_stricter_signer_refuses_more` |
+| `collateral-return-only-warns` | a collateral return to somebody else is warned of and not refused | `the_rows_that_refuse` |
+| `high-fee-refuses` | a high fee refuses | `the_rows_that_refuse` |
+| `collateral-at-risk-refuses` | much collateral at risk refuses | `the_rows_that_refuse` |
+| `fee-warned-at-the-amount` | 10 ADA of fee is warned of | `the_amounts_themselves_are_not_warned` |
+| `collateral-warned-at-the-amount` | 15 ADA of collateral at risk is warned of | `the_amounts_themselves_are_not_warned` |
+| `fee-amount-below-an-honest-fee` | the amount is 8 ADA, under the highest honest fee | `the_amounts_themselves_are_not_warned`, `within_the_parameters_nothing_is_warned` |
+| `collateral-amount-below-an-honest-one` | the amount is 13 ADA, under the highest honest collateral | `the_amounts_themselves_are_not_warned`, `within_the_parameters_nothing_is_warned` |
+| `return-not-counted` | what comes back counts as lost | `what_comes_back_is_not_at_risk` |
+| `weaker-taken-for-stricter` | a weaker choice of levels passes for a stricter one | `a_weaker_choice_is_not_stricter`, `stricter_never_admits_a_refused` |
+
+`nothing-changed` is the control of the campaign, as in the fourth: its line shows what any edit
+reports, and that is not counted above.

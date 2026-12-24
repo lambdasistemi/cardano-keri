@@ -115,7 +115,7 @@ stage() {
   done
 }
 
-TARGET_A="CardanoKeri.Signer.Controls CardanoKeri.Signer.Burn CardanoKeri.Signer.GuardControls CardanoKeri.Signer.PaymentControls CardanoKeri.Signer.Composition CardanoKeri.Signer.OutsideControls"
+TARGET_A="CardanoKeri.Signer.Controls CardanoKeri.Signer.Burn CardanoKeri.Signer.GuardControls CardanoKeri.Signer.PaymentControls CardanoKeri.Signer.Composition CardanoKeri.Signer.OutsideControls CardanoKeri.Signer.RuleLevels"
 if [ "$MODE" = mirror ]; then
   stage M CardanoKeri.Signer.Protection
   stage N $TARGET_A

@@ -7,24 +7,73 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+This release makes `ckeri` check a registration before it spends. One it finds cannot be sent is refused with nothing sent, a wallet too small for one is told what to add when that can be worked out, and a write the ledger refuses says why in one line when `ckeri` knows the reason. A signer who checks with the rule set package is now told when a treasury donation is not what the step owes. `ckeri` runs on Singular 4.0.0 and on the wallet of cardano-wallet-tools 0.15.0. The contracts did not change: a registry deployed with 0.14.x is used as it is, with its journals and saved bundles.
+
+**Before you upgrade, check anything that reads the exit status of `ckeri` or the screen of `ckeri wallet sign`, signs with `ckeri wallet sign-tx`, or gives a provider address that is not a plain `http` or `https` one.** Some statuses changed, `sign-tx` now refuses a key that the transaction does not list as a required signer (`--allow-unlisted-key` signs all the same), and such an address is refused. The statuses, old and new, are under "Changed". If you still have the DEB or the RPM of a release before 0.14.1, replace it, as that release says.
+
+**If you sign with a rules package, write it again with this `ckeri`, for every registry you sign for.** The package now makes the wallet refuse a transaction that carries a staking certificate, a governance proposal, a vote or a withdrawal the step does not need. If any collateral comes back, it must go to the full address of whoever paid it, or the wallet refuses. It warns of a fee above 10 ADA, of more than 15 ADA of collateral at risk, and of collateral whose amount the bundle does not tell; you can still sign then. A package you already have keeps the older checks, and one written by an earlier release does not check the donation either: a newer `ckeri` or wallet does not change it, and neither tells you. For an existing registry nothing changes on the chain. Install this version, then write the package into a new folder, with the settings you use for that registry:
+
+```bash
+ckeri registry rules-package --koios-url "$KOIOS_URL" --network-time "$NETWORK_TIME" --network-magic "$NETWORK_MAGIC" \
+  --blueprint "$BLUEPRINT" --state-token "$STATE_TOKEN" --package-out step-package-new
+ls step-package-new/rules
+```
+
+The list must hold `nothing-outside-the-outputs.shacl.ttl` and `fee-and-collateral-warnings.shacl.ttl`. Sign with the new folder from then on (`--rules step-package-new`) and delete the old one. For a burn, write the burn package again too, with `--burn-attestation`. If you pin the package's identity (`--rules-identity`), the new package has another one: `cwt bundle check` prints it, and if somebody gave you the old identity, ask them for the new one. If you keep an overlay of your own from `ckeri registry overlay`, write that again too, or every conviction is refused.
+
 ### Security
 
-- on Ubuntu, installing the DEB leaves `/bin.usr-is-merged` writable by root alone, when it is empty and root's. The DEB of 0.14.0 and of the releases before it left that folder writable by every user of the machine
-
 - the rule set packages for signers refuse a transaction that carries a staking certificate, a governance proposal, a vote or a withdrawal the step does not need, or whose collateral comes back to somebody else than whoever paid it. A builder could take a signer's money through these fields, and the packages of 0.14.1 and earlier pass them. **Packages you already have keep the older checks: write them again with this `ckeri`, for every registry you sign for** (`ckeri registry rules-package`). The guide says [how to see which package you have](docs/user/signer-rules.md#an-older-package-keeps-the-older-checks)
+- on Ubuntu, installing the DEB leaves `/bin.usr-is-merged` writable by root alone, when it is empty and root's. The DEB of 0.14.0 and of the releases before it left that folder writable by every user of the machine
+- once it has taken a vault passphrase, `ckeri wallet` or `ckeri registry` asks the system to write no core dump (the file of its memory that a crash can leave); if the system refuses, it says so once and goes on. A plain key file does not switch this on, and with `CWT_PASSPHRASE` it holds only from the moment the vault is opened or made
+
+### Added
+
+- the payment rule of the rule set package reports a treasury donation that is not what the step owes: the registration cost for each registration folded, what the request holds above the minimum tip for each termination folded, and nothing for any other step. The validators accept more than that, and the difference comes out of the signer's money. The donation of a suspension's refutation is not judged
+- `ckeri wallet sign-tx --expected-key-hash HASH` refuses to sign with any other key, and `--allow-unlisted-key` signs with a key that the transaction does not list
 
 ### Changed
 
 - the packages warn of a fee above 10 ADA and of more than 15 ADA of collateral at risk, or an amount of collateral the bundle does not tell. A warning does not stop the signing
 - a package or an overlay written again names the two observers of the registry. The new rule beside an overlay written by an older `ckeri` refuses every conviction until the overlay is written again
+- **exit statuses.** A script that reads them has to be checked:
+
+  | what happens | 0.14.1 | 0.15.0 |
+  |---|---|---|
+  | `registry fold` gives up waiting: for the confirmation after the node accepted its transaction, or for an answer to the sending | 15 after it was accepted, 10 with no answer | 13: look for the transaction on the chain before running the command again |
+  | the node refuses the transaction of `registry fold` | 10 | 11 |
+  | `registry register` finds before its first step that its booking cannot be sent | 15, after the steps before it were paid | 10, with nothing paid |
+  | `wallet sign-tx` with a key that is not a required signer | 0, signed | 21, nothing written |
+  | a provider address that is not `http` or `https`, given to `checkpoint`, `status` or `attestation read` | 1 | 2 |
+  | the same, given to a `registry` or `attestation` command that writes | 10, and 12 for `registry deploy` | 2 |
+
+  The first three rows are for a key file: from a vault, `fold` already ended with 13 and 11, and `register` had paid nothing.
+
+- `ckeri registry register` checks its whole chain of transactions (chunk certificates, premint, booking) before it sends or stages any. A registration that cannot fit in a transaction is refused with nothing sent, naming what is over and the limit. The node or the ledger can still refuse a later step after an earlier one was paid for
+- a wallet too small for a registration is told so before anything is sent: the amount of one output, in whole ada, that is enough for this registration, and what the wallet holds that the command may spend, how much of it sits beside tokens, and what it may not spend. When the wallet cannot be read for this, the refusal says that instead
+- a registry or attestation write that the ledger refuses names in one line the ledger's failures that `ckeri` knows, such as `ConwayMempoolFailure`; the whole answer is in the receipt under `ledger-answer`
+- the provider's address has to be an `http` or `https` address with no `@` after its host. Anything else is refused before anything is read. 0.14.1 also used an address with a method before it (`GET http://…`) or with an `@` after the host
+- when the validity window of a transaction has closed and the chain does not show whether a block took it, the command says so and ends with 13: it may be on the chain, so look for it before running the command again
+- `ckeri wallet sign` names each output's address as it names an input's, and refuses a key that is not one of the bundle's signers before it signs, naming the key's address
+- `ckeri wallet sign` shows a new screen before the passphrase, so a script that reads it has to be checked. The first line names the network. The signers of the bundle are listed, numbered. Each transaction shows the `net flow by owner`, what each owner pays or receives if its scripts succeed: the collateral is not in it and has its own lines, and a bundle of version 1 that shows no total has an unknown cost, not zero. Dates are `valid from` and `valid until` (UTC on public networks, a slot on a development network, `no deadline` when there is none). Amounts are in ada; the tab-separated rows still give lovelace. An address with no name says `(unnamed)`, one named by your own overlay is marked `[mine]` (the rows still say `[local]`), and the line after the passphrase ends `, bundle signer N`. In the demo shell, `singular wallet sign` keeps the old screen
+- `ckeri wallet sign-tx` reads the whole transaction from standard input before it names the signer, so a script must not wait for that line before it sends it. Input that is not a complete transaction is refused with status 21, with `--allow-unlisted-key` too
 - the DEB and the RPM put the command at `/usr/bin/ckeri`. Where `/bin` leads to `/usr/bin`, as on current Debian, Ubuntu and Fedora, `/bin/ckeri` still answers; on a system where `/bin` is a folder of its own, `/bin/ckeri` is gone after the upgrade
 - the demo's page, the `ckeri` skill and the contributor instructions open the demo shell by the last release instead of the main branch, which could give two commands of one session two builds; the release pull request moves that name with the version
 
 ### Fixed
 
 - a registry deploy signed from a vault that stops while it builds no longer says `landed` for transactions it never sent: it says `built, not sent: <step>`, and that none of them is on the chain
+- the demo shell's `kli rotate` refuses while the identifier's last event has fewer witness receipts than its threshold, and names `kli witness submit`: a second rotation after one that was stopped could leave the identifier stuck. `kli witness submit` asks the passcode without keripy's two lines of a failed attempt first
+- the demo shell's `kli` no longer prints a passcode it cannot read, such as one pasted with spaces between its groups: it ends with one line that shows nothing of it
 - removing the DEB takes away only the folder in `/opt` that the removal itself made
+- `ckeri registry register` with a `--kli-export` file that is not there or cannot be read names the file and the cause in plain words and says that nothing was submitted. The reason still begins `kli-export-invalid` and the exit status is still 10
 - a stopped deploy no longer says that a fee was spent by every transaction on the chain: one whose scripts failed took its collateral instead and published nothing. Where the run did not read a transaction's outputs itself, the line gives both cases
+- every help page of `ckeri` opens with the version and the commit it was built from, the line `ckeri --version` prints first. In 0.14.1 the pages of the registry and attestation commands said `commit unknown`, and those of `checkpoint` and `status` had no such line. The pages of `ckeri wallet` belong to the wallet library and have none
+- the registry and attestation commands show no user, password, query or fragment of the provider's address, also when they cannot use it. A refused command line, as with `--koios-url` given twice, can still repeat what was typed, and `ckeri wallet submit` and `send` can still repeat an address they cannot read: keep secrets out of the address and give a token with `--koios-token-file`
+- a word that no `ckeri registry` or `ckeri attestation` command knows is repeated without an address's user, password and query, so an address typed without its flag does not put them on the screen
+- after an interrupted write signed with a key file, later writes of the registry go on also when the first output of its transaction has been spent since, if the chain still shows how that transaction ended
+- the recovery page of the `ckeri` skill covers a registry or attestation write signed in the run from a vault whose submission was lost: check the bundle the run saved, sign it again and submit it. It says what each status of `submit` asks for and when to stop
+- the signer's guide said that the line `signing with …` means the rules passed. It does not: that line is printed when no rules were applied too. The `rule set:` line at the top of the screen says which rules were read; compare its identity with the one you pinned before you type the passphrase
 
 ## 0.14.1
 

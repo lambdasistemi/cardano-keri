@@ -2572,7 +2572,8 @@
               '';
               # the demo shell's kli keeps the witness threshold of an identifier it rotates (local witnesses, over loopback); the reading is controlled by a rotation that changes it
               demo-kli-rotate = pkgs.runCommand "demo-kli-rotate" {
-                nativeBuildInputs = [ pkgs.bash pkgs.coreutils pkgs.gnused ];
+                nativeBuildInputs =
+                  [ pkgs.bash pkgs.coreutils pkgs.gnugrep pkgs.gnused pkgs.util-linux ];
               } ''
                 bash ${../scripts/check-demo-kli-rotate.sh} ${demoKli}
                 touch "$out"

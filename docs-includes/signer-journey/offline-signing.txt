@@ -1,6 +1,6 @@
-$ unshare -rn cwt sign step.bundle --rules registry-package --rules-identity sha256:026d69171b6bc6e1b9088829a493bf8426ee7088507fb80caf9506a90e66be24 --local-overlay me.overlay.ttl --signing-key signer.skey --network-magic 42 --out offline-witnesses
+$ unshare -rn cwt sign step.bundle --rules registry-package --rules-identity sha256:e16dc4414cbcd155e98b4a96403283803c68dd81e889e4d6b040e824a54a77e6 --local-overlay me.overlay.ttl --signing-key signer.skey --network-magic 42 --out offline-witnesses
 network: Development network (magic 42)
-rule set: ckeri-signer-rules 1 sha256:026d69171b6bc6e1b9088829a493bf8426ee7088507fb80caf9506a90e66be24, identity matched
+rule set: ckeri-signer-rules 1 sha256:e16dc4414cbcd155e98b4a96403283803c68dd81e889e4d6b040e824a54a77e6, identity matched
 local overlay: me.overlay.ttl sha256:195a4be68f0467f6dde9250788c4f1fab5a15619e88df372da3d24a0155d687c
 names: from the rule set package, or from your local overlay when marked [mine]; unnamed: neither names it
 bundle signers listed: 1

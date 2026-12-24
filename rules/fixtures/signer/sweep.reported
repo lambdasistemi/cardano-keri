@@ -1,2 +1,2 @@
 outputs: 1
-the change of the sweep as the end-to-end harness built it, at the harness funding wallet and not at the recipient, who signs and is the payer of the sweep (CommitmentSweepSignerAccepts): an output at a stranger key with no datum, reported whatever the rule reads of datums
+the change of the sweep as the end-to-end harness built it, at the harness funding wallet and not at the recipient, who signs and is the payer of the sweep (CommitmentSweepSignerAccepts): an output at a stranger key with no datum, reported whatever the rule reads of datums. The sweep was captured without its producers, the transactions that made what it spends, so the rule on what lies outside the outputs refuses its collateral return too

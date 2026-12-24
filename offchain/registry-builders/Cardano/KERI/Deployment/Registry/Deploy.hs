@@ -438,8 +438,9 @@ newtype Stop = Stop (Maybe Step, DeployError)
 
 instance Exception Stop
 
-{- | Create a registry: choose the seed, derive the scripts, publish, register
-the observer's credential and create the registry. No transaction is built
+{- | Create a registry: choose the seed, derive the scripts, publish them and
+create the registry. It registers no reward account: a conviction needs those
+of its two observers registered, and no command does that. No transaction is built
 before the terms are accepted and the scripts derived, and the genesis is not
 built before the seed is read unspent. The wallet is read again before each
 transaction, and the seed is never among the outputs a publication may spend.

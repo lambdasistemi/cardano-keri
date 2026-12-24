@@ -37,3 +37,21 @@ _:ckeri_checkpoint a cardano:Identifier ;
 _:ckeri_freshness_attestation_policy a cardano:Identifier ;
   cardano:leafType "PaymentScript" ;
   cardano:bytesHex "ef3f65441f99657ffc4780ee4b3960ec5e1f8d966a5f43cc6792ffa5" .
+
+# The two observer scripts of that harness registry, whose hashes are the accounts of the conviction's two withdrawals (checkpoint-convict.unaltered.ttl). The body does not say which is
+# which, so the two labels may be the wrong way round here; the rule treats them alike.
+:ckeri_enforcement_observer a cardano:Entity ;
+  rdfs:label "ckeri.enforcement-observer" ;
+  cardano:hasIdentifier _:ckeri_enforcement_observer .
+
+_:ckeri_enforcement_observer a cardano:Identifier ;
+  cardano:leafType "StakeScript" ;
+  cardano:bytesHex "686c4a4c74b0ed4c268fabbdb8c93066e872dd2cd225c942af40f9c8" .
+
+:ckeri_entitlement_observer a cardano:Entity ;
+  rdfs:label "ckeri.entitlement-observer" ;
+  cardano:hasIdentifier _:ckeri_entitlement_observer .
+
+_:ckeri_entitlement_observer a cardano:Identifier ;
+  cardano:leafType "StakeScript" ;
+  cardano:bytesHex "7b4686b24549b2c41152401880addf15fc4b40a57a40a184db482700" .

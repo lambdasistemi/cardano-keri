@@ -10,8 +10,8 @@
 # package without the join fails its examples check, so the pass comes from the join and not from the package alone; a package of no examples payer is refused.
 #
 # `cq-rdf rules check` judges an example without the inputs no producer made: a satisfying example can then stay silent, and a violating one be reported for another reason. So every package
-# must also have every output an example spends or reads by reference, index included, made by one of the producers its own manifest entry lists, unless the example is named in
-# `left_unresolved`. Controls: a spent input whose producer is swapped for another is found, and so is a record read whose producer is dropped.
+# must also have every output an example spends, reads by reference or puts up as collateral, index included, made by one of the producers its own manifest entry lists, unless the example is named in
+# `left_unresolved`. Controls: a spent input whose producer is swapped for another is found, and so are a record read and a collateral whose producer is dropped.
 #
 # Usage: check-rules-packages.sh PACKAGES_DIR
 set -euo pipefail
@@ -35,9 +35,28 @@ subjects() {
 
 # every_rule PACKAGE: rewrite the manifest of the copy so that every rule is shown every example the manifest calls satisfying, whichever rule it was listed under: `cwt sign` runs all the rules on a
 # bundle, and the manifest's own check judges an example by its rule alone. `cq-rdf rules check` resolves what an example spends and reads by reference from the producers the manifest names.
+# A rule that only warns is not shown the examples it warns of: see warned_too.
 every_rule() {
-    jq '([.rules[].examples.satisfying[]] | unique_by(.transaction)) as $all | .rules[].examples.satisfying = $all' "$1/rule-set.json" >"$1/rule-set.json.all"
+    local warned
+    warned=$(warned_too "$1" | jq -R . | jq -s .)
+    jq --argjson warned "$warned" --arg warnings "$warnings_rule" \
+        '([.rules[].examples.satisfying[]] | unique_by(.transaction)) as $all
+         | .rules |= map(.file as $file | .examples.satisfying = [$all[] | select($file != $warnings or (.transaction as $t | $warned | index($t) | not))])' \
+        "$1/rule-set.json" >"$1/rule-set.json.all"
     mv "$1/rule-set.json.all" "$1/rule-set.json"
+}
+
+# The rule whose every finding is a warning: the wallet shows it and signs. An example another rule accepts may be warned of, when the same transaction, byte for byte, is among the examples the
+# manifest says this rule reports.
+warnings_rule=rules/fee-and-collateral-warnings.shacl.ttl
+# warned_too PACKAGE: the examples another rule calls satisfying that the warnings are known to report.
+warned_too() {
+    local package=$1 example reported
+    jq -r --arg warnings "$warnings_rule" '[.rules[] | select(.file != $warnings) | .examples.satisfying[].transaction] | unique[]' "$package/rule-set.json" | while read -r example; do
+        jq -r --arg warnings "$warnings_rule" '.rules[] | select(.file == $warnings) | .examples.violating[].transaction' "$package/rule-set.json" | while read -r reported; do
+            if cmp -s "$package/$example" "$package/$reported"; then echo "$example"; fi
+        done
+    done
 }
 
 # The examples that leave an input unresolved on purpose, by their path in the package, separated by spaces. None does.
@@ -54,11 +73,11 @@ graph() {
     echo "$out"
 }
 
-# needed GRAPH: the outputs a transaction spends or reads by reference, as hash#index. Fails when there is none, or when the inputs it lists and the inputs it declares differ in number.
+# needed GRAPH: the outputs a transaction spends, reads by reference or puts up as collateral, as hash#index. Fails when there is none, or when the inputs it lists and the inputs it declares differ in number.
 needed() {
     local nodes node
-    nodes=$(grep -oE '^_:[0-9a-f]+_(input|refInput)[0-9]+ a cardano:Input' "$1" | cut -d' ' -f1) || return 1
-    [ "$(echo "$nodes" | wc -l)" -eq "$(grep -cE 'cardano:has(Reference)?Input _:' "$1")" ] || return 1
+    nodes=$(grep -oE '^_:[0-9a-f]+_(input|refInput|collateral)[0-9]+ a cardano:Input' "$1" | cut -d' ' -f1) || return 1
+    [ "$(echo "$nodes" | wc -l)" -eq "$(grep -cE 'cardano:has(Reference|Collateral)?Input _:' "$1")" ] || return 1
     for node in $nodes; do
         grep -A2 "^$node a cardano:Input" "$1" | grep -oE 'cardano:txOutRef "[0-9a-f]{64}#[0-9]+"' | grep -oE '[0-9a-f]{64}#[0-9]+' || return 1
     done
@@ -69,7 +88,7 @@ made() {
     grep -oE '^<urn:cardano:utxo:[0-9a-f]{64}:[0-9]+> a cardano:Output' "$1" | grep -oE '[0-9a-f]{64}:[0-9]+' | tr ':' '#'
 }
 
-# unresolved PACKAGE MANIFEST: one line for each entry of the manifest whose example spends or reads an output that no producer of that entry made, or whose inputs cannot be read.
+# unresolved PACKAGE MANIFEST: one line for each entry of the manifest whose example spends, reads or puts up as collateral an output that no producer of that entry made, or whose inputs cannot be read.
 unresolved() {
     local package=$1 manifest=$2 transaction producers producer missing
     jq -r '[.rules[].examples | (.satisfying[], .violating[])] | unique_by([.transaction, .producers]) | .[] | "\(.transaction) \((.producers // []) | join(" "))"' "$manifest" >"$work/entries"
@@ -169,6 +188,8 @@ for name in $names; do
     control_unresolved "$name" "$package" examples/nothing-but-payments/sweep-to-the-payer.hex '["examples/producer-application.hex"]' "a spent input whose producer was swapped"
     control_unresolved "$name" "$package" examples/nothing-but-payments/repayment-return-beside-another-registrys-configuration.hex \
         '(. - ["examples/producer-configuration-of-another-registry.hex"])' "a record read whose producer was dropped"
+    control_unresolved "$name" "$package" examples/nothing-outside-the-outputs/conviction-with-its-two-empty-withdrawals.hex \
+        '(. - ["examples/producer.hex"])' "a collateral whose producer was dropped"
     joined "$package" "$work/$name"
     status=0
     cq-rdf rules check "$work/$name" >"$work/$name.report" 2>&1 || status=$?
@@ -194,11 +215,18 @@ for name in $names; do
     chmod -R u+w "$work/$name.all.unjoined"
     every_rule "$work/$name.all.unjoined"
     cq-rdf rules check "$work/$name.all.unjoined" >"$work/$name.all.unjoined.report" 2>&1 || true
+    warned=$(warned_too "$package")
+    # Guard: exactly one such example is expected, so that a rule that refuses never hides behind a warning.
+    if [ "$warned" != examples/nothing-outside-the-outputs/collateral-with-no-return.hex ]; then
+        echo "FAIL $name: the satisfying examples that are warned of are '$warned'" >&2
+        failures=$((failures + 1))
+    fi
     for example in $satisfying; do
         rules=$(jq -r '.rules | length' "$package/rule-set.json")
+        if [ "$example" = "$warned" ]; then rules=$((rules - 1)); fi
         passed=$(grep -c "^ok: [^ ]* $example: silent\$" "$work/$name.all.report" || true)
         if [ "$status" -eq 0 ] && [ "$passed" -eq "$rules" ]; then
-            echo "ok   $name: $example passes every rule of the package"
+            echo "ok   $name: $example passes every rule of the package$([ "$example" != "$warned" ] || echo " that refuses, and is warned of")"
         else
             echo "FAIL $name: $example, which the manifest calls satisfying, is not passed by all $rules rules (the check ended $status, $passed passed it)" >&2
             grep -F "$example" "$work/$name.all.report" >&2 || cat "$work/$name.all.report" >&2

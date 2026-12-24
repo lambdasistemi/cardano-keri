@@ -12,7 +12,7 @@ Done once, on the computer and with the account that will be used. The demo shel
 extra-experimental-features = nix-command flakes
 ```
 
-**The project's cache of built programs (optional, recommended; the computer's administrator adds it).** The demo shell holds programs that take long to build; the project's cache holds them built, so that Nix downloads them. What this means: **Nix then accepts, on this computer and for every user of it, any program signed with the key of that cache, not only this demo's.** Without an administrator, or without wanting that, leave it out: the first entry then builds the programs from source (step 0 says how long). Do not make yourself a trusted user of Nix for it.
+**The two caches of built programs (recommended; the computer's administrator adds them).** The demo shell holds programs that take hours to build. Two caches hold them built, so that Nix downloads them: the project's, and Input Output's `cache.iog.io` for a file the project's lacks. **Trusting a cache means that Nix then accepts, on this computer and for every user of it, any program signed with that cache's key, not only this demo's:** the first line's addresses with the second line's keys trust whoever holds the project's key and whoever holds Input Output's. Without an administrator, or without wanting that, leave them out: the first entry then builds from source, which takes hours, so it is not started on the day. Do not make yourself a trusted user of Nix for it.
 
 | Nix on the computer | the file the lines go in | then |
 |---|---|---|
@@ -21,27 +21,28 @@ extra-experimental-features = nix-command flakes
 | NixOS | the system's configuration, since `nix.conf` is generated | `sudo nixos-rebuild switch` |
 
 ```ini
-extra-substituters = https://paolino.cachix.org
-extra-trusted-public-keys = paolino.cachix.org-1:ecmgO3CXdgSWA2cHlm4srknd/cLFMLmK3i3NrzeDFaE=
+extra-substituters = https://paolino.cachix.org https://cache.iog.io
+extra-trusted-public-keys = paolino.cachix.org-1:ecmgO3CXdgSWA2cHlm4srknd/cLFMLmK3i3NrzeDFaE= cache.iog.io:WRJe6Seo/cztEAe2f1vTQw26eX+7A37tnps9jdUsgJA=
 ```
 
 On NixOS they are written so:
 
 ```nix
-nix.settings.extra-substituters = [ "https://paolino.cachix.org" ];
-nix.settings.extra-trusted-public-keys = [ "paolino.cachix.org-1:ecmgO3CXdgSWA2cHlm4srknd/cLFMLmK3i3NrzeDFaE=" ];
+nix.settings.extra-substituters = [ "https://paolino.cachix.org" "https://cache.iog.io" ];
+nix.settings.extra-trusted-public-keys = [ "paolino.cachix.org-1:ecmgO3CXdgSWA2cHlm4srknd/cLFMLmK3i3NrzeDFaE=" "cache.iog.io:WRJe6Seo/cztEAe2f1vTQw26eX+7A37tnps9jdUsgJA=" ];
 ```
 
-`extra-` adds to what the computer already has. To take the cache away again, remove the two lines and restart or rebuild; what was downloaded stays until Nix's own clean-up removes it.
+`extra-` adds to what the computer already has. To take the caches away again, remove the two lines and restart or rebuild; what was downloaded stays until Nix's own clean-up removes it.
 
-**Check what Nix reads for your account:**
+**Check that the service of Nix takes programs from the project's cache**, before the shell has been opened on this computer:
 
 ```sh outside
-nix config show substituters
-nix config show trusted-public-keys
+nix build --dry-run /nix/store/ix5jbcwkc1im2p85kyv16zp8amnf8ddx-keri-1.3.5
 ```
 
-With the cache added, the first line holds `https://paolino.cachix.org` among the addresses and the second its key. This does not by itself show that the service of Nix, which does the downloading, uses the cache. If one is missing, look again at the file of the table and whether the service was restarted.
+With the caches added, the answer says what `will be fetched`, this path among it, and nothing is downloaded. If it says `don't know how to build these paths` and names this path, the service does not use the project's cache: look again at the file of the table and whether the service was restarted. With `warning: ignoring untrusted substituter`, the lines are in your account's own file and not in the computer's. Once the shell has been opened on this computer the command prints nothing, and shows nothing.
+
+(For whoever keeps this page: the path is the `keri` library that the shell's `kli` runs on. It is not tied to a commit of this project and changes only when that library, or what it is built with, changes. The new one is read on a computer that holds the release's shell: `nix path-info -r "$(nix build --no-link --print-out-paths 'github:lambdasistemi/cardano-keri/v0.14.1?dir=offchain#demo')" | grep -- '-keri-1\.3\.5$'`, with the address of that release.)
 
 Then open the shell once, as step 0 does.
 
@@ -103,7 +104,7 @@ Expected: one path, and it ends in `ckeri-demo`. If it does not, the `cd` did no
 
 Every command of this page is typed at a terminal, with its input as it comes from the keyboard: not redirected from a file, not piped, not run by a script (kli and ckeri ask for a passphrase or passcode at the terminal, and `kli` itself would read an ordinary input line where there is no terminal).
 
-Entry, by the last release: enter once and type every command inside this shell (pasted as written; it clears the person's environment, keeps `HOME` and `TERM`, does not read the person's `~/.bashrc`, and the shell itself prints nothing. The demo's flake offers a cache of its own, `cache.iog.io`, so Nix may ask about it the first time: MEASURE-ME-FIRST-ENTRY-QUESTION. The first time takes MEASURE-ME-WITH-CACHE with the cache of [The day before](#the-day-before) set, and MEASURE-ME-WITHOUT-CACHE without it, where Nix builds the programs itself):
+Entry, by the last release: enter once and type every command inside this shell (pasted as written; it clears the person's environment, keeps `HOME` and `TERM`, does not read the person's `~/.bashrc`, and the shell itself prints nothing. With the caches of [The day before](#the-day-before) set the first time takes a few minutes: 3 minutes and about 2.2 GB of download when measured on 24 December, at commit `6d287472`, with the project's cache, on 8 processors and a fast line. Without them Nix builds from source, the Haskell compiler (GHC) included, which takes hours: do not start that on the day):
 
 ```sh outside
 nix shell --ignore-env --keep-env-var HOME --keep-env-var TERM 'github:lambdasistemi/cardano-keri/v0.14.1?dir=offchain#demo' --command bash --noprofile --norc
@@ -111,7 +112,7 @@ nix shell --ignore-env --keep-env-var HOME --keep-env-var TERM 'github:lambdasis
 
 The first time, this line asks GitHub which commit the release is. GitHub answers 60 such questions an hour for one network address without a login, then refuses (`HTTP error 403`, `API rate limit exceeded`). So **open the shell once before the talk**, on the computer and with the account you will use: after that the shell opens also when GitHub refuses or the network is gone. That is said of the shell alone, not of the demonstration: the later commands of this page talk to the chain and to the witnesses.
 
-A registry created before design E (the 9 December demo's) is read with the tag's own shell, `nix develop --ignore-environment --keep HOME --keep TERM 'github:lambdasistemi/cardano-keri/demo-2026-12-09?dir=offchain#demo'`; the current entry does not read it.
+A registry created before design E (the 9 December demo's) is read with the tag's own shell, `nix develop --ignore-environment --keep HOME --keep TERM 'github:lambdasistemi/cardano-keri/demo-2026-12-09?dir=offchain#demo'`; the current entry does not read it. That older shell's flake still offers a cache, so Nix may ask about `cache.iog.io` first: Enter at each question.
 
 Then, inside it, the check:
 

@@ -452,7 +452,7 @@ Every turn of the conversation, in order, as it was written. Each block opens to
 
     **Expected:** JSON with `"outcome": "success"`, a `booking-output` (a transaction id followed by `#0`), `booking-transaction`, `booking-fee`, `premint-fee`, `deadline-ms`, and a `note`. The exit code is 0. This booking is request 1. The deadline is the time that starts the 90 s window for your fold. Reply with the paste as soon as you have it, because I give you steps 2 and 3 in my next message.
 
-    **Copy mistakes:** `cannot read the vault file PATH: it does not exist` is a wrong vault path. `kli-export-invalid` is a file that is not there, or one without its witnessed receipts; the text after it says which. Nothing is spent on a refusal like these.
+    **Copy mistakes:** `cannot read the vault file PATH: it does not exist` is a wrong vault path. `kli-export-invalid` means the export lacks the witnessed receipts. Nothing is spent on a refusal like these.
 
 ??? note "Turn 15: the person"
 

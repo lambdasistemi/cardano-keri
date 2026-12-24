@@ -70,9 +70,10 @@ spec =
                 early <- run dropped submit
                 ranStatus early `shouldBe` ExitFailure 10
                 readIORef (droppedAccepted dropped) >>= (`shouldBe` [])
-                -- what the page says: move this bundle's witness files elsewhere and sign again
+                -- what the page says: move every witness file beside the bundle elsewhere and sign the whole bundle again
                 createDirectory (beside </> "set-aside")
-                mapM_ (\identity -> renameFile (beside </> T.unpack identity <> ".witness") (beside </> "set-aside" </> T.unpack identity <> ".witness")) (take 1 (identitiesOf dropped))
+                left <- filter (".witness" `isSuffixOf`) <$> listDirectory beside
+                mapM_ (\name -> renameFile (beside </> name) (beside </> "set-aside" </> name)) left
                 succeeds dropped sign
                 succeeds dropped submit
                 everyTransactionSentOnce dropped

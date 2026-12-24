@@ -13,7 +13,7 @@ For a bundle signed outside the run, running `ckeri wallet submit` again with th
 
 ## A write signed in the run from a vault
 
-A command that signs from a vault (`--signing-key-vault`) builds the whole write, saves it as a bundle, signs it and sends it in one run. **The signatures are never written to disk**, so after a provider failure there are no signed bytes to resend: sign the saved bundle again and submit that.
+A `ckeri registry` or `ckeri attestation` command that signs from a vault (`--signing-key-vault`) builds the whole write, saves it as a bundle, signs it and sends it in one run. A direct `ckeri wallet send` from a vault saves no bundle: see the last section. **The signatures are never written to disk**, so after a provider failure there are no signed bytes to resend: sign the saved bundle again and submit that.
 
 **Find the bundle.** The failed run's receipt names it under `bundle.saved`; if a later run has already reported it, under `pendingBundle.saved`. **Never run a write to find it:** a new write can go through and pay again. If you have neither, stop and ask the deployment owner.
 
@@ -25,18 +25,18 @@ ckeri wallet submit <BUNDLE_FILE> --koios-url <PROVIDER_URL> --network-magic <MA
 
 Type them one at a time, each after the one before exits 0. Give `sign` **the same vault as the failed run**. It shows each transaction, asks for the passphrase at the person's terminal and writes one `<IDENTITY>.witness` file beside the bundle per transaction. `--koios-url` and `--network-magic` can be left out when the wallet configuration file holds them.
 
-**When `sign` answers that a witness file already exists**, the bundle is not necessarily signed. The receipt lists the transactions (`bundle.transactions`, or `pendingBundle.awaited` for those still to send), each with its `identity`. Look for one `.witness` file for every transaction still to send. If all are there and none is empty, go on to `submit`. If any is missing, empty or in doubt, move all witness files of this bundle to another folder and run `sign` again.
+**When `sign` answers that a witness file already exists, or `submit` ends with 10 and names a witness:** move **every** `.witness` file beside the bundle to another folder, those of transactions already on the chain too, sign the whole bundle again with the same vault, then submit. If the files cannot be moved, stop and ask.
 
 **After `submit`:**
 
 - **0**: done.
 - **12**, **13** or **15** (the provider could not be read; accepted and not seen in time; the answer was lost): run the same `submit` again. It sends only what the chain does not hold.
-- **10**: nothing was sent. When the reason names a witness, go back to signing. When it says the validity upper bound has passed, stop: the bundle is dead (rule 4); do not rebuild it, whatever the message says. For any other reason, stop.
+- **10**: nothing was sent. When the reason names a witness, move the files and sign again, as above. When it says the validity upper bound has passed, stop: the bundle is dead (rule 4); do not rebuild it, whatever the message says. For any other reason, stop.
 - **11** (the ledger refused), or any other status: stop.
 
 When you stop, report it and keep the receipts: a transaction that already landed is paid for. What the write was meant to make is in the failed run's receipt, under `expected`.
 
 ## What `ckeri wallet submit` and `send` say
 
-- **13**: the transaction was accepted and not seen on the chain within the wait (600 s, `--confirm-timeout`); a failed read of the chain was tried again for that long. Nothing is staged anew: read the chain for it (step 2), or run `submit` on the same bundle: it finds the transaction if it has landed, and otherwise submits the same transaction again, which cannot pay twice.
-- **15**: the answer to the submission itself was lost or was not understood, so whether the transaction was taken is not known. For `submit`, run it again on the same bundle: it sends only what the chain does not hold. For `send`, check the transaction named in the receipt on the chain before paying again.
+- **13**: the transaction was accepted and not seen on the chain within the wait (600 s, `--confirm-timeout`); a failed read of the chain was tried again for that long. Nothing is staged anew. For `submit`, run it again on the same bundle: it finds the transaction if it has landed, and otherwise submits the same transaction again, which cannot pay twice. For `send`, look on the chain for the transaction the receipt names, and never send a new payment before that.
+- **15**: the answer to the submission itself was lost or was not understood, so whether the transaction was taken is not known. For `submit`, run it again on the same bundle: it sends only what the chain does not hold. For `send`, look on the chain for the transaction the receipt names, and never send a new payment before that.

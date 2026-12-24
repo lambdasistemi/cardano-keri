@@ -1,16 +1,25 @@
 $ unshare -rn cwt sign step.bundle --rules registry-package --rules-identity sha256:e16dc4414cbcd155e98b4a96403283803c68dd81e889e4d6b040e824a54a77e6 --local-overlay me.overlay.ttl --signing-key signer.skey --network-magic 42 --out offline-witnesses
+network: Development network (magic 42)
 rule set: ckeri-signer-rules 1 sha256:e16dc4414cbcd155e98b4a96403283803c68dd81e889e4d6b040e824a54a77e6, identity matched
 local overlay: me.overlay.ttl sha256:195a4be68f0467f6dde9250788c4f1fab5a15619e88df372da3d24a0155d687c
+names: from the rule set package, or from your local overlay when marked [mine]; unnamed: neither names it
+bundle signers listed: 1
+  1: addr_test1vr8pg57ykrvash37ewcd04svqrh7hwadtcjzvt6vfe63vhsmlgumq (signer.payer [mine])
 transaction 1 of 1: c450d139a82a2f4cc71652abfb1f8e9179aa7f95cc8fd83143cb794ad10a780d
-  fee 200000 lovelace
-  output 0: addr_test1vr8pg57ykrvash37ewcd04svqrh7hwadtcjzvt6vfe63vhsmlgumq (addr_test1vr8pg57ykrvash37ewcd04svqrh7hwadtcjzvt6vfe63vhsmlgumq [local], signer.payer [local]) 2000000 lovelace, 0 assets
-  output 1: addr_test1wqqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqg5c4z9t (ckeri.application) 2000000 lovelace, 0 assets
+  net flow by owner:
+    -48.000000 ADA  signer.payer [mine] [bundle signer 1]
+      ADA: spends 50.000000, receives 2.000000
+    +2.000000 ADA  ckeri.application
+    does not balance: +45.800000 ADA unaccounted, the ledger would refuse it
+  valid from: any time
+  valid until: no deadline
+  fee 0.200000 ADA
+  output 0: addr_test1vr8pg57ykrvash37ewcd04svqrh7hwadtcjzvt6vfe63vhsmlgumq (signer.payer [mine]) [bundle signer 1] 2.000000 ADA, 0 assets
+  output 1: addr_test1wqqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqg5c4z9t (ckeri.application) 2.000000 ADA, 0 assets
   metadata: none
   required signers: none
-  invalid before: none
-  invalid hereafter: none
   inputs: 1
-    030ab33fa9201dc2f5ec9756ca8b500f5156459b705a38e89f6ffa6042e2fb3d#0 addr_test1vr8pg57ykrvash37ewcd04svqrh7hwadtcjzvt6vfe63vhsmlgumq (addr_test1vr8pg57ykrvash37ewcd04svqrh7hwadtcjzvt6vfe63vhsmlgumq [local], signer.payer [local]) 50000000 lovelace, 0 assets
+    030ab33fa9201dc2f5ec9756ca8b500f5156459b705a38e89f6ffa6042e2fb3d#0 addr_test1vr8pg57ykrvash37ewcd04svqrh7hwadtcjzvt6vfe63vhsmlgumq (signer.payer [mine]) [bundle signer 1] 50.000000 ADA, 0 assets
   collateral inputs: none
   total collateral: none
   collateral return: none
@@ -23,7 +32,7 @@ transaction 1 of 1: c450d139a82a2f4cc71652abfb1f8e9179aa7f95cc8fd83143cb794ad10a
   input	c450d139a82a2f4cc71652abfb1f8e9179aa7f95cc8fd83143cb794ad10a780d	030ab33fa9201dc2f5ec9756ca8b500f5156459b705a38e89f6ffa6042e2fb3d#0	ada	-	50000000	addr_test1vr8pg57ykrvash37ewcd04svqrh7hwadtcjzvt6vfe63vhsmlgumq	resolved
   output	c450d139a82a2f4cc71652abfb1f8e9179aa7f95cc8fd83143cb794ad10a780d	0	ada	-	2000000	addr_test1vr8pg57ykrvash37ewcd04svqrh7hwadtcjzvt6vfe63vhsmlgumq (addr_test1vr8pg57ykrvash37ewcd04svqrh7hwadtcjzvt6vfe63vhsmlgumq [local])	body
   output	c450d139a82a2f4cc71652abfb1f8e9179aa7f95cc8fd83143cb794ad10a780d	1	ada	-	2000000	addr_test1wqqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqg5c4z9t (ckeri.application)	body
-cwt: signing with key file signer.skey
+cwt: signing with key file signer.skey, bundle signer 1
 offline-witnesses/c450d139a82a2f4cc71652abfb1f8e9179aa7f95cc8fd83143cb794ad10a780d.witness
 $ ls offline-witnesses
 c450d139a82a2f4cc71652abfb1f8e9179aa7f95cc8fd83143cb794ad10a780d.witness

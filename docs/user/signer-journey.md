@@ -25,11 +25,11 @@ flowchart TB
     sign -->|the view is what you expected| witness["your witness<br/>handed back"]
 ```
 
-Every view and every refusal below is a file produced by `scripts/check-signer-journey.py` from the examples of the committed packages (`rules-packages/`), run with cwt 0.14.0, which is also the release `ckeri wallet` mounts, and the repository's checks write them again and compare them on every change: a page that says what a release prints stays true, or the check fails. The key is the repository's test key; the addresses are test addresses (network magic 42, a development network).
+Every view and every refusal below is a file produced by `scripts/check-signer-journey.py` from the examples of the committed packages (`rules-packages/`), run with cwt 0.15.0, which is also the release `ckeri wallet` mounts, and the repository's checks write them again and compare them on every change: a page that says what a release prints stays true, or the check fails. The key is the repository's test key; the addresses are test addresses (network magic 42, a development network).
 
 ## What you need
 
-- `cwt` [release 0.14.0](https://github.com/lambdasistemi/cardano-wallet-tools/releases/tag/v0.14.0) or later, the release the captures below come from. Release 0.8.0 is the first that reads your own overlay in `cwt sign`; release 0.10.0 is the first in which `cwt bundle check` reads it too; release 0.12.0 is the first that reads the datum of a spent output, which the refund address of a return is read from.
+- `cwt` [release 0.15.0](https://github.com/lambdasistemi/cardano-wallet-tools/releases/tag/v0.15.0) or later, the release the captures below come from. Release 0.8.0 is the first that reads your own overlay in `cwt sign`; release 0.10.0 is the first in which `cwt bundle check` reads it too; release 0.12.0 is the first that reads the datum of a spent output, which the refund address of a return is read from.
 - Your signing key, in an age vault (`--signing-key-vault`) or a plain key file (`--signing-key`, for a test key).
 - The unsigned bundle, a version 2 bundle (it carries the transactions that made the outputs the signing transaction spends, which the rules read).
 - The registry's rule set package: one folder, and its identity.
@@ -106,17 +106,22 @@ What each part means:
 
 | line | what it tells you |
 |---|---|
+| `network: Development network (magic 42)` | the network that the magic you gave stands for. On a public network the line is `network: Mainnet · real ADA`, `network: Preprod` or `network: Preview` |
 | `rule set: ckeri-signer-rules 1 sha256:…` | the package that was read and its identity; it is the one you pinned |
 | `local overlay: me.overlay.ttl sha256:…` | your overlay was joined to the package's, and which bytes of it |
+| `names: …` | where the names in the view come from: the package, or your overlay where a name is marked `[mine]`. An address or a key that neither names is marked `(unnamed)` |
+| `bundle signers listed: N` | every signer the bundle lists, numbered; `[bundle signer N]` beside an address further down says it belongs to one of them |
 | `transaction 1 of 1: …` | the transaction's identity, the hash of its body; your witness is a signature over exactly this |
+| `net flow by owner:` | what the transaction takes from or gives to each owner in total, in ada, with what that owner spends and receives under it; tokens have their own lines. The total is what the transaction costs if its scripts succeed: the collateral is not in it and has its own lines, and when a bundle of version 1 shows no total the cost is unknown, not zero. `does not balance` says by how much what goes in and what comes out differ, which the ledger would refuse: this made-up step has it, a real step does not |
+| `valid from:`, `valid until:` | when the transaction can be included. The line `valid until:` is its deadline, or says `no deadline`. On a development network a bound is shown as a slot, without a date |
 | `fee`, and `donation` | what leaves the transaction without going to an output; a treasury donation shows as its own line right after the fee and is absent when there is none, as here |
-| `output N: <address> <lovelace>, <n> assets` | each place the transaction pays. An address that the package or your overlay names is followed by its names in brackets (`signer.payer [local]` for your address, `ckeri.application` for the registry's script), as in the `output` rows of the asset flow below. An address with no name in brackets is one that neither you nor the package named. Under an output come its datum (`datum:` for an inline one, `datum hash:` for one given by hash) and a `reference script` row when it carries one; this example's outputs have neither |
-| `inputs` | each spent output, with its address and value. `[local]` after a name means the name came from your overlay, not from the package: here the input is at your address, which you named `signer.payer` |
-| `collateral inputs`, `reference inputs`, `certificates`, `withdrawals`, `metadata`, `required signers`, validity | a section with nothing in it says `none`, so its absence cannot be mistaken for an omission |
+| `output N: <address> … <amount> ADA, <n> assets` | each place the transaction pays. An address that the package or your overlay names is followed by its names in brackets (`signer.payer [mine]` for your address, `ckeri.application` for the registry's script), and by `[bundle signer N]` when the bundle lists it as a signer. An address that neither you nor the package named is marked `(unnamed)`. Under an output come its datum (`datum:` for an inline one, `datum hash:` for one given by hash) and a `reference script` row when it carries one; this example's outputs have neither |
+| `inputs` | each spent output, with its address and value. `[mine]` after a name means the name came from your overlay, not from the package: here the input is at your address, which you named `signer.payer` |
+| `collateral inputs`, `reference inputs`, `certificates`, `withdrawals`, `metadata`, `required signers` | a section with nothing in it says `none`, so its absence cannot be mistaken for an omission |
 | `witness scripts` | the scripts the transaction carries, by hash and language, with their names from the package |
 | `redeemers` | for each script the transaction runs, what it drives (a `spend` of an input, a `mint`, a `reward`, a `certifying`, a `voting`, a `proposing`) and the data it is given, shown as carried; this step runs none |
-| the tab-separated rows | the asset flow: one row for the fee and each input, output and mint, with the asset, its quantity and the address, and the name the package or your overlay gives a credential, so a token that moves shows as a row. An output row whose address has no name in brackets is one that neither you nor the package named |
-| `cwt: signing with key file signer.skey` | the rules passed, the view is complete, and the key is opened now |
+| the tab-separated rows | the asset flow: one row for the fee and each input, output and mint, with the asset, its quantity and the address, and the name the package or your overlay gives a credential, so a token that moves shows as a row. These rows give ada in lovelace (1 ada is 1,000,000 lovelace) and mark a name from your overlay `[local]`. An output row whose address has no name in brackets is one that neither you nor the package named |
+| `cwt: signing with key file signer.skey, bundle signer 1` | the key that was opened, and its number in the list above. This line is printed when no rules were applied too, so it says nothing about them: what does is the `rule set: … sha256:…` line at the top, which you compare with the identity you pinned before you type the passphrase |
 
 Two more examples of the package show the rows that this one has none of. The example that carries scripts, in its witnesses and as a reference script on an output, shows each with its name from the package:
 
@@ -148,7 +153,7 @@ A rule is about one kind of harm. The burn example of the package built to burn 
 --8<-- "docs-includes/signer-journey/refusal-burn-of-another.txt"
 ```
 
-Read the exit status and the message together. Exit status 0 with `cwt: signing with key file …` means the rules passed and the transaction was signed. A `violation:` line means a rule refused the transaction, before your key was opened. Any other `cwt:` message with a non-zero exit is a refusal whose text says which input to fix: the package, its identity, your overlay, your key, the bundle, or an output folder that already holds the witness file.
+Read the exit status and the message together. Exit status 0 with `cwt: signing with key file …` means the transaction was signed with that key; it does not say that rules ran. The `rule set: … sha256:…` line at the top does: compare it with the identity you pinned before you type the passphrase. A `violation:` line means a rule refused the transaction, before your key was opened. Any other `cwt:` message with a non-zero exit is a refusal whose text says which input to fix: the package, its identity, your overlay, your key, the bundle, or an output folder that already holds the witness file.
 
 ## 6. Sign with no network
 
@@ -162,15 +167,15 @@ The witness file is named for the transaction it signs (its identity) and holds 
 
 ## Through `ckeri wallet`
 
-`ckeri wallet` is the same tree of commands, mounted in `ckeri` (see [Keep a key, sign and send bundles](../wallet.md)). It is the wallet of cardano-wallet-tools 0.14.0, so `ckeri wallet local-overlay`, `ckeri wallet bundle check` and `ckeri wallet sign` take the words and flags this page gives to `cwt local-overlay`, `cwt bundle check` and `cwt sign`, the rule set package and your own overlay included.
+`ckeri wallet` is the same tree of commands, mounted in `ckeri` (see [Keep a key, sign and send bundles](../wallet.md)). It is the wallet of cardano-wallet-tools 0.15.0, so `ckeri wallet local-overlay`, `ckeri wallet bundle check` and `ckeri wallet sign` take the words and flags this page gives to `cwt local-overlay`, `cwt bundle check` and `cwt sign`, the rule set package and your own overlay included.
 
-Without `--rules`, `sign` applies no rule: it signs what it is given and shows what each transaction pays. Given the honest bundle of the package above and no rules, it says so, signs, and writes the witness:
+A rule set package is named by `--rules`, by `CWT_RULES` or by `rules` in the wallet configuration file, so leaving out the flag does not by itself mean that no rule applies. When none of the three names one, `sign` applies no rule: it signs what it is given and shows what each transaction pays. Given the honest bundle of the package above and no rules, it says so, signs, and writes the witness:
 
 ```text
 --8<-- "docs-includes/signer-journey/ckeri-wallet-version-2-bundle.txt"
 ```
 
-That output is printed by the standalone cwt 0.14.0 (cardano-wallet-tools), the release `ckeri wallet` mounts; the check runs that program, not `ckeri wallet` itself, and reads the commands of `ckeri wallet` from [its page of commands](../wallet.md).
+That output is printed by the standalone cwt 0.15.0 (cardano-wallet-tools), the release `ckeri wallet` mounts; the check runs that program, not `ckeri wallet` itself, and reads the commands of `ckeri wallet` from [its page of commands](../wallet.md).
 
 The bundle above is of version 2. A bundle that a registry command of `ckeri` stages is version 2 too: signing it needs `ckeri` 0.14.0 or later, or `cwt` 0.3.0 or later. An older one refuses it before anything is signed: `the bundle's version is 2, and this codec reads only version 1`. A payment bundle that `ckeri wallet send --bundle` writes is version 2 too, or version 1 when the transactions that produced its inputs cannot be read.
 

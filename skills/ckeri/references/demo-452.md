@@ -4,62 +4,44 @@ The journey of someone who starts with nothing: an empty folder, an empty `HOME`
 
 ## The day before
 
-Done once, on the computer and with the account that will be used. The demo shell is built for **Linux on x86_64** and for no other system. It is opened by [Nix](https://nixos.org/download/), and the settings below are the computer's own, so changing them needs an administrator's right (`sudo`).
+Done once, on the computer and with the account that will be used. The demo shell is built for **Linux on x86_64** and for no other system, and is opened by [Nix](https://nixos.org/download/).
 
-**Which file holds Nix's settings:**
-
-| Nix on the computer | where the lines below go | then |
-|---|---|---|
-| installed by the installer of nixos.org, for all users (the usual way) | `/etc/nix/nix.conf` | restart the service |
-| installed by the Determinate installer | `/etc/nix/nix.custom.conf` (Determinate writes `/etc/nix/nix.conf` itself and asks that it is not changed) | restart the service |
-| NixOS | the system's configuration, since `/etc/nix/nix.conf` is generated | rebuild the system |
-
-**Flakes, only for the installer of nixos.org.** The entry line of step 0 needs two features of Nix that this installer leaves off. If they are not on yet, add this line:
+**Flakes.** The entry of step 0 needs two features of Nix, `nix-command` and `flakes`. They are off until somebody turns them on (Determinate's Nix has them on). Your own account can turn them on, without an administrator's right, with this line in `~/.config/nix/nix.conf`:
 
 ```ini
 extra-experimental-features = nix-command flakes
 ```
 
-(on NixOS: `nix.settings.experimental-features = [ "nix-command" "flakes" ];`).
+**The project's cache of built programs (optional, recommended; the computer's administrator adds it).** The demo shell holds programs that take long to build; the project's cache holds them built, so that Nix downloads them. What this means: **Nix then accepts, on this computer and for every user of it, any program signed with the key of that cache, not only this demo's.** Without an administrator, or without wanting that, leave it out: the first entry then builds the programs from source (step 0 says how long). Do not make yourself a trusted user of Nix for it.
 
-**The project's cache of built programs (optional, recommended).** The demo shell holds programs that take long to build; the project's cache holds them built. With the cache set, Nix downloads them. What this means: **Nix then accepts, on this computer and for every user of it, programs signed with the key of that cache.** Who does not want that leaves this step out, and the first entry builds the programs from source, which takes long (step 0 says how long).
-
-Add these two lines; `extra-` adds to the settings the computer already has and replaces none:
+| Nix on the computer | the file the lines go in | then |
+|---|---|---|
+| from the installer of nixos.org, for all users | `/etc/nix/nix.conf` | `sudo systemctl restart nix-daemon` |
+| from the Determinate installer | `/etc/nix/nix.custom.conf` (Determinate writes `nix.conf` itself and asks that it is not changed) | `sudo systemctl restart nix-daemon` |
+| NixOS | the system's configuration, since `nix.conf` is generated | `sudo nixos-rebuild switch` |
 
 ```ini
 extra-substituters = https://paolino.cachix.org
 extra-trusted-public-keys = paolino.cachix.org-1:ecmgO3CXdgSWA2cHlm4srknd/cLFMLmK3i3NrzeDFaE=
 ```
 
-On NixOS they are written so, in the system's configuration:
+On NixOS they are written so:
 
 ```nix
 nix.settings.extra-substituters = [ "https://paolino.cachix.org" ];
 nix.settings.extra-trusted-public-keys = [ "paolino.cachix.org-1:ecmgO3CXdgSWA2cHlm4srknd/cLFMLmK3i3NrzeDFaE=" ];
 ```
 
-Then restart the service:
+`extra-` adds to what the computer already has. To take the cache away again, remove the two lines and restart or rebuild; what was downloaded stays until Nix's own clean-up removes it.
 
-```sh outside
-sudo systemctl restart nix-daemon
-```
-
-or, on NixOS, rebuild the system, which restarts the service by itself:
-
-```sh outside
-sudo nixos-rebuild switch
-```
-
-**Check that the settings are in force**, as the account that will be used:
+**Check what Nix reads for your account:**
 
 ```sh outside
 nix config show substituters
 nix config show trusted-public-keys
 ```
 
-Expected: the first line holds `https://paolino.cachix.org` among the addresses, the second the key above among the keys. If an address or a key is missing, the lines are in the wrong file for this install.
-
-**To take it away again:** remove the two lines (on NixOS, the two `nix.settings` lines), then restart the service or rebuild the system. Programs already downloaded stay on the computer until Nix's own clean-up removes them.
+With the cache added, the first line holds `https://paolino.cachix.org` among the addresses and the second its key. This does not by itself show that the service of Nix, which does the downloading, uses the cache. If one is missing, look again at the file of the table and whether the service was restarted.
 
 Then open the shell once, as step 0 does.
 
@@ -121,7 +103,7 @@ Expected: one path, and it ends in `ckeri-demo`. If it does not, the `cd` did no
 
 Every command of this page is typed at a terminal, with its input as it comes from the keyboard: not redirected from a file, not piped, not run by a script (kli and ckeri ask for a passphrase or passcode at the terminal, and `kli` itself would read an ordinary input line where there is no terminal).
 
-Entry, by the last release: enter once and type every command inside this shell (pasted as written; it clears the person's environment, keeps `HOME` and `TERM`, does not read the person's `~/.bashrc`, and prints nothing. The first time takes MEASURE-ME-WITH-CACHE with the cache of [The day before](#the-day-before) set, and MEASURE-ME-WITHOUT-CACHE without it, where Nix builds the programs itself):
+Entry, by the last release: enter once and type every command inside this shell (pasted as written; it clears the person's environment, keeps `HOME` and `TERM`, does not read the person's `~/.bashrc`, and the shell itself prints nothing. The demo's flake offers a cache of its own, `cache.iog.io`, so Nix may ask about it the first time: MEASURE-ME-FIRST-ENTRY-QUESTION. The first time takes MEASURE-ME-WITH-CACHE with the cache of [The day before](#the-day-before) set, and MEASURE-ME-WITHOUT-CACHE without it, where Nix builds the programs itself):
 
 ```sh outside
 nix shell --ignore-env --keep-env-var HOME --keep-env-var TERM 'github:lambdasistemi/cardano-keri/v0.14.1?dir=offchain#demo' --command bash --noprofile --norc

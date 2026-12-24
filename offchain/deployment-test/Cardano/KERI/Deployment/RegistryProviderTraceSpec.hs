@@ -32,7 +32,7 @@ import Cardano.KERI.Deployment.Registry.ProviderRuntime (acquireLatest)
 import Cardano.KERI.Deployment.Registry.SessionReads (SessionReads (..), sessionReads)
 import Cardano.KERI.Deployment.RegistryAttestationCommandsSpec (Registered (..), registered, repliesFrom, tipStartMs)
 import Cardano.KERI.Deployment.RegistryRecordedWalletSpec (recordedDirectory, recordedTipStart, replayed, walletAddress)
-import Cardano.KERI.Deployment.RegistryTestSupport (receiptField, scriptedFoldWriter, testKeyFile)
+import Cardano.KERI.Deployment.RegistryTestSupport (addressOf, receiptField, scriptedFoldWriter, testKeyFile)
 import Cardano.KERI.Deployment.RegistryTokenFixture (worldToken)
 import Cardano.KERI.TestSupport.Capture (runCaptured)
 import Cardano.Ledger.Api.Tx.Out (TxOut)
@@ -98,7 +98,7 @@ asked count =
 settingsAt :: T.Text -> ProviderSettings
 settingsAt base =
     ProviderSettings
-        { providerUrl = T.unpack base
+        { providerUrl = addressOf (T.unpack base)
         , providerMagic = 1
         , providerTokenFile = Nothing
         , providerTimeDirectory = Nothing

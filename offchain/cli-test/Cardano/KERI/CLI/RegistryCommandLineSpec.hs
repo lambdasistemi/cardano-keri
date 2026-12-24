@@ -22,6 +22,7 @@ import Singular.CLI.Command (renderCLIError)
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Sources (noSources)
 import Singular.CLI.Trace (TraceFormat (..), TraceLevel (..), TraceRequest (..), TraceSink (..), noTraceRequest)
+import Singular.Registry.ProviderAddress (addressAsGiven)
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
 import System.Exit (ExitCode (..))
 import System.FilePath ((</>))
@@ -179,9 +180,9 @@ spec = describe "the registry command line is read by Singular's reader" $ do
                 `shouldBe` Just "ckeri: --bogus is not a flag ckeri reads"
         it "fills the network and the provider from the shared variables, and the line wins over them" $ do
             let noUrl = line Fold ["--signing-key", "k", "--network-magic", "42"]
-            fmap (providerUrl . lineProvider) (withEnv [("CWT_KOIOS_URL", "http://env.invalid")] noUrl) `shouldBe` Right "http://env.invalid"
-            fmap (providerUrl . lineProvider) (withEnv [] noUrl) `shouldSatisfy` isLeft
-            fmap (providerUrl . lineProvider) (withEnv [("CWT_KOIOS_URL", "http://env.invalid")] base) `shouldBe` Right "http://koios.invalid"
+            fmap (addressAsGiven . providerUrl . lineProvider) (withEnv [("CWT_KOIOS_URL", "http://env.invalid")] noUrl) `shouldBe` Right "http://env.invalid"
+            fmap (addressAsGiven . providerUrl . lineProvider) (withEnv [] noUrl) `shouldSatisfy` isLeft
+            fmap (addressAsGiven . providerUrl . lineProvider) (withEnv [("CWT_KOIOS_URL", "http://env.invalid")] base) `shouldBe` Right "http://koios.invalid"
         it "reads the settings that stay the program's from the configuration file the line names, and refuses a file that cannot be used" $
             withSystemTempDirectory "ckeri-config" $ \dir -> do
                 let file = dir </> "ckeri.json"
@@ -250,6 +251,17 @@ spec = describe "the registry command line is read by Singular's reader" $ do
             expected <- tailOf Fold
             outcome (base <> ["--bogus", "x", "--trace=bogus"]) `shouldBe` Just (ExitFailure 2, traceText : expected)
             outcome (base <> ["--trace=bogus", "--bogus", "x"]) `shouldBe` Just (ExitFailure 2, traceText : expected)
+    describe "a word that is no part of a command is repeated without what an address keeps secret"
+        $ forM_
+            [ ("an address with a query", "https://example.invalid/path?probe=CANARY", "https://example.invalid/path")
+            , ("an address with a user and a password", "http://alice:s3cretpass@example.invalid/api", "http://example.invalid/api")
+            , ("an ordinary word", "extraword", "extraword")
+            ]
+        $ \(form, given, shown) ->
+            it form $
+                forM_ [["registry", "fold"], ["registry"], ["attestation", "read"]] $ \words' ->
+                    firstLine (words' <> [given])
+                        `shouldBe` Just ("ckeri: not a command singular supports: " <> unwords (words' <> [shown]))
     describe "retired spellings of return keep --request" $
         it "registry return accepts --request" $
             firstLine (line Return ["--signing-key", "k"] <> provider) `shouldBe` Nothing

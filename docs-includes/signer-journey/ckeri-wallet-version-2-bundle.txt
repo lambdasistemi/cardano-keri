@@ -1,5 +1,5 @@
 $ cwt sign step.bundle --signing-key signer.skey --network-magic 42 --out mounted-witnesses
-# run with the release 0.13.1 that is mounted as ckeri wallet
+# run with the release 0.14.0 that is mounted as ckeri wallet
 no rules applied
 transaction 1 of 1: c450d139a82a2f4cc71652abfb1f8e9179aa7f95cc8fd83143cb794ad10a780d
   fee 200000 lovelace

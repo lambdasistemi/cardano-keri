@@ -55,7 +55,7 @@ import Data.Aeson.KeyMap qualified as KeyMap
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as B8
 import Data.ByteString.Lazy qualified as BL
-import Data.IORef (newIORef, readIORef)
+import Data.IORef (modifyIORef', newIORef, readIORef)
 import Data.List (isInfixOf, sort)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromJust)
@@ -66,6 +66,7 @@ import Singular.CLI.Failure (CommandFailure (..))
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Receipt (OutcomeClass (..), exitCodeOf)
 import Singular.CLI.Trace (noTraceRequest)
+import Singular.Registry.WaitTypes (WaitFailure (..), WaitStage (..))
 import System.Directory (createDirectory, createDirectoryIfMissing, doesDirectoryExist, listDirectory, withCurrentDirectory)
 import System.Environment (getEnv)
 import System.Exit (ExitCode (..))
@@ -339,6 +340,31 @@ spec = describe "#351 ckeri registry deploy" $ do
                     said `shouldContain` line
                     -- the outputs of those were read on the chain, so their scripts passed
                     said `shouldSatisfy` (not . ("collateral" `isInfixOf`))
+        it "says to look on the chain for a transaction whose wait was left undecided, and does not say it can be typed again" $ do
+            blueprintPath <- getEnv "KERI_ATTESTED_BLUEPRINT"
+            withSystemTempDirectory "registry-command" $ \directory -> do
+                chainRef <- newIORef (newChain walletOutputs)
+                handed <- newIORef []
+                let base = chainRuntime noFaults chainRef
+                    undecided tx =
+                        WaitFailure
+                            { waitStage = UndecidedConfirmationWait
+                            , waitTxId = transactionId tx
+                            , waitElapsed = 600
+                            , waitBound = 600
+                            , waitClosedAt = Nothing
+                            }
+                    runtime = base{rtSettle = \_ tx -> modifyIORef' handed (<> [T.unpack (renderTransactionId (transactionId tx))]) >> throwIO (undecided tx)}
+                    waiting :: DeployWriter
+                    waiting _ _ _ _ _ body = body DeployRun{deployReconciled = Null, deployRuntime = runtime, deployPayer = walletAddress}
+                (outcome, said) <- atATerminal (try @ExitCode (runRegistryDeployWith waiting (settingsIn blueprintPath directory)))
+                outcome `shouldBe` Left (exitCodeOf Timeout)
+                identifiers <- readIORef handed
+                length identifiers `shouldBe` 1
+                forM_ identifiers $ \identifier -> do
+                    said `shouldContain` "may be on the chain: look for it on the chain before running the command again"
+                    said `shouldContain` ("look on the chain for transaction " <> identifier <> " first; only then run the command again: " <> costOfRunningAgain)
+                said `shouldSatisfy` (not . ("can be typed again" `isInfixOf`))
         it "does not call a body unknown that a fresh view showed off the chain" $
             stoppedSays (CommandFailure Timeout "no block took it in time" [("submissions", toJSON (ofKeyFileOf [("aa", "included"), ("bb", "included"), ("cc", "timeout")])), ("transaction", toJSON ("cc" :: T.Text)), ("shown-off-chain", toJSON True)]) $ \said -> do
                 said `shouldContain` "2 of its 10 transactions are on the chain: "

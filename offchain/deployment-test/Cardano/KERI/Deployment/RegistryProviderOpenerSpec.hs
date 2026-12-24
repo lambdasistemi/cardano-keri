@@ -22,6 +22,7 @@ import Cardano.KERI.Deployment.Registry.Provider (withRegistryProvider)
 import Cardano.KERI.Deployment.Registry.ProviderRuntime (ProviderParts (..), acquireLatest, providerRegistryRuntime)
 import Cardano.KERI.Deployment.Registry.SessionReads (SessionFailure (..), SessionReads (..), sessionReads)
 import Cardano.KERI.Deployment.RegistryRecordedWalletSpec (recordedDirectory, recordedTipStart, replayed, walletAddress)
+import Cardano.KERI.Deployment.RegistryTestSupport (addressOf)
 import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..))
 import Cardano.Ledger.Alonzo.Scripts (AsIx (..))
 import Cardano.Ledger.Api.PParams (ppTxFeeFixedL)
@@ -171,7 +172,7 @@ routingSpec = describe "every field of the runtime" $ do
 settingsAt :: Text -> Maybe FilePath -> Word32 -> ProviderSettings
 settingsAt base token magic =
     ProviderSettings
-        { providerUrl = T.unpack base
+        { providerUrl = addressOf (T.unpack base)
         , providerMagic = magic
         , providerTokenFile = token
         , providerTimeDirectory = Nothing

@@ -17,6 +17,8 @@ module Cardano.KERI.Deployment.Registry.Rebuild (
     rebuildLimit,
     ClosedWindowEnd (..),
     endOf,
+    Inclusion (..),
+    inclusionOf,
     shownOffChain,
     keepsInputs,
     Decision (..),
@@ -53,7 +55,6 @@ import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
 import Lens.Micro ((^.))
-import Singular.CLI.Recovery (Inclusion (..), inclusionOf)
 import Singular.Registry.WaitTypes (WaitFailure (..), WaitStage (..))
 
 -- | How many times one body is rebuilt: the third closed window ends the run.
@@ -102,6 +103,24 @@ endOf :: SomeException -> Maybe ClosedWindowEnd
 endOf failure = case fromException failure of
     Just (WriteStopped inner) -> endOf inner
     Nothing -> fromException failure
+
+-- | What one view shows about whether a transaction is on its chain.
+data Inclusion
+    = -- | its first output is live
+      OnChain
+    | -- | these inputs it spends are live: it is not on the chain
+      OffChain [TxIn]
+    | -- | neither its first output nor any input it spends is live
+      Undetermined
+    deriving stock (Eq, Show)
+
+-- | The inclusion of a transaction, given the outputs live at a view, its first output and the inputs it spends.
+inclusionOf :: Set TxIn -> TxIn -> [TxIn] -> Inclusion
+inclusionOf live out0 spent
+    | out0 `Set.member` live = OnChain
+    | otherwise = case filter (`Set.member` live) spent of
+        [] -> Undetermined
+        found -> OffChain found
 
 -- | Whether a view of the chain shows a body off it: some input it spends is unspent and its first output is not.
 shownOffChain :: Inclusion -> Bool
@@ -173,7 +192,7 @@ asStoppedBy failure end = case fromException failure of
 tx'inputs :: ConwayTx -> Set TxIn
 tx'inputs tx = tx ^. bodyTxL . inputsTxBodyL
 
-{- | What a fresh view of the chain shows of a body: Singular's classification of its first output and the inputs it spends, and the outputs that are live of them. Nothing
+{- | What a fresh view of the chain shows of a body: the classification of its first output and the inputs it spends ('inclusionOf'), and the outputs that are live of them. Nothing
 when the view could not be read.
 -}
 standing :: RegistryRuntime -> ConwayTx -> IO (Maybe (Inclusion, Map TxIn (TxOut ConwayEra)))

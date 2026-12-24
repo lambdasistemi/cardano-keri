@@ -102,22 +102,22 @@ source-repository-package
 source-repository-package
   type: git
   location: https://github.com/lambdasistemi/singular
-  tag: d191ee32531854257f888557d490dfd4a19ab879
-  --sha256: 01w80j63i3lzp5ilq105hxrqwnznn7ik3prsnm1hfza89zdwkfk1
+  tag: 5ec8ec77353336e543146a5deed3a97f32bbe631
+  --sha256: 0jzhncjdnn9g7jfl1dmlvjcmlydpqv490fj1m2bvvdi2wnvsda9k
   subdir: offchain
 
 source-repository-package
   type: git
   location: https://github.com/lambdasistemi/singular
-  tag: d191ee32531854257f888557d490dfd4a19ab879
-  --sha256: 01w80j63i3lzp5ilq105hxrqwnznn7ik3prsnm1hfza89zdwkfk1
+  tag: 5ec8ec77353336e543146a5deed3a97f32bbe631
+  --sha256: 0jzhncjdnn9g7jfl1dmlvjcmlydpqv490fj1m2bvvdi2wnvsda9k
   subdir: offchain/singular-ledger-provider
 
 source-repository-package
   type: git
   location: https://github.com/lambdasistemi/singular
-  tag: d191ee32531854257f888557d490dfd4a19ab879
-  --sha256: 01w80j63i3lzp5ilq105hxrqwnznn7ik3prsnm1hfza89zdwkfk1
+  tag: 5ec8ec77353336e543146a5deed3a97f32bbe631
+  --sha256: 0jzhncjdnn9g7jfl1dmlvjcmlydpqv490fj1m2bvvdi2wnvsda9k
   subdir: offchain/lockness-ledger-provider
 
 source-repository-package
@@ -146,12 +146,12 @@ source-repository-package
 
 -- The wallet command tree the program mounts under `wallet`, and the chain
 -- provider and submitter it submits through (the Koios backend of
--- haskell-lockness): release v0.13.1 of cardano-wallet-tools.
+-- haskell-lockness): release v0.14.0 of cardano-wallet-tools.
 source-repository-package
   type: git
   location: https://github.com/lambdasistemi/cardano-wallet-tools
-  tag: 6917aba3ebf734ac710fbabe3538b7983bf53618
-  --sha256: 0xspdn7f6abw5rlw89gnjdlsm9l4dhgx362324a61hkb4j2lg5lz
+  tag: e66c0eb65ed333f13f411b7f85c920dae1fb8e9d
+  --sha256: 1l8hrpcmqdghkpzsx0llp8zcqc9s91k6vm2pragn3k8hnkx258m4
 
 -- The transaction graph and the rule checker the wallet's `sign` and
 -- `bundle check` apply to a bundle: release v0.7.2.0 of cardano-ledger-rdf.

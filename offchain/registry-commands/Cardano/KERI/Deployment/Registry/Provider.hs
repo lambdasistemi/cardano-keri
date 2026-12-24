@@ -18,7 +18,6 @@ module Cardano.KERI.Deployment.Registry.Provider (
     withRegistryProvider,
     withTracedRegistryProvider,
     renderProviderNotBuilt,
-    shownAddress,
     shownHost,
 ) where
 
@@ -35,6 +34,7 @@ import Singular.CLI.Trace (Trace, backendUnder)
 import Singular.Registry.Evidence (NoWitness)
 import Singular.Registry.LedgerProvider (LedgerProvider)
 import Singular.Registry.LocknessKoios (withLocknessKoiosObserved)
+import Singular.Registry.ProviderAddress (addressAsGiven)
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
 import Singular.Registry.ServiceEvidence (serviceBackendEvent)
 
@@ -45,16 +45,6 @@ namedAddress :: String -> Maybe (URI, URIAuth)
 namedAddress given = do
     uri <- parseURI (escapeURIString isAllowedInURI given)
     (,) uri <$> uriAuthority uri
-
-{- | The provider's address as ckeri prints it: its scheme, host, port and path, never a user, a password, a query or a fragment. An address with
-none of those is printed as it was given. In place of a text that cannot be read the setting is named.
--}
-shownAddress :: String -> String
-shownAddress given = case namedAddress given of
-    Nothing -> unshownAddress
-    Just (uri, authority)
-        | null (uriUserInfo authority) && null (uriQuery uri) && null (uriFragment uri) -> given
-        | otherwise -> uriScheme uri <> "//" <> uriRegName authority <> uriPort authority <> uriPath uri
 
 -- | The host of the provider's address, or the setting where no host can be read.
 shownHost :: String -> String
@@ -119,7 +109,7 @@ a URL that is none) is the reason in words, without the path of the token file.
 -}
 withTracedRegistryProvider :: Tracer IO Trace -> ProviderSettings -> (LedgerProvider NoWitness IO -> IO a) -> IO (Either T.Text a)
 withTracedRegistryProvider tracer settings use
-    | isBaseAddress (providerUrl settings) = withLocknessKoiosObserved (mapM_ (traceWith (backendUnder tracer)) . serviceBackendEvent) settings use
+    | isBaseAddress (addressAsGiven (providerUrl settings)) = withLocknessKoiosObserved (mapM_ (traceWith (backendUnder tracer)) . serviceBackendEvent) settings use
     | otherwise = pure (Left notABaseAddress)
 
 {- | Whether the library takes the text for the address of its service: the library's own test, asked before the library is, because its refusal

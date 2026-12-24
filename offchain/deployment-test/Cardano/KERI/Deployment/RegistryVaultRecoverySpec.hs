@@ -7,7 +7,7 @@ Description : a provider drops a submission of a vault write, and the commands o
 
 The write is a deploy signed from a vault against a loopback provider that drops the submissions named here. What follows is taken from the recovery page
 (@KERI_RECOVERY_PAGE@): the command lines of its block are run by the built @ckeri@ (@KERI_CKERI_EXE@) in their order, with the page's placeholders replaced by
-this run's values and nothing added, and the passphrase typed at the terminal as a person types it. The last of them is run again while it exits non-zero, as
+this run's values and nothing added, and the passphrase typed at the terminal as a person types it. The block must hold exactly check, sign and submit in that order; the submit is run again after a lost answer, as
 the page says. A step left out of the page is a step left out of the run.
 -}
 module Cardano.KERI.Deployment.RegistryVaultRecoverySpec (spec) where
@@ -36,7 +36,7 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.Testing.FakeService (Scene, Seen (..), respond, withFakeService)
-import System.Directory (listDirectory)
+import System.Directory (createDirectory, listDirectory, removeFile, renameFile)
 import System.Environment (lookupEnv)
 import System.Exit (ExitCode (..))
 import System.FilePath (takeDirectory, (</>))
@@ -45,41 +45,110 @@ import Test.Hspec
 
 spec :: Spec
 spec =
-    describe "a write signed in the run from a vault, one of whose submissions the provider drops (#921)" $
+    describe "a write signed in the run from a vault, one of whose submissions the provider drops (#921)" $ do
+        -- the first submission is the run's own; the third is the second one of the recovery, after one transaction has reached the chain
         it "is finished by the commands of the recovery page: every transaction of the saved bundle is sent, each once" $
-            withSystemTempDirectory "vault-recovery" $ \directory -> do
-                writeTimeSource directory devnet500
-                made <- newIORef []
-                accepted <- newIORef []
-                submissions <- newIORef (0 :: Int)
-                (_, recorded) <- recordedProvider made 100
-                vault <- sealed rightPassphrase keyA >>= vaultFileIn directory
-                -- the first submission is the run's own; the third is the second one of the recovery, after one transaction has reached the chain
-                let provider = dropping [1, 3] submissions accepted made recorded
-                withFakeService provider $ \url _ -> do
-                    (code, out, _) <-
-                        withVariable "XDG_STATE_HOME" (Just (directory </> "state")) $
-                            descriptorHolding rightPassphrase >>= \fd -> deployThrough url directory (SignerVault vault (Just fd) Nothing Nothing)
-                    code `shouldNotBe` ExitSuccess
-                    -- what the run leaves: the bundle, and not one witness
-                    saved <- savedBundle out
-                    written <- listDirectory (takeDirectory saved)
-                    filter (".witness" `isSuffixOf`) written `shouldBe` []
-                    bundle <- either (fail . renderBundleRefusal) pure . decodeBundle =<< BS.readFile saved
-                    commands <- pageCommands [("<BUNDLE_FILE>", saved), ("<SIGNER_VAULT>", vault), ("<PROVIDER_URL>", T.unpack url), ("<MAGIC>", "42")]
-                    let run arguments = runBuilt ErrorOnTerminal [] arguments (Just rightPassphrase) directory
-                    case reverse commands of
-                        [] -> expectationFailure "the recovery page gives no command"
-                        submit : earlier -> do
-                            mapM_ (\arguments -> run arguments >>= succeeded arguments) (reverse earlier)
-                            first <- run submit
-                            (ranStatus first, ranStdout first <> ranScreen first) `shouldSatisfy` ((== ExitFailure 15) . fst)
-                            run submit >>= succeeded submit
-                    sent <- readIORef accepted
-                    reverse (map fst sent) `shouldBe` [hexOf (bundleTxIdentity entry) | entry <- toList (bundleTransactions bundle)]
+            afterADroppedRun [1, 3] $ \dropped -> do
+                (check, sign, submit) <- threeCommands dropped
+                succeeds dropped check
+                succeeds dropped sign
+                submitsAfterALostAnswer dropped submit
+                everyTransactionSentOnce dropped
+        it "is finished when one witness file is already there and the others are not: the files are moved away and the bundle signed again" $
+            afterADroppedRun [1] $ \dropped -> do
+                (check, sign, submit) <- threeCommands dropped
+                -- an earlier try that left the first witness only
+                succeeds dropped sign
+                let beside = takeDirectory (droppedBundle dropped)
+                    witnesses = [beside </> T.unpack identity <> ".witness" | identity <- identitiesOf dropped]
+                mapM_ removeFile (drop 1 witnesses)
+                succeeds dropped check
+                refused <- run dropped sign
+                ranStatus refused `shouldNotBe` ExitSuccess
+                (ranStdout refused <> ranScreen refused) `shouldContain` "the witness file already exists"
+                -- going on to submit is refused before anything is sent: the other witnesses are not there
+                early <- run dropped submit
+                ranStatus early `shouldBe` ExitFailure 10
+                readIORef (droppedAccepted dropped) >>= (`shouldBe` [])
+                -- what the page says: move this bundle's witness files elsewhere and sign again
+                createDirectory (beside </> "set-aside")
+                mapM_ (\identity -> renameFile (beside </> T.unpack identity <> ".witness") (beside </> "set-aside" </> T.unpack identity <> ".witness")) (take 1 (identitiesOf dropped))
+                succeeds dropped sign
+                succeeds dropped submit
+                everyTransactionSentOnce dropped
   where
+    threeCommands dropped = do
+        commands <- pageCommands (droppedValues dropped)
+        let value name = fromMaybe name (lookup name (droppedValues dropped))
+            bundle = value "<BUNDLE_FILE>"
+            expected =
+                [ ["wallet", "bundle", "check", bundle]
+                , ["wallet", "sign", bundle, "--signing-key-vault", value "<SIGNER_VAULT>"]
+                , ["wallet", "submit", bundle, "--koios-url", value "<PROVIDER_URL>", "--network-magic", value "<MAGIC>"]
+                ]
+        -- the page's block holds exactly these three commands, in this order: check, sign, submit
+        commands `shouldBe` expected
+        case commands of
+            [check, sign, submit] -> pure (check, sign, submit)
+            _ -> fail "the recovery page does not give three commands"
+    run dropped arguments = runBuilt ErrorOnTerminal [] arguments (Just rightPassphrase) (droppedDirectory dropped)
+    succeeds dropped arguments = run dropped arguments >>= succeeded arguments
     succeeded arguments ran =
         (arguments, ranStatus ran, ranStdout ran <> ranScreen ran) `shouldSatisfy` (\(_, status, _) -> status == ExitSuccess)
+    submitsAfterALostAnswer dropped submit = do
+        first <- run dropped submit
+        (ranStatus first, ranStdout first <> ranScreen first) `shouldSatisfy` ((== ExitFailure 15) . fst)
+        succeeds dropped submit
+    everyTransactionSentOnce dropped = do
+        sent <- readIORef (droppedAccepted dropped)
+        reverse (map fst sent) `shouldBe` identitiesOf dropped
+
+-- | What is left after a deploy whose first submission the provider dropped.
+data Dropped = Dropped
+    { droppedDirectory :: FilePath
+    , droppedBundle :: FilePath
+    , droppedValues :: [(String, String)]
+    -- ^ the page's placeholders and this run's values
+    , identitiesOf :: [T.Text]
+    -- ^ the transactions of the saved bundle, in its order
+    , droppedAccepted :: IORef [(T.Text, Value)]
+    -- ^ what the provider took, newest first
+    }
+
+{- | A deploy signed from a vault against a provider that drops the submissions of these numbers, checked to have left the bundle its receipt names, not one
+witness file and at least two transactions, and then the continuation.
+-}
+afterADroppedRun :: [Int] -> (Dropped -> IO ()) -> IO ()
+afterADroppedRun lost continue =
+    withSystemTempDirectory "vault-recovery" $ \directory -> do
+        writeTimeSource directory devnet500
+        made <- newIORef []
+        accepted <- newIORef []
+        submissions <- newIORef (0 :: Int)
+        (_, recorded) <- recordedProvider made 100
+        vault <- sealed rightPassphrase keyA >>= vaultFileIn directory
+        let provider = dropping lost submissions accepted made recorded
+        withFakeService provider $ \url _ -> do
+            (code, out, _) <-
+                withVariable "XDG_STATE_HOME" (Just (directory </> "state")) $
+                    descriptorHolding rightPassphrase >>= \fd -> deployThrough url directory (SignerVault vault (Just fd) Nothing Nothing)
+            code `shouldNotBe` ExitSuccess
+            -- what the run leaves: the bundle, and not one witness
+            saved <- savedBundle out
+            written <- listDirectory (takeDirectory saved)
+            filter (".witness" `isSuffixOf`) written `shouldBe` []
+            bundle <- either (fail . renderBundleRefusal) pure . decodeBundle =<< BS.readFile saved
+            let identities = [hexOf (bundleTxIdentity entry) | entry <- toList (bundleTransactions bundle)]
+            length identities `shouldSatisfy` (> 1)
+            continue
+                Dropped
+                    { droppedDirectory = directory
+                    , droppedBundle = saved
+                    , droppedValues = [("<BUNDLE_FILE>", saved), ("<SIGNER_VAULT>", vault), ("<PROVIDER_URL>", T.unpack url), ("<MAGIC>", "42")]
+                    , identitiesOf = identities
+                    , droppedAccepted = accepted
+                    }
+  where
     hexOf bytes = TE.decodeUtf8 (convertToBase Base16 (bytes :: ByteString))
 
 -- | Where the run's receipt says it saved the bundle.

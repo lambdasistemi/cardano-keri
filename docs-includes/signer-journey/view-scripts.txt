@@ -3,10 +3,10 @@ rule set: ckeri-signer-rules 1 sha256:026d69171b6bc6e1b9088829a493bf8426ee708850
 local overlay: me.overlay.ttl sha256:195a4be68f0467f6dde9250788c4f1fab5a15619e88df372da3d24a0155d687c
 transaction 1 of 1: a9f5d43f99801d23b476692a2c9cb91ea9e1c62253224a7e481d21860ab973da
   fee 200000 lovelace
-  output 0: addr_test1vr8pg57ykrvash37ewcd04svqrh7hwadtcjzvt6vfe63vhsmlgumq 2000000 lovelace, 0 assets
-  output 1: addr_test1wqqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqg5c4z9t 2000000 lovelace, 0 assets
+  output 0: addr_test1vr8pg57ykrvash37ewcd04svqrh7hwadtcjzvt6vfe63vhsmlgumq (addr_test1vr8pg57ykrvash37ewcd04svqrh7hwadtcjzvt6vfe63vhsmlgumq [local], signer.payer [local]) 2000000 lovelace, 0 assets
+  output 1: addr_test1wqqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqg5c4z9t (ckeri.application) 2000000 lovelace, 0 assets
     reference script: ccc300cc8eaadc99b12f4b4b08e600732d1b1f817609a8b1189dfad0 (ckeri.freshness-attestation-policy) Plutus V3, 13760 bytes
-  output 2: addr_test1vr8pg57ykrvash37ewcd04svqrh7hwadtcjzvt6vfe63vhsmlgumq 2000000 lovelace, 0 assets
+  output 2: addr_test1vr8pg57ykrvash37ewcd04svqrh7hwadtcjzvt6vfe63vhsmlgumq (addr_test1vr8pg57ykrvash37ewcd04svqrh7hwadtcjzvt6vfe63vhsmlgumq [local], signer.payer [local]) 2000000 lovelace, 0 assets
     reference script: 889950f21c68e7b7d6a364b2b83513fa7390d658e186e88e6a730da0 (ckeri.hash-proof-policy) Plutus V3, 15778 bytes
   metadata: none
   required signers: none

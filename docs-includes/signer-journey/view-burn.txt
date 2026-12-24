@@ -3,7 +3,7 @@ rule set: ckeri-signer-rules 1 sha256:6f51a67a76ad5a043f96597028b4d64536c77a3d98
 local overlay: me.overlay.ttl sha256:195a4be68f0467f6dde9250788c4f1fab5a15619e88df372da3d24a0155d687c
 transaction 1 of 1: 2fb5a832354ec4597803abdace9d60fa056a228228a05d31a89946c6eb379040
   fee 200000 lovelace
-  output 0: addr_test1vr8pg57ykrvash37ewcd04svqrh7hwadtcjzvt6vfe63vhsmlgumq 2000000 lovelace, 0 assets
+  output 0: addr_test1vr8pg57ykrvash37ewcd04svqrh7hwadtcjzvt6vfe63vhsmlgumq (addr_test1vr8pg57ykrvash37ewcd04svqrh7hwadtcjzvt6vfe63vhsmlgumq [local], signer.payer [local]) 2000000 lovelace, 0 assets
   metadata: none
   required signers: none
   invalid before: none

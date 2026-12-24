@@ -210,15 +210,20 @@ spec = describe "#351 ckeri registry register and ckeri registry fold" $ around_
                 (code, out, _) <- runCaptured (runRegistryRegisterWith (worldResolver world) (scriptedWriter opener) (setupRegister setup))
                 code `shouldBe` exitCodeOf ClientRefusal
                 out `shouldSatisfy` ("refused by the local evaluation of the transaction" `isInfixOf`)
-        it "refuses an export it cannot read, by name, before the node is reached" $ do
+        it "refuses an export it cannot read, naming the file and the cause, before the node is reached" $ do
             world <- newWorld 1_000
             withSetup world $ \setup -> do
                 (opener, reachedBy) <- openerOver noFaults world walletAddress
-                (code, out, err) <-
-                    runCaptured (runRegistryRegisterWith (worldResolver world) (scriptedWriter opener) (setupRegister setup){rgKliExport = setupDirectory setup </> "missing.cesr"})
-                code `shouldBe` exitCodeOf ClientRefusal
-                fmap ("kli-export-invalid" `isInfixOf`) (receiptField "reason" out) `shouldBe` Just True
-                err `shouldSatisfy` (not . ("kli-export-invalid" `isInfixOf`))
+                let unreadable =
+                        [ (setupDirectory setup </> "missing.cesr", "it does not exist")
+                        , (setupDirectory setup, "it is a directory")
+                        ]
+                forM_ unreadable $ \(path, cause) -> do
+                    (code, out, err) <- runCaptured (runRegistryRegisterWith (worldResolver world) (scriptedWriter opener) (setupRegister setup){rgKliExport = path})
+                    code `shouldBe` exitCodeOf ClientRefusal
+                    receiptField "reason" out `shouldBe` Just ("kli-export-invalid: " <> path <> ": cannot read the export file: " <> cause <> "\nnothing was submitted; nothing was spent")
+                    receiptField "spend" out `shouldBe` Just "nothing was submitted; nothing was spent"
+                    lines err `shouldBe` ["ckeri: not for mainnet"]
                 reachedBy >>= (`shouldBe` [])
         it "keeps the registry's booking width and the slot's length in milliseconds as fields of the refusal, and says them in seconds" $ do
             world <- newWorld 6_000

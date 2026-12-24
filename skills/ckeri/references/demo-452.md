@@ -2,6 +2,67 @@
 
 The journey of someone who starts with nothing: an empty folder, an empty `HOME`, no wallet, no identifier, no registry. They create three wallets, fund them from the faucet, deploy a registry of their own, create a KERI identifier witnessed by the project's three preprod witnesses, book it, fold it, and read its checkpoint back; then they see what happens to a duplicate request and to a booking with too small a deposit, and rotate the identifier's key and advance its checkpoint. Everything is typed in the demo shell, one command at a time, each command short enough to read aloud.
 
+## The day before
+
+Done once, on the computer and with the account that will be used. The demo shell is built for **Linux on x86_64** and for no other system. It is opened by [Nix](https://nixos.org/download/), and the settings below are the computer's own, so changing them needs an administrator's right (`sudo`).
+
+**Which file holds Nix's settings:**
+
+| Nix on the computer | where the lines below go | then |
+|---|---|---|
+| installed by the installer of nixos.org, for all users (the usual way) | `/etc/nix/nix.conf` | restart the service |
+| installed by the Determinate installer | `/etc/nix/nix.custom.conf` (Determinate writes `/etc/nix/nix.conf` itself and asks that it is not changed) | restart the service |
+| NixOS | the system's configuration, since `/etc/nix/nix.conf` is generated | rebuild the system |
+
+**Flakes, only for the installer of nixos.org.** The entry line of step 0 needs two features of Nix that this installer leaves off. If they are not on yet, add this line:
+
+```ini
+extra-experimental-features = nix-command flakes
+```
+
+(on NixOS: `nix.settings.experimental-features = [ "nix-command" "flakes" ];`).
+
+**The project's cache of built programs (optional, recommended).** The demo shell holds programs that take long to build; the project's cache holds them built. With the cache set, Nix downloads them. What this means: **Nix then accepts, on this computer and for every user of it, programs signed with the key of that cache.** Who does not want that leaves this step out, and the first entry builds the programs from source, which takes long (step 0 says how long).
+
+Add these two lines; `extra-` adds to the settings the computer already has and replaces none:
+
+```ini
+extra-substituters = https://paolino.cachix.org
+extra-trusted-public-keys = paolino.cachix.org-1:ecmgO3CXdgSWA2cHlm4srknd/cLFMLmK3i3NrzeDFaE=
+```
+
+On NixOS they are written so, in the system's configuration:
+
+```nix
+nix.settings.extra-substituters = [ "https://paolino.cachix.org" ];
+nix.settings.extra-trusted-public-keys = [ "paolino.cachix.org-1:ecmgO3CXdgSWA2cHlm4srknd/cLFMLmK3i3NrzeDFaE=" ];
+```
+
+Then restart the service:
+
+```sh outside
+sudo systemctl restart nix-daemon
+```
+
+or, on NixOS, rebuild the system, which restarts the service by itself:
+
+```sh outside
+sudo nixos-rebuild switch
+```
+
+**Check that the settings are in force**, as the account that will be used:
+
+```sh outside
+nix config show substituters
+nix config show trusted-public-keys
+```
+
+Expected: the first line holds `https://paolino.cachix.org` among the addresses, the second the key above among the keys. If an address or a key is missing, the lines are in the wrong file for this install.
+
+**To take it away again:** remove the two lines (on NixOS, the two `nix.settings` lines), then restart the service or rebuild the system. Programs already downloaded stay on the computer until Nix's own clean-up removes them.
+
+Then open the shell once, as step 0 does.
+
 **Long values are pasted, never dictated or typed from a spoken line.** The entry line of the shell, every address and URL, every identifier, transaction reference and state token is a long string that cannot be read aloud and typed back without a mistake. As the advisor, send each such value in a code block of its own, one value to a block, and tell the person to paste it; a command that holds one is sent as the one line that holds it.
 
 How to read this page. **The outcome of a command is read from its output, never from the exit status**: every `ckeri registry` command of this page (steps 2, 4 to 10 and 12), a success or a refusal alike, starts its summary with the line `registry <command> <class> (<seconds> s)`, and the class on it (`success`, `client-refusal`, …) is what the "exit N" of this page says in words (`refusals-and-exit-codes.md`); a read (`ckeri checkpoint`) prints its report or a line starting `ckeri:`. The advisor reads that line and never asks the person for `echo $?`. Each step gives: the one command to give (angle-bracket words in capitals are replaced by **literal values** the person produced earlier; never give a command with an angle bracket left in), what it does and **whether it signs or spends**, the **expected output** so you can tell a good paste from a bad one, the **common copy mistakes**, and what to keep. A passphrase or a passcode is never in a command: the tool asks for it at a hidden prompt, in the person's own terminal.
@@ -60,7 +121,7 @@ Expected: one path, and it ends in `ckeri-demo`. If it does not, the `cd` did no
 
 Every command of this page is typed at a terminal, with its input as it comes from the keyboard: not redirected from a file, not piped, not run by a script (kli and ckeri ask for a passphrase or passcode at the terminal, and `kli` itself would read an ordinary input line where there is no terminal).
 
-Entry, by the last release: enter once and type every command inside this shell (pasted as written; it clears the person's environment, keeps `HOME` and `TERM`, does not read the person's `~/.bashrc`, and prints nothing; the first time it unpacks and builds for several minutes):
+Entry, by the last release: enter once and type every command inside this shell (pasted as written; it clears the person's environment, keeps `HOME` and `TERM`, does not read the person's `~/.bashrc`, and prints nothing. The first time takes MEASURE-ME-WITH-CACHE with the cache of [The day before](#the-day-before) set, and MEASURE-ME-WITHOUT-CACHE without it, where Nix builds the programs itself):
 
 ```sh outside
 nix shell --ignore-env --keep-env-var HOME --keep-env-var TERM 'github:lambdasistemi/cardano-keri/v0.14.1?dir=offchain#demo' --command bash --noprofile --norc

@@ -14,6 +14,7 @@
 #      the key manager had moved on.
 #   7. after a rotation stopped while the witnesses did not answer (their process is paused), a second rotation is refused and names `kli witness submit`;
 #      that command asks the passcode once, at a terminal, with no line of a failed attempt before it, and completes the first; the next rotation is made.
+#   8. an identifier without witnesses, whose threshold is 0, is rotated as before (keripy makes no identifier with witnesses and a threshold of 0).
 # Not covered: one witness silent while two answer, and a delegated identifier.
 # Test passcode, in a keystore that is removed at the end.
 set -Eeuo pipefail
@@ -87,6 +88,16 @@ run rotate --name check --alias check --passcode "$passcode" --witnesses "$wes" 
 expect "5 2" "a rotation that names the same witnesses again keeps the threshold"
 run rotate --name check --alias check --passcode "$passcode" --witness-cut "$wil" --witness-cut "$wes"
 expect "6 1" "a rotation that cuts two witnesses takes keripy's default for the one left"
+
+# An identifier without witnesses has a threshold of 0 and no receipts to wait for: it rotates, and rotates again.
+printf '{"transferable":true,"wits":[],"toad":0,"icount":1,"isith":"1","ncount":1,"nsith":"1"}' > bare.json
+run incept --name check --alias bare --passcode "$passcode" --file "$work/bare.json"
+run rotate --name check --alias bare --passcode "$passcode"
+run rotate --name check --alias bare --passcode "$passcode"
+run status --name check --alias bare --passcode "$passcode"
+bare=$(sed -n 's/^Seq No:[[:space:]]*//p; s/^Threshold:[[:space:]]*//p; s/^Count:[[:space:]]*//p' last.log | tr -d '\r' | paste -sd ' ')
+[ "$bare" = "2 0 0" ] || die "an identifier without witnesses, rotated twice: sequence number, witnesses and threshold are '$bare', not '2 0 0': $(cat last.log)"
+echo "an identifier without witnesses is rotated twice: sequence number, witnesses and threshold $bare"
 
 # A rotation stopped while the witnesses did not answer leaves an event with no receipt. A second rotation would leave the identifier stuck, since the
 # witnesses have not seen the first one: it is refused, and `kli witness submit` completes the first.

@@ -16,7 +16,7 @@
 
 5. A rotation after a stopped one. `kli rotate` stopped while the witnesses do not answer leaves an event the identifier holds and they have no receipt for; a
    second rotation on top of it is one they cannot receipt, and the identifier is stuck. `kli rotate` refuses while the identifier's last event has fewer receipts
-   than its threshold, and names the `kli witness submit` line that sends that event again. The receipts are read where `kli status` reads them. An identifier with no
+   than its threshold, and names the `kli witness submit` line that sends that event again. With the threshold met and a receipt still missing, a witness has not seen the event and the next rotation may hang: one line says so, names the same command, and the rotation goes on. The receipts are read where `kli status` reads them. An identifier with no
    witnesses needs none. One whose receipts cannot be read (a delegated identifier not yet approved has no accepted event) is not rotated either.
 
 6. A passcode keripy cannot read, such as one with spaces between its groups. keripy's error for it holds the passcode, and it goes to the terminal. Before keripy turns a
@@ -76,17 +76,22 @@ def option(flag, value):
     return f"{flag}{'=' if value.startswith('-') else ' '}{shlex.quote(value)}"
 
 
-def refuse_without_receipts(hab, name, base):
-    """No rotation while the last event of the identifier has fewer witness receipts than its threshold; the receipts are read where `kli status` reads them."""
+def check_receipts(hab, name, base):
+    """No rotation while the last event of the identifier has fewer witness receipts than its threshold, and one line before a rotation on top of an event
+    that a witness has not receipted; the receipts are read where `kli status` reads them."""
     typed = " ".join(["kli witness submit", option("--name", name), option("--alias", hab.name), *([option("--base", base)] if base else [])])
     try:
         last = hab.kever.serder
         receipts = len(hab.db.getWigs(dbing.dgKey(last.preb, last.saidb)))
         threshold = hab.kever.toader.num
+        witnesses = len(hab.kever.wits)
     except Exception as error:
         raise ValueError(f"the witness receipts of {hab.name} cannot be read, so nothing was rotated: {error}") from error
     if receipts < threshold:
         raise ValueError(f"the last event of {hab.name} has {receipts} of the {threshold} witness receipts it needs, so nothing was rotated. Type `{typed}`, then rotate")
+    if receipts < witnesses:  # the threshold is met: the person decides nothing, and is told what a rotation that hangs would have needed
+        print(f"WARNING: the last event of {hab.name} has {receipts} of its {witnesses} witness receipts: a witness has not seen it, and this rotation may hang. "
+              f"The line for that, to type before a rotation, is `{typed}`", file=sys.stderr, flush=True)
 
 
 def prepare_rotation_keeping_threshold(rotation, *arguments, **keywords):
@@ -94,7 +99,7 @@ def prepare_rotation_keeping_threshold(rotation, *arguments, **keywords):
     hab = rotation.hby.habByName(name=rotation.alias)
     if hab is None:  # keripy says that the alias is not one
         return
-    refuse_without_receipts(hab, keywords["name"], keywords.get("base"))
+    check_receipts(hab, keywords["name"], keywords.get("base"))
     if rotation.toad is None and not (rotation.cuts or rotation.adds):
         if hab.kever.wits and set(rotation.wits or hab.kever.wits) == set(hab.kever.wits):
             rotation.toad = hab.kever.toader.num

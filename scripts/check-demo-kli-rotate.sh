@@ -18,7 +18,9 @@
 #   9. the line the refusal names, typed as it stands, parses for an alias and a keystore that start with a dash;
 #  10. a passcode keripy cannot read is not printed, wherever keripy takes one in (first and second ask, --passcode, kli init), and what works without the guard
 #      is still taken: hyphens, _ + and /, no passcode at all.
-# Not covered: one witness silent while two answer, and a delegated identifier.
+#  11. with 2 of 3 receipts, one witness having been silent, the rotation is made after one line that names `kli witness submit`, with no refusal; with all
+#      three, and with no witnesses, there is no such line.
+# Not covered: a delegated identifier.
 # Test passcode, in a keystore that is removed at the end.
 set -Eeuo pipefail
 trap 'echo "check-demo-kli-rotate: failed at line $LINENO: $BASH_COMMAND" >&2' ERR
@@ -29,7 +31,8 @@ die() {
 kli=$(realpath "${1:?usage: check-demo-kli-rotate.sh KLI}")
 work=$(mktemp -d)
 witnesses=
-trap '[ -z "$witnesses" ] || { kill -CONT "$witnesses"; kill "$witnesses"; } 2>/dev/null || true; rm -rf "$work"' EXIT
+silent_witness=
+trap 'for pid in $witnesses $silent_witness; do kill -CONT "$pid"; kill "$pid"; done 2>/dev/null || true; rm -rf "$work"' EXIT
 export HOME="$work/home"
 mkdir -p "$HOME" "$work/scripts/keri/cf/main"
 cd "$work"
@@ -231,3 +234,48 @@ run init --name open --nopasscode --config-dir "$work/conf" --config-file local
 at_a_terminal open.log "incept --name open --alias open --file '$work/incept.json'" ''
 [ "$rc" = 0 ] || die "a keystore without a passcode was not opened with an empty one (exit $rc): $(cat open.log)"
 echo "a passcode with hyphens, with _ + and /, and none at all are taken as before"
+
+# The threshold met and one receipt missing: the rotation is made, after one line. The third witness is a process of its own here, so that it alone can be
+# paused; wan and wil stay in the pool's process.
+missing='a witness has not seen it, and this rotation may hang'
+rotated() { # rotated NAME ALIAS OPTIONS...: a rotation that succeeds, its standard error kept apart; said is 1 when the line is on it
+  local name=$1 alias=$2
+  shift 2
+  timeout 120 "$kli" rotate --name "$name" --alias "$alias" --passcode "$passcode" "$@" > rotated.log 2> warned.log || die "kli rotate of $alias failed: $(tail -5 rotated.log warned.log)"
+  said=0
+  ! grep -qF "$missing" warned.log || said=1
+}
+rotated check bare
+[ "$said" = 0 ] || die "an identifier without witnesses is told of a missing receipt: $(cat warned.log)"
+printf '{"silent":{"dt":"2026-01-01T00:00:00.000000+00:00","curls":["tcp://127.0.0.1:5650/","http://127.0.0.1:5651/"]},"dt":"2026-01-01T00:00:00.000000+00:00","iurls":[]}' \
+  > scripts/keri/cf/main/silent.json
+PYTHONUNBUFFERED=1 "$kli" witness start --name silent --alias silent --tcp 5650 --http 5651 --config-dir "$work/scripts" --config-file silent > silent.log 2>&1 &
+silent_witness=$!
+for _ in $(seq 120); do
+  if (exec 3<> "/dev/tcp/127.0.0.1/5651") 2>/dev/null; then break; fi
+  sleep 0.5
+done
+third=$(sed -n 's/^Witness silent : //p' silent.log)
+[ -n "$third" ] || die "the witness of its own did not start: $(tail -5 silent.log)"
+printf '{"dt":"2026-01-01T00:00:00.000000+00:00","iurls":["http://127.0.0.1:5642/oobi/%s/controller","http://127.0.0.1:5643/oobi/%s/controller","http://127.0.0.1:5651/oobi/%s/controller"]}' \
+  "$wan" "$wil" "$third" > conf/keri/cf/half.json
+printf '{"transferable":true,"wits":["%s","%s","%s"],"toad":2,"icount":1,"isith":"1","ncount":1,"nsith":"1"}' "$wan" "$wil" "$third" > half.json
+run init --name half --passcode "$passcode" --config-dir "$work/conf" --config-file half
+run incept --name half --alias half --passcode "$passcode" --file "$work/half.json"
+rotated half half
+[ "$said" = 0 ] || die "a rotation after an event with all its receipts is told of a missing one: $(cat warned.log)"
+kill -STOP "$silent_witness"
+rc=0
+timeout 45 "$kli" rotate --name half --alias half --passcode "$passcode" > half-stopped.log 2>&1 || rc=$?
+kill -CONT "$silent_witness"
+[ "$rc" = 124 ] || die "the rotation with one silent witness ended with $rc instead of hanging: $(tail -5 half-stopped.log)"
+run status --name half --alias half --passcode "$passcode"
+grep -q '^Receipts:[[:space:]]*2' last.log || die "one silent witness did not leave two receipts: $(cat last.log)"
+# the witness is cut, so the rotation ends: it shows that the line neither refuses nor changes the exit status
+rotated half half --witness-cut "$third" --toad 2
+[ "$said" = 1 ] || die "a rotation on top of an event with 2 of 3 receipts says nothing: $(cat warned.log)"
+grep -qF 'kli witness submit --name half --alias half' warned.log || die "the line does not name the kli witness submit line: $(cat warned.log)"
+grep -q '^New Sequence No\.[[:space:]]*3' rotated.log || die "the rotation after the line was not made: $(cat rotated.log)"
+echo "a rotation with 2 of 3 receipts is made, after one line: $(cat warned.log)"
+kill "$silent_witness"
+silent_witness=

@@ -400,7 +400,7 @@ Before the identifier is registered the same read answers `checkpoint: none (no 
 
 A rotation replaces the identifier's signing key with the one its inception committed to. It is made with the identifier's own keys, in `kli`, and the witnesses sign for it; the registry learns of it when the checkpoint is **advanced**. Say both sentences first, and that the Cardano wallet only pays for the advance: the signed rotation is what authorises it.
 
-**Before `kli rotate`, run the status command of step 3: it must show `Receipts: 3`.** If it shows 2, type `kli witness submit --name alice --alias alice` (or `alice-2`, the alias in use) first; it ends once the third witness answers again. Otherwise the rotation hangs although all three witnesses answer (observed 24 December).
+**Before `kli rotate`, run the status command of step 3: it must show `Receipts: 3`.** If it shows 2, type `kli witness submit --name alice --alias alice` (or `alice-2`, the alias in use) first; it ends once the third witness answers again. Otherwise the rotation hangs although all three witnesses answer (observed 24 December); the shell's `kli rotate` says so in one `WARNING:` line.
 
 ```sh
 kli rotate --name alice --alias alice

@@ -12,12 +12,11 @@ set -euo pipefail
 
 cache=paolino
 keep=2
-tree=$(cd "${1:-$(dirname "${BASH_SOURCE[0]}")/../..}" && pwd)
-
 # the token is for cachix alone: nothing else started here inherits it
 unset token
 token=${CACHIX_AUTH_TOKEN:-}
 unset CACHIX_AUTH_TOKEN
+tree=$(cd "${1:-$(dirname "${BASH_SOURCE[0]}")/../..}" && pwd)
 
 skip() {
     echo "::warning::the demo shell is not pinned in the cache: $*"

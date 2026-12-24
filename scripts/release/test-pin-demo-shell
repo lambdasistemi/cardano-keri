@@ -158,8 +158,36 @@ grep -q '^::warning::the demo shell is pinned in the cache, its evaluation is no
 grep -q '^pinned cardano-keri-demo-shell ' <<<"$out" || fail "evaluation-pin-refused: the shell is not said pinned"
 ! grep -q '^pinned cardano-keri-demo-evaluation \|^kept ' <<<"$out" || fail "evaluation-pin-refused: says it kept both"
 
-seen=$(find "$work" -name nix-saw-token)
+seen=$(compgen -G "$work/*/nix-saw-token" || true)
 [ -z "$seen" ] || fail "nix was given the cache's token in: $seen"
+
+# As release.yml calls it: no argument, so the script finds its tree itself. The token's marker is looked for in every program it starts: the PATH holds
+# nothing but spies, so a program without one cannot run.
+mkdir -p "$work/spy"
+for name in bash dirname head mktemp rm sed sort tail tr nix cachix; do
+    case $name in
+    nix | cachix) real=$work/bin/$name ;;
+    *) real=$(command -v "$name") ;;
+    esac
+    cat >"$work/spy/$name" <<EOF
+#!$BASH
+for v in \$(compgen -e); do [[ \${!v} != a-token ]] || echo "$name" >>"\$case/saw-token"; done
+PATH=\$unspied exec "$real" "\$@"
+EOF
+done
+chmod +x "$work/spy/"*
+
+new no-argument
+cp "$script" "$work/tree/scripts/release/pin-demo-shell.sh"
+got=0
+unspied=$work/bin:$PATH
+unspied=$unspied PATH=$work/spy CACHIX_AUTH_TOKEN=$token GITHUB_REF_NAME=$tag \
+    "$BASH" "$work/tree/scripts/release/pin-demo-shell.sh" >"$case/out" 2>&1 || got=$?
+{ [ "$got" = 0 ] && pinned_both; } || fail "no-argument: exit $got, cachix was asked: $(cat "$case/cachix")"
+! grep -q 'command not found' "$case/out" || fail "no-argument: a program has no spy: $(grep 'command not found' "$case/out")"
+others=$(grep -vx cachix "$case/saw-token" | sort -u | tr '\n' ' ' || true)
+[ -z "$others" ] || fail "no-argument: the token reaches more than cachix: $others"
+grep -qx cachix "$case/saw-token" || fail "no-argument: the spies do not see the token where it is given"
 
 # Control: each of these changes to the script has to be seen by the first case.
 spoiled() { # spoiled NAME SED

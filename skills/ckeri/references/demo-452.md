@@ -230,7 +230,7 @@ Prefix  EH_IC5Komc6gaD5okE8e6eCMrqwHZeI0UZHlHX1PbYDn
 	Public key 1:  DGv0s5jppNpEVlGQXrXlkplZme6HhoqRtGV8j7Ma80cD
 ```
 
-**If `kli incept` hangs.** Normally it takes a few seconds. If it does not end within 20 seconds, press Ctrl-C and **do not type `kli incept` again** (it is refused, `ERR: AID already exists with that name`). Type `kli witness submit --name alice --alias alice`, then the status command below: `Receipts: 3` means the step is complete, go on. With the second identifier of the recovery further down, type `alice-2` for the alias. `kli witness submit` asks `Passcode:` once.
+**If `kli incept` hangs.** Normally it takes a few seconds. If it does not end within 20 seconds, press Ctrl-C and **do not type `kli incept` again** (it is refused, `ERR: AID already exists with that name`). Type `kli witness submit --name alice --alias alice`, then the status command below: `Receipts: 3` means the step is complete, go on. With the second identifier of the recovery further down, type `alice-2` for the alias. `kli witness submit` asks `Passcode:` once. **If `kli witness submit` does not end within 20 seconds either,** one witness is silent: press Ctrl-C; the status command shows `Receipts: 2` with `Threshold: 2` (observed 24 December), which is enough to go on with the export, the booking and the advance (the threshold rule of step 3; not yet seen on a chain).
 
 **The identifier is the `Prefix`**: 44 characters, starting with `E`. It differs on every run; keep it (it is `<AID>` below). Check:
 
@@ -277,6 +277,8 @@ ls
 The booking of step 4 then uses that file, `<AID>-kel.cesr` with the identifier of `alice-2`, as its `<EXPORT_FILE>`.
 
 Observed against the three preprod witnesses (an identifier made for the test; `Receipts: 3`, `Threshold: 2` after the new inception). The commands of the steps below then name `alice-2` where they say `alice`, and the identifier is the one this `kli status` printed.
+
+A witness that a rotation adds needs its address resolved the same way before that `kli rotate`: otherwise the rotation is recorded, and neither it nor a later one can be sent until the address is known (read in keripy's source).
 
 ## Step 4. Book the identifier (signs and spends, controller)
 
@@ -398,6 +400,8 @@ Before the identifier is registered the same read answers `checkpoint: none (no 
 
 A rotation replaces the identifier's signing key with the one its inception committed to. It is made with the identifier's own keys, in `kli`, and the witnesses sign for it; the registry learns of it when the checkpoint is **advanced**. Say both sentences first, and that the Cardano wallet only pays for the advance: the signed rotation is what authorises it.
 
+**Before `kli rotate`, run the status command of step 3: it must show `Receipts: 3`.** If it shows 2, type `kli witness submit --name alice --alias alice` (or `alice-2`, the alias in use) first; it ends once the third witness answers again. Otherwise the rotation hangs although all three witnesses answer (observed 24 December).
+
 ```sh
 kli rotate --name alice --alias alice
 ```
@@ -411,7 +415,7 @@ New Sequence No.  1
 	Public key 1:  DBCGudqcIXYS3lMDNyWzlYT5QpqLtnRvm-H3G4JlxDcM
 ```
 
-**If `kli rotate` hangs.** Normally it takes a few seconds. If it does not end within 20 seconds, press Ctrl-C and type `kli witness submit --name alice --alias alice` (or `alice-2`, the alias in use), then the status command below: `Seq No: 1` and `Receipts: 3` mean the step is complete, go on. **Never type `kli rotate` a second time after stopping it.** This shell refuses it and names the `kli witness submit` line to type. A `kli` from anywhere else does not refuse: it rotates again, the witnesses have not seen the first rotation and do not answer the second, and the identifier is stuck (observed 24 December; `witness submit` did not help after the second one). Not observed: a booking or an advance with an identifier recovered this way.
+**If `kli rotate` hangs.** Normally it takes a few seconds. If it does not end within 20 seconds, press Ctrl-C and type `kli witness submit --name alice --alias alice` (or `alice-2`, the alias in use), then the status command below: `Seq No: 1` and `Receipts: 3` mean the step is complete, go on. If `kli witness submit` hangs too, do as after `kli incept`: Ctrl-C after 20 seconds, and `Seq No: 1` with `Receipts: 2` is enough to go on. **Never type `kli rotate` a second time after stopping it.** This shell refuses it and names the `kli witness submit` line to type. A `kli` from anywhere else does not refuse: it rotates again, the witnesses have not seen the first rotation and do not answer the second, and the identifier is stuck (observed 24 December; `witness submit` did not help after the second one). Not observed: a booking or an advance with an identifier recovered this way.
 
 The `Prefix` is the identifier and has not changed; the public key is new. Check it with the status command of step 3:
 

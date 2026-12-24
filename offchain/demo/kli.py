@@ -1,4 +1,4 @@
-"""kli of the demo shell: keripy 1.3.5's own command line, with five things done for the person.
+"""kli of the demo shell: keripy 1.3.5's own command line, with six things done for the person.
 
 1. libsodium: pysodium finds it through ctypes.util.find_library, which finds nothing under the demo shell's PATH, so the library the
    shell ships is named here (the wrapper script of the shell passes its path in DEMO_KLI_LIBSODIUM).
@@ -19,6 +19,10 @@
    than its threshold, and names the `kli witness submit` line that sends that event again. The receipts are read where `kli status` reads them. An identifier with no
    witnesses needs none. One whose receipts cannot be read (a delegated identifier not yet approved has no accepted event) is not rotated either.
 
+6. A passcode keripy cannot read, such as one with spaces between its groups. keripy's error for it holds the passcode, and it goes to the terminal. Before keripy turns a
+   passcode into a key, the shell ends with one line that shows nothing of it, when the first 21 characters are fewer or are not all ones keripy reads. That is where every command
+   passes, `kli init` and keripy's own second ask included. `kli passcode set` reads its new passcode on another path, which is as keripy has it.
+
 keripy's own main runs unchanged. The library is named before keripy is imported; the pool and the passcode go into the namespace keripy's parser
 returns, after the command line has been parsed and validated; a rotation is checked and given its threshold once the keystore is open and before any key
 moves. The passcode, when the prompt asks for it, is read from the terminal (never from standard input), stored in the namespace's `bran`, and handed to the handler in
@@ -28,6 +32,7 @@ cannot print it), in no file and in no environment variable.
 import argparse
 import ctypes.util
 import os
+import re
 import shlex
 import shutil
 import sys
@@ -38,20 +43,42 @@ LIBSODIUM = os.environ.pop("DEMO_KLI_LIBSODIUM")
 CONFIG = os.environ.pop("DEMO_KLI_CONFIG")
 # the commands (by the module of their handler) that open an existing keystore and take --passcode
 ASKS_PASSCODE = {"incept", "status", "export", "oobi.resolve", "rotate", "witness.submit"}
+# what keripy makes its key from is the first 21 characters of a passcode, and these are the ones it can read there
+READABLE = re.compile(r"[A-Za-z0-9_+/-]{21}")
 
 find_library = ctypes.util.find_library
 ctypes.util.find_library = lambda name: LIBSODIUM if name in ("sodium", "libsodium") else find_library(name)
 
+from keri.app import habbing  # noqa: E402
 from keri.app.cli.commands import rotate  # noqa: E402
 from keri.app.cli.kli import main  # noqa: E402
 from keri.db import dbing  # noqa: E402
 
+set_up_keystore = habbing.Habery.setup
+
+
+def set_up_keystore_with_a_readable_passcode(keystore, **keywords):
+    """Where every command turns a passcode into its key: a first ask, keripy's own second ask, --passcode, `kli init`."""
+    bran = keywords.get("bran")
+    if bran and not keywords.get("seed") and not READABLE.fullmatch(bran[:21]):
+        sys.exit("ERR: that is not a passcode, and nothing of it is printed: a passcode is 21 or more letters and digits, with no spaces")
+    set_up_keystore(keystore, **keywords)
+
+
+habbing.Habery.setup = set_up_keystore_with_a_readable_passcode
+
 prepare_rotation = rotate.RotateDoer.__init__
+
+
+
+def option(flag, value):
+    """A flag and its value as they are typed; a value that starts with a dash is bound to the flag, or it reads as a flag of its own."""
+    return f"{flag}{'=' if value.startswith('-') else ' '}{shlex.quote(value)}"
 
 
 def refuse_without_receipts(hab, name, base):
     """No rotation while the last event of the identifier has fewer witness receipts than its threshold; the receipts are read where `kli status` reads them."""
-    typed = " ".join(["kli witness submit --name", shlex.quote(name), "--alias", shlex.quote(hab.name), *(["--base", shlex.quote(base)] if base else [])])
+    typed = " ".join(["kli witness submit", option("--name", name), option("--alias", hab.name), *([option("--base", base)] if base else [])])
     try:
         last = hab.kever.serder
         receipts = len(hab.db.getWigs(dbing.dgKey(last.preb, last.saidb)))
@@ -105,7 +132,7 @@ def hidden_prompt(prompt):
             os.write(fd, b"\n")
     finally:
         os.close(fd)
-    return line.rstrip(b"\r\n").decode()
+    return line.rstrip(b"\r\n").decode(errors="replace")
 
 
 def run():

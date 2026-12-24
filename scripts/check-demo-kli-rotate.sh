@@ -15,6 +15,9 @@
 #   7. after a rotation stopped while the witnesses did not answer (their process is paused), a second rotation is refused and names `kli witness submit`;
 #      that command asks the passcode once, at a terminal, with no line of a failed attempt before it, and completes the first; the next rotation is made.
 #   8. an identifier without witnesses, whose threshold is 0, is rotated as before (keripy makes no identifier with witnesses and a threshold of 0).
+#   9. the line the refusal names, typed as it stands, parses for an alias and a keystore that start with a dash;
+#  10. a passcode keripy cannot read is not printed, wherever keripy takes one in (first and second ask, --passcode, kli init), and what works without the guard
+#      is still taken: hyphens, _ + and /, no passcode at all.
 # Not covered: one witness silent while two answer, and a delegated identifier.
 # Test passcode, in a keystore that is removed at the end.
 set -Eeuo pipefail
@@ -67,6 +70,36 @@ expect() { # expect "SEQUENCE THRESHOLD" WHAT
   [ "$got" = "$1" ] || die "$2: sequence number and witness threshold are '$got', not '$1'"
   echo "$2: sequence number and witness threshold $got"
 }
+silent() { # silent LOG WHAT TYPED...: nothing of what was typed is in LOG. The shell looks by itself, before any failure can print the log.
+  local text what=$2 typed
+  text=$(< "$1")
+  shift 2
+  for typed in "$@"; do
+    [[ $text != *"$typed"* ]] || die "$what: what was typed was printed"
+  done
+}
+at_a_terminal() { # at_a_terminal LOG ARGUMENTS ANSWER...: kli at a terminal, each ANSWER typed when the next passcode prompt shows; sets rc
+  local log=$1 arguments=$2 asked=0 answer child
+  shift 2
+  rm -f keys
+  mkfifo keys
+  : > "$log"
+  timeout 120 script -qec "'$kli' $arguments" /dev/null < keys > "$log" 2>&1 &
+  child=$!
+  exec 4> keys
+  for answer in "$@"; do
+    asked=$((asked + 1))
+    for _ in $(seq 120); do
+      [ "$(grep -oE 'Passcode:|Re-enter passcode:' "$log" | wc -l)" -lt "$asked" ] && kill -0 "$child" 2>/dev/null || break
+      sleep 0.5
+    done
+    sleep 0.5
+    if kill -0 "$child" 2>/dev/null; then printf '%b\n' "$answer" >&4; fi
+  done
+  rc=0
+  wait "$child" || rc=$?
+  exec 4>&-
+}
 
 mkdir -p conf/keri/cf
 printf '{"dt":"2026-01-01T00:00:00.000000+00:00","iurls":["http://127.0.0.1:5642/oobi/%s/controller","http://127.0.0.1:5643/oobi/%s/controller","http://127.0.0.1:5644/oobi/%s/controller"]}' \
@@ -114,12 +147,23 @@ expect_receipts() { # expect_receipts "SEQUENCE RECEIPTS" WHAT
 run incept --name check --alias again --passcode "$passcode" --file "$work/incept.json"
 expect_receipts "0 3" "a second identifier, witnessed"
 
+# a keystore and an alias that start with a dash, which the command named in the refusal has to carry
+run init --name check --base=-blue --passcode "$passcode" --config-dir "$work/conf" --config-file local
+run incept --name check --base=-blue --alias=-alice --passcode "$passcode" --file "$work/incept.json"
+
 # the witnesses take the connection and do not answer
 kill -STOP "$witnesses"
+timeout 45 "$kli" rotate --name check --alias again --passcode "$passcode" > stopped.log 2>&1 &
+first=$!
+timeout 45 "$kli" rotate --name check --base=-blue --alias=-alice --passcode "$passcode" > stopped-dash.log 2>&1 &
+second=$!
 rc=0
-timeout 45 "$kli" rotate --name check --alias again --passcode "$passcode" > stopped.log 2>&1 || rc=$?
+wait "$first" || rc=$?
+dash=0
+wait "$second" || dash=$?
 kill -CONT "$witnesses"
 [ "$rc" = 124 ] || die "the rotation of a witness pool that does not answer ended with $rc instead of hanging: $(tail -5 stopped.log)"
+[ "$dash" = 124 ] || die "the rotation of the identifier -alice ended with $dash instead of hanging: $(tail -5 stopped-dash.log)"
 expect_receipts "1 0" "a rotation that was stopped"
 
 rc=0
@@ -128,26 +172,62 @@ timeout 45 "$kli" rotate --name check --alias again --passcode "$passcode" > ref
 grep -qF 'kli witness submit --name check --alias again' refused.log || die "the refusal does not name the kli witness submit line: $(cat refused.log)"
 expect_receipts "1 0" "the refused rotation moved nothing"
 
-# at a terminal, as the person types it: the passcode is asked once, at once
-mkfifo keys
-: > submit.log
-timeout 120 script -qec "'$kli' witness submit --name check --alias again" /dev/null < keys > submit.log 2>&1 &
-submit=$!
-exec 4> keys
-for _ in $(seq 120); do
-  ! grep -q 'Passcode:' submit.log || break
-  sleep 0.5
-done
-grep -q 'Passcode:' submit.log || die "kli witness submit asked no passcode: $(cat submit.log)"
-printf '%s\n' "$passcode" >&4
 rc=0
-wait "$submit" || rc=$?
-exec 4>&-
+timeout 45 "$kli" rotate --name check --base=-blue --alias=-alice --passcode "$passcode" > refused-dash.log 2>&1 || rc=$?
+[ "$rc" != 0 ] && [ "$rc" != 124 ] || die "a second rotation of -alice after a stopped one was not refused (exit $rc): $(tail -5 refused-dash.log)"
+named=$(grep -o 'kli witness submit[^`]*' refused-dash.log) || die "the refusal of -alice names no kli witness submit line: $(cat refused-dash.log)"
+eval "run ${named#kli } --passcode \"\$passcode\""
+run status --name check --base=-blue --alias=-alice --passcode "$passcode"
+grep -q '^Receipts:[[:space:]]*3' last.log || die "the named line, typed as it stands, did not complete the rotation of -alice: $(cat last.log)"
+echo "the named line, typed as it stands, completes the rotation of an identifier and a keystore that start with a dash: $named"
+
+# at a terminal, as the person types it: the passcode is asked once, at once
+at_a_terminal submit.log "witness submit --name check --alias again" "$passcode"
+silent submit.log "kli witness submit" "$passcode"
 [ "$rc" = 0 ] || die "kli witness submit ended with $rc: $(cat submit.log)"
 ! grep -qE 'Last seed missing|Valid passcode required' submit.log || die "kli witness submit prints keripy's two lines of a failed attempt before it asks: $(cat submit.log)"
 [ "$(grep -o 'Passcode:' submit.log | wc -l)" = 1 ] || die "kli witness submit asked the passcode more than once: $(cat submit.log)"
-! grep -qF "$passcode" submit.log || die "the passcode is in what kli witness submit printed"
 expect_receipts "1 3" "kli witness submit completes the stopped rotation"
 
 run rotate --name check --alias again --passcode "$passcode"
 expect_receipts "2 3" "a rotation after that is made"
+
+# A passcode keripy cannot read comes back, in clear, in keripy's own error. The shell ends before that, with one line, and shows nothing of what was typed.
+spaced='Qz7a Kp3m Xv9d Tr5n W'
+refused() { # refused LOG WHAT TYPED...: the run ended with the shell's line, and nothing typed is in it
+  silent "$@"
+  [ "$rc" != 0 ] || die "$2 was taken"
+  grep -qF 'ERR: that is not a passcode' "$1" || die "$2 did not end with the shell's line: $(cat "$1")"
+  echo "$2: refused, and not printed"
+}
+groups=(Qz7a Kp3m Xv9d Tr5n)
+for command in "status --name check --alias again" "witness submit --name check --alias again"; do
+  at_a_terminal typed.log "$command" "$spaced"
+  refused typed.log "kli $command, a passcode typed with spaces" "${groups[@]}"
+done
+# keripy asks again by itself after a wrong one
+at_a_terminal retry.log "status --name check --alias again" zzzzzzzzzzzzzzzzzzzzz "$spaced"
+refused retry.log "a passcode with spaces at keripy's second ask" "${groups[@]}"
+rc=0
+timeout 120 "$kli" status --name check --alias again --passcode "$spaced" > argument.log 2>&1 || rc=$?
+refused argument.log "a passcode with spaces given with --passcode" "${groups[@]}"
+at_a_terminal init.log "init --name fresh --config-dir '$work/conf' --config-file local" "$spaced" "$spaced"
+refused init.log "a passcode with spaces at kli init" "${groups[@]}"
+at_a_terminal short.log "status --name check --alias again" Qz7aKp3m
+refused short.log "a passcode that is too short" Qz7aKp3m
+at_a_terminal bytes.log "status --name check --alias again" 'Qz7aKp3m\0351Xv9dTr5nWq8uL0'
+refused bytes.log "a passcode with a byte that is not text" Qz7aKp3m Xv9dTr5nWq8uL0
+# the name whose creation was refused is still free
+run init --name fresh --passcode "$passcode" --config-dir "$work/conf" --config-file local
+run incept --name fresh --alias fresh --passcode "$passcode" --file "$work/incept.json"
+
+# nothing that works without the guard is refused: hyphens between the groups, the two other characters keripy reads, and a keystore with no passcode
+at_a_terminal hyphens.log "status --name check --alias again" 01234-56789-abcde-fghij-k
+[ "$rc" = 0 ] && grep -q '^Identifier:' hyphens.log || die "a passcode typed with hyphens was not taken (exit $rc): $(cat hyphens.log)"
+marks=0123456789_+/abcdefgh
+run init --name marks --passcode "$marks" --config-dir "$work/conf" --config-file local
+run incept --name marks --alias marks --passcode "$marks" --file "$work/incept.json"
+run init --name open --nopasscode --config-dir "$work/conf" --config-file local
+at_a_terminal open.log "incept --name open --alias open --file '$work/incept.json'" ''
+[ "$rc" = 0 ] || die "a keystore without a passcode was not opened with an empty one (exit $rc): $(cat open.log)"
+echo "a passcode with hyphens, with _ + and /, and none at all are taken as before"

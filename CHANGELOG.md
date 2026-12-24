@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 - the demo shell's `kli rotate` refuses while the identifier's last event has fewer witness receipts than its threshold, and names `kli witness submit`: a second rotation after one that was stopped could leave the identifier stuck. `kli witness submit` asks the passcode without keripy's two lines of a failed attempt first
 - the demo shell's `kli` no longer prints a passcode it cannot read, such as one pasted with spaces between its groups: it ends with one line that shows nothing of it
 - removing the DEB takes away only the folder in `/opt` that the removal itself made
+- `ckeri registry register` with a `--kli-export` file that is not there or cannot be read names the file and the cause in plain words and says that nothing was submitted. The reason still begins `kli-export-invalid` and the exit status is still 10
 - a stopped deploy no longer says that a fee was spent by every transaction on the chain: one whose scripts failed took its collateral instead and published nothing. Where the run did not read a transaction's outputs itself, the line gives both cases
 
 ## 0.14.1

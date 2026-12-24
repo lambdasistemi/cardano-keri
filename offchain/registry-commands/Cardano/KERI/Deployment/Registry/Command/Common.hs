@@ -120,7 +120,7 @@ import Data.Text.Encoding qualified as TE
 import Data.Time.Clock.POSIX (posixSecondsToUTCTime)
 import Data.Time.Format (defaultTimeLocale, formatTime)
 import OptEnvConf qualified as Opt
-import Singular.CLI.Failure (CommandFailure (..), failWithFields, markedLike, reportedOf)
+import Singular.CLI.Failure (CommandFailure (..), failWithFields, ioReason, markedLike, reportedOf)
 import Singular.CLI.Finish (waitEnding)
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Inspect qualified as Inspect
@@ -131,6 +131,7 @@ import Singular.Registry.Evidence (NoWitness)
 import Singular.Registry.LedgerProvider (Asset, LedgerProvider)
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
 import Singular.Registry.WaitTypes (WaitFailure (..))
+import System.Directory (doesDirectoryExist)
 import System.IO (hPutStrLn, stderr)
 import System.IO.Error (ioeGetErrorString, isDoesNotExistError, isPermissionError)
 
@@ -407,7 +408,10 @@ readExport :: ReleaseIdentity -> FilePath -> IO InceptionExport
 readExport identity path = do
     bytes <- try @IOException (BS.readFile path)
     case bytes of
-        Left failure -> refuse ("kli-export-invalid: " <> path <> ": " <> show failure)
+        Left failure -> do
+            directory <- doesDirectoryExist path
+            let cause = if directory then "it is a directory" else ioReason failure
+            refuse (intercalate "\n" ["kli-export-invalid: " <> path <> ": cannot read the export file: " <> cause, zeroSpend])
         Right stream -> either (refuse . (("kli-export-invalid: " <> path <> ": ") <>)) pure $
             case riMaxEquivocators identity of
                 Nothing -> parseInceptionExport stream

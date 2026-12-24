@@ -34,13 +34,13 @@ nix.settings.extra-trusted-public-keys = [ "paolino.cachix.org-1:ecmgO3CXdgSWA2c
 
 `extra-` adds to what the computer already has. To take the caches away again, remove the two lines and restart or rebuild; what was downloaded stays until Nix's own clean-up removes it.
 
-**Check that the service of Nix takes programs from the project's cache**, before the shell has been opened on this computer:
+**Check that the service of Nix takes programs from the project's cache**, before the shell has been opened on this computer (skip it if the caches were left out):
 
 ```sh outside
 nix build --dry-run /nix/store/ix5jbcwkc1im2p85kyv16zp8amnf8ddx-keri-1.3.5
 ```
 
-With the caches added, the answer says what `will be fetched`, this path among it, and nothing is downloaded. If it says `don't know how to build these paths` and names this path, the service does not use the project's cache: look again at the file of the table and whether the service was restarted. With `warning: ignoring untrusted substituter`, the lines are in your account's own file and not in the computer's. Once the shell has been opened on this computer the command prints nothing, and shows nothing.
+With the caches added, the answer says what `will be fetched`, this path among it, and nothing is downloaded. If it says `don't know how to build these paths` and names this path, the service does not use the project's cache (or the cache lacks it then): look again at the file of the table and whether the service was restarted. With `warning: ignoring untrusted substituter`, the lines are in your account's own file and not in the computer's. Once the shell has been opened on this computer the command prints nothing, and shows nothing.
 
 (For whoever keeps this page: the path is the `keri` library that the shell's `kli` runs on. It is not tied to a commit of this project and changes only when that library, or what it is built with, changes. The new one is read on a computer that holds the release's shell: `nix path-info -r "$(nix build --no-link --print-out-paths 'github:lambdasistemi/cardano-keri/v0.14.1?dir=offchain#demo')" | grep -- '-keri-1\.3\.5$'`, with the address of that release.)
 
@@ -452,7 +452,7 @@ Before the identifier is registered the same read answers `checkpoint: none (no 
 
 A rotation replaces the identifier's signing key with the one its inception committed to. It is made with the identifier's own keys, in `kli`, and the witnesses sign for it; the registry learns of it when the checkpoint is **advanced**. Say both sentences first, and that the Cardano wallet only pays for the advance: the signed rotation is what authorises it.
 
-**Before `kli rotate`, run the status command of step 3: `Receipts: 3` is expected, and at least 2 are needed.** With 2, type `kli witness submit --name alice --alias alice` first (`alice-2` when that is the alias in use; 20 seconds, then Ctrl-C), then the status command again. **It is typed before the rotation, not after:** it sends the last event only, so a witness that missed two events never gets them from it; once a rotation is made without it, the submit does not help and only hangs, and you go on with 2 of 3. Still 2: the rotation can be made all the same, and it is expected to hang (the shell prints a `WARNING:` line): Ctrl-C after 20 seconds, and the status command must then show `Seq No: 1` and `Receipts: 2` (observed 24 December). A witness that stays away during a demo is not a reason to stop.
+**Before `kli rotate`, run the status command of step 3: `Receipts: 3` is expected, and at least 2 are needed.** With 3, rotate. With 2, type `kli witness submit --name alice --alias alice` first (`alice-2` when that is the alias in use; 20 seconds, then Ctrl-C), look at the status again, and rotate: with 3, or with 2 still, where the shell prints a `WARNING:` line. With fewer than 2, stop, say the witnesses do not answer, and type `kli witness submit` again when they do. The submit comes before the rotation because a later one cannot give a witness an earlier event it missed. One witness that stays away during a demo is not a reason to stop.
 
 ```sh
 kli rotate --name alice --alias alice
@@ -477,7 +477,7 @@ kli witness submit --name alice --alias alice
 kli status --name alice --alias alice
 ```
 
-The status must show `Seq No: 1`. `Receipts: 3` or `Receipts: 2`: go on. Fewer than 2: stop, say the witnesses do not answer, and type `kli witness submit` again when they do. **Never type `kli rotate` a second time after stopping it:** below two receipts this shell refuses it; at two it warns and rotates again. A `kli` from elsewhere does neither, and a second rotation over one with no receipt can leave the identifier stuck (observed 24 December, all three witnesses silent).
+Go on only with `Seq No: 1` and `Receipts: 3` or `Receipts: 2`. With fewer than 2: stop, say the witnesses do not answer, and type `kli witness submit` again when they do. **Never type `kli rotate` a second time after stopping it:** below two receipts this shell refuses it; at two it warns and rotates again. A `kli` from elsewhere does neither, and a second rotation over one with no receipt can leave the identifier stuck (observed 24 December, all three witnesses silent).
 
 The `Prefix` is the identifier and has not changed; the public key is new. Check it with the status command of step 3:
 

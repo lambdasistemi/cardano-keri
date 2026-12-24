@@ -258,6 +258,15 @@ spec = describe "#682 the built ckeri registry honours the help, the version and
             forM_ [["registry", "--help"], ["registry", "fold", "--help"], ["attestation", "mint", "-h"], ["registry", "fold", "--version"]] $ \args -> do
                 ran <- runIn [("SINGULAR_RELEASE_COMMIT", replicate 40 'c')] (const (pure ())) args
                 check (take 1 (lines (ranOut ran)) == [expected]) (show args <> " does not open with " <> show expected <> ": " <> said ran)
+        it "a setting whose value reads as a help request still gives a page that opens with it" $ do
+            expected <- versionLine
+            ran <- runIn [("CKERI_BLUEPRINT", "-h")] (const (pure ())) ["status", "--state-token", replicate 56 'a' <> "." <> replicate 8 'b']
+            check (ranStatus ran == ExitSuccess && take 1 (lines (ranOut ran)) == [expected]) ("the page does not open with " <> show expected <> ": " <> said ran)
+        it "a help request refused for a removed variable prints the refusal and no heading" $ do
+            expected <- versionLine
+            ran <- runIn [("CKERI_KOIOS_URL", "probe")] (const (pure ())) ["status", "--help"]
+            check (ranStatus ran /= ExitSuccess && "CKERI_KOIOS_URL was removed" `isInfixOf` ranErr ran) ("the removed variable was not refused by name: " <> said ran)
+            check (expected `notElem` lines (ranOut ran <> ranErr ran)) ("a heading was printed with no page under it: " <> said ran)
 
     describe "ckeri --help" $
         it "says what the program does now, not that it publishes releases" $ do

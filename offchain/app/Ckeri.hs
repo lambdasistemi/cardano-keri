@@ -19,12 +19,11 @@ main = do
         "wallet" : _ -> getEnvironment >>= \environment -> runWalletMount environment args >>= exitWith
         group : _ | group `elem` ["registry", "attestation"] -> parseInstructionsFor args >>= either refuse runInstructions
         _ -> do
-            openPage args
             shared <- sharedReadArgs args
             either refuse run shared
   where
     -- opt-env-conf renders the overview and the pages of checkpoint and status: each opens with the line the registry pages open with, on the
-    -- stream the page goes to
+    -- stream the page goes to. It is decided on the arguments opt-env-conf is given, so a refused setting prints no heading over no page
     openPage args
         | any (`elem` ["--help", "-h"]) args = heading stdout
         | null args = heading stderr
@@ -35,6 +34,7 @@ main = do
         mapM_ (hPutStrLn stderr) printed
         exitWith status
     run readArgs = do
+        openPage readArgs
         instructions <-
             withArgs readArgs $
                 runSettingsParser

@@ -48,9 +48,11 @@ if [[ ${1:-} == --self-test ]]; then
   # a page that takes the commit from the variable of the person's environment
   printf '#!%s\nif [ "$*" = %q ] && [ -n "${SINGULAR_RELEASE_COMMIT:-}" ]; then "%s" "$@" | sed -e "1s/(commit [^)]*)$/(commit $SINGULAR_RELEASE_COMMIT)/"; else exec "%s" "$@"; fi\n' \
     "$BASH" 'registry --help' "$ckeri" "$ckeri" >"$scratch/page-environment"
+  # a page that opens as it should and then fails
+  printf '#!%s\nif [ "$*" = %q ]; then "%s" "$@"; exit 1; else exec "%s" "$@"; fi\n' "$BASH" 'status --help' "$ckeri" "$ckeri" >"$scratch/page-failing"
   chmod +x "$scratch"/*
   controls=(nocommit placeholder stale otherversion norow extrarow
-    page-nocommit page-noline page-placeholder page-stale page-otherversion page-environment)
+    page-nocommit page-noline page-placeholder page-stale page-otherversion page-environment page-failing)
   # run_controls CHECKER: the number of controls the checker did not detect by their own diagnostic; a checker that is not there counts every control as undetected
   run_controls() {
     local checker=$1 missed=0 entry needle out status
@@ -66,6 +68,7 @@ if [[ ${1:-} == --self-test ]]; then
         page-stale) needle="the page of 'ckeri attestation mint -h' names another commit" ;;
         page-otherversion) needle="the page of 'ckeri --help' names another version" ;;
         page-environment) needle="the page of 'ckeri registry --help' with SINGULAR_RELEASE_COMMIT set names another commit" ;;
+        page-failing) needle="the page of 'ckeri status --help' did not end with success" ;;
         *) needle="rows, not two" ;;
       esac
       status=0
@@ -148,6 +151,8 @@ read_page() {
   judge "the page of '$name'" "${text%%$'\n'*}" || refused=$((refused + 1))
   text=$(env SINGULAR_RELEASE_COMMIT="$other" "$ckeri" "$@" 2>&1 || true)
   judge "the page of '$name' with SINGULAR_RELEASE_COMMIT set" "${text%%$'\n'*}" || refused=$((refused + 1))
+  # a page asked for by name ends with success; the bare line lists the commands and ends as a refused line does
+  [ "$#" -eq 0 ] || env -u SINGULAR_RELEASE_COMMIT "$ckeri" "$@" >/dev/null 2>&1 || { echo "refused: the page of '$name' did not end with success" >&2; refused=$((refused + 1)); }
 }
 # listed: the first word of each indented line of the "Available commands:" list of the page on standard input
 listed() {

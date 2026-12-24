@@ -9,17 +9,21 @@ The campaigns recorded in `../SIGNER-STATEMENTS-MUTANTS.md`: one edit to one gua
 * `one.sh ID < edits`: applies the edits (three lines each: the file, the text, its replacement; the
   text must occur exactly once or the mutant is reported as not applied), replaces the proofs the
   mutant is expected to break (`sorry_iff.pl`), builds, and prints one line:
-  `ID SURVIVED edits=N secs=S`, or `ID KILLED edits=N secs=S evidence: <declaration>
-  [<kind>,<role>,<stage>.<round>] ...`. After a failed build every failing declaration is recorded
+  `ID SURVIVED edits=N secs=S`, or `ID WORD edits=N secs=S control: <declaration> evidence:
+  <declaration> [<kind>,<role>,<stage>.<round>] ...`. The word is `KILLED` only when the declaration
+  the campaign names in `CONTROL` is evaluated to false, `NOT-KILLED` when something else fails and it
+  does not, and `FAILS`, which is no verdict, when the campaign names none. The first three campaigns
+  name none and were recorded when every failed build was printed as `KILLED`: their verdict is the
+  one `gen-table.pl` draws from the evidence of each line. After a failed build every failing declaration is recorded
   and its proof replaced by `sorry`, and the stage is built again, so that a broken helper hides no
   control. The header of `one.sh` defines the kinds (evaluation false, proof break) and the roles
   (states, helper, leaf).
 * `closure.pl`: the definitions that depend on an edited declaration, for the role `states`.
 * `gen-table.pl SCRIPT RESULTS...`: the tables of `../SIGNER-STATEMENTS-MUTANTS.md`, classified from
-  the evidence of each result line.
+  the evidence of each result line, less what the campaign's `nothing-changed` line also reports.
 * `mutants3.sh`: the third, the guards of the donation clause (10 mutants). `ONLY` as above.
-* `mutants4.sh`: the fourth, what a signer checks outside the inputs and the outputs (13 mutants, and
-  one edit that changes nothing, whose line shows what any edit reports). `ONLY` as above.
+* `mutants4.sh`: the fourth, what a signer checks outside the inputs and the outputs (15 mutants, and
+  one edit that changes nothing, which must not be a kill). `ONLY` as above.
 * `mutants5.sh`: the fifth, the level of each row and the two amounts above which a signer is warned
   (10 mutants, and one edit that changes nothing). `ONLY` as above.
 * `results-first-campaign.txt`, `results-second-campaign.txt`: the lines the runs printed, the

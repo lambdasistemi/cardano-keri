@@ -3,7 +3,13 @@
 #
 # Applies the edits to a scratch copy of lean/CardanoKeri/Signer, builds, and prints one line:
 #   ID SURVIVED edits=N secs=S
-#   ID KILLED edits=N secs=S evidence: <declaration>[<kind>,<role>,<stage>.<round>] ...
+#   ID KILLED edits=N secs=S control: <declaration> evidence: <declaration>[<kind>,<role>,<stage>.<round>] ...
+#   ID NOT-KILLED edits=N secs=S control: <declaration> evidence: ...
+#   ID FAILS edits=N secs=S evidence: ...
+#
+# CONTROL names the declaration that must fail (File.declaration), and only its evaluation to false is a kill. A build in which
+# something else fails and the control does not is NOT-KILLED: some declarations fail in this harness whatever is
+# edited, so a failure by itself is evidence of nothing. With no CONTROL the word is FAILS, which is no verdict.
 #
 # MODE=semantic (default): the *_iff proofs are replaced by sorry first (the edit is made to a
 #   statement and its Bool mirror together); stage B builds Protection, stage A also replaces the
@@ -127,6 +133,9 @@ else
 fi
 secs=$(( $(date +%s) - start ))
 if [ $failed -eq 0 ]; then echo "$ID SURVIVED edits=$applied secs=$secs"; else
-  echo "$ID KILLED edits=$applied secs=$secs evidence: $(tr '\n' ' ' < $EV)"
+  evidence=$(paste -sd' ' $EV)
+  if [ -z "${CONTROL:-}" ]; then echo "$ID FAILS edits=$applied secs=$secs evidence: $evidence"
+  elif grep -qF -- "$CONTROL [evaluation-false," $EV; then echo "$ID KILLED edits=$applied secs=$secs control: $CONTROL evidence: $evidence"
+  else echo "$ID NOT-KILLED edits=$applied secs=$secs control: $CONTROL evidence: $evidence"; fi
 fi
 restore

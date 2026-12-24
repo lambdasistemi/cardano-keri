@@ -580,22 +580,26 @@ made with its Bool mirror. The controls are in `Controls.lean`: `fold_donation_i
 `OutsideOutputs.lean` states what a signer checks of the fields that are neither inputs nor outputs:
 no certificate, proposal or vote, and no withdrawal but the ones the step needs
 (`NothingBesideTheStep`), and a collateral return at the whole address of every collateral input
-(`CollateralReturnsToItsOwner`). A fourth campaign of thirteen mutants, one per guard
-(`signer-mutants/mutants4.sh`, results in `signer-mutants/results-fourth-campaign.txt`): thirteen
-killed, none survived. Each edit to a statement is made with its Bool mirror. The controls are in
-`OutsideControls.lean`; every mutant is killed by at least one of them being judged the other way.
+(`CollateralReturnsToItsOwner`). A fourth campaign of fifteen mutants, one per guard and two for the
+list of what a step needs (`signer-mutants/mutants4.sh`, results in
+`signer-mutants/results-fourth-campaign.txt`): fifteen killed, none survived. Each edit to a statement
+is made with its Bool mirror. The controls are in `OutsideControls.lean`. The campaign names, for
+each mutant, the control that must be judged the other way, and only that is a kill; it is the first
+of the third column, and the others failed too.
 
 | mutant | what it changes | killed by |
 |---|---|---|
 | `certificates-dropped` | certificates are not asked about | `certificate_is_refused`, `certificate_without_deposit_is_refused`, `conviction_allows_only_its_own_two` |
 | `proposals-dropped` | proposals are not asked about | `proposal_is_refused` |
 | `votes-dropped` | votes are not asked about | `vote_is_refused` |
-| `withdrawals-dropped` | withdrawals are not asked about | `withdrawal_is_refused`, `conviction_allows_only_its_own_two` |
+| `withdrawals-dropped` | withdrawals are not asked about | `withdrawal_is_refused`, `conviction_allows_only_its_own_two`, `no_application_action_needs_a_withdrawal` |
 | `certificates-without-deposit-allowed` | a certificate that takes no deposit is accepted | `certificate_without_deposit_is_refused` |
-| `empty-withdrawals-allowed-everywhere` | any withdrawal of no lovelace is accepted, in any step | `withdrawal_is_refused`, `conviction_allows_only_its_own_two` |
+| `empty-withdrawals-allowed-everywhere` | any withdrawal of no lovelace is accepted, in any step | `withdrawal_is_refused`, `conviction_allows_only_its_own_two`, `no_application_action_needs_a_withdrawal` |
 | `conviction-accounts-only` | the conviction's two accounts may bring an amount | `conviction_allows_only_its_own_two` |
-| `conviction-needs-none` | the conviction's list is empty | `conviction_is_signed` (the honest conviction is refused) |
-| `conviction-needs-one` | the conviction's list lacks the entitlement observer | `conviction_is_signed` (the honest conviction is refused) |
+| `conviction-needs-none` | the conviction's list is empty | `conviction_passes_the_two_statements` (the honest conviction is refused) |
+| `conviction-needs-one` | the conviction's list lacks the entitlement observer | `conviction_passes_the_two_statements` (the honest conviction is refused) |
+| `booking-needs-the-convictions` | the booking of a registration has the conviction's list | `no_application_action_needs_a_withdrawal`, `withdrawal_is_refused` |
+| `termination-fold-needs-the-convictions` | the fold of a termination has the conviction's list | `no_application_action_needs_a_withdrawal` |
 | `return-owner-dropped` | the collateral may come back to anybody | `collateral_return_elsewhere_is_refused`, `collateral_return_with_another_stake_reference_is_refused`, `collateral_of_two_owners_admits_no_return` |
 | `return-owner-by-key-only` | the payment part of the address is compared and the stake part is not | `collateral_return_with_another_stake_reference_is_refused` |
 | `return-to-one-owner-suffices` | the return may be at one of several owners | `collateral_of_two_owners_admits_no_return` |
@@ -603,20 +607,29 @@ killed, none survived. Each edit to a statement is made with its Bool mirror. Th
 
 ### Reading the campaign
 
-* **`nothing-changed`** is the campaign's own control: an edit that changes a space. It is printed as
-  killed, by `Controls.refutation_donates_its_treasury_amount` alone, which therefore fails in the
-  harness whatever is edited (the same theorem builds in the tree itself). It stands on every line
-  of the results and is not counted above.
+* **`nothing-changed`** is the campaign's own control: an edit that changes a space. It is recorded
+  as not killed: the control it names holds. Its line lists the one failure it has,
+  `Controls.refutation_donates_its_treasury_amount`, which therefore fails in the harness whatever is
+  edited (the same theorem builds in the tree itself). It stands on every line of the results and is
+  evidence of nothing.
+* **A first recording was wrong.** It printed any failed build as a kill, this no-op included. The
+  harness now asks for the named control (`signer-mutants/one.sh`), and both campaigns were run again.
+* **What a fourth or a fifth campaign does not show.** Two of the six actions of the application have
+  a mutant of their own; `no_application_action_needs_a_withdrawal` asks for all six by name.
 * **What the statements do not bound.** The fee, and how much of the collateral a failed script gives
-  up: `collateral_given_up_is_not_bounded` exhibits a transaction with no return, and one that
+  up: `the_whole_collateral_can_be_given_up` exhibits a transaction with no return, and one that
   returns a single lovelace, that both statements accept.
+* **A step may leave its withdrawals out.** The statement refuses what the step does not need. It does
+  not ask for what the step does need: a conviction with one of its two withdrawals, or none, passes
+  it, and the validator refuses it.
 
 ## Which rows refuse, and which warn
 
 `RuleLevels.lean` names the level of each row of the rule on what lies outside the outputs: what can
 take the signer's money refuses, what can only waste it warns. A fifth campaign of ten mutants
 (`signer-mutants/mutants5.sh`, results in `signer-mutants/results-fifth-campaign.txt`): ten killed,
-none survived. The controls are in the same file, under `Outside`.
+none survived. The controls are in the same file, under `Outside`; the first of the third column is
+the one the campaign names.
 
 | mutant | what it changes | killed by |
 |---|---|---|
@@ -626,10 +639,10 @@ none survived. The controls are in the same file, under `Outside`.
 | `collateral-at-risk-refuses` | much collateral at risk refuses | `the_rows_that_refuse` |
 | `fee-warned-at-the-amount` | 10 ADA of fee is warned of | `the_amounts_themselves_are_not_warned` |
 | `collateral-warned-at-the-amount` | 15 ADA of collateral at risk is warned of | `the_amounts_themselves_are_not_warned` |
-| `fee-amount-below-an-honest-fee` | the amount is 8 ADA, under the highest honest fee | `the_amounts_themselves_are_not_warned`, `within_the_parameters_nothing_is_warned` |
-| `collateral-amount-below-an-honest-one` | the amount is 13 ADA, under the highest honest collateral | `the_amounts_themselves_are_not_warned`, `within_the_parameters_nothing_is_warned` |
+| `fee-amount-below-what-a-step-pays` | the amount is 8 ADA, under the most a step has to pay at the recorded parameters | `the_amounts_themselves_are_not_warned` |
+| `collateral-amount-below-what-a-step-needs` | the amount is 13 ADA, under the most collateral a step has to put at risk at those parameters | `the_amounts_themselves_are_not_warned`, `what_comes_back_is_not_at_risk` |
 | `return-not-counted` | what comes back counts as lost | `what_comes_back_is_not_at_risk` |
-| `weaker-taken-for-stricter` | a weaker choice of levels passes for a stricter one | `a_weaker_choice_is_not_stricter`, `stricter_never_admits_a_refused` |
+| `weaker-taken-for-stricter` | a weaker choice of levels passes for a stricter one | `a_weaker_choice_is_not_stricter` |
 
-`nothing-changed` is the control of the campaign, as in the fourth: its line shows what any edit
-reports, and that is not counted above.
+`nothing-changed` is the control of the campaign, as in the fourth: it is not killed, and its line
+shows what any edit reports.

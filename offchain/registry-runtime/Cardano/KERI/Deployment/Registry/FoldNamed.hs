@@ -37,7 +37,7 @@ import Cardano.KERI.Deployment.Registry.Chain (
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord)
 import Cardano.KERI.Deployment.Registry.ProviderRuntime (latestSessionOf)
 import Cardano.KERI.Deployment.Registry.SessionReads (providerOutage)
-import Control.Exception (toException)
+import Control.Exception (throwIO, toException)
 
 import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..), RegistryReferences (..), singularIdentity)
 import Cardano.KERI.Deployment.Script (Blueprint)
@@ -143,7 +143,8 @@ foldNamed provider magic runtime onAttempt input =
                 pure (Left (refusedStop refusal))
             Right (Right (Right result)) -> do
                 last' <- newIORef Nothing
-                settled <- transactBuilt runtime (\attempt -> writeIORef last' (Just attempt) >> onAttempt attempt) (foldTransaction result)
+                -- a stop of the write path is its own, and 'tryNode' lets it out as itself: a wait that gave up then ends the fold as it ends every other write
+                settled <- tryNode (transactBuilt runtime (\attempt -> writeIORef last' (Just attempt) >> onAttempt attempt) (foldTransaction result)) >>= either throwIO pure
                 case settled of
                     Left failure -> Left . NamedTransaction failure <$> readIORef last'
                     Right signed ->

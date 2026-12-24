@@ -68,7 +68,7 @@ ckeri wallet seal --signing-key payment.skey --out payment.age
 ## `ckeri wallet sign-tx`
 
 ```text
-Usage: ckeri wallet sign-tx [--signing-key-vault FILE [--passphrase-fd N] [--vault-identity LABEL] | --signing-key FILE]
+Usage: ckeri wallet sign-tx [--signing-key-vault FILE [--passphrase-fd N] [--vault-identity LABEL] | --signing-key FILE] [--expected-key-hash HASH] [--allow-unlisted-key]
 
 Attach a vkey witness to a transaction: CBOR hex on stdin, signed hex on stdout
 
@@ -78,6 +78,8 @@ Options:
   --passphrase-fd N          Read the passphrase from the inherited descriptor N (default: ask on /dev/tty)
   --vault-identity LABEL     Identity to sign with, in a vault holding several
   --signing-key FILE         Plaintext cardano-cli signing key (a key not kept in a vault)
+  --expected-key-hash HASH   Refuse to sign unless the key opened has this key hash (56 hexadecimal characters) (example: f3af2802b3df828e7b2f2c60d6d63cd0d0697dee1d551c6a7087a826)
+  --allow-unlisted-key       Sign with a key that is not a required signer of the transaction, which is refused otherwise, and say so on standard error (default: False)
   --wallet-config FILE_PATH  Wallet configuration file (default: $XDG_CONFIG_HOME/cwt/config.yaml)
 
 Variables and configuration keys: https://lambdasistemi.github.io/cardano-wallet-tools/wallet/
@@ -89,13 +91,18 @@ Variables and configuration keys: https://lambdasistemi.github.io/cardano-wallet
 | `--passphrase-fd N` | - | - | Read the passphrase from the inherited descriptor N (default: ask on /dev/tty) |
 | `--vault-identity LABEL` | `CWT_VAULT_IDENTITY` | `vault-identity` | Identity to sign with, in a vault holding several |
 | `--signing-key FILE` | `CWT_SIGNING_KEY` | `signing-key` | Plaintext cardano-cli signing key (a key not kept in a vault) |
+| `--expected-key-hash HASH` | - | - | Refuse to sign unless the key opened has this key hash (56 hexadecimal characters); a flag only, no variable or configuration key sets it. Example: f3af2802b3df828e7b2f2c60d6d63cd0d0697dee1d551c6a7087a826. |
+| `--allow-unlisted-key` | - | - | Sign with a key that is not a required signer of the transaction, which is refused otherwise, and say so on standard error; a flag only, no variable or configuration key sets it. Default: False. |
 | `--wallet-config FILE_PATH` | `CWT_CONFIG_FILE` | - | Wallet configuration file (default: $XDG_CONFIG_HOME/cwt/config.yaml) |
 
 Example:
 
 ```sh
-ckeri wallet sign-tx --signing-key-vault payment.age < tx.hex > signed.hex
+ckeri wallet sign-tx --signing-key-vault payment.age --expected-key-hash f3af2802b3df828e7b2f2c60d6d63cd0d0697dee1d551c6a7087a826 < tx.hex > signed.hex
+ckeri wallet sign-tx --signing-key-vault payment.age --allow-unlisted-key < tx.hex > signed.hex
 ```
+
+`sign-tx` reads only the transaction on standard input, so the one role it can prove for the key is that the key hash is among the body's required signers. A key that is not one is refused with status 21, and nothing is written, unless `--allow-unlisted-key` is given: then it signs and standard error says so. This changes the default: `sign-tx` used to sign any transaction with any key, so a caller that signs a transaction with no required signers adds `--allow-unlisted-key` or lists the key as a required signer. `--expected-key-hash` refuses a key whose hash is another, with or without the flag, and takes 56 hexadecimal characters. Neither flag has a variable or a configuration key.
 
 ## `ckeri wallet bundle`
 

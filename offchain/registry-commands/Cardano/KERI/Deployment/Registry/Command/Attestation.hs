@@ -75,7 +75,6 @@ import Cardano.KERI.Deployment.Registry.Files (
     writeAttestationPolicyRecord,
  )
 import Cardano.KERI.Deployment.Registry.KeySource (refuseTakenBundleOf)
-import Cardano.KERI.Deployment.Registry.Provider (shownAddress)
 import Cardano.KERI.Deployment.Registry.ProviderRuntime (latestSessionOf)
 import Cardano.KERI.Deployment.Registry.Transaction.Attestation (contextOfDeployment, deriveFreshnessPolicy)
 import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment, seedOf)
@@ -96,6 +95,7 @@ import Singular.CLI.Receipt (OutcomeClass (..))
 import Singular.CLI.Trace (Trace, TraceRequest)
 import Singular.Registry.Evidence (Evidenced (..))
 import Singular.Registry.LedgerProvider (Asset, Session (..), TipObservation (..))
+import Singular.Registry.ProviderAddress (ProviderAddress, shownAddress)
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
 import System.Exit (exitFailure)
 import System.IO (hPutStrLn, stderr)
@@ -298,7 +298,7 @@ runAttestationReadWith resolver open settings = do
     aid <- identifierOf (arAid settings) >>= either dieZero pure
     primary <- loadPrimaryBlueprint (arBlueprint settings) >>= either dieZero pure
     let provider = arProvider settings
-    sayingUnread "the attestations" (providerUrl provider) $ do
+    sayingUnread "the attestations" (shownAddress (providerUrl provider)) $ do
         (identity, registryRecord) <- resolveRegistryFor nullTracer (resolvingUnread resolver) "attestation read" (arBlueprint settings) provider primary (arRegistry settings) >>= either dieZero pure
         deployment <- either (dieZero . ("deployment-refused: " <>) . renderRefusal) pure (deriveRecordedDeployment primary identity registryRecord)
         let context = contextOfDeployment deployment
@@ -328,7 +328,7 @@ runAttestationReadWith resolver open settings = do
                     Right (Right observed) -> mapM_ putStrLn (renderObserved (providerUrl provider) (arAid settings) policy observed)
 
 -- | What a read prints: the registry's side, then each attestation, one fact to a line.
-renderObserved :: String -> Text -> ByteString -> Observed -> [String]
+renderObserved :: ProviderAddress -> Text -> ByteString -> Observed -> [String]
 renderObserved url aid policy observed =
     [ "source: " <> shownAddress url
     , "identifier: " <> T.unpack aid

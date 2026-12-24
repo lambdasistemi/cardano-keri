@@ -12,7 +12,7 @@ allowed|offchain/cardano-keri.cabal|provider construction: the Singular componen
 
 allowed|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Provider.hs|provider construction: the one module that builds the provider from the settings, and names the --koios-url setting where it prints nothing of the address
 > import Singular.Registry.LocknessKoios (withLocknessKoiosObserved)
->     | isBaseAddress (providerUrl settings) = withLocknessKoiosObserved (mapM_ (traceWith (backendUnder tracer)) . serviceBackendEvent) settings use
+>     | isBaseAddress (addressAsGiven (providerUrl settings)) = withLocknessKoiosObserved (mapM_ (traceWith (backendUnder tracer)) . serviceBackendEvent) settings use
 > notABaseAddress = "the address given by --koios-url (also CWT_KOIOS_URL, or koios-url in the wallet configuration file) is not a base address: an http or https URL with a host"
 > unshownAddress = "the value of --koios-url"
 
@@ -20,7 +20,8 @@ allowed|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Command/Line
 >     , "--koios-token-file"
 >     [ "--koios-url"
 
-allowed|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Command/Read.hs|the --koios-token-file setting of the read commands and its refusal text
+allowed|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Command/Read.hs|the --koios-url and --koios-token-file settings of the read commands and their refusal texts
+>     hPutStrLn stderr ("ckeri: " <> renderCLIError (BadValue "--koios-url" notAnAddress))
 >                 , providerTokenFile = rrKoiosTokenFile flags
 >             Left "registry-flags-without-registry: --koios-token-file and --network-time are for the rebuilt registry, which is chosen with --state-token (or --registry) and --blueprint"
 >             flagSetting "koios-token-file" "File holding the Koios bearer token, read by the transport (rebuilt registry)"

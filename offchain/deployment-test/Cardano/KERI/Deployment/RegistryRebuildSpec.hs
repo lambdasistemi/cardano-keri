@@ -19,6 +19,7 @@ module Cardano.KERI.Deployment.RegistryRebuildSpec (spec) where
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..), ValidityEnd (..), WriteStopped (..))
 import Cardano.KERI.Deployment.Registry.Command.Advance (RegistryAdvanceSettings (..), runRegistryAdvanceWith)
 import Cardano.KERI.Deployment.Registry.Command.Attestation (AttestationPublishSettings (..), runAttestationPublishWith)
+import Cardano.KERI.Deployment.Registry.Command.Common (RegistryWriter)
 import Cardano.KERI.Deployment.Registry.Command.Fold (RegistryFoldSettings (..), runRegistryFoldWith)
 import Cardano.KERI.Deployment.Registry.Command.Register (RegistryRegisterSettings (..), runRegistryRegisterWith)
 import Cardano.KERI.Deployment.Registry.Rebuild (ClosedWindowEnd (..), Decision (..), Inclusion (..), closedWindowOf, decide, endOf, keepsInputs, rebuildLimit, rebuildingExpired, shownOffChain)
@@ -50,7 +51,7 @@ import Cardano.Ledger.Val (inject)
 import Cardano.Node.Client.Ledger (ConwayTx)
 import Cardano.Node.Client.Provider (SlotNo (..))
 import Cardano.Node.Client.Submitter (SubmitResult (..))
-import Control.Exception (AsyncException (UserInterrupt), SomeException, bracket, throwIO, toException, try)
+import Control.Exception (AsyncException (UserInterrupt), SomeException, bracket, catch, throwIO, toException, try)
 import Control.Monad (forM_, when)
 import Data.Aeson (Value (..), decode)
 import Data.Aeson.Key qualified as Key
@@ -66,7 +67,8 @@ import Data.Text qualified as T
 import Lens.Micro ((&), (.~), (^.))
 import Paths_cardano_keri (getDataFileName)
 import Singular.CLI.FlagGroup (Signer (..))
-import Singular.CLI.Receipt (OutcomeClass (..), exitCodeOf)
+import Singular.CLI.Receipt (JournalEntry (..), OutcomeClass (..), exitCodeOf)
+import Singular.CLI.Session (admitSubmissions)
 import Singular.CLI.Trace (noTraceRequest)
 import Singular.Registry.WaitTypes (WaitFailure (..), WaitStage (..))
 import System.Directory (createDirectory, withCurrentDirectory)
@@ -225,6 +227,117 @@ grounds =
     , Ground "attestation publish" 1 (Just ["publication"]) withPublication
     ]
 
+{- | A registry with one booking, so that the command that folds it can be run whole. Its write is the scripted one with what Singular's does to a failure once the node
+accepted a body ('admitSubmissions'): there a failure Singular does not know ends the run as partial. Not one of 'grounds': a fold builds nothing again.
+-}
+foldGround :: Ground
+foldGround = Ground "fold" 1 (Just ["fold"]) $ \use' -> do
+    blueprint <- getEnv "KERI_ATTESTED_BLUEPRINT"
+    world <- newAttestedWorld 1_000
+    withSetup world $ \setup -> do
+        (registerOpener, _) <- openerOver noFaults world walletAddress
+        (registered, booking, _) <- withCurrentDirectory (setupDirectory setup) $ runCaptured (runRegistryRegisterWith (worldResolver world) (scriptedWriter registerOpener) (setupRegister setup){rgBlueprint = blueprint})
+        registered `shouldBe` ExitSuccess
+        requestRef <- maybe (fail "the booking printed no output") pure (receiptField "booking-output" booking)
+        let fold = (setupFold setup){rfBlueprint = blueprint, rfPending = [T.pack requestRef]}
+            plain = runtimeOf noFaults world
+        landedBefore <- length <$> accepted world
+        let foldCase =
+                Case
+                    { caseRuntime = plain
+                    , casePayer = folderAddress
+                    , caseRun = \script _ -> do
+                        chain <- readIORef (worldChain world)
+                        history <- accepted world
+                        session <- sessionOf plain chain history
+                        sent <- newIORef []
+                        let slow reached use = script reached (\(runtime, payer) -> use (Provided (noting sent runtime) (providerOver session)) payer)
+                        withCurrentDirectory (setupDirectory setup) (runCaptured (runRegistryFoldWith (worldResolver world) (endingAsSingular (readIORef sent) (scriptedFoldWriter slow)) fold))
+                    , caseLanded = drop landedBefore <$> accepted world
+                    , caseDirectory = setupDirectory setup
+                    }
+        use' (worldTip world) foldCase plain
+
+-- | The runtime that keeps the identifier of every body the node accepted.
+noting :: IORef [T.Text] -> RegistryRuntime -> RegistryRuntime
+noting sent runtime =
+    runtime
+        { rtTransactions =
+            transactions
+                { trSubmit = \tx -> do
+                    answer <- trSubmit transactions tx
+                    case answer of
+                        Submitted _ -> modifyIORef' sent (<> [idOf tx])
+                        Rejected _ -> pure ()
+                    pure answer
+                }
+        }
+  where
+    transactions = rtTransactions runtime
+
+-- | A write that ends a failure as Singular's write does: 'admitSubmissions' over the journal it keeps of the bodies the node accepted.
+endingAsSingular :: IO [T.Text] -> RegistryWriter -> RegistryWriter
+endingAsSingular sent writer tracer command opened provider timeout token body =
+    writer tracer command opened provider timeout token body `catch` \(failure :: SomeException) -> do
+        identifiers <- sent
+        throwIO (admitSubmissions (map submitted identifiers) failure)
+  where
+    submitted identifier =
+        JournalEntry
+            { journalCommand = command
+            , journalStep = command
+            , journalTxId = identifier
+            , journalEvent = "submitted"
+            , journalDetail = Nothing
+            , journalInputs = Nothing
+            , journalBody = Nothing
+            , journalBodyHash = Nothing
+            , journalNetwork = Nothing
+            , journalEra = Nothing
+            , journalChainPoint = Nothing
+            , journalSession = Nothing
+            , journalObservedTip = Nothing
+            , journalKey = Nothing
+            , journalExpect = Nothing
+            , journalEdge = Nothing
+            , journalRootBefore = Nothing
+            , journalRootAfter = Nothing
+            , journalTransitions = Nothing
+            , journalTime = Nothing
+            }
+
+-- | What a fold says of a body that was handed over and not seen to land: each ending in the class and words Singular has for it.
+foldSpec :: Spec
+foldSpec = describe "a fold whose body is not seen to land ends as Singular ends it, and builds nothing again" $ do
+    it "hands over one body and succeeds when the chain takes it (the control)" $
+        runWith foldGround (const Lands) $ \ran -> do
+            ranCode ran `shouldBe` ExitSuccess
+            length (ranHanded ran) `shouldBe` 1
+    forM_ endings $ \(name, ending, class', stage, said) ->
+        it name $
+            runWith foldGround (const ending) $ \ran -> do
+                let fields = fieldsOf (ranOut ran)
+                ranCode ran `shouldBe` exitCodeOf class'
+                length (ranHanded ran) `shouldBe` 1
+                rebuildsOf (ranOut ran) `shouldBe` []
+                text fields "stage" `shouldBe` stage
+                ranOut ran `shouldSatisfy` (said `isInfixOf`)
+                forM_ stage $ \_ -> do
+                    text fields "transaction" `shouldBe` Just (idOf (bodyAt (ranHanded ran) 0))
+                    number fields "waited-seconds" `shouldSatisfy` isJust
+                    number fields "bound-seconds" `shouldBe` Just 600
+  where
+    open tx = (closedWindow tx){waitClosedAt = Nothing}
+    endings =
+        [ ("the chain did not show whether a block took it: look for it first", WaitEnds (\tx -> (open tx){waitStage = UndecidedConfirmationWait}), Timeout, Just "session-confirmation", "may be on the chain: look for it on the chain before running the command again")
+        , ("its window closed with nothing of it on the chain", Closes, Timeout, Just "session-confirmation", "no block took it before its validity window closed")
+        , ("the wait gave up with the window still open", WaitEnds open, Timeout, Just "session-confirmation", "so it may still land: look for it on the chain")
+        , ("the node gave no answer for it", WaitEnds (\tx -> (open tx){waitStage = SubmissionWait}), Timeout, Just "submission", "it may or may not have been accepted: look for it on the chain")
+        , ("the indexer did not show it", WaitEnds (\tx -> (open tx){waitStage = IndexedConfirmationWait}), Timeout, Just "indexed-confirmation", "did not reach the indexer")
+        , ("the provider failed while it was awaited", ProviderFails, Partial, Nothing, "never resubmitted")
+        , ("the node refused it", LedgerRefuses, LedgerRefusal, Nothing, "refused by the node")
+        ]
+
 -- | An attested registry whose attestation policy is published by the command, once.
 withPublication :: (IORef Integer -> Case -> RegistryRuntime -> IO a) -> IO a
 withPublication use' = do
@@ -380,6 +493,7 @@ spec = do
     viewSpec
     stagedSpec
     commandsSpec
+    foldSpec
 
 -- | What ends a step as a rebuild and what ends it as it is: a table, each row by the rebuilds the body already had and the failure that ended the step.
 decisionSpec :: Spec

@@ -222,6 +222,14 @@ foldControls = ["fold-of-a-registration-donating-one-lovelace-more", "fold-of-a-
 outsideRule :: FilePath
 outsideRule = "nothing-outside-the-outputs"
 
+-- | The two warnings: the directory of their examples, those that report nothing, and those that are reported.
+warningsRule :: FilePath
+warningsRule = "fee-and-collateral-warnings"
+
+thriftySteps, wastefulSteps :: [FilePath]
+thriftySteps = ["honest", "fee-of-ten-ada", "fifteen-ada-of-collateral-at-risk"]
+wastefulSteps = ["fee-above-ten-ada", "collateral-at-risk-above-fifteen-ada", "collateral-with-no-return", "collateral-with-a-return-and-no-total"]
+
 outsideSteps, outsideControls :: [FilePath]
 outsideSteps = ["honest", "collateral-with-no-return", "conviction-with-its-two-empty-withdrawals"]
 outsideControls =
@@ -287,7 +295,7 @@ spec = describe "#897 the rule set package ckeri writes" $ do
         pair <- programs
         withSystemTempDirectory "rules-package" $ \work -> do
             mine <- filesOf (fixtureInputs pair rules)
-            forM_ ([("nothing-but-payments", "stranger-output"), ("nothing-but-payments", "foreign-script-output"), ("nothing-but-payments", "output-at-a-published-policy"), ("nothing-but-payments", "burn-with-change-at-a-published-policy")] <> [(outsideRule, name) | name <- outsideControls] <> [("nothing-but-payments", name) | name <- repaymentControls <> foldControls] <> [("no-foreign-script-carried", "foreign-reference-script"), ("no-foreign-script-carried", "foreign-script-in-the-witness-set"), ("attestation-burn-only-chosen", "burn-of-another-asset")]) $ \(rule, violating) -> do
+            forM_ ([("nothing-but-payments", "stranger-output"), ("nothing-but-payments", "foreign-script-output"), ("nothing-but-payments", "output-at-a-published-policy"), ("nothing-but-payments", "burn-with-change-at-a-published-policy")] <> [(outsideRule, name) | name <- outsideControls] <> [(warningsRule, name) | name <- wastefulSteps] <> [("nothing-but-payments", name) | name <- repaymentControls <> foldControls] <> [("no-foreign-script-carried", "foreign-reference-script"), ("no-foreign-script-carried", "foreign-script-in-the-witness-set"), ("attestation-burn-only-chosen", "burn-of-another-asset")]) $ \(rule, violating) -> do
                 let honest = exampleOf rule "honest" mine
                     replaced = [(path, if path == "examples" </> rule </> violating <> ".hex" then fromMaybe BS.empty honest else contents) | (path, contents) <- mine]
                     package = work </> (rule <> "-" <> violating)
@@ -368,6 +376,16 @@ spec = describe "#897 the rule set package ckeri writes" $ do
             forM_ observers $ \observer -> do
                 get "conviction-with-its-two-empty-withdrawals" `shouldSatisfy` BS.isInfixOf observer
                 get "honest" `shouldNotSatisfy` BS.isInfixOf observer
+    it "has an example at each amount of the two warnings and one above it, and no rule changes its level unseen: the warnings are of severity Warning, and every other rule refuses" $ do
+        rules <- shippedRules
+        pair <- programs
+        mine <- filesOf (fixtureInputs pair rules)
+        let get name = fromMaybe BS.empty (exampleOf warningsRule name mine)
+            severities text = nub [word | line <- BC.lines text, "sh:severity" : word : _ <- [BC.words line]]
+            level name = severities (fromMaybe BS.empty (lookup ("rules" </> name) mine))
+        nub (map get (thriftySteps <> wastefulSteps)) `shouldSatisfy` ((== length (thriftySteps <> wastefulSteps)) . length)
+        level (warningsRule <> ".shacl.ttl") `shouldBe` ["sh:Warning"]
+        forM_ [name | (name, _) <- rules, name /= warningsRule <> ".shacl.ttl"] $ \name -> level name `shouldBe` ["sh:Violation"]
     it "is refused by the checker when the overlay does not name the two observers, so that the conviction's withdrawals are bound to them" $ do
         rules <- shippedRules
         pair <- programs

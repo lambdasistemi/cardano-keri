@@ -199,12 +199,13 @@ publishedPrograms overlay deployment =
             <> map artifactOf (maybe [] pure (observerChunkCertificate (scriptsObservers scripts)))
             <> concat [[artifactOf (attestationFact attested), artifactOf (attestationChange attested)] | Just attested <- [deploymentPolicies deployment]]
 
--- | The shipped rule files, by name: the payment rule, the rule on carried scripts, the rule on what lies outside the outputs, and the burn rule.
+-- | The shipped rule files, by name: the payment rule, the rule on carried scripts, the rule on what lies outside the outputs, the warnings on the fee and the collateral, and the burn rule.
 ruleFileNames :: [FilePath]
 ruleFileNames =
     [ "nothing-but-payments.shacl.ttl"
     , "no-foreign-script-carried.shacl.ttl"
     , "nothing-outside-the-outputs.shacl.ttl"
+    , "fee-and-collateral-warnings.shacl.ttl"
     , "attestation-burn-only-chosen.shacl.ttl"
     ]
 
@@ -249,9 +250,9 @@ packageFiles inputs = do
     enforcement <- scriptHashOf "ckeri.enforcement-observer" (osEnforcementObserver scripts)
     entitlement <- scriptHashOf "ckeri.entitlement-observer" (osEntitlementObserver scripts)
     texts <- traverse (\name -> maybe (Left ("the rule " <> T.pack name <> " is missing")) Right (lookup name (piRules inputs))) ruleFileNames
-    (paymentsText, carriedText, outsideText, burnText) <- case texts of
-        [a, b, c, d] -> Right (a, b, c, d)
-        _ -> Left "the rules are not the four the package carries"
+    (paymentsText, carriedText, outsideText, warningsText, burnText) <- case texts of
+        [a, b, c, d, e] -> Right (a, b, c, d, e)
+        _ -> Left "the rules are not the five the package carries"
     let policyScript = scriptOfProgram (piPolicyProgram inputs)
         publishedScripts = map scriptOfProgram (piPublishedPrograms inputs)
         named = [osApplication scripts, osStateProgram scripts, osCheckpoint scripts, osAttestationPolicy scripts] <> map snd (osPublished scripts)
@@ -264,6 +265,7 @@ packageFiles inputs = do
             [ Entry "nothing-but-payments.shacl.ttl" paymentsText (strangerExamples setting <> publishedPolicyExamples setting (piBurnAttestation inputs) <> repaymentControls setting <> foldControls setting) (honestPayments setting : repaymentSteps setting <> foldSteps setting)
             , Entry "no-foreign-script-carried.shacl.ttl" carriedText (foreignScriptExamples setting) [honestCarried setting]
             , Entry "nothing-outside-the-outputs.shacl.ttl" outsideText (outsideControls setting) (outsideSteps setting)
+            , Entry "fee-and-collateral-warnings.shacl.ttl" warningsText (wastefulSteps setting) (thriftySteps setting)
             ]
                 <> [ Entry "attestation-burn-only-chosen.shacl.ttl" burnText [burnOfAnother setting name] [burnOfChosen setting name]
                    | Just name <- [piBurnAttestation inputs]
@@ -889,6 +891,33 @@ outsideControls setting =
     proposal = ProposalProcedure{pProcDeposit = Coin 100000000000, pProcReturnAddr = AccountAddress (settingNetwork setting) (AccountId strangerStake), pProcGovAction = InfoAction, pProcAnchor = anchor}
     vote = VotingProcedures (Map.singleton (DRepVoter (KeyHashObj (KeyHash (fromMaybe (error "28 bytes form a key hash") (hashFromBytes (constantBytes 28 0x33)))))) (Map.singleton (GovActionId (txIdTx (producer setting)) (GovActionIx 0)) (VotingProcedure VoteYes SNothing)))
 
+{- | The examples of the two warnings that report nothing: the honest step, and the two amounts themselves, 10 ada of fee and 15 ada of collateral at risk, above which the signer is
+warned.
+-}
+thriftySteps :: Setting -> [Example]
+thriftySteps setting =
+    [ Example "honest" honest Nothing "the fee is 0.2 ada, and 5 of the 50 ada of collateral are lost if a script fails"
+    , Example "fee-of-ten-ada" (honest & bodyTxL . feeTxBodyL .~ Coin 10000000) Nothing "the fee is 10 ada, the amount above which the signer is warned"
+    , Example "fifteen-ada-of-collateral-at-risk" (withCollateralLosing (Coin 15000000) setting (settingPayer setting) (honestTransaction setting)) Nothing "15 ada of the collateral are lost if a script fails, the amount above which the signer is warned"
+    ]
+  where
+    honest = withCollateral setting (settingPayer setting) (honestTransaction setting)
+
+{- | The examples of the two warnings that are reported. The manifest lists them with the violating ones, which is where an example that a rule reports belongs; the wallet shows a warning and
+signs all the same.
+-}
+wastefulSteps :: Setting -> [Example]
+wastefulSteps setting =
+    [ warned "fee-above-ten-ada" (withCollateral setting payer plain & bodyTxL . feeTxBodyL .~ Coin 10000001) "the fee is one lovelace more than 10 ada" "warned: the network keeps the fee"
+    , warned "collateral-at-risk-above-fifteen-ada" (withCollateralLosing (Coin 15000001) setting payer plain) "one lovelace more than 15 ada of the collateral is lost if a script fails" "warned: the network keeps it"
+    , warned "collateral-with-no-return" (collateralOnly setting plain) "nothing comes back of the 50 ada of collateral, and the transaction declares no total" "warned: the network keeps all of it if a script fails"
+    , warned "collateral-with-a-return-and-no-total" (withCollateralLosing (Coin 40000000) setting payer plain & bodyTxL . totalCollateralTxBodyL .~ SNothing) "10 of the 50 ada of collateral come back, and the transaction declares no total" "warned: the 40 ada are counted from the output the collateral spends"
+    ]
+  where
+    warned name transacted alteration = Example name transacted (Just alteration)
+    payer = settingPayer setting
+    plain = honestTransaction setting
+
 -- | The payment rule's satisfying transaction, to which the examples of the rule on what lies outside the outputs add.
 honestTransaction :: Setting -> ConwayTx
 honestTransaction setting = transaction setting (honestOutputs setting) (settingMint setting) []
@@ -903,10 +932,14 @@ collateralOnly setting tx = tx & bodyTxL . collateralInputsTxBodyL .~ Set.single
 
 -- | The transaction with that collateral, of which all but 5 ada comes back to the address given.
 withCollateral :: Setting -> Addr -> ConwayTx -> ConwayTx
-withCollateral setting address tx =
+withCollateral = withCollateralLosing (Coin 5000000)
+
+-- | The transaction with that collateral, of which all but the amount given comes back to the address given.
+withCollateralLosing :: Coin -> Setting -> Addr -> ConwayTx -> ConwayTx
+withCollateralLosing (Coin lost) setting address tx =
     collateralOnly setting tx
-        & bodyTxL . collateralReturnTxBodyL .~ SJust (mkBasicTxOut address (inject (Coin 45000000)))
-        & bodyTxL . totalCollateralTxBodyL .~ SJust (Coin 5000000)
+        & bodyTxL . collateralReturnTxBodyL .~ SJust (mkBasicTxOut address (inject (Coin (50000000 - lost))))
+        & bodyTxL . totalCollateralTxBodyL .~ SJust (Coin lost)
 
 -- | The transaction with the withdrawals given and no others.
 withdrawingFrom :: Setting -> [(AccountId, Coin)] -> ConwayTx -> ConwayTx

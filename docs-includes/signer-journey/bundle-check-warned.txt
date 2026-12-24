@@ -1,0 +1,7 @@
+$ cwt bundle check step.bundle --rules registry-package --rules-identity sha256:e701652217b2028a0874afce8c53c99ef0424b48b32cb0ed5c1f3b26f444d576 --local-overlay me.overlay.ttl
+rule set: ckeri-signer-rules 1 sha256:e701652217b2028a0874afce8c53c99ef0424b48b32cb0ed5c1f3b26f444d576, identity matched, vocabulary https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano/transactions 0.1.0-phaseA
+local overlay: me.overlay.ttl sha256:195a4be68f0467f6dde9250788c4f1fab5a15619e88df372da3d24a0155d687c
+local overlay: the payment key ce1453c4b0d9d85e3ecbb0d7d60c00efebbbad5e24262f4c4e75165e (addr_test1vr8pg57ykrvash37ewcd04svqrh7hwadtcjzvt6vfe63vhsmlgumq, signer.payer) is checked when signing
+transaction c5c5d408a23ff80a99b9b4e48e8df13dca66cd44577720599db2155ffe2deb90: warning: shape <urn:ckeri:rule#HighFee>, focus <urn:cardano:tx:c5c5d408a23ff80a99b9b4e48e8df13dca66cd44577720599db2155ffe2deb90>: the fee is 10000001 lovelace, more than 10 ADA (10000000 lovelace): you pay it to the network, nobody else receives it, and it does not come back
+ok: transactions=1 signers=1 networkMagic=42
+exit status: 0

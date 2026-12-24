@@ -612,6 +612,7 @@
             text = ''
               bash ${../scripts/check-signer-rules.sh} ${../rules}
               bash ${../scripts/check-outside-the-outputs-rule.sh} ${../rules}
+              bash ${../scripts/check-fee-and-collateral-warnings.sh} ${../rules}
             '';
           };
           signer-rules-check = pkgs.runCommand "signer-rules-check" { } ''

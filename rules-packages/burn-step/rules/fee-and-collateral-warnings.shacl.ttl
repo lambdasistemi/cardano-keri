@@ -1,0 +1,99 @@
+# Two warnings on what a ckeri transaction can waste. Neither stops the signing.
+#
+# A signer is warned when the fee is above 10 ADA, and when more than 15 ADA of collateral can be lost. Both go to the network and to no person: nobody gains by them, so they are shown
+# and refuse nothing. What can take the money to somebody else is refused by rules/nothing-outside-the-outputs.shacl.ttl.
+#
+# The level stands on each shape (sh:severity sh:Warning): the wallet shows a warning after the whole view of the bundle, just before it asks for the passphrase, and `check` and `sign`
+# still succeed. The levels are named in the model, CardanoKeri.Signer.level (lean/CardanoKeri/Signer/RuleLevels.lean), with the two amounts, feeWarnedAbove and collateralWarnedAbove.
+#
+# No transaction within the parameters of preprod on 24 November 2026 is warned of: its fee is at most 8.942675 ADA, and the collateral the chain asks for at most 13.414013 ADA.
+#
+# What can be lost is the total the transaction declares: the chain accepts it only when it is the collateral less what comes back. When none is declared it is counted here, from the
+# outputs the collateral inputs spend. When the bundle does not carry one of those, the warning says that the amount is not known.
+
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix cardano: <https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano#> .
+@prefix : <urn:ckeri:rule#> .
+
+:HighFee a sh:NodeShape ;
+  sh:targetSubjectsOf rdf:type ;
+  sh:severity sh:Warning ;
+  sh:sparql [
+    a sh:SPARQLConstraint ;
+    sh:message "the fee is {?fee} lovelace, more than 10 ADA (10000000 lovelace): you pay it to the network, nobody else receives it, and it does not come back" ;
+    sh:select """
+      PREFIX cardano: <https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano#>
+      SELECT $this ?fee WHERE {
+        $this a cardano:Transaction .
+        $this cardano:hasFee ?fee .
+        FILTER ( ?fee > 10000000 )
+      }
+    """
+  ] .
+
+:CollateralAtRisk a sh:NodeShape ;
+  sh:targetSubjectsOf rdf:type ;
+  sh:severity sh:Warning ;
+  sh:sparql [
+    a sh:SPARQLConstraint ;
+    sh:message "if a script fails, {?lost} lovelace of collateral is lost, more than 15 ADA (15000000 lovelace): it goes to the network, nobody else receives it, and it does not come back" ;
+    sh:select """
+      PREFIX cardano: <https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano#>
+      SELECT $this ?lost WHERE {
+        $this a cardano:Transaction .
+        $this cardano:totalCollateral ?lost .
+        FILTER ( ?lost > 15000000 )
+      }
+    """
+  ] ;
+  sh:sparql [
+    a sh:SPARQLConstraint ;
+    sh:message "if a script fails, all the collateral is lost, {?lost} lovelace, more than 15 ADA (15000000 lovelace): it goes to the network, nobody else receives it, and it does not come back" ;
+    sh:select """
+      PREFIX cardano: <https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano#>
+      SELECT $this ?lost WHERE {
+        { SELECT $this (SUM(?paid) AS ?lost) WHERE {
+            $this a cardano:Transaction .
+            $this cardano:hasCollateralInput ?input .
+            ?input cardano:resolvedTo ?output .
+            ?output cardano:lovelace ?paid .
+          } GROUP BY $this }
+        FILTER NOT EXISTS { $this cardano:totalCollateral ?total . }
+        FILTER NOT EXISTS { $this cardano:hasCollateralReturn ?return . }
+        FILTER ( ?lost > 15000000 )
+      }
+    """
+  ] ;
+  sh:sparql [
+    a sh:SPARQLConstraint ;
+    sh:message "if a script fails, more than 15 ADA (15000000 lovelace) of collateral is lost: {?paid} lovelace is put up and {?back} comes back; the rest goes to the network, nobody else receives it, and it does not come back" ;
+    sh:select """
+      PREFIX cardano: <https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano#>
+      SELECT $this ?paid ?back WHERE {
+        { SELECT $this (SUM(?one) AS ?paid) WHERE {
+            $this a cardano:Transaction .
+            $this cardano:hasCollateralInput ?input .
+            ?input cardano:resolvedTo ?output .
+            ?output cardano:lovelace ?one .
+          } GROUP BY $this }
+        $this cardano:hasCollateralReturn ?return .
+        ?return cardano:lovelace ?back .
+        FILTER NOT EXISTS { $this cardano:totalCollateral ?total . }
+        FILTER ( ?paid - ?back > 15000000 )
+      }
+    """
+  ] ;
+  sh:sparql [
+    a sh:SPARQLConstraint ;
+    sh:message "the transaction puts up collateral and neither it nor the bundle says how much: all of it can be lost to the network if a script fails" ;
+    sh:select """
+      PREFIX cardano: <https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano#>
+      SELECT $this WHERE {
+        $this a cardano:Transaction .
+        $this cardano:hasCollateralInput ?input .
+        FILTER NOT EXISTS { $this cardano:totalCollateral ?total . }
+        FILTER NOT EXISTS { ?input cardano:resolvedTo ?output . }
+      }
+    """
+  ] .

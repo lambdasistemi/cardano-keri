@@ -125,13 +125,36 @@ What a step needs is a list:
 
 "Whoever paid it" is the owner of the output each collateral input spends, compared by its whole address. The wallet reads it from a version 2 bundle, which carries the transactions that made those outputs. When the bundle does not carry one, the return is accepted at your own address and nowhere else. Collateral of two different owners is refused when any of it comes back.
 
-The rule does not limit the fee, nor how much of the collateral is lost when a script fails: a transaction whose collateral has no return passes it. That money goes to the chain, not to another person. The whole file, `rules/nothing-outside-the-outputs.shacl.ttl`:
+The rule does not limit the fee, nor how much of the collateral is lost when a script fails: a transaction whose collateral has no return passes it. That money goes to the chain, not to another person, and you are warned of it ("The two warnings"). The whole file, `rules/nothing-outside-the-outputs.shacl.ttl`:
 
 ```turtle
 --8<-- "rules/nothing-outside-the-outputs.shacl.ttl"
 ```
 
 The rule states `NothingBesideTheStep` and `CollateralReturnsToItsOwner` of the model (`lean/CardanoKeri/Signer/OutsideOutputs.lean`).
+
+## The two warnings
+
+What can take your money to somebody else is refused. What can only waste it is warned of, and you can still sign:
+
+| you are warned when | who gets the money |
+|---|---|
+| the fee is above 10 ADA | the network |
+| more than 15 ADA of collateral is lost if a script fails | the network |
+
+The wallet prints a warning after everything else it shows of the bundle, just before it asks for your passphrase. It names the amount. The check still ends with status 0.
+
+An honest step is never warned of. The most a transaction can pay, with the parameters read on preprod on 24 November 2026, is 8.942675 ADA, and the most collateral the chain asks for it is 13.414013 ADA. The step can carry a warning only if whoever built it asks for more than the chain does. A local network can have other parameters: the development network of the tests charges about three times as much for reference scripts.
+
+A transaction that declares its total collateral can lose that total. When it declares none, the rule counts what is put up less what comes back; when the bundle does not carry the outputs the collateral spends, the warning says that the amount is not known.
+
+The whole file, `rules/fee-and-collateral-warnings.shacl.ttl`:
+
+```turtle
+--8<-- "rules/fee-and-collateral-warnings.shacl.ttl"
+```
+
+Which part of the rules refuses and which only warns is named in the model (`level` in `lean/CardanoKeri/Signer/RuleLevels.lean`). A signer cannot make a part weaker.
 
 ## Run the check
 
@@ -162,8 +185,8 @@ Sign only when the script ends with no error, and sign the very `burn.bundle` it
 
 | step you are about to sign | package | rules in it | who it is the same for |
 |---|---|---|---|
-| a burn of an attestation you chose | written with `--burn-attestation` | the burn rule, the payment rule, the rule on carried scripts, the rule on what lies outside the outputs | everyone who burns that attestation of that registry (a package per attestation burned) |
-| any other step | written without `--burn-attestation` | the payment rule, the rule on carried scripts, the rule on what lies outside the outputs | everyone who signs for that registry (one package per registry) |
+| a burn of an attestation you chose | written with `--burn-attestation` | the burn rule, the payment rule, the rule on carried scripts, the rule on what lies outside the outputs, the two warnings | everyone who burns that attestation of that registry (a package per attestation burned) |
+| any other step | written without `--burn-attestation` | the payment rule, the rule on carried scripts, the rule on what lies outside the outputs, the two warnings | everyone who signs for that registry (one package per registry) |
 
 The burn package carries the attestation you chose, because the burn rule needs it and `cwt local-overlay` writes your payer only. That makes it a package per attestation burned, not one per registry. The package for a burn reports every transaction that does not burn the chosen attestation, so a bundle for any other step is always refused by it.
 
@@ -308,7 +331,7 @@ The shipped rules read only some of the fields inside `ckeri`'s datums and redee
 | an output at a registry script | that its amount, its index and its datum are the ones the step writes: no shipped rule checks them, and the overlay cannot name an output by index |
 | every transaction | that the policies it mints, the scripts it runs and the script credentials it spends are the deployment's: no shipped rule asks any of the three. The rule on carried scripts judges a script in the witness set or in a reference script. The payment rule reads the script of a spent output to tell a return or a conviction apart, and of the inputs' amounts only those of a spent request and a spent checkpoint |
 | a burn | that nothing is minted beside it |
-| every transaction | how high the fee is, and how much of the collateral comes back |
+| every transaction | a fee above 10 ADA and more than 15 ADA of collateral at risk are warned of, not refused; below those amounts nothing is said |
 
 A pass says nothing about what a row leaves unchecked.
 
@@ -337,6 +360,7 @@ The model says nothing about the following, so no rule can claim to enforce it. 
 | the payment rule and the rule on carried scripts report each altered transaction and report an overlay that lacks one of their inputs; both rules pass the transactions as built, except that the payment rule reports the conviction for its commitment deposit refund and the sweep for the change of the harness wallet, exactly the outputs a file beside each lists, and the two returns to the refund address pass; the payment rule reports a return whose only refund is at the payer's address, a second return left unpaid beside a first that is paid, a payee output with no datum, with a datum hash only, with another constructor, with an extra field, naming an input the transaction does not spend (a transaction id it does not spend, an index it does not spend, a reference input, a spent input the step does not repay), the payment to a convictor made to another key than the one the conviction names, carrying a token, or at a stake credential or a pointer, each by the message of its own kind; with no input resolved it reports the refund as built as an output of no repaid input and passes the return whose only refund is at the payer's address; a refund short or over, an unresolved or foreign configuration record, a checkpoint refund at another address or missing, and a claimant's stake in another total are each reported by their own message | the check `signer-rules` on the transactions of `rules/fixtures/signer`, with controls that remove each input of the overlay in turn, and one that removes a file of a fixture |
 | the change at the payer's key is refused on the other network, with a stake credential, and with a pointer stake reference the payer does not have, and passes at the payer's own base address and own pointer address | the check `signer-rules`, on the first fixture with its change address text replaced |
 | the rule on what lies outside the outputs passes the devnet transactions of every kind of step, and reports a certificate, a proposal, a vote, a withdrawal the step does not need and a collateral return at another address | the check `signer-rules`, which also runs the rule with each of its parts removed, and `RulesPackageSpec` on the examples of the packages |
+| a fee and a collateral at the two amounts are not warned of, one lovelace more is, and the finding is a warning | the check `signer-rules`, and `RulesPackageSpec` on the examples of the packages |
 | the overlay names the two observers of the deployment | `RegistryOverlayCommandSpec`, and on a devnet the shard `e2e-registry-attestation` |
 | the script of this page | no check of this repository runs it |
 

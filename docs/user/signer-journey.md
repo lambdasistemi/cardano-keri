@@ -82,6 +82,12 @@ The example `stranger-output` of the package, the same step with a third output 
 --8<-- "docs-includes/signer-journey/bundle-check-refused.txt"
 ```
 
+A rule can also only warn. A fee above 10 ADA, or more than 15 ADA of collateral that is lost if a script fails, goes to the network and to nobody else, so it is shown and refuses nothing: the check ends with status 0. When you sign, the warning is the last thing printed before your passphrase is asked. **Read it before you type the passphrase**: no honest step comes near these amounts.
+
+```text
+--8<-- "docs-includes/signer-journey/bundle-check-warned.txt"
+```
+
 Step 4 runs the same rules again before it shows the view, so a bundle that passes here can still be refused there (for the payment key, which is compared only once the key is open) but one refused here is never signed.
 
 Without `--local-overlay`, `cwt bundle check` has no payer: it reports the package as lacking one (`write it with --payer`, which is the option of `ckeri registry overlay --payer ADDRESS`, the other way to check, with `cq-rdf`; see [Check a transaction before you sign it](signer-rules.md)) and the change of an honest bundle as an output to a stranger, and ends with status 22.

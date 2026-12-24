@@ -35,9 +35,28 @@ subjects() {
 
 # every_rule PACKAGE: rewrite the manifest of the copy so that every rule is shown every example the manifest calls satisfying, whichever rule it was listed under: `cwt sign` runs all the rules on a
 # bundle, and the manifest's own check judges an example by its rule alone. `cq-rdf rules check` resolves what an example spends and reads by reference from the producers the manifest names.
+# A rule that only warns is not shown the examples it warns of: see warned_too.
 every_rule() {
-    jq '([.rules[].examples.satisfying[]] | unique_by(.transaction)) as $all | .rules[].examples.satisfying = $all' "$1/rule-set.json" >"$1/rule-set.json.all"
+    local warned
+    warned=$(warned_too "$1" | jq -R . | jq -s .)
+    jq --argjson warned "$warned" --arg warnings "$warnings_rule" \
+        '([.rules[].examples.satisfying[]] | unique_by(.transaction)) as $all
+         | .rules |= map(.file as $file | .examples.satisfying = [$all[] | select($file != $warnings or (.transaction as $t | $warned | index($t) | not))])' \
+        "$1/rule-set.json" >"$1/rule-set.json.all"
     mv "$1/rule-set.json.all" "$1/rule-set.json"
+}
+
+# The rule whose every finding is a warning: the wallet shows it and signs. An example another rule accepts may be warned of, when the same transaction, byte for byte, is among the examples the
+# manifest says this rule reports.
+warnings_rule=rules/fee-and-collateral-warnings.shacl.ttl
+# warned_too PACKAGE: the examples another rule calls satisfying that the warnings are known to report.
+warned_too() {
+    local package=$1 example reported
+    jq -r --arg warnings "$warnings_rule" '[.rules[] | select(.file != $warnings) | .examples.satisfying[].transaction] | unique[]' "$package/rule-set.json" | while read -r example; do
+        jq -r --arg warnings "$warnings_rule" '.rules[] | select(.file == $warnings) | .examples.violating[].transaction' "$package/rule-set.json" | while read -r reported; do
+            if cmp -s "$package/$example" "$package/$reported"; then echo "$example"; fi
+        done
+    done
 }
 
 # The examples that leave an input unresolved on purpose, by their path in the package, separated by spaces. None does.
@@ -196,11 +215,18 @@ for name in $names; do
     chmod -R u+w "$work/$name.all.unjoined"
     every_rule "$work/$name.all.unjoined"
     cq-rdf rules check "$work/$name.all.unjoined" >"$work/$name.all.unjoined.report" 2>&1 || true
+    warned=$(warned_too "$package")
+    # Guard: exactly one such example is expected, so that a rule that refuses never hides behind a warning.
+    if [ "$warned" != examples/nothing-outside-the-outputs/collateral-with-no-return.hex ]; then
+        echo "FAIL $name: the satisfying examples that are warned of are '$warned'" >&2
+        failures=$((failures + 1))
+    fi
     for example in $satisfying; do
         rules=$(jq -r '.rules | length' "$package/rule-set.json")
+        if [ "$example" = "$warned" ]; then rules=$((rules - 1)); fi
         passed=$(grep -c "^ok: [^ ]* $example: silent\$" "$work/$name.all.report" || true)
         if [ "$status" -eq 0 ] && [ "$passed" -eq "$rules" ]; then
-            echo "ok   $name: $example passes every rule of the package"
+            echo "ok   $name: $example passes every rule of the package$([ "$example" != "$warned" ] || echo " that refuses, and is warned of")"
         else
             echo "FAIL $name: $example, which the manifest calls satisfying, is not passed by all $rules rules (the check ended $status, $passed passed it)" >&2
             grep -F "$example" "$work/$name.all.report" >&2 || cat "$work/$name.all.report" >&2

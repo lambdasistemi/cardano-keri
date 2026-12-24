@@ -31,6 +31,13 @@
       }
     },
     {
+      "file": "rules/fee-and-collateral-warnings.shacl.ttl",
+      "examples": {
+        "violating": [{"transaction": "examples/fee-and-collateral-warnings/fee-above-ten-ada.hex", "producers": ["examples/producer.hex"]}, {"transaction": "examples/fee-and-collateral-warnings/collateral-at-risk-above-fifteen-ada.hex", "producers": ["examples/producer.hex"]}, {"transaction": "examples/fee-and-collateral-warnings/collateral-with-no-return.hex", "producers": ["examples/producer.hex"]}, {"transaction": "examples/fee-and-collateral-warnings/collateral-with-a-return-and-no-total.hex", "producers": ["examples/producer.hex"]}],
+        "satisfying": [{"transaction": "examples/fee-and-collateral-warnings/honest.hex", "producers": ["examples/producer.hex"]}, {"transaction": "examples/fee-and-collateral-warnings/fee-of-ten-ada.hex", "producers": ["examples/producer.hex"]}, {"transaction": "examples/fee-and-collateral-warnings/fifteen-ada-of-collateral-at-risk.hex", "producers": ["examples/producer.hex"]}]
+      }
+    },
+    {
       "file": "rules/attestation-burn-only-chosen.shacl.ttl",
       "examples": {
         "violating": [{"transaction": "examples/attestation-burn-only-chosen/burn-of-another-asset.hex", "producers": ["examples/producer.hex"]}],

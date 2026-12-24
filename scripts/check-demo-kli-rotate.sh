@@ -135,7 +135,7 @@ bare=$(sed -n 's/^Seq No:[[:space:]]*//p; s/^Threshold:[[:space:]]*//p; s/^Count
 [ "$bare" = "2 0 0" ] || die "an identifier without witnesses, rotated twice: sequence number, witnesses and threshold are '$bare', not '2 0 0': $(cat last.log)"
 echo "an identifier without witnesses is rotated twice: sequence number, witnesses and threshold $bare"
 
-# A rotation stopped while the witnesses did not answer leaves an event with no receipt. A second rotation would leave the identifier stuck, since the
+# A rotation stopped while the witnesses did not answer leaves an event with no receipt. A second rotation can leave the identifier stuck, since the
 # witnesses have not seen the first one: it is refused, and `kli witness submit` completes the first.
 receipts() { # receipts: the sequence number and the receipts of the last event of the identifier `again`, as kli status prints them
   run status --name check --alias again --passcode "$passcode"

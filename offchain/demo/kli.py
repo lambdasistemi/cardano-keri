@@ -15,7 +15,7 @@
    them all again. When it cuts, adds or replaces witnesses, keripy's default stands. No other command is touched, also where it rotates (a delegation confirmed, a credential registry).
 
 5. A rotation after a stopped one. `kli rotate` stopped while the witnesses do not answer leaves an event the identifier holds and they have no receipt for; a
-   second rotation on top of it is one they cannot receipt, and the identifier is stuck. `kli rotate` refuses while the identifier's last event has fewer receipts
+   second rotation on top of it may be one they cannot receipt, which leaves the identifier stuck. `kli rotate` refuses while the identifier's last event has fewer receipts
    than its threshold, and names the `kli witness submit` line that sends that event again. With the threshold met and a receipt still missing, a witness may have missed the event and the next rotation may hang: one line says so, names the same command, and the rotation goes on. The receipts are read where `kli status` reads them. An identifier with no
    witnesses needs none. One whose receipts cannot be read (a delegated identifier not yet approved has no accepted event) is not rotated either.
 

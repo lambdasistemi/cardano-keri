@@ -232,7 +232,7 @@ Prefix  EH_IC5Komc6gaD5okE8e6eCMrqwHZeI0UZHlHX1PbYDn
 
 **The 20-second rule, for `kli incept` and `kli rotate`.** Normally each takes a few seconds. If it has not ended after 20: Ctrl-C, then `kli witness submit --name alice --alias alice` (`alice-2` when that is the alias in use; it asks `Passcode:` once), which gets 20 seconds too before Ctrl-C, then the status command below. Go by what that shows, never by guessing how many witnesses are silent: `Receipts: 3`, go on; `Receipts: 2`, enough to go on (the threshold is 2; a booking or an advance after this is not yet seen on a chain); fewer than 2, stop, say the witnesses do not answer, and type `kli witness submit` again when they do. **Never type `kli incept` a second time** (it is refused, `ERR: AID already exists with that name`).
 
-**The identifier is the `Prefix`**: 44 characters, starting with `E`. It differs on every run; keep it (it is `<AID>` below). Check:
+**The identifier is the `Prefix`**: 44 characters, starting with `E`. It differs on every run; keep it (it is `<AID>` below). After a stopped `kli incept` there is no `Prefix` line: read it as `Identifier:` from the status command. Check:
 
 ```sh
 kli status --name alice --alias alice
@@ -400,7 +400,7 @@ Before the identifier is registered the same read answers `checkpoint: none (no 
 
 A rotation replaces the identifier's signing key with the one its inception committed to. It is made with the identifier's own keys, in `kli`, and the witnesses sign for it; the registry learns of it when the checkpoint is **advanced**. Say both sentences first, and that the Cardano wallet only pays for the advance: the signed rotation is what authorises it.
 
-**Before `kli rotate`, run the status command of step 3: `Receipts: 3` is expected.** With 2, type `kli witness submit --name alice --alias alice` (or `alice-2`), with its 20 seconds. Still 2: the rotation can be made all the same, and it is expected to hang (the shell prints a `WARNING:` line): Ctrl-C after 20 seconds, and the status command must then show `Seq No: 1` and `Receipts: 2` (observed 24 December). A witness that stays away during a demo is not a reason to stop.
+**Before `kli rotate`, run the status command of step 3: `Receipts: 3` is expected, and at least 2 are needed.** With 2, follow the 20-second rule of step 3 for `kli witness submit` first. Still 2: the rotation can be made all the same, and it is expected to hang (the shell prints a `WARNING:` line): Ctrl-C after 20 seconds, and the status command must then show `Seq No: 1` and `Receipts: 2` (observed 24 December). A witness that stays away during a demo is not a reason to stop.
 
 ```sh
 kli rotate --name alice --alias alice
@@ -415,7 +415,7 @@ New Sequence No.  1
 	Public key 1:  DBCGudqcIXYS3lMDNyWzlYT5QpqLtnRvm-H3G4JlxDcM
 ```
 
-**If `kli rotate` has not ended after 20 seconds**, the 20-second rule of step 3 holds, with `Seq No: 1` in the status. **Never type `kli rotate` a second time after stopping it:** below two receipts this shell refuses it; at two it warns and rotates again. A `kli` from elsewhere does neither, and a second rotation over one with no receipt leaves the identifier stuck (observed 24 December, all three witnesses silent).
+**If `kli rotate` has not ended after 20 seconds**, the 20-second rule of step 3 holds, with `Seq No: 1` in the status. **Never type `kli rotate` a second time after stopping it:** below two receipts this shell refuses it; at two it warns and rotates again. A `kli` from elsewhere does neither, and a second rotation over one with no receipt can leave the identifier stuck (observed 24 December, all three witnesses silent).
 
 The `Prefix` is the identifier and has not changed; the public key is new. Check it with the status command of step 3:
 
@@ -462,7 +462,7 @@ Expected (22 December): the same `identifier`, `sequence-number: 1`, `current-ke
 |---|---|---|
 | the three wallet addresses | step 1, `ckeri wallet create` | the faucet, or `devnet` on a local chain |
 | `stateToken` | step 2, the deploy summary | `singular.json`, then every registry command and the reads of steps 11 and 12 |
-| `<AID>`, the 44-character identifier | step 3, the `Prefix` of `kli incept` | step 7 (the refusal repeats it), steps 11 and 12 (`--aid`) |
+| `<AID>`, the 44-character identifier | step 3, the `Prefix` of `kli incept`, or `Identifier:` of `kli status` | step 7 (the refusal repeats it), steps 11 and 12 (`--aid`) |
 | `<EXPORT_FILE>`, `<AID>-kel.cesr` | step 3, `kli export --files`, written again in step 12 | steps 4, 5 and 10 (`--kli-export`), step 12 (`--rotation-export`) |
 | `<REQUEST_1>`, `booking-output` of step 4 | step 4 summary | step 6 (`--pending`) |
 | `<REQUEST_2>`, `booking-output` of step 5 and its `deadline-ms` | step 5 summary | steps 7, 8 and 9 (`--pending`, `--request`) |

@@ -593,7 +593,8 @@
 
           # The two statements of the signer (nothing but payments, only the deployment's scripts) as rules, over the devnet transactions of the necessity study as
           # they were built and as altered. The script fails when an altered transaction is not reported by each rule, when a transaction as built is (except the two that pay a payee, whose altered body must report outputs the report as built lacks), and
-          # carries its own controls (a folder with no rule, the altered transaction with its additions named, a malformed overlay).
+          # carries its own controls (a folder with no rule, the altered transaction with its additions named, a malformed overlay). A second script does the same for the rule on what a
+          # transaction carries outside its inputs and outputs.
           signer-rules-runner = pkgs.writeShellApplication {
             name = "signer-rules";
             runtimeInputs = [
@@ -610,6 +611,7 @@
             ];
             text = ''
               bash ${../scripts/check-signer-rules.sh} ${../rules}
+              bash ${../scripts/check-outside-the-outputs-rule.sh} ${../rules}
             '';
           };
           signer-rules-check = pkgs.runCommand "signer-rules-check" { } ''

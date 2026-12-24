@@ -216,7 +216,7 @@ KERI Credential Store created at: /home/you/.keri/reg/alice
 Loading 3 OOBIs...
 ```
 
-The demo shell's `kli init` already knows the three witnesses of the preprod pool (`deploy/preprod/witnesses.json`) and resolves their introductions while it creates the keystore, so there is no separate resolve step. keripy then prints each one with `succeeded` (observed against the three preprod witnesses, from an empty home): the three lines `https://witness-1.preprod.plutimus.com/oobi/.../controller succeeded`, then `witness-2` and `witness-3`. **If `kli init` printed no `Loading 3 OOBIs...` line, the shell is older than this page: stop and say so (the recovery below resolves them by hand).** **If the witnesses do not answer, `kli init` does not return** (observed against an address nobody listens on: it kept waiting); stop it with Ctrl-C and say the pool did not answer.
+The demo shell's `kli init` already knows the three witnesses of the preprod pool (`deploy/preprod/witnesses.json`) and resolves their introductions while it creates the keystore, so there is no separate resolve step. keripy then prints each one with `succeeded` (observed against the three preprod witnesses, from an empty home): the three lines `https://witness-1.preprod.plutimus.com/oobi/.../controller succeeded`, then `witness-2` and `witness-3`. **If `kli init` printed no `Loading 3 OOBIs...` line, the shell is older than this page: stop and say so (the recovery below resolves them by hand).** **If the witnesses do not answer, `kli init` does not return** (observed against an address nobody listens on: it kept waiting). Normally the three lines come within a second or two. **If they do not come within 20 seconds, press Ctrl-C and type the same command again, with the same passcode, once** (observed 24 December: the same keystore, the three introductions `succeeded`). Still nothing: stop, and say the witnesses do not answer.
 
 ```sh
 kli incept --name alice --alias alice
@@ -230,7 +230,9 @@ Prefix  EH_IC5Komc6gaD5okE8e6eCMrqwHZeI0UZHlHX1PbYDn
 	Public key 1:  DGv0s5jppNpEVlGQXrXlkplZme6HhoqRtGV8j7Ma80cD
 ```
 
-**The identifier is the `Prefix`**: 44 characters, starting with `E`. It differs on every run; keep it (it is `<AID>` below). Check:
+**The 20-second rule, for `kli incept` and `kli rotate`.** Normally each takes a few seconds. If it has not ended after 20: Ctrl-C, then `kli witness submit --name alice --alias alice` (`alice-2` when that is the alias in use; it asks `Passcode:` once), which gets 20 seconds too before Ctrl-C, then the status command below. Go by what that shows, never by guessing how many witnesses are silent: `Receipts: 3`, go on; `Receipts: 2`, enough to go on (the threshold is 2; a booking or an advance after this is not yet seen on a chain); fewer than 2, stop, say the witnesses do not answer, and type `kli witness submit` again when they do. **Never type `kli incept` a second time** (it is refused, `ERR: AID already exists with that name`).
+
+**The identifier is the `Prefix`**: 44 characters, starting with `E`. It differs on every run; keep it (it is `<AID>` below). After a stopped `kli incept` there is no `Prefix` line: read it as `Identifier:` from the status command. Check:
 
 ```sh
 kli status --name alice --alias alice
@@ -275,6 +277,8 @@ ls
 The booking of step 4 then uses that file, `<AID>-kel.cesr` with the identifier of `alice-2`, as its `<EXPORT_FILE>`.
 
 Observed against the three preprod witnesses (an identifier made for the test; `Receipts: 3`, `Threshold: 2` after the new inception). The commands of the steps below then name `alice-2` where they say `alice`, and the identifier is the one this `kli status` printed.
+
+A witness that a rotation adds needs its address resolved the same way before that `kli rotate`: otherwise the rotation is recorded, and neither it nor a later one can be sent until the address is known (read in keripy's source).
 
 ## Step 4. Book the identifier (signs and spends, controller)
 
@@ -396,6 +400,8 @@ Before the identifier is registered the same read answers `checkpoint: none (no 
 
 A rotation replaces the identifier's signing key with the one its inception committed to. It is made with the identifier's own keys, in `kli`, and the witnesses sign for it; the registry learns of it when the checkpoint is **advanced**. Say both sentences first, and that the Cardano wallet only pays for the advance: the signed rotation is what authorises it.
 
+**Before `kli rotate`, run the status command of step 3: `Receipts: 3` is expected, and at least 2 are needed.** With 2, follow the 20-second rule of step 3 for `kli witness submit` first. Still 2: the rotation can be made all the same, and it is expected to hang (the shell prints a `WARNING:` line): Ctrl-C after 20 seconds, and the status command must then show `Seq No: 1` and `Receipts: 2` (observed 24 December). A witness that stays away during a demo is not a reason to stop.
+
 ```sh
 kli rotate --name alice --alias alice
 ```
@@ -409,13 +415,15 @@ New Sequence No.  1
 	Public key 1:  DBCGudqcIXYS3lMDNyWzlYT5QpqLtnRvm-H3G4JlxDcM
 ```
 
+**If `kli rotate` has not ended after 20 seconds**, the 20-second rule of step 3 holds, with `Seq No: 1` in the status. **Never type `kli rotate` a second time after stopping it:** below two receipts this shell refuses it; at two it warns and rotates again. A `kli` from elsewhere does neither, and a second rotation over one with no receipt can leave the identifier stuck (observed 24 December, all three witnesses silent).
+
 The `Prefix` is the identifier and has not changed; the public key is new. Check it with the status command of step 3:
 
 ```sh
 kli status --name alice --alias alice
 ```
 
-Expected (22 December): `Seq No: 1`, `Count: 3`, `Receipts: 3`, `Threshold: 2`. **The threshold is still two:** the shell's `kli rotate` keeps the identifier's own threshold when the witnesses stay the same, unless `--toad` or an options file (`--file`) gives another. A `kli` from elsewhere (keripy 1.3.5 as it comes) raises it to three here, and a rotation with a threshold of three needs the receipts of all three witnesses, where two are enough for this one; with such a `kli`, add `--toad 2`.
+Expected (22 December): `Seq No: 1`, `Count: 3`, `Receipts: 3` (2 while a witness is away), `Threshold: 2`. **The threshold is still two:** the shell's `kli rotate` keeps the identifier's own threshold when the witnesses stay the same, unless `--toad` or an options file (`--file`) gives another. A `kli` from elsewhere (keripy 1.3.5 as it comes) raises it to three here, and a rotation with a threshold of three needs the receipts of all three witnesses, where two are enough for this one; with such a `kli`, add `--toad 2`.
 
 Export again; the command writes the same file, `<AID>-kel.cesr`, which now holds the inception and the rotation with their receipts:
 
@@ -454,7 +462,7 @@ Expected (22 December): the same `identifier`, `sequence-number: 1`, `current-ke
 |---|---|---|
 | the three wallet addresses | step 1, `ckeri wallet create` | the faucet, or `devnet` on a local chain |
 | `stateToken` | step 2, the deploy summary | `singular.json`, then every registry command and the reads of steps 11 and 12 |
-| `<AID>`, the 44-character identifier | step 3, the `Prefix` of `kli incept` | step 7 (the refusal repeats it), steps 11 and 12 (`--aid`) |
+| `<AID>`, the 44-character identifier | step 3, the `Prefix` of `kli incept`, or `Identifier:` of `kli status` | step 7 (the refusal repeats it), steps 11 and 12 (`--aid`) |
 | `<EXPORT_FILE>`, `<AID>-kel.cesr` | step 3, `kli export --files`, written again in step 12 | steps 4, 5 and 10 (`--kli-export`), step 12 (`--rotation-export`) |
 | `<REQUEST_1>`, `booking-output` of step 4 | step 4 summary | step 6 (`--pending`) |
 | `<REQUEST_2>`, `booking-output` of step 5 and its `deadline-ms` | step 5 summary | steps 7, 8 and 9 (`--pending`, `--request`) |

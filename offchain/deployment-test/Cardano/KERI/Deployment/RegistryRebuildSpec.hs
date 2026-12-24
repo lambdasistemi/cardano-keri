@@ -393,6 +393,9 @@ decisionSpec = describe "#911 which failures rebuild a body" $ do
             , ("a closed window carried as the stop of the write path", 0, toException (WriteStopped (toException closed)), Rebuild)
             , ("a closed window carried as the stop of the write path, two rebuilds made", 2, toException (WriteStopped (toException closed)), Stop)
             , ("a confirmation wait that gave up with the window still open", 0, toException quiet, Stop)
+            , ("a closed window after which the chain showed neither that the body landed nor that it did not", 0, toException quiet{waitStage = UndecidedConfirmationWait}, Stop)
+            , ("that undecided wait carried as the stop of the write path", 0, toException (WriteStopped (toException quiet{waitStage = UndecidedConfirmationWait})), Stop)
+            , ("an undecided wait that kept the time its window closed", 0, toException closed{waitStage = UndecidedConfirmationWait}, Stop)
             , ("the wait for the node's answer", 0, toException closed{waitStage = SubmissionWait}, Stop)
             , ("the wait for the indexer", 0, toException closed{waitStage = IndexedConfirmationWait}, Stop)
             , ("a failure of the provider", 0, toException (userError "the provider failed"), Stop)
@@ -536,6 +539,15 @@ commandsSpec = describe "#911 a write that signs in the run rebuilds a body whos
                 map (`number` "count") (rebuildsOf (ranOut ran)) `shouldBe` [Just 1, Just 2]
                 map (`text` "expired") (rebuildsOf (ranOut ran)) `shouldBe` map (Just . idOf . bodyAt (ranHanded ran)) [0, 1]
                 map (`text` "sent") (rebuildsOf (ranOut ran)) `shouldBe` map (Just . idOf . bodyAt (ranHanded ran)) [1, 2]
+        it "says of a wait left undecided that the transaction may be on the chain, to look for it before running again, and nothing of it not being there" $
+            runWith ground (const (WaitEnds undecided)) $ \ran -> do
+                ranCode ran `shouldBe` exitCodeOf Timeout
+                length (ranHanded ran) `shouldBe` 1
+                rebuildsOf (ranOut ran) `shouldBe` []
+                ranOut ran `shouldSatisfy` ("may be on the chain: look for it on the chain before running the command again" `isInfixOf`)
+                ranOut ran `shouldSatisfy` (T.unpack (idOf (bodyAt (ranHanded ran) 0)) `isInfixOf`)
+                ranOut ran `shouldNotSatisfy` ("nothing was spent" `isInfixOf`)
+                ranOut ran `shouldNotSatisfy` ("not on the chain" `isInfixOf`)
         describe "a wait that ends for another reason is not a closed window" $ do
             forM_ otherEndings $ \(label, ending, code) ->
                 it ("hands over one body and ends as before when " <> label) $
@@ -633,5 +645,7 @@ commandsSpec = describe "#911 a write that signs in the run rebuilds a body whos
         , ("the wait for the node's answer gave up", WaitEnds (\tx -> (closedWindowFor Nothing tx){waitStage = SubmissionWait}), exitCodeOf Timeout)
         , ("the wait for the indexer gave up", WaitEnds (\tx -> (closedWindowFor (Just 1) tx){waitStage = IndexedConfirmationWait}), exitCodeOf Timeout)
         , ("the provider fails while the body is awaited", ProviderFails, exitCodeOf Partial)
+        , ("the window closed and the chain did not show whether a block took the body", WaitEnds undecided, exitCodeOf Timeout)
         ]
+    undecided tx = (closedWindowFor Nothing tx){waitStage = UndecidedConfirmationWait}
     closedWindowFor closedAt tx = (closedWindow tx){waitElapsed = 600, waitClosedAt = closedAt}

@@ -73,6 +73,7 @@ import OptEnvConf.Error (ParseError)
 import Paths_cardano_keri (getDataFileName)
 import Singular.CLI.Command (CLIError (..), renderCLIError)
 import Singular.CLI.FlagGroup (OpenedVault (..), Signer (..), signerAddress)
+import Singular.Registry.ProviderAddress (addressAsGiven)
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
 import Singular.Registry.StateToken (renderStateToken)
 import Singular.Registry.Wallet (bech32Address, walletAddr, walletFromSignKey)
@@ -250,7 +251,7 @@ data Writers = Writers
 recordingWriters :: IORef [Seen] -> Writers
 recordingWriters seen = Writers (scriptedFoldWriter (\reached _ -> note reached)) (scriptedDeployWriter (\reached _ -> note reached))
   where
-    note reached = modifyIORef' seen (Seen (reachedPayer reached) (T.pack (providerUrl (reachedProvider reached))) (fromIntegral (providerMagic (reachedProvider reached))) (signerAtWrite reached) :)
+    note reached = modifyIORef' seen (Seen (reachedPayer reached) (T.pack (addressAsGiven (providerUrl (reachedProvider reached)))) (fromIntegral (providerMagic (reachedProvider reached))) (signerAtWrite reached) :)
 
 {- | The transition's resolver: until the derivation reads a registry's deployment from the chain, the entry points of the commands are handed the
 deployment of the registry they were told to act on by a function of its state token. The fixture's registry is the one deployment of the test world;
@@ -346,8 +347,8 @@ spec :: Spec
 spec = describe "the five commands take Singular's flags and hand Singular's Signer to the write" $ do
     describe "the observation discriminates (green: it runs on constructed values, before any command is run)" $ do
         it "the controls' payment-key addresses are valid under Singular's own rule and differ" $ do
-            signerAddress testnetPayer `shouldSatisfy` either (const False) (const True)
-            signerAddress keyAAddress `shouldSatisfy` either (const False) (const True)
+            signerAddress 42 testnetPayer `shouldSatisfy` either (const False) (const True)
+            signerAddress 42 keyAAddress `shouldSatisfy` either (const False) (const True)
             keyAAddress `shouldNotBe` testnetPayer
         it "a typed Signer is recovered as itself, a key source and a local imitation are not" $ do
             castSigner (SignerExternal testnetPayer "p") `shouldBe` Just (SignerExternal testnetPayer "p")
@@ -465,7 +466,7 @@ spec = describe "the five commands take Singular's flags and hand Singular's Sig
             it "RED: an address that pays a script is refused with signerAddress's own words" $
                 withFixture $ \fx -> do
                     let scriptAddress = "addr_test1wqxpdsfvar9xppev4h25t5fg9uraeya46g4pxnjyy564wdqhr6822"
-                        words' = fromLeft "" (signerAddress scriptAddress)
+                        words' = fromLeft "" (signerAddress 42 scriptAddress)
                     words' `shouldSatisfy` (/= "")
                     parseInstructions (entryArgs entry fx <> signerArgs (ByBundle scriptAddress (freshBundle fx)) <> providerArgs)
                         >>= (`shouldSatisfy` isInfixOf words') . refusalText

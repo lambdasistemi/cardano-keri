@@ -156,7 +156,7 @@ viewOf bundle =
         , viewTipSlot = SlotNo tip
         , viewOutputs = Map.fromList [(chainRef 1, output chainValue)]
         , viewGone = mempty
-        , viewPayers = fromRight [] (traverse signerAddress (toList (bundleSigners bundle)))
+        , viewPayers = fromRight [] (traverse (signerAddress (bundleNetworkMagic bundle)) (toList (bundleSigners bundle)))
         , viewReads = []
         }
 
@@ -202,7 +202,7 @@ spec = do
                 position <- either (fail . show) pure (applicablePosition control bundle)
                 violated <- either (fail . show) pure (applyControl control position bundle)
                 let before = inspectBundle view bundle
-                    after = inspectBundle (view{viewPayers = fromRight [] (traverse signerAddress (toList (bundleSigners violated)))}) violated
+                    after = inspectBundle (view{viewPayers = fromRight [] (traverse (signerAddress (bundleNetworkMagic violated)) (toList (bundleSigners violated)))}) violated
                 position `shouldBe` 1
                 failedAt position before `shouldBe` []
                 failedAt position after `shouldSatisfy` elem (controlFails control)

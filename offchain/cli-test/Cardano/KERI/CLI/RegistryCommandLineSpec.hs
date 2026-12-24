@@ -22,6 +22,7 @@ import Singular.CLI.Command (renderCLIError)
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Sources (noSources)
 import Singular.CLI.Trace (TraceFormat (..), TraceLevel (..), TraceRequest (..), TraceSink (..), noTraceRequest)
+import Singular.Registry.ProviderAddress (addressAsGiven)
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
 import System.Exit (ExitCode (..))
 import System.FilePath ((</>))
@@ -179,9 +180,9 @@ spec = describe "the registry command line is read by Singular's reader" $ do
                 `shouldBe` Just "ckeri: --bogus is not a flag ckeri reads"
         it "fills the network and the provider from the shared variables, and the line wins over them" $ do
             let noUrl = line Fold ["--signing-key", "k", "--network-magic", "42"]
-            fmap (providerUrl . lineProvider) (withEnv [("CWT_KOIOS_URL", "http://env.invalid")] noUrl) `shouldBe` Right "http://env.invalid"
-            fmap (providerUrl . lineProvider) (withEnv [] noUrl) `shouldSatisfy` isLeft
-            fmap (providerUrl . lineProvider) (withEnv [("CWT_KOIOS_URL", "http://env.invalid")] base) `shouldBe` Right "http://koios.invalid"
+            fmap (addressAsGiven . providerUrl . lineProvider) (withEnv [("CWT_KOIOS_URL", "http://env.invalid")] noUrl) `shouldBe` Right "http://env.invalid"
+            fmap (addressAsGiven . providerUrl . lineProvider) (withEnv [] noUrl) `shouldSatisfy` isLeft
+            fmap (addressAsGiven . providerUrl . lineProvider) (withEnv [("CWT_KOIOS_URL", "http://env.invalid")] base) `shouldBe` Right "http://koios.invalid"
         it "reads the settings that stay the program's from the configuration file the line names, and refuses a file that cannot be used" $
             withSystemTempDirectory "ckeri-config" $ \dir -> do
                 let file = dir </> "ckeri.json"

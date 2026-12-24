@@ -119,6 +119,7 @@ import Singular.Reader qualified as Reader
 import Singular.Registry.ContractTable qualified as Table
 import Singular.Registry.Evidence (Evidenced (..), NoWitness)
 import Singular.Registry.LedgerProvider (Asset, LedgerProvider, OutputQuery (..), ReadFailure, Session (..))
+import Singular.Registry.ProviderAddress (providerAddress)
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
 import Singular.Registry.StateToken (parseStateToken)
 import Singular.Registry.TrieState qualified as Trie
@@ -314,10 +315,11 @@ facadeProviderSettings sock = do
     case settings of
         Object o
             | Just (String url) <- KeyMap.lookup "providerUrl" o
-            , Just (String time) <- KeyMap.lookup "networkTimeDirectory" o ->
+            , Just (String time) <- KeyMap.lookup "networkTimeDirectory" o
+            , Just address <- providerAddress (Text.unpack url) ->
                 pure
                     ProviderSettings
-                        { providerUrl = Text.unpack url
+                        { providerUrl = address
                         , providerMagic = 42
                         , providerTokenFile = Nothing
                         , providerTimeDirectory = Just (Text.unpack time)

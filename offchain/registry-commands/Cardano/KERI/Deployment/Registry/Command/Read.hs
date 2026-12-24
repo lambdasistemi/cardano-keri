@@ -43,7 +43,7 @@ import Cardano.KERI.Deployment.Registry.Command.Common (
     zeroSpend,
  )
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (recordConfiguration))
-import Cardano.KERI.Deployment.Registry.Provider (renderProviderNotBuilt, shownAddress, shownHost, withRegistryProvider)
+import Cardano.KERI.Deployment.Registry.Provider (renderProviderNotBuilt, shownHost, withRegistryProvider)
 import Cardano.KERI.Deployment.Registry.ProviderRuntime (latestSessionOf)
 import Cardano.KERI.Deployment.Registry.Readback (
     Link (..),
@@ -71,13 +71,15 @@ import Data.Text.Encoding qualified as TE
 import KERI.CESR (Primitive (..), parsePrimitive, qb64Aid)
 import Numeric.Natural (Natural)
 import OptEnvConf qualified as Opt
+import Singular.CLI.Command (CLIError (..), renderCLIError)
 import Singular.CLI.Receipt (OutcomeClass (..), exitCodeOf)
 import Singular.CLI.RegistryReading (completeRegistry)
 import Singular.Registry.Evidence (NoWitness)
 import Singular.Registry.LedgerProvider (AcquireFailure, Asset, HistoryFailure (..), LedgerProvider (..), ReadFailure (..), Session (..))
+import Singular.Registry.ProviderAddress (ProviderAddress, notAnAddress, providerAddress, shownAddress)
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
 import Singular.Registry.StateToken (parseStateToken)
-import System.Exit (exitFailure, exitWith)
+import System.Exit (ExitCode (..), exitFailure, exitWith)
 import System.IO (hFlush, hPutStrLn, stderr, stdout)
 
 {- | What @ckeri status@ and @ckeri checkpoint@ are given beside their identifier and provider address to read the
@@ -143,6 +145,15 @@ registryReadMode flags = case (named, rrBlueprint flags) of
 -- | Stop with a named reason before anything was submitted: nothing was spent. The read commands print their refusal as a line on standard error and end with status 1.
 dieZero :: String -> IO a
 dieZero message = hPutStrLn stderr ("ckeri: " <> message) >> hPutStrLn stderr zeroSpend >> exitFailure
+
+{- | A provider's address that is no http or https address is a wrong setting, refused as the registry commands refuse it: status 2, before anything
+is read, and nothing of the text as given.
+-}
+refuseAddress :: IO a
+refuseAddress = do
+    hPutStrLn stderr ("ckeri: " <> renderCLIError (BadValue "--koios-url" notAnAddress))
+    hPutStrLn stderr zeroSpend
+    exitWith (ExitFailure 2)
 
 -- | A read the command has no answer without was not answered: 'sayingUnread' says so.
 data Unread = Unread
@@ -227,15 +238,16 @@ runRegistryReadbackOver resolver open flags token blueprintPath url aid = do
         Right (Ed25519PublicKey _, rest) | B8.null rest -> pure (TE.encodeUtf8 aid)
         Right (SelfAddressing _, rest) | B8.null rest -> pure (TE.encodeUtf8 aid)
         _ -> dieZero "aid-invalid: the identifier must be one complete qualified B, D or E identifier, as it was signed"
+    address <- maybe refuseAddress pure (providerAddress (T.unpack url))
     primary <- loadPrimaryBlueprint blueprintPath >>= either dieZero pure
     let settings =
             ProviderSettings
-                { providerUrl = T.unpack url
+                { providerUrl = address
                 , providerMagic = maybe 1 fromIntegral (rrNetworkMagic flags)
                 , providerTokenFile = rrKoiosTokenFile flags
                 , providerTimeDirectory = rrNetworkTime flags
                 }
-    sayingUnread "the checkpoint" (T.unpack url) $ do
+    sayingUnread "the checkpoint" (shownAddress address) $ do
         (identity, record) <- resolveRegistryFor nullTracer (resolvingUnread resolver) "status" blueprintPath settings primary token >>= either dieZero pure
         let blueprint = primary
         deployment <- either (dieZero . ("deployment-refused: " <>) . renderRefusal) pure (deriveRecordedDeployment blueprint identity record)
@@ -270,7 +282,7 @@ runRegistryReadbackOver resolver open flags token blueprintPath url aid = do
                     Left failure -> unacquired failure
                     Right (Left failure) -> dieZero ("provider-read-failed: " <> failure)
                     Right (Right (readback, unverified)) -> do
-                        mapM_ putStrLn (renderReadback (riMaxEquivocators identity) url aid readback)
+                        mapM_ putStrLn (renderReadback (riMaxEquivocators identity) address aid readback)
                         case (proof, unverified) of
                             (Just _, Just why) -> do
                                 putStrLn ("qualified-prefix: not verified: " <> why)
@@ -285,15 +297,15 @@ runRegistryReadbackOver resolver open flags token blueprintPath url aid = do
                         hFlush stdout
 
 -- | What the readback prints: the stored state, with the fault bound of the registry that holds it (none when the registry was deployed without one), then the links, or the link that could not be followed.
-renderReadback :: Maybe Natural -> Text -> Text -> Maybe Readback -> [String]
+renderReadback :: Maybe Natural -> ProviderAddress -> Text -> Maybe Readback -> [String]
 renderReadback faultBound url aid = \case
     Nothing ->
-        [ "source: " <> shownAddress (T.unpack url)
+        [ "source: " <> shownAddress url
         , "identifier: " <> T.unpack aid
         , "checkpoint: none (no output holds the active token of this identifier)"
         ]
     Just readback ->
-        ["source: " <> shownAddress (T.unpack url), "identifier: " <> B8.unpack (readbackIdentifier readback)]
+        ["source: " <> shownAddress url, "identifier: " <> B8.unpack (readbackIdentifier readback)]
             <> ["current-key: " <> B8.unpack key | key <- readbackKeys readback]
             <> ["sequence-number: " <> show (readbackSequence readback)]
             <> ["witness: " <> B8.unpack witness | witness <- readbackWitnesses readback]

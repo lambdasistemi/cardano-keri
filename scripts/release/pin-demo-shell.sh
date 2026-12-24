@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Keep in our cache what the demo shell of the released commit needs. The cache deletes what was used least recently; a pin keeps a path and all that it
-# refers to. Two pins, each kept for the newest two releases:
+# refers to. Two pins, each kept for the last two releases pinned:
 #   cardano-keri-demo-shell       the package `demo` of offchain, with all it runs on
 #   cardano-keri-demo-evaluation  what Nix builds while it evaluates that package (its imports from derivation), held by one path that refers to all of them
 # Nix names those itself (`trace-import-from-derivation`), also the ones already built, so the list is not written here and cannot go stale.
-# A release does not fail for the cache: what cannot be done is said in one line, and the exit is 0.
+# The cache counts pins in the order they are made, not by version: an old release run again takes the place of the older of the two.
+# Only the pushed tag v<version of this tree> is pinned. A release does not fail for the cache: what cannot be done is said in one line, and the exit is 0.
 #
 #   pin-demo-shell.sh [TREE]   the tree of the released commit, default this one
 set -euo pipefail
@@ -13,12 +14,19 @@ cache=paolino
 keep=2
 tree=$(cd "${1:-$(dirname "${BASH_SOURCE[0]}")/../..}" && pwd)
 
+# the token is for cachix alone: nothing else started here inherits it
+unset token
+token=${CACHIX_AUTH_TOKEN:-}
+unset CACHIX_AUTH_TOKEN
+
 skip() {
     echo "::warning::the demo shell is not pinned in the cache: $*"
     exit 0
 }
 
-[ -n "${CACHIX_AUTH_TOKEN:-}" ] || skip "this run has no cache token"
+[ -n "$token" ] || skip "this run has no cache token"
+version=$("$tree/scripts/release/version") || skip "the version of this tree could not be read"
+[ "${GITHUB_REF_NAME:-}" = "v$version" ] || skip "the pushed tag '${GITHUB_REF_NAME:-}' is not v$version, the version of this tree"
 cd "$tree"
 work=$(mktemp -d) || skip "no temporary folder"
 trap 'rm -rf "$work"' EXIT
@@ -45,12 +53,15 @@ evaluation=$(OUTPUTS=$outputs nix build "${flags[@]}" --no-link --print-out-path
     listed = map builtins.storePath (builtins.filter (word: builtins.isString word && word != "") (builtins.split "[[:space:]]+" (builtins.getEnv "OUTPUTS")));
   }') || skip "the path that holds the evaluation's outputs could not be made"
 
-cachix push "$cache" "$demo" "$evaluation" || skip "the push to the cache failed"
+CACHIX_AUTH_TOKEN=$token cachix push "$cache" "$demo" "$evaluation" || skip "the push to the cache failed"
 
 pin() { # pin NAME PATH
-    cachix pin "$cache" "$1" "$2" --keep-revisions "$keep" || skip "cachix could not pin $1 (the token may not be allowed to pin)"
+    CACHIX_AUTH_TOKEN=$token cachix pin "$cache" "$1" "$2" --keep-revisions "$keep" || return 1
     echo "pinned $1 $2"
 }
-pin cardano-keri-demo-shell "$demo"
-pin cardano-keri-demo-evaluation "$evaluation"
-echo "kept for the newest $keep releases: the demo shell and the ${#imports[@]} imports from derivation of its evaluation"
+pin cardano-keri-demo-shell "$demo" || skip "cachix could not pin cardano-keri-demo-shell (the token may not be allowed to pin)"
+if ! pin cardano-keri-demo-evaluation "$evaluation"; then
+    echo "::warning::the demo shell is pinned in the cache, its evaluation is not: cachix could not pin cardano-keri-demo-evaluation, so opening the shell may later build what evaluating it needs"
+    exit 0
+fi
+echo "kept for the last $keep releases pinned: the demo shell and the ${#imports[@]} imports from derivation of its evaluation"

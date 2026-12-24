@@ -31,7 +31,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 RELEASE = "0.14.0"
-RELEASE_COMMIT = "e66c0eb65ed333f13f411b7f85c920dae1fb8e9d"
+RELEASE_COMMIT = "37b0892ccba234836407a93ee49fe93a9ecf97dc"
 MOUNTED = "0.14.0"
 PAGE = ROOT / "docs/user/signer-journey.md"
 CAPTURED = ROOT / "docs-includes/signer-journey"

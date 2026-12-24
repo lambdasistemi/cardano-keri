@@ -1,4 +1,4 @@
-"""kli of the demo shell: keripy 1.3.5's own command line, with four things done for the person.
+"""kli of the demo shell: keripy 1.3.5's own command line, with five things done for the person.
 
 1. libsodium: pysodium finds it through ctypes.util.find_library, which finds nothing under the demo shell's PATH, so the library the
    shell ships is named here (the wrapper script of the shell passes its path in DEMO_KLI_LIBSODIUM).
@@ -14,8 +14,13 @@
    neither the command line nor its options file gives one and the rotation leaves the witnesses as they are, also when it names
    them all again. When it cuts, adds or replaces witnesses, keripy's default stands. No other command is touched, also where it rotates (a delegation confirmed, a credential registry).
 
+5. A rotation after a stopped one. `kli rotate` stopped while the witnesses do not answer leaves an event the identifier holds and they have no receipt for; a
+   second rotation on top of it is one they cannot receipt, and the identifier is stuck. `kli rotate` refuses while the identifier's last event has fewer receipts
+   than its threshold, and names the `kli witness submit` line that sends that event again. The receipts are read where `kli status` reads them. An identifier with no
+   witnesses needs none. One whose receipts cannot be read (a delegated identifier not yet approved has no accepted event) is not rotated either.
+
 keripy's own main runs unchanged. The library is named before keripy is imported; the pool and the passcode go into the namespace keripy's parser
-returns, after the command line has been parsed and validated; the threshold is given to the rotation once the keystore is open and before any key
+returns, after the command line has been parsed and validated; a rotation is checked and given its threshold once the keystore is open and before any key
 moves. The passcode, when the prompt asks for it, is read from the terminal (never from standard input), stored in the namespace's `bran`, and handed to the handler in
 this process. It is therefore never in the arguments of the process (/proc/PID/cmdline), never in Python's sys.argv (an argument error
 cannot print it), in no file and in no environment variable.
@@ -23,6 +28,7 @@ cannot print it), in no file and in no environment variable.
 import argparse
 import ctypes.util
 import os
+import shlex
 import shutil
 import sys
 import tempfile
@@ -31,22 +37,39 @@ import termios
 LIBSODIUM = os.environ.pop("DEMO_KLI_LIBSODIUM")
 CONFIG = os.environ.pop("DEMO_KLI_CONFIG")
 # the commands (by the module of their handler) that open an existing keystore and take --passcode
-ASKS_PASSCODE = {"incept", "status", "export", "oobi.resolve", "rotate"}
+ASKS_PASSCODE = {"incept", "status", "export", "oobi.resolve", "rotate", "witness.submit"}
 
 find_library = ctypes.util.find_library
 ctypes.util.find_library = lambda name: LIBSODIUM if name in ("sodium", "libsodium") else find_library(name)
 
 from keri.app.cli.commands import rotate  # noqa: E402
 from keri.app.cli.kli import main  # noqa: E402
+from keri.db import dbing  # noqa: E402
 
 prepare_rotation = rotate.RotateDoer.__init__
 
 
+def refuse_without_receipts(hab, name, base):
+    """No rotation while the last event of the identifier has fewer witness receipts than its threshold; the receipts are read where `kli status` reads them."""
+    typed = " ".join(["kli witness submit --name", shlex.quote(name), "--alias", shlex.quote(hab.name), *(["--base", shlex.quote(base)] if base else [])])
+    try:
+        last = hab.kever.serder
+        receipts = len(hab.db.getWigs(dbing.dgKey(last.preb, last.saidb)))
+        threshold = hab.kever.toader.num
+    except Exception as error:
+        raise ValueError(f"the witness receipts of {hab.name} cannot be read, so nothing was rotated: {error}") from error
+    if receipts < threshold:
+        raise ValueError(f"the last event of {hab.name} has {receipts} of the {threshold} witness receipts it needs, so nothing was rotated. Type `{typed}`, then rotate")
+
+
 def prepare_rotation_keeping_threshold(rotation, *arguments, **keywords):
     prepare_rotation(rotation, *arguments, **keywords)
+    hab = rotation.hby.habByName(name=rotation.alias)
+    if hab is None:  # keripy says that the alias is not one
+        return
+    refuse_without_receipts(hab, keywords["name"], keywords.get("base"))
     if rotation.toad is None and not (rotation.cuts or rotation.adds):
-        hab = rotation.hby.habByName(name=rotation.alias)
-        if hab is not None and hab.kever.wits and set(rotation.wits or hab.kever.wits) == set(hab.kever.wits):
+        if hab.kever.wits and set(rotation.wits or hab.kever.wits) == set(hab.kever.wits):
             rotation.toad = hab.kever.toader.num
 
 

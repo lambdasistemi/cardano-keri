@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ### Fixed
 
 - a registry deploy signed from a vault that stops while it builds no longer says `landed` for transactions it never sent: it says `built, not sent: <step>`, and that none of them is on the chain
+- the demo shell's `kli rotate` refuses while the identifier's last event has fewer witness receipts than its threshold, and names `kli witness submit`: a second rotation after one that was stopped left the identifier stuck. `kli witness submit` asks the passcode without keripy's two lines of a failed attempt first
 - removing the DEB takes away only the folder in `/opt` that the removal itself made
 - a stopped deploy no longer says that a fee was spent by every transaction on the chain: one whose scripts failed took its collateral instead and published nothing. Where the run did not read a transaction's outputs itself, the line gives both cases
 

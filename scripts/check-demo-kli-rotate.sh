@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The demo shell's `kli rotate` keeps an identifier's witness threshold, unless a threshold is given or the witnesses change
+# The demo shell's `kli rotate` keeps an identifier's witness threshold, unless a threshold is given or the witnesses change, and refuses after a stopped rotation
 #   check-demo-kli-rotate.sh KLI
 #
 # keripy 1.3.5 computes a new threshold when `kli rotate` is given none: 3 for three witnesses, whatever the inception chose. The shell's kli incepts with 2 of 3, so
@@ -12,7 +12,9 @@
 #   5. a rotation that names the same three witnesses again keeps 2;
 #   6. a rotation that cuts two of the three witnesses and names no threshold is made, with keripy's default for one witness: 1. Keeping 2 there would be refused after
 #      the key manager had moved on.
-# Not covered: a witness that does not answer. keripy's kli waits for every witness of the event, whatever the threshold.
+#   7. after a rotation stopped while the witnesses did not answer (their process is paused), a second rotation is refused and names `kli witness submit`;
+#      that command asks the passcode once, at a terminal, with no line of a failed attempt before it, and completes the first; the next rotation is made.
+# Not covered: one witness silent while two answer, and a delegated identifier.
 # Test passcode, in a keystore that is removed at the end.
 set -Eeuo pipefail
 trap 'echo "check-demo-kli-rotate: failed at line $LINENO: $BASH_COMMAND" >&2' ERR
@@ -23,7 +25,7 @@ die() {
 kli=$(realpath "${1:?usage: check-demo-kli-rotate.sh KLI}")
 work=$(mktemp -d)
 witnesses=
-trap '[ -z "$witnesses" ] || kill "$witnesses" 2>/dev/null || true; rm -rf "$work"' EXIT
+trap '[ -z "$witnesses" ] || { kill -CONT "$witnesses"; kill "$witnesses"; } 2>/dev/null || true; rm -rf "$work"' EXIT
 export HOME="$work/home"
 mkdir -p "$HOME" "$work/scripts/keri/cf/main"
 cd "$work"
@@ -85,3 +87,56 @@ run rotate --name check --alias check --passcode "$passcode" --witnesses "$wes" 
 expect "5 2" "a rotation that names the same witnesses again keeps the threshold"
 run rotate --name check --alias check --passcode "$passcode" --witness-cut "$wil" --witness-cut "$wes"
 expect "6 1" "a rotation that cuts two witnesses takes keripy's default for the one left"
+
+# A rotation stopped while the witnesses did not answer leaves an event with no receipt. A second rotation would leave the identifier stuck, since the
+# witnesses have not seen the first one: it is refused, and `kli witness submit` completes the first.
+receipts() { # receipts: the sequence number and the receipts of the last event of the identifier `again`, as kli status prints them
+  run status --name check --alias again --passcode "$passcode"
+  sed -n 's/^Seq No:[[:space:]]*//p; s/^Receipts:[[:space:]]*//p' last.log | tr -d '\r' | paste -sd ' '
+}
+expect_receipts() { # expect_receipts "SEQUENCE RECEIPTS" WHAT
+  local got
+  got=$(receipts)
+  [ "$got" = "$1" ] || die "$2: sequence number and receipts are '$got', not '$1'"
+  echo "$2: sequence number and receipts $got"
+}
+run incept --name check --alias again --passcode "$passcode" --file "$work/incept.json"
+expect_receipts "0 3" "a second identifier, witnessed"
+
+# the witnesses take the connection and do not answer
+kill -STOP "$witnesses"
+rc=0
+timeout 45 "$kli" rotate --name check --alias again --passcode "$passcode" > stopped.log 2>&1 || rc=$?
+kill -CONT "$witnesses"
+[ "$rc" = 124 ] || die "the rotation of a witness pool that does not answer ended with $rc instead of hanging: $(tail -5 stopped.log)"
+expect_receipts "1 0" "a rotation that was stopped"
+
+rc=0
+timeout 45 "$kli" rotate --name check --alias again --passcode "$passcode" > refused.log 2>&1 || rc=$?
+[ "$rc" != 0 ] && [ "$rc" != 124 ] || die "a second rotation after a stopped one was not refused (exit $rc): $(tail -5 refused.log)"
+grep -qF 'kli witness submit --name check --alias again' refused.log || die "the refusal does not name the kli witness submit line: $(cat refused.log)"
+expect_receipts "1 0" "the refused rotation moved nothing"
+
+# at a terminal, as the person types it: the passcode is asked once, at once
+mkfifo keys
+: > submit.log
+timeout 120 script -qec "'$kli' witness submit --name check --alias again" /dev/null < keys > submit.log 2>&1 &
+submit=$!
+exec 4> keys
+for _ in $(seq 120); do
+  ! grep -q 'Passcode:' submit.log || break
+  sleep 0.5
+done
+grep -q 'Passcode:' submit.log || die "kli witness submit asked no passcode: $(cat submit.log)"
+printf '%s\n' "$passcode" >&4
+rc=0
+wait "$submit" || rc=$?
+exec 4>&-
+[ "$rc" = 0 ] || die "kli witness submit ended with $rc: $(cat submit.log)"
+! grep -qE 'Last seed missing|Valid passcode required' submit.log || die "kli witness submit prints keripy's two lines of a failed attempt before it asks: $(cat submit.log)"
+[ "$(grep -o 'Passcode:' submit.log | wc -l)" = 1 ] || die "kli witness submit asked the passcode more than once: $(cat submit.log)"
+! grep -qF "$passcode" submit.log || die "the passcode is in what kli witness submit printed"
+expect_receipts "1 3" "kli witness submit completes the stopped rotation"
+
+run rotate --name check --alias again --passcode "$passcode"
+expect_receipts "2 3" "a rotation after that is made"

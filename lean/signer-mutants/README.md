@@ -18,10 +18,13 @@ The campaigns recorded in `../SIGNER-STATEMENTS-MUTANTS.md`: one edit to one gua
 * `gen-table.pl SCRIPT RESULTS...`: the tables of `../SIGNER-STATEMENTS-MUTANTS.md`, classified from
   the evidence of each result line.
 * `mutants3.sh`: the third, the guards of the donation clause (10 mutants). `ONLY` as above.
+* `mutants4.sh`: the fourth, what a signer checks outside the inputs and the outputs (13 mutants, and
+  one edit that changes nothing, whose line shows what any edit reports). `ONLY` as above.
 * `results-first-campaign.txt`, `results-second-campaign.txt`: the lines the runs printed, the
   last run of each mutant.
   `results-third-campaign.txt`: the third campaign (D7 and D8 as rerun after the `Decidable`
   instance of `DonationIs` was written so that the mutant still builds).
+  `results-fourth-campaign.txt`: the fourth.
 
 To run, make a work directory `$MUT` holding: a copy of the whole `lean/` project as `$MUT/lean`;
 a copy of `lean/CardanoKeri/Signer` as `$MUT/pristine/Signer` (the tree to mutate); an empty

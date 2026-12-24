@@ -574,3 +574,39 @@ made with its Bool mirror. The controls are in `Controls.lean`: `fold_donation_i
 * **The statements still need the step.** The fold that donated nothing served as the witness of
   `signer_needs_the_step`; the statements now refuse it, and `foldApprovalKept` (a fold that keeps
   the request's approval) is the witness.
+
+## What lies outside the inputs and the outputs
+
+`OutsideOutputs.lean` states what a signer checks of the fields that are neither inputs nor outputs:
+no certificate, proposal or vote, and no withdrawal but the ones the step needs
+(`NothingBesideTheStep`), and a collateral return at the whole address of every collateral input
+(`CollateralReturnsToItsOwner`). A fourth campaign of thirteen mutants, one per guard
+(`signer-mutants/mutants4.sh`, results in `signer-mutants/results-fourth-campaign.txt`): thirteen
+killed, none survived. Each edit to a statement is made with its Bool mirror. The controls are in
+`OutsideControls.lean`; every mutant is killed by at least one of them being judged the other way.
+
+| mutant | what it changes | killed by |
+|---|---|---|
+| `certificates-dropped` | certificates are not asked about | `certificate_is_refused`, `certificate_without_deposit_is_refused`, `conviction_allows_only_its_own_two` |
+| `proposals-dropped` | proposals are not asked about | `proposal_is_refused` |
+| `votes-dropped` | votes are not asked about | `vote_is_refused` |
+| `withdrawals-dropped` | withdrawals are not asked about | `withdrawal_is_refused`, `conviction_allows_only_its_own_two` |
+| `certificates-without-deposit-allowed` | a certificate that takes no deposit is accepted | `certificate_without_deposit_is_refused` |
+| `empty-withdrawals-allowed-everywhere` | any withdrawal of no lovelace is accepted, in any step | `withdrawal_is_refused`, `conviction_allows_only_its_own_two` |
+| `conviction-accounts-only` | the conviction's two accounts may bring an amount | `conviction_allows_only_its_own_two` |
+| `conviction-needs-none` | the conviction's list is empty | `conviction_is_signed` (the honest conviction is refused) |
+| `conviction-needs-one` | the conviction's list lacks the entitlement observer | `conviction_is_signed` (the honest conviction is refused) |
+| `return-owner-dropped` | the collateral may come back to anybody | `collateral_return_elsewhere_is_refused`, `collateral_return_with_another_stake_reference_is_refused`, `collateral_of_two_owners_admits_no_return` |
+| `return-owner-by-key-only` | the payment part of the address is compared and the stake part is not | `collateral_return_with_another_stake_reference_is_refused` |
+| `return-to-one-owner-suffices` | the return may be at one of several owners | `collateral_of_two_owners_admits_no_return` |
+| `withdrawal-need-not-run` | the two observations of a transaction need not agree on the scripts that run | `withdrawal_of_a_script_that_does_not_run_is_another_transaction` |
+
+### Reading the campaign
+
+* **`nothing-changed`** is the campaign's own control: an edit that changes a space. It is printed as
+  killed, by `Controls.refutation_donates_its_treasury_amount` alone, which therefore fails in the
+  harness whatever is edited (the same theorem builds in the tree itself). It stands on every line
+  of the results and is not counted above.
+* **What the statements do not bound.** The fee, and how much of the collateral a failed script gives
+  up: `collateral_given_up_is_not_bounded` exhibits a transaction with no return, and one that
+  returns a single lovelace, that both statements accept.

@@ -1,0 +1,147 @@
+import CardanoKeri.Signer.OutsideOutputs
+import CardanoKeri.Signer.Controls
+
+/-! # Outside the outputs: honest transactions, and one alteration for each part
+
+The honest transactions are the run's own booking, a publication, and the run's conviction, whose
+observation already shows the two observer scripts running (`Run.convictionObs`). Each alteration
+changes one field, as a builder would who hands the payer a transaction to sign, and is refused.
+The chain accepts each of the first three kinds: they were given to a local node on 24 December
+2026, signed by the payer alone. -/
+
+set_option autoImplicit false
+
+namespace CardanoKeri.Signer.Outside
+
+open Singular SingularApplicationHeld CardanoKeri.Application
+open CardanoKeri.Signer CardanoKeri.Signer.Run
+
+/-- The observers of the run's deployment: the scripts its conviction makes run. -/
+def observers : Observers := ⟨52, 53⟩
+
+/-- Which credentials of the run's reward accounts are scripts. -/
+def observerScript (credential : Nat) : Bool := [52, 53].contains credential
+
+def booking : SignedStep := .application (.bookRegistration 0)
+def conviction : SignedStep := .checkpoint (.convict 7 Checkpoint.Examples.commitment)
+
+/-- The booker's collateral, and the part of it that comes back. -/
+def bookingBeside : BesideOutputs where
+  collateralInputs := [bookerFunds]
+  collateralReturn := some {bookerFunds with lovelace := bookerFunds.lovelace - 1}
+
+def convictionBeside : BesideOutputs where
+  withdrawals := [⟨52, 0⟩, ⟨53, 0⟩]
+  collateralInputs := [cash 110 0 7 5]
+
+/-- The builder of a hostile transaction: neither the payer nor a script. -/
+def builder : Nat := 77
+
+/-! ## Honest transactions -/
+
+/-- **The signer signs the run's booking whole**: the acceptance of `Signer/Acceptance.lean` and
+the two statements hold together. -/
+theorem booking_is_signed :
+    SignsWhole (NothingButPayments i release runGenesis (payerOf 42) regObs) observerScript
+      observers booking regObs bookingBeside := by
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · exact (nothingButPaymentsB_iff ..).mp (by decide)
+  · unfold SameTransaction; decide
+  · decide
+  · decide
+
+/-- A publication carries nothing of this, and is signed. -/
+theorem publication_is_signed :
+    NothingBesideTheStep observers .publishScript {} ∧ CollateralReturnsToItsOwner {} := by decide
+
+/-- The conviction needs its two empty withdrawals, and is signed with them. -/
+theorem conviction_is_signed :
+    SameTransaction observerScript convictionObs convictionBeside ∧
+    NothingBesideTheStep observers conviction convictionBeside ∧
+    CollateralReturnsToItsOwner convictionBeside := by
+  refine ⟨?_, ?_, ?_⟩
+  · unfold SameTransaction; decide
+  · decide
+  · decide
+
+/-! ## One alteration for each part -/
+
+/-- A registration certificate for the builder's key: the deposit is the payer's, and the builder
+collects it. -/
+theorem certificate_is_refused :
+    ¬ NothingBesideTheStep observers booking {bookingBeside with certificates := [⟨builder, 2⟩]} := by
+  decide
+
+/-- A certificate that takes no deposit is refused as well: the rule names certificates, not
+deposits. -/
+theorem certificate_without_deposit_is_refused :
+    ¬ NothingBesideTheStep observers booking {bookingBeside with certificates := [⟨builder, 0⟩]} := by
+  decide
+
+/-- A proposal whose deposit the chain pays back to the builder. -/
+theorem proposal_is_refused :
+    ¬ NothingBesideTheStep observers booking
+      {bookingBeside with proposals := [⟨1, 1000, builder⟩]} := by decide
+
+/-- A vote. -/
+theorem vote_is_refused :
+    ¬ NothingBesideTheStep observers booking {bookingBeside with votes := [builder]} := by decide
+
+/-- A withdrawal, with lovelace or without: a booking needs none. -/
+theorem withdrawal_is_refused :
+    ¬ NothingBesideTheStep observers booking
+      {bookingBeside with withdrawals := [⟨builder, 5⟩]} ∧
+    ¬ NothingBesideTheStep observers booking {bookingBeside with withdrawals := [⟨52, 0⟩]} := by
+  decide
+
+/-- The conviction's allowance is its own two, and empty: an amount, a third account, and either
+of the other parts are refused. -/
+theorem conviction_allows_only_its_own_two :
+    ¬ NothingBesideTheStep observers conviction
+      {convictionBeside with withdrawals := [⟨52, 1⟩, ⟨53, 0⟩]} ∧
+    ¬ NothingBesideTheStep observers conviction
+      {convictionBeside with withdrawals := [⟨52, 0⟩, ⟨53, 0⟩, ⟨builder, 0⟩]} ∧
+    ¬ NothingBesideTheStep observers conviction
+      {convictionBeside with certificates := [⟨builder, 2⟩]} := by decide
+
+/-- The collateral return goes to the builder. -/
+theorem collateral_return_elsewhere_is_refused :
+    ¬ CollateralReturnsToItsOwner
+      {bookingBeside with collateralReturn := some (cash 102 0 builder 9)} := by decide
+
+/-- The return goes to the owner's key at an address with somebody else's stake reference: the
+whole address is compared. -/
+theorem collateral_return_with_another_stake_reference_is_refused :
+    ¬ CollateralReturnsToItsOwner
+      {bookingBeside with
+        collateralReturn := some {bookerFunds with stakingCredential := some builder}} := by decide
+
+/-- Collateral of two owners: a return can be only one's, and is refused either way. -/
+theorem collateral_of_two_owners_admits_no_return :
+    ¬ CollateralReturnsToItsOwner
+      {bookingBeside with collateralInputs := [bookerFunds, cash 102 1 builder 2]} ∧
+    ¬ CollateralReturnsToItsOwner
+      {bookingBeside with
+        collateralInputs := [bookerFunds, cash 102 1 builder 2]
+        collateralReturn := some (cash 102 0 builder 9)} := by decide
+
+/-- A withdrawal at a script's account that the first observation does not show running belongs to another
+transaction: the two observations are read of one. -/
+theorem withdrawal_of_a_script_that_does_not_run_is_another_transaction :
+    ¬ SameTransaction observerScript regObs convictionBeside := by
+  unfold SameTransaction; decide
+
+/-! ## What stays open -/
+
+/-- **The amount given up is not bounded.** With no return at all, or with a return of one
+lovelace, the two statements hold and a failed script takes the payer's whole collateral, or all of
+it but one. Nobody receives it: it goes to the chain's fees. -/
+theorem collateral_given_up_is_not_bounded :
+    let noReturn := {bookingBeside with collateralReturn := none}
+    let smallReturn := {bookingBeside with collateralReturn := some {bookerFunds with lovelace := 1}}
+    NothingBesideTheStep observers booking noReturn ∧ CollateralReturnsToItsOwner noReturn ∧
+    collateralGivenUp noReturn = bookerFunds.lovelace ∧
+    NothingBesideTheStep observers booking smallReturn ∧ CollateralReturnsToItsOwner smallReturn ∧
+    collateralGivenUp smallReturn = bookerFunds.lovelace - 1 := by decide
+
+end CardanoKeri.Signer.Outside

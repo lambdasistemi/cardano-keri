@@ -27,7 +27,7 @@ import Cardano.KERI.Deployment.RegistryBookingChain
 import Cardano.KERI.Deployment.RegistryBookingCommandSpec (Setup (..), openerOver, withSetup)
 import Cardano.KERI.Deployment.RegistryChunkCertificateSpec (groupInception)
 import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), Faults (..), loadTestBlueprint, noFaults, pricedParameters, testTerms, walletAddress)
-import Cardano.KERI.Deployment.RegistryTestSupport (noSessionProvider, receiptField, scriptedWriter, testKeyFile)
+import Cardano.KERI.Deployment.RegistryTestSupport (Scripted, noSessionProvider, receiptField, scriptedWriter, testKeyFile)
 import Cardano.KERI.Deployment.RegistryTokenFixture (worldResolver)
 import Cardano.KERI.Deployment.TransactionRuntime (TransactionRuntime (..), renderTransactionId, transactionId)
 import Cardano.KERI.TestSupport.Capture (runCaptured)
@@ -53,7 +53,10 @@ import Cardano.Slotting.Slot (EpochSize (..))
 import Cardano.Slotting.Time (SystemStart (..), mkSlotLength)
 import Control.Exception (throwIO)
 import Control.Monad (forM_, unless, when)
+import Data.Aeson (Object, Value (..), decode)
+import Data.Aeson.KeyMap qualified as KeyMap
 import Data.ByteString qualified as BS
+import Data.ByteString.Lazy qualified as BL
 import Data.ByteString.Short qualified as SBS
 import Data.Either (isLeft, isRight)
 import Data.Foldable (toList)
@@ -64,6 +67,8 @@ import Data.Map.Strict qualified as Map
 import Data.Maybe (fromJust)
 import Data.Sequence.Strict qualified as StrictSeq
 import Data.Set qualified as Set
+import Data.Text qualified as T
+import Data.Text.Encoding (encodeUtf8)
 import Data.Time.Clock.POSIX (posixSecondsToUTCTime)
 import Data.Word (Word8)
 import Lens.Micro ((&), (.~), (^.))
@@ -126,6 +131,18 @@ halved = Map.map (fmap (\(ExUnits memory steps) -> ExUnits (memory `div` 2) (ste
 
 zeroLine :: String
 zeroLine = "nothing was submitted; nothing was spent"
+
+-- | The script whose submission of this number, counted within the run, is taken by the chain and loses its answer.
+losingAnswer :: Maybe Int -> Scripted -> Scripted
+losingAnswer lost opener access use = do
+    sent <- newIORef (0 :: Int)
+    opener access $ \(runtime, payer) -> do
+        let transactions = rtTransactions runtime
+            submit tx = do
+                n <- atomicModifyIORef' sent (\n -> (n + 1, n + 1))
+                answer <- trSubmit transactions tx
+                if Just n == lost then throwIO (userError "the answer to the submission was lost") else pure answer
+        use (runtime{rtTransactions = transactions{trSubmit = submit}}, payer)
 
 -- | A transaction id made of one byte.
 txIdOfTag :: Word8 -> TxId
@@ -369,6 +386,31 @@ fits = describe "#934 register refuses before it spends" $ around_ withinOneMinu
             (code, out, _) <- withCurrentDirectory (setupDirectory setup) (runCaptured (runRegistryRegisterWith (worldResolver world) (scriptedWriter opener) (setupRegister setup)))
             code `shouldBe` exitCodeOf ClientRefusal
             receiptField "booking-foreseen-units" out `shouldBe` Just "3000000 memory, 1200000000 steps"
+
+    -- a later write that fails by throwing takes the booking's events with it: the difference already reported must stay
+    let fails =
+            [ ("loses the answer to the booking", const (Nothing, Just 2))
+            , ("is refused by the ledger at the booking", \sentBefore -> (Just (sentBefore + 1), Nothing))
+            ]
+    forM_ fails $ \(how, faultsAfter) ->
+        it ("keeps the premint's differing evaluation in the receipt of a run that " <> how) $ do
+            let run foreseen = do
+                    world <- newWorld 1_000
+                    withSetup world $ \setup -> do
+                        (rejected, lost) <- faultsAfter <$> submissionsMade world
+                        (opener, _) <- openerOver noFaults{distortForeseen = const foreseen, rejectSubmissionAt = rejected} world walletAddress
+                        (code, out, _) <- withCurrentDirectory (setupDirectory setup) (runCaptured (runRegistryRegisterWith (worldResolver world) (scriptedWriter (losingAnswer lost opener)) (setupRegister setup)))
+                        printed <- maybe (fail ("not a receipt: " <> out)) pure (decode (BL.fromStrict (encodeUtf8 (T.pack out))))
+                        pure (code, printed :: Object)
+            (code, printed) <- run halved
+            (codeAlike, printedAlike) <- run id
+            code `shouldBe` codeAlike
+            code `shouldNotBe` ExitSuccess
+            KeyMap.lookup "premint-foreseen-units" printed `shouldBe` Just (String "500000 memory, 200000000 steps")
+            KeyMap.lookup "premint-foreseen-units" printedAlike `shouldBe` Nothing
+            -- only the difference is carried: the other fields of the booking do not come with it
+            KeyMap.lookup "premint-transaction" printed `shouldBe` Nothing
+            KeyMap.delete "premint-foreseen-units" printed `shouldBe` printedAlike
 
     it "names the booking's units and the limits at the command, exits 10 and records nothing" $ do
         world <- newWorld 1_000

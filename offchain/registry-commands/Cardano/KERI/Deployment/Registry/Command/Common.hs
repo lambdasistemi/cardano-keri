@@ -18,6 +18,7 @@ module Cardano.KERI.Deployment.Registry.Command.Common (
     productionWriter,
     reportingRebuilds,
     noteRebuild,
+    carryingFields,
     carryingRebuilds,
     sayingClosedWindow,
     sayingWhatLanded,
@@ -567,15 +568,21 @@ sayingClosedWindow kept action =
 added to them. A run that rebuilt nothing ends as it did. The failure is read where the write of the command lets it out, after Singular has said what it sent.
 -}
 carryingRebuilds :: IORef [Rebuilt] -> IO a -> IO a
-carryingRebuilds kept action =
+carryingRebuilds kept = carryingFields (rebuildsField <$> readIORef kept)
+
+{- | A run that fails says in its receipt what it held outside the call that threw: the class, the reason and the fields of the failure stay what they would have been, and the held fields
+it does not name yet are added to them. A run that held nothing ends as it did.
+-}
+carryingFields :: IO [(T.Text, Value)] -> IO a -> IO a
+carryingFields held action =
     action `catch` \failure -> do
-        rebuilt <- readIORef kept
-        if null rebuilt || isJust (fromException failure :: Maybe SomeAsyncException)
+        extra <- held
+        let (reported, inner) = reportedOf failure
+            CommandFailure class' why fields = endingOf inner
+            unsaid = [field | field@(label, _) <- extra, label `notElem` map fst fields]
+        if null unsaid || isJust (fromException failure :: Maybe SomeAsyncException)
             then throwIO failure
-            else do
-                let (reported, inner) = reportedOf failure
-                    CommandFailure class' why fields = endingOf inner
-                throwIO (markedLike reported (toException (CommandFailure class' why (fields <> rebuildsField rebuilt))))
+            else throwIO (markedLike reported (toException (CommandFailure class' why (fields <> unsaid))))
 
 -- | What the run of a deploy itself knows of its transactions, beside what Singular's receipt says of them.
 data Handled = Handled

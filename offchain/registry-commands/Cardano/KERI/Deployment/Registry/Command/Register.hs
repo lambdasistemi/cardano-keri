@@ -23,6 +23,7 @@ import Cardano.KERI.Deployment.Registry.Chain (Boundary (..), Refusal, RegistryR
 import Cardano.KERI.Deployment.Registry.Command.Common (
     RegistryResolver,
     RegistryWriter,
+    carryingFields,
     failureRow,
     loadPrimaryBlueprint,
     openSignerFor,
@@ -100,7 +101,9 @@ runRegistryRegisterWith resolver writer settings = finishCommand (rgTrace settin
         (identity, record) <- resolveRegistryFor tracer resolver "register" (rgBlueprint settings) (rgProvider settings) primary (rgRegistry settings) >>= orRefuse
         export <- readExport identity (rgKliExport settings)
         pure (opened, primary, identity, record, export)
-    reportingRebuilds writer tracer "registry register" opened (rgProvider settings) (rgConfirmTimeout settings) (rgRegistry settings) $ \staged _ runtime payer -> do
+    -- a difference already reported outlives a later write that throws: it is kept outside the call and added to that failure
+    differed <- newIORef []
+    carryingFields (textFields <$> readIORef differed) $ reportingRebuilds writer tracer "registry register" opened (rgProvider settings) (rgConfirmTimeout settings) (rgRegistry settings) $ \staged _ runtime payer -> do
         reported <- newIORef []
         stagedSoFar <- newIORef (0 :: Int)
         let counted = runtime{rtSettle = \name tx -> rtSettle runtime name tx <* modifyIORef' stagedSoFar (+ 1)}
@@ -108,7 +111,13 @@ runRegistryRegisterWith resolver writer settings = finishCommand (rgTrace settin
         outcome <-
             registerRegistration
                 counted
-                (\event -> modifyIORef' reported (<> registerEventFields (bookingWidth (riApplicationParameters identity)) event))
+                ( \event -> do
+                    let said = registerEventFields (bookingWidth (riApplicationParameters identity)) event
+                    modifyIORef' reported (<> said)
+                    case event of
+                        EvaluationDiffers{} -> modifyIORef' differed (<> said)
+                        _ -> pure ()
+                )
                 RegisterRequest
                     { registerBlueprint = blueprint
                     , registerIdentity = identity

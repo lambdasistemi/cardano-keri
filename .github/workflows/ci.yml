@@ -12,6 +12,10 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# Nix asks a binary cache again about a file it listed more than an hour ago: our cache deletes what is unused, and a remembered listing then names a file that is gone.
+env:
+  NIX_CONFIG: narinfo-cache-positive-ttl = 3600
+
 jobs:
   preprod-witnesses:
     name: Preprod witnesses (kli)

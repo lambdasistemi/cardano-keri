@@ -4,6 +4,23 @@ Every block is the help page of the command, as the program prints it.
 The page lists each option; the environment variables and the
 configuration keys are in the table under it.
 
+## Vaults and memory
+
+A program that has taken a vault passphrase writes no core dump
+(the file holding its memory that a crash can leave) from then
+until it ends. When the system refuses the setting that sees to
+it, the program says so in one line on standard error and goes on
+without that protection.
+
+The development variable `CWT_PASSPHRASE` is in the process
+from its start: for it this holds only from the moment a command
+starts to open or make a vault, and a crash before that can leave
+it in a core dump.
+
+Memory can still be written to swap, so swap should be encrypted
+or off. A key cannot be erased for certain from the memory of
+these programs: it is gone when the program has ended.
+
 ## `ckeri wallet`
 
 ```text
@@ -313,7 +330,7 @@ ckeri wallet sign bundle.json --rules operator-rules --rules-identity sha256:e3b
 
 If another program replaces a witness file while `sign` is rolling back after a failure, the replacement may be removed: the file is checked to be the one this command wrote just before it is removed, and not at the instant of removal.
 
-The rule set package of `--rules` is read as the [rule set package](https://lambdasistemi.github.io/cardano-ledger-rdf/rule-set-package/) specifies, and `--rules-identity` pins its identity before the bundle, the key or the passphrase is read. The lines `sign` shows before it asks for the passphrase begin with the line that says which rules were applied, and a bundle refused by the rules is preceded, before the violations, by the line of the package that refused it:
+The rule set package of `--rules` is read as the [rule set package](https://lambdasistemi.github.io/cardano-ledger-rdf/rule-set-package/) specifies, and `--rules-identity` pins its identity before the bundle, the key or the passphrase is read. The lines `sign` shows before it asks for the passphrase begin with the line that names the network and then the line that says which rules were applied, and a bundle refused by the rules is preceded, before the violations, by the line of the package that refused it:
 
 ```
 rule set: <name> <version> <identity>, identity matched

@@ -239,7 +239,7 @@ show_registry() {
 if [ "$show_only" = yes ]; then
   show_chain
   show_registry
-  printf 'demo-settings: the provider was not asked: this script cannot reach it\n'
+  printf 'demo-settings: these are the files only; whether the provider answers shows at the first ckeri command that reads the chain (registry deploy or register)\n'
   exit "$wrong"
 fi
 

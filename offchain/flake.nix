@@ -1,10 +1,5 @@
 {
   description = "cardano-keri Haskell library (Ed25519 + CESR, wasm-portable)";
-  nixConfig = {
-    extra-substituters = [ "https://cache.iog.io" ];
-    extra-trusted-public-keys =
-      [ "hydra.iohk.io:f/Ea+s+dFdN+3Y/G+FDgSq+a5NEWhJGzdjvKNGv0/EQ=" ];
-  };
   inputs = {
     haskellNix.url =
       "github:input-output-hk/haskell.nix/8b447d7f57d62fab9249f79bb916bc891e29b9d0";

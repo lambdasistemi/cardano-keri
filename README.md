@@ -13,6 +13,8 @@ just build-offchain
 nix build ./offchain#ckeri
 ```
 
+`offchain/flake.nix` names no binary cache. To have `nix build` and `nix develop` download haskell.nix's compilers and libraries instead of building them, add `https://cache.iog.io` to `extra-substituters` and its key `cache.iog.io:WRJe6Seo/cztEAe2f1vTQw26eX+7A37tnps9jdUsgJA=` to `extra-trusted-public-keys` in your own Nix configuration (with a multi-user Nix that is the system's file). Nix then accepts anything signed with that key.
+
 The Haskell command line and builders live in `offchain/`, the Aiken validators in `onchain/` and the executable model in `lean/`. For release packages and how to check them, see [Releases](docs/user/releases.md). The changes of each release are in [CHANGELOG.md](CHANGELOG.md).
 
 ## Read further

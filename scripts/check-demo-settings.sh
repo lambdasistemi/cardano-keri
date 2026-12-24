@@ -227,7 +227,7 @@ run --koios-url "$url" --network-magic 42 --network-time "$chain"
 run --show
 [ "$status" -eq 0 ] || fail "show of a local chain: $said"
 [[ $out == *"koios-url: $url"* && $out == *"network-magic: 42"* && $out == *"network-time: $chain"* ]] || fail "show does not show the chain: $out"
-[[ $out == *"not asked"* ]] || fail "show does not say the provider was not asked: $out"
+[[ $out == *"these are the files only"* && $out == *"whether the provider answers"* ]] || fail "show does not say that it read the files alone: $out"
 run --state-token "$token"
 run --show
 [ "$status" -eq 0 ] && [[ $out == *"$token"* ]] || fail "show does not show the state token: $out$said"

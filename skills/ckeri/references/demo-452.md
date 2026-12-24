@@ -2,6 +2,50 @@
 
 The journey of someone who starts with nothing: an empty folder, an empty `HOME`, no wallet, no identifier, no registry. They create three wallets, fund them from the faucet, deploy a registry of their own, create a KERI identifier witnessed by the project's three preprod witnesses, book it, fold it, and read its checkpoint back; then they see what happens to a duplicate request and to a booking with too small a deposit, and rotate the identifier's key and advance its checkpoint. Everything is typed in the demo shell, one command at a time, each command short enough to read aloud.
 
+## The day before
+
+Done once, on the computer and with the account that will be used. The demo shell is built for **Linux on x86_64** and for no other system, and is opened by [Nix](https://nixos.org/download/).
+
+**Flakes.** The entry of step 0 needs two features of Nix, `nix-command` and `flakes`. They are off until somebody turns them on (Determinate's Nix has them on). Your own account can turn them on, without an administrator's right, with this line in `~/.config/nix/nix.conf`:
+
+```ini
+extra-experimental-features = nix-command flakes
+```
+
+**The two caches of built programs (recommended; the computer's administrator adds them).** The demo shell holds programs that take hours to build. Two caches hold them built, so that Nix downloads them: the project's, and Input Output's `cache.iog.io` for a file the project's lacks. **Trusting a cache means that Nix then accepts, on this computer and for every user of it, any program signed with that cache's key, not only this demo's:** the first line's addresses with the second line's keys trust whoever holds the project's key and whoever holds Input Output's. Without an administrator, or without wanting that, leave them out: the first entry then builds from source, which takes hours, so it is not started on the day. Do not make yourself a trusted user of Nix for it.
+
+| Nix on the computer | the file the lines go in | then |
+|---|---|---|
+| from the installer of nixos.org, for all users | `/etc/nix/nix.conf` | `sudo systemctl restart nix-daemon` |
+| from the Determinate installer | `/etc/nix/nix.custom.conf` (Determinate writes `nix.conf` itself and asks that it is not changed) | `sudo systemctl restart nix-daemon` |
+| NixOS | the system's configuration, since `nix.conf` is generated | `sudo nixos-rebuild switch` |
+
+```ini
+extra-substituters = https://paolino.cachix.org https://cache.iog.io
+extra-trusted-public-keys = paolino.cachix.org-1:ecmgO3CXdgSWA2cHlm4srknd/cLFMLmK3i3NrzeDFaE= cache.iog.io:WRJe6Seo/cztEAe2f1vTQw26eX+7A37tnps9jdUsgJA=
+```
+
+On NixOS they are written so:
+
+```nix
+nix.settings.extra-substituters = [ "https://paolino.cachix.org" "https://cache.iog.io" ];
+nix.settings.extra-trusted-public-keys = [ "paolino.cachix.org-1:ecmgO3CXdgSWA2cHlm4srknd/cLFMLmK3i3NrzeDFaE=" "cache.iog.io:WRJe6Seo/cztEAe2f1vTQw26eX+7A37tnps9jdUsgJA=" ];
+```
+
+`extra-` adds to what the computer already has. To take the caches away again, remove the two lines and restart or rebuild; what was downloaded stays until Nix's own clean-up removes it.
+
+**Check that the service of Nix takes programs from the project's cache**, before the shell has been opened on this computer:
+
+```sh outside
+nix build --dry-run /nix/store/ix5jbcwkc1im2p85kyv16zp8amnf8ddx-keri-1.3.5
+```
+
+With the caches added, the answer says what `will be fetched`, this path among it, and nothing is downloaded. If it says `don't know how to build these paths` and names this path, the service does not use the project's cache: look again at the file of the table and whether the service was restarted. With `warning: ignoring untrusted substituter`, the lines are in your account's own file and not in the computer's. Once the shell has been opened on this computer the command prints nothing, and shows nothing.
+
+(For whoever keeps this page: the path is the `keri` library that the shell's `kli` runs on. It is not tied to a commit of this project and changes only when that library, or what it is built with, changes. The new one is read on a computer that holds the release's shell: `nix path-info -r "$(nix build --no-link --print-out-paths 'github:lambdasistemi/cardano-keri/v0.14.1?dir=offchain#demo')" | grep -- '-keri-1\.3\.5$'`, with the address of that release.)
+
+Then open the shell once, as step 0 does.
+
 **Long values are pasted, never dictated or typed from a spoken line.** The entry line of the shell, every address and URL, every identifier, transaction reference and state token is a long string that cannot be read aloud and typed back without a mistake. As the advisor, send each such value in a code block of its own, one value to a block, and tell the person to paste it; a command that holds one is sent as the one line that holds it.
 
 How to read this page. **The outcome of a command is read from its output, never from the exit status**: every `ckeri registry` command of this page (steps 2, 4 to 10 and 12), a success or a refusal alike, starts its summary with the line `registry <command> <class> (<seconds> s)`, and the class on it (`success`, `client-refusal`, …) is what the "exit N" of this page says in words (`refusals-and-exit-codes.md`); a read (`ckeri checkpoint`) prints its report or a line starting `ckeri:`. The advisor reads that line and never asks the person for `echo $?`. Each step gives: the one command to give (angle-bracket words in capitals are replaced by **literal values** the person produced earlier; never give a command with an angle bracket left in), what it does and **whether it signs or spends**, the **expected output** so you can tell a good paste from a bad one, the **common copy mistakes**, and what to keep. A passphrase or a passcode is never in a command: the tool asks for it at a hidden prompt, in the person's own terminal.
@@ -60,7 +104,7 @@ Expected: one path, and it ends in `ckeri-demo`. If it does not, the `cd` did no
 
 Every command of this page is typed at a terminal, with its input as it comes from the keyboard: not redirected from a file, not piped, not run by a script (kli and ckeri ask for a passphrase or passcode at the terminal, and `kli` itself would read an ordinary input line where there is no terminal).
 
-Entry, by the last release: enter once and type every command inside this shell (pasted as written; it clears the person's environment, keeps `HOME` and `TERM`, does not read the person's `~/.bashrc`, and prints nothing; the first time it unpacks and builds for several minutes):
+Entry, by the last release: enter once and type every command inside this shell (pasted as written; it clears the person's environment, keeps `HOME` and `TERM`, does not read the person's `~/.bashrc`, and the shell itself prints nothing. With the caches of [The day before](#the-day-before) set the first time takes a few minutes: 3 minutes and about 2.2 GB of download when measured on 24 December, at commit `6d287472`, with the project's cache, on 8 processors and a fast line. Without them Nix builds from source, the Haskell compiler (GHC) included, which takes hours: do not start that on the day):
 
 ```sh outside
 nix shell --ignore-env --keep-env-var HOME --keep-env-var TERM 'github:lambdasistemi/cardano-keri/v0.14.1?dir=offchain#demo' --command bash --noprofile --norc
@@ -68,7 +112,7 @@ nix shell --ignore-env --keep-env-var HOME --keep-env-var TERM 'github:lambdasis
 
 The first time, this line asks GitHub which commit the release is. GitHub answers 60 such questions an hour for one network address without a login, then refuses (`HTTP error 403`, `API rate limit exceeded`). So **open the shell once before the talk**, on the computer and with the account you will use: after that the shell opens also when GitHub refuses or the network is gone. That is said of the shell alone, not of the demonstration: the later commands of this page talk to the chain and to the witnesses.
 
-A registry created before design E (the 9 December demo's) is read with the tag's own shell, `nix develop --ignore-environment --keep HOME --keep TERM 'github:lambdasistemi/cardano-keri/demo-2026-12-09?dir=offchain#demo'`; the current entry does not read it.
+A registry created before design E (the 9 December demo's) is read with the tag's own shell, `nix develop --ignore-environment --keep HOME --keep TERM 'github:lambdasistemi/cardano-keri/demo-2026-12-09?dir=offchain#demo'`; the current entry does not read it. That older shell's flake still offers a cache, so Nix may ask about `cache.iog.io` first: Enter at each question.
 
 Then, inside it, the check:
 
@@ -238,7 +282,7 @@ Prefix  EH_IC5Komc6gaD5okE8e6eCMrqwHZeI0UZHlHX1PbYDn
 	Public key 1:  DGv0s5jppNpEVlGQXrXlkplZme6HhoqRtGV8j7Ma80cD
 ```
 
-**The 20-second rule, for `kli incept` and `kli rotate`.** Normally each takes a few seconds. If it has not ended after 20: Ctrl-C, then `kli witness submit --name alice --alias alice` (`alice-2` when that is the alias in use; it asks `Passcode:` once), which gets 20 seconds too before Ctrl-C, then the status command below. Go by what that shows, never by guessing how many witnesses are silent: `Receipts: 3`, go on; `Receipts: 2`, enough to go on (the threshold is 2; a booking or an advance after this is not yet seen on a chain); fewer than 2, stop, say the witnesses do not answer, and type `kli witness submit` again when they do. **Never type `kli incept` a second time** (it is refused, `ERR: AID already exists with that name`).
+**The 20-second rule, for `kli incept` and `kli rotate`.** Normally each takes a few seconds. If it has not ended after 20: Ctrl-C, then `kli witness submit --name alice --alias alice` (`alice-2` when that is the alias in use; it asks `Passcode:` once), which gets 20 seconds too before Ctrl-C, then the status command below. Go by what that shows, never by guessing how many witnesses are silent: `Receipts: 3`, go on; `Receipts: 2`, enough to go on (the threshold is 2; seen on a local chain on 24 December with two of the three receipts: a booking and its fold, and an advance); fewer than 2, stop, say the witnesses do not answer, and type `kli witness submit` again when they do. **Never type `kli incept` a second time** (it is refused, `ERR: AID already exists with that name`).
 
 **The identifier is the `Prefix`**: 44 characters, starting with `E`. It differs on every run; keep it (it is `<AID>` below). After a stopped `kli incept` there is no `Prefix` line: read it as `Identifier:` from the status command. Check:
 
@@ -408,7 +452,7 @@ Before the identifier is registered the same read answers `checkpoint: none (no 
 
 A rotation replaces the identifier's signing key with the one its inception committed to. It is made with the identifier's own keys, in `kli`, and the witnesses sign for it; the registry learns of it when the checkpoint is **advanced**. Say both sentences first, and that the Cardano wallet only pays for the advance: the signed rotation is what authorises it.
 
-**Before `kli rotate`, run the status command of step 3: `Receipts: 3` is expected, and at least 2 are needed.** With 2, follow the 20-second rule of step 3 for `kli witness submit` first. Still 2: the rotation can be made all the same, and it is expected to hang (the shell prints a `WARNING:` line): Ctrl-C after 20 seconds, and the status command must then show `Seq No: 1` and `Receipts: 2` (observed 24 December). A witness that stays away during a demo is not a reason to stop.
+**Before `kli rotate`, run the status command of step 3: `Receipts: 3` is expected, and at least 2 are needed.** With 2, type `kli witness submit --name alice --alias alice` first (`alice-2` when that is the alias in use; 20 seconds, then Ctrl-C), then the status command again. **It is typed before the rotation, not after:** it sends the last event only, so a witness that missed two events never gets them from it; once a rotation is made without it, the submit does not help and only hangs, and you go on with 2 of 3. Still 2: the rotation can be made all the same, and it is expected to hang (the shell prints a `WARNING:` line): Ctrl-C after 20 seconds, and the status command must then show `Seq No: 1` and `Receipts: 2` (observed 24 December). A witness that stays away during a demo is not a reason to stop.
 
 ```sh
 kli rotate --name alice --alias alice
@@ -423,7 +467,17 @@ New Sequence No.  1
 	Public key 1:  DBCGudqcIXYS3lMDNyWzlYT5QpqLtnRvm-H3G4JlxDcM
 ```
 
-**If `kli rotate` has not ended after 20 seconds**, the 20-second rule of step 3 holds, with `Seq No: 1` in the status. **Never type `kli rotate` a second time after stopping it:** below two receipts this shell refuses it; at two it warns and rotates again. A `kli` from elsewhere does neither, and a second rotation over one with no receipt can leave the identifier stuck (observed 24 December, all three witnesses silent).
+**If `kli rotate` has not ended after 20 seconds:** first Ctrl-C. Then these two, one at a time (with `alice-2` when that is the alias in use). The first asks `Passcode:` once and gets 20 seconds too before Ctrl-C:
+
+```sh
+kli witness submit --name alice --alias alice
+```
+
+```sh
+kli status --name alice --alias alice
+```
+
+The status must show `Seq No: 1`. `Receipts: 3` or `Receipts: 2`: go on. Fewer than 2: stop, say the witnesses do not answer, and type `kli witness submit` again when they do. **Never type `kli rotate` a second time after stopping it:** below two receipts this shell refuses it; at two it warns and rotates again. A `kli` from elsewhere does neither, and a second rotation over one with no receipt can leave the identifier stuck (observed 24 December, all three witnesses silent).
 
 The `Prefix` is the identifier and has not changed; the public key is new. Check it with the status command of step 3:
 

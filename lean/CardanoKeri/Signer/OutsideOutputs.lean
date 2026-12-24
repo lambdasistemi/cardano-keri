@@ -21,7 +21,23 @@ No step needs a certificate, a proposal or a vote, so those are refused without 
 **An observation beside Singular's.** `Application.Observation` carries Singular's view of the assets
 and has no field for any of this. `BesideOutputs` is a second observation of the same transaction,
 which stands beside the first and changes neither it nor any step's acceptance; `SameTransaction`
-says where the two meet: every withdrawal belongs to a script the first one shows running.
+says where the two meet: a withdrawal at a script's account belongs to a script the first one
+shows running.
+
+**What these definitions leave to whoever uses them.**
+
+* `SameTransaction` ties the two observations by those withdrawals and by nothing else. It does not
+  establish that the certificates, the collateral or the rest were read from the transaction whose
+  inputs and outputs the first observation holds; whoever makes the two observations reads both from
+  one body. It takes `script`, which credentials are scripts, as given: a predicate that answers
+  "no" for all of them makes it hold of any two observations.
+* `SignsWhole` takes the step's acceptance as any proposition and the step as its caller names it.
+  It does not say that the acceptance is that step's, nor that the first observation shows that
+  step: whoever uses it pairs the acceptance of `Signer/Acceptance.lean` with the step it is of. It
+  says what is accepted, not that a signature is made.
+* `BesideOutputs.collateralInputs` holds the outputs the collateral spends. When the transaction
+  that made one of them is not at hand, there is no observation to judge, so nobody can say that the
+  second statement holds: a rule that enforces it refuses a collateral return then.
 
 **What the rule does not bound** is stated at the end of the module: the fee, and the collateral a
 failed script gives up (`collateralGivenUp`), which the chain bounds from below only. -/
@@ -92,12 +108,19 @@ structure Observers where
 
 /-- **The withdrawals each step needs, by name.** None, except the conviction's two empty ones: of
 no lovelace, at the enforcement observer and at the entitlement observer. The ledger holds the
-withdrawals of a transaction by account, so there is at most one of each. -/
+withdrawals of a transaction by account, so there is at most one of each. Every action has its own
+line and there is no other case, so a new action does not compile until its needs are written. -/
 def neededWithdrawals (v : Observers) : SignedStep → List RewardWithdrawal
   | .checkpoint (.convict _ _) => [⟨v.enforcement, 0⟩, ⟨v.entitlement, 0⟩]
   | .checkpoint (.register _ _) | .checkpoint (.rotate _ _ _) | .checkpoint .poison
   | .checkpoint (.freeze _ _) | .checkpoint (.topUp _) => []
-  | .publishScript | .application _ | .commitmentOpen | .commitmentReveal | .commitmentSweep
+  | .application (.createConfiguration _ _) => []
+  | .application (.bookRegistration _) => []
+  | .application (.foldRegistration _ _) => []
+  | .application (.returnRegistration _) => []
+  | .application (.foldTermination _ _ _) => []
+  | .application (.bookTermination _ _ _ _) => []
+  | .publishScript | .commitmentOpen | .commitmentReveal | .commitmentSweep
   | .attestationMint | .attestationBurn => []
 
 /-! ## The two statements -/
@@ -146,7 +169,8 @@ instance (b : BesideOutputs) : Decidable (CollateralReturnsToItsOwner b) :=
 `accepts` is any acceptance of `Signer/Acceptance.lean`, unchanged: the signer signs when it holds
 and the two statements hold of the rest of the same transaction. -/
 
-/-- The signer signs the whole transaction. -/
+/-- What the signer accepts of the whole transaction: `accepts` and `step` are the caller's (see the
+head of this module). -/
 def SignsWhole (accepts : Prop) (script : Nat → Bool) (v : Observers) (step : SignedStep)
     (o : Observation) (b : BesideOutputs) : Prop :=
   accepts ∧ SameTransaction script o b ∧ NothingBesideTheStep v step b ∧
@@ -200,10 +224,10 @@ theorem nothing_beside_leaves_the_models_balance (v : Observers) (step : SignedS
 def collateralGivenUp (b : BesideOutputs) : Nat :=
   (b.collateralInputs.map (·.lovelace)).sum - ((b.collateralReturn.map (·.lovelace)).getD 0)
 
-/-- **What a failed script costs.** When the payer put up all the collateral, whatever comes back
-is the payer's, so the payer loses `collateralGivenUp` and nobody else receives a part of the
-collateral. The statement bounds who receives it, not how much is given up. -/
-theorem failed_script_pays_nobody_else (b : BesideOutputs) (payer : Address)
+/-- **Whose the collateral return is.** When there is collateral and the payer put up all of it,
+what comes back is at the payer's address. The statement says who receives the return; it is no
+balance of a failed transaction and does not say how much is given up. -/
+theorem the_collateral_return_is_the_payers (b : BesideOutputs) (payer : Address)
     (posted : ∀ paid ∈ b.collateralInputs, returnsTo payer paid = true)
     (some_ : b.collateralInputs ≠ [])
     (owned : CollateralReturnsToItsOwner b) :

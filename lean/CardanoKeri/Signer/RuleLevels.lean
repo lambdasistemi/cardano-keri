@@ -110,9 +110,11 @@ theorem stricter_never_admits_a_refused (stricter levels : Row → Level)
     (fee : Nat) (refused : ¬ Admitted levels v step b fee) : ¬ Admitted stricter v step b fee :=
   fun admitted => refused fun r reported hr => admitted r reported (h r hr)
 
-/-! ## An honest transaction is never warned
+/-! ## A step that pays what it has to is not warned
 
-The most a transaction can pay under the parameters read on preprod on 24 November 2026: 16384
+The chain sets no highest fee: a builder may write any fee the inputs cover, and the row is there
+for that. What a step has to pay is bounded by the size of a transaction, the units its scripts may
+use and the scripts it may read. Under the parameters read on preprod on 24 November 2026: 16384
 bytes at 44 lovelace and the fixed 155381; 17500000 units of memory at 0.0577 and 10000000000 steps
 at 0.0000721, both whole amounts; and 204800 bytes of reference scripts, in eight parts of 25600
 bytes, the first at 15 lovelace a byte and each next one a fifth dearer. A change of these parameters
@@ -123,18 +125,20 @@ def referenceScriptsScaled : Nat → Nat
   | 0 => 0
   | parts + 1 => 5 * referenceScriptsScaled parts + 5 * (25600 * 15 * 6 ^ parts)
 
-/-- The highest fee the parameters allow. -/
-def highestFee : Nat :=
+/-- The most a step has to pay at those parameters: the least fee the chain accepts for the largest
+transaction. It is no limit on what a builder writes. -/
+def mostAStepHasToPay : Nat :=
   (16384 * 44 + 155381) + (17500000 * 577 / 10000 + 10000000000 * 721 / 10000000) +
     referenceScriptsScaled 8 / 5 ^ 8
 
-/-- **No transaction within the parameters is warned of its fee**, nor of its collateral when the
-builder puts at risk what the chain asks for, one and a half times the fee, rounded up. -/
-theorem within_the_parameters_nothing_is_warned (v : Observers) (step : SignedStep)
-    (b : BesideOutputs) (fee : Nat) (hf : fee ≤ highestFee)
+/-- **No warning up to what a step has to pay.** A transaction whose fee is no more than that, and
+whose collateral at risk is no more than one and a half times its fee rounded up, is not warned of.
+Both are premises: the chain bounds neither from above. -/
+theorem no_warning_up_to_what_a_step_has_to_pay (v : Observers) (step : SignedStep)
+    (b : BesideOutputs) (fee : Nat) (hf : fee ≤ mostAStepHasToPay)
     (hc : collateralGivenUp b ≤ (3 * fee + 1) / 2) :
     ¬ Reported v step b fee .highFee ∧ ¬ Reported v step b fee .collateralAtRisk := by
-  have top : highestFee = 8942675 := by decide
+  have top : mostAStepHasToPay = 8942675 := by decide
   simp only [Reported, feeWarnedAbove, collateralWarnedAbove]
   omega
 
@@ -142,7 +146,7 @@ namespace Outside
 
 open CardanoKeri.Signer.Run
 
-/-! ## Transactions that are warned, and signed -/
+/-! ## Transactions that are warned of, and not refused -/
 
 /-- The rows that refuse are the five that can take the money, and no other. -/
 theorem the_rows_that_refuse :
@@ -162,7 +166,7 @@ def wastefulBeside : BesideOutputs where
 
 /-- **A warning stops nothing**: with a fee of a thousand ADA, or with twenty ADA of collateral at
 risk, the row is reported and the transaction is not refused. -/
-theorem warned_and_signed :
+theorem warned_and_not_refused :
     Reported observers booking bookingBeside 1000000000 .highFee ∧
     Admitted level observers booking bookingBeside 1000000000 ∧
     Reported observers booking wastefulBeside 0 .collateralAtRisk ∧

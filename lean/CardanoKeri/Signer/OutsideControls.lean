@@ -39,9 +39,9 @@ def builder : Nat := 77
 
 /-! ## Honest transactions -/
 
-/-- **The signer signs the run's booking whole**: the acceptance of `Signer/Acceptance.lean` and
-the two statements hold together. -/
-theorem booking_is_signed :
+/-- **The run's booking passes the payment statement and the two statements together.** The payment
+statement is one clause of the booking's acceptance in `Signer/Acceptance.lean`, not all of it. -/
+theorem booking_passes_the_payment_statement_and_the_two :
     SignsWhole (NothingButPayments i release runGenesis (payerOf 42) regObs) observerScript
       observers booking regObs bookingBeside := by
   refine ⟨?_, ?_, ?_, ?_⟩
@@ -50,12 +50,12 @@ theorem booking_is_signed :
   · decide
   · decide
 
-/-- A publication carries nothing of this, and is signed. -/
-theorem publication_is_signed :
+/-- A publication carries nothing of this, and passes the two statements. -/
+theorem publication_passes_the_two_statements :
     NothingBesideTheStep observers .publishScript {} ∧ CollateralReturnsToItsOwner {} := by decide
 
-/-- The conviction needs its two empty withdrawals, and is signed with them. -/
-theorem conviction_is_signed :
+/-- The conviction needs its two empty withdrawals, and passes the two statements with them. -/
+theorem conviction_passes_the_two_statements :
     SameTransaction observerScript convictionObs convictionBeside ∧
     NothingBesideTheStep observers conviction convictionBeside ∧
     CollateralReturnsToItsOwner convictionBeside := by
@@ -93,6 +93,14 @@ theorem withdrawal_is_refused :
       {bookingBeside with withdrawals := [⟨builder, 5⟩]} ∧
     ¬ NothingBesideTheStep observers booking {bookingBeside with withdrawals := [⟨52, 0⟩]} := by
   decide
+
+/-- Each of the six application actions, asked for by name, refuses the conviction's two empty
+withdrawals. -/
+theorem no_application_action_needs_a_withdrawal :
+    ∀ action ∈ ([.createConfiguration ⟨0, 0⟩ 0, .bookRegistration 0, .foldRegistration ⟨0, 0⟩ 0,
+        .returnRegistration ⟨0, 0⟩, .foldTermination ⟨0, 0⟩ ⟨0, 0⟩ 0,
+        .bookTermination ⟨0, 0⟩ 0 ⟨0, 0⟩ 0] : List Application.Action),
+      ¬ NothingBesideTheStep observers (.application action) convictionBeside := by decide
 
 /-- The conviction's allowance is its own two, and empty: an amount, a third account, and either
 of the other parts are refused. -/
@@ -133,10 +141,10 @@ theorem withdrawal_of_a_script_that_does_not_run_is_another_transaction :
 
 /-! ## What stays open -/
 
-/-- **The amount given up is not bounded.** With no return at all, or with a return of one
-lovelace, the two statements hold and a failed script takes the payer's whole collateral, or all of
-it but one. Nobody receives it: it goes to the chain's fees. -/
-theorem collateral_given_up_is_not_bounded :
+/-- **The whole collateral can be given up.** The two statements hold of the booking with no return
+at all and with a return of one lovelace: a failed script then takes all of this payer's collateral,
+or all of it but one. It goes to the chain's fees. -/
+theorem the_whole_collateral_can_be_given_up :
     let noReturn := {bookingBeside with collateralReturn := none}
     let smallReturn := {bookingBeside with collateralReturn := some {bookerFunds with lovelace := 1}}
     NothingBesideTheStep observers booking noReturn ∧ CollateralReturnsToItsOwner noReturn ∧

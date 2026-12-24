@@ -1,10 +1,13 @@
 #!/usr/bin/env bash
-# `ckeri --version` names the version and the commit the executable was built from: its first row is
+# `ckeri --version` and every help page of `ckeri` name the version and the commit the executable was built from. The first row of `--version` is
 # `ckeri VERSION (commit COMMIT)`, where COMMIT is the commit of the tree that was built (a commit of 40 hexadecimal digits, or the same
 # followed by -dirty when the tree had uncommitted changes), and its second row is the wallet library's, which `check-wallet-help-equality.sh` reads.
+# Every help page of ckeri's own opens with that first row, whatever SINGULAR_RELEASE_COMMIT holds in the environment. The pages are taken from the
+# commands the program lists: the overview (`ckeri`, `ckeri --help`, `ckeri -h`) and, for each command it lists and each command those list, `--help`
+# and `-h`. The pages of `ckeri wallet` are the wallet library's (`check-wallet-help-equality.sh`) and are not read here.
 #
-# Refused, each by name: a version that prints no commit, a placeholder in the commit's place, a commit that is not the one the build stands at, another
-# version, and a program that prints other than two rows.
+# Refused, each by name: a version or a page that names no commit, a placeholder in the commit's place, a commit that is not the one the build stands at,
+# another version, a `--version` that prints other than two rows, and a program whose list of commands cannot be read.
 #
 #   check-ckeri-version.sh CKERI VERSION COMMIT
 #   check-ckeri-version.sh --self-test CKERI VERSION COMMIT
@@ -33,16 +36,39 @@ if [[ ${1:-} == --self-test ]]; then
   rewrite otherversion 's/^ckeri [^ ]* (commit/ckeri 9.9.9.9 (commit/'
   rewrite norow '2,$d'
   printf '#!%s\n"%s" "$@"\necho extra row\n' "$BASH" "$ckeri" >"$scratch/extrarow"
+  # rewrite_page NAME ARGUMENTS SED-SCRIPT: a ckeri whose page for exactly ARGUMENTS goes through sed, and which is the real one for every other line
+  rewrite_page() {
+    printf '#!%s\nif [ "$*" = %q ]; then "%s" "$@" 2>&1 | sed -e %q; else exec "%s" "$@"; fi\n' "$BASH" "$2" "$ckeri" "$3" "$ckeri" >"$scratch/$1"
+  }
+  rewrite_page page-nocommit 'registry fold --help' '1s/ (commit [^)]*)$//'
+  rewrite_page page-noline 'status --help' '1,2d'
+  rewrite_page page-placeholder '' '1s/(commit [^)]*)$/(commit unknown)/'
+  rewrite_page page-stale 'attestation mint -h' "1s/(commit [^)]*)\$/(commit $stale)/"
+  rewrite_page page-otherversion '--help' '1s/^ckeri [^ ]* /ckeri 9.9.9.9 /'
+  # a page that takes the commit from the variable of the person's environment
+  printf '#!%s\nif [ "$*" = %q ] && [ -n "${SINGULAR_RELEASE_COMMIT:-}" ]; then "%s" "$@" | sed -e "1s/(commit [^)]*)$/(commit $SINGULAR_RELEASE_COMMIT)/"; else exec "%s" "$@"; fi\n' \
+    "$BASH" 'registry --help' "$ckeri" "$ckeri" >"$scratch/page-environment"
+  # a page that opens as it should and then fails
+  printf '#!%s\nif [ "$*" = %q ]; then "%s" "$@"; exit 1; else exec "%s" "$@"; fi\n' "$BASH" 'status --help' "$ckeri" "$ckeri" >"$scratch/page-failing"
   chmod +x "$scratch"/*
+  controls=(nocommit placeholder stale otherversion norow extrarow
+    page-nocommit page-noline page-placeholder page-stale page-otherversion page-environment page-failing)
   # run_controls CHECKER: the number of controls the checker did not detect by their own diagnostic; a checker that is not there counts every control as undetected
   run_controls() {
     local checker=$1 missed=0 entry needle out status
-    for entry in nocommit placeholder stale otherversion norow extrarow; do
+    for entry in "${controls[@]}"; do
       case $entry in
-        nocommit) needle="names no commit" ;;
-        placeholder) needle="names a placeholder commit" ;;
-        stale) needle="names another commit" ;;
-        otherversion) needle="names another version" ;;
+        nocommit) needle="ckeri --version names no commit" ;;
+        placeholder) needle="ckeri --version names a placeholder commit" ;;
+        stale) needle="ckeri --version names another commit" ;;
+        otherversion) needle="ckeri --version names another version" ;;
+        page-nocommit) needle="the page of 'ckeri registry fold --help' names no commit" ;;
+        page-noline) needle="the page of 'ckeri status --help' names no commit" ;;
+        page-placeholder) needle="the page of 'ckeri' names a placeholder commit" ;;
+        page-stale) needle="the page of 'ckeri attestation mint -h' names another commit" ;;
+        page-otherversion) needle="the page of 'ckeri --help' names another version" ;;
+        page-environment) needle="the page of 'ckeri registry --help' with SINGULAR_RELEASE_COMMIT set names another commit" ;;
+        page-failing) needle="the page of 'ckeri status --help' did not end with success" ;;
         *) needle="rows, not two" ;;
       esac
       status=0
@@ -65,12 +91,12 @@ if [[ ${1:-} == --self-test ]]; then
   for impostor in "$scratch/accepts-all.sh" "$scratch/fails-otherwise.sh" "$scratch/missing.sh"; do
     found=0
     run_controls "$impostor" 2>/dev/null >/dev/null || found=$?
-    if [ "$found" -ne 6 ]; then
-      echo "self-test: the controls found out $((6 - found)) of 6 defects in $(basename "$impostor"), so they cannot tell a check from its absence" >&2
+    if [ "$found" -ne "${#controls[@]}" ]; then
+      echo "self-test: the controls found out $((${#controls[@]} - found)) of ${#controls[@]} defects in $(basename "$impostor"), so they cannot tell a check from its absence" >&2
       exit 1
     fi
   done
-  echo "self-test: 6 of 6 program controls detected, and none by an impostor check"
+  echo "self-test: ${#controls[@]} of ${#controls[@]} program controls detected, and none by an impostor check"
   exit 0
 fi
 
@@ -86,23 +112,99 @@ if [ "${#rows[@]}" -ne 2 ]; then
   echo "refused: ckeri --version prints ${#rows[@]} rows, not two" >&2
   exit 1
 fi
-first=${rows[0]}
-if [[ $first != *"(commit "*")" ]]; then
-  echo "refused: ckeri --version names no commit: '$first'" >&2
+# judge SUBJECT LINE: LINE is `ckeri VERSION (commit COMMIT)` of this build; says why not, and fails
+judge() {
+  local subject=$1 line=$2 named
+  if [[ $line != "ckeri "*"(commit "*")" ]]; then
+    echo "refused: $subject names no commit: '$line'" >&2
+    return 1
+  fi
+  if [[ $line != "ckeri $version (commit "* ]]; then
+    echo "refused: $subject names another version than $version: '$line'" >&2
+    return 1
+  fi
+  named=${line#"ckeri $version (commit "}
+  named=${named%")"}
+  if ! [[ $named =~ ^[0-9a-f]{40}(-dirty)?$ ]]; then
+    echo "refused: $subject names a placeholder commit: '$named'" >&2
+    return 1
+  fi
+  if [ "$named" != "$commit" ]; then
+    echo "refused: $subject names another commit, $named, than the one the build stands at, $commit" >&2
+    return 1
+  fi
+}
+judge "ckeri --version" "${rows[0]}" || exit 1
+echo "ckeri --version: ${rows[0]}"
+
+other=$(printf 'c%.0s' $(seq 40))
+[ "$other" != "$commit" ] || other=$(printf 'd%.0s' $(seq 40))
+refused=0
+pages=0
+# page ARGUMENT...: what `ckeri ARGUMENT...` prints, on either stream (a line with no command lists the commands on standard error)
+page() { env -u SINGULAR_RELEASE_COMMIT "$ckeri" "$@" 2>&1 || true; }
+# read_page ARGUMENT...: the page opens with the identity line, in an environment with no commit variable and in one that names another commit
+read_page() {
+  local name="ckeri${*:+ $*}" text
+  pages=$((pages + 1))
+  text=$(page "$@")
+  judge "the page of '$name'" "${text%%$'\n'*}" || refused=$((refused + 1))
+  text=$(env SINGULAR_RELEASE_COMMIT="$other" "$ckeri" "$@" 2>&1 || true)
+  judge "the page of '$name' with SINGULAR_RELEASE_COMMIT set" "${text%%$'\n'*}" || refused=$((refused + 1))
+  # a page asked for by name ends with success; the bare line lists the commands and ends as a refused line does
+  [ "$#" -eq 0 ] || env -u SINGULAR_RELEASE_COMMIT "$ckeri" "$@" >/dev/null 2>&1 || { echo "refused: the page of '$name' did not end with success" >&2; refused=$((refused + 1)); }
+}
+# listed: the first word of each indented line of the "Available commands:" list of the page on standard input
+listed() {
+  local line listing=0
+  while IFS= read -r line; do
+    if [[ $line == "Available commands:" ]]; then
+      listing=1
+    elif [ "$listing" -eq 1 ] && [[ $line =~ ^"  "([a-z][a-z-]*)([[:space:]]|$) ]]; then
+      echo "${BASH_REMATCH[1]}"
+    fi
+  done
+}
+# walk COMMAND...: reads the pages of the command and of every command its page lists. A word the list only seems to name (the rest of a wrapped
+# summary) is answered with the page of COMMAND itself, and is no command
+walk() {
+  local own word text
+  read_page "$@" --help
+  read_page "$@" -h
+  own=$(page "$@" --help)
+  for word in $(listed <<<"$own"); do
+    text=$(page "$@" "$word" --help)
+    [ "$text" != "$own" ] || continue
+    walk "$@" "$word"
+  done
+}
+
+read_page
+read_page --help
+read_page -h
+commands=$(page --help | listed)
+# the list is read from the program; these names are the floor under it, so that a list that cannot be read is not a list of no pages
+for word in status checkpoint wallet registry attestation; do
+  if ! grep -qxF -- "$word" <<<"$commands"; then
+    echo "refused: the overview of ckeri does not list the command $word, so its pages cannot be read" >&2
+    exit 1
+  fi
+done
+for word in $commands; do
+  [ "$word" != wallet ] || continue
+  before=$pages
+  walk "$word"
+  case $word in
+    registry | attestation)
+      if [ "$((pages - before))" -le 2 ]; then
+        echo "refused: the page of 'ckeri $word --help' lists no command that has a page" >&2
+        exit 1
+      fi
+      ;;
+  esac
+done
+if [ "$refused" -ne 0 ]; then
+  echo "refused: $refused readings of the $pages help pages do not open with the identity line of this build" >&2
   exit 1
 fi
-if [[ $first != "ckeri $version (commit "* ]]; then
-  echo "refused: ckeri --version names another version than $version: '$first'" >&2
-  exit 1
-fi
-named=${first#"ckeri $version (commit "}
-named=${named%")"}
-if ! [[ $named =~ ^[0-9a-f]{40}(-dirty)?$ ]]; then
-  echo "refused: ckeri --version names a placeholder commit: '$named'" >&2
-  exit 1
-fi
-if [ "$named" != "$commit" ]; then
-  echo "refused: ckeri --version names another commit, $named, than the one the build stands at, $commit" >&2
-  exit 1
-fi
-echo "ckeri --version: $first"
+echo "ckeri help: all $pages pages open with ${rows[0]}"

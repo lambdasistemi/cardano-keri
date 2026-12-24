@@ -244,6 +244,7 @@ library registry-builders
     Cardano.KERI.Deployment.Registry.Files
     Cardano.KERI.Deployment.Registry.Rebuild
     Cardano.KERI.Deployment.Registry.Register
+    Cardano.KERI.Deployment.Registry.Rehearsal
     Cardano.KERI.Deployment.Registry.Request
     Cardano.KERI.Deployment.Registry.Return
     Cardano.KERI.Deployment.Registry.Transaction.Attestation
@@ -437,6 +438,7 @@ library registry-commands
     Cardano.KERI.Deployment.Registry.Command.Retired
     Cardano.KERI.Deployment.Registry.Command.Return
     Cardano.KERI.Deployment.Registry.Command.RulesPackage
+    Cardano.KERI.Deployment.Registry.LedgerRefusal
     Cardano.KERI.Deployment.Registry.Provider
     Cardano.KERI.Deployment.Registry.Write
 
@@ -591,6 +593,7 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RegistryFutureDatumSpec
     Cardano.KERI.Deployment.RegistryGoldenReceiptSpec
     Cardano.KERI.Deployment.RegistryLedgerCommandSpec
+    Cardano.KERI.Deployment.RegistryLedgerRefusalSpec
     Cardano.KERI.Deployment.RegistryLegacyRecordCommandSpec
     Cardano.KERI.Deployment.RegistryOneOutputSpec
     Cardano.KERI.Deployment.RegistryOverlayCommandSpec
@@ -603,6 +606,7 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RegistryReadbackSpec
     Cardano.KERI.Deployment.RegistryRebuildSpec
     Cardano.KERI.Deployment.RegistryRecordedWalletSpec
+    Cardano.KERI.Deployment.RegistryRegisterRehearsalSpec
     Cardano.KERI.Deployment.RegistryRegisterSpec
     Cardano.KERI.Deployment.RegistryRegisterStagesSpec
     Cardano.KERI.Deployment.RegistryRepaymentFundingSpec
@@ -624,6 +628,7 @@ test-suite deployment-tests
     Cardano.KERI.Deployment.RegistryUnreadSpec
     Cardano.KERI.Deployment.RegistryValidityEndSpec
     Cardano.KERI.Deployment.RegistryVaultDeployExpirySpec
+    Cardano.KERI.Deployment.RegistryVaultRecoverySpec
     Cardano.KERI.Deployment.RegistryVaultSpec
     Cardano.KERI.Deployment.RegistryWalletBundleSpec
     Cardano.KERI.Deployment.RegistryWalletSendSpec

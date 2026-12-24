@@ -19,10 +19,11 @@ module Cardano.KERI.Deployment.Registry.Command.Register (
 
 import Cardano.KERI.AID.Application (ApplicationParameters (..))
 import Cardano.KERI.AID.Release (ReleaseIdentity (..))
-import Cardano.KERI.Deployment.Registry.Chain (Boundary (..), Refusal, SubmitError (..))
+import Cardano.KERI.Deployment.Registry.Chain (Boundary (..), Refusal, RegistryRuntime (..), SubmitError (..))
 import Cardano.KERI.Deployment.Registry.Command.Common (
     RegistryResolver,
     RegistryWriter,
+    carryingFields,
     failureRow,
     loadPrimaryBlueprint,
     openSignerFor,
@@ -45,6 +46,7 @@ import Cardano.KERI.Deployment.Registry.Provider (
     inProviderWords,
  )
 import Cardano.KERI.Deployment.Registry.Register (
+    FundsShort (..),
     RegisterEvent (..),
     RegisterFailure (..),
     RegisterRequest (..),
@@ -52,6 +54,7 @@ import Cardano.KERI.Deployment.Registry.Register (
     SettledCertificate (..),
     registerRegistration,
  )
+import Cardano.KERI.Deployment.Registry.Rehearsal (Unsendable (..))
 import Cardano.KERI.Deployment.Registry.Transaction.Types (ValidityPlan (..))
 import Cardano.KERI.Deployment.Registry.Write (finishCommand, preflight, refusedWithPlanned, stopClass, textFields)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId)
@@ -98,13 +101,23 @@ runRegistryRegisterWith resolver writer settings = finishCommand (rgTrace settin
         (identity, record) <- resolveRegistryFor tracer resolver "register" (rgBlueprint settings) (rgProvider settings) primary (rgRegistry settings) >>= orRefuse
         export <- readExport identity (rgKliExport settings)
         pure (opened, primary, identity, record, export)
-    reportingRebuilds writer tracer "registry register" opened (rgProvider settings) (rgConfirmTimeout settings) (rgRegistry settings) $ \staged _ runtime payer -> do
+    -- a difference already reported outlives a later write that throws: it is kept outside the call and added to that failure
+    differed <- newIORef []
+    carryingFields (textFields <$> readIORef differed) $ reportingRebuilds writer tracer "registry register" opened (rgProvider settings) (rgConfirmTimeout settings) (rgRegistry settings) $ \staged _ runtime payer -> do
         reported <- newIORef []
-        let note = [("note", "this checks the registry's checkpoint address only: it cannot see a terminal key or another pending booking of this identity; the fold is where a duplicate is stopped")]
+        stagedSoFar <- newIORef (0 :: Int)
+        let counted = runtime{rtSettle = \name tx -> rtSettle runtime name tx <* modifyIORef' stagedSoFar (+ 1)}
+            note = [("note", "this checks the registry's checkpoint address only: it cannot see a terminal key or another pending booking of this identity; the fold is where a duplicate is stopped")]
         outcome <-
             registerRegistration
-                runtime
-                (\event -> modifyIORef' reported (<> registerEventFields (bookingWidth (riApplicationParameters identity)) event))
+                counted
+                ( \event -> do
+                    let said = registerEventFields (bookingWidth (riApplicationParameters identity)) event
+                    modifyIORef' reported (<> said)
+                    case event of
+                        EvaluationDiffers{} -> modifyIORef' differed (<> said)
+                        _ -> pure ()
+                )
                 RegisterRequest
                     { registerBlueprint = blueprint
                     , registerIdentity = identity
@@ -114,6 +127,11 @@ runRegistryRegisterWith resolver writer settings = finishCommand (rgTrace settin
                     , registerDeposit = rgDeposit settings
                     }
         reportedFields <- textFields . (note <>) <$> readIORef reported
+        stagedCount <- readIORef stagedSoFar
+        -- a run that stages says what it left with the signer: a refusal before the first transaction leaves nothing
+        let leftForSigner
+                | stagedCount == 0 = "nothing was staged for the signer: nothing was signed or sent"
+                | otherwise = "the transactions built before the refusal were only staged for the signer: none was signed or sent"
         case outcome of
             Right _ -> pure reportedFields
             -- a run that only stages its transactions settled none: whatever it built is what it planned, and nothing was spent
@@ -123,17 +141,18 @@ runRegistryRegisterWith resolver writer settings = finishCommand (rgTrace settin
                     -- the readings a time refusal was made from stay at the top of the receipt, in milliseconds
                     settledLabels = map fst readings
                  in if staged
-                        then refusedWithPlanned (registerStopClass staged failure) settledLabels (unlines (renderRegisterFailure failure <> ["the transactions built before the refusal were only staged for the signer: none was signed or sent"])) fields
+                        then refusedWithPlanned (registerStopClass staged failure) settledLabels (unlines (renderRegisterFailure failure <> [leftForSigner])) fields
                         else
                             refusedWithPlanned
                                 (registerStopClass staged failure)
-                                (["premint-transaction", "premint-fee", "proof-output", "premint-evaluated-units"] <> [label | (label, _) <- reportedFields, "certificate-" `T.isPrefixOf` label] <> settledLabels)
+                                (["premint-transaction", "premint-fee", "proof-output", "premint-evaluated-units"] <> [label | (label, _) <- reportedFields, "certificate-" `T.isPrefixOf` label || "-foreseen-units" `T.isSuffixOf` label] <> settledLabels)
                                 (unlines (renderRegisterFailure failure))
                                 fields
 
 -- | The refusal a booking stopped on, when it stopped on one, whatever settled before it.
 registerRefusal :: RegisterFailure -> Maybe Refusal
 registerRefusal = \case
+    RegisterWalletAdvice failure _ -> registerRefusal failure
     RegisterRefused refusal -> Just refusal
     RegisterRefusedAfterPremint _ _ refusal -> Just refusal
     RegisterAfterCertificates _ inner -> registerRefusal inner
@@ -173,6 +192,13 @@ registerEventFields intended = \case
         , ("booking-fee", T.pack (show fee))
         , ("booking-evaluated-units", T.pack (renderUnits units))
         ]
+    EvaluationDiffers{eventStep = step, eventForeseen = units} ->
+        [(stepLabel step <> "-foreseen-units", T.pack (renderUnits units))]
+  where
+    stepLabel = \case
+        Just (CertificateStep index) -> "certificate-" <> T.pack (show index)
+        Just PremintStep -> "premint"
+        Nothing -> "booking"
 
 -- | The units the node measured for a transaction: its memory and its steps, as the limits are stated.
 renderUnits :: ExUnits -> String
@@ -183,6 +209,7 @@ partial when its journal records a send) when the premint had been sent. A premi
 -}
 registerStopClass :: Bool -> RegisterFailure -> OutcomeClass
 registerStopClass staged = \case
+    RegisterWalletAdvice failure _ -> registerStopClass staged failure
     RegisterTransaction (NodeDown _) -> NodeUnavailable
     RegisterStepStopped _ (NodeDown _) -> NodeUnavailable
     -- a stop after certificates settled: the provider being down is then a refusal that names what was sent, as after the premint
@@ -217,10 +244,33 @@ renderStop :: RegisterFailure -> [String]
 renderStop =
     map inProviderWords . \case
         RegisterAfterCertificates _ inner -> renderStop inner
+        -- the whole chain was evaluated before anything was sent: what stops the booking, and that nothing was spent
+        RegisterBookingForeseen (EvaluationFailed message) ->
+            [ "ckeri: registry register stopped, " <> phrase NodeEvaluation <> ": the node's evaluation refused the booking: " <> evidence message
+            , zeroSpend
+            ]
+        RegisterBookingForeseen failure ->
+            renderSubmitFailure "registry register" "booking" False failure <> [zeroSpend]
         RegisterStepStopped step failure ->
             renderSubmitFailure "registry register" (stepKind step) False failure <> [zeroSpend | knownNothingSpent failure]
         RegisterStepEvaluationRefused step message ->
             [ "ckeri: registry register stopped, " <> phrase NodeEvaluation <> ": the node's evaluation refused " <> stepName step <> ": " <> evidence message
+            , zeroSpend
+            ]
+        RegisterLimitsChanged ->
+            ["ckeri: registry register " <> phrase Command <> ": the network's limits changed while the registration was prepared; nothing was sent"]
+        -- the advice is the second sentence, before the line that says nothing was spent
+        RegisterWalletAdvice failure advice ->
+            let second = either unreadWords (\short -> enoughWords short <> " would be enough for this registration; " <> holdingWords short) advice
+             in case renderStop failure of
+                    refusal : rest -> refusal : second : rest
+                    [] -> [second]
+        RegisterFundsShort short ->
+            [ "ckeri: registry register " <> phrase Command <> ": funds-below-requirement: " <> enoughWords short <> " is enough for this registration; " <> holdingWords short
+            , zeroSpend
+            ]
+        RegisterUnsendable step refused ->
+            [ "ckeri: registry register " <> phrase Command <> ": build-refused: the " <> maybe "booking" stepKind step <> " cannot be sent: " <> unsendableWords refused
             , zeroSpend
             ]
         RegisterRefused refusal ->
@@ -277,6 +327,45 @@ renderStop =
         NodeDown _ -> True
         NotHandedOver _ _ -> True
         _ -> False
+
+-- | The figure the advice names.
+enoughWords :: FundsShort -> String
+enoughWords short = "one output of " <> show (fundsEnough short) <> " lovelace that holds nothing else"
+
+-- | What the wallet holds: what the command may spend and what of it sits beside tokens, and what it may not spend.
+holdingWords :: FundsShort -> String
+holdingWords short =
+    "the wallet holds "
+        <> show (fundsSpendable short)
+        <> " lovelace in outputs this command may spend (not a published script, nor a datum that is not a repayment of this application)"
+        <> intercalate "" [", " <> show (fundsBesideTokens short) <> " of them beside tokens" | fundsBesideTokens short > 0]
+        <> intercalate "" ["; held and not spent: " <> intercalate ", " unspent | not (null unspent)]
+  where
+    unspent =
+        [show (fundsBesideScripts short) <> " lovelace with published scripts" | fundsBesideScripts short > 0]
+            <> [show (fundsUnderData short) <> " lovelace under other data" | fundsUnderData short > 0]
+
+-- | What is said after a refusal whose figures could not be read.
+unreadWords :: SubmitError -> String
+unreadWords failure = "what would be enough could not be read: " <> evidence said
+  where
+    said = case failure of
+        NodeFailed message -> message
+        other -> show other
+
+-- | Why the node would refuse a transaction as it was built, in words.
+unsendableWords :: Unsendable -> String
+unsendableWords = \case
+    OutputUnderMinimum index holds least ->
+        the index <> " holds " <> show holds <> " lovelace, under the ledger's least for it, " <> show least
+    OutputValueTooLarge index size largest ->
+        the index <> " has a value of " <> show size <> " bytes, over the largest an output may hold, " <> show largest
+    SizeOverLimit size largest ->
+        "the transaction is " <> show size <> " bytes with its signature, over the largest a transaction may have, " <> show largest
+    ReferenceScriptsOverLimit size largest ->
+        "the reference scripts of the outputs the transaction spends or reads are " <> show size <> " bytes, over the largest total one transaction may name, " <> show largest
+  where
+    the index = "output " <> show index <> " of the transaction"
 
 -- | What a step before the booking is called where a transaction is said not to have been submitted.
 stepKind :: RegisterStep -> String

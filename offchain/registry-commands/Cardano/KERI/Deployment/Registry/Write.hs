@@ -41,6 +41,7 @@ import Cardano.KERI.Deployment.LiveRuntime (decodePaymentAddress)
 import Cardano.KERI.Deployment.Registry (stateTokenName)
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..))
 import Cardano.KERI.Deployment.Registry.KeySource (OpenedSigner (..))
+import Cardano.KERI.Deployment.Registry.LedgerRefusal (namingLedgerRefusals)
 import Cardano.KERI.Deployment.Registry.Provider (renderProviderNotBuilt, withTracedRegistryProvider)
 import Cardano.KERI.Deployment.Registry.ProviderRuntime (providerRuntimeOf)
 import Cardano.KERI.Deployment.Registry.SessionReads (ProviderUnreadable (..), providerOutage)
@@ -206,7 +207,7 @@ standard output, and the exit status of its class. Every step of the command tha
 -}
 finishCommand :: TraceRequest -> Text -> (Tracer IO Trace -> IO Value) -> IO ()
 finishCommand request command body = do
-    code <- withCommandTracing request $ \tracer -> finishNaming (resultKeysOf command) tracer command Nothing (body tracer)
+    code <- withCommandTracing request $ \tracer -> finishNaming (resultKeysOf command) tracer command Nothing (namingLedgerRefusals (body tracer))
     exitWith code
 
 -- | What a command that sent nothing says: the check it can make, and that it cost nothing.

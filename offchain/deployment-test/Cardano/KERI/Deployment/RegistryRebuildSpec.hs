@@ -335,7 +335,7 @@ foldSpec = describe "a fold whose body is not seen to land ends as Singular ends
         , ("the node gave no answer for it", WaitEnds (\tx -> (open tx){waitStage = SubmissionWait}), Timeout, Just "submission", "it may or may not have been accepted: look for it on the chain")
         , ("the indexer did not show it", WaitEnds (\tx -> (open tx){waitStage = IndexedConfirmationWait}), Timeout, Just "indexed-confirmation", "did not reach the indexer")
         , ("the provider failed while it was awaited", ProviderFails, Partial, Nothing, "never resubmitted")
-        , ("the node refused it", LedgerRefuses, LedgerRefusal, Nothing, "refused by the node")
+        , ("the node refused it", LedgerRefuses, LedgerRefusal, Nothing, "refused by the provider for the ledger")
         ]
 
 -- | An attested registry whose attestation policy is published by the command, once.

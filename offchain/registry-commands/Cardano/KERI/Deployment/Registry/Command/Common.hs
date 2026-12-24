@@ -18,6 +18,7 @@ module Cardano.KERI.Deployment.Registry.Command.Common (
     productionWriter,
     reportingRebuilds,
     noteRebuild,
+    carryingFields,
     carryingRebuilds,
     sayingClosedWindow,
     sayingWhatLanded,
@@ -77,6 +78,7 @@ import Cardano.KERI.Deployment.Registry.Derivation (
  )
 import Cardano.KERI.Deployment.Registry.Files (FilesError (..), ReferenceRecord)
 import Cardano.KERI.Deployment.Registry.KeySource (OpenedSigner, openSigner)
+import Cardano.KERI.Deployment.Registry.LedgerRefusal (ledgerFailureNames, namingRefusal, refusedForFailures)
 import Cardano.KERI.Deployment.Registry.Provider (
     evidence,
     nonEmptyDirectory,
@@ -111,7 +113,7 @@ import Data.ByteString.Char8 qualified as B8
 import Data.Foldable (toList)
 import Data.IORef (IORef, modifyIORef', newIORef, readIORef)
 import Data.List (intercalate, isInfixOf, nub, (\\))
-import Data.Maybe (fromMaybe, isJust, isNothing, listToMaybe, mapMaybe)
+import Data.Maybe (isJust, isNothing, listToMaybe, mapMaybe)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
@@ -566,15 +568,21 @@ sayingClosedWindow kept action =
 added to them. A run that rebuilt nothing ends as it did. The failure is read where the write of the command lets it out, after Singular has said what it sent.
 -}
 carryingRebuilds :: IORef [Rebuilt] -> IO a -> IO a
-carryingRebuilds kept action =
+carryingRebuilds kept = carryingFields (rebuildsField <$> readIORef kept)
+
+{- | A run that fails says in its receipt what it held outside the call that threw: the class, the reason and the fields of the failure stay what they would have been, and the held fields
+it does not name yet are added to them. A run that held nothing ends as it did.
+-}
+carryingFields :: IO [(T.Text, Value)] -> IO a -> IO a
+carryingFields held action =
     action `catch` \failure -> do
-        rebuilt <- readIORef kept
-        if null rebuilt || isJust (fromException failure :: Maybe SomeAsyncException)
+        extra <- held
+        let (reported, inner) = reportedOf failure
+            CommandFailure class' why fields = endingOf inner
+            unsaid = [field | field@(label, _) <- extra, label `notElem` map fst fields]
+        if null unsaid || isJust (fromException failure :: Maybe SomeAsyncException)
             then throwIO failure
-            else do
-                let (reported, inner) = reportedOf failure
-                    CommandFailure class' why fields = endingOf inner
-                throwIO (markedLike reported (toException (CommandFailure class' why (fields <> rebuildsField rebuilt))))
+            else throwIO (markedLike reported (toException (CommandFailure class' why (fields <> unsaid))))
 
 -- | What the run of a deploy itself knows of its transactions, beside what Singular's receipt says of them.
 data Handled = Handled
@@ -596,7 +604,7 @@ sayingWhatLanded transactions handled action =
         terminal <- errorsAreATerminal
         unless (not terminal || isJust (fromException failure :: Maybe SomeAsyncException)) $ do
             known <- handled
-            mapM_ (say stderr) (stoppedLines transactions known (endingOf (snd (reportedOf failure))))
+            mapM_ (say stderr) (stoppedLines transactions known (namingRefusal (endingOf (snd (reportedOf failure)))))
         throwIO failure
 
 -- | Where one listed submission left its transaction.
@@ -673,7 +681,8 @@ stoppedLines transactions handled (CommandFailure _ why fields)
     reason
         -- the ledger names the closed validity window so
         | any ("OutsideValidityInterval" `isInfixOf`) (why : maybe [] pure answer) = "its time ran out"
-        | otherwise = fromMaybe why answer
+        | otherwise = maybe why byName answer
+    byName = T.unpack . refusedForFailures . ledgerFailureNames . T.pack
 
 {- | The class, the reason and the fields Singular's receipt gives a failure: the failure's own when a command classified it, those Singular exports for a wait that gave up
 ('waitEnding'), and a client refusal in the failure's words otherwise.

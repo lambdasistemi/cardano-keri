@@ -1,0 +1,156 @@
+#!/usr/bin/env bash
+# The demo shell of a release is pinned in the cache, or the run says in one line that it is not; the release never fails for it. Stand-ins take the place of
+# nix and cachix, so no network, no build, no upload and no pin: they record what they are asked and answer as each case tells them.
+#
+# Over the release workflow: the step runs on a pushed version tag only, has the cache's token and a job that has the cache's action.
+#
+#   test-pin-demo-shell [TREE]   the tree to check, default this one
+set -euo pipefail
+
+tree=$(cd "${1:-$(dirname "${BASH_SOURCE[0]}")/../..}" && pwd)
+script=$tree/scripts/release/pin-demo-shell.sh
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+failures=0
+
+fail() {
+    echo "pin-demo-shell: FAIL $*" >&2
+    failures=$((failures + 1))
+}
+
+mkdir -p "$work/bin" "$work/tree/offchain"
+cat >"$work/bin/nix" <<'EOF'
+#!/usr/bin/env bash
+echo "nix $*" >>"$case/calls"
+case "$*" in
+build*'--expr'*)
+    echo "$OUTPUTS" >"$case/listed"
+    echo /nix/store/eeee-cardano-keri-demo-evaluation
+    ;;
+build*'./offchain#demo')
+    [ ! -e "$case/build-fails" ] || exit 1
+    echo /nix/store/dddd-ckeri-demo-bin
+    ;;
+eval*)
+    [ ! -e "$case/eval-fails" ] || { echo "error: says nix" >&2; exit 1; }
+    cat "$case/trace" >&2
+    ;;
+path-info*)
+    for word in "$@"; do
+        case $word in *.drv^*) out=${word%.drv^*} && echo "$out" ;; esac
+    done
+    ;;
+*) exit 64 ;;
+esac
+EOF
+cat >"$work/bin/cachix" <<'EOF'
+#!/usr/bin/env bash
+echo "$*" >>"$case/cachix"
+case $1 in
+push) [ ! -e "$case/push-refused" ] ;;
+pin) [ ! -e "$case/pin-refused" ] ;;
+*) exit 64 ;;
+esac
+EOF
+chmod +x "$work/bin/"*
+
+named="warning: built '%s' during evaluation due to an import from derivation"
+
+# new NAME: a case where the shell builds and two imports are named, one of them twice
+new() {
+    case=$work/$1
+    mkdir -p "$case"
+    : >"$case/calls"
+    : >"$case/cachix"
+    : >"$case/listed"
+    # shellcheck disable=SC2059 # the format is the line Nix prints
+    printf "$named\n" /nix/store/aaaa-plan.drv^out /nix/store/bbbb-ghc.drv^out /nix/store/aaaa-plan.drv^out >"$case/trace"
+    token=a-token
+    export case
+}
+
+run() {
+    got=0
+    PATH="$work/bin:$PATH" CACHIX_AUTH_TOKEN=$token bash "${1:-$script}" "$work/tree" >"$case/out" 2>&1 || got=$?
+    out=$(cat "$case/out")
+}
+
+pinned_both() {
+    [ "$(cat "$case/cachix")" = "push paolino /nix/store/dddd-ckeri-demo-bin /nix/store/eeee-cardano-keri-demo-evaluation
+pin paolino cardano-keri-demo-shell /nix/store/dddd-ckeri-demo-bin --keep-revisions 2
+pin paolino cardano-keri-demo-evaluation /nix/store/eeee-cardano-keri-demo-evaluation --keep-revisions 2" ]
+}
+
+# not_pinned WHY: exit 0, one warning line saying WHY, and no pin after it
+not_pinned() {
+    [ "$got" = 0 ] || fail "${case##*/}: exit $got, the release would fail"
+    [ "$(grep -c '^::warning::the demo shell is not pinned in the cache: ' <<<"$out")" = 1 ] || fail "${case##*/}: not one warning line"
+    grep -qF -- "$1" <<<"$out" || fail "${case##*/}: does not say '$1'"
+    ! grep -q '^pinned ' <<<"$out" || fail "${case##*/}: says it pinned"
+}
+
+new all-goes-well
+run
+[ "$got" = 0 ] || fail "all-goes-well: exit $got"
+pinned_both || fail "all-goes-well: cachix was asked: $(cat "$case/cachix")"
+[ "$(cat "$case/listed")" = "/nix/store/aaaa-plan
+/nix/store/bbbb-ghc" ] || fail "all-goes-well: the evaluation path holds '$(cat "$case/listed")'"
+grep -q '^nix eval .*--option trace-import-from-derivation true --option eval-cache false ./offchain#demo.drvPath$' "$case/calls" ||
+    fail "all-goes-well: the imports are not asked of a fresh evaluation"
+
+new no-token
+token=
+run
+not_pinned "no cache token"
+[ ! -s "$case/calls" ] && [ ! -s "$case/cachix" ] || fail "no-token: something was run"
+
+new shell-does-not-build
+: >"$case/build-fails"
+run
+not_pinned "did not build"
+
+new evaluation-fails
+: >"$case/eval-fails"
+run
+not_pinned "evaluation of the demo shell failed"
+
+new no-import-named
+: >"$case/trace"
+run
+not_pinned "named no import from derivation"
+[ ! -s "$case/cachix" ] || fail "no-import-named: cachix was asked"
+
+new push-fails
+: >"$case/push-refused"
+run
+not_pinned "the push to the cache failed"
+! grep -q '^pin ' "$case/cachix" || fail "push-fails: pinned after a failed push"
+
+new token-may-not-pin
+: >"$case/pin-refused"
+run
+not_pinned "may not be allowed to pin"
+
+# Control: each of these changes to the script has to be seen by the first case.
+spoiled() { # spoiled NAME SED
+    new "control-$1"
+    sed "$2" "$script" >"$case/script.sh"
+    ! cmp -s "$script" "$case/script.sh" || fail "control $1: the change did not apply"
+    run "$case/script.sh"
+    ! pinned_both || fail "control $1: accepted"
+}
+spoiled keeps-one-release 's/^keep=2$/keep=1/'
+spoiled no-evaluation-pin '/^pin cardano-keri-demo-evaluation/d'
+spoiled no-push '/^cachix push /d'
+
+# --- the release workflow
+step=$(yq -o=json '.' "$tree/.github/workflows/release.yml" |
+    jq -c '[.jobs[] | select(any(.steps[]; (.uses // "") | startswith("cachix/cachix-action@"))) | .steps[] | select((.run // "") | test("pin-demo-shell"))]')
+[ "$(jq length <<<"$step")" = 1 ] || fail "release.yml: not one step, in a job with the cache's action, runs the script"
+# shellcheck disable=SC2016 # the expression of the workflow, as written
+[ "$(jq -r '.[0].if' <<<"$step")" = "env.publish == 'true' && github.event_name == 'push'" ] || fail "release.yml: the step is not for a pushed version tag only"
+[ "$(jq -r '.[0]."continue-on-error"' <<<"$step")" = true ] || fail "release.yml: a failure of the step would fail the release"
+jq -e '.[0].env.CACHIX_AUTH_TOKEN' <<<"$step" >/dev/null || fail "release.yml: the step has no cache token"
+
+[ "$failures" = 0 ] || exit 1
+echo "pin-demo-shell: OK"

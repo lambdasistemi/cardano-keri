@@ -7,17 +7,15 @@ set -euo pipefail
 # end-to-end and command-line suites, not here.
 
 cd "$(dirname "$0")/.."
+# shellcheck source=curl-with-token.sh
+source scripts/curl-with-token.sh
 
 # Recorded history of the version 1 generation: the recorded checkpoint output
 # is checked on Koios without decoding its datum (the version 2 `status`
 # reader is covered by the end-to-end and command-line suites). The token name
 # is the blake2b-256 of the checkpoint domain tag, the E code and the AID digest.
 koios_utxo_info() { # <tx#ix>: the Koios record of that output
-  local args=(--fail --silent --show-error)
-  if [[ -n "${KOIOS_TOKEN:-}" ]]; then
-    args+=(--header "Authorization: Bearer $KOIOS_TOKEN")
-  fi
-  curl "${args[@]}" --request POST https://preprod.koios.rest/api/v1/utxo_info \
+  curl_with_token KOIOS_TOKEN --fail --silent --show-error --request POST https://preprod.koios.rest/api/v1/utxo_info \
     --header 'Content-Type: application/json' \
     --data "$(jq -cn --arg ref "$1" '{_utxo_refs: [$ref], _extended: true}')"
 }
@@ -128,11 +126,7 @@ test "$ambiguous_line" -lt "$unlisted_line"
 
 if [[ -n "${CKERI_BIN:-}" ]]; then
   payload="$(jq -cn --arg a "$premint_txid" --arg b "$register_txid" '{_tx_hashes: [$a, $b]}')"
-  curl_args=(--fail --silent --show-error)
-  if [[ -n "${KOIOS_TOKEN:-}" ]]; then
-    curl_args+=(--header "Authorization: Bearer $KOIOS_TOKEN")
-  fi
-  tx_info="$(curl "${curl_args[@]}" --request POST \
+  tx_info="$(curl_with_token KOIOS_TOKEN --fail --silent --show-error --request POST \
     https://preprod.koios.rest/api/v1/tx_info \
     --header 'Content-Type: application/json' --data "$payload")"
   jq -e 'length == 2 and all(.[]; .block_hash != null)' <<<"$tx_info" >/dev/null
@@ -264,10 +258,7 @@ check_historical_register_base_assertions() (
       --header 'Content-Type: application/json'
       --data "$tx_payload"
     )
-    if [[ -n "${KOIOS_TOKEN:-}" ]]; then
-      curl_args+=(--header "Authorization: Bearer $KOIOS_TOKEN")
-    fi
-    tx_info="$(curl "${curl_args[@]}")"
+    tx_info="$(curl_with_token KOIOS_TOKEN "${curl_args[@]}")"
     jq -e '
       length == 6
       and all(.[];

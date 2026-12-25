@@ -288,6 +288,21 @@ jobs:
           github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#jq
           github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#yq-go
           --command bash scripts/release/test-pin-demo-shell
+      # Every account of a runner can read the arguments of every process. The scripts that send a token are run with a stand-in curl and a made-up token, and the
+      # lines of scripts/ and the workflows are read for a token put on a command line.
+      - name: No token stands in a program's arguments
+        run: >-
+          nix shell
+          github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash
+          github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils
+          github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#diffutils
+          github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#findutils
+          github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gawk
+          github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnugrep
+          github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnused
+          github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#jq
+          github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#yq-go
+          --command bash scripts/test-token-not-in-arguments
 
   # #656: the Onchain (Aiken) check is several parallel jobs, and the required status "Onchain (Aiken)" is the last job below, which needs them all. On a pull request
   # whose changed paths are all ones the jobs never read (scripts/onchain-scope.sh), the jobs are skipped and the required status still reports success.
@@ -995,7 +1010,6 @@ jobs:
             nixpkgs#jq \
             --command env \
               CKERI_BIN=./result/bin/ckeri \
-              KOIOS_TOKEN="$KOIOS_TOKEN" \
               bash scripts/check-register-acceptance-transcript.sh
 
   m1-advance:
@@ -1023,7 +1037,6 @@ jobs:
             nixpkgs#jq \
             --command env \
               CKERI_BIN=./result/bin/ckeri \
-              KOIOS_TOKEN="$KOIOS_TOKEN" \
               bash scripts/check-advance-acceptance-transcript.sh
 
   m1-close:
@@ -1052,7 +1065,6 @@ jobs:
             nixpkgs#jq \
             --command env \
               CKERI_BIN=./result/bin/ckeri \
-              KOIOS_TOKEN="$KOIOS_TOKEN" \
               bash scripts/check-close-acceptance-transcript.sh
 
   e2e-sweep:

@@ -40,11 +40,34 @@ nix.settings.extra-trusted-public-keys = [ "paolino.cachix.org-1:ecmgO3CXdgSWA2c
 nix build --dry-run /nix/store/ix5jbcwkc1im2p85kyv16zp8amnf8ddx-keri-1.3.5
 ```
 
-With the caches added, the answer says what `will be fetched`, this path among it, and nothing is downloaded. If it says `don't know how to build these paths` and names this path, the service does not use the project's cache (or the cache lacks it then): look again at the file of the table and whether the service was restarted. With `warning: ignoring untrusted substituter`, the lines are in your account's own file and not in the computer's. Once the shell has been opened on this computer the command prints nothing, and shows nothing.
+The check downloads nothing. What it says of the path decides:
+
+1. **No list and no `error:`, or the path under `will be fetched`:** good, whatever warnings stand beside it. Go on to the next command. (Nothing is printed once the shell has been opened on this computer, by you or by whoever prepared it.)
+2. **`don't know how to build these paths`, naming it:** see that this page's two lines are in the file of the table, not only in your account's own settings (a `warning: ignoring untrusted substituter` that names one of these two caches says they are in the wrong one), and that the service was restarted; correct, and type the check once more.
+3. **Still not found:** go on to the next command, which decides.
 
 (For whoever keeps this page: the path is the `keri` library that the shell's `kli` runs on. It is not tied to a commit of this project and changes only when that library, or what it is built with, changes. The new one is read on a computer that holds the release's shell: `nix path-info -r "$(nix build --no-link --print-out-paths 'github:lambdasistemi/cardano-keri/v0.15.0?dir=offchain#demo')" | grep -- '-keri-1\.3\.5$'`, with the address of that release.)
 
-Then open the shell once, as step 0 does.
+**Then see whether the whole shell is there.** This comes after the check above, not in its place:
+
+```sh outside
+nix build --dry-run --no-link 'github:lambdasistemi/cardano-keri/v0.15.0?dir=offchain#demo'
+```
+
+It may first print lines about downloading or unpacking sources; they are not the answer, so wait for the command to end. Then:
+
+| answer | what it means | what to do next |
+|---|---|---|
+| no list, no `error:`, no `busy` line | the whole shell is on this computer | go on: it opens at once and needs no cache |
+| `will be fetched`, and no `will be built` | the caches hold what is missing | open the shell now, the day before: that downloads it |
+| any `will be built`, one or a thousand, with or without a `will be fetched` list | the computer is not ready for the day | finish it beforehand. If you use the caches, check their settings with the command above, and after a correction ask again. If the settings are in order, or you do not want the caches, open the shell now and allow the hours a build from source can take |
+| `HTTP error 403`, `API rate limit exceeded` | GitHub did not say which commit the release is | stop, wait until GitHub's hour has passed, and ask again. Do not go on to the entry: it asks GitHub the same question |
+| `SQLite database ... is busy`, and no list | another Nix is at work on this computer | wait for it to end, and ask again |
+| any other `error:` | there is no answer, which is not the same as nothing to do | do not go on to the entry; send the organisers the output as it is |
+
+Without the caches this command does more than ask: before it answers it may download and build things itself (on 24 December, in a copy of `6d287472` without its cache settings and with neither of the two caches, it built more than a hundred things before it answered, and the answer listed 1455 still to build).
+
+Then open the shell once, as step 0 does, unless a row above says to wait or to stop.
 
 **Long values are pasted, never dictated or typed from a spoken line.** The entry line of the shell, every address and URL, every identifier, transaction reference and state token is a long string that cannot be read aloud and typed back without a mistake. As the advisor, send each such value in a code block of its own, one value to a block, and tell the person to paste it; a command that holds one is sent as the one line that holds it.
 
@@ -72,7 +95,7 @@ Roles: **controller** (deploys the registry, books, owns the identifier), **fold
 | 4 | `ckeri registry register --signing-key-vault controller.vault --kli-export <EXPORT_FILE> --deposit 77000000` | yes, controller |
 | 5 | the same command again | yes, controller |
 | 6 | `ckeri registry fold --signing-key-vault folder.vault --pending <REQUEST_1>` | yes, folder |
-| 7 | `ckeri registry fold --signing-key-vault folder.vault --pending <REQUEST_2>`, then `ckeri registry fold --signing-key-vault folder.vault` | no, when request 2 is the only one waiting in the registry (step 7) |
+| 7 | (1) `ckeri registry fold --signing-key-vault folder.vault --pending <REQUEST_2>`. **With a given registry, only (1), then step 8.** Otherwise then (2) `ckeri registry fold --signing-key-vault folder.vault` | no, when request 2 is the only one waiting in the registry (step 7) |
 | 8 | `ckeri registry return --signing-key-vault returner.vault --request <REQUEST_2>` before the deadline | no |
 | 9 | `sleep <SECONDS>`, then the return command of step 8 again | yes, returner |
 | 10 | the step 4 command again, then with a `--deposit` one lovelace under the floor (61999999) | no |
@@ -110,7 +133,7 @@ Entry, by the last release: enter once and type every command inside this shell 
 nix shell --ignore-env --keep-env-var HOME --keep-env-var TERM 'github:lambdasistemi/cardano-keri/v0.15.0?dir=offchain#demo' --command bash --noprofile --norc
 ```
 
-The first time, this line asks GitHub which commit the release is. GitHub answers 60 such questions an hour for one network address without a login, then refuses (`HTTP error 403`, `API rate limit exceeded`). So **open the shell once before the talk**, on the computer and with the account you will use: after that the shell opens also when GitHub refuses or the network is gone. That is said of the shell alone, not of the demonstration: the later commands of this page talk to the chain and to the witnesses.
+The first time, this line asks GitHub which commit the release is. GitHub answers 60 such questions an hour for one network address without a login, then refuses (`HTTP error 403`, `API rate limit exceeded`). So **open the shell once before the talk**, on the computer and with the account and home folder you will use: after that the shell opens also when GitHub refuses or the network is gone. That is said of the shell alone, not of the demonstration: the later commands of this page talk to the chain and to the witnesses. The account and the home folder matter for a second reason: the sources are downloaded once for each account, by its first command that asks for the shell (the second check of [The day before](#the-day-before), or the entry), also on a computer that already holds the programs. Lines such as `[11.6 MiB DL] copying '«github:NixOS/nixpkgs/…»'` show it; an entry that did this with a new home folder took 85 seconds when measured on 25 December. Those lines are expected then. What must not happen on the day is anything to be built.
 
 A registry created before design E (the 9 December demo's) is read with the tag's own shell, `nix develop --ignore-environment --keep HOME --keep TERM 'github:lambdasistemi/cardano-keri/demo-2026-12-09?dir=offchain#demo'`; the current entry does not read it. That older shell's flake still offers a cache, so Nix may ask about `cache.iog.io` first: Enter at each question.
 
@@ -188,7 +211,7 @@ Then start the chain, which pays the three addresses as it starts. Open a second
 devnet --protocol-version 11 --evidence-dir evidence --fund-address <CONTROLLER_ADDRESS>:6:5000000000 --fund-address <FOLDER_ADDRESS>:4:500000000 --fund-address <RETURNER_ADDRESS>:4:500000000
 ```
 
-The start takes about five minutes (4 min 37 s on a second start of a warm machine, 23 December), nearly all of it the chain raising its protocol version, which waits for three of its own 90-second epochs; nothing on the machine shortens it. Start it before the people watching arrive. It prints many lines of its own: say so before the person types it, and have them wait. When the chain is up and the wallets are paid it prints one line of JSON, the one that begins `{"independentSourceDirectory"`, and it keeps running: leave that terminal alone until the demo ends (Ctrl-C there stops the chain, and everything on it is gone). From that line take `providerUrl` and `networkTimeDirectory`, and in the first terminal type:
+The start takes about five minutes (4 min 37 s on a second start of a warm machine, 23 December), nearly all of it the chain raising its protocol version, which waits for three of its own 90-second epochs; nothing on the machine shortens it. Start it before the people watching arrive. It prints many lines of its own: say so before the person types it, and have them wait. **The sign that a wallet is paid** is a line in this terminal, one for each address, printed once the payment is confirmed: `devnet: funded <ADDRESS> with 6 outputs of 5000000000 lovelace` for the controller, and the same with `4 outputs of 500000000 lovelace` for the folder and for the returner. No command of the demo shell shows a balance: these three lines are how the person sees the money before the deploy. When the chain is up and the wallets are paid it prints one line of JSON, the one that begins `{"independentSourceDirectory"`, and it keeps running: leave that terminal alone until the demo ends (Ctrl-C there stops the chain, and everything on it is gone). From that line take `providerUrl` and `networkTimeDirectory`, and in the first terminal type:
 
 ```sh
 demo-settings --koios-url <PROVIDER_URL> --network-magic 42 --network-time <NETWORK_TIME_DIRECTORY>
@@ -396,11 +419,17 @@ Asks `Vault passphrase:` (hidden). Expected (22 December, 16.3 s): `registry fol
 
 ## Step 7. Row a: the fold refuses the duplicate (signs nothing when request 2 is the only one waiting)
 
+This step has two commands, given one after the other: do not go on to step 8 after the first. (A registry that was given to the person is the exception, told at the second.)
+
+**Command 1 of 2:**
+
 ```sh
 ckeri registry fold --signing-key-vault folder.vault --pending <REQUEST_2>
 ```
 
-Asks for the passphrase, then (observed, exit 10) the receipt's reason: `registry fold refused before anything was submitted: KeyAlreadyRegistered "<AID>"`, `left: 1`, `nothing was submitted; nothing was spent`. Then the discovered variant, the same without `--pending`. **It folds whatever the registry has to fold:** in the registry of step 2 only request 2 is waiting, and it is refused; in a registry others use too, it may find another person's request, fold it, and spend the folder's fee, so with a given registry leave this command out:
+Asks for the passphrase, then (observed, exit 10) the receipt's reason: `registry fold refused before anything was submitted: KeyAlreadyRegistered "<AID>"`, `left: 1`, `nothing was submitted; nothing was spent`.
+
+**Command 2 of 2**, the discovered variant, the same without `--pending`. **It folds whatever the registry has to fold:** in the registry of step 2 only request 2 is waiting, and it is refused; in a registry others use too, it may find another person's request, fold it, and spend the folder's fee, so with a given registry leave this command out:
 
 ```sh
 ckeri registry fold --signing-key-vault folder.vault

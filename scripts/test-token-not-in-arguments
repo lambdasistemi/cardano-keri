@@ -1,0 +1,307 @@
+#!/usr/bin/env bash
+# Usage: scripts/test-token-not-in-arguments [<tree>]    (needs bash, coreutils, diffutils, gawk, gnugrep, gnused, jq, yq; asks nothing of any server)
+#
+# No program is given a token as an argument, because every account of a machine can read the arguments of every process. The four scripts that send one are run with
+# a stand-in curl first on PATH and a token made up for the run:
+#   scripts/release-lookup.sh, sourced, with GITHUB_TOKEN;
+#   scripts/check-{register,advance,close}-acceptance-transcript.sh with KOIOS_TOKEN, each by the step of .github/workflows/ci.yml that runs it, with a stand-in nix
+#   that starts what follows --command.
+# For each: the script makes all its requests, every request carries the header, read from a pipe of the shell, and the token stands in no argument of curl, jq or nix
+# and not in the trace of bash -x. Without the token, unset or empty, no header goes. Controls alter a copy and require the failure: the header back in an argument,
+# the header dropped, the trace left on, the token back on the env line of a step, and the token taken out of the step's environment.
+#
+# Beside those runs, the lines of scripts/ and .github/workflows/ are read for the two ways this came in, so that a new one does not come in unnoticed: a variable
+# named after a token, secret, passphrase, password or passcode, or a workflow's secret, assigned on a command line (`env NAME="$NAME"`); and an authorization header
+# written after -H or --header. This reads text, and does not see: a header put together in a variable or an array and passed on; a variable named otherwise; a
+# program's own flag that takes a token, user or passcode (curl's --user and --oauth2-bearer are two); a token inside an address; under scripts/, an assignment alone on its line that is an
+# element of an array; and files elsewhere (the justfile, nix/, the flake).
+#
+# The answers of the provider are placeholders and the stand-in jq lets the scripts' assertions over a placeholder pass: this judges what is sent, not what comes back.
+set -uo pipefail
+
+tree=$(cd "${1:-$(dirname "$0")/..}" && pwd) || exit 1
+work=$(mktemp -d) || exit 1
+trap 'rm -rf -- "$work"' EXIT
+made_up="made-up-token-of-this-run-$RANDOM$RANDOM"
+header='Authorization: Bearer'
+real_jq=$(command -v jq) || { echo "FAIL: jq is not on PATH" >&2; exit 1; }
+# the requests each script makes, all of them: the test is not satisfied by the first
+declare -A requests=([register]=4 [advance]=1 [close]=5)
+
+mkdir "$work/bin" || exit 1
+cat >"$work/bin/curl" <<'STAND_IN'
+#!/usr/bin/env bash
+set -uo pipefail
+record=$(mktemp -d "$RECORD/curl.XXXXXX")
+printf '%s\n' "$@" >"$record/arguments"
+: >"$record/headers"
+: >"$record/sources"
+previous='' out='' url='' data=''
+for argument in "$@"; do
+  case $previous in
+    -H | --header)
+      if [[ $argument == @* ]]; then
+        if [[ -p ${argument#@} ]]; then echo pipe >>"$record/sources"; else echo "not a pipe" >>"$record/sources"; fi
+        cat -- "${argument#@}" >>"$record/headers"
+      else
+        printf '%s\n' "$argument" >>"$record/headers"
+      fi
+      ;;
+    -o) out=$argument ;;
+    --data) data=$argument ;;
+  esac
+  [[ $argument != *://* ]] || url=$argument
+  previous=$argument
+done
+case $url in
+  */releases/tags/*)
+    [[ -z $out ]] || printf '{"tag_name":"%s","draft":false,"prerelease":false}' "${url##*/}" >"$out"
+    printf '%s' "${ANSWER_STATUS:-200}"
+    exit "${ANSWER_EXIT:-0}"
+    ;;
+esac
+case $data in
+  *'#99'*) echo 'placeholder absent' ;;
+  *_utxo_refs*) echo "placeholder held $data" ;;
+  *) echo placeholder ;;
+esac
+STAND_IN
+cat >"$work/bin/jq" <<'STAND_IN'
+#!/usr/bin/env bash
+set -uo pipefail
+printf '%s\n' "$@" >>"$RECORD/jq.arguments"
+for argument in "$@"; do
+  [[ $argument != -n && $argument != -cn && ! -f $argument ]] || exec "$REAL_JQ" "$@"
+done
+input=$(cat)
+case $input in
+  'placeholder absent') exit 1 ;;
+  'placeholder held '*)
+    # the first token name asked of an output is the one it holds; another name is refused, as the script's own control wants
+    name='' previous='' before=''
+    for argument in "$@"; do
+      [[ $before != --arg || $previous != name ]] || name=$argument
+      before=$previous previous=$argument
+    done
+    key=$RECORD/held.$(printf '%s' "$input" | cksum | tr ' ' '-')
+    [[ -f $key ]] || printf '%s' "$name" >"$key"
+    [[ $(<"$key") == "$name" ]]
+    ;;
+  placeholder) [[ $1 != -r ]] || { printf 'a%.0s' {1..64}; echo; } ;;
+  *) "$REAL_JQ" "$@" <<<"$input" ;;
+esac
+STAND_IN
+cat >"$work/bin/nix" <<'STAND_IN'
+#!/usr/bin/env bash
+set -uo pipefail
+printf '%s\n' "$@" >>"$RECORD/nix.arguments"
+[[ $1 != build ]] || exit 0
+while [[ $# -gt 0 && $1 != --command ]]; do shift; done
+[[ $# -gt 1 ]] || { echo "stand-in nix: no --command" >&2; exit 2; }
+shift
+exec "$@"
+STAND_IN
+chmod +x "$work/bin/curl" "$work/bin/jq" "$work/bin/nix" || exit 1
+cat >"$work/lookup.sh" <<'DRIVER'
+set -euo pipefail
+fail() { echo "FAIL: $*" >&2; exit 9; }
+source "$1/scripts/release-lookup.sh"
+published_release https://lookup.invalid/repos/owner/repository v1.0.0
+DRIVER
+
+# run <record> <tree> <set|empty|unset> <command>... : the command in the tree, with the stand-ins; a token reaches it through the environment only
+run() {
+  local record=$1 at=$2 state=$3
+  shift 3
+  mkdir -p "$record"
+  (
+    cd "$at" || exit 1
+    unset KOIOS_TOKEN GITHUB_TOKEN
+    case $state in
+      set) export KOIOS_TOKEN="$made_up" GITHUB_TOKEN="$made_up" ;;
+      empty) export KOIOS_TOKEN='' GITHUB_TOKEN='' ;;
+    esac
+    export RECORD="$record" REAL_JQ="$real_jq" PATH="$work/bin:$PATH" CKERI_BIN=stand-in
+    # a request that got past the stand-in would reach no server
+    export http_proxy=http://127.0.0.1:9 https_proxy=http://127.0.0.1:9
+    "$@"
+  ) </dev/null >"$record/output" 2>"$record/trace"
+}
+
+# judge <record> <requests> <set|empty|unset> : one line for each thing wrong with what was recorded
+judge() {
+  local record=$1 expected=$2 state=$3 made=0 request
+  for request in "$record"/curl.*/; do
+    [[ -d $request ]] || continue
+    made=$((made + 1))
+    ! grep -qF -- "$made_up" "$request/arguments" || echo "the token stands in the arguments of curl"
+    if [[ $state == set ]]; then
+      [[ $(grep -cxF -- "$header $made_up" "$request/headers") == 1 ]] || echo "a request goes without the token"
+      [[ $(<"$request/sources") == pipe ]] || echo "the header is not read from a pipe of the shell"
+    else
+      ! grep -qi '^authorization' "$request/headers" || echo "a request carries a header although there is no token"
+      ! grep -q '^@' "$request/arguments" || echo "curl is given a header source although there is no token"
+    fi
+  done
+  [[ $made == "$expected" ]] || echo "$made requests where the script makes $expected"
+  ! grep -qsF -- "$made_up" "$record/jq.arguments" || echo "the token stands in the arguments of jq"
+  ! grep -qsF -- "$made_up" "$record/nix.arguments" || echo "the token stands in the arguments of nix"
+  ! grep -qF -- "$made_up" "$record/trace" || echo "the token is printed under bash -x"
+}
+
+failures=0
+report() { # <label> <record> <status> <wanted status> <judged lines>
+  local label=$1 record=$2 status=$3 wanted=$4 wrong=$5
+  [[ $status == "$wanted" ]] || wrong+=$'\n'"status $status where $wanted is right: $(grep -v '^+' "$record/trace" | tail -n 3 | sed "s/$made_up/<the token>/g")"
+  wrong=$(grep . <<<"$wrong" | sort | uniq -c | sed 's/^ *\([0-9]*\) /\1x /')
+  if [[ -z $wrong ]]; then
+    echo "ok   $label"
+  else
+    failures=$((failures + 1))
+    sed "s/^/FAIL $label: /" <<<"$wrong"
+  fi
+}
+
+step_of() { # <tree> <name>: the run text of the step of ci.yml that runs the transcript check
+  yq -r ".jobs.\"m1-$2\".steps[] | select(.run != null) | .run" "$1/.github/workflows/ci.yml"
+}
+
+# by_step <record> <tree> <name> <state> : the transcript check as the hosted step runs it
+by_step() {
+  local record=$1 at=$2 name=$3 state=$4
+  mkdir -p "$record"
+  step_of "$at" "$name" >"$record/step"
+  run "$record" "$at" "$state" bash -eo pipefail "$record/step"
+}
+
+# ---- the three transcript checks ----
+for name in register advance close; do
+  script=scripts/check-$name-acceptance-transcript.sh
+  declared=$(yq -r ".jobs.\"m1-$name\".steps[] | select(.run != null) | .env.KOIOS_TOKEN" "$tree/.github/workflows/ci.yml")
+  [[ $declared == '${{ secrets.KOIOS_TOKEN }}' ]] || { echo "FAIL $name: the step's environment does not take KOIOS_TOKEN from the secret"; failures=$((failures + 1)); }
+  by_step "$work/$name-step" "$tree" "$name" set
+  status=$?
+  report "$name: the hosted step, with a token" "$work/$name-step" "$status" 0 "$(judge "$work/$name-step" "${requests[$name]}" set)"
+  run "$work/$name-x" "$tree" set bash -x "$script"
+  status=$?
+  report "$name: traced with bash -x" "$work/$name-x" "$status" 0 "$(judge "$work/$name-x" "${requests[$name]}" set)"
+  for state in unset empty; do
+    run "$work/$name-$state" "$tree" "$state" bash "$script"
+    status=$?
+    report "$name: with the token $state" "$work/$name-$state" "$status" 0 "$(judge "$work/$name-$state" "${requests[$name]}" "$state")"
+  done
+done
+
+# ---- the release lookup ----
+for state in set unset empty; do
+  run "$work/lookup-$state" "$tree" "$state" bash "$work/lookup.sh" "$tree"
+  status=$?
+  report "lookup: with the token $state" "$work/lookup-$state" "$status" 0 "$(judge "$work/lookup-$state" 1 "$state")"
+done
+run "$work/lookup-x" "$tree" set bash -x "$work/lookup.sh" "$tree"
+status=$?
+report "lookup: traced with bash -x" "$work/lookup-x" "$status" 0 "$(judge "$work/lookup-x" 1 set)"
+# what it asks, apart from the token, and what it makes of each answer
+kept=$(cat "$work"/lookup-unset/curl.*/arguments)
+for argument in --silent --show-error --location --max-time 60 'Accept: application/vnd.github+json' '%{http_code}' https://lookup.invalid/repos/owner/repository/releases/tags/v1.0.0; do
+  grep -qxF -- "$argument" <<<"$kept" || { echo "FAIL lookup: curl is no longer given $argument"; failures=$((failures + 1)); }
+done
+for answer in '404 0 1 ' '000 37 1 ' '500 0 9 it answered 500' '000 28 9 curl exit 28'; do
+  read -r code leaves wanted words <<<"$answer"
+  record=$work/lookup-$code-$leaves
+  ANSWER_STATUS=$code ANSWER_EXIT=$leaves run "$record" "$tree" set bash "$work/lookup.sh" "$tree"
+  status=$?
+  wrong=$(judge "$record" 1 set)
+  [[ -z $words ]] || grep -qF -- "$words" "$record/trace" || wrong+=$'\n'"the message does not say: $words"
+  report "lookup: answer $code, curl exit $leaves" "$record" "$status" "$wanted" "$wrong"
+done
+
+# ---- the controls ----
+# control <name> <file> <sed expression> <words the judge must say> <lookup|traced|register>
+control() {
+  local name=$1 file=$2 change=$3 words=$4 through=$5 copy=$work/copy-$1 said
+  mkdir -p "$copy"
+  cp -r "$tree/scripts" "$tree/deploy" "$tree/.github" "$copy/" || exit 1
+  sed -i -e "$change" "$copy/$file" 2>/dev/null
+  if [[ ! -f $copy/$file ]] || cmp -s "$tree/$file" "$copy/$file"; then
+    echo "FAIL control $name: the copy of $file was not changed"
+    failures=$((failures + 1))
+    return
+  fi
+  if [[ $through == lookup ]]; then
+    run "$copy-record" "$copy" set bash "$work/lookup.sh" "$copy"
+    said=$(judge "$copy-record" 1 set)
+  elif [[ $through == traced ]]; then
+    run "$copy-record" "$copy" set bash -x "$work/lookup.sh" "$copy"
+    said=$(judge "$copy-record" 1 set)
+  else
+    by_step "$copy-record" "$copy" register set
+    said=$(judge "$copy-record" "${requests[register]}" set)
+  fi
+  if grep -qF -- "$words" <<<"$said"; then
+    echo "ok   control $name: refused ($words)"
+  else
+    echo "FAIL control $name: not refused for '$words'"
+    failures=$((failures + 1))
+  fi
+}
+
+variable=KOIOS_TOKEN
+control "the header back in an argument" scripts/curl-with-token.sh 's|--header @<([^)]*)|--header "'"$header"' ${!name}"|' "the token stands in the arguments of curl" lookup
+control "the header dropped" scripts/curl-with-token.sh 's|--header @<([^)]*) ||' "a request goes without the token" lookup
+control "the header dropped, under a transcript check" scripts/curl-with-token.sh 's|--header @<([^)]*) ||' "a request goes without the token" register
+control "the trace left on" scripts/curl-with-token.sh 's|set +x; ||' "the token is printed under bash -x" traced
+control "the token back on the env line" .github/workflows/ci.yml "/--command env/a\\              $variable=\"\$$variable\" \\\\" "the token stands in the arguments of nix" register
+control "the token taken out of the step's environment" .github/workflows/ci.yml "s|--command env|--command env -u $variable|" "a request goes without the token" register
+
+# ---- the text of scripts/ and the workflows ----
+name_of_a_secret='[A-Z0-9_]*(TOKEN|SECRET|PASSPHRASE|PASSWORD|PASSCODE)[A-Z0-9_]*'
+assigned='(^|[^A-Za-z0-9_])[A-Z][A-Z0-9_]*=["'\'']?(\$\{?'"$name_of_a_secret"'|\$\{\{ *(secrets\.|github\.token))'
+sent='(^|[^A-Za-z0-9_-])(-H|--header)([[:space:]]+|=)?["'\'']?[[:space:]]*(Proxy-)?[Aa]uthorization'
+# the shell's own export, local, readonly and declare start no program; nor does an assignment alone on a line of a script. In a workflow the latter is reported: in a
+# folded `run:` the next line belongs to the same command without a backslash.
+of_the_shell='^[^:]+:[0-9]+:[[:space:]]*(export|local|readonly|declare)[[:space:]]|^scripts/[^:]+:[0-9]+:[[:space:]]*[A-Z][A-Z0-9_]*=[^[:space:]]*[[:space:]]*$'
+
+text_guard() { # <tree> : the lines that would put a token into a program's arguments, as <file>:<line>:<text>
+  (
+    cd "$1" || exit 1
+    grep -rInE -- "$assigned" scripts .github/workflows | grep -vE -- "$of_the_shell"
+    grep -rInE -- "$sent" scripts .github/workflows
+  )
+}
+
+found=$(text_guard "$tree")
+if [[ -z $found ]]; then
+  echo "ok   text of scripts/ and the workflows: no token on a command line"
+else
+  failures=$((failures + 1))
+  sed 's/^/FAIL a token on a command line: /' <<<"$found" | cut -c1-200
+fi
+
+# guard_control <name> <file> <line> : a copy with the line added is reported
+guard_control() {
+  local name=$1 file=$2 line=$3 copy=$work/guard-$1
+  mkdir -p "$copy"
+  cp -r "$tree/scripts" "$tree/.github" "$copy/" || exit 1
+  printf '%s\n' "$line" >>"$copy/$file"
+  local said
+  said=$(text_guard "$copy")
+  if grep -qF -- "$line" <<<"$said"; then
+    echo "ok   control $name: reported"
+  else
+    echo "FAIL control $name: not reported"
+    failures=$((failures + 1))
+  fi
+}
+expression='${{'
+guard_control "a token on an env line of a script" scripts/release-lookup.sh "env $variable=\"\$$variable\" true"
+guard_control "a token alone on a line of a workflow" .github/workflows/ci.yml "              $variable=\"\$$variable\""
+guard_control "a secret written into a command of a workflow" .github/workflows/ci.yml "        run: env PROVIDER_KEY=\"$expression secrets.PROVIDER_KEY }}\" true"
+guard_control "an authorization header in an argument" scripts/release-lookup.sh "curl -H \"$header \$value\" https://lookup.invalid"
+
+if [[ $failures -eq 0 ]]; then
+  echo "no token in a program's arguments: OK"
+else
+  echo "no token in a program's arguments: FAILED ($failures)"
+  exit 1
+fi

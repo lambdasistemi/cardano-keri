@@ -40,7 +40,11 @@ nix.settings.extra-trusted-public-keys = [ "paolino.cachix.org-1:ecmgO3CXdgSWA2c
 nix build --dry-run /nix/store/ix5jbcwkc1im2p85kyv16zp8amnf8ddx-keri-1.3.5
 ```
 
-With the caches added, the answer says what `will be fetched`, this path among it, and nothing is downloaded. If it says `don't know how to build these paths` and names this path, the service does not use the project's cache (or the cache lacks it then): look again at the file of the table and whether the service was restarted, put it right, and type the check again. If the path is still not found, go on to the next command, which decides. With `warning: ignoring untrusted substituter`, a cache is named only in your account's own settings, which the service does not follow: the lines have to be in the file of the table; put them there, restart, and type the check again. Once the shell has been opened on this computer, by you or by whoever prepared it, the command prints nothing. That is a good answer, not a fault: the library is already here. It says nothing about the caches. Go on with what follows.
+The check downloads nothing. What it says of the path decides:
+
+1. **No list and no `error:`, or the path under `will be fetched`:** good, whatever warnings stand beside it. Go on to the next command. (Nothing is printed once the shell has been opened on this computer, by you or by whoever prepared it.)
+2. **`don't know how to build these paths`, naming it:** see that this page's two lines are in the file of the table, not only in your account's own settings (a `warning: ignoring untrusted substituter` that names one of these two caches says they are in the wrong one), and that the service was restarted; correct, and type the check once more.
+3. **Still not found:** go on to the next command, which decides.
 
 (For whoever keeps this page: the path is the `keri` library that the shell's `kli` runs on. It is not tied to a commit of this project and changes only when that library, or what it is built with, changes. The new one is read on a computer that holds the release's shell: `nix path-info -r "$(nix build --no-link --print-out-paths 'github:lambdasistemi/cardano-keri/v0.15.0?dir=offchain#demo')" | grep -- '-keri-1\.3\.5$'`, with the address of that release.)
 

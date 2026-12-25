@@ -276,6 +276,18 @@ jobs:
           github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#jq
           github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#yq-go
           --command bash scripts/release/test-release-page
+      # The demo shell of a release is pinned in the cache, and the release does not fail when it cannot be.
+      - name: The release keeps the demo shell in the cache
+        run: >-
+          nix shell
+          github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash
+          github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils
+          github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#diffutils
+          github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnugrep
+          github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnused
+          github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#jq
+          github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#yq-go
+          --command bash scripts/release/test-pin-demo-shell
 
   # #656: the Onchain (Aiken) check is several parallel jobs, and the required status "Onchain (Aiken)" is the last job below, which needs them all. On a pull request
   # whose changed paths are all ones the jobs never read (scripts/onchain-scope.sh), the jobs are skipped and the required status still reports success.

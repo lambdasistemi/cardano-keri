@@ -16,7 +16,9 @@
 
 5. A rotation after a stopped one. `kli rotate` stopped while the witnesses do not answer leaves an event the identifier holds and they have no receipt for; a
    second rotation on top of it may be one they cannot receipt, which leaves the identifier stuck. `kli rotate` refuses while the identifier's last event has fewer receipts
-   than its threshold, and names the `kli witness submit` line that sends that event again. With the threshold met and a receipt still missing, a witness may have missed the event and the next rotation may hang: one line says so, names the same command, and the rotation goes on. The receipts are read where `kli status` reads them. An identifier with no
+   than its threshold, and names the `kli witness submit` line that sends that event again. With the threshold met and a receipt still missing, a witness may have missed the event and the next rotation may hang: one line says so, names the same command, and the rotation goes on. That command sends the last event only
+   (keripy 1.3.5: app/cli/commands/witness/submit.py names no sequence number and app/agenting.py takes the last), so the line also says that after this rotation it
+   no longer sends this event. The receipts are read where `kli status` reads them. An identifier with no
    witnesses needs none. One whose receipts cannot be read (a delegated identifier not yet approved has no accepted event) is not rotated either.
 
 6. A passcode keripy cannot read, such as one with spaces between its groups. keripy's error for it holds the passcode, and it goes to the terminal. Before keripy turns a
@@ -91,7 +93,7 @@ def check_receipts(hab, name, base):
         raise ValueError(f"the last event of {hab.name} has {receipts} of the {threshold} witness receipts it needs, so nothing was rotated. Type `{typed}`, then rotate")
     if receipts < witnesses:  # the threshold is met: the person decides nothing, and is told what a rotation that hangs would have needed
         print(f"WARNING: the last event of {hab.name} has {receipts} of its {witnesses} witness receipts: a witness may have missed it, and this rotation may hang. "
-              f"The line for that, to type before a rotation, is `{typed}`", file=sys.stderr, flush=True)
+              f"The line for that, to type before a rotation, is `{typed}`. After the rotation it no longer sends this event.", file=sys.stderr, flush=True)
 
 
 def prepare_rotation_keeping_threshold(rotation, *arguments, **keywords):

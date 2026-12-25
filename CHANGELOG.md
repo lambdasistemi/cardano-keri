@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+## 0.15.0
+
 This release makes `ckeri` check a registration before it spends. One it finds cannot be sent is refused with nothing sent, a wallet too small for one is told what to add when that can be worked out, and a write the ledger refuses says why in one line when `ckeri` knows the reason. A signer who checks with the rule set package is now told when a treasury donation is not what the step owes. `ckeri` runs on Singular 4.0.0 and on the wallet of cardano-wallet-tools 0.15.0. The contracts did not change: a registry deployed with 0.14.x is used as it is, with its journals and saved bundles.
 
 **Before you upgrade, check anything that reads the exit status of `ckeri` or the screen of `ckeri wallet sign`, signs with `ckeri wallet sign-tx`, or gives a provider address that is not a plain `http` or `https` one.** Some statuses changed, `sign-tx` now refuses a key that the transaction does not list as a required signer (`--allow-unlisted-key` signs all the same), and such an address is refused. The statuses, old and new, are under "Changed". If you still have the DEB or the RPM of a release before 0.14.1, replace it, as that release says.
@@ -19,11 +21,11 @@ ckeri registry rules-package --koios-url "$KOIOS_URL" --network-time "$NETWORK_T
 ls step-package-new/rules
 ```
 
-The list must hold `nothing-outside-the-outputs.shacl.ttl` and `fee-and-collateral-warnings.shacl.ttl`. Sign with the new folder from then on (`--rules step-package-new`) and delete the old one. For a burn, write the burn package again too, with `--burn-attestation`. If you pin the package's identity (`--rules-identity`), the new package has another one: `cwt bundle check` prints it, and if somebody gave you the old identity, ask them for the new one. If you keep an overlay of your own from `ckeri registry overlay`, write that again too, or every conviction is refused.
+The list must hold `nothing-outside-the-outputs.shacl.ttl` and `fee-and-collateral-warnings.shacl.ttl`. Sign with the new folder from then on (`--rules step-package-new`) and delete the old one. For a burn, write the burn package again too, with `--burn-attestation`. If you pin the package's identity (`--rules-identity`), the new package has another one: `cwt bundle check` prints it, and if somebody gave you the old identity, ask them for the new one. If others sign with a package you wrote, give them the new one and its identity. If you keep an overlay of your own from `ckeri registry overlay`, write that again too, or every conviction is refused.
 
 ### Security
 
-- the rule set packages for signers refuse a transaction that carries a staking certificate, a governance proposal, a vote or a withdrawal the step does not need, or whose collateral comes back to somebody else than whoever paid it. A builder could take a signer's money through these fields, and the packages of 0.14.1 and earlier pass them. **Packages you already have keep the older checks: write them again with this `ckeri`, for every registry you sign for** (`ckeri registry rules-package`). The guide says [how to see which package you have](docs/user/signer-rules.md#an-older-package-keeps-the-older-checks)
+- the rule set packages for signers refuse a transaction that carries a staking certificate, a governance proposal, a vote or a withdrawal the step does not need, or whose collateral comes back to somebody else than whoever paid it. A builder could take a signer's money through these fields, and the packages of 0.14.1 and earlier pass them. **Packages you already have keep the older checks: write them again with this `ckeri`, for every registry you sign for** (`ckeri registry rules-package`). The guide says [how to see which package you have](https://github.com/lambdasistemi/cardano-keri/blob/v0.15.0/docs/user/signer-rules.md#an-older-package-keeps-the-older-checks)
 - on Ubuntu, installing the DEB leaves `/bin.usr-is-merged` writable by root alone, when it is empty and root's. The DEB of 0.14.0 and of the releases before it left that folder writable by every user of the machine
 - once it has taken a vault passphrase, `ckeri wallet` or `ckeri registry` asks the system to write no core dump (the file of its memory that a crash can leave); if the system refuses, it says so once and goes on. A plain key file does not switch this on, and with `CWT_PASSPHRASE` it holds only from the moment the vault is opened or made
 
@@ -31,6 +33,7 @@ The list must hold `nothing-outside-the-outputs.shacl.ttl` and `fee-and-collater
 
 - the payment rule of the rule set package reports a treasury donation that is not what the step owes: the registration cost for each registration folded, what the request holds above the minimum tip for each termination folded, and nothing for any other step. The validators accept more than that, and the difference comes out of the signer's money. The donation of a suspension's refutation is not judged
 - `ckeri wallet sign-tx --expected-key-hash HASH` refuses to sign with any other key, and `--allow-unlisted-key` signs with a key that the transaction does not list
+- the demo page of the `ckeri` skill has a step for the day before: turn on the two features of Nix that the entry needs, have the two caches of built programs added, and check that Nix takes programs from them. Without the caches the first entry builds from source, which takes hours
 
 ### Changed
 
@@ -59,6 +62,7 @@ The list must hold `nothing-outside-the-outputs.shacl.ttl` and `fee-and-collater
 - `ckeri wallet sign-tx` reads the whole transaction from standard input before it names the signer, so a script must not wait for that line before it sends it. Input that is not a complete transaction is refused with status 21, with `--allow-unlisted-key` too
 - the DEB and the RPM put the command at `/usr/bin/ckeri`. Where `/bin` leads to `/usr/bin`, as on current Debian, Ubuntu and Fedora, `/bin/ckeri` still answers; on a system where `/bin` is a folder of its own, `/bin/ckeri` is gone after the upgrade
 - the demo's page, the `ckeri` skill and the contributor instructions open the demo shell by the last release instead of the main branch, which could give two commands of one session two builds; the release pull request moves that name with the version
+- `offchain/flake.nix` names no binary cache any more. To have `nix build` and `nix develop` download haskell.nix's compilers and libraries instead of building them, add `https://cache.iog.io` to `extra-substituters` and its key `cache.iog.io:WRJe6Seo/cztEAe2f1vTQw26eX+7A37tnps9jdUsgJA=` to `extra-trusted-public-keys` in your own Nix configuration (with a multi-user Nix that is the system's file). Nix then accepts anything signed with that key
 
 ### Fixed
 

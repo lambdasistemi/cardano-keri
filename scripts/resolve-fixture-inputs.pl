@@ -1,6 +1,6 @@
 #!/usr/bin/env perl
-# Join to the graph of a transaction the outputs its inputs and reference inputs name, as the graph of a
-# transaction with resolved inputs holds them (cardano-ledger-rdf 0.7.2.0: docs/vocab/cardano/resolved-datum.md,
+# Join to the graph of a transaction the outputs its inputs, reference inputs and collateral inputs name, as
+# the graph of a transaction with resolved inputs holds them (cardano-ledger-rdf 0.7.2.0: docs/vocab/cardano/resolved-datum.md,
 # reference-input-resolved.md, address-bytes.md). `cq-rdf body` writes one transaction with its inputs
 # unresolved, and the resolver of the wallet is not a command of its own, so the signer fixtures
 # (rules/fixtures/signer) are completed here: each output is copied from the graph of the transaction that
@@ -8,12 +8,13 @@
 # reference script, which the resolved block does not carry. A resolved input is
 # `_:TX_resolvedInputK`, its datum `_:TX_resolvedInputDatumK`; a resolved reference input
 # `_:TX_resolvedReferenceInputK`, its datum `_:TX_resolvedReferenceInputDatumK` (K counts from one).
+# A resolved collateral input is `_:TX_resolvedCollateralK`, its datum `_:TX_resolvedCollateralDatumK`.
 #
 # Usage: resolve-fixture-inputs.pl BODY.ttl PRODUCER.ttl... > RESOLVED.ttl
-# Every input and reference input of BODY whose output one of the producers holds is resolved. A reference input
-# whose output none of them holds is an error, so that a missing producer is never a silently unresolved reference
-# input; a spent input no producer holds is left unresolved and named on the standard error (the funding output
-# of a mock chain has no producer).
+# Every input, reference input and collateral input of BODY whose output one of the producers holds is resolved.
+# A reference input whose output none of them holds is an error, so that a missing producer is never a silently
+# unresolved reference input; a spent or a collateral input no producer holds is left unresolved and named on
+# the standard error (the funding output of a mock chain has no producer).
 use strict;
 use warnings;
 
@@ -71,7 +72,7 @@ sub closure {
 
 my (@added, %seen_blocks);
 for my $subject (sort keys %body_blocks) {
-    my ($reference, $k) = $subject =~ /^_:\Q$tx\E_(input|refInput)(\d+)$/ or next;
+    my ($reference, $k) = $subject =~ /^_:\Q$tx\E_(input|refInput|collateral)(\d+)$/ or next;
     my $input = join "\n", @{ $body_blocks{$subject} };
     next unless $input =~ /a cardano:Input/;
     my ($out_ref) = $input =~ /cardano:txOutRef "([0-9a-f]{64}#\d+)"/
@@ -87,7 +88,7 @@ for my $subject (sort keys %body_blocks) {
     my $blocks = $producer->{blocks};
     die "the producer $ptx has no output $ix\n" unless $blocks->{$output};
 
-    my $word = $reference eq 'input' ? 'resolvedInput' : 'resolvedReferenceInput';
+    my $word = { input => 'resolvedInput', refInput => 'resolvedReferenceInput', collateral => 'resolvedCollateral' }->{$reference};
     my $resolved = "_:${tx}_${word}$k";
     push @added, "_:${tx}_${reference}$k cardano:resolvedTo $resolved .";
 

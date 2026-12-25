@@ -9,10 +9,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 This release makes `ckeri` check a registration before it spends. One it finds cannot be sent is refused with nothing sent, a wallet too small for one is told what to add when that can be worked out, and a write the ledger refuses says why in one line when `ckeri` knows the reason. A signer who checks with the rule set package is now told when a treasury donation is not what the step owes. `ckeri` runs on Singular 4.0.0 and on the wallet of cardano-wallet-tools 0.15.0. The contracts did not change: a registry deployed with 0.14.x is used as it is, with its journals and saved bundles.
 
-**Before you upgrade, check anything that reads the exit status of `ckeri` or the screen of `ckeri wallet sign`, signs with `ckeri wallet sign-tx`, or gives a provider address that is not a plain `http` or `https` one.** Some statuses changed, `sign-tx` now refuses a key that the transaction does not list as a required signer (`--allow-unlisted-key` signs all the same), and such an address is refused. The statuses, old and new, are under "Changed". **If your signers check with a rule set package, write it again with `ckeri registry rules-package`, with the rules of this release and into a new folder, and give them its new identity:** a package written by an earlier release does not check the donation. If you still have the DEB or the RPM of a release before 0.14.1, replace it, as that release says.
+**Before you upgrade, check anything that reads the exit status of `ckeri` or the screen of `ckeri wallet sign`, signs with `ckeri wallet sign-tx`, or gives a provider address that is not a plain `http` or `https` one.** Some statuses changed, `sign-tx` now refuses a key that the transaction does not list as a required signer (`--allow-unlisted-key` signs all the same), and such an address is refused. The statuses, old and new, are under "Changed". If you still have the DEB or the RPM of a release before 0.14.1, replace it, as that release says.
+
+**If you sign with a rules package, write it again with this `ckeri`, for every registry you sign for.** The package now makes the wallet refuse a transaction that carries a staking certificate, a governance proposal, a vote or a withdrawal the step does not need. If any collateral comes back, it must go to the full address of whoever paid it, or the wallet refuses. It warns of a fee above 10 ADA, of more than 15 ADA of collateral at risk, and of collateral whose amount the bundle does not tell; you can still sign then. A package you already have keeps the older checks, and one written by an earlier release does not check the donation either: a newer `ckeri` or wallet does not change it, and neither tells you. For an existing registry nothing changes on the chain. Install this version, then write the package into a new folder, with the settings you use for that registry:
+
+```bash
+ckeri registry rules-package --koios-url "$KOIOS_URL" --network-time "$NETWORK_TIME" --network-magic "$NETWORK_MAGIC" \
+  --blueprint "$BLUEPRINT" --state-token "$STATE_TOKEN" --package-out step-package-new
+ls step-package-new/rules
+```
+
+The list must hold `nothing-outside-the-outputs.shacl.ttl` and `fee-and-collateral-warnings.shacl.ttl`. Sign with the new folder from then on (`--rules step-package-new`) and delete the old one. For a burn, write the burn package again too, with `--burn-attestation`. If you pin the package's identity (`--rules-identity`), the new package has another one: `cwt bundle check` prints it, and if somebody gave you the old identity, ask them for the new one. If you keep an overlay of your own from `ckeri registry overlay`, write that again too, or every conviction is refused.
 
 ### Security
 
+- the rule set packages for signers refuse a transaction that carries a staking certificate, a governance proposal, a vote or a withdrawal the step does not need, or whose collateral comes back to somebody else than whoever paid it. A builder could take a signer's money through these fields, and the packages of 0.14.1 and earlier pass them. **Packages you already have keep the older checks: write them again with this `ckeri`, for every registry you sign for** (`ckeri registry rules-package`). The guide says [how to see which package you have](docs/user/signer-rules.md#an-older-package-keeps-the-older-checks)
 - on Ubuntu, installing the DEB leaves `/bin.usr-is-merged` writable by root alone, when it is empty and root's. The DEB of 0.14.0 and of the releases before it left that folder writable by every user of the machine
 - once it has taken a vault passphrase, `ckeri wallet` or `ckeri registry` asks the system to write no core dump (the file of its memory that a crash can leave); if the system refuses, it says so once and goes on. A plain key file does not switch this on, and with `CWT_PASSPHRASE` it holds only from the moment the vault is opened or made
 
@@ -23,6 +34,8 @@ This release makes `ckeri` check a registration before it spends. One it finds c
 
 ### Changed
 
+- the packages warn of a fee above 10 ADA and of more than 15 ADA of collateral at risk, or an amount of collateral the bundle does not tell. A warning does not stop the signing
+- a package or an overlay written again names the two observers of the registry. The new rule beside an overlay written by an older `ckeri` refuses every conviction until the overlay is written again
 - **exit statuses.** A script that reads them has to be checked:
 
   | what happens | 0.14.1 | 0.15.0 |

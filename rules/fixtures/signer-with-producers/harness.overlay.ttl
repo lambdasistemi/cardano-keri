@@ -1,0 +1,46 @@
+# The scripts of the registries the end-to-end harness deploys, in the layout `ckeri registry overlay` writes. The hashes are those of the scripts the harness published, in the order it publishes them, and the
+# same in every registry of the run; they are not read from the transactions judged. Only the names the rule on what lies outside the outputs reads, and the two beside them, are here.
+
+@prefix cardano: <https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano#> .
+@prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix : <urn:ckeri:overlay#> .
+
+:ckeri_application a cardano:Entity ;
+  rdfs:label "ckeri.application" ;
+  cardano:hasIdentifier _:ckeri_application .
+
+_:ckeri_application a cardano:Identifier ;
+  cardano:leafType "PaymentScript" ;
+  cardano:bytesHex "001802176cb5533f8d31e1cf072dd45166c2c11123ae69ef8d243cf3" .
+
+:ckeri_state_program a cardano:Entity ;
+  rdfs:label "ckeri.state-program" ;
+  cardano:hasIdentifier _:ckeri_state_program .
+
+_:ckeri_state_program a cardano:Identifier ;
+  cardano:leafType "PaymentScript" ;
+  cardano:bytesHex "f2eda709c815f04752ac946de58c53fe40801a34cfff99c6614b687a" .
+
+:ckeri_checkpoint a cardano:Entity ;
+  rdfs:label "ckeri.checkpoint" ;
+  cardano:hasIdentifier _:ckeri_checkpoint .
+
+_:ckeri_checkpoint a cardano:Identifier ;
+  cardano:leafType "PaymentScript" ;
+  cardano:bytesHex "05c714efab7ec1a3b885ae6c6e57012429cae490056d7df0936be815" .
+
+:ckeri_enforcement_observer a cardano:Entity ;
+  rdfs:label "ckeri.enforcement-observer" ;
+  cardano:hasIdentifier _:ckeri_enforcement_observer .
+
+_:ckeri_enforcement_observer a cardano:Identifier ;
+  cardano:leafType "StakeScript" ;
+  cardano:bytesHex "004e4e57303973136b27be556cd433b618215d304abe01e497e49bcd" .
+
+:ckeri_entitlement_observer a cardano:Entity ;
+  rdfs:label "ckeri.entitlement-observer" ;
+  cardano:hasIdentifier _:ckeri_entitlement_observer .
+
+_:ckeri_entitlement_observer a cardano:Identifier ;
+  cardano:leafType "StakeScript" ;
+  cardano:bytesHex "c25d7425ffc8a711ac002bec0100699bedb1eafb4b620cf061f18b31" .

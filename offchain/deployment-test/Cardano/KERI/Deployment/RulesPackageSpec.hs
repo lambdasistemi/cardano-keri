@@ -7,7 +7,7 @@ Description : @ckeri registry rules-package@: the package it writes, and that th
 The package is judged by the checker the wallet's rule library comes with: @cq-rdf rules check@ loads it and runs every rule on every example, a violating one
 having to be reported and a satisfying one passed. Nothing here re-implements that judgement.
 
-Six things are shown:
+Seven things are shown:
 
 * the two packages of the fixture deployment, the one for a burn and the one for every other step, are the committed ones (@rules-packages/@ at the root of
   the repository), byte for byte, so a committed package is the writer's output and not a second copy that can drift;
@@ -19,7 +19,9 @@ Six things are shown:
 * the examples are tied to the overlay: the examples of another deployment put into a package are refused, so a pass is not a property of the examples
   alone;
 * each example exercises what its rule judges: the satisfying example of the rule on carried scripts carries a script of the deployment, and the output of the
-  violating example of the payment rule is at an address other than the payer's of the examples.
+  violating example of the payment rule is at an address other than the payer's of the examples;
+* everything a builder can add outside the outputs (a certificate, a proposal, a vote, a withdrawal, a collateral return at another address) is a violating example, and the one step that
+  withdraws is a satisfying one, bound to the two observers the overlay names.
 -}
 module Cardano.KERI.Deployment.RulesPackageSpec (spec, packageLine, runLine) where
 
@@ -45,7 +47,7 @@ import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as BC
 import Data.ByteString.Short qualified as SBS
-import Data.List (isInfixOf, isPrefixOf, isSuffixOf, nub, sort)
+import Data.List (isInfixOf, isPrefixOf, isSuffixOf, nub, sort, stripPrefix)
 import Data.Maybe (fromMaybe)
 import Data.Text qualified as T
 import Data.Tuple (swap)
@@ -73,7 +75,7 @@ policyHashBytes program = case hashScript @ConwayEra (scriptOfProgram program) o
 -- | The scripts of a deployment: three made of one byte each, the attestation policy (the hash of the program the examples carry), and another script the deployment published (the hash of a second program the examples carry).
 scriptsOf :: Int -> SBS.ShortByteString -> SBS.ShortByteString -> OverlayScripts
 scriptsOf byte program published =
-    OverlayScripts (BS.replicate 28 (fromIntegral byte)) (BS.replicate 28 (fromIntegral byte + 1)) (BS.replicate 28 (fromIntegral byte + 2)) (policyHashBytes program) [("ckeri.hash-proof-policy", policyHashBytes published)] (BS.replicate 32 (fromIntegral byte + 4)) (BS.replicate 32 (fromIntegral byte + 5))
+    OverlayScripts (BS.replicate 28 (fromIntegral byte)) (BS.replicate 28 (fromIntegral byte + 1)) (BS.replicate 28 (fromIntegral byte + 2)) (policyHashBytes program) [("ckeri.hash-proof-policy", policyHashBytes published)] (BS.replicate 32 (fromIntegral byte + 4)) (BS.replicate 32 (fromIntegral byte + 5)) (BS.replicate 28 (fromIntegral byte + 6)) (BS.replicate 28 (fromIntegral byte + 7))
 
 -- | The fixture deployment: an attestation of 32 bytes.
 fixtureInputs :: (SBS.ShortByteString, SBS.ShortByteString) -> [(FilePath, ByteString)] -> PackageInputs
@@ -216,6 +218,33 @@ foldSteps, foldControls :: [FilePath]
 foldSteps = ["fold-of-a-registration", "fold-of-two-registrations", "fold-of-a-termination", "fold-of-a-registration-and-a-termination"]
 foldControls = ["fold-of-a-registration-donating-one-lovelace-more", "fold-of-a-registration-donating-one-lovelace-less", "fold-of-a-registration-donating-nothing", "fold-of-two-registrations-donating-one-lovelace-more", "fold-of-two-registrations-donating-one-lovelace-less", "fold-of-two-registrations-donating-the-cost-of-one", "fold-of-a-termination-donating-one-lovelace-more", "fold-of-a-termination-donating-one-lovelace-less", "fold-of-a-registration-without-this-registrys-configuration", "donation-on-a-step-that-owes-none", "donation-on-a-return"]
 
+-- | The rule on what lies outside the outputs, its satisfying examples and its controls: what a builder can add to a transaction beside its inputs and outputs.
+outsideRule :: FilePath
+outsideRule = "nothing-outside-the-outputs"
+
+-- | The two warnings: the directory of their examples, those that report nothing, and those that are reported.
+warningsRule :: FilePath
+warningsRule = "fee-and-collateral-warnings"
+
+thriftySteps, wastefulSteps :: [FilePath]
+thriftySteps = ["honest", "fee-of-ten-ada", "fifteen-ada-of-collateral-at-risk"]
+wastefulSteps = ["fee-above-ten-ada", "collateral-at-risk-above-fifteen-ada", "collateral-with-no-return", "collateral-with-a-return-and-no-total"]
+
+outsideSteps, outsideControls :: [FilePath]
+outsideSteps = ["honest", "collateral-with-no-return", "conviction-with-its-two-empty-withdrawals"]
+outsideControls =
+    [ "staking-certificate"
+    , "governance-proposal"
+    , "governance-vote"
+    , "withdrawal-from-a-key-account"
+    , "the-withdrawals-of-a-conviction-in-another-step"
+    , "conviction-withdrawing-one-lovelace"
+    , "conviction-with-a-third-withdrawal"
+    , "collateral-return-to-another-key"
+    , "collateral-return-with-another-stake-credential"
+    , "collateral-return-that-nobody-paid"
+    ]
+
 spec :: Spec
 spec = describe "#897 the rule set package ckeri writes" $ do
     it "is, for the fixture deployment, the two committed packages byte for byte: one for a burn, one for every other step" $ do
@@ -267,7 +296,7 @@ spec = describe "#897 the rule set package ckeri writes" $ do
         pair <- programs
         withSystemTempDirectory "rules-package" $ \work -> do
             mine <- filesOf (fixtureInputs pair rules)
-            forM_ ([("nothing-but-payments", "stranger-output"), ("nothing-but-payments", "foreign-script-output"), ("nothing-but-payments", "output-at-a-published-policy"), ("nothing-but-payments", "burn-with-change-at-a-published-policy")] <> [("nothing-but-payments", name) | name <- repaymentControls <> foldControls] <> [("no-foreign-script-carried", "foreign-reference-script"), ("no-foreign-script-carried", "foreign-script-in-the-witness-set"), ("attestation-burn-only-chosen", "burn-of-another-asset")]) $ \(rule, violating) -> do
+            forM_ ([("nothing-but-payments", "stranger-output"), ("nothing-but-payments", "foreign-script-output"), ("nothing-but-payments", "output-at-a-published-policy"), ("nothing-but-payments", "burn-with-change-at-a-published-policy")] <> [(outsideRule, name) | name <- outsideControls] <> [(warningsRule, name) | name <- wastefulSteps] <> [("nothing-but-payments", name) | name <- repaymentControls <> foldControls] <> [("no-foreign-script-carried", "foreign-reference-script"), ("no-foreign-script-carried", "foreign-script-in-the-witness-set"), ("attestation-burn-only-chosen", "burn-of-another-asset")]) $ \(rule, violating) -> do
                 let honest = exampleOf rule "honest" mine
                     replaced = [(path, if path == "examples" </> rule </> violating <> ".hex" then fromMaybe BS.empty honest else contents) | (path, contents) <- mine]
                     package = work </> (rule <> "-" <> violating)
@@ -335,6 +364,42 @@ spec = describe "#897 the rule set package ckeri writes" $ do
             get name `shouldNotBe` get "honest"
         nub (map get (foldSteps <> foldControls)) `shouldSatisfy` ((== length (foldSteps <> foldControls)) . length)
         nub (map get (repaymentSteps <> refundSteps <> repaymentControls)) `shouldSatisfy` ((== length (repaymentSteps <> refundSteps <> repaymentControls)) . length)
+    it "has an example for everything a builder can add outside the outputs, and a conviction that names the two observers of the overlay" $ do
+        rules <- shippedRules
+        pair <- programs
+        forM_ [fixtureInputs pair rules, withoutBurn (fixtureInputs pair rules)] $ \inputs -> do
+            mine <- filesOf inputs
+            let get name = fromMaybe BS.empty (exampleOf outsideRule name mine)
+                observers = [BC.pack (hex (observer (piScripts inputs))) | observer <- [osEnforcementObserver, osEntitlementObserver]]
+                named = [takeWhile (/= '.') name | path <- map fst mine, Just name <- [stripPrefix ("examples/" <> outsideRule <> "/") path]]
+            named `shouldMatchList` (outsideSteps <> outsideControls)
+            length (nub (map get (outsideSteps <> outsideControls))) `shouldBe` length (outsideSteps <> outsideControls)
+            forM_ observers $ \observer -> do
+                get "conviction-with-its-two-empty-withdrawals" `shouldSatisfy` BS.isInfixOf observer
+                get "honest" `shouldNotSatisfy` BS.isInfixOf observer
+    it "has an example at each amount of the two warnings and one above it, and no rule changes its level unseen: the warnings are of severity Warning, and every other rule refuses" $ do
+        rules <- shippedRules
+        pair <- programs
+        mine <- filesOf (fixtureInputs pair rules)
+        let get name = fromMaybe BS.empty (exampleOf warningsRule name mine)
+            severities text = nub [word | line <- BC.lines text, "sh:severity" : word : _ <- [BC.words line]]
+            level name = severities (fromMaybe BS.empty (lookup ("rules" </> name) mine))
+        nub (map get (thriftySteps <> wastefulSteps)) `shouldSatisfy` ((== length (thriftySteps <> wastefulSteps)) . length)
+        level (warningsRule <> ".shacl.ttl") `shouldBe` ["sh:Warning"]
+        forM_ [name | (name, _) <- rules, name /= warningsRule <> ".shacl.ttl"] $ \name -> level name `shouldBe` ["sh:Violation"]
+    it "is refused by the checker when the overlay does not name the two observers, so that the conviction's withdrawals are bound to them" $ do
+        rules <- shippedRules
+        pair <- programs
+        withSystemTempDirectory "rules-package" $ \work -> do
+            mine <- filesOf (fixtureInputs pair rules)
+            forM_ ["enforcement_observer", "entitlement_observer"] $ \observer -> do
+                let without = [(path, if path == overlayFile then BS.intercalate "\n\n" (filter (not . BS.isInfixOf observer) (paragraphs contents)) else contents) | (path, contents) <- mine]
+                    package = work </> BC.unpack observer
+                lookup overlayFile without `shouldNotBe` lookup overlayFile mine
+                written package without
+                (code, said) <- checkPackage package
+                code `shouldNotBe` ExitSuccess
+                said `shouldContain` outsideRule
     it "refuses a rule that is missing and a program that is not the attestation policy" $ do
         rules <- shippedRules
         pair@(program, published) <- programs

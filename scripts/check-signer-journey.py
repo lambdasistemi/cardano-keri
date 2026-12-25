@@ -400,6 +400,7 @@ CASES = [
     ("refusal-burn-of-another", "burn-step", "examples/attestation-burn-only-chosen/burn-of-another-asset.hex", "sign"),
     ("bundle-check-honest", "other-steps", "examples/nothing-but-payments/honest.hex", "bundle-check"),
     ("bundle-check-refused", "other-steps", "examples/nothing-but-payments/stranger-output.hex", "bundle-check"),
+    ("bundle-check-warned", "other-steps", "examples/fee-and-collateral-warnings/fee-above-ten-ada.hex", "bundle-check"),
     ("offline-signing", "other-steps", "examples/nothing-but-payments/honest.hex", "offline"),
     ("ckeri-wallet-version-2-bundle", "other-steps", "examples/nothing-but-payments/honest.hex", "mounted"),
 ]
@@ -545,7 +546,7 @@ def capture(dest):
 
 
 EXPECTED_STATUS = {"view-payments": 0, "view-scripts": 0, "view-burn": 0, "refusal-stranger-output": 25, "refusal-burn-of-another": 25,
-                   "bundle-check-honest": 0, "bundle-check-refused": 22, "offline-signing": 0, "local-overlay": 0, "address": 0,
+                   "bundle-check-honest": 0, "bundle-check-refused": 22, "bundle-check-warned": 0, "offline-signing": 0, "local-overlay": 0, "address": 0,
                    "ckeri-wallet-version-2-bundle": 0}
 
 

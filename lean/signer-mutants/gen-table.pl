@@ -1,6 +1,7 @@
 #!/usr/bin/perl
 # usage: gen-table.pl SCRIPT RESULTS... ; the markdown table of a campaign, the last result per id winning.
-# A result line is `ID SURVIVED ...` or `ID KILLED ... evidence: File.decl [kind,role,stage.round] ...`.
+# A result line is `ID SURVIVED ...`, or `ID WORD ... evidence: File.decl [kind,role,stage.round] ...` (one.sh says the words); a line of the script
+# is `mu ID FILE OLD NEW...`, or `mu ID CONTROL FILE OLD NEW...` when the campaign names its controls.
 # A mutant is killed independently when a leaf declaration fails by evaluation-false (a concrete
 # observation judged the other way) or a *_iff mirror theorem fails; a failing helper, or a proof
 # that breaks without a false evaluation, is listed apart and is not a kill. A declaration that states the edited
@@ -11,11 +12,13 @@ my $script = shift; my %res;
 # Edits argued equivalent whose build nevertheless broke: the evidence records a failure, the argument says the statement is unchanged.
 my %equivalent = ('A4-burn' => 1);
 for my $f (@ARGV) { open my $h, '<:utf8', $f or die "$f: $!"; while (<$h>) { chomp; my ($id) = split ' '; $res{$id} = $_ if $id } close $h }
+# What an edit that changes nothing also reports is evidence of nothing: the campaign's own control names it.
+my %noise = map { $_ => 1 } (($res{'nothing-changed'} // '') =~ /(\S+) \[/g);
 open my $s, '<:utf8', $script or die;
 print "| id | the edit | result | independent kill | other failures, not counted |\n|---|---|---|---|---|\n";
 my %count;
 while (my $line = <$s>) {
-  next unless $line =~ /^m[mui]? (\S+) (\S+) (['"])(.*?)\3 (['"])(.*?)\5(?:\s+\S+ (['"]).*?\7 (['"]).*?\8)?\s*$/s;
+  next unless $line =~ /^m[mui]? (\S+) (?:\S+ )?(\S+) (['"])(.*?)\3 (['"])(.*?)\5(?:\s+\S+ (['"]).*?\7 (['"]).*?\8)?\s*$/s;
   my ($id, $file, $q, $old, $q2, $new) = ($1, $2, $3, $4, $5, $6);
   my $p = 0;
   $p++ while $p < length($old) && $p < length($new) && substr($old, $p, 1) eq substr($new, $p, 1);
@@ -34,11 +37,13 @@ while (my $line = <$s>) {
   unless (defined $r) { print "| $id | $edit | NO RESULT | | |\n"; $count{'no result'}++; next }
   my ($state) = $r =~ /^\S+ (\S+)/;
   if ($state eq 'SURVIVED') { print "| $id | $edit | survived | | |\n"; $count{survived}++; next }
+  if ($state eq 'NOT-KILLED') { print "| $id | $edit | not killed: the named control holds | | |\n"; $count{'not killed'}++; next }
   if ($equivalent{$id}) { my ($ev0) = $r =~ /evidence:\s*(.*)$/; $ev0 //= ''; $ev0 =~ s/ \[[\w,.-]+\]//g; print "| $id | $edit | equivalent edit; only the build broke | | $ev0 |\n"; $count{'equivalent edit (build broke only)'}++; next }
   my ($ev) = $r =~ /evidence:\s*(.*)$/; $ev //= '';
   my (@indep, @headline, @other);
   while ($ev =~ /(\S+) \[([\w-]+),(\w+),(\w)\.(\d+)\]/g) {
     my ($decl, $kind, $role, $stage, $round) = ($1, $2, $3, $4, $5);
+    next if $noise{$decl};
     my $short = "`$decl`";
     if ($decl =~ /_iff$/) { push @indep, "$short (mirror theorem)" }
     elsif ($role eq 'states') { push @headline, "$short (states the edited guard; its proof no longer goes through)" }

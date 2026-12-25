@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/),
 and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
+## 0.15.1
+
+### Fixed
+
+- send tokens without putting them into a program's arguments
+
+### Testing
+
+- tell the two tokens apart and count the authorization headers
+- no token stands in a program's arguments
+
 
 ## 0.15.0
 

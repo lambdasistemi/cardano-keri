@@ -140,8 +140,8 @@ jobs:
           path: dist/
           retention-days: 14
 
-      # The cache deletes what was used least recently: what the released demo shell runs on, and what its evaluation builds, is pinned for the last two
-      # releases pinned, so that the next person to open it is not left to build. The release stands whatever happens here, also when the step runs out of time.
+      # The cache deletes what was used least recently: what the released demo shell runs on, and what its evaluation builds, is pinned, for the last two
+      # releases, so that the next person to open it is not left to build. The release stands whatever happens here, also when the step runs out of time.
       - name: Keep the demo shell in the cache (tag-push only)
         if: env.publish == 'true' && github.event_name == 'push'
         continue-on-error: true

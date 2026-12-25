@@ -2,6 +2,8 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
+# shellcheck source=curl-with-token.sh
+source scripts/curl-with-token.sh
 
 transcript="${1:-deploy/preprod/m1-close-acceptance.txt}"
 advance_transcript="${2:-deploy/preprod/m1-advance-acceptance.txt}"
@@ -68,11 +70,7 @@ test "$failure_line" -lt "$controller_line"
 
 if [[ -n "${CKERI_BIN:-}" ]]; then
   payload="$(jq -cn --arg tx "$close_txid" '{_tx_hashes: [$tx]}')"
-  curl_args=(--fail --silent --show-error)
-  if [[ -n "${KOIOS_TOKEN:-}" ]]; then
-    curl_args+=(--header "Authorization: Bearer $KOIOS_TOKEN")
-  fi
-  tx_info="$(curl "${curl_args[@]}" --request POST \
+  tx_info="$(curl_with_token KOIOS_TOKEN --fail --silent --show-error --request POST \
     https://preprod.koios.rest/api/v1/tx_info \
     --header 'Content-Type: application/json' --data "$payload")"
   jq -e 'length == 1 and .[0].block_hash != null' <<<"$tx_info" >/dev/null
@@ -237,9 +235,6 @@ check_historical_close_base_assertions() (
       --silent
       --show-error
     )
-    if [[ -n "${KOIOS_TOKEN:-}" ]]; then
-      curl_args+=(--header "Authorization: Bearer $KOIOS_TOKEN")
-    fi
 
     tx_payload="$(
       printf '%s\n' \
@@ -249,7 +244,7 @@ check_historical_close_base_assertions() (
         jq -Rsc '{_tx_hashes: split("\n") | map(select(length > 0))}'
     )"
     tx_info="$(
-      curl \
+      curl_with_token KOIOS_TOKEN \
         "${curl_args[@]}" \
         --request POST \
         https://preprod.koios.rest/api/v1/tx_info \
@@ -266,7 +261,7 @@ check_historical_close_base_assertions() (
     ' <<<"$tx_info" >/dev/null
 
     close_utxos="$(
-      curl \
+      curl_with_token KOIOS_TOKEN \
         "${curl_args[@]}" \
         --request POST \
         https://preprod.koios.rest/api/v1/tx_utxos \
@@ -315,7 +310,7 @@ check_historical_close_base_assertions() (
     )"
     [[ "$asset_name" =~ ^[0-9a-f]{64}$ ]]
     history="$(
-      curl \
+      curl_with_token KOIOS_TOKEN \
         "${curl_args[@]}" \
         "https://preprod.koios.rest/api/v1/asset_history?_asset_policy=${policy}&_asset_name=${asset_name}"
     )"
@@ -327,7 +322,7 @@ check_historical_close_base_assertions() (
       ' <<<"$history" >/dev/null
 
     redeemers="$(
-      curl \
+      curl_with_token KOIOS_TOKEN \
         "${curl_args[@]}" \
         "https://preprod.koios.rest/api/v1/script_redeemers?_script_hash=${policy}"
     )"

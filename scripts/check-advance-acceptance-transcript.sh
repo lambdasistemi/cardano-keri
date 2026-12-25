@@ -2,6 +2,8 @@
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
+# shellcheck source=curl-with-token.sh
+source scripts/curl-with-token.sh
 
 transcript="${1:-deploy/preprod/m1-advance-acceptance.txt}"
 register_transcript="${2:-deploy/preprod/m1-register-acceptance.txt}"
@@ -92,11 +94,7 @@ require_validator_failure_after \
 
 if [[ -n "${CKERI_BIN:-}" ]]; then
   payload="$(jq -cn --arg tx "$advance_txid" '{_tx_hashes: [$tx]}')"
-  curl_args=(--fail --silent --show-error)
-  if [[ -n "${KOIOS_TOKEN:-}" ]]; then
-    curl_args+=(--header "Authorization: Bearer $KOIOS_TOKEN")
-  fi
-  tx_info="$(curl "${curl_args[@]}" --request POST \
+  tx_info="$(curl_with_token KOIOS_TOKEN --fail --silent --show-error --request POST \
     https://preprod.koios.rest/api/v1/tx_info \
     --header 'Content-Type: application/json' --data "$payload")"
   jq -e 'length == 1 and .[0].block_hash != null' <<<"$tx_info" >/dev/null

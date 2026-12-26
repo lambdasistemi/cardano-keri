@@ -86,7 +86,13 @@ private def i : Interpretation where
     | 779 => some ⟨11, .terminationPending rotatedLive.hash⟩
     | 790 => some ⟨12, (State.present ⟨0, 0, false, false, 1, 42, 0, false⟩).datumFacts⟩
     | _ => none
-  refundTo := some
+  addressOf := fun raw => if raw = 4277 then ⟨42, some 77⟩ else ⟨raw, none⟩
+  addressOf_plain := by intro raw; by_cases h : raw = 4277 <;> simp [h]
+  ledgerBytes := fun a => match a with
+    | ⟨c, none⟩ => if c = 4277 then none else some c
+    | ⟨c, some s⟩ => if c = 42 ∧ s = 77 then some 4277 else none
+  ledgerBytes_injective := by
+    rintro ⟨c, _ | s⟩ ⟨c', _ | s'⟩ bytes h h' <;> grind
   deployedAt := fun c => if c = 111 then some ⟨rid, Registry.Examples.p, Suspension.Scenarios.p⟩ else none
   decodeRepayment := fun raw =>
     if raw == 800 then some origin.carrierRef

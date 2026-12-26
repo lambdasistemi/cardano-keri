@@ -107,15 +107,152 @@ def economicsOf (published : PublishedRelease) : CardanoKeri.ReleaseEconomics :=
 /-- The network the vectors run on: the test network. -/
 def network : Nat := 0
 
-/-- The ledger bytes a checkpoint datum records for a request's refund
-address: a Plutus `Address` with a key or script payment credential and no
-stake credential, as the enterprise address on the test network. Any other
-address has none here. -/
-def refundTo (address : Nat) : Option Nat :=
-  match CheckpointDatum.ofBytes? (unpack address) with
-  | some (.constr 0 [.constr kind [.bytes hash], .constr 1 []]) =>
-    if kind ≤ 1 ∧ hash.length = 28 then some (pack (((6 + kind) * 16 + network) :: hash)) else none
-  | _ => none
+/-- A Plutus `Address` with no stake credential, of a payment credential of a kind (0 a key, 1 a script). -/
+def plainAddress (kind : Nat) (hash : List Nat) : CheckpointDatum.Data :=
+  .constr 0 [.constr kind [.bytes hash], .constr 1 []]
+
+/-- A stake part `Inline(credential)`, of a credential of a kind (0 a key, 1 a script). -/
+def stakePart (kind : Nat) (hash : List Nat) : CheckpointDatum.Data :=
+  .constr 0 [.constr kind [.bytes hash]]
+
+/-- The whole address a request's refund address names, a Plutus `Address`: with a stake part, the
+payment credential in the form an output's credential is written in (the address with no stake part)
+and the stake part; otherwise the number itself with no stake part. -/
+def addressOf (raw : Nat) : Address :=
+  match CheckpointDatum.ofBytes? (unpack raw) with
+  | some (.constr 0 [credential, .constr 0 [stake]]) =>
+    ⟨CheckpointDatum.raw (.constr 0 [credential, .constr 1 []]), some (CheckpointDatum.raw stake)⟩
+  | _ => ⟨raw, none⟩
+
+theorem addressOf_plain (raw : Nat) (plain : (addressOf raw).stakingCredential = none) :
+    (addressOf raw).paymentCredential = raw := by
+  unfold addressOf at *
+  split at plain
+  · simp at plain
+  · rfl
+
+/-- The credential a number carries, when the number is exactly the serialisation `shape` writes of
+it: its kind and its 28 bytes. -/
+def credentialIn (shape : Nat → List Nat → CheckpointDatum.Data)
+    (read : CheckpointDatum.Data → Option (Nat × List Nat)) (raw : Nat) : Option (Nat × List Nat) :=
+  match (CheckpointDatum.ofBytes? (unpack raw)).bind read with
+  | some (kind, hash) =>
+    if kind ≤ 1 ∧ hash.length = 28 ∧ hash.all (· < 256) = true ∧ CheckpointDatum.raw (shape kind hash) = raw
+    then some (kind, hash) else none
+  | none => none
+
+def paymentCredentialOf : Nat → Option (Nat × List Nat) :=
+  credentialIn plainAddress fun
+    | .constr 0 [.constr kind [.bytes hash], .constr 1 []] => some (kind, hash)
+    | _ => none
+
+def stakeCredentialOf : Nat → Option (Nat × List Nat) :=
+  credentialIn stakePart fun
+    | .constr 0 [.constr kind [.bytes hash]] => some (kind, hash)
+    | _ => none
+
+/-- The ledger bytes of an address on the test network (`refund.ledger_bytes`): the header (the
+address type in the high half, the network in the low one), the payment credential's 28 bytes and,
+for an address with a stake part, the stake credential's 28 bytes. A pointer has none. -/
+def ledgerBytes (a : Address) : Option Nat :=
+  match paymentCredentialOf a.paymentCredential, a.stakingCredential with
+  | some (kind, hash), none => some (pack (((6 + kind) * 16 + network) :: hash))
+  | some (kind, hash), some stake => (stakeCredentialOf stake).map fun (stakeKind, stakeHash) =>
+      pack (((kind + 2 * stakeKind) * 16 + network) :: (hash ++ stakeHash))
+  | none, _ => none
+
+theorem credentialIn_some {shape read} {raw kind : Nat} {hash : List Nat}
+    (h : credentialIn shape read raw = some (kind, hash)) :
+    kind ≤ 1 ∧ hash.length = 28 ∧ CardanoKeri.ConsumerIdentity.Bytes.Bytes hash ∧
+      CheckpointDatum.raw (shape kind hash) = raw := by
+  unfold credentialIn at h
+  split at h
+  · split at h
+    · rename_i guards
+      obtain ⟨kindLe, long, bytes, canonical⟩ := guards
+      simp only [Option.some.injEq, Prod.mk.injEq] at h
+      obtain ⟨rfl, rfl⟩ := h
+      exact ⟨kindLe, long, fun b member => by simpa using List.all_eq_true.mp bytes b member, canonical⟩
+    · simp at h
+  · simp at h
+
+/-- An address with ledger bytes is written from its credentials, and its ledger bytes are bytes. -/
+theorem ledgerBytes_some {a : Address} {bytes : Nat} (h : ledgerBytes a = some bytes) :
+    ∃ kind hash, kind ≤ 1 ∧ hash.length = 28 ∧ CardanoKeri.ConsumerIdentity.Bytes.Bytes hash ∧
+      a.paymentCredential = CheckpointDatum.raw (plainAddress kind hash) ∧
+      ((a.stakingCredential = none ∧ bytes = pack (((6 + kind) * 16 + network) :: hash)) ∨
+       ∃ stakeKind stakeHash, stakeKind ≤ 1 ∧ stakeHash.length = 28 ∧
+         CardanoKeri.ConsumerIdentity.Bytes.Bytes stakeHash ∧
+         a.stakingCredential = some (CheckpointDatum.raw (stakePart stakeKind stakeHash)) ∧
+         bytes = pack (((kind + 2 * stakeKind) * 16 + network) :: (hash ++ stakeHash))) := by
+  unfold ledgerBytes at h
+  split at h
+  · rename_i kind hash payment none_
+    obtain ⟨kindLe, long, isBytes, written⟩ := credentialIn_some payment
+    simp only [Option.some.injEq] at h
+    exact ⟨kind, hash, kindLe, long, isBytes, written.symm, Or.inl ⟨none_, h.symm⟩⟩
+  · rename_i kind hash stake payment some_
+    obtain ⟨kindLe, long, isBytes, written⟩ := credentialIn_some payment
+    obtain ⟨⟨stakeKind, stakeHash⟩, read, same⟩ := Option.map_eq_some_iff.mp h
+    obtain ⟨stakeKindLe, stakeLong, stakeIsBytes, stakeWritten⟩ := credentialIn_some read
+    exact ⟨kind, hash, kindLe, long, isBytes, written.symm, Or.inr ⟨stakeKind, stakeHash, stakeKindLe,
+      stakeLong, stakeIsBytes, by rw [some_, stakeWritten], same.symm⟩⟩
+  · simp at h
+
+/-- **Two addresses with the same ledger bytes are one address**: the header fixes the kind of each
+credential and whether there is a stake part, and the hashes follow it. -/
+theorem ledgerBytes_injective (a b : Address) (bytes : Nat) (ha : ledgerBytes a = some bytes)
+    (hb : ledgerBytes b = some bytes) : a = b := by
+  have header : ∀ (n : Nat) (rest : List Nat), n < 256 →
+      CardanoKeri.ConsumerIdentity.Bytes.Bytes rest →
+      CardanoKeri.ConsumerIdentity.Bytes.Bytes (n :: rest) := by
+    intro n rest small isBytes x member
+    rcases List.mem_cons.mp member with rfl | inRest
+    · exact small
+    · exact isBytes x inRest
+  have joined : ∀ (l r : List Nat), CardanoKeri.ConsumerIdentity.Bytes.Bytes l →
+      CardanoKeri.ConsumerIdentity.Bytes.Bytes r → CardanoKeri.ConsumerIdentity.Bytes.Bytes (l ++ r) := by
+    intro l r hl hr x member
+    rcases List.mem_append.mp member with inL | inR
+    · exact hl x inL
+    · exact hr x inR
+  obtain ⟨k, h, kLe, hLong, hBytes, hPay, stakeA⟩ := ledgerBytes_some ha
+  obtain ⟨k', h', kLe', hLong', hBytes', hPay', stakeB⟩ := ledgerBytes_some hb
+  have same : a.paymentCredential = b.paymentCredential ∧ a.stakingCredential = b.stakingCredential := by
+    rcases stakeA with ⟨noneA, eA⟩ | ⟨s, t, sLe, tLong, tBytes, someA, eA⟩ <;>
+    rcases stakeB with ⟨noneB, eB⟩ | ⟨s', t', sLe', tLong', tBytes', someB, eB⟩
+    · have := CardanoKeri.ConsumerIdentity.Bytes.pack_injective
+        (header _ _ (by simp only [network]; omega) hBytes)
+        (header _ _ (by simp only [network]; omega) hBytes') (eA.symm.trans eB)
+      simp only [List.cons.injEq, network] at this
+      obtain ⟨kinds, rfl⟩ := this
+      obtain rfl : k = k' := by omega
+      exact ⟨hPay.trans hPay'.symm, noneA.trans noneB.symm⟩
+    · have := congrArg List.length (CardanoKeri.ConsumerIdentity.Bytes.pack_injective
+        (header _ _ (by simp only [network]; omega) hBytes)
+        (header _ _ (by simp only [network]; omega) (joined _ _ hBytes' tBytes')) (eA.symm.trans eB))
+      simp only [List.length_cons, List.length_append] at this
+      omega
+    · have := congrArg List.length (CardanoKeri.ConsumerIdentity.Bytes.pack_injective
+        (header _ _ (by simp only [network]; omega) (joined _ _ hBytes tBytes))
+        (header _ _ (by simp only [network]; omega) hBytes') (eA.symm.trans eB))
+      simp only [List.length_cons, List.length_append] at this
+      omega
+    · have := CardanoKeri.ConsumerIdentity.Bytes.pack_injective
+        (header _ _ (by simp only [network]; omega) (joined _ _ hBytes tBytes))
+        (header _ _ (by simp only [network]; omega) (joined _ _ hBytes' tBytes')) (eA.symm.trans eB)
+      simp only [List.cons.injEq, network] at this
+      obtain ⟨kinds, hashes⟩ := this
+      obtain ⟨rfl, rfl⟩ := List.append_inj hashes (hLong.trans hLong'.symm)
+      obtain rfl : k = k' := by omega
+      obtain rfl : s = s' := by omega
+      exact ⟨hPay.trans hPay'.symm, someA.trans someB.symm⟩
+  cases a; cases b
+  simp only [Address.mk.injEq]
+  exact same
+
+/-- The address the initial checkpoint datum records for a request's refund address. -/
+def refundTo (address : Nat) : Option Nat := ledgerBytes (addressOf address)
 
 /-- The refund address the initial datum records for the request's refund address. -/
 def refundLedger : Nat := (refundTo refundAddress).getD 0
@@ -289,7 +426,8 @@ theorem request_not_checkpoint : ∀ raw, decode raw ≠ none → CheckpointDatu
 def interpretation : Interpretation :=
   ⟨CardanoKeri.ConsumerIdentity.Bytes.hash, approvalCode,
    CardanoKeri.ConsumerIdentity.Bytes.keyOf, decode, decodeConfiguration,
-   CheckpointDatum.decode release, decodeRecorded, refundTo, (fun _ => none), economicsOf, decoders_disjoint,
+   CheckpointDatum.decode release, decodeRecorded,
+   addressOf, addressOf_plain, ledgerBytes, ledgerBytes_injective, (fun _ => none), economicsOf, decoders_disjoint,
    decodeRepayment, repayment_disjoint, request_not_checkpoint, fun _ _ => rfl⟩
 
 def i : Interpretation := interpretation

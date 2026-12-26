@@ -16,6 +16,8 @@ sequenceDiagram
     V->>R: Read successor output and changed keys
 ```
 
+`ckeri` reads the chain and submits transactions through a Koios provider; connecting it to the socket of a local node is not supported.
+
 ## Prepare a test chain and identity
 
 Use Bash from the root of this checkout. The examples read JSON receipts with `jq`. Build the command and its **attested** blueprint from the same revision. This procedure uses a running private protocol-11 test chain with network magic 42, its Koios-compatible provider with full transaction history, and that chain's network-time directory. Use two funded test wallets with addresses and Singular vaults of their own. Allow for script publication, the checkpoint deposit, fees and collateral. The deployed V1 preprod manifest belongs to a different procedure. [Historical V1 recording](../demos/preprod-v1-baseline.md)
@@ -127,7 +129,7 @@ test "$successor" = "$(text_field checkpoint-output after.txt)"
 grep -Fx 'links: complete' after.txt
 ```
 
-Compare the `checkpoint-spent` in the advance receipt with the output in `before.txt`. The `checkpoint-output` in `advance.json` should match the successor in `after.txt`. The identifier stays the same while the sequence and current keys advance. The registry commands have no node-socket route; the Koios provider must serve the writer history this advance requires. For a walkthrough of the model's accepted and refused transitions, see [Follow one identity](../architecture/follow-one-identity.md).
+Compare the `checkpoint-spent` in the advance receipt with the output in `before.txt`. The `checkpoint-output` in `advance.json` should match the successor in `after.txt`. The identifier stays the same while the sequence and current keys advance. The Koios provider must serve the writer history this advance requires. For a walkthrough of the model's accepted and refused transitions, see [Follow one identity](../architecture/follow-one-identity.md).
 
 ## Verify the installed historical prefix
 

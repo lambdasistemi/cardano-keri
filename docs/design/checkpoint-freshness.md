@@ -160,7 +160,7 @@ and refutable: the claimant commits the evidence with a stake; before it
 settles anyone refutes it by showing that same rotation with its joint confirmation
 (equivalently, by advancing the checkpoint to it), or by presenting an
 earlier jointly confirmed rotation. A refuted claim fails and its stake is split
-between the registry's treasury and the refuter. An unrefuted one settles and
+between the Cardano treasury and the refuter. An unrefuted one settles and
 the checkpoint is suspended, not dead (see the ruling on suspension below). The
 stake, the window and the split are given at [release values](#the-suspension-claim-at-release-values).
 
@@ -227,7 +227,7 @@ checkpoint deposit `D` is not touched by a suspension.
 The suspension is a state of the checkpoint machine and of the checkpoint
 validator. The suspender's stake is held in the checkpoint output while the claim is
 open, next to the deposit and the freeze bond; a refutation splits it between the
-registry's treasury and the refuter, settlement returns it to the suspender
+Cardano treasury and the refuter, settlement returns it to the suspender
 with `B`. The checkpoint machine, the validators and the builders implement it;
 [the claim as the checkpoint enforces it](#the-claim-as-the-checkpoint-enforces-it)
 states the rule they follow.
@@ -275,8 +275,8 @@ rotation immediately follows the checkpoint.
 - Receipts do not submit themselves: a claim on a jointly confirmed rotation still settles if nobody submits
   a refutation before the settlement lands.
 
-**What each ending pays.** A refutation moves the checkpoint to the refuting rotation. The registry donates
-13.2 ADA of the stake to its treasury and the refuter takes the rest, 8.8 ADA, with the premium when the pool
+**What each ending pays.** A refutation moves the checkpoint to the refuting rotation. The transaction donates
+13.2 ADA of the stake to the Cardano treasury and the refuter takes the rest, 8.8 ADA, with the premium when the pool
 covers it. A claimant who refutes its own claim recovers 8.8 ADA plus any premium earned, which is 13.2 ADA
 less than an ordinary advance would have left it. A settlement suspends the checkpoint on the claimed rotation
 and pays the freeze bond and the stake to the suspender.
@@ -359,7 +359,7 @@ Every payment of a checkpoint's life, a suspension's among them, is in one table
 |---|---|
 | wait before a claim can settle | seven days (604,800,000 milliseconds) |
 | stake locked by a claim | 22 ADA |
-| donated to the registry treasury when a claim is refuted | 13.2 ADA |
+| donated to the Cardano treasury when a claim is refuted | 13.2 ADA |
 | paid to the refuter of a claim | the stake less the donation (8.8 ADA), with the premium when the pool covers it |
 | paid to the suspender at settlement | the freeze bond `B` and the stake |
 | minimum ADA of a checkpoint output | 5 ADA |

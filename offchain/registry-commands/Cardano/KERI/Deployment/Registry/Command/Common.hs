@@ -111,6 +111,7 @@ import Data.ByteArray.Encoding (Base (Base16), convertFromBase)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as B8
+import Data.Char (isHexDigit)
 import Data.Foldable (toList)
 import Data.IORef (IORef, modifyIORef', newIORef, readIORef)
 import Data.List (intercalate, isInfixOf, nub, sortOn, (\\))
@@ -439,6 +440,8 @@ parseRequestReference text = case break (== '#') text of
     (transaction, '#' : index)
         | [(n, "")] <- reads index
         , n >= 0 && n <= (65_535 :: Integer)
+        , -- packing keeps the low byte of each character, which would read a letter outside ASCII as a digit
+          all isHexDigit transaction
         , Right bytes <- convertFromBase Base16 (B8.pack transaction)
         , Just hash <- hashFromBytes bytes ->
             Right (TxIn (TxId (unsafeMakeSafeHash hash)) (TxIx (fromInteger n)))

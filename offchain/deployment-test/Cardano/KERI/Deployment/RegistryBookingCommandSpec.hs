@@ -15,8 +15,9 @@ module Cardano.KERI.Deployment.RegistryBookingCommandSpec (spec, Setup (..), wit
 import Cardano.Crypto.DSIGN.Class (deriveVerKeyDSIGN, rawDeserialiseSignKeyDSIGN)
 import Cardano.KERI.Deployment.Registry.Chain (Observation (..), RegistryRuntime (..))
 import Cardano.KERI.Deployment.Registry.Command.Common (parseRequestReference)
-import Cardano.KERI.Deployment.Registry.Command.Fold (RegistryFoldSettings (..))
+import Cardano.KERI.Deployment.Registry.Command.Fold (RegistryFoldSettings (..), runRegistryFoldWith)
 import Cardano.KERI.Deployment.Registry.Command.Register (RegistryRegisterSettings (..), runRegistryRegisterWith)
+import Cardano.KERI.Deployment.Registry.Command.Return (RegistryReturnSettings (..), runRegistryReturnWith)
 import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..))
 import Cardano.KERI.Deployment.Registry.Files (writeDeploymentFiles)
 import Cardano.KERI.Deployment.RegistryBookingChain
@@ -37,6 +38,7 @@ import Data.Bifunctor qualified as Bi
 import Data.ByteArray.Encoding (Base (Base16), convertFromBase)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as B8
+import Data.Char (chr, ord)
 import Data.Either (isLeft, isRight)
 import Data.IORef (atomicModifyIORef', modifyIORef', newIORef, readIORef)
 import Data.List (isInfixOf)
@@ -52,6 +54,8 @@ import System.Exit (ExitCode (..))
 import System.FilePath ((</>))
 import System.IO.Temp (withSystemTempDirectory)
 import Test.Hspec
+import Test.Hspec.QuickCheck (prop)
+import Test.QuickCheck (Gen, arbitraryUnicodeChar, choose, elements, forAll, oneof, suchThat)
 
 -- | A directory with the two files of the deployment, the export, and the settings that name them.
 data Setup = Setup
@@ -262,6 +266,48 @@ spec = describe "#351 ckeri registry register and ckeri registry fold" $ around_
             parseRequestReference (transaction <> "#65536") `shouldSatisfy` isLeft
             parseRequestReference (transaction <> "#-1") `shouldSatisfy` isLeft
             parseRequestReference (transaction <> "#4294967296") `shouldSatisfy` isLeft
+
+        -- 'š' is U+0161, whose low byte is the digit 'a': read byte by byte, the line below names a transaction
+        forM_ [("--pending", foldOf), ("--request", returnOf)] $ \(option, run) ->
+            it ("refuses 63 hexadecimal digits and a letter outside ASCII given to " <> option <> ", before anything is submitted") $ do
+                world <- newJointWorld 1 1_000
+                withSetup world $ \setup -> do
+                    (opener, _) <- openerOver noFaults world walletAddress
+                    submitted <- submissionsMade world
+                    (code, out, _) <- runCaptured (run world opener (setupFold setup) (replicate 63 'a' <> "\x161#0"))
+                    out `shouldSatisfy` isInfixOf "request-reference-invalid"
+                    code `shouldBe` exitCodeOf ClientRefusal
+                    submissionsMade world `shouldReturn` submitted
+
+        prop "takes no character outside ASCII for a hexadecimal digit" $
+            forAll outsideAscii $ \character ->
+                forAll (choose (0, 63)) $ \position ->
+                    let (ahead, behind) = splitAt position (replicate 64 'a')
+                     in isLeft (parseRequestReference (ahead <> [character] <> drop 1 behind <> "#0"))
+  where
+    foldOf world opener fold reference =
+        runRegistryFoldWith (worldResolver world) (scriptedWriter opener) fold{rfPending = [T.pack reference]}
+    returnOf world opener RegistryFoldSettings{..} reference =
+        runRegistryReturnWith (worldResolver world) (scriptedWriter opener) $
+            RegistryReturnSettings
+                { rnBlueprint = rfBlueprint
+                , rnProvider = rfProvider
+                , rnSigner = rfSigner
+                , rnConfirmTimeout = rfConfirmTimeout
+                , rnTrace = rfTrace
+                , rnRegistry = rfRegistry
+                , rnRequest = T.pack reference
+                }
+
+{- | A character outside ASCII: any one, or one whose low byte is a hexadecimal digit, which is the case a byte-by-byte reading takes. The second is
+drawn half the time, so that every run meets it.
+-}
+outsideAscii :: Gen Char
+outsideAscii =
+    oneof
+        [ arbitraryUnicodeChar `suchThat` (> '\x7f')
+        , (\page digit -> chr (page * 256 + ord digit)) <$> choose (1, 0x10ff) <*> elements "0123456789abcdefABCDEF"
+        ]
 
 -- | A payment signing key in the shape the key files have: a throwaway used only by tests.
 keyEnvelope :: Value

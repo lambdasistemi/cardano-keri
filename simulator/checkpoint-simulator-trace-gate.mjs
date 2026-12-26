@@ -44,6 +44,8 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { tmpdir } from 'node:os';
 import { createWindow } from './checkpoint-simulator-minidom.mjs';
+import { countControls } from './gate-counts.mjs';
+import { controlsOf } from './gate-count-controls.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const LEAN = join(HERE, '..', 'lean');
@@ -170,6 +172,7 @@ function report(r, prefix) {
 /* --- selftest --------------------------------------------------------------- */
 
 async function selftest(work) {
+  countControls(controlsOf.checkpointTrace);
   const doc = readFileSync(HTML, 'utf8');
   const coreText = readFileSync(CORE, 'utf8');
   const freshRaw = runDriver();

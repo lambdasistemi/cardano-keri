@@ -21,6 +21,8 @@ import { createHash } from 'node:crypto';
 import { createWindow } from './checkpoint-simulator-minidom.mjs';
 import * as ckCore from './checkpoint-simulator-core.mjs';
 import * as rgCore from './registry-simulator-core.mjs';
+import { countControls } from './gate-counts.mjs';
+import { controlsOf } from './gate-count-controls.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = join(HERE, '..');
@@ -726,4 +728,5 @@ async function main() {
   console.log(`GREEN: ${nScenarios} scenarios, checkpoint ${ckSteps} story steps, registry ${rgSteps} story steps`);
 }
 
+if (process.argv.includes('--selftest')) countControls(controlsOf.scenarioDsl);
 main().catch(e => { console.error('RED: gate crashed: ' + (e && e.stack || e)); process.exit(1); });

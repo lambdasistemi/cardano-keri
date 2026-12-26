@@ -63,6 +63,8 @@ import { SYSTEM_THEOREMS, systemProperties } from './checkpoint-system-propertie
 import { createWindow } from './checkpoint-simulator-minidom.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
+import { countControls } from './gate-counts.mjs';
+import { controlsOf } from './gate-count-controls.mjs';
 const argPath = flag => { const i = process.argv.indexOf(flag); return i >= 0 && process.argv[i + 1] ? process.argv[i + 1] : null; };
 const CORE = argPath('--core') || join(HERE, 'checkpoint-simulator-core.mjs');
 const HTML = argPath('--html') || join(HERE, 'checkpoint-simulator.html');
@@ -1317,6 +1319,7 @@ function printTable(r) {
 /* --- selftest: negative controls, then GREEN ---------------------------- */
 
 async function selftest(work) {
+  countControls(controlsOf.checkpointScenario);
   const coreText = readFileSync(CORE, 'utf8');
   const htmlText = readFileSync(HTML, 'utf8');
   const controlCore = await import(pathToFileURL(CORE).href);

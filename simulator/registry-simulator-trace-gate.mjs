@@ -12,6 +12,8 @@ import {freshCorpus,ROOT,HERE,sha256,sourceBindings} from './registry-corpus.mjs
 import {checkCorpus,equal} from './registry-simulator-core.mjs';
 import {properties} from './registry-properties.mjs';
 import {createWindow} from './checkpoint-simulator-minidom.mjs';
+import {countControls} from './gate-counts.mjs';
+import {controlsOf} from './gate-count-controls.mjs';
 export function embedded(html) {
   const m=html.match(/const REGISTRY_LEAN_TRACES_V3 = ([\s\S]*?);\nconst REGISTRY_LEAN_TRACES_SHA256 = '([a-f0-9]{64})';/);
   assert(m,'missing embedded corpus');assert.equal(sha256(m[1]),m[2],'embedded digest');
@@ -27,6 +29,7 @@ function verify(fresh,committed,page) {
   return report;
 }
 async function selftest(fresh,page) {
+  countControls(controlsOf.registryTrace);
   const temp=mkdtempSync(join(process.env.TMPDIR||tmpdir(),'registry-trace-v3-'));
   console.log('Preserved control directory: '+temp);
   const reject=(name,mutate,pattern)=>{

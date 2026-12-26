@@ -13,8 +13,11 @@ import {freshSurface} from './registry-model-surface.mjs';
 import {loadBindings,checkSources,bindingControls} from './registry-source-checks.mjs';
 import {checkPage} from './registry-page-checks.mjs';
 import {checkGuardCoverage} from './registry-guard-coverage.mjs';
+import {countControls} from './gate-counts.mjs';
+import {controlsOf} from './gate-count-controls.mjs';
 const run=file=>execFileSync(process.execPath,[join(HERE,file)],{cwd:ROOT,encoding:'utf8',maxBuffer:32*1024*1024}).trim();
 function selftest(bindings,page){
+  countControls(controlsOf.registryScenario);
   const count=bindingControls(bindings);
   assert.throws(()=>checkPage(page.replace('id="hist-next"','id="removed-next"'),false),/null|missing page id/,'missing player control');
   const handler="$('act-submit').addEventListener('click', submitPending);";

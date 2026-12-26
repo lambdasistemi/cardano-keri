@@ -68,7 +68,7 @@ The **output** column says what the validator asks of the output that receives t
 | Conviction while a claim is open | claim's stake | claimant's address recorded in the claim | at least 22 ADA | repayment datum | `validate_convict`; `conviction_during_claim_returns_stake` |
 | Conviction | checkpoint's minimum ADA | stays in the pending termination | 5 ADA, exactly | the pending-termination datum | `validate_convict` |
 | Sweep of an expired commitment | commitment | the key the sweep names, which signs it: anyone's; an address with no stake part | 5 ADA, exactly | no datum | `validate_commitment_sweep`; `SweepEventAt` |
-| Termination booking | pending termination | stays in the termination request | carrier plus minimum tip, exactly: 1.5 ADA + tip (2 ADA at a tip of 0.5 ADA) | empty datum | `book_termination`; `termination_booking_inversion` |
+| Termination booking | pending termination | stays in the termination request | carrier plus minimum tip, exactly: 1.5 ADA + tip (2 ADA at a tip of 0.5 ADA) | no datum | `book_termination`; `termination_booking_inversion` |
 | Termination booking | pending termination | may be kept by whoever books; may be paid to anyone | minimum ADA less carrier and tip: 5 − 1.5 − tip (3 ADA at a tip of 0.5 ADA) | nothing asked | `validate_release`, `book_termination`; `booking_premium_exact` |
 | Terminating fold | termination request | Cardano treasury | at least the request less the minimum tip: the carrier, 1.5 ADA | the transaction's donation field | `money_routed`; `termination_fold_donates` |
 | Terminating fold | termination request | may be kept by whoever submits; may also be donated to the treasury or paid to anyone | the tip | nothing asked | `money_routed`; `termination_fold_donates` |

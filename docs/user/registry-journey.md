@@ -88,6 +88,21 @@ pending="$(jq -r '.["booking-output"] // empty' booking.json)"
 [[ $pending =~ ^[0-9a-f]{64}#[0-9]+$ ]]
 ```
 
+On this registry the floor is 62,000,000 lovelace. A booking that asks for 59,000,000 is refused:
+
+```console
+$ "$ckeri" registry register "${chain[@]}" "${release[@]}" --state-token "$STATE_TOKEN" "${alice[@]}" \
+    --kli-export inception.cesr --deposit 59000000 3<"$ALICE_PASSPHRASE_FILE" > short.json
+$ echo $?
+10
+$ jq -r .reason short.json
+ckeri: registry register refused by the command, before any transaction: deposit-below-floor: the requested deposit of 59000000 lovelace is below the registry's initial floor of 62000000 lovelace (minimum ADA 5000000 + checkpoint deposit 50000000 + freeze bond 5000000 + one premium 2000000); nothing was staged, signed or sent
+nothing was submitted; nothing was spent
+nothing was staged for the signer: nothing was signed or sent
+```
+
+A deposit of 61,999,999, one lovelace short, is refused the same way.
+
 Bob uses his own wallet and nothing of Alice's: the registry's state token, the provider and his vault. The command finds Alice's booked request on the chain: the provider returns the unspent outputs that carry the registry application's approval policy, and Singular's discovery selects the requests it can fold, takes the registry's state from its public history, and folds the greatest batch that fits. Bob folds before the request's deadline. A successful fold prints `fold-transaction`, and its `folded` list names each request it folded, so Bob and Alice can compare it with the `booking-output` of Alice's receipt, as the second command below does. `--pending <transaction id>#<index>`, repeated, names the requests to fold instead; Singular then folds exactly those. When nothing is left to fold the command refuses and submits nothing. When requests were found and none can be folded (a key the registry already holds, for example), the refusal says that no request can be folded and lists each with its reason; only a discovery that found nothing at all asks to retry. A provider that reports a failure or an incomplete answer, or cannot give the registry's whole history, stops the fold before anything is signed; a provider that silently leaves a request out only delays it, because the request stays unspent and can be folded later or returned after its deadline. One fold is one batch that fits the transaction: requests that are eligible but do not fit stay unspent for a later fold. [How Singular folds requests](https://lambdasistemi.github.io/singular/docs/folding-requests/)
 
 ```bash
@@ -143,15 +158,78 @@ A successful read prints the checkpoint output and confirms qualification throug
 
 ## Return a request that was never folded
 
-A request that was not folded before its deadline can be returned by anyone with a wallet: the deposit goes back to the address committed in the request and the returner keeps the tip. The refund is one output of its own, holding only ada and a small inline datum that names the request it repays (the transaction id and output index); this is the code after issue 757, not release 0.12.0, which pays the refund without the datum ([how a payment arrives](../what-it-does.md#how-a-payment-arrives)). The command refuses before any transaction while the deadline has not passed, and says how long is left, measured on the chain, and the deadline as a UTC time.
+A request that was not folded before its deadline can be returned by anyone with a wallet: the deposit goes back to the address committed in the request and the returner keeps the tip. The refund is one output of its own, holding only ada and a small inline datum that names the request it repays (the transaction id and output index); release 0.12.0 paid the refund without the datum ([how a payment arrives](../what-it-does.md#how-a-payment-arrives)). The command refuses before any transaction while the deadline has not passed, and says how long is left, measured on the chain, and the deadline as a UTC time.
+
+A request can also be one that can never be folded. Here Alice books the same signed inception a second time, before Bob has folded the first request. The command accepts it, because no checkpoint stands for the identifier until a first request is folded. Bob folds the first request, and the second is refused at every later fold:
 
 ```console
-$ ckeri registry return --koios-url "$KOIOS_URL" --network-time "$NETWORK_TIME" --network-magic 42 \
-    --blueprint "$BLUEPRINT" --state-token "$STATE_TOKEN" --signing-key-vault returner.vault --passphrase-fd 3 \
-    --request "$BOOKING_OUTPUT" 3<passphrase-file
+$ "$ckeri" registry register "${chain[@]}" "${release[@]}" --state-token "$STATE_TOKEN" "${alice[@]}" \
+    --kli-export inception.cesr 3<"$ALICE_PASSPHRASE_FILE" > duplicate.json
+$ duplicate="$(jq -r '."booking-output"' duplicate.json)"
+$ echo "$duplicate"
+b3393da744a1eb1e8f20379d0c3b2a2d48939044c01d2dd17b1e398df27f2856#0
+$ "$ckeri" registry fold "${chain[@]}" "${release[@]}" --state-token "$STATE_TOKEN" "${bob[@]}" \
+    --pending "$pending" 3<"$BOB_PASSPHRASE_FILE" > fold.json
+$ "$ckeri" registry fold "${chain[@]}" "${release[@]}" --state-token "$STATE_TOKEN" "${bob[@]}" 3<"$BOB_PASSPHRASE_FILE" > second-fold.json
+$ echo $?
+10
+$ jq -r .reason second-fold.json
+ckeri: registry fold refused before anything was submitted: no request can be folded: 1 request was found and it is refused for the reason listed below
+skipped: b3393da744a1eb1e8f20379d0c3b2a2d48939044c01d2dd17b1e398df27f2856#0 UnfoldableRequest (KeyAlreadyRegistered "EDujsIfURabzXyyBulukdlPkG_BX9d4px6VEQFMd33zT")
+left: 0
+nothing was submitted; nothing was spent
 ```
 
-Too early, exit 10: `registry return refused by the command, before any transaction: deadline-not-reached: 3 min 44 s left until the request's deadline of 2026-12-07T19:45:30.300Z, measured from the start of the chain's tip slot (2026-12-07T19:41:46.700Z); the command can be run again then`, then `nothing was submitted; nothing was spent`. After the deadline, exit 0: `return-transaction`, `refund-address`, `refund-lovelace` (the deposit and the registration cost: 60,000,000 for a 59,000,000 deposit), `tip-lovelace` (500,000, the returner's) and `return-fee`. On the local test chain the return fee measured 787,127 lovelace. A refusal carries the readings it was made from, in milliseconds, as the receipt fields `deadline-ms`, `tip-slot-start-ms` and `machine-clock-ms`.
+Once a request for an identifier has been folded, `register` refuses that identifier before any transaction.
+
+Bob returns the duplicate. Before its deadline the command refuses, says how long is left, measured on the chain, and gives the deadline as a UTC time:
+
+```console
+$ "$ckeri" registry return "${chain[@]}" "${release[@]}" --state-token "$STATE_TOKEN" "${bob[@]}" \
+    --request "$duplicate" 3<"$BOB_PASSPHRASE_FILE" > return.json
+$ echo $?
+10
+$ jq -r .reason return.json
+ckeri: registry return refused by the command, before any transaction: deadline-not-reached: 3 min 3 s left until the request's deadline of 2026-12-26T23:30:31Z, measured from the start of the chain's tip slot (2026-12-26T23:27:28.600Z); the command can be run again then
+nothing was submitted; nothing was spent
+```
+
+The same command after the deadline:
+
+```console
+$ "$ckeri" registry return "${chain[@]}" "${release[@]}" --state-token "$STATE_TOKEN" "${bob[@]}" \
+    --request "$duplicate" 3<"$BOB_PASSPHRASE_FILE" > return.json
+$ echo $?
+0
+$ jq '{"return-transaction", "refund-address", "refund-lovelace", "tip-lovelace", "return-fee"}' return.json
+{
+  "return-transaction": "e519b02cb42025ee199f5080f33531c8ef4fe5472e899e815e54a9b6d053d6d6",
+  "refund-address": "addr_test1vrplnseqkm0uvwq9f6yvv6anhacmg8yf8aww7h7q33ae7ngah28th",
+  "refund-lovelace": "63000000",
+  "tip-lovelace": "500000",
+  "return-fee": "803780"
+}
+```
+
+The request held 63,500,000 lovelace: the deposit of 62,000,000, the registration cost of 1,000,000 and the minimum tip of 500,000. The refund is the deposit and the registration cost, 63,000,000 lovelace, to the address the booking committed. The tip, 500,000 lovelace, stays with the wallet that returned the request, and that wallet paid the fee of 803,780 lovelace.
+
+To check the refund and the tip on the chain, read the return transaction from the provider. The refund is the output at the refund address whose inline datum names the request (its transaction id is in the datum bytes); the tip is what the request held beyond it:
+
+```console
+$ curl -s -X POST "$KOIOS_URL/tx_info" -H 'content-type: application/json' \
+    -d "{\"_tx_hashes\":[\"$(jq -r '."return-transaction"' return.json)\"],\"_inputs\":true}" > return-tx.json
+$ jq --arg request "$duplicate" --arg refund "$(jq -r '."refund-address"' return.json)" '.[0]
+    | ([.inputs[] | select("\(.tx_hash)#\(.tx_index)" == $request) | .value | tonumber] | add) as $held
+    | ([.outputs[] | select(.payment_addr.bech32 == $refund and ((.inline_datum.bytes // "") | contains($request[0:64]))) | .value | tonumber] | add) as $refunded
+    | {"request-held": $held, "refunded": $refunded, "tip": ($held - $refunded)}' return-tx.json
+{
+  "request-held": 63500000,
+  "refunded": 63000000,
+  "tip": 500000
+}
+```
+
+The early refusal also carries the readings it was made from, in milliseconds, as the receipt fields `deadline-ms`, `tip-slot-start-ms` and `machine-clock-ms`.
 
 ## When a body's validity window closes
 

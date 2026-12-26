@@ -27,6 +27,87 @@ done
 "$ckeri" status --help | grep -q "AID"
 "$ckeri" status --help | grep -q "CKERI_AID"
 
+# A word that could be a provider address is never repeated with its user, password, query or fragment. Every row runs
+# the built command on a whole line, so that the word is the only thing wrong with it, and reads the status, the first
+# line and the whole output. All rows run before the script stops, so one run names every row that fails.
+stray_home="$workspace/stray"
+mkdir "$stray_home"
+stray_failed=0
+secret='https://user:SECRET-PW@example.invalid/path?probe=SECRET-QUERY#SECRET-FRAGMENT'
+shown='https://example.invalid/path'
+broken='https://user:SECRET-1/SECRET-2?SECRET-3#SECRET-4@example.invalid/path'
+no_scheme='user:SECRET-PW@example.invalid/path'
+hidden='(an address, not shown)'
+read_line=(--aid x --koios-url https://one.invalid --network-magic 42)
+some_token="$(printf '1%.0s' {1..56}).$(printf '1%.0s' {1..64})"
+
+stray_run() { # stray_run ARGUMENT...: sets stray_output and stray_status
+  stray_status=0
+  stray_output="$(cd "$stray_home" && env -i HOME="$stray_home" "$ckeri" "$@" 2>&1 </dev/null)" || stray_status=$?
+}
+stray_wrong() { # stray_wrong WHY ARGUMENT...
+  local why="$1"
+  shift
+  printf 'ckeri %s\n  %s (status %s):\n%s\n' "$*" "$why" "$stray_status" "$(sed 's/^/    /' <<<"$stray_output" | head -4)" >&2
+  stray_failed=1
+}
+silent() { # silent STATUS ARGUMENT...: the status, and no secret anywhere
+  local wanted="$1"
+  shift
+  stray_run "$@"
+  if grep -q SECRET <<<"$stray_output"; then stray_wrong 'printed a secret part of an address' "$@"
+  elif [[ "$stray_status" -ne "$wanted" ]]; then stray_wrong "should end with status $wanted" "$@"; fi
+}
+says() { # says STATUS FIRST_LINE ARGUMENT...: as 'silent', and the first line
+  local wanted="$1" first="$2"
+  shift 2
+  stray_run "$@"
+  if grep -q SECRET <<<"$stray_output"; then stray_wrong 'printed a secret part of an address' "$@"
+  elif [[ "$stray_status" -ne "$wanted" || "${stray_output%%$'\n'*}" != "$first" ]]; then stray_wrong "should say '$first' and end with status $wanted" "$@"; fi
+}
+
+for verb in status checkpoint; do
+  says 1 "ckeri: not a command ckeri supports: $verb $shown" "$verb" "${read_line[@]}" "$secret"
+  says 1 "ckeri: --koios-ur is not a flag ckeri reads" "$verb" "${read_line[@]}" "--koios-ur=$secret"
+  says 1 "ckeri: --koios-ur is not a flag ckeri reads" "$verb" "${read_line[@]}" --koios-ur "$secret"
+  for flag in --aid --state-token --blueprint --config-file --qualified-export; do
+    says 1 "ckeri: $flag is given twice: give it once" "$verb" "${read_line[@]}" "$flag" x "$flag" "$secret"
+  done
+  says 2 "ckeri: --koios-url is given twice: give it once" "$verb" "${read_line[@]}" --koios-url "$secret"
+  says 2 "ckeri: --network-magic is given twice: give it once" "$verb" "${read_line[@]}" --network-magic "$secret"
+done
+says 1 "ckeri: not a command ckeri supports: status foo $shown bar" status "${read_line[@]}" foo "$secret" bar
+says 1 "ckeri: not a command ckeri supports: status HTTPS://example.invalid/path" status "${read_line[@]}" 'HTTPS://user:SECRET-PW@example.invalid/path?probe=SECRET-QUERY'
+says 1 "ckeri: not a command ckeri supports: status $hidden $hidden" status "${read_line[@]}" "$no_scheme" "$broken"
+says 1 "ckeri: $hidden is not a flag ckeri reads" status "${read_line[@]}" "-x$secret"
+silent 1 status "${read_line[@]}" --version "$secret"
+
+# a word in the command's place: the sentence, then the available commands as before
+says 1 "ckeri: not a command ckeri supports: $shown" "$secret"
+[[ "$(sed -n 2p <<<"$stray_output")" == 'available commands:' ]] || stray_wrong 'should go on with the available commands' "$secret"
+grep -q '^checkpoint: ' <<<"$stray_output" || stray_wrong 'should list the commands' "$secret"
+
+# the shared wallet settings, read by every command that reaches the provider
+says 2 "ckeri: --koios-url is given twice: give it once" registry fold "${read_line[@]:2}" --koios-url "$secret"
+says 2 "ckeri: --network-magic is given twice: give it once" attestation read "${read_line[@]:2}" --network-magic "$secret"
+
+# refusals that repeat a file path, when the path given is an address
+says 2 "ckeri: the config file $shown does not exist" status "${read_line[@]}" --config "$secret"
+says 2 "ckeri: the wallet configuration file does not exist: $shown" status "${read_line[@]}" --wallet-config "$secret"
+says 1 "ckeri: blueprint-unreadable: $shown: no such file" status --aid ED9EB3sEfZ0Uu8wCzH2iXhRgyNUTqXzJ4bBRT8T1Hfu1 "${read_line[@]:2}" --state-token "$some_token" --blueprint "$secret"
+for flag in --signing-key --signing-key-vault; do
+  silent 10 registry fold "${read_line[@]:2}" --state-token "$some_token" --blueprint none.json "$flag" "$secret"
+done
+silent 10 registry fold "${read_line[@]:2}" --state-token "$some_token" --blueprint none.json --signing-key no-key --pending "$secret"
+silent 10 registry return "${read_line[@]:2}" --state-token "$some_token" --blueprint none.json --signing-key no-key --request "$secret"
+
+# what stays as it was: a known option with no value, and two signers, which is no option given twice
+says 1 "Unrecognised args: --qualified-export" status "${read_line[@]}" --qualified-export
+says 2 "ckeri: Unrecognised args: --signing-key-vault b" registry fold "${read_line[@]:2}" --signing-key a --signing-key-vault b
+
+[[ "$stray_failed" -eq 0 ]] || exit 1
+echo "ckeri refusals repeat no user, password, query or fragment of an address: OK"
+
 # A checkpoint is alive until it is convicted: the packaged parser must
 # report close and reopen as unrecognised commands. status is recognised
 # (it fails only for its missing options) and an invented name is refused
@@ -34,7 +115,7 @@ done
 parser_verdict() {
   local output
   output="$("$ckeri" "$1" 2>&1 || true)"
-  if sed 's/\x1b\[[0-9;]*m//g' <<<"$output" | grep -qF "Unrecognised command: $1"; then
+  if sed 's/\x1b\[[0-9;]*m//g' <<<"$output" | grep -qF "ckeri: not a command ckeri supports: $1"; then
     echo unrecognised
   else
     echo recognised
@@ -62,8 +143,8 @@ expect_removed_command() {
     printf 'ckeri %s: expected the flat parser to exit 1 for a removed command, got %s\n' "$command_name" "$status" >&2
     exit 1
   fi
-  if ! sed 's/\x1b\[[0-9;]*m//g' <<<"$output" | grep -qF "Unrecognised command: $command_name"; then
-    printf 'ckeri %s: expected the diagnostic "Unrecognised command: %s", got:\n%s\n' "$command_name" "$command_name" "$output" >&2
+  if ! sed 's/\x1b\[[0-9;]*m//g' <<<"$output" | grep -qF "ckeri: not a command ckeri supports: $command_name"; then
+    printf 'ckeri %s: expected the diagnostic "ckeri: not a command ckeri supports: %s", got:\n%s\n' "$command_name" "$command_name" "$output" >&2
     exit 1
   fi
 }
@@ -230,7 +311,7 @@ provider_wait=20 provider_expect_hang=
 registry_verdict() {
   local output
   output="$("$ckeri" "$@" 2>&1 </dev/null || true)"
-  if grep -qE "not a command singular supports|Unrecognised command" <<<"$output"; then
+  if grep -qE "not a command (ckeri|singular) supports" <<<"$output"; then
     echo unrecognised
   else
     echo recognised

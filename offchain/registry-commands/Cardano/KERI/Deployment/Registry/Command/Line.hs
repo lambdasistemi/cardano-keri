@@ -42,7 +42,7 @@ module Cardano.KERI.Deployment.Registry.Command.Line (
 
 import Cardano.KERI.Deployment.Registry.Command.Advance (RegistryAdvanceSettings (..))
 import Cardano.KERI.Deployment.Registry.Command.Attestation (AttestationBurnSettings (..), AttestationMintSettings (..), AttestationPublishSettings (..), AttestationReadSettings (..))
-import Cardano.KERI.Deployment.Registry.Command.Common (attestationNameOf, notAnAttestationName)
+import Cardano.KERI.Deployment.Registry.Command.Common (attestationNameOf, notAnAttestationName, withoutSecrets)
 import Cardano.KERI.Deployment.Registry.Command.Deploy (RegistryDeploySettings (..))
 import Cardano.KERI.Deployment.Registry.Command.Fold (RegistryFoldSettings (..))
 import Cardano.KERI.Deployment.Registry.Command.Overlay (RegistryOverlaySettings (..))
@@ -55,7 +55,7 @@ import Control.Applicative ((<|>))
 import Control.Monad (forM_, join, unless, when)
 import Data.Bifunctor (first)
 import Data.Either (isRight)
-import Data.List ((\\))
+import Data.List (stripPrefix, (\\))
 import Data.Maybe (isJust, listToMaybe, mapMaybe)
 import Data.Text qualified as T
 import Data.Version (Version)
@@ -373,7 +373,19 @@ renderRefusal = \case
 -- | A refusal as Singular's binary prints it: the text behind the program name, then the hints the command line earns.
 refusalLines :: [String] -> CLIError -> [String]
 refusalLines args err =
-    ("ckeri: " <> renderRefusal err) : refusalHint err <> blueprintVariableHint err <> hintLines ckeriProgram args
+    map (withoutSecrets args) $
+        ("ckeri: " <> renderRefusal (givenTwice args err)) : refusalHint err <> blueprintVariableHint err <> hintLines ckeriProgram args
+
+{- | The shared wallet reading takes a setting once and names a second one as words it did not read, with its value. An option the line holds twice is said
+as that, with no value; any other such refusal, two signers among them, stands.
+-}
+givenTwice :: [String] -> CLIError -> CLIError
+givenTwice args = \case
+    ConfigRefused why
+        | Just (name : _) <- words <$> stripPrefix "Unrecognised args: " why
+        , length [() | argument <- args, takeWhile (/= '=') argument == name] > 1 ->
+            BadValue name "is given twice: give it once"
+    err -> err
 
 {- | The line every help page of ckeri opens with and the first row of @ckeri --version@: the version given and the commit stamped into
 the executable, or @unknown@ in a build nobody stamped.

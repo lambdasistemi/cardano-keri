@@ -14,6 +14,7 @@ module Cardano.KERI.CLI (
     runInstructions,
     runInstructionsWith,
     parseInstructionsFor,
+    readByOptEnvConf,
     sharedReadArgs,
     runWalletMount,
     versionRows,
@@ -25,10 +26,10 @@ import Cardano.KERI.CLI.Backend (
     ReadSettings (..),
     readSettingsParser,
  )
-import Cardano.KERI.CLI.SharedSettings (sharedSettingsArgs)
+import Cardano.KERI.CLI.SharedSettings (readCommands, readFlagNames, sharedSettingsArgs)
 import Cardano.KERI.Deployment.Registry.Command.Advance (RegistryAdvanceSettings, runRegistryAdvance)
 import Cardano.KERI.Deployment.Registry.Command.Attestation (AttestationBurnSettings, AttestationMintSettings, AttestationPublishSettings, AttestationReadSettings, runAttestationBurn, runAttestationMint, runAttestationPublish, runAttestationRead)
-import Cardano.KERI.Deployment.Registry.Command.Common (RegistryResolver, productionResolver)
+import Cardano.KERI.Deployment.Registry.Command.Common (RegistryResolver, productionResolver, withoutSecrets)
 import Cardano.KERI.Deployment.Registry.Command.Deploy (
     RegistryDeploySettings,
     runRegistryDeploy,
@@ -50,20 +51,25 @@ import Cardano.KERI.Deployment.Registry.Command.Read (ProviderReadOpener, Regist
 import Cardano.KERI.Deployment.Registry.Command.Register (RegistryRegisterSettings, runRegistryRegister)
 import Cardano.KERI.Deployment.Registry.Command.Return (RegistryReturnSettings, runRegistryReturn)
 import Cardano.KERI.Deployment.Registry.Command.RulesPackage (RegistryRulesPackageSettings, runRegistryRulesPackageWith)
-import Data.List (intercalate)
+import Data.List (dropWhileEnd, intercalate, isPrefixOf)
 import Data.List.NonEmpty (NonEmpty (..))
+import Data.List.NonEmpty qualified as NE
+import Data.Text qualified as T
 import Data.Version (Version)
 import OptEnvConf qualified as Opt
 import OptEnvConf.Args (parseArgs)
 import OptEnvConf.Capability (allCapabilities)
 import OptEnvConf.EnvMap qualified as EnvMap
-import OptEnvConf.Error (ParseError (..), ParseErrorMessage (..))
+import OptEnvConf.Error (ParseError (..), ParseErrorMessage (..), renderErrors)
 import OptEnvConf.Run (runParserOn)
-import Singular.CLI.Command (CLIError, refuseRetiredSettings, renderCLIError)
+import OptEnvConf.Terminal (getTerminalCapabilitiesFromHandle)
+import Singular.CLI.Command (CLIError (..), refuseRetiredSettings, renderCLIError, renderCLIErrorFor)
 import Singular.CLI.WalletMount (runWalletTree, walletIdentityLine)
+import Singular.Registry.ProviderAddress (shownWord)
 import System.Environment (getEnvironment)
 import System.Exit (ExitCode, exitFailure)
 import System.IO (hPutStrLn, stderr)
+import Text.Colour (renderChunksText)
 
 data Instructions
     = Status !ReadSettings !RegistryReadFlags
@@ -156,7 +162,7 @@ dieConcisely message = do
 {- | The one entry that reads a command line into 'Instructions', shared by the shipped command and the tests. A line of
 the five registry commands (@registry deploy|register|advance|fold|return@) is read by Singular's reader with ckeri's
 declaration, outside opt-env-conf: its refusal comes back as one error carrying the text the reader prints, behind the program
-name, with the usage and the hint. Every other line is read by opt-env-conf as it always was.
+name, with the usage and the hint. Every other line is read by 'readByOptEnvConf', a refusal ckeri says itself carried the same way.
 -}
 parseInstructionsFor :: [String] -> IO (Either (NonEmpty ParseError) Instructions)
 parseInstructionsFor args = case args of
@@ -165,18 +171,82 @@ parseInstructionsFor args = case args of
         request <- readRegistryRequestIn environment args
         pure (registryInstructions args request)
     _ -> do
-        environment <- getEnvironment
         shared <- sharedReadArgs args
         case shared of
             Left errors -> pure (Left errors)
-            Right readArgs ->
-                runParserOn
-                    allCapabilities
-                    Nothing
-                    (Opt.settingsParser :: Opt.Parser Instructions)
-                    (parseArgs readArgs)
-                    (EnvMap.parse environment)
-                    Nothing
+            Right readArgs -> either (Left . carried) Right <$> readByOptEnvConf readArgs
+  where
+    carried (errors, said) = maybe errors (\text -> ParseError Nothing (ParseErrorCheckFailed False text) :| []) said
+
+{- | The line of @checkpoint@, @status@ or of no command, as opt-env-conf reads it, given the arguments 'sharedReadArgs' made of it. A refused line
+comes with the library's errors and, where ckeri says the refusal in place of the library, the text it says; the status stays the library's, 1.
+The shipped command and 'parseInstructionsFor' both read through this.
+-}
+readByOptEnvConf :: [String] -> IO (Either (NonEmpty ParseError, Maybe String) Instructions)
+readByOptEnvConf readArgs = do
+    environment <- getEnvironment
+    parsed <-
+        runParserOn
+            allCapabilities
+            Nothing
+            (Opt.settingsParser :: Opt.Parser Instructions)
+            (parseArgs readArgs)
+            (EnvMap.parse environment)
+            Nothing
+    case parsed of
+        Right instructions -> pure (Right instructions)
+        Left errors -> Left . (,) errors <$> saidByCkeri readArgs errors
+
+{- | What ckeri says of a refused line where the library would repeat its words. Words it did not take, and a word in the command's place, are said in
+the registry commands' sentences; any other refusal that would repeat a part of an address is the library's own without it. 'Nothing' leaves the line to
+the library, its help pages among them.
+-}
+saidByCkeri :: [String] -> NonEmpty ParseError -> IO (Maybe String)
+saidByCkeri readArgs errors
+    | any (`elem` ["--help", "-h"]) readArgs = pure Nothing
+    | otherwise = do
+        capabilities <- getTerminalCapabilitiesFromHandle stderr
+        let printed = dropWhileEnd (== '\n') . T.unpack . renderChunksText capabilities . renderErrors
+            library = printed errors
+            safe = withoutSecrets readArgs library
+        pure $ case parseErrorMessage (NE.head errors) of
+            -- the library's list of the commands stays as it prints it, under ckeri's sentence in place of its first line
+            ParseErrorUnrecognisedCommand word commands ->
+                let list = drop 1 (lines (printed (ParseError Nothing (ParseErrorUnrecognisedCommand "" commands) :| [])))
+                 in Just (intercalate "\n" (sentence (UnknownCommand [shownWord word]) : list))
+            ParseErrorUnrecognised leftovers
+                | Just refusal <- strayWords readArgs (NE.toList leftovers) -> Just (sentence refusal)
+            _ -> if safe == library then Nothing else Just safe
+  where
+    sentence refusal = "ckeri: " <> renderCLIErrorFor "ckeri" refusal
+
+{- | Why the words opt-env-conf did not take are refused: an option the command does not take, or one given twice, and otherwise words that are no
+command of ckeri. 'Nothing' for an option the command takes, given once: that refusal is the library's. No value of an option is repeated.
+-}
+strayWords :: [String] -> [String] -> Maybe CLIError
+strayWords readArgs leftovers = case filter ("-" `isPrefixOf`) leftovers of
+    [] -> Just (UnknownCommand (map shownWord (take 1 (filter (`elem` readCommands) readArgs) <> leftovers)))
+    flag : _
+        | name `notElem` (readFlagNames <> librarySwitches) -> Just (BadValue (shownWord name) "is not a flag ckeri reads")
+        | length [() | argument <- readArgs, takeWhile (/= '=') argument == name] > 1 -> Just (BadValue name "is given twice: give it once")
+        | otherwise -> Nothing
+      where
+        name = takeWhile (/= '=') flag
+
+-- | The switches opt-env-conf takes of its own, ahead of the commands' settings.
+librarySwitches :: [String]
+librarySwitches =
+    [ "--version"
+    , "--render-man-page"
+    , "--render-reference-documentation"
+    , "--render-nix-options"
+    , "--bash-completion-script"
+    , "--zsh-completion-script"
+    , "--fish-completion-script"
+    , "--query-opt-env-conf-completion"
+    , "--run-settings-check"
+    , "--debug-optparse"
+    ]
 
 {- | The arguments opt-env-conf reads for a line: for @checkpoint@ and @status@ the line with the settings Singular's reader gives (the variables
 @SINGULAR_*@ and the file @singular.json@, @--config@ or @SINGULAR_CONFIG@) added as flags and @CKERI_BLUEPRINT@ as the blueprint's last resort; for every other line, the

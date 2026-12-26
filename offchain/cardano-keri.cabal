@@ -499,6 +499,8 @@ library cli
     , base
     , cardano-keri:registry-commands
     , opt-env-conf                    >=0.13 && <0.16
+    , safe-coloured-text              >=0.3  && <0.5
+    , singular-ledger-provider
     , singular-registry:registry-cli
     , text
     , yaml
@@ -764,6 +766,7 @@ test-suite cli-tests
     Cardano.KERI.CLI.RegistrySelectorSpec
     Cardano.KERI.CLI.RegistrySettingsSpec
     Cardano.KERI.CLI.RegistryTerminalSpec
+    Cardano.KERI.CLI.StrayWordsSpec
     Cardano.KERI.CLI.WalletMountSpec
     Paths_cardano_keri
 

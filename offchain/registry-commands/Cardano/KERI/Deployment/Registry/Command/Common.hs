@@ -40,6 +40,7 @@ module Cardano.KERI.Deployment.Registry.Command.Common (
     resolverOverAccess,
     readExport,
     parseRequestReference,
+    withoutSecrets,
     renderAddress,
     openSignerFor,
     renderTransition,
@@ -112,8 +113,9 @@ import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as B8
 import Data.Foldable (toList)
 import Data.IORef (IORef, modifyIORef', newIORef, readIORef)
-import Data.List (intercalate, isInfixOf, nub, (\\))
+import Data.List (intercalate, isInfixOf, nub, sortOn, (\\))
 import Data.Maybe (isJust, isNothing, listToMaybe, mapMaybe)
+import Data.Ord (Down (..))
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
@@ -129,9 +131,11 @@ import Singular.CLI.RegistryReading (RegistryRefusal (..))
 import Singular.CLI.Trace (Trace)
 import Singular.Registry.Evidence (NoWitness)
 import Singular.Registry.LedgerProvider (Asset, LedgerProvider)
+import Singular.Registry.ProviderAddress (shownWord)
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
 import Singular.Registry.WaitTypes (WaitFailure (..))
 import System.Directory (doesDirectoryExist)
+import System.Environment (getArgs)
 import System.IO (hPutStrLn, stderr)
 import System.IO.Error (ioeGetErrorString, isDoesNotExistError, isPermissionError)
 
@@ -411,11 +415,23 @@ readExport identity path = do
         Left failure -> do
             directory <- doesDirectoryExist path
             let cause = if directory then "it is a directory" else ioReason failure
-            refuse (intercalate "\n" ["kli-export-invalid: " <> path <> ": cannot read the export file: " <> cause, zeroSpend])
-        Right stream -> either (refuse . (("kli-export-invalid: " <> path <> ": ") <>)) pure $
+            refuse (withoutSecrets [path] (intercalate "\n" ["kli-export-invalid: " <> path <> ": cannot read the export file: " <> cause, zeroSpend]))
+        Right stream -> either (refuse . withoutSecrets [path] . (("kli-export-invalid: " <> path <> ": ") <>)) pure $
             case riMaxEquivocators identity of
                 Nothing -> parseInceptionExport stream
                 Just bound -> (\(opening, _, _) -> opening) <$> replayJointExport bound stream
+
+{- | A refusal's text with every word of the command line that 'shownWord' does not show as typed replaced by what it shows, so that no user, password,
+query or fragment of an address is repeated. Of @--name=value@ the word is the value.
+-}
+withoutSecrets :: [String] -> String -> String
+withoutSecrets args said =
+    foldl shown said (sortOn (Down . length) [word | word <- map valueOf args, shownWord word /= word])
+  where
+    shown text word = T.unpack (T.replace (T.pack word) (T.pack (shownWord word)) (T.pack text))
+    valueOf argument = case break (== '=') argument of
+        ('-' : '-' : _, '=' : value) -> value
+        _ -> argument
 
 -- | A booking output as @<transaction id>#<index>@.
 parseRequestReference :: String -> Either String TxIn
@@ -426,7 +442,7 @@ parseRequestReference text = case break (== '#') text of
         , Right bytes <- convertFromBase Base16 (B8.pack transaction)
         , Just hash <- hashFromBytes bytes ->
             Right (TxIn (TxId (unsafeMakeSafeHash hash)) (TxIx (fromInteger n)))
-    _ -> Left ("request-reference-invalid: " <> text <> " is not <transaction id>#<index>, an index from 0 to 65535")
+    _ -> Left ("request-reference-invalid: " <> shownWord text <> " is not <transaction id>#<index>, an index from 0 to 65535")
 
 -- | An address as the bech32 text of its bytes, with the human-readable part of its network.
 renderAddress :: Addr -> String
@@ -444,9 +460,10 @@ renderAddress address = case Bech32.humanReadablePartFromText prefix of
 the command, and nothing was submitted.
 -}
 openSignerFor :: String -> ProviderSettings -> Signer -> IO OpenedSigner
-openSignerFor verb provider signer =
+openSignerFor verb provider signer = do
+    args <- getArgs
     openSigner (providerMagic provider) signer
-        >>= either (\refusal -> refuse ("registry " <> verb <> " " <> phrase Command <> ": " <> refusal)) pure
+        >>= either (\refusal -> refuse (withoutSecrets args ("registry " <> verb <> " " <> phrase Command <> ": " <> refusal))) pure
 
 -- | What a transaction that moved the checkpoint after its fold printed as, by what its own evidence showed.
 renderTransition :: Transition -> [String]
@@ -474,7 +491,7 @@ before the chain is read, with nothing built, signed or sent.
 loadPrimaryBlueprint :: FilePath -> IO (Either String Blueprint)
 loadPrimaryBlueprint path =
     try @IOException (loadBlueprint path) >>= \case
-        Left failure -> pure (Left ("blueprint-unreadable: " <> path <> ": " <> reasonOf failure))
+        Left failure -> pure (Left (withoutSecrets [path] ("blueprint-unreadable: " <> path <> ": " <> reasonOf failure)))
         Right (Left why) -> pure (Left ("blueprint-invalid: " <> why))
         Right (Right blueprint) -> pure (Right blueprint)
   where

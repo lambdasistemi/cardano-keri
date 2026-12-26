@@ -1703,7 +1703,7 @@ spellingExportJourney _startMs socket lsq ltxs = do
     -- register/fold/read operation on that historical identity.
     historicalBlueprint <- loadBlueprint blueprintPath >>= either fail pure
     providerSettings <- facadeProviderSettings socket
-    -- Test support, built by the Build Gate and run by no hosted job (the journey is excluded in flake.nix, issue 642): the commands write through Singular's submit core, and this journey deploys the witnessless
+    -- Test support, run by the hosted job of this journey (the shard registry-signed-exports in flake.nix): the commands write through Singular's submit core, and this journey deploys the witnessless
     -- historical generation in process (the command deploys joint-witness registries only). Each transaction is signed with the payer's key, submitted
     -- through the journey's node channel and refused, not passed, unless its first output is seen on the node within the journey's usual wait.
     let settleOnDevnet label tx = do
@@ -1807,24 +1807,34 @@ spellingExportJourney _startMs socket lsq ltxs = do
         fail ("the refusal before the premint does not say what it is: " <> againErr)
     fundsAfterRefusal <- fmap (Set.fromList . map fst) (withinSecs 30 "payer funds" (queryUTxOs provider genesisAddr))
     unless (fundsAfterRefusal == funds) $ fail "the payer's outputs changed on a refusal before the premint"
-    -- the booking that does not fit is refused before anything is sent: the threshold spells a denominator of 700 digits, the booking would
-    -- declare more memory than a transaction may hold, so no premint is made, no proof output exists and the payer's outputs stay
+    -- a threshold that spells a denominator of 700 digits is booked: what it needs is within the memory of a transaction, though not with the whole
+    -- margin a booking declares otherwise
     longPath <- getDataFileName "deployment-test/fixtures/long-denominator-inception.cesr"
-    (longCode, longOut, longErr) <- attempt "ckeri registry register of the long denominator" (registerArgsFor longPath)
-    unless (longCode /= ExitSuccess) $ fail "the booking of a denominator of 700 digits was not refused"
+    (fittingCode, fittingOut, fittingErr) <- attempt "ckeri registry register of the denominator of 700 digits" (registerArgsFor longPath)
+    unless (fittingCode == ExitSuccess) $ fail ("the booking of a denominator of 700 digits, which fits a transaction, was refused: " <> fittingErr)
+    when (null (lineValue "booking-transaction" fittingOut)) $ fail ("the booking of a denominator of 700 digits names no transaction: " <> fittingOut)
+    fundsBeforeLong <- fmap (Set.fromList . map fst) (withinSecs 30 "payer funds" (queryUTxOs provider genesisAddr))
+    when (fundsBeforeLong == funds) $ fail "the payer's outputs did not change on a booking that was sent"
+    -- the booking that does not fit is refused before anything is sent: the threshold spells a denominator of 800 digits, the booking needs more
+    -- memory than a transaction may hold (760 digits were measured to fit), so no premint is made, no proof output exists and the payer's outputs stay
+    let tooLongPath = scratch </> "denominator-of-800-digits.cesr"
+        tooLong = KelFixtures.inception (KelFixtures.Inception [1, 2] (KelFixtures.Raw ("[\"1\",\"0/" <> B8.replicate 800 '9' <> "\"]")) [] (KelFixtures.Count 0) [] 0 [])
+    B8.writeFile tooLongPath (KelFixtures.madeMessage tooLong)
+    (longCode, longOut, longErr) <- attempt "ckeri registry register of the denominator of 800 digits" (registerArgsFor tooLongPath)
+    unless (longCode /= ExitSuccess) $ fail "the booking of a denominator of 800 digits was not refused"
     forM_ ["premint-transaction", "proof-output", "booking-output"] $ \label ->
         unless (null (lineValue label longOut)) $ fail (label <> " was printed for a booking refused before anything was sent: " <> longOut)
     let said needle = unless (needle `isInfixOf` longErr) $ fail ("the refusal does not say " <> show needle <> ": " <> longErr)
     said "budget-exceeded: the declared units are"
     said "over in memory"
     when ("over in memory and steps" `isInfixOf` longErr) $ fail "the refusal names steps, which are within the limit"
-    said "700 decimal digits as an integer"
-    said "702 bytes"
+    said "800 decimal digits as an integer"
+    said "802 bytes"
     said "above 673 denominator digits is stated as not fitting"
     said "the booking was not submitted"
     said "nothing was submitted; nothing was spent"
     fundsAfterLong <- fmap (Set.fromList . map fst) (withinSecs 30 "payer funds" (queryUTxOs provider genesisAddr))
-    unless (fundsAfterLong == funds) $ fail "the payer's outputs changed on a booking refused before anything was sent"
+    unless (fundsAfterLong == fundsBeforeLong) $ fail "the payer's outputs changed on a booking refused before anything was sent"
     Dir.removeDirectoryRecursive scratch
 
 -- ---------------------------------------------------------------------

@@ -74,6 +74,8 @@ STATE_TOKEN="$(jq -r '.stateToken // empty' deploy.json)"
 [[ $STATE_TOKEN =~ ^[0-9a-f]{56}\.[0-9a-f]{64}$ ]]
 ```
 
+A deploy that stops says in the receipt's `registryCreation` whether its registry exists. `created`: the registry is complete and `stateToken` names it, so go on and do not deploy again. `unknown`: the creation was sent and nothing shows whether it landed; before anything else run the `ckeri status` line in `statusCommand`, with any KERI identifier in place of `AID`. A `checkpoint` line in its answer means the registry exists; on `registry-unresolved`, wait a few minutes, run it again and look on the chain for the transactions the run named before any new deploy. `not-created`: the run made no registry and names none; what it had published stays paid for, and a new deploy publishes it again.
+
 ## Book the registration and fold the public request
 
 Alice's booking verifies the inception and commits the initial checkpoint. By default the booking supplies the registry's floor deposit; `--deposit` names a larger amount in lovelace. A deposit under the registry's floor (its minimum ADA, the checkpoint deposit, the freeze bond and one premium) is refused by the command before anything is staged, with the amount asked, the floor and its parts. A settled booking prints Singular's JSON receipt, whose `booking-transaction` and `booking-output` fields name the transaction and the output reference. At this point Alice has a pending request.

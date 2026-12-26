@@ -55,7 +55,7 @@ import Data.Aeson.KeyMap qualified as KeyMap
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as B8
 import Data.ByteString.Lazy qualified as BL
-import Data.IORef (modifyIORef', newIORef, readIORef)
+import Data.IORef (IORef, modifyIORef', newIORef, readIORef)
 import Data.List (isInfixOf, sort)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromJust)
@@ -433,6 +433,102 @@ spec = describe "#351 ckeri registry deploy" $ do
                 said `shouldContain` "this deploy stopped: its time ran out"
                 said `shouldContain` ("3 of its 10 transactions are on the chain: " <> spentUnseenByMany)
 
+    describe "#920 a stopped deploy says whether its registry exists" $ do
+        it "calls the registry created, names it and calls it complete, when the run stops after the creation was seen" $ do
+            (token, address) <- theRegistry
+            stopped <- stopping noFaults (\_ -> pure ()) $ \_ runtime body -> do
+                _ <- body (runOver runtime)
+                throwIO (CommandFailure Partial "the run stopped after its last step" [])
+            stoppedOutcome stopped `shouldBe` Left (exitCodeOf Partial)
+            saidComplete (token, address) stopped
+        it "calls it created when a file cannot be written after the creation was seen, key file" $ do
+            (token, address) <- theRegistry
+            stopped <- stopping noFaults (\_ -> pure ()) $ \directory runtime body -> do
+                BS.writeFile (directory </> "release-identity.json") "taken meanwhile"
+                body (runOver runtime)
+            stoppedOutcome stopped `shouldBe` Left (exitCodeOf ClientRefusal)
+            stoppedReceipt stopped `shouldSatisfy` ("file-exists: " `isInfixOf`)
+            saidComplete (token, address) stopped
+        it "calls it created when a file cannot be written after a vault's batch was sent" $ do
+            (token, address) <- theRegistry
+            stopped <- stoppingVault noFaults $ \directory runtime body -> do
+                sent <- body (runOver runtime)
+                BS.writeFile (directory </> "release-identity.json") "taken meanwhile"
+                pure sent
+            stoppedOutcome stopped `shouldBe` Left (exitCodeOf ClientRefusal)
+            saidComplete (token, address) stopped
+        it "calls it created when a vault's batch says the creation was sent, however the run ends" $ do
+            (token, address) <- theRegistry
+            stopped <- stoppingVault noFaults $ \_ runtime body -> do
+                _ <- body (runOver runtime)
+                creation <- lastOf <$> readIORef (watchedChain runtime)
+                throwIO (CommandFailure Partial "not all are found on chain yet" [("submissions", toJSON (ofBatch creation "sent"))])
+            saidComplete (token, address) stopped
+        it "says the registry may exist, names it and gives the status line, when the answer to the creation's submission is lost" $ do
+            (token, address) <- theRegistry
+            stopped <- stopping noFaults (\_ -> pure ()) $ \_ runtime body -> body (runOver (losingTheCreationsAnswer runtime))
+            stoppedOutcome stopped `shouldBe` Left (exitCodeOf Partial)
+            saidUnknown (token, address) stopped
+            -- the creation did land here: a second deploy would have made a second registry
+            length (stoppedAccepted stopped) `shouldBe` length currentSteps
+        it "says the same off a terminal, in the receipt" $ do
+            (token, _) <- theRegistry
+            blueprintPath <- getEnv "KERI_ATTESTED_BLUEPRINT"
+            withSystemTempDirectory "registry-command" $ \directory -> do
+                chainRef <- newIORef (newChain walletOutputs)
+                let writer _ _ _ _ _ body = body (runOver (losingTheCreationsAnswer (scripted noFaults chainRef)))
+                ((_, out), said) <- capturing stderr (capturing stdout (try @ExitCode (runRegistryDeployWith writer (settingsIn blueprintPath directory))))
+                receiptValue "registryCreation" out `shouldBe` Just "unknown"
+                receiptValue "stateToken" out `shouldBe` Just token
+                receiptValue "statusCommand" out `shouldBe` Just (String (T.pack (statusLine blueprintPath token)))
+                said `shouldSatisfy` (not . ("this deploy stopped" `isInfixOf`))
+        it "says the registry may exist when the wait for the creation ends without seeing it" $ do
+            (token, address) <- theRegistry
+            stopped <- stopping noFaults{failObservationAt = Just (length currentSteps - 1)} (\_ -> pure ()) $ \_ runtime body -> body (runOver runtime)
+            saidUnknown (token, address) stopped
+        it "says the registry may exist when a vault's batch has no answer for the creation" $ do
+            (token, address) <- theRegistry
+            stopped <- stoppingVault noFaults $ \_ runtime body -> do
+                _ <- body (runOver runtime)
+                creation <- lastOf <$> readIORef (watchedChain runtime)
+                throwIO (CommandFailure Partial "no answer" [("submissions", toJSON (ofBatch creation "sent-unknown"))])
+            saidUnknown (token, address) stopped
+        it "says the registry may exist when a vault's batch ends with nothing said of its transactions" $ do
+            (token, address) <- theRegistry
+            stopped <- stoppingVault noFaults $ \_ runtime body -> do
+                _ <- body (runOver runtime)
+                throwIO (CommandFailure Timeout "no block took it in time" [])
+            saidUnknown (token, address) stopped
+        it "says no registry was created when a publication is refused, names what landed, and carries no state token" $ do
+            stopped <- stopping noFaults{rejectSubmissionAt = Just 3} (\_ -> pure ()) $ \_ runtime body -> listing runtime >>= body . runOver
+            stoppedOutcome stopped `shouldBe` Left (exitCodeOf LedgerRefusal)
+            saidNotCreated stopped
+            stoppedSaid stopped `shouldContain` "3 of its 10 transactions are on the chain: "
+            stoppedSaid stopped `shouldContain` ("the same command can be typed again: " <> costOfRunningAgain)
+        it "says no registry was created, with the ledger's reason, when the ledger refuses the creation" $ do
+            stopped <- stopping noFaults{rejectSubmissionAt = Just (length currentSteps - 1)} (\_ -> pure ()) $ \_ runtime body -> listing runtime >>= body . runOver
+            stoppedOutcome stopped `shouldBe` Left (exitCodeOf LedgerRefusal)
+            stoppedReceipt stopped `shouldSatisfy` ("create-registry refused by the provider for the ledger" `isInfixOf`)
+            saidNotCreated stopped
+            stoppedSaid stopped `shouldSatisfy` (not . ("unknown" `isInfixOf`))
+        it "says no registry was created when the creation is refused and no journal lists it" $ do
+            stopped <- stopping noFaults{rejectSubmissionAt = Just (length currentSteps - 1)} (\_ -> pure ()) $ \_ runtime body -> body (runOver runtime)
+            stoppedOutcome stopped `shouldBe` Left (exitCodeOf LedgerRefusal)
+            saidNotCreated stopped
+        it "says no registry was created when a vault's batch says the creation was refused" $ do
+            stopped <- stoppingVault noFaults $ \_ runtime body -> do
+                _ <- body (runOver runtime)
+                creation <- lastOf <$> readIORef (watchedChain runtime)
+                throwIO (CommandFailure LedgerRefusal "c5f9d329 was refused by the ledger" [("submissions", toJSON (ofBatch creation "submission-refused"))])
+            saidNotCreated stopped
+        it "says no registry was created when a fresh view showed the creation off the chain" $ do
+            stopped <- stopping noFaults (\_ -> pure ()) $ \_ runtime body -> body (runOver (closingOnTheCreation runtime))
+            saidNotCreated stopped
+        it "says no registry was created when the run stops before it sends anything" $ do
+            stopped <- stopping noFaults (\_ -> pure ()) $ \_ _ _ -> throwIO (CommandFailure NodeUnavailable "the provider could not be read" [])
+            saidNotCreated stopped
+            stoppedSaid stopped `shouldSatisfy` (not . ("on the chain" `isInfixOf`))
+
     describe "a deployment that cannot begin" $ do
         it "stops before it asks the node anything when a file it would write is already there" $ do
             blueprintPath <- getEnv "KERI_ATTESTED_BLUEPRINT"
@@ -603,6 +699,169 @@ spec = describe "#351 ckeri registry deploy" $ do
     shouldBe' action expected = action >>= (`shouldBe` expected)
     transactionIdOf n = TxId (unsafeMakeSafeHash (fromJust (hashFromBytes (BS.replicate 32 n))))
     hexOf n = T.unpack (renderTransactionId (transactionIdOf n))
+
+{- | A deploy run whole over a chain of its own, at a terminal, with a write the example gives: how it ended, the receipt it printed, what it
+said on standard error, and the transactions the chain accepted.
+-}
+data Stopped = Stopped
+    { stoppedOutcome :: Either ExitCode ()
+    , stoppedReceipt :: String
+    , stoppedSaid :: String
+    , stoppedAccepted :: [T.Text]
+    , stoppedBlueprint :: FilePath
+    }
+
+-- | The runtime a write is given, with the chain behind it, so that an example can read which transaction was the creation.
+data Watched = Watched
+    { watchedRuntime :: RegistryRuntime
+    , watchedChain :: IORef Chain
+    }
+
+type StoppingWrite = FilePath -> Watched -> (DeployRun -> IO Value) -> IO Value
+
+scripted :: Faults -> IORef Chain -> Watched
+scripted faults chainRef =
+    let base = chainRuntime faults chainRef
+     in Watched base{rtSettle = settleByScript (rtTransactions base)} chainRef
+
+runOver :: Watched -> DeployRun
+runOver watched = DeployRun{deployReconciled = Null, deployRuntime = watchedRuntime watched, deployPayer = walletAddress}
+
+stopping :: Faults -> (FilePath -> IO ()) -> StoppingWrite -> IO Stopped
+stopping faults prepare write = do
+    blueprintPath <- getEnv "KERI_ATTESTED_BLUEPRINT"
+    withSystemTempDirectory "registry-command" $ \directory -> do
+        prepare directory
+        chainRef <- newIORef (newChain walletOutputs)
+        stoppedOver blueprintPath chainRef (scripted faults chainRef) (write directory) (settingsIn blueprintPath directory)
+
+-- | The same for a deploy signed from a vault, whose run stages its bodies and sends them at the end.
+stoppingVault :: Faults -> StoppingWrite -> IO Stopped
+stoppingVault faults write = do
+    blueprintPath <- getEnv "KERI_ATTESTED_BLUEPRINT"
+    withSystemTempDirectory "registry-command" $ \directory -> do
+        vault <- sealed rightPassphrase keyA >>= vaultFileIn directory
+        chainRef <- newIORef (newChain walletOutputs)
+        let watched = scripted faults chainRef
+            staged = watched{watchedRuntime = (watchedRuntime watched){rtStaged = True}}
+        descriptorHolding rightPassphrase >>= \fd ->
+            stoppedOver blueprintPath chainRef staged (write directory) (settingsIn blueprintPath directory){rdSigner = SignerVault vault (Just fd) Nothing Nothing}
+
+stoppedOver :: FilePath -> IORef Chain -> Watched -> (Watched -> (DeployRun -> IO Value) -> IO Value) -> RegistryDeploySettings -> IO Stopped
+stoppedOver blueprintPath chainRef watched write settings = do
+    let writer :: DeployWriter
+        writer _ _ _ _ _ = write watched
+    ((outcome, out), said) <- atATerminal (capturing stdout (try @ExitCode (runRegistryDeployWith writer settings)))
+    accepted <- map (renderTransactionId . transactionId) . reverse . chainAccepted <$> readIORef chainRef
+    pure (Stopped outcome out said accepted blueprintPath)
+
+-- | The creation's transaction: the last one the chain accepted.
+lastOf :: Chain -> T.Text
+lastOf = foldr (const . renderTransactionId . transactionId) (error "the chain accepted nothing") . chainAccepted
+
+-- | The submissions of a vault's batch of ten, every publication sent and the creation as said.
+ofBatch :: T.Text -> T.Text -> [Value]
+ofBatch creation how =
+    [object ["identity" .= ("publication-" <> show n), "how" .= ("sent" :: T.Text)] | n <- [1 .. 9 :: Int]]
+        <> [object ["identity" .= creation, "how" .= how]]
+
+-- | The answer to the creation's submission lost after the node took it, as Singular's submit core says it and journals it.
+losingTheCreationsAnswer :: Watched -> Watched
+losingTheCreationsAnswer watched =
+    watched{watchedRuntime = base{rtSettle = settle}}
+  where
+    base = watchedRuntime watched
+    settle name tx
+        | name /= "create-registry" = rtSettle base name tx
+        | otherwise = do
+            _ <- rtSettle base name tx
+            let sent = renderTransactionId (transactionId tx)
+            throwIO (CommandFailure Partial ("no answer from the node for " <> T.unpack sent <> "; it may or may not have been accepted") [("submissions", toJSON [object ["step" .= name, "tx" .= sent, "case" .= ("unknown" :: T.Text), "observed" .= False]])])
+
+{- | The same runtime whose failures list the run's submissions as a run signed with a key file journals them: each settled one included,
+the one the node refused rejected.
+-}
+listing :: Watched -> IO Watched
+listing watched = do
+    rows <- newIORef []
+    let base = watchedRuntime watched
+        settle name tx = do
+            let sent = renderTransactionId (transactionId tx)
+                row met = object ["step" .= name, "tx" .= sent, "case" .= (met :: T.Text)]
+            try (rtSettle base name tx) >>= \case
+                Right left -> modifyIORef' rows (<> [row "included"]) >> pure left
+                Left (CommandFailure class' why _) -> do
+                    listed <- readIORef rows
+                    throwIO (CommandFailure class' why [("submissions", toJSON (listed <> [row "rejected"]))])
+    pure watched{watchedRuntime = base{rtSettle = settle}}
+
+-- | No block takes the creation before its window closes, and a fresh view shows an input of it unspent.
+closingOnTheCreation :: Watched -> Watched
+closingOnTheCreation watched =
+    watched{watchedRuntime = base{rtSettle = settle}}
+  where
+    base = watchedRuntime watched
+    settle name tx
+        | name /= "create-registry" = rtSettle base name tx
+        | otherwise = do
+            let sent = renderTransactionId (transactionId tx)
+                row = object ["step" .= name, "tx" .= sent, "case" .= ("timeout" :: T.Text), "observed" .= False]
+            throwIO (CommandFailure Timeout "no block took it in time" [("transaction", toJSON sent), ("shown-off-chain", toJSON True), ("submissions", toJSON [row])])
+
+-- | The state token and address a successful deploy over the same wallet prints: what a stopped one must name.
+theRegistry :: IO (Value, Value)
+theRegistry = do
+    blueprintPath <- getEnv "KERI_ATTESTED_BLUEPRINT"
+    withSystemTempDirectory "registry-command" $ \directory -> do
+        (ran, out) <- deployIn directory (settingsIn blueprintPath directory)
+        ran `shouldBe` Left ExitSuccess
+        maybe (fail "a successful deploy names no registry") pure ((,) <$> receiptValue "stateToken" out <*> receiptValue "registry" out)
+
+statusLine :: FilePath -> Value -> String
+statusLine blueprintPath token =
+    "ckeri status --koios-url http://koios.invalid --network-magic 42 --blueprint " <> blueprintPath <> " --state-token " <> textOfValue token <> " --aid AID"
+
+textOfValue :: Value -> String
+textOfValue = \case
+    String text -> T.unpack text
+    other -> error ("not a text: " <> show other)
+
+saidComplete :: (Value, Value) -> Stopped -> IO ()
+saidComplete (token, address) stopped = do
+    receiptValue "registryCreation" (stoppedReceipt stopped) `shouldBe` Just "created"
+    receiptValue "stateToken" (stoppedReceipt stopped) `shouldBe` Just token
+    receiptValue "registry" (stoppedReceipt stopped) `shouldBe` Just address
+    receiptValue "statusCommand" (stoppedReceipt stopped) `shouldBe` Nothing
+    let said = stoppedSaid stopped
+    said `shouldContain` "the registry was created and is complete"
+    said `shouldContain` ("state token: " <> textOfValue token)
+    said `shouldContain` ("registry: " <> textOfValue address)
+    said `shouldSatisfy` (not . ("can be typed again" `isInfixOf`))
+    said `shouldSatisfy` (not . ("run the command again" `isInfixOf`))
+
+saidUnknown :: (Value, Value) -> Stopped -> IO ()
+saidUnknown (token, address) stopped = do
+    receiptValue "registryCreation" (stoppedReceipt stopped) `shouldBe` Just "unknown"
+    receiptValue "stateToken" (stoppedReceipt stopped) `shouldBe` Just token
+    receiptValue "registry" (stoppedReceipt stopped) `shouldBe` Just address
+    receiptValue "statusCommand" (stoppedReceipt stopped) `shouldBe` Just (String (T.pack (statusLine (stoppedBlueprint stopped) token)))
+    let said = stoppedSaid stopped
+    said `shouldContain` "the registry may exist"
+    said `shouldContain` ("state token: " <> textOfValue token)
+    said `shouldContain` ("registry: " <> textOfValue address)
+    said `shouldContain` ("before anything else, run: " <> statusLine (stoppedBlueprint stopped) token)
+    said `shouldSatisfy` (not . ("deploy failed" `isInfixOf`))
+    said `shouldSatisfy` (not . ("can be typed again" `isInfixOf`))
+    said `shouldSatisfy` (not . ("no registry was created" `isInfixOf`))
+
+saidNotCreated :: Stopped -> IO ()
+saidNotCreated stopped = do
+    receiptValue "registryCreation" (stoppedReceipt stopped) `shouldBe` Just "not-created"
+    receiptValue "stateToken" (stoppedReceipt stopped) `shouldBe` Nothing
+    receiptValue "registry" (stoppedReceipt stopped) `shouldBe` Nothing
+    receiptValue "statusCommand" (stoppedReceipt stopped) `shouldBe` Nothing
+    stoppedSaid stopped `shouldContain` "no registry was created by this run"
+    stoppedSaid stopped `shouldSatisfy` (not . ("may exist" `isInfixOf`))
 
 {- | The settings a deploy command line reads to, as the packaged command reads it: the key file, the terms of 'settingsIn' and the options the line
 carries, over the test chain's provider. A file that no option names has no path in them.

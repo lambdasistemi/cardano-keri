@@ -54,3 +54,7 @@ allowed|offchain/cli/Cardano/KERI/CLI/SharedSettings.hs|the shared wallet settin
 >     , ("koios-token-file", "koios-token-file in the wallet configuration file, or CWT_KOIOS_TOKEN_FILE")
 >     [ ("koios-url", "koios-url in the wallet configuration file, or CWT_KOIOS_URL")
 > The network and the provider are the shared wallet settings, read here as Singular reads them: the flags of the line, the @CWT_@ variables and the wallet configuration file, and given to opt-env-conf as flags. The names ckeri read them from before, the variables @CKERI_KOIOS_URL@ and its neighbours and the keys of its own configuration file, are refused by name.
+
+allowed|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Command/Deploy.hs|the --koios-url and --koios-token-file settings named in the status line a stopped deploy prints
+>             <> concat [["--koios-token-file", "FILE"] | Just _ <- [providerTokenFile provider]]
+>         ["ckeri", "status", "--koios-url", shownAddress (providerUrl provider), "--network-magic", show (providerMagic provider)]

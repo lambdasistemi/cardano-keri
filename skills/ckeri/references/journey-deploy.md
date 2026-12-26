@@ -30,6 +30,18 @@ Meaning of the pieces: `--signing-key-vault FILE` with `--passphrase-fd N` signs
 
 A JSON receipt. The field to keep is **`stateToken`** (`POLICY.NAME`, hex): the registry is named by it in every later command and by every other role; no file of the deployment is kept or passed (`registry-journey.md`). The command writes no file unless asked (`--release-identity-out FILE`, `--reference-record-out FILE`); without them the receipt holds the release identity under `releaseIdentity` and the reference record under `referenceOutputs`, and nothing later reads either, so a second deploy in the same folder is not refused. A deploy staged for external signing (`--wallet-address` with `--bundle`) writes no file and its receipt holds neither key: it names the registry under `expected` (`expected.stateToken`, `expected.registry`). Check `stateToken` matches `^[0-9a-f]{56}\.[0-9a-f]{64}$`. Write it into `singular.json` as `state-token`: in the demo, `demo-settings --state-token <STATE_TOKEN>` writes it there (`references/demo-452.md`, step 2), when the file is absent or holds nothing but `{}` or one state token; a file with more in it is left as it is, and the key is added by hand (`refusals-and-exit-codes.md`); elsewhere, add the key by hand.
 
+## When the deploy stops
+
+The receipt says in `registryCreation` whether the registry exists. At a terminal the same is said in words before the summary.
+
+| `registryCreation` | what it means | what to do |
+|---|---|---|
+| `created` | the registry's creation is on the chain: the registry exists and is complete. The receipt carries `stateToken` and `registry` | do not deploy again; use `stateToken` as from a run that succeeded |
+| `unknown` | the creation was sent and nothing shows whether it landed. The receipt carries `stateToken`, `registry` and `statusCommand` | before anything else run the line in `statusCommand`, with any KERI identifier in place of `AID` (and the path of the token file in place of `FILE`, when the line has it). A `checkpoint` line in the answer: the registry exists, do not deploy again. `registry-unresolved`: the provider shows no such registry; a new one can take a few minutes to appear, so run the line again, and look on the chain for the transactions the run named, before any new deploy |
+| `not-created` | this run created no registry. The receipt carries no `stateToken` | the publications that landed stay paid for; running the deploy again publishes everything anew |
+
+A refusal before the run starts (of the line, the blueprint or a file the deploy was asked to write) has no `registryCreation` field: nothing was sent.
+
 ## Exit codes and refusals
 
 Exit 0 on success; a refusal by name before anything is sent exits 10, a line the parser refuses exits 2; see `refusals-and-exit-codes.md`. `ckeri registry deploy` also refuses, before any transaction and by name, a premium that cannot fund the output that pays it (`premium-below-output-minimum`, `docs/user/register-on-a-local-devnet.md`, "Limits"). `window-too-short` says how long a transaction built now can still reach the chain and how long the run needs: wait that long and run it again; if it refuses again, restart the local chain with longer epochs.

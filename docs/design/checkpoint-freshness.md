@@ -353,6 +353,8 @@ suspended checkpoint takes no new claim until it is lifted.
 
 ### The suspension claim at release values
 
+Every payment of a checkpoint's life, a suspension's among them, is in one table on [who pays and who is paid](checkpoint-payments.md).
+
 | Term | Value |
 |---|---|
 | wait before a claim can settle | seven days (604,800,000 milliseconds) |

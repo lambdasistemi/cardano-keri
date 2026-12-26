@@ -59,6 +59,7 @@ nav:
       - Follow one identity: architecture/follow-one-identity.md
       - Identity operations: architecture/identity-ops.md
       - The registry and its checkpoints: design/registry-as-mpfs.md
+      - Who pays and who is paid: design/checkpoint-payments.md
       - Exact consumer identity: design/consumer-identity.md
       - Trust model: design/trust-model.md
       - Joint witness confirmation: design/joint-witness-confirmation.md

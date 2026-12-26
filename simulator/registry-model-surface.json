@@ -2616,7 +2616,7 @@
     {
       "module": "CardanoKeri.Registry",
       "path": "lean/CardanoKeri/Registry.lean",
-      "sha256": "03247ad0fa62dbe7da3fa5191a039943e7adb5197ab675809ba6d1f35fc0d9e4"
+      "sha256": "a788790a2df0c79e34b206d41938b21c1ce43bc022ea0b7885ae44b890fb1e9d"
     },
     {
       "module": "Singular.Economics.Booking",

@@ -169,7 +169,7 @@ spec = describe "signed exports of the spellings keripy admits" $ do
                         case rotationOverWriter (rotationDatum planned) [opening, rotationRaw] bytes of
                             Left (AlreadyInstalled _ sn) -> sn `shouldBe` 1
                             other -> fail ("the installed rotation was not recognised: " <> either show (const "accepted") other)
-    describe "the long denominator export: the input of the booking refused for the length of its denominator" $
+    describe "the long denominator export: the input of the booking of the denominator of 700 digits" $
         it "is imported, its bytes bind, and its threshold spells 700 digits in 702 bytes of text" $ do
             bytes <- load "long-denominator-inception.cesr"
             export <- either fail pure (parseInceptionExport bytes)

@@ -1520,6 +1520,13 @@
                   [ "#553 ckeri registry fold signed with a wallet vault" ];
                 protocol11 = wideWindowGenesis;
               };
+              registry-signed-exports = {
+                # The signed exports of the spellings keripy admits: six inceptions booked and folded with the installed commands, four rotations submitted, two bookings refused.
+                matches = [
+                  "#607 the signed exports of the spellings keripy admits"
+                ];
+                protocol11 = wideWindowGenesis;
+              };
               suspension = {
                 # The suspension of a checkpoint on a bonded claim, on one registry deployed with a claim window of forty seconds: refutation, settlement, top-up and lift.
                 matches =
@@ -1603,6 +1610,7 @@
               "registry-external-advance"
               "registry-attestation"
               "registry-vault-fold"
+              "registry-signed-exports"
               "suspension"
               "double-satisfaction-return"
               "double-satisfaction-pair"
@@ -1640,12 +1648,6 @@
                   reason =
                     "a measurement of the margins of a rotation and a freeze with one more reference input, run by nix run .#e2e-reference-input-margins";
                 }
-                {
-                  fragment =
-                    "#607 the signed exports of the spellings keripy admits";
-                  reason =
-                    "run by no job and no app: https://github.com/lambdasistemi/cardano-keri/issues/642";
-                }
               ]);
             # Changed copies of real shards, for the controls of the coverage check: a shard that lost its first match, a shard that gained a match another shard has, and a
             # shard that gained the match of an excluded example. Each is the same program as a shard, built by the same function.
@@ -1666,9 +1668,8 @@
               excluded = {
                 name = "cage-smokes";
                 shard = e2eShards.cage-smokes // {
-                  matches = e2eShards.cage-smokes.matches ++ [
-                    "#607 the signed exports of the spellings keripy admits"
-                  ];
+                  matches = e2eShards.cage-smokes.matches
+                    ++ [ "#351 measurement: " ];
                 };
               };
             };

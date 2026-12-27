@@ -120,20 +120,21 @@ export async function mutantRed({ name, script, edits = [], modules = {}, args =
 
 /**
  * Run every control, report each, and fail if any was accepted or if fewer ran than were listed.
+ * The result is the names of the controls that ran.
  * `jobs` controls run side by side: more than one only once the gate has built what its copies read.
  */
 export async function countControls(controls, { jobs = 1 } = {}) {
-  let ran = 0, next = 0;
-  const failures = [];
+  let next = 0;
+  const ran = [], failures = [];
   const worker = async () => {
     while (next < controls.length) {
       const control = controls[next++];
       try { await mutantRed(control); } catch (error) { failures.push(error.message); }
-      ran++;
+      ran.push(control.name);
     }
   };
   await Promise.all(Array.from({ length: jobs }, worker));
-  failures.push(...executedAll('count controls', controls.length, ran));
+  failures.push(...executedAll('count controls', controls.length, ran.length));
   if (failures.length) throw new Error(failures.join('\n'));
   return ran;
 }

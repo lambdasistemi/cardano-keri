@@ -17,7 +17,7 @@ const rgTrace = 'registry-simulator-trace-gate.mjs';
 const counts = 'gate-counts.mjs';
 
 // a control that runs a gate's self-test must not start the count controls again
-const inSelftest = ['await countControls(', 'await (async () => 0)('];
+const inSelftest = ['await countControls(', 'await (async () => [])('];
 const suppressed = (header, emptied) => [header, emptied];
 
 export const controlsOf = {

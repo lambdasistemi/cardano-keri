@@ -3,11 +3,11 @@ import { readFileSync } from 'node:fs';
 
 /** Names by section of checkpoint-simulator-selftest-roster.txt. */
 export function roster() {
-  const sections = {}, all = [];
+  const sections = { suite: [], negative: [], count: [] }, all = [];
   let section = null;
   for (const line of readFileSync(new URL('./checkpoint-simulator-selftest-roster.txt', import.meta.url), 'utf8').split('\n')) {
     const head = line.match(/^# (suite|negative|count) controls$/);
-    if (head) { section = head[1]; sections[section] = []; continue; }
+    if (head) { section = head[1]; continue; }
     if (!line || line.startsWith('#')) continue;
     sections[section].push(line);
     all.push(line);

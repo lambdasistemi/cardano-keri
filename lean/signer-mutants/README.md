@@ -32,6 +32,8 @@ The campaigns recorded in `../SIGNER-STATEMENTS-MUTANTS.md`: one edit to one gua
   instance of `DonationIs` was written so that the mutant still builds).
   `results-fourth-campaign.txt`: the fourth. `results-fifth-campaign.txt`: the fifth. `results-whole-address.txt`:
   the sixteen mutants of the first two written again for the whole address of a payment.
+  `results-two-requirements.txt`: the twelve mutants of the first two that edit the acceptance of an
+  application step or of an opening, run again once each had a requirement more.
 
 To run, make a work directory `$MUT` holding: a copy of the whole `lean/` project as `$MUT/lean`;
 a copy of `lean/CardanoKeri/Signer` as `$MUT/pristine/Signer` (the tree to mutate); an empty

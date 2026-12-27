@@ -148,8 +148,18 @@ application address), `foreignMint`, `foreignSpend`, `foreignRun`.
 Each mutant is one edit (two for a statement and its Bool mirror, made together) applied to a
 scratch copy of `lean/CardanoKeri/Signer/`, with the rest of the tree unchanged. The harness is
 `signer-mutants/` (see its `README.md`); the lines it printed are
-`signer-mutants/results-first-campaign.txt` and `results-second-campaign.txt`, and the tables
-below are generated from them (`gen-table.pl`) with no hand edit.
+`signer-mutants/results-first-campaign.txt` and `results-second-campaign.txt`, and, for the mutants
+run again since, `results-whole-address.txt` and `results-two-requirements.txt`. The tables of the
+first two campaigns below are generated from these files with no hand edit, in `signer-mutants/`:
+
+    for script in mutants.sh mutants2.sh; do
+      perl gen-table.pl $script results-fourth-campaign.txt results-first-campaign.txt \
+        results-second-campaign.txt results-whole-address.txt results-two-requirements.txt
+    done
+
+The last line of a mutant wins, so a later run stands in place of the first. The fourth campaign is
+given for one line, the run of an edit that changes nothing: a failure it reports too is evidence of
+nothing and is left out.
 
 **What counts as a kill.** A failing declaration stops the modules that import its module, and a
 helper lemma whose proof breaks says nothing about the declarations that use it. So after a
@@ -201,7 +211,9 @@ and a commitment names the signer who pays for it (`CommitmentNamesItsPayer`). T
 keep their text under the names `ApplicationPaymentsAccepted` and `CommitmentOpenPaymentsAccepted`. The
 twelve mutants of those texts (`A1-`, `A2-`, `A3-`, `A4-application`, `A4-application-nothing`,
 `A4-application-scripts` and the same six of `open`) apply there unchanged and were run again: the
-outcomes are those of their rows, with the mirror theorem under its new name. The mutants of the two
+outcomes are those of their rows, with the mirror theorem under its new name. Their lines are
+`signer-mutants/results-two-requirements.txt`. They were run before the control `changeFirst` of
+`CommitmentPayeeControls.lean` took the ledger's order of outputs. The mutants of the two
 requirements are in `whole-address-mutants/`, with those of the addresses.
 
 Each result line is the last run of its
@@ -223,7 +235,7 @@ build broke without the statement changing (`A4-burn`).
 | N5 | `delivered i data x o` → `true` | killed | `Controls.fold_holding_is_delivered` (control) |  |
 | N6 | `none` → `some x.lovelace` | killed | `Refusals.returnRegistration_diverted_refused` (refusal row), `Controls.payer_means_the_full_address` (control), `PaymentControls.tagged_output_elsewhere_is_refused` (control) |  |
 | N7 | `&& paymentNaming i entry.1 x` → (nothing) | killed | `PaymentControls.refund_needs_its_request_tag` (control) |  |
-| N8 | `i.addressOf entry.2.1 == x.address &&` → (nothing) | killed | `PaymentControls.tagged_output_elsewhere_is_refused` (control) |  |
+| N8 | `i.addressOf entry.2.1 == x.address &&` → (nothing) | killed | `PaymentControls.tagged_output_elsewhere_is_refused` (control), `PaymentControls.refund_needs_its_request_tag` (control) |  |
 | N9 | `paidNaming i o.outputs entry.2.1 entry.1 = owedNaming (requiredReturns…` → `owedNaming (requiredReturns i release o)…` (and its mirror) | killed | `Controls.return_refund_exactness` (control) |  |
 | N10 | `=` → `≤` (and its mirror) | killed | `Controls.return_refund_exactness` (control), `PaymentControls.refund_is_counted_at_its_address` (control) |  |
 | N11 | `owedToPayer i payer entry.2.1 = false` → `True` (and its mirror) | killed | `Controls.payer_is_not_owed_itself` (control), `PaymentControls.refund_to_the_payer_needs_the_tag` (control) |  |
@@ -241,7 +253,7 @@ build broke without the statement changing (`A4-burn`).
 | C3 | `exactAssets x [(token, 1)]` → `true` | killed | `Controls.checkpoint_successor_and_payment_are_exact` (control) |  |
 | C4 | `checkpointDatum i x == some ⟨aid, state.datumFacts⟩` → `true` | killed | `Controls.checkpoint_successor_and_payment_are_exact` (control) |  |
 | C5 | `rest.erase (` → `rest.filter (fun r => r !=` | killed | `Controls.checkpoint_successor_and_flow_are_exact` (control) |  |
-| C6 | `(i.ledgerBytes x.address).map fun address => (addre…` → `some (x.credential` | killed | `Controls.refund_is_read_in_the_flow_form` (control) |  |
+| C6 | `(i.ledgerBytes x.address).map fun address => (address` → `some (x.credential` | killed | `Controls.refund_is_read_in_the_flow_form` (control), `PaymentControls.payment_needs_its_checkpoint_tag` (control), `PaymentControls.checkpoint_payment_without_its_tag_is_refused` (control) |  |
 | C7 | `paymentNaming i ref x` → `true` | killed | `Controls.checkpoint_successor_and_payment_are_exact` (control), `PaymentControls.payment_needs_its_checkpoint_tag` (control), `PaymentControls.checkpoint_payment_without_its_tag_is_refused` (control), … |  |
 | C8 | `x.lovelace` → `0` (and its mirror) | killed | `Controls.checkpoint_successor_and_flow_are_exact` (control), `PaymentControls.tagged_payment_is_a_payment` (control) | `Composition.flowPayments_owe_what_the_flow_owes` (proof-break, helper) |
 | C9 | `unaccounted i release token aid payer old flow state o = []` → `True` (and its mirror) | killed | `Controls.checkpoint_successor_and_payment_are_exact` (control), `Controls.refund_is_read_in_the_flow_form` (control), `Controls.checkpoint_successor_value_is_exact` (control), … |  |
@@ -445,7 +457,7 @@ survived.
 | W-input-missing | `false` → `true` | killed | `Controls.sweep_deposit_reference_and_index_each_refuse` (control) |  |
 | W-index-reveal-reference | `·.reference == own` → `fun _ => true` | killed | `Controls.sweep_deposit_reference_and_index_each_refuse` (control) |  |
 | M-quantity-sign | `mintUnder o t.policy == [(name, 1)]` → `(mintUnder o t.policy).map (·.1) == [nam…` | killed | `Controls.attestation_guards_each_refuse` (control), `Controls.each_family_needs_its_step` (control) |  |
-| A2-open | `$OPEN_N` → `True ∧ OnlyDeploymentScripts d script o` | killed | `Controls.opening_stake_credential_is_the_signers` (control), `GuardControls.opening_commitment_credential_is_binding` (control) |  |
+| A2-open | `$OPEN_N` → `True ∧ OnlyDeploymentScripts d script o` | killed | `Controls.opening_stake_credential_is_the_signers` (control), `Controls.commitment_and_attestation_steps_donate_nothing` (control), `GuardControls.opening_commitment_credential_is_binding` (control) |  |
 | A3-open | `$OPEN_N` → `NothingButPaymentsOf (fun x => match t.d…` | killed by the theorem that states the edited guard only | `Protection.commitmentOpen_protection` (states the edited guard; its proof no longer goes through), `ShapeRefusals.opening_foreignMint_refused` (states the edited guard; its proof no longer goes through), `ShapeRefusals.opening_foreignSpend_refused` (states the edited guard; its proof no longer goes through), … |  |
 | A2-reveal | `$RV_P` → `commitmentRevealAccepts t own index o = …` | killed by the theorem that states the edited guard only | `Protection.commitmentReveal_protection` (states the edited guard; its proof no longer goes through) | `ShapeRefusals.reveal_diverted_refused` (proof-break, leaf) |
 | A3-reveal | `$RV_P` → `commitmentRevealAccepts t own index o = …` | killed by the theorem that states the edited guard only | `Protection.commitmentReveal_protection` (states the edited guard; its proof no longer goes through) | `ShapeRefusals.reveal_foreignMint_refused` (proof-break, leaf), `ShapeRefusals.reveal_foreignSpend_refused` (proof-break, leaf), … |
@@ -466,7 +478,7 @@ survived.
 | A4-scripts-spent | `(o.inputs.all fun x => !script x.credential \|\| d.addresses.contains …` → `true` | killed | `Statements.onlyDeploymentScriptsB_iff` (mirror theorem), `Controls.each_script_leg_refuses_alone` (control) |  |
 | A4-application-nothing | `nothingButPaymentsB i release genesis payer o` → `true` | killed | `Acceptance.applicationPaymentsAcceptedB_iff` (mirror theorem) |  |
 | A4-application-scripts | `onlyDeploymentScriptsB d script o` → `true` | killed | `Acceptance.applicationPaymentsAcceptedB_iff` (mirror theorem) |  |
-| A4-open-nothing | `$OPEN_NB` → `true && onlyDeploymentScriptsB d script …` | killed | `Acceptance.commitmentOpenPaymentsAcceptedB_iff` (mirror theorem), `Controls.opening_stake_credential_is_the_signers` (control), `GuardControls.opening_commitment_credential_is_binding` (control) |  |
+| A4-open-nothing | `$OPEN_NB` → `true && onlyDeploymentScriptsB d script …` | killed | `Acceptance.commitmentOpenPaymentsAcceptedB_iff` (mirror theorem), `Controls.opening_stake_credential_is_the_signers` (control), `Controls.commitment_and_attestation_steps_donate_nothing` (control), … |  |
 | A4-open-scripts | `$OPEN_NB` → `nothingButPaymentsOfB (fun x => match t.…` | killed | `Acceptance.commitmentOpenPaymentsAcceptedB_iff` (mirror theorem) |  |
 | A4-reveal-step | `$RV_B` → `true && nothingButPaymentsOfB (placedPay…` | killed | `Acceptance.commitmentRevealSignerAcceptsB_iff` (mirror theorem), `Controls.each_family_needs_its_step` (control) |  |
 | A4-reveal-nothing | `$RV_B` → `commitmentRevealAccepts t own index o &&…` | killed | `Acceptance.commitmentRevealSignerAcceptsB_iff` (mirror theorem) |  |

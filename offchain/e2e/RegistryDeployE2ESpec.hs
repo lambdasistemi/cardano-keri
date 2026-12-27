@@ -79,7 +79,7 @@ spec = do
             (stagedFacadeDevnetStarted True 1_200 (registryBookingJourney FoldWithVault))
     describe "#607 the signed exports of the spellings keripy admits, through the entry points of a controller" $
         it
-            "books and folds six inceptions with the installed commands, reads each checkpoint from the node, submits the rotation of four exports with their signatures attached and reads the successor, refuses a second booking before the premint with nothing spent, and refuses a booking whose threshold spells 700 denominator digits before the premint with nothing spent"
+            "books and folds six inceptions with the installed commands, reads each checkpoint from the node, submits the rotation of four exports with their signatures attached and reads the successor, refuses a second booking before the premint with nothing spent, books an inception whose threshold spells 700 denominator digits, and refuses one of 800 digits before the premint with nothing spent"
             (stagedFacadeDevnetStarted True 1_800 spellingExportJourney)
     describe "#351 measurement: the registry deploy journey at preprod's timing" $
         it

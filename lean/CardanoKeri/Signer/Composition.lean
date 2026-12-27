@@ -195,7 +195,7 @@ theorem application_acceptance_pays_every_payee (i : Interpretation) (env : Appl
     ∀ entry ∈ requiredReturns i release o,
       owedNaming (requiredReturns i release o) entry.1 ≤
         paidToNaming i o.outputs entry.2.1 entry.1 := by
-  have routed := accepts.1
+  have routed := accepts.1.1
   unfold accepted at routed
   simp only [Bool.and_eq_true] at routed
   have money := routed.1.1.2

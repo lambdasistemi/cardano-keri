@@ -188,7 +188,7 @@ theorem application_protection (i : Interpretation) (env : Application.Env)
       paidNaming i o.outputs entry.2.1 entry.1 = owedNaming (requiredReturns i release o) entry.1) ∧
     PayerKeepsTheRest payer o fee (requiredTreasury i release o) ∧ PayerKeepsTheTokens payer o ∧
     OnlyDeploymentScripts d script o := by
-  obtain ⟨_, ⟨hp1, hp2, hd⟩, hs⟩ := accepts
+  obtain ⟨⟨_, ⟨hp1, hp2, hd⟩, hs⟩, _⟩ := accepts
   obtain ⟨k, k'⟩ := payerKeepsTheRest_of_balanced payer o fee _ hd balanced
   refine ⟨?_, hp2, k, k', hs⟩
   intro index x hx hret

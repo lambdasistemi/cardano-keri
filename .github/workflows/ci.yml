@@ -685,7 +685,7 @@ jobs:
       # The simulator gates, each with its self-test; a red gate fails this job. Every gate
       # compares what it ran with what it found.
       - name: Simulator gates and their self-tests
-        run: nix shell --no-write-lock-file path:./lean#lean github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs --command bash simulator/check-gates.sh
+        run: nix shell --no-write-lock-file path:./lean#lean github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#git github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs --command bash simulator/check-gates.sh
 
       # The transition rows of the suspended machine equal a fresh run of the Lean driver.
       - name: Checkpoint suspension rows equal the Lean

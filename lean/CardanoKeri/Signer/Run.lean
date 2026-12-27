@@ -166,19 +166,19 @@ def foreignOut := cash 98 0 901 5
 
 /-! ## The transactions -/
 
-def observation (ins outs : List ObservedOutput) (mint : List (TokenId × Int))
+def observation (ins outs : List ObservedOutput) (mint : List (TokenId × Int)) (redeemers : Nat)
     (actions : List Application.Action := []) (references : List ObservedOutput := [])
     (invoked : List Nat := []) (interval : Singular.Interval := ⟨2, 3⟩) (donation : Nat := 0) :
     Observation :=
   { assets := ⟨ins.map (·.reference), outs.map (fun o => ⟨o.assets⟩), mint, invoked⟩,
     inputs := ins, outputs := outs, referenceInputs := references.map (·.reference),
-    referenceOutputs := references, interval, donation, actions }
+    referenceOutputs := references, interval, donation, redeemers, actions }
 
-def openObs := observation [seedOut] [genesisState, record, locatorOut, cash 99 3 42 6]
+def openObs := observation (redeemers := 2) [seedOut] [genesisState, record, locatorOut, cash 99 3 42 6]
   [(rid, 1), (locatorToken, 1), (configurationAsset i release rid, 1)]
   [.createConfiguration seed 1] [] [8, 7]
 
-def regObs := observation [bookerFunds]
+def regObs := observation (redeemers := 2) [bookerFunds]
   [request, {cash 100 1 42 13 with assets := [(bookingAttestation, 1)]}]
   [(approval, 1), (bookingAttestation, 1)] [.bookRegistration 0]
   [record] [7, 51] ⟨0, 1⟩
@@ -186,46 +186,50 @@ def regObs := observation [bookerFunds]
 def foldInputs := [request, genesisState, folderFunds]
 def foldOutputs := [registry1.state, carrier, cash 102 2 6 11]
 def foldObs : FoldObservation :=
-  let view := (observation foldInputs foldOutputs [(approval, -1), (active, 1)]
+  let view := (observation (redeemers := 4) foldInputs foldOutputs [(approval, -1), (active, 1)]
     (invoked := [8, 7])).assets
   ⟨registry0, registry1, view, foldInputs, foldOutputs,
     [.register request.reference 11 1 14], [], ⟨2, 3⟩, 0, 2⟩
-def foldedObs := adapted foldObs record 2
+def foldedObs := adapted foldObs record 2 4
 
-def returnObs := observation [request, returnFunds] [{cash 104 0 42 16 with datum := .application 802}, cash 104 1 6 11]
+def returnObs := observation (redeemers := 2) [request, returnFunds] [{cash 104 0 42 16 with datum := .application 802}, cash 104 1 6 11]
   [(approval, -1)] [.returnRegistration request.reference] [record] [7] ⟨6, 8⟩
 
-def advanceObs := observation [carrier, relayerFunds]
+def advanceObs := observation (redeemers := 3) [carrier, relayerFunds]
   [advanced, {cash 103 1 6 1 with datum := .application 800},
     {cash 103 2 6 10 with assets := [(advanceAsset, 1)]}]
   [(advanceAsset, 1)] (invoked := [54])
 
-def pledgeObs := observation [pledgeFunds] [cash 110 0 7 5] [] (interval := ⟨3, 4⟩)
+def pledgeObs := observation (redeemers := 0) [pledgeFunds] [cash 110 0 7 5] [] (interval := ⟨3, 4⟩)
 
-def convictionObs := observation [advanced, cash 110 0 7 5]
+def convictionObs := observation (redeemers := 5) [advanced, cash 110 0 7 5]
   [convicted, {cash 105 1 42 6 with datum := .application 801},
     {cash 105 2 7 3 with datum := .application 801},
     {cash 105 3 7 5 with assets := convictionMint.map fun entry => (entry.1, 1)}]
   convictionMint (invoked := [52, 53]) (interval := ⟨5, 6⟩)
 
-def bookObs := observation [convicted, terminationFunds] [bookedRequest, cash 200 1 7 10]
+def bookObs := observation (redeemers := 2) [convicted, terminationFunds] [bookedRequest, cash 200 1 7 10]
   [(terminationToken, 1)] [.bookTermination convicted.reference 0 rid 11] [record] [7] ⟨6, 7⟩
 
 def terminatingInputs := [registry1.state, bookedRequest, terminatingFunds]
 def terminatingOutputs := [registry2.state, cash 201 1 6 11]
 def terminatingObs : FoldObservation :=
-  let view := (observation terminatingInputs terminatingOutputs
+  let view := (observation (redeemers := 4) terminatingInputs terminatingOutputs
     [(terminationToken, -1), (active, -1)] (invoked := [8, 7])).assets
   ⟨registry1, registry2, view, terminatingInputs, terminatingOutputs,
     [.terminate bookedRequest.reference 11], [], ⟨7, 8⟩, 0, 2⟩
-def terminatedObs := adapted terminatingObs record 2
+def terminatedObs := adapted terminatingObs record 2 4
 
 /-! ## The worlds -/
 
 /-- The unspent set after a transaction: what it spends leaves, what it creates enters. -/
+def afterSpending (w : CandidateWorld) (spent : List OutRef) (outputs : List ObservedOutput) :
+    CandidateWorld :=
+  {w with unspent := w.unspent.filter (fun x => !spent.contains x.reference) ++ outputs,
+          spentReferences := w.spentReferences ++ spent}
+
 def after (w : CandidateWorld) (o : Observation) : CandidateWorld :=
-  {w with unspent := w.unspent.filter (fun x => !o.assets.spent.contains x.reference) ++ o.outputs,
-          spentReferences := w.spentReferences ++ o.assets.spent}
+  afterSpending w o.assets.spent o.outputs
 
 def initWorld : CandidateWorld :=
   ⟨[], [seedOut, bookerFunds, pledgeFunds, terminationFunds, folderFunds, returnFunds,
@@ -241,7 +245,7 @@ def genesisWorld := genesisAfter openObs
 def requestWorld := after genesisWorld regObs
 
 def foldAfter (w : CandidateWorld) (f : FoldObservation) : CandidateWorld :=
-  {after w (adapted f record f.donation) with
+  {afterSpending w f.assets.spent f.outputs with
     registries := [f.after]
     domain := w.domain ++ f.changes.flatMap (changePreimages f)}
 
@@ -302,8 +306,8 @@ theorem reachNeutral {before : CandidateWorld} (past : Reach before) (o : Observ
   .neutral past _ _ _ _ _ ledger mint noState untouched rfl rfl rfl
 
 /-- A fold the registry accepts, on a ledger-consistent transaction, is a reachable step. -/
-theorem reachFold {w : CandidateWorld} (past : Reach w) (f : FoldObservation)
-    (ledger : ValidLedger w (foldAfter w f) (adapted f record f.donation) f.fee)
+theorem reachFold {w : CandidateWorld} (past : Reach w) (f : FoldObservation) (redeemers : Nat)
+    (ledger : ValidLedger w (foldAfter w f) (adapted f record f.donation redeemers) f.fee)
     (present : f.before ∈ w.registries)
     (folded : fold .none i.hash i.code commit release f = true)
     (registries : [f.after] = w.registries.map fun registry =>
@@ -318,7 +322,7 @@ theorem requestReach : Reach requestWorld :=
   reachNeutral genesisReach regObs 0 regLedger (by decide) (by decide) (by decide)
 
 theorem foldReach : Reach foldWorld :=
-  reachFold requestReach foldObs foldLedger List.mem_cons_self (by decide) rfl
+  reachFold requestReach foldObs 4 foldLedger List.mem_cons_self (by decide) rfl
 
 theorem advancedReach : Reach advancedWorld :=
   reachNeutral foldReach advanceObs 0 advanceLedger (by decide) (by decide) (by decide)

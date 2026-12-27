@@ -833,4 +833,47 @@ theorem settlement_naming_no_output_refused (s : CarriedSuspension i tx)
     False := by
   sorry
 
+/-! ## The number of redeemers (issue 783)
+
+A spend of a claimed checkpoint that pays out of the claim counts the redeemers of its transaction
+(`checkpoint_register.ak:515-523`, `:678`, `:819`), so that no other spend of the same transaction
+counts the same payment. Each theorem is over every number but the required one, so over one more and
+one fewer. -/
+
+/-- Given a rotation of a claimed checkpoint in a transaction that does not have three redeemers, then
+there is no such step. -/
+theorem claimed_rotation_with_another_number_of_redeemers_refused (s : CarriedSuspension i tx)
+    (target : Seq) (op : BondOp) (who : Addr) (action : s.action = .base (.rotate target op who))
+    (l : Live) (c : Suspension.Claim) (claimed : s.before = .claimed l c)
+    (other : tx.observation.redeemers ≠ 3) : False := by
+  sorry
+
+/-- Given a refutation in a transaction that does not have three redeemers, then there is no such
+step. -/
+theorem refutation_with_another_number_of_redeemers_refused (s : CarriedSuspension i tx)
+    (r : Suspension.Rotation) (who : Addr) (action : s.action = .refute r who)
+    (other : tx.observation.redeemers ≠ 3) : False := by
+  sorry
+
+/-- Given a refutation by an earlier rotation in a transaction that does not have three redeemers,
+then there is no such step. -/
+theorem earlier_refutation_with_another_number_of_redeemers_refused (s : CarriedSuspension i tx)
+    (r : Suspension.Rotation) (who : Addr) (action : s.action = .refuteEarlier r who)
+    (other : tx.observation.redeemers ≠ 3) : False := by
+  sorry
+
+/-- Given a conviction of a claimed checkpoint in a transaction that does not have five redeemers,
+then there is no such step. -/
+theorem claimed_conviction_with_another_number_of_redeemers_refused (s : CarriedSuspension i tx)
+    (who : Addr) (commitment : Checkpoint.Commitment) (action : s.action = .base (.convict who commitment))
+    (l : Live) (c : Suspension.Claim) (claimed : s.before = .claimed l c)
+    (other : tx.observation.redeemers ≠ 5) : False := by
+  sorry
+
+/-- Given a settlement in a transaction that does not have exactly one redeemer, then there is no such
+step. -/
+theorem settlement_with_another_number_of_redeemers_refused (s : CarriedSuspension i tx)
+    (action : s.action = .settle) (other : tx.observation.redeemers ≠ 1) : False := by
+  sorry
+
 end CardanoKeri.Application.Custody.SpendRefusals

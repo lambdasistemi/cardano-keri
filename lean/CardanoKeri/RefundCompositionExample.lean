@@ -60,6 +60,9 @@ private def data2 : RegistrationData :=
 example, claims the second rotation of the key-reuse story at slot 2, with a stake of 11. -/
 private def claim : Suspension.Claim := ⟨42, Suspension.Scenarios.second, 2, 11⟩
 
+/-- The live record of the suspended checkpoint of the example: refund address 42, a pool of 2. -/
+private def settledTip : Live := ⟨2, 1, false, false, 0, 42, 2, false⟩
+
 private def i : Interpretation where
   economicsOf := fun _ => ⟨Registry.Examples.p, Checkpoint.Examples.p⟩
   hash := fun bytes => bytes.headD 0
@@ -84,6 +87,7 @@ private def i : Interpretation where
     | 777 => some ⟨11, (State.present live).datumFacts⟩
     | 778 => some ⟨11, (State.present rotatedLive).datumFacts⟩
     | 779 => some ⟨11, .terminationPending rotatedLive.hash⟩
+    | 780 => some ⟨11, .terminationPending ⟨1, 2⟩⟩
     | 790 => some ⟨12, (State.present ⟨0, 0, false, false, 1, 42, 0, false⟩).datumFacts⟩
     | _ => none
   refundTo := some
@@ -129,6 +133,9 @@ private def i : Interpretation where
     else if raw == 901 then
       some (11, CheckpointSuspensionDatum.datumFacts
         (.suspended Suspension.Scenarios.tip Suspension.Scenarios.second))
+    else if raw == 902 then
+      some (11, CheckpointSuspensionDatum.datumFacts
+        (.suspended settledTip Suspension.Scenarios.second))
     else none
   requestNotRecorded := by
     intro raw h
@@ -178,35 +185,35 @@ and 1 more, under the datum that records the claim (900). -/
 private def claimedOut : ObservedOutput := ⟨⟨106, 0⟩, 111, 17, .application 900, [], none⟩
 /-- The checkpoint the settlement leaves, suspended (901). -/
 private def suspendedOut : ObservedOutput := ⟨⟨107, 0⟩, 111, 1, .application 901, [], none⟩
-/-- The claimed checkpoint holding the identifier's token beside its 17 lovelace. -/
-private def claimedHeld : ObservedOutput := { claimedOut with assets := [(active, 1)] }
-/-- The checkpoint its settlement leaves, suspended, holding the token. -/
-private def suspendedHeld : ObservedOutput := { suspendedOut with assets := [(active, 1)] }
+/-- A suspended checkpoint holding the identifier's token: the minimum ADA 4, the deposit 100 and
+the pool 2 under the datum that records it (902). -/
+private def suspendedTipOut : ObservedOutput := ⟨⟨106, 0⟩, 111, 106, .application 902, [(active, 1)], none⟩
 
 private def observation (ins outs : List ObservedOutput) (mint : List (Singular.TokenId × Int))
+    (redeemers : Nat)
     (actions : List Application.Action := []) (references : List ObservedOutput := [])
     (invoked : List Nat := []) (interval : Singular.Interval := ⟨2, 3⟩) (donation := 0) :
     Observation :=
   { assets := ⟨ins.map (·.reference), outs.map (fun o => ⟨o.assets⟩), mint, invoked⟩,
     inputs := ins, outputs := outs, referenceInputs := references.map (·.reference),
-    referenceOutputs := references, interval, donation, actions }
+    referenceOutputs := references, interval, donation, redeemers, actions }
 
 private def seedOut := cash 90 0 42 4
 private def funds := cash 91 0 42 18
 private def funds2 := cash 94 0 42 18
 private def pledgeFunds := cash 92 0 7 1
-/-- The funds the claim of the suspension fixture is opened with. -/
-private def claimFunds := cash 95 0 42 18
-private def openObs := observation [seedOut] [genesisState, record, locatorOut]
+/-- The funds the suspended checkpoint's output takes, beside the lovelace of the checkpoint. -/
+private def suspensionFunds := cash 95 0 42 94
+private def openObs := observation (redeemers := 2) [seedOut] [genesisState, record, locatorOut]
   [(rid, 1), (locatorToken, 1), (configurationAsset i release rid, 1)]
   [.createConfiguration seed 1] [] [8]
-private def regObs := observation [funds]
+private def regObs := observation (redeemers := 2) [funds]
   [request, {cash 100 1 42 1 with assets := [(bookingAttestation, 1)]}]
   [(approval, 1), (bookingAttestation, 1)] [.bookRegistration 0]
   [record] [approval.policy, aenv.bookingPolicy.id] ⟨0, 1⟩
 /-- The booking of the second request: the same shape as the first, its own
 approval and booking attestation. -/
-private def regObs2 := observation [funds2]
+private def regObs2 := observation (redeemers := 2) [funds2]
   [request2, {cash 101 1 42 1 with assets := [(bookingAttestation2, 1)]}]
   [(approval2, 1), (bookingAttestation2, 1)] [.bookRegistration 0]
   [record] [approval2.policy, aenv.bookingPolicy.id] ⟨0, 1⟩
@@ -218,14 +225,14 @@ private def regObs2 := observation [funds2]
 private def foldObs : FoldObservation :=
   let ins := [request, genesisState]
   let outs := [registry1.state, carrier, cash 102 2 6 1]
-  let view := (observation ins outs [(approval, -1), (active, 1)]).assets
+  let view := (observation ins outs [(approval, -1), (active, 1)] (redeemers := 4)).assets
   ⟨registry0, registry1, view, ins, outs, [.register request.reference 11 1 14], [], ⟨2, 3⟩, 0, 2⟩
 private def advanceAsset :=
   Attestation.Fixtures.advancePolicy.asset (.spend (.advance 0) carrier.credential carrier.reference)
-private def advanceObs := observation [carrier] [advanced, {cash 103 1 6 1 with datum := .application 800, assets := [(advanceAsset, 1)]}]
+private def advanceObs := observation (redeemers := 3) [carrier] [advanced, {cash 103 1 6 1 with datum := .application 800, assets := [(advanceAsset, 1)]}]
   [(advanceAsset, 1)] (invoked := [advanceAsset.policy])
 private def pledgeOut := cash 104 0 7 1
-private def pledgeObs := observation [pledgeFunds] [pledgeOut] [] (interval := ⟨3, 4⟩)
+private def pledgeObs := observation (redeemers := 0) [pledgeFunds] [pledgeOut] [] (interval := ⟨3, 4⟩)
 private def convictionMint := Attestation.Fixtures.convictionMint advanced.reference
 
 /-- **The reproduced transaction.** It spends the rotated checkpoint (13) with
@@ -236,7 +243,7 @@ deposit share and the attestations; the checkpoint's pending output stays; the
 rest, 7, is the submitter's change. The return burns the request's approval, so
 the mint carries the two conviction attestations and that burn. -/
 private def reproducedObs (datum : OutputDatum) :=
-  observation [advanced, pledgeOut, request2]
+  observation (redeemers := 7) [advanced, pledgeOut, request2]
     [convicted, {cash 105 1 42 16 with datum := datum},
      {cash 105 2 7 4 with datum := .application 801, assets := convictionMint.map fun entry => (entry.1, 1)},
      cash 105 3 5 7]
@@ -252,7 +259,7 @@ conviction's refund 6 naming the checkpoint. Address 42 is paid exactly what its
 (22), nothing more; the lovelace left over (1) is the fee. Its outputs carry the same assets as the
 reproduced transaction's, position by position. -/
 private def fullObs :=
-  observation [advanced, pledgeOut, request2]
+  observation (redeemers := 7) [advanced, pledgeOut, request2]
     [convicted, {cash 105 1 42 16 with datum := .application 802},
      {cash 105 2 7 4 with datum := .application 801, assets := convictionMint.map fun entry => (entry.1, 1)},
      {cash 105 3 42 6 with datum := .application 801}]
@@ -263,14 +270,14 @@ private def advanceWorld (w : CandidateWorld) (o : Observation) : CandidateWorld
   {w with unspent := w.unspent.filter (fun x => !o.assets.spent.contains x.reference) ++ o.outputs,
           spentReferences := w.spentReferences ++ o.assets.spent}
 private def initWorld : CandidateWorld :=
-  ⟨[], [seedOut, funds, funds2, pledgeFunds, claimFunds], [], [], []⟩
+  ⟨[], [seedOut, funds, funds2, pledgeFunds, suspensionFunds], [], [], []⟩
 private def genesisWorld := {advanceWorld initWorld openObs with
   registries := [registry0]
   domain := [.state seed release.applicationPolicy, .locator rid]
   genesisLog := [⟨seed, release.applicationPolicy, openObs.assets, openObs.outputs⟩]}
 private def requestWorld := advanceWorld genesisWorld regObs
 private def request2World := advanceWorld requestWorld regObs2
-private def foldedObs := adapted foldObs record 2
+private def foldedObs := adapted foldObs record 2 4
 private def foldWorld := {advanceWorld request2World foldedObs with
   registries := [registry1]
   domain := genesisWorld.domain ++ foldObs.changes.flatMap (changePreimages foldObs)}
@@ -309,22 +316,13 @@ private def fullTx : Transaction pledgeWorld fullWorld :=
 #guard !accepted i aenv rp Checkpoint.Examples.p release combinedObs
 #guard accepted i aenv rp Checkpoint.Examples.p release fullObs
 
-/-! ## The settlement of a claimed checkpoint -/
-
-private def claimObs := observation [advanced, claimFunds] [claimedHeld] []
-private def claimWorld := advanceWorld pledgeWorld claimObs
-/-- A ledger step from the world the pledge leaves to one that holds a claimed checkpoint: it spends
-the checkpoint (13) and the claimant's funds (18) and creates the output (17) with the token; the
-rest, 14, is the fee. It is a ledger step only, not the opening of a claim: none of the premises of a
-suspension is stated of it. -/
-private def claimTx : Transaction pledgeWorld claimWorld :=
-  ⟨106, claimObs, 14, by constructor <;> first | rfl | decide⟩
+/-! ## The payments of a settlement beside those of a return -/
 
 /-- The observation of a transaction that settles the claim and returns the second request, and
 pays address 42 once, 16, the larger of what the two steps owe it, in one output carrying `datum`.
 The rest, 16, is the submitter's change. -/
 private def sharedSettlementObs (datum : OutputDatum) :=
-  observation [claimedOut, request2]
+  observation (redeemers := 3) [claimedOut, request2]
     [suspendedOut, {cash 107 1 42 16 with datum := datum}, cash 107 2 5 16]
     [(approval2, -1)] [.returnRegistration request2.reference] [record] [approval2.policy] ⟨6, 7⟩
 
@@ -332,7 +330,7 @@ private def sharedSettlementObs (datum : OutputDatum) :=
 request (802), always; the settlement's 16 by an output carrying `datum`. The lovelace left over
 (1) is the fee. -/
 private def settlementObs (datum : OutputDatum) :=
-  observation [claimedOut, request2]
+  observation (redeemers := 3) [claimedOut, request2]
     [suspendedOut, {cash 107 1 42 16 with datum := datum},
      {cash 107 2 42 16 with datum := .application 802}]
     [(approval2, -1)] [.returnRegistration request2.reference] [record] [approval2.policy] ⟨6, 7⟩
@@ -341,21 +339,42 @@ private def settlementObs (datum : OutputDatum) :=
 naming the claimed checkpoint (803) and the return's 16 by an output naming the request (802). -/
 private def paidSettlementObs := settlementObs (.application 803)
 
-/-- The settlement of the token-holding checkpoint with the return, each paid in an output of its own. -/
-private def heldSettlementObs :=
-  observation [claimedHeld, request2]
-    [suspendedHeld, {cash 107 1 42 16 with datum := .application 803},
-     {cash 107 2 42 16 with datum := .application 802}]
-    [(approval2, -1)] [.returnRegistration request2.reference] [record] [approval2.policy] ⟨6, 7⟩
-
-private def settleWorld := advanceWorld claimWorld heldSettlementObs
-private def settleTx : Transaction claimWorld settleWorld :=
-  ⟨107, heldSettlementObs, 1, by constructor <;> first | rfl | decide⟩
-
 #guard !accepted i aenv rp Checkpoint.Examples.p release (sharedSettlementObs .empty)
 #guard accepted i aenv rp Checkpoint.Examples.p release (settlementObs .empty)
 #guard accepted i aenv rp Checkpoint.Examples.p release paidSettlementObs
-#guard accepted i aenv rp Checkpoint.Examples.p release heldSettlementObs
+
+/-! ## The conviction of a suspended checkpoint beside a return -/
+
+private def suspendedObs := observation (redeemers := 1) [advanced, suspensionFunds] [suspendedTipOut] []
+private def suspendedWorld := advanceWorld pledgeWorld suspendedObs
+/-- A ledger step from the world the pledge leaves to one that holds a suspended checkpoint: it spends
+the checkpoint (13) and funds (94) and creates the output (106) with the token; the rest, 1, is the
+fee. It is a ledger step only: none of the premises of a suspension or of its settlement is stated
+of it. -/
+private def suspendedTx : Transaction pledgeWorld suspendedWorld :=
+  ⟨106, suspendedObs, 1, by constructor <;> first | rfl | decide⟩
+
+private def suspendedConvictionMint := Attestation.Fixtures.convictionMint suspendedTipOut.reference
+
+/-- The observation of a transaction that convicts the suspended checkpoint and returns the expired
+second request: the request is paid its 16 by an output naming it (802), the checkpoint's refund
+address its pool 2 by an output naming the checkpoint (803), the convictor's payee 7 its deposit
+share 100 by another; the pending output stays. The number of redeemers is that of the conviction
+and of the return together. -/
+private def suspendedConvictionObs :=
+  observation (redeemers := 7) [suspendedTipOut, pledgeOut, request2]
+    [⟨⟨107, 0⟩, 111, 4, .application 780, [(active, 1)], none⟩,
+     {cash 107 1 42 16 with datum := .application 802},
+     {cash 107 2 42 2 with datum := .application 803},
+     {cash 107 3 7 100 with datum := .application 803, assets := suspendedConvictionMint.map fun entry => (entry.1, 1)}]
+    (suspendedConvictionMint ++ [(approval2, -1)]) [.returnRegistration request2.reference] [record]
+    [52, 53, approval2.policy] ⟨6, 7⟩
+
+private def convictedWorld := advanceWorld suspendedWorld suspendedConvictionObs
+private def suspendedConvictionTx : Transaction suspendedWorld convictedWorld :=
+  ⟨107, suspendedConvictionObs, 2, by constructor <;> first | rfl | decide⟩
+
+#guard accepted i aenv rp Checkpoint.Examples.p release suspendedConvictionObs
 
 /-! ## The public registry reaches the world before the transaction -/
 
@@ -376,7 +395,7 @@ advance and the pledge run, then the world the reproduced transaction runs in is
 reachable under the public registry model. -/
 theorem world_reachable : Reach pledgeWorld := by
   have initial : Reach initWorld := .initial _ (by decide) (by
-    simp [seedOut, funds, funds2, pledgeFunds, claimFunds, cash, assetSupport])
+    simp [seedOut, funds, funds2, pledgeFunds, suspensionFunds, cash, assetSupport])
   have deployed : Reach genesisWorld := .genesis initial seed release.applicationPolicy _ _ _ registry0 0 0
     genesisLedger (by decide) (by decide) rfl rfl rfl (List.mem_cons_self) (by decide) (by decide)
     rfl (by decide) rfl rfl rfl
@@ -754,24 +773,44 @@ theorem stake_return_untagged_refused :
           simp [sflowOwed, Suspension.SFlow.receivedBy, Suspension.paymentTo, stakeReturnFlow,
             Suspension.Scenarios.convictionPays, h6', h7', h4']
 
-/-- The settlement the transaction that pays both steps exactly carries: its payment to the
-claimant, 16, is made by the output naming the checkpoint. -/
-private def settlement : CarriedSuspension i settleTx where
+/-- What the conviction of the suspended checkpoint pays: its pool to the refund address and the
+deposit to the convictor. A suspended checkpoint holds no freeze bond. -/
+private def suspendedConvictionFlow : Suspension.SFlow :=
+  { base := { refund := some { addr := 42, pool := 2 }, convictor := some { addr := 7, dreg := 100 } } }
+
+/-- Given a suspended checkpoint the machine reaches by its own history, when a duplicity conviction
+arrives at slot 6, then it pays the pool to the refund address and the deposit to the convictor, and
+the checkpoint's termination is pending. -/
+private theorem suspended_conviction_is_the_machines_step :
+    Suspension.Reachable Suspension.Scenarios.p Suspension.Scenarios.healthy.read
+      (.suspended settledTip Suspension.Scenarios.second) ∧
+    Suspension.stepFn Suspension.Scenarios.p Suspension.Scenarios.healthy.read
+        (.base (.convict 7 Suspension.Scenarios.conviction)) 6
+        (.suspended settledTip Suspension.Scenarios.second) =
+      some (suspendedConvictionFlow, .ordinary (.terminationPending ⟨1, 2⟩)) :=
+  ⟨⟨[(0, .base (.register 42 4)), (1, .base (.rotate 2 .keep 2)),
+      (2, .suspend Suspension.Scenarios.second 42), (5, .settle)], by decide⟩,
+    by decide⟩
+
+/-- The conviction the composed transaction carries: its refund, 2, is made by the output naming the
+checkpoint. -/
+private def suspendedConviction : CarriedSuspension i suspendedConvictionTx where
   p := Suspension.Scenarios.p
-  e := Suspension.Witnesses.reuse
+  e := Suspension.Scenarios.healthy.read
   aid := 11
-  before := .claimed Suspension.Scenarios.tip claim
-  old := claimedHeld
-  action := .settle
+  before := .suspended settledTip Suspension.Scenarios.second
+  old := suspendedTipOut
+  action := .base (.convict 7 Suspension.Scenarios.conviction)
   now := 6
-  flow := settleFlow
-  after := .suspended Suspension.Scenarios.tip Suspension.Scenarios.second
-  past := settlement_is_the_machines_step.1
+  flow := suspendedConvictionFlow
+  after := .ordinary (.terminationPending ⟨1, 2⟩)
+  past := suspended_conviction_is_the_machines_step.1
   input := rfl
-  datum := ⟨900, rfl, rfl⟩
-  executed := settlement_is_the_machines_step.2
+  datum := ⟨902, rfl, rfl⟩
+  executed := suspended_conviction_is_the_machines_step.2
   successorIndex := 0
   attested := fun _ _ h => by cases h
+  redeemers := fun _ h => by cases h
   token := active
   rp := Registry.Examples.p
   registry := rid
@@ -780,16 +819,21 @@ private def settlement : CarriedSuspension i settleTx where
   tokenNamed := fun _ => ⟨rfl, fun h => by simp [Suspension.SAction.advances] at h⟩
   spentHolds := fun h => by simp [Suspension.SAction.advances] at h
   noMint := fun _ => by decide
-  successor := fun _ => ⟨suspendedHeld, ⟨rfl, rfl⟩, ⟨rfl, _, rfl, rfl⟩, fun _ => rfl, fun _ => ⟨rfl, rfl⟩,
-    ⟨rfl, by decide⟩, (fun _ _ h => by cases h), (fun _ h => by cases h)⟩
+  successor := fun _ => ⟨⟨⟨107, 0⟩, 111, 4, .application 780, [(active, 1)], none⟩, ⟨by decide, by decide⟩,
+    ⟨by decide, by decide⟩, fun _ => rfl, fun _ => ⟨rfl, rfl⟩, ⟨by decide, by decide⟩,
+    (fun _ _ _ => by decide), (fun _ h => by cases h)⟩
   scriptInput := fun _ h => by cases h
-  donation := fun _ _ _ h => by simp [Suspension.SAction.advances] at h
+  donation := fun _ _ h => by cases h
   paid := by
     intro a
     by_cases h42 : a = 42
     · subst h42; decide
-    · have h42' : ¬ (42 = a) := fun e => h42 e.symm
-      simp [sflowOwed, Suspension.SFlow.receivedBy, Suspension.paymentTo, settleFlow, h42']
+    by_cases h7 : a = 7
+    · subst h7; decide
+    have h42' : ¬ (42 = a) := fun e => h42 e.symm
+    have h7' : ¬ (7 = a) := fun e => h7 e.symm
+    simp [sflowOwed, Suspension.SFlow.receivedBy, Suspension.paymentTo, suspendedConvictionFlow,
+      h42', h7']
 
 /-! ## The earlier refutation, the successor and what it holds
 
@@ -847,7 +891,7 @@ private def nextOut (c n : Nat) : ObservedOutput :=
 
 /-- The refutation's transaction: the successor first, the refuter's payment naming the spent checkpoint,
 and the change to the payer when the successor holds less than 109. -/
-private def txnView (c n : Nat) := observation [prior]
+private def txnView (c n : Nat) := observation (redeemers := 3) [prior]
   ([nextOut c n, {cash 107 1 42 6 with datum := .application 803, assets := [(attestationAsset, 1)]}] ++
     if n < 109 then [cash 107 2 5 (109 - n)] else [])
   [(attestationAsset, 1)] (invoked := [attestationAsset.policy]) (interval := ⟨6, 7⟩) (donation := 7)
@@ -880,6 +924,7 @@ private def carries (c n : Nat) (ledger : ValidLedger initial (wall c n) (txnVie
   executed := by decide
   successorIndex := 0
   attested := fun _ _ h => by cases h; exact ⟨rfl, _, rfl, rfl, rfl, rfl⟩
+  redeemers := fun _ h => by cases h; rfl
   token := active
   rp := rp
   registry := rid
@@ -967,7 +1012,7 @@ private def fundsWithOther : ObservedOutput := { cash 96 0 6 10 with assets := [
 private def tokenStart : CandidateWorld := ⟨[], [prior, fundsWithOther], [], [], []⟩
 private def wrongToken : ObservedOutput := { nextOut 111 109 with assets := [(other, 1)] }
 private def changeWithActive : ObservedOutput := { cash 107 2 6 10 with assets := [(active, 1)] }
-private def swapped := observation [prior, fundsWithOther]
+private def swapped := observation (redeemers := 3) [prior, fundsWithOther]
   [wrongToken, {cash 107 1 42 6 with datum := .application 803, assets := [(attestationAsset, 1)]},
     changeWithActive]
   [(attestationAsset, 1)] (invoked := [attestationAsset.policy]) (interval := ⟨6, 7⟩) (donation := 7)
@@ -1003,7 +1048,7 @@ private def funding : ObservedOutput := cash 96 0 6 10
 private def sharedStart : CandidateWorld := ⟨[], [both, funding], [], [], []⟩
 private def resultOut (r : Singular.TokenId) : ObservedOutput :=
   { nextOut 111 109 with assets := [(tokenFor r, 1)] }
-private def exchange (r t : Singular.TokenId) := observation [both, funding]
+private def exchange (r t : Singular.TokenId) := observation (redeemers := 3) [both, funding]
   [resultOut r, {cash 107 1 42 6 with datum := .application 803, assets := [(attestationAsset, 1)]},
     { cash 107 2 6 10 with assets := [(tokenFor t, 1)] }]
   [(attestationAsset, 1)] (invoked := [attestationAsset.policy]) (interval := ⟨6, 7⟩) (donation := 7)
@@ -1036,6 +1081,7 @@ private def carry (r t : Singular.TokenId)
   executed := by decide
   successorIndex := 0
   attested := fun _ _ h => by cases h; exact ⟨rfl, _, rfl, rfl, rfl, rfl⟩
+  redeemers := fun _ h => by cases h; rfl
   token := tokenFor r
   rp := rp
   registry := r
@@ -1089,40 +1135,42 @@ theorem earlier_refutation_under_another_registry_is_not_carried :
 end EarlierRefutation
 
 /-- Given the funded initial world, when genesis, the two bookings, the fold, the advance, the
-pledge and the ledger step to the claimed checkpoint run, then the world the settlement runs in is
-reachable under the public registry model. That step is a ledger step only, not the opening of a
-claim. -/
-private theorem claim_world_reachable : Reach claimWorld :=
-  neutral world_reachable claimTx (by decide) (by decide) (by decide) rfl rfl rfl
+pledge and the ledger step to the suspended checkpoint run, then the world the conviction runs in is
+reachable under the public registry model. That last step is a ledger step only. -/
+private theorem suspended_world_reachable : Reach suspendedWorld :=
+  neutral world_reachable suspendedTx (by decide) (by decide) (by decide) rfl rfl rfl
 
-/-- **The shared address, paid exactly what each step owes, is accepted.** One transaction, in a
-world the public registry model reaches, settles a claimed checkpoint and returns an expired
-request, the two sharing the address `A`. The settlement owes `A` the freeze bond and the stake
-(16) and the return owes `A` the request's lovelace less the tip (16); the transaction pays `A`
-exactly their sum (32), the settlement's in an output naming the checkpoint and the return's in an
-output naming the request. The application accepts the transaction and the composed refund holds. -/
-theorem suspension_shape_paid_exactly_is_accepted :
+/-- **A conviction of a suspended checkpoint and a return, each paid exactly what it is owed.** One
+transaction, in a world the public registry model reaches, convicts a suspended checkpoint and returns
+an expired request, the two sharing the address `A`. The conviction owes `A` the checkpoint's pool (2):
+a suspended checkpoint holds no freeze bond. The return owes `A` the request's lovelace less the tip
+(16). The transaction pays `A` exactly their sum (18), the conviction's in an output naming the
+checkpoint and the return's in an output naming the request; the convictor's deposit share goes to
+another address. The application accepts the transaction and the composed refund holds. A settlement
+is not composed this way: it shares no transaction. -/
+theorem suspended_conviction_and_return_paid_exactly_is_accepted :
     ∃ (i : Interpretation) (aenv : Application.Env) (rp : Registry.Params)
       (cp : Checkpoint.Params) (release : PublishedRelease) (w w' : CandidateWorld)
-      (tx : Transaction w w') (settlement : CarriedSuspension i tx) (commit : TrieCommit)
-      (A : Checkpoint.Addr) (request : Singular.OutRef) (settlementPaid returnRefund : Nat),
+      (tx : Transaction w w') (conviction : CarriedSuspension i tx) (commit : TrieCommit)
+      (A : Checkpoint.Addr) (request : Singular.OutRef) (convictionRefund returnRefund : Nat),
       CandidateReachable i.hash i.code commit release w ∧
       accepted i aenv rp cp release tx.observation = true ∧
-      settlement.action = .settle ∧
+      (∃ payee commitment, conviction.action = .base (.convict payee commitment)) ∧
+      (∃ live rotation, conviction.before = .suspended live rotation ∧ convictionRefund = live.pool) ∧
       tx.observation.actions = [.returnRegistration request] ∧
-      0 < settlementPaid ∧ 0 < returnRefund ∧
-      sflowOwed settlement.flow A = settlementPaid ∧
+      0 < convictionRefund ∧ 0 < returnRefund ∧
+      sflowOwed conviction.flow A = convictionRefund ∧
       returnsOwed i release tx.observation A = returnRefund ∧
-      paidToAddressNaming i tx.observation.outputs A settlement.old.reference = settlementPaid ∧
+      paidToAddressNaming i tx.observation.outputs A conviction.old.reference = convictionRefund ∧
       paidToAddressNaming i tx.observation.outputs A request = returnRefund ∧
-      paidToAddress i tx.observation.outputs A = settlementPaid + returnRefund ∧
-      ComposedRefundsPaid i release tx.observation [settlement.flow] := by
+      paidToAddress i tx.observation.outputs A = convictionRefund + returnRefund ∧
+      ComposedRefundsPaid i release tx.observation [conviction.flow] := by
   refine ⟨RefundExample.i, RefundExample.aenv, RefundExample.rp, Checkpoint.Examples.p,
-    RefundExample.release, _, _, settleTx, settlement, RefundExample.commit, 42,
-    request2.reference, 16, 16, claim_world_reachable, by decide, rfl, rfl,
+    RefundExample.release, _, _, suspendedConvictionTx, suspendedConviction, RefundExample.commit, 42,
+    request2.reference, 2, 16, suspended_world_reachable, by decide, ⟨_, _, rfl⟩, ⟨_, _, rfl, rfl⟩, rfl,
     by decide, by decide, by decide, by decide, by decide, by decide, by decide, ?_⟩
   simpa using composed_refunds_paid (aenv := aenv) (rp := rp) (cp := Checkpoint.Examples.p)
-    (release := release) settleTx [] [settlement] (by simp [CarriedSuspension.spent, settlement])
-    (by decide)
+    (release := release) suspendedConvictionTx [] [suspendedConviction]
+    (by simp [CarriedSuspension.spent, suspendedConviction]) (by decide)
 
 end CardanoKeri.Application.Custody.RefundExample

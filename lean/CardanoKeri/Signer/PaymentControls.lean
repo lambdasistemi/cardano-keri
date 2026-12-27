@@ -249,7 +249,7 @@ def secondRequest : ObservedOutput := {request with reference := ⟨95, 3⟩}
 /-- Two returns, to the same refund address (42), each paid 16 in an output of its own, naming its
 own request (802 and 803). -/
 def twoReturnsPaidEach : Observation :=
-  observation [request, secondRequest, returnFunds]
+  observation (redeemers := 3) [request, secondRequest, returnFunds]
     [{cash 104 0 42 16 with datum := .application 802},
       {cash 104 1 42 16 with datum := .application 803}, cash 104 2 6 10]
     [(approval, -2)] [.returnRegistration request.reference, .returnRegistration secondRequest.reference]

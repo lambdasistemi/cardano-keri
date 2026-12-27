@@ -99,7 +99,7 @@ private def secondOutputAsset :=
 def secondSuccessor : ObservedOutput := { advanced with reference := ⟨103, 1⟩ }
 
 /-- The signer's rotation with the refuted payment first and the successor second. -/
-private def secondObs := observation [carrier, relayerFunds]
+private def secondObs := observation (redeemers := 3) [carrier, relayerFunds]
   [{cash 103 0 6 1 with datum := .application 800}, secondSuccessor,
     {cash 103 2 6 10 with assets := [(secondOutputAsset, 1)]}]
   [(secondOutputAsset, 1)] (invoked := [54])
@@ -201,16 +201,16 @@ def claimedOut : ObservedOutput := checkpointAt 201 122 911
 /-- The claimed rotated checkpoint: minimum ADA 4, deposit 100, freeze bond 5, stake 11. -/
 def movedClaimedOut : ObservedOutput := checkpointAt 205 120 914
 
-private def observation (inputs outputs : List ObservedOutput) : Observation :=
+private def observation (inputs outputs : List ObservedOutput) (redeemers : Nat) : Observation :=
   { assets := ⟨inputs.map (·.reference), outputs.map (fun o => ⟨o.assets⟩), [], []⟩,
     inputs := inputs, outputs := outputs, referenceInputs := [], referenceOutputs := [],
-    interval := ⟨2, 3⟩, donation := 0, actions := [] }
+    interval := ⟨2, 3⟩, donation := 0, redeemers, actions := [] }
 
 private def payment (tx index to amount datum : Nat) : ObservedOutput :=
   { cash tx index to amount with datum := .application datum }
 
 private def suspensionWorld : CandidateWorld := ⟨[], [ordinaryOut, cash 90 0 42 11], [], [], []⟩
-private def suspensionObserved : Observation := observation [ordinaryOut, cash 90 0 42 11] [checkpointAt 202 122 911]
+private def suspensionObserved : Observation := observation (redeemers := 2) [ordinaryOut, cash 90 0 42 11] [checkpointAt 202 122 911]
 private theorem suspensionLedger : LedgerObservationCorrespondence suspensionWorld
     (Signer.Run.after suspensionWorld suspensionObserved) suspensionObserved.assets suspensionObserved.inputs
     suspensionObserved.outputs 0 suspensionObserved.donation := by
@@ -222,13 +222,14 @@ theorem honest_suspension_is_carried :
     ∃ (w w' : CandidateWorld) (tx : Transaction w w') (s : CarriedSuspension reader tx),
       s.action = .suspend second 42 ∧ s.before = .ordinary (.present tip) ∧
       s.old = ordinaryOut ∧ tx.observation =
-        observation [ordinaryOut, cash 90 0 42 11] [checkpointAt 202 122 911] := by
+        observation (redeemers := 2) [ordinaryOut, cash 90 0 42 11] [checkpointAt 202 122 911] := by
   refine ⟨_, _, ⟨202, suspensionObserved, 0, suspensionLedger⟩,
     { p := Suspension.Scenarios.p, e := Suspension.Witnesses.reuse, aid := 11,
       before := .ordinary (.present tip), old := ordinaryOut, action := .suspend second 42, now := 2,
       flow := { stakeIn := 11 }, after := .claimed tip claim,
       past := ⟨Suspension.Scenarios.booked, by decide⟩, input := rfl, datum := ⟨910, rfl, rfl⟩,
-      executed := by decide, successorIndex := 0, attested := (fun _ _ h => by cases h), token := active, rp := Registry.Examples.p, registry := rid,
+      executed := by decide, successorIndex := 0, attested := (fun _ _ h => by cases h), redeemers := (fun _ h => by cases h),
+      token := active, rp := Registry.Examples.p, registry := rid,
       paid := fun a => by
         simp [sflowOwed, Suspension.SFlow.receivedBy, Suspension.paymentTo],
       spentDeployed := fun _ => rfl, spentUnstaked := fun _ => rfl,
@@ -241,7 +242,7 @@ theorem honest_suspension_is_carried :
       donation := fun _ _ h => by cases h }, rfl, rfl, rfl, rfl⟩
 
 private def settlementWorld : CandidateWorld := ⟨[], [claimedOut], [], [], []⟩
-private def settlementObserved : Observation := observation [claimedOut] [checkpointAt 203 106 912, payment 203 1 42 16 920]
+private def settlementObserved : Observation := observation (redeemers := 1) [claimedOut] [checkpointAt 203 106 912, payment 203 1 42 16 920]
 private theorem settlementLedger : LedgerObservationCorrespondence settlementWorld
     (Signer.Run.after settlementWorld settlementObserved) settlementObserved.assets settlementObserved.inputs
     settlementObserved.outputs 0 settlementObserved.donation := by
@@ -254,14 +255,15 @@ theorem honest_settlement_is_carried :
     ∃ (w w' : CandidateWorld) (tx : Transaction w w') (s : CarriedSuspension reader tx),
       s.action = .settle ∧ s.before = .claimed tip claim ∧ s.old = claimedOut ∧
       tx.observation =
-        observation [claimedOut] [checkpointAt 203 106 912, payment 203 1 42 16 920] := by
+        observation (redeemers := 1) [claimedOut] [checkpointAt 203 106 912, payment 203 1 42 16 920] := by
   refine ⟨_, _, ⟨203, settlementObserved, 0, settlementLedger⟩,
     { p := Suspension.Scenarios.p, e := Suspension.Witnesses.reuse, aid := 11,
       before := .claimed tip claim, old := claimedOut, action := .settle, now := 6,
       flow := { base := { hunter := some { addr := 42, b := 5 } }, stakeOut := some (42, 11) },
       after := .suspended tip second,
       past := ⟨Suspension.Scenarios.booked ++ [(2, .suspend second 42)], by decide⟩, input := rfl,
-      datum := ⟨911, rfl, rfl⟩, executed := by decide, successorIndex := 0, attested := (fun _ _ h => by cases h), token := active, rp := Registry.Examples.p,
+      datum := ⟨911, rfl, rfl⟩, executed := by decide, successorIndex := 0, attested := (fun _ _ h => by cases h), redeemers := (fun _ h => by cases h; rfl),
+      token := active, rp := Registry.Examples.p,
       registry := rid,
       paid := fun a => by
         by_cases claimant : a = 42
@@ -279,7 +281,7 @@ theorem honest_settlement_is_carried :
       donation := fun _ _ _ h => by simp [Suspension.SAction.advances] at h }, rfl, rfl, rfl, rfl⟩
 
 private def topUpWorld : CandidateWorld := ⟨[], [claimedOut, cash 90 0 42 2], [], [], []⟩
-private def topUpObserved : Observation := observation [claimedOut, cash 90 0 42 2] [checkpointAt 204 124 913]
+private def topUpObserved : Observation := observation (redeemers := 1) [claimedOut, cash 90 0 42 2] [checkpointAt 204 124 913]
 private theorem topUpLedger : LedgerObservationCorrespondence topUpWorld
     (Signer.Run.after topUpWorld topUpObserved) topUpObserved.assets topUpObserved.inputs
     topUpObserved.outputs 0 topUpObserved.donation := by
@@ -290,14 +292,15 @@ spend: it donates nothing. -/
 theorem honest_topUp_of_a_claimed_checkpoint_is_carried :
     ∃ (w w' : CandidateWorld) (tx : Transaction w w') (s : CarriedSuspension reader tx),
       s.action = .base (.topUp 2) ∧ s.before = .claimed tip claim ∧ s.old = claimedOut ∧
-      tx.observation = observation [claimedOut, cash 90 0 42 2] [checkpointAt 204 124 913] := by
+      tx.observation = observation (redeemers := 1) [claimedOut, cash 90 0 42 2] [checkpointAt 204 124 913] := by
   refine ⟨_, _, ⟨204, topUpObserved, 0, topUpLedger⟩,
     { p := Suspension.Scenarios.p, e := Suspension.Witnesses.reuse, aid := 11,
       before := .claimed tip claim, old := claimedOut, action := .base (.topUp 2), now := 3,
       flow := { base := { poolIn := 2 } },
       after := .claimed { tip with pool := 4, toppedUp := true } claim,
       past := ⟨Suspension.Scenarios.booked ++ [(2, .suspend second 42)], by decide⟩, input := rfl,
-      datum := ⟨911, rfl, rfl⟩, executed := by decide, successorIndex := 0, attested := (fun _ _ h => by cases h), token := active, rp := Registry.Examples.p,
+      datum := ⟨911, rfl, rfl⟩, executed := by decide, successorIndex := 0, attested := (fun _ _ h => by cases h), redeemers := (fun _ h => by cases h),
+      token := active, rp := Registry.Examples.p,
       registry := rid,
       paid := fun a => by
         simp [sflowOwed, Suspension.SFlow.receivedBy, Suspension.paymentTo],
@@ -312,7 +315,7 @@ theorem honest_topUp_of_a_claimed_checkpoint_is_carried :
       donation := fun _ _ _ h => by simp [Suspension.SAction.advances] at h }, rfl, rfl, rfl, rfl⟩
 
 private def convictionWorld : CandidateWorld := ⟨[], [movedClaimedOut], [], [], []⟩
-private def convictionObserved : Observation := observation [movedClaimedOut]
+private def convictionObserved : Observation := observation (redeemers := 5) [movedClaimedOut]
     [checkpointAt 206 4 915, payment 206 1 6 5 921, payment 206 2 7 100 921,
       payment 206 3 4 11 921]
 private theorem convictionLedger : LedgerObservationCorrespondence convictionWorld
@@ -328,7 +331,7 @@ theorem honest_conviction_of_a_claimed_checkpoint_is_carried :
     ∃ (w w' : CandidateWorld) (tx : Transaction w w') (s : CarriedSuspension reader tx),
       s.action = .base (.convict 7 conviction) ∧ s.before = .claimed moved movedClaim ∧
       s.old = movedClaimedOut ∧ tx.observation =
-        observation [movedClaimedOut]
+        observation (redeemers := 5) [movedClaimedOut]
           [checkpointAt 206 4 915, payment 206 1 6 5 921, payment 206 2 7 100 921,
             payment 206 3 4 11 921] := by
   refine ⟨_, _, ⟨206, convictionObserved, 0, convictionLedger⟩,
@@ -338,7 +341,8 @@ theorem honest_conviction_of_a_claimed_checkpoint_is_carried :
       flow := ⟨Suspension.Scenarios.convictionPays, 0, some (4, 11), 0⟩,
       after := .ordinary (.terminationPending ⟨1, 2⟩),
       past := ⟨Suspension.Scenarios.emptyClaim, by decide⟩, input := rfl,
-      datum := ⟨914, rfl, rfl⟩, executed := by decide, successorIndex := 0, attested := (fun _ _ h => by cases h), token := active, rp := Registry.Examples.p,
+      datum := ⟨914, rfl, rfl⟩, executed := by decide, successorIndex := 0, attested := (fun _ _ h => by cases h), redeemers := (fun _ h => by cases h; rfl),
+      token := active, rp := Registry.Examples.p,
       registry := rid,
       paid := fun a => by
         by_cases refunded : a = 6
@@ -361,5 +365,23 @@ theorem honest_conviction_of_a_claimed_checkpoint_is_carried :
         (fun _ h => by cases h)⟩,
       scriptInput := (fun _ h => by cases h),
       donation := fun _ _ _ h => by simp [Suspension.SAction.advances] at h }, rfl, rfl, rfl, rfl⟩
+
+/-- Given a suspended checkpoint, when the rotation it was settled on lifts it, then a transaction of
+two redeemers carries the lift: a lift asks for no number. -/
+theorem honest_lift_with_two_redeemers_is_carried :
+    ∃ (i : Interpretation) (w w' : CandidateWorld) (tx : Transaction w w')
+      (s : CarriedSuspension i tx),
+      (∃ r who, s.action = .lift r who) ∧ (∃ l r, s.before = .suspended l r) ∧
+      tx.observation.redeemers = 2 := by
+  sorry
+
+/-- Given an ordinary checkpoint, when it is rotated, then a transaction of two redeemers carries the
+rotation: the three of a claimed rotation are asked of a claim only. -/
+theorem honest_ordinary_rotation_with_two_redeemers_is_carried :
+    ∃ (i : Interpretation) (w w' : CandidateWorld) (tx : Transaction w w')
+      (s : CarriedSuspension i tx),
+      (∃ target op who, s.action = .base (.rotate target op who)) ∧
+      (∃ l, s.before = .ordinary (.present l)) ∧ tx.observation.redeemers = 2 := by
+  sorry
 
 end CardanoKeri.Application.Custody.SpendAcceptance

@@ -178,10 +178,10 @@ the same refund paid to the unconverted number is not. -/
 theorem refund_is_read_in_the_flow_form :
     CheckpointNothingButPayments converting release active 11 ⟨7, none⟩ advanced
       { refund := some { addr := 1042, pool := 4 } } .absent
-      (observation [advanced] [{cash 1 0 42 4 with datum := .application 801}] []) ∧
+      (observation (redeemers := 1) [advanced] [{cash 1 0 42 4 with datum := .application 801}] []) ∧
     ¬ CheckpointNothingButPayments converting release active 11 ⟨7, none⟩ advanced
       { refund := some { addr := 1042, pool := 4 } } .absent
-      (observation [advanced] [{cash 1 0 1042 4 with datum := .application 801}] []) := by
+      (observation (redeemers := 1) [advanced] [{cash 1 0 1042 4 with datum := .application 801}] []) := by
   signer_decide
 
 /-- A checkpoint spend whose payments and scripts are those of the run's honest deposit rotation,
@@ -588,10 +588,10 @@ def carrierOfThree : ObservedOutput := {carrier with lovelace := 13}
 
 /-- The top-up of two from ten: successor 15, change 8. -/
 def topUpOfThree : Observation :=
-  observation [carrierOfThree, relayerFunds] [{toppedUp with lovelace := 15}, cash 103 1 6 8] []
+  observation (redeemers := 1) [carrierOfThree, relayerFunds] [{toppedUp with lovelace := 15}, cash 103 1 6 8] []
 /-- ... the example's amounts: successor 16, change 8, and successor 16, change 7. -/
 def topUpOfThreeAtFour : Observation :=
-  observation [carrierOfThree, relayerFunds] [toppedUp, cash 103 1 6 7] []
+  observation (redeemers := 1) [carrierOfThree, relayerFunds] [toppedUp, cash 103 1 6 7] []
 
 theorem checkpoint_amounts_are_the_releases_own :
     CheckpointNothingButPayments (releaseTerms i threeLovelaceRegistry topUpWitness.p) release active 11
@@ -741,7 +741,7 @@ passes, and one lovelace more is refused. The signer accepts no suspended spend 
 statement is the clause itself over the suspended flow's donation (`SFlow.donation`, the field
 `flowDonation` reads for an ordinary flow). -/
 def refutationDonating (donation : Nat) : Observation :=
-  observation [carrier] [advanced] [] (donation := donation)
+  observation (redeemers := 3) [carrier] [advanced] [] (donation := donation)
 
 theorem refutation_donates_its_treasury_amount :
     DonationIs (Checkpoint.Suspension.Witnesses.refutedFlow 5).donation (refutationDonating 7) ∧

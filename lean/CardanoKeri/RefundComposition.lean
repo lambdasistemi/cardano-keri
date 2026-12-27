@@ -113,6 +113,19 @@ def _root_.CardanoKeri.Checkpoint.Suspension.SAction.attestedSpend :
   | .lift r who, .suspended l _ => some (.rotate r.sn .keep who, l)
   | _, _ => none
 
+/-- **The number of redeemers a spend of a claimed checkpoint asks of its transaction**: 3 for its
+rotation, a refutation and a refutation by an earlier rotation (`checkpoint_register.ak:515-523`: this
+spend and the two attestations), 5 for its conviction (`:674-679`) and 1 for the settlement
+(`:819`). No other spend asks for a number. -/
+def _root_.CardanoKeri.Checkpoint.Suspension.SAction.redeemerCount :
+    Suspension.SAction → Suspension.SState → Option Nat
+  | .base (.rotate ..), .claimed .. => some 3
+  | .refute .., .claimed .. => some 3
+  | .refuteEarlier .., .claimed .. => some 3
+  | .base (.convict ..), .claimed .. => some 5
+  | .settle, .claimed .. => some 1
+  | _, _ => none
+
 /-- **The spent output of an advance holds its state.** The spent output holds the minimum ADA of the registry
 terms and what its state holds: the deposit, the bond unless frozen or settled, the pool and the stake of a
 claim. It is the amount the validator reads the pool of the successor from (`with_value` of the spent output,
@@ -206,6 +219,9 @@ structure CarriedSuspension (i : Interpretation) {w w' : CandidateWorld}
   and the attestation names the index the redeemer names. -/
   attested : ∀ a l, action.attestedSpend before = some (a, l) →
     AdvanceCorrespondence (e.snapshot now) a (.present l) old tx.observation successorIndex
+  /-- A spend of a claimed checkpoint that rotates, refutes, convicts or settles is in a
+  transaction of exactly its number of redeemers. -/
+  redeemers : ∀ n, action.redeemerCount before = some n → tx.observation.redeemers = n
   token : TokenId
   /-- The registry terms of the deployment of the spent script (`Interpretation.deployedAt`). -/
   rp : CardanoKeri.Registry.Params

@@ -39,8 +39,9 @@ def Edit.applyFold (e : Edit) (f : FoldObservation) : FoldObservation :=
 
 /-- Editing the fold and then adapting it is adapting it and then editing. -/
 theorem Edit.adapted_apply (e : Edit) (f : FoldObservation) (rec_ : ObservedOutput)
-    (donation : Nat) :
-    adapted (e.applyFold f) rec_ donation = e.apply (adapted f rec_ donation) := rfl
+    (donation redeemers : Nat) :
+    adapted (e.applyFold f) rec_ donation redeemers =
+      e.apply (adapted f rec_ donation redeemers) := rfl
 
 /-- Change the last output: every transaction of the run returns the payer's change there. -/
 def changeLast (g : ObservedOutput → ObservedOutput) (outputs : List ObservedOutput) :

@@ -230,6 +230,11 @@ structure Observation where
   referenceOutputs : List ObservedOutput
   interval : Interval
   donation : Nat
+  /-- How many redeemers the whole transaction carries, the fold's own included: `tx.redeemers` of
+  the script context, exactly one for each purpose a Plutus script validates (the ledger refuses a
+  missing one and an extra one). A fact of the transaction that the observation reports; the model
+  does not derive it from the inputs and the mint. -/
+  redeemers : Nat
   actions : List Action
 
 /-! ## The configuration record -/
@@ -706,11 +711,14 @@ def accepted (i : Interpretation) (env : Env) (rp : CardanoKeri.Registry.Params)
 it: the registry's configuration record read by reference, the treasury
 donation, and the application's redeemers, one per change of the registry's
 own redeemer and naming the same input and holding. Nothing else is added:
-the inputs, the outputs, the mint and the validity interval are the client's. -/
-def adapted (fold : FoldObservation) (record : ObservedOutput) (donation : Nat) : Observation :=
+the inputs, the outputs, the mint and the validity interval are the client's.
+The number of redeemers is that of the finished transaction, which whoever
+builds the observation states. -/
+def adapted (fold : FoldObservation) (record : ObservedOutput) (donation redeemers : Nat) :
+    Observation :=
   { assets := fold.assets, inputs := fold.spentOutputs, outputs := fold.outputs,
     referenceInputs := [record.reference], referenceOutputs := [record],
-    interval := fold.interval, donation,
+    interval := fold.interval, donation, redeemers,
     actions := fold.changes.map fun change => match change with
       | .register reference _ holding _ => .foldRegistration reference holding
       | .terminate reference key => .foldTermination reference fold.before.identity key }

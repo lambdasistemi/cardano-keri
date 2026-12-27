@@ -555,25 +555,25 @@ theorem registeredPathOf (f : FoldObservation) (o : Observation)
     (live := live) rfl ⟨102, o, 0, ledger⟩ rfl ⟨created, rfl⟩ ⟨rfl, rfl⟩
 
 theorem register_diverted_refused : RegisterRefused PaymentsRefused diverted :=
-  ⟨journey_run, reachFold requestReach _ (by ledger) List.mem_cons_self (by signer_decide) rfl,
+  ⟨journey_run, reachFold requestReach _ 4 (by ledger) List.mem_cons_self (by signer_decide) rfl,
     by signer_decide, by signer_decide,
     registeredPathOf (diverted.applyFold foldObs) (diverted.apply foldedObs) (by ledger) rfl,
     stray_refused (tx := 102) (index := 3) rfl (by signer_decide) (by signer_decide)⟩
 
 theorem register_foreignMint_refused : RegisterRefused ScriptsRefused foreignMint :=
-  ⟨journey_run, reachFold requestReach _ (by ledger) List.mem_cons_self (by signer_decide) rfl,
+  ⟨journey_run, reachFold requestReach _ 4 (by ledger) List.mem_cons_self (by signer_decide) rfl,
     by signer_decide, by signer_decide,
     registeredPathOf (foreignMint.applyFold foldObs) (foreignMint.apply foldedObs) (by ledger) rfl,
     scripts_refused_of fun d script ex _ => foreignMint_violates _ d script ex⟩
 
 theorem register_foreignSpend_refused : RegisterRefused ScriptsRefused foreignSpend :=
-  ⟨journey_run, reachFold requestReach _ (by ledger) List.mem_cons_self (by signer_decide) rfl,
+  ⟨journey_run, reachFold requestReach _ 4 (by ledger) List.mem_cons_self (by signer_decide) rfl,
     by signer_decide, by signer_decide,
     registeredPathOf (foreignSpend.applyFold foldObs) (foreignSpend.apply foldedObs) (by ledger) rfl,
     scripts_refused_of fun d script ex isScript => foreignSpend_violates _ d script ex isScript⟩
 
 theorem register_foreignRun_refused : RegisterRefused ScriptsRefused foreignRun :=
-  ⟨journey_run, reachFold requestReach _ (by ledger) List.mem_cons_self (by signer_decide) rfl,
+  ⟨journey_run, reachFold requestReach _ 4 (by ledger) List.mem_cons_self (by signer_decide) rfl,
     by signer_decide, by signer_decide,
     registeredPathOf (foreignRun.applyFold foldObs) (foreignRun.apply foldedObs) (by ledger) rfl,
     scripts_refused_of fun d script ex _ => foreignRun_violates _ d script ex⟩

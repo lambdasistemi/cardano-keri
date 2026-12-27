@@ -318,7 +318,8 @@ alone() {
         print $head, $_' "$rule"
 }
 constraints=$(grep -c '^  sh:sparql \[' "$rule")
-controls=0
+read_alone=0
+edited=0
 for constraint in $(seq "$constraints"); do
     dir=$work/alone/$constraint
     mkdir -p "$dir/rule"
@@ -327,26 +328,28 @@ for constraint in $(seq "$constraints"); do
     grep -Eq '\?wholePayment |\?refundStakingKind ' "$dir/rule/rule.shacl.ttl" || continue
     message=$(sed -n 's/^ *sh:message "\([^"]*\)".*/\1/p' "$dir/rule/rule.shacl.ttl" | cut -c1-110)
     all_judged "$dir/rule" "$dir/judged"
-    controls=$((controls + 1))
+    read_alone=$((read_alone + 1))
     [ -n "$(find "$dir/judged" -type f -size +0 -print -quit)" ] || fail "no case is reported by: $message"
     for name in "a staking part that is not owed" "a staking part that is owed" "the kind of a staking part" "the kind of a payment part" "a pointer"; do
         edit=$dir/${name// /-}
         mkdir -p "$edit"
         alone "$constraint" "$name" >"$edit/rule.shacl.ttl"
         [ -s "$edit/rule.shacl.ttl" ] || continue
-        controls=$((controls + 1))
+        edited=$((edited + 1))
         all_judged "$edit" "$edit.judged"
-        if differing=$(diff -rq "$dir/judged" "$edit.judged"); then
-            fail "without $name, every case is judged the same by: $message"
-        else
-            echo "ok   without $name (control): $(wc -l <<<"$differing") cases are judged otherwise by: $message"
-        fi
+        status=0
+        differing=$(diff -rq "$dir/judged" "$edit.judged") || status=$?
+        case $status in
+        0) fail "without $name, every case is judged the same by: $message" ;;
+        1) echo "ok   without $name (control): $(wc -l <<<"$differing") cases are judged otherwise by: $message" ;;
+        *) echo "FAIL the judgments could not be compared" >&2; exit 2 ;;
+        esac
     done
 done
-[ "$controls" -ge 35 ] || fail "only $controls controls ran: the rule reads the parts of an address in fewer places than this check knows"
+[ "$read_alone" -ge 9 ] && [ "$edited" -ge 33 ] || fail "only $edited edits of $read_alone constraints ran: the rule reads the parts of an address in fewer places than this check knows"
 
 if [ "$failures" -ne 0 ]; then
     echo "$failures failures" >&2
     exit 1
 fi
-echo "the address of a refund: ${#cases[@]} transactions are judged as they must be, and each of the $controls readings of its parts is needed"
+echo "the address of a refund: ${#cases[@]} transactions are judged as they must be; $edited edits of how its parts are read, one at a time, each change a judgment"

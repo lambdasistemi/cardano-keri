@@ -22,7 +22,7 @@ lake env bash rotation-successor-mutants/run.sh spend-mutants 8
 ## What the rows remove
 
 Rows whose name starts with `suspended-`, `settlement-`, `suspension-`, `carries-`, `donation-`,
-`redeemers-` or `namedIndex-`, and `successor-split`, edit the suspended machine. The `attestedIndex-`
+`redeemers-`, `attestedSpend-` or `namedIndex-`, and `successor-split`, edit the suspended machine. The `attestedIndex-`
 rows edit the advance correspondence, which both machines read. The others edit the spend edge of the
 carrier history.
 
@@ -40,13 +40,22 @@ carrier history.
 | `donation-…` | an advance of a claimed checkpoint donates the treasury amount |
 | `redeemers-…` | a rotation, refutation, conviction or settlement of a claimed checkpoint is in a transaction of exactly its number of redeemers |
 | `attestedIndex-…` | the attestation read names the index the redeemer names |
+| `attestedSpend-without-…` | a carried advance or freeze reads an attestation at all |
 | `namedIndex-…` | the successor is the output at the index the redeemer names |
 | `realized-…` | which actions the spend validator realizes, in each direction |
 
+Two rows replace a number instead of weakening a premise: `redeemers-rotation-four` asks four of a claimed
+rotation where the validator asks three, and `redeemers-settlement-two` two of a settlement where it asks one.
+They refuse the honest transaction too.
+
 A row whose name ends in an action (`-without-rotation`, `-without-freeze`, …) removes the check for that action
-and leaves it in place for the others. In the logged run, every theorem of either file of
-refusals that stops elaborating under such a row is stated for that action, alone or among others: a theorem
-stated for other actions only still elaborates. This says nothing about rows of the other kinds.
+and leaves it in place for the others, with one exception. `attestedIndex-without-rotation` edits the branch
+of the advance correspondence for a rotation, and a refutation, an earlier refutation and a lift of the
+suspended machine run that same branch, so it removes the check from them too. The rows
+`attestedSpend-without-…` and `namedIndex-without-…` separate the actions of the suspended machine one by one.
+In the logged run, every theorem of either file of refusals that stops elaborating under a row ending in an
+action is stated for an action the row touches, alone or among others: a theorem stated for other actions only
+still elaborates. This says nothing about rows of the other kinds.
 
 ## Rows
 
@@ -161,11 +170,22 @@ stated for other actions only still elaborates. This says nothing about rows of 
 | `namedIndex-dropped` | none | `suspended_advance_naming_no_output_refused`, `suspended_freeze_naming_no_output_refused`, `suspension_naming_no_output_refused`, `settlement_naming_no_output_refused` |
 | `namedIndex-without-suspension` | none | `suspension_naming_no_output_refused` |
 | `namedIndex-without-settlement` | none | `settlement_naming_no_output_refused` |
+| `attestedSpend-without-ordinary-rotation` | none | `suspended_advance_attesting_another_output_refused` |
+| `attestedSpend-without-claimed-rotation` | none | `suspended_advance_attesting_another_output_refused` |
+| `attestedSpend-without-freeze` | none | `suspended_freeze_attesting_another_output_refused` |
+| `attestedSpend-without-refutation` | none | `suspended_advance_attesting_another_output_refused` |
+| `attestedSpend-without-earlier-refutation` | none | `suspended_advance_attesting_another_output_refused` |
+| `attestedSpend-without-lift` | none | `suspended_advance_attesting_another_output_refused` |
+| `namedIndex-without-rotation` | none | `suspended_advance_naming_no_output_refused` |
+| `namedIndex-without-freeze` | none | `suspended_freeze_naming_no_output_refused` |
+| `namedIndex-without-refutation` | none | `suspended_advance_naming_no_output_refused` |
+| `namedIndex-without-earlier-refutation` | none | `suspended_advance_naming_no_output_refused` |
+| `namedIndex-without-lift` | none | `suspended_advance_naming_no_output_refused` |
 
 ## What the ledger does not establish
 
 The refusals state their hypotheses on the raw fields of outputs and observations, so a mutant that changes a
-predicate does not change the hypothesis with it. A mutant removes or widens a premise; it does not show that
-the premise is the check the validator makes, which the theorem statements and their references to
-`checkpoint_register.ak` have to be read for. Validity ranges, the payable address and the claim mint are
-outside this ledger.
+predicate does not change the hypothesis with it. A mutant removes or widens a premise, or replaces a number;
+it does not show that the premise is the check the validator makes, which the theorem statements and their
+references to `checkpoint_register.ak` have to be read for. Validity ranges, the payable address and the claim
+mint are outside this ledger.

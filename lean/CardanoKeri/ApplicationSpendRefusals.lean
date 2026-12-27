@@ -766,29 +766,6 @@ private theorem snapshot_read {e : Suspension.SEnv} {t : Slot} {kind epoch sn ne
   · exact selected
   · cases selected
 
-/-- An advance the machine executes reads the attestation of a rotation. -/
-private theorem attested_advance (s : CarriedSuspension i tx) (advance : IsAdvance s.action) :
-    ∃ target op who l, s.action.attestedSpend s.before = some (.rotate target op who, l) := by
-  have executed := s.executed
-  rcases advance with ⟨_, _, _, a⟩ | ⟨_, _, a⟩ | ⟨_, _, a⟩ | ⟨_, _, a⟩ <;>
-    (rw [a] at executed ⊢
-     cases before : s.before with
-     | ordinary state =>
-       rw [before] at executed
-       cases state <;> first
-         | exact ⟨_, _, _, _, rfl⟩
-         | simp [Suspension.stepFn, Checkpoint.stepFn] at executed
-     | claimed live claim =>
-       rw [before] at executed
-       first
-         | exact ⟨_, _, _, _, rfl⟩
-         | simp [Suspension.stepFn] at executed
-     | suspended live rotation =>
-       rw [before] at executed
-       first
-         | exact ⟨_, _, _, _, rfl⟩
-         | simp [Suspension.stepFn] at executed)
-
 /-- A refutation and a settlement the machine executes start from a claimed checkpoint. -/
 private theorem claimed_before (s : CarriedSuspension i tx)
     (action : (∃ r who, s.action = .refute r who) ∨ (∃ r who, s.action = .refuteEarlier r who) ∨
@@ -806,8 +783,9 @@ private theorem claimed_before (s : CarriedSuspension i tx)
       (rw [a] at executed; simp [Suspension.stepFn] at executed)
 
 /-- Given two claims of one spent checkpoint that differ only in the successor output they name, when
-the published policy names them, then their attestations are different tokens: the attestation minted
-for one output is not the one a step reads for another. -/
+the fixtures' policy `advancePolicy` names them, with that policy's own arithmetic name, then the two
+tokens differ. This speaks of the fixtures' names only: no step is run and nothing is minted, and a
+policy's name is otherwise a parameter (`FaithfulNames`). -/
 theorem attestations_naming_different_outputs_differ (kind : Attestation.Change)
     (advances : kind ≠ .convict) (script : Nat) (input : Singular.OutRef) (first second : Nat)
     (other : first ≠ second) :
@@ -892,7 +870,27 @@ theorem suspended_advance_attesting_another_output_refused (s : CarriedSuspensio
     (advance : IsAdvance s.action)
     (other : ∀ epoch tip next read, s.e.env.advanceReads.spend .advance epoch tip next = some read →
       read.successor ≠ s.successorIndex) : False := by
-  obtain ⟨target, op, who, l, attested⟩ := attested_advance s advance
+  have executed := s.executed
+  have asked : ∃ target op who l, s.action.attestedSpend s.before = some (.rotate target op who, l) := by
+    rcases advance with ⟨_, _, _, a⟩ | ⟨_, _, a⟩ | ⟨_, _, a⟩ | ⟨_, _, a⟩ <;>
+      (rw [a] at executed ⊢
+       cases before : s.before with
+       | ordinary state =>
+         rw [before] at executed
+         cases state <;> first
+           | exact ⟨_, _, _, _, rfl⟩
+           | simp [Suspension.stepFn, Checkpoint.stepFn] at executed
+       | claimed live claim =>
+         rw [before] at executed
+         first
+           | exact ⟨_, _, _, _, rfl⟩
+           | simp [Suspension.stepFn] at executed
+       | suspended live rotation =>
+         rw [before] at executed
+         first
+           | exact ⟨_, _, _, _, rfl⟩
+           | simp [Suspension.stepFn] at executed)
+  obtain ⟨target, op, who, l, attested⟩ := asked
   obtain ⟨_, read, selected, _, _, same⟩ := s.attested _ _ attested
   exact other _ _ _ read (snapshot_read selected) same
 

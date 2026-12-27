@@ -23,7 +23,7 @@ An answer is something else: it is printed, and it says the status of the identi
 
 ## The status of an identifier
 
-`status` and `checkpoint` print the same lines. The third line is the status. Which output holds the identifier's token decides it; when no output holds it, the history of the registry's state does.
+`status` and `checkpoint` print the same lines. The status is on the line that begins `status:`; find it by that, not by its place. Which output holds the identifier's token decides it; when no output holds it, the history of the registry's state does.
 
 ```mermaid
 flowchart TD
@@ -45,7 +45,13 @@ flowchart TD
 | `status: never-registered` | no output holds the token, and the history does not record the identifier | `checkpoint: none (…)` and `proof:` |
 | `status: unavailable` | nothing is decided | `reason:` |
 
-The `proof:` line is `proof: N folds from TXID to TXID#INDEX, root HEX`: the history that was replayed, from the transaction that created the registry to the output that holds its state now, and the root both give. A registration that is booked and not folded leaves the identifier `never-registered`, and the booking is listed after the answer.
+`active` says that the live checkpoint holds the identifier's token, and nothing more. It does not say the keys may be relied on: a frozen checkpoint is still `active`. A relying party checks that separately; `ckeri` does not print it.
+
+The `proof:` line is `proof: N folds from TXID to TXID#INDEX, root HEX` (`1 fold` when there is one): the history that was replayed, from the transaction that created the registry to the output that holds its state now, and the root both give.
+
+The proof takes two things from the provider on trust: that it lists every output holding the identifier's token, and that the state it shows is the present one. A provider that is behind can show an earlier state with a complete history, and answer `never-registered` for an identifier already registered. Before paying to register because of a `never-registered`, read it from a second provider too and compare the state output the two proofs name.
+
+An identifier that has never been folded stays `never-registered` while its booking waits, and the booking is listed after the answer. A waiting booking can also stand beside a checkpoint. When the list of waiting requests could not be read, the command says so, with `pending-requests: not read (…)`.
 
 A proof is as of the state output it names, not of the moment the answer is printed. The holders of the token and the state are read one after the other, and a public provider may serve the two reads at different tips. A fold that lands between them can show an identifier the history records as active with no output holding its token: that is `unavailable`. Asking again can clear a difference between two reads; a disagreement that stays is for the reader to take to another provider.
 
@@ -59,6 +65,8 @@ A checkpoint under a claim, or suspended, prints its lines with no `status:` lin
 | 12 | the provider did not answer, as above |
 | 17 | `unavailable` because something asked for is not had: the history of the registry is not whole, or the provider does not give an output or refuses the read |
 | 18 | `unavailable` because what was read contradicts itself: two outputs hold the token, the provider gives two different outputs at one reference, the output that holds the token is neither the checkpoint nor the termination request, a transaction of the history disagrees with its own bytes, or the history and the outputs disagree |
+
+Exit 0 does not mean `active`: read the line that begins `status:`. A checkpoint under a claim, or suspended, has none.
 
 A link that does not verify is printed with `links: not linked`; the status is not changed by it. So a checkpoint that holds another token of the registry beside the identifier's is still `active`, with `checkpoint-token: not linked (…)` in place of the two token lines. With `--qualified-export` only an `active` identifier is verified: any other status, a checkpoint under a claim or suspended, and a link that fails, is refused with `qualified-prefix: not verified: …` and a non-zero status.
 

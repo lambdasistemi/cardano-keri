@@ -332,7 +332,8 @@ statusExit = \case
     _ -> Nothing
 
 {- | What @status@ and @checkpoint@ print of an identifier: the status third,
-and in every answer a line that begins @checkpoint@. A checkpoint under a claim
+or fourth after @checkpoint: none@, and in every answer a line that begins
+@checkpoint@. A checkpoint under a claim
 or suspended has no status line.
 -}
 renderStatus :: Maybe Natural -> ProviderAddress -> Text -> IdentifierStatus -> [String]

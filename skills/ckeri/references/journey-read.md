@@ -21,9 +21,9 @@ After the state, both commands list the bookings of this identifier that nobody 
 
 ## When it is not complete
 
-The third line is the status. `status: active` is the only one that describes a usable checkpoint.
+The status is on the line that begins `status:`; find it by that, not by its place, and do not take exit 0 for it. `status: active` says that the live checkpoint holds the identifier's token, and nothing more. It does not say the keys may be relied on: a frozen checkpoint is still `active`, `ckeri` does not print that, and the relying party checks it separately.
 
-- `status: never-registered`, with `checkpoint: none (…)` and a `proof:` line: not registered. A booking that waits to be folded is listed as `pending-request` and the status is still this one.
+- `status: never-registered`, with `checkpoint: none (…)` and a `proof:` line: the history names no fold of it. An identifier that has never been folded stays this way while its booking waits, listed as `pending-request`; a waiting booking can also stand beside a checkpoint, and when the waiting requests could not be read the command says `pending-requests: not read (…)`. The proof takes on trust that the provider lists every output holding the token and shows the present state. Before the person pays to register because of this answer, have them read it from a second provider too and compare the state output the two `proof:` lines name.
 - `status: pending-termination`, with a `holder:` line: the identifier was convicted, or its termination is booked. Do not rely on it.
 - `status: terminal`, with `checkpoint: none (…)` and a `proof:` line: terminated in this registry, for good.
 - `status: unavailable`, with a `reason:` line: nothing is decided, so say nothing about the identifier. Exit 17: something asked for is not had, most often the whole history; run the command again, and if it stays, tell the organisers. Exit 18: what was read contradicts itself; where the reason says a fold may have landed between two reads, ask again, and tell the organisers if the answer stays; for any other reason tell the organisers.

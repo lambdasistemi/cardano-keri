@@ -180,6 +180,7 @@ deployOver reads' = do
                                 , rdProcessTime = 90_000
                                 , rdBookingWidth = 5_000
                                 , rdMaxEquivocators = 1
+                                , rdSettingsFile = directory </> "singular.json"
                                 }
         txs <- readIORef handed
         pure Ran{ranCode = fromLeft ExitSuccess outcome, ranOut = out, ranErr = err, ranHanded = txs}

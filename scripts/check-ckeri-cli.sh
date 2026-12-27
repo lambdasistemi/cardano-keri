@@ -27,6 +27,256 @@ done
 "$ckeri" status --help | grep -q "AID"
 "$ckeri" status --help | grep -q "CKERI_AID"
 
+# A word that could be a provider address is never repeated with its user, password, query or fragment. Every row runs
+# the built command on a whole line, so that the word is the only thing wrong with it, and reads the status, the first
+# line and the whole output. All rows run before the script stops, so one run names every row that fails.
+stray_home="$workspace/stray"
+mkdir "$stray_home"
+stray_failed=0
+secret='https://user:SECRET-PW@example.invalid/path?probe=SECRET-QUERY#SECRET-FRAGMENT'
+shown='https://example.invalid/path'
+broken='https://user:SECRET-1/SECRET-2?SECRET-3#SECRET-4@example.invalid/path'
+no_scheme='user:SECRET-PW@example.invalid/path'
+hidden='(an address, not shown)'
+read_line=(--aid x --koios-url https://one.invalid --network-magic 42)
+some_token="$(printf '1%.0s' {1..56}).$(printf '1%.0s' {1..64})"
+
+stray_variable=() # NAME=VALUE pairs the rows that follow run with
+stray_run() { # stray_run ARGUMENT...: sets stray_output and stray_status
+  stray_status=0
+  stray_output="$(cd "$stray_home" && env -i HOME="$stray_home" "${stray_variable[@]}" "$ckeri" "$@" 2>&1 </dev/null)" || stray_status=$?
+}
+stray_wrong() { # stray_wrong WHY ARGUMENT...
+  local why="$1"
+  shift
+  printf 'ckeri %s\n  %s (status %s):\n%s\n' "$*" "$why" "$stray_status" "$(sed 's/^/    /' <<<"$stray_output" | head -4)" >&2
+  stray_failed=1
+}
+silent() { # silent STATUS ARGUMENT...: the status, and no secret anywhere
+  local wanted="$1"
+  shift
+  stray_run "$@"
+  if grep -q SECRET <<<"$stray_output"; then stray_wrong 'printed a secret part of an address' "$@"
+  elif [[ "$stray_status" -ne "$wanted" ]]; then stray_wrong "should end with status $wanted" "$@"; fi
+}
+says() { # says STATUS FIRST_LINE ARGUMENT...: as 'silent', and the first line
+  local wanted="$1" first="$2"
+  shift 2
+  stray_run "$@"
+  if grep -q SECRET <<<"$stray_output"; then stray_wrong 'printed a secret part of an address' "$@"
+  elif [[ "$stray_status" -ne "$wanted" || "${stray_output%%$'\n'*}" != "$first" ]]; then stray_wrong "should say '$first' and end with status $wanted" "$@"; fi
+}
+
+for verb in status checkpoint; do
+  says 1 "ckeri: not a command ckeri supports: $verb $shown" "$verb" "${read_line[@]}" "$secret"
+  says 1 "ckeri: --koios-ur is not a flag ckeri reads" "$verb" "${read_line[@]}" "--koios-ur=$secret"
+  says 1 "ckeri: --koios-ur is not a flag ckeri reads" "$verb" "${read_line[@]}" --koios-ur "$secret"
+  for flag in --aid --state-token --blueprint --config-file --qualified-export; do
+    says 1 "ckeri: $flag is given twice: give it once" "$verb" "${read_line[@]}" "$flag" x "$flag" "$secret"
+  done
+  says 2 "ckeri: --koios-url is given twice: give it once" "$verb" "${read_line[@]}" --koios-url "$secret"
+  says 2 "ckeri: --network-magic is given twice: give it once" "$verb" "${read_line[@]}" --network-magic "$secret"
+  says 1 "ckeri: --yes is not a flag ckeri reads" "$verb" "${read_line[@]}" --yes "$secret"
+done
+says 1 "ckeri: not a command ckeri supports: status foo $shown bar" status "${read_line[@]}" foo "$secret" bar
+says 1 "ckeri: not a command ckeri supports: status HTTPS://example.invalid/path" status "${read_line[@]}" 'HTTPS://user:SECRET-PW@example.invalid/path?probe=SECRET-QUERY'
+says 1 "ckeri: not a command ckeri supports: status $hidden $hidden" status "${read_line[@]}" "$no_scheme" "$broken"
+says 1 "ckeri: $hidden is not a flag ckeri reads" status "${read_line[@]}" "-x$secret"
+silent 1 status "${read_line[@]}" --version "$secret"
+
+# a word in the command's place: the sentence, then the available commands as before
+says 1 "ckeri: not a command ckeri supports: $shown" "$secret"
+[[ "$(sed -n 2p <<<"$stray_output")" == 'available commands:' ]] || stray_wrong 'should go on with the available commands' "$secret"
+grep -q '^checkpoint: ' <<<"$stray_output" || stray_wrong 'should list the commands' "$secret"
+
+# the shared wallet settings, read by every command that reaches the provider
+says 2 "ckeri: --koios-url is given twice: give it once" registry fold "${read_line[@]:2}" --koios-url "$secret"
+says 2 "ckeri: --network-magic is given twice: give it once" attestation read "${read_line[@]:2}" --network-magic "$secret"
+
+# `--yes` answers the question register asks when a booking is already pending (#713): it takes no value, so a word after it is a stray word, shown
+# without its secret parts, and no other command takes it
+says 2 "ckeri: not a command ckeri supports: registry register $shown" registry register "${read_line[@]:2}" --state-token "$some_token" --blueprint none.json --signing-key no-key --kli-export none.cesr --yes "$secret"
+for verb in deploy fold return advance; do
+  says 2 "ckeri: --yes is not accepted by registry $verb" registry "$verb" "${read_line[@]:2}" --yes
+done
+# a switch takes no value: given one it is refused, and the value is not repeated
+says 2 "ckeri: --yes takes no value" registry register "${read_line[@]:2}" --state-token "$some_token" "--yes=$secret"
+says 2 "ckeri: --replace takes no value" registry use --state-token "$some_token" "--replace=$secret"
+
+# refusals that repeat a file path, when the path given is an address
+says 2 "ckeri: --config names an address, not a settings file" status "${read_line[@]}" --config "$secret"
+says 2 "ckeri: the wallet configuration file does not exist: $shown" status "${read_line[@]}" --wallet-config "$secret"
+says 1 "ckeri: blueprint-unreadable: $shown: no such file" status --aid ED9EB3sEfZ0Uu8wCzH2iXhRgyNUTqXzJ4bBRT8T1Hfu1 "${read_line[@]:2}" --state-token "$some_token" --blueprint "$secret"
+for flag in --signing-key --signing-key-vault; do
+  silent 10 registry fold "${read_line[@]:2}" --state-token "$some_token" --blueprint none.json "$flag" "$secret"
+done
+silent 10 registry fold "${read_line[@]:2}" --state-token "$some_token" --blueprint none.json --signing-key no-key --pending "$secret"
+silent 10 registry return "${read_line[@]:2}" --state-token "$some_token" --blueprint none.json --signing-key no-key --request "$secret"
+
+# An address is no settings file's name: every command that reads a settings file refuses it, named by the variable or
+# reached through a link, and a request for help or for the version is answered all the same.
+settings_readers=(status checkpoint 'registry deploy' 'registry register' 'registry advance' 'registry fold'
+  'registry return' 'registry overlay' 'registry rules-package' 'registry use' 'attestation publish' 'attestation mint'
+  'attestation read' 'attestation burn' wallet 'wallet seal' 'wallet sign-tx' 'wallet bundle' 'wallet create'
+  'wallet address' 'wallet local-overlay' 'wallet sign' 'wallet submit' 'wallet send')
+refused_by_every_reader() { # refused_by_every_reader SENTENCE
+  local command words
+  for command in "${settings_readers[@]}"; do
+    read -ra words <<<"$command"
+    says 2 "ckeri: $1" "${words[@]}"
+  done
+}
+answered_all_the_same() {
+  local command words
+  silent 0 --help
+  silent 0 --version
+  for command in "${settings_readers[@]}"; do
+    read -ra words <<<"$command"
+    silent 0 "${words[@]}" --help
+  done
+}
+stray_variable=("SINGULAR_CONFIG=$secret")
+refused_by_every_reader 'SINGULAR_CONFIG names an address, not a settings file'
+answered_all_the_same
+stray_variable=()
+ln -s "$secret" "$stray_home/singular.json"
+refused_by_every_reader 'singular.json is a link that leads to an address'
+answered_all_the_same
+rm "$stray_home/singular.json"
+
+# an address given for another file, by a variable or an option, where ckeri says what went wrong
+stray_variable=("CWT_CONFIG_FILE=$secret")
+says 2 "ckeri: the wallet configuration file does not exist: $shown" status "${read_line[@]}"
+says 2 "ckeri: the wallet configuration file does not exist: $shown" registry fold "${read_line[@]:2}"
+for variable in CWT_SIGNING_KEY CWT_SIGNING_KEY_VAULT; do
+  stray_variable=("$variable=$secret")
+  silent 10 registry fold "${read_line[@]:2}" --state-token "$some_token"
+done
+stray_variable=()
+silent 10 registry overlay "${read_line[@]:2}" --state-token "$some_token" --overlay-out "$secret"
+
+# what stays as it was: a known option with no value, and two signers, which is no option given twice
+says 1 "Unrecognised args: --qualified-export" status "${read_line[@]}" --qualified-export
+says 2 "ckeri: Unrecognised args: --signing-key-vault b" registry fold "${read_line[@]:2}" --signing-key a --signing-key-vault b
+# Behind dashes, a word that is no option's name is an address like any other, whole or cut at its "=".
+like_an_option='--user:SECRET-PW=x@example.invalid/path?probe=SECRET-QUERY'
+says 1 "ckeri: --$hidden is not a flag ckeri reads" status "${read_line[@]}" "$like_an_option"
+says 2 "ckeri: --$hidden is not a flag ckeri reads" registry fold "${read_line[@]:2}" "$like_an_option"
+
+# The switches the command-line library takes of its own: it reads such a line itself and prints what it finds there.
+# The lines are the product of the command, the switch, where the switch stands, where the address stands and whether
+# the line is complete, and none of them may print a part of the address or end with a status its kind of line does
+# not end with, a time-out among them. Four run at a time.
+keyed='https://SECRET-USER:SECRET-PW@example.invalid/path?probe=SECRET-QUERY#SECRET-FRAGMENT'
+# no scheme, and a password holding "=": behind dashes it looks like an option with a value
+keyed_like_an_option='--SECRET-USER:SECRET-PW=x@example.invalid/path?probe=SECRET-QUERY'
+switch_lines() { # one line of words a case; no word holds a space
+  local command switch position place line words rest
+  for command in none status checkpoint registry 'registry deploy' 'registry status'; do
+    for switch in --version --render-man-page --render-reference-documentation --render-nix-options \
+      --bash-completion-script --zsh-completion-script --fish-completion-script --query-opt-env-conf-completion \
+      --run-settings-check --debug-optparse --help --settings-capabilities-disable-x --settings-capabilities-enable-x none; do
+      for position in before after end; do
+        for place in bare misspelled-joined misspelled provider second dashed dashed-option short twice aid config; do
+          for line in complete incomplete; do
+            rest=()
+            if [[ $line == complete ]]; then
+              rest=(--network-magic 42)
+              [[ $place == aid ]] || rest+=(--aid x)
+              [[ $place == provider ]] || rest+=(--koios-url https://one.invalid)
+            elif [[ $place == second ]]; then
+              rest=(--koios-url https://one.invalid)
+            fi
+            case $place in
+              bare) rest+=("$keyed") ;;
+              misspelled-joined) rest+=("--koios-ur=$keyed") ;;
+              misspelled) rest+=(--koios-ur "$keyed") ;;
+              provider | second) rest+=(--koios-url "$keyed") ;;
+              dashed) rest+=("--$keyed") ;;
+              dashed-option) rest+=("$keyed_like_an_option") ;;
+              short) rest+=("-x$keyed") ;;
+              twice) rest+=("$keyed=$keyed") ;;
+              aid) rest+=(--aid "$keyed") ;;
+              config) rest+=(--config-file "$keyed") ;;
+            esac
+            words=()
+            [[ $switch == none || $position != before ]] || words+=("$switch")
+            [[ $command == none ]] || words+=("$command")
+            [[ $switch == none || $position != after ]] || words+=("$switch")
+            words+=("${rest[@]}")
+            [[ $switch == none || $position != end ]] || words+=("$switch")
+            printf '%s\n' "${words[*]}"
+          done
+        done
+      done
+    done
+  done
+}
+switch_statuses() { # switch_statuses LINE: the statuses a line of this kind may end with, between spaces
+  case $1 in
+    registry*' --help'* | registry*' --version'*) echo ' 0 2 ' ;;
+    registry*) echo ' 2 ' ;;
+    *--help*) echo ' 0 ' ;;
+    *--run-settings-check*) echo ' 0 1 ' ;;
+    *"--koios-url $keyed"*) echo ' 1 2 ' ;;
+    *) echo ' 1 ' ;;
+  esac
+}
+switch_part() { # switch_part PART: every fourth line from the PART-th, naming each that is wrong
+  local number=0 line words said status
+  while read -r line; do
+    ((number++ % 4 == $1)) || continue
+    read -ra words <<<"$line"
+    status=0
+    said="$(cd "$stray_home" && env -i HOME="$stray_home" timeout 60 "$ckeri" "${words[@]}" 2>&1 </dev/null)" || status=$?
+    [[ "$said" != *SECRET-* ]] || printf 'printed a part of the address: ckeri %s\n' "$line"
+    [[ "$(switch_statuses "$line")" == *" $status "* ]] || printf 'ended with status %s: ckeri %s\n' "$status" "$line"
+  done <"$stray_home/lines"
+}
+switch_lines | sort -u >"$stray_home/lines"
+switch_count="$(wc -l <"$stray_home/lines")"
+[[ "$switch_count" -ge 4800 ]] || { printf 'only %s switch lines were made\n' "$switch_count" >&2; exit 1; }
+switch_parts=()
+for part in 0 1 2 3; do
+  switch_part "$part" >"$stray_home/printed.$part" &
+  switch_parts+=("$!")
+done
+for part in "${switch_parts[@]}"; do wait "$part"; done
+switch_printed="$(cat "$stray_home"/printed.[0-3])"
+if [[ -n "$switch_printed" ]]; then
+  printf '%s findings in the %s lines of the product, among them:\n%s\n' \
+    "$(wc -l <<<"$switch_printed")" "$switch_count" "$(sort <<<"$switch_printed" | head -20)" >&2
+  stray_failed=1
+fi
+
+# A good line with a keyed provider address runs, to the refusal a run gives where no registry is chosen; so does a
+# line with a capability switch of the library. A diagnostic switch that would run the command on the address cut down
+# is refused instead, and the command does not run.
+reaches_the_run() { # reaches_the_run ARGUMENT...
+  stray_run "$@"
+  if grep -q SECRET <<<"$stray_output"; then stray_wrong 'printed a secret part of an address' "$@"
+  elif [[ "$stray_status" -ne 1 ]] || ! grep -q '^ckeri: registry-not-selected: ' <<<"$stray_output"; then
+    stray_wrong 'should run as far as the choice of a registry' "$@"
+  fi
+}
+for address in https://one.invalid "$keyed"; do
+  reaches_the_run status --aid x --koios-url "$address" --network-magic 42
+done
+for address in https://one.invalid "$keyed"; do
+  for switch in --settings-capabilities-disable-x --settings-capabilities-enable-x; do
+    reaches_the_run status --aid x --koios-url "$address" --network-magic 42 "$switch"
+  done
+done
+reaches_the_run status "${read_line[@]}" --debug-optparse
+stray_run status --aid x --koios-url "$keyed" --network-magic 42 --debug-optparse
+if grep -q SECRET <<<"$stray_output" || grep -q 'registry-not-selected' <<<"$stray_output" ||
+  ! grep -q '^ckeri: not run: ' <<<"$stray_output" || [[ "$stray_status" -ne 1 ]]; then
+  stray_wrong 'should be refused without running' status --aid x --koios-url "$keyed" --network-magic 42 --debug-optparse
+fi
+
+[[ "$stray_failed" -eq 0 ]] || exit 1
+echo "ckeri refusals repeat no user, password, query or fragment of an address: OK"
+
 # A checkpoint is alive until it is convicted: the packaged parser must
 # report close and reopen as unrecognised commands. status is recognised
 # (it fails only for its missing options) and an invented name is refused
@@ -34,7 +284,7 @@ done
 parser_verdict() {
   local output
   output="$("$ckeri" "$1" 2>&1 || true)"
-  if sed 's/\x1b\[[0-9;]*m//g' <<<"$output" | grep -qF "Unrecognised command: $1"; then
+  if sed 's/\x1b\[[0-9;]*m//g' <<<"$output" | grep -qF "ckeri: not a command ckeri supports: $1"; then
     echo unrecognised
   else
     echo recognised
@@ -62,8 +312,8 @@ expect_removed_command() {
     printf 'ckeri %s: expected the flat parser to exit 1 for a removed command, got %s\n' "$command_name" "$status" >&2
     exit 1
   fi
-  if ! sed 's/\x1b\[[0-9;]*m//g' <<<"$output" | grep -qF "Unrecognised command: $command_name"; then
-    printf 'ckeri %s: expected the diagnostic "Unrecognised command: %s", got:\n%s\n' "$command_name" "$command_name" "$output" >&2
+  if ! sed 's/\x1b\[[0-9;]*m//g' <<<"$output" | grep -qF "ckeri: not a command ckeri supports: $command_name"; then
+    printf 'ckeri %s: expected the diagnostic "ckeri: not a command ckeri supports: %s", got:\n%s\n' "$command_name" "$command_name" "$output" >&2
     exit 1
   fi
 }
@@ -123,7 +373,10 @@ for verb in register fold return advance; do
   refuse_flags "$verb" "$verb_usage" "#351: no registry term" booking-width process-time registration-cost premium
 done
 # register takes the controller's export; the fold takes none (the booking attested the inception) and is told the requests it folds
-require_flags register "$(registry_usage register)" kli-export
+require_flags register "$(registry_usage register)" kli-export yes
+for verb in deploy fold return advance; do
+  refuse_flags "$verb" "$(registry_usage "$verb")" "#713: only a booking asks" yes
+done
 refuse_flags fold "$(registry_usage fold)" "the booking attested the inception: the fold takes no export" kli-export
 require_flags fold "$(registry_usage fold)" pending
 # `registry return` is given the request by its booking output and nothing of what the request holds: no key export, no refund address, no amount
@@ -230,7 +483,7 @@ provider_wait=20 provider_expect_hang=
 registry_verdict() {
   local output
   output="$("$ckeri" "$@" 2>&1 </dev/null || true)"
-  if grep -qE "not a command singular supports|Unrecognised command" <<<"$output"; then
+  if grep -qF "not a command ckeri supports" <<<"$output"; then
     echo unrecognised
   else
     echo recognised

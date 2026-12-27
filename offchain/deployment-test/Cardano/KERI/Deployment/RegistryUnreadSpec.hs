@@ -14,7 +14,7 @@ session that answers its first reads and refuses a later one.
 -}
 module Cardano.KERI.Deployment.RegistryUnreadSpec (spec) where
 
-import Cardano.KERI.CLI (parseInstructionsFor, runInstructions)
+import Cardano.KERI.CLI (parseInstructionsFor, runInstructions, runReadLine)
 import Cardano.KERI.Deployment.Registry.Command.Common (loadPrimaryBlueprint, productionResolver)
 import Cardano.KERI.Deployment.Registry.Command.Read (ProviderReadOpener, resolvingUnread, sayingUnread)
 import Cardano.KERI.Deployment.RegistryReadbackCommandSpec (runWith, stub, withFiles)
@@ -27,8 +27,10 @@ import Control.Monad (forM_, forever, unless, void, (>=>))
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as B8
 import Data.Either (fromLeft)
+import Data.IORef (modifyIORef', newIORef, readIORef)
 import Data.List (isInfixOf, isPrefixOf)
 import Data.Text qualified as T
+import Data.Version (makeVersion)
 import Network.Socket (
     Family (AF_INET),
     PortNumber,
@@ -77,6 +79,19 @@ spec = describe "a read that cannot reach the provider" $ do
         it "checkpoint when no answer comes in time" $
             silent $
                 \port -> unreadAt port ["checkpoint"] "the checkpoint"
+
+    describe "a line with the library's capability switches runs as the line without them, a keyed provider address included" $
+        forM_ ["status", "checkpoint"] $ \command ->
+            forM_ [("a plain address", "", ""), ("a keyed address", "SECRET-USER:SECRET-PW@", "?probe=SECRET-QUERY#SECRET-FRAGMENT")] $ \(form, user, secrets) ->
+                forM_ [[], ["--settings-capabilities-disable-x"], ["--settings-capabilities-enable-x"]] $ \switch ->
+                    it (unwords (command : switch) <> ", " <> form <> ": one request, and nothing of the address") $
+                        counting $ \port asked -> do
+                            blueprint <- getEnv "KERI_ATTESTED_BLUEPRINT"
+                            let url = "http://" <> user <> "127.0.0.1:" <> show port <> "/api/v1" <> secrets
+                                args = [command, "--aid", aid, "--koios-url", url, "--network-magic", "1", "--state-token", stateToken, "--blueprint", blueprint]
+                            ran <- captured (runReadLine (makeVersion [0]) "description" (args <> switch))
+                            ran `shouldBe` (ExitFailure 12, "", line "the checkpoint" "127.0.0.1")
+                            asked >>= (`shouldBe` 1)
 
     describe "not registered is an answer, and a provider that cannot be read is not" $ do
         it "says that no output holds the identifier's token, with status 0, when the provider shows none" $ do
@@ -198,12 +213,23 @@ silent use = listening (const use)
 
 -- | A port that answers every request with success and a body that is not the service's.
 answeringRubbish :: (PortNumber -> IO a) -> IO a
-answeringRubbish use = listening $ \server port ->
+answeringRubbish = answeringAfter (pure ())
+
+-- | 'answeringRubbish', with the number of requests answered so far.
+counting :: (PortNumber -> IO Int -> IO a) -> IO a
+counting use = do
+    asked <- newIORef (0 :: Int)
+    answeringAfter (modifyIORef' asked succ) $ \port -> use port (readIORef asked)
+
+-- | A port that answers as 'answeringRubbish' does, running an action on each request it reads.
+answeringAfter :: IO () -> (PortNumber -> IO a) -> IO a
+answeringAfter heard use = listening $ \server port ->
     withAsync (forever (answer server)) $ \_ -> use port
   where
     answer server =
         bracket (fst <$> accept server) close $ \client -> do
             _ <- recv client 65536
+            heard
             sendAll client (B8.pack "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 7\r\nConnection: close\r\n\r\nrubbish")
             shutdown client ShutdownSend
             drain client

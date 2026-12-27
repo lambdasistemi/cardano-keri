@@ -30,7 +30,7 @@ import Cardano.KERI.Deployment.Registry.Register (RegisterEvent (..))
 import Cardano.KERI.Deployment.Registry.Return (ReturnEvent (..))
 import Cardano.KERI.Deployment.Registry.Write (DeployRun (..), textFields)
 import Cardano.KERI.Deployment.RegistryBookingChain
-import Cardano.KERI.Deployment.RegistryBookingCommandSpec (Setup (..), keyAddressText, openerOver, runCaptured, withSetup)
+import Cardano.KERI.Deployment.RegistryBookingCommandSpec (Setup (..), keyAddressText, liveProvider, openerOver, runCaptured, withSetup, writerReading)
 import Cardano.KERI.Deployment.RegistryCommandSpec (settingsFromLine, settingsIn)
 import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), chainRuntime, newChain, noFaults, pricedParameters, walletAddress, walletOutputs)
 import Cardano.KERI.Deployment.RegistrySingularFold (sessionOf)
@@ -141,7 +141,7 @@ spec = describe "the receipt and the exit status of each registry command, succe
                 let opener _ use = use (chainRuntime noFaults chainRef, walletAddress)
                 outcome <- withCurrentDirectory directory (ended (runRegistryDeployWith (scriptedDeployWriter opener) (settingsIn blueprintPath directory)))
                 golden "deploy-success" (actualOf [(directory, "<directory>")] outcome)
-        it "a deployment asked for no file: the content of both in the receipt and no file written, exit 0" $
+        it "a deployment asked for no file: the content of both in the receipt and only the settings file written, exit 0" $
             withSystemTempDirectory "golden-deploy-no-files" $ \directory -> do
                 blueprintPath <- getEnv "KERI_ATTESTED_BLUEPRINT"
                 chainRef <- newIORef ((newChain walletOutputs){chainParameters = pricedParameters})
@@ -149,7 +149,7 @@ spec = describe "the receipt and the exit status of each registry command, succe
                 let opener _ use = use (chainRuntime noFaults chainRef, walletAddress)
                 outcome <- withCurrentDirectory directory (ended (runRegistryDeployWith (scriptedDeployWriter opener) settings))
                 golden "deploy-success-no-files" (actualOf [(directory, "<directory>")] outcome)
-                listDirectory directory `shouldReturn` []
+                listDirectory directory `shouldReturn` ["singular.json"]
         it "a blueprint that is not there: the receipt of a client refusal, exit 10" $
             withSystemTempDirectory "golden-deploy-refused" $ \directory -> do
                 chainRef <- newIORef ((newChain walletOutputs){chainParameters = pricedParameters})
@@ -164,7 +164,7 @@ spec = describe "the receipt and the exit status of each registry command, succe
                 (registerOpener, _) <- openerOver noFaults world walletAddress
                 outcomes <- forM [single, single] $ \export ->
                     withCurrentDirectory (setupDirectory setup) $
-                        ended (runRegistryRegisterWith (worldResolver world) (scriptedWriter registerOpener) (setupRegister setup){rgKliExport = export})
+                        ended (runRegistryRegisterWith (worldResolver world) (writerReading (liveProvider world) registerOpener) (setupRegister setup){rgKliExport = export})
                 (firstCode, firstOut) <- maybe (fail "no booking was made") pure (case outcomes of o : _ -> Just o; [] -> Nothing)
                 golden "register-success" (actualOf [] (firstCode, firstOut))
                 booking <- printed "booking-output" firstOut

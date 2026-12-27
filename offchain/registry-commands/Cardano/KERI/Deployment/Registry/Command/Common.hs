@@ -23,8 +23,11 @@ module Cardano.KERI.Deployment.Registry.Command.Common (
     sayingClosedWindow,
     sayingWhatLanded,
     Handled (..),
+    Creation (..),
+    CreationState (..),
     phrase,
     zeroSpend,
+    renderInstantUtc,
     orRefuse,
     attemptRow,
     attemptRows,
@@ -54,6 +57,7 @@ import Cardano.Crypto.Hash (hashFromBytes)
 import Cardano.KERI.AID.Release (ReleaseIdentity (..))
 import Cardano.KERI.Deployment.KEL (InceptionExport (..), parseInceptionExport, replayJointExport)
 import Cardano.KERI.Deployment.Registry (DepositFloor (..), depositFloorTotal)
+import Cardano.KERI.Deployment.Registry.Addresses (hidingAddresses, withoutSecrets)
 import Cardano.KERI.Deployment.Registry.Chain (
     Attempt (..),
     AttemptStatus (..),
@@ -101,15 +105,17 @@ import Cardano.Ledger.TxIn (TxId (..), TxIn (..))
 import Codec.Binary.Bech32 qualified as Bech32
 import Control.Applicative ((<|>))
 import Control.Exception (IOException, SomeAsyncException, SomeException, catch, fromException, throwIO, toException, try)
-import Control.Monad (unless)
+import Control.Monad (when)
 import Control.Tracer (Tracer)
-import Data.Aeson (Value (..), toJSON)
+import Data.Aeson (Key, Object, Value (..), toJSON)
+import Data.Aeson.Key qualified as Key
 import Data.Aeson.KeyMap qualified as KeyMap
 import Data.Bifunctor (first)
 import Data.ByteArray.Encoding (Base (Base16), convertFromBase)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as B8
+import Data.Char (isHexDigit)
 import Data.Foldable (toList)
 import Data.IORef (IORef, modifyIORef', newIORef, readIORef)
 import Data.List (intercalate, isInfixOf, nub, (\\))
@@ -129,9 +135,11 @@ import Singular.CLI.RegistryReading (RegistryRefusal (..))
 import Singular.CLI.Trace (Trace)
 import Singular.Registry.Evidence (NoWitness)
 import Singular.Registry.LedgerProvider (Asset, LedgerProvider)
+import Singular.Registry.ProviderAddress (shownWord)
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
 import Singular.Registry.WaitTypes (WaitFailure (..))
 import System.Directory (doesDirectoryExist)
+import System.Environment (getArgs, getEnvironment)
 import System.IO (hPutStrLn, stderr)
 import System.IO.Error (ioeGetErrorString, isDoesNotExistError, isPermissionError)
 
@@ -411,8 +419,8 @@ readExport identity path = do
         Left failure -> do
             directory <- doesDirectoryExist path
             let cause = if directory then "it is a directory" else ioReason failure
-            refuse (intercalate "\n" ["kli-export-invalid: " <> path <> ": cannot read the export file: " <> cause, zeroSpend])
-        Right stream -> either (refuse . (("kli-export-invalid: " <> path <> ": ") <>)) pure $
+            refuse (withoutSecrets [path] (intercalate "\n" ["kli-export-invalid: " <> path <> ": cannot read the export file: " <> cause, zeroSpend]))
+        Right stream -> either (refuse . withoutSecrets [path] . (("kli-export-invalid: " <> path <> ": ") <>)) pure $
             case riMaxEquivocators identity of
                 Nothing -> parseInceptionExport stream
                 Just bound -> (\(opening, _, _) -> opening) <$> replayJointExport bound stream
@@ -423,10 +431,12 @@ parseRequestReference text = case break (== '#') text of
     (transaction, '#' : index)
         | [(n, "")] <- reads index
         , n >= 0 && n <= (65_535 :: Integer)
+        , -- packing keeps the low byte of each character, which would read a letter outside ASCII as a digit
+          all isHexDigit transaction
         , Right bytes <- convertFromBase Base16 (B8.pack transaction)
         , Just hash <- hashFromBytes bytes ->
             Right (TxIn (TxId (unsafeMakeSafeHash hash)) (TxIx (fromInteger n)))
-    _ -> Left ("request-reference-invalid: " <> text <> " is not <transaction id>#<index>, an index from 0 to 65535")
+    _ -> Left ("request-reference-invalid: " <> shownWord text <> " is not <transaction id>#<index>, an index from 0 to 65535")
 
 -- | An address as the bech32 text of its bytes, with the human-readable part of its network.
 renderAddress :: Addr -> String
@@ -444,9 +454,19 @@ renderAddress address = case Bech32.humanReadablePartFromText prefix of
 the command, and nothing was submitted.
 -}
 openSignerFor :: String -> ProviderSettings -> Signer -> IO OpenedSigner
-openSignerFor verb provider signer =
+openSignerFor verb provider signer = do
+    args <- getArgs
+    -- a path of the signer can come from the wallet settings file: it is shown as the same path given by its option is
+    environment <- getEnvironment
+    let given = args <> pathsOf signer
     openSigner (providerMagic provider) signer
-        >>= either (\refusal -> refuse ("registry " <> verb <> " " <> phrase Command <> ": " <> refusal)) pure
+        >>= either (\refusal -> refuse (hidingAddresses environment given (withoutSecrets given ("registry " <> verb <> " " <> phrase Command <> ": " <> refusal)))) pure
+  where
+    pathsOf = \case
+        SignerKeyFile path -> [path]
+        SignerVault path _ _ _ -> [path]
+        SignerExternal address bundle -> [T.unpack address, bundle]
+        SignerVaultOpened _ -> []
 
 -- | What a transaction that moved the checkpoint after its fold printed as, by what its own evidence showed.
 renderTransition :: Transition -> [String]
@@ -474,7 +494,7 @@ before the chain is read, with nothing built, signed or sent.
 loadPrimaryBlueprint :: FilePath -> IO (Either String Blueprint)
 loadPrimaryBlueprint path =
     try @IOException (loadBlueprint path) >>= \case
-        Left failure -> pure (Left ("blueprint-unreadable: " <> path <> ": " <> reasonOf failure))
+        Left failure -> pure (Left (withoutSecrets [path] ("blueprint-unreadable: " <> path <> ": " <> reasonOf failure)))
         Right (Left why) -> pure (Left ("blueprint-invalid: " <> why))
         Right (Right blueprint) -> pure (Right blueprint)
   where
@@ -497,7 +517,7 @@ renderRegistryRefusal = \case
 renderFilesError :: FilesError -> String
 renderFilesError = \case
     FileExists path -> "file-exists: " <> path <> " is already there; it is not overwritten"
-    DirectoryMissing path -> "directory-missing: " <> path
+    DirectoryMissing _ -> "directory-missing: the folder it is in is not there"
     DirectoryNotWritable path -> "directory-not-writable: " <> path
     NotAFile path -> "not-a-file: " <> path
     FileIo path message -> "file-error: " <> path <> ": " <> evidence message
@@ -575,7 +595,8 @@ carryingRebuilds :: IORef [Rebuilt] -> IO a -> IO a
 carryingRebuilds kept = carryingFields (rebuildsField <$> readIORef kept)
 
 {- | A run that fails says in its receipt what it held outside the call that threw: the class, the reason and the fields of the failure stay what they would have been, and the held fields
-it does not name yet are added to them. A run that held nothing ends as it did.
+it does not name yet are added to them. A field is named already at the top of the failure or under @expected@, where a run signed through a bundle puts what the command answered. A run
+that held nothing ends as it did.
 -}
 carryingFields :: IO [(T.Text, Value)] -> IO a -> IO a
 carryingFields held action =
@@ -583,7 +604,8 @@ carryingFields held action =
         extra <- held
         let (reported, inner) = reportedOf failure
             CommandFailure class' why fields = endingOf inner
-            unsaid = [field | field@(label, _) <- extra, label `notElem` map fst fields]
+            said = map fst fields <> [Key.toText label | ("expected", Object answered) <- fields, label <- KeyMap.keys answered]
+            unsaid = [field | field@(label, _) <- extra, label `notElem` said]
         if null unsaid || isJust (fromException failure :: Maybe SomeAsyncException)
             then throwIO failure
             else throwIO (markedLike reported (toException (CommandFailure class' why (fields <> unsaid))))
@@ -595,67 +617,205 @@ data Handled = Handled
     , handledSeen :: ![T.Text]
     -- ^ the bodies seen on the chain
     , handledBatch :: !Bool
-    -- ^ whether every body was built to be sent in one batch after the run, so that only the batch can say how each went
+    -- ^ whether every body was built and handed to one batch sent after the run, so that only the batch can say how each went
+    , handledStaged :: !Bool
+    -- ^ whether the run stages its bodies and sends nothing one by one
+    , handledCreation :: !(Maybe Creation)
+    -- ^ the registry's creation, once it was built and handed to the write; none before that
     }
 
-{- | A deploy that ends after the ledger may have accepted one of its transactions says why it stopped, how many of its transactions are
-on the chain, and what to do. It is said to a person: at a terminal only, and a terminal that cannot be written to does not change how the
-run ends. The failure passes unchanged: its class, its reason and its receipt are Singular's.
+-- | The registry's creation as the run handed it to the write, and the names of the registry it makes.
+data Creation = Creation
+    { creationBodies :: ![T.Text]
+    -- ^ the creation's transaction, and each one built again after a window closed
+    , creationStateToken :: !T.Text
+    , creationAsset :: !Asset
+    -- ^ the same state token, as what a settings file records
+    , creationRegistry :: !(Maybe T.Text)
+    -- ^ the registry's address
+    , creationStatus :: !String
+    -- ^ the @ckeri status@ line that reads the registry from the chain
+    }
+
+{- | What a stopped deploy knows of its registry: it was seen on the chain; its creation was sent and nothing shows whether it landed;
+nothing shows whether its creation was sent; or it was not made.
 -}
-sayingWhatLanded :: Int -> IO Handled -> IO a -> IO a
-sayingWhatLanded transactions handled action =
+data CreationState = Created | SentUnsettled | SendingUnknown | NotCreated
+    deriving (Eq)
+
+{- | A deploy that stops says whether its registry exists. The receipt carries @registryCreation@ (@created@, @unknown@ or
+@not-created@); a registry that exists or may exist is named by @stateToken@ and @registry@, and one that may exist comes with the
+@statusCommand@ that settles it. A person at a terminal is also told why it stopped, how many of its transactions are on the chain,
+and what to do; a terminal that cannot be written to does not change how the run ends. The class and the reason are Singular's, and
+so are its receipt's other fields.
+-}
+sayingWhatLanded :: Int -> IO Handled -> (CreationState -> Creation -> IO ([String], [(T.Text, Value)])) -> IO a -> IO a
+sayingWhatLanded transactions handled record action =
     action `catch` \failure -> do
+        when (isJust (fromException failure :: Maybe SomeAsyncException)) $ throwIO failure
+        known <- handled
+        let (reported, inner) = reportedOf failure
+            ended@(CommandFailure class' why fields) = endingOf inner
+            state = creationState known ended
+        -- what is kept of the registry, when there is one or may be one, whether or not anybody watches
+        (recordLines, recordFields) <- maybe (pure ([], [])) (record state) (handledCreation known)
         terminal <- errorsAreATerminal
-        unless (not terminal || isJust (fromException failure :: Maybe SomeAsyncException)) $ do
-            known <- handled
-            mapM_ (say stderr) (stoppedLines transactions known (namingRefusal (endingOf (snd (reportedOf failure)))))
-        throwIO failure
+        when terminal $ mapM_ (say stderr) (stoppedLines transactions known state (namingRefusal ended) <> recordLines)
+        let unsaid = [field | field@(label, _) <- creationFields known state <> recordFields, label `notElem` map fst fields]
+        throwIO (markedLike reported (toException (CommandFailure class' why (fields <> unsaid))))
+
+-- | The fields a stopped deploy's receipt says of its registry.
+creationFields :: Handled -> CreationState -> [(T.Text, Value)]
+creationFields handled state = case (state, handledCreation handled) of
+    (Created, Just creation) -> said "created" : naming creation
+    (SentUnsettled, Just creation) -> unsettled creation
+    (SendingUnknown, Just creation) -> unsettled creation
+    _ -> [said "not-created"]
+  where
+    unsettled creation = said "unknown" : naming creation <> [("statusCommand", toJSON (creationStatus creation))]
+    said value = ("registryCreation", toJSON (value :: T.Text))
+    naming creation =
+        ("stateToken", toJSON (creationStateToken creation))
+            : [("registry", toJSON address) | Just address <- [creationRegistry creation]]
+
+{- | Whether the creation is on the chain, from what the run saw and what the failure lists of its submissions. A creation that was
+never handed to the write made no registry, and neither did one a staged run had not sent: its run was not over, or its batch
+stopped before it was signed or sent. A run signed from a vault says of each transaction how its batch sent it; a run signed with a
+key file says what case its journal records, and a creation its journal does not list was never prepared for sending. A body a
+fresh view showed off the chain made nothing. With nothing listed, only a refusal by the ledger says the creation is not there, and
+nothing says it was sent.
+-}
+creationState :: Handled -> CommandFailure -> CreationState
+creationState handled (CommandFailure class' _ fields) = case handledCreation handled of
+    Nothing -> NotCreated
+    Just creation
+        | any (`elem` handledSeen handled) (creationBodies creation) -> Created
+        | handledStaged handled && (not (handledBatch handled) || stoppedBeforeSending fields) -> NotCreated
+        | Just rows <- listedSubmissions fields ->
+            fromRows
+                [ row
+                | row <- rows
+                , textOf "step" row == Just "create-registry" || maybe False (`elem` creationBodies creation) (submissionName row)
+                , maybe True (`notElem` shownOffChain fields) (submissionName row)
+                ]
+        | handledStaged handled -> SendingUnknown
+        | all (`elem` shownOffChain fields) (creationBodies creation) -> NotCreated
+        | class' == LedgerRefusal -> NotCreated
+        | otherwise -> SendingUnknown
+  where
+    fromRows rows
+        | any ((== OnChain) . fateOf) rows = Created
+        | any undecided rows = SentUnsettled
+        | otherwise = NotCreated
+    undecided row = fateOf row == FateUnknown || textOf "case" row == Just "rolled-back"
 
 -- | Where one listed submission left its transaction.
 data Fate = OnChain | FateUnknown | NotOnChain
     deriving (Eq)
 
-{- | What is said of a deploy of this many transactions that ended in this failure: nothing when none of them can be on the chain. A run
-signed from a vault says of each transaction how it was sent, a run signed with a key file says what case its journal records, and
-where the failure lists none, what the run handed over and saw stands for it. A body shown off the chain, or expired and built again, is
-not one whose fate is unknown. With a transaction whose fate is not known, or none said of any, running the command again may pay twice for
-what already stands: the last line then says to look on the chain first.
+{- | Whether a failure of a staged run's batch shows that it stopped before anything was sent. Singular's staged session adds
+@sessionEvidence@ to every failure of its run, and names the bundle and its submissions once the batch was handed to the submitter;
+one that carries the first and neither of the others stopped while the bundle was still being made or signed. A failure that carries
+none of the three shows nothing.
 -}
-stoppedLines :: Int -> Handled -> CommandFailure -> [String]
-stoppedLines transactions handled (CommandFailure _ why fields)
-    | handledBatch handled && isNothing listed =
-        [ stopped
-        , "how many of its " <> show transactions <> " transactions are on the chain is not known"
-        , lookFirst "what it sent"
-        ]
-    | landed == 0 && unknown == 0 = []
-    | otherwise =
-        [ stopped
-        , counted <> ": " <> spent
-        , if unknown == 0 then "the same command can be typed again: " <> again else lookFirst unknownOnes
-        ]
+stoppedBeforeSending :: [(T.Text, Value)] -> Bool
+stoppedBeforeSending fields = has "sessionEvidence" && not (any has ["bundle", "bundleHash", "submissions"])
   where
+    has name = isJust (lookup name fields)
+
+-- | The submissions a failure lists, when it lists any.
+listedSubmissions :: [(T.Text, Value)] -> Maybe [Object]
+listedSubmissions fields = case lookup "submissions" fields of
+    Nothing -> Nothing
+    Just listed -> Just [row | Array submissions <- [listed], Object row <- toList submissions]
+
+-- | A text a row holds under a key.
+textOf :: Key -> Object -> Maybe T.Text
+textOf key row = case KeyMap.lookup key row of
+    Just (String said) -> Just said
+    _ -> Nothing
+
+-- | The transaction a row names.
+submissionName :: Object -> Maybe T.Text
+submissionName row = textOf "tx" row <|> textOf "identity" row
+
+fateOf :: Object -> Fate
+fateOf row
+    | textOf "how" row `elem` [Just "sent", Just "found"] || textOf "case" row == Just "included" = OnChain
+    | textOf "how" row == Just "sent-unknown" || textOf "case" row `elem` [Just "acknowledged", Just "timeout", Just "unknown"] = FateUnknown
+    | otherwise = NotOnChain
+
+-- | The bodies shown off the chain by a fresh view, or expired there and built again.
+shownOffChain :: [(T.Text, Value)] -> [T.Text]
+shownOffChain fields =
+    [body | Just (Bool True) <- [lookup "shown-off-chain" fields], Just (String body) <- [lookup "transaction" fields]]
+        <> [body | Just (Array rebuilds) <- [lookup "rebuilds" fields], Object rebuild <- toList rebuilds, Just body <- [textOf "expired" rebuild]]
+
+{- | What is said of a deploy of this many transactions that ended in this failure. A registry that was created is named and called
+complete, and the deploy is not to be run again. Otherwise: how many of its transactions are on the chain (nothing when none can be),
+then what is known of the registry, and what to do. A run signed from a vault says of each transaction how it was sent, a run signed
+with a key file says what case its journal records, and where the failure lists none, what the run handed over and saw stands for
+it. With a transaction whose fate is not known, or none said of any, running the command again may pay twice for what already stands:
+the last line then says to look on the chain first.
+-}
+stoppedLines :: Int -> Handled -> CreationState -> CommandFailure -> [String]
+stoppedLines transactions handled state (CommandFailure _ why fields)
+    | state == Created =
+        [ stopped
+        , "the registry was created and is complete: its publications and its creation are on the chain"
+        ]
+            <> names
+            <> ["do not run the deploy again: this registry exists"]
+    | otherwise = heading <> counts <> registry <> advice
+  where
+    (counts, advice)
+        | handledBatch handled && stoppedBeforeSending fields =
+            ( ["nothing of this run was sent, so none of its " <> show transactions <> " transactions is on the chain"]
+            , ["the same command can be typed again; a run that finds this run's bundle still waiting for signatures stops and names it"]
+            )
+        | handledBatch handled && isNothing listed =
+            ( ["how many of its " <> show transactions <> " transactions are on the chain is not known"]
+            , [lookFirst "what it may have sent"]
+            )
+        | landed == 0 && unknown == 0 = ([], [])
+        | otherwise =
+            ( [counted <> ": " <> spent]
+            , [if unknown == 0 then "the same command can be typed again: " <> again else lookFirst unknownOnes]
+            )
+    heading = [stopped | not (null counts) || state `elem` [SentUnsettled, SendingUnknown]]
+    registry = case state of
+        SentUnsettled -> mayExist "the transaction that creates it was sent and nothing shows whether it landed"
+        SendingUnknown -> mayExist "nothing shows whether the transaction that creates it was sent"
+        _ -> ["no registry was created by this run"]
+    mayExist what =
+        ["the registry may exist: " <> what]
+            <> names
+            <> concat
+                [ ("before anything else, run: " <> creationStatus creation)
+                    : "(AID: any KERI identifier, registered or not)"
+                    : ["(FILE: the file that holds your provider token)" | "--koios-token-file FILE" `isInfixOf` creationStatus creation]
+                | Just creation <- [handledCreation handled]
+                ]
+            <> [ "a checkpoint line in its answer means the registry exists: do not run the deploy again"
+               , "registry-unresolved means the provider shows no usable registry under this token; a new one can take a few minutes to appear"
+               ]
+    names =
+        concat
+            [ ("state token: " <> T.unpack (creationStateToken creation))
+                : ["registry: " <> T.unpack address | Just address <- [creationRegistry creation]]
+            | Just creation <- [handledCreation handled]
+            ]
     stopped = "this deploy stopped: " <> reason
     again = "it publishes everything anew, so the wallet needs the whole amount again"
     lookFirst what = "look on the chain for " <> what <> " first; only then run the command again: " <> again
-    listed = lookup "submissions" fields
-    rows = [row | Just (Array submissions) <- [listed], Object row <- toList submissions]
-    word key row = case KeyMap.lookup key row of
-        Just (String said) -> Just said
-        _ -> Nothing
-    named row = word "tx" row <|> word "identity" row
-    fateOf row
-        | word "how" row `elem` [Just "sent", Just "found"] || word "case" row == Just "included" = OnChain
-        | word "how" row == Just "sent-unknown" || word "case" row `elem` [Just "acknowledged", Just "timeout", Just "unknown"] = FateUnknown
-        | otherwise = NotOnChain
-    -- shown off the chain by a fresh view, or expired there and built again
-    offChain =
-        [body | Just (Bool True) <- [lookup "shown-off-chain" fields], Just (String body) <- [lookup "transaction" fields]]
-            <> [body | Just (Array rebuilds) <- [lookup "rebuilds" fields], Object rebuild <- toList rebuilds, Just body <- [word "expired" rebuild]]
-    namedAs fate = [body | row <- rows, fateOf row == fate, Just body <- [named row]]
-    unnamed fate = length [() | row <- rows, fateOf row == fate, isNothing (named row)]
+    listed = listedSubmissions fields
+    rows = concat listed
+    -- a creation that made no registry is not one whose fate is unknown
+    offChain = shownOffChain fields <> [body | state == NotCreated, Just creation <- [handledCreation handled], body <- creationBodies creation]
+    namedAs fate = [body | row <- rows, fateOf row == fate, Just body <- [submissionName row]]
+    unnamed fate = length [() | row <- rows, fateOf row == fate, isNothing (submissionName row)]
     onChain = nub (handledSeen handled <> namedAs OnChain)
-    unlisted = handledOver handled \\ mapMaybe named rows
+    unlisted = handledOver handled \\ mapMaybe submissionName rows
     landed = length onChain + unnamed OnChain
     unknownNamed = map T.unpack (nub (namedAs FateUnknown <> unlisted) \\ (onChain <> offChain))
     unknown = length unknownNamed + unnamed FateUnknown
@@ -681,7 +841,7 @@ stoppedLines transactions handled (CommandFailure _ why fields)
         | otherwise = "if their scripts passed, their fees are spent and the ada in the scripts they published is tied up; where they failed, collateral is spent instead"
     -- the receipt does not say whether a transaction's scripts passed; an output the run itself read on the chain shows they did
     passed = unnamed OnChain == 0 && all (`elem` handledSeen handled) onChain
-    answer = listToMaybe [T.unpack said | row <- rows, Just said <- [word "ledgerAnswer" row]]
+    answer = listToMaybe [T.unpack said | row <- rows, Just said <- [textOf "ledgerAnswer" row]]
     reason
         -- the ledger names the closed validity window so
         | any ("OutsideValidityInterval" `isInfixOf`) (why : maybe [] pure answer) = "its time ran out"

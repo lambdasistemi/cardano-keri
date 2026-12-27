@@ -196,6 +196,14 @@ the sixteen mutants whose text it changed were written again and run on that tre
 lines are `signer-mutants/results-whole-address.txt`. `P-stake` is retired with its guard. The files of
 the first two campaigns are the runs of their own tree and are not edited.
 
+Two acceptances then gained a requirement each: a booking refunds the signer (`BookingsRefundSigner`)
+and a commitment names the signer who pays for it (`CommitmentNamesItsPayer`). The former acceptances
+keep their text under the names `ApplicationPaymentsAccepted` and `CommitmentOpenPaymentsAccepted`. The
+twelve mutants of those texts (`A1-`, `A2-`, `A3-`, `A4-application`, `A4-application-nothing`,
+`A4-application-scripts` and the same six of `open`) apply there unchanged and were run again: the
+outcomes are those of their rows, with the mirror theorem under its new name. The mutants of the two
+requirements are in `whole-address-mutants/`, with those of the addresses.
+
 Each result line is the last run of its
 mutant with the final harness; a mutant that had been run with an earlier version of the harness
 was run again.
@@ -293,8 +301,8 @@ build broke without the statement changing (`A4-burn`).
 | A4-scripts | `(o.assets.invoked.all fun run => d.policies.contains run)` → `true` | killed | `Statements.onlyDeploymentScriptsB_iff` (mirror theorem), `Controls.each_script_leg_refuses_alone` (control) |  |
 | A4-of | `\|\| placed x` → (nothing) | killed | `Shapes.nothingButPaymentsOfB_iff` (mirror theorem), `ShapeRefusals.opening_diverted_refused` (refusal row), `ShapeRefusals.opening_foreignMint_refused` (refusal row), … |  |
 | A4-burns | `o.assets.mint == [(⟨t.policy, chosen⟩, -1)]` → `o.assets.mint.length == 1` | killed | `Shapes.burnsOnlyChosenB_iff` (mirror theorem) |  |
-| A4-application | `accepted i env rp cp release o` → `true` | killed | `Acceptance.applicationSignerAcceptsB_iff` (mirror theorem), `Controls.signer_needs_the_step` (control), `PaymentControls.refund_to_the_payer_needs_the_tag` (control) |  |
-| A4-open | `commitmentOpenAccepts t seed o` → `true` | killed | `Acceptance.commitmentOpenSignerAcceptsB_iff` (mirror theorem), `Controls.each_family_needs_its_step` (control) |  |
+| A4-application | `accepted i env rp cp release o` → `true` | killed | `Acceptance.applicationPaymentsAcceptedB_iff` (mirror theorem), `Controls.signer_needs_the_step` (control), `PaymentControls.refund_to_the_payer_needs_the_tag` (control) |  |
+| A4-open | `commitmentOpenAccepts t seed o` → `true` | killed | `Acceptance.commitmentOpenPaymentsAcceptedB_iff` (mirror theorem), `Controls.each_family_needs_its_step` (control) |  |
 | A4-burn | `attestationBurnAccepts t o` → `true` | equivalent edit; only the build broke | | Acceptance.attestationBurnSignerAcceptsB_iff  |
 | A4-balance | `.all` → `.any` | killed | `Protection.tokensBalancedB_iff` (mirror theorem) |  |
 
@@ -456,10 +464,10 @@ survived.
 | A4-checkpoint-successor | `decide ((o.outputs.filter (successor i release token aid old state)).l…` → `true` | killed | `Statements.checkpointNothingButPaymentsB_iff` (mirror theorem), `Controls.checkpoint_successor_and_flow_are_exact` (control) |  |
 | A4-scripts-mint | `(o.assets.mint.all fun entry => d.policies.contains entry.1.policy)` → `true` | killed | `Statements.onlyDeploymentScriptsB_iff` (mirror theorem), `Controls.each_script_leg_refuses_alone` (control), `Controls.burn_mint_leg_is_redundant` (control) |  |
 | A4-scripts-spent | `(o.inputs.all fun x => !script x.credential \|\| d.addresses.contains …` → `true` | killed | `Statements.onlyDeploymentScriptsB_iff` (mirror theorem), `Controls.each_script_leg_refuses_alone` (control) |  |
-| A4-application-nothing | `nothingButPaymentsB i release genesis payer o` → `true` | killed | `Acceptance.applicationSignerAcceptsB_iff` (mirror theorem) |  |
-| A4-application-scripts | `onlyDeploymentScriptsB d script o` → `true` | killed | `Acceptance.applicationSignerAcceptsB_iff` (mirror theorem) |  |
-| A4-open-nothing | `$OPEN_NB` → `true && onlyDeploymentScriptsB d script …` | killed | `Acceptance.commitmentOpenSignerAcceptsB_iff` (mirror theorem), `Controls.opening_stake_credential_is_the_signers` (control), `GuardControls.opening_commitment_credential_is_binding` (control) |  |
-| A4-open-scripts | `$OPEN_NB` → `nothingButPaymentsOfB (fun x => match t.…` | killed | `Acceptance.commitmentOpenSignerAcceptsB_iff` (mirror theorem) |  |
+| A4-application-nothing | `nothingButPaymentsB i release genesis payer o` → `true` | killed | `Acceptance.applicationPaymentsAcceptedB_iff` (mirror theorem) |  |
+| A4-application-scripts | `onlyDeploymentScriptsB d script o` → `true` | killed | `Acceptance.applicationPaymentsAcceptedB_iff` (mirror theorem) |  |
+| A4-open-nothing | `$OPEN_NB` → `true && onlyDeploymentScriptsB d script …` | killed | `Acceptance.commitmentOpenPaymentsAcceptedB_iff` (mirror theorem), `Controls.opening_stake_credential_is_the_signers` (control), `GuardControls.opening_commitment_credential_is_binding` (control) |  |
+| A4-open-scripts | `$OPEN_NB` → `nothingButPaymentsOfB (fun x => match t.…` | killed | `Acceptance.commitmentOpenPaymentsAcceptedB_iff` (mirror theorem) |  |
 | A4-reveal-step | `$RV_B` → `true && nothingButPaymentsOfB (placedPay…` | killed | `Acceptance.commitmentRevealSignerAcceptsB_iff` (mirror theorem), `Controls.each_family_needs_its_step` (control) |  |
 | A4-reveal-nothing | `$RV_B` → `commitmentRevealAccepts t own index o &&…` | killed | `Acceptance.commitmentRevealSignerAcceptsB_iff` (mirror theorem) |  |
 | A4-reveal-scripts | `$RV_B` → `commitmentRevealAccepts t own index o &&…` | killed | `Acceptance.commitmentRevealSignerAcceptsB_iff` (mirror theorem) |  |

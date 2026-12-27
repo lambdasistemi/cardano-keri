@@ -48,16 +48,19 @@ import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId, transact
 import Cardano.KERI.TestSupport.Capture (capturing)
 import Cardano.Ledger.Hashes (unsafeMakeSafeHash)
 import Cardano.Ledger.TxIn (TxId (..))
+import Control.Concurrent (threadDelay)
+import Control.Concurrent.Async (concurrently, mapConcurrently)
 import Control.Exception (IOException, bracket_, finally, throwIO, try)
-import Control.Monad (forM_, void)
+import Control.Monad (forM, forM_, void)
 import Data.Aeson (Value (..), decode, eitherDecodeStrict, encode, object, toJSON, (.=))
 import Data.Aeson.Key qualified as Key
 import Data.Aeson.KeyMap qualified as KeyMap
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as B8
 import Data.ByteString.Lazy qualified as BL
+import Data.Either (rights)
 import Data.IORef (IORef, modifyIORef', newIORef, readIORef)
-import Data.List (isInfixOf, sort, sortOn)
+import Data.List (isInfixOf, nub, sort, sortOn)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromJust)
 import Data.Set qualified as Set
@@ -73,17 +76,18 @@ import Singular.Registry.ProviderSettings (ProviderSettings (..))
 import Singular.Registry.StateToken (parseStateToken, renderStateToken)
 import Singular.Registry.WaitTypes (WaitFailure (..), WaitStage (..))
 import Singular.Registry.Wallet (bech32Address)
-import System.Directory (Permissions (writable), createDirectory, createDirectoryIfMissing, doesDirectoryExist, doesFileExist, getPermissions, listDirectory, setPermissions, withCurrentDirectory)
-import System.Environment (getEnv)
+import System.Directory (Permissions (writable), createDirectory, createDirectoryIfMissing, doesDirectoryExist, doesFileExist, getPermissions, listDirectory, pathIsSymbolicLink, removeFile, setPermissions, withCurrentDirectory)
+import System.Environment (getEnv, lookupEnv)
 import System.Exit (ExitCode (..))
 import System.FilePath ((</>))
 import System.IO (hClose, hFlush, stderr, stdout)
 import System.IO.Temp (withSystemTempDirectory)
-import System.Posix.Files (createSymbolicLink, setFileMode)
+import System.Posix.Files (createSymbolicLink, fileMode, getFileStatus, intersectFileModes, setFileMode)
 import System.Posix.IO (OpenFileFlags (..), OpenMode (ReadOnly), closeFd, defaultFileFlags, dup, dupTo, fdToHandle, openFd, stdError)
 import System.Posix.Terminal (getSlaveTerminalName, openPseudoTerminal)
-import System.Posix.Types (Fd)
+import System.Posix.Types (Fd, FileMode)
 import System.Posix.User (getEffectiveUserID)
+import System.Process (CreateProcess (..), createProcess, getProcessExitCode, proc, readCreateProcessWithExitCode, shell)
 import Test.Hspec (Spec, describe, it, pendingWith, shouldBe, shouldContain, shouldReturn, shouldSatisfy)
 
 settingsIn :: FilePath -> FilePath -> RegistryDeploySettings
@@ -620,6 +624,104 @@ spec = describe "#351 ckeri registry deploy" $ do
                 usedOutcome ran `shouldBe` Left (exitCodeOf ClientRefusal)
                 listDirectory shut `shouldReturn` []
                 (usedReceipt ran <> usedSaid ran) `shouldContain` "cannot be written"
+        it "registry use: two writing one file at once record one registry, and the other is told of it" $
+            inScratch $ \directory file _ token -> do
+                exe <- builtCommand
+                let large = T.replicate (1024 * 1024) "x"
+                    before = documentOf (object ["blueprint" .= large])
+                    contenders = [textOfValue token, T.unpack (renderStateToken otherAsset)]
+                    record named = readCreateProcessWithExitCode (useProcess exe directory [] ["--state-token", named]) ""
+                forM_ [1 .. 20 :: Int] $ \_ -> do
+                    BS.writeFile file before
+                    runs <- mapConcurrently record contenders
+                    let codes = [code | (code, _, _) <- runs]
+                        recorded = [named | (named, (ExitSuccess, _, _)) <- zip contenders runs]
+                    sort codes `shouldBe` [ExitSuccess, exitCodeOf ClientRefusal]
+                    keys <- settingsKeys file
+                    map fst keys `shouldBe` ["blueprint", "state-token"]
+                    lookup "blueprint" keys `shouldBe` Just (String large)
+                    [lookup "state-token" keys] `shouldBe` map (Just . String . T.pack) recorded
+                    listDirectory directory `shouldReturn` ["singular.json"]
+        it "registry use: while another ckeri holds the file it waits, then says so and changes nothing" $
+            inScratch $ \_ file asset _ -> do
+                let kept = "{\"trace\": \"off\"}"
+                BS.writeFile file kept
+                BS.writeFile (file <> ".new") "of another run"
+                ran <- using False file asset
+                usedOutcome ran `shouldBe` Left (exitCodeOf ClientRefusal)
+                BS.readFile file `shouldReturn` kept
+                BS.readFile (file <> ".new") `shouldReturn` "of another run"
+                (usedReceipt ran <> usedSaid ran) `shouldContain` ("another ckeri is writing " <> file <> "; if none runs, remove " <> file <> ".new")
+        it "registry use: goes on once the other ckeri has finished" $
+            inScratch $ \directory file asset token -> do
+                BS.writeFile (file <> ".new") "of another run"
+                (ran, ()) <- concurrently (using False file asset) (threadDelay 300_000 >> removeFile (file <> ".new"))
+                usedOutcome ran `shouldBe` Right ()
+                settingsKeys file `shouldReturn` [("state-token", token)]
+                listDirectory directory `shouldReturn` ["singular.json"]
+        it "registry use: the line it prints writes the file it named, whatever SINGULAR_CONFIG names where it is run" $
+            inScratch $ \directory _ _ token -> do
+                exe <- builtCommand
+                let commands = directory </> "commands"
+                    work = directory </> "work"
+                    other = "{\"state-token\": \"" <> B8.pack (T.unpack (renderStateToken otherAsset)) <> "\"}"
+                    environment = [("SINGULAR_CONFIG", "from-env.json"), ("PATH", commands)]
+                mapM_ createDirectory [commands, work]
+                createSymbolicLink exe (commands </> "ckeri")
+                mapM_ (\name -> BS.writeFile (work </> name) other) ["singular.json", "from-env.json"]
+                (refused, out, _) <- readCreateProcessWithExitCode (useProcess exe work environment ["--state-token", textOfValue token, "--config", "singular.json"]) ""
+                refused `shouldBe` exitCodeOf ClientRefusal
+                line <- maybe (fail "no line in the receipt") (pure . textOfValue) (receiptValue "recordCommand" out)
+                (ran, _, said) <- readCreateProcessWithExitCode (shell line){cwd = Just work, env = Just (("HOME", work) : environment)} ""
+                (ran, said) `shouldBe` (ExitSuccess, "")
+                settingsKeys (work </> "singular.json") `shouldReturn` [("state-token", token)]
+                BS.readFile (work </> "from-env.json") `shouldReturn` other
+        it "registry use: a link to a file that is not there yet makes that file and keeps the link" $
+            inScratch $ \directory file asset token -> do
+                createDirectory (directory </> "kept")
+                createSymbolicLink "kept/settings.json" file
+                ran <- using False file asset
+                usedOutcome ran `shouldBe` Right ()
+                pathIsSymbolicLink file `shouldReturn` True
+                settingsKeys (directory </> "kept" </> "settings.json") `shouldReturn` [("state-token", token)]
+                listDirectory (directory </> "kept") `shouldReturn` ["settings.json"]
+        it "registry use: a link into a folder that is not there is refused, and nothing changes" $
+            inScratch $ \directory file asset _ -> do
+                createSymbolicLink "nowhere/settings.json" file
+                ran <- using False file asset
+                usedOutcome ran `shouldBe` Left (exitCodeOf ClientRefusal)
+                pathIsSymbolicLink file `shouldReturn` True
+                listDirectory directory `shouldReturn` ["singular.json"]
+                (usedReceipt ran <> usedSaid ran) `shouldContain` "cannot be written"
+        it "registry use: the new file is its owner's alone while a file of its owner's alone is replaced" $
+            inScratch $ \directory file _ token -> do
+                exe <- builtCommand
+                BS.writeFile file (documentOf (object ["blueprint" .= T.replicate (8 * 1024 * 1024) "x"]))
+                setFileMode file 0o600
+                -- the run under the usual creation mask, and every other file of the folder looked at while it runs
+                (_, _, _, running) <-
+                    createProcess
+                        (proc "/bin/sh" ["-c", "umask 022; exec \"$0\" registry use --state-token \"$1\" > /dev/null", exe, textOfValue token])
+                            { cwd = Just directory
+                            , env = Just [("HOME", directory)]
+                            }
+                let watch seen = do
+                        ended <- getProcessExitCode running
+                        others <- filter (/= "singular.json") <$> listDirectory directory
+                        modes <- forM others $ \name -> try @IOException (modeOf (directory </> name))
+                        let now = seen <> rights modes
+                        maybe (watch (nub now)) (\code -> pure (code, nub now)) ended
+                watch [] `shouldReturn` (ExitSuccess, [0o600])
+                modeOf file `shouldReturn` 0o600
+        it "registry use: a replaced file keeps its mode, and a new one has the mode any new file has" $
+            inScratch $ \directory file asset _ -> do
+                writeFile (directory </> "any") ""
+                ordinary <- modeOf (directory </> "any")
+                _ <- using False file asset
+                modeOf file `shouldReturn` ordinary
+                setFileMode file 0o640
+                _ <- using True file otherAsset
+                modeOf file `shouldReturn` 0o640
         it "a successful deploy records its state token and says so" $
             withDeploySettings $ \directory settings -> do
                 (ran, out, said) <- deploySaying directory settings
@@ -1009,6 +1111,18 @@ inScratch use = do
     (token, _) <- theRegistry
     asset <- either (fail . T.unpack) pure (parseStateToken (T.pack (textOfValue token)))
     withSystemTempDirectory "registry-use" $ \directory -> use directory (directory </> "singular.json") asset token
+
+-- | The built command the runner names, run as @ckeri registry use@ in a folder, with what the example adds to its environment.
+useProcess :: FilePath -> FilePath -> [(String, String)] -> [String] -> CreateProcess
+useProcess exe directory variables args =
+    (proc exe (["registry", "use"] <> args)){cwd = Just directory, env = Just (("HOME", directory) : variables)}
+
+builtCommand :: IO FilePath
+builtCommand = lookupEnv "KERI_CKERI_EXE" >>= maybe (fail "KERI_CKERI_EXE names the built ckeri these examples run, and it is not set") pure
+
+-- | The permission bits of a file.
+modeOf :: FilePath -> IO FileMode
+modeOf path = intersectFileModes 0o7777 . fileMode <$> getFileStatus path
 
 -- | How @ckeri registry use@ ended, the receipt it printed and what it said on standard error, at a terminal.
 data Used = Used

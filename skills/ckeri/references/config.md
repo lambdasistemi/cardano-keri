@@ -52,7 +52,7 @@ Before the deploy the file is empty: `{}`, or not there. After it:
 ckeri registry use --state-token POLICY.NAME
 ```
 
-It reads no chain, signs nothing and needs no network. The file it writes is the one `--config` names, else `SINGULAR_CONFIG`, else `singular.json` in the folder it is run from; it is created when there is none, its other keys stay, and it is written whole or not at all. A file that already names this registry is not touched. A file that names another registry (`state-token` or `registry`) is left as it is and the command exits 10 naming both; `--replace` puts the new one in its place. A file that does not hold one JSON object is never touched.
+It reads no chain, signs nothing and needs no network. The file it writes is the one `--config` names, else `SINGULAR_CONFIG`, else `singular.json` in the folder it is run from; it is created when there is none, its other keys stay, and it is written whole or not at all. A file that already names this registry is not touched. A file that names another registry (`state-token` or `registry`) is left as it is and the command exits 10 naming both; `--replace` puts the new one in its place. A file that does not hold one JSON object is never touched. One `ckeri` at a time writes it, through a new file beside it (`singular.json.new`): another one waits two seconds, then exits 10 with `another ckeri is writing FILE; if none runs, remove FILE.new` (a run that was killed can leave that file). A link is followed, so the file it names is written and the link stays.
 
 ## What stays on the command line
 

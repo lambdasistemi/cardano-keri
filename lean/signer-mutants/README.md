@@ -32,12 +32,18 @@ The campaigns recorded in `../SIGNER-STATEMENTS-MUTANTS.md`: one edit to one gua
   instance of `DonationIs` was written so that the mutant still builds).
   `results-fourth-campaign.txt`: the fourth. `results-fifth-campaign.txt`: the fifth.
 
-A row whose edit does not apply fails its campaign: the script goes on with the other rows, then names
-it and exits 1.
+A campaign passes only when every row asked for was done. `one.sh` prints `ID NOT-APPLIED` (exit 3)
+for an edit that was not made and `ID NOT-RUN` (exit 4) for a build that gave no result: nix or lake
+did not start, the build stopped without a diagnostic of Lean, or it ran out of time. The script goes
+on with the other rows, then names these and exits 1. It also exits 1, naming them, when `ONLY` holds a
+name that is no row of the script, and when no row was run at all (`rows.sh`).
+
+A proof replaced by `sorry` stays within its declaration. A proof written on one line is not replaced,
+so a stage where one fails ends `STAGE-NOT-ISOLATED`.
 
 To run, make a work directory `$MUT` holding: a copy of the whole `lean/` project as `$MUT/lean`;
 a copy of `lean/CardanoKeri/Signer` as `$MUT/pristine/Signer` (the tree to mutate); an empty
-`$MUT/log`; and `one.sh`, `closure.pl` and `sorry_iff.pl` beside the campaign script. Export `MUT`
+`$MUT/log`; and `one.sh`, `rows.sh`, `closure.pl` and `sorry_iff.pl` beside the campaign script. Export `MUT`
 and, to serialise builds on a shared machine, `HEAVY_LOCK` (a lock file path), and run
 `mutants.sh` or `mutants2.sh`; `DRY=1` only checks that every edit applies. Run one campaign at a
 time in a work directory: a second run there, a dry run included, rewrites the files under the

@@ -2,10 +2,11 @@
 # The rule rules/only-registry-tokens-at-the-registry.shacl.ttl, run by cq-rdf over transactions of local networks.
 #
 # The honest transactions of rules/fixtures/signer-with-producers must pass, as their steps built them. The booking of rules/fixtures/ada-at-the-application was accepted by a local network with
-# 500 ada in an output of its own at the application: it must be reported for that output and for nothing else, and the payment rule must pass it, which is why this rule exists. Then each
+# 500 ada in an output of its own at the application: it must be reported for that output and for nothing else, and the payment rule must pass it, which is why this rule exists. The fold of the same
+# folder, accepted too, leaves 500 ada more in the registry's state: the same is asked of it. Then each
 # alteration below adds an output to an honest booking, in the words cq-rdf writes.
 #
-# Controls: the same cases pass under a rule that never fires (rules/fixtures/never-fires.shacl.ttl); each name the rule reads is needed; with either constraint of the rule removed, a case is no
+# Controls: the same cases pass under a rule that never fires (rules/fixtures/never-fires.shacl.ttl); each name the rule reads is needed; with any one constraint of the rule removed, a case is no
 # longer reported as it must be.
 #
 # Usage: check-only-registry-tokens-rule.sh RULES_DIR
@@ -14,6 +15,7 @@ set -euo pipefail
 rules=${1:?usage: check-only-registry-tokens-rule.sh RULES_DIR}
 complete=$rules/fixtures/signer-with-producers
 captured=$rules/fixtures/ada-at-the-application/booking-with-more-ada.ttl
+captured_fold=$rules/fixtures/ada-at-the-application/fold-with-more-ada.ttl
 rule=$rules/only-registry-tokens-at-the-registry.shacl.ttl
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -29,7 +31,8 @@ fail() {
     failures=$((failures + 1))
 }
 
-# judge SHAPES GRAPH: what is reported, one "OUTPUT KIND" a line, sorted: the index of the output and `none` (it holds no token of the registry) or `other` (it holds another token). Nothing when the
+# judge SHAPES GRAPH: what is reported, one "OUTPUT KIND" a line, sorted: the index of the output and `none` (it holds no token of the registry), `other` (it holds another
+# token) or `state` (it is the registry's state and does not hold the ada of the one it follows). Nothing when the
 # graph conforms. A run that neither conforms nor reports ends the check, and so does a message this script does not know.
 judge() {
     local status=0
@@ -43,7 +46,7 @@ judge() {
             for my $result (split /sh:result \[/, $report) {
                 my ($message) = $result =~ /sh:resultMessage "([^"]*)"/ or next;
                 my ($index) = $result =~ /sh:value <urn:cardano:utxo:[0-9a-f]+:(\d+)>/;
-                my $kind = $message =~ /holds no token of the registry/ ? "none" : $message =~ /holds a token that is not of the registry/ ? "other" : "unknown";
+                my $kind = $message =~ /state does not hold the ada it held/ ? "state" : $message =~ /holds no token of the registry/ ? "none" : $message =~ /holds a token that is not of the registry/ ? "other" : "unknown";
                 print defined $index ? $index : "no-output", " $kind\n";
             }' <"$work/report" | sort -u
         ;;
@@ -159,12 +162,32 @@ altered "a token whose policy the graph does not give, at the application" $'9 n
     echo "$added> cardano:hasAsset _:added_unread . _:added_unread a cardano:Asset ; cardano:quantity 1 ."
 )
 
-### the transaction a local network accepted
+### the alterations of an honest fold: its new state holds another amount
+fold_case() {
+    local label=$1 lovelace=$3 file=${4:-registration-fold} names=${5:-registry}
+    cases+=("$label")
+    want_of[$label]=$2
+    graph_of[$label]=$work/$(echo "$label" | tr -c 'a-z0-9\n' '-').case.ttl
+    lovelace=$lovelace perl -0pe 's/(<urn:cardano:tx:([0-9a-f]+)> a cardano:Transaction.*?<urn:cardano:utxo:\2:0> a cardano:Output ;[^.]*?cardano:lovelace )3000000 /$1$ENV{lovelace} /s or die "the fold places no state of 3 ada\n"' "$complete/$file.ttl" >"$work/fold.ttl"
+    cat "$work/fold.ttl" "$work/$names.ttl" >"${graph_of[$label]}"
+}
+fold_case "a fold that keeps the ada of the state" "" 3000000
+fold_case "a fold that leaves one lovelace more in the state" "0 state" 3000001
+fold_case "a fold that takes one lovelace from the state" "0 state" 2999999
+fold_case "a termination's fold that leaves one lovelace more in the state" "0 state" 3000001 termination-fold harness
+
+### the transactions a local network accepted
 label="the captured booking with 500 ada more at the application"
 cases+=("$label")
 want_of[$label]="3 none"
 graph_of[$label]=$work/captured.case.ttl
 cat "$captured" "$work/registry.ttl" >"${graph_of[$label]}"
+label="the captured fold that leaves 500 ada more in the state"
+cases+=("$label")
+want_of[$label]="1 state"
+graph_of[$label]=$work/captured-fold.case.ttl
+cq-rdf overlay --in "${captured_fold%.ttl}.overlay.ttl" >"$work/captured-fold.names.ttl"
+cat "$captured_fold" "$work/captured-fold.names.ttl" >"${graph_of[$label]}"
 
 for label in "${cases[@]}"; do
     got=$(judge "$work/rule" "${graph_of[$label]}")
@@ -177,20 +200,24 @@ for label in "${cases[@]}"; do
     if [ -n "$(judge "$work/no-rules" "${graph_of[$label]}")" ]; then fail "$label: reported under a rule that never fires"; fi
 done
 
-# the payment rule, given the payer of the captured booking, passes the 500 ada
+# the payment rule, given the payer of the captured booking and of the captured fold, passes the 500 ada of each
 payer=$rules/fixtures/signer/registration-booking.local-overlay.ttl
 key=$(grep -oE '"[0-9a-f]{56}"' "$payer" | head -1 | tr -d '"')
-grep -q "^_:60${key}Addr a \|cardano:atAddress _:60${key}Addr " "$captured" || { echo "FAIL $payer does not name the payer of the captured booking" >&2; exit 2; }
-{ cat "$complete/registry.overlay.ttl"; echo; cat "$payer"; } >"$work/paying.src.ttl"
-cq-rdf overlay --in "$work/paying.src.ttl" >"$work/paying.ttl"
-cat "$captured" "$work/paying.ttl" >"$work/paying.graph.ttl"
-status=0
-cq-rdf shacl --shapes "$work/payments" <"$work/paying.graph.ttl" >"$work/report" 2>&1 || status=$?
-if [ "$status" -eq 0 ]; then echo "ok   $label: the payment rule passes it"; else fail "$label: the payment rule does not pass it: $(grep -o 'sh:resultMessage "[^"]*"' "$work/report" | head -3)"; fi
+paid() {
+    local label=$1 graph=$2 names=$3 status=0
+    grep -q "^_:60${key}Addr a \|cardano:atAddress _:60${key}Addr " "$graph" || { echo "FAIL $payer does not name the payer of $label" >&2; exit 2; }
+    { cat "$names"; echo; cat "$payer"; } >"$work/paying.src.ttl"
+    cq-rdf overlay --in "$work/paying.src.ttl" >"$work/paying.ttl"
+    cat "$graph" "$work/paying.ttl" >"$work/paying.graph.ttl"
+    cq-rdf shacl --shapes "$work/payments" <"$work/paying.graph.ttl" >"$work/report" 2>&1 || status=$?
+    if [ "$status" -eq 0 ]; then echo "ok   $label: the payment rule passes it"; else fail "$label: the payment rule does not pass it: $(grep -o 'sh:resultMessage "[^"]*"' "$work/report" | head -3)"; fi
+}
+paid "the captured booking with 500 ada more at the application" "$captured" "$complete/registry.overlay.ttl"
+paid "the captured fold that leaves 500 ada more in the state" "$captured_fold" "${captured_fold%.ttl}.overlay.ttl"
 
-### neither constraint is idle: without it, a case is no longer judged as it must be
+### no constraint is idle: without it, a case is no longer judged as it must be
 constraints=$(grep -c '^  sh:sparql \[' "$rule")
-[ "$constraints" -eq 2 ] || fail "the rule has $constraints constraints and the check knows 2: add its cases"
+[ "$constraints" -eq 3 ] || fail "the rule has $constraints constraints and the check knows 3: add its cases"
 for n in $(seq 1 "$constraints"); do
     mkdir "$work/without-$n"
     n=$n perl -0ne 'my ($head, @parts) = split /(?=^  sh:sparql \[)/m; splice(@parts, $ENV{n} - 1, 1); my $text = join "", $head, @parts; $text =~ s/;\s*\z/.\n/; print $text' "$rule" >"$work/without-$n/rule.shacl.ttl"

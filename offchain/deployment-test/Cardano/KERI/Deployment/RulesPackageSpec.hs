@@ -25,7 +25,7 @@ Nine things are shown:
 * every way a script outside the deployment can run without being carried is a violating example, and the sweep of a commitment is a satisfying one, bound to the commitment script the overlay
   names;
 * an output at a script of the registry that holds no token of the registry, or holds another token, is a violating example, and the request and the checkpoint a step places are satisfying
-  ones, bound to the application and the state program the overlay names.
+  ones, bound to the application and the state program the overlay names; a registry's state with one lovelace more or less than the one it follows is a violating example too.
 -}
 module Cardano.KERI.Deployment.RulesPackageSpec (spec, packageLine, runLine) where
 
@@ -239,8 +239,8 @@ tokensRule :: FilePath
 tokensRule = "only-registry-tokens-at-the-registry"
 
 tokensSteps, tokensControls :: [FilePath]
-tokensSteps = ["request-with-its-token", "conviction-keeping-the-checkpoint-with-its-token"]
-tokensControls = ["ada-alone-at-the-application", "ada-alone-at-the-checkpoint", "another-token-at-the-application", "another-token-beside-the-requests-own"]
+tokensSteps = ["request-with-its-token", "conviction-keeping-the-checkpoint-with-its-token", "state-keeping-its-ada"]
+tokensControls = ["ada-alone-at-the-application", "ada-alone-at-the-checkpoint", "another-token-at-the-application", "another-token-beside-the-requests-own", "state-with-one-lovelace-more", "state-with-one-lovelace-less"]
 
 -- | The two warnings: the directory of their examples, those that report nothing, and those that are reported.
 warningsRule :: FilePath

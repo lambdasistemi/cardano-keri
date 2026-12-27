@@ -293,6 +293,7 @@ packageFiles inputs = do
             <> [(file, hexOf tx <> "\n") | (file, tx) <- configurationProducers setting]
             <> [("examples/producer-checkpoint-refunding.hex", hexOf (refundingProducer setting) <> "\n")]
             <> [(terminationProducerFile, hexOf (terminationProducer setting) <> "\n")]
+            <> [(stateProducerFile, hexOf (stateProducer setting) <> "\n")]
             <> exampleFiles
             <> [("examples/README.md", TE.encodeUtf8 (exampleNotes entries))]
   where
@@ -895,26 +896,53 @@ scriptsControls setting =
   where
     spendingAt name script alteration = Example name (repaying setting (producedAt setting script) (PlutusCore.I 0) (honestOutputs setting)) (Just alteration) "reported: the transaction spends an output guarded by a script that is not one of the deployment's"
 
-{- | The satisfying examples of the rule on the registry's tokens: the request a booking places at the application, with its token, and the checkpoint a conviction keeps at the checkpoint script, with
-the checkpoint's.
+-- | The transaction that placed the registry's state the examples of the state spend: 3 ada and the registry's own token at the state program.
+stateProducer :: Setting -> ConwayTx
+stateProducer setting =
+    mkBasicTx
+        ( mkBasicTxBody
+            & inputsTxBodyL .~ Set.singleton madeUpInput
+            & outputsTxBodyL .~ StrictSeq.singleton (stateOutput setting 3000000)
+            & feeTxBodyL .~ Coin 200000
+        )
+
+stateProducerFile :: FilePath
+stateProducerFile = "examples/producer-state.hex"
+
+-- | The registry's state holding the lovelace given: at the state program, with the registry's own token.
+stateOutput :: Setting -> Integer -> TxOut ConwayEra
+stateOutput setting lovelace = mkBasicTxOut (scriptAddress setting (stateProgram setting)) (holding (Coin lovelace) (stateProgram setting) (registryName (settingRegistry setting)))
+
+-- | A transaction that spends the registry's state and places the next one, holding the lovelace given.
+followingState :: Setting -> Integer -> ConwayTx
+followingState setting lovelace = repaying setting (TxIn (txIdTx (stateProducer setting)) (TxIx 0)) (PlutusCore.I 0) [output (settingPayer setting), stateOutput setting lovelace]
+
+{- | The satisfying examples of the rule on the registry's tokens: the request a booking places at the application, with its token, the checkpoint a conviction keeps at the checkpoint script, with
+the checkpoint's, and the registry's state, which keeps its ada.
 -}
 tokensSteps :: Setting -> [Example]
 tokensSteps setting =
     [ Example "request-with-its-token" (honestTransaction setting) Nothing "the output at the application holds a token of the application"
     , Example "conviction-keeping-the-checkpoint-with-its-token" (convictionWithdrawing setting [(observer, Coin 0) | observer <- observerAccounts setting]) Nothing "synthetic: the output at the checkpoint script holds the checkpoint's token, of the state program"
+    , Example "state-keeping-its-ada" (followingState setting 3000000) Nothing "synthetic: the registry's state holds the 3 ada of the one it follows"
     ]
 
--- | The violating examples of the rule on the registry's tokens: the honest transaction with one more output at a script of the registry, or with one more token in the request.
+{- | The violating examples of the rule on the registry's tokens: the honest transaction with one more output at a script of the registry, or with one more token in the request, and the registry's state
+with another amount of ada.
+-}
 tokensControls :: Setting -> [Example]
 tokensControls setting =
     [ placing "ada-alone-at-the-application" [output (scriptAddress setting (settingApplication setting))] "an output at the application with ada and no token is added" noToken
     , placing "ada-alone-at-the-checkpoint" [output (scriptAddress setting (settingCheckpoint setting))] "an output at the checkpoint script with ada and no token is added" noToken
     , placing "another-token-at-the-application" [mkBasicTxOut (scriptAddress setting (settingApplication setting)) (holding (Coin 2000000) foreignScriptHash "token")] "an output at the application with a token that is not of the registry is added" "reported twice: the output holds no token of the registry, and it holds another one"
     , Example "another-token-beside-the-requests-own" (transaction setting [output (settingPayer setting), requestOutput setting & valueTxOutL %~ (<> holding (Coin 0) foreignScriptHash "token")] (settingMint setting) []) (Just "the request holds a token that is not of the registry beside its own") "reported: the output holds a token that is not of the registry"
+    , Example "state-with-one-lovelace-more" (followingState setting 3000001) (Just "the registry's state holds one lovelace more than the one it follows") changed
+    , Example "state-with-one-lovelace-less" (followingState setting 2999999) (Just "the registry's state holds one lovelace less than the one it follows") changed
     ]
   where
     placing name added alteration = Example name (transaction setting (honestOutputs setting <> added) (settingMint setting) []) (Just alteration)
     noToken = "reported: the output holds no token of the registry"
+    changed = "reported: the registry's state does not hold the ada it held before"
 
 {- | The satisfying examples of the rule on what lies outside the outputs: a step with collateral that comes back to the payer, the same step with collateral and no return, and the conviction,
 the one step that withdraws: 0 lovelace from the account of each of its two observers.
@@ -1086,7 +1114,7 @@ exampleNotes entries =
     T.unlines $
         [ "# Examples"
         , ""
-        , "Every transaction here is unsigned and spends the one output of `examples/producer.hex`, a transaction that pays the payer and spends a made-up input. The examples that repay an input (the names that begin with `repayment`) spend instead an output of a transaction that pays the script their action belongs to (`examples/producer-application.hex`, `examples/producer-application-payer-refund.hex` (the same, for a request whose refund address is the payer's), `examples/producer-application-two-requests.hex` (the same, with the request at two outputs, both of which the examples of two returns to one refund address spend, each with a spend redeemer of its own), `examples/producer-checkpoint.hex`, or `examples/producer-foreign.hex`, a script the deployment does not name), with the spend redeemer of the repaying action; that output holds the datum the script holds in a deployment (a booked request at the application script, whose refund address the return of the step pays, a live checkpoint at the checkpoint script); the sweeps of an expired commitment (the names that begin with `sweep`) spend one at the commitment script of the deployment (`examples/producer-commitment.hex`), with the commitment program's sweep redeemer; the examples of the rule on the scripts that run spend one at the script each is about. `repayment-conviction` and the two `sweep` examples are synthetic: built by the command for this package from the action of the step, not captured from a run, because the conviction and the sweep as the end-to-end harness builds them are reported on purpose (the co-signer's deposit refund of the conviction, the harness funding wallet's change of the sweep). The refund of a return is read from the datum of the request the return spends, which the producer of an example carries, and its amount from the minimum tip in the configuration record the return reads by reference (`examples/producer-configuration.hex`; `examples/producer-configuration-of-another-registry.hex` is the record of a second registry); the manifest names those producers too. The folds (the names that begin with `fold`) are synthetic too: each spends booked requests at the application script with a fold action, or the termination request of `examples/producer-termination.hex`, reads the configuration record, and gives the treasury an amount; what a fold owes is the registration cost of that record for each registration and, for a termination, the request's lovelace less the minimum tip. The checkpoint refund of a conviction is read from the datum of the spent checkpoint (`Live.refund_to`, the ledger bytes of an address), which `examples/producer-checkpoint-refunding.hex` carries for a checkpoint that owes one."
+        , "Every transaction here is unsigned and spends the one output of `examples/producer.hex`, a transaction that pays the payer and spends a made-up input. The examples that repay an input (the names that begin with `repayment`) spend instead an output of a transaction that pays the script their action belongs to (`examples/producer-application.hex`, `examples/producer-application-payer-refund.hex` (the same, for a request whose refund address is the payer's), `examples/producer-application-two-requests.hex` (the same, with the request at two outputs, both of which the examples of two returns to one refund address spend, each with a spend redeemer of its own), `examples/producer-checkpoint.hex`, or `examples/producer-foreign.hex`, a script the deployment does not name), with the spend redeemer of the repaying action; that output holds the datum the script holds in a deployment (a booked request at the application script, whose refund address the return of the step pays, a live checkpoint at the checkpoint script); the sweeps of an expired commitment (the names that begin with `sweep`) spend one at the commitment script of the deployment (`examples/producer-commitment.hex`), with the commitment program's sweep redeemer; the examples of the rule on the scripts that run spend one at the script each is about. The examples of the registry's state (the names that begin with `state`) are synthetic: each spends the state of `examples/producer-state.hex` and places the next one, with no datum. `repayment-conviction` and the two `sweep` examples are synthetic: built by the command for this package from the action of the step, not captured from a run, because the conviction and the sweep as the end-to-end harness builds them are reported on purpose (the co-signer's deposit refund of the conviction, the harness funding wallet's change of the sweep). The refund of a return is read from the datum of the request the return spends, which the producer of an example carries, and its amount from the minimum tip in the configuration record the return reads by reference (`examples/producer-configuration.hex`; `examples/producer-configuration-of-another-registry.hex` is the record of a second registry); the manifest names those producers too. The folds (the names that begin with `fold`) are synthetic too: each spends booked requests at the application script with a fold action, or the termination request of `examples/producer-termination.hex`, reads the configuration record, and gives the treasury an amount; what a fold owes is the registration cost of that record for each registration and, for a termination, the request's lovelace less the minimum tip. The checkpoint refund of a conviction is read from the datum of the spent checkpoint (`Live.refund_to`, the ledger bytes of an address), which `examples/producer-checkpoint-refunding.hex` carries for a checkpoint that owes one."
         , "`ckeri registry rules-package` builds them from the overlay of this package: the deployment's scripts and the chosen attestation, and a payer of their own: the test key of the end-to-end journeys,"
         , "which `payer.local-overlay.ttl` names in the layout `cwt local-overlay` writes. The overlay of the package names no payer. A check joins `payer.local-overlay.ttl`"
         , "to the overlay of the package, as `cwt sign --local-overlay` joins a signer's own, before it judges an example."
@@ -1155,6 +1183,9 @@ producerOf example = case exampleName example of
     "output-spent-at-a-policy-of-the-deployment" -> "examples/producer-attestation-policy.hex"
     "donation-on-a-return" -> "examples/producer-application.hex"
     "conviction-keeping-the-checkpoint-with-its-token" -> "examples/producer-checkpoint-refunding.hex"
+    "state-keeping-its-ada" -> stateProducerFile
+    "state-with-one-lovelace-more" -> stateProducerFile
+    "state-with-one-lovelace-less" -> stateProducerFile
     "conviction-with-its-two-empty-withdrawals" -> "examples/producer-checkpoint-refunding.hex"
     "conviction-withdrawing-one-lovelace" -> "examples/producer-checkpoint-refunding.hex"
     "conviction-with-a-third-withdrawal" -> "examples/producer-checkpoint-refunding.hex"

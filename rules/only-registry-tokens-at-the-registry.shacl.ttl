@@ -1,20 +1,24 @@
-# Every output a transaction places at a script of the registry holds a token of the registry, and no other token; checked before it is signed (issue 754).
+# Every output a transaction places at a script of the registry holds a token of the registry, and no other token, and the registry's state keeps its ada; checked before it is signed (issue 754).
 #
 # Money at a script of the registry is spent by the script's rules and by nobody's signature. Every output a step of `ckeri` places there carries a token of the registry, which says what it is: a
 # request, a state, a configuration record, a checkpoint. An output there without one is no part of a step.
 #
 # Enforces part of `CardanoKeri.Signer.NothingButPayments` and `CardanoKeri.Signer.CheckpointNothingButPayments` (lean/CardanoKeri/Signer/Statements.lean): an output that neither returns to the
 # payer nor pays what a step owes is one the step places (`placement`, `successor`), and each of those holds exactly the assets of its step (`exactAssets`): one or two tokens under the policy of the
-# application or of the state program, and nothing else.
+# application or of the state program, and nothing else. The state a fold places holds exactly the lovelace of the state it spends (`spentState`); the state program asks only for no less.
 #
 # What the rule reads: the payment credential of each output (`cardano:atAddress`, `cardano:hasPaymentCredential`) against ckeri.application, ckeri.state-program, ckeri.checkpoint and
 # ckeri.freshness-attestation-policy, the four the payment rule (nothing-but-payments.shacl.ttl) accepts as destinations; and the policy of each asset the output holds (`cardano:hasAsset`,
 # `cardano:hasPolicy`) against ckeri.application and ckeri.state-program. An output at any other credential is judged by the payment rule. A name the overlay lacks accepts nothing: without
 # ckeri.state-program every checkpoint is reported, and an output at a script the overlay does not name is reported by the payment rule. An asset whose policy the graph does not give is reported.
+# For the state: the lovelace of each output spent at ckeri.state-program (`cardano:resolvedTo`) against the lovelace of each output placed there. A bundle that does not carry the spent state is
+# reported by only-the-deployments-scripts.shacl.ttl, which every package carries beside this rule.
 #
-# Not checked: the lovelace, the datum and the index of an output that holds a token of the registry, and which token it is. The validators fix the lovelace of a request and of a new checkpoint.
+# Not checked: the datum and the index of an output that holds a token of the registry, which token it is, and its lovelace but for the state of a fold. The validators fix the lovelace of a request
+# and of a checkpoint exactly. That of the outputs a deployment places is not checked.
 #
 # Necessity witness: a booking with 500 ada more in a second output at the application; accepted by a local network (rules/fixtures/ada-at-the-application).
+# And a fold whose new state holds 500 ada more than the one it spends; accepted by a local network (the same folder).
 #
 # Features used: those of nothing-but-payments.shacl.ttl.
 
@@ -67,6 +71,34 @@
         ?value cardano:hasAsset ?held .
         FILTER NOT EXISTS { ?held cardano:hasIdentifier ?heldClass . ?heldClass cardano:hasPolicy ?heldPolicy . ?heldPolicy cardano:bytesHex ?heldHex . ?application a cardano:Entity ; rdfs:label "ckeri.application" ; cardano:hasIdentifier ?applicationId . ?applicationId cardano:bytesHex ?heldHex }
         FILTER NOT EXISTS { ?held cardano:hasIdentifier ?heldClass . ?heldClass cardano:hasPolicy ?heldPolicy . ?heldPolicy cardano:bytesHex ?heldHex . ?state a cardano:Entity ; rdfs:label "ckeri.state-program" ; cardano:hasIdentifier ?stateId . ?stateId cardano:bytesHex ?heldHex }
+      }
+    """
+  ] ;
+  sh:sparql [
+    a sh:SPARQLConstraint ;
+    sh:message "the registry's state does not hold the ada it held before: no fold changes it, and your signature does not get the difference back" ;
+    sh:severity sh:Violation ;
+    sh:select """
+      PREFIX cardano: <https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano#>
+      PREFIX rdfs: <http://www.w3.org/2000/01/rdf-schema#>
+      SELECT $this ?value WHERE {
+        $this a cardano:Transaction .
+        ?state a cardano:Entity ; rdfs:label "ckeri.state-program" ; cardano:hasIdentifier ?known .
+        ?known cardano:bytesHex ?hex .
+        $this cardano:hasInput ?input .
+        ?input cardano:resolvedTo ?spent .
+        ?spent cardano:atAddress ?spentAddress .
+        ?spentAddress cardano:hasPaymentCredential ?spentCredential .
+        ?spentCredential cardano:hasIdentifier ?spentGuard .
+        ?spentGuard cardano:bytesHex ?hex .
+        ?spent cardano:lovelace ?before .
+        $this cardano:hasOutput ?value .
+        ?value cardano:atAddress ?address .
+        ?address cardano:hasPaymentCredential ?credential .
+        ?credential cardano:hasIdentifier ?guard .
+        ?guard cardano:bytesHex ?hex .
+        ?value cardano:lovelace ?after .
+        FILTER (?after != ?before)
       }
     """
   ] .

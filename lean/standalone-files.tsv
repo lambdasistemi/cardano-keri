@@ -47,3 +47,4 @@ mutants/	kept	24	Witnesses and sensors of a retired campaign (mutants/run.sh); t
 retained-parking/PreservedContracts.lean	check		Run by scripts/check-lean-traceability.sh too.
 retained-parking/ReviewedContracts.lean	check		Run by scripts/check-lean-traceability.sh too.
 rotation-successor-mutants/Probes.lean	check		The unchanged baseline of the campaign beside it.
+spend-mutants/Probes.lean	check		The unchanged baseline of the campaign beside it.

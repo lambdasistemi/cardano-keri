@@ -80,7 +80,7 @@ theorem drainedPath (env : SystemEnv)
     ⟨rfl, ⟨⟨rfl, rfl⟩, correspondence, fun _ h => by cases h⟩, ⟨rfl, rfl⟩, (fun _ _ h => by cases h),
       Step.rotateKeepPaid 3 1 6 read (by decide) (by decide), rfl, by rw [writer]; rfl, ?_,
       flowPaid_of_payments (by signer_decide), (fun _ => ⟨_, rfl⟩), (fun _ => rfl),
-      (fun _ _ _ _ => by decide), (fun _ _ _ _ => ⟨origin, rfl, by decide⟩)⟩
+      (fun _ _ => by decide), (fun _ _ _ _ => ⟨origin, rfl, by decide⟩)⟩
   rw [writer]
   rfl
 
@@ -98,7 +98,7 @@ theorem rotatedPath (env : SystemEnv)
     ⟨rfl, ⟨⟨rfl, rfl⟩, correspondence, fun _ h => by cases h⟩, ⟨rfl, rfl⟩, (fun _ _ h => by cases h),
       Step.rotateKeepPaid 3 1 6 read (by decide) (by decide), rfl, by rw [writer]; rfl, ?_,
       flowPaid_of_payments (by signer_decide), (fun _ => ⟨_, rfl⟩), (fun _ => rfl),
-      (fun _ _ _ _ => by decide), (fun _ _ _ _ => ⟨origin, rfl, by decide⟩)⟩
+      (fun _ _ => by decide), (fun _ _ _ _ => ⟨origin, rfl, by decide⟩)⟩
   rw [writer]
   rfl
 
@@ -128,7 +128,7 @@ theorem keepSpend (env : SystemEnv) {identity : Nat} {obs : Observation} {w'}
   exact ⟨input, ⟨⟨created, rfl⟩, correspondence, fun _ h => by cases h⟩, ⟨rfl, rfl⟩,
     (by intro _ _ h; cases h), Step.rotateKeepPaid 3 1 6 read (by decide) (by decide),
     rfl, writer, paid,
-    (fun _ _ _ _ => by decide), (fun _ _ _ _ => ⟨origin, rfl, by decide⟩), (fun _ => ⟨_, rfl⟩), (fun _ => rfl)⟩
+    (fun _ _ => by decide), (fun _ _ _ _ => ⟨origin, rfl, by decide⟩), (fun _ => ⟨_, rfl⟩), (fun _ => rfl)⟩
 
 theorem depositSpend (env : SystemEnv) {identity : Nat} {obs : Observation} {w'}
     (ledger : ValidLedger foldWorld w' obs 0)
@@ -147,7 +147,7 @@ theorem depositSpend (env : SystemEnv) {identity : Nat} {obs : Observation} {w'}
   exact ⟨input, ⟨⟨created, rfl⟩, correspondence, fun _ h => by cases h⟩, ⟨rfl, rfl⟩,
     (by intro _ _ h; cases h),
     Step.rotateDepositPaid 3 1 6 read (by decide) authorized (by decide), rfl, writer, paid,
-    (fun _ _ _ _ => by decide), (fun _ _ _ _ => ⟨origin, rfl, by decide⟩), (fun _ => ⟨_, rfl⟩), (fun _ => rfl)⟩
+    (fun _ _ => by decide), (fun _ _ _ _ => ⟨origin, rfl, by decide⟩), (fun _ => ⟨_, rfl⟩), (fun _ => rfl)⟩
 
 theorem topUpSpend (env : SystemEnv) {identity : Nat} {obs : Observation} {w'}
     (ledger : ValidLedger foldWorld w' obs 0)
@@ -161,7 +161,7 @@ theorem topUpSpend (env : SystemEnv) {identity : Nat} {obs : Observation} {w'}
   subst tx
   exact ⟨input, ⟨⟨created, rfl⟩, trivial, fun _ h => by cases h⟩, ⟨rfl, rfl⟩,
     (by intro _ _ h; cases h), Step.topUp 3 2 rfl (by decide), rfl, rfl, paid,
-    (fun _ _ _ h => by cases h), (fun _ _ _ h => by cases h), (fun _ => ⟨_, rfl⟩),
+    (fun _ h => absurd rfl (h 2)), (fun _ _ _ h => by cases h), (fun _ => ⟨_, rfl⟩),
     (fun _ => rfl)⟩
 
 theorem freezeSpend (env : SystemEnv) {identity : Nat} {obs : Observation} {w'}
@@ -179,7 +179,7 @@ theorem freezeSpend (env : SystemEnv) {identity : Nat} {obs : Observation} {w'}
   subst tx
   exact ⟨input, ⟨⟨created, rfl⟩, correspondence, fun _ h => by cases h⟩, ⟨rfl, rfl⟩,
     (by intro _ _ h; cases h), Step.freeze 4 2 6 read (by decide) (by decide) rfl rfl, rfl, writer, paid,
-    (fun _ _ _ h => by cases h), (fun _ _ _ h => by cases h), (fun _ => ⟨_, rfl⟩), (fun _ => rfl)⟩
+    (fun _ _ => by decide), (fun _ _ _ h => by cases h), (fun _ => ⟨_, rfl⟩), (fun _ => rfl)⟩
 
 theorem convictSpend (env : SystemEnv) {identity : Nat} {obs : Observation} {w'}
     (ledger : ValidLedger pledgeWorld w' obs 0)
@@ -200,7 +200,7 @@ theorem convictSpend (env : SystemEnv) {identity : Nat} {obs : Observation} {w'}
   subst tx
   refine ⟨input, ⟨⟨created, rfl⟩, trivial, fun key h => ?_⟩, ⟨rfl, rfl⟩,
     (by intro _ _ h; cases h), Step.convict 5 7 commitment rival entitled, by unfold Sys.revealOpen; decide, writer, paid,
-    (fun _ _ _ h => by cases h), (fun _ _ _ h => by cases h), (fun _ => ⟨_, rfl⟩), (fun _ => rfl)⟩
+    (fun _ _ => by decide), (fun _ _ _ h => by cases h), (fun _ => ⟨_, rfl⟩), (fun _ => rfl)⟩
   cases h
   exact ⟨presented, corresponds⟩
 

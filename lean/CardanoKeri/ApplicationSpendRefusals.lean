@@ -269,4 +269,123 @@ theorem realized_token_is_the_identifiers (s : CarriedSuspension i tx)
   rcases realized with ⟨_, _, action⟩ | ⟨_, action⟩ | ⟨_, _, action⟩ | ⟨_, _, action⟩ | action
   all_goals exact (s.tokenNamed (by rw [action]; rfl)).1
 
+/-! ## The successor is at the script (issue 775) -/
+
+/-- The output records the state for the identifier: the datum facts the observer reads for an
+ordinary or pending checkpoint, those the suspended machine's reader reads for a claimed or
+suspended one. -/
+def Records (i : Interpretation) (aid : AID) (x : ObservedOutput) : Suspension.SState → Prop
+  | .ordinary state => checkpointDatum i x = some ⟨aid, state.datumFacts⟩
+  | state => ∃ raw, x.datum = OutputDatum.application raw ∧
+      i.decodeRecorded raw = some (aid, CheckpointSuspensionDatum.datumFacts state)
+
+/-- A successor in the state reached holds the token and records that state. -/
+private theorem carried_state_is_recorded {i : Interpretation} {token : TokenId} {aid : AID}
+    {x : ObservedOutput} {state : Suspension.SState} (carries : CarriesState i token aid x state) :
+    0 < quantity x token ∧ Records i aid x state := by
+  cases state with
+  | ordinary state => exact ⟨by rw [carries.1]; exact Nat.one_pos, carries.2⟩
+  | claimed => exact ⟨by rw [carries.1]; exact Nat.one_pos, carries.2⟩
+  | suspended => exact ⟨by rw [carries.1]; exact Nat.one_pos, carries.2⟩
+
+/-- Given a suspension no output of which both holds the token and records the claim, then there is
+no such step: the successor records the state reached (`checkpoint_register.ak:771`). -/
+theorem suspension_successor_recording_another_state_refused (s : CarriedSuspension i tx)
+    (r : Suspension.Rotation) (suspender : Addr) (action : s.action = .suspend r suspender)
+    (other : ∀ x ∈ tx.observation.outputs, 0 < quantity x s.token → ¬ Records i s.aid x s.after) :
+    False := by
+  obtain ⟨out, created, carries, -⟩ := s.successor (by rw [action]; rfl)
+  have unrecorded := other out (created_is_an_output created)
+  generalize s.after = state at carries unrecorded
+  cases state <;> exact unrecorded (by rw [carries.1]; exact Nat.one_pos) carries.2
+
+/-- Given such a settlement, then there is no such step (`checkpoint_register.ak:821`). -/
+theorem settlement_successor_recording_another_state_refused (s : CarriedSuspension i tx)
+    (action : s.action = .settle)
+    (other : ∀ x ∈ tx.observation.outputs, 0 < quantity x s.token → ¬ Records i s.aid x s.after) :
+    False := by
+  obtain ⟨out, created, carries, -⟩ := s.successor (by rw [action]; rfl)
+  have unrecorded := other out (created_is_an_output created)
+  generalize s.after = state at carries unrecorded
+  cases state <;> exact unrecorded (by rw [carries.1]; exact Nat.one_pos) carries.2
+
+/-- Given a freeze whose successor is at another credential or has a stake credential, then there
+are no premises (`checkpoint_register.ak:602`). -/
+theorem freeze_successor_off_the_script_refused (sn : Seq) (hunter : Addr)
+    (off : out.credential ≠ old.credential ∨ out.stakingCredential ≠ none) :
+    ¬ SpendEdge p env i token aid tx before after old out (.freeze sn hunter) now flow state := by
+  intro edge
+  have placed := edge.atScript rfl (fun _ h => by cases h)
+  rcases off with elsewhere | staked
+  · exact elsewhere placed.1
+  · exact staked placed.2
+
+/-- Given a conviction whose successor is at another credential or has a stake credential, then
+there are no premises (`checkpoint_register.ak:659`). -/
+theorem conviction_successor_off_the_script_refused (convictor : Addr) (commitment : Commitment)
+    (off : out.credential ≠ old.credential ∨ out.stakingCredential ≠ none) :
+    ¬ SpendEdge p env i token aid tx before after old out (.convict convictor commitment) now flow
+      state := by
+  intro edge
+  have placed := edge.atScript rfl (fun _ h => by cases h)
+  rcases off with elsewhere | staked
+  · exact elsewhere placed.1
+  · exact staked placed.2
+
+/-- Given a freeze carried by the suspended machine every output of which that holds the token and
+records the state reached is at another credential or has a stake credential, then there is no such
+step (`checkpoint_register.ak:602`). -/
+theorem suspended_freeze_successor_off_the_script_refused (s : CarriedSuspension i tx) (sn : Seq) (hunter : Addr)
+    (action : s.action = .base (.freeze sn hunter))
+    (off : ∀ x ∈ tx.observation.outputs, 0 < quantity x s.token → Records i s.aid x s.after →
+      x.credential ≠ s.old.credential ∨ x.stakingCredential ≠ none) : False := by
+  obtain ⟨out, created, carries, placed, -⟩ := s.successor (by rw [action]; rfl)
+  have recorded := carried_state_is_recorded carries
+  have atScript := placed (fun _ h => by rw [action] at h; cases h)
+  try rw [action] at atScript
+  rcases off out (created_is_an_output created) recorded.1 recorded.2 with elsewhere | staked
+  · exact elsewhere atScript.1
+  · exact staked atScript.2
+
+/-- Given such a conviction, then there is no such step (`checkpoint_register.ak:659`). -/
+theorem suspended_conviction_successor_off_the_script_refused (s : CarriedSuspension i tx)
+    (convictor : Addr) (commitment : Commitment)
+    (action : s.action = .base (.convict convictor commitment))
+    (off : ∀ x ∈ tx.observation.outputs, 0 < quantity x s.token → Records i s.aid x s.after →
+      x.credential ≠ s.old.credential ∨ x.stakingCredential ≠ none) : False := by
+  obtain ⟨out, created, carries, placed, -⟩ := s.successor (by rw [action]; rfl)
+  have recorded := carried_state_is_recorded carries
+  have atScript := placed (fun _ h => by rw [action] at h; cases h)
+  try rw [action] at atScript
+  rcases off out (created_is_an_output created) recorded.1 recorded.2 with elsewhere | staked
+  · exact elsewhere atScript.1
+  · exact staked atScript.2
+
+/-- Given such a suspension, then there is no such step (`checkpoint_register.ak:771`). -/
+theorem suspension_successor_off_the_script_refused (s : CarriedSuspension i tx)
+    (r : Suspension.Rotation) (suspender : Addr)
+    (action : s.action = .suspend r suspender)
+    (off : ∀ x ∈ tx.observation.outputs, 0 < quantity x s.token → Records i s.aid x s.after →
+      x.credential ≠ s.old.credential ∨ x.stakingCredential ≠ none) : False := by
+  obtain ⟨out, created, carries, placed, -⟩ := s.successor (by rw [action]; rfl)
+  have recorded := carried_state_is_recorded carries
+  have atScript := placed (fun _ h => by rw [action] at h; cases h)
+  try rw [action] at atScript
+  rcases off out (created_is_an_output created) recorded.1 recorded.2 with elsewhere | staked
+  · exact elsewhere atScript.1
+  · exact staked atScript.2
+
+/-- Given such a settlement, then there is no such step (`checkpoint_register.ak:821`). -/
+theorem settlement_successor_off_the_script_refused (s : CarriedSuspension i tx)
+    (action : s.action = .settle)
+    (off : ∀ x ∈ tx.observation.outputs, 0 < quantity x s.token → Records i s.aid x s.after →
+      x.credential ≠ s.old.credential ∨ x.stakingCredential ≠ none) : False := by
+  obtain ⟨out, created, carries, placed, -⟩ := s.successor (by rw [action]; rfl)
+  have recorded := carried_state_is_recorded carries
+  have atScript := placed (fun _ h => by rw [action] at h; cases h)
+  try rw [action] at atScript
+  rcases off out (created_is_an_output created) recorded.1 recorded.2 with elsewhere | staked
+  · exact elsewhere atScript.1
+  · exact staked atScript.2
+
 end CardanoKeri.Application.Custody.SpendRefusals

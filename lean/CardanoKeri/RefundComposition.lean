@@ -111,6 +111,16 @@ def _root_.CardanoKeri.Checkpoint.Suspension.SAction.realizedBySpend : Suspensio
   | .lift .. => true
   | .refuteEarlier .. => true
 
+/-- **The output is the successor checkpoint in the state `state`.** It carries one unit of the token
+and records the datum facts of the state: in an ordinary or pending form as the observer reads a
+checkpoint datum (`Carries`), in a claimed or suspended form as the suspended machine's datum reader
+reads it (`Interpretation.decodeRecorded`). -/
+def CarriesState (i : Interpretation) (token : TokenId) (aid : AID) (out : ObservedOutput) :
+    Suspension.SState → Prop
+  | .ordinary state => Carries i token aid out state
+  | state => quantity out token = 1 ∧ ∃ raw, out.datum = OutputDatum.application raw ∧
+      i.decodeRecorded raw = some (aid, CheckpointSuspensionDatum.datumFacts state)
+
 /-- One spend of the suspended machine a transaction carries (`Checkpoint.Suspension.stepFn`).
 The state it spends is reachable in the machine, the output it spends is an input of this
 transaction whose datum records the datum facts of that state
@@ -154,11 +164,16 @@ structure CarriedSuspension (i : Interpretation) {w w' : CandidateWorld}
     token = activeAsset i.hash i.code registry (i.keyOf aid) ∧ (action.advances = true → quantity old token = 1)
   /-- The spent output of an advance holds its state (`SpentHoldsItsState`). -/
   spentHolds : action.advances = true → SpentHoldsItsState p rp before old
-  /-- **The successor of an advance of the suspended machine.** The transaction creates it: it carries the
-  token and the ordinary datum of the state the step reaches, sits at the script of the spent output with no
-  stake credential, and holds exactly the lovelace of that state and the token alone (`validate_advance`). -/
-  successor : action.advances = true → ∃ out, tx.creates out ∧ Carries i token aid out after.checkpoint ∧
-    SuccessorAtScript old out ∧ SuccessorHoldsItsState p.base rp token after.checkpoint out
+  /-- **The successor.** The transaction creates it, in the state the step reaches (`CarriesState`),
+  at the script of the spent output with no stake credential (a top-up excepted); the successor of an
+  advance holds exactly what the state it reaches holds.
+
+  The claim minted by a suspension and the one a conviction and a top-up are asked for are not
+  modelled: what is stated of the two outputs is that both are at the script of the spent output. -/
+  successor : action.realizedBySpend = true → ∃ out, tx.creates out ∧
+    CarriesState i token aid out after ∧
+    ((∀ amount, action ≠ .base (.topUp amount)) → SuccessorAtScript old out) ∧
+    (action.advances = true → SuccessorHoldsItsState p.base rp token after.checkpoint out)
 
 /-- The output reference a carried suspension spend consumes. -/
 def CarriedSuspension.spent {i : Interpretation} {w w' : CandidateWorld} {tx : Transaction w w'}

@@ -453,7 +453,7 @@ private theorem rotatedPath :
           simp [flowOwed, flowPayments, h']
       spentDeployed := fun _ => ⟨_, rfl⟩
       spentUnstaked := fun _ => rfl
-      atScript := fun _ _ _ _ => by decide
+      atScript := fun _ _ => by decide
       holdsState := fun _ _ _ _ => ⟨origin, rfl, by decide⟩ }
 
 /-- The checkpoint's carrier history up to the opening of the commitment: the
@@ -507,7 +507,7 @@ private def fullConviction : CarriedSpend i fullTx where
             simp [flowOwed, flowPayments, convictionFlow, rotatedLive, h42', h7']
       spentDeployed := fun _ => ⟨_, rfl⟩
       spentUnstaked := fun _ => rfl
-      atScript := fun _ _ _ h => by cases h
+      atScript := fun _ _ => by decide
       holdsState := fun _ _ _ h => by cases h }
 
 /-! ## What the reproduced transaction owes and pays -/
@@ -768,7 +768,8 @@ private def settlement : CarriedSuspension i settleTx where
   spentUnstaked := fun _ => rfl
   tokenNamed := fun _ => ⟨rfl, fun h => by simp [Suspension.SAction.advances] at h⟩
   spentHolds := fun h => by simp [Suspension.SAction.advances] at h
-  successor := fun h => by simp [Suspension.SAction.advances] at h
+  successor := fun _ => ⟨suspendedHeld, ⟨rfl, rfl⟩, ⟨rfl, _, rfl, rfl⟩, fun _ => ⟨rfl, rfl⟩,
+    fun h => by simp [Suspension.SAction.advances] at h⟩
   paid := by
     intro a
     by_cases h42 : a = 42
@@ -862,7 +863,9 @@ private def carries (c n : Nat) (ledger : ValidLedger initial (wall c n) (txnVie
   spentUnstaked := fun _ => rfl
   tokenNamed := fun _ => ⟨(successor rfl).2.1, fun _ => (successor rfl).2.2.1⟩
   spentHolds := fun _ => (successor rfl).2.2.2.1
-  successor := fun h => (successor h).2.2.2.2
+  successor := fun _ => by
+    obtain ⟨out, created, carried, atScript, value⟩ := (successor rfl).2.2.2.2
+    exact ⟨out, created, carried, fun _ => atScript, fun _ => value⟩
 
 /-- Given the claimed checkpoint refuted by the first rotation, when the successor is at the script holding
 109 lovelace and the token, then a transaction carries the step: the guards refuse faulty successors, not
@@ -1008,7 +1011,7 @@ private def carry (r t : Singular.TokenId)
   spentUnstaked := fun _ => rfl
   tokenNamed := fun _ => ⟨rfl, fun _ => held⟩
   spentHolds := fun _ => by decide
-  successor := fun _ => ⟨resultOut r, ⟨rfl, rfl⟩, datum, ⟨rfl, rfl⟩, value⟩
+  successor := fun _ => ⟨resultOut r, ⟨rfl, rfl⟩, datum, fun _ => ⟨rfl, rfl⟩, fun _ => value⟩
 
 /-- Given the spent checkpoint holding the identifier's token of the deployment's registry and of another,
 when the deployment's token stays in the successor, then a transaction carries the step. -/

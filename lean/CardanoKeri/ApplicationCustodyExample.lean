@@ -424,7 +424,7 @@ private theorem rotatedPath : CarrierHistory p env i active 11 rotationEdges rot
           simp [flowOwed, flowPayments, h']
       spentDeployed := fun _ => ⟨_, rfl⟩
       spentUnstaked := fun _ => rfl
-      atScript := fun _ _ _ _ => by decide
+      atScript := fun _ _ => by decide
       holdsState := fun _ _ _ _ => ⟨origin, rfl, by decide⟩ }
 
 /-- **The honest rotation is a carrier history.** Given the registered holding, when the signed
@@ -458,7 +458,7 @@ private theorem pendingPath : CarrierHistory p env i active 11 convictionEdges p
             simp [flowOwed, flowPayments, rotatedLive, Checkpoint.Examples.live, h42', h7']
       spentDeployed := fun _ => ⟨_, rfl⟩
       spentUnstaked := fun _ => rfl
-      atScript := fun _ _ _ h => by cases h
+      atScript := fun _ _ => by decide
       holdsState := fun _ _ _ h => by cases h }
 
 /-- Given the public genesis, registration, rotation, commitment and conviction

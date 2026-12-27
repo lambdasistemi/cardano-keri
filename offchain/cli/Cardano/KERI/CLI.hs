@@ -106,7 +106,7 @@ instance Opt.HasParser Instructions where
             $ Opt.commands
                 [ Opt.command
                     "status"
-                    "Report the status of an identifier, with its keys, sequence number, witnesses and fault bound: active, pending-termination, terminal, never-registered or unavailable (exit 17 or 18)"
+                    "Report an identifier as the registry holds it: its status (active, pending-termination, terminal, never-registered or unavailable, the last with exit 17 or 18), keys, sequence number, witnesses and fault bound"
                     (Opt.subConfig "status" (Status <$> readSettingsParser <*> registryReadFlagsParser))
                 , Opt.command
                     "checkpoint"

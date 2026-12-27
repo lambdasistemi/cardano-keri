@@ -52,19 +52,23 @@ import Cardano.Ledger.Hashes (ScriptHash (..))
 import Cardano.Ledger.Mary.Value (AssetName (..), PolicyID (..))
 import Cardano.Node.Client.Ledger (ConwayTx)
 import Control.Exception (IOException, SomeAsyncException, catch, fromException, throwIO, try)
-import Control.Monad (forM_, void)
+import Control.Monad (forM_, void, when)
 import Control.Tracer (Tracer (..))
 import Data.Aeson (Value (..), toJSON)
 import Data.Aeson.Key qualified as Key
 import Data.Aeson.KeyMap qualified as KeyMap
+import Data.ByteArray.Encoding (Base (Base16), convertFromBase)
+import Data.ByteString (ByteString)
 import Data.ByteString.Short qualified as SBS
+import Data.Char (isAsciiLower, isAsciiUpper, isDigit)
 import Data.Either (fromRight)
 import Data.Foldable (toList)
-import Data.IORef (IORef, atomicModifyIORef', newIORef, readIORef)
+import Data.IORef (IORef, atomicModifyIORef', newIORef, readIORef, writeIORef)
 import Data.List (partition)
 import Data.Maybe (isNothing)
 import Data.Text (Text)
 import Data.Text qualified as T
+import Data.Text.Encoding (decodeUtf8', encodeUtf8)
 import Lens.Micro ((^.))
 import Singular.CLI.Command (WriteSettings (..))
 import Singular.CLI.Failure (failWith, failWithFields)
@@ -80,8 +84,8 @@ import Singular.Registry.Evidence (NoWitness)
 import Singular.Registry.LedgerProvider (Asset, LedgerProvider)
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
 import System.Environment (lookupEnv)
-import System.Exit (exitWith)
-import System.IO (Handle, hFlush, hIsTerminalDevice, hPutStrLn, stderr)
+import System.Exit (ExitCode (..), exitWith)
+import System.IO (Handle, hFlush, hIsTerminalDevice, hPutStrLn, stderr, stdout)
 
 {- | The token of a registry the release identity names: the state policy of the release and the name its seed gives, the asset the registry's
 journal is kept under.
@@ -207,8 +211,51 @@ standard output, and the exit status of its class. Every step of the command tha
 -}
 finishCommand :: TraceRequest -> Text -> (Tracer IO Trace -> IO Value) -> IO ()
 finishCommand request command body = do
-    code <- withCommandTracing request $ \tracer -> finishNaming (resultKeysOf command) tracer command Nothing (namingLedgerRefusals (body tracer))
+    made <- newIORef Nothing
+    code <- withCommandTracing request $ \tracer ->
+        finishNaming (filter (`notElem` map fst listedValues) (resultKeysOf command)) tracer command Nothing $ do
+            answered <- namingLedgerRefusals (body tracer)
+            writeIORef made (Just answered)
+            pure answered
+    terminal <- fromRight False <$> try @IOException (hIsTerminalDevice stdout)
+    when (terminal && code == ExitSuccess) $ readIORef made >>= mapM_ (mapM_ (say stdout . T.unpack) . listedLines)
     exitWith code
+
+{- | The values of a receipt that are lists, each with what a terminal says of one of its entries. Singular's summary shows a list as JSON on one line, so
+these names are kept from it and said after it, one line for each entry: a folded request by its output, its kind and the identifier it is for, a
+skipped one by its output and the reason.
+-}
+listedValues :: [(Text, KeyMap.KeyMap Value -> Text)]
+listedValues =
+    [ ("folded", \entry -> T.unwords [field "output" entry, field "kind" entry, identifierOf (field "key" entry)])
+    , ("skipped", \entry -> T.unwords [field "output" entry, field "reason" entry])
+    ]
+  where
+    field name entry = case KeyMap.lookup name entry of
+        Just (String text) -> text
+        _ -> ""
+
+-- | The lines a terminal is given for the lists a receipt holds ('listedValues'), or for each empty one that it holds none.
+listedLines :: Value -> [Text]
+listedLines = \case
+    Object answered -> concatMap (linesOf answered) listedValues
+    _ -> []
+  where
+    linesOf answered (name, one) = case KeyMap.lookup (Key.fromText name) answered of
+        Just (Array entries)
+            | null entries -> [name <> ": none"]
+            | otherwise -> [name <> ": " <> one entry | Object entry <- toList entries]
+        _ -> []
+
+{- | The identifier a request's key spells, from the hexadecimal a receipt gives it in: a qualified identifier's bytes are its text, as a person knows
+it. Bytes that spell no such text stay as they are given.
+-}
+identifierOf :: Text -> Text
+identifierOf given = case decodeUtf8' <$> (convertFromBase Base16 (encodeUtf8 given) :: Either String ByteString) of
+    Right (Right text) | not (T.null text), T.all qualified text -> text
+    _ -> given
+  where
+    qualified letter = isAsciiUpper letter || isAsciiLower letter || isDigit letter || letter == '-' || letter == '_'
 
 -- | What a command that sent nothing says: the check it can make, and that it cost nothing.
 zeroSpend :: String

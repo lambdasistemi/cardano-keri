@@ -107,10 +107,10 @@ async function runGate(opts) {
   if (lossy.length) return { ok: false, reasons: ['driver output has number literals beyond 2^53 − 1: ' + lossy.slice(0, 3).join(', ')] };
   try { fresh = JSON.parse(freshRaw); } catch (e) { return { ok: false, reasons: ['driver output is not valid JSON'] }; }
   if (fresh.schema !== SCHEMA || fresh.version !== 2) reasons.push('driver output has the wrong schema/version');
-  if (!Array.isArray(fresh.traces) || !fresh.traces.length || fresh.traces.some(t => !t.steps || !t.steps.length))
+  if (!Array.isArray(fresh.traces) || !fresh.traces.length || [...each('fresh traces searched for one without steps', fresh.traces)].some(t => !t.steps || !t.steps.length))
     reasons.push('fresh corpus has no traces or a trace without steps');
   const played = readdirSync(join(HERE, 'checkpoint-simulator-scenarios')).filter(f => f.endsWith('.json')).length;
-  if (!Array.isArray(fresh.stories) || fresh.stories.length !== played || fresh.stories.some(s => !s.steps || !s.steps.length))
+  if (!Array.isArray(fresh.stories) || fresh.stories.length !== played || [...each('fresh story cells searched for one without steps', fresh.stories)].some(s => !s.steps || !s.steps.length))
     reasons.push(`fresh corpus has no story cells for all ${played} played stories`);
   // embedded fixture and stated sha
   let emb;

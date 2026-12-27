@@ -724,7 +724,7 @@ async function main() {
   checkScope();
   checkBuildSlice();
 
-  const failed = rows.filter(r => !r.ok);
+  const failed = [...each('rows that decide the verdict', rows)].filter(r => !r.ok);
   const w = Math.max(...rows.map(r => r.inv.length));
   for (const r of rows) console.log(`${r.ok ? 'PASS' : 'FAIL'}  ${r.inv.padEnd(w)}  ${r.detail}`);
   if (failed.length) {

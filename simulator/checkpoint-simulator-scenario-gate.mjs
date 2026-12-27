@@ -249,9 +249,9 @@ function checkExactNat(core, corpus) {
   if (!brec.theorems || !brec.lamps) {
     problems.push("boundary conviction produced no theorem report: " + got(brec));
   } else {
-    const bviol = Object.keys(brec.theorems).filter(id => !brec.theorems[id].holds);
+    const bviol = [...each('theorems of the boundary-refused conviction', Object.keys(brec.theorems))].filter(id => !brec.theorems[id].holds);
     if (bviol.length) problems.push('a boundary-refused conviction violates ' + bviol.join(','));
-    if (Object.keys(brec.lamps).some(id => id !== 'T9' && brec.lamps[id].exhibited)) problems.push('a boundary-refused step exhibits ' + Object.keys(brec.lamps).filter(id => brec.lamps[id].exhibited).join(','));
+    if ([...each('lamps of the boundary-refused conviction', Object.keys(brec.lamps))].some(id => id !== 'T9' && brec.lamps[id].exhibited)) problems.push('a boundary-refused step exhibits ' + Object.keys(brec.lamps).filter(id => brec.lamps[id].exhibited).join(','));
   }
   // arithmetic at the bound: refused by name, never rounded
   const M = core.MAX_NAT;
@@ -306,7 +306,7 @@ function checkLocalSessions(core, corpus) {
   if (!replayed.ok || core.canon(replayed.state) !== core.canon(acceptedRecord.state))
     problems.push('selected AID 12: replay must reach the same pending checkpoint as the session');
   if (!acceptedRecord.ok || !acceptedRecord.state.terminationPending ||
-      !acceptedRecord.theorems.T5_convict_enabled.exhibited || Object.values(acceptedRecord.theorems).some(t => !t.holds))
+      !acceptedRecord.theorems.T5_convict_enabled.exhibited || [...each('theorems of the recorded conviction', Object.values(acceptedRecord.theorems))].some(t => !t.holds))
     problems.push('selected AID 12: matching recorded conviction must reach pending with its theorem checks: ' + (acceptedRecord.reason || 'theorem mismatch'));
   if (core.canon(evidence.env) !== core.canon(recorded) || core.canon(evidence.envAll) !== core.canon(recorded))
     problems.push('selected AID 12: adding evidence must record the conviction at 106#0 in the current and accumulated tables');
@@ -342,7 +342,7 @@ function checkLocalSessions(core, corpus) {
       transitions++;
       if (rec.ok) accepted++; else { refused++; asserted.add(rec.reason); }
       const th = rec.lamps;
-      const failing = Object.keys(th).filter(id => !th[id].holds);
+      const failing = [...each('lamps of a session transition', Object.keys(th))].filter(id => !th[id].holds);
       if (failing.length) problems.push(`system run ${run} step ${i} (aid ${aid}, ${core.canon(action)}): theorem VIOLATED: ` + failing.map(id => id + ' (' + th[id].notes.join('; ') + ')').join(' · '));
       if (rec.ok) {
         t8Shown++; if (rec.kind !== 'register') nonRegisterShown++;
@@ -355,7 +355,7 @@ function checkLocalSessions(core, corpus) {
     // the registry equals the set of AIDs ever registered in this run, no duplicates
     const everRegistered = new Set(s.records.filter(r => r.ok && r.kind === 'register').map(r => r.aid));
     const leafed = Object.keys(s.leaves).map(Number).filter(a => s.leaves[a] !== 'absent');
-    if (leafed.length !== everRegistered.size || ![...everRegistered].every(a => leafed.includes(a))) problems.push(`system run ${run}: leaves ${JSON.stringify(leafed)} ≠ AIDs registered ${JSON.stringify([...everRegistered])}`);
+    if (leafed.length !== everRegistered.size || ![...each('registered AIDs looked for among the leaves', [...everRegistered])].every(a => leafed.includes(a))) problems.push(`system run ${run}: leaves ${JSON.stringify(leafed)} ≠ AIDs registered ${JSON.stringify([...everRegistered])}`);
     for (const a of each('leaves compared with their states', leafed)) if (core.canon(s.leaves[a]) !== core.canon(core.leafOf(core.stateOfAid(s, a)))) problems.push(`system run ${run}: leaf of AID ${a} disagrees with its state`);
     distinctRegistered += everRegistered.size;
 
@@ -819,7 +819,7 @@ function checkClauses(core, clausesDoc, storiesMd, scenarioTimelines, leanRoot) 
       if (c.kind === 'post-state' && c.updates !== undefined) {
         const lp = core.liveOf(rec.pre), lq = core.liveOf(rec.state);
         if (!lp || !lq) { fail(`${hit.file} step ${hit.step} is not a present → present step; an untouched-except claim needs one`); continue; }
-        const outside = [...core.LIVE_NATS, ...core.LIVE_BOOLS].filter(k => lp[k] !== lq[k] && !c.updates.includes(k));
+        const outside = [...each('live fields compared across a claimed step', [...core.LIVE_NATS, ...core.LIVE_BOOLS])].filter(k => lp[k] !== lq[k] && !c.updates.includes(k));
         if (outside.length) { fail(`${hit.file} step ${hit.step} changes ${outside.join(', ')}, outside the claimed updates ${c.updates.join(', ')}`); continue; }
       }
     }
@@ -997,7 +997,7 @@ function pageSmoke(core, html) {
   const datumText = (($('#datum') || {}).textContent || '') + ' ' + (($('#where') || {}).textContent || '');
   if (!/retained output holds key state/i.test(datumText) || !/representative \+ min-ADA retained/i.test(datumText) || !/registry key\s*active/i.test(datumText) || !/epoch 1/i.test(datumText) || !/sn 1/i.test(datumText)) problems.push('the pending page state does not show the key state retained by the pending output (key state epoch 1, sn 1): ' + datumText.slice(0, 200));
   const offered = doc.querySelectorAll('#next-moves .act[data-kind]').map(b => b.dataset.kind);
-  if (offered.some(k => k === 'rotate' || k === 'freeze' || k === 'poison' || k === 'topUp')) problems.push('pending custody offers a move that requires a live checkpoint: ' + offered.join(','));
+  if ([...each('moves offered in pending custody', offered)].some(k => k === 'rotate' || k === 'freeze' || k === 'poison' || k === 'topUp')) problems.push('pending custody offers a move that requires a live checkpoint: ' + offered.join(','));
   const treeNodes = doc.querySelectorAll('#tree .node');
   if (treeNodes.length !== win.CK.app.nodes.length) problems.push(`the tree draws ${treeNodes.length} nodes for ${win.CK.app.nodes.length}`);
   const forkNode = treeNodes.filter(g => g.querySelector('.fork')).pop();   // the poisoned state's fork (Cora without the second rotation), the last one on story 9
@@ -1236,7 +1236,7 @@ async function runSuite(opts) {
   problems.push(...executedAll('scenario files replayed', files.length, replayed));
   for (const n of each('played stories that need a scenario', PLAYED)) if (!stories.has(n)) problems.push(`story ${n} has no scenario`);
   for (const n of each('retired stories that must have none', RETIRED)) if (stories.has(n)) problems.push(`story ${n} is retired but still has a scenario`);
-  if (STORY_NUMBERS.length !== 15 || STORY_NUMBERS.some((n, i) => n !== i + 1)) problems.push('the story register does not keep the numbers 1 to 15');
+  if (STORY_NUMBERS.length !== 15 || [...each('story numbers held in order', STORY_NUMBERS)].some((n, i) => n !== i + 1)) problems.push('the story register does not keep the numbers 1 to 15');
   // exact Nat
   const nat = checkExactNat(core, corpus);
   nat.asserted.forEach(x => asserted.add(x));
@@ -1261,7 +1261,7 @@ async function runSuite(opts) {
   for (const st of corpus.grid.states.filter(s => core.stateKind(s) === 'convicted')) for (const a of corpus.grid.actions) {
     const rec = core.attempt(core.seed(core.newSession(corpus.params, { corpus }), st), a, 0).record;
     convictedAttempts++;
-    const failing = Object.keys(rec.theorems).filter(id => !rec.theorems[id].holds);
+    const failing = [...each('theorems of an attempt from Convicted', Object.keys(rec.theorems))].filter(id => !rec.theorems[id].holds);
     if (failing.length) problems.push(`convicted state, action ${core.canon(a)}: theorem VIOLATED: ` + failing.map(id => id + ' (' + rec.theorems[id].notes.join('; ') + ')').join(' · '));
     if (rec.theorems.convicted_holds_no_bonds_or_pool && rec.theorems.convicted_holds_no_bonds_or_pool.exhibited) convictedShown++;
   }
@@ -1269,14 +1269,14 @@ async function runSuite(opts) {
   rows.push({ item: `convicted state observations: ${convictedAttempts} grid actions attempted from Convicted, every row holding`, ok: convictedAttempts > 0 && convictedShown === convictedAttempts });
   if (!convictedAttempts || convictedShown !== convictedAttempts) problems.push(`convicted_holds_no_bonds_or_pool exhibited on ${convictedShown} of ${convictedAttempts} attempts from Convicted`);
   // reason coverage
-  const missing = core.REASONS.filter(r => !asserted.has(r));
+  const missing = [...each('refusal reasons looked for among the asserted', core.REASONS)].filter(r => !asserted.has(r));
   rows.push({ item: `refusal reasons asserted ${asserted.size}/${core.REASONS.length}`, ok: !missing.length });
   if (missing.length) problems.push('refusal reasons never asserted: ' + missing.join(', '));
-  const unknown = [...asserted].filter(r => !core.REASONS.includes(r));
+  const unknown = [...each('asserted reasons looked for in the core', [...asserted])].filter(r => !core.REASONS.includes(r));
   if (unknown.length) problems.push('scenarios assert reasons the core cannot produce: ' + unknown.join(', '));
-  const dumb = core.REASONS.filter(r => typeof core.explain({ ok: false, reason: r, action: 'poison', pre: 'absent', field: 'x', slot: 0, now: 0 }, core.newSession({ D: 1, B: 1, P: 1, W: 1 })) !== 'string');
+  const dumb = [...each('refusal reasons explained', core.REASONS)].filter(r => typeof core.explain({ ok: false, reason: r, action: 'poison', pre: 'absent', field: 'x', slot: 0, now: 0 }, core.newSession({ D: 1, B: 1, P: 1, W: 1 })) !== 'string');
   if (dumb.length) problems.push('reasons without explanation: ' + dumb.join(', '));
-  const bare = core.THEOREMS.filter(t => !t.plain || !t.lean || !t.lean.length);
+  const bare = [...each('theorem groups read for a statement and Lean names', core.THEOREMS)].filter(t => !t.plain || !t.lean || !t.lean.length);
   if (bare.length) problems.push('theorems without plain statement or Lean names: ' + bare.map(t => t.id).join(', '));
   rows.push({ item: `theorem groups ${core.THEOREMS.length} (T11, T13 absent from the Lean)`, ok: core.THEOREMS.length === 14 });
   if (core.THEOREMS.length !== 14) problems.push(`theorem groups: ${core.THEOREMS.length}, expected 14`);
@@ -1349,8 +1349,10 @@ async function selftest(work) {
   const uncaught = executedAll('inversion identity controls', wrongMappings.length, wrongMappingsRefused);
   if (uncaught.length) throw new Error(uncaught.join('; '));
   const vacuousInversions = checkInversions(controlCore, LEAN_ROOT, controlCorpus, INVERSION_NAMES, () => true);
-  if (vacuousInversions.controls !== 0 || !INVERSION_NAMES.every(n => vacuousInversions.problems.includes(n + ': changed-flow negative control did not fail')))
-    throw new Error('vacuous inversion comparator escaped its negative controls');
+  const caughtOn = INVERSION_NAMES.filter(n => vacuousInversions.problems.includes(n + ': changed-flow negative control did not fail'));
+  const missedOn = executedAll('inversion names an agreeable comparator is caught on', INVERSION_NAMES.length, caughtOn.length);
+  if (vacuousInversions.controls !== 0 || missedOn.length)
+    throw new Error('vacuous inversion comparator escaped its negative controls: ' + missedOn.join('; '));
   console.log('negative controls: missing and same-count substituted inversion mappings refused');
   const mutant = (name, edits) => {
     let t = coreText;

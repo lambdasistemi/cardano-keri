@@ -128,7 +128,7 @@ const journey = corpus.traces.find(trace => trace.name === 'retained-associated-
 const comparedPrefix = journey.cells.slice(0, journey.cells.findIndex(cell => cell.name === 'convict') + 1);
 const beforeClosing = replaySystem(first.params, first.env, journey.deployment,
   comparedPrefix.slice(0, -1).map(cell => cell.command));
-assert(beforeClosing.records.every(record => record.result.ok));
+assert([...each('records before the closing step', beforeClosing.records)].every(record => record.result.ok));
 assert.deepEqual(beforeClosing.state, convict.input);
 const revealedAtTen = attemptSystem(beforeClosing, {reveal: {marker: 1, now: 10}}).record;
 const sweptAtTwentyOne = attemptSystem(beforeClosing, {sweep: {marker: 1, now: 21}}).record;
@@ -155,7 +155,7 @@ for (const [field, change] of each('changed last rotations refused', Object.entr
   if (signed.event.witnessThreshold > 0)
     signed.receipts = signed.event.adds.map(signer => ({signer, event: signed.event, verified: true}));
   const replay = replaySystem(first.params, evidence, journey.deployment, comparedPrefix.map(cell => cell.command));
-  assert(replay.records.slice(0, -1).every(record => record.result.ok), field + ': changed writer must be reachable');
+  assert([...each('records before a changed writer', replay.records.slice(0, -1))].every(record => record.result.ok), field + ': changed writer must be reachable');
   assert.equal(replay.records.at(-1).result.error, 'checkpoint-rotation-writer-mismatch', field);
 }
 console.log(JSON.stringify({...report,schemaControls:malformed.length+1,immutableOrigin:true,initOnlySessions:true,systemProperties:shown.size,fabricatedCheckerControls:29}));

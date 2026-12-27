@@ -17,7 +17,7 @@ export function checkSources({surface,clauses,markdown,stories,root=ROOT}) {
   assert.equal(clauses.version,3);assert.equal(clauses.clauses.length,played.length,'missing story clause');
   assert.equal(sha256(markdown),clauses.storiesMarkdownSha256,'changed reader clauses');
   assert.deepEqual(clauses.clauses.map(c=>c.story),played,'clause roster');
-  for(const n of each('retired stories kept',retired))assert(markdown.includes(`## ${n}. `)&&!stories.some(s=>s.scenario.id===n),'retired story '+n+' keeps its number and has no scenario');
+  for(const n of each('retired stories kept',retired))assert(markdown.includes(`## ${n}. `)&&![...each('scenarios searched for a retired story', stories)].some(s=>s.scenario.id===n),'retired story '+n+' keeps its number and has no scenario');
   let cells=0;
   for(const clause of each('story clauses bound',clauses.clauses)){
     const sc=stories.find(s=>s.scenario.id===clause.story);assert(sc,'missing scenario');

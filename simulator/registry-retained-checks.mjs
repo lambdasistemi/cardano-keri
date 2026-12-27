@@ -15,7 +15,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const files = readdirSync(join(here, 'registry-simulator-scenarios')).filter(f => f.endsWith('.json')).sort();
 const retired = JSON.parse(readFileSync(join(here, 'registry-story-migration.json'), 'utf8')).stories.filter(s => s.retired).map(s => s.id);
 assert.equal(files.length, 15 - retired.length, 'story census');
-assert(files.every(f => !retired.includes(Number(f.slice(0, 2)))), 'a retired story has no scenario');
+assert([...each('scenario files checked for a retired story', files)].every(f => !retired.includes(Number(f.slice(0, 2)))), 'a retired story has no scenario');
 let cells = 0, controls = 0;
 for (const file of files) {
   const sc = JSON.parse(readFileSync(join(here, 'registry-simulator-scenarios', file), 'utf8'));

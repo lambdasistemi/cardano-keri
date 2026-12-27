@@ -67,7 +67,17 @@ def i : Interpretation where
       decide
     · simp [h700] at h
   decodeCheckpoint := checkpointDatums
-  refundTo := some
+  -- payment credential 42 with stake part 77 is written 4277, with stake part 78 it is written 4278
+  addressOf := fun raw =>
+    if raw = 4277 then ⟨42, some 77⟩ else if raw = 4278 then ⟨42, some 78⟩ else ⟨raw, none⟩
+  addressOf_plain := by intro raw; by_cases h : raw = 4277 <;> by_cases h' : raw = 4278 <;> simp [h, h']
+  addressOf_credential := by
+    intro raw; by_cases h : raw = 4277 <;> by_cases h' : raw = 4278 <;> simp [h, h']
+  ledgerBytes := fun a => match a with
+    | ⟨c, none⟩ => if c = 4277 ∨ c = 4278 then none else some c
+    | ⟨c, some s⟩ => if c = 42 ∧ s = 77 then some 4277 else if c = 42 ∧ s = 78 then some 4278 else none
+  ledgerBytes_injective := by
+    rintro ⟨c, _ | s⟩ ⟨c', _ | s'⟩ bytes h h' <;> grind
   deployedAt := fun _ => none
   decodeRepayment := fun raw =>
     if raw == 800 then some origin.carrierRef else if raw == 801 then some ⟨103, 0⟩

@@ -171,7 +171,13 @@ theorem checkpoint_successor_and_payment_are_exact :
   signer_decide
 
 /-- A release whose ledger form of an address differs from the form outputs are read in. -/
-def converting : Interpretation := { i with refundTo := fun address => some (address + 1000) }
+def converting : Interpretation :=
+  { i with
+    ledgerBytes := fun a => match a with
+      | ⟨c, none⟩ => some (c + 1000)
+      | ⟨_, some _⟩ => none
+    ledgerBytes_injective := by
+      rintro ⟨c, _ | s⟩ ⟨c', _ | s'⟩ bytes h h' <;> grind }
 
 /-- A refund paid to the address whose converted form the checkpoint records is accounted, and
 the same refund paid to the unconverted number is not. -/

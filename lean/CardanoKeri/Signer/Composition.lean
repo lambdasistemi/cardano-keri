@@ -5,7 +5,7 @@ import CardanoKeri.Signer.Protection
 A step pays an address only through outputs that name the input the step spends: the application
 counts a refund in `paidToNaming`, a checkpoint spend counts its flow in `paidToAddressNaming`
 (`FlowPaid`, `SFlowPaid`). The signer's statements read a payment the same way
-(`paymentNaming`): no token, no stake credential, exactly the repayment datum naming the spent
+(`paymentNaming`): no token, at the whole address it is owed to, exactly the repayment datum naming the spent
 input. This module states that the two readings agree.
 
 For each kind of payment the signer reads, the step's check that counts it:
@@ -117,41 +117,40 @@ theorem erase_foldl_sum_le (address : Nat) (payments : List (Nat × Nat)) :
 
 /-! ## What a payment is -/
 
-/-- A payment of a return is at the address the return owes and names the request it spends; it
-carries no token and no stake credential. -/
+/-- A payment of a return is at the whole address the return owes, stake part included, and names the
+request it spends; it carries no token. -/
 theorem isRefund_names_its_return (i : Interpretation) (release : PublishedRelease)
     (o : Observation) (x : ObservedOutput) (refund : isRefund i release o x = true) :
     ∃ entry ∈ requiredReturns i release o,
-      x.credential = entry.2.1 ∧ i.repays x = some entry.1 ∧ x.assets = [] ∧
-        x.stakingCredential = none := by
+      x.address = i.addressOf entry.2.1 ∧ i.repays x = some entry.1 ∧ x.assets = [] := by
   unfold isRefund at refund
   obtain ⟨entry, member, held⟩ := List.any_eq_true.mp refund
   simp only [Bool.and_eq_true, beq_iff_eq, paymentNaming] at held
-  obtain ⟨credential, ⟨assets, staking⟩, repays⟩ := held
-  exact ⟨entry, member, credential.symm, repays, assets, staking⟩
+  obtain ⟨whole, assets, repays⟩ := held
+  exact ⟨entry, member, whole.symm, repays, assets⟩
 
 /-- A payment read for a checkpoint is at an address in the form the flow names it, holds the
-amount the output holds, names the checkpoint, and carries no token and no stake credential. -/
+amount the output holds, names the checkpoint, and carries no token. The form is that of the
+output's whole address, stake part included. -/
 theorem paymentOf_names_the_checkpoint (i : Interpretation) (ref : OutRef) (x : ObservedOutput)
     (q : Nat × Nat) (read : paymentOf i ref x = some q) :
-    i.refundTo x.credential = some q.1 ∧ q.2 = x.lovelace ∧ i.repays x = some ref ∧
-      x.assets = [] ∧ x.stakingCredential = none := by
+    i.ledgerBytes x.address = some q.1 ∧ q.2 = x.lovelace ∧ i.repays x = some ref ∧
+      x.assets = [] := by
   unfold paymentOf at read
   split at read
   · rename_i tagged
     simp only [paymentNaming, Bool.and_eq_true, beq_iff_eq] at tagged
-    obtain ⟨⟨assets, staking⟩, repays⟩ := tagged
-    cases hr : i.refundTo x.credential with
+    obtain ⟨assets, repays⟩ := tagged
+    cases hr : i.ledgerBytes x.address with
     | none => rw [hr] at read; simp at read
     | some address =>
       rw [hr] at read
       simp only [Option.map_some, Option.some.injEq] at read
       subst read
-      exact ⟨rfl, rfl, repays, assets, staking⟩
+      exact ⟨rfl, rfl, repays, assets⟩
   · simp at read
 
-/-- An output that does not name the checkpoint, or carries a token or a stake credential, reads
-as no payment. -/
+/-- An output that does not name the checkpoint, or carries a token, reads as no payment. -/
 theorem paymentOf_requires_the_tag (i : Interpretation) (ref : OutRef) (x : ObservedOutput)
     (untagged : paymentNaming i ref x = false) : paymentOf i ref x = none := by
   unfold paymentOf
@@ -160,20 +159,21 @@ theorem paymentOf_requires_the_tag (i : Interpretation) (ref : OutRef) (x : Obse
 /-! ## The application's refunds -/
 
 /-- **A refund the signer lets leave the payer is one the return's own check counts.** When the
-signer's payment statement holds, every return whose refund address is not the payer's has what it
+signer's payment statement holds, every return whose refund address is not the payer's
+(`owedToPayer`) has what it
 owes paid in payments naming its request, and those payments are among the outputs `moneyRouted`
 counts for that request (`paidToNaming`). -/
 theorem refund_payments_are_counted_by_the_return (i : Interpretation) (release : PublishedRelease)
     (genesis : GenesisAmounts) (payer : Address) (o : Observation)
     (holds : NothingButPayments i release genesis payer o) :
-    ∀ entry ∈ requiredReturns i release o, entry.2.1 ≠ payer.paymentCredential →
+    ∀ entry ∈ requiredReturns i release o, owedToPayer i payer entry.2.1 = false →
       owedNaming (requiredReturns i release o) entry.1 ≤
         paidToNaming i o.outputs entry.2.1 entry.1 := by
   intro entry member elsewhere
   rw [← holds.2.1 entry member elsewhere]
   unfold paidNaming paidToNaming
-  refine sum_filter_le (fun x => x.credential == entry.2.1 && paymentNaming i entry.1 x)
-    (fun x => x.credential == entry.2.1 && i.repays x == some entry.1) (·.lovelace) ?_ o.outputs
+  refine sum_filter_le (fun x => x.address == i.addressOf entry.2.1 && paymentNaming i entry.1 x)
+    (fun x => x.address == i.addressOf entry.2.1 && i.repays x == some entry.1) (·.lovelace) ?_ o.outputs
   intro x tagged
   simp only [Bool.and_eq_true, paymentNaming] at tagged ⊢
   exact ⟨tagged.1, tagged.2.2⟩
@@ -276,21 +276,21 @@ theorem sflowPayments_owe_what_the_flow_owes (flow : Suspension.SFlow)
 
 /-- **Every output the signer lets leave the payer for a payment is one the step counts.** If
 nothing is left unaccounted after the payer's outputs, the successor and the payments, then every
-other output is a payment of the list, at that address and amount, naming the spent checkpoint, with
-no token and no stake credential. -/
+other output is a payment of the list, at that whole address and amount, naming the spent checkpoint,
+with no token. -/
 theorem payments_are_counted_by_the_spend (i : Interpretation) (ref : OutRef) (payer : Address)
     (isSuccessor : ObservedOutput → Bool) (payments : List (Nat × Nat)) (o : Observation)
     (holds : unaccountedBy i ref payer isSuccessor payments o = []) :
     ∀ x ∈ o.outputs, returnsTo payer x = false → isSuccessor x = false →
-      ∃ q ∈ payments, i.refundTo x.credential = some q.1 ∧ x.lovelace = q.2 ∧
-        i.repays x = some ref ∧ x.assets = [] ∧ x.stakingCredential = none := by
+      ∃ q ∈ payments, i.ledgerBytes x.address = some q.1 ∧ x.lovelace = q.2 ∧
+        i.repays x = some ref ∧ x.assets = [] := by
   intro x member notPayer notSuccessor
   have listed : paymentOf i ref x ∈
       (o.outputs.filter fun x => !returnsTo payer x && !isSuccessor x).map (paymentOf i ref) :=
     List.mem_map.mpr ⟨x, List.mem_filter.mpr ⟨member, by simp [notPayer, notSuccessor]⟩, rfl⟩
   obtain ⟨q, inList, read⟩ := erase_foldl_nil payments _ holds _ listed
-  obtain ⟨address, amount, repays, assets, staking⟩ := paymentOf_names_the_checkpoint i ref x q read
-  exact ⟨q, inList, address, amount.symm, repays, assets, staking⟩
+  obtain ⟨address, amount, repays, assets⟩ := paymentOf_names_the_checkpoint i ref x q read
+  exact ⟨q, inList, address, amount.symm, repays, assets⟩
 
 /-- **The payments the signer lets leave the payer are at most what the flow owes.** Whatever the
 spend's outputs pay an address, in outputs that are neither the payer's nor the successor, the
@@ -299,39 +299,39 @@ theorem payments_are_at_most_owed (i : Interpretation) (ref : OutRef) (payer : A
     (isSuccessor : ObservedOutput → Bool) (payments : List (Nat × Nat)) (o : Observation)
     (holds : unaccountedBy i ref payer isSuccessor payments o = []) (address : Nat) :
     (((o.outputs.filter fun x => !returnsTo payer x && !isSuccessor x &&
-        i.refundTo x.credential == some address).map (·.lovelace)).sum) ≤
+        i.ledgerBytes x.address == some address).map (·.lovelace)).sum) ≤
       (((payments.filter fun q => q.1 == address).map (·.2)).sum) := by
   have counted := payments_are_counted_by_the_spend i ref payer isSuccessor payments o holds
   have bound := erase_foldl_sum_le address payments _ holds
   refine Nat.le_trans (Nat.le_of_eq ?_) bound
   have swap : (fun x : ObservedOutput => (!returnsTo payer x && !isSuccessor x) &&
-      (i.refundTo x.credential == some address)) = fun x =>
-      (i.refundTo x.credential == some address) && (!returnsTo payer x && !isSuccessor x) :=
+      (i.ledgerBytes x.address == some address)) = fun x =>
+      (i.ledgerBytes x.address == some address) && (!returnsTo payer x && !isSuccessor x) :=
     funext fun x => Bool.and_comm _ _
   rw [swap, ← List.filter_filter, sum_filter_eq, List.map_map]
   have kept : ∀ x ∈ o.outputs.filter (fun x => !returnsTo payer x && !isSuccessor x),
-      (if (i.refundTo x.credential == some address) = true then x.lovelace else 0) =
+      (if (i.ledgerBytes x.address == some address) = true then x.lovelace else 0) =
         (toAddress address ∘ paymentOf i ref) x := by
     intro x hx
     obtain ⟨member, test⟩ := List.mem_filter.mp hx
     simp only [Bool.and_eq_true, Bool.not_eq_true'] at test
-    obtain ⟨q, _, address', amount, repays, assets, staking⟩ :=
+    obtain ⟨q, _, address', amount, repays, assets⟩ :=
       counted x member test.1 test.2
     have read : paymentOf i ref x = some (q.1, x.lovelace) := by
       unfold paymentOf
       have tagged : paymentNaming i ref x = true := by
-        simp [paymentNaming, repays, assets, staking]
-      simp [tagged, address']
+        simp [paymentNaming, repays, assets]
+      simp only [tagged, if_true, address', Option.map_some]
     simp only [Function.comp, read, toAddress]
     by_cases e : (q.1 == address) = true
-    · have : (i.refundTo x.credential == some address) = true := by
+    · have : (i.ledgerBytes x.address == some address) = true := by
         rw [address']; simpa using e
-      simp [e, this]
-    · have : (i.refundTo x.credential == some address) = false := by
+      simp only [e, this, if_true]
+    · have : (i.ledgerBytes x.address == some address) = false := by
         rw [address']; simpa using e
-      simp [e, this]
+      simp only [e, this, Bool.false_eq_true, if_false]
   have rewritten : ((o.outputs.filter fun x => !returnsTo payer x && !isSuccessor x).map
-      fun a => if (i.refundTo a.credential == some address) = true then a.lovelace else 0) =
+      fun a => if (i.ledgerBytes a.address == some address) = true then a.lovelace else 0) =
       ((o.outputs.filter fun x => !returnsTo payer x && !isSuccessor x).map
         (toAddress address ∘ paymentOf i ref)) :=
     List.map_congr_left kept
@@ -344,9 +344,8 @@ theorem checkpoint_payments_are_counted (i : Interpretation) (release : Publishe
     (holds : CheckpointNothingButPayments i release token aid payer old flow state o) :
     ∀ x ∈ o.outputs, returnsTo payer x = false →
       successor i release token aid old state x = false →
-      ∃ q ∈ Signer.flowPayments flow, i.refundTo x.credential = some q.1 ∧
-        x.lovelace = q.2 ∧ i.repays x = some old.reference ∧ x.assets = [] ∧
-        x.stakingCredential = none := by
+      ∃ q ∈ Signer.flowPayments flow, i.ledgerBytes x.address = some q.1 ∧
+        x.lovelace = q.2 ∧ i.repays x = some old.reference ∧ x.assets = [] := by
   have held := holds.2.1
   unfold unaccounted at held
   exact payments_are_counted_by_the_spend i old.reference payer

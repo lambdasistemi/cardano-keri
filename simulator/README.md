@@ -115,6 +115,54 @@ scenario, CLI, template and browser checks. `--check` on each builder detects
 stale copies. The architecture gate also verifies the rendered DSL text and
 downloads after a strict documentation build.
 
+## Where each gate runs
+
+Hosted, on every pull request and every push to main (`.github/workflows/ci.yml`,
+job `lean`). The step "Simulator gates and their self-tests" runs
+`simulator/check-gates.sh`; by hand, with the project's Lean toolchain:
+
+```sh
+bash simulator/check-gates.sh                                  # all of the rows below
+node simulator/scenario-dsl-gate.mjs --selftest
+node simulator/checkpoint-simulator-scenario-gate.mjs
+node simulator/checkpoint-simulator-selftest-parts.mjs         # its self-test, in six parts side by side
+node simulator/registry-simulator-scenario-gate.mjs            # also checks the built registry page is current
+node simulator/registry-simulator-scenario-gate.mjs --selftest
+node simulator/checkpoint-simulator-trace-gate.mjs
+node simulator/checkpoint-simulator-trace-gate.mjs --selftest
+node simulator/registry-simulator-trace-gate.mjs
+node simulator/registry-simulator-trace-gate.mjs --selftest
+```
+
+The step "Exact consumer model and simulator" of the same job runs
+`bash scripts/check-consumer-design.sh`: the consumer gate and its mutants, the
+checkpoint page's `--check` and the checkpoint system checks.
+The step "Consumer page browser check" of the same job runs the consumer page in
+Chromium, with the browser and Playwright of the pinned nixpkgs; it also turns
+itself red with an empty corpus and with a page that lacks one query. By hand:
+
+```sh
+$(nix-build nix/consumer-browser.nix --no-out-link)/bin/consumer-browser-check <screenshot directory>
+```
+
+`node scripts/check-architecture-scenarios.mjs --selftest` runs in
+`.github/workflows/deploy-docs.yml`.
+
+No hosted job runs these; run them by hand after a change that reaches them:
+
+```sh
+node simulator/checkpoint-system-trace-gate.mjs --selftest     # with the system page actions
+node simulator/consumer-model-mutants.mjs
+```
+
+A verdict counts only what ran. A loop that counts itself
+(`for (const x of each('name', list))`, `gate-counts.mjs`) is red on an empty
+list and when it is left before the last item, and the self-test of its gate
+hands it nothing and requires that red. A new control of the checkpoint scenario
+self-test, a new counted loop of that gate included, is also added by name to
+`checkpoint-simulator-selftest-roster.txt`: the self-test is red until its own
+list and that one agree.
+
 ## Limits
 
 Registry local evidence remains coarse; Checkpoint carries its separate

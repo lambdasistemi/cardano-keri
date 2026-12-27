@@ -40,6 +40,7 @@
  *   node simulator/checkpoint-simulator-scenario-gate.mjs               # production
  *   node simulator/checkpoint-simulator-scenario-gate.mjs --matrix      # also print the coverage matrix
  *   node simulator/checkpoint-simulator-scenario-gate.mjs --selftest    # negative controls
+ *   node simulator/checkpoint-simulator-selftest-parts.mjs              # the same, in parts side by side
  *   node simulator/checkpoint-simulator-scenario-gate.mjs --clauses-md  # print the reconciliation table
  *
  * --selftest proves the gate can fail for the right reason: a scenario
@@ -65,6 +66,7 @@ import { createWindow } from './checkpoint-simulator-minidom.mjs';
 const HERE = dirname(fileURLToPath(import.meta.url));
 import { countControls, each, executedAll, loopControls } from './gate-counts.mjs';
 import { controlsOf } from './gate-count-controls.mjs';
+import { roster, share, listProblems } from './checkpoint-simulator-selftest-roster.mjs';
 const argPath = flag => { const i = process.argv.indexOf(flag); return i >= 0 && process.argv[i + 1] ? process.argv[i + 1] : null; };
 const CORE = argPath('--core') || join(HERE, 'checkpoint-simulator-core.mjs');
 const HTML = argPath('--html') || join(HERE, 'checkpoint-simulator.html');
@@ -1333,27 +1335,44 @@ function printTable(r) {
 
 /* --- selftest: negative controls, then GREEN ---------------------------- */
 
+// --part k/n runs that share of the roster (checkpoint-simulator-selftest-roster.txt); --receipt FILE says what ran
 async function selftest(work) {
+  const part = argPath('--part') || '1/1';
+  const names = roster(), mine = share(names.all, part), ran = [];
   const coreText = readFileSync(CORE, 'utf8');
   const htmlText = readFileSync(HTML, 'utf8');
   const controlCore = await import(pathToFileURL(CORE).href);
   const controlCorpus = JSON.parse(readFileSync(CORPUS, 'utf8'));
-  await countControls([...controlsOf.checkpointScenario, ...loopControls('checkpoint-simulator-scenario-gate.mjs'), ...loopControls('checkpoint-system-checks.mjs')], { jobs: 6 });
-  const wrongMappings = [INVERSION_NAMES.slice(1), INVERSION_NAMES.map(n => n === 'Step.register_iff' ? 'Step.registerx_iff' : n)];
-  let wrongMappingsRefused = 0;
-  for (const names of wrongMappings) {
-    const r = checkInversions(controlCore, LEAN_ROOT, controlCorpus, names);
-    if (!r.problems.includes('inversion mapping missing Step.register_iff')) throw new Error('inversion identity control was not caught');
-    wrongMappingsRefused++;
+  const counts = [...controlsOf.checkpointScenario, ...loopControls('checkpoint-simulator-scenario-gate.mjs'), ...loopControls('checkpoint-system-checks.mjs')];
+  const unlisted = listProblems('count controls', names.count, counts.map(c => c.name));
+  if (unlisted.length) { console.error('SELFTEST RED: ' + unlisted.join('; ')); return 1; }
+  const countsHere = counts.filter(c => mine.has(c.name));
+  // one job each when the parts already run side by side
+  if (countsHere.length) await countControls(countsHere, { jobs: part === '1/1' ? 6 : 1 });
+  ran.push(...countsHere.map(c => c.name));
+  const [substituted, vacuousComparator, vacuityRows, production] = names.suite;
+  if (mine.has(substituted)) {
+    const wrongMappings = [INVERSION_NAMES.slice(1), INVERSION_NAMES.map(n => n === 'Step.register_iff' ? 'Step.registerx_iff' : n)];
+    let wrongMappingsRefused = 0;
+    for (const names of wrongMappings) {
+      const r = checkInversions(controlCore, LEAN_ROOT, controlCorpus, names);
+      if (!r.problems.includes('inversion mapping missing Step.register_iff')) throw new Error('inversion identity control was not caught');
+      wrongMappingsRefused++;
+    }
+    const uncaught = executedAll('inversion identity controls', wrongMappings.length, wrongMappingsRefused);
+    if (uncaught.length) throw new Error(uncaught.join('; '));
+    ran.push(substituted);
+    console.log('negative controls: missing and same-count substituted inversion mappings refused');
   }
-  const uncaught = executedAll('inversion identity controls', wrongMappings.length, wrongMappingsRefused);
-  if (uncaught.length) throw new Error(uncaught.join('; '));
-  const vacuousInversions = checkInversions(controlCore, LEAN_ROOT, controlCorpus, INVERSION_NAMES, () => true);
-  const caughtOn = INVERSION_NAMES.filter(n => vacuousInversions.problems.includes(n + ': changed-flow negative control did not fail'));
-  const missedOn = executedAll('inversion names an agreeable comparator is caught on', INVERSION_NAMES.length, caughtOn.length);
-  if (vacuousInversions.controls !== 0 || missedOn.length)
-    throw new Error('vacuous inversion comparator escaped its negative controls: ' + missedOn.join('; '));
-  console.log('negative controls: missing and same-count substituted inversion mappings refused');
+  if (mine.has(vacuousComparator)) {
+    const vacuousInversions = checkInversions(controlCore, LEAN_ROOT, controlCorpus, INVERSION_NAMES, () => true);
+    const caughtOn = INVERSION_NAMES.filter(n => vacuousInversions.problems.includes(n + ': changed-flow negative control did not fail'));
+    const missedOn = executedAll('inversion names an agreeable comparator is caught on', INVERSION_NAMES.length, caughtOn.length);
+    if (vacuousInversions.controls !== 0 || missedOn.length)
+      throw new Error('vacuous inversion comparator escaped its negative controls: ' + missedOn.join('; '));
+    ran.push(vacuousComparator);
+    console.log('negative controls: an inversion comparator that agrees with everything is caught');
+  }
   const mutant = (name, edits) => {
     let t = coreText;
     for (const [needle, repl] of edits) { if (!t.includes(needle)) throw new Error(`selftest ${name}: needle not found: ${needle.slice(0, 60)}`); t = t.replace(needle, repl); }
@@ -1520,15 +1539,19 @@ async function selftest(work) {
       make: () => ({ scenarios: scenariosCopy(d => { const f = join(d, '09-cora-convicts.json'); const sc = JSON.parse(readFileSync(f, 'utf8')); const i = sc.steps.findIndex(s => s.action === 'poison'); if (i < 0) throw new Error('poison control missing'); sc.steps.splice(i, 1); sc.steps.forEach(s => { delete s.expect.exhibits; delete s.expect.verdict; }); writeFileSync(f, JSON.stringify(sc)); }), skipBuild: true }) },
   ];
   const prepared=[];let setupFailures=0;
-  for(const control of controls) {
+  const listed = [...executedAll('negative controls', controls.length, controls.length), ...listProblems('negative controls', names.negative, controls.map(c => c.name))];
+  if (listed.length) { console.error('SELFTEST RED: ' + listed.join('; ')); return 1; }
+  const chosen = controls.filter(c => mine.has(c.name));
+  for(const control of chosen) {
     try {const opts=control.make();if(opts.core)execFileSync(process.execPath,['--check',opts.core],{stdio:'pipe'});prepared.push({control,opts});}
     catch(error){console.error('CONTROL SETUP FAILED: '+control.name+': '+error.message);setupFailures++;}
   }
   if(setupFailures)return 1;
   if(process.argv.includes('--preflight')){console.log('control setup: '+prepared.length+' controls prepared; --preflight runs none of them and gives no verdict');return 0;}
-  let ran = 0;
+  let done = 0;
   for (const {control:c,opts} of prepared) {
-    ran++;
+    done++;
+    ran.push(c.name);
     const r = await runSuite(opts);
     if (!r.problems.length) { console.error(`SELFTEST RED: control «${c.name}» ACCEPTED by the gate`); return 1; }
     const text = r.problems.join('\n');
@@ -1536,16 +1559,30 @@ async function selftest(work) {
     const hit = text.split('\n').find(l => c.expect.test(l));
     console.log(`negative control «${c.name}»: RED as expected — ${(hit || text).slice(0, 160)}`);
   }
-  const short = executedAll('negative controls', controls.length, ran);
+  const short = executedAll('negative controls', chosen.length, done);
   if (short.length) { console.error('SELFTEST RED: ' + short.join('; ')); return 1; }
   // the vacuity pass: every non-structural row made unconditionally true, one at a time, is caught by its fabricated violation
-  const vac = await vacuityPass(coreText, work, LEAN_ROOT);
-  if (vac.problems.length) { console.error('SELFTEST RED: the vacuity pass found a checker nobody can falsify:\n' + vac.problems.join('\n')); return 1; }
-  console.log(`vacuity pass GREEN: ${vac.rows} checker rows each made unconditionally true in turn, each caught by its own fabricated violation`);
-  const green = await runSuite({});
-  printTable(green);
-  if (green.problems.length) { console.error('SELFTEST RED: production does not return GREEN'); return 1; }
-  console.log(`selftest GREEN: ${ran} negative controls RED for the expected reason, the vacuity pass over ${vac.rows} rows, then production GREEN`);
+  let rows = null;
+  if (mine.has(vacuityRows)) {
+    const vac = await vacuityPass(coreText, work, LEAN_ROOT);
+    if (vac.problems.length) { console.error('SELFTEST RED: the vacuity pass found a checker nobody can falsify:\n' + vac.problems.join('\n')); return 1; }
+    rows = vac.rows;
+    ran.push(vacuityRows);
+    console.log(`vacuity pass GREEN: ${vac.rows} checker rows each made unconditionally true in turn, each caught by its own fabricated violation`);
+  }
+  if (mine.has(production)) {
+    const green = await runSuite({});
+    printTable(green);
+    if (green.problems.length) { console.error('SELFTEST RED: production does not return GREEN'); return 1; }
+    ran.push(production);
+  }
+  const unrun = listProblems('part ' + part, [...mine], ran);
+  if (unrun.length) { console.error('SELFTEST RED: ' + unrun.join('; ')); return 1; }
+  const receipt = argPath('--receipt');
+  if (receipt) writeFileSync(receipt, JSON.stringify({ part, ran }));
+  console.log(part === '1/1'
+    ? `selftest GREEN: ${done} negative controls RED for the expected reason, the vacuity pass over ${rows} rows, then production GREEN`
+    : `selftest part ${part} GREEN: ${ran.length} controls of the roster, ${done} of them negative controls`);
   return 0;
 }
 

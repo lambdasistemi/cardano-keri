@@ -188,6 +188,7 @@ structure CarriedSuspension (i : Interpretation) {w w' : CandidateWorld}
     token = activeAsset i.hash i.code registry (i.keyOf aid) ∧ (action.advances = true → quantity old token = 1)
   /-- The spent output of an advance holds its state (`SpentHoldsItsState`). -/
   spentHolds : action.advances = true → SpentHoldsItsState p rp before old
+  noMint : action.realizedBySpend = true → Assets.mintQty tx.observation.assets token = 0
   /-- **The successor.** The transaction creates it, in the state the step reaches (`CarriesState`),
   at the script of the spent output with no stake credential (a top-up excepted), holding what
   `SuccessorValue` says.

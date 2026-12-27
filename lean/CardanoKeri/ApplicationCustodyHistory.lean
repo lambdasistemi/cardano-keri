@@ -132,8 +132,12 @@ repayment datum names the spent output (`paid`).
 For an action the validator realizes (`Action.realizedBySpend`): the spent output's script is deployed
 (`spentDeployed`, `Interpretation.deployedAt`) and the spent output has no stake credential
 (`spentUnstaked`); the successor holds exactly the lovelace of the successor state and the one token
-(`holdsState`, at the registry terms of the registration origin). The successor of a rotation, a
-freeze and a conviction is at the checkpoint script (`atScript`). -/
+(`holdsState`, at the registry terms of the registration origin); no unit of the token is minted or
+burned (`noMint`). The successor of a rotation, a freeze and a conviction is at the checkpoint script
+(`atScript`).
+
+The token is the one the history is about: the mint and holder checks are about that token, and tying
+it to the identifier is not stated here. -/
 structure SpendEdge (p : Checkpoint.Params) (env : SystemEnv) (i : Interpretation) (token : TokenId)
     (aid : AID) {w w' : CandidateWorld} (tx : Transaction w w') (before after : Sys)
     (old out : ObservedOutput) (action : Checkpoint.Action) (now : Slot) (flow : Checkpoint.Flow)
@@ -157,6 +161,7 @@ structure SpendEdge (p : Checkpoint.Params) (env : SystemEnv) (i : Interpretatio
   holdsState : action.realizedBySpend = true →
     ∃ origin, before.origins aid = some origin ∧
       SuccessorHoldsItsState p origin.parameters token state out
+  noMint : action.realizedBySpend = true → Assets.mintQty tx.observation.assets token = 0
 
 /-- An observation of the life of one active token. Its registration starts at
 the exact public fold output. A checkpoint spend names the previous output

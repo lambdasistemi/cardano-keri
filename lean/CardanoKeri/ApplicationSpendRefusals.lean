@@ -510,4 +510,70 @@ theorem settlement_successor_value_refused (s : CarriedSuspension i tx)
   · rw [value.2] at assets
     cases assets
 
+/-! ## No identifier token is minted or burned (issue 781) -/
+
+/-- Given a rotation whose transaction mints or burns the token, then there are no premises
+(`checkpoint_register.ak:493`). -/
+theorem rotation_minting_the_token_refused (sn : Seq) (op : BondOp) (payee : Addr)
+    (minted : Assets.mintQty tx.observation.assets token ≠ 0) :
+    ¬ SpendEdge p env i token aid tx before after old out (.rotate sn op payee) now flow state := by
+  exact fun edge => minted (edge.noMint rfl)
+
+/-- Given such a freeze, then there are no premises (`checkpoint_register.ak:589`). -/
+theorem freeze_minting_the_token_refused (sn : Seq) (hunter : Addr)
+    (minted : Assets.mintQty tx.observation.assets token ≠ 0) :
+    ¬ SpendEdge p env i token aid tx before after old out (.freeze sn hunter) now flow state := by
+  exact fun edge => minted (edge.noMint rfl)
+
+/-- Given such a conviction, then there are no premises (`checkpoint_register.ak:651`). -/
+theorem conviction_minting_the_token_refused (convictor : Addr) (commitment : Commitment)
+    (minted : Assets.mintQty tx.observation.assets token ≠ 0) :
+    ¬ SpendEdge p env i token aid tx before after old out (.convict convictor commitment) now flow
+      state := by
+  exact fun edge => minted (edge.noMint rfl)
+
+/-- Given such a top-up, then there are no premises (`checkpoint_register.ak:886`). -/
+theorem topUp_minting_the_token_refused (amount : Value)
+    (minted : Assets.mintQty tx.observation.assets token ≠ 0) :
+    ¬ SpendEdge p env i token aid tx before after old out (.topUp amount) now flow state := by
+  exact fun edge => minted (edge.noMint rfl)
+
+/-- Given an advance of the suspended machine whose transaction mints or burns the identifier's
+token, then there is no such step (`checkpoint_register.ak:493`). -/
+theorem suspended_advance_minting_the_token_refused (s : CarriedSuspension i tx)
+    (advance : IsAdvance s.action) (minted : Assets.mintQty tx.observation.assets s.token ≠ 0) :
+    False := by
+  exact minted (s.noMint (by advancing advance))
+
+/-- Given such a freeze, then there is no such step (`checkpoint_register.ak:589`). -/
+theorem suspended_freeze_minting_the_token_refused (s : CarriedSuspension i tx) (sn : Seq)
+    (hunter : Addr) (action : s.action = .base (.freeze sn hunter))
+    (minted : Assets.mintQty tx.observation.assets s.token ≠ 0) : False := by
+  exact minted (s.noMint (by rw [action]; rfl))
+
+/-- Given such a conviction, then there is no such step (`checkpoint_register.ak:651`). -/
+theorem suspended_conviction_minting_the_token_refused (s : CarriedSuspension i tx)
+    (convictor : Addr) (commitment : Commitment)
+    (action : s.action = .base (.convict convictor commitment))
+    (minted : Assets.mintQty tx.observation.assets s.token ≠ 0) : False := by
+  exact minted (s.noMint (by rw [action]; rfl))
+
+/-- Given such a suspension, then there is no such step (`checkpoint_register.ak:769`). -/
+theorem suspension_minting_the_token_refused (s : CarriedSuspension i tx)
+    (r : Suspension.Rotation) (suspender : Addr) (action : s.action = .suspend r suspender)
+    (minted : Assets.mintQty tx.observation.assets s.token ≠ 0) : False := by
+  exact minted (s.noMint (by rw [action]; rfl))
+
+/-- Given such a settlement, then there is no such step (`checkpoint_register.ak:817`). -/
+theorem settlement_minting_the_token_refused (s : CarriedSuspension i tx)
+    (action : s.action = .settle) (minted : Assets.mintQty tx.observation.assets s.token ≠ 0) :
+    False := by
+  exact minted (s.noMint (by rw [action]; rfl))
+
+/-- Given such a top-up, then there is no such step (`checkpoint_register.ak:886`). -/
+theorem suspended_topUp_minting_the_token_refused (s : CarriedSuspension i tx) (amount : Value)
+    (action : s.action = .base (.topUp amount))
+    (minted : Assets.mintQty tx.observation.assets s.token ≠ 0) : False := by
+  exact minted (s.noMint (by rw [action]; rfl))
+
 end CardanoKeri.Application.Custody.SpendRefusals

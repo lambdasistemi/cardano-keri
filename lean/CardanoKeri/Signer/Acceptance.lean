@@ -95,7 +95,8 @@ def SpendAccepted (i : Interpretation) (rp : CardanoKeri.Registry.Params) (p : C
     ∃ origin, s.origins aid = some origin ∧
       SuccessorHoldsItsState p origin.parameters token state out) ∧
   (action.realizedBySpend = true → ∃ d, i.deployedAt old.credential = some d) ∧
-  (action.realizedBySpend = true → old.stakingCredential = none)
+  (action.realizedBySpend = true → old.stakingCredential = none) ∧
+  (action.realizedBySpend = true → SingularApplicationHeld.Assets.mintQty tx.observation.assets token = 0)
 
 /-- A flow is paid by the outputs naming its checkpoint when each of its payments' addresses is: an
 address no payment names is owed nothing. The check a witness has to make is finite. -/
@@ -121,9 +122,9 @@ theorem SpendAccepted.extend {i rp p env token aid w w' old out action now flow 
     (path : CarrierHistory p env (releaseTerms i rp p) token aid edges s w old) :
     ∃ s', CarrierHistory p env (releaseTerms i rp p) token aid ((s, s', out) :: edges) s' w' out := by
   obtain ⟨input, created, datum, ordinary, executed, opened, writer, paid, atScript, holdsState,
-    deployed, unstaked⟩ := accepted_
+    deployed, unstaked, noMint⟩ := accepted_
   exact ⟨_, .spend path tx ⟨input, created, datum, ordinary, executed, opened, writer, rfl, paid,
-    deployed, unstaked, atScript, holdsState⟩⟩
+    deployed, unstaked, atScript, holdsState, noMint⟩⟩
 
 /-- The signer accepts a checkpoint spend. -/
 def CheckpointSignerAccepts (i : Interpretation) (rp : CardanoKeri.Registry.Params)

@@ -454,7 +454,8 @@ private theorem rotatedPath :
       spentDeployed := fun _ => ⟨_, rfl⟩
       spentUnstaked := fun _ => rfl
       atScript := fun _ _ => by decide
-      holdsState := fun _ => ⟨origin, rfl, by decide⟩ }
+      holdsState := fun _ => ⟨origin, rfl, by decide⟩
+      noMint := fun _ => by decide }
 
 /-- The checkpoint's carrier history up to the opening of the commitment: the
 pledge transaction leaves the checkpoint's output unspent. -/
@@ -508,7 +509,8 @@ private def fullConviction : CarriedSpend i fullTx where
       spentDeployed := fun _ => ⟨_, rfl⟩
       spentUnstaked := fun _ => rfl
       atScript := fun _ _ => by decide
-      holdsState := fun _ => ⟨origin, rfl, by decide⟩ }
+      holdsState := fun _ => ⟨origin, rfl, by decide⟩
+      noMint := fun _ => by decide }
 
 /-! ## What the reproduced transaction owes and pays -/
 
@@ -768,6 +770,7 @@ private def settlement : CarriedSuspension i settleTx where
   spentUnstaked := fun _ => rfl
   tokenNamed := fun _ => ⟨rfl, fun h => by simp [Suspension.SAction.advances] at h⟩
   spentHolds := fun h => by simp [Suspension.SAction.advances] at h
+  noMint := fun _ => by decide
   successor := fun _ => ⟨suspendedHeld, ⟨rfl, rfl⟩, ⟨rfl, _, rfl, rfl⟩, fun _ => ⟨rfl, rfl⟩,
     ⟨rfl, by decide⟩⟩
   paid := by
@@ -863,6 +866,7 @@ private def carries (c n : Nat) (ledger : ValidLedger initial (wall c n) (txnVie
   spentUnstaked := fun _ => rfl
   tokenNamed := fun _ => ⟨(successor rfl).2.1, fun _ => (successor rfl).2.2.1⟩
   spentHolds := fun _ => (successor rfl).2.2.2.1
+  noMint := fun _ => rfl
   successor := fun _ => by
     obtain ⟨out, created, carried, atScript, value⟩ := (successor rfl).2.2.2.2
     exact ⟨out, created, carried, fun _ => atScript, value⟩
@@ -1011,6 +1015,7 @@ private def carry (r t : Singular.TokenId)
   spentUnstaked := fun _ => rfl
   tokenNamed := fun _ => ⟨rfl, fun _ => held⟩
   spentHolds := fun _ => by decide
+  noMint := fun _ => rfl
   successor := fun _ => ⟨resultOut r, ⟨rfl, rfl⟩, datum, fun _ => ⟨rfl, rfl⟩, value⟩
 
 /-- Given the spent checkpoint holding the identifier's token of the deployment's registry and of another,

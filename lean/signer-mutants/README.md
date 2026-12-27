@@ -30,7 +30,8 @@ The campaigns recorded in `../SIGNER-STATEMENTS-MUTANTS.md`: one edit to one gua
   last run of each mutant.
   `results-third-campaign.txt`: the third campaign (D7 and D8 as rerun after the `Decidable`
   instance of `DonationIs` was written so that the mutant still builds).
-  `results-fourth-campaign.txt`: the fourth. `results-fifth-campaign.txt`: the fifth.
+  `results-fourth-campaign.txt`: the fourth. `results-fifth-campaign.txt`: the fifth. `results-whole-address.txt`:
+  the sixteen mutants of the first two written again for the whole address of a payment.
 
 To run, make a work directory `$MUT` holding: a copy of the whole `lean/` project as `$MUT/lean`;
 a copy of `lean/CardanoKeri/Signer` as `$MUT/pristine/Signer` (the tree to mutate); an empty

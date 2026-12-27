@@ -554,12 +554,12 @@ after its deadline. The observer is handed the standing checkpoint before the
 conviction, the pending output the conviction left, and the terminal state.
 -}
 terminationJourney :: CheckpointEnv -> Observer -> IO ()
-terminationJourney = terminationJourneyReading (Between (pure ()) (pure ()) (const (pure ())))
+terminationJourney = terminationJourneyReading (Between (const (pure ())) (pure ()) (const (pure ())))
 
 -- | What a reader of the identity does at the steps of its story that hand an 'Observer' no checkpoint.
 data Between = Between
-    { betweenBooked :: IO ()
-    -- ^ its registration booked and not folded
+    { betweenBooked :: TxIn -> IO ()
+    -- ^ its registration booked, the request at the given output, and not folded
     , betweenFolded :: IO ()
     -- ^ its registration folded
     , betweenTerminationBooked :: TxIn -> IO ()

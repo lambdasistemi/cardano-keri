@@ -479,11 +479,11 @@ prepareConvictActive ::
     String ->
     ConvictStoryFixture ->
     IO CheckpointInput
-prepareConvictActive = prepareConvictActiveReading (pure ()) (pure ())
+prepareConvictActive = prepareConvictActiveReading (const (pure ())) (pure ())
 
--- | 'prepareConvictActive', with what a reader of the identity does once its registration is booked, and once it is folded.
+-- | 'prepareConvictActive', with what a reader of the identity does once its registration is booked, given the request's output, and once it is folded.
 prepareConvictActiveReading ::
-    IO () ->
+    (TxIn -> IO ()) ->
     IO () ->
     CheckpointEnv ->
     [(TxIn, TxOut ConwayEra)] ->
@@ -1383,11 +1383,11 @@ productionRegisterScenarioUsingReferences ::
     [(TxIn, TxOut ConwayEra)] ->
     InceptionExport ->
     IO (CheckpointInput, (TxIn, TxOut ConwayEra))
-productionRegisterScenarioUsingReferences = productionRegisterScenarioReading (pure ()) (pure ())
+productionRegisterScenarioUsingReferences = productionRegisterScenarioReading (const (pure ())) (pure ())
 
--- | 'productionRegisterScenarioUsingReferences', stopping for a reader between the booking and the fold, and after the fold.
+-- | 'productionRegisterScenarioUsingReferences', stopping for a reader between the booking and the fold, with the request's output, and after the fold.
 productionRegisterScenarioReading ::
-    IO () ->
+    (TxIn -> IO ()) ->
     IO () ->
     CheckpointEnv ->
     [(TxIn, TxOut ConwayEra)] ->
@@ -1396,7 +1396,7 @@ productionRegisterScenarioReading ::
 productionRegisterScenarioReading booked folded env references fixture = do
     checkpointRef <- requireJust "checkpoint_register reference is absent" (listToMaybe references)
     booking <- bookRegistration env fixture
-    booked
+    booked (fst (bookingOutput booking))
     (foldTxId, validity) <- foldRegistration env folderParty booking
     let facts = registeredFacts env fixture (bookingValidity booking)
     delivered <-

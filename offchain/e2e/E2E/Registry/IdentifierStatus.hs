@@ -26,7 +26,7 @@ import Cardano.Node.Client.N2C.Types (LSQChannel, LTxSChannel)
 import Control.Monad (forM, forM_, unless, void)
 import Data.ByteString qualified as BS
 import Data.ByteString.Short qualified as SBS
-import Data.List (isInfixOf, isPrefixOf)
+import Data.List (isPrefixOf)
 import Data.Text qualified as Text
 import E2E.Checkpoint.Builders
 import E2E.Checkpoint.Devnet
@@ -71,49 +71,48 @@ identifierStatusJourney _startMs socket lsq ltxs = do
             dbg ("ckeri " <> command <> " exit " <> show code <> "\nstdout:\n" <> out <> "\nstderr:\n" <> err)
             unless (code == ExitSuccess) $ fail ("ckeri " <> command <> " of " <> aid <> " ended " <> show code <> ": " <> err)
             pure (lines out)
-        -- both commands, which say the same; a waiting booking's time left is not compared
-        says step aid wanted = do
-            answers <- forM ["status", "checkpoint"] $ \command -> run command aid
-            let steady = filter (not . ("pending-request: " `isPrefixOf`))
-            out <- case answers of
-                [status, checkpoint] | steady status == steady checkpoint -> pure status
+        -- each command's answer carries exactly the one status line and every wanted line, and the two answers are the same line for line
+        says step aid status wanted = do
+            answers <- forM ["status", "checkpoint"] $ \command -> do
+                out <- run command aid
+                let statuses = filter ("status:" `isPrefixOf`) out
+                    wrong what = fail (step <> ": " <> command <> " " <> what <> " in " <> unlines out)
+                unless (statuses == ["status: " <> status]) $ wrong ("does not carry the one line status: " <> status)
+                forM_ wanted $ \(what, holds) -> unless (any holds out) $ wrong ("has no line " <> what)
+                unless (any ("checkpoint" `isPrefixOf`) out) $ wrong "has no line that begins checkpoint"
+                pure out
+            case answers of
+                [first, second] | first == second -> pure ()
                 _ -> fail (step <> ": status and checkpoint do not say the same: " <> show answers)
-            forM_ wanted $ \(what, holds) ->
-                unless (any holds out) $ fail (step <> ": no line " <> what <> " in " <> unlines out)
-            unless (any ("checkpoint" `isPrefixOf`) out) $ fail (step <> ": no line begins checkpoint in " <> unlines out)
         line text = (show text, (== text))
         begins text = ("beginning " <> show text, (text `isPrefixOf`))
-        neverRegistered folds = [line "status: never-registered", begins ("proof: " <> folds <> " from ")]
+        proved folds = begins ("proof: " <> folds <> " from ")
         stage name checkpoint = case (name, checkpoint) of
             (Standing, Just live) ->
-                says "advanced" identifier [line "status: active", line ("checkpoint-output: " <> renderTxIn (fst (checkpointUtxo live)))]
+                says "advanced" identifier "active" [line ("checkpoint-output: " <> renderTxIn (fst (checkpointUtxo live)))]
             (Pending, Just convicted) ->
                 let holding = renderTxIn (fst (checkpointUtxo convicted))
-                 in says "convicted" identifier [line "status: pending-termination", line ("holder: convicted checkpoint " <> holding)]
-            (Terminated, Nothing) -> says "terminated" identifier [line "status: terminal", begins "proof: 2 folds from "]
+                 in says "convicted" identifier "pending-termination" [line ("holder: convicted checkpoint " <> holding)]
+            (Terminated, Nothing) -> says "terminated" identifier "terminal" [proved "2 folds"]
             _ -> fail "the termination journey handed a stage this journey does not read"
         between =
             Between
-                { betweenBooked =
-                    says
-                        "booked"
-                        identifier
-                        ( neverRegistered "0 folds"
-                            <> [("of the waiting booking", \l -> "pending-request: " `isPrefixOf` l && "booked, not folded yet" `isInfixOf` l)]
-                        )
-                , betweenFolded = says "folded" identifier [line "status: active"]
+                { betweenBooked = \request ->
+                    let waiting = "pending-request: " <> renderTxIn request <> " (booked, not folded yet), "
+                     in says "booked" identifier "never-registered" [proved "0 folds", begins waiting]
+                , betweenFolded = says "folded" identifier "active" []
                 , betweenTerminationBooked = \request ->
                     says
                         "termination booked"
                         identifier
-                        [ line "status: pending-termination"
-                        , line ("holder: termination request " <> renderTxIn request)
+                        "pending-termination"
+                        [ line ("holder: termination request " <> renderTxIn request)
                         , line "checkpoint: none (the booked termination holds its token)"
                         ]
                 }
     Dir.createDirectory workDir
-    says "before any booking" identifier (neverRegistered "0 folds")
-    says "another identifier, before any booking" other (neverRegistered "0 folds")
+    says "before any booking" identifier "never-registered" [proved "0 folds"]
+    says "another identifier, before any booking" other "never-registered" [proved "0 folds"]
     terminationJourneyReading between env stage
-    says "terminated, after the refused booking of the terminated key" identifier [line "status: terminal"]
-    says "another identifier, after the folds" other (neverRegistered "2 folds")
+    says "terminated, after the refused booking of the terminated key" identifier "terminal" [proved "2 folds"]
+    says "another identifier, after the folds" other "never-registered" [proved "2 folds"]

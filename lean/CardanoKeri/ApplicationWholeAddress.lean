@@ -20,7 +20,18 @@ theorem counted_payment_is_at_the_whole_address (i : Interpretation) (x : Observ
       x.credential = (i.addressOf refundAddress).paymentCredential ∧
       x.stakingCredential = (i.addressOf refundAddress).stakingCredential ∧
       i.repays x = some ref := by
-  sorry
+  unfold paidToNaming
+  by_cases h : (x.address == i.addressOf refundAddress && i.repays x == some ref) = true
+  · simp only [List.filter_cons, h, if_true, List.filter_nil, List.map_cons, List.map_nil,
+      List.sum_cons, List.sum_nil, Nat.add_zero, holds, true_iff]
+    simp only [Bool.and_eq_true, beq_iff_eq] at h
+    exact ⟨congrArg Address.paymentCredential h.1, congrArg Address.stakingCredential h.1, h.2⟩
+  · simp only [List.filter_cons, h, List.filter_nil, List.map_nil, List.sum_nil, Nat.lt_irrefl,
+      Bool.false_eq_true, if_false, false_iff]
+    rintro ⟨payment, stake, names⟩
+    apply h
+    simp only [Bool.and_eq_true, beq_iff_eq]
+    exact ⟨by simp only [ObservedOutput.address, payment, stake], names⟩
 
 /-- **A return that pays its refund at another address is refused.**
 Given a transaction that returns a request which owes its refund address something.
@@ -35,7 +46,27 @@ theorem return_paid_at_another_whole_address_refused (i : Interpretation) (env :
       x.credential ≠ (i.addressOf refundAddress).paymentCredential ∨
       x.stakingCredential ≠ (i.addressOf refundAddress).stakingCredential) :
     accepted i env rp cp release o = false := by
-  sorry
+  have unpaid : paidToNaming i o.outputs refundAddress ref = 0 := by
+    unfold paidToNaming
+    rw [List.filter_eq_nil_iff.mpr]
+    · rfl
+    · intro x mem h
+      simp only [Bool.and_eq_true, beq_iff_eq] at h
+      rcases elsewhere x mem h.2 with ne | ne
+      · exact ne (congrArg Address.paymentCredential h.1)
+      · exact ne (congrArg Address.stakingCredential h.1)
+  have unrouted : moneyRouted i release o = false := by
+    rw [Bool.eq_false_iff]
+    intro routed
+    unfold moneyRouted at routed
+    simp only [Bool.and_eq_true, List.all_eq_true, decide_eq_true_eq] at routed
+    have enough := routed.1 _ returned
+    have part := le_request_sum returned
+    simp only [unpaid] at enough
+    dsimp only at part enough
+    omega
+  unfold accepted
+  simp [unrouted]
 
 /-- **A refund address with no stake part is paid at its payment credential with no stake part.**
 What the check counts for it is what it counted before the stake part was read, less the outputs
@@ -46,7 +77,13 @@ theorem plain_refund_address_counts_plain_outputs (i : Interpretation) (outputs 
     paidToNaming i outputs refundAddress ref =
       ((outputs.filter fun x => x.credential == refundAddress && x.stakingCredential == none &&
         i.repays x == some ref).map (·.lovelace)).sum := by
-  sorry
+  have same : i.addressOf refundAddress = ⟨refundAddress, none⟩ := by
+    have key := i.addressOf_plain refundAddress plain
+    cases h : i.addressOf refundAddress
+    simp_all
+  unfold paidToNaming
+  rw [same]
+  congr 2
 
 /-- **The address a checkpoint records is one whole address.** Two addresses with the ledger bytes a
 checkpoint records are the same payment credential with the same stake part. This is the law a
@@ -55,6 +92,11 @@ theorem recorded_address_is_one_whole_address (i : Interpretation) (refundAddres
     (x : ObservedOutput) (recorded : CardanoKeri.Checkpoint.Addr)
     (books : i.refundTo refundAddress = some recorded) :
     i.ledgerBytes x.address = some recorded ↔ x.address = i.addressOf refundAddress := by
-  sorry
+  constructor
+  · intro here
+    exact i.ledgerBytes_injective _ _ _ here books
+  · intro same
+    rw [same]
+    exact books
 
 end CardanoKeri.Application

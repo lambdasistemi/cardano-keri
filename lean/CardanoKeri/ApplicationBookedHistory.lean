@@ -1,4 +1,5 @@
 import CardanoKeri.ApplicationCustodyHistory
+import SingularApplicationHeld.HistorySupplyProofs
 
 /-! # A folded request was booked
 
@@ -62,6 +63,35 @@ inductive ApplicationHistory (i : Interpretation) (release : PublishedRelease) :
         ∃ env rp cp, accepted i env rp cp release tx.observation = true) :
       ApplicationHistory i release w'
 
+/-- **A token of the application's policy some output holds was minted by an accepted transaction.** -/
+theorem held_token_was_minted (i : Interpretation) (release : PublishedRelease) {w : CandidateWorld}
+    (past : ApplicationHistory i release w) {asset : TokenId}
+    (own : asset.policy = release.applicationPolicy) (held : 0 < totalQuantity w.unspent asset) :
+    ∃ o env rp cp, accepted i env rp cp release o = true ∧
+      0 < SingularApplicationHeld.Assets.mintQty o.assets asset := by
+  induction past with
+  | initial w none_ =>
+    have supported : asset ∈ assetSupport w.unspent := by
+      apply Classical.byContradiction
+      intro absent
+      rw [HistoryProofs.total_absent _ _ absent] at held
+      exact Nat.lt_irrefl 0 held
+    obtain ⟨x, mem, inside⟩ := List.mem_flatMap.mp supported
+    exact absurd own (none_ x mem asset (by simpa [assetSupport] using inside))
+  | @step w w' past tx policyRuns ih =>
+    by_cases before : 0 < totalQuantity w.unspent asset
+    · exact ih before
+    · have each := HistoryProofs.conserved_at _ _ _ tx.ledger.assetsConserved asset
+      have minted : 0 < SingularApplicationHeld.Assets.mintQty tx.observation.assets asset := by
+        simp only [Int.ofNat_eq_natCast] at each
+        omega
+      obtain ⟨q, inside, _⟩ := exists_pos_of_sum_pos minted
+      obtain ⟨entry, kept, _⟩ := List.mem_map.mp inside
+      obtain ⟨member, same⟩ := List.mem_filter.mp kept
+      have eq := SingularApplicationHeld.Proofs.token_eq _ _ same
+      obtain ⟨env, rp, cp, ok⟩ := policyRuns ⟨entry, member, by rw [eq]; exact own⟩
+      exact ⟨tx.observation, env, rp, cp, ok, minted⟩
+
 /-- **A folded request was booked.** Given a ledger history in which the application's policy runs, and
 a next transaction whose actions pass the application's checks. When it folds a request. Then the
 request commits a checkpoint datum: an accepted booking minted the approval the request carries, and
@@ -78,6 +108,45 @@ theorem folded_requests_were_booked (i : Interpretation) (release : PublishedRel
         p = .registrationApproval data.registry data.key data.holdingAddress data.initialDatum
           data.deposit) :
     FoldedRequestsBooked i tx.observation := by
-  sorry
+  intro ref index folds request data named reads
+  have checks := List.all_eq_true.mp checked _ folds
+  simp only [action, named, reads] at checks
+  have input := namedInput_mem named
+  have shape : registrationShape .none i.hash i.code release request data = true := by
+    unfold spendRegistration at checks
+    split at checks
+    · contradiction
+    · simp only [Bool.and_eq_true] at checks
+      exact checks.1.1.2
+  have one : quantity request (registrationAsset i.hash i.code release data) = 1 := by
+    simp only [registrationShape, appGuard, none_beq_flip, Bool.false_eq_true, if_false,
+      Bool.and_eq_true] at shape
+    exact exactAssets_single shape.1.2
+  have present := tx.ledger.inputsPresent request input
+  have held : 0 < totalQuantity w.unspent (registrationAsset i.hash i.code release data) := by
+    have part := le_sum_of_mem' (List.mem_map_of_mem
+      (f := fun output => quantity output (registrationAsset i.hash i.code release data)) present)
+    unfold totalQuantity
+    simp only [one] at part
+    omega
+  obtain ⟨o, env', rp', cp', ok, minted⟩ := held_token_was_minted i release past rfl held
+  obtain ⟨at_, output, booked, member, placed, decodes, _, _, _, datum, _⟩ :=
+    registration_approval_requires_inception i env' rp' cp' release o ok
+      (unique request input data reads) minted
+  have booking : bookRegistration i env' rp' cp' release o output = true := by
+    unfold accepted at ok
+    simp only [Bool.and_eq_true] at ok
+    have act := List.all_eq_true.mp ok.1.1.1.2 _ member
+    simp only [action, placed, Bool.and_eq_true] at act
+    exact act.2
+  have initial := booking_initial_state booking decodes
+  rw [datum] at initial
+  unfold initialStateDatum at initial
+  split at initial
+  · split at initial
+    · rename_i d _ read _
+      rw [read]; rfl
+    · contradiction
+  · contradiction
 
 end CardanoKeri.Application

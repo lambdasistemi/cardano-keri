@@ -41,6 +41,7 @@ module CheckpointTxBuilder (
     walletMountGuardControl,
     walletMountJourney,
     registryGroupJourney,
+    registryStakeRefundJourney,
     attestationCommandsJourney,
     largeDenominatorJourney,
     referenceInputMarginsRotationFixture,

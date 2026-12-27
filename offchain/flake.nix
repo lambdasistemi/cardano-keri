@@ -1531,6 +1531,11 @@
                 ];
                 protocol11 = wideWindowGenesis;
               };
+              registry-stake-refund = {
+                # A return to a refund address with a stake part, accepted by the chain, judged with the shipped rules by the wallet of who returns it.
+                matches = [ "#769 a return to a refund address with a stake part" ];
+                protocol11 = externalWindowGenesis;
+              };
               suspension = {
                 # The suspension of a checkpoint on a bonded claim, on one registry deployed with a claim window of forty seconds: refutation, settlement, top-up and lift.
                 matches =
@@ -1614,6 +1619,7 @@
               "registry-external-advance"
               "registry-attestation"
               "registry-vault-fold"
+              "registry-stake-refund"
               "registry-signed-exports"
               "suspension"
               "double-satisfaction-return"

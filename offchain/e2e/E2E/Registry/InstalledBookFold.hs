@@ -15,6 +15,7 @@ module E2E.Registry.InstalledBookFold (
     walletMountJourney,
     walletMountGuardControl,
     registryGroupJourney,
+    registryStakeRefundJourney,
     attestationCommandsJourney,
     bookingSettlementsJourney,
     bookingRefusedWithoutAttestationJourney,
@@ -1173,6 +1174,91 @@ registryExternalJourney _startMs socket lsq ltxs = do
     unless (returnerAfter - returnerBefore == minimumTip params' - returnFee) $ fail "the returner did not gain exactly the tip less the fee"
     spentRequest <- withinSecs 30 "query the returned request" (queryUTxOByTxIn provider (Set.singleton secondRef))
     unless (Map.null spentRequest) $ fail "the returned request is still unspent"
+    Dir.removeDirectoryRecursive (setupScratch setup)
+
+{- | A request booked with a refund address that has a stake part is returned after its deadline, and the returner's wallet judges the return with the shipped rules before signing (issue 769). The chain accepts
+the return, which pays the whole address the booking named. The control is a second request, booked with an address without a stake part and returned the same way: the same package and the same overlay judge it.
+-}
+registryStakeRefundJourney :: Integer -> FilePath -> LSQChannel -> LTxSChannel -> IO ()
+registryStakeRefundJourney _startMs socket lsq ltxs = do
+    setup <- externalSetup socket lsq ltxs
+    exportPath <- getDataFileName "deployment-test/fixtures/keripy-joint-handover.cesr"
+    let provider = setupProvider setup
+        params' = setupParameters setup
+        step = setupStep setup
+        node = setupNode setup
+        files = setupFiles setup
+        work = worldWork (setupWorld setup)
+        registerArgs = ["registry", "register"] <> node <> files <> ["--kli-export", exportPath]
+        returnArgs request = ["registry", "return"] <> node <> files <> ["--request", requestText request]
+        payer = setupPayer setup
+        stakedAddress = seedAddress (offlineAddress payer)
+        read' ref = do
+            found <- withinSecs 30 "query output" (queryUTxOByTxIn provider (Set.singleton ref))
+            requireJust "the node holds no such output" (Map.lookup ref found)
+        wallet label args input = do
+            (code, out, err) <- withinSecs 600 label (Proc.readProcessWithExitCode "ckeri" ("wallet" : args) input)
+            dbg (label <> " exit " <> show code <> "\nstdout:\n" <> out <> "\nstderr:\n" <> err)
+            pure (code, out, err)
+        wallet' label args input = do
+            (code, out, err) <- wallet label args input
+            unless (code == ExitSuccess) $ fail (label <> " exited " <> show code <> ": " <> take 900 err <> take 900 out)
+            pure out
+    let packagePath = work </> "step-package"
+        overlayPath = work </> "returner.overlay.ttl"
+    (packageCode, _, packageErr) <- setupRun setup "rules package" (["registry", "rules-package"] <> node <> files <> ["--package-out", packagePath])
+    unless (packageCode == ExitSuccess) $ fail ("the rules package is not written: " <> take 900 packageErr)
+    overlay <- wallet' "the returner's overlay" ["local-overlay", "--signing-key-vault", offlineVault (setupReturner setup), "--passphrase-fd", "0", "--network-magic", "42"] (externalPassphrase <> "\n")
+    writeFile overlayPath overlay
+    let settled label address = sum . map (unCoin . (^. coinTxOutL) . snd) <$> withinSecs 30 (label <> ": query the refund address") (queryUTxOs provider address)
+        returned label address (ref, booking) = do
+            request <- read' ref
+            unless (requestRefundAddress booking == Tx.plutusAddressOf address) $ fail (label <> ": the booking does not name that refund address, stake part included")
+            before <- settled label address
+            awaitChainPastDeadline (setupWorld setup) ("return " <> label) (requestProcessDeadline booking)
+            transactions <- step ("return " <> label) (returnArgs ref) (setupReturner setup)
+            one <- case transactions of
+                [single] -> pure single
+                found -> fail (label <> ": the return stages " <> show (length found) <> " transactions, not one")
+            after <- settled label address
+            unless (after - before == unCoin (request ^. coinTxOutL) - minimumTip params') $ fail (label <> ": the refund address did not gain exactly the request's lovelace less the tip")
+            unless (any ((== address) . (^. addrTxOutL)) (one ^. bodyTxL . outputsTxBodyL)) $ fail (label <> ": the return has no output at the whole address the booking named")
+            let bundlePath = work </> (map (\c -> if c `elem` (" /:" :: String) then '-' else c) ("return " <> label) <> ".bundle")
+            wallet ("rules over the return " <> label) ["bundle", "check", bundlePath, "--rules", packagePath, "--local-overlay", overlayPath] ""
+    plainBooking <- step "booking without a stake part" registerArgs payer >>= bookedIn "without a stake part"
+    plain <- returned "without a stake part" (offlineAddress payer) plainBooking
+    -- the command of this release takes no wallet address with a stake part (Singular's issue 909), so the library books in the name of one
+    let record = setupRecord setup
+        resolveRef label reference = do
+            let ix = txInOfReference reference
+            out <- read' ix
+            dbg (label <> " at " <> show ix)
+            pure (ix, out)
+    applicationRef <- resolveRef "application" (Files.scriptOutput (Files.recordApplication record))
+    stateRef <- resolveRef "state" (Files.scriptOutput (Files.recordState record))
+    attestationRef <- resolveRef "booking attestation" (Files.scriptOutput (Files.recordAttestation record))
+    hashProofRef <- resolveRef "hash proof" (Files.scriptOutput (Files.recordHashProof record))
+    configurationOut <- resolveRef "configuration" (Files.recordConfiguration record)
+    let env =
+            (setupEnv setup)
+                { envRefund = stakedAddress
+                , envApplicationReference = Just applicationRef
+                , envStateReference = Just stateRef
+                , envAttestationReference = Just attestationRef
+                , envHashProofReference = Just hashProofRef
+                , envConfiguration = Just configurationOut
+                }
+    inception <- BS.readFile exportPath >>= either fail pure . parseInceptionExport
+    proof <- mintHashProof env (ownerParty env) inception
+    submission <- retryExpired "booking with a stake part" $ do
+        (validity, plannedAt) <- wideValidity env Nothing "booking with a stake part"
+        submitTwoPassPlanned (Just plannedAt) (ownerParty env) env "booking with a stake part" (bookingTx env inception proof (registrationRecord env inception validity) validity 0)
+    stakedBooking <- bookedIn "with a stake part" [submissionTx submission]
+    _ <- pollOutput provider (submissionId submission) [0] (const True) >>= requireJust "the booking with a stake part did not settle"
+    staked <- returned "with a stake part" stakedAddress stakedBooking
+    let verdict (code, out, err) = (code, take 3000 (out <> err))
+    unless (fst (verdict plain) == ExitSuccess) $ fail ("the rules refuse the control, a return to an address without a stake part: " <> show (verdict plain))
+    unless (fst (verdict staked) == ExitSuccess) $ fail ("the rules refuse an honest return to an address with a stake part: " <> show (verdict staked))
     Dir.removeDirectoryRecursive (setupScratch setup)
 
 {- | The advance of a registered key through the external route: an identity whose export holds its inception and its rotation is booked and folded

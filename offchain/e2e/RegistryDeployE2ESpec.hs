@@ -28,6 +28,7 @@ import CheckpointTxBuilder (
     registryExternalAdvanceJourney,
     registryExternalJourney,
     registryGroupJourney,
+    registryStakeRefundJourney,
     spellingExportJourney,
     stagedFacadeDevnetStarted,
     walletMountGuardControl,
@@ -58,6 +59,10 @@ spec = do
         it
             "stages the advance of a registered key for the payer's address with nothing sent, passes the pre-signing inspection, signs offline, has Singular send it, and finds the successor the rotation writes at the active token of the rotated key state"
             (stagedFacadeDevnetStarted True 1_800 registryExternalAdvanceJourney)
+    describe "#769 a return to a refund address with a stake part, judged by the returner's wallet with the shipped rules" $
+        it
+            "returns one request to an address without a stake part and one to an address with one, each accepted by the chain and paid at the whole address its booking named, and the shipped rules pass both"
+            (stagedFacadeDevnetStarted True 1_800 registryStakeRefundJourney)
     describe "#740 ckeri wallet send, sign and submit, through the mount of the installed command" $ do
         it
             "pays from a vault with send alone, then writes a bundle with send --bundle, signs it from the vault with sign and sends it with submit, and finds each payment on the chain, the second under the identity the bundle names"

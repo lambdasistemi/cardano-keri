@@ -21,7 +21,7 @@ allowed|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Command/Line
 >     [ "--koios-url"
 
 allowed|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Command/Read.hs|the --koios-url and --koios-token-file settings of the read commands and their refusal texts
->     hPutStrLn stderr ("ckeri: " <> renderCLIError (BadValue "--koios-url" notAnAddress))
+>     hPutStrLn stderr ("ckeri: " <> renderCLIErrorFor "ckeri" (BadValue "--koios-url" notAnAddress))
 >                 , providerTokenFile = rrKoiosTokenFile flags
 >             Left "registry-flags-without-registry: --koios-token-file and --network-time are for the rebuilt registry, which is chosen with --state-token (or --registry) and --blueprint"
 >             flagSetting "koios-token-file" "File holding the Koios bearer token, read by the transport (rebuilt registry)"
@@ -54,3 +54,10 @@ allowed|offchain/cli/Cardano/KERI/CLI/SharedSettings.hs|the shared wallet settin
 >     , ("koios-token-file", "koios-token-file in the wallet configuration file, or CWT_KOIOS_TOKEN_FILE")
 >     [ ("koios-url", "koios-url in the wallet configuration file, or CWT_KOIOS_URL")
 > The network and the provider are the shared wallet settings, read here as Singular reads them: the flags of the line, the @CWT_@ variables and the wallet configuration file, and given to opt-env-conf as flags. The names ckeri read them from before, the variables @CKERI_KOIOS_URL@ and its neighbours and the keys of its own configuration file, are refused by name.
+
+allowed|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Command/Deploy.hs|the --koios-url and --koios-token-file settings named in the status line a stopped deploy prints
+>             <> concat [["--koios-token-file", "FILE"] | Just _ <- [providerTokenFile provider]]
+>         ["ckeri", "status", "--koios-url", shownAddress (providerUrl provider), "--network-magic", show (providerMagic provider)]
+
+allowed|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Command/Common.hs|the --koios-token-file setting named where the status line of a stopped deploy is explained
+>                     : ["(FILE: the file that holds your provider token)" | "--koios-token-file FILE" `isInfixOf` creationStatus creation]

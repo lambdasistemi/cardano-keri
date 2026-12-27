@@ -261,7 +261,7 @@ spec = describe "the registry command line is read by Singular's reader" $ do
             it form $
                 forM_ [["registry", "fold"], ["registry"], ["attestation", "read"]] $ \words' ->
                     firstLine (words' <> [given])
-                        `shouldBe` Just ("ckeri: not a command singular supports: " <> unwords (words' <> [shown]))
+                        `shouldBe` Just ("ckeri: not a command ckeri supports: " <> unwords (words' <> [shown]))
     describe "retired spellings of return keep --request" $
         it "registry return accepts --request" $
             firstLine (line Return ["--signing-key", "k"] <> provider) `shouldBe` Nothing

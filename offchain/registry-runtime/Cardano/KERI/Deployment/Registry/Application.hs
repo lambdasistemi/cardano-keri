@@ -14,6 +14,7 @@ and reports it as one the application did not accept.
 -}
 module Cardano.KERI.Deployment.Registry.Application (
     keriApplication,
+    keriRequests,
 ) where
 
 import Cardano.KERI.AID.Application (ApplicationParameters (..), RegistrationData (..), SpendAction (..), spendActionData)
@@ -42,12 +43,37 @@ import Singular.State.Fold (
 -- | The application of a registry the files name, with the outputs that carry its code and configuration.
 keriApplication :: RegistryDeployment -> RegistryReferences -> Application
 keriApplication deployment references =
+    (keriRequests deployment)
+        { appReferences = [referenceApplication references, referenceConfiguration references]
+        , appFold = fold
+        }
+  where
+    policy = applicationPolicyId deployment
+
+    -- each request is spent with the fold action naming the output that holds its key's token, each approval
+    -- is burned, and the application's code and the configuration are read by reference
+    fold folded = do
+        forM_ folded $ \request ->
+            Tx.spendScript
+                (foldedRequest request)
+                (BuiltinData (spendActionData (FoldRegistration (maybe 0 toInteger (foldedHolding request)))))
+        Tx.mint policy (Map.fromListWith (+) [(foldedApproval request, -1) | request <- folded]) (BuiltinData (List []))
+        Tx.reference (fst (referenceApplication references))
+        Tx.reference (fst (referenceConfiguration references))
+        -- the treasury is paid the registration cost of each folded request
+        Tx.donateToTreasury (Coin (fromIntegral (length folded) * registrationCost (registryParameters (deploymentTerms deployment))))
+
+{- | What of the application's outputs is a request and which one holds its configuration: the part of the application that
+discovery of the waiting requests reads. It folds nothing.
+-}
+keriRequests :: RegistryDeployment -> Application
+keriRequests deployment =
     Application
         { appPolicy = policy
         , appDecode = \_ _ out -> decode out
         , appIsConfiguration = isConfiguration
-        , appReferences = [referenceApplication references, referenceConfiguration references]
-        , appFold = fold
+        , appReferences = []
+        , appFold = \_ -> pure ()
         }
   where
     policy = applicationPolicyId deployment
@@ -78,16 +104,3 @@ keriApplication deployment references =
         MaryValue _ (MultiAsset assets) ->
             (Map.lookup policy assets >>= Map.lookup configurationName) == Just 1
     configurationName = AssetName (SBS.toShort (configurationTokenName registry))
-
-    -- each request is spent with the fold action naming the output that holds its key's token, each approval
-    -- is burned, and the application's code and the configuration are read by reference
-    fold folded = do
-        forM_ folded $ \request ->
-            Tx.spendScript
-                (foldedRequest request)
-                (BuiltinData (spendActionData (FoldRegistration (maybe 0 toInteger (foldedHolding request)))))
-        Tx.mint policy (Map.fromListWith (+) [(foldedApproval request, -1) | request <- folded]) (BuiltinData (List []))
-        Tx.reference (fst (referenceApplication references))
-        Tx.reference (fst (referenceConfiguration references))
-        -- the treasury is paid the registration cost of each folded request
-        Tx.donateToTreasury (Coin (fromIntegral (length folded) * registrationCost (registryParameters (deploymentTerms deployment))))

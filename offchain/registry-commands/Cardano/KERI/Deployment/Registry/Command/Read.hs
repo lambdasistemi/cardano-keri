@@ -44,7 +44,7 @@ import Cardano.KERI.Deployment.Registry.Command.Common (
     zeroSpend,
  )
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (recordConfiguration))
-import Cardano.KERI.Deployment.Registry.Pending (PendingBooking (..), pendingBookings)
+import Cardano.KERI.Deployment.Registry.Pending (PendingBooking (..), pastDeadlineAdvice, pendingBookings)
 import Cardano.KERI.Deployment.Registry.Provider (renderProviderNotBuilt, shownHost, withRegistryProvider)
 import Cardano.KERI.Deployment.Registry.ProviderRuntime (latestSessionOf)
 import Cardano.KERI.Deployment.Registry.Readback (
@@ -311,7 +311,7 @@ renderWaiting = \case
     Just bookings ->
         [ "pending-request: "
             <> renderTxIn (bookingRef booking)
-            <> " (booked, not folded yet), deposit "
+            <> (if bookingPast booking then " (booked, past its deadline: " <> pastDeadlineAdvice (renderTxIn (bookingRef booking)) <> "), deposit " else " (booked, not folded yet), deposit ")
             <> show (bookingDeposit booking)
             <> " lovelace, deadline "
             <> renderInstantUtc (bookingDeadline booking)

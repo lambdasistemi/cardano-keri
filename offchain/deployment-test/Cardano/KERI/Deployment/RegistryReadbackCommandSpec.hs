@@ -61,7 +61,7 @@ import Cardano.KERI.Deployment.RegistryReadbackSpec (
     topsUp,
     worldOf,
  )
-import Cardano.KERI.Deployment.RegistrySingularFold (foldedOrFail)
+import Cardano.KERI.Deployment.RegistrySingularFold (foldedOrFail, sessionOf)
 import Cardano.KERI.Deployment.RegistryTestSupport (providerOver)
 import Cardano.KERI.Deployment.RegistryTokenFixture (trapResolver)
 import Cardano.KERI.Deployment.RegistryTransactionsSpec (producedBy)
@@ -256,7 +256,8 @@ spec = describe "ckeri checkpoint and ckeri status over the rebuilt registry" $ 
     describe "#713 the requests pending for the identifier" $ do
         it "checkpoint and status list a booking that waits, beside there being no checkpoint" $
             withBookings 1 $ \listed world bookings -> do
-                (outcome, printed) <- listed (live world) "kli-export-single.cesr"
+                served <- live world
+                (outcome, printed) <- listed served "kli-export-single.cesr"
                 outcome `shouldBe` ExitSuccess
                 printed `shouldSatisfy` any ("checkpoint: none" `isPrefixOf`)
                 pendingLines printed `shouldBe` map pendingLine bookings
@@ -264,20 +265,29 @@ spec = describe "ckeri checkpoint and ckeri status over the rebuilt registry" $ 
             withBookings 2 $ \listed world bookings -> case bookings of
                 [first', second'] -> do
                     _ <- foldedOrFail world (bookedAt first')
-                    (outcome, printed) <- listed (live world) "kli-export-single.cesr"
+                    served <- live world
+                    (outcome, printed) <- listed served "kli-export-single.cesr"
                     outcome `shouldBe` ExitSuccess
                     printed `shouldSatisfy` any ("checkpoint-output: " `isPrefixOf`)
                     pendingLines printed `shouldBe` [pendingLine second']
                 _ -> expectationFailure "two bookings were expected"
+        it "checkpoint and status say that a booking past its deadline can only be returned" $
+            withBookings 1 $ \listed world bookings -> do
+                Chain.setTip world 10_095
+                served <- live world
+                (outcome, printed) <- listed served "kli-export-single.cesr"
+                outcome `shouldBe` ExitSuccess
+                pendingLines printed `shouldBe` map pastLine bookings
         it "checkpoint and status say the provider shows none when only another identifier has a booking" $
             withBookings 1 $ \listed world _ -> do
-                (outcome, printed) <- listed (live world) "kli-export-2-of-5.cesr"
+                served <- live world
+                (outcome, printed) <- listed served "kli-export-2-of-5.cesr"
                 outcome `shouldBe` ExitSuccess
                 pendingLines printed `shouldBe` ["pending-requests: the provider shows none for this identifier"]
         it "checkpoint and status say the pending requests were not read, and still print the checkpoint's state" $
             withBookings 1 $ \listed world _ -> do
-                let holding = live world
-                    withoutPolicy = holding{outputs = \case HoldingPolicy _ -> pure (Left (BackendReadFailure "secret-in-the-reason")); query -> outputs holding query}
+                holding <- live world
+                let withoutPolicy = holding{outputs = \case HoldingPolicy _ -> pure (Left (BackendReadFailure "secret-in-the-reason")); query -> outputs holding query}
                 (outcome, printed) <- listed withoutPolicy "kli-export-single.cesr"
                 outcome `shouldBe` ExitSuccess
                 printed `shouldSatisfy` any ("checkpoint: none" `isPrefixOf`)
@@ -814,14 +824,27 @@ pendingLine booking =
         <> show (bookedDeadline booking)
         <> " ms)"
 
--- | A session that answers output queries from what the world's chain holds when it is asked.
-live :: Chain.World -> Session NoWitness IO
-live world =
-    (outputsSession Map.empty)
-        { outputs = \query -> do
-            chain <- readIORef (Chain.worldChain world)
-            outputs (outputsSession (chainOutputs chain)) query
-        }
+-- | The line of a booking past its deadline: what it can no longer do, what is still locked, and the command that returns it.
+pastLine :: Booking -> String
+pastLine booking =
+    "pending-request: "
+        <> renderTxIn (bookedAt booking)
+        <> " (booked, past its deadline: it can no longer be folded; its deposit is still locked until it is returned: ckeri registry return --request "
+        <> renderTxIn (bookedAt booking)
+        <> "; a new booking is needed), deposit "
+        <> show (bookedDeposit booking)
+        <> " lovelace, deadline "
+        <> renderInstantUtc (bookedDeadline booking)
+        <> " ("
+        <> show (bookedDeadline booking)
+        <> " ms)"
+
+-- | A session that answers from what the world's chain holds when it is asked, with its tip and the tip's time.
+live :: Chain.World -> IO (Session NoWitness IO)
+live world = do
+    chain <- readIORef (Chain.worldChain world)
+    served <- sessionOf (Chain.runtimeOf noFaults world) chain []
+    pure served{outputs = \query -> readIORef (Chain.worldChain world) >>= \now -> outputs (outputsSession (chainOutputs now)) query}
 
 {- | A world in which the identifier of the single-key export was booked so many times and nothing folded, with a way to run both
 read commands, which must print the same, on a session and for the identifier of an export.

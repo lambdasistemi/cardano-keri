@@ -1540,6 +1540,13 @@
                 matches = [ "#769 a return to a refund address with a stake part" ];
                 protocol11 = externalWindowGenesis;
               };
+              registry-plain-refund = {
+                # The control of registry-stake-refund, on a registry of its own: most of each journey is waiting for a request's deadline on the chain, and the two one after the other took 1,469 s of the 1,800
+                # an example may take.
+                matches =
+                  [ "#769 a return to a refund address without a stake part" ];
+                protocol11 = externalWindowGenesis;
+              };
               suspension = {
                 # The suspension of a checkpoint on a bonded claim, on one registry deployed with a claim window of forty seconds: refutation, settlement, top-up and lift.
                 matches =
@@ -1624,6 +1631,7 @@
               "registry-attestation"
               "registry-vault-fold"
               "registry-stake-refund"
+              "registry-plain-refund"
               "registry-signed-exports"
               "suspension"
               "double-satisfaction-return"

@@ -28,6 +28,7 @@ import CheckpointTxBuilder (
     registryExternalAdvanceJourney,
     registryExternalJourney,
     registryGroupJourney,
+    registryPlainRefundJourney,
     registryStakeRefundJourney,
     spellingExportJourney,
     stagedFacadeDevnetStarted,
@@ -61,8 +62,12 @@ spec = do
             (stagedFacadeDevnetStarted True 1_800 registryExternalAdvanceJourney)
     describe "#769 a return to a refund address with a stake part, judged by the returner's wallet with the shipped rules" $
         it
-            "returns one request to an address without a stake part and one to an address with one, each accepted by the chain and paid at the whole address its booking named, and the shipped rules pass both"
+            "returns a request to an address with a stake part: the shipped rules pass the return before it is signed, and the chain accepts it, paid at the whole address the booking named"
             (stagedFacadeDevnetStarted True 1_800 registryStakeRefundJourney)
+    describe "#769 a return to a refund address without a stake part, judged the same way (the control)" $
+        it
+            "returns a request to an address without a stake part, losing the first window on purpose: the shipped rules judge both bundles, and the chain accepts the second, paid at the address the booking named"
+            (stagedFacadeDevnetStarted True 1_800 registryPlainRefundJourney)
     describe "#740 ckeri wallet send, sign and submit, through the mount of the installed command" $ do
         it
             "pays from a vault with send alone, then writes a bundle with send --bundle, signs it from the vault with sign and sends it with submit, and finds each payment on the chain, the second under the identity the bundle names"

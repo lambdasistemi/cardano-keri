@@ -15,6 +15,7 @@ module E2E.Registry.InstalledBookFold (
     walletMountJourney,
     walletMountGuardControl,
     registryGroupJourney,
+    registryPlainRefundJourney,
     registryStakeRefundJourney,
     attestationCommandsJourney,
     bookingSettlementsJourney,
@@ -1202,23 +1203,18 @@ registryExternalJourney _startMs socket lsq ltxs = do
     unless (Map.null spentRequest) $ fail "the returned request is still unspent"
     Dir.removeDirectoryRecursive (setupScratch setup)
 
-{- | A request booked with a refund address that has a stake part is returned after its deadline, and the returner's wallet judges the return with the shipped rules before signing (issue 769). The chain accepts
-the return, which pays the whole address the booking named. The control is a second request, booked with an address without a stake part and returned the same way: the same package and the same overlay judge it.
+{- | The return of a booked request after its deadline, judged before it is signed: the returner's wallet runs the rule package @ckeri registry rules-package@ writes for the registry over the staged bundle, with the
+returner's own overlay. The result takes a label, the loss of the first window when the step is to stage twice, the whole address the booking must name and the request; it returns the attempts the rules judged. The
+chain must hold the transaction the rules judged last, with one output at that whole address, and the address must gain exactly the request's lovelace less the tip.
 -}
-registryStakeRefundJourney :: Integer -> FilePath -> LSQChannel -> LTxSChannel -> IO ()
-registryStakeRefundJourney _startMs socket lsq ltxs = do
-    setup <- externalSetup socket lsq ltxs
-    exportPath <- getDataFileName "deployment-test/fixtures/keripy-joint-handover.cesr"
+judgedReturns :: ExternalSetup -> IO (String -> Maybe Integer -> Addr -> (TxIn, RegistrationData) -> IO [Int])
+judgedReturns setup = do
     let provider = setupProvider setup
         params' = setupParameters setup
-        step = setupStep setup
         node = setupNode setup
         files = setupFiles setup
         work = worldWork (setupWorld setup)
-        registerArgs = ["registry", "register"] <> node <> files <> ["--kli-export", exportPath]
         returnArgs request = ["registry", "return"] <> node <> files <> ["--request", requestText request]
-        payer = setupPayer setup
-        stakedAddress = seedAddress (offlineAddress payer)
         read' ref = do
             found <- withinSecs 30 "query output" (queryUTxOByTxIn provider (Set.singleton ref))
             requireJust "the node holds no such output" (Map.lookup ref found)
@@ -1265,10 +1261,36 @@ registryStakeRefundJourney _startMs socket lsq ltxs = do
             unless (map snd (take 1 attempts) == [[txIdTx one]] && txIdTx one `notElem` earlier) $
                 fail (label <> ": the rules did not judge the transaction the chain holds last: judged, the latest first, " <> show attempts <> "; on the chain " <> show (txIdTx one))
             pure (reverse (map fst attempts))
-    plainBooking <- step "booking without a stake part" registerArgs payer >>= bookedIn "without a stake part"
-    -- the control loses its first window on purpose, so that the rules are seen to judge the bundle that is signed and not the one that was given up
-    plain <- returned "without a stake part" (Just 0) (offlineAddress payer) plainBooking
-    unless (plain == [1, 2]) $ fail ("the return that lost its first window was judged at the attempts " <> show plain <> ", not at the first and the second")
+    pure returned
+
+{- | The control of 'registryStakeRefundJourney': a request booked with an address without a stake part is returned after its deadline, judged by the package and an overlay written the same way. The return
+loses its first window on purpose, so that the rules are seen to judge the bundle that is signed and not the one that was given up.
+-}
+registryPlainRefundJourney :: Integer -> FilePath -> LSQChannel -> LTxSChannel -> IO ()
+registryPlainRefundJourney _startMs socket lsq ltxs = do
+    setup <- externalSetup socket lsq ltxs
+    exportPath <- getDataFileName "deployment-test/fixtures/keripy-joint-handover.cesr"
+    returned <- judgedReturns setup
+    let payer = setupPayer setup
+        registerArgs = ["registry", "register"] <> setupNode setup <> setupFiles setup <> ["--kli-export", exportPath]
+    booking <- setupStep setup "booking without a stake part" registerArgs payer >>= bookedIn "without a stake part"
+    attempts <- returned "without a stake part" (Just 0) (offlineAddress payer) booking
+    unless (attempts == [1, 2]) $ fail ("the return that lost its first window was judged at the attempts " <> show attempts <> ", not at the first and the second")
+    Dir.removeDirectoryRecursive (setupScratch setup)
+
+{- | A request booked with a refund address that has a stake part is returned after its deadline, and the returner's wallet judges the return with the shipped rules before signing (issue 769). The chain accepts
+the return, which pays the whole address the booking named.
+-}
+registryStakeRefundJourney :: Integer -> FilePath -> LSQChannel -> LTxSChannel -> IO ()
+registryStakeRefundJourney _startMs socket lsq ltxs = do
+    setup <- externalSetup socket lsq ltxs
+    exportPath <- getDataFileName "deployment-test/fixtures/keripy-joint-handover.cesr"
+    returned <- judgedReturns setup
+    let provider = setupProvider setup
+        stakedAddress = seedAddress (offlineAddress (setupPayer setup))
+        read' ref = do
+            found <- withinSecs 30 "query output" (queryUTxOByTxIn provider (Set.singleton ref))
+            requireJust "the node holds no such output" (Map.lookup ref found)
     -- the command of this release takes no wallet address with a stake part (Singular's issue 909), so the library books in the name of one
     let record = setupRecord setup
         resolveRef label reference = do

@@ -6,17 +6,23 @@
 # A mutant is one literal edit of a place that reads the address of a payment: what the application counts
 # towards a return (`paidToNaming`), what the signer reads as a refund, sums and leaves free at the payer's
 # address (`isRefund`, `paidNaming`, `owedToPayer`), and what it reads as a checkpoint's payment
-# (`paymentOf`). It is killed only if both hold: every probe its row names turns false, and every theorem
+# (`paymentOf`), what the checkpoint's validator sums (`paidToAddressNaming`), the totals of a transaction
+# (`paidTo`, `paidToAddress`), and how the vectors read and write a real address (`Vectors.addressOf`,
+# `Vectors.ledgerBytes`). It is killed only if both hold: every probe its row names turns false, and every theorem
 # its row names no longer elaborates. A proof that breaks for another reason, with a probe still true, is
 # not a kill (the rule of the other mutant ledgers). A row whose probe column is `-` names no probe: it
-# edits a proposition that no computation reads, and only its theorems judge it.
+# edits a proposition that no computation reads, and only its theorems judge it. The first line of the
+# ledger says how many rows it has: a ledger that is empty or has lost a row is refused.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 dir=${1:-whole-address-mutants}
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 declare -A source=(
-  [Application]=CardanoKeri/Application.lean [Statements]=CardanoKeri/Signer/Statements.lean
+  [Application]=CardanoKeri/Application.lean [Totals]=CardanoKeri/Application.lean
+  [Custody]=CardanoKeri/ApplicationCustodyHistory.lean
+  [Composed]=CardanoKeri/RefundComposition.lean [Vectors]=CardanoKeri/ApplicationVectors.lean
+  [Statements]=CardanoKeri/Signer/Statements.lean
   [Acceptance]=CardanoKeri/Signer/Acceptance.lean [Counted]=CardanoKeri/ApplicationWholeAddress.lean
   [Signer]=CardanoKeri/Signer/WholeAddress.lean [Controls]=CardanoKeri/Signer/WholeAddressControls.lean)
 sha256sum "${source[@]}" "$dir"/{Probes.lean,mutants.tsv} whole-address-mutants/run.sh
@@ -24,11 +30,15 @@ for part in Counted Signer Controls; do cp "${source[$part]}" "$work/$part.lean"
 # Of the larger modules, only what is stated about payments and acceptance: the part of a file from the line
 # that starts with $2 up to the line that starts with $3, in the file's own namespace.
 excerpt() {
-  awk -v from="$2" -v to="$3" '/^(namespace|open) / && !on {print} index($0, from) == 1 {on = 1}
+  awk -v from="$2" -v to="$3" '/^(namespace|open) / && !/^namespace Custody$/ && !on {print} index($0, from) == 1 {on = 1}
     on && index($0, to) == 1 {on = 0; done = 1; exit} on {print} END {exit !done}' "${source[$1]}" > "$work/$1.lean"
-  sed -n 's/^namespace /end /p' "${source[$1]}" >> "$work/$1.lean"
+  sed -n '/^namespace Custody$/d; s/^namespace /end /p' "${source[$1]}" >> "$work/$1.lean"
 }
+excerpt Totals 'def paidTo ' '/-- The output reference an output'
 excerpt Application 'def paidToNaming' 'end CardanoKeri.Application'
+excerpt Custody 'def paidToAddressNaming' '/-- **The payments of a checkpoint spend'
+excerpt Composed 'def paidToAddress ' '/-- The addresses a flow'
+excerpt Vectors 'def network' 'theorem credentialIn_some'
 excerpt Statements "/-! ## Nothing but the step's payments: the application's steps" "/-! ## Only the deployment's scripts"
 excerpt Acceptance '/-! ## Application steps' '/-! ## Checkpoint steps'
 
@@ -38,9 +48,10 @@ probe() {
   local at=$1
   {
     echo 'import CardanoKeri.Signer.WholeAddressControls'
-    for part in Application Statements Acceptance Counted Signer Controls; do sed '/^import /d' "$at/$part.lean"; done
+    for part in Totals Application Custody Composed Vectors Statements Acceptance Counted Signer Controls; do sed '/^import /d' "$at/$part.lean"; done
     sed '/^import /d' "$dir/Probes.lean"
-  } | sed -E 's/^namespace CardanoKeri\.Application$/namespace CardanoKeri.Signer.Probe\nopen CardanoKeri.Application/;
+  } | sed -E 's/^(namespace|end) CardanoKeri\.Application\.(Vectors|Custody)$/\1 CardanoKeri.Application/' |
+    sed -E 's/^namespace CardanoKeri\.Application$/namespace CardanoKeri.Signer.Probe\nopen CardanoKeri.Application/;
                s/^open Singular SingularApplicationHeld$/open Singular hiding Action\nopen SingularApplicationHeld/;
                s/^end CardanoKeri\.Application$/end CardanoKeri.Signer.Probe/;
                s/^(namespace|end) CardanoKeri\.Signer$/\1 CardanoKeri.Signer.Probe/;
@@ -111,5 +122,10 @@ while IFS=$'\t' read -r id find replacement theorems expect; do
   running+=($!)
 done < "$dir/mutants.tsv"
 for pid in "${running[@]}"; do wait "$pid" || failed=1; done
-(( ${#seen[@]} > 0 )) && [[ -z ${failed-} ]]
+rows=$(sed -n '1s/^# rows: \([1-9][0-9]*\)$/\1/p' "$dir/mutants.tsv")
+if [[ ${#seen[@]} == 0 || ${#seen[@]} != "$rows" ]]; then
+  echo "the ledger says ${rows:-nothing} on its first line and has ${#seen[@]} rows" >&2
+  exit 1
+fi
+if [[ -n ${failed-} ]]; then exit 1; fi
 echo "KILLED ${#seen[@]} mutants"

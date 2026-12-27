@@ -14,7 +14,10 @@ import Control.Monad (forM_)
 import Data.List (isInfixOf, isPrefixOf, isSuffixOf)
 import Data.Version (makeVersion)
 import Singular.CLI.Version (builtCommit)
+import System.Directory (createDirectory, emptyPermissions, setPermissions)
 import System.Exit (ExitCode (..), exitWith)
+import System.FilePath ((</>))
+import System.IO.Temp (withSystemTempDirectory)
 import Test.Hspec
 
 -- | The mount run on a line, in a given environment: its status, what it printed on standard output and on standard error.
@@ -68,6 +71,44 @@ spec = describe "ckeri wallet is the wallet command tree of cardano-wallet-tools
                 (status, out, err) <- mounted [] ["wallet", "send", flag, "k"]
                 (flag, status, out) `shouldBe` (flag, ExitFailure 2, "")
                 (flag, err) `shouldSatisfy` \(_, said) -> removed flag (head' (lines said)) && replacement `isInfixOf` said
+    describe "a request for help or for the version is answered whatever singular.json holds" $ do
+        it "refuses a command line that asks for neither, as the control of each file" $
+            withSettingsFiles $ \files -> forM_ files $ \(what, environment) -> do
+                (status, out, err) <- mounted environment ["wallet", "send"]
+                (what, status, out) `shouldBe` (what, ExitFailure 2, "")
+                (what, err) `shouldSatisfy` \(_, said) -> "ckeri: " `isPrefixOf` said
+        it "prints the page of the command for --help and -h, with status 0" $
+            withSettingsFiles $ \files -> forM_ files $ \(what, environment) ->
+                forM_
+                    [ ["wallet", "--help"]
+                    , ["wallet", "-h"]
+                    , ["wallet", "send", "--help"]
+                    , ["wallet", "send", "-h"]
+                    , ["wallet", "send", "--to", "--help"]
+                    , ["wallet", "send", "--version", "--help"]
+                    ]
+                    $ \line -> do
+                        (status, out, err) <- mounted environment line
+                        (what, line, status, err) `shouldBe` (what, line, ExitSuccess, "")
+                        (what, line, out) `shouldSatisfy` \(_, _, page) -> "Usage: ckeri wallet" `isPrefixOf` page
+        it "answers --version as the library does with no settings file: it has no page of the version for a wallet command" $
+            withSettingsFiles $ \files -> forM_ [["wallet", "--version"], ["wallet", "send", "--version"]] $ \line -> do
+                alone@(status, _, said) <- mounted [] line
+                (line, status) `shouldBe` (line, ExitFailure 1)
+                (line, said) `shouldSatisfy` \(_, err) -> "Unrecognised args: " `isInfixOf` err
+                forM_ files $ \(what, environment) -> do
+                    answered <- mounted environment line
+                    (what, line, answered) `shouldBe` (what, line, alone)
+        it "refuses, beside a settings file with a retired key, a line whose word for help or the version follows a lone --" $
+            withSettingsFiles $
+                \files -> forM_ (take 1 files) refusesAfterDashes
+        it "refuses, beside a settings file named by an address, a line whose word for help or the version follows a lone --" $
+            refusesAfterDashes ("a file named by an address", [("SINGULAR_CONFIG", "https://one.invalid/settings.json")])
+        it "prints the page for a word that asks before the lone --" $
+            withSettingsFiles $ \files -> forM_ files $ \(what, environment) -> do
+                (status, out, _) <- mounted environment ["wallet", "sign", "--help", "--", "x"]
+                (what, status) `shouldBe` (what, ExitSuccess)
+                (what, out) `shouldSatisfy` \(_, page) -> "Usage: ckeri wallet sign" `isPrefixOf` page
     describe "ckeri --version names its version, the commit it was built from, and the wallet library" $ do
         it "prints, first, the release of ckeri and the commit stamped into the executable, then the wallet library's release and the commit it was built from" $ do
             let rows = versionRows (makeVersion [0, 8, 0])
@@ -82,6 +123,26 @@ spec = describe "ckeri wallet is the wallet command tree of cardano-wallet-tools
             ("ckeri 0.8.0 (commit " `isPrefixOf` row, ")" `isSuffixOf` row) `shouldBe` (True, True)
             named `shouldSatisfy` \commit -> commit == "unknown" || isCommit commit
   where
+    -- After a lone -- the library runs the command for --version, and prints its page for --help and -h wherever they stand.
+    -- ckeri refuses all three there beside such a file, as 0.15.0 does.
+    refusesAfterDashes :: (String, [(String, String)]) -> Expectation
+    refusesAfterDashes (what, environment) = forM_ ["--version", "--help", "-h"] $ \word -> do
+        let line = ["wallet", "sign", "--out", "absent-dir", "--signing-key", "absent.skey", "--", word]
+        (status, out, err) <- mounted environment line
+        (what, word, status, out) `shouldBe` (what, word, ExitFailure 2, "")
+        (what, word, err) `shouldSatisfy` \(_, _, said) -> "ckeri: " `isPrefixOf` said
+    -- Settings files that refuse a wallet command, each named by SINGULAR_CONFIG: a key of the wallet's, broken JSON, and two that cannot be read.
+    withSettingsFiles act = withSystemTempDirectory "ckeri-wallet-settings" $ \directory -> do
+        let written name text = do
+                writeFile (directory </> name) text
+                pure (name, [("SINGULAR_CONFIG", directory </> name)])
+        provider <- written "provider.json" "{\"koios-url\": \"https://one.invalid\"}"
+        key <- written "key.json" "{\"wallet-skey\": \"payment.skey\"}"
+        broken <- written "broken.json" "{"
+        closed@(_, [(_, path)]) <- written "closed.json" "{}"
+        setPermissions path emptyPermissions
+        createDirectory (directory </> "folder.json")
+        act [provider, key, broken, closed, ("folder.json", [("SINGULAR_CONFIG", directory </> "folder.json")])]
     isCommit commit = case break (== '-') commit of
         (digits, rest) -> length digits == 40 && all (`elem` ['0' .. '9'] <> ['a' .. 'f']) digits && rest `elem` ["", "-dirty"]
     head' = \case

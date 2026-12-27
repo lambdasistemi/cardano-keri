@@ -337,24 +337,29 @@ registryRefusalLines = snd . registryRefusalOutcome
 {- | @ckeri wallet …@: the wallet command tree of cardano-wallet-tools, mounted unchanged under @wallet@ and run by Singular's mount over this program's name. The
 line is handed to the library as it stands; the one thing read first is the names the shared settings replaced, which are refused by name, with the setting
 that replaces each, before the library reads anything (the variables and the flags of ckeri and Singular, and the keys of @singular.json@). A settings file named
-by an address is refused before that reading; a request for help or for the version is then answered with the file left unread. The status of the run is the
-library's.
+by an address is refused before that reading. A line that holds @--help@, @-h@ or @--version@ before any lone @--@ goes to the library with the settings
+file left unread, whatever the file holds: the library prints the page of a request for help, and has no page of the version for a wallet command. After
+a lone @--@ the library runs the command for @--version@, and still prints its page for @--help@ and @-h@ wherever they stand; ckeri reads such a line as
+any other, and refuses all three there beside a settings file it refuses, as 0.15.0 does. The status of the run is the library's.
 -}
 runWalletMount :: [(String, String)] -> [String] -> IO ExitCode
 runWalletMount environment args = case retiredRefusal environment args of
     Just err -> refused (renderRefusal err)
-    Nothing ->
-        -- no wallet command takes --config: the file is the variable's, or singular.json
-        settingsNameRefusal environment [] >>= \case
-            Just err
-                | any (`elem` ["--help", "-h", "--version"]) args -> runWalletTree "ckeri" environment args
-                | otherwise -> refused (renderRefusal err)
-            Nothing ->
-                refuseRetiredSettings environment >>= \case
-                    Left err -> refused (renderRefusal err)
-                    Right () -> runWalletTree "ckeri" environment args
+    Nothing
+        -- the library runs no command for a line that asks, so no setting of the file is at stake
+        | asks -> runWalletTree "ckeri" environment args
+        | otherwise ->
+            -- no wallet command takes --config: the file is the variable's, or singular.json
+            settingsNameRefusal environment [] >>= \case
+                Just err -> refused (renderRefusal err)
+                Nothing ->
+                    refuseRetiredSettings environment >>= \case
+                        Left err -> refused (renderRefusal err)
+                        Right () -> runWalletTree "ckeri" environment args
   where
     refused sentence = hPutStrLn stderr ("ckeri: " <> sentence) >> pure refusalExit
+    -- only a word before a lone -- asks: after it the library runs the command for --version (it still prints its page for --help and -h)
+    asks = any (`elem` ["--help", "-h", "--version"]) (takeWhile (/= "--") args)
 
 -- | What @ckeri --version@ prints: the version of ckeri and the commit it was built from (the commit the packaging stamped into the executable, @unknown@ for a build nobody stamped), then the wallet library the program embeds, its release and the commit it was built from, as Singular's own @--version@ does.
 versionRows :: Version -> [String]

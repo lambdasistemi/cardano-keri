@@ -5,9 +5,11 @@ namespace CardanoKeri.Attestation.Fixtures
 open Singular SingularApplicationHeld.Assets
 
 def name : Claim → Nat
-  | .spend kind script input =>
-    let tag := match kind with | .advance => 1 | .freeze => 2 | .convict => 4
-    ((input.tx * 256 + input.index) * 256 + script) * 8 + tag
+  | .spend purpose script input =>
+    -- A successor at output 0 gives the number the claim had before it named an index.
+    let (tag, successor) := match purpose with
+      | .advance successor => (1, successor) | .freeze successor => (2, successor) | .convict => (4, 0)
+    ((input.tx * 256 + input.index) * 256 + script) * 8 + tag + successor * 2 ^ 64
   | .book app ix datum deposit => ((datum * 256 + deposit) * 256 + app) * 256 + ix
 
 def bookingPolicy : Policy := ⟨51, name⟩
@@ -36,9 +38,9 @@ def policies : ConvictionPolicies := ⟨111, ⟨52, name⟩, ⟨53, name⟩, by 
 
 def advancePolicy : Policy := ⟨54, name⟩
 
-def advanceSpend (kind : Change) (input : OutRef) (script := 111) : Spend :=
-  let asset := advancePolicy.asset (.spend kind script input)
-  ⟨input, ⟨[input], [], [(asset, 1)], [advancePolicy.id]⟩⟩
+def advanceSpend (kind : Change) (input : OutRef) (script := 111) (successor := 0) : AdvanceRead :=
+  let asset := advancePolicy.asset (.spend (kind.naming successor) script input)
+  ⟨⟨input, ⟨[input], [], [(asset, 1)], [advancePolicy.id]⟩⟩, successor⟩
 
 def advances (positions : Nat → Nat → Nat → Bool)
     (spent : Nat → OutRef := fun e => if e == 0 then ⟨102, 1⟩ else ⟨102 + e, 0⟩) (script := 111) :

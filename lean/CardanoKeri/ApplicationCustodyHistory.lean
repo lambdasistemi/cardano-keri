@@ -30,13 +30,16 @@ def Carries (i : Interpretation) (token : TokenId) (aid : AID) (out : ObservedOu
   quantity out token = 1 ∧ checkpointDatum i out = some ⟨aid, state.datumFacts⟩
 
 /-- Advance and freeze reads project the same transaction that consumes the old
-checkpoint. Deposit uses the advance claim and retains its own signature check. -/
+checkpoint, and their attestation names the index `successor` of the successor output
+(`ran_rotation_check`, `checkpoint_register.ak:286-301`). Deposit uses the advance claim
+and retains its own signature check. -/
 def AdvanceCorrespondence (env : Checkpoint.Env) (a : Checkpoint.Action) (source : State)
-    (old : ObservedOutput) (o : Observation) : Prop :=
+    (old : ObservedOutput) (o : Observation) (successor : Nat) : Prop :=
   let actual := fun kind (l : Live) target =>
     env.advanceReads.script = old.credential ∧
     ∃ read, env.advanceReads.spend kind l.epoch l.sn target = some read ∧
-      read.input = old.reference ∧ read.transaction.mint = o.assets.mint
+      read.input = old.reference ∧ read.transaction.mint = o.assets.mint ∧
+      read.successor = successor
   match a, source with
   | .rotate target _ _, .present l => actual .advance l target
   | .freeze target _, .present l => actual .freeze l target
@@ -156,7 +159,8 @@ structure SpendEdge (p : Checkpoint.Params) (env : SystemEnv) (i : Interpretatio
     (old out : ObservedOutput) (action : Checkpoint.Action) (now : Slot) (flow : Checkpoint.Flow)
     (state : Checkpoint.State) : Prop where
   input : namedInput tx.observation old.reference = some old
-  created : tx.creates out ∧ AdvanceCorrespondence (env aid) action (before.states aid) old tx.observation ∧
+  created : tx.creates out ∧
+    AdvanceCorrespondence (env aid) action (before.states aid) old tx.observation out.reference.index ∧
     ∀ key, state = .terminationPending key →
       ((env aid).convictionSpend key.epoch key.sn).map Registry.Conviction.output = some out.reference ∧
       (env aid).convictionReads.corresponds old.reference out.reference old.credential tx.observation.assets

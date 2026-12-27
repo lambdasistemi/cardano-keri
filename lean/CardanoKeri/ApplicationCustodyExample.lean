@@ -272,7 +272,7 @@ private def foldObs : FoldObservation :=
   let outs := [registry1.state, carrier, cash 102 2 6 1]
   let view := (observation ins outs [(approval, -1), (active, 1)]).assets
   ⟨registry0, registry1, view, ins, outs, [.register request.reference 11 1 14], [], ⟨2, 3⟩, 0, 2⟩
-private def advanceAsset := Attestation.Fixtures.advancePolicy.asset (.spend .advance carrier.credential carrier.reference)
+private def advanceAsset := Attestation.Fixtures.advancePolicy.asset (.spend (.advance 0) carrier.credential carrier.reference)
 private def advanceObs := observation [carrier] [advanced, {cash 103 1 6 1 with datum := .application 800, assets := [(advanceAsset, 1)]}]
   [(advanceAsset, 1)] (invoked := [advanceAsset.policy])
 private def pledgeOut := cash 104 0 7 1
@@ -409,7 +409,7 @@ private theorem rotatedPath : CarrierHistory p env i active 11 rotationEdges rot
   exact .spend registeredPath advanceTx (action := .rotate 1 .keep 6) (now := 3)
     (state := .present rotatedLive)
     { input := rfl
-      created := ⟨⟨rfl,rfl⟩, ⟨rfl, _, rfl, rfl, rfl⟩, by intro key h; cases h⟩
+      created := ⟨⟨rfl,rfl⟩, ⟨rfl, _, rfl, rfl, rfl, rfl⟩, by intro key h; cases h⟩
       datum := ⟨rfl,rfl⟩
       ordinary := by intro refund pool equal; cases equal
       executed := Step.rotateKeepPaid 3 1 6 (by decide) (by decide) (by decide)

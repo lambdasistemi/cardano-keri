@@ -221,7 +221,7 @@ private def foldObs : FoldObservation :=
   let view := (observation ins outs [(approval, -1), (active, 1)]).assets
   ⟨registry0, registry1, view, ins, outs, [.register request.reference 11 1 14], [], ⟨2, 3⟩, 0, 2⟩
 private def advanceAsset :=
-  Attestation.Fixtures.advancePolicy.asset (.spend .advance carrier.credential carrier.reference)
+  Attestation.Fixtures.advancePolicy.asset (.spend (.advance 0) carrier.credential carrier.reference)
 private def advanceObs := observation [carrier] [advanced, {cash 103 1 6 1 with datum := .application 800, assets := [(advanceAsset, 1)]}]
   [(advanceAsset, 1)] (invoked := [advanceAsset.policy])
 private def pledgeOut := cash 104 0 7 1
@@ -439,7 +439,7 @@ private theorem rotatedPath :
   exact .spend registeredPath advanceTx (action := .rotate 1 .keep 6) (now := 3)
     (state := .present rotatedLive)
     { input := rfl
-      created := ⟨⟨rfl,rfl⟩, ⟨rfl, _, rfl, rfl, rfl⟩, by intro key h; cases h⟩
+      created := ⟨⟨rfl,rfl⟩, ⟨rfl, _, rfl, rfl, rfl, rfl⟩, by intro key h; cases h⟩
       datum := ⟨rfl,rfl⟩
       ordinary := by intro refund pool equal; cases equal
       executed := Step.rotateKeepPaid 3 1 6 (by decide) (by decide) (by decide)
@@ -770,6 +770,8 @@ private def settlement : CarriedSuspension i settleTx where
   input := rfl
   datum := ⟨900, rfl, rfl⟩
   executed := settlement_is_the_machines_step.2
+  successorIndex := 0
+  attested := fun _ _ h => by cases h
   token := active
   rp := Registry.Examples.p
   registry := rid
@@ -778,7 +780,7 @@ private def settlement : CarriedSuspension i settleTx where
   tokenNamed := fun _ => ⟨rfl, fun h => by simp [Suspension.SAction.advances] at h⟩
   spentHolds := fun h => by simp [Suspension.SAction.advances] at h
   noMint := fun _ => by decide
-  successor := fun _ => ⟨suspendedHeld, ⟨rfl, rfl⟩, ⟨rfl, _, rfl, rfl⟩, fun _ => ⟨rfl, rfl⟩,
+  successor := fun _ => ⟨suspendedHeld, ⟨rfl, rfl⟩, ⟨rfl, _, rfl, rfl⟩, fun _ => rfl, fun _ => ⟨rfl, rfl⟩,
     ⟨rfl, by decide⟩, (fun _ _ h => by cases h), (fun _ h => by cases h)⟩
   scriptInput := fun _ h => by cases h
   donation := fun _ _ _ h => by simp [Suspension.SAction.advances] at h
@@ -824,6 +826,21 @@ private def prior : ObservedOutput :=
   { claimedOut with lovelace := 122, assets := [(active, 1)] }
 private def initial : CandidateWorld := ⟨[], [prior], [], [], []⟩
 
+/-- The witness environment, its advance attestation read from the spend of the claimed checkpoint
+by the first rotation, the successor at output 0. -/
+private def attesting : Suspension.SEnv :=
+  { Suspension.Witnesses.reuse with env := { Suspension.Witnesses.reuse.env with
+      advanceReads := Attestation.Fixtures.advances (fun e sn next => (e, sn, next) == (0, 0, 2))
+        (fun _ => prior.reference) } }
+
+/-- That attestation, minted by the refutation's transaction. -/
+private def attestationAsset :=
+  Attestation.Fixtures.advancePolicy.asset (.spend (.advance 0) prior.credential prior.reference)
+
+private theorem attesting_claimed :
+    Suspension.Reachable Suspension.Scenarios.p attesting (.claimed Suspension.Scenarios.tip claim) :=
+  ⟨Suspension.Scenarios.booked ++ [(2, .suspend Suspension.Scenarios.second 42)], by decide⟩
+
 /-- The successor with credential `c` and `n` lovelace. -/
 private def nextOut (c n : Nat) : ObservedOutput :=
   ⟨⟨107, 0⟩, c, n, .application 778, [(active, 1)], none⟩
@@ -831,9 +848,9 @@ private def nextOut (c n : Nat) : ObservedOutput :=
 /-- The refutation's transaction: the successor first, the refuter's payment naming the spent checkpoint,
 and the change to the payer when the successor holds less than 109. -/
 private def txnView (c n : Nat) := observation [prior]
-  ([nextOut c n, {cash 107 1 42 6 with datum := .application 803}] ++
+  ([nextOut c n, {cash 107 1 42 6 with datum := .application 803, assets := [(attestationAsset, 1)]}] ++
     if n < 109 then [cash 107 2 5 (109 - n)] else [])
-  [] (interval := ⟨6, 7⟩) (donation := 7)
+  [(attestationAsset, 1)] (invoked := [attestationAsset.policy]) (interval := ⟨6, 7⟩) (donation := 7)
 private def wall (c n : Nat) := advanceWorld initial (txnView c n)
 
 private def carries (c n : Nat) (ledger : ValidLedger initial (wall c n) (txnView c n))
@@ -845,10 +862,11 @@ private def carries (c n : Nat) (ledger : ValidLedger initial (wall c n) (txnVie
       ∃ out, (⟨107, txnView c n, 0, ledger⟩ : Transaction initial (wall c n)).creates out ∧
         Carries reader active 11 out (Suspension.SState.ordinary (.present moved)).checkpoint ∧
         SuccessorAtScript prior out ∧
-        SuccessorHoldsItsState terms rp active (Suspension.SState.ordinary (.present moved)).checkpoint out) :
+        SuccessorHoldsItsState terms rp active (Suspension.SState.ordinary (.present moved)).checkpoint out ∧
+        out.reference.index = 0) :
     CarriedSuspension reader (show Transaction initial (wall c n) from ⟨107, txnView c n, 0, ledger⟩) where
   p := Suspension.Scenarios.p
-  e := Suspension.Witnesses.reuse
+  e := attesting
   aid := 11
   before := .claimed Suspension.Scenarios.tip claim
   old := prior
@@ -856,10 +874,12 @@ private def carries (c n : Nat) (ledger : ValidLedger initial (wall c n) (txnVie
   now := 6
   flow := Suspension.Witnesses.refutedFlow 42
   after := .ordinary (.present moved)
-  past := settlement_is_the_machines_step.1
+  past := attesting_claimed
   input := rfl
   datum := ⟨900, rfl, rfl⟩
   executed := by decide
+  successorIndex := 0
+  attested := fun _ _ h => by cases h; exact ⟨rfl, _, rfl, rfl, rfl, rfl⟩
   token := active
   rp := rp
   registry := rid
@@ -877,8 +897,9 @@ private def carries (c n : Nat) (ledger : ValidLedger initial (wall c n) (txnVie
   spentHolds := fun _ => (successor rfl).2.2.2.1
   noMint := fun _ => rfl
   successor := fun _ => by
-    obtain ⟨out, created, carried, atScript, value⟩ := (successor rfl).2.2.2.2
-    exact ⟨out, created, carried, fun _ => atScript, value, (fun _ _ h => by cases h), (fun _ h => by cases h)⟩
+    obtain ⟨out, created, carried, atScript, value, first⟩ := (successor rfl).2.2.2.2
+    exact ⟨out, created, carried, fun _ => first, fun _ => atScript, value, (fun _ _ h => by cases h),
+      (fun _ h => by cases h)⟩
   scriptInput := fun _ h => by cases h
   donation := fun _ _ _ _ => rfl
 
@@ -892,7 +913,7 @@ theorem honest_earlier_refutation_is_carried :
   have good : ValidLedger initial (wall 111 109) (txnView 111 109) := by
     constructor <;> first | rfl | decide
   exact ⟨_, carries 111 109 good (by decide)
-      (fun _ => ⟨rfl, rfl, by decide, by decide, nextOut 111 109, ⟨rfl, rfl⟩, ⟨rfl, rfl⟩, by decide, by decide⟩),
+      (fun _ => ⟨rfl, rfl, by decide, by decide, nextOut 111 109, ⟨rfl, rfl⟩, ⟨rfl, rfl⟩, by decide, by decide, rfl⟩),
     rfl, rfl, rfl, ⟨rfl, rfl⟩⟩
 
 /-- Given the same refutation whose successor is at a key address, when its transaction is carried, then
@@ -947,8 +968,9 @@ private def tokenStart : CandidateWorld := ⟨[], [prior, fundsWithOther], [], [
 private def wrongToken : ObservedOutput := { nextOut 111 109 with assets := [(other, 1)] }
 private def changeWithActive : ObservedOutput := { cash 107 2 6 10 with assets := [(active, 1)] }
 private def swapped := observation [prior, fundsWithOther]
-  [wrongToken, {cash 107 1 42 6 with datum := .application 803}, changeWithActive]
-  [] (interval := ⟨6, 7⟩) (donation := 7)
+  [wrongToken, {cash 107 1 42 6 with datum := .application 803, assets := [(attestationAsset, 1)]},
+    changeWithActive]
+  [(attestationAsset, 1)] (invoked := [attestationAsset.policy]) (interval := ⟨6, 7⟩) (donation := 7)
 private def tokenFinish := advanceWorld tokenStart swapped
 private def observed : Transaction tokenStart tokenFinish :=
   ⟨107, swapped, 0, by constructor <;> first | rfl | decide⟩
@@ -982,9 +1004,9 @@ private def sharedStart : CandidateWorld := ⟨[], [both, funding], [], [], []�
 private def resultOut (r : Singular.TokenId) : ObservedOutput :=
   { nextOut 111 109 with assets := [(tokenFor r, 1)] }
 private def exchange (r t : Singular.TokenId) := observation [both, funding]
-  [resultOut r, {cash 107 1 42 6 with datum := .application 803},
+  [resultOut r, {cash 107 1 42 6 with datum := .application 803, assets := [(attestationAsset, 1)]},
     { cash 107 2 6 10 with assets := [(tokenFor t, 1)] }]
-  [] (interval := ⟨6, 7⟩) (donation := 7)
+  [(attestationAsset, 1)] (invoked := [attestationAsset.policy]) (interval := ⟨6, 7⟩) (donation := 7)
 private def finish (r t : Singular.TokenId) := advanceWorld sharedStart (exchange r t)
 
 /-- The step of the earlier refutation on the spent output holding both tokens, run under the registry
@@ -995,11 +1017,12 @@ private def carry (r t : Singular.TokenId)
     (held : quantity both (tokenFor r) = 1)
     (enough : 6 ≤ paidToAddressNaming reader (exchange r t).outputs 42 both.reference)
     (datum : Carries reader (tokenFor r) 11 (resultOut r) movedState)
-    (value : SuccessorHoldsItsState terms rp (tokenFor r) movedState (resultOut r)) :
+    (value : SuccessorHoldsItsState terms rp (tokenFor r) movedState (resultOut r))
+    (unminted : Assets.mintQty (exchange r t).assets (tokenFor r) = 0) :
     CarriedSuspension reader
       (show Transaction sharedStart (finish r t) from ⟨107, exchange r t, 0, ledger⟩) where
   p := Suspension.Scenarios.p
-  e := Suspension.Witnesses.reuse
+  e := attesting
   aid := 11
   before := .claimed Suspension.Scenarios.tip claim
   old := both
@@ -1007,10 +1030,12 @@ private def carry (r t : Singular.TokenId)
   now := 6
   flow := Suspension.Witnesses.refutedFlow 42
   after := .ordinary movedState
-  past := settlement_is_the_machines_step.1
+  past := attesting_claimed
   input := rfl
   datum := ⟨900, rfl, rfl⟩
   executed := by decide
+  successorIndex := 0
+  attested := fun _ _ h => by cases h; exact ⟨rfl, _, rfl, rfl, rfl, rfl⟩
   token := tokenFor r
   rp := rp
   registry := r
@@ -1026,8 +1051,8 @@ private def carry (r t : Singular.TokenId)
   spentUnstaked := fun _ => rfl
   tokenNamed := fun _ => ⟨rfl, fun _ => held⟩
   spentHolds := fun _ => by decide
-  noMint := fun _ => rfl
-  successor := fun _ => ⟨resultOut r, ⟨rfl, rfl⟩, datum, fun _ => ⟨rfl, rfl⟩, value,
+  noMint := fun _ => unminted
+  successor := fun _ => ⟨resultOut r, ⟨rfl, rfl⟩, datum, fun _ => rfl, fun _ => ⟨rfl, rfl⟩, value,
     (fun _ _ h => by cases h), (fun _ h => by cases h)⟩
   scriptInput := fun _ h => by cases h
   donation := fun _ _ _ _ => rfl
@@ -1040,7 +1065,7 @@ theorem earlier_refutation_keeping_the_deployments_token_is_carried :
       tx.creates (resultOut rid) ∧ tx.observation = exchange rid altRegistry := by
   have good : ValidLedger sharedStart (finish rid altRegistry) (exchange rid altRegistry) := by
     constructor <;> first | rfl | decide
-  exact ⟨_, carry rid altRegistry good rfl (by decide) (by decide) ⟨rfl, rfl⟩ (by decide),
+  exact ⟨_, carry rid altRegistry good rfl (by decide) (by decide) ⟨rfl, rfl⟩ (by decide) (by decide),
     rfl, rfl, rfl, ⟨rfl, rfl⟩, rfl⟩
 
 /-- Given the same spent checkpoint, when the other registry's token stays in the successor and the

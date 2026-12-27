@@ -38,7 +38,7 @@ theorem honest_rotation_is_accepted :
       (s : CarriedSpend (releaseTerms i rp Checkpoint.Examples.p) tx),
       s.action = .rotate 1 .keep 6 ∧ s.old = carrier ∧ s.out = advanced := by
   obtain ⟨_, edge⟩ := edge_of (keepSpend Examples.env (identity := 103) (obs := advanceObs)
-    advanceLedger rfl rfl rfl ⟨rfl, _, rfl, rfl, rfl⟩ (by signer_decide) (by signer_decide)
+    advanceLedger rfl rfl rfl ⟨rfl, _, rfl, rfl, rfl, rfl⟩ (by signer_decide) (by signer_decide)
     (by signer_decide) (flowPaid_of_payments (by signer_decide)))
   exact ⟨_, _, ⟨_, _, _, _, _, _, _, _, _, _, _, _, _,
     keepPath Examples.env (by signer_decide), edge⟩, rfl, rfl, rfl⟩
@@ -49,10 +49,10 @@ theorem honest_freeze_is_accepted :
       (s : CarriedSpend (releaseTerms i rp p5) tx),
       s.action = .freeze 2 6 ∧ s.old = drained ∧ s.out = frozen := by
   obtain ⟨_, edge⟩ := edge_of (freezeSpend Examples.env (identity := 106) (obs := freezeObs)
-    freezeLedger rfl rfl rfl ⟨rfl, _, rfl, rfl, rfl⟩ (by signer_decide) (by signer_decide)
+    freezeLedger rfl rfl rfl ⟨rfl, _, rfl, rfl, rfl, rfl⟩ (by signer_decide) (by signer_decide)
     (by signer_decide) (flowPaid_of_payments (by signer_decide)))
   exact ⟨_, _, ⟨_, _, _, _, _, _, _, _, _, _, _, _, _,
-    drainedPath Examples.env (by signer_decide) (by signer_decide) ⟨rfl, _, rfl, rfl, rfl⟩ rfl,
+    drainedPath Examples.env (by signer_decide) (by signer_decide) ⟨rfl, _, rfl, rfl, rfl, rfl⟩ rfl,
     edge⟩, rfl, rfl, rfl⟩
 
 /-- Given the registered checkpoint, when its pool is topped up, then a transaction carries the
@@ -79,7 +79,54 @@ theorem honest_conviction_is_accepted :
     (flowPaid_of_payments (by signer_decide)))
   exact ⟨_, _, ⟨_, _, _, _, _, _, _, _, _, _, _, _, _,
     openedPath Examples.env (rotatedPath Examples.env (by signer_decide) (by signer_decide)
-      ⟨rfl, _, rfl, rfl, rfl⟩ rfl), edge⟩, rfl, rfl, rfl⟩
+      ⟨rfl, _, rfl, rfl, rfl, rfl⟩ rfl), edge⟩, rfl, rfl, rfl⟩
+
+/-- The signer's environment, its attestations naming the successor output `successor`. -/
+def naming (successor : Nat) (env : SystemEnv) : SystemEnv := fun aid =>
+  { env aid with advanceReads := { (env aid).advanceReads with
+      spend := fun kind epoch sn next =>
+        ((env aid).advanceReads.spend kind epoch sn next).map fun read =>
+          { read with
+            successor := successor
+            transaction := { read.transaction with mint :=
+              [((env aid).advanceReads.policy.asset (.spend (kind.naming successor) 111 read.input), 1)] } } } }
+
+/-- The advance attestation that names the second output. -/
+private def secondOutputAsset :=
+  Attestation.Fixtures.advancePolicy.asset (.spend (.advance 1) 111 ⟨102, 1⟩)
+
+/-- The successor of the signer's rotation as the second output of its transaction. -/
+def secondSuccessor : ObservedOutput := { advanced with reference := ⟨103, 1⟩ }
+
+/-- The signer's rotation with the refuted payment first and the successor second. -/
+private def secondObs := observation [carrier, relayerFunds]
+  [{cash 103 0 6 1 with datum := .application 800}, secondSuccessor,
+    {cash 103 2 6 10 with assets := [(secondOutputAsset, 1)]}]
+  [(secondOutputAsset, 1)] (invoked := [54])
+
+private theorem secondLedger : LedgerObservationCorrespondence foldWorld (after foldWorld secondObs)
+    secondObs.assets secondObs.inputs secondObs.outputs 0 secondObs.donation := by
+  constructor <;> first | rfl | decide
+
+/-- Given the registered checkpoint of the signer's example, when it is rotated, the successor being
+the second output and its attestation naming the second output, then a transaction carries the
+spend. -/
+theorem honest_rotation_with_the_successor_second_is_accepted :
+    ∃ (w' : CandidateWorld) (tx : Transaction foldWorld w')
+      (s : CarriedSpend (releaseTerms i rp Checkpoint.Examples.p) tx),
+      s.action = .rotate 1 .keep 6 ∧ s.old = carrier ∧ s.out = secondSuccessor ∧
+      tx.observation.outputs[1]? = some secondSuccessor := by
+  sorry
+
+/-- Given the signer's rotation whose successor is the first output, when its attestation names the
+second, then there are no premises: the attestation is minted and the rotation would otherwise run. -/
+theorem rotation_attesting_the_second_output_for_the_first_is_refused :
+    (naming 1 Examples.env 11).rotationTo 0 0 1 = true ∧
+    ∀ (w w' : CandidateWorld) (tx : Transaction w w') (s s' : Sys) (now : Slot)
+      (flow : Checkpoint.Flow) (state : Checkpoint.State),
+      ¬ SpendEdge Checkpoint.Examples.p (naming 1 Examples.env) (releaseTerms i rp Checkpoint.Examples.p)
+        active 11 tx s s' carrier advanced (.rotate 1 .keep 6) now flow state := by
+  sorry
 
 end Ordinary
 
@@ -181,14 +228,14 @@ theorem honest_suspension_is_carried :
       before := .ordinary (.present tip), old := ordinaryOut, action := .suspend second 42, now := 2,
       flow := { stakeIn := 11 }, after := .claimed tip claim,
       past := ⟨Suspension.Scenarios.booked, by decide⟩, input := rfl, datum := ⟨910, rfl, rfl⟩,
-      executed := by decide, token := active, rp := Registry.Examples.p, registry := rid,
+      executed := by decide, successorIndex := 0, attested := (fun _ _ h => by cases h), token := active, rp := Registry.Examples.p, registry := rid,
       paid := fun a => by
         simp [sflowOwed, Suspension.SFlow.receivedBy, Suspension.paymentTo],
       spentDeployed := fun _ => rfl, spentUnstaked := fun _ => rfl,
       tokenNamed := fun _ => ⟨rfl, fun h => by simp [Suspension.SAction.advances] at h⟩,
       spentHolds := (fun h => by simp [Suspension.SAction.advances] at h),
       noMint := fun _ => by decide,
-      successor := fun _ => ⟨checkpointAt 202 122 911, ⟨rfl, rfl⟩, ⟨by decide, 911, rfl, rfl⟩,
+      successor := fun _ => ⟨checkpointAt 202 122 911, ⟨rfl, rfl⟩, ⟨by decide, 911, rfl, rfl⟩, fun _ => rfl,
         fun _ => ⟨rfl, rfl⟩, ⟨rfl, by decide⟩, (fun _ _ h => by cases h), (fun _ h => by cases h)⟩,
       scriptInput := (fun _ h => by cases h),
       donation := fun _ _ h => by cases h }, rfl, rfl, rfl, rfl⟩
@@ -214,7 +261,7 @@ theorem honest_settlement_is_carried :
       flow := { base := { hunter := some { addr := 42, b := 5 } }, stakeOut := some (42, 11) },
       after := .suspended tip second,
       past := ⟨Suspension.Scenarios.booked ++ [(2, .suspend second 42)], by decide⟩, input := rfl,
-      datum := ⟨911, rfl, rfl⟩, executed := by decide, token := active, rp := Registry.Examples.p,
+      datum := ⟨911, rfl, rfl⟩, executed := by decide, successorIndex := 0, attested := (fun _ _ h => by cases h), token := active, rp := Registry.Examples.p,
       registry := rid,
       paid := fun a => by
         by_cases claimant : a = 42
@@ -225,7 +272,7 @@ theorem honest_settlement_is_carried :
       tokenNamed := fun _ => ⟨rfl, fun h => by simp [Suspension.SAction.advances] at h⟩,
       spentHolds := (fun h => by simp [Suspension.SAction.advances] at h),
       noMint := fun _ => by decide,
-      successor := fun _ => ⟨checkpointAt 203 106 912, ⟨rfl, rfl⟩, ⟨by decide, 912, rfl, rfl⟩,
+      successor := fun _ => ⟨checkpointAt 203 106 912, ⟨rfl, rfl⟩, ⟨by decide, 912, rfl, rfl⟩, fun _ => rfl,
         fun _ => ⟨rfl, rfl⟩, ⟨by decide, by decide⟩, (fun _ _ h => by cases h),
         (fun _ h => by cases h)⟩,
       scriptInput := (fun _ h => by cases h),
@@ -250,7 +297,7 @@ theorem honest_topUp_of_a_claimed_checkpoint_is_carried :
       flow := { base := { poolIn := 2 } },
       after := .claimed { tip with pool := 4, toppedUp := true } claim,
       past := ⟨Suspension.Scenarios.booked ++ [(2, .suspend second 42)], by decide⟩, input := rfl,
-      datum := ⟨911, rfl, rfl⟩, executed := by decide, token := active, rp := Registry.Examples.p,
+      datum := ⟨911, rfl, rfl⟩, executed := by decide, successorIndex := 0, attested := (fun _ _ h => by cases h), token := active, rp := Registry.Examples.p,
       registry := rid,
       paid := fun a => by
         simp [sflowOwed, Suspension.SFlow.receivedBy, Suspension.paymentTo],
@@ -258,7 +305,7 @@ theorem honest_topUp_of_a_claimed_checkpoint_is_carried :
       tokenNamed := fun _ => ⟨rfl, fun h => by simp [Suspension.SAction.advances] at h⟩,
       spentHolds := (fun h => by simp [Suspension.SAction.advances] at h),
       noMint := fun _ => by decide,
-      successor := fun _ => ⟨checkpointAt 204 124 913, ⟨rfl, rfl⟩, ⟨by decide, 913, rfl, rfl⟩,
+      successor := fun _ => ⟨checkpointAt 204 124 913, ⟨rfl, rfl⟩, ⟨by decide, 913, rfl, rfl⟩, fun _ => rfl,
         fun h => absurd rfl (h 2), ⟨by decide, by decide⟩, (fun _ _ h => by cases h),
         (fun _ _ => by decide)⟩,
       scriptInput := (fun _ _ => by decide),
@@ -291,7 +338,7 @@ theorem honest_conviction_of_a_claimed_checkpoint_is_carried :
       flow := ⟨Suspension.Scenarios.convictionPays, 0, some (4, 11), 0⟩,
       after := .ordinary (.terminationPending ⟨1, 2⟩),
       past := ⟨Suspension.Scenarios.emptyClaim, by decide⟩, input := rfl,
-      datum := ⟨914, rfl, rfl⟩, executed := by decide, token := active, rp := Registry.Examples.p,
+      datum := ⟨914, rfl, rfl⟩, executed := by decide, successorIndex := 0, attested := (fun _ _ h => by cases h), token := active, rp := Registry.Examples.p,
       registry := rid,
       paid := fun a => by
         by_cases refunded : a = 6
@@ -309,7 +356,7 @@ theorem honest_conviction_of_a_claimed_checkpoint_is_carried :
       tokenNamed := fun _ => ⟨rfl, fun h => by simp [Suspension.SAction.advances] at h⟩,
       spentHolds := (fun h => by simp [Suspension.SAction.advances] at h),
       noMint := fun _ => by decide,
-      successor := fun _ => ⟨checkpointAt 206 4 915, ⟨rfl, rfl⟩, ⟨by decide, by decide⟩,
+      successor := fun _ => ⟨checkpointAt 206 4 915, ⟨rfl, rfl⟩, ⟨by decide, by decide⟩, fun _ => rfl,
         fun _ => ⟨rfl, rfl⟩, ⟨by decide, by decide⟩, (fun _ _ _ => by decide),
         (fun _ h => by cases h)⟩,
       scriptInput := (fun _ h => by cases h),

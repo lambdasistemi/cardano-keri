@@ -110,7 +110,7 @@ def EnvTable.sampleTransactions (t : EnvTable) (aid : Nat := 0) : MintTable :=
   let advances := t.rotationTo.flatMap fun (epoch, sn, next) =>
     [Attestation.Change.advance, .freeze].map fun kind =>
       let ref : Singular.OutRef := if epoch == 0 then ⟨102, 1⟩ else ⟨102 + epoch, 0⟩
-      (⟨kind, epoch, sn, next, Attestation.Fixtures.advanceSpend kind ref⟩ : AdvanceObservation)
+      (⟨kind, epoch, sn, next, (Attestation.Fixtures.advanceSpend kind ref).toSpend⟩ : AdvanceObservation)
   let convictions : List Attestation.Production := if t.duplicityAt.isEmpty then [] else
     [⟨⟨105 + (aid - 11), 0⟩, Attestation.Fixtures.convictionSpend ⟨103 + (aid - 11), 0⟩⟩]
   ⟨advances, convictions⟩
@@ -121,9 +121,10 @@ def EnvTable.read (t : EnvTable) (mints : MintTable) (aid : Nat := 0) : Env wher
     (mints.convictions.find? (·.output == out)).map (·.observation)⟩
   presentedSpend := fun e sn => if t.duplicityAt.contains (e, sn) then
     some ⟨⟨105 + (aid - 11), 0⟩, CardanoKeri.CheckpointConviction.Fixtures.comparison aid e sn⟩ else none
+  -- A row of the wire carries no successor index: its attestation is one for output 0.
   advanceReads := ⟨111, Attestation.Fixtures.advancePolicy, fun kind e sn next =>
     (mints.advances.find? (fun row => decide (row.kind = kind) &&
-      row.epoch == e && row.sn == sn && row.next == next)).map (·.observation)⟩
+      row.epoch == e && row.sn == sn && row.next == next)).map (⟨·.observation, 0⟩)⟩
   depositAuthorized := fun e => t.depositAuthorized.contains e
   quorum := fun e => t.quorum.contains e
   -- Historical traces use synthetic transferable basic identifiers.

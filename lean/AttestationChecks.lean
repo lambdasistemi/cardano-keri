@@ -16,12 +16,12 @@ private def unsignedDeposit : Authorization := {signedDeposit with signatures :=
 private def wronglySigned : Authorization := {signedDeposit with signatures :=
   [⟨0, "old-0", "frozen-required"⟩, ⟨1, "old-1", "frozen-required"⟩]}
 
-private def advanceClaim : Claim := .spend .advance observed.checkpointPolicy observed.spentRef
+private def advanceClaim : Claim := .spend (.advance 0) observed.checkpointPolicy observed.spentRef
 private def token := Fixtures.advancePolicy.asset advanceClaim
 private def original : TxView := ⟨[observed.spentRef], [⟨[(token, 1)]⟩], [(token, 1)], [token.policy]⟩
 private def withMint (a : Authorization) (tx : TxView) : Env :=
   {a.env with advanceReads := ⟨observed.checkpointPolicy, Fixtures.advancePolicy,
-    fun _ _ _ _ => some ⟨observed.spentRef, tx⟩⟩}
+    fun _ _ _ _ => some ⟨⟨observed.spentRef, tx⟩, 0⟩⟩}
 private def depositRelease : SingularApplicationHeld.PublishedRelease := ⟨7, 71, 8, 8⟩
 private def depositEconomics : ReleaseEconomicsOf := fun _ => ⟨Registry.Examples.p, params⟩
 private def moves (a : Authorization) (op : BondOp) (tx : TxView) :=
@@ -39,22 +39,24 @@ private def mintedInstead (claim : Claim) (q : Int := 1) : TxView :=
 #guard !moves signedDeposit .deposit {original with mint := []}
 #guard !moves signedDeposit .deposit (mintedInstead advanceClaim 2)
 #guard !moves signedDeposit .deposit (mintedInstead advanceClaim (-1))
-#guard !moves signedDeposit .deposit (mintedInstead (.spend .freeze observed.checkpointPolicy observed.spentRef))
-#guard !moves signedDeposit .deposit (mintedInstead (.spend .advance (observed.checkpointPolicy + 1) observed.spentRef))
-#guard !moves signedDeposit .deposit (mintedInstead (.spend .advance observed.checkpointPolicy
+#guard !moves signedDeposit .deposit (mintedInstead (.spend (.freeze 0) observed.checkpointPolicy observed.spentRef))
+#guard !moves signedDeposit .deposit (mintedInstead (.spend (.advance 0) (observed.checkpointPolicy + 1) observed.spentRef))
+#guard !moves signedDeposit .deposit (mintedInstead (.spend (.advance 0) observed.checkpointPolicy
   {observed.spentRef with index := observed.spentRef.index + 1}))
+-- The claim names the successor's index, here output 0: a mint naming output 1 is no attestation of it.
+#guard !moves signedDeposit .deposit (mintedInstead (.spend (.advance 1) observed.checkpointPolicy observed.spentRef))
 #guard !moves signedDeposit .deposit {original with mint := [(token, 1), (token, -1)]}
 
 -- Both spending scripts inspect the same transaction with two different inputs.
 private def otherRef : OutRef := {observed.spentRef with index := observed.spentRef.index + 1}
-private def otherToken := Fixtures.advancePolicy.asset (.spend .advance observed.checkpointPolicy otherRef)
+private def otherToken := Fixtures.advancePolicy.asset (.spend (.advance 0) observed.checkpointPolicy otherRef)
 private def batch : TxView :=
   { original with
     spent := [observed.spentRef, otherRef]
     mint := [(token, 1), (otherToken, 1)]}
 private def inBatch (ref : OutRef) (tx : TxView) : Bool :=
   let env := {signedDeposit.env with advanceReads := ⟨observed.checkpointPolicy,
-    Fixtures.advancePolicy, fun _ _ _ _ => some ⟨ref, tx⟩⟩}
+    Fixtures.advancePolicy, fun _ _ _ _ => some ⟨⟨ref, tx⟩, 0⟩⟩}
   (stepFn params env (.rotate frozenCase.newSn .keep 0) 200 (.present frozenState)).isSome
 #guard token != otherToken && inBatch observed.spentRef batch && inBatch otherRef batch
 #guard inBatch observed.spentRef {batch with mint := [(token, 1)]} &&
@@ -94,10 +96,10 @@ private def convicts (view : TxView) : Bool :=
   !convicts {mixed with mint := [(token, 1)]}
 #guard !inBatch observed.spentRef {mixed with mint := tx.mint} && convicts {mixed with mint := tx.mint}
 
-private def freezeToken := Fixtures.advancePolicy.asset (.spend .freeze observed.checkpointPolicy otherRef)
+private def freezeToken := Fixtures.advancePolicy.asset (.spend (.freeze 0) observed.checkpointPolicy otherRef)
 private def freezeSecond (view : TxView) : Bool :=
   let env := {signedDeposit.env with advanceReads := ⟨observed.checkpointPolicy,
-    Fixtures.advancePolicy, fun _ _ _ _ => some ⟨otherRef, view⟩⟩}
+    Fixtures.advancePolicy, fun _ _ _ _ => some ⟨⟨otherRef, view⟩, 0⟩⟩}
   (stepFn params env (.freeze frozenCase.newSn 0) 200 (.present {frozenState with frozen := false})).isSome
 private def rotationAndFreeze := {batch with mint := [(token, 1), (freezeToken, 1)]}
 #guard inBatch observed.spentRef rotationAndFreeze && freezeSecond rotationAndFreeze
@@ -131,13 +133,13 @@ private def pairObservation : Observation :=
 
 private def useInput (ref : OutRef)
     (input : namedInput pairObservation ref = some (actualInput ref))
-    (mint : Fixtures.advancePolicy.minted batch (.spend .advance observed.checkpointPolicy ref) = true)
+    (mint : Fixtures.advancePolicy.minted batch (.spend (.advance 0) observed.checkpointPolicy ref) = true)
     (spent : batch.spent.contains ref = true)
     (decoded : checkpointDatum reading (actualInput ref) =
       some ⟨aidFor ref, (State.present (liveFor ref)).datumFacts⟩) : CheckpointSpendAt reading pairObservation where
   params := params
   env := {signedDeposit.env with advanceReads := ⟨observed.checkpointPolicy,
-    Fixtures.advancePolicy, fun _ _ _ _ => some ⟨ref, batch⟩⟩}
+    Fixtures.advancePolicy, fun _ _ _ _ => some ⟨⟨ref, batch⟩, 0⟩⟩}
   old := actualInput ref
   live := liveFor ref
   action := .rotate frozenCase.newSn .keep 0
@@ -148,10 +150,11 @@ private def useInput (ref : OutRef)
   input := input
   step := Step.rotateKeepUnpaid 200 _ 0 (by
     change (batch.spent.contains ref && Fixtures.advancePolicy.minted batch
-      (.spend .advance observed.checkpointPolicy ref)) = true
+      (.spend (.advance 0) observed.checkpointPolicy ref)) = true
     rw [spent, mint]; rfl) (by change frozenState.sn < frozenCase.newSn; decide)
     (by change frozenState.pool < params.P; decide)
-  observed := ⟨rfl, _, rfl, rfl, rfl⟩
+  index := 0
+  observed := ⟨rfl, _, rfl, rfl, rfl, rfl⟩
   registry := registryId
   registryParams := Registry.Examples.p
   aid := aidFor ref

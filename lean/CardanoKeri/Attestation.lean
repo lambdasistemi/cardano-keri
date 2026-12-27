@@ -12,9 +12,23 @@ inductive Change where
   | advance | freeze | convict
   deriving DecidableEq, Repr, Lean.ToJson, Lean.FromJson
 
+/-- What the claim of a checkpoint spend is for. The claim of an advance or a freeze names the index
+of the successor output (`Claimed.successor_index` in `checkpoint_register.ak`); the evidence of a
+conviction names no output. -/
+inductive Purpose where
+  | advance (successor : Nat) | freeze (successor : Nat) | convict
+  deriving DecidableEq, Repr
+
+/-- The purpose of a claim of this kind of change whose successor is at `successor`. A conviction
+names no output, so the index is not part of its claim. -/
+def Change.naming (successor : Nat) : Change → Purpose
+  | .advance => .advance successor
+  | .freeze => .freeze successor
+  | .convict => .convict
+
 inductive Claim where
   | book (application output initialDatum deposit : Nat)
-  | spend (kind : Change) (checkpoint : Nat) (input : OutRef)
+  | spend (purpose : Purpose) (checkpoint : Nat) (input : OutRef)
   deriving DecidableEq, Repr
 
 /-- A relying script is parameterized by its published attestation policy.
@@ -55,17 +69,23 @@ structure Production where
   observation : Spend
   deriving Repr, Lean.ToJson, Lean.FromJson
 
+/-- The read of an advance or a freeze: the spend observed and the index of the successor output that
+its attestation names. -/
+structure AdvanceRead extends Spend where
+  successor : Nat
+  deriving DecidableEq, Repr
+
 /-- The decoded transaction presented for an advance or a freeze. The deposit
 variant of an advance uses the same claim and has a separate spending check. -/
 structure AdvanceReads where
   script : Nat
   policy : Policy
-  spend : Change → Nat → Nat → Nat → Option Spend
+  spend : Change → Nat → Nat → Nat → Option AdvanceRead
 
 def AdvanceReads.attested (r : AdvanceReads) (kind : Change) (epoch sn next : Nat) : Bool :=
   (r.spend kind epoch sn next).any fun s =>
     s.transaction.spent.contains s.input &&
-    r.policy.minted s.transaction (.spend kind r.script s.input)
+    r.policy.minted s.transaction (.spend (kind.naming s.successor) r.script s.input)
 
 structure ConvictionReads where
   policies : ConvictionPolicies

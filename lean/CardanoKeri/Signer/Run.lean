@@ -120,8 +120,8 @@ def active := activeAsset i.hash i.code rid 11
 def approval := registrationAsset i.hash i.code release data
 def terminationToken := terminationApproval i.hash i.code release rid 11
 def bookingAttestation := aenv.bookingAsset release 0 data
-def advanceAsset := Attestation.Fixtures.advancePolicy.asset (.spend .advance 111 ⟨102, 1⟩)
-def freezeAsset := Attestation.Fixtures.advancePolicy.asset (.spend .freeze 111 ⟨103, 0⟩)
+def advanceAsset := Attestation.Fixtures.advancePolicy.asset (.spend (.advance 0) 111 ⟨102, 1⟩)
+def freezeAsset := Attestation.Fixtures.advancePolicy.asset (.spend (.freeze 0) 111 ⟨103, 0⟩)
 def convictionMint := Attestation.Fixtures.convictionMint ⟨103, 0⟩
 def locatorToken := locatorAsset i.hash i.code rid
 

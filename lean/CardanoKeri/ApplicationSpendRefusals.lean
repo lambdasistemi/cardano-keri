@@ -344,7 +344,7 @@ theorem suspended_freeze_successor_off_the_script_refused (s : CarriedSuspension
     (action : s.action = .base (.freeze sn hunter))
     (off : ∀ x ∈ tx.observation.outputs, 0 < quantity x s.token → Records i s.aid x s.after →
       x.credential ≠ s.old.credential ∨ x.stakingCredential ≠ none) : False := by
-  obtain ⟨out, created, carries, placed, -⟩ := s.successor (by rw [action]; rfl)
+  obtain ⟨out, created, carries, -, placed, -⟩ := s.successor (by rw [action]; rfl)
   have recorded := carried_state_is_recorded carries
   have atScript := placed (fun _ h => by rw [action] at h; cases h)
   try rw [action] at atScript
@@ -358,7 +358,7 @@ theorem suspended_conviction_successor_off_the_script_refused (s : CarriedSuspen
     (action : s.action = .base (.convict convictor commitment))
     (off : ∀ x ∈ tx.observation.outputs, 0 < quantity x s.token → Records i s.aid x s.after →
       x.credential ≠ s.old.credential ∨ x.stakingCredential ≠ none) : False := by
-  obtain ⟨out, created, carries, placed, -⟩ := s.successor (by rw [action]; rfl)
+  obtain ⟨out, created, carries, -, placed, -⟩ := s.successor (by rw [action]; rfl)
   have recorded := carried_state_is_recorded carries
   have atScript := placed (fun _ h => by rw [action] at h; cases h)
   try rw [action] at atScript
@@ -372,7 +372,7 @@ theorem suspension_successor_off_the_script_refused (s : CarriedSuspension i tx)
     (action : s.action = .suspend r suspender)
     (off : ∀ x ∈ tx.observation.outputs, 0 < quantity x s.token → Records i s.aid x s.after →
       x.credential ≠ s.old.credential ∨ x.stakingCredential ≠ none) : False := by
-  obtain ⟨out, created, carries, placed, -⟩ := s.successor (by rw [action]; rfl)
+  obtain ⟨out, created, carries, -, placed, -⟩ := s.successor (by rw [action]; rfl)
   have recorded := carried_state_is_recorded carries
   have atScript := placed (fun _ h => by rw [action] at h; cases h)
   try rw [action] at atScript
@@ -385,7 +385,7 @@ theorem settlement_successor_off_the_script_refused (s : CarriedSuspension i tx)
     (action : s.action = .settle)
     (off : ∀ x ∈ tx.observation.outputs, 0 < quantity x s.token → Records i s.aid x s.after →
       x.credential ≠ s.old.credential ∨ x.stakingCredential ≠ none) : False := by
-  obtain ⟨out, created, carries, placed, -⟩ := s.successor (by rw [action]; rfl)
+  obtain ⟨out, created, carries, -, placed, -⟩ := s.successor (by rw [action]; rfl)
   have recorded := carried_state_is_recorded carries
   have atScript := placed (fun _ h => by rw [action] at h; cases h)
   try rw [action] at atScript
@@ -448,7 +448,7 @@ theorem suspended_freeze_successor_value_refused (s : CarriedSuspension i tx) (s
     (action : s.action = .base (.freeze sn hunter))
     (wrong : ∀ x ∈ tx.observation.outputs, 0 < quantity x s.token → Records i s.aid x s.after →
       x.lovelace ≠ s.rp.Mc + s.after.held s.p ∨ exactAssets x [(s.token, 1)] = false) : False := by
-  obtain ⟨out, created, carries, -, value, -⟩ := s.successor (by rw [action]; rfl)
+  obtain ⟨out, created, carries, -, -, value, -⟩ := s.successor (by rw [action]; rfl)
   have recorded := carried_state_is_recorded carries
   rw [action] at value
   rcases wrong out (created_is_an_output created) recorded.1 recorded.2 with lovelace | assets
@@ -462,7 +462,7 @@ theorem suspended_conviction_successor_value_refused (s : CarriedSuspension i tx
     (action : s.action = .base (.convict convictor commitment))
     (wrong : ∀ x ∈ tx.observation.outputs, 0 < quantity x s.token → Records i s.aid x s.after →
       x.lovelace ≠ s.rp.Mc + s.after.held s.p ∨ exactAssets x [(s.token, 1)] = false) : False := by
-  obtain ⟨out, created, carries, -, value, -⟩ := s.successor (by rw [action]; rfl)
+  obtain ⟨out, created, carries, -, -, value, -⟩ := s.successor (by rw [action]; rfl)
   have recorded := carried_state_is_recorded carries
   rw [action] at value
   rcases wrong out (created_is_an_output created) recorded.1 recorded.2 with lovelace | assets
@@ -475,7 +475,7 @@ theorem suspended_topUp_successor_value_refused (s : CarriedSuspension i tx) (am
     (action : s.action = .base (.topUp amount))
     (wrong : ∀ x ∈ tx.observation.outputs, 0 < quantity x s.token → Records i s.aid x s.after →
       x.lovelace ≠ s.rp.Mc + s.after.held s.p ∨ exactAssets x [(s.token, 1)] = false) : False := by
-  obtain ⟨out, created, carries, -, value, -⟩ := s.successor (by rw [action]; rfl)
+  obtain ⟨out, created, carries, -, -, value, -⟩ := s.successor (by rw [action]; rfl)
   have recorded := carried_state_is_recorded carries
   rw [action] at value
   rcases wrong out (created_is_an_output created) recorded.1 recorded.2 with lovelace | assets
@@ -491,7 +491,7 @@ theorem suspension_successor_value_refused (s : CarriedSuspension i tx)
     (action : s.action = .suspend r suspender)
     (wrong : ∀ x ∈ tx.observation.outputs, 0 < quantity x s.token → Records i s.aid x s.after →
       x.lovelace ≠ s.old.lovelace + s.p.stake ∨ exactAssets x [(s.token, 1)] = false) : False := by
-  obtain ⟨out, created, carries, -, value, -⟩ := s.successor (by rw [action]; rfl)
+  obtain ⟨out, created, carries, -, -, value, -⟩ := s.successor (by rw [action]; rfl)
   have recorded := carried_state_is_recorded carries
   rw [action] at value
   rcases wrong out (created_is_an_output created) recorded.1 recorded.2 with lovelace | assets
@@ -507,7 +507,7 @@ theorem settlement_successor_value_refused (s : CarriedSuspension i tx)
     (wrong : ∀ x ∈ tx.observation.outputs, 0 < quantity x s.token → Records i s.aid x s.after →
       x.lovelace + s.p.base.B + s.before.stakeHeld ≠ s.old.lovelace ∨
         exactAssets x [(s.token, 1)] = false) : False := by
-  obtain ⟨out, created, carries, -, value, -⟩ := s.successor (by rw [action]; rfl)
+  obtain ⟨out, created, carries, -, -, value, -⟩ := s.successor (by rw [action]; rfl)
   have recorded := carried_state_is_recorded carries
   rw [action] at value
   rcases wrong out (created_is_an_output created) recorded.1 recorded.2 with lovelace | assets
@@ -664,7 +664,7 @@ theorem suspended_conviction_with_two_token_holders_refused (s : CarriedSuspensi
     (action : s.action = .base (.convict convictor commitment))
     (two : ∃ x ∈ tx.observation.outputs, ∃ y ∈ tx.observation.outputs,
       x ≠ y ∧ 0 < quantity x s.token ∧ 0 < quantity y s.token) : False := by
-  obtain ⟨out, -, -, -, -, sole, -⟩ := s.successor (by rw [action]; rfl)
+  obtain ⟨out, -, -, -, -, -, sole, -⟩ := s.successor (by rw [action]; rfl)
   have only := sole _ _ action
   obtain ⟨x, xMember, y, yMember, differ, xHolds, yHolds⟩ := two
   have holder : ∀ z ∈ tx.observation.outputs, 0 < quantity z s.token → z = out := by
@@ -694,7 +694,7 @@ theorem suspended_topUp_with_no_script_output_refused (s : CarriedSuspension i t
     (action : s.action = .base (.topUp amount))
     (off : ∀ x ∈ tx.observation.outputs, 0 < quantity x s.token → Records i s.aid x s.after →
       x.credential ≠ s.old.credential ∨ x.stakingCredential ≠ none) : False := by
-  obtain ⟨out, created, carries, -, -, -, sole⟩ := s.successor (by rw [action]; rfl)
+  obtain ⟨out, created, carries, -, -, -, -, sole⟩ := s.successor (by rw [action]; rfl)
   have recorded := carried_state_is_recorded carries
   have member : out ∈ scriptOutputs tx.observation s.old.credential := by
     rw [sole _ action]
@@ -711,7 +711,7 @@ theorem suspended_topUp_with_two_script_outputs_refused (s : CarriedSuspension i
     (two : ∃ x ∈ tx.observation.outputs, ∃ y ∈ tx.observation.outputs, x ≠ y ∧
       x.credential = s.old.credential ∧ x.stakingCredential = none ∧
       y.credential = s.old.credential ∧ y.stakingCredential = none) : False := by
-  obtain ⟨out, -, -, -, -, -, sole⟩ := s.successor (by rw [action]; rfl)
+  obtain ⟨out, -, -, -, -, -, -, sole⟩ := s.successor (by rw [action]; rfl)
   have only := sole _ action
   obtain ⟨x, xMember, y, yMember, differ, xScript, xUnstaked, yScript, yUnstaked⟩ := two
   have one : ∀ z ∈ tx.observation.outputs, z.credential = s.old.credential →
@@ -749,5 +749,88 @@ theorem earlier_refutation_donating_another_amount_refused (s : CarriedSuspensio
     (r : Suspension.Rotation) (payee : Addr) (action : s.action = .refuteEarlier r payee)
     (other : tx.observation.donation ≠ s.p.treasuryAmount) : False := by
   exact other (s.donation live claim claimed (by rw [action]; rfl))
+
+/-! ## The attestation names the successor output (issue 780)
+
+The redeemer of an advance or a freeze names the index of the successor output (`successor_index`),
+and the attestation the step reads is the one minted for that index
+(`checkpoint_register.ak:286-301`). The settlement and the suspension name an index too and read no
+attestation here. -/
+
+/-- Given a rotation whose every advance attestation names another output than the successor, then
+there are no premises. -/
+theorem rotation_attesting_another_output_refused (sn : Seq) (op : BondOp) (payee : Addr)
+    (other : ∀ epoch tip read, (env aid).advanceReads.spend .advance epoch tip sn = some read →
+      read.successor ≠ out.reference.index) :
+    ¬ SpendEdge p env i token aid tx before after old out (.rotate sn op payee) now flow state := by
+  sorry
+
+/-- Given a freeze whose every freeze attestation names another output than the successor, then there
+are no premises. -/
+theorem freeze_attesting_another_output_refused (sn : Seq) (hunter : Addr)
+    (other : ∀ epoch tip read, (env aid).advanceReads.spend .freeze epoch tip sn = some read →
+      read.successor ≠ out.reference.index) :
+    ¬ SpendEdge p env i token aid tx before after old out (.freeze sn hunter) now flow state := by
+  sorry
+
+/-- Given a rotation whose every advance attestation names an index past the outputs, then there are
+no premises. -/
+theorem rotation_naming_no_output_refused (sn : Seq) (op : BondOp) (payee : Addr)
+    (past : ∀ epoch tip read, (env aid).advanceReads.spend .advance epoch tip sn = some read →
+      tx.observation.outputs.length ≤ read.successor) :
+    ¬ SpendEdge p env i token aid tx before after old out (.rotate sn op payee) now flow state := by
+  sorry
+
+/-- Given a freeze whose every freeze attestation names an index past the outputs, then there are no
+premises. -/
+theorem freeze_naming_no_output_refused (sn : Seq) (hunter : Addr)
+    (past : ∀ epoch tip read, (env aid).advanceReads.spend .freeze epoch tip sn = some read →
+      tx.observation.outputs.length ≤ read.successor) :
+    ¬ SpendEdge p env i token aid tx before after old out (.freeze sn hunter) now flow state := by
+  sorry
+
+/-- Given an advance of the suspended machine whose every advance attestation names another output
+than the redeemer, then there is no such step. -/
+theorem suspended_advance_attesting_another_output_refused (s : CarriedSuspension i tx)
+    (advance : IsAdvance s.action)
+    (other : ∀ epoch tip next read, s.e.env.advanceReads.spend .advance epoch tip next = some read →
+      read.successor ≠ s.successorIndex) : False := by
+  sorry
+
+/-- Given a freeze of the suspended machine whose every freeze attestation names another output than
+the redeemer, then there is no such step. -/
+theorem suspended_freeze_attesting_another_output_refused (s : CarriedSuspension i tx) (sn : Seq)
+    (hunter : Addr) (action : s.action = .base (.freeze sn hunter))
+    (other : ∀ epoch tip next read, s.e.env.advanceReads.spend .freeze epoch tip next = some read →
+      read.successor ≠ s.successorIndex) : False := by
+  sorry
+
+/-- Given an advance of the suspended machine whose redeemer names an index past the outputs, then
+there is no such step. -/
+theorem suspended_advance_naming_no_output_refused (s : CarriedSuspension i tx)
+    (advance : IsAdvance s.action) (past : tx.observation.outputs.length ≤ s.successorIndex) :
+    False := by
+  sorry
+
+/-- Given a freeze of the suspended machine whose redeemer names an index past the outputs, then there
+is no such step. -/
+theorem suspended_freeze_naming_no_output_refused (s : CarriedSuspension i tx) (sn : Seq)
+    (hunter : Addr) (action : s.action = .base (.freeze sn hunter))
+    (past : tx.observation.outputs.length ≤ s.successorIndex) : False := by
+  sorry
+
+/-- Given a suspension whose redeemer names an index past the outputs, then there is no such step
+(`checkpoint_register.ak:770`). -/
+theorem suspension_naming_no_output_refused (s : CarriedSuspension i tx) (r : Suspension.Rotation)
+    (suspender : Addr) (action : s.action = .suspend r suspender)
+    (past : tx.observation.outputs.length ≤ s.successorIndex) : False := by
+  sorry
+
+/-- Given a settlement whose redeemer names an index past the outputs, then there is no such step
+(`checkpoint_register.ak:820`). -/
+theorem settlement_naming_no_output_refused (s : CarriedSuspension i tx)
+    (action : s.action = .settle) (past : tx.observation.outputs.length ≤ s.successorIndex) :
+    False := by
+  sorry
 
 end CardanoKeri.Application.Custody.SpendRefusals

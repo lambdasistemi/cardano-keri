@@ -540,10 +540,10 @@ at_other_address() { # NAME NODE: the refund of the payment at the address NODE
 }
 at_other_address payee-stake _:payee_with_stake
 printf '\n_:payee_with_stake a cardano:Address ;\n  cardano:hasPaymentCredential %s ;\n  cardano:hasStakeCredential _:payee_stake_credential .\n\n_:payee_stake_credential a cardano:StakeCredential ;\n  cardano:hasIdentifier <urn:cardano:id:StakeKey:9493315cd92eb5d8c4304e67b7e16ae36d61d34502694657811a2c8e> .\n' "$payee_credential" >>"$work/payee-stake.ttl"
-expect_message "$payment_name, the refund at an address with a stake credential (control)" "$m_token_or_stake" "$work/payee-stake.ttl" unpaid
+expect_pairs "$payment_name, the refund at an address with a stake credential (control)" "$work/payee-stake.ttl" "$payment_overlay" "$payment_output=returnrefund $payment_output=tokenstake tx=refundmissing"
 at_other_address payee-pointer _:payee_with_pointer
 printf '\n_:payee_with_pointer a cardano:Address ;\n  cardano:hasPaymentCredential %s ;\n  cardano:hasStakePointer _:payee_stake_pointer .\n\n_:payee_stake_pointer a cardano:StakePointer ;\n  cardano:pointerSlot 1 ;\n  cardano:pointerTransactionIndex 0 ;\n  cardano:pointerCertificateIndex 0 .\n' "$payee_credential" >>"$work/payee-pointer.ttl"
-expect_message "$payment_name, the refund at an address with a pointer stake reference (control)" "$m_token_or_stake" "$work/payee-pointer.ttl" unpaid
+expect_pairs "$payment_name, the refund at an address with a pointer stake reference (control)" "$work/payee-pointer.ttl" "$payment_overlay" "$payment_output=returnrefund $payment_output=tokenstake tx=refundmissing"
 # The controls of the repaid input, on the return (request-return) and on the conviction (checkpoint-convict). The input a step repays is the one whose spend redeemer is the repaying action;
 # the return spends a second input (the payer's), which has no such redeemer, and a repayment that names it names an input the step does not repay.
 other_id=$(grep -A1 "^_:${tx_prefix}_inputTxOutRef2 a cardano:TxOutRef" "$payment" | grep -o 'TxId:[0-9a-f]*' | cut -d: -f2)
@@ -587,9 +587,14 @@ expect_pairs "$payment_name, the payer's change carrying the datum, moved to a s
 # the request names a refund address at a script of the same bytes, and the refund is paid at the key
 derive "$payment" "$work/request-refund-script.ttl" "/^_:[0-9a-f]*${resolved_datum}_f0v_f3v_f0v a cardano:PlutusConstr/{n;s/constrIndex 0/constrIndex 1/}"
 expect_message "$payment_name, the request names a refund address at a script of the bytes the refund is paid to (control)" "$m_return_refund" "$work/request-refund-script.ttl" unpaid
-# the request names a refund address with a stake credential: the refund address of the request is not an address the rule can match to an output with no stake part
+# the request names a refund address whose stake part says there is one and gives none: it cannot be read. With the stake part given it is another address than the one the refund is paid at (how the
+# rule reads a stake part is the subject of check-refund-address-rule.sh).
 derive "$payment" "$work/request-refund-staked.ttl" "/^_:[0-9a-f]*${resolved_datum}_f0v_f3v_f1v a cardano:PlutusConstr/{n;s/constrIndex 1/constrIndex 0/}"
-expect_message "$payment_name, the request names a refund address with a stake credential (control)" "$m_return_refund" "$work/request-refund-staked.ttl"
+expect_pairs "$payment_name, the request names a refund address with a stake part that is not given (control)" "$work/request-refund-staked.ttl" "$payment_overlay" "$payment_output=refundunread $payment_output=returnrefund tx=refundmissing"
+stake_part=$(sed -n "s/^\(_:[0-9a-f]*${resolved_datum}_f0v_f3v_f1v\) a cardano:PlutusConstr.*/\1/p" "$payment")
+cat "$work/request-refund-staked.ttl" >"$work/request-refund-staked-key.ttl"
+printf '\n%s cardano:hasField _:stake_some .\n_:stake_some cardano:fieldIndex 0 ;\n  cardano:fieldValue _:stake_inline .\n_:stake_inline a cardano:PlutusConstr ;\n  cardano:constrIndex 0 ;\n  cardano:hasField _:stake_inline_f0 .\n_:stake_inline_f0 cardano:fieldIndex 0 ;\n  cardano:fieldValue _:stake_key .\n_:stake_key a cardano:PlutusConstr ;\n  cardano:constrIndex 0 ;\n  cardano:hasField _:stake_key_f0 .\n_:stake_key_f0 cardano:fieldIndex 0 ;\n  cardano:fieldValue _:stake_key_hash .\n_:stake_key_hash a cardano:PlutusBytes ;\n  cardano:bytesHex "%s" .\n' "$stake_part" "$stake" >>"$work/request-refund-staked-key.ttl"
+expect_pairs "$payment_name, the request names a refund address with a stake credential (control)" "$work/request-refund-staked-key.ttl" "$payment_overlay" "$payment_output=returnrefund tx=refundmissing"
 # the request datum is not given, or is not a registration: the refund address cannot be read
 derive "$payment" "$work/request-datum-absent.ttl" "/^_:[0-9a-f]*_resolvedInput1 a cardano:Output/,/\.\$/ s/^  cardano:hasDatum _:[0-9a-f]*_resolvedInputDatum1 \./  cardano:hasDatumHidden _:hidden ./"
 expect_message "$payment_name, the request datum not given by the graph (control)" "$m_refund_unread" "$work/request-datum-absent.ttl"
@@ -1002,10 +1007,15 @@ expect_pairs "checkpoint-convict, a second output naming the checkpoint at the c
 cat "$work/convict-paid-at-committed.ttl" >"$work/convict-refund-with-token.ttl"
 with_token "$work/convict-refund-with-token.ttl" 3
 expect_pairs "checkpoint-convict, the only refund carrying a token (control)" "$work/convict-refund-with-token.ttl" "$conviction_overlay" "0=nodatum 3=tokenstake tx=checkpointmissing"
+# the committed key with a stake part the checkpoint did not commit, each address with the ledger bytes it has: another address than the committed one
 for part in StakeCredential StakePointer; do
-    cat "$work/convict-paid-at-committed.ttl" >"$work/convict-refund-$part.ttl"
+    case $part in
+    StakeCredential) bytes=00$committed_key$stake reported="3=checkpointrefund" ;;
+    StakePointer) bytes=40${committed_key}010000 reported="3=checkpointrefund 3=tokenstake" ;;
+    esac
+    derive "$work/convict-paid-at-committed.ttl" "$work/convict-refund-$part.ttl" "/^_:committed a cardano:Address/,/\.\$/ s/addressBytesHex \"60$committed_key\"/addressBytesHex \"$bytes\"/"
     printf '\n_:committed cardano:has%s _:extra_stake .\n' "$part" >>"$work/convict-refund-$part.ttl"
-    expect_pairs "checkpoint-convict, the only refund at an address with a $part (control)" "$work/convict-refund-$part.ttl" "$conviction_overlay" "0=nodatum 3=tokenstake tx=checkpointmissing"
+    expect_pairs "checkpoint-convict, the only refund at an address with a $part (control)" "$work/convict-refund-$part.ttl" "$conviction_overlay" "0=nodatum $reported tx=checkpointmissing"
 done
 claimant_paid "$work/convict-claimant-token.ttl" $((claim_stake - 1000000)) 1000000
 with_token "$work/convict-claimant-token.ttl" 10
@@ -1064,8 +1074,8 @@ expect_pairs "checkpoint-convict, the payer is the convictor and is paid at the 
 derive "$work/convict-to-payer-key.ttl" "$work/convict-payer-token.ttl" "s/^  cardano:hasDatum \(_:[0-9a-f]*_outputDatum2\) \./  cardano:hasAssetValue _:convict_assets ;\n  cardano:hasDatum \1 ./"
 printf '\n_:convict_assets rdf:first _:convict_asset ;\n  rdf:rest rdf:nil .\n\n_:convict_asset a cardano:Asset ;\n  cardano:hasIdentifier <urn:cardano:id:AssetClass:f2eda709c815f04752ac946de58c53fe40801a34cfff99c6614b687ae54a3c93ab98b4fe8a557b46ba8828437ce2383e35f2f446b0855c8fa50455b0> ;\n  cardano:quantity 1 .\n' >>"$work/convict-payer-token.ttl"
 expect_pairs "checkpoint-convict, the payer is the convictor and is paid at the payer's own address, with a native asset (control)" "$work/convict-payer-token.ttl" "$conviction_overlay" "0=nodatum 1=tokenstake"
-# the refund output of this capture is at the same address node, so it stops counting as the refund too (a payment carries no stake part)
-derive "$work/convict-to-payer-key.ttl" "$work/convict-payer-staked.ttl" "s|cardano:bech32 \"$own\"|cardano:bech32 \"$with_stake\"|"
+# the refund output of this capture is at the same address node, so it stops being at the committed address too: the ledger bytes of the address are not the committed ones
+derive "$work/convict-to-payer-key.ttl" "$work/convict-payer-staked.ttl" "s|cardano:bech32 \"$own\"|cardano:bech32 \"$with_stake\"|" "s|cardano:addressBytesHex \"60$payer\"|cardano:addressBytesHex \"00$payer$stake\"|"
 cat "$work/stake-edge.ttl" >>"$work/convict-payer-staked.ttl"
 sed "s|rdfs:label \"$own\"|rdfs:label \"$with_stake\"|" "$conviction_overlay" >"$work/convict-payer-staked.overlay.ttl"
 if cmp -s "$conviction_overlay" "$work/convict-payer-staked.overlay.ttl"; then

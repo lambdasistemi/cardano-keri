@@ -588,7 +588,7 @@
 
           # The two statements of the signer (nothing but payments, only the deployment's scripts) as rules, over the devnet transactions of the necessity study as
           # they were built and as altered. The script fails when an altered transaction is not reported by each rule, when a transaction as built is (except the two that pay a payee, whose altered body must report outputs the report as built lacks), and
-          # carries its own controls (a folder with no rule, the altered transaction with its additions named, a malformed overlay). Three more scripts do the same for the rule on the scripts
+          # carries its own controls (a folder with no rule, the altered transaction with its additions named, a malformed overlay). Four more scripts do the same for how the payment rule reads a refund address, for the rule on the scripts
           # that run, for the rule on the tokens of the registry and for the rule on what a transaction carries outside its inputs and outputs.
           signer-rules-runner = pkgs.writeShellApplication {
             name = "signer-rules";
@@ -597,6 +597,7 @@
               pkgs.bash
               pkgs.coreutils
               pkgs.diffutils
+              pkgs.findutils
               pkgs.gawk
               pkgs.gnugrep
               pkgs.gnused
@@ -606,6 +607,7 @@
             ];
             text = ''
               bash ${../scripts/check-signer-rules.sh} ${../rules}
+              bash ${../scripts/check-refund-address-rule.sh} ${../rules}
               bash ${../scripts/check-only-the-deployments-scripts-rule.sh} ${../rules}
               bash ${../scripts/check-only-registry-tokens-rule.sh} ${../rules}
               bash ${../scripts/check-outside-the-outputs-rule.sh} ${../rules}

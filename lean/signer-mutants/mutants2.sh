@@ -3,8 +3,10 @@
 : "${MUT:?the work directory: lean/ (a copy of the project), pristine/Signer (a copy of lean/CardanoKeri/Signer), log/}"
 export MUT
 ONE=$MUT/one.sh
-m() { local id=$1; shift; printf '%s\n' "$@" | $ONE $id; }
-mm() { local id=$1; shift; printf '%s\n' "$@" | MODE=mirror $ONE $id; }
+# the rows whose edit did not apply, or that did not run: any of them fails the run
+failed=()
+m() { local id=$1; shift; printf '%s\n' "$@" | $ONE $id || failed+=("$id"); }
+mm() { local id=$1; shift; printf '%s\n' "$@" | MODE=mirror $ONE $id || failed+=("$id"); }
 S=Statements.lean; H=Shapes.lean; A=Acceptance.lean
 only() { [ -z "${ONLY:-}" ] || [[ " $ONLY " == *" $1 "* ]]; }
 mu() { only "$1" && m "$@"; }
@@ -138,3 +140,5 @@ mu N-paid-at-address $S '  ((outputs.filter fun x => x.credential == address && 
 mu S-stake-dropped Composition.lean '  Signer.flowPayments flow.base ++ (flow.stakeOut.map fun entry => (entry.1, entry.2)).toList' '  Signer.flowPayments flow.base'
 mu S-base-dropped Composition.lean '  Signer.flowPayments flow.base ++ (flow.stakeOut.map fun entry => (entry.1, entry.2)).toList' '  (flow.stakeOut.map fun entry => (entry.1, entry.2)).toList'
 mu A-flowpaid-dropped $A '  (s.localWriter (env aid) aid action).isSome = true ∧¶  FlowPaid i tx.observation.outputs old.reference flow' '  (s.localWriter (env aid) aid action).isSome = true' $A 'obtain ⟨input, created, datum, ordinary, executed, opened, writer, paid⟩ := accepted_¶  exact ⟨_, .spend path tx input created datum ordinary executed opened writer rfl paid⟩' 'obtain ⟨input, created, datum, ordinary, executed, opened, writer⟩ := accepted_¶  exact ⟨_, .spend path tx input created datum ordinary executed opened writer rfl sorry⟩'
+if (( ${#failed[@]} )); then echo "rows that did not apply or did not run: ${failed[*]}" >&2; exit 1; fi
+exit 0

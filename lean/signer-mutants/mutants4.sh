@@ -4,8 +4,10 @@
 : "${MUT:?the work directory: lean/ (a copy of the project), pristine/Signer (a copy of lean/CardanoKeri/Signer), log/}"
 export MUT
 ONE=$MUT/one.sh
+# the rows whose edit did not apply, or that did not run: any of them fails the run
+failed=()
 # m ID CONTROL FILE OLD NEW...: CONTROL is the declaration of this file whose failure is the kill (one.sh)
-m() { local id=$1 control=OutsideControls.$2; shift 2; printf '%s\n' "$@" | CONTROL=$control $ONE $id; }
+m() { local id=$1 control=OutsideControls.$2; shift 2; printf '%s\n' "$@" | CONTROL=$control $ONE $id || failed+=("$id"); }
 O=OutsideOutputs.lean
 only() { [ -z "${ONLY:-}" ] || [[ " $ONLY " == *" $1 "* ]]; }
 mu() { only "$1" && m "$@"; }
@@ -37,3 +39,5 @@ mu return-that-nobody-paid-allowed collateral_return_that_nobody_paid_is_refused
 mu withdrawal-need-not-run withdrawal_of_a_script_that_does_not_run_is_another_transaction $O '→ w.account ∈ o.assets.invoked' '→ True'
 # --- the control of the campaign itself: an edit that changes nothing must not be a kill
 mu nothing-changed certificate_is_refused $O '  b.certificates = [] ∧ b.proposals' '  b.certificates = []  ∧ b.proposals'
+if (( ${#failed[@]} )); then echo "rows that did not apply or did not run: ${failed[*]}" >&2; exit 1; fi
+exit 0

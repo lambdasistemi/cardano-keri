@@ -3,9 +3,11 @@
 : "${MUT:?the work directory: lean/ (a copy of the project), pristine/Signer (a copy of lean/CardanoKeri/Signer), log/}"
 export MUT
 ONE=$MUT/one.sh
+# the rows whose edit did not apply, or that did not run: any of them fails the run
+failed=()
 only() { [ -z "${ONLY:-}" ] || [[ " $ONLY " == *" $1 "* ]]; }
-m() { only "$1" || return 0; local id=$1; shift; printf '%s\n' "$@" | $ONE $id; }
-mm() { only "$1" || return 0; local id=$1; shift; printf '%s\n' "$@" | MODE=mirror $ONE $id; }
+m() { only "$1" || return 0; local id=$1; shift; printf '%s\n' "$@" | $ONE $id || failed+=("$id"); }
+mm() { only "$1" || return 0; local id=$1; shift; printf '%s\n' "$@" | MODE=mirror $ONE $id || failed+=("$id"); }
 S=Statements.lean; H=Shapes.lean; A=Acceptance.lean
 
 # --- application, Statements.lean
@@ -104,3 +106,5 @@ mm A4-application $A '  accepted i env rp cp release o && nothingButPaymentsB i 
 mm A4-open $A '  commitmentOpenAccepts t seed o &&' '  true &&'
 mm A4-burn $A '  attestationBurnAccepts t o && burnsOnlyChosenB t chosen o &&' '  true && burnsOnlyChosenB t chosen o &&'
 mm A4-balance Protection.lean '  (namedTokens o).all fun asset =>' '  (namedTokens o).any fun asset =>'
+if (( ${#failed[@]} )); then echo "rows that did not apply or did not run: ${failed[*]}" >&2; exit 1; fi
+exit 0

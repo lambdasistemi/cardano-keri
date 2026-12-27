@@ -22,7 +22,8 @@ import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.Core (eraProtVerHigh)
 import Cardano.Node.Client.Ledger (ConwayTx)
 import Cardano.Wallet.Tools.Ledger.Bundle (Bundle (..), BundleTransaction (..), decodeBundle, renderBundleRefusal)
-import Data.Aeson (Key, Value (..), decodeStrict', encode, object, (.=))
+import Control.Monad (forM_)
+import Data.Aeson (Key, Object, Value (..), decodeStrict', encode, object, (.=))
 import Data.Aeson.KeyMap qualified as KeyMap
 import Data.ByteArray.Encoding (Base (Base16), convertToBase)
 import Data.ByteString (ByteString)
@@ -31,10 +32,11 @@ import Data.ByteString.Lazy qualified as BL
 import Data.Foldable (toList)
 import Data.IORef (IORef, atomicModifyIORef', modifyIORef', newIORef, readIORef)
 import Data.List (isPrefixOf, isSuffixOf)
-import Data.Maybe (fromMaybe)
+import Data.Maybe (fromMaybe, isJust)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Singular.CLI.FlagGroup (Signer (..))
+import Singular.CLI.Receipt (OutcomeClass (..), exitCodeOf)
 import Singular.Testing.FakeService (Scene, Seen (..), respond, withFakeService)
 import System.Directory (createDirectory, listDirectory, removeFile, renameFile)
 import System.Environment (lookupEnv)
@@ -44,7 +46,8 @@ import System.IO.Temp (withSystemTempDirectory)
 import Test.Hspec
 
 spec :: Spec
-spec =
+spec = do
+    saysWhetherItsRegistryExists
     describe "a write signed in the run from a vault, one of whose submissions the provider drops (#921)" $ do
         -- the first submission is the run's own; the third is the second one of the recovery, after one transaction has reached the chain
         it "is finished by the commands of the recovery page: every transaction of the saved bundle is sent, each once" $
@@ -103,6 +106,70 @@ spec =
     everyTransactionSentOnce dropped = do
         sent <- readIORef (droppedAccepted dropped)
         reverse (map fst sent) `shouldBe` identitiesOf dropped
+
+-- | A deploy signed from a vault as the packaged command runs it, stopped before anything is sent or while its batch is sent.
+saysWhetherItsRegistryExists :: Spec
+saysWhetherItsRegistryExists =
+    describe "#920 a vault deploy that stops before or while its batch is sent says whether its registry exists" $ do
+        forM_ [("does not hold", nothingHeld, ClientRefusal), ("cannot give", unreachable, NodeUnavailable)] $ \(cannot, answer, stopped) ->
+            it ("says no registry was created when the provider " <> cannot <> " the transaction that funded the wallet, and nothing is signed or sent") $ do
+                -- the submitter starts by asking which network the provider serves; the last read of transactions before that is the one for
+                -- the transactions that made what the batch spends
+                (_, _, control) <- stoppedDeploy [1] (const Nothing)
+                let producerRead = length (filter (== "/tx_cbor") (takeWhile (/= "/genesis") control))
+                control `shouldContain` ["/genesis"]
+                (code, receipt, asked) <- stoppedDeploy [] (\number -> if number == producerRead then Just answer else Nothing)
+                textOf "reason" receipt `shouldContain` "the bundle's transactions use"
+                code `shouldBe` exitCodeOf stopped
+                filter (== "/submittx") asked `shouldBe` []
+                KeyMap.lookup "registryCreation" receipt `shouldBe` Just (String "not-created")
+                map (`KeyMap.lookup` receipt) ["stateToken", "registry", "statusCommand", "submissions"] `shouldBe` [Nothing, Nothing, Nothing, Nothing]
+        it "says the registry may exist when the answer for the creation, the tenth submission, is lost" $ do
+            (code, receipt, asked) <- stoppedDeploy [10] (const Nothing)
+            code `shouldNotBe` ExitSuccess
+            length (filter (== "/submittx") asked) `shouldBe` 10
+            KeyMap.lookup "registryCreation" receipt `shouldBe` Just (String "unknown")
+            map (isJust . (`KeyMap.lookup` receipt)) ["stateToken", "registry", "statusCommand"] `shouldBe` [True, True, True]
+        it "says no registry was created when the answer for the first publication is lost, since the creation was never sent" $ do
+            (code, receipt, asked) <- stoppedDeploy [1] (const Nothing)
+            code `shouldNotBe` ExitSuccess
+            length (filter (== "/submittx") asked) `shouldBe` 1
+            KeyMap.lookup "registryCreation" receipt `shouldBe` Just (String "not-created")
+            KeyMap.lookup "stateToken" receipt `shouldBe` Nothing
+  where
+    textOf key receipt = case KeyMap.lookup key receipt of
+        Just (String said) -> T.unpack said
+        other -> show other
+    nothingHeld _ _ = respond 200 [("content-type", "application/json")] "[]"
+    unreachable _ _ = respond 503 [] "the archive could not be reached"
+
+{- | A deploy signed from a vault against the provider that drops the submissions of these numbers, its reads of transactions answered otherwise
+where one is named by its number: its exit, its receipt and the paths it asked for.
+-}
+stoppedDeploy :: [Int] -> (Int -> Maybe Scene) -> IO (ExitCode, Object, [T.Text])
+stoppedDeploy lost otherwise_ =
+    withSystemTempDirectory "vault-stop" $ \directory -> do
+        writeTimeSource directory devnet500
+        made <- newIORef []
+        accepted <- newIORef []
+        submissions <- newIORef (0 :: Int)
+        reads_ <- newIORef (0 :: Int)
+        (_, recorded) <- recordedProvider made 100
+        vault <- sealed rightPassphrase keyA >>= vaultFileIn directory
+        let dropped = dropping lost submissions accepted made recorded
+            serving seen state
+                | seenPath seen == "/tx_cbor" = do
+                    number <- atomicModifyIORef' reads_ (\n -> (n + 1, n + 1))
+                    fromMaybe dropped (otherwise_ number) seen state
+                | otherwise = dropped seen state
+        withFakeService serving $ \url seen -> do
+            (code, out, _) <-
+                withVariable "XDG_STATE_HOME" (Just (directory </> "state")) $
+                    descriptorHolding rightPassphrase >>= \fd -> deployThrough url directory (SignerVault vault (Just fd) Nothing Nothing)
+            asked <- map seenPath <$> seen
+            case decodeStrict' (TE.encodeUtf8 (T.pack out)) of
+                Just (Object receipt) -> pure (code, receipt, asked)
+                _ -> fail ("no receipt: " <> out)
 
 -- | What is left after a deploy whose first submission the provider dropped.
 data Dropped = Dropped

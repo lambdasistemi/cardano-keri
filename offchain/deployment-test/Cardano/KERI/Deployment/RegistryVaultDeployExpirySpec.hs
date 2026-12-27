@@ -155,6 +155,7 @@ deployThrough base directory signer = do
                 , rdProcessTime = 90_000
                 , rdBookingWidth = 5_000
                 , rdMaxEquivocators = 0
+                , rdSettingsFile = directory </> "singular.json"
                 }
 
 -- | The outputs asked for, as unspent ones of the transaction made to pay the wallet.

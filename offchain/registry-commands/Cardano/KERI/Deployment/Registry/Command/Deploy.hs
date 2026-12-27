@@ -32,7 +32,8 @@ import Cardano.KERI.AID.Application (ApplicationParameters (..), OutputReference
 import Cardano.KERI.ChainQuery.ReleaseIdentity (releaseIdentityValue)
 import Cardano.KERI.Deployment.Registry (RegistryTerms (..), registryCreationPolicy)
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..), renderUnderDeclared)
-import Cardano.KERI.Deployment.Registry.Command.Common (Handled (..), carryingRebuilds, loadPrimaryBlueprint, noteRebuild, openSignerFor, orRefuse, sayingClosedWindow, sayingWhatLanded)
+import Cardano.KERI.Deployment.Registry.Command.Common (Creation (..), CreationState (..), Handled (..), carryingRebuilds, loadPrimaryBlueprint, noteRebuild, openSignerFor, orRefuse, sayingClosedWindow, sayingWhatLanded)
+import Cardano.KERI.Deployment.Registry.Command.Use (recordCommand, recordStateToken, recordingSaid, shellWord)
 import Cardano.KERI.Deployment.Registry.Deploy (
     DeployError (..),
     DeployFailure (..),
@@ -49,22 +50,31 @@ import Cardano.KERI.Deployment.Registry.Files (FilesError (..), checkRequestedFi
 import Cardano.KERI.Deployment.Registry.KeySource (OpenedSigner (..), refuseTakenBundleOf)
 import Cardano.KERI.Deployment.Registry.Provider (evidence, inProviderWords)
 import Cardano.KERI.Deployment.Registry.Rebuild (rebuildsField)
-import Cardano.KERI.Deployment.Registry.Write (DeployRun (..), DeployWriter, finishCommand, preflight, productionDeployWriter, registryToken, stopClass, zeroSpend)
+import Cardano.KERI.Deployment.Registry.Write (DeployRun (..), DeployWriter, errorsAreATerminal, finishCommand, preflight, productionDeployWriter, registryToken, say, stopClass, zeroSpend)
 import Cardano.KERI.Deployment.ReleaseTerms (releaseCheckpointTerms, releaseMinimumAda, releaseTerminationCarrier)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId, transactionId)
+import Cardano.Ledger.Api.Tx (bodyTxL)
+import Cardano.Ledger.Api.Tx.Body (outputsTxBodyL)
+import Cardano.Ledger.Api.Tx.Out (valueTxOutL)
 import Cardano.Ledger.BaseTypes (TxIx (..))
 import Cardano.Ledger.Hashes (ScriptHash (..))
+import Cardano.Ledger.Mary.Value (AssetName, MaryValue (..), MultiAsset (..), PolicyID (..))
 import Cardano.Ledger.TxIn (TxIn (..))
-import Control.Monad (unless)
+import Cardano.Node.Client.Ledger (ConwayTx)
+import Control.Monad (unless, when)
 import Control.Tracer (Tracer)
-import Data.Aeson (Value, toJSON)
+import Data.Aeson (Value (..), toJSON)
+import Data.Aeson.Key qualified as Key
+import Data.Aeson.KeyMap qualified as KeyMap
 import Data.ByteArray.Encoding (Base (Base16), convertToBase)
 import Data.ByteString.Char8 qualified as B8
 import Data.Foldable (toList)
 import Data.IORef (modifyIORef', newIORef, readIORef, writeIORef)
 import Data.List (intercalate)
+import Data.Map.Strict qualified as Map
 import Data.Maybe (isJust)
 import Data.Text qualified as T
+import Lens.Micro ((^.))
 import Numeric.Natural (Natural)
 import Singular.CLI.Failure (failWith, failWithFields)
 import Singular.CLI.FlagGroup (Signer (..))
@@ -73,6 +83,7 @@ import Singular.CLI.Receipt (OutcomeClass (..))
 import Singular.CLI.Steps (creationToken)
 import Singular.CLI.Trace (Trace, TraceRequest)
 import Singular.Registry.Address (renderRegistryAddress)
+import Singular.Registry.ProviderAddress (shownAddress)
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
 import Singular.Registry.StateToken (renderStateToken)
 import System.IO (hPutStrLn, stderr)
@@ -94,6 +105,8 @@ data RegistryDeploySettings = RegistryDeploySettings
     , rdProcessTime :: !Integer
     , rdBookingWidth :: !Integer
     , rdMaxEquivocators :: !Natural
+    , rdSettingsFile :: !FilePath
+    -- ^ the settings file the registry's state token is recorded in once its creation is on the chain
     }
     deriving stock (Show, Eq)
 
@@ -147,77 +160,124 @@ writeDeployment writer tracer opened settings = do
     -- what this run hands over and sees on the chain, for what is said when it stops
     handed <- newIORef []
     seen <- newIORef []
+    creationRef <- newIORef Nothing
+    stagedRef <- newIORef False
+    -- the registry's names are those of the output of its creation that holds the state token
+    let noteCreation tx = do
+            token <- maybe (failWith ClientRefusal "scripts-refused: the registry's creation holds no state token") pure (stateTokenOf hash tx)
+            let sent = renderTransactionId (transactionId tx)
+            modifyIORef' creationRef $ \known ->
+                Just
+                    Creation
+                        { creationBodies = maybe [] creationBodies known <> [sent]
+                        , creationStateToken = renderStateToken token
+                        , creationAsset = token
+                        , creationRegistry = renderRegistryAddress (fromIntegral (providerMagic (rdProvider settings))) token
+                        , creationStatus = statusLine settings (renderStateToken token)
+                        }
     let handledSoFar = do
             built <- readIORef outcomeRef
             over <- readIORef handed
             settled <- readIORef seen
-            let batch = case openedSigner opened of
-                    SignerVaultOpened{} -> isJust built
-                    _ -> False
-            pure Handled{handledOver = over, handledSeen = settled, handledBatch = batch}
-    receiptValue <- sayingWhatLanded (length (stepsFor blueprint)) handledSoFar $ carryingRebuilds rebuilt $ writer tracer opened (rdProvider settings) (rdConfirmTimeout settings) (creationToken hash) $ \run -> do
-        let base = deployRuntime run
-            runtime = base{rtRebuilt = noteRebuild rebuilt, rtSettle = if rtStaged base then rtSettle base else counted (rtSettle base)}
-            counted settle name tx = do
-                modifyIORef' handed (<> [renderTransactionId (transactionId tx)])
-                left <- settle name tx
-                modifyIORef' seen (<> [renderTransactionId (transactionId left)])
-                pure left
-            payer = deployPayer run
-            reconciled = deployReconciled run
-        outcome <-
-            sayingClosedWindow rebuilt $
-                deployRegistry
-                    runtime
-                    (\_ -> pure ())
-                    DeployRequest
-                        { requestTerms = terms
-                        , requestBlueprint = blueprint
-                        , requestPayer = payer
-                        , requestReferenceLovelace = rdReferenceLovelace settings
-                        }
-        deployed <-
-            either
-                ( \failure ->
-                    let said = unlines (renderFailure (rtStaged runtime) failure)
-                     in case deployStopClass (rtStaged runtime) failure of
-                            NodeUnavailable -> failWithFields NodeUnavailable said [("spend", toJSON zeroSpend)]
-                            class' -> failWith class' said
-                )
-                pure
-                outcome
-        -- the files asked for are written when the whole deployment settled: here for the key file, whose steps settled one by one; after
-        -- the run for the vault, which signs and sends the staged bodies at its end; never for the external signer, whose run only stages
-        writeIORef outcomeRef (Just deployed)
-        unless (rtStaged runtime) (writeFiles deployed)
-        rebuilds <- readIORef rebuilt
-        pure . receipt "registry deploy" Success $
-            [ ("reconciled", reconciled)
-            , ("steps", toJSON [stepName (landedStep landed) | landed <- deployedLanded deployed])
-            , ("transactions", toJSON [renderTransactionId (landedTransaction landed) | landed <- deployedLanded deployed])
-            ]
-                -- the registry as Singular's create prints it: its state token, and its address (which holds the token and the network)
-                <> [ ("stateToken", toJSON (renderStateToken token))
-                   | Right token <- [registryToken (deployedIdentity deployed)]
-                   ]
-                <> [ ("registry", toJSON address)
-                   | Right token <- [registryToken (deployedIdentity deployed)]
-                   , Just address <- [renderRegistryAddress (fromIntegral (providerMagic (rdProvider settings))) token]
-                   ]
-                <> rebuildsField rebuilds
-                -- each file, by the path it was written to when asked for, and by what it holds when not
-                <> if writesFiles
-                    then
-                        [ ("releaseIdentity", maybe (releaseIdentityValue (deployedIdentity deployed)) toJSON (rdReleaseIdentityOut settings))
-                        , ("referenceOutputs", maybe (referenceRecordValue (deployedRecord deployed)) toJSON (rdReferenceRecordOut settings))
-                        ]
-                    else []
-    case openedSigner opened of
-        SignerVaultOpened{} -> readIORef outcomeRef >>= mapM_ writeFiles
-        _ -> pure ()
-    pure receiptValue
+            staged <- readIORef stagedRef
+            creation <- readIORef creationRef
+            let batch = staged && sends && isJust built
+            pure Handled{handledOver = over, handledSeen = settled, handledBatch = batch, handledStaged = staged, handledCreation = creation}
+    let write = carryingRebuilds rebuilt $ writer tracer opened (rdProvider settings) (rdConfirmTimeout settings) (creationToken hash) $ \run -> do
+            let base = deployRuntime run
+                runtime = base{rtRebuilt = noteRebuild rebuilt, rtSettle = noted (if rtStaged base then rtSettle base else counted (rtSettle base))}
+                noted settle name tx = do
+                    when (name == stepName CreateRegistry) (noteCreation tx)
+                    settle name tx
+                counted settle name tx = do
+                    modifyIORef' handed (<> [renderTransactionId (transactionId tx)])
+                    left <- settle name tx
+                    modifyIORef' seen (<> [renderTransactionId (transactionId left)])
+                    pure left
+                payer = deployPayer run
+                reconciled = deployReconciled run
+            writeIORef stagedRef (rtStaged base)
+            outcome <-
+                sayingClosedWindow rebuilt $
+                    deployRegistry
+                        runtime
+                        (\_ -> pure ())
+                        DeployRequest
+                            { requestTerms = terms
+                            , requestBlueprint = blueprint
+                            , requestPayer = payer
+                            , requestReferenceLovelace = rdReferenceLovelace settings
+                            }
+            deployed <-
+                either
+                    ( \failure ->
+                        let said = unlines (renderFailure (rtStaged runtime) failure)
+                         in case deployStopClass (rtStaged runtime) failure of
+                                NodeUnavailable -> failWithFields NodeUnavailable said [("spend", toJSON zeroSpend)]
+                                class' -> failWith class' said
+                    )
+                    pure
+                    outcome
+            -- the files asked for are written when the whole deployment settled: here for the key file, whose steps settled one by one; after
+            -- the run for the vault, which signs and sends the staged bodies at its end; never for the external signer, whose run only stages
+            writeIORef outcomeRef (Just deployed)
+            unless (rtStaged runtime) (writeFiles deployed)
+            rebuilds <- readIORef rebuilt
+            pure . receipt "registry deploy" Success $
+                [ ("reconciled", reconciled)
+                , ("steps", toJSON [stepName (landedStep landed) | landed <- deployedLanded deployed])
+                , ("transactions", toJSON [renderTransactionId (landedTransaction landed) | landed <- deployedLanded deployed])
+                ]
+                    -- the registry as Singular's create prints it: its state token, and its address (which holds the token and the network)
+                    <> [ ("stateToken", toJSON (renderStateToken token))
+                       | Right token <- [registryToken (deployedIdentity deployed)]
+                       ]
+                    <> [ ("registry", toJSON address)
+                       | Right token <- [registryToken (deployedIdentity deployed)]
+                       , Just address <- [renderRegistryAddress (fromIntegral (providerMagic (rdProvider settings))) token]
+                       ]
+                    <> rebuildsField rebuilds
+                    -- each file, by the path it was written to when asked for, and by what it holds when not
+                    <> if sends
+                        then
+                            [ ("releaseIdentity", maybe (releaseIdentityValue (deployedIdentity deployed)) toJSON (rdReleaseIdentityOut settings))
+                            , ("referenceOutputs", maybe (referenceRecordValue (deployedRecord deployed)) toJSON (rdReferenceRecordOut settings))
+                            ]
+                        else []
+    -- what becomes of the state token once there is a registry, or may be one: it is kept in the settings file when the registry is
+    -- on the chain, and the line that keeps it is given when the chain has not shown it yet
+    let file = rdSettingsFile settings
+        recording token = recordingSaid file token <$> recordStateToken False file token
+        toRecord token =
+            let line = recordCommand file False token
+             in (["once ckeri status shows it, record it: " <> line], [("recordCommand", toJSON line)])
+        stoppedRecord state creation = case state of
+            Created -> recording (creationAsset creation)
+            NotCreated -> pure ([], [])
+            _ -> pure (toRecord (creationAsset creation))
+    sayingWhatLanded (length (stepsFor blueprint)) handledSoFar stoppedRecord $ do
+        receiptValue <- write
+        staged <- readIORef stagedRef
+        -- the write of a staged run answers once its batch was sent and found on the chain
+        when (staged && sends) $ do
+            made <- maybe [] creationBodies <$> readIORef creationRef
+            modifyIORef' seen (<> made)
+            readIORef outcomeRef >>= mapM_ writeFiles
+        deployed <- readIORef outcomeRef
+        case deployed >>= either (const Nothing) Just . registryToken . deployedIdentity of
+            Nothing -> pure receiptValue
+            Just token -> do
+                (said, fields) <- if sends then recording token else pure (toRecord token)
+                terminal <- errorsAreATerminal
+                when terminal $ mapM_ (say stderr) said
+                pure (withFields fields receiptValue)
   where
-    writesFiles = case openedSigner opened of
+    withFields fields = \case
+        Object known -> Object (foldr (\(label, value) -> KeyMap.insert (Key.fromText label) value) known fields)
+        other -> other
+    -- a run that writes a bundle for another signer hands nothing over to be sent; every other run sends what it builds, one by one or
+    -- in a batch, and writes the files asked for once that is on the chain
+    sends = case openedSigner opened of
         SignerExternal{} -> False
         _ -> True
     writeFiles deployed = do
@@ -236,6 +296,27 @@ deployStopClass :: Bool -> DeployFailure -> OutcomeClass
 deployStopClass staged failure = case failureCause failure of
     NodeDown _ -> stopClass (not staged && not (null (failureLanded failure))) True
     _ -> ClientRefusal
+
+-- | The registry's state token as the creation's first output holds it, under the state policy.
+stateTokenOf :: ScriptHash -> ConwayTx -> Maybe (PolicyID, AssetName)
+stateTokenOf policy tx = do
+    first : _ <- Just (toList (tx ^. bodyTxL . outputsTxBodyL))
+    let MaryValue _ (MultiAsset assets) = first ^. valueTxOutL
+    [(name, _)] <- Map.toList <$> Map.lookup (PolicyID policy) assets
+    Just (PolicyID policy, name)
+
+{- | The @ckeri status@ line that reads this deploy's registry from the chain, with the chain the deploy was given. The identifier is
+the person's to fill in, and so is the path of a token file, which is never repeated.
+-}
+statusLine :: RegistryDeploySettings -> T.Text -> String
+statusLine settings token =
+    unwords . map shellWord $
+        ["ckeri", "status", "--koios-url", shownAddress (providerUrl provider), "--network-magic", show (providerMagic provider)]
+            <> concat [["--network-time", directory] | Just directory <- [providerTimeDirectory provider]]
+            <> concat [["--koios-token-file", "FILE"] | Just _ <- [providerTokenFile provider]]
+            <> ["--blueprint", rdBlueprint settings, "--state-token", T.unpack token, "--aid", "AID"]
+  where
+    provider = rdProvider settings
 
 -- | The name of a step in what the command prints.
 renderStep :: Step -> String
@@ -323,7 +404,7 @@ renderRefusal = \case
 renderFilesError :: FilesError -> String
 renderFilesError = \case
     FileExists path -> "file-exists: " <> path <> " is already there; it is not overwritten"
-    DirectoryMissing path -> "directory-missing: " <> path
+    DirectoryMissing _ -> "directory-missing: the folder it is in is not there"
     DirectoryNotWritable path -> "directory-not-writable: " <> path
     FileIo path message -> "file-error: " <> path <> ": " <> message
     other -> "files: " <> show other

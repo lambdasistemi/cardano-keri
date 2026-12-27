@@ -181,7 +181,7 @@ spec = describe "#661 the built ckeri checkpoint and status read the settings th
         forM_ [("ckeri list", ["list"]), ("ckeri payer", ["payer", "--address", "addr_test1vqe0wce07yt5q3edyp68vnhlx66wmdn7d76ty65czxgn5uqgp0v7r"]), ("ckeri manifest verify", ["manifest", "verify"]), ("ckeri board list", ["board", "list"])] $ \(label, args) ->
             it (label <> " is refused as unrecognised, and answers as it does with no file, whatever singular.json holds and whatever SINGULAR_CONFIG names") $ do
                 clean <- runIn [] Nothing [] args
-                check ("Unrecognised command" `isInfixOf` ranErr clean && ranStatus clean /= ExitSuccess) (label <> " was not refused as an unrecognised command: " <> said clean)
+                check ("ckeri: not a command ckeri supports: " `isInfixOf` ranErr clean && ranStatus clean /= ExitSuccess) (label <> " was not refused as an unrecognised command: " <> said clean)
                 malformed <- runIn [] (Just "koios-url: nothing") [] args
                 missing <- runIn [("SINGULAR_CONFIG", "@/no-such-file.json")] Nothing [] args
                 passphrase <- runIn [] (Just "{\"passphrase\": \"x\"}") [] args

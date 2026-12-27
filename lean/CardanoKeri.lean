@@ -55,6 +55,8 @@ import CardanoKeri.ApplicationCustodyExample
 import CardanoKeri.ApplicationWholeAddress
 import CardanoKeri.ApplicationBookedHistory
 import CardanoKeri.ApplicationRotationRefusals
+import CardanoKeri.ApplicationSpendRefusals
+import CardanoKeri.ApplicationSpendAcceptance
 import CardanoKeri.ApplicationVectors
 import CardanoKeri.ApplicationCreationChecks
 import CardanoKeri.ReaderStatus

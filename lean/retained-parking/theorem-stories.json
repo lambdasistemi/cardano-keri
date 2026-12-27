@@ -11,7 +11,7 @@
     "lean/CardanoKeri/ApplicationCustodyHistory.lean": "9f81529ba3d6ae06647489e084661bed585cb2a3a28a8cd4e6164a338484da78",
     "lean/CardanoKeri/ApplicationGoals.lean": "ea2cfdcf9811f54b4494ce4934ef5653c750a895f145258cc52265e2898c4743",
     "lean/CardanoKeri/ApplicationRotationRefusals.lean": "714677a134e0c30a2db9a9899cf5a958e1506310788384d17b33b3245a5cb910",
-    "lean/CardanoKeri/ApplicationSpendAcceptance.lean": "c2b3e744574293e57420950d70ae27698ffb5d6dcac8d5691783370b127c2417",
+    "lean/CardanoKeri/ApplicationSpendAcceptance.lean": "91b44e8c7b6e04a6c482492248dbb27bb64e4c6ddcbf1e923d5d73d2f8700d08",
     "lean/CardanoKeri/ApplicationSpendRefusals.lean": "566b3ad689770971a074de8c3fc22f9ac66041e46196802d2d7d3ceb8d216c18",
     "lean/CardanoKeri/ApplicationVectors.lean": "309c7bf35d9e07c962b0b1f14316997b92bd0603457d10666146e18c5c52943a",
     "lean/CardanoKeri/Attestation.lean": "1433e93bd2f2cdf7517b2fb72379bc4d30004e5a5173da34384642ceb46485db",
@@ -2474,16 +2474,16 @@
     {
       "declaration": "CardanoKeri.Application.Custody.SpendAcceptance.honest_conviction_of_a_claimed_checkpoint_is_carried",
       "path": "lean/CardanoKeri/ApplicationSpendAcceptance.lean",
-      "line": 279,
+      "line": 280,
       "statement": "theorem honest_conviction_of_a_claimed_checkpoint_is_carried :\n    ∃ (w w' : CandidateWorld) (tx : Transaction w w') (s : CarriedSuspension reader tx),\n      s.action = .base (.convict 7 conviction) ∧ s.before = .claimed moved movedClaim ∧\n      s.old = movedClaimedOut ∧ tx.observation =\n        observation [movedClaimedOut]\n          [checkpointAt 206 4 915, payment 206 1 6 5 921, payment 206 2 7 100 921,\n            payment 206 3 4 11 921]",
       "statementSha256": "683bdc667b74a271f67f563e81427b24bffe7f1966a85bcffe46f0b057d66c0b",
-      "sourceStory": "Given a claimed checkpoint whose identifier is proved duplicitous, when it is convicted, then\na transaction carries the spend: the pending output holds the minimum ADA, the conviction pays its\nrefund and its convictor, and the claimant has the stake back.",
+      "sourceStory": "Given a claimed checkpoint and the scenario's conviction evidence, which the machine accepts at the\nkey state after the move, when it is convicted, then a transaction carries the spend: the pending\noutput holds the minimum ADA, the conviction pays its refund and its convictor, and the claimant has\nthe stake back.",
       "story": {
         "given": "No additional local parameters; use the definitions in this module.",
         "when": "Evaluate the KERI application judgement on the application-held observation, booking, spend or approval named by this theorem.",
         "then": "∃ (w w' : CandidateWorld) (tx : Transaction w w') (s : CarriedSuspension reader tx),\n      s.action = .base (.convict 7 conviction) ∧ s.before = .claimed moved movedClaim ∧\n      s.old = movedClaimedOut ∧ tx.observation =\n        observation [movedClaimedOut]\n          [checkpointAt 206 4 915, payment 206 1 6 5 921, payment 206 2 7 100 921,\n            payment 206 3 4 11 921]"
       },
-      "storySha256": "34513604b74c949a307162eefc94e94aa2aefea73b2e109cd47cf70399fe2cc5"
+      "storySha256": "5114c2113750c696a23be0962d0854e0b2bc2846f661c73448b54facdd944a37"
     },
     {
       "declaration": "CardanoKeri.Application.Custody.SpendRefusals.spend_realized_actions_are_exactly_the_validators",

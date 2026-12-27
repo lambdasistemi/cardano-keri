@@ -273,9 +273,10 @@ private theorem convictionLedger : LedgerObservationCorrespondence convictionWor
     convictionObserved.outputs 0 convictionObserved.donation := by
   constructor <;> first | rfl | decide
 
-/-- Given a claimed checkpoint whose identifier is proved duplicitous, when it is convicted, then
-a transaction carries the spend: the pending output holds the minimum ADA, the conviction pays its
-refund and its convictor, and the claimant has the stake back. -/
+/-- Given a claimed checkpoint and the scenario's conviction evidence, which the machine accepts at the
+key state after the move, when it is convicted, then a transaction carries the spend: the pending
+output holds the minimum ADA, the conviction pays its refund and its convictor, and the claimant has
+the stake back. -/
 theorem honest_conviction_of_a_claimed_checkpoint_is_carried :
     ∃ (w w' : CandidateWorld) (tx : Transaction w w') (s : CarriedSuspension reader tx),
       s.action = .base (.convict 7 conviction) ∧ s.before = .claimed moved movedClaim ∧

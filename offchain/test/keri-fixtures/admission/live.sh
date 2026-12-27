@@ -21,8 +21,8 @@ export HOME="${HOME:-$WORK}"
 
 # the Aiken transcripts keep only the test section (no terminal control codes, carriage returns or trailing
 # whitespace; the compiler notices of the copied project are dropped), so a rerun gives the same bytes
-aiken_tests() { # <module> <transcript>
-  (cd "$WORK/aiken-project" && script -qec "aiken check -m '$1.{..}'" /dev/null) 2>&1 | sed 's/\x1b\[[0-9;]*[a-zA-Z]//g' | tr -d '\r' \
+aiken_tests() { # <module> <transcript> [project]
+  (cd "${3:-$WORK/aiken-project}" && script -qec "aiken check -m '$1.{..}'" /dev/null) 2>&1 | sed 's/\x1b\[[0-9;]*[a-zA-Z]//g' | tr -d '\r' \
     | sed 's/[ \t]*$//' | awk '/Collecting all tests scenarios/{p=1} p{print} /┕━.* tests \| /{exit}' > "$2" || true
 }
 
@@ -57,6 +57,17 @@ echo "== chain: rotations through advance_predicate"
 "$PY" "$HERE/advance.py" gen "$LIB/admission_advance_tests.ak"
 aiken_tests admission_advance_tests "$OUT/aiken-advance.txt"
 "$PY" "$HERE/advance.py" compare "$OUT/aiken-advance.txt" | tee "$OUT/advance-summary.txt"
+
+# the chain with one thing wrong, compiled and evaluated like the shipped program: in a copy of the project the advance predicate tallies the
+# witness receipts against the set before the rotation instead of the set after it. controls.sh requires these verdicts to fail the acceptance
+echo "== chain: the same rotations through a changed copy that tallies the other witness set"
+cp -r "$WORK/aiken-project" "$WORK/other-witness-set"
+ADVANCE_AK="$WORK/other-witness-set/lib/cardano_keri/checkpoint/advance.ak"
+tallied="$(grep -c '^ *new\.witnesses,$' "$ADVANCE_AK" || true)"
+[[ $tallied == 1 ]] || { echo "the changed copy needs one line tallying new.witnesses in advance.ak, found $tallied" >&2; exit 1; }
+sed -i 's/^\( *\)new\.witnesses,$/\1spent.witnesses,/' "$ADVANCE_AK"
+mkdir -p "$OUT/other-witness-set"
+aiken_tests admission_advance_tests "$OUT/other-witness-set/aiken-advance.txt" "$WORK/other-witness-set"
 
 echo "== the matrix and the acceptance"
 "$PY" "$HERE/matrix.py" "$OUT" "$OUT/matrix"

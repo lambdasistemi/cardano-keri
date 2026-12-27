@@ -281,6 +281,7 @@ runners =
                     , rgRegistry = trapToken
                     , rgKliExport = unreadable directory "export"
                     , rgDeposit = Nothing
+                    , rgYes = False
                     }
     fold directory given =
         runIn directory $ \opener ->
@@ -378,6 +379,7 @@ withBooking world action = withSystemTempDirectory "registry-vault" $ \scratch -
             , rgRegistry = worldToken world
             , rgKliExport = export
             , rgDeposit = Nothing
+            , rgYes = False
             }
 
 {- | What a signer made of the key the command was given produced for one transaction, next to

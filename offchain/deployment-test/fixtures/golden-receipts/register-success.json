@@ -9,7 +9,7 @@
         "command": "registry register",
         "deadline-ms": "1800010095000",
         "intended-width-ms": "5000",
-        "note": "this checks the registry's checkpoint address only: it cannot see a terminal key or another pending booking of this identity; the fold is where a duplicate is stopped",
+        "note": "this checks the registry's checkpoint address and the requests the provider shows pending for this identifier: it cannot see a terminal key, and the provider may omit a request; the fold is where a duplicate is stopped",
         "outcome": "success",
         "premint-evaluated-units": "1000000 memory, 400000000 steps",
         "premint-fee": "733035",

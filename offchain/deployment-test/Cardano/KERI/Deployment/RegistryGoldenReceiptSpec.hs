@@ -30,7 +30,7 @@ import Cardano.KERI.Deployment.Registry.Register (RegisterEvent (..))
 import Cardano.KERI.Deployment.Registry.Return (ReturnEvent (..))
 import Cardano.KERI.Deployment.Registry.Write (DeployRun (..), textFields)
 import Cardano.KERI.Deployment.RegistryBookingChain
-import Cardano.KERI.Deployment.RegistryBookingCommandSpec (Setup (..), keyAddressText, openerOver, runCaptured, withSetup)
+import Cardano.KERI.Deployment.RegistryBookingCommandSpec (Setup (..), keyAddressText, liveProvider, openerOver, runCaptured, withSetup, writerReading)
 import Cardano.KERI.Deployment.RegistryCommandSpec (settingsFromLine, settingsIn)
 import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), chainRuntime, newChain, noFaults, pricedParameters, walletAddress, walletOutputs)
 import Cardano.KERI.Deployment.RegistrySingularFold (sessionOf)
@@ -164,7 +164,7 @@ spec = describe "the receipt and the exit status of each registry command, succe
                 (registerOpener, _) <- openerOver noFaults world walletAddress
                 outcomes <- forM [single, single] $ \export ->
                     withCurrentDirectory (setupDirectory setup) $
-                        ended (runRegistryRegisterWith (worldResolver world) (scriptedWriter registerOpener) (setupRegister setup){rgKliExport = export})
+                        ended (runRegistryRegisterWith (worldResolver world) (writerReading (liveProvider world) registerOpener) (setupRegister setup){rgKliExport = export})
                 (firstCode, firstOut) <- maybe (fail "no booking was made") pure (case outcomes of o : _ -> Just o; [] -> Nothing)
                 golden "register-success" (actualOf [] (firstCode, firstOut))
                 booking <- printed "booking-output" firstOut

@@ -82,6 +82,8 @@ A deploy that stops says in the receipt's `registryCreation` whether its registr
 
 Alice's booking verifies the inception and commits the initial checkpoint. By default the booking supplies the registry's floor deposit; `--deposit` names a larger amount in lovelace. A deposit under the registry's floor (its minimum ADA, the checkpoint deposit, the freeze bond and one premium) is refused by the command before anything is staged, with the amount asked, the floor and its parts. A settled booking prints Singular's JSON receipt, whose `booking-transaction` and `booking-output` fields name the transaction and the output reference. At this point Alice has a pending request.
 
+Before it signs anything, `register` asks the provider for the bookings of the identifier that are not folded yet. When there is one it prints its output, deposit and deadline, and says that a second booking locks another deposit until its deadline while only one can be folded. At a terminal it then asks `Book it a second time? [y/N]`, which `--yes` answers beforehand; without a terminal it says so on standard error and books. `checkpoint` and `status` list the same pending bookings. A provider may leave one out, so these show what the provider shows.
+
 ```bash
 "$ckeri" registry register "${chain[@]}" "${release[@]}" --state-token "$STATE_TOKEN" "${alice[@]}" \
   --kli-export inception.cesr \

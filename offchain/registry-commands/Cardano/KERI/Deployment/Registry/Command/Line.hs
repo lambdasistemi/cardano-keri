@@ -224,7 +224,7 @@ ckeriBinary =
     InvocationBinary
         { binaryProgram = ckeriProgram
         , binaryValued = commonFlagGroup <> allOwn <> traceFlags <> ["--config", "--wallet-config"]
-        , binarySwitches = commonSwitches <> ["--version", "--replace"]
+        , binarySwitches = commonSwitches <> ["--version", "--replace", "--yes"]
         , binaryRetiredEnvironment = retiredSources
         }
 
@@ -257,7 +257,7 @@ readRegistryLineFrom sources args = do
             ["registry", "rules-package"] -> Right RulesPackage
             -- a word may be an address pasted out of its flag: it is repeated as Singular repeats one
             _ -> Left (UnknownCommand (map shownWord ws))
-        let accepted = commonTaken verb <> ownFlags verb <> commonSwitches <> ["--config", "--wallet-config"]
+        let accepted = commonTaken verb <> ownFlags verb <> ["--yes" | verb == Register] <> commonSwitches <> ["--config", "--wallet-config"]
         forM_ flags $ \(flag, _) ->
             unless (flag `elem` accepted) $
                 Left (BadValue flag ("is not accepted by " <> verbGroup verb <> " " <> verbName verb))
@@ -466,7 +466,7 @@ ckeriProgram =
                 { leafName = verbName verb
                 , leafSummary = summary verb
                 , leafDescription = []
-                , leafShape = Each (([signerShape | spends verb]) <> [nodeShape, Takes blueprint] <> [registryShape | verb /= Deploy] <> map own (ownShapes verb) <> [tracingShape])
+                , leafShape = Each (([signerShape | spends verb]) <> [nodeShape, Takes blueprint] <> [registryShape | verb /= Deploy] <> map own (ownShapes verb) <> [Takes (switch' "--yes" "Book although a booking is already pending for the identifier, without being asked") | verb == Register] <> [tracingShape])
                 , leafWord = Nothing
                 , leafEnvironment = []
                 , leafExamples = []
@@ -625,6 +625,7 @@ registrySettingsOf line = case lineVerb line of
                 <*> lineRegistry line
                 <*> required "--kli-export"
                 <*> optionalInteger "--deposit"
+                <*> pure (isJust (lookup "--yes" (lineFlags line)))
     Advance ->
         fmap AdvanceSettingsOf $
             RegistryAdvanceSettings

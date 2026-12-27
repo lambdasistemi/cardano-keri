@@ -107,6 +107,14 @@ spec = describe "#621 the settings of each registry command, from the line the s
             parsed (line ["--deposit", "77"]) >>= \case
                 Right (RegistryRegister s) -> rgDeposit s `shouldBe` Just 77
                 _ -> expectationFailure "not a register"
+        it "takes --yes, which answers the question before a second booking, and no other command takes it" $ do
+            let line verb extra = ["registry", verb] <> signedBy <> files <> extra
+                export = ["--kli-export", "inception.cesr"]
+            forM_ [([], False), (["--yes"], True)] $ \(extra, confirmed) ->
+                parsed (line "register" (export <> extra)) >>= \case
+                    Right (RegistryRegister s) -> rgYes s `shouldBe` confirmed
+                    other -> expectationFailure ("not a register: " <> fromLeft "another command" other)
+            refused (line "fold" ["--yes"]) >>= (`shouldSatisfy` any (isInfixOf "--yes"))
         it "refuses a missing export, naming the flag" $
             refused (["registry", "register"] <> signedBy <> files) >>= (`shouldSatisfy` startingWith "ckeri: missing --kli-export")
     describe "registry advance" $

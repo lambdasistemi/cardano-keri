@@ -10,19 +10,23 @@ Each command is run whole, over the chain of "Cardano.KERI.Deployment.RegistryBo
 in a directory of its own: what it prints as it goes, what it refuses and at which
 boundary, what it leaves alone. The words a refusal is made of are spelled here.
 -}
-module Cardano.KERI.Deployment.RegistryBookingCommandSpec (spec, Setup (..), withSetup, openerOver, runCaptured, requestText, keyEnvelope, keyAddressText) where
+module Cardano.KERI.Deployment.RegistryBookingCommandSpec (spec, Setup (..), withSetup, openerOver, runCaptured, requestText, keyEnvelope, keyAddressText, writerReading, liveProvider) where
 
 import Cardano.Crypto.DSIGN.Class (deriveVerKeyDSIGN, rawDeserialiseSignKeyDSIGN)
+import Cardano.KERI.AID.Application (RegistrationData (..))
+import Cardano.KERI.Deployment.RecordedHistory (outputsSession)
 import Cardano.KERI.Deployment.Registry.Chain (Observation (..), RegistryRuntime (..))
-import Cardano.KERI.Deployment.Registry.Command.Common (parseRequestReference)
+import Cardano.KERI.Deployment.Registry.Command.Common (RegistryWriter, parseRequestReference)
 import Cardano.KERI.Deployment.Registry.Command.Fold (RegistryFoldSettings (..), runRegistryFoldWith)
-import Cardano.KERI.Deployment.Registry.Command.Register (RegistryRegisterSettings (..), runRegistryRegisterWith)
+import Cardano.KERI.Deployment.Registry.Command.Register (Asking (..), RegistryRegisterSettings (..), runRegistryRegisterAsking, runRegistryRegisterWith)
 import Cardano.KERI.Deployment.Registry.Command.Return (RegistryReturnSettings (..), runRegistryReturnWith)
 import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..))
 import Cardano.KERI.Deployment.Registry.Files (writeDeploymentFiles)
+import Cardano.KERI.Deployment.Registry.Register (registerRegistration)
+import Cardano.KERI.Deployment.Registry.Request (registrationOfOutput)
 import Cardano.KERI.Deployment.RegistryBookingChain
-import Cardano.KERI.Deployment.RegistryDeploySpec (Faults (..), noFaults, walletAddress)
-import Cardano.KERI.Deployment.RegistryTestSupport (Reached (..), Scripted, receiptField, scriptedWriter, testKeyFile, testPayer, testProvider)
+import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), Faults (..), noFaults, walletAddress)
+import Cardano.KERI.Deployment.RegistryTestSupport (Provided (..), Reached (..), Scripted, providerOver, receiptField, scriptedFoldWriter, scriptedWriter, testKeyFile, testPayer, testProvider, unreadableProvider)
 import Cardano.KERI.Deployment.RegistryTokenFixture (worldResolver, worldToken)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId, transactionId)
 import Cardano.KERI.TestSupport.Capture (runCaptured)
@@ -33,21 +37,28 @@ import Cardano.Ledger.Keys (DSIGN, KeyRole (Payment), VKey (..), hashKey)
 import Cardano.Ledger.TxIn (TxIn (..))
 import Codec.Binary.Bech32 qualified as Bech32
 import Control.Monad (forM_)
-import Data.Aeson (Value, object, (.=))
+import Data.Aeson (Value (..), decode, object, toJSON, (.=))
+import Data.Aeson.Key qualified as Key
+import Data.Aeson.KeyMap qualified as KeyMap
 import Data.Bifunctor qualified as Bi
 import Data.ByteArray.Encoding (Base (Base16), convertFromBase)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as B8
+import Data.ByteString.Lazy qualified as BL
 import Data.Char (chr, ord)
 import Data.Either (isLeft, isRight)
-import Data.IORef (atomicModifyIORef', modifyIORef', newIORef, readIORef)
+import Data.IORef (IORef, atomicModifyIORef', modifyIORef', newIORef, readIORef)
 import Data.List (isInfixOf)
+import Data.Map.Strict qualified as Map
 import Data.Maybe (isJust)
 import Data.Text qualified as T
+import Data.Text.Encoding (encodeUtf8)
 import Paths_cardano_keri (getDataFileName)
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Receipt (OutcomeClass (..), exitCodeOf)
 import Singular.CLI.Trace (noTraceRequest)
+import Singular.Registry.Evidence (NoWitness)
+import Singular.Registry.LedgerProvider (AcquireFailure (..), LedgerProvider, ReadFailure (..), Session (..))
 import System.Directory (createDirectory, listDirectory, withCurrentDirectory)
 import System.Environment (getEnv)
 import System.Exit (ExitCode (..))
@@ -92,6 +103,7 @@ withSetup world action = withSystemTempDirectory "registry-booking-command" $ \s
                     , rgRegistry = worldToken world
                     , rgKliExport = export
                     , rgDeposit = Nothing
+                    , rgYes = False
                     }
             , setupFold =
                 RegistryFoldSettings
@@ -165,7 +177,7 @@ spec = describe "#351 ckeri registry register and ckeri registry fold" $ around_
             world <- newWorld 1_000
             withSetup world $ \setup -> do
                 (opener, reachedBy) <- openerOver noFaults world walletAddress
-                (code, out, _err) <- withCurrentDirectory (setupDirectory setup) (runCaptured (runRegistryRegisterWith (worldResolver world) (scriptedWriter opener) (setupRegister setup)))
+                (code, out, _err) <- withCurrentDirectory (setupDirectory setup) (runCaptured (runRegistryRegisterWith (worldResolver world) (writerReading (liveProvider world) opener) (setupRegister setup)))
                 code `shouldBe` ExitSuccess
                 transactions <- accepted world
                 let booking = last transactions
@@ -183,8 +195,9 @@ spec = describe "#351 ckeri registry register and ckeri registry fold" $ around_
                 field "proof-output" `shouldBe` Just (premintText <> "#0")
                 field "booking-transaction" `shouldBe` Just txText
                 field "booking-output" `shouldBe` Just (txText <> "#0")
-                -- it says what it cannot see
-                fmap ("cannot see a terminal key or another pending booking" `isInfixOf`) (field "note") `shouldBe` Just True
+                -- it says what it checked and what it cannot see
+                fmap ("the requests the provider shows pending for this identifier" `isInfixOf`) (field "note") `shouldBe` Just True
+                fmap ("it cannot see a terminal key, and the provider may omit a request" `isInfixOf`) (field "note") `shouldBe` Just True
                 fmap ("the fold is where a duplicate is stopped" `isInfixOf`) (field "note") `shouldBe` Just True
                 -- it reached the write as it was told, and left nothing in its directory
                 reached <- reachedBy
@@ -258,6 +271,69 @@ spec = describe "#351 ckeri registry register and ckeri registry fold" $ around_
                 -- the field is that reading to the millisecond, not seconds and not rounded
                 receiptField "machine-clock-ms" out `shouldBe` Just "1800010001600"
 
+    describe "#713 register with a booking already pending" $ do
+        it "says so before it books, with the booking's output, deposit and deadline, and goes on when nobody is at a terminal" $
+            withPending $ \waiting -> do
+                (code, out, err) <- bookAgain waiting nobody (pendingSettings waiting)
+                (code, receiptField "outcome" out) `shouldBe` (ExitSuccess, Just "success")
+                err `shouldSatisfy` (("the provider shows a booking already pending for this identifier: output " <> pendingRef waiting) `isInfixOf`)
+                err `shouldSatisfy` (("deposit " <> show (pendingDeposit waiting) <> " lovelace") `isInfixOf`)
+                err `shouldSatisfy` (("(" <> pendingDeadline waiting <> " ms)") `isInfixOf`)
+                err `shouldSatisfy` ("a second booking locks another deposit until its deadline, and only one of them can be folded" `isInfixOf`)
+                err `shouldSatisfy` (not . ("Book it a second time?" `isInfixOf`))
+                receiptValue "pending-requests" out
+                    `shouldBe` Just (toJSON [object ["output" .= pendingRef waiting, "deposit-lovelace" .= show (pendingDeposit waiting), "deadline-ms" .= pendingDeadline waiting]])
+                submissionsMade (pendingWorld waiting) >>= (`shouldSatisfy` (> pendingSent waiting))
+        it "asks once at a terminal, and books nothing unless the answer is yes" $
+            forM_ [Just "", Just "n", Just "no", Just "yess", Nothing] $ \answer ->
+                withPending $ \waiting -> do
+                    asked <- newIORef []
+                    (code, out, _) <- bookAgain waiting (answering asked answer) (pendingSettings waiting)
+                    readIORef asked >>= (`shouldBe` ["Book it a second time? [y/N]"])
+                    code `shouldBe` exitCodeOf ClientRefusal
+                    out `shouldSatisfy` ("not booked: a booking is already pending for this identifier; nothing was signed or spent" `isInfixOf`)
+                    submissionsMade (pendingWorld waiting) >>= (`shouldBe` pendingSent waiting)
+        it "books at a terminal when the answer is yes" $
+            forM_ ["y", "Y", "yes"] $ \answer ->
+                withPending $ \waiting -> do
+                    asked <- newIORef []
+                    (code, _, _) <- bookAgain waiting (answering asked (Just answer)) (pendingSettings waiting)
+                    code `shouldBe` ExitSuccess
+                    readIORef asked >>= (`shouldBe` ["Book it a second time? [y/N]"])
+                    submissionsMade (pendingWorld waiting) >>= (`shouldSatisfy` (> pendingSent waiting))
+        it "takes --yes for the answer: it says so and does not ask" $
+            withPending $ \waiting -> do
+                asked <- newIORef []
+                (code, _, err) <- bookAgain waiting (answering asked (Just "n")) (pendingSettings waiting){rgYes = True}
+                code `shouldBe` ExitSuccess
+                readIORef asked >>= (`shouldBe` [])
+                err `shouldSatisfy` ("the provider shows a booking already pending" `isInfixOf`)
+        it "reports nothing when the provider shows none for the identifier, another identifier's booking included" $ do
+            world <- newWorld 1_000
+            other <- loadExport "kli-export-2-of-5.cesr"
+            _ <- registerRegistration (runtimeOf noFaults world) (const (pure ())) (registerRequestOf world other) >>= either (fail . show) pure
+            withSetup world $ \setup -> do
+                (opener, _) <- openerOver noFaults world walletAddress
+                asked <- newIORef []
+                (code, out, err) <- runCaptured (runRegistryRegisterAsking (answering asked (Just "n")) (worldResolver world) (writerReading (liveProvider world) opener) (setupRegister setup))
+                code `shouldBe` ExitSuccess
+                readIORef asked >>= (`shouldBe` [])
+                err `shouldSatisfy` (not . ("pending" `isInfixOf`))
+                receiptValue "pending-requests" out `shouldBe` Nothing
+                receiptField "note" out `shouldBe` Just "this checks the registry's checkpoint address and the requests the provider shows pending for this identifier: it cannot see a terminal key, and the provider may omit a request; the fold is where a duplicate is stopped"
+        it "says that the pending requests could not be read, and books" $ do
+            world <- newWorld 1_000
+            withSetup world $ \setup -> do
+                (opener, _) <- openerOver noFaults world walletAddress
+                sent0 <- submissionsMade world
+                (code, out, err) <- runCaptured (runRegistryRegisterWith (worldResolver world) (writerReading (unreadableProvider (AcquisitionReadFailure (BackendReadFailure "secret-in-the-reason"))) opener) (setupRegister setup))
+                code `shouldBe` ExitSuccess
+                err `shouldSatisfy` ("the requests pending for this identifier could not be read from the provider; a booking may already be waiting" `isInfixOf`)
+                (out <> err) `shouldSatisfy` (not . ("secret-in-the-reason" `isInfixOf`))
+                receiptField "pending-requests-read" out `shouldBe` Just "failed"
+                receiptValue "pending-requests" out `shouldBe` Nothing
+                receiptField "note" out `shouldBe` Just "this checks the registry's checkpoint address only: it cannot see a terminal key, and the pending requests were not read; the fold is where a duplicate is stopped"
+                submissionsMade world >>= (`shouldSatisfy` (> sent0))
     describe "a request reference" $ do
         it "takes a request reference only with an index a transaction can have" $ do
             let transaction = concat (replicate 32 "ab")
@@ -334,3 +410,64 @@ keyAddressText =
     either (error . ("test address: " <>)) id $ do
         hrp <- Bi.first show (Bech32.humanReadablePartFromText "addr_test")
         Bi.first show (Bech32.encode hrp (Bech32.dataPartFromBytes (serialiseAddr keyAddress)))
+
+-- | A world in which the identifier of the export was booked once by the command and not folded, and what that run said of its booking.
+data Pending = Pending
+    { pendingWorld :: World
+    , pendingSetup :: Setup
+    , pendingOpener :: Scripted
+    , pendingRef :: String
+    , pendingDeposit :: Integer
+    , pendingDeadline :: String
+    , pendingSent :: Int
+    }
+
+withPending :: (Pending -> IO a) -> IO a
+withPending use = do
+    world <- newWorld 1_000
+    withSetup world $ \setup -> do
+        (opener, _) <- openerOver noFaults world walletAddress
+        (code, out, _) <- runCaptured (runRegistryRegisterWith (worldResolver world) (writerReading (liveProvider world) opener) (setupRegister setup))
+        code `shouldBe` ExitSuccess
+        ref <- maybe (fail "the first booking named no output") pure (receiptField "booking-output" out)
+        deadline <- maybe (fail "the first booking named no deadline") pure (receiptField "deadline-ms" out)
+        chain <- readIORef (worldChain world)
+        booked <- case [data' | (input, output) <- Map.toList (chainOutputs chain), requestText input == ref, Just data' <- [registrationOfOutput output]] of
+            [one] -> pure one
+            found -> fail ("not one booking at the output the first run named: " <> show (length found))
+        sent <- submissionsMade world
+        use (Pending world setup opener ref (requestDeposit booked) deadline sent)
+
+pendingSettings :: Pending -> RegistryRegisterSettings
+pendingSettings = setupRegister . pendingSetup
+
+bookAgain :: Pending -> Asking -> RegistryRegisterSettings -> IO (ExitCode, String, String)
+bookAgain waiting person settings =
+    runCaptured (runRegistryRegisterAsking person (worldResolver (pendingWorld waiting)) (writerReading (liveProvider (pendingWorld waiting)) (pendingOpener waiting)) settings)
+
+-- | Nobody is at a terminal, so no question is asked.
+nobody :: Asking
+nobody = Asking (pure False) (\question -> fail ("asked with nobody at a terminal: " <> question))
+
+-- | A person at a terminal who gives one answer, and a note of what was asked.
+answering :: IORef [String] -> Maybe String -> Asking
+answering asked answer = Asking (pure True) (\question -> modifyIORef' asked (<> [question]) >> pure answer)
+
+-- | The write of a booking whose sessions the command acquires from the provider given.
+writerReading :: LedgerProvider NoWitness IO -> Scripted -> RegistryWriter
+writerReading provider opener = scriptedFoldWriter (\reached use -> opener reached (\(runtime, payer) -> use (Provided runtime provider) payer))
+
+-- | A provider that answers output queries from what the world's chain holds when it is asked.
+liveProvider :: World -> LedgerProvider NoWitness IO
+liveProvider world =
+    providerOver
+        (outputsSession Map.empty)
+            { outputs = \query -> do
+                chain <- readIORef (worldChain world)
+                outputs (outputsSession (chainOutputs chain)) query
+            }
+
+receiptValue :: String -> String -> Maybe Value
+receiptValue label printed = case decode (BL.fromStrict (encodeUtf8 (T.pack printed))) of
+    Just (Object fields) -> KeyMap.lookup (Key.fromString label) fields
+    _ -> Nothing

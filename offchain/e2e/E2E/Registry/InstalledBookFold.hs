@@ -384,7 +384,7 @@ registryBookingJourney foldKey _startMs socket lsq ltxs = do
             unless (read deadline == upper + processTime params') $
                 fail (label <> ": the deadline is not the interval's upper bound and the processing time")
             unless (read left > (0 :: Integer)) $ fail (label <> ": no time left")
-            forM_ ["cannot see a terminal key or another pending booking", "the fold is where a duplicate is stopped"] $ \needle ->
+            forM_ ["the requests the provider shows pending for this identifier", "it cannot see a terminal key", "the fold is where a duplicate is stopped"] $ \needle ->
                 unless (needle `isInfixOf` out) $ fail (label <> ": the output does not say " <> show needle)
             ref <- lineValue "booking-output" out & requireJust (label <> ": no booking output printed") >>= outputReferenceText
             output <- read' ref
@@ -393,10 +393,13 @@ registryBookingJourney foldKey _startMs socket lsq ltxs = do
                 fail (label <> ": the booked request is not the one the export and the interval name")
             unless (requestDeposit booking == registryInitialFloor terms) $
                 fail (label <> ": the deposit is not the registry's initial floor")
-            pure (ref, booking)
-    (firstRef, firstBooking) <- booked "first booking"
-    (secondRef, _) <- booked "second booking of the same identity"
+            pure (ref, booking, out)
+    (firstRef, firstBooking, _) <- booked "first booking"
+    (secondRef, _, secondOut) <- booked "second booking of the same identity"
     unless (firstRef /= secondRef) $ fail "the two bookings are one output"
+    -- the second run found the first booking on the chain and named it; with nobody at a terminal it went on
+    unless ("pending-requests" `isInfixOf` secondOut && requestText firstRef `isInfixOf` secondOut) $
+        fail "the second booking does not name the first one as pending"
     -- the first booking is folded by the other wallet, from the registry's public history
     foldOut <- succeeds "fold of the first booking" (foldArgs (requestText firstRef))
     unless (isJust (lineValue "fold-transaction" foldOut)) $ fail "the fold does not report its transaction"

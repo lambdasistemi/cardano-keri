@@ -185,6 +185,7 @@ withRegisterIn use = do
                     , rgRegistry = worldToken world
                     , rgKliExport = export
                     , rgDeposit = Nothing
+                    , rgYes = False
                     }
         use
             world

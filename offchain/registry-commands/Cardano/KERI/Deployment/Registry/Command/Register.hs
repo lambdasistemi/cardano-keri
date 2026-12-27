@@ -13,13 +13,15 @@ module Cardano.KERI.Deployment.Registry.Command.Register (
     RegistryRegisterSettings (..),
     runRegistryRegister,
     runRegistryRegisterWith,
+    runRegistryRegisterAsking,
+    Asking (..),
     renderRegisterFailure,
     registerEventFields,
 ) where
 
 import Cardano.KERI.AID.Application (ApplicationParameters (..))
 import Cardano.KERI.AID.Release (ReleaseIdentity (..))
-import Cardano.KERI.Deployment.Registry.Chain (Boundary (..), Refusal, RegistryRuntime (..), SubmitError (..))
+import Cardano.KERI.Deployment.Registry.Chain (Boundary (..), Refusal, RegistryRuntime (..), SubmitError (..), deriveRecordedDeployment, exportKey, tryNode)
 import Cardano.KERI.Deployment.Registry.Command.Common (
     RegistryResolver,
     RegistryWriter,
@@ -33,6 +35,7 @@ import Cardano.KERI.Deployment.Registry.Command.Common (
     productionWriter,
     readExport,
     refusalFields,
+    renderInstantUtc,
     renderRefusal,
     renderSubmitFailure,
     renderTxIn,
@@ -41,10 +44,12 @@ import Cardano.KERI.Deployment.Registry.Command.Common (
     zeroSpend,
  )
 import Cardano.KERI.Deployment.Registry.KeySource (refuseTakenBundleOf)
+import Cardano.KERI.Deployment.Registry.Pending (PendingBooking (..), pendingBookings)
 import Cardano.KERI.Deployment.Registry.Provider (
     evidence,
     inProviderWords,
  )
+import Cardano.KERI.Deployment.Registry.ProviderRuntime (latestSessionOf)
 import Cardano.KERI.Deployment.Registry.Register (
     FundsShort (..),
     RegisterEvent (..),
@@ -55,21 +60,29 @@ import Cardano.KERI.Deployment.Registry.Register (
     registerRegistration,
  )
 import Cardano.KERI.Deployment.Registry.Rehearsal (Unsendable (..))
-import Cardano.KERI.Deployment.Registry.Transaction.Types (ValidityPlan (..))
-import Cardano.KERI.Deployment.Registry.Write (finishCommand, preflight, refusedWithPlanned, stopClass, textFields)
+import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment, ValidityPlan (..))
+import Cardano.KERI.Deployment.Registry.Write (errorsAreATerminal, finishCommand, preflight, refusedWithPlanned, say, stopClass, textFields)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId)
 import Cardano.Ledger.Plutus.ExUnits (ExUnits (..))
 import Cardano.Node.Client.Provider (SlotNo (..))
+import Control.Exception (IOException, try)
+import Control.Monad (unless, when)
+import Data.Aeson (Value (..), object, toJSON, (.=))
+import Data.ByteString (ByteString)
+import Data.Either (fromRight)
 import Data.IORef (modifyIORef', newIORef, readIORef)
 import Data.List (intercalate)
 import Data.Text (Text)
 import Data.Text qualified as T
+import Data.Word (Word32)
+import Singular.CLI.Failure (failWithFields)
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Receipt (OutcomeClass (..))
 import Singular.CLI.Trace (TraceRequest)
-import Singular.Registry.LedgerProvider (Asset)
+import Singular.Registry.Evidence (NoWitness)
+import Singular.Registry.LedgerProvider (Asset, LedgerProvider)
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
-import System.IO (hPutStrLn, stderr)
+import System.IO (hFlush, hIsTerminalDevice, hPutStr, hPutStrLn, stderr, stdin)
 
 -- | Everything @ckeri registry register@ is given.
 data RegistryRegisterSettings = RegistryRegisterSettings
@@ -81,6 +94,8 @@ data RegistryRegisterSettings = RegistryRegisterSettings
     , rgRegistry :: !Asset
     , rgKliExport :: !FilePath
     , rgDeposit :: !(Maybe Integer)
+    , rgYes :: !Bool
+    -- ^ a second booking of an identifier with one pending was confirmed on the line
     }
     deriving stock (Show, Eq)
 
@@ -88,11 +103,98 @@ data RegistryRegisterSettings = RegistryRegisterSettings
 staged run keeps them for the external signer, and the one output is Singular's receipt, with the fields the booking reports.
 -}
 runRegistryRegister :: RegistryRegisterSettings -> IO ()
-runRegistryRegister = runRegistryRegisterWith productionResolver productionWriter
+runRegistryRegister = runRegistryRegisterAsking asker productionResolver productionWriter
 
 -- | The register command over the resolver and the write it is given: the packaged command is this with the production ones.
 runRegistryRegisterWith :: RegistryResolver -> RegistryWriter -> RegistryRegisterSettings -> IO ()
-runRegistryRegisterWith resolver writer settings = finishCommand (rgTrace settings) "registry register" $ \tracer -> do
+runRegistryRegisterWith = runRegistryRegisterAsking (Asking (pure False) (\_ -> pure Nothing))
+
+-- | The person a booking may ask: whether one is at a terminal, and the line they answer a question with.
+data Asking = Asking
+    { askingAtTerminal :: IO Bool
+    , askingAnswer :: String -> IO (Maybe String)
+    }
+
+-- | The person at the terminal: there is one when the input and the error output both are a terminal. The question goes to the error output.
+asker :: Asking
+asker =
+    Asking
+        { askingAtTerminal = (&&) <$> terminal stdin <*> errorsAreATerminal
+        , askingAnswer = \question -> answered <$> try @IOException (hPutStr stderr (question <> " ") >> hFlush stderr >> getLine)
+        }
+  where
+    terminal handle = fromRight False <$> try @IOException (hIsTerminalDevice handle)
+    answered = either (const Nothing) Just
+
+-- | What was read of the requests waiting for an identifier: what the provider shows, or nothing when it could not be read.
+type Waiting = Maybe [PendingBooking]
+
+{- | Read the requests waiting for the identifier and say each one. A read that fails is said and stops nothing; a registry that
+cannot be derived is left to the booking, which refuses it by name.
+-}
+readWaiting :: LedgerProvider NoWitness IO -> Word32 -> Either a RegistryDeployment -> ByteString -> IO Waiting
+readWaiting ledger magic derived aid = case derived of
+    Left _ -> pure Nothing
+    Right deployment ->
+        tryNode (latestSessionOf ledger magic (\session -> pendingBookings session deployment aid)) >>= \case
+            Right (Right found) -> do
+                mapM_ (say stderr . saidPending) found
+                unless (null found) $ say stderr "ckeri: a second booking locks another deposit until its deadline, and only one of them can be folded"
+                pure (Just found)
+            _ -> do
+                say stderr "ckeri: the requests pending for this identifier could not be read from the provider; a booking may already be waiting"
+                pure Nothing
+  where
+    saidPending booking =
+        "ckeri: the provider shows a booking already pending for this identifier: output "
+            <> renderTxIn (bookingRef booking)
+            <> ", deposit "
+            <> show (bookingDeposit booking)
+            <> " lovelace, deadline "
+            <> renderInstantUtc (bookingDeadline booking)
+            <> " ("
+            <> show (bookingDeadline booking)
+            <> " ms)"
+
+-- | What the receipt says of the waiting requests: each one, that they were not read, or nothing when the provider shows none.
+waitingFields :: Waiting -> [(Text, Value)]
+waitingFields = \case
+    Nothing -> [("pending-requests-read", String "failed")]
+    Just [] -> []
+    Just found ->
+        [
+            ( "pending-requests"
+            , toJSON
+                [ object
+                    [ "output" .= renderTxIn (bookingRef booking)
+                    , "deposit-lovelace" .= show (bookingDeposit booking)
+                    , "deadline-ms" .= show (bookingDeadline booking)
+                    ]
+                | booking <- found
+                ]
+            )
+        ]
+
+-- | What this command checks before it books, and what it cannot see.
+checkedNote :: Waiting -> Text
+checkedNote = \case
+    Nothing -> "this checks the registry's checkpoint address only: it cannot see a terminal key, and the pending requests were not read; the fold is where a duplicate is stopped"
+    Just _ -> "this checks the registry's checkpoint address and the requests the provider shows pending for this identifier: it cannot see a terminal key, and the provider may omit a request; the fold is where a duplicate is stopped"
+
+{- | A booking beside one that waits is asked about once at a terminal, unless the line said yes; anything but yes books nothing.
+With nobody at a terminal it goes on.
+-}
+confirmSecond :: Asking -> Bool -> Waiting -> IO ()
+confirmSecond person yes waiting = unless (yes || maybe True null waiting) $ do
+    present <- askingAtTerminal person
+    when present $ do
+        answer <- askingAnswer person "Book it a second time? [y/N]"
+        unless (answer `elem` map Just ["y", "Y", "yes"]) $
+            failWithFields ClientRefusal "not booked: a booking is already pending for this identifier; nothing was signed or spent" (waitingFields waiting)
+
+-- | The register command with the person it may ask.
+runRegistryRegisterAsking :: Asking -> RegistryResolver -> RegistryWriter -> RegistryRegisterSettings -> IO ()
+runRegistryRegisterAsking person resolver writer settings = finishCommand (rgTrace settings) "registry register" $ \tracer -> do
     (opened, blueprint, identity, record, export) <- preflight $ do
         refuseTakenBundleOf (rgSigner settings)
         hPutStrLn stderr "ckeri: not for mainnet"
@@ -103,11 +205,14 @@ runRegistryRegisterWith resolver writer settings = finishCommand (rgTrace settin
         pure (opened, primary, identity, record, export)
     -- a difference already reported outlives a later write that throws: it is kept outside the call and added to that failure
     differed <- newIORef []
-    carryingFields (textFields <$> readIORef differed) $ reportingRebuilds writer tracer "registry register" opened (rgProvider settings) (rgConfirmTimeout settings) (rgRegistry settings) $ \staged _ runtime payer -> do
+    carryingFields (textFields <$> readIORef differed) $ reportingRebuilds writer tracer "registry register" opened (rgProvider settings) (rgConfirmTimeout settings) (rgRegistry settings) $ \staged ledger runtime payer -> do
+        -- before anything is signed: what already waits for this identifier
+        waiting <- readWaiting ledger (providerMagic (rgProvider settings)) (deriveRecordedDeployment blueprint identity record) (exportKey export)
+        confirmSecond person (rgYes settings) waiting
         reported <- newIORef []
         stagedSoFar <- newIORef (0 :: Int)
         let counted = runtime{rtSettle = \name tx -> rtSettle runtime name tx <* modifyIORef' stagedSoFar (+ 1)}
-            note = [("note", "this checks the registry's checkpoint address only: it cannot see a terminal key or another pending booking of this identity; the fold is where a duplicate is stopped")]
+            note = [("note", checkedNote waiting)]
         outcome <-
             registerRegistration
                 counted
@@ -126,7 +231,7 @@ runRegistryRegisterWith resolver writer settings = finishCommand (rgTrace settin
                     , registerPayer = payer
                     , registerDeposit = rgDeposit settings
                     }
-        reportedFields <- textFields . (note <>) <$> readIORef reported
+        reportedFields <- (<> waitingFields waiting) . textFields . (note <>) <$> readIORef reported
         stagedCount <- readIORef stagedSoFar
         -- a run that stages says what it left with the signer: a refusal before the first transaction leaves nothing
         let leftForSigner
@@ -141,11 +246,11 @@ runRegistryRegisterWith resolver writer settings = finishCommand (rgTrace settin
                     -- the readings a time refusal was made from stay at the top of the receipt, in milliseconds
                     settledLabels = map fst readings
                  in if staged
-                        then refusedWithPlanned (registerStopClass staged failure) settledLabels (unlines (renderRegisterFailure failure <> [leftForSigner])) fields
+                        then refusedWithPlanned (registerStopClass staged failure) (map fst (waitingFields waiting) <> settledLabels) (unlines (renderRegisterFailure failure <> [leftForSigner])) fields
                         else
                             refusedWithPlanned
                                 (registerStopClass staged failure)
-                                (["premint-transaction", "premint-fee", "proof-output", "premint-evaluated-units"] <> [label | (label, _) <- reportedFields, "certificate-" `T.isPrefixOf` label || "-foreseen-units" `T.isSuffixOf` label] <> settledLabels)
+                                (["premint-transaction", "premint-fee", "proof-output", "premint-evaluated-units"] <> map fst (waitingFields waiting) <> [label | (label, _) <- reportedFields, "certificate-" `T.isPrefixOf` label || "-foreseen-units" `T.isSuffixOf` label] <> settledLabels)
                                 (unlines (renderRegisterFailure failure))
                                 fields
 

@@ -298,6 +298,7 @@ library registry-runtime
     Cardano.KERI.Deployment.Registry.Application
     Cardano.KERI.Deployment.Registry.Derivation
     Cardano.KERI.Deployment.Registry.FoldNamed
+    Cardano.KERI.Deployment.Registry.Pending
     Cardano.KERI.Deployment.Registry.ProviderRuntime
     Cardano.KERI.Deployment.Registry.Readback
     Cardano.KERI.Deployment.Registry.Replay

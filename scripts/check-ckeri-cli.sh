@@ -75,6 +75,7 @@ for verb in status checkpoint; do
   done
   says 2 "ckeri: --koios-url is given twice: give it once" "$verb" "${read_line[@]}" --koios-url "$secret"
   says 2 "ckeri: --network-magic is given twice: give it once" "$verb" "${read_line[@]}" --network-magic "$secret"
+  says 1 "ckeri: --yes is not a flag ckeri reads" "$verb" "${read_line[@]}" --yes "$secret"
 done
 says 1 "ckeri: not a command ckeri supports: status foo $shown bar" status "${read_line[@]}" foo "$secret" bar
 says 1 "ckeri: not a command ckeri supports: status HTTPS://example.invalid/path" status "${read_line[@]}" 'HTTPS://user:SECRET-PW@example.invalid/path?probe=SECRET-QUERY'
@@ -90,6 +91,13 @@ grep -q '^checkpoint: ' <<<"$stray_output" || stray_wrong 'should list the comma
 # the shared wallet settings, read by every command that reaches the provider
 says 2 "ckeri: --koios-url is given twice: give it once" registry fold "${read_line[@]:2}" --koios-url "$secret"
 says 2 "ckeri: --network-magic is given twice: give it once" attestation read "${read_line[@]:2}" --network-magic "$secret"
+
+# `--yes` answers the question register asks when a booking is already pending (#713): it takes no value, so a word after it is a stray word, shown
+# without its secret parts, and no other command takes it
+says 2 "ckeri: not a command ckeri supports: registry register $shown" registry register "${read_line[@]:2}" --state-token "$some_token" --blueprint none.json --signing-key no-key --kli-export none.cesr --yes "$secret"
+for verb in deploy fold return advance; do
+  says 2 "ckeri: --yes is not accepted by registry $verb" registry "$verb" "${read_line[@]:2}" --yes
+done
 
 # refusals that repeat a file path, when the path given is an address
 says 2 "ckeri: the config file $shown does not exist" status "${read_line[@]}" --config "$secret"
@@ -319,7 +327,10 @@ for verb in register fold return advance; do
   refuse_flags "$verb" "$verb_usage" "#351: no registry term" booking-width process-time registration-cost premium
 done
 # register takes the controller's export; the fold takes none (the booking attested the inception) and is told the requests it folds
-require_flags register "$(registry_usage register)" kli-export
+require_flags register "$(registry_usage register)" kli-export yes
+for verb in deploy fold return advance; do
+  refuse_flags "$verb" "$(registry_usage "$verb")" "#713: only a booking asks" yes
+done
 refuse_flags fold "$(registry_usage fold)" "the booking attested the inception: the fold takes no export" kli-export
 require_flags fold "$(registry_usage fold)" pending
 # `registry return` is given the request by its booking output and nothing of what the request holds: no key export, no refund address, no amount

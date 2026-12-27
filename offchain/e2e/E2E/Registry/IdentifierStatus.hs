@@ -46,10 +46,11 @@ identifierStatusJourney _startMs socket lsq ltxs = do
     blueprintPath <- resolveAttestedBlueprintPath
     providerFlags <- providerArgsFor socket
     env <- deployCheckpointEnv False checkpointJourneyTerms blueprintPath lsq ltxs
-    -- the commands derive the registry from the chain and ask for every script of the release, the claim policy and the chunk
-    -- certificate among them, which the library journeys publish only when they use them
+    -- the commands derive the registry from the chain and ask for every script of the release published: the checkpoint validator,
+    -- the claim policy and the chunk certificate among them, which the library journeys publish only where they use them
     let scripts = envRegistry env
         publish label program = void (deployReferenceScript env label (scriptOfProgram program))
+    void (deployReferenceScript env "checkpoint validator reference deployment" (envCheckpointScript env))
     publish "claim policy reference deployment" (artifactProgram (scriptsClaim scripts))
     forM_ (observerChunkCertificate (scriptsObservers scripts)) $
         publish "chunk certificate reference deployment" . artifactProgram

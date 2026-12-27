@@ -116,6 +116,7 @@ import Cardano.Wallet.Tools.Vault.File (VaultRefusal (..), createVaultFile, rend
 import Cardano.Wallet.Tools.Vault.Passphrase (mkPassphrase)
 import Cardano.Wallet.Tools.Vault.Payload (PaymentSigningKey, VaultPayloadRefusal, parseSigningKeyEnvelope)
 import Cardano.Wallet.Tools.Vault.Scrypt (sealVault, vaultWorkFactorCap)
+import Control.Applicative ((<|>))
 import Control.Concurrent (threadDelay)
 import Control.Exception (IOException, SomeException, try)
 import Control.Monad (forM, forM_, unless, when, (>=>))
@@ -129,6 +130,7 @@ import Data.ByteString.Lazy qualified as BSL
 import Data.ByteString.Short qualified as SBS
 import Data.Either (fromRight, isRight)
 import Data.Foldable (toList)
+import Data.IORef (modifyIORef', newIORef, readIORef)
 import Data.List (intercalate, isInfixOf, isPrefixOf, isSuffixOf, sort)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, listToMaybe)
@@ -826,13 +828,30 @@ externalStep ::
     [String] ->
     OfflineSigner ->
     IO [ConwayTx]
-externalStep run world lovelaceOf label args signer = do
+externalStep run world lovelaceOf = externalStepJudged run world lovelaceOf Nothing (\_ _ _ -> pure ())
+
+{- | 'externalStep' with a judgment of the caller's own over each staged bundle: it is given the attempt, the path the bundle was written to and its bodies, after the
+step's own inspection and before the window is judged for the signing, so nothing is signed that it did not pass. The slots, when given, are the loss of the first window that
+'windowLossVariable' asks for.
+-}
+externalStepJudged ::
+    (String -> [String] -> IO (ExitCode, String, String)) ->
+    ExternalWorld ->
+    (Addr -> IO Integer) ->
+    Maybe Integer ->
+    (Int -> FilePath -> [ConwayTx] -> IO ()) ->
+    String ->
+    [String] ->
+    OfflineSigner ->
+    IO [ConwayTx]
+externalStepJudged run world lovelaceOf lost judgment label args signer = do
     let stem = map (\c -> if c `elem` (" /:" :: String) then '-' else c) label
         witnessDir = worldWork world </> (stem <> ".witnesses")
     addressText <- either fail pure (testAddressText (offlineAddress signer))
     before <- lovelaceOf (offlineAddress signer)
     sentBefore <- worldSubmissions world
-    injected <- lookupEnv windowLossVariable >>= traverse (maybe (fail (windowLossVariable <> " is not a number of slots")) pure . readMaybe)
+    asked <- lookupEnv windowLossVariable >>= traverse (maybe (fail (windowLossVariable <> " is not a number of slots")) pure . readMaybe)
+    let injected = lost <|> asked
     let
         attemptLabel attempt = if attempt == 1 then label else label <> ", attempt " <> show (attempt :: Int)
         -- a part of a step, with the slots it took printed against its allowance, whether it passes or fails
@@ -885,6 +904,7 @@ externalStep run world lovelaceOf label args signer = do
                     sentStaged <- worldSubmissions world
                     -- the check can fail: a copy of the bundle with one thing wrong is refused at the check it names, at the violated body and at no earlier one
                     forM_ ["fee-zero", "validity-expired", "input-invented", "payer-unknown"] $ \control -> refusedAtItsCheck world stepLabel bundlePath control
+                    judgment attempt bundlePath transactions
                     pure (report, sentStaged)
                 -- the loss of window the variable asks for, on the first staging only
                 forM_ injected $ \left -> when (attempt == 1) $ injectWindowLoss world stepLabel receiptValue left
@@ -985,6 +1005,8 @@ data ExternalSetup = ExternalSetup
     , setupRecord :: Files.ReferenceRecord
     -- ^ the record of the deployment: which of the scripts the deployment published it names
     , setupStep :: String -> [String] -> OfflineSigner -> IO [ConwayTx]
+    , setupJudgedStep :: Maybe Integer -> (Int -> FilePath -> [ConwayTx] -> IO ()) -> String -> [String] -> OfflineSigner -> IO [ConwayTx]
+    -- ^ the step with a judgment over each staged bundle before the signing, and with the slots of the loss of its first window, when it is to lose it
     , setupRun :: String -> [String] -> IO (ExitCode, String, String)
     -- ^ a command run as it is, in the journey's working directory and state root: its exit status, its standard output and its standard error with the receipt's reason
     , setupWorld :: ExternalWorld
@@ -1085,6 +1107,7 @@ externalSetup socket lsq ltxs = do
             , setupEnv = env0
             , setupRecord = deployedRecord
             , setupStep = externalStep runCkeri world (walletLovelace provider)
+            , setupJudgedStep = externalStepJudged runCkeri world (walletLovelace provider)
             , setupRun = runCkeri
             , setupWorld = world
             , setupPayer = OfflineSigner genesisAddr payerVaultFile
@@ -1211,22 +1234,38 @@ registryStakeRefundJourney _startMs socket lsq ltxs = do
     overlay <- wallet' "the returner's overlay" ["local-overlay", "--signing-key-vault", offlineVault (setupReturner setup), "--passphrase-fd", "0", "--network-magic", "42"] (externalPassphrase <> "\n")
     writeFile overlayPath overlay
     let settled label address = sum . map (unCoin . (^. coinTxOutL) . snd) <$> withinSecs 30 (label <> ": query the refund address") (queryUTxOs provider address)
-        returned label address (ref, booking) = do
+        -- LOST is the loss of the first window, when the step is to stage twice; the result is the attempts the rules judged
+        returned label lost address (ref, booking) = do
             request <- read' ref
             unless (requestRefundAddress booking == Tx.plutusAddressOf address) $ fail (label <> ": the booking does not name that refund address, stake part included")
             before <- settled label address
             awaitChainPastDeadline (setupWorld setup) ("return " <> label) (requestProcessDeadline booking)
-            transactions <- step ("return " <> label) (returnArgs ref) (setupReturner setup)
+            judged <- newIORef []
+            let judgment attempt bundlePath transactions = do
+                    let name = "rules over the return " <> label <> ", attempt " <> show attempt
+                    (code, out, err) <- wallet name ["bundle", "check", bundlePath, "--rules", packagePath, "--local-overlay", overlayPath] ""
+                    unless (code == ExitSuccess) $ fail (name <> ": the rules refuse an honest return: " <> show code <> ": " <> take 3000 (out <> err))
+                    modifyIORef' judged ((attempt, map txIdTx transactions) :)
+            transactions <- setupJudgedStep setup lost judgment ("return " <> label) (returnArgs ref) (setupReturner setup)
             one <- case transactions of
                 [single] -> pure single
                 found -> fail (label <> ": the return stages " <> show (length found) <> " transactions, not one")
             after <- settled label address
             unless (after - before == unCoin (request ^. coinTxOutL) - minimumTip params') $ fail (label <> ": the refund address did not gain exactly the request's lovelace less the tip")
-            unless (any ((== address) . (^. addrTxOutL)) (one ^. bodyTxL . outputsTxBodyL)) $ fail (label <> ": the return has no output at the whole address the booking named")
-            let bundlePath = work </> (map (\c -> if c `elem` (" /:" :: String) then '-' else c) ("return " <> label) <> ".bundle")
-            wallet ("rules over the return " <> label) ["bundle", "check", bundlePath, "--rules", packagePath, "--local-overlay", overlayPath] ""
+            refund <- case [TxIn (txIdTx one) (TxIx (fromIntegral ix)) | (ix, out) <- zip [0 :: Int ..] (toList (one ^. bodyTxL . outputsTxBodyL)), out ^. addrTxOutL == address] of
+                [output] -> pure output
+                found -> fail (label <> ": the return has " <> show (length found) <> " outputs at the whole address the booking named, not one")
+            -- the transaction the chain holds is the one the rules judged last, before it was signed; an earlier attempt's is another one
+            _ <- read' refund
+            attempts <- readIORef judged
+            let earlier = concatMap snd (drop 1 attempts)
+            unless (map snd (take 1 attempts) == [[txIdTx one]] && txIdTx one `notElem` earlier) $
+                fail (label <> ": the rules did not judge the transaction the chain holds last: judged, the latest first, " <> show attempts <> "; on the chain " <> show (txIdTx one))
+            pure (reverse (map fst attempts))
     plainBooking <- step "booking without a stake part" registerArgs payer >>= bookedIn "without a stake part"
-    plain <- returned "without a stake part" (offlineAddress payer) plainBooking
+    -- the control loses its first window on purpose, so that the rules are seen to judge the bundle that is signed and not the one that was given up
+    plain <- returned "without a stake part" (Just 0) (offlineAddress payer) plainBooking
+    unless (plain == [1, 2]) $ fail ("the return that lost its first window was judged at the attempts " <> show plain <> ", not at the first and the second")
     -- the command of this release takes no wallet address with a stake part (Singular's issue 909), so the library books in the name of one
     let record = setupRecord setup
         resolveRef label reference = do
@@ -1255,10 +1294,7 @@ registryStakeRefundJourney _startMs socket lsq ltxs = do
         submitTwoPassPlanned (Just plannedAt) (ownerParty env) env "booking with a stake part" (bookingTx env inception proof (registrationRecord env inception validity) validity 0)
     stakedBooking <- bookedIn "with a stake part" [submissionTx submission]
     _ <- pollOutput provider (submissionId submission) [0] (const True) >>= requireJust "the booking with a stake part did not settle"
-    staked <- returned "with a stake part" stakedAddress stakedBooking
-    let verdict (code, out, err) = (code, take 3000 (out <> err))
-    unless (fst (verdict plain) == ExitSuccess) $ fail ("the rules refuse the control, a return to an address without a stake part: " <> show (verdict plain))
-    unless (fst (verdict staked) == ExitSuccess) $ fail ("the rules refuse an honest return to an address with a stake part: " <> show (verdict staked))
+    _ <- returned "with a stake part" Nothing stakedAddress stakedBooking
     Dir.removeDirectoryRecursive (setupScratch setup)
 
 {- | The advance of a registered key through the external route: an identity whose export holds its inception and its rotation is booked and folded

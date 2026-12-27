@@ -106,11 +106,11 @@ instance Opt.HasParser Instructions where
             $ Opt.commands
                 [ Opt.command
                     "status"
-                    "Report an identifier as the registry holds it: its keys, sequence number, witnesses and fault bound"
+                    "Report the status of an identifier, with its keys, sequence number, witnesses and fault bound: active, pending-termination, terminal, never-registered or unavailable (exit 17 or 18)"
                     (Opt.subConfig "status" (Status <$> readSettingsParser <*> registryReadFlagsParser))
                 , Opt.command
                     "checkpoint"
-                    "Report the checkpoint output to spend"
+                    "Report the status of an identifier and the checkpoint output to spend; unavailable exits 17 (history not had whole) or 18 (what was read contradicts itself)"
                     (Opt.subConfig "checkpoint" (Checkpoint <$> readSettingsParser <*> registryReadFlagsParser))
                 , Opt.command
                     "wallet"

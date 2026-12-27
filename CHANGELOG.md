@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
 
+`ckeri status` and `ckeri checkpoint` say the status of an identifier: `active`, `pending-termination`, `terminal`, `never-registered` or `unavailable`. For an identifier that no output holds, the answer comes from replaying the registry's history and prints the proof.
+
+**Before you upgrade, check anything that reads the exit status or the lines of `ckeri status` or `ckeri checkpoint`.**
+
+### Changed
+
+- The third line of an answer is `status: …`. A checkpoint under a claim, or suspended, prints as before, with no status line.
+- An identifier that no output holds, when the history of the registry cannot be had whole: exit 0 before, 17 now. The same when the provider refuses to say which outputs hold the token.
+- Two outputs holding the identifier's token: exit 1 and no answer before, `status: unavailable` and exit 18 now.
+- An output that does not hold the identifier's token exactly once, given by the provider as its holder: `checkpoint-token: not linked` and exit 0 before, `status: unavailable` and exit 18 now.
+- `--qualified-export` verifies an active identifier only.
+
+### Added
+
+- `holder:` lines for a convicted checkpoint and for a booked termination, and `proof:` lines for `terminal` and `never-registered`.
+
 ## 0.15.0
 
 This release makes `ckeri` check a registration before it spends. One it finds cannot be sent is refused with nothing sent, a wallet too small for one is told what to add when that can be worked out, and a write the ledger refuses says why in one line when `ckeri` knows the reason. A signer who checks with the rule set package is now told when a treasury donation is not what the step owes. `ckeri` runs on Singular 4.0.0 and on the wallet of cardano-wallet-tools 0.15.0. The contracts did not change: a registry deployed with 0.14.x is used as it is, with its journals and saved bundles.

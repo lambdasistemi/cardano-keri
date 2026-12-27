@@ -19,6 +19,47 @@ ckeri: the checkpoint could not be read from the provider at HOST; this command 
 
 `attestation read` says `the attestations` instead of `the checkpoint`. Of the provider's address the line shows the host only. It says nothing about the identifier: run the command again.
 
-An answer is something else. Without `--qualified-export`, an identifier with no checkpoint is printed as `checkpoint: none (…)` with status 0, and a link that does not verify is printed with `links: not linked`. With `--qualified-export` both are refused with a non-zero status.
+An answer is something else: it is printed, and it says the status of the identifier.
+
+## The status of an identifier
+
+`status` and `checkpoint` print the same lines. The third line is the status. Which output holds the identifier's token decides it; when no output holds it, the history of the registry's state does.
+
+```mermaid
+flowchart TD
+    read["read the outputs that hold the identifier's token"]
+    read -->|"its checkpoint"| active["active"]
+    read -->|"its convicted checkpoint, or the request that books its termination"| pending["pending termination"]
+    read -->|"no output"| history["replay the registry's history"]
+    read -->|"refused, two outputs, or an output that is none of these"| unavailable["unavailable"]
+    history -->|"the identifier was terminated"| terminal["terminal"]
+    history -->|"the identifier was never registered"| never["never registered"]
+    history -->|"not had whole, or it contradicts what was read"| unavailable
+```
+
+| status line | what was found | what else is printed |
+|---|---|---|
+| `status: active` | the identifier's checkpoint holds its token | the keys, sequence number, witnesses, fault bound, output and links |
+| `status: pending-termination` | its convicted checkpoint, or the request that books its termination, holds its token | `holder:`, naming that output; for the convicted checkpoint also `sequence-number` |
+| `status: terminal` | no output holds the token, and the history records the identifier as terminated | `checkpoint: none (…)` and `proof:` |
+| `status: never-registered` | no output holds the token, and the history does not record the identifier | `checkpoint: none (…)` and `proof:` |
+| `status: unavailable` | nothing is decided | `reason:` |
+
+The `proof:` line is `proof: N folds from TXID to TXID#INDEX, root HEX`: the history that was replayed, from the transaction that created the registry to the output that holds its state now, and the root both give. A registration that is booked and not folded leaves the identifier `never-registered`, and the booking is listed after the answer.
+
+A checkpoint under a claim, or suspended, prints its lines with no `status:` line: which status such a checkpoint has is not decided yet.
+
+## Exit statuses of a read
+
+| exit | when |
+|---|---|
+| 0 | the status is `active`, `pending-termination`, `terminal` or `never-registered`, or the checkpoint is under a claim or suspended |
+| 12 | the provider did not answer, as above |
+| 17 | `unavailable` because the history of the registry is not had whole, or the provider refused to say which outputs hold the token or the registry's state |
+| 18 | `unavailable` because what was read contradicts itself: two outputs hold the token, the output that holds it is neither the checkpoint nor the termination request, or the history and the outputs disagree |
+
+A link that does not verify is printed with `links: not linked`; the status is not changed by it. So a checkpoint that holds another token of the registry beside the identifier's is still `active`, with `checkpoint-token: not linked (…)` in place of the two token lines. With `--qualified-export` only an `active` identifier is verified: any other status, and a link that fails, is refused with `qualified-prefix: not verified: …` and a non-zero status.
+
+## A complete result
 
 A complete result names the current output, the keys, the sequence number of the identifier's latest event, its witnesses with their threshold, the registry's fault bound and the linked booking. `status` reports an identifier as the registry holds it; `checkpoint` reports the checkpoint output to spend. An unlinked result identifies the missing link. Follow [the registry journey](registry-journey.md#read-the-checkpoint) for a before-and-after read on the same deployment.

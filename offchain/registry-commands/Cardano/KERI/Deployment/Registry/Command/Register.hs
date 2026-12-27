@@ -45,7 +45,7 @@ import Cardano.KERI.Deployment.Registry.Command.Common (
     zeroSpend,
  )
 import Cardano.KERI.Deployment.Registry.KeySource (refuseTakenBundleOf)
-import Cardano.KERI.Deployment.Registry.Pending (PendingBooking (..), pastDeadlineAdvice, pendingBookings)
+import Cardano.KERI.Deployment.Registry.Pending (PendingBooking (..), bookingIsPast, foundBookings, judgedBookings, pastDeadlineAdvice)
 import Cardano.KERI.Deployment.Registry.Provider (
     evidence,
     inProviderWords,
@@ -144,21 +144,29 @@ waits, is said and stops nothing; a registry that cannot be derived is left to t
 readWaiting :: Int -> LedgerProvider NoWitness IO -> Word32 -> Either a RegistryDeployment -> ByteString -> IO Waiting
 readWaiting patience ledger magic derived aid = case derived of
     Left _ -> pure Nothing
-    Right deployment ->
-        timeout patience (tryNode (latestSessionOf ledger magic (\session -> pendingBookings session deployment aid))) >>= \case
-            Just (Right (Right found)) -> do
+    Right deployment -> do
+        -- kept as soon as they are found, so that what fails or hangs after the find does not lose them
+        seen <- newIORef Nothing
+        outcome <- timeout patience . tryNode . latestSessionOf ledger magic $ \session -> do
+            found <- foundBookings session deployment aid
+            writeIORef seen (Just found)
+            judgedBookings session found
+        kept <- case outcome of
+            Just (Right (Right judged)) -> pure (Just judged)
+            _ -> readIORef seen
+        case kept of
+            Just found -> do
                 mapM_ (say stderr . saidPending) found
-                unless (all bookingPast found) $ say stderr "ckeri: a second booking locks another deposit until its deadline, and at most one of them can be folded"
-                pure (Just found)
-            Just _ -> unread "could not be read from the provider"
-            Nothing -> unread ("could not be read from the provider within " <> show (patience `div` 1_000_000) <> " s")
+                unless (all bookingIsPast found) $ say stderr "ckeri: a second booking locks another deposit until its deadline, and at most one of them can be folded"
+                pure kept
+            Nothing -> unread (maybe ("could not be read from the provider within " <> show (patience `div` 1_000_000) <> " s") (const "could not be read from the provider") outcome)
   where
     unread why = do
         say stderr ("ckeri: the requests pending for this identifier " <> why <> "; a booking may already be waiting")
         pure Nothing
     saidPending booking =
         "ckeri: the provider shows "
-            <> (if bookingPast booking then "a booking of this identifier that is past its deadline" else "a booking already pending for this identifier")
+            <> (if bookingIsPast booking then "a booking of this identifier that is past its deadline" else "a booking already pending for this identifier")
             <> ": output "
             <> renderTxIn (bookingRef booking)
             <> ", deposit "
@@ -168,7 +176,7 @@ readWaiting patience ledger magic derived aid = case derived of
             <> " ("
             <> show (bookingDeadline booking)
             <> " ms)"
-            <> (if bookingPast booking then ": " <> pastDeadlineAdvice (renderTxIn (bookingRef booking)) else "")
+            <> (if bookingIsPast booking then ": " <> pastDeadlineAdvice (renderTxIn (bookingRef booking)) else "")
 
 -- | What the receipt says of the waiting requests: each one, that they were not read, or nothing when the provider shows none.
 waitingFields :: Waiting -> [(Text, Value)]
@@ -184,7 +192,7 @@ waitingFields = \case
                     , "deposit-lovelace" .= show (bookingDeposit booking)
                     , "deadline-ms" .= show (bookingDeadline booking)
                     ]
-                        <> ["past-deadline" .= True | bookingPast booking]
+                        <> ["past-deadline" .= True | bookingIsPast booking]
                 | booking <- found
                 ]
             )
@@ -200,7 +208,7 @@ checkedNote = \case
 books nothing. With nobody at a terminal it goes on, and beside bookings past their deadlines nothing is asked.
 -}
 confirmSecond :: Asking -> Bool -> Waiting -> IO ()
-confirmSecond person yes waiting = unless (yes || maybe True (all bookingPast) waiting) $ do
+confirmSecond person yes waiting = unless (yes || maybe True (all bookingIsPast) waiting) $ do
     present <- askingAtTerminal person
     when present $ do
         answer <- askingAnswer person "Book it a second time? [y/N]"

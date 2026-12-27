@@ -109,6 +109,7 @@ import Control.Exception (IOException, SomeAsyncException, SomeException, catch,
 import Control.Monad (when)
 import Control.Tracer (Tracer)
 import Data.Aeson (Key, Object, Value (..), toJSON)
+import Data.Aeson.Key qualified as Key
 import Data.Aeson.KeyMap qualified as KeyMap
 import Data.Bifunctor (first)
 import Data.ByteArray.Encoding (Base (Base16), convertFromBase)
@@ -612,7 +613,8 @@ carryingRebuilds :: IORef [Rebuilt] -> IO a -> IO a
 carryingRebuilds kept = carryingFields (rebuildsField <$> readIORef kept)
 
 {- | A run that fails says in its receipt what it held outside the call that threw: the class, the reason and the fields of the failure stay what they would have been, and the held fields
-it does not name yet are added to them. A run that held nothing ends as it did.
+it does not name yet are added to them. A field is named already at the top of the failure or under @expected@, where a run signed through a bundle puts what the command answered. A run
+that held nothing ends as it did.
 -}
 carryingFields :: IO [(T.Text, Value)] -> IO a -> IO a
 carryingFields held action =
@@ -620,7 +622,8 @@ carryingFields held action =
         extra <- held
         let (reported, inner) = reportedOf failure
             CommandFailure class' why fields = endingOf inner
-            unsaid = [field | field@(label, _) <- extra, label `notElem` map fst fields]
+            said = map fst fields <> [Key.toText label | ("expected", Object answered) <- fields, label <- KeyMap.keys answered]
+            unsaid = [field | field@(label, _) <- extra, label `notElem` said]
         if null unsaid || isJust (fromException failure :: Maybe SomeAsyncException)
             then throwIO failure
             else throwIO (markedLike reported (toException (CommandFailure class' why (fields <> unsaid))))

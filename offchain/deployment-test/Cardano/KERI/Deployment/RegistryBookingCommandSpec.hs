@@ -49,15 +49,16 @@ import Data.ByteString.Char8 qualified as B8
 import Data.ByteString.Lazy qualified as BL
 import Data.Char (chr, ord)
 import Data.Either (isLeft, isRight)
-import Data.IORef (IORef, atomicModifyIORef', modifyIORef', newIORef, readIORef)
-import Data.List (isInfixOf, isPrefixOf, tails)
+import Data.IORef (IORef, atomicModifyIORef', modifyIORef', newIORef, readIORef, writeIORef)
+import Data.List (isInfixOf)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (isJust)
 import Data.Text qualified as T
 import Data.Text.Encoding (encodeUtf8)
 import Paths_cardano_keri (getDataFileName)
-import Singular.CLI.Failure (failWith)
+import Singular.CLI.Failure (failWith, failWithFields)
 import Singular.CLI.FlagGroup (Signer (..))
+import Singular.CLI.Live (receipt)
 import Singular.CLI.Receipt (OutcomeClass (..), exitCodeOf)
 import Singular.CLI.Trace (noTraceRequest)
 import Singular.Registry.Evidence (NoWitness)
@@ -358,13 +359,45 @@ spec = describe "#351 ckeri registry register and ckeri registry fold" $ around_
                 receiptValue "pending-requests" listed `shouldBe` Just (listedAs waiting)
                 (_, notRead, _) <- bookAgainThrough (failingAfterTheBody (writerReading unread (pendingOpener waiting))) waiting nobody (pendingSettings waiting)
                 receiptField "pending-requests-read" notRead `shouldBe` Just "failed"
-        it "names the pending requests once, in a success and in a refusal" $
+        it "names the pending requests, or that they were not read, once in the whole receipt however the run ends" $ do
+            let endings :: [(String, ExitCode, RegistryWriter -> RegistryWriter, Pending -> Faults)]
+                endings =
+                    [ ("booked", ExitSuccess, id, const noFaults)
+                    , ("the node refuses a member of the vault's bundle", exitCodeOf LedgerRefusal, stoppedFromVault LedgerRefusal "a member was refused by the node", const noFaults)
+                    , ("a stop after the vault's bundle was sent", exitCodeOf Partial, stoppedFromVault Partial "every member was sent, but not all are found on chain yet", const noFaults)
+                    , ("written for an external signer", exitCodeOf WaitingForSignatures, writtenForASigner, const noFaults)
+                    , ("the node refuses the booking signed from the key file", exitCodeOf LedgerRefusal, id, \waiting -> noFaults{rejectSubmissionAt = Just (pendingSent waiting + 1)})
+                    ]
+            forM_ endings $ \(how, expected, ending, faults) ->
+                forM_ [("pending-requests", liveProvider . pendingWorld), ("pending-requests-read", const unread)] $ \(name, providerFor) ->
+                    withPending $ \waiting -> do
+                        (opener, _) <- openerOver (faults waiting) (pendingWorld waiting) walletAddress
+                        (code, out, _) <- bookAgainThrough (ending (writerReading (providerFor waiting) opener)) waiting nobody (pendingSettings waiting)
+                        (how, name, code, timesNamed name out) `shouldBe` (how, name, expected, 1)
             withPending $ \waiting -> do
                 asked <- newIORef []
-                (_, refused, _) <- bookAgain waiting (answering asked (Just "n")) (pendingSettings waiting)
-                (_, booked, _) <- bookAgain waiting nobody (pendingSettings waiting)
-                forM_ [refused, booked] $ \out ->
-                    length (filter ("\"pending-requests\"" `isPrefixOf`) (tails out)) `shouldBe` 1
+                (code, out, _) <- bookAgain waiting (answering asked (Just "n")) (pendingSettings waiting)
+                (code, timesNamed "pending-requests" out) `shouldBe` (exitCodeOf ClientRefusal, 1)
+        it "lists what it found, without a word on whether the deadlines passed, when only the tip cannot be read"
+            $ forM_
+                [ ("the tip is refused" :: String, \served -> served{tipObservation = pure (Left (BackendReadFailure "secret-in-the-reason"))})
+                , ("the tip read throws", \served -> served{tipObservation = fail "secret-in-the-reason"})
+                , ("the tip read never answers", \served -> served{tipObservation = threadDelay 20_000_000 >> fail "answered too late"})
+                ]
+            $ \(how, broken) -> withPending $ \waiting -> do
+                -- the first booking's deadline is reached, which this run cannot know
+                setTip (pendingWorld waiting) 10_095
+                asked <- newIORef []
+                let person = (answering asked (Just "y")){askingPatience = 2_000_000}
+                (code, out, err) <- bookAgainThrough (writerReading (liveProviderThrough broken (pendingWorld waiting)) (pendingOpener waiting)) waiting person (pendingSettings waiting)
+                (how, code) `shouldBe` (how, ExitSuccess)
+                readIORef asked >>= (`shouldBe` ["Book it a second time? [y/N]"])
+                err `shouldSatisfy` (("the provider shows a booking already pending for this identifier: output " <> pendingRef waiting <> ", deposit " <> show (pendingDeposit waiting) <> " lovelace, deadline ") `isInfixOf`)
+                err `shouldSatisfy` (("(" <> pendingDeadline waiting <> " ms)\n") `isInfixOf`)
+                forM_ ["past its deadline", "can no longer be folded", "could not be read", "secret-in-the-reason"] $ \needle ->
+                    (out <> err) `shouldSatisfy` (not . (needle `isInfixOf`))
+                receiptValue "pending-requests" out `shouldBe` Just (listedAs waiting)
+                receiptValue "pending-requests-read" out `shouldBe` Nothing
         it "says that a booking past its deadline can only be returned, and asks nothing" $
             withPending $ \waiting -> do
                 -- the first booking's deadline is the start of slot 10095
@@ -376,10 +409,10 @@ spec = describe "#351 ckeri registry register and ckeri registry fold" $ around_
                 forM_
                     [ "the provider shows a booking of this identifier that is past its deadline: output " <> pendingRef waiting
                     , "it can no longer be folded"
-                    , "its deposit is still locked until it is returned: ckeri registry return --request " <> pendingRef waiting
-                    , "a new booking is needed"
+                    , "its deposit is still locked until it is returned: ckeri registry return --request " <> pendingRef waiting <> "\n"
                     ]
                     $ \needle -> err `shouldSatisfy` (needle `isInfixOf`)
+                err `shouldSatisfy` (not . ("a new booking" `isInfixOf`))
                 err `shouldSatisfy` (not . ("at most one of them can be folded" `isInfixOf`))
                 receiptValue "pending-requests" out
                     `shouldBe` Just (toJSON [object ["output" .= pendingRef waiting, "deposit-lovelace" .= show (pendingDeposit waiting), "deadline-ms" .= pendingDeadline waiting, "past-deadline" .= True]])
@@ -402,6 +435,8 @@ spec = describe "#351 ckeri registry register and ckeri registry fold" $ around_
                 readIORef asked >>= (`shouldBe` ["Book it a second time? [y/N]"])
                 err `shouldSatisfy` ("past its deadline: output " `isInfixOf`)
                 err `shouldSatisfy` ("a booking already pending for this identifier: output " `isInfixOf`)
+                -- the other booking can still be folded: nothing says that one more is needed
+                err `shouldSatisfy` (not . ("a new booking" `isInfixOf`))
         it "counts a read that takes too long as not read, says so, and books" $ do
             world <- newWorld 1_000
             withSetup world $ \setup -> do
@@ -546,6 +581,36 @@ failingAfterTheBody :: RegistryWriter -> RegistryWriter
 failingAfterTheBody writer tracer command opened provider timeout token body =
     writer tracer command opened provider timeout token (\staged ledger runtime payer -> body staged ledger runtime payer >> failWith ClientRefusal "producer not held")
 
+{- | A write that ends as Singular's ends a run signed from a vault once its bundle is built: the run stops with the class and
+reason given, and what the body answered sits under expected.
+-}
+stoppedFromVault :: OutcomeClass -> String -> RegistryWriter -> RegistryWriter
+stoppedFromVault stop why writer tracer command opened provider timeout token body =
+    writer tracer command opened provider timeout token $ \staged ledger runtime payer -> do
+        own <- body staged ledger runtime payer
+        failWithFields stop why [("bundle", object []), ("expected", underExpected own)]
+
+-- | A write that ends as Singular's ends a run whose bundle is left for an external signer: what the body answered sits under expected.
+writtenForASigner :: RegistryWriter -> RegistryWriter
+writtenForASigner writer tracer command opened provider timeout token body = do
+    own <- newIORef []
+    _ <- writer tracer command opened provider timeout token (\staged ledger runtime payer -> body staged ledger runtime payer >>= writeIORef own >> pure [])
+    fields <- readIORef own
+    pure (receipt command WaitingForSignatures [("bundle", object []), ("expected", underExpected fields)])
+
+underExpected :: [(T.Text, Value)] -> Value
+underExpected fields = object [Key.fromText name .= said | (name, said) <- fields]
+
+-- | How many times a name is said anywhere in the receipt printed.
+timesNamed :: String -> String -> Int
+timesNamed name printed = maybe 0 named (decode (BL.fromStrict (encodeUtf8 (T.pack printed))))
+  where
+    named :: Value -> Int
+    named = \case
+        Object fields -> length (filter (== Key.fromString name) (KeyMap.keys fields)) + sum (named <$> fields)
+        Array items -> sum (named <$> items)
+        _ -> 0
+
 -- | Nobody is at a terminal, so no question is asked.
 nobody :: Asking
 nobody = Asking (pure False) (\question -> fail ("asked with nobody at a terminal: " <> question)) 60_000_000
@@ -560,12 +625,16 @@ writerReading provider opener = scriptedFoldWriter (\reached use -> opener reach
 
 -- | A provider that answers output queries from what the world's chain holds when it is asked.
 liveProvider :: World -> LedgerProvider NoWitness IO
-liveProvider world =
+liveProvider = liveProviderThrough id
+
+-- | The same, with the session it gives changed first.
+liveProviderThrough :: (Session NoWitness IO -> Session NoWitness IO) -> World -> LedgerProvider NoWitness IO
+liveProviderThrough changed world =
     LedgerProvider
         { acquire = \_ use -> do
             chain <- readIORef (worldChain world)
             served <- sessionOf (runtimeOf noFaults world) chain []
-            Right <$> use served{outputs = \query -> readIORef (worldChain world) >>= \now -> outputs (outputsSession (chainOutputs now)) query}
+            Right <$> use (changed served{outputs = \query -> readIORef (worldChain world) >>= \now -> outputs (outputsSession (chainOutputs now)) query})
         , submitTx = \_ _ -> fail "a transaction was submitted through a provider the spec gave a session"
         }
 

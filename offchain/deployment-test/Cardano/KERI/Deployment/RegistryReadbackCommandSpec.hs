@@ -278,6 +278,30 @@ spec = describe "ckeri checkpoint and ckeri status over the rebuilt registry" $ 
                 (outcome, printed) <- listed served "kli-export-single.cesr"
                 outcome `shouldBe` ExitSuccess
                 pendingLines printed `shouldBe` map pastLine bookings
+        it "checkpoint and status say that an expired booking can only be returned beside the checkpoint the other one made" $
+            withBookings 2 $ \listed world bookings -> case bookings of
+                [first', second'] -> do
+                    _ <- foldedOrFail world (bookedAt first')
+                    Chain.setTip world 10_200
+                    served <- live world
+                    (outcome, printed) <- listed served "kli-export-single.cesr"
+                    outcome `shouldBe` ExitSuccess
+                    printed `shouldSatisfy` any ("checkpoint-output: " `isPrefixOf`)
+                    pendingLines printed `shouldBe` [pastLine second']
+                    unlines printed `shouldSatisfy` (not . ("a new booking" `isInfixOf`))
+                _ -> expectationFailure "two bookings were expected"
+        it "checkpoint and status list what they found, without a word on whether the deadlines passed, when only the tip cannot be read"
+            $ forM_
+                [ pure (Left (BackendReadFailure "secret-in-the-reason"))
+                , fail "secret-in-the-reason"
+                ]
+            $ \tip -> withBookings 1 $ \listed world bookings -> do
+                Chain.setTip world 10_095
+                served <- live world
+                (outcome, printed) <- listed served{tipObservation = tip} "kli-export-single.cesr"
+                outcome `shouldBe` ExitSuccess
+                pendingLines printed `shouldBe` map pendingLine bookings
+                unlines printed `shouldSatisfy` (not . ("secret-in-the-reason" `isInfixOf`))
         it "checkpoint and status say the provider shows none when only another identifier has a booking" $
             withBookings 1 $ \listed world _ -> do
                 served <- live world
@@ -831,7 +855,7 @@ pastLine booking =
         <> renderTxIn (bookedAt booking)
         <> " (booked, past its deadline: it can no longer be folded; its deposit is still locked until it is returned: ckeri registry return --request "
         <> renderTxIn (bookedAt booking)
-        <> "; a new booking is needed), deposit "
+        <> "), deposit "
         <> show (bookedDeposit booking)
         <> " lovelace, deadline "
         <> renderInstantUtc (bookedDeadline booking)

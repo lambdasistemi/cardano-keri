@@ -138,7 +138,15 @@ theorem rotation_attesting_the_second_output_for_the_first_is_refused :
       (flow : Checkpoint.Flow) (state : Checkpoint.State),
       ¬ SpendEdge Checkpoint.Examples.p (naming 1 Examples.env) (releaseTerms i rp Checkpoint.Examples.p)
         active 11 tx s s' carrier advanced (.rotate 1 .keep 6) now flow state := by
-  sorry
+  refine ⟨by signer_decide, fun w w' tx s s' now flow state edge => ?_⟩
+  have correspondence := edge.created.2.1
+  have executed := edge.executed
+  generalize s.states 11 = source at correspondence executed
+  cases executed <;>
+    (obtain ⟨_, read, selected, _, _, same⟩ := correspondence
+     simp only [naming, Option.map_eq_some_iff] at selected
+     obtain ⟨_, _, rfl⟩ := selected
+     cases same)
 
 end Ordinary
 
@@ -166,7 +174,8 @@ def reader : Interpretation where
   decode := fun _ => none
   decodeConfiguration := fun _ => none
   decodeCheckpoint := fun raw =>
-    if raw = 915 then some ⟨11, .terminationPending moved.hash⟩ else none
+    if raw = 915 then some ⟨11, .terminationPending moved.hash⟩
+    else if raw = 916 then some ⟨11, (Checkpoint.State.present moved).datumFacts⟩ else none
   decodeRecorded := fun raw => match raw with
     | 910 => some (11, CheckpointSuspensionDatum.datumFacts (.ordinary (.present tip)))
     | 911 => some (11, CheckpointSuspensionDatum.datumFacts (.claimed tip claim))
@@ -174,12 +183,15 @@ def reader : Interpretation where
     | 913 => some (11, CheckpointSuspensionDatum.datumFacts
         (.claimed { tip with toppedUp := true } claim))
     | 914 => some (11, CheckpointSuspensionDatum.datumFacts (.claimed moved movedClaim))
+    | 917 => some (11, CheckpointSuspensionDatum.datumFacts
+        (.suspended tip Checkpoint.Suspension.Scenarios.first))
     | _ => none
   refundTo := some
   deployedAt := fun c =>
     if c = 111 then some ⟨rid, Registry.Examples.p, Suspension.Scenarios.p⟩ else none
   decodeRepayment := fun raw =>
-    if raw = 920 then some ⟨201, 0⟩ else if raw = 921 then some ⟨205, 0⟩ else none
+    if raw = 920 then some ⟨201, 0⟩ else if raw = 921 then some ⟨205, 0⟩
+    else if raw = 922 then some ⟨102, 1⟩ else none
   decodersDisjoint := by
     intro raw h
     exact absurd rfl h
@@ -189,7 +201,9 @@ def reader : Interpretation where
     · subst h920; exact ⟨rfl, rfl, rfl, rfl⟩
     · by_cases h921 : raw = 921
       · subst h921; exact ⟨rfl, rfl, rfl, rfl⟩
-      · simp [h920, h921] at h
+      · by_cases h922 : raw = 922
+        · subst h922; exact ⟨rfl, rfl, rfl, rfl⟩
+        · simp [h920, h921, h922] at h
   requestNotCheckpoint := by
     intro raw h
     exact absurd rfl h
@@ -383,6 +397,55 @@ theorem honest_conviction_of_a_claimed_checkpoint_is_carried :
 /-- A token of a script that has nothing to do with the checkpoint. -/
 def unrelatedAsset : Singular.TokenId := ⟨99, 1⟩
 
+/-- The attestation the rotation of the output `⟨102, 1⟩` mints, naming the output 0. -/
+private def advanceToken :=
+  Attestation.Fixtures.advancePolicy.asset (.spend (.advance 0) 111 ⟨102, 1⟩)
+
+/-- The attestation reads of `e` in a transaction that also mints the unrelated token. -/
+private def beside (e : Checkpoint.Suspension.SEnv) : Checkpoint.Suspension.SEnv :=
+  { e with env := { e.env with advanceReads := { e.env.advanceReads with
+      spend := fun kind epoch sn next =>
+        (e.env.advanceReads.spend kind epoch sn next).map fun read =>
+          { read with transaction := { read.transaction with
+              mint := read.transaction.mint ++ [(unrelatedAsset, 1)]
+              invoked := read.transaction.invoked ++ [unrelatedAsset.policy] } } } } }
+
+/-- The spent checkpoint of the two examples: the output the attestation is minted for. -/
+private def spentAt (lovelace datum : Nat) : ObservedOutput :=
+  { checkpointAt 102 lovelace datum with reference := ⟨102, 1⟩ }
+
+/-- The rotated checkpoint: minimum ADA 4, deposit 100, freeze bond 5. -/
+private def rotatedOut : ObservedOutput := checkpointAt 207 109 916
+
+/-- The spent checkpoint and the money of the sender; the successor, the hunter's payment of the pool
+and the change holding the two minted tokens. Four redeemers: the spend, the advance attestation, the
+event attestation and the unrelated mint. -/
+private def besideObservation (old : ObservedOutput) (funding : Nat) : Observation :=
+  let inputs := [old, cash 90 0 3 funding]
+  let outputs := [rotatedOut, payment 207 1 3 2 922,
+    { cash 207 2 3 1 with assets := [(advanceToken, 1), (unrelatedAsset, 1)] }]
+  { assets := ⟨inputs.map (·.reference), outputs.map (fun o => ⟨o.assets⟩),
+      [(advanceToken, 1), (unrelatedAsset, 1)], [54, unrelatedAsset.policy]⟩,
+    inputs := inputs, outputs := outputs, referenceInputs := [], referenceOutputs := [],
+    interval := ⟨9, 10⟩, donation := 0, redeemers := 4, actions := [] }
+
+private def besideWorld (old : ObservedOutput) (funding : Nat) : CandidateWorld :=
+  ⟨[], [old, cash 90 0 3 funding], [], [], []⟩
+
+private theorem liftLedger : LedgerObservationCorrespondence (besideWorld (spentAt 106 917) 6)
+    (Signer.Run.after (besideWorld (spentAt 106 917) 6) (besideObservation (spentAt 106 917) 6))
+    (besideObservation (spentAt 106 917) 6).assets (besideObservation (spentAt 106 917) 6).inputs
+    (besideObservation (spentAt 106 917) 6).outputs 0
+    (besideObservation (spentAt 106 917) 6).donation := by
+  constructor <;> first | rfl | decide
+
+private theorem rotationLedger : LedgerObservationCorrespondence (besideWorld (spentAt 111 910) 1)
+    (Signer.Run.after (besideWorld (spentAt 111 910) 1) (besideObservation (spentAt 111 910) 1))
+    (besideObservation (spentAt 111 910) 1).assets (besideObservation (spentAt 111 910) 1).inputs
+    (besideObservation (spentAt 111 910) 1).outputs 0
+    (besideObservation (spentAt 111 910) 1).donation := by
+  constructor <;> first | rfl | decide
+
 /-- Given a suspended checkpoint, when the rotation it was settled on lifts it in a transaction that
 also runs an unrelated mint, then a transaction of four redeemers carries the lift: the spend, the
 advance attestation, the event attestation it asks for and the unrelated mint. A lift asks for no
@@ -393,7 +456,32 @@ theorem honest_lift_beside_an_unrelated_mint_is_carried :
       (∃ r who, s.action = .lift r who) ∧ (∃ l r, s.before = .suspended l r) ∧
       tx.observation.redeemers = 4 ∧ (unrelatedAsset, 1) ∈ tx.observation.assets.mint ∧
       unrelatedAsset.policy ∈ tx.observation.assets.invoked := by
-  sorry
+  refine ⟨reader, _, _, ⟨207, besideObservation (spentAt 106 917) 6, 0, liftLedger⟩,
+    { p := Suspension.Scenarios.p, e := beside Suspension.Scenarios.late.read, aid := 11,
+      before := .suspended tip Suspension.Scenarios.first, old := (spentAt 106 917), action := .lift Suspension.Scenarios.first 3, now := 9,
+      flow := { base := { bIn := 5, hunter := some { addr := 3, pool := 2 } } }, after := .ordinary (.present moved),
+      past := ⟨Suspension.Scenarios.settled, by decide⟩, input := rfl, datum := ⟨917, rfl, rfl⟩,
+      executed := by decide, successorIndex := 0,
+      attested := fun a l step => by
+        cases step
+        exact ⟨rfl, _, rfl, rfl, rfl, rfl⟩,
+      redeemers := (fun _ h => by cases h),
+      token := active, rp := Registry.Examples.p, registry := rid,
+      paid := fun a => by
+        by_cases hunter : a = 3
+        · subst hunter; decide
+        · have other : ¬ (3 = a) := fun same => hunter same.symm
+          simp [sflowOwed, Suspension.SFlow.receivedBy, Suspension.paymentTo, other],
+      spentDeployed := fun _ => rfl, spentUnstaked := fun _ => rfl,
+      tokenNamed := fun _ => ⟨rfl, fun _ => by decide⟩,
+      spentHolds := fun _ => by decide,
+      noMint := fun _ => by decide,
+      successor := fun _ => ⟨rotatedOut, ⟨rfl, rfl⟩, ⟨by decide, rfl⟩, fun _ => rfl,
+        fun _ => ⟨rfl, rfl⟩, ⟨by decide, by decide⟩, (fun _ _ h => by cases h),
+        (fun _ h => by cases h)⟩,
+      scriptInput := (fun _ h => by cases h),
+      donation := fun _ _ h => by cases h },
+    ⟨_, _, rfl⟩, ⟨_, _, rfl⟩, rfl, by decide, by decide⟩
 
 /-- Given an ordinary checkpoint, when it is rotated in a transaction that also runs an unrelated mint,
 then a transaction of four redeemers carries the rotation: the three of a claimed rotation are asked of
@@ -405,6 +493,31 @@ theorem honest_ordinary_rotation_beside_an_unrelated_mint_is_carried :
       (∃ l, s.before = .ordinary (.present l)) ∧
       tx.observation.redeemers = 4 ∧ (unrelatedAsset, 1) ∈ tx.observation.assets.mint ∧
       unrelatedAsset.policy ∈ tx.observation.assets.invoked := by
-  sorry
+  refine ⟨reader, _, _, ⟨207, besideObservation (spentAt 111 910) 1, 0, rotationLedger⟩,
+    { p := Suspension.Scenarios.p, e := beside Suspension.Scenarios.healthy.read, aid := 11,
+      before := .ordinary (.present tip), old := (spentAt 111 910), action := .base (.rotate 2 .keep 3), now := 9,
+      flow := { base := { hunter := some { addr := 3, pool := 2 } } }, after := .ordinary (.present moved),
+      past := ⟨Suspension.Scenarios.booked, by decide⟩, input := rfl, datum := ⟨910, rfl, rfl⟩,
+      executed := by decide, successorIndex := 0,
+      attested := fun a l step => by
+        cases step
+        exact ⟨rfl, _, rfl, rfl, rfl, rfl⟩,
+      redeemers := (fun _ h => by cases h),
+      token := active, rp := Registry.Examples.p, registry := rid,
+      paid := fun a => by
+        by_cases hunter : a = 3
+        · subst hunter; decide
+        · have other : ¬ (3 = a) := fun same => hunter same.symm
+          simp [sflowOwed, Suspension.SFlow.receivedBy, Suspension.paymentTo, other],
+      spentDeployed := fun _ => rfl, spentUnstaked := fun _ => rfl,
+      tokenNamed := fun _ => ⟨rfl, fun _ => by decide⟩,
+      spentHolds := fun _ => by decide,
+      noMint := fun _ => by decide,
+      successor := fun _ => ⟨rotatedOut, ⟨rfl, rfl⟩, ⟨by decide, rfl⟩, fun _ => rfl,
+        fun _ => ⟨rfl, rfl⟩, ⟨by decide, by decide⟩, (fun _ _ h => by cases h),
+        (fun _ h => by cases h)⟩,
+      scriptInput := (fun _ h => by cases h),
+      donation := fun _ _ h => by cases h },
+    ⟨_, _, _, rfl⟩, ⟨_, rfl⟩, rfl, by decide, by decide⟩
 
 end CardanoKeri.Application.Custody.SpendAcceptance

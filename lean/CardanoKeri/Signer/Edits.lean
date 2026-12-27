@@ -18,6 +18,9 @@ namespace CardanoKeri.Signer
 open Singular SingularApplicationHeld
 open CardanoKeri.Application CardanoKeri.Signer.Run
 
+/-- An alteration of a transaction. It leaves the number of redeemers as it is: the number is that of
+the transaction before the edit. An added foreign script that is native has no redeemer, and no
+signer rule reads the number. -/
 structure Edit where
   inputs : List ObservedOutput → List ObservedOutput := id
   outputs : List ObservedOutput → List ObservedOutput := id

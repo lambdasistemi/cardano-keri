@@ -132,7 +132,7 @@ places and runs the deployment's scripts, but the fold consumes the request's ap
 statements hold of it; the application refuses it. (The fold that donates nothing no longer
 serves: the statements fix the donation, so they refuse it.) -/
 def foldApprovalKept : Observation :=
-  {foldedObs with assets := {foldedObs.assets with mint := [(active, 1)]}}
+  {foldedObs with assets := {foldedObs.assets with mint := [(active, 1)]}, redeemers := 3}
 
 /-- The signer needs the step's own acceptance: the statements alone accept a transaction the
 step refuses. -/
@@ -218,6 +218,8 @@ theorem signer_needs_the_checkpoint_step : CheckpointStepRequired :=
 
 /-! ## Shape controls: opening -/
 
+/-- The mint replaced, the number of redeemers kept: a control that takes a script away states the
+number that is left. -/
 def withMint (o : Observation) (mint : List (TokenId × Int)) : Observation :=
   {o with assets := {o.assets with mint}}
 
@@ -265,7 +267,7 @@ theorem opening_stake_credential_is_the_signers :
 /-! ## Shape controls: reveal and sweep -/
 
 def revealInterval (lower upper : Nat) : Observation := {revealObs with interval := ⟨lower, upper⟩}
-def revealNoBurn : Observation := withMint revealObs []
+def revealNoBurn : Observation := {withMint revealObs [] with redeemers := 1}
 def revealBurnTwo : Observation := withMint revealObs [(markerToken, -2)]
 def revealMarkerKept : Observation :=
   {revealObs with outputs := [cash 50 0 9 5, {cash 50 1 9 3 with assets := [(markerToken, 1)]}]}
@@ -316,7 +318,7 @@ def mintTwoNames : Observation :=
   withMint mintObs [(attestationToken 700, 1), (attestationToken 701, 1)]
 def burnMixed : Observation :=
   withMint burnChosenObs [(attestationToken 700, -1), (attestationToken 701, 1)]
-def burnNothing : Observation := withMint burnChosenObs []
+def burnNothing : Observation := {withMint burnChosenObs [] with redeemers := 0}
 
 theorem attestation_guards_each_refuse :
     attestationMintAccepts refusingTerms mintObs = false ∧
@@ -455,7 +457,7 @@ def revealInputWithToken : Observation :=
 
 /-- Sweep: no burn; two burnt; a second name burnt; the marker kept in an output; a payout
 carrying a token; the spent commitment holding a token besides its marker. -/
-def sweepNoBurn : Observation := withMint sweepObs []
+def sweepNoBurn : Observation := {withMint sweepObs [] with redeemers := 1}
 def sweepBurnTwo : Observation := withMint sweepObs [(markerToken, -2)]
 def sweepBurnTwoNames : Observation := withMint sweepObs [(markerToken, -1), (secondMarker, -1)]
 def sweepMarkerKept : Observation :=

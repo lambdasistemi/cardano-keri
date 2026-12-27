@@ -2,7 +2,7 @@
 # The user guide's deploy / register / fold workflow (docs/user/registry-journey.md) against the packaged ckeri.
 #   check-registry-journey-guide.sh PACKAGED_CKERI [GUIDE.md] [RECEIPT_DIRECTORY] [OLD_GUIDE.md]
 #
-# Two things are exercised, on the guide's own text, and neither may be satisfied by a shell failure that happens before ckeri is reached:
+# Three things are exercised, on the guide's own text, and neither may be satisfied by a shell failure that happens before ckeri is reached:
 #   1. the argument construction on the PACKAGED command. Every `"$ckeri" ...` command of the guide's bash blocks is run in the shell the guide builds its argument arrays in, with the
 #      variables the guide establishes before it, against an unreachable provider and missing
 #      vaults and blueprint. A spy in front of the packaged command logs each invocation: a command that never reached ckeri (an unbound variable, a failed expansion) FAILS the check. A
@@ -15,6 +15,7 @@
 #      they must name Bob's own vault and the registry's state token, and the same arguments handed to the packaged fold must reach its reader. Controls: the old
 #      guide's blocks stop before the fold with an empty reference; with a successor reference in the closing read that differs from the advance receipt's, the replay fails AT the
 #      closing block (every block before it ran, it did not).
+#   3. what Bob reads: no command that signs with Bob's vault, in the bash or the console blocks, names a value or a receipt of Alice's commands; only the registry's state token is shared.
 # The folder is given no reference (https://github.com/lambdasistemi/cardano-keri/issues/631): the fold finds the booked request on the chain, and the guide must say so by not naming one.
 # The replay is not a live run: ckeri answers from retained receipts (the deploy receipt of one devnet run, the booking and fold receipts of another), kli is stubbed and the advance
 # receipt is representative.
@@ -265,6 +266,47 @@ check "CONTROL: the vault refusal condition holds for the packaged fold's own re
 replay "$guide" mismatch differs
 [[ $replay_rc -ne 0 && -n $closing_index && $replay_markers -eq $((closing_index - 1)) ]]
 check "CONTROL: a successor reference in the closing read that differs from the advance receipt's fails the replay AT the closing comparisons (exit $replay_rc: $replay_markers blocks completed, the closing block is number $closing_index of $total_blocks)" $?
+
+# --- 3. what Bob reads ---
+# Roles meet only on the chain: no command of the guide that signs with Bob's vault may name a variable, or a receipt, that holds what Alice's commands printed. The bash and the console
+# blocks are both read, in page order. The registry's state token is the one value both name: it is the registry's public name.
+commands() { # commands GUIDE: every command of the bash and console blocks, one a line, continuation lines joined
+  awk '
+    /^```(bash|console)$/ { inblock = 1; console = ($0 == "```console"); stmt = ""; next }
+    /^```$/ { inblock = 0; next }
+    !inblock { next }
+    console && stmt == "" && !/^\$ / { next }
+    { line = $0; if (console) sub(/^\$ /, "", line)
+      more = (line ~ /\\$/); sub(/[[:space:]]*\\$/, "", line)
+      stmt = stmt line " "
+      if (!more) { print stmt; stmt = "" } }
+  ' "$1"
+}
+bob_reads() { # bob_reads GUIDE: a line for each command of Bob's that names something of Alice's, then "seen BOB_COMMANDS ALICE_VARIABLES"
+  local line name file bad alice_files=" " alice_vars=" " seen=0 bob_commands=0
+  while IFS= read -r line; do
+    if [[ $line == *'"${alice[@]}"'* ]]; then
+      [[ $line =~ (\>|tee)[[:space:]]*([A-Za-z0-9_.-]+\.json) ]] && alice_files+="${BASH_REMATCH[2]} "
+    elif [[ $line == *'"${bob[@]}"'* ]]; then
+      bob_commands=$((bob_commands + 1))
+      bad=
+      for name in $alice_vars; do [[ $line =~ \$\{?$name([^A-Za-z0-9_]|$) ]] && bad=1; done
+      for file in $alice_files; do [[ $line == *"$file"* ]] && bad=1; done
+      [[ -z $bad ]] || printf 'reads %s\n' "$line"
+    elif [[ $line =~ ^([A-Za-z_][A-Za-z0-9_]*)= ]]; then
+      name=${BASH_REMATCH[1]}
+      alice_vars=${alice_vars/ $name / }
+      [[ $name != STATE_TOKEN ]] || continue
+      for file in $alice_files; do [[ $line == *"$file"* ]] && { alice_vars+="$name "; seen=$((seen + 1)); break; }; done
+    fi
+  done < <(commands "$1")
+  echo "seen $bob_commands $seen"
+}
+bob_report=$(bob_reads "$guide")
+read -r _ bob_commands alice_values <<<"$(tail -n 1 <<<"$bob_report")"
+grep '^reads ' <<<"$bob_report" >&2
+! grep -q '^reads ' <<<"$bob_report" && [[ $bob_commands -gt 0 && $alice_values -gt 0 ]]
+check "none of Bob's $bob_commands commands, in the bash and console blocks, names any of the $alice_values values read from Alice's receipts" $?
 
 if [[ -n $old_guide ]]; then
   replay "$old_guide" old

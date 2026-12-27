@@ -160,29 +160,67 @@ A successful read prints the checkpoint output and confirms qualification throug
 
 A request that was not folded before its deadline can be returned by anyone with a wallet: the deposit goes back to the address committed in the request and the returner keeps the tip. The refund is one output of its own, holding only ada and a small inline datum that names the request it repays (the transaction id and output index); release 0.12.0 paid the refund without the datum ([how a payment arrives](../what-it-does.md#how-a-payment-arrives)). The command refuses before any transaction while the deadline has not passed, and says how long is left, measured on the chain, and the deadline as a UTC time.
 
-A request can also be one that can never be folded. Here Alice books the same signed inception a second time, before Bob has folded the first request. The command accepts it, because no checkpoint stands for the identifier until a first request is folded. Bob folds the first request, and the second is refused at every later fold:
+A request can also be one that can never be folded. Here Alice books the same signed inception a second time, before Bob folds. The command accepts it, because no checkpoint stands for the identifier until one of the requests is folded:
 
 ```console
 $ "$ckeri" registry register "${chain[@]}" "${release[@]}" --state-token "$STATE_TOKEN" "${alice[@]}" \
     --kli-export inception.cesr 3<"$ALICE_PASSPHRASE_FILE" > duplicate.json
-$ duplicate="$(jq -r '."booking-output"' duplicate.json)"
-$ echo "$duplicate"
-b3393da744a1eb1e8f20379d0c3b2a2d48939044c01d2dd17b1e398df27f2856#0
-$ "$ckeri" registry fold "${chain[@]}" "${release[@]}" --state-token "$STATE_TOKEN" "${bob[@]}" \
-    --pending "$pending" 3<"$BOB_PASSPHRASE_FILE" > fold.json
+```
+
+Bob folds as before, naming no request. His receipt lists what he folded and what he left out, and why:
+
+```console
+$ "$ckeri" registry fold "${chain[@]}" "${release[@]}" --state-token "$STATE_TOKEN" "${bob[@]}" 3<"$BOB_PASSPHRASE_FILE" > fold.json
+$ echo $?
+0
+$ jq '{folded, skipped, left}' fold.json
+{
+  "folded": [
+    {
+      "key": "4544756a734966555261627a58797942756c756b646c506b475f4258396434707836564551464d6433337a54",
+      "kind": "registration",
+      "output": "0eccacec0a34a15e40aa464b63622dc4d871904642fda8b8fae8a8a76cc4c431#0"
+    }
+  ],
+  "skipped": [
+    {
+      "output": "167ac03c58c55a93c16d4f333540d695a555540daf562f65bbb9840ba9e838cb#0",
+      "reason": "UnfoldableRequest (DuplicateKey \"EDujsIfURabzXyyBulukdlPkG_BX9d4px6VEQFMd33zT\")"
+    }
+  ],
+  "left": "0"
+}
+```
+
+A later fold refuses the request that was left out:
+
+```console
 $ "$ckeri" registry fold "${chain[@]}" "${release[@]}" --state-token "$STATE_TOKEN" "${bob[@]}" 3<"$BOB_PASSPHRASE_FILE" > second-fold.json
 $ echo $?
 10
 $ jq -r .reason second-fold.json
 ckeri: registry fold refused before anything was submitted: no request can be folded: 1 request was found and it is refused for the reason listed below
-skipped: b3393da744a1eb1e8f20379d0c3b2a2d48939044c01d2dd17b1e398df27f2856#0 UnfoldableRequest (KeyAlreadyRegistered "EDujsIfURabzXyyBulukdlPkG_BX9d4px6VEQFMd33zT")
+skipped: 167ac03c58c55a93c16d4f333540d695a555540daf562f65bbb9840ba9e838cb#0 UnfoldableRequest (KeyAlreadyRegistered "EDujsIfURabzXyyBulukdlPkG_BX9d4px6VEQFMd33zT")
 left: 0
 nothing was submitted; nothing was spent
 ```
 
-Once a request for an identifier has been folded, `register` refuses that identifier before any transaction.
+`register` refuses an identifier whose checkpoint token stands at the checkpoint validator's address, and it looks there only. An identifier whose registration was terminated has no token at that address: the command does not refuse it on that ground, and the booking's transactions are sent and their fees spent. The booking receipt says what it cannot see:
 
-Bob returns the duplicate. Before its deadline the command refuses, says how long is left, measured on the chain, and gives the deadline as a UTC time:
+```console
+$ jq -r .note duplicate.json
+this checks the registry's checkpoint address only: it cannot see a terminal key or another pending booking of this identity; the fold is where a duplicate is stopped
+```
+
+Bob returns the request he left out. He reads its reference from his own fold receipt:
+
+```console
+$ duplicate="$(jq -r '.skipped[0].output' fold.json)"
+$ echo "$duplicate"
+167ac03c58c55a93c16d4f333540d695a555540daf562f65bbb9840ba9e838cb#0
+```
+
+Before its deadline the command refuses, says how long is left, measured on the chain, and gives the deadline as a UTC time:
 
 ```console
 $ "$ckeri" registry return "${chain[@]}" "${release[@]}" --state-token "$STATE_TOKEN" "${bob[@]}" \
@@ -190,7 +228,7 @@ $ "$ckeri" registry return "${chain[@]}" "${release[@]}" --state-token "$STATE_T
 $ echo $?
 10
 $ jq -r .reason return.json
-ckeri: registry return refused by the command, before any transaction: deadline-not-reached: 3 min 3 s left until the request's deadline of 2026-12-26T23:30:31Z, measured from the start of the chain's tip slot (2026-12-26T23:27:28.600Z); the command can be run again then
+ckeri: registry return refused by the command, before any transaction: deadline-not-reached: 3 min 5 s left until the request's deadline of 2026-12-27T00:13:44.700Z, measured from the start of the chain's tip slot (2026-12-27T00:10:39.800Z); the command can be run again then
 nothing was submitted; nothing was spent
 ```
 
@@ -203,31 +241,46 @@ $ echo $?
 0
 $ jq '{"return-transaction", "refund-address", "refund-lovelace", "tip-lovelace", "return-fee"}' return.json
 {
-  "return-transaction": "e519b02cb42025ee199f5080f33531c8ef4fe5472e899e815e54a9b6d053d6d6",
-  "refund-address": "addr_test1vrplnseqkm0uvwq9f6yvv6anhacmg8yf8aww7h7q33ae7ngah28th",
+  "return-transaction": "9251aa03047df1134a4dcd3ccdbbeb8a26b19025e3023b55f9ddde2ccba871f3",
+  "refund-address": "addr_test1vzvt2uyq3dzmhec9x788uz7tq0s5aahzfs9g5d5mdcn75nctyn30r",
   "refund-lovelace": "63000000",
   "tip-lovelace": "500000",
-  "return-fee": "803780"
+  "return-fee": "802877"
 }
 ```
 
-The request held 63,500,000 lovelace: the deposit of 62,000,000, the registration cost of 1,000,000 and the minimum tip of 500,000. The refund is the deposit and the registration cost, 63,000,000 lovelace, to the address the booking committed. The tip, 500,000 lovelace, stays with the wallet that returned the request, and that wallet paid the fee of 803,780 lovelace.
+The request held 63,500,000 lovelace: the deposit of 62,000,000, the registration cost of 1,000,000 and the minimum tip of 500,000. The refund is the deposit and the registration cost, 63,000,000 lovelace, to the address the booking committed.
 
-To check the refund and the tip on the chain, read the return transaction from the provider. The refund is the output at the refund address whose inline datum names the request (its transaction id is in the datum bytes); the tip is what the request held beyond it:
+To check the refund on the chain, read the return transaction from the provider:
 
 ```console
 $ curl -s -X POST "$KOIOS_URL/tx_info" -H 'content-type: application/json' \
     -d "{\"_tx_hashes\":[\"$(jq -r '."return-transaction"' return.json)\"],\"_inputs\":true}" > return-tx.json
 $ jq --arg request "$duplicate" --arg refund "$(jq -r '."refund-address"' return.json)" '.[0]
+    | ($request | split("#")) as [$tx, $ix]
+    | ("d87c9fd8799f5820" + $tx + "0" + $ix + "ffff") as $repays
     | ([.inputs[] | select("\(.tx_hash)#\(.tx_index)" == $request) | .value | tonumber] | add) as $held
-    | ([.outputs[] | select(.payment_addr.bech32 == $refund and ((.inline_datum.bytes // "") | contains($request[0:64]))) | .value | tonumber] | add) as $refunded
-    | {"request-held": $held, "refunded": $refunded, "tip": ($held - $refunded)}' return-tx.json
+    | ([.outputs[] | select(.payment_addr.bech32 == $refund and .inline_datum.bytes == $repays) | .value | tonumber] | add) as $refunded
+    | {"request-held": $held, "refunded": $refunded, "beyond-the-refund": ($held - $refunded)}' return-tx.json
 {
   "request-held": 63500000,
   "refunded": 63000000,
-  "tip": 500000
+  "beyond-the-refund": 500000
 }
 ```
+
+`$repays` is the whole datum of a repayment of this request: its transaction id and its output index, written here for an index below 10. An output that names another transaction or another index is not counted, and when no output names this request `jq` stops with an error.
+
+The subtraction gives what the request held beyond the refund, not who received it. The return receipt names the tip and the fee (`tip-lovelace`, `return-fee`), and Bob's own inputs and change in the same transaction show that the tip stayed with his wallet and the fee came from it:
+
+```console
+$ jq --arg bob "$BOB_ADDRESS" '.[0]
+    | ([.outputs[] | select(.payment_addr.bech32 == $bob) | .value | tonumber] | add)
+    - ([.inputs[] | select(.payment_addr.bech32 == $bob) | .value | tonumber] | add)' return-tx.json
+-302877
+```
+
+His wallet ends 302,877 lovelace lower: the fee of 802,877 less the tip of 500,000.
 
 The early refusal also carries the readings it was made from, in milliseconds, as the receipt fields `deadline-ms`, `tip-slot-start-ms` and `machine-clock-ms`.
 

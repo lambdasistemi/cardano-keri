@@ -28,6 +28,8 @@ mutant deploy-token-not-read 's/STATE_TOKEN="\$\(jq -r \x27\.stateToken \/\/ emp
 # the verifier's own false positives (NOTE-316): a shell failure before ckeri, and the closing comparisons that the replay must execute
 mutant pending-not-assigned 's/pending="\$\(jq -r [^\n]*\n//'
 mutant undefined-variable-in-fold 's/registry fold "\$\{chain\[@\]\}" "\$\{release\[@\]\}" --state-token "\$STATE_TOKEN"/registry fold "\${chain[@]}" "\${release[@]}" --state-token "\$NOPE_TOKEN"/'
+# Bob reading the reference from Alice's receipt: in a console block, which no other part of the check runs
+mutant bob-returns-alices-duplicate 's/duplicate="\$\(jq -r \x27\.skipped\[0\]\.output\x27 fold\.json\)"/duplicate="\$(jq -r \x27."booking-output"\x27 duplicate.json)"/'
 mutant closing-comparison-dropped 's/test "\$successor" = "\$\(text_field checkpoint-output after\.txt\)"\n//'
 mutant closing-field-block-not-run 's/^field\(\) \{/fieldx() {/m'
 # the replayed reads after the advance: a wrong state in the fixture the stand-in replays must fail the check (each fixture is a copy of the receipts folder with one file rewritten)

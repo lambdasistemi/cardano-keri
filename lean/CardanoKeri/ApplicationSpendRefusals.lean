@@ -805,6 +805,27 @@ private theorem claimed_before (s : CarriedSuspension i tx)
     rcases action with ⟨_, _, a⟩ | ⟨_, _, a⟩ | a <;>
       (rw [a] at executed; simp [Suspension.stepFn] at executed)
 
+/-- Given two claims of one spent checkpoint that differ only in the successor output they name, when
+the published policy names them, then their attestations are different tokens: the attestation minted
+for one output is not the one a step reads for another. -/
+theorem attestations_naming_different_outputs_differ (kind : Attestation.Change)
+    (advances : kind ≠ .convict) (script : Nat) (input : Singular.OutRef) (first second : Nat)
+    (other : first ≠ second) :
+    Attestation.Fixtures.advancePolicy.asset (.spend (kind.naming first) script input) ≠
+      Attestation.Fixtures.advancePolicy.asset (.spend (kind.naming second) script input) := by
+  intro same
+  have digest : Attestation.Fixtures.name (.spend (kind.naming first) script input) =
+      Attestation.Fixtures.name (.spend (kind.naming second) script input) :=
+    congrArg Singular.TokenId.name same
+  cases kind with
+  | convict => exact advances rfl
+  | advance =>
+    change _ + first * 2 ^ 64 = _ + second * 2 ^ 64 at digest
+    omega
+  | freeze =>
+    change _ + first * 2 ^ 64 = _ + second * 2 ^ 64 at digest
+    omega
+
 /-- Given a rotation whose every advance attestation names another output than the successor, then
 there are no premises. -/
 theorem rotation_attesting_another_output_refused (sn : Seq) (op : BondOp) (payee : Addr)

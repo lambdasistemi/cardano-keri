@@ -21,8 +21,10 @@ lake env bash rotation-successor-mutants/run.sh spend-mutants 8
 
 ## What the rows remove
 
-Rows whose name starts with `suspended-`, `settlement-`, `suspension-`, `carries-` or `donation-`, and
-`successor-split`, edit the suspended machine. The others edit the spend edge of the carrier history.
+Rows whose name starts with `suspended-`, `settlement-`, `suspension-`, `carries-`, `donation-`,
+`redeemers-` or `namedIndex-`, and `successor-split`, edit the suspended machine. The `attestedIndex-`
+rows edit the advance correspondence, which both machines read. The others edit the spend edge of the
+carrier history.
 
 | Rows | The premise they weaken |
 | --- | --- |
@@ -36,6 +38,9 @@ Rows whose name starts with `suspended-`, `settlement-`, `suspension-`, `carries
 | `carries-…-datum-dropped` | the output holding the token records the state after the step |
 | `successor-split` | the recorded state, the address and the value belong to one output |
 | `donation-…` | an advance of a claimed checkpoint donates the treasury amount |
+| `redeemers-…` | a rotation, refutation, conviction or settlement of a claimed checkpoint is in a transaction of exactly its number of redeemers |
+| `attestedIndex-…` | the attestation read names the index the redeemer names |
+| `namedIndex-…` | the successor is the output at the index the redeemer names |
 | `realized-…` | which actions the spend validator realizes, in each direction |
 
 A row whose name ends in an action (`-without-rotation`, `-without-freeze`, …) removes the check for that action
@@ -142,6 +147,20 @@ stated for other actions only still elaborates. This says nothing about rows of 
 | `donation-without-refutation` | none | `refutation_donating_another_amount_refused` |
 | `donation-without-earlier-refutation` | none | `earlier_refutation_donating_another_amount_refused`, `refutation_donating_another_amount_refused` |
 | `scriptOutput-allows-another` | none | `topUp_sending_its_change_to_the_script_refused`, `topUp_with_two_script_outputs_refused` |
+| `redeemers-without-rotation` | none | `claimed_rotation_with_another_number_of_redeemers_refused` |
+| `redeemers-without-refutation` | none | `refutation_with_another_number_of_redeemers_refused` |
+| `redeemers-without-earlier-refutation` | none | `earlier_refutation_with_another_number_of_redeemers_refused` |
+| `redeemers-without-conviction` | none | `claimed_conviction_with_another_number_of_redeemers_refused` |
+| `redeemers-without-settlement` | none | `settlement_with_another_number_of_redeemers_refused` |
+| `redeemers-rotation-four` | none | `claimed_rotation_with_another_number_of_redeemers_refused` |
+| `redeemers-settlement-two` | none | `settlement_with_another_number_of_redeemers_refused` |
+| `redeemers-dropped` | none | `claimed_rotation_with_another_number_of_redeemers_refused`, `refutation_with_another_number_of_redeemers_refused`, `earlier_refutation_with_another_number_of_redeemers_refused`, `claimed_conviction_with_another_number_of_redeemers_refused`, `settlement_with_another_number_of_redeemers_refused` |
+| `attestedIndex-dropped` | none | `rotation_attesting_another_output_refused`, `freeze_attesting_another_output_refused`, `rotation_naming_no_output_refused`, `freeze_naming_no_output_refused`, `suspended_advance_attesting_another_output_refused`, `suspended_freeze_attesting_another_output_refused` |
+| `attestedIndex-without-rotation` | none | `rotation_attesting_another_output_refused`, `rotation_naming_no_output_refused`, `suspended_advance_attesting_another_output_refused` |
+| `attestedIndex-without-freeze` | none | `freeze_attesting_another_output_refused`, `freeze_naming_no_output_refused`, `suspended_freeze_attesting_another_output_refused` |
+| `namedIndex-dropped` | none | `suspended_advance_naming_no_output_refused`, `suspended_freeze_naming_no_output_refused`, `suspension_naming_no_output_refused`, `settlement_naming_no_output_refused` |
+| `namedIndex-without-suspension` | none | `suspension_naming_no_output_refused` |
+| `namedIndex-without-settlement` | none | `settlement_naming_no_output_refused` |
 
 ## What the ledger does not establish
 

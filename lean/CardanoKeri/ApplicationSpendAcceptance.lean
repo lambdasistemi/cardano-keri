@@ -98,7 +98,7 @@ private def secondOutputAsset :=
 /-- The successor of the signer's rotation as the second output of its transaction. -/
 def secondSuccessor : ObservedOutput := { advanced with reference := ⟨103, 1⟩ }
 
-/-- The signer's rotation with the refuted payment first and the successor second. -/
+/-- The signer's rotation with the payment of the premium first and the successor second. -/
 private def secondObs := observation (redeemers := 3) [carrier, relayerFunds]
   [{cash 103 0 6 1 with datum := .application 800}, secondSuccessor,
     {cash 103 2 6 10 with assets := [(secondOutputAsset, 1)]}]
@@ -164,8 +164,9 @@ def claim : Suspension.Claim := ⟨42, second, 2, 11⟩
 def movedClaim : Suspension.Claim := ⟨4, second, 2, 11⟩
 
 /-- The interpretation of the examples: the checkpoint script 111 is deployed with the parameters
-of the suspension scenarios; datums 910 to 915 record the checkpoint states; datum 920 names the
-output 201 and datum 921 the output 205 as the input a payment repays. -/
+of the suspension scenarios; datums 910 to 917 record the checkpoint states; datum 920 names the
+output 201, datum 921 the output 205 and datum 922 the output 1 of transaction 102 as the input a
+payment repays. -/
 def reader : Interpretation where
   economicsOf := fun _ => ⟨Registry.Examples.p, Suspension.Scenarios.p.base⟩
   hash := fun bytes => bytes.headD 0

@@ -1,4 +1,5 @@
 {-# LANGUAGE ApplicativeDo #-}
+{-# LANGUAGE GADTs #-}
 {-# LANGUAGE LambdaCase #-}
 
 {- |
@@ -13,6 +14,7 @@ module Cardano.KERI.CLI (
     Instructions (..),
     runInstructions,
     runInstructionsWith,
+    declaredSwitches,
     parseInstructionsFor,
     runReadLine,
     sharedReadArgs,
@@ -39,6 +41,7 @@ import Cardano.KERI.Deployment.Registry.Command.Fold (RegistryFoldSettings, runR
 import Cardano.KERI.Deployment.Registry.Command.Line (
     RegistryRequest (..),
     RegistrySettings (..),
+    ckeriBinary,
     ckeriIdentityLine,
     readRegistryRequestIn,
     refusalExit,
@@ -54,19 +57,24 @@ import Cardano.KERI.Deployment.Registry.Command.Register (RegistryRegisterSettin
 import Cardano.KERI.Deployment.Registry.Command.Return (RegistryReturnSettings, runRegistryReturn)
 import Cardano.KERI.Deployment.Registry.Command.RulesPackage (RegistryRulesPackageSettings, runRegistryRulesPackageWith)
 import Cardano.KERI.Deployment.Registry.Command.Use (RegistryUseSettings, runRegistryUse)
-import Data.List (dropWhileEnd, intercalate, isPrefixOf, stripPrefix)
+import Control.Applicative ((<|>))
+import Data.List (dropWhileEnd, find, intercalate, isPrefixOf, nub, stripPrefix)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.List.NonEmpty qualified as NE
+import Data.Maybe (isJust)
 import Data.Text qualified as T
 import Data.Version (Version)
 import OptEnvConf qualified as Opt
-import OptEnvConf.Args (parseArgs)
+import OptEnvConf.Args (parseArgs, renderDashed)
 import OptEnvConf.Capability (Capabilities, Capability (..), allCapabilities, disableCapability, enableCapability)
 import OptEnvConf.EnvMap qualified as EnvMap
 import OptEnvConf.Error (ParseError (..), ParseErrorMessage (..), renderErrors)
+import OptEnvConf.Main (internalParser)
+import OptEnvConf.Parser qualified as Declared
 import OptEnvConf.Run (runParserOn)
+import OptEnvConf.Setting qualified as Setting
 import OptEnvConf.Terminal (getTerminalCapabilitiesFromHandle)
-import Singular.CLI.Command (CLIError (..), refuseRetiredSettings, renderCLIErrorFor)
+import Singular.CLI.Command (CLIError (..), InvocationBinary (..), refuseRetiredSettings, renderCLIErrorFor)
 import Singular.CLI.WalletMount (runWalletTree, walletIdentityLine)
 import Singular.Registry.ProviderAddress (shownWord)
 import System.Environment (getEnvironment, withArgs)
@@ -173,7 +181,7 @@ parseInstructionsFor :: [String] -> IO (Either (NonEmpty ParseError) Instruction
 parseInstructionsFor args = case args of
     group : _ | group `elem` ["registry", "attestation"] -> do
         environment <- getEnvironment
-        request <- readRegistryRequestIn environment args
+        request <- maybe (readRegistryRequestIn environment args) (pure . Left) (switchValueRefusal args)
         pure (registryInstructions environment args request)
     _ -> do
         shared <- sharedReadArgs args
@@ -273,7 +281,67 @@ strayWords readArgs leftovers = case filter ("-" `isPrefixOf`) leftovers of
 
 -- | Whether a word is a switch that hands the whole line to opt-env-conf: its help, its trace and its check of the settings.
 takenByLibrary :: String -> Bool
-takenByLibrary = (`elem` ["--help", "-h", "--debug-optparse", "--run-settings-check"])
+takenByLibrary = (`elem` libraryWords)
+
+-- | The switches opt-env-conf takes by their exact words, before any parser reads the line.
+libraryWords :: [String]
+libraryWords = ["--help", "-h", "--debug-optparse", "--run-settings-check"]
+
+{- | Every switch ckeri reads, taken from where it is declared: those Singular's reader is told of, those of the parser
+opt-env-conf reads @status@ and @checkpoint@ with, its own among them, and 'libraryWords'.
+-}
+declaredSwitches :: [String]
+declaredSwitches =
+    nub (binarySwitches ckeriBinary <> libraryWords <> dashedOf (isJust . Setting.settingSwitchValue) readLineParser)
+  where
+    readLineParser = internalParser (Opt.settingsParser :: Opt.Parser Instructions)
+
+-- | The flags that take the word after them as their value.
+declaredValued :: [String]
+declaredValued = nub (binaryValued ckeriBinary <> dashedOf Setting.settingTryOption (internalParser (Opt.settingsParser :: Opt.Parser Instructions)))
+
+-- | The spellings of the settings of a parser that are of the kind asked for.
+dashedOf :: (forall b. Setting.Setting b -> Bool) -> Declared.Parser a -> [String]
+dashedOf wanted = \case
+    Declared.ParserPure _ -> []
+    Declared.ParserAp f a -> dashedOf wanted f <> dashedOf wanted a
+    Declared.ParserSelect e f -> dashedOf wanted e <> dashedOf wanted f
+    Declared.ParserEmpty _ -> []
+    Declared.ParserAlt a b -> dashedOf wanted a <> dashedOf wanted b
+    Declared.ParserMany _ p -> dashedOf wanted p
+    Declared.ParserSome _ p -> dashedOf wanted p
+    Declared.ParserAllOrNothing _ p -> dashedOf wanted p
+    Declared.ParserCheck _ _ _ _ p -> dashedOf wanted p
+    Declared.ParserCommands _ _ cs -> concatMap (\Declared.Command{Declared.commandParser = p} -> dashedOf wanted p) cs
+    Declared.ParserWithConfig _ c p -> dashedOf wanted c <> dashedOf wanted p
+    Declared.ParserSetting _ setting
+        | wanted setting -> map renderDashed (Setting.settingDasheds setting)
+        | otherwise -> []
+
+{- | The refusal of a line that gives a switch a value: after an equals sign, or glued on to a one-letter switch. Singular's
+reader drops such a value, so @--replace=no@ would be read as @--replace@. A word that is the value of a flag is not
+looked at, and the value given to the switch, which may be an address, is not repeated.
+-}
+switchValueRefusal :: [String] -> Maybe CLIError
+switchValueRefusal = go
+  where
+    switches = declaredSwitches
+    valued = declaredValued
+    go = \case
+        [] -> Nothing
+        word : rest
+            | word `elem` valued -> go (drop 1 rest)
+            | Just name <- givenTo word -> Just (BadValue name "takes no value")
+            | otherwise -> go rest
+    givenTo word = case break (== '=') word of
+        (name, '=' : _)
+            | name `elem` switches -> Just name
+            | Just family <- find (`isPrefixOf` name) capabilityPrefixes -> Just (family <> "NAME")
+        _ -> find (\switch -> length switch == 2 && switch `isPrefixOf` word && switch /= word) switches
+
+-- | The beginnings of the two switches that carry a capability's name glued on.
+capabilityPrefixes :: [String]
+capabilityPrefixes = ["--settings-capabilities-disable-", "--settings-capabilities-enable-"]
 
 -- | The switches opt-env-conf reads beside the commands' settings, for its pages and its completion.
 pageSwitches :: [String]
@@ -296,7 +364,7 @@ are, and ends with status 2.
 sharedReadArgs :: [String] -> IO (Either (NonEmpty ParseError) [String])
 sharedReadArgs args = do
     environment <- getEnvironment
-    shared <- maybe (sharedSettingsArgs environment args) (pure . Left) (retiredRefusal environment args)
+    shared <- maybe (sharedSettingsArgs environment args) (pure . Left) (switchValueRefusal args <|> retiredRefusal environment args)
     pure $ case shared of
         Left err -> Left (ParseError Nothing (ParseErrorCheckFailed False (hidingAddresses environment args (intercalate "\n" (refusalLines args err)))) :| [])
         Right readArgs -> Right readArgs

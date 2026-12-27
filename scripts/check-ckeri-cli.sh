@@ -102,6 +102,9 @@ done
 # a switch takes no value: given one it is refused, and the value is not repeated
 says 2 "ckeri: --yes takes no value" registry register "${read_line[@]:2}" --state-token "$some_token" "--yes=$secret"
 says 2 "ckeri: --replace takes no value" registry use --state-token "$some_token" "--replace=$secret"
+says 2 "ckeri: --help takes no value" status "${read_line[@]}" "--help=$secret"
+says 2 "ckeri: --debug-optparse takes no value" checkpoint "${read_line[@]}" "--debug-optparse=$secret"
+says 2 "ckeri: -h takes no value" status "${read_line[@]}" "-h$secret"
 
 # refusals that repeat a file path, when the path given is an address
 says 2 "ckeri: --config names an address, not a settings file" status "${read_line[@]}" --config "$secret"

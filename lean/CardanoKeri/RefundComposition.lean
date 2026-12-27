@@ -190,15 +190,21 @@ structure CarriedSuspension (i : Interpretation) {w w' : CandidateWorld}
   spentHolds : action.advances = true → SpentHoldsItsState p rp before old
   noMint : action.realizedBySpend = true → Assets.mintQty tx.observation.assets token = 0
   /-- **The successor.** The transaction creates it, in the state the step reaches (`CarriesState`),
-  at the script of the spent output with no stake credential (a top-up excepted), holding what
-  `SuccessorValue` says.
+  at the script of the spent output with no stake credential (a top-up is placed there by `scriptOutput`
+  below), holding what `SuccessorValue` says. The successor of a conviction is the only output that holds
+  the token, and the successor of a top-up is the only output at the script with no stake credential.
 
   The claim minted by a suspension and the one a conviction and a top-up are asked for are not
   modelled: what is stated of the two outputs is that both are at the script of the spent output. -/
   successor : action.realizedBySpend = true → ∃ out, tx.creates out ∧
     CarriesState i token aid out after ∧
     ((∀ amount, action ≠ .base (.topUp amount)) → SuccessorAtScript old out) ∧
-    SuccessorValue p rp token before after old action out
+    SuccessorValue p rp token before after old action out ∧
+    (∀ payee commitment, action = .base (.convict payee commitment) →
+      tokenHolders tx.observation token = [out]) ∧
+    (∀ amount, action = .base (.topUp amount) → scriptOutputs tx.observation old.credential = [out])
+  scriptInput : ∀ amount, action = .base (.topUp amount) →
+    scriptInputs tx.observation old.credential = [old]
 
 /-- The output reference a carried suspension spend consumes. -/
 def CarriedSuspension.spent {i : Interpretation} {w w' : CandidateWorld} {tx : Transaction w w'}

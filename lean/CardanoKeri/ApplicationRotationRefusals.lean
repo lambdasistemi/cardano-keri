@@ -200,8 +200,8 @@ theorem earlier_refutation_off_the_script_refused {i : Interpretation} {w w' : C
     (off : ∀ x ∈ tx.observation.outputs,
       ¬ (x.credential = s.old.credential ∧ x.stakingCredential = none)) : False := by
   obtain ⟨realized, notTopUp⟩ := advance_is_realized s.action advances
-  obtain ⟨out, created, kept⟩ := s.successor realized
-  have atScript := kept.2.1 notTopUp
+  obtain ⟨out, created, _, atScript, _⟩ := s.successor realized
+  replace atScript := atScript notTopUp
   exact off out (List.mem_of_getElem? created.1) atScript
 
 /-- Given a carried step of the suspended machine the validator realizes through `validate_advance`,
@@ -212,7 +212,7 @@ theorem earlier_refutation_value_refused {i : Interpretation} {w w' : CandidateW
     (hollow : ∀ x ∈ tx.observation.outputs,
       ¬ (x.lovelace = State.heldValue s.p.base s.rp s.after.checkpoint ∧
         exactAssets x [(s.token, 1)] = true)) : False := by
-  obtain ⟨out, created, _, _, value⟩ := s.successor (advance_is_realized s.action advances).1
+  obtain ⟨out, created, _, _, value, _⟩ := s.successor (advance_is_realized s.action advances).1
   have held := advance_successor_value advances value
   exact hollow out (List.mem_of_getElem? created.1) held
 

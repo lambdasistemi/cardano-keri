@@ -80,7 +80,8 @@ theorem drainedPath (env : SystemEnv)
     ⟨rfl, ⟨⟨rfl, rfl⟩, correspondence, fun _ h => by cases h⟩, ⟨rfl, rfl⟩, (fun _ _ h => by cases h),
       Step.rotateKeepPaid 3 1 6 read (by decide) (by decide), rfl, by rw [writer]; rfl, ?_,
       flowPaid_of_payments (by signer_decide), (fun _ => ⟨_, rfl⟩), (fun _ => rfl),
-      (fun _ _ => by decide), (fun _ => ⟨origin, rfl, by decide⟩), (fun _ => by decide)⟩
+      (fun _ _ => by decide), (fun _ => ⟨origin, rfl, by decide⟩), (fun _ => by decide),
+      (fun _ _ h => by cases h), (fun _ h => by cases h), (fun _ h => by cases h)⟩
   rw [writer]
   rfl
 
@@ -98,7 +99,8 @@ theorem rotatedPath (env : SystemEnv)
     ⟨rfl, ⟨⟨rfl, rfl⟩, correspondence, fun _ h => by cases h⟩, ⟨rfl, rfl⟩, (fun _ _ h => by cases h),
       Step.rotateKeepPaid 3 1 6 read (by decide) (by decide), rfl, by rw [writer]; rfl, ?_,
       flowPaid_of_payments (by signer_decide), (fun _ => ⟨_, rfl⟩), (fun _ => rfl),
-      (fun _ _ => by decide), (fun _ => ⟨origin, rfl, by decide⟩), (fun _ => by decide)⟩
+      (fun _ _ => by decide), (fun _ => ⟨origin, rfl, by decide⟩), (fun _ => by decide),
+      (fun _ _ h => by cases h), (fun _ h => by cases h), (fun _ h => by cases h)⟩
   rw [writer]
   rfl
 
@@ -130,7 +132,7 @@ theorem keepSpend (env : SystemEnv) {identity : Nat} {obs : Observation} {w'}
     (by intro _ _ h; cases h), Step.rotateKeepPaid 3 1 6 read (by decide) (by decide),
     rfl, writer, paid,
     (fun _ _ => by decide), (fun _ => ⟨origin, rfl, by decide⟩), (fun _ => ⟨_, rfl⟩), (fun _ => rfl),
-    (fun _ => noMint)⟩
+    (fun _ => noMint), (fun _ _ h => by cases h), (fun _ h => by cases h), (fun _ h => by cases h)⟩
 
 theorem depositSpend (env : SystemEnv) {identity : Nat} {obs : Observation} {w'}
     (ledger : ValidLedger foldWorld w' obs 0)
@@ -151,7 +153,7 @@ theorem depositSpend (env : SystemEnv) {identity : Nat} {obs : Observation} {w'}
     (by intro _ _ h; cases h),
     Step.rotateDepositPaid 3 1 6 read (by decide) authorized (by decide), rfl, writer, paid,
     (fun _ _ => by decide), (fun _ => ⟨origin, rfl, by decide⟩), (fun _ => ⟨_, rfl⟩), (fun _ => rfl),
-    (fun _ => noMint)⟩
+    (fun _ => noMint), (fun _ _ h => by cases h), (fun _ h => by cases h), (fun _ h => by cases h)⟩
 
 theorem topUpSpend (env : SystemEnv) {identity : Nat} {obs : Observation} {w'}
     (ledger : ValidLedger foldWorld w' obs 0)
@@ -159,6 +161,8 @@ theorem topUpSpend (env : SystemEnv) {identity : Nat} {obs : Observation} {w'}
     (input : namedInput obs carrier.reference = some carrier)
     (created : obs.outputs[0]? = some toppedUp)
     (noMint : SingularApplicationHeld.Assets.mintQty obs.assets active = 0)
+    (spentAlone : Custody.scriptInputs obs carrier.credential = [carrier])
+    (createdAlone : Custody.scriptOutputs obs carrier.credential = [toppedUp])
     (paid : FlowPaid i obs.outputs carrier.reference { poolIn := 2 }) :
     SpendAccepted i rp Checkpoint.Examples.p env active 11
       (⟨identity, obs, 0, ledger⟩ : Transaction _ _) registered
@@ -167,7 +171,8 @@ theorem topUpSpend (env : SystemEnv) {identity : Nat} {obs : Observation} {w'}
   exact ⟨input, ⟨⟨created, rfl⟩, trivial, fun _ h => by cases h⟩, ⟨rfl, rfl⟩,
     (by intro _ _ h; cases h), Step.topUp 3 2 rfl (by decide), rfl, rfl, paid,
     (fun _ h => absurd rfl (h 2)), (fun _ => ⟨origin, rfl, by decide⟩), (fun _ => ⟨_, rfl⟩),
-    (fun _ => rfl), (fun _ => noMint)⟩
+    (fun _ => rfl), (fun _ => noMint), (fun _ _ h => by cases h), (fun _ _ => spentAlone),
+    (fun _ _ => createdAlone)⟩
 
 theorem freezeSpend (env : SystemEnv) {identity : Nat} {obs : Observation} {w'}
     (ledger : ValidLedger (after foldWorld drainObs) w' obs 0)
@@ -186,7 +191,7 @@ theorem freezeSpend (env : SystemEnv) {identity : Nat} {obs : Observation} {w'}
   exact ⟨input, ⟨⟨created, rfl⟩, correspondence, fun _ h => by cases h⟩, ⟨rfl, rfl⟩,
     (by intro _ _ h; cases h), Step.freeze 4 2 6 read (by decide) (by decide) rfl rfl, rfl, writer, paid,
     (fun _ _ => by decide), (fun _ => ⟨origin, rfl, by decide⟩), (fun _ => ⟨_, rfl⟩), (fun _ => rfl),
-    (fun _ => noMint)⟩
+    (fun _ => noMint), (fun _ _ h => by cases h), (fun _ h => by cases h), (fun _ h => by cases h)⟩
 
 theorem convictSpend (env : SystemEnv) {identity : Nat} {obs : Observation} {w'}
     (ledger : ValidLedger pledgeWorld w' obs 0)
@@ -200,6 +205,7 @@ theorem convictSpend (env : SystemEnv) {identity : Nat} {obs : Observation} {w'}
     (entitled : commitment.entitles (env 11) rotatedLive 7 5)
     (writer : (committed.localWriter (env 11) 11 (.convict 7 commitment)).isSome = true)
     (noMint : SingularApplicationHeld.Assets.mintQty obs.assets active = 0)
+    (soleHolder : Custody.tokenHolders obs active = [convicted])
     (paid : FlowPaid i obs.outputs advanced.reference convictFlow) :
     SpendAccepted i rp Checkpoint.Examples.p env active 11
       (⟨identity, obs, 0, ledger⟩ : Transaction _ _) committed
@@ -209,7 +215,7 @@ theorem convictSpend (env : SystemEnv) {identity : Nat} {obs : Observation} {w'}
   refine ⟨input, ⟨⟨created, rfl⟩, trivial, fun key h => ?_⟩, ⟨rfl, rfl⟩,
     (by intro _ _ h; cases h), Step.convict 5 7 commitment rival entitled, by unfold Sys.revealOpen; decide, writer, paid,
     (fun _ _ => by decide), (fun _ => ⟨origin, rfl, by decide⟩), (fun _ => ⟨_, rfl⟩), (fun _ => rfl),
-    (fun _ => noMint)⟩
+    (fun _ => noMint), (fun _ _ _ => soleHolder), (fun _ h => by cases h), (fun _ h => by cases h)⟩
   cases h
   exact ⟨presented, corresponds⟩
 
@@ -407,7 +413,7 @@ theorem rotateDeposit_foreignRun_refused :
 theorem topUp_diverted_refused : CheckpointPaymentRefused topUpWitness :=
   payment_row topUpWitness (tx := 103) (index := 2) journey_run (keepPath Examples.env (by signer_decide))
     foldReach topUpLedger (by ledger) (by signer_decide) (by signer_decide) (by signer_decide) (by signer_decide)
-    (by signer_decide) (by signer_decide) (topUpSpend _ _ rfl rfl rfl (by signer_decide) (flowPaid_of_payments (by signer_decide))) (topUpSpend _ _ rfl rfl rfl (by signer_decide) (flowPaid_of_payments (by signer_decide)))
+    (by signer_decide) (by signer_decide) (topUpSpend _ _ rfl rfl rfl (by signer_decide) (by signer_decide) (by signer_decide) (flowPaid_of_payments (by signer_decide))) (topUpSpend _ _ rfl rfl rfl (by signer_decide) (by signer_decide) (by signer_decide) (flowPaid_of_payments (by signer_decide)))
     (by signer_decide) (by signer_decide) (by signer_decide) (by signer_decide) (by signer_decide)
 
 theorem topUp_foreignMint_refused :
@@ -415,7 +421,7 @@ theorem topUp_foreignMint_refused :
   script_row topUpWitness foreignMint topUpWitness.mintEnv journey_run
     (keepPath Examples.env (by signer_decide)) (keepPath Examples.env (by signer_decide)) foldReach
     topUpLedger (by ledger) (by signer_decide) (by signer_decide) (by signer_decide)
-    (topUpSpend _ _ rfl rfl rfl (by signer_decide) (flowPaid_of_payments (by signer_decide))) (topUpSpend _ _ rfl rfl rfl (by signer_decide) (flowPaid_of_payments (by signer_decide)))
+    (topUpSpend _ _ rfl rfl rfl (by signer_decide) (by signer_decide) (by signer_decide) (flowPaid_of_payments (by signer_decide))) (topUpSpend _ _ rfl rfl rfl (by signer_decide) (by signer_decide) (by signer_decide) (flowPaid_of_payments (by signer_decide)))
     (by signer_decide) (by signer_decide) (fun d script ex _ => foreignMint_violates _ d script ex)
 
 theorem topUp_foreignSpend_refused :
@@ -423,7 +429,7 @@ theorem topUp_foreignSpend_refused :
   script_row topUpWitness foreignSpend topUpWitness.env journey_run
     (keepPath Examples.env (by signer_decide)) (keepPath Examples.env (by signer_decide)) foldReach
     topUpLedger (by ledger) (by signer_decide) (by signer_decide) (by signer_decide)
-    (topUpSpend _ _ rfl rfl rfl (by signer_decide) (flowPaid_of_payments (by signer_decide))) (topUpSpend _ _ rfl rfl rfl (by signer_decide) (flowPaid_of_payments (by signer_decide)))
+    (topUpSpend _ _ rfl rfl rfl (by signer_decide) (by signer_decide) (by signer_decide) (flowPaid_of_payments (by signer_decide))) (topUpSpend _ _ rfl rfl rfl (by signer_decide) (by signer_decide) (by signer_decide) (flowPaid_of_payments (by signer_decide)))
     (by signer_decide) (by signer_decide) (fun d script ex isScript => foreignSpend_violates _ d script ex isScript)
 
 theorem topUp_foreignRun_refused :
@@ -431,7 +437,7 @@ theorem topUp_foreignRun_refused :
   script_row topUpWitness foreignRun topUpWitness.env journey_run
     (keepPath Examples.env (by signer_decide)) (keepPath Examples.env (by signer_decide)) foldReach
     topUpLedger (by ledger) (by signer_decide) (by signer_decide) (by signer_decide)
-    (topUpSpend _ _ rfl rfl rfl (by signer_decide) (flowPaid_of_payments (by signer_decide))) (topUpSpend _ _ rfl rfl rfl (by signer_decide) (flowPaid_of_payments (by signer_decide)))
+    (topUpSpend _ _ rfl rfl rfl (by signer_decide) (by signer_decide) (by signer_decide) (flowPaid_of_payments (by signer_decide))) (topUpSpend _ _ rfl rfl rfl (by signer_decide) (by signer_decide) (by signer_decide) (flowPaid_of_payments (by signer_decide)))
     (by signer_decide) (by signer_decide) (fun d script ex _ => foreignRun_violates _ d script ex)
 
 /-! ### Freeze -/
@@ -485,9 +491,9 @@ theorem convict_diverted_refused : CheckpointPaymentRefused convictWitness :=
     pledgeReach convictionLedger (by ledger) (by signer_decide) (by signer_decide) (by signer_decide) (by signer_decide)
     (by signer_decide) (by signer_decide)
     (convictSpend _ _ rfl rfl rfl (by signer_decide) ⟨rfl, _, rfl, rfl, rfl⟩ (by signer_decide) (by signer_decide)
-      (by signer_decide) (by signer_decide) (flowPaid_of_payments (by signer_decide)))
+      (by signer_decide) (by signer_decide) (by signer_decide) (flowPaid_of_payments (by signer_decide)))
     (convictSpend _ _ rfl rfl rfl (by signer_decide) ⟨rfl, _, rfl, rfl, rfl⟩ (by signer_decide) (by signer_decide)
-      (by signer_decide) (by signer_decide) (flowPaid_of_payments (by signer_decide)))
+      (by signer_decide) (by signer_decide) (by signer_decide) (flowPaid_of_payments (by signer_decide)))
     (by signer_decide) (by signer_decide) (by signer_decide) (by signer_decide) (by signer_decide)
 
 theorem convict_foreignMint_refused :
@@ -499,9 +505,9 @@ theorem convict_foreignMint_refused :
       (rotatedPath _ (by signer_decide) (by signer_decide) ⟨rfl, _, rfl, rfl, rfl⟩ rfl))
     pledgeReach convictionLedger (by ledger) (by signer_decide) (by signer_decide) (by signer_decide)
     (convictSpend _ _ rfl rfl rfl (by signer_decide) ⟨rfl, _, rfl, rfl, rfl⟩ (by signer_decide) (by signer_decide)
-      (by signer_decide) (by signer_decide) (flowPaid_of_payments (by signer_decide)))
+      (by signer_decide) (by signer_decide) (by signer_decide) (flowPaid_of_payments (by signer_decide)))
     (convictSpend _ _ rfl rfl rfl (by signer_decide) ⟨rfl, _, rfl, rfl, rfl⟩ (by signer_decide) (by signer_decide)
-      (by signer_decide) (by signer_decide) (flowPaid_of_payments (by signer_decide)))
+      (by signer_decide) (by signer_decide) (by signer_decide) (flowPaid_of_payments (by signer_decide)))
     (by signer_decide) (by signer_decide) (fun d script ex _ => foreignMint_violates _ d script ex)
 
 theorem convict_foreignSpend_refused :
@@ -513,9 +519,9 @@ theorem convict_foreignSpend_refused :
       (rotatedPath Examples.env (by signer_decide) (by signer_decide) ⟨rfl, _, rfl, rfl, rfl⟩ rfl))
     pledgeReach convictionLedger (by ledger) (by signer_decide) (by signer_decide) (by signer_decide)
     (convictSpend _ _ rfl rfl rfl (by signer_decide) ⟨rfl, _, rfl, rfl, rfl⟩ (by signer_decide) (by signer_decide)
-      (by signer_decide) (by signer_decide) (flowPaid_of_payments (by signer_decide)))
+      (by signer_decide) (by signer_decide) (by signer_decide) (flowPaid_of_payments (by signer_decide)))
     (convictSpend _ _ rfl rfl rfl (by signer_decide) ⟨rfl, _, rfl, rfl, rfl⟩ (by signer_decide) (by signer_decide)
-      (by signer_decide) (by signer_decide) (flowPaid_of_payments (by signer_decide)))
+      (by signer_decide) (by signer_decide) (by signer_decide) (flowPaid_of_payments (by signer_decide)))
     (by signer_decide) (by signer_decide) (fun d script ex isScript => foreignSpend_violates _ d script ex isScript)
 
 theorem convict_foreignRun_refused :
@@ -527,9 +533,9 @@ theorem convict_foreignRun_refused :
       (rotatedPath Examples.env (by signer_decide) (by signer_decide) ⟨rfl, _, rfl, rfl, rfl⟩ rfl))
     pledgeReach convictionLedger (by ledger) (by signer_decide) (by signer_decide) (by signer_decide)
     (convictSpend _ _ rfl rfl rfl (by signer_decide) ⟨rfl, _, rfl, rfl, rfl⟩ (by signer_decide) (by signer_decide)
-      (by signer_decide) (by signer_decide) (flowPaid_of_payments (by signer_decide)))
+      (by signer_decide) (by signer_decide) (by signer_decide) (flowPaid_of_payments (by signer_decide)))
     (convictSpend _ _ rfl rfl rfl (by signer_decide) ⟨rfl, _, rfl, rfl, rfl⟩ (by signer_decide) (by signer_decide)
-      (by signer_decide) (by signer_decide) (flowPaid_of_payments (by signer_decide)))
+      (by signer_decide) (by signer_decide) (by signer_decide) (flowPaid_of_payments (by signer_decide)))
     (by signer_decide) (by signer_decide) (fun d script ex _ => foreignRun_violates _ d script ex)
 
 /-! ### Register -/

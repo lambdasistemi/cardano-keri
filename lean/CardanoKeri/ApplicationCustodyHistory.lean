@@ -121,6 +121,17 @@ def _root_.CardanoKeri.Checkpoint.Action.realizedBySpend : Checkpoint.Action →
   | .topUp .. => true
   | .convict .. => true
 
+/-- The outputs of a transaction that hold any of `token`. -/
+def tokenHolders (o : Observation) (token : TokenId) : List ObservedOutput :=
+  o.outputs.filter fun x => decide (0 < quantity x token)
+
+/-- The inputs of a transaction at the script credential `script`, whatever their stake part. -/
+def scriptInputs (o : Observation) (script : Nat) : List ObservedOutput :=
+  o.inputs.filter fun x => x.credential == script
+
+/-- The outputs of a transaction at the address of the script `script` with no stake credential. -/
+def scriptOutputs (o : Observation) (script : Nat) : List ObservedOutput :=
+  o.outputs.filter fun x => x.credential == script && x.stakingCredential == none
 
 /-- **What a checkpoint spend states**: the premises of a spend edge of the custody history, for one
 transaction `tx`, the system before and after it, the spent output `old` and its successor `out`. The
@@ -134,7 +145,9 @@ For an action the validator realizes (`Action.realizedBySpend`): the spent outpu
 (`spentUnstaked`); the successor holds exactly the lovelace of the successor state and the one token
 (`holdsState`, at the registry terms of the registration origin); no unit of the token is minted or
 burned (`noMint`). The successor of a rotation, a freeze and a conviction is at the checkpoint script
-(`atScript`).
+(`atScript`). The successor of a conviction is the only output that holds the token (`tokenHolder`).
+A top-up spends no other input of the script and creates no other output at it (`scriptInput`,
+`scriptOutput`), which also places its successor at the script.
 
 The token is the one the history is about: the mint and holder checks are about that token, and tying
 it to the identifier is not stated here. -/
@@ -162,6 +175,10 @@ structure SpendEdge (p : Checkpoint.Params) (env : SystemEnv) (i : Interpretatio
     ∃ origin, before.origins aid = some origin ∧
       SuccessorHoldsItsState p origin.parameters token state out
   noMint : action.realizedBySpend = true → Assets.mintQty tx.observation.assets token = 0
+  tokenHolder : ∀ payee commitment, action = .convict payee commitment →
+    tokenHolders tx.observation token = [out]
+  scriptInput : ∀ amount, action = .topUp amount → scriptInputs tx.observation old.credential = [old]
+  scriptOutput : ∀ amount, action = .topUp amount → scriptOutputs tx.observation old.credential = [out]
 
 /-- An observation of the life of one active token. Its registration starts at
 the exact public fold output. A checkpoint spend names the previous output

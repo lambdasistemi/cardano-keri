@@ -455,7 +455,10 @@ private theorem rotatedPath :
       spentUnstaked := fun _ => rfl
       atScript := fun _ _ => by decide
       holdsState := fun _ => ⟨origin, rfl, by decide⟩
-      noMint := fun _ => by decide }
+      noMint := fun _ => by decide
+      tokenHolder := fun _ _ h => by cases h
+      scriptInput := fun _ h => by cases h
+      scriptOutput := fun _ h => by cases h }
 
 /-- The checkpoint's carrier history up to the opening of the commitment: the
 pledge transaction leaves the checkpoint's output unspent. -/
@@ -510,7 +513,10 @@ private def fullConviction : CarriedSpend i fullTx where
       spentUnstaked := fun _ => rfl
       atScript := fun _ _ => by decide
       holdsState := fun _ => ⟨origin, rfl, by decide⟩
-      noMint := fun _ => by decide }
+      noMint := fun _ => by decide
+      tokenHolder := fun _ _ _ => by decide
+      scriptInput := fun _ h => by cases h
+      scriptOutput := fun _ h => by cases h }
 
 /-! ## What the reproduced transaction owes and pays -/
 
@@ -772,7 +778,8 @@ private def settlement : CarriedSuspension i settleTx where
   spentHolds := fun h => by simp [Suspension.SAction.advances] at h
   noMint := fun _ => by decide
   successor := fun _ => ⟨suspendedHeld, ⟨rfl, rfl⟩, ⟨rfl, _, rfl, rfl⟩, fun _ => ⟨rfl, rfl⟩,
-    ⟨rfl, by decide⟩⟩
+    ⟨rfl, by decide⟩, (fun _ _ h => by cases h), (fun _ h => by cases h)⟩
+  scriptInput := fun _ h => by cases h
   paid := by
     intro a
     by_cases h42 : a = 42
@@ -869,7 +876,8 @@ private def carries (c n : Nat) (ledger : ValidLedger initial (wall c n) (txnVie
   noMint := fun _ => rfl
   successor := fun _ => by
     obtain ⟨out, created, carried, atScript, value⟩ := (successor rfl).2.2.2.2
-    exact ⟨out, created, carried, fun _ => atScript, value⟩
+    exact ⟨out, created, carried, fun _ => atScript, value, (fun _ _ h => by cases h), (fun _ h => by cases h)⟩
+  scriptInput := fun _ h => by cases h
 
 /-- Given the claimed checkpoint refuted by the first rotation, when the successor is at the script holding
 109 lovelace and the token, then a transaction carries the step: the guards refuse faulty successors, not
@@ -1016,7 +1024,9 @@ private def carry (r t : Singular.TokenId)
   tokenNamed := fun _ => ⟨rfl, fun _ => held⟩
   spentHolds := fun _ => by decide
   noMint := fun _ => rfl
-  successor := fun _ => ⟨resultOut r, ⟨rfl, rfl⟩, datum, fun _ => ⟨rfl, rfl⟩, value⟩
+  successor := fun _ => ⟨resultOut r, ⟨rfl, rfl⟩, datum, fun _ => ⟨rfl, rfl⟩, value,
+    (fun _ _ h => by cases h), (fun _ h => by cases h)⟩
+  scriptInput := fun _ h => by cases h
 
 /-- Given the spent checkpoint holding the identifier's token of the deployment's registry and of another,
 when the deployment's token stays in the successor, then a transaction carries the step. -/

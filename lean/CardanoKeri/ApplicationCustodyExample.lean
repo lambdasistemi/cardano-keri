@@ -426,7 +426,10 @@ private theorem rotatedPath : CarrierHistory p env i active 11 rotationEdges rot
       spentUnstaked := fun _ => rfl
       atScript := fun _ _ => by decide
       holdsState := fun _ => ⟨origin, rfl, by decide⟩
-      noMint := fun _ => by decide }
+      noMint := fun _ => by decide
+      tokenHolder := fun _ _ h => by cases h
+      scriptInput := fun _ h => by cases h
+      scriptOutput := fun _ h => by cases h }
 
 /-- **The honest rotation is a carrier history.** Given the registered holding, when the signed
 advance is paid and its successor is at the script of the spent output holding exactly what the
@@ -461,7 +464,10 @@ private theorem pendingPath : CarrierHistory p env i active 11 convictionEdges p
       spentUnstaked := fun _ => rfl
       atScript := fun _ _ => by decide
       holdsState := fun _ => ⟨origin, rfl, by decide⟩
-      noMint := fun _ => by decide }
+      noMint := fun _ => by decide
+      tokenHolder := fun _ _ _ => by decide
+      scriptInput := fun _ h => by cases h
+      scriptOutput := fun _ h => by cases h }
 
 /-- Given the public genesis, registration, rotation, commitment and conviction
 above, when the application mints the termination approval, then it spends

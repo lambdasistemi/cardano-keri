@@ -148,6 +148,11 @@ private theorem created_is_an_output {tx : Transaction w w'} {x : ObservedOutput
     (created : tx.creates x) : x ∈ tx.observation.outputs :=
   List.mem_of_getElem? created.1
 
+private theorem mem_scriptOutputs {o : Observation} {script : Nat} {x : ObservedOutput} :
+    x ∈ scriptOutputs o script ↔
+      x ∈ o.outputs ∧ x.credential = script ∧ x.stakingCredential = none := by
+  simp [scriptOutputs]
+
 /-- Given an advance of the suspended machine whose spent output is off the script, then there is no
 such step (`checkpoint_register.ak:421`). -/
 theorem suspended_advance_of_an_output_off_the_script_refused (s : CarriedSuspension i tx)
@@ -443,7 +448,7 @@ theorem suspended_freeze_successor_value_refused (s : CarriedSuspension i tx) (s
     (action : s.action = .base (.freeze sn hunter))
     (wrong : ∀ x ∈ tx.observation.outputs, 0 < quantity x s.token → Records i s.aid x s.after →
       x.lovelace ≠ s.rp.Mc + s.after.held s.p ∨ exactAssets x [(s.token, 1)] = false) : False := by
-  obtain ⟨out, created, carries, -, value⟩ := s.successor (by rw [action]; rfl)
+  obtain ⟨out, created, carries, -, value, -⟩ := s.successor (by rw [action]; rfl)
   have recorded := carried_state_is_recorded carries
   rw [action] at value
   rcases wrong out (created_is_an_output created) recorded.1 recorded.2 with lovelace | assets
@@ -457,7 +462,7 @@ theorem suspended_conviction_successor_value_refused (s : CarriedSuspension i tx
     (action : s.action = .base (.convict convictor commitment))
     (wrong : ∀ x ∈ tx.observation.outputs, 0 < quantity x s.token → Records i s.aid x s.after →
       x.lovelace ≠ s.rp.Mc + s.after.held s.p ∨ exactAssets x [(s.token, 1)] = false) : False := by
-  obtain ⟨out, created, carries, -, value⟩ := s.successor (by rw [action]; rfl)
+  obtain ⟨out, created, carries, -, value, -⟩ := s.successor (by rw [action]; rfl)
   have recorded := carried_state_is_recorded carries
   rw [action] at value
   rcases wrong out (created_is_an_output created) recorded.1 recorded.2 with lovelace | assets
@@ -470,7 +475,7 @@ theorem suspended_topUp_successor_value_refused (s : CarriedSuspension i tx) (am
     (action : s.action = .base (.topUp amount))
     (wrong : ∀ x ∈ tx.observation.outputs, 0 < quantity x s.token → Records i s.aid x s.after →
       x.lovelace ≠ s.rp.Mc + s.after.held s.p ∨ exactAssets x [(s.token, 1)] = false) : False := by
-  obtain ⟨out, created, carries, -, value⟩ := s.successor (by rw [action]; rfl)
+  obtain ⟨out, created, carries, -, value, -⟩ := s.successor (by rw [action]; rfl)
   have recorded := carried_state_is_recorded carries
   rw [action] at value
   rcases wrong out (created_is_an_output created) recorded.1 recorded.2 with lovelace | assets
@@ -486,7 +491,7 @@ theorem suspension_successor_value_refused (s : CarriedSuspension i tx)
     (action : s.action = .suspend r suspender)
     (wrong : ∀ x ∈ tx.observation.outputs, 0 < quantity x s.token → Records i s.aid x s.after →
       x.lovelace ≠ s.old.lovelace + s.p.stake ∨ exactAssets x [(s.token, 1)] = false) : False := by
-  obtain ⟨out, created, carries, -, value⟩ := s.successor (by rw [action]; rfl)
+  obtain ⟨out, created, carries, -, value, -⟩ := s.successor (by rw [action]; rfl)
   have recorded := carried_state_is_recorded carries
   rw [action] at value
   rcases wrong out (created_is_an_output created) recorded.1 recorded.2 with lovelace | assets
@@ -502,7 +507,7 @@ theorem settlement_successor_value_refused (s : CarriedSuspension i tx)
     (wrong : ∀ x ∈ tx.observation.outputs, 0 < quantity x s.token → Records i s.aid x s.after →
       x.lovelace + s.p.base.B + s.before.stakeHeld ≠ s.old.lovelace ∨
         exactAssets x [(s.token, 1)] = false) : False := by
-  obtain ⟨out, created, carries, -, value⟩ := s.successor (by rw [action]; rfl)
+  obtain ⟨out, created, carries, -, value, -⟩ := s.successor (by rw [action]; rfl)
   have recorded := carried_state_is_recorded carries
   rw [action] at value
   rcases wrong out (created_is_an_output created) recorded.1 recorded.2 with lovelace | assets
@@ -575,5 +580,147 @@ theorem suspended_topUp_minting_the_token_refused (s : CarriedSuspension i tx) (
     (action : s.action = .base (.topUp amount))
     (minted : Assets.mintQty tx.observation.assets s.token ≠ 0) : False := by
   exact minted (s.noMint (by rw [action]; rfl))
+
+/-! ## One token holder, one script input, one script output (issue 782) -/
+
+/-- The successor of the example top-up: 16 lovelace and the token at the checkpoint script. -/
+def toppedUpSuccessor (token : TokenId) : ObservedOutput :=
+  ⟨⟨103, 0⟩, 111, 16, .application 780, [(token, 1)], none⟩
+
+/-- A second output of 8 at the checkpoint script, where the change should not go. -/
+def changeAtTheScript : ObservedOutput := ⟨⟨103, 1⟩, 111, 8, .empty, [], none⟩
+
+/-- Given the top-up of the registered checkpoint of the example that creates its successor and a
+second output of 8 at the script, then there are no premises (`checkpoint_register.ak:907`). -/
+theorem topUp_sending_its_change_to_the_script_refused
+    (outputs : tx.observation.outputs = [toppedUpSuccessor token, changeAtTheScript]) :
+    ¬ SpendEdge p env i token aid tx before after (RotationRefusals.spent token)
+      (toppedUpSuccessor token) (.topUp 2) now flow state := by
+  intro edge
+  have sole := edge.scriptOutput 2 rfl
+  simp [scriptOutputs, outputs, toppedUpSuccessor, changeAtTheScript, RotationRefusals.spent] at sole
+
+/-- Given a conviction whose transaction has an output holding the token other than the successor,
+then there are no premises (`checkpoint_register.ak:653`). -/
+theorem conviction_with_two_token_holders_refused (convictor : Addr) (commitment : Commitment)
+    (second : ∃ x ∈ tx.observation.outputs, x ≠ out ∧ 0 < quantity x token) :
+    ¬ SpendEdge p env i token aid tx before after old out (.convict convictor commitment) now flow
+      state := by
+  intro edge
+  have sole := edge.tokenHolder _ _ rfl
+  obtain ⟨x, member, other, holds⟩ := second
+  have holder : x ∈ tokenHolders tx.observation token :=
+    List.mem_filter.mpr ⟨member, by simpa using holds⟩
+  rw [sole] at holder
+  exact other (List.mem_singleton.mp holder)
+
+/-- Given a top-up whose transaction also spends another output of the script, staked or not, then
+there are no premises (`checkpoint_register.ak:887`). -/
+theorem topUp_spending_two_script_inputs_refused (amount : Value)
+    (second : ∃ x ∈ tx.observation.inputs, x ≠ old ∧ x.credential = old.credential) :
+    ¬ SpendEdge p env i token aid tx before after old out (.topUp amount) now flow state := by
+  intro edge
+  have sole := edge.scriptInput _ rfl
+  obtain ⟨x, member, other, script⟩ := second
+  have spent : x ∈ scriptInputs tx.observation old.credential :=
+    List.mem_filter.mpr ⟨member, by simpa using script⟩
+  rw [sole] at spent
+  exact other (List.mem_singleton.mp spent)
+
+/-- Given a top-up that creates no output at the script with no stake credential, then there are no
+premises (`checkpoint_register.ak:907`). -/
+theorem topUp_with_no_script_output_refused (amount : Value)
+    (none_ : ∀ x ∈ tx.observation.outputs,
+      x.credential ≠ old.credential ∨ x.stakingCredential ≠ none) :
+    ¬ SpendEdge p env i token aid tx before after old out (.topUp amount) now flow state := by
+  intro edge
+  have sole := edge.scriptOutput _ rfl
+  have member : out ∈ scriptOutputs tx.observation old.credential := by
+    rw [sole]
+    exact List.mem_singleton.mpr rfl
+  have at_ := mem_scriptOutputs.mp member
+  rcases none_ out at_.1 with elsewhere | staked
+  · exact elsewhere at_.2.1
+  · exact staked at_.2.2
+
+/-- Given a top-up that creates a second output at the script with no stake credential, then there
+are no premises (`checkpoint_register.ak:907`). -/
+theorem topUp_with_two_script_outputs_refused (amount : Value)
+    (second : ∃ x ∈ tx.observation.outputs,
+      x ≠ out ∧ x.credential = old.credential ∧ x.stakingCredential = none) :
+    ¬ SpendEdge p env i token aid tx before after old out (.topUp amount) now flow state := by
+  intro edge
+  have sole := edge.scriptOutput _ rfl
+  obtain ⟨x, member, other, script, unstaked⟩ := second
+  have created : x ∈ scriptOutputs tx.observation old.credential :=
+    mem_scriptOutputs.mpr ⟨member, script, unstaked⟩
+  rw [sole] at created
+  exact other (List.mem_singleton.mp created)
+
+/-- Given a conviction carried by the suspended machine two outputs of which hold the token, then
+there is no such step (`checkpoint_register.ak:653`). -/
+theorem suspended_conviction_with_two_token_holders_refused (s : CarriedSuspension i tx)
+    (convictor : Addr) (commitment : Commitment)
+    (action : s.action = .base (.convict convictor commitment))
+    (two : ∃ x ∈ tx.observation.outputs, ∃ y ∈ tx.observation.outputs,
+      x ≠ y ∧ 0 < quantity x s.token ∧ 0 < quantity y s.token) : False := by
+  obtain ⟨out, -, -, -, -, sole, -⟩ := s.successor (by rw [action]; rfl)
+  have only := sole _ _ action
+  obtain ⟨x, xMember, y, yMember, differ, xHolds, yHolds⟩ := two
+  have holder : ∀ z ∈ tx.observation.outputs, 0 < quantity z s.token → z = out := by
+    intro z member holds
+    have : z ∈ tokenHolders tx.observation s.token :=
+      List.mem_filter.mpr ⟨member, by simpa using holds⟩
+    rw [only] at this
+    exact List.mem_singleton.mp this
+  exact differ ((holder x xMember xHolds).trans (holder y yMember yHolds).symm)
+
+/-- Given a top-up carried by the suspended machine that also spends another output of the script,
+then there is no such step (`checkpoint_register.ak:887`). -/
+theorem suspended_topUp_spending_two_script_inputs_refused (s : CarriedSuspension i tx)
+    (amount : Value) (action : s.action = .base (.topUp amount))
+    (second : ∃ x ∈ tx.observation.inputs, x ≠ s.old ∧ x.credential = s.old.credential) :
+    False := by
+  have sole := s.scriptInput _ action
+  obtain ⟨x, member, other, script⟩ := second
+  have spent : x ∈ scriptInputs tx.observation s.old.credential :=
+    List.mem_filter.mpr ⟨member, by simpa using script⟩
+  rw [sole] at spent
+  exact other (List.mem_singleton.mp spent)
+
+/-- Given such a top-up, then there is no such step: it creates no output at the script for the
+checkpoint (`checkpoint_register.ak:907`). -/
+theorem suspended_topUp_with_no_script_output_refused (s : CarriedSuspension i tx) (amount : Value)
+    (action : s.action = .base (.topUp amount))
+    (off : ∀ x ∈ tx.observation.outputs, 0 < quantity x s.token → Records i s.aid x s.after →
+      x.credential ≠ s.old.credential ∨ x.stakingCredential ≠ none) : False := by
+  obtain ⟨out, created, carries, -, -, -, sole⟩ := s.successor (by rw [action]; rfl)
+  have recorded := carried_state_is_recorded carries
+  have member : out ∈ scriptOutputs tx.observation s.old.credential := by
+    rw [sole _ action]
+    exact List.mem_singleton.mpr rfl
+  have at_ := mem_scriptOutputs.mp member
+  rcases off out (created_is_an_output created) recorded.1 recorded.2 with elsewhere | staked
+  · exact elsewhere at_.2.1
+  · exact staked at_.2.2
+
+/-- Given such a top-up that creates two outputs at the script, then there is no such step
+(`checkpoint_register.ak:907`). -/
+theorem suspended_topUp_with_two_script_outputs_refused (s : CarriedSuspension i tx)
+    (amount : Value) (action : s.action = .base (.topUp amount))
+    (two : ∃ x ∈ tx.observation.outputs, ∃ y ∈ tx.observation.outputs, x ≠ y ∧
+      x.credential = s.old.credential ∧ x.stakingCredential = none ∧
+      y.credential = s.old.credential ∧ y.stakingCredential = none) : False := by
+  obtain ⟨out, -, -, -, -, -, sole⟩ := s.successor (by rw [action]; rfl)
+  have only := sole _ action
+  obtain ⟨x, xMember, y, yMember, differ, xScript, xUnstaked, yScript, yUnstaked⟩ := two
+  have one : ∀ z ∈ tx.observation.outputs, z.credential = s.old.credential →
+      z.stakingCredential = none → z = out := by
+    intro z member script unstaked
+    have : z ∈ scriptOutputs tx.observation s.old.credential :=
+      mem_scriptOutputs.mpr ⟨member, script, unstaked⟩
+    rw [only] at this
+    exact List.mem_singleton.mp this
+  exact differ ((one x xMember xScript xUnstaked).trans (one y yMember yScript yUnstaked).symm)
 
 end CardanoKeri.Application.Custody.SpendRefusals

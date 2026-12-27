@@ -96,7 +96,10 @@ def SpendAccepted (i : Interpretation) (rp : CardanoKeri.Registry.Params) (p : C
       SuccessorHoldsItsState p origin.parameters token state out) ∧
   (action.realizedBySpend = true → ∃ d, i.deployedAt old.credential = some d) ∧
   (action.realizedBySpend = true → old.stakingCredential = none) ∧
-  (action.realizedBySpend = true → SingularApplicationHeld.Assets.mintQty tx.observation.assets token = 0)
+  (action.realizedBySpend = true → SingularApplicationHeld.Assets.mintQty tx.observation.assets token = 0) ∧
+  (∀ payee commitment, action = .convict payee commitment → Custody.tokenHolders tx.observation token = [out]) ∧
+  (∀ amount, action = .topUp amount → Custody.scriptInputs tx.observation old.credential = [old]) ∧
+  (∀ amount, action = .topUp amount → Custody.scriptOutputs tx.observation old.credential = [out])
 
 /-- A flow is paid by the outputs naming its checkpoint when each of its payments' addresses is: an
 address no payment names is owed nothing. The check a witness has to make is finite. -/
@@ -122,9 +125,9 @@ theorem SpendAccepted.extend {i rp p env token aid w w' old out action now flow 
     (path : CarrierHistory p env (releaseTerms i rp p) token aid edges s w old) :
     ∃ s', CarrierHistory p env (releaseTerms i rp p) token aid ((s, s', out) :: edges) s' w' out := by
   obtain ⟨input, created, datum, ordinary, executed, opened, writer, paid, atScript, holdsState,
-    deployed, unstaked, noMint⟩ := accepted_
+    deployed, unstaked, noMint, holder, scriptInput, scriptOutput⟩ := accepted_
   exact ⟨_, .spend path tx ⟨input, created, datum, ordinary, executed, opened, writer, rfl, paid,
-    deployed, unstaked, atScript, holdsState, noMint⟩⟩
+    deployed, unstaked, atScript, holdsState, noMint, holder, scriptInput, scriptOutput⟩⟩
 
 /-- The signer accepts a checkpoint spend. -/
 def CheckpointSignerAccepts (i : Interpretation) (rp : CardanoKeri.Registry.Params)

@@ -58,3 +58,6 @@ allowed|offchain/cli/Cardano/KERI/CLI/SharedSettings.hs|the shared wallet settin
 allowed|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Command/Deploy.hs|the --koios-url and --koios-token-file settings named in the status line a stopped deploy prints
 >             <> concat [["--koios-token-file", "FILE"] | Just _ <- [providerTokenFile provider]]
 >         ["ckeri", "status", "--koios-url", shownAddress (providerUrl provider), "--network-magic", show (providerMagic provider)]
+
+allowed|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Command/Common.hs|the --koios-token-file setting named where the status line of a stopped deploy is explained
+>                     : ["(FILE: the file that holds your provider token)" | "--koios-token-file FILE" `isInfixOf` creationStatus creation]

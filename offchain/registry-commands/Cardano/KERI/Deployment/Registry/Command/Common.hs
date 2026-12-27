@@ -648,8 +648,10 @@ data Creation = Creation
     -- ^ the @ckeri status@ line that reads the registry from the chain
     }
 
--- | What a stopped deploy knows of its registry: it was seen on the chain, nothing shows whether it is there, or it was not made.
-data CreationState = Created | Unknown | NotCreated
+{- | What a stopped deploy knows of its registry: it was seen on the chain; its creation was sent and nothing shows whether it landed;
+nothing shows whether its creation was sent; or it was not made.
+-}
+data CreationState = Created | SentUnsettled | SendingUnknown | NotCreated
     deriving (Eq)
 
 {- | A deploy that stops says whether its registry exists. The receipt carries @registryCreation@ (@created@, @unknown@ or
@@ -675,26 +677,29 @@ sayingWhatLanded transactions handled action =
 creationFields :: Handled -> CreationState -> [(T.Text, Value)]
 creationFields handled state = case (state, handledCreation handled) of
     (Created, Just creation) -> said "created" : naming creation
-    (Unknown, Just creation) -> said "unknown" : naming creation <> [("statusCommand", toJSON (creationStatus creation))]
+    (SentUnsettled, Just creation) -> unsettled creation
+    (SendingUnknown, Just creation) -> unsettled creation
     _ -> [said "not-created"]
   where
+    unsettled creation = said "unknown" : naming creation <> [("statusCommand", toJSON (creationStatus creation))]
     said value = ("registryCreation", toJSON (value :: T.Text))
     naming creation =
         ("stateToken", toJSON (creationStateToken creation))
             : [("registry", toJSON address) | Just address <- [creationRegistry creation]]
 
 {- | Whether the creation is on the chain, from what the run saw and what the failure lists of its submissions. A creation that was
-never handed to the write made no registry, and neither did one a staged run had not yet sent. A run signed from a vault says of each
-transaction how its batch sent it; a run signed with a key file says what case its journal records, and a creation its journal does
-not list was never prepared for sending. A body a fresh view showed off the chain made nothing. With nothing listed, only a refusal
-by the ledger says the creation is not there.
+never handed to the write made no registry, and neither did one a staged run had not sent: its run was not over, or its batch
+stopped before it was signed or sent. A run signed from a vault says of each transaction how its batch sent it; a run signed with a
+key file says what case its journal records, and a creation its journal does not list was never prepared for sending. A body a
+fresh view showed off the chain made nothing. With nothing listed, only a refusal by the ledger says the creation is not there, and
+nothing says it was sent.
 -}
 creationState :: Handled -> CommandFailure -> CreationState
 creationState handled (CommandFailure class' _ fields) = case handledCreation handled of
     Nothing -> NotCreated
     Just creation
         | any (`elem` handledSeen handled) (creationBodies creation) -> Created
-        | handledStaged handled && not (handledBatch handled) -> NotCreated
+        | handledStaged handled && (not (handledBatch handled) || stoppedBeforeSending fields) -> NotCreated
         | Just rows <- listedSubmissions fields ->
             fromRows
                 [ row
@@ -702,20 +707,30 @@ creationState handled (CommandFailure class' _ fields) = case handledCreation ha
                 , textOf "step" row == Just "create-registry" || maybe False (`elem` creationBodies creation) (submissionName row)
                 , maybe True (`notElem` shownOffChain fields) (submissionName row)
                 ]
-        | handledStaged handled -> Unknown
+        | handledStaged handled -> SendingUnknown
         | all (`elem` shownOffChain fields) (creationBodies creation) -> NotCreated
         | class' == LedgerRefusal -> NotCreated
-        | otherwise -> Unknown
+        | otherwise -> SendingUnknown
   where
     fromRows rows
         | any ((== OnChain) . fateOf) rows = Created
-        | any undecided rows = Unknown
+        | any undecided rows = SentUnsettled
         | otherwise = NotCreated
     undecided row = fateOf row == FateUnknown || textOf "case" row == Just "rolled-back"
 
 -- | Where one listed submission left its transaction.
 data Fate = OnChain | FateUnknown | NotOnChain
     deriving (Eq)
+
+{- | Whether a failure of a staged run's batch shows that it stopped before anything was sent. Singular's staged session adds
+@sessionEvidence@ to every failure of its run, and names the bundle and its submissions once the batch was handed to the submitter;
+one that carries the first and neither of the others stopped while the bundle was still being made or signed. A failure that carries
+none of the three shows nothing.
+-}
+stoppedBeforeSending :: [(T.Text, Value)] -> Bool
+stoppedBeforeSending fields = has "sessionEvidence" && not (any has ["bundle", "bundleHash", "submissions"])
+  where
+    has name = isJust (lookup name fields)
 
 -- | The submissions a failure lists, when it lists any.
 listedSubmissions :: [(T.Text, Value)] -> Maybe [Object]
@@ -763,28 +778,36 @@ stoppedLines transactions handled state (CommandFailure _ why fields)
     | otherwise = heading <> counts <> registry <> advice
   where
     (counts, advice)
+        | handledBatch handled && stoppedBeforeSending fields =
+            ( ["nothing of this run was sent, so none of its " <> show transactions <> " transactions is on the chain"]
+            , ["the same command can be typed again; a run that finds this run's bundle still waiting for signatures stops and names it"]
+            )
         | handledBatch handled && isNothing listed =
             ( ["how many of its " <> show transactions <> " transactions are on the chain is not known"]
-            , [lookFirst "what it sent"]
+            , [lookFirst "what it may have sent"]
             )
         | landed == 0 && unknown == 0 = ([], [])
         | otherwise =
             ( [counted <> ": " <> spent]
             , [if unknown == 0 then "the same command can be typed again: " <> again else lookFirst unknownOnes]
             )
-    heading = [stopped | not (null counts) || state == Unknown]
+    heading = [stopped | not (null counts) || state `elem` [SentUnsettled, SendingUnknown]]
     registry = case state of
-        Unknown ->
-            ["the registry may exist: the transaction that creates it was sent and nothing shows whether it landed"]
-                <> names
-                <> [ "before anything else, run: " <> creationStatus creation
-                   | Just creation <- [handledCreation handled]
-                   ]
-                <> [ "(AID: any KERI identifier, registered or not)"
-                   , "a checkpoint line in its answer means the registry exists: do not run the deploy again"
-                   , "registry-unresolved means the provider shows no registry under this token; a new one can take a few minutes to appear"
-                   ]
+        SentUnsettled -> mayExist "the transaction that creates it was sent and nothing shows whether it landed"
+        SendingUnknown -> mayExist "nothing shows whether the transaction that creates it was sent"
         _ -> ["no registry was created by this run"]
+    mayExist what =
+        ["the registry may exist: " <> what]
+            <> names
+            <> concat
+                [ ("before anything else, run: " <> creationStatus creation)
+                    : "(AID: any KERI identifier, registered or not)"
+                    : ["(FILE: the file that holds your provider token)" | "--koios-token-file FILE" `isInfixOf` creationStatus creation]
+                | Just creation <- [handledCreation handled]
+                ]
+            <> [ "a checkpoint line in its answer means the registry exists: do not run the deploy again"
+               , "registry-unresolved means the provider shows no usable registry under this token; a new one can take a few minutes to appear"
+               ]
     names =
         concat
             [ ("state token: " <> T.unpack (creationStateToken creation))

@@ -74,7 +74,7 @@ STATE_TOKEN="$(jq -r '.stateToken // empty' deploy.json)"
 [[ $STATE_TOKEN =~ ^[0-9a-f]{56}\.[0-9a-f]{64}$ ]]
 ```
 
-A deploy that stops says in the receipt's `registryCreation` whether its registry exists. `created`: the registry is complete and `stateToken` names it, so go on and do not deploy again. `unknown`: the creation was sent and nothing shows whether it landed; before anything else run the `ckeri status` line in `statusCommand`, with any KERI identifier in place of `AID`. A `checkpoint` line in its answer means the registry exists; on `registry-unresolved`, wait a few minutes, run it again and look on the chain for the transactions the run named before any new deploy. `not-created`: the run made no registry and names none; what it had published stays paid for, and a new deploy publishes it again.
+A deploy that stops says in the receipt's `registryCreation` whether its registry exists. `created`: the registry is complete and `stateToken` names it, so go on and do not deploy again. `unknown`: nothing shows whether the creation is on the chain, because it was sent and not seen, or the run ended without saying whether it was sent; before anything else run the `ckeri status` line in `statusCommand`, with any KERI identifier in place of `AID` and, when the line has `FILE`, the path of the file that holds your provider token. A `checkpoint` line in its answer means the registry exists; on `registry-unresolved`, wait a few minutes, run it again and look on the chain for the transactions the run named before any new deploy. `not-created`: the run made no registry and names none; what it had published stays paid for, and a new deploy publishes it again.
 
 ## Book the registration and fold the public request
 

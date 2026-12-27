@@ -37,8 +37,10 @@ The receipt says in `registryCreation` whether the registry exists. At a termina
 | `registryCreation` | what it means | what to do |
 |---|---|---|
 | `created` | the registry's creation is on the chain: the registry exists and is complete. The receipt carries `stateToken` and `registry` | do not deploy again; use `stateToken` as from a run that succeeded |
-| `unknown` | the creation was sent and nothing shows whether it landed. The receipt carries `stateToken`, `registry` and `statusCommand` | before anything else run the line in `statusCommand`, with any KERI identifier in place of `AID` (and the path of the token file in place of `FILE`, when the line has it). A `checkpoint` line in the answer: the registry exists, do not deploy again. `registry-unresolved`: the provider shows no such registry; a new one can take a few minutes to appear, so run the line again, and look on the chain for the transactions the run named, before any new deploy |
+| `unknown` | nothing shows whether the creation is on the chain: it was sent and not seen, or the run ended without saying whether it was sent. The receipt carries `stateToken`, `registry` and `statusCommand` | before anything else run the line in `statusCommand`, with any KERI identifier in place of `AID` (and, when the line has `FILE`, the path of the file that holds your provider token). A `checkpoint` line in the answer: the registry exists, do not deploy again. `registry-unresolved`: the provider shows no usable registry under that token; a new one can take a few minutes to appear, so run the line again, and look on the chain for the transactions the run named, before any new deploy |
 | `not-created` | this run created no registry. The receipt carries no `stateToken` | the publications that landed stay paid for; running the deploy again publishes everything anew |
+
+A run from a vault that stops after building can carry an `expected` object in its receipt: it is what the run set out to make, not what exists.
 
 A refusal before the run starts (of the line, the blueprint or a file the deploy was asked to write) has no `registryCreation` field: nothing was sent.
 

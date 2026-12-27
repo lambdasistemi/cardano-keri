@@ -66,6 +66,7 @@ import Singular.CLI.Failure (CommandFailure (..))
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Receipt (OutcomeClass (..), exitCodeOf)
 import Singular.CLI.Trace (noTraceRequest)
+import Singular.Registry.ProviderSettings (ProviderSettings (..))
 import Singular.Registry.WaitTypes (WaitFailure (..), WaitStage (..))
 import System.Directory (createDirectory, createDirectoryIfMissing, doesDirectoryExist, listDirectory, withCurrentDirectory)
 import System.Environment (getEnv)
@@ -387,7 +388,7 @@ spec = describe "#351 ckeri registry deploy" $ do
                         atATerminal (try @ExitCode (runRegistryDeployWith stopped (settingsIn blueprintPath directory){rdSigner = SignerVault vault (Just fd) Nothing Nothing}))
                 said `shouldContain` "this deploy stopped: no block took it in time"
                 said `shouldContain` "how many of its 10 transactions are on the chain is not known"
-                said `shouldContain` ("look on the chain for what it sent first; only then run the command again: " <> costOfRunningAgain)
+                said `shouldContain` ("look on the chain for what it may have sent first; only then run the command again: " <> costOfRunningAgain)
                 said `shouldSatisfy` (not . ("can be typed again" `isInfixOf`))
         -- the rows are the two deploys of the measurement of 23 December 2026 that cost money, and the shapes beside them
         it "says its time ran out, that 2 of its 10 transactions are on the chain, and what to do" $
@@ -493,12 +494,37 @@ spec = describe "#351 ckeri registry deploy" $ do
                 creation <- lastOf <$> readIORef (watchedChain runtime)
                 throwIO (CommandFailure Partial "no answer" [("submissions", toJSON (ofBatch creation "sent-unknown"))])
             saidUnknown (token, address) stopped
-        it "says the registry may exist when a vault's batch ends with nothing said of its transactions" $ do
+            stoppedSaid stopped `shouldContain` "the transaction that creates it was sent and nothing shows whether it landed"
+        it "says the registry may exist, without claiming it was sent, when nothing tells whether a vault's batch was sent" $ do
             (token, address) <- theRegistry
             stopped <- stoppingVault noFaults $ \_ runtime body -> do
                 _ <- body (runOver runtime)
                 throwIO (CommandFailure Timeout "no block took it in time" [])
             saidUnknown (token, address) stopped
+            stoppedSaid stopped `shouldContain` "nothing shows whether the transaction that creates it was sent"
+            stoppedSaid stopped `shouldSatisfy` (not . ("was sent and nothing shows" `isInfixOf`))
+            stoppedSaid stopped `shouldContain` "look on the chain for what it may have sent first"
+            stoppedSaid stopped `shouldContain` "registry-unresolved means the provider shows no usable registry under this token"
+        it "says no registry was created, and that nothing was sent, when a vault's batch stops before it is signed or sent" $ do
+            stopped <- stoppingVault noFaults $ \_ runtime body -> do
+                _ <- body (runOver runtime)
+                -- the staged session adds what it read to the failure, and nothing of a bundle or a submission
+                throwIO (CommandFailure NodeUnavailable "the transactions cannot be read" [("sessionEvidence", Null)])
+            saidNotCreated stopped
+            stoppedSaid stopped `shouldContain` "this deploy stopped: the transactions cannot be read"
+            stoppedSaid stopped `shouldContain` "nothing of this run was sent, so none of its 10 transactions is on the chain"
+            stoppedSaid stopped `shouldContain` "the same command can be typed again"
+            stoppedSaid stopped `shouldSatisfy` (not . ("look on the chain" `isInfixOf`))
+        it "says what FILE stands for when the status line holds it" $ do
+            blueprintPath <- getEnv "KERI_ATTESTED_BLUEPRINT"
+            withSystemTempDirectory "registry-command" $ \directory -> do
+                chainRef <- newIORef (newChain walletOutputs)
+                let watched = scripted noFaults chainRef
+                    base = settingsIn blueprintPath directory
+                    held = base{rdProvider = (rdProvider base){providerTokenFile = Just "token"}}
+                stopped <- stoppedOver blueprintPath chainRef (losingTheCreationsAnswer watched) (\seen body -> body (runOver seen)) held
+                stoppedSaid stopped `shouldContain` "--koios-token-file FILE"
+                stoppedSaid stopped `shouldContain` "(FILE: the file that holds your provider token)"
         it "says no registry was created when a publication is refused, names what landed, and carries no state token" $ do
             stopped <- stopping noFaults{rejectSubmissionAt = Just 3} (\_ -> pure ()) $ \_ runtime body -> listing runtime >>= body . runOver
             stoppedOutcome stopped `shouldBe` Left (exitCodeOf LedgerRefusal)

@@ -1685,6 +1685,8 @@
                 pkgs.diffutils
                 pkgs.findutils
                 pkgs.perl
+                pkgs.jq
+                pkgs.yq-go
               ];
             } ''
               bash ${

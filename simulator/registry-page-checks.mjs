@@ -7,26 +7,30 @@ import {playStory} from './registry-simulator-backend.mjs';
 import {equal,canonical} from './registry-economic-core.mjs';
 import {checkScenario} from './registry-simulator-core.mjs';
 import {parseScenarioDsl} from './scenario-dsl.mjs';
+import {each,executedAll} from './gate-counts.mjs';
 const read=name=>readFileSync(new URL(name,import.meta.url),'utf8');
 export function checkPage(html, exhaustive=true) {
   const w=createWindow(html,{search:'?selftest=1'}),d=w.document,$=id=>d.getElementById(id),RS=w.RS;
   assert.equal(w.__errors.length,0,w.__errors.map(e=>e.stack).join('\n'));
   assert(w.__selftest?.ok,'page selftest: '+JSON.stringify(w.__selftest));
-  for(const id of read('./registry-page-ids.txt').trim().split('\n'))assert($(id),'missing page id '+id);
+  for(const id of each('page ids present',read('./registry-page-ids.txt').trim().split('\n')))assert($(id),'missing page id '+id);
   assert.equal(html.match(/<style>([\s\S]*?)<\/style>/)[1].trim(),read('./page-template/page.css').trim(),'shared stylesheet changed');
   const pick=id=>{$('story-picker').value=String(id);$('story-picker').dispatchEvent(new w.Event('change'));};
   pick(1);assert.equal(RS.app.story.id,1);assert(d.querySelector('#tree .node.punch .star'),'punchline');
   assert(d.querySelector('#next-moves .mover.spot .act.glow'),'story spotlight');
   assert(d.querySelector('#next-moves .mover.folded'),'folded cast');$('unfold').click();assert(!d.querySelector('#next-moves .mover.folded'));
   const played=RS.SCENARIOS.map(s=>s.id);
+  let walked=0;
   if(exhaustive)for(const id of played) {
-    pick(id);const expected=playStory(id);
+    walked++;pick(id);const expected=playStory(id);
     assert.equal($('tree').querySelectorAll('.node').length,expected.nodes.length,'node census');
-    for(const node of expected.nodes){d.querySelector(`#tree .node[data-node="${node.id}"]`).dispatchEvent(new w.Event('click'));
+    let exact=0;
+    for(const node of each('story tree nodes clicked',expected.nodes)){d.querySelector(`#tree .node[data-node="${node.id}"]`).dispatchEvent(new w.Event('click'));
       assert.equal(RS.app.cursor,node.id,'tree click');assert(equal(RS.cur().state,node.session.state),`story ${id}/${node.id} complete state`);
       assert(!d.querySelector('#ledger .broken'),`story ${id}/${node.id} broken property`);
-      if(node.record)assert(d.querySelector('#ledger [data-id="T7"].lit'),`story ${id}/${node.id} no exact oracle match`);
+      if(node.record){assert(d.querySelector('#ledger [data-id="T7"].lit'),`story ${id}/${node.id} no exact oracle match`);exact++;}
     }
+    const unmatched=executedAll('story results matched against the oracle',expected.nodes.filter(n=>n.record).length,exact);assert(!unmatched.length,unmatched.join('; '));
   }
   pick(15);const fork=d.querySelector('#branches [data-fork="mixed-custody"]');assert(fork,'mixed custody continuation');fork.click();$('hist-last').click();
   assert.equal(RS.cur().state.terminations.length,0);assert.equal(RS.cur().state.trie.filter(([,l])=>l.known?.s==='terminal').length,2);
@@ -52,6 +56,7 @@ export function checkPage(html, exhaustive=true) {
   const theme=d.documentElement.dataset.theme;$('btn-theme').click();assert.notEqual(d.documentElement.dataset.theme,theme);
   assert($('scene').querySelectorAll('[data-obj]').length>=10,'scene entities');
   assert.equal(w.__errors.length,0,w.__errors.map(e=>e.stack).join('\n'));
+  if(exhaustive){const short=executedAll('stories played on the page',played.length,walked);assert(!short.length,short.join('; '));}
   return {stories:played.length,fullJourney:'register/fold/live-booking-refused/convict/book/fold',dsl:'export/reload',controls:'tree/evidence/proposal-clock/challenge/theme'};
 }
 if(process.argv[1]===new URL(import.meta.url).pathname){try{console.log(JSON.stringify(checkPage(read('./registry-simulator.html'))));}catch(e){console.error(e.stack);process.exitCode=1;}}

@@ -44,7 +44,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { tmpdir } from 'node:os';
 import { createWindow } from './checkpoint-simulator-minidom.mjs';
-import { countControls } from './gate-counts.mjs';
+import { countControls, each, executedAll, loopControls } from './gate-counts.mjs';
 import { controlsOf } from './gate-count-controls.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -126,13 +126,14 @@ async function runGate(opts) {
       const a = fresh, b = fixture;
       outer: {
         if (a.traces.length !== b.traces.length) { reasons.push(`traces: ${a.traces.length} fresh vs ${b.traces.length} embedded`); break outer; }
-        for (let t = 0; t < a.traces.length; t++) {
-          if (a.traces[t].steps.length !== b.traces[t].steps.length) { reasons.push(`trace ${a.traces[t].name}: ${a.traces[t].steps.length} fresh steps vs ${b.traces[t].steps.length} embedded`); break outer; }
-          for (let i = 0; i < a.traces[t].steps.length; i++)
-            if (JSON.stringify(a.traces[t].steps[i]) !== JSON.stringify(b.traces[t].steps[i])) {
+        for (const t of each('traces compared with the embedded corpus', a.traces.keys())) {
+          if (a.traces[t].steps.length !== b.traces[t].steps.length) { reasons.push(`trace ${a.traces[t].name}: ${a.traces[t].steps.length} fresh steps vs ${b.traces[t].steps.length} embedded`); continue; }
+          let differs = false;
+          for (const i of each('steps compared with the embedded corpus', a.traces[t].steps.keys()))
+            if (!differs && JSON.stringify(a.traces[t].steps[i]) !== JSON.stringify(b.traces[t].steps[i])) {
               reasons.push(`trace ${a.traces[t].name} step ${i}: first structural difference — fresh=` +
                 JSON.stringify(a.traces[t].steps[i]).slice(0, 160) + '… embedded=' + JSON.stringify(b.traces[t].steps[i]).slice(0, 160) + '…');
-              break outer;
+              differs = true;
             }
         }
         if (JSON.stringify(a.grid) !== JSON.stringify(b.grid)) { reasons.push('grid: fresh and embedded differ'); break outer; }
@@ -145,6 +146,14 @@ async function runGate(opts) {
   const rp = replayCorpus(core, fresh);
   reasons.push(...rp.reasons.slice(0, 40));
   if (rp.reasons.length > 40) reasons.push(`… and ${rp.reasons.length - 40} more`);
+  // the duplicity cases, compared here so that the number compared is counted: the core's own loop reports none
+  for (const { input: { epoch, sn, context, rival, name }, accepted } of each('duplicity comparisons', fresh.duplicity || []))
+    if (core.concreteDuplicityAt(epoch, sn, context, rival) !== accepted) reasons.push('duplicity ' + name + ': verdict differs from Lean');
+  // every step of the fresh corpus: the seeded traces, the grid and the played stories
+  const sum = list => (list || []).reduce((n, x) => n + (x.steps || []).length, 0);
+  const found = sum(fresh.traces) + (fresh.grid?.cells || []).length + sum(fresh.stories);
+  if (!rp.reasons.length) reasons.push(...executedAll('steps replayed', found, rp.applied + rp.refused),
+    ...executedAll('consumability probes', (fresh.grid?.consumable || []).length, rp.cons));
   // replay through the page's own inlined core
   let pageSteps = 0;
   try {
@@ -154,6 +163,8 @@ async function runGate(opts) {
     else {
       const r = win.CK.replayCorpus(fresh);
       pageSteps = r.applied + r.refused;
+      if (!r.reasons.length) reasons.push(...executedAll('steps replayed through the page', found, pageSteps),
+        ...executedAll('consumability probes through the page', (fresh.grid?.consumable || []).length, r.cons));
       if (r.reasons.length) reasons.push('page replay RED: ' + r.reasons.slice(0, 5).join(' | '));
       if (!(r.applied > 0 && r.refused > 0)) reasons.push('page replay covered no applied or no refused steps');
     }
@@ -172,11 +183,11 @@ function report(r, prefix) {
 /* --- selftest --------------------------------------------------------------- */
 
 async function selftest(work) {
-  countControls(controlsOf.checkpointTrace);
   const doc = readFileSync(HTML, 'utf8');
   const coreText = readFileSync(CORE, 'utf8');
   const freshRaw = runDriver();
   const emb = extractEmbedded(doc);
+  await countControls([...controlsOf.checkpointTrace, ...loopControls('checkpoint-simulator-trace-gate.mjs')], { jobs: 6 });
   const baseline=await runGate({freshRaw});
   if(!baseline.ok)throw Error('positive baseline: '+baseline.reasons.join('; '));
   const controls = [
@@ -197,6 +208,12 @@ async function selftest(work) {
       make: () => ({ html: writeTmp('m1.html', doc.replace(emb.fixtureText, emb.fixtureText.replace('"pool":8', '"pool":9'))), freshRaw }) },
     { name: 'embedded corpus emptied', expect: /empty|not found|stated sha/,
       make: () => ({ html: writeTmp('m2.html', doc.replace(/const LEAN_CORPUS = \{.*?\};\n/s, 'const LEAN_CORPUS = {};\n')), freshRaw }) },
+    { name: 'no consumability probe replayed through the page', expect: /consumability probes through the page: discovered \d+, executed 0/,
+      make: () => {
+        const needle = 'for (const c of g.consumable || [])';
+        if (!doc.includes(needle)) throw new Error('selftest: probe loop not found in the page');
+        return { html: writeTmp('m4.html', doc.replace(needle, 'for (const c of [])')), freshRaw };
+      } },
     { name: 'stated sha mutated', expect: /stated sha ≠/,
       make: () => ({ html: writeTmp('m3.html', doc.replace(emb.statedSha, (emb.statedSha[0] === '0' ? '1' : '0') + emb.statedSha.slice(1))), freshRaw }) },
     { name: 'core guard flipped: freeze without a short pool', expect: /Lean refused, the core applied|theorem VIOLATED/,
@@ -207,13 +224,17 @@ async function selftest(work) {
       } },
   ];
   const writeTmp = (n, t) => { const p = join(work, n); writeFileSync(p, t); return p; };
+  let ran = 0;
   for (const c of controls) {
+    ran++;
     const r = await runGate(c.make());
     if (r.ok) { console.error(`SELFTEST RED: control «${c.name}» ACCEPTED by the gate`); return 1; }
     const text = r.reasons.join('\n');
     if (!c.expect.test(text) || (c.pageExpect && !c.pageExpect.test(text))) { console.error(`SELFTEST RED: «${c.name}» failed for the wrong reason:\n${text.slice(0, 600)}`); return 1; }
     console.log(`negative control «${c.name}»: RED as expected — ${text.split('\n').find(line=>c.expect.test(line)).slice(0,140)}`);
   }
+  const short = executedAll('negative controls', controls.length, ran);
+  if (short.length) { console.error('SELFTEST RED: ' + short.join('; ')); return 1; }
   // the cold control: a scratch copy of lean/ without .lake — with the build step
   // removed the driver cannot resolve its imports; with it, the output is
   // byte-identical to the warm run
@@ -232,7 +253,7 @@ async function selftest(work) {
   console.log(`cold control GREEN: lake build ${driverImports(cold).join(' ')} then the driver, from a copy with no .lake — output sha ${sha256(coldRaw).slice(0, 12)}… identical to the warm run`);
   const green = await runGate({ freshRaw });
   if (!green.ok) { console.error('SELFTEST RED: production does not return GREEN:\n' + green.reasons.join('\n')); return 1; }
-  report(green, `selftest GREEN: ${controls.length} negative controls RED for the expected reason, the cold control RED without the build and GREEN with it; `);
+  report(green, `selftest GREEN: ${ran} negative controls RED for the expected reason, the cold control RED without the build and GREEN with it; `);
   return 0;
 }
 
@@ -248,6 +269,8 @@ try {
     else { console.error(`RED: ${r.reasons.length} problems`); r.reasons.forEach(x => console.error(' - ' + x)); code = 1; }
   }
 } finally {
-  console.log('Control artifacts: '+work);
+  // the scratch copies are evidence of a failure; a passing run leaves none behind
+  if (code === 0) rmSync(work, { recursive: true, force: true });
+  else console.log('Control artifacts: '+work);
 }
 process.exit(code);

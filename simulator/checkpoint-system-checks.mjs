@@ -4,6 +4,7 @@ import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {each} from './gate-counts.mjs';
 import {newSystem,attemptSystem,checkSystemCorpus,validateCommand,replaySystem} from './checkpoint-system-core.mjs';
 import {equal} from './registry-economic-core.mjs';
 import {SYSTEM_THEOREMS,systemProperties} from './checkpoint-system-properties.mjs';
@@ -16,7 +17,7 @@ const registered=attemptSystem(initial,first.command).session;
 assert.equal(initial.state.aids.length,0,'mutated initial state');
 assert.throws(()=>{registered.state.aids[0].origin.environment.convictions.push({});},TypeError);
 assert.throws(()=>attemptSystem(structuredClone(registered),first.command),/must-start-at-init/);
-for(const trace of corpus.traces)assert(equal(replaySystem(trace.cells[0].params,trace.cells[0].env,trace.deployment,trace.cells.map(c=>c.command)).state,trace.final));
+for(const trace of each('system traces replayed',corpus.traces))assert(equal(replaySystem(trace.cells[0].params,trace.cells[0].env,trace.deployment,trace.cells.map(c=>c.command)).state,trace.final));
 const malformed=[
   x=>{x.register.context.extra=0;},
   x=>{x.register.context.environment.convictions[0].output.index=-1;},
@@ -27,7 +28,7 @@ const malformed=[
   x=>{x.register.aid='11';},
   x=>{x.extra={};},
 ];
-for(const mutate of malformed){const command=structuredClone(first.command);mutate(command);assert.throws(()=>validateCommand(command),/invalid|unsupported|noncanonical/);}
+for(const mutate of each('malformed system commands',malformed)){const command=structuredClone(first.command);mutate(command);assert.throws(()=>validateCommand(command),/invalid|unsupported|noncanonical/);}
 const injected=structuredClone(corpus.traces[0].cells.find(c=>c.name==='complete').command);
 injected.complete.environment=first.command.register.context.environment;
 assert.throws(()=>validateCommand(injected),/invalid-system-wire/,'completion cannot replace stored context');
@@ -35,11 +36,11 @@ const other=corpus.traces.find(t=>t.name==='same-context-other-request').cells.f
 assert.equal(other.result.error,'checkpoint-receipt-mismatch');
 const stored=corpus.traces.find(t=>t.name==='stored-origin-environment').cells.at(-1);assert.equal(stored.result.error,'keri-conviction-refused');
 const shown=new Set();
-for(const trace of corpus.traces)for(const cell of trace.cells)for(const[name,row]of Object.entries(systemProperties(cell))){assert(row.holds,name+': '+cell.name);if(row.exhibited)shown.add(name);}
+for(const trace of each('system traces judged by the properties',corpus.traces))for(const cell of each('system cells judged',trace.cells))for(const[name,row]of each('system property rows',Object.entries(systemProperties(cell)))){assert(row.holds,name+': '+cell.name);if(row.exhibited)shown.add(name);}
 assert.deepEqual([...shown].sort(),SYSTEM_THEOREMS.slice().sort(),'system property premise census');
 const rotated=corpus.traces[0].cells.find(c=>c.name==='rotate'),bad=structuredClone(rotated.result);
 bad.ok.state.aids[0].leaf='absent';
-for(const name of ['T8_leaf_agrees_with_state','T8_edges_leave_the_leaf','T8_present_implies_registered','T8_leaf_states','T8_utxo_iff_active','T8_leaf_never_absent_again','T8_sysstep_partition'])assert.equal(systemProperties(rotated,bad)[name].holds,false,'fabricated system conclusion '+name);
+for(const name of each('leaf properties falsified',['T8_leaf_agrees_with_state','T8_edges_leave_the_leaf','T8_present_implies_registered','T8_leaf_states','T8_utxo_iff_active','T8_leaf_never_absent_again','T8_sysstep_partition']))assert.equal(systemProperties(rotated,bad)[name].holds,false,'fabricated system conclusion '+name);
 // A deliberately inconsistent input is a checker control only, not a Reach
 // witness or a semantic mutation of the model.
 const wrongOrigin=structuredClone(first);wrongOrigin.input.aids=[{...first.result.ok.state.aids[0],leaf:'active'}];
@@ -69,7 +70,7 @@ assert.equal(systemProperties(wrongSlot).sys_conviction_after_opening_slot.holds
 const beforeEligibility = structuredClone(convict);
 beforeEligibility.command.local.now = convict.command.local.action.convict.commitment.eligibleAfter - 1;
 const earlyConviction = systemProperties(beforeEligibility);
-for (const name of ['commitment_closes_in_or_after_window', 'sys_conviction_after_opening_slot']) {
+for (const name of each('properties judged before eligibility', ['commitment_closes_in_or_after_window', 'sys_conviction_after_opening_slot'])) {
   assert(earlyConviction[name].exhibited, name + ' checked the supplied conviction');
   assert.equal(earlyConviction[name].holds, false, name + ' refused the pre-eligibility slot');
 }
@@ -96,13 +97,13 @@ const differentDeploymentTerms = newSystem(differentBonds, first.env, corpus.tra
 const bondResult = attemptSystem(differentDeploymentTerms, first.command).record.result;
 assert.equal(bondResult.error, 'checkpoint-registration-facts-mismatch');
 assert.equal(systemProperties({...first, params: differentBonds})[bookedFacts].holds, false);
-for (const field of ['bornAt', 'refundTo', 'pool']) {
+for (const field of each('booked facts altered', ['bornAt', 'refundTo', 'pool'])) {
   const changed = structuredClone(first.result);
   changed.ok.state.aids[0].state.present.l[field]++;
   assert.equal(systemProperties(first, changed)[bookedFacts].holds, false, field);
 }
 const scopeTrace = corpus.traces.find(trace => trace.name === 'identity-bound-authorizations');
-for (const cell of scopeTrace.cells.filter(cell => cell.name.startsWith('foreign-'))) {
+for (const cell of each('foreign authorizations refused', scopeTrace.cells.filter(cell => cell.name.startsWith('foreign-')))) {
   assert.equal(cell.result.error, 'checkpoint-local-refused', cell.name);
   const fabricated = {ok: {state: cell.input}};
   assert.equal(systemProperties(cell, fabricated).local_event_uses_own_authorization.holds, false, cell.name);
@@ -146,7 +147,7 @@ const writerChanges = {
   witnesses: event => { event.adds = [19, 20]; event.witnessThreshold = 1; },
   'witness threshold': event => { event.adds = [19, 20]; event.witnessThreshold = 2; }
 };
-for (const [field, change] of Object.entries(writerChanges)) {
+for (const [field, change] of each('changed last rotations refused', Object.entries(writerChanges))) {
   const evidence = structuredClone(first.env);
   const signed = evidence[0][1].writers.rotations.at(-1).signed;
   change(signed.event);
@@ -171,16 +172,16 @@ function runTrace(trace) {
   }
   return true;
 }
-for (const row of vectors.inceptions) {
+for (const row of each('joint-witness inceptions replayed', vectors.inceptions)) {
   assert.equal(runTrace(protectedTrace(corpus.traces[0], row.name, row.event, row.roster, [], 1)), row.enroll, row.name);
 }
-for (const row of vectors.rotations) {
+for (const row of each('joint-witness rotations replayed', vectors.rotations)) {
   assert.equal(runTrace(rotationTrace(corpus.traces[0], row)), row.replay, row.name);
 }
 console.log(`Joint-witness registry replay passed ${vectors.inceptions.length} inception and ${vectors.rotations.length} rotation histories.`);
 
 const cli = fileURLToPath(new URL('./checkpoint-system-cli.mjs', import.meta.url));
-for (const [name, bound, accepted] of [['second-with-three', '1', true], ['incoming-only', '1', false], ['complete-replacement', '9007199254740992', false]]) {
+for (const [name, bound, accepted] of each('command line traces replayed', [['second-with-three', '1', true], ['incoming-only', '1', false], ['complete-replacement', '9007199254740992', false]])) {
   const result = JSON.parse(execFileSync(process.execPath, [cli, '--trace', name, '--max-equivocators', bound]));
   assert.equal(String(result.state.maxEquivocators), bound);
   assert.equal(Boolean(result.records[1].result.ok), accepted);

@@ -21,7 +21,7 @@ import { createHash } from 'node:crypto';
 import { createWindow } from './checkpoint-simulator-minidom.mjs';
 import * as ckCore from './checkpoint-simulator-core.mjs';
 import * as rgCore from './registry-simulator-core.mjs';
-import { countControls } from './gate-counts.mjs';
+import { countControls, each, executedAll, loopControls } from './gate-counts.mjs';
 import { controlsOf } from './gate-count-controls.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -156,6 +156,7 @@ function checkLosslessCompile() {
     return;
   }
   let ok = true;
+  let compiled = 0;
   const details = [];
   const families = [['checkpoint', ckFiles, ckCore, CK_CORPUS], ['registry', rgFiles, rgCore, RG_CORPUS]];
   for (const [family, files, core, corpusPath] of families) {
@@ -164,6 +165,7 @@ function checkLosslessCompile() {
     let steps = 0;
     for (const f of files) {
       const jsonPath = jsonBeside(f);
+      compiled++;
       if (!existsSync(jsonPath)) { ok = false; details.push(`${basename(f)}: no sibling JSON`); continue; }
       const want = loadJson(jsonPath);
       let doc, got, again;
@@ -187,7 +189,10 @@ function checkLosslessCompile() {
     && rgFiles.length === WANT.registryFiles
     && ckSteps === WANT.checkpointSteps
     && rgSteps === WANT.registrySteps;
-  row('INV-375-LOSSLESS', ok, ok ? `compiled ${nScenarios} sources, JSON round-trip equal` : details.slice(0, 8).join(' | '));
+  const short = executedAll('scenarios compiled', nScenarios, compiled);
+  details.unshift(...short);
+  ok = ok && !short.length;
+  row('INV-375-LOSSLESS', ok, ok ? `compiled ${compiled} sources, JSON round-trip equal` : details.slice(0, 8).join(' | '));
   row('INV-375-EXTENT', extentOk,
     `discovered ${ckFiles.length}+${rgFiles.length}=${nScenarios} (want ${WANT.total}); steps ${ckSteps}/${rgSteps} (want ${WANT.checkpointSteps}/${WANT.registrySteps})`);
 }
@@ -294,7 +299,7 @@ async function checkAtomic() {
     },
   ];
   const errs = [];
-  for (const c of cases) {
+  for (const c of each('malformed DSL documents', cases)) {
     let threw = false, err = null;
     try { grammar.parseScenarioDsl(c.text, c.name + '.dsl'); }
     catch (e) { threw = true; err = e; }
@@ -448,6 +453,7 @@ function checkPlay() {
   const ckCorpus = JSON.parse(readFileSync(CK_CORPUS, 'utf8'));
   const rgCorpus = JSON.parse(readFileSync(RG_CORPUS, 'utf8'));
   const errs = [];
+  let played = 0;
   const playFamily = (htmlPath, files, family, apiName, core, corpus) => {
     let win;
     try { win = createWindow(readFileSync(htmlPath, 'utf8'), { search: '' }); }
@@ -459,6 +465,7 @@ function checkPlay() {
     for (const f of files) {
       const text = readFileSync(f, 'utf8');
       const json = loadJson(jsonBeside(f));
+      played++;
       const oracle = expectedShape(family, json);
       const checked = core.checkScenario(json, basename(f), corpus);
       if (checked.problems && checked.problems.length) errs.push(`${basename(f)}: independent checker ${checked.problems[0]}`);
@@ -524,7 +531,8 @@ function checkPlay() {
   };
   playFamily(CK_HTML, ckFiles, 'checkpoint', 'CK', ckCore, ckCorpus);
   playFamily(RG_HTML, rgFiles, 'registry', 'RS', rgCore, rgCorpus);
-  row('INV-375-PLAY', errs.length === 0, errs.length ? errs.slice(0, 8).join(' | ') : `file-loaded ${ckFiles.length + rgFiles.length} DSL sources against json+checker oracles; empty runner and FileReader no-op distinguished`);
+  errs.unshift(...executedAll('scenarios played in the pages', ckFiles.length + rgFiles.length, played));
+  row('INV-375-PLAY', errs.length === 0, errs.length ? errs.slice(0, 8).join(' | ') : `file-loaded ${played} DSL sources against json+checker oracles; empty runner and FileReader no-op distinguished`);
 }
 
 function nodeOf(api, id) { return api.app.nodes[id]; }
@@ -651,24 +659,27 @@ function checkExport() {
 
 function checkScope() {
   const errs = [];
-  for (const dir of [CK_DIR, RG_DIR]) {
-    for (const f of readdirSync(dir).filter(x => x.endsWith('.json')).sort()) {
+  for (const dir of each('scenario directories parsed', [CK_DIR, RG_DIR])) {
+    for (const f of each('scenario files parsed', readdirSync(dir).filter(x => x.endsWith('.json')).sort())) {
       JSON.parse(readFileSync(join(dir, f), 'utf8'));
     }
   }
   if (existsSync(GRAMMAR) && readFileSync(GRAMMAR, 'utf8').length > 40 * 1024) errs.push('grammar module exceeds 40 KiB');
+  let measured = 0;
   for (const f of [...discover(CK_DIR), ...discover(RG_DIR)]) {
+    measured++;
     // Complete Registry transactions carry inputs, outputs and full expected
     // successors; keep their portable DSL bounded without dropping fields.
     const limit = f.startsWith(RG_DIR) ? 128 * 1024 : 40 * 1024;
     if (readFileSync(f).length > limit) errs.push(`${basename(f)} exceeds ${limit} bytes`);
   }
+  errs.push(...executedAll('sources measured', discover(CK_DIR).length + discover(RG_DIR).length, measured));
   row('INV-375-SCOPE', errs.length === 0, errs.length ? errs.join(' | ') : 'JSON corpus parseable; size caps hold');
 }
 
 function checkBuildSlice() {
   const errs = [];
-  for (const [build, html, label] of [[CK_BUILD, CK_HTML, 'checkpoint'], [RG_BUILD, RG_HTML, 'registry']]) {
+  for (const [build, html, label] of each('page builds checked for the DSL slice', [[CK_BUILD, CK_HTML, 'checkpoint'], [RG_BUILD, RG_HTML, 'registry']])) {
     try {
       execFileSync(process.execPath, [build, '--check'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
     } catch (e) {
@@ -728,5 +739,5 @@ async function main() {
   console.log(`GREEN: ${nScenarios} scenarios, checkpoint ${ckSteps} story steps, registry ${rgSteps} story steps`);
 }
 
-if (process.argv.includes('--selftest')) countControls(controlsOf.scenarioDsl);
+if (process.argv.includes('--selftest')) await countControls([...controlsOf.scenarioDsl, ...loopControls('scenario-dsl-gate.mjs')], { jobs: 6 });
 main().catch(e => { console.error('RED: gate crashed: ' + (e && e.stack || e)); process.exit(1); });

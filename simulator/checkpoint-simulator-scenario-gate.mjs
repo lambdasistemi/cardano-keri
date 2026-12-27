@@ -63,7 +63,7 @@ import { SYSTEM_THEOREMS, systemProperties } from './checkpoint-system-propertie
 import { createWindow } from './checkpoint-simulator-minidom.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
-import { countControls } from './gate-counts.mjs';
+import { countControls, each, executedAll, loopControls } from './gate-counts.mjs';
 import { controlsOf } from './gate-count-controls.mjs';
 const argPath = flag => { const i = process.argv.indexOf(flag); return i >= 0 && process.argv[i + 1] ? process.argv[i + 1] : null; };
 const CORE = argPath('--core') || join(HERE, 'checkpoint-simulator-core.mjs');
@@ -110,13 +110,13 @@ function checkExactNat(core, corpus) {
   // A scenario selector stays present throughout. Only the raw observed spend changes.
   const acceptedMint = core.step(P, okEnv, CONSULTING.rotationTo, 2, live());
   if (!acceptedMint.ok) problems.push('positive advance mint refused');
-  for (const [name, change] of [
+  for (const [name, change] of each('advance observations the step must refuse', [
     ['held only', row => {row.transaction.outputs = [{assets: row.transaction.mint}]; row.transaction.mint = [];}],
     ['wrong quantity', row => {row.transaction.mint[0][1] = 2;}],
     ['another kind', row => {row.transaction.mint[0][0].name++;}],
     ['another relying script', row => {row.transaction.mint[0][0].name += 8;}],
     ['another reference', row => {row.input.index++; row.transaction.spent = [row.input];}],
-  ]) {
+  ])) {
     const changed = structuredClone(okEnv);
     change(changed.mintTransactions.advances.find(row => row.kind === 'advance').observation);
     if (core.step(P, changed, CONSULTING.rotationTo, 2, live()).reason !== 'no-witnessed-rotation')
@@ -135,15 +135,15 @@ function checkExactNat(core, corpus) {
     const v = call(thunk);
     if (v.ok || v.verdict !== want || v.field !== field) problems.push(`${what}: expected verdict ${want}/${field}, got ${v.ok ? 'consumable' : v.verdict + '/' + v.field}`);
   };
-  for (const v of bads) {
+  for (const v of each('values that are not natural numbers', bads)) {
     const tag = typeof v === 'string' ? JSON.stringify(v) : String(v);
     if (core.isNat(v)) problems.push(`isNat accepts ${tag}`);
-    for (const k of ['D', 'B', 'P', 'W']) if (core.validateParams({ ...P, [k]: v }) === null) problems.push(`params accept ${k}=${tag}`);
+    for (const k of each('parameters a bad value is put in', ['D', 'B', 'P', 'W'])) if (core.validateParams({ ...P, [k]: v }) === null) problems.push(`params accept ${k}=${tag}`);
     const actions = [{ register: { refund: v, pool0: 1 } }, { register: { refund: 1, pool0: v } }, { rotate: { "sn'": v, op: 'keep', payee: 1 } },
       { rotate: { "sn'": 2, op: 'keep', payee: v } }, { freeze: { "sn'": v, payee: 1 } },
       { freeze: { "sn'": 2, payee: v } }, { topUp: { x: v } }, { convict: { payee: v, commitment: core.commitmentFor(live().present.l, 3, 0) } },
       { convict: { payee: 3, commitment: { ...core.commitmentFor(live().present.l, 3, 0), expiresAt: v } } }];
-    for (const a of actions) {
+    for (const a of each('actions a bad value is put in', actions)) {
       const n = core.normalizeAction(a);
       if (n.ok || n.reason !== 'invalid-nat') problems.push(`action ${JSON.stringify(a)} not refused invalid-nat (got ${n.ok ? 'ok' : n.reason})`);
       const r = core.step(P, core.emptyEnv(), a, 1, a.register ? 'absent' : live());
@@ -160,7 +160,7 @@ function checkExactNat(core, corpus) {
     verdict(`consumable at now=${tag}`, () => core.consumable(P, v, live()), 'invalid-nat', 'now');
     // ---- the real boundary: every entry point that takes a state refuses a
     // live datum with one corrupted field, whatever the action would have done
-    for (const f of LIVE) {
+    for (const f of each('live datum fields corrupted', LIVE)) {
       const st = live({ [f]: v });
       refusal(`step topUp 2 on a live state with ${f}=${tag}`, () => core.step(P, okEnv, NOP, 1, st), 'invalid-nat', f);
       refusal(`step poison on a live state with ${f}=${tag}`, () => core.step(P, okEnv, 'poison', 1, st), 'invalid-nat', f);
@@ -171,7 +171,7 @@ function checkExactNat(core, corpus) {
       refusal(`attempt topUp 2 on the played AID with ${f}=${tag}`, () => core.attempt({ ...core.newSession(P), state: st, leaves: { 1: 'live' } }, NOP, 0).record, 'invalid-nat', f);
       refusal(`attempt topUp 2 on AID 2 with ${f}=${tag}`, () => core.attempt({ ...core.newSession(P), others: { 2: st }, leaves: { 2: 'live' } }, NOP, 0, 2).record, 'invalid-nat', f);
     }
-    for (const f of ['epoch', 'sn']) {
+    for (const f of each('pending datum fields corrupted', ['epoch', 'sn'])) {
       const pk = pendingSt({ [f]: v });
       refusal(`step convict on a pending state with ${f}=${tag}`, () => core.step(P, okEnv, { convict: { payee: 3, commitment: core.commitmentFor(live().present.l, 3, 0) } }, 1, pk), 'invalid-nat', f);
       refusal(`step topUp on a pending state with ${f}=${tag} (before termination-pending)`, () => core.step(P, okEnv, NOP, 1, pk), 'invalid-nat', f);
@@ -181,7 +181,7 @@ function checkExactNat(core, corpus) {
     }
     // ---- every entry point that takes an evidence table refuses a corrupted
     // entry of any predicate, whether or not the action consults it
-    for (const k of Object.keys(EV_SHAPES)) for (const j of EV_NAT[k]) {
+    for (const k of each('evidence kinds corrupted', Object.keys(EV_SHAPES))) for (const j of each('entries of an evidence row corrupted', EV_NAT[k])) {
       const row = EV_SHAPES[k].slice(); row[j] = v;
       const env = { ...core.emptyEnv(), [k]: [row] };
       const field = `${k}[0][${j}]`;
@@ -216,6 +216,7 @@ function checkExactNat(core, corpus) {
       mutate(c => { const st = c.grid.states.find(s => core.stateKind(s) === 'terminationPending'); st.terminationPending.h.sn = v; }, 'grid pending state sn', 'sn');
       mutate(c => { c.grid.actions[0] = { topUp: { x: v } }; }, 'grid action x', 'x');
       mutate(c => { c.grid.now = v; }, 'grid now', 'now');
+      mutate(c => { c.grid.consumable[0].now = v; }, 'grid consumability probe now', 'now');
     }
   }
   // ---- shapes that are not a state / not a table are refused by name too
@@ -224,7 +225,7 @@ function checkExactNat(core, corpus) {
     [{ ...live(), extra: true }, 'extra'], [{ ...live(), terminationPending: { h: { epoch: 1, sn: 1 } } }, 'terminationPending'], [{ present: { l: live().present.l, extra: true } }, 'present.extra'],
     [{ terminationPending: { h: { epoch: 1, sn: 1 } }, present: { l: live().present.l } }, 'present'], [{ present: 'l' }, 'present'], [{ terminationPending: [1, 1] }, 'terminationPending'], [{ terminationPending: { h: null } }, 'h'], [{ terminationPending: { h: { epoch: 1, sn: 1 }, extra: true } }, 'terminationPending.extra'],
     [{ present: { l: { ...live().present.l, extra: 1 } } }, 'extra'], [{ terminationPending: { h: { epoch: 1, sn: 1, extra: 0 } } }, 'extra'], [{ parked: { h: { epoch: 1, sn: 1 } } }, 'parked'], [{ convicted: {} }, 'convicted']];
-  for (const [st, field] of shapes) {
+  for (const [st, field] of each('values that are not a state', shapes)) {
     refusal(`step on non-state ${core.canon(st)}`, () => core.step(P, okEnv, NOP, 1, st), 'invalid-state', field);
     refusal(`replay from non-state ${core.canon(st)}`, () => core.replay(P, okEnv, 0, st, []), 'invalid-state', field);
     verdict(`consumable on non-state ${core.canon(st)}`, () => core.consumable(P, 5, st), 'invalid-state', field);
@@ -232,7 +233,7 @@ function checkExactNat(core, corpus) {
   }
   const tables = [[null, 'env'], [[], 'env'], [{ ...core.emptyEnv(), bogus: [] }, 'bogus'], [{ ...core.emptyEnv(), quorum: 'x' }, 'quorum'], [{ ...core.emptyEnv(), intentAuthorized: [] }, 'intentAuthorized'], [{ ...core.emptyEnv(), depositAuthorized: [[1, 2]] }, 'depositAuthorized[0]'],
     [{ ...core.emptyEnv(), quorum: [[1, 2]] }, 'quorum[0]'], [{ ...core.emptyEnv(), rotationTo: [[1, 1]] }, 'rotationTo[0]'], [{ ...core.emptyEnv(), duplicityAt: [1] }, 'duplicityAt[0]']];
-  for (const [env, field] of tables) {
+  for (const [env, field] of each('values that are not an evidence table', tables)) {
     refusal(`step under non-table ${core.canon(env)}`, () => core.step(P, env, NOP, 1, live()), 'invalid-evidence', field);
     refusal(`register under non-table ${core.canon(env)}`, () => core.step(P, env, { register: { refund: 1, pool0: 2 } }, 1, 'absent'), 'invalid-evidence', field);
     refusal(`replay under non-table ${core.canon(env)}`, () => core.replay(P, env, 0, live(), []), 'invalid-evidence', field);
@@ -277,7 +278,7 @@ function checkExactNat(core, corpus) {
   if (core.lossyJsonNumbers('[9007199254740991, -5, 2.5, 0, "x 99999999999999999999"]').length) problems.push('lossyJsonNumbers flags exact literals or strings');
   let thrown = false; try { core.parseJsonExact('{"x": 9007199254740993}'); } catch (e) { thrown = true; }
   if (!thrown) problems.push('parseJsonExact accepted a lossy literal');
-  for (const [s, want] of [['9007199254740992', null], ['9007199254740991', M], ['-1', null], ['1e3', null], ['1.0', null], ['', null], ['12', 12], ['007', 7], ['99999999999999999999', null]])
+  for (const [s, want] of each('decimal strings parsed', [['9007199254740992', null], ['9007199254740991', M], ['-1', null], ['1e3', null], ['1.0', null], ['', null], ['12', 12], ['007', 7], ['99999999999999999999', null]]))
     if (core.parseNat(s) !== want) problems.push(`parseNat(${JSON.stringify(s)}) = ${core.parseNat(s)}, expected ${want}`);
   return { problems, boundaries: bads.length, asserted };
 }
@@ -291,6 +292,7 @@ function checkLocalSessions(core, corpus) {
   const P = { D: 1000, B: 5, P: 2, W: 10 };
   const asserted = new Set();
   let accepted = 0, refused = 0, t8Shown = 0, nonRegisterShown = 0, transitions = 0, distinctRegistered = 0;
+  let othersFound = 0, othersCompared = 0;
   const aid = 12, payee = 7;
   const selected = core.seed(core.newSession(P, {aid, corpus}), core.present({
     epoch: 1, sn: 1, pool: 4, bornAt: 0, refundTo: 6, frozen: false, poisoned: false, toppedUp: false}));
@@ -311,12 +313,12 @@ function checkLocalSessions(core, corpus) {
   const wrong = {...recorded, mintTransactions: {...recorded.mintTransactions,
     convictions: [sampleConviction(convictionFixture(0, 1, 1).output, 0)]}};
   if (compareSession(wrong).reason !== 'no-duplicity-proof') problems.push('selected AID 12: a different output supplied the conviction');
-  for (let run = 0; run < 24; run++) {
+  for (const run of each('seeded session runs', Array.from({ length: 24 }, (_, n) => n))) {
     const rnd = prng(0x9e3779b9 + run * 7919);
     const pick = arr => arr[Math.floor(rnd() * arr.length)];
     let s = core.newSession(P, { corpus });
     let slot = 0;
-    for (let i = 0; i < 40; i++) {
+    for (const i of each('transitions of a seeded run', Array.from({ length: 40 }, (_, n) => n))) {
       const aid = pick([1, 2, 3, 4]);
       const st = core.stateOfAid(s, aid);
       const l = core.liveOf(st);
@@ -344,22 +346,25 @@ function checkLocalSessions(core, corpus) {
       if (failing.length) problems.push(`system run ${run} step ${i} (aid ${aid}, ${core.canon(action)}): theorem VIOLATED: ` + failing.map(id => id + ' (' + th[id].notes.join('; ') + ')').join(' · '));
       if (rec.ok) {
         t8Shown++; if (rec.kind !== 'register') nonRegisterShown++;
-        for (const other of Object.keys(before.leaves)) if (Number(other) !== aid && core.canon(before.leaves[other]) !== core.canon(s.leaves[other])) problems.push('local session frame: another AID leaf changed');
+        // the first transitions of a run have no other identity yet, so these are counted over all runs
+        const others = Object.keys(before.leaves).filter(other => Number(other) !== aid);
+        othersFound += others.length;
+        for (const other of others) { othersCompared++; if (core.canon(before.leaves[other]) !== core.canon(s.leaves[other])) problems.push('local session frame: another AID leaf changed'); }
       }
-      if (problems.length > 12) return { problems, transitions };
     }
     // the registry equals the set of AIDs ever registered in this run, no duplicates
     const everRegistered = new Set(s.records.filter(r => r.ok && r.kind === 'register').map(r => r.aid));
     const leafed = Object.keys(s.leaves).map(Number).filter(a => s.leaves[a] !== 'absent');
     if (leafed.length !== everRegistered.size || ![...everRegistered].every(a => leafed.includes(a))) problems.push(`system run ${run}: leaves ${JSON.stringify(leafed)} ≠ AIDs registered ${JSON.stringify([...everRegistered])}`);
-    for (const a of leafed) if (core.canon(s.leaves[a]) !== core.canon(core.leafOf(core.stateOfAid(s, a)))) problems.push(`system run ${run}: leaf of AID ${a} disagrees with its state`);
+    for (const a of each('leaves compared with their states', leafed)) if (core.canon(s.leaves[a]) !== core.canon(core.leafOf(core.stateOfAid(s, a)))) problems.push(`system run ${run}: leaf of AID ${a} disagrees with its state`);
     distinctRegistered += everRegistered.size;
 
   }
+  problems.push(...executedAll('other leaves compared after a transition', othersFound, othersCompared));
   if (accepted < 180) problems.push(`system generator accepted only ${accepted} transitions`);
   if (nonRegisterShown < 100) problems.push(`system generator exhibited T8 on only ${nonRegisterShown} non-registration transitions`);
   if (distinctRegistered < 48) problems.push(`system generator registered only ${distinctRegistered} AIDs over the runs`);
-  return { problems, transitions, accepted, refused, t8Shown, nonRegisterShown, asserted };
+  return { problems: problems.slice(0, 13), transitions, accepted, refused, t8Shown, nonRegisterShown, asserted };
 }
 
 /* --- the Lean source, by declaration span ------------------------------- */
@@ -464,7 +469,7 @@ function duplicateIdentityProblems(names, label) {
   const n = new Map();
   for (const id of names) n.set(id, (n.get(id) || 0) + 1);
   const problems = [];
-  for (const [id, k] of n) if (k > 1) problems.push(`duplicate ${label} identity ${id}`);
+  for (const [id, k] of each('identities counted for duplicates', n)) if (k > 1) problems.push(`duplicate ${label} identity ${id}`);
   return problems;
 }
 // The commitment goals are bound by name, not exhaustively: a step-record row or a system row naming
@@ -483,7 +488,7 @@ function goalsClasses(leanRoot) {
   if (problems.length) return { problems, declared: [], observable: [], proofOnly: [], inversion: [], commitment: { declared: 0, bound: 0 } };
   const commitmentDeclared = theoremInventory(commitment.text);
   if (!commitmentDeclared.length) problems.push('commitment theorem inventory is empty');
-  for (const n of COMMITMENT_STEP_ROWS) if (!commitmentDeclared.includes(n)) problems.push('commitment theorem missing ' + n);
+  for (const n of each('commitment theorems required by name', COMMITMENT_STEP_ROWS)) if (!commitmentDeclared.includes(n)) problems.push('commitment theorem missing ' + n);
   const commitmentBound = commitmentDeclared.filter(n => COMMITMENT_STEP_ROWS.includes(n) || SYSTEM_THEOREMS.includes(n));
   const checkpointBound = theoremInventory(chk.text).filter(n => SYSTEM_THEOREMS.includes(n));
   const declared = [...theoremInventory(goals.text), ...commitmentBound, ...checkpointBound];
@@ -497,9 +502,9 @@ function goalsClasses(leanRoot) {
   const uniqueDeclared = [...new Set(declared)];
   const proofOnly = uniqueDeclared.filter(n => inversion.includes(n));
   const observable = uniqueDeclared.filter(n => !inversion.includes(n) && !SYSTEM_THEOREMS.includes(n));
-  for (const n of SYSTEM_THEOREMS) if (!uniqueDeclared.includes(n)) problems.push('system theorem missing ' + n);
-  for (const n of inversion) if (!uniqueDeclared.includes(n)) problems.push(`proof-only identity missing ${n}`);
-  for (const n of uniqueDeclared) if (/^Step\..+_iff$/.test(n) && !inversion.includes(n)) problems.push(`proof-only: ${n} does not meet the Step.<constructor>_iff join criterion`);
+  for (const n of each('system theorems required by name', SYSTEM_THEOREMS)) if (!uniqueDeclared.includes(n)) problems.push('system theorem missing ' + n);
+  for (const n of each('inversion identities required', inversion)) if (!uniqueDeclared.includes(n)) problems.push(`proof-only identity missing ${n}`);
+  for (const n of each('declarations tested for the inversion name', uniqueDeclared)) if (/^Step\..+_iff$/.test(n) && !inversion.includes(n)) problems.push(`proof-only: ${n} does not meet the Step.<constructor>_iff join criterion`);
   return { problems, declared: uniqueDeclared, observable, proofOnly, inversion,
     commitment: { declared: commitmentDeclared.length, bound: commitmentBound.length } };
 }
@@ -541,13 +546,13 @@ function checkInversions(core, leanRoot, corpus, names = INVERSION_NAMES, compar
   const inv = goalsClasses(leanRoot), problems = [...inv.problems];
   if (!corpus?.grid?.cells?.length) return { problems: [...problems, 'inversion corpus missing or empty'], checks: 0, controls: 0 };
   problems.push(...duplicateIdentityProblems(names, 'inversion mapping'));
-  for (const n of inv.inversion) if (!names.includes(n)) problems.push('inversion mapping missing ' + n);
-  for (const n of names) if (!inv.inversion.includes(n)) problems.push('inversion mapping names no constructor: ' + n);
+  for (const n of each('inversions required in the mapping', inv.inversion)) if (!names.includes(n)) problems.push('inversion mapping missing ' + n);
+  for (const n of each('mapped names looked up', names)) if (!inv.inversion.includes(n)) problems.push('inversion mapping names no constructor: ' + n);
   let checks = 0, controls = 0;
-  for (const name of names) {
+  for (const name of each('inversion statements compared', names)) {
     if (!inv.inversion.includes(name)) continue;
     let yes = 0, no = 0, control = false;
-    for (const c of corpus.grid.cells) {
+    for (const c of each('grid cells compared with an inversion statement', corpus.grid.cells)) {
       const g = corpus.grid, pre = g.states[c.s], action = g.actions[c.a], env = g.envs[c.e];
       const cl = inversionClaim(core, name, corpus.params, env, g.now, pre, action);
       if (!cl) continue;
@@ -648,7 +653,7 @@ function checkGuardTable(core, spans) {
       claimed.set(key, by);
     } else if (text && !within(span.text, text)) problems.push(`guard table: «${text}» is not inside ${decl} (${where(span)}) (${by})`);
   };
-  for (const reason of core.REASONS) {
+  for (const reason of each('refusal reasons looked up in the guard table', core.REASONS)) {
     const g = core.LEAN_GUARDS[reason];
     if (!g) { problems.push(`guard table: refusal ${reason} has no entry (which Lean guard is it?)`); continue; }
     for (const decl of g.decls) {
@@ -658,11 +663,11 @@ function checkGuardTable(core, spans) {
     }
     if (g.theorem && !spans.has(g.theorem)) problems.push(`guard table: ${reason} names theorem ${g.theorem}, which does not exist`);
   }
-  for (const reason of Object.keys(core.LEAN_GUARDS)) if (!core.REASONS.includes(reason)) problems.push(`guard table: ${reason} is not a refusal the core can produce`);
-  for (const s of core.LEAN_SPLITS) claim(s.decl, s.hyp, 'split ' + s.hyp, s.text);
+  for (const reason of each('guard table entries looked up in the core', Object.keys(core.LEAN_GUARDS))) if (!core.REASONS.includes(reason)) problems.push(`guard table: ${reason} is not a refusal the core can produce`);
+  for (const s of each('guard splits claimed', core.LEAN_SPLITS)) claim(s.decl, s.hyp, 'split ' + s.hyp, s.text);
   // every guard hypothesis of every Step constructor is claimed
   let hyps = 0;
-  for (const [name, span] of spans) {
+  for (const [name, span] of each('declarations searched for guard hypotheses', spans)) {
     if (!name.startsWith('Step.') || !/^  \| /.test(span.text)) continue;
     for (const h of Object.keys(binders(span))) {
       if (!/^h/.test(h)) continue;
@@ -691,11 +696,11 @@ function checkTheoremRows(core, leanRoot) {
   ];
   const rowNames = [...new Set(samples.flatMap(r => Object.keys(r.theorems)))];
   const listed = core.THEOREMS.flatMap(g => g.lean);
-  for (const n of inv.observable) if (!rowNames.includes(n)) problems.push(`theorem ${n} is declared in the Lean but has no checker row in the step record`);
-  for (const n of rowNames) if (!inv.observable.includes(n)) problems.push(`checker row ${n} names no theorem of CheckpointGoals.lean or bound theorem of CheckpointCommitmentGoals.lean`);
-  for (const n of inv.observable) { const k = listed.filter(x => x === n).length; if (k !== 1) problems.push(`theorem ${n} is listed by ${k} lamps, expected exactly one`); }
-  for (const n of listed) if (!inv.observable.includes(n)) problems.push(`lamp lists ${n}, which is not an observable theorem of CheckpointGoals.lean or a bound theorem of CheckpointCommitmentGoals.lean`);
-  for (const r of samples) for (const n of Object.keys(r.theorems)) {
+  for (const n of each('theorems that need a checker row', inv.observable)) if (!rowNames.includes(n)) problems.push(`theorem ${n} is declared in the Lean but has no checker row in the step record`);
+  for (const n of each('checker rows that need a theorem', rowNames)) if (!inv.observable.includes(n)) problems.push(`checker row ${n} names no theorem of CheckpointGoals.lean or bound theorem of CheckpointCommitmentGoals.lean`);
+  for (const n of each('theorems that need one lamp', inv.observable)) { const k = listed.filter(x => x === n).length; if (k !== 1) problems.push(`theorem ${n} is listed by ${k} lamps, expected exactly one`); }
+  for (const n of each('lamp entries that need a theorem', listed)) if (!inv.observable.includes(n)) problems.push(`lamp lists ${n}, which is not an observable theorem of CheckpointGoals.lean or a bound theorem of CheckpointCommitmentGoals.lean`);
+  for (const r of each('sample records inspected', samples)) for (const n of each('rows of a sample record', Object.keys(r.theorems))) {
     const x = r.theorems[n];
     if (!x || typeof x.exhibited !== 'boolean' || typeof x.holds !== 'boolean' || !Array.isArray(x.notes) || !Array.isArray(x.by) || x.by[0] !== n) problems.push(`checker row ${n} is not a row {exhibited, holds, notes, by: [${n}]}`);
     if (!r.lamps || !Object.keys(r.lamps).length) problems.push('a record carries no lamps');
@@ -706,7 +711,7 @@ function checkClauses(core, clausesDoc, storiesMd, scenarioTimelines, leanRoot) 
   const problems = [];
   const clauses = clausesDoc.clauses || [];
   const files = {};
-  for (const f of ['lean/CardanoKeri/Checkpoint.lean', 'lean/CardanoKeri/CheckpointGoals.lean']) {
+  for (const f of each('Lean files the clauses are read from', ['lean/CardanoKeri/Checkpoint.lean', 'lean/CardanoKeri/CheckpointGoals.lean'])) {
     try { files[f] = readFileSync(join(leanRoot, f), 'utf8'); } catch (e) { problems.push(`cannot read ${f}: ${e.message}`); }
   }
   const spans = leanSpans(files);
@@ -723,7 +728,7 @@ function checkClauses(core, clausesDoc, storiesMd, scenarioTimelines, leanRoot) 
   const TIES_OF = { guard: ['reason', 'match'], refusal: ['reason'], payment: ['match'], 'post-state': ['match'], 'no-guard': ['match'], verdict: ['verdict'] };
   const FLOW_FIELD = /^(dregIn|bIn|poolIn|refund|hunter|convictor)\s*:=/;
   let anchored = 0;
-  for (const c of clauses) {
+  for (const c of each('story clauses anchored', clauses)) {
     const tag = `story ${c.story} clause «${c.clause}»`;
     const fail = msg => problems.push(`${tag}: ${msg}`);
     if(c.scope==='system') {
@@ -826,11 +831,11 @@ function checkClauses(core, clausesDoc, storiesMd, scenarioTimelines, leanRoot) 
   const extracted = extractStoryClauses(storiesMd);
   let fragments = 0;
   const seen = new Set();
-  for (const n of PLAYED) {
+  for (const n of each('stories whose bullets are covered', PLAYED)) {
     const bs = extracted[n] || [];
     if (!bs.length) { problems.push(`story ${n}: no "chain checks" bullet found in M1-STORIES.md`); continue; }
     const cs = [...new Set((byStory[n] || []).map(c => c.clause))].sort((a, b) => b.length - a.length);
-    for (const b of bs) {
+    for (const b of each('bullets of a story covered', bs)) {
       let rest = b.text;
       for (const cl of cs) { const i = rest.indexOf(cl); if (i >= 0) { rest = rest.slice(0, i) + ' ' + rest.slice(i + cl.length); fragments++; seen.add(n + ' ' + cl); } }
       const leftover = rest.replace(/[\s;:.,()—]/g, '');
@@ -838,26 +843,26 @@ function checkClauses(core, clausesDoc, storiesMd, scenarioTimelines, leanRoot) 
     }
     if (!cs.length) problems.push(`story ${n}: no clauses in the reconciliation table`);
   }
-  for (const c of clauses) if (!seen.has(c.story + ' ' + c.clause)) problems.push(`story ${c.story} clause «${c.clause}» does not occur in the story's checked bullets`);
+  for (const c of each('clauses looked for in their story', clauses)) if (!seen.has(c.story + ' ' + c.clause)) problems.push(`story ${c.story} clause «${c.clause}» does not occur in the story's checked bullets`);
   // every atom has its own identity (its id, not its phrase): unique in the table, and exactly the set its story declares
   const ids = new Map();
-  for (const c of clauses) {
+  for (const c of each('atom identities', clauses)) {
     if (typeof c.id !== 'string' || !c.id) { problems.push(`story ${c.story} clause «${c.clause}»: atom without an id`); continue; }
     if (ids.has(c.id)) problems.push(`atom ${c.id} appears twice in the reconciliation table`);
     ids.set(c.id, c);
   }
   const atomsByStory = {};
   try { for (const f of readdirSync(SCENARIOS).filter(f => f.endsWith('.json')).sort()) { const sc = JSON.parse(readFileSync(join(SCENARIOS, f), 'utf8')); atomsByStory[sc.story] = sc.atoms; } } catch (e) { problems.push('cannot read the scenarios for their atoms: ' + e.message); }
-  for (const n of PLAYED) {
+  for (const n of each('stories whose atoms are compared', PLAYED)) {
     const declaredAtoms = atomsByStory[n];
     if (!Array.isArray(declaredAtoms)) { problems.push(`story ${n}: the scenario declares no atoms`); continue; }
     const have = new Set((byStory[n] || []).map(c => c.id));
-    for (const id of declaredAtoms) if (!have.has(id)) problems.push(`story ${n}: atom ${id} is declared by the story but absent from the reconciliation table`);
-    for (const id of have) if (id && !declaredAtoms.includes(id)) problems.push(`story ${n}: atom ${id} is in the table but not declared by the story`);
+    for (const id of each('atoms a story declares', declaredAtoms)) if (!have.has(id)) problems.push(`story ${n}: atom ${id} is declared by the story but absent from the reconciliation table`);
+    for (const id of each('atoms the table gives a story', have)) if (id && !declaredAtoms.includes(id)) problems.push(`story ${n}: atom ${id} is in the table but not declared by the story`);
   }
   // distinctive clauses: each names a scenario step that exercises it
   const matrix = [];
-  for (const d of clausesDoc.distinctive || []) {
+  for (const d of each('distinctive clauses played', clausesDoc.distinctive || [])) {
     const hit = findStep(core, d.story, d.match || {}, scenarioTimelines);
     matrix.push({ id: d.id, story: d.story, clause: d.clause, hit: hit ? { file: hit.file, step: hit.step } : null });
     if (!hit) problems.push(`distinctive clause «${d.id}» (story ${d.story}: ${d.clause}) is not exercised by any scenario step`);
@@ -982,7 +987,7 @@ function pageSmoke(core, html) {
   const entities = doc.querySelectorAll('#scene [data-obj]');
   if (entities.length < 14) problems.push(`the scene draws ${entities.length} entities, expected the cast, the checkpoint, the validator, the tray, the registry, the treasury and the clock`);
   if (!$('#scene #fx')) problems.push('the scene has no fx layer');
-  for (const id of ['btn-play', 'scrub', 'branches']) if (!$('#' + id)) problems.push('no #' + id);
+  for (const id of each('player controls present', ['btn-play', 'scrub', 'branches'])) if (!$('#' + id)) problems.push('no #' + id);
   pick(9);
   guard = 0; while (next && !next.disabled && guard++ < 50) next.dispatchEvent(win.makeEvent('click'));
   if (!/pending/i.test(($('#state-name') || {}).textContent || '')) problems.push('story 9 played to its trunk leaf does not end in pending custody');
@@ -1161,9 +1166,11 @@ function checkFabricated(core, leanRoot, skip) {
   if (!inv.declared.length) return { problems, rows: 0, structural: 0 };
   const fab = fabricatedViolations(core).filter(f => f.name !== skip);   // `skip`: the removed-thing control
   const have = new Set(fab.map(f => f.name));
-  for (const n of inv.observable) if (!have.has(n) && !STRUCTURAL_ROWS[n]) problems.push(`declaration ${n} has neither a fabricated violation nor a structural falsifier: its checker can go vacuous unnoticed`);
-  for (const n of Object.keys(STRUCTURAL_ROWS)) { if (!inv.declared.includes(n)) problems.push(`structural row ${n} is not a declaration`); if (have.has(n)) problems.push(`${n} is listed both as structural and as fabricated`); }
+  for (const n of each('declarations that need a falsifier', inv.observable)) if (!have.has(n) && !STRUCTURAL_ROWS[n]) problems.push(`declaration ${n} has neither a fabricated violation nor a structural falsifier: its checker can go vacuous unnoticed`);
+  for (const n of each('structural rows looked up', Object.keys(STRUCTURAL_ROWS))) { if (!inv.declared.includes(n)) problems.push(`structural row ${n} is not a declaration`); if (have.has(n)) problems.push(`${n} is listed both as structural and as fabricated`); }
+  let ran = 0;
   for (const f of fab) {
+    ran++;
     if (!inv.observable.includes(f.name)) { problems.push(`fabricated violation ${f.name} names no declaration`); continue; }
     let row;
     try { const { before, after, rec } = f.make(); row = core.theoremReport(before, after, rec)[f.name]; }
@@ -1172,6 +1179,7 @@ function checkFabricated(core, leanRoot, skip) {
     if (!row.exhibited) problems.push(`fabricated violation ${f.name}: the row is not exhibited on its fabricated record (the antecedent did not hold)`);
     else if (row.holds) problems.push(`fabricated violation ${f.name}: the row holds on a record built to violate it (a vacuous checker)`);
   }
+  problems.push(...executedAll('fabricated violations', fab.length, ran));
   return { problems, rows: fab.length, structural: Object.keys(STRUCTURAL_ROWS).length };
 }
 // vacuityPass(coreText, work, leanRoot) → {problems, rows}: each non-structural row's predicates replaced
@@ -1182,7 +1190,9 @@ async function vacuityPass(coreText, work, leanRoot) {
   if (!coreText.includes(ROW_NEEDLE)) return { problems: ['vacuity pass: the row() needle is not in the core'], rows: 0 };
   const base = await import(pathToFileURL(CORE).href + '?v=' + Date.now());
   const names = fabricatedViolations(base).map(f => f.name);
+  let ran = 0;
   for (const name of names) {
+    ran++;
     const t = coreText.replace(ROW_NEEDLE, () => `${ROW_NEEDLE}    if (name === '${name}') { const c0 = checks; checks = () => c0().map(x => [true, x[1]]); }\n`);
     const p = join(work, 'vac-' + name + '.mjs'); writeFileSync(p, t);
     const core = await import(pathToFileURL(p).href);
@@ -1192,7 +1202,8 @@ async function vacuityPass(coreText, work, leanRoot) {
     const others = r.problems.filter(x => !x.startsWith(`fabricated violation ${name}:`));
     if (others.length) problems.push(`vacuity: making ${name} true reddened other rows: ${others.slice(0, 2).join(' | ')}`);
   }
-  return { problems, rows: names.length };
+  problems.push(...executedAll('vacuity rows', names.length, ran));
+  return { problems, rows: ran };
 }
 
 /* --- the suite ------------------------------------------------------------ */
@@ -1206,7 +1217,7 @@ async function runSuite(opts) {
   const files = readdirSync(opts.scenarios || SCENARIOS).filter(f => f.endsWith('.json')).sort();
   if (files.length !== PLAYED.length) problems.push(`scenario files: ${files.length}, expected ${PLAYED.length}`);
   const asserted = new Set(), stories = new Set(), timelines = {};
-  let steps = 0;
+  let steps = 0, replayed = 0;
   for (const f of files) {
     let sc;
     try { sc = core.parseJsonExact(readFileSync(join(opts.scenarios || SCENARIOS, f), 'utf8')); }
@@ -1215,13 +1226,16 @@ async function runSuite(opts) {
     stories.add(sc.story);
     if (!Array.isArray(sc.steps) || !sc.steps.length) { problems.push(`${f}: no steps`); continue; }
     const r = runScenario(core, sc, f, corpus);
+    replayed++;
+    problems.push(...executedAll(`${f}: steps replayed`, sc.steps.length + (sc.forks || []).reduce((n, fork) => n + fork.steps.length, 0), r.timeline.length));
     r.asserted.forEach(x => asserted.add(x));
     steps += r.stepsRun; timelines[f] = r.timeline;
     rows.push({ item: `story ${String(sc.story).padStart(2)} ${sc.title}`, steps: r.stepsRun, exhibits: r.exhibitedIds.size, ok: !r.problems.length });
     problems.push(...r.problems);
   }
-  for (const n of PLAYED) if (!stories.has(n)) problems.push(`story ${n} has no scenario`);
-  for (const n of RETIRED) if (stories.has(n)) problems.push(`story ${n} is retired but still has a scenario`);
+  problems.push(...executedAll('scenario files replayed', files.length, replayed));
+  for (const n of each('played stories that need a scenario', PLAYED)) if (!stories.has(n)) problems.push(`story ${n} has no scenario`);
+  for (const n of each('retired stories that must have none', RETIRED)) if (stories.has(n)) problems.push(`story ${n} is retired but still has a scenario`);
   if (STORY_NUMBERS.length !== 15 || STORY_NUMBERS.some((n, i) => n !== i + 1)) problems.push('the story register does not keep the numbers 1 to 15');
   // exact Nat
   const nat = checkExactNat(core, corpus);
@@ -1251,6 +1265,7 @@ async function runSuite(opts) {
     if (failing.length) problems.push(`convicted state, action ${core.canon(a)}: theorem VIOLATED: ` + failing.map(id => id + ' (' + rec.theorems[id].notes.join('; ') + ')').join(' · '));
     if (rec.theorems.convicted_holds_no_bonds_or_pool && rec.theorems.convicted_holds_no_bonds_or_pool.exhibited) convictedShown++;
   }
+  problems.push(...executedAll('convicted grid attempts', corpus.grid.states.filter(s => core.stateKind(s) === 'convicted').length * corpus.grid.actions.length, convictedAttempts));
   rows.push({ item: `convicted state observations: ${convictedAttempts} grid actions attempted from Convicted, every row holding`, ok: convictedAttempts > 0 && convictedShown === convictedAttempts });
   if (!convictedAttempts || convictedShown !== convictedAttempts) problems.push(`convicted_holds_no_bonds_or_pool exhibited on ${convictedShown} of ${convictedAttempts} attempts from Convicted`);
   // reason coverage
@@ -1319,15 +1334,20 @@ function printTable(r) {
 /* --- selftest: negative controls, then GREEN ---------------------------- */
 
 async function selftest(work) {
-  countControls(controlsOf.checkpointScenario);
   const coreText = readFileSync(CORE, 'utf8');
   const htmlText = readFileSync(HTML, 'utf8');
   const controlCore = await import(pathToFileURL(CORE).href);
   const controlCorpus = JSON.parse(readFileSync(CORPUS, 'utf8'));
-  for (const names of [INVERSION_NAMES.slice(1), INVERSION_NAMES.map(n => n === 'Step.register_iff' ? 'Step.registerx_iff' : n)]) {
+  await countControls([...controlsOf.checkpointScenario, ...loopControls('checkpoint-simulator-scenario-gate.mjs'), ...loopControls('checkpoint-system-checks.mjs')], { jobs: 6 });
+  const wrongMappings = [INVERSION_NAMES.slice(1), INVERSION_NAMES.map(n => n === 'Step.register_iff' ? 'Step.registerx_iff' : n)];
+  let wrongMappingsRefused = 0;
+  for (const names of wrongMappings) {
     const r = checkInversions(controlCore, LEAN_ROOT, controlCorpus, names);
     if (!r.problems.includes('inversion mapping missing Step.register_iff')) throw new Error('inversion identity control was not caught');
+    wrongMappingsRefused++;
   }
+  const uncaught = executedAll('inversion identity controls', wrongMappings.length, wrongMappingsRefused);
+  if (uncaught.length) throw new Error(uncaught.join('; '));
   const vacuousInversions = checkInversions(controlCore, LEAN_ROOT, controlCorpus, INVERSION_NAMES, () => true);
   if (vacuousInversions.controls !== 0 || !INVERSION_NAMES.every(n => vacuousInversions.problems.includes(n + ': changed-flow negative control did not fail')))
     throw new Error('vacuous inversion comparator escaped its negative controls');
@@ -1503,8 +1523,10 @@ async function selftest(work) {
     catch(error){console.error('CONTROL SETUP FAILED: '+control.name+': '+error.message);setupFailures++;}
   }
   if(setupFailures)return 1;
-  if(process.argv.includes('--preflight')){console.log('PASS control setup: '+prepared.length);return 0;}
+  if(process.argv.includes('--preflight')){console.log('control setup: '+prepared.length+' controls prepared; --preflight runs none of them and gives no verdict');return 0;}
+  let ran = 0;
   for (const {control:c,opts} of prepared) {
+    ran++;
     const r = await runSuite(opts);
     if (!r.problems.length) { console.error(`SELFTEST RED: control «${c.name}» ACCEPTED by the gate`); return 1; }
     const text = r.problems.join('\n');
@@ -1512,6 +1534,8 @@ async function selftest(work) {
     const hit = text.split('\n').find(l => c.expect.test(l));
     console.log(`negative control «${c.name}»: RED as expected — ${(hit || text).slice(0, 160)}`);
   }
+  const short = executedAll('negative controls', controls.length, ran);
+  if (short.length) { console.error('SELFTEST RED: ' + short.join('; ')); return 1; }
   // the vacuity pass: every non-structural row made unconditionally true, one at a time, is caught by its fabricated violation
   const vac = await vacuityPass(coreText, work, LEAN_ROOT);
   if (vac.problems.length) { console.error('SELFTEST RED: the vacuity pass found a checker nobody can falsify:\n' + vac.problems.join('\n')); return 1; }
@@ -1519,7 +1543,7 @@ async function selftest(work) {
   const green = await runSuite({});
   printTable(green);
   if (green.problems.length) { console.error('SELFTEST RED: production does not return GREEN'); return 1; }
-  console.log(`selftest GREEN: ${controls.length} negative controls RED for the expected reason, the vacuity pass over ${vac.rows} rows, then production GREEN`);
+  console.log(`selftest GREEN: ${ran} negative controls RED for the expected reason, the vacuity pass over ${vac.rows} rows, then production GREEN`);
   return 0;
 }
 
@@ -1543,6 +1567,8 @@ try {
     code = r.problems.length ? 1 : 0;
   }
 } finally {
-  console.log('Control artifacts: '+work);
+  // the scratch copies are evidence of a failure; a passing run leaves none behind
+  if (code === 0) rmSync(work, { recursive: true, force: true });
+  else console.log('Control artifacts: '+work);
 }
 process.exit(code);

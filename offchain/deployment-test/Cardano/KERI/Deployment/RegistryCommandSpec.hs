@@ -646,16 +646,16 @@ spec = describe "#351 ckeri registry deploy" $ do
             inScratch $ \_ file asset _ -> do
                 let kept = "{\"trace\": \"off\"}"
                 BS.writeFile file kept
-                BS.writeFile (file <> ".new") "of another run"
+                BS.writeFile (file <> ".ckeri-writing") "of another run"
                 ran <- using False file asset
                 usedOutcome ran `shouldBe` Left (exitCodeOf ClientRefusal)
                 BS.readFile file `shouldReturn` kept
-                BS.readFile (file <> ".new") `shouldReturn` "of another run"
-                (usedReceipt ran <> usedSaid ran) `shouldContain` ("another ckeri is writing " <> file <> "; if none runs, remove " <> file <> ".new")
+                BS.readFile (file <> ".ckeri-writing") `shouldReturn` "of another run"
+                (usedReceipt ran <> usedSaid ran) `shouldContain` ("another ckeri is writing " <> file <> "; if none runs, remove " <> file <> ".ckeri-writing")
         it "registry use: goes on once the other ckeri has finished" $
             inScratch $ \directory file asset token -> do
-                BS.writeFile (file <> ".new") "of another run"
-                (ran, ()) <- concurrently (using False file asset) (threadDelay 300_000 >> removeFile (file <> ".new"))
+                BS.writeFile (file <> ".ckeri-writing") "of another run"
+                (ran, ()) <- concurrently (using False file asset) (threadDelay 300_000 >> removeFile (file <> ".ckeri-writing"))
                 usedOutcome ran `shouldBe` Right ()
                 settingsKeys file `shouldReturn` [("state-token", token)]
                 listDirectory directory `shouldReturn` ["singular.json"]

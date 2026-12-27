@@ -81,7 +81,7 @@ recordStateToken replace file token =
   where
     attempt = do
         target <- linkedFile (40 :: Int) file
-        let new = target <> ".new"
+        let new = target <> ".ckeri-writing"
         claiming new $ \case
             HeldByAnother -> pure (Held new)
             Claimed handle ours ->

@@ -26,7 +26,7 @@ Rows whose name starts with `suspended-`, `settlement-`, `suspension-`, `carries
 rows edit the advance correspondence, which both machines read. The others edit the spend edge of the
 carrier history.
 
-| Rows | The premise they weaken |
+| Rows | The premise they change |
 | --- | --- |
 | `spentDeployed-without-…`, `spentUnstaked-without-…` | the spent output is at a deployed script and has no stake credential |
 | `suspended-deployment-any-of-the-script` | the step runs under the parameters deployed at that script, not under others |
@@ -40,7 +40,7 @@ carrier history.
 | `donation-…` | an advance of a claimed checkpoint donates the treasury amount |
 | `redeemers-…` | a rotation, refutation, conviction or settlement of a claimed checkpoint is in a transaction of exactly its number of redeemers |
 | `attestedIndex-…` | the attestation read names the index the redeemer names |
-| `attestedSpend-without-…` | a carried advance or freeze reads an attestation at all |
+| `attestedSpend-without-…` | the attestation a carried advance or freeze reads is that of the transaction carrying the step, with the redeemer's index; the step still has to read one in its environment to execute |
 | `namedIndex-…` | the successor is the output at the index the redeemer names |
 | `realized-…` | which actions the spend validator realizes, in each direction |
 
@@ -48,14 +48,15 @@ Two rows replace a number instead of weakening a premise: `redeemers-rotation-fo
 rotation where the validator asks three, and `redeemers-settlement-two` two of a settlement where it asks one.
 They refuse the honest transaction too.
 
-A row whose name ends in an action (`-without-rotation`, `-without-freeze`, …) removes the check for that action
-and leaves it in place for the others, with one exception. `attestedIndex-without-rotation` edits the branch
-of the advance correspondence for a rotation, and a refutation, an earlier refutation and a lift of the
-suspended machine run that same branch, so it removes the check from them too. The rows
-`attestedSpend-without-…` and `namedIndex-without-…` separate the actions of the suspended machine one by one.
-In the logged run, every theorem of either file of refusals that stops elaborating under a row ending in an
-action is stated for an action the row touches, alone or among others: a theorem stated for other actions only
-still elaborates. This says nothing about rows of the other kinds.
+A row named `…-without-<action>`, the `realized-` rows apart, removes the check for that action and leaves it
+in place for the others, with one exception. `attestedIndex-without-rotation` edits the branch of the advance
+correspondence for a rotation, and a refutation, an earlier refutation and a lift of the suspended machine run
+that same branch, so it removes the check from them too. The rows `attestedSpend-without-…` and
+`namedIndex-without-…` separate the actions of the suspended machine one by one. In the logged run, every
+theorem of either file of refusals that stops elaborating under one of these rows is stated for an action the
+row touches, alone or among others: a theorem stated for other actions only still elaborates. This says nothing
+about the other rows; among the `realized-` ones, `realized-with-register` and `realized-with-poison`, in both
+machines, add an action.
 
 ## Rows
 

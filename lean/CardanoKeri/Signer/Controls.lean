@@ -265,7 +265,7 @@ theorem opening_guards_each_refuse :
 not (`placedCommitment`). -/
 theorem opening_stake_credential_is_the_signers :
     commitmentOpenAccepts commitmentTerms openSeed openingStaked = true ∧
-    ¬ CommitmentOpenSignerAccepts commitmentTerms scripts isScript p42 openSeed openingStaked := by
+    ¬ CommitmentOpenPaymentsAccepted commitmentTerms scripts isScript p42 openSeed openingStaked := by
   signer_decide
 
 /-! ## Shape controls: reveal and sweep -/
@@ -508,7 +508,7 @@ def openingPlaced : ObservedOutput → Bool := fun x => match commitmentTerms.de
 theorem each_family_needs_its_step :
     (StatementsHold scripts isScript openingPlaced p42 openingTwoMarkers ∧
       commitmentOpenAccepts commitmentTerms openSeed openingTwoMarkers = false ∧
-      ¬ CommitmentOpenSignerAccepts commitmentTerms scripts isScript p42 openSeed openingTwoMarkers) ∧
+      ¬ CommitmentOpenPaymentsAccepted commitmentTerms scripts isScript p42 openSeed openingTwoMarkers) ∧
     (StatementsHold scripts isScript (placedPayout commitmentTerms 9) p9 revealNoBurn ∧
       commitmentRevealAccepts commitmentTerms commitmentInput.reference 0 revealNoBurn = false ∧
       ¬ CommitmentRevealSignerAccepts commitmentTerms scripts isScript p9
@@ -723,8 +723,8 @@ theorem checkpoint_spend_donates_nothing :
 /-- The commitment and attestation steps owe the treasury nothing: each honest step passes and the
 same step donating one lovelace is refused. -/
 theorem commitment_and_attestation_steps_donate_nothing :
-    (CommitmentOpenSignerAccepts commitmentTerms scripts isScript p42 openSeed openingObs ∧
-      ¬ CommitmentOpenSignerAccepts commitmentTerms scripts isScript p42 openSeed
+    (CommitmentOpenPaymentsAccepted commitmentTerms scripts isScript p42 openSeed openingObs ∧
+      ¬ CommitmentOpenPaymentsAccepted commitmentTerms scripts isScript p42 openSeed
         {openingObs with donation := 1}) ∧
     (CommitmentRevealSignerAccepts commitmentTerms scripts isScript p9 commitmentInput.reference 0
         revealObs ∧

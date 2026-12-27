@@ -32,6 +32,9 @@ The campaigns recorded in `../SIGNER-STATEMENTS-MUTANTS.md`: one edit to one gua
   instance of `DonationIs` was written so that the mutant still builds).
   `results-fourth-campaign.txt`: the fourth. `results-fifth-campaign.txt`: the fifth.
 
+A row whose edit does not apply fails its campaign: the script goes on with the other rows, then names
+it and exits 1.
+
 To run, make a work directory `$MUT` holding: a copy of the whole `lean/` project as `$MUT/lean`;
 a copy of `lean/CardanoKeri/Signer` as `$MUT/pristine/Signer` (the tree to mutate); an empty
 `$MUT/log`; and `one.sh`, `closure.pl` and `sorry_iff.pl` beside the campaign script. Export `MUT`

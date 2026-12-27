@@ -127,7 +127,7 @@ application address), `foreignMint`, `foreignSpend`, `foreignRun`.
 
 | id | guard | mutant | killed by |
 |---|---|---|---|
-| T1 | `PayerKeepsTheRest` splits the inputs into the payer's, the placed and the fee and donation; every placed output holds exactly the step's amount, so what the payer receives is exactly what the step does not place | the donation is dropped from the sum | `payerKeepsTheRest_of_balanced` on any transaction with a donation (the run's fold) |
+| T1 | `PayerKeepsTheRest` splits the inputs into the payer's, the placed, the fee and the step's dues; every placed output holds exactly the step's amount, so what the payer receives is exactly what the step does not place | the dues are dropped from the sum | `payerKeepsTheRest_of_balanced` |
 | T3 | `PayerKeepsTheTokens`: the payer keeps every token the step does not place (a burn returns the attestations it does not burn) | the token balance is dropped | `payerKeepsTheRest_of_balanced`, `honest_shape_transactions_balance` (the burn of one of two attestations balances) |
 | T2 | each protection theorem needs the ledger's balance | the balance premise is dropped | `payerKeepsTheRest_of_balanced` |
 
@@ -150,6 +150,15 @@ scratch copy of `lean/CardanoKeri/Signer/`, with the rest of the tree unchanged.
 `signer-mutants/` (see its `README.md`); the lines it printed are
 `signer-mutants/results-first-campaign.txt` and `results-second-campaign.txt`, and the tables
 below are generated from them (`gen-table.pl`) with no hand edit.
+
+Four rows later stopped applying, because the Lean they edit had moved: `T1`, `T2` and `A4-of` of
+the first campaign and `A-flowpaid-dropped` of the second. Their edits were rewritten to change the
+same guards as they are stated now, and each was run again on 27 December 2026. Each fails every
+declaration its recorded line names. `T1`, `T2` and `A-flowpaid-dropped` also fail
+`Controls.refutation_donates_its_treasury_amount`, which an edit that changes nothing fails too, and
+`A4-of` also fails `Controls.commitment_and_attestation_steps_donate_nothing`. `T1` is now the same
+edit as `D10-protection-dues-dropped` of the donation campaign. The tables and the recorded results
+are those of the earlier runs.
 
 **What counts as a kill.** A failing declaration stops the modules that import its module, and a
 helper lemma whose proof breaks says nothing about the declarations that use it. So after a

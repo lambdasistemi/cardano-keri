@@ -51,14 +51,14 @@ import Cardano.KERI.Deployment.Registry.Command.Read (ProviderReadOpener, Regist
 import Cardano.KERI.Deployment.Registry.Command.Register (RegistryRegisterSettings, runRegistryRegister)
 import Cardano.KERI.Deployment.Registry.Command.Return (RegistryReturnSettings, runRegistryReturn)
 import Cardano.KERI.Deployment.Registry.Command.RulesPackage (RegistryRulesPackageSettings, runRegistryRulesPackageWith)
-import Data.List (dropWhileEnd, intercalate, isPrefixOf)
+import Data.List (dropWhileEnd, intercalate, isPrefixOf, stripPrefix)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.List.NonEmpty qualified as NE
 import Data.Text qualified as T
 import Data.Version (Version)
 import OptEnvConf qualified as Opt
 import OptEnvConf.Args (parseArgs)
-import OptEnvConf.Capability (allCapabilities)
+import OptEnvConf.Capability (Capabilities, Capability (..), allCapabilities, disableCapability, enableCapability)
 import OptEnvConf.EnvMap qualified as EnvMap
 import OptEnvConf.Error (ParseError (..), ParseErrorMessage (..), renderErrors)
 import OptEnvConf.Run (runParserOn)
@@ -185,28 +185,42 @@ comes with the library's errors and, where ckeri says the refusal in place of th
 readByOptEnvConf :: [String] -> IO (Either (NonEmpty ParseError, Maybe String) Instructions)
 readByOptEnvConf readArgs = do
     environment <- getEnvironment
+    let (capabilities, words') = takeCapabilities readArgs
     parsed <-
         runParserOn
-            allCapabilities
+            capabilities
             Nothing
             (Opt.settingsParser :: Opt.Parser Instructions)
-            (parseArgs readArgs)
+            (parseArgs words')
             (EnvMap.parse environment)
             Nothing
     case parsed of
         Right instructions -> pure (Right instructions)
         Left errors -> Left . (,) errors <$> saidByCkeri readArgs errors
 
-{- | Run the line of @checkpoint@, @status@ or of no command, given the arguments 'sharedReadArgs' made of it. A refusal ckeri says itself is printed and
-ends with the library's status, 1. Of any other line the library prints its pages and its refusals, reading the line a second time with its own switches:
-it is given each argument as 'shownArgument' shows it, so that nothing it prints holds a secret part of an address. Where that differs from the line as
-typed, the command runs from the reading of the typed line, and what the library read is never run.
+{- | The capabilities a line's switches leave, and the line without those switches: opt-env-conf takes them out of a line before it reads the rest, and
+ckeri reads a line as it does.
+-}
+takeCapabilities :: [String] -> (Capabilities, [String])
+takeCapabilities = go allCapabilities
+  where
+    go capabilities = \case
+        [] -> (capabilities, [])
+        word : rest
+            | Just name <- stripPrefix "--settings-capabilities-disable-" word -> go (disableCapability (Capability (T.pack name)) capabilities) rest
+            | Just name <- stripPrefix "--settings-capabilities-enable-" word -> go (enableCapability (Capability (T.pack name)) capabilities) rest
+            | otherwise -> (word :) <$> go capabilities rest
+
+{- | Run the line of @checkpoint@, @status@ or of no command, given the arguments 'sharedReadArgs' made of it. A line ckeri reads is run from that
+reading, and a refusal ckeri says itself is printed and ends with the library's status, 1. Any other line is the library's, its pages, its refusals
+and its diagnostic switches: it reads the line with each argument as 'shownArgument' shows it, so that nothing it prints holds a secret part of an
+address, and where that differs from the line as typed, what it read is never run.
 -}
 runReadLine :: Version -> String -> [String] -> IO ()
 runReadLine version description readArgs =
     readByOptEnvConf readArgs >>= \case
+        Right instructions | not (any takenByLibrary readArgs) -> runInstructions instructions
         Left (_, Just refusal) -> refused refusal
-        Right instructions | shown /= readArgs, not (any takenByLibrary readArgs) -> runInstructions instructions
         _ -> do
             instructions <- withArgs shown (Opt.runSettingsParser version description)
             if shown == readArgs
@@ -237,7 +251,7 @@ saidByCkeri readArgs errors
                 | Just refusal <- strayWords readArgs (NE.toList leftovers) -> Just (sentence refusal)
             _ -> if safe == library then Nothing else Just safe
   where
-    sentence refusal = "ckeri: " <> renderCLIErrorFor "ckeri" refusal
+    sentence refusal = withoutSecrets readArgs ("ckeri: " <> renderCLIErrorFor "ckeri" refusal)
 
 {- | Why the words opt-env-conf did not take are refused: an option the command does not take, or one given twice, and otherwise words that are no
 command of ckeri. 'Nothing' for an option the command takes, given once: that refusal is the library's. No value of an option is repeated.
@@ -252,11 +266,9 @@ strayWords readArgs leftovers = case filter ("-" `isPrefixOf`) leftovers of
       where
         name = takeWhile (/= '=') flag
 
--- | Whether opt-env-conf takes a word out of a line, wherever it stands, before it reads the rest.
+-- | Whether a word is a switch that hands the whole line to opt-env-conf: its help, its trace and its check of the settings.
 takenByLibrary :: String -> Bool
-takenByLibrary word =
-    word `elem` ["--help", "-h", "--debug-optparse", "--run-settings-check"]
-        || any (`isPrefixOf` word) ["--settings-capabilities-disable-", "--settings-capabilities-enable-"]
+takenByLibrary = (`elem` ["--help", "-h", "--debug-optparse", "--run-settings-check"])
 
 -- | The switches opt-env-conf reads beside the commands' settings, for its pages and its completion.
 pageSwitches :: [String]

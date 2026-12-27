@@ -104,23 +104,31 @@ silent 10 registry return "${read_line[@]:2}" --state-token "$some_token" --blue
 # what stays as it was: a known option with no value, and two signers, which is no option given twice
 says 1 "Unrecognised args: --qualified-export" status "${read_line[@]}" --qualified-export
 says 2 "ckeri: Unrecognised args: --signing-key-vault b" registry fold "${read_line[@]:2}" --signing-key a --signing-key-vault b
+# Behind dashes, a word that is no option's name is an address like any other, whole or cut at its "=".
+like_an_option='--user:SECRET-PW=x@example.invalid/path?probe=SECRET-QUERY'
+says 1 "ckeri: --$hidden is not a flag ckeri reads" status "${read_line[@]}" "$like_an_option"
+says 2 "ckeri: --$hidden is not a flag ckeri reads" registry fold "${read_line[@]:2}" "$like_an_option"
 
 # The switches the command-line library takes of its own: it reads such a line itself and prints what it finds there.
 # The lines are the product of the command, the switch, where the switch stands, where the address stands and whether
-# the line is complete, and none of them may print a part of the address. Four run at a time.
+# the line is complete, and none of them may print a part of the address or end with a status its kind of line does
+# not end with, a time-out among them. Four run at a time.
 keyed='https://SECRET-USER:SECRET-PW@example.invalid/path?probe=SECRET-QUERY#SECRET-FRAGMENT'
+# no scheme, and a password holding "=": behind dashes it looks like an option with a value
+keyed_like_an_option='--SECRET-USER:SECRET-PW=x@example.invalid/path?probe=SECRET-QUERY'
 switch_lines() { # one line of words a case; no word holds a space
   local command switch position place line words rest
-  for command in none status checkpoint; do
+  for command in none status checkpoint registry 'registry deploy' 'registry status'; do
     for switch in --version --render-man-page --render-reference-documentation --render-nix-options \
       --bash-completion-script --zsh-completion-script --fish-completion-script --query-opt-env-conf-completion \
-      --run-settings-check --debug-optparse --help none; do
+      --run-settings-check --debug-optparse --help --settings-capabilities-disable-x --settings-capabilities-enable-x none; do
       for position in before after end; do
-        for place in bare misspelled-joined misspelled provider second; do
+        for place in bare misspelled-joined misspelled provider second dashed dashed-option short twice aid config; do
           for line in complete incomplete; do
             rest=()
             if [[ $line == complete ]]; then
-              rest=(--aid x --network-magic 42)
+              rest=(--network-magic 42)
+              [[ $place == aid ]] || rest+=(--aid x)
               [[ $place == provider ]] || rest+=(--koios-url https://one.invalid)
             elif [[ $place == second ]]; then
               rest=(--koios-url https://one.invalid)
@@ -130,6 +138,12 @@ switch_lines() { # one line of words a case; no word holds a space
               misspelled-joined) rest+=("--koios-ur=$keyed") ;;
               misspelled) rest+=(--koios-ur "$keyed") ;;
               provider | second) rest+=(--koios-url "$keyed") ;;
+              dashed) rest+=("--$keyed") ;;
+              dashed-option) rest+=("$keyed_like_an_option") ;;
+              short) rest+=("-x$keyed") ;;
+              twice) rest+=("$keyed=$keyed") ;;
+              aid) rest+=(--aid "$keyed") ;;
+              config) rest+=(--config-file "$keyed") ;;
             esac
             words=()
             [[ $switch == none || $position != before ]] || words+=("$switch")
@@ -144,18 +158,30 @@ switch_lines() { # one line of words a case; no word holds a space
     done
   done
 }
-switch_part() { # switch_part PART: every fourth line from the PART-th, naming each that prints a part of the address
-  local number=0 line words said
+switch_statuses() { # switch_statuses LINE: the statuses a line of this kind may end with, between spaces
+  case $1 in
+    registry*' --help'* | registry*' --version'*) echo ' 0 2 ' ;;
+    registry*) echo ' 2 ' ;;
+    *--help*) echo ' 0 ' ;;
+    *--run-settings-check*) echo ' 0 1 ' ;;
+    *"--koios-url $keyed"*) echo ' 1 2 ' ;;
+    *) echo ' 1 ' ;;
+  esac
+}
+switch_part() { # switch_part PART: every fourth line from the PART-th, naming each that is wrong
+  local number=0 line words said status
   while read -r line; do
     ((number++ % 4 == $1)) || continue
     read -ra words <<<"$line"
-    said="$(cd "$stray_home" && env -i HOME="$stray_home" timeout 60 "$ckeri" "${words[@]}" 2>&1 </dev/null)" || true
-    [[ "$said" != *SECRET-* ]] || printf 'ckeri %s\n' "$line"
+    status=0
+    said="$(cd "$stray_home" && env -i HOME="$stray_home" timeout 60 "$ckeri" "${words[@]}" 2>&1 </dev/null)" || status=$?
+    [[ "$said" != *SECRET-* ]] || printf 'printed a part of the address: ckeri %s\n' "$line"
+    [[ "$(switch_statuses "$line")" == *" $status "* ]] || printf 'ended with status %s: ckeri %s\n' "$status" "$line"
   done <"$stray_home/lines"
 }
 switch_lines | sort -u >"$stray_home/lines"
 switch_count="$(wc -l <"$stray_home/lines")"
-[[ "$switch_count" -ge 900 ]] || { printf 'only %s switch lines were made\n' "$switch_count" >&2; exit 1; }
+[[ "$switch_count" -ge 4800 ]] || { printf 'only %s switch lines were made\n' "$switch_count" >&2; exit 1; }
 switch_parts=()
 for part in 0 1 2 3; do
   switch_part "$part" >"$stray_home/printed.$part" &
@@ -164,7 +190,7 @@ done
 for part in "${switch_parts[@]}"; do wait "$part"; done
 switch_printed="$(cat "$stray_home"/printed.[0-3])"
 if [[ -n "$switch_printed" ]]; then
-  printf '%s of %s lines with a library switch printed a part of the address, among them:\n%s\n' \
+  printf '%s findings in the %s lines of the product, among them:\n%s\n' \
     "$(wc -l <<<"$switch_printed")" "$switch_count" "$(sort <<<"$switch_printed" | head -20)" >&2
   stray_failed=1
 fi
@@ -182,8 +208,11 @@ reaches_the_run() { # reaches_the_run ARGUMENT...
 for address in https://one.invalid "$keyed"; do
   reaches_the_run status --aid x --koios-url "$address" --network-magic 42
 done
-reaches_the_run status "${read_line[@]}" --settings-capabilities-disable-x
-reaches_the_run status "${read_line[@]}" --settings-capabilities-enable-x
+for address in https://one.invalid "$keyed"; do
+  for switch in --settings-capabilities-disable-x --settings-capabilities-enable-x; do
+    reaches_the_run status --aid x --koios-url "$address" --network-magic 42 "$switch"
+  done
+done
 reaches_the_run status "${read_line[@]}" --debug-optparse
 stray_run status --aid x --koios-url "$keyed" --network-magic 42 --debug-optparse
 if grep -q SECRET <<<"$stray_output" || grep -q 'registry-not-selected' <<<"$stray_output" ||

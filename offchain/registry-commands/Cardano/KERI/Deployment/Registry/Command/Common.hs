@@ -112,7 +112,7 @@ import Data.ByteArray.Encoding (Base (Base16), convertFromBase)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as B8
-import Data.Char (isHexDigit)
+import Data.Char (isAlphaNum, isHexDigit)
 import Data.Foldable (toList)
 import Data.IORef (IORef, modifyIORef', newIORef, readIORef)
 import Data.List (intercalate, isInfixOf, nub, sortOn, (\\))
@@ -423,24 +423,30 @@ readExport identity path = do
                 Nothing -> parseInceptionExport stream
                 Just bound -> (\(opening, _, _) -> opening) <$> replayJointExport bound stream
 
--- | An argument as the option it opens with and the word it holds: of @--name=value@ the word is the value, of any other argument the whole of it.
+{- | An argument as the option it opens with and the word it holds. An option's name holds letters, digits and dashes only: of @--name=value@ the word
+is the value, and of any other argument behind dashes it is all that follows them.
+-}
 optionAndWord :: String -> (String, String)
-optionAndWord argument = case break (== '=') argument of
-    (option@('-' : '-' : _), '=' : value) -> (option <> "=", value)
-    _ -> ("", argument)
+optionAndWord argument = case span (== '-') argument of
+    ("", _) -> ("", argument)
+    (dashes, rest) -> case break (== '=') rest of
+        (name, '=' : value) | all (\letter -> isAlphaNum letter || letter == '-') name -> (dashes <> name <> "=", value)
+        _ -> (dashes, rest)
 
 -- | An argument as it may be repeated: its word as 'shownWord' shows it, behind its option.
 shownArgument :: String -> String
 shownArgument argument = let (option, word) = optionAndWord argument in option <> shownWord word
 
 {- | A refusal's text with every word of the command line that 'shownWord' does not show as typed replaced by what it shows, so that no user, password,
-query or fragment of an address is repeated.
+query or fragment of an address is repeated. A reader of the line takes what stands before @=@ behind dashes for a name and repeats it alone, so that
+part of such a word is replaced too.
 -}
 withoutSecrets :: [String] -> String -> String
-withoutSecrets args said =
-    foldl shown said (sortOn (Down . length) [word | word <- map (snd . optionAndWord) args, shownWord word /= word])
+withoutSecrets args said = foldl shown said (sortOn (Down . length . fst) (concatMap (secretsOf . optionAndWord) args))
   where
-    shown text word = T.unpack (T.replace (T.pack word) (T.pack (shownWord word)) (T.pack text))
+    shown text (part, as) = T.unpack (T.replace (T.pack part) (T.pack as) (T.pack text))
+    secretsOf (option, word) =
+        [(part, shownWord word) | shownWord word /= word, part <- word : [takeWhile (/= '=') word | option `elem` ["-", "--"]]]
 
 -- | A booking output as @<transaction id>#<index>@.
 parseRequestReference :: String -> Either String TxIn

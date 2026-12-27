@@ -54,31 +54,14 @@ structure CarriedSpend (i : Interpretation) {w w' : CandidateWorld} (tx : Transa
   flow : Checkpoint.Flow
   state : Checkpoint.State
   past : CarrierHistory p env i token aid edges before w old
-  input : namedInput tx.observation old.reference = some old
-  created : tx.creates out ∧ AdvanceCorrespondence (env aid) action (before.states aid) old tx.observation ∧
-    ∀ key, state = .terminationPending key →
-      ((env aid).convictionSpend key.epoch key.sn).map Registry.Conviction.output = some out.reference ∧
-      (env aid).convictionReads.corresponds old.reference out.reference old.credential tx.observation.assets
-  datum : Carries i token aid out state
-  ordinary : ∀ refund pool, action ≠ .register refund pool
-  executed : Step p (env aid) action now (before.states aid) flow state
-  openMarker : before.revealOpen aid action
-  writer : (before.localWriter (env aid) aid action).isSome = true
-  updated : after = (before.set aid state (before.localWriter (env aid) aid action).join
-    (state.producingSpend (env aid))).retireRevealed action
-  paid : FlowPaid i tx.observation.outputs old.reference flow
-  atScript : ∀ target op payee, action = .rotate target op payee → SuccessorAtScript old out
-  holdsState : ∀ target op payee, action = .rotate target op payee →
-    ∃ origin, before.origins aid = some origin ∧
-      SuccessorHoldsItsState p origin.parameters token state out
+  edge : SpendEdge p env i token aid tx before after old out action now flow state
 
 /-- A carried spend is a `CarrierHistory.spend` edge: its history, extended by
 this transaction, is a carrier history of the successor output. -/
 theorem CarriedSpend.history {i : Interpretation} {w w' : CandidateWorld} {tx : Transaction w w'}
     (s : CarriedSpend i tx) :
     CarrierHistory s.p s.env i s.token s.aid ((s.before, s.after, s.out) :: s.edges) s.after w' s.out :=
-  .spend s.past tx s.input s.created s.datum s.ordinary s.executed s.openMarker s.writer s.updated s.paid s.atScript
-    s.holdsState
+  .spend s.past tx s.edge
 
 /-- The system a carried spend leaves is reachable from the deployment. -/
 theorem CarriedSpend.reachable {i : Interpretation} {w w' : CandidateWorld} {tx : Transaction w w'}
@@ -111,6 +94,23 @@ instance (p : Suspension.SParams) (rp : CardanoKeri.Registry.Params) (before : S
     (old : ObservedOutput) : Decidable (SpentHoldsItsState p rp before old) := by
   unfold SpentHoldsItsState; infer_instance
 
+/-- **The actions of the suspended machine a checkpoint spend realizes**: those of the ordinary
+machine the validator spends a checkpoint for (`Action.realizedBySpend`), the suspension, the
+settlement, the refutation of a claim by its own rotation or by an earlier one, and the lift. A
+registration spends no checkpoint and a poison has no redeemer (issue 341). Every constructor is named. -/
+def _root_.CardanoKeri.Checkpoint.Suspension.SAction.realizedBySpend : Suspension.SAction → Bool
+  | .base (.register ..) => false
+  | .base (.rotate ..) => true
+  | .base .poison => false
+  | .base (.freeze ..) => true
+  | .base (.topUp ..) => true
+  | .base (.convict ..) => true
+  | .suspend .. => true
+  | .refute .. => true
+  | .settle => true
+  | .lift .. => true
+  | .refuteEarlier .. => true
+
 /-- One spend of the suspended machine a transaction carries (`Checkpoint.Suspension.stepFn`).
 The state it spends is reachable in the machine, the output it spends is an input of this
 transaction whose datum records the datum facts of that state
@@ -141,21 +141,24 @@ structure CarriedSuspension (i : Interpretation) {w w' : CandidateWorld}
   policy and the identifier's name give (`activeAsset`). -/
   registry : TokenId
   paid : SFlowPaid i tx.observation.outputs old.reference flow
-  /-- **The successor of an advance of the suspended machine.** The parameters the step runs under, the
-  registry and its terms and the parameters of the suspended machine, are those of the deployment of the
-  spent script (`Interpretation.deployedAt`, the validator's own parameters, `checkpoint_register.ak:140-143`):
-  the transaction chooses none of them. The spent output holds its state (`SpentHoldsItsState`). The token is
-  the identifier's active token, the one the registry policy and the identifier's name give
-  (`active_token_name`), and the spent output holds one of it (`checkpoint_register.ak:426-427`). The
-  transaction creates the successor, which carries that token and the ordinary datum of
-  the state the step reaches, sits at the script of the spent output with no stake credential, and holds exactly
-  the lovelace of that state and the token alone (`validate_advance`). -/
-  successor : action.advances = true →
-    i.deployedAt old.credential = some ⟨registry, rp, p⟩ ∧
-    token = activeAsset i.hash i.code registry (i.keyOf aid) ∧ quantity old token = 1 ∧
-    SpentHoldsItsState p rp before old ∧
-    ∃ out, tx.creates out ∧ Carries i token aid out after.checkpoint ∧
-      SuccessorAtScript old out ∧ SuccessorHoldsItsState p.base rp token after.checkpoint out
+  /-- The spent output's script is deployed, and the parameters the step runs under, the registry and its
+  terms and the parameters of the suspended machine, are those of that deployment
+  (`Interpretation.deployedAt`, the validator's own parameters, `checkpoint_register.ak:140-143`): the
+  transaction chooses none of them. -/
+  spentDeployed : action.realizedBySpend = true → i.deployedAt old.credential = some ⟨registry, rp, p⟩
+  spentUnstaked : action.realizedBySpend = true → old.stakingCredential = none
+  /-- The token is the identifier's active token, the one the registry policy and the identifier's name
+  give (`active_token_name`), and the spent output of an advance holds one of it
+  (`checkpoint_register.ak:426-427`). -/
+  tokenNamed : action.realizedBySpend = true →
+    token = activeAsset i.hash i.code registry (i.keyOf aid) ∧ (action.advances = true → quantity old token = 1)
+  /-- The spent output of an advance holds its state (`SpentHoldsItsState`). -/
+  spentHolds : action.advances = true → SpentHoldsItsState p rp before old
+  /-- **The successor of an advance of the suspended machine.** The transaction creates it: it carries the
+  token and the ordinary datum of the state the step reaches, sits at the script of the spent output with no
+  stake credential, and holds exactly the lovelace of that state and the token alone (`validate_advance`). -/
+  successor : action.advances = true → ∃ out, tx.creates out ∧ Carries i token aid out after.checkpoint ∧
+    SuccessorAtScript old out ∧ SuccessorHoldsItsState p.base rp token after.checkpoint out
 
 /-- The output reference a carried suspension spend consumes. -/
 def CarriedSuspension.spent {i : Interpretation} {w w' : CandidateWorld} {tx : Transaction w w'}

@@ -1,6 +1,7 @@
 import CardanoKeri.InceptionPrefix
 import CardanoKeri.ApplicationCustodyHistory
 import CardanoKeri.CheckpointLifecycleExamples
+import CardanoKeri.CheckpointSuspensionScenarios
 
 /-! One complete observed booking, using the public registry's reachable worlds and
 the checkpoint lifecycle examples. The finite name and datum tables represent the
@@ -48,7 +49,7 @@ private def i : Interpretation where
     | 779 => some ⟨11, .terminationPending rotatedLive.hash⟩
     | _ => none
   refundTo := some
-  deployedAt := fun _ => none
+  deployedAt := fun c => if c = 111 then some ⟨rid, Registry.Examples.p, Suspension.Scenarios.p⟩ else none
   decodeRepayment := fun raw =>
     if raw == 800 then some origin.carrierRef else if raw == 801 then some ⟨103, 0⟩ else none
   repaymentDisjoint := by
@@ -406,16 +407,25 @@ private theorem registeredPath : CarrierHistory p env i active 11 startEdges reg
 /-- Given the registered holding, when the signed advance is paid, then its successor output is the next carrier in the history. -/
 private theorem rotatedPath : CarrierHistory p env i active 11 rotationEdges rotated advancedWorld advanced := by
   exact .spend registeredPath advanceTx (action := .rotate 1 .keep 6) (now := 3)
-    (state := .present rotatedLive) rfl ⟨⟨rfl,rfl⟩, ⟨rfl, _, rfl, rfl, rfl⟩, by intro key h; cases h⟩ ⟨rfl,rfl⟩
-    (by intro refund pool equal; cases equal)
-    (Step.rotateKeepPaid 3 1 6 (by decide) (by decide) (by decide)) rfl (by decide) rfl
-    (by
-      intro a
-      by_cases h : a = 6
-      · subst h; decide
-      · have h' : ¬ (6 = a) := fun e => h e.symm
-        simp [flowOwed, flowPayments, h'])
-    (fun _ _ _ _ => by decide) (fun _ _ _ _ => ⟨origin, rfl, by decide⟩)
+    (state := .present rotatedLive)
+    { input := rfl
+      created := ⟨⟨rfl,rfl⟩, ⟨rfl, _, rfl, rfl, rfl⟩, by intro key h; cases h⟩
+      datum := ⟨rfl,rfl⟩
+      ordinary := by intro refund pool equal; cases equal
+      executed := Step.rotateKeepPaid 3 1 6 (by decide) (by decide) (by decide)
+      openMarker := rfl
+      writer := by decide
+      updated := rfl
+      paid := by
+        intro a
+        by_cases h : a = 6
+        · subst h; decide
+        · have h' : ¬ (6 = a) := fun e => h e.symm
+          simp [flowOwed, flowPayments, h']
+      spentDeployed := fun _ => ⟨_, rfl⟩
+      spentUnstaked := fun _ => rfl
+      atScript := fun _ _ _ _ => by decide
+      holdsState := fun _ _ _ _ => ⟨origin, rfl, by decide⟩ }
 
 /-- **The honest rotation is a carrier history.** Given the registered holding, when the signed
 advance is paid and its successor is at the script of the spent output holding exactly what the
@@ -428,19 +438,28 @@ theorem honest_rotation_is_a_carrier_history :
 private theorem pendingPath : CarrierHistory p env i active 11 convictionEdges pending convictionWorld convicted := by
   have pledged := CarrierHistory.retain rotatedPath pledgeTx (by decide) committed_step (by rfl)
   exact .spend pledged convictionTx (action := .convict 7 commitment) (now := 5)
-    (state := .terminationPending rotatedLive.hash) rfl ⟨⟨rfl,rfl⟩, trivial, by intro key h; cases h; exact ⟨rfl, rfl, _, rfl, rfl, rfl⟩⟩ ⟨rfl,rfl⟩
-    (by intro refund pool equal; cases equal)
-    (Step.convict 5 7 commitment (by decide) (by decide)) (by rfl) rfl rfl
-    (by
-      intro a
-      by_cases h42 : a = 42
-      · subst h42; decide
-      · by_cases h7 : a = 7
-        · subst h7; decide
-        · have h42' : ¬ (42 = a) := fun e => h42 e.symm
-          have h7' : ¬ (7 = a) := fun e => h7 e.symm
-          simp [flowOwed, flowPayments, rotatedLive, Checkpoint.Examples.live, h42', h7'])
-    (fun _ _ _ h => by cases h) (fun _ _ _ h => by cases h)
+    (state := .terminationPending rotatedLive.hash)
+    { input := rfl
+      created := ⟨⟨rfl,rfl⟩, trivial, by intro key h; cases h; exact ⟨rfl, rfl, _, rfl, rfl, rfl⟩⟩
+      datum := ⟨rfl,rfl⟩
+      ordinary := by intro refund pool equal; cases equal
+      executed := Step.convict 5 7 commitment (by decide) (by decide)
+      openMarker := by rfl
+      writer := rfl
+      updated := rfl
+      paid := by
+        intro a
+        by_cases h42 : a = 42
+        · subst h42; decide
+        · by_cases h7 : a = 7
+          · subst h7; decide
+          · have h42' : ¬ (42 = a) := fun e => h42 e.symm
+            have h7' : ¬ (7 = a) := fun e => h7 e.symm
+            simp [flowOwed, flowPayments, rotatedLive, Checkpoint.Examples.live, h42', h7']
+      spentDeployed := fun _ => ⟨_, rfl⟩
+      spentUnstaked := fun _ => rfl
+      atScript := fun _ _ _ h => by cases h
+      holdsState := fun _ _ _ h => by cases h }
 
 /-- Given the public genesis, registration, rotation, commitment and conviction
 above, when the application mints the termination approval, then it spends

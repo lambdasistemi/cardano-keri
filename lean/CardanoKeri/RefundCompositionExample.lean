@@ -178,6 +178,10 @@ and 1 more, under the datum that records the claim (900). -/
 private def claimedOut : ObservedOutput := ⟨⟨106, 0⟩, 111, 17, .application 900, [], none⟩
 /-- The checkpoint the settlement leaves, suspended (901). -/
 private def suspendedOut : ObservedOutput := ⟨⟨107, 0⟩, 111, 1, .application 901, [], none⟩
+/-- The claimed checkpoint holding the identifier's token beside its 17 lovelace. -/
+private def claimedHeld : ObservedOutput := { claimedOut with assets := [(active, 1)] }
+/-- The checkpoint its settlement leaves, suspended, holding the token. -/
+private def suspendedHeld : ObservedOutput := { suspendedOut with assets := [(active, 1)] }
 
 private def observation (ins outs : List ObservedOutput) (mint : List (Singular.TokenId × Int))
     (actions : List Application.Action := []) (references : List ObservedOutput := [])
@@ -307,12 +311,13 @@ private def fullTx : Transaction pledgeWorld fullWorld :=
 
 /-! ## The settlement of a claimed checkpoint -/
 
-private def claimObs := observation [claimFunds] [claimedOut] []
+private def claimObs := observation [advanced, claimFunds] [claimedHeld] []
 private def claimWorld := advanceWorld pledgeWorld claimObs
 /-- The claim is opened by a ledger transaction of the world the pledge leaves: it spends the
-claimant's funds (18) and creates the claimed checkpoint (17); the rest, 1, is the fee. -/
+checkpoint (13) and the claimant's funds (18) and creates the claimed checkpoint (17) with the token;
+the rest, 14, is the fee. -/
 private def claimTx : Transaction pledgeWorld claimWorld :=
-  ⟨106, claimObs, 1, by constructor <;> first | rfl | decide⟩
+  ⟨106, claimObs, 14, by constructor <;> first | rfl | decide⟩
 
 /-- The observation of a transaction that settles the claim and returns the second request, and
 pays address 42 once, 16, the larger of what the two steps owe it, in one output carrying `datum`.
@@ -335,13 +340,21 @@ private def settlementObs (datum : OutputDatum) :=
 naming the claimed checkpoint (803) and the return's 16 by an output naming the request (802). -/
 private def paidSettlementObs := settlementObs (.application 803)
 
-private def settleWorld := advanceWorld claimWorld paidSettlementObs
+/-- The settlement of the token-holding checkpoint with the return, each paid in an output of its own. -/
+private def heldSettlementObs :=
+  observation [claimedHeld, request2]
+    [suspendedHeld, {cash 107 1 42 16 with datum := .application 803},
+     {cash 107 2 42 16 with datum := .application 802}]
+    [(approval2, -1)] [.returnRegistration request2.reference] [record] [approval2.policy] ⟨6, 7⟩
+
+private def settleWorld := advanceWorld claimWorld heldSettlementObs
 private def settleTx : Transaction claimWorld settleWorld :=
-  ⟨107, paidSettlementObs, 1, by constructor <;> first | rfl | decide⟩
+  ⟨107, heldSettlementObs, 1, by constructor <;> first | rfl | decide⟩
 
 #guard !accepted i aenv rp Checkpoint.Examples.p release (sharedSettlementObs .empty)
 #guard accepted i aenv rp Checkpoint.Examples.p release (settlementObs .empty)
 #guard accepted i aenv rp Checkpoint.Examples.p release paidSettlementObs
+#guard accepted i aenv rp Checkpoint.Examples.p release heldSettlementObs
 
 /-! ## The public registry reaches the world before the transaction -/
 
@@ -423,16 +436,25 @@ private theorem registeredPath :
 private theorem rotatedPath :
     CarrierHistory Checkpoint.Examples.p witnessEnv i active 11 rotationEdges rotated advancedWorld advanced := by
   exact .spend registeredPath advanceTx (action := .rotate 1 .keep 6) (now := 3)
-    (state := .present rotatedLive) rfl ⟨⟨rfl,rfl⟩, ⟨rfl, _, rfl, rfl, rfl⟩, by intro key h; cases h⟩ ⟨rfl,rfl⟩
-    (by intro refund pool equal; cases equal)
-    (Step.rotateKeepPaid 3 1 6 (by decide) (by decide) (by decide)) rfl (by decide) rfl
-    (by
-      intro a
-      by_cases h : a = 6
-      · subst h; decide
-      · have h' : ¬ (6 = a) := fun e => h e.symm
-        simp [flowOwed, flowPayments, h'])
-    (fun _ _ _ _ => by decide) (fun _ _ _ _ => ⟨origin, rfl, by decide⟩)
+    (state := .present rotatedLive)
+    { input := rfl
+      created := ⟨⟨rfl,rfl⟩, ⟨rfl, _, rfl, rfl, rfl⟩, by intro key h; cases h⟩
+      datum := ⟨rfl,rfl⟩
+      ordinary := by intro refund pool equal; cases equal
+      executed := Step.rotateKeepPaid 3 1 6 (by decide) (by decide) (by decide)
+      openMarker := rfl
+      writer := by decide
+      updated := rfl
+      paid := by
+        intro a
+        by_cases h : a = 6
+        · subst h; decide
+        · have h' : ¬ (6 = a) := fun e => h e.symm
+          simp [flowOwed, flowPayments, h']
+      spentDeployed := fun _ => ⟨_, rfl⟩
+      spentUnstaked := fun _ => rfl
+      atScript := fun _ _ _ _ => by decide
+      holdsState := fun _ _ _ _ => ⟨origin, rfl, by decide⟩ }
 
 /-- The checkpoint's carrier history up to the opening of the commitment: the
 pledge transaction leaves the checkpoint's output unspent. -/
@@ -465,25 +487,28 @@ private def fullConviction : CarriedSpend i fullTx where
   flow := convictionFlow
   state := .terminationPending rotatedLive.hash
   past := pledgedPath
-  input := rfl
-  created := ⟨⟨rfl, rfl⟩, trivial, by intro key h; cases h; exact ⟨rfl, rfl, _, rfl, rfl, rfl⟩⟩
-  datum := ⟨rfl, rfl⟩
-  ordinary := by intro refund pool equal; cases equal
-  executed := Step.convict 6 7 commitment (by decide) (by decide)
-  openMarker := by rfl
-  writer := rfl
-  updated := rfl
-  paid := by
-    intro a
-    by_cases h42 : a = 42
-    · subst h42; decide
-    · by_cases h7 : a = 7
-      · subst h7; decide
-      · have h42' : ¬ (42 = a) := fun e => h42 e.symm
-        have h7' : ¬ (7 = a) := fun e => h7 e.symm
-        simp [flowOwed, flowPayments, convictionFlow, rotatedLive, h42', h7']
-  atScript := fun _ _ _ h => by cases h
-  holdsState := fun _ _ _ h => by cases h
+  edge :=
+    { input := rfl
+      created := ⟨⟨rfl, rfl⟩, trivial, by intro key h; cases h; exact ⟨rfl, rfl, _, rfl, rfl, rfl⟩⟩
+      datum := ⟨rfl, rfl⟩
+      ordinary := by intro refund pool equal; cases equal
+      executed := Step.convict 6 7 commitment (by decide) (by decide)
+      openMarker := by rfl
+      writer := rfl
+      updated := rfl
+      paid := by
+        intro a
+        by_cases h42 : a = 42
+        · subst h42; decide
+        · by_cases h7 : a = 7
+          · subst h7; decide
+          · have h42' : ¬ (42 = a) := fun e => h42 e.symm
+            have h7' : ¬ (7 = a) := fun e => h7 e.symm
+            simp [flowOwed, flowPayments, convictionFlow, rotatedLive, h42', h7']
+      spentDeployed := fun _ => ⟨_, rfl⟩
+      spentUnstaked := fun _ => rfl
+      atScript := fun _ _ _ h => by cases h
+      holdsState := fun _ _ _ h => by cases h }
 
 /-! ## What the reproduced transaction owes and pays -/
 
@@ -727,7 +752,7 @@ private def settlement : CarriedSuspension i settleTx where
   e := Suspension.Witnesses.reuse
   aid := 11
   before := .claimed Suspension.Scenarios.tip claim
-  old := claimedOut
+  old := claimedHeld
   action := .settle
   now := 6
   flow := settleFlow
@@ -739,6 +764,10 @@ private def settlement : CarriedSuspension i settleTx where
   token := active
   rp := Registry.Examples.p
   registry := rid
+  spentDeployed := fun _ => rfl
+  spentUnstaked := fun _ => rfl
+  tokenNamed := fun _ => ⟨rfl, fun h => by simp [Suspension.SAction.advances] at h⟩
+  spentHolds := fun h => by simp [Suspension.SAction.advances] at h
   successor := fun h => by simp [Suspension.SAction.advances] at h
   paid := by
     intro a
@@ -829,7 +858,11 @@ private def carries (c n : Nat) (ledger : ValidLedger initial (wall c n) (txnVie
     · have h' : ¬ (42 = a) := fun e => h e.symm
       simp [sflowOwed, Suspension.SFlow.receivedBy, Suspension.paymentTo,
             Suspension.Witnesses.refutedFlow, h']
-  successor := successor
+  spentDeployed := fun _ => (successor rfl).1
+  spentUnstaked := fun _ => rfl
+  tokenNamed := fun _ => ⟨(successor rfl).2.1, fun _ => (successor rfl).2.2.1⟩
+  spentHolds := fun _ => (successor rfl).2.2.2.1
+  successor := fun h => (successor h).2.2.2.2
 
 /-- Given the claimed checkpoint refuted by the first rotation, when the successor is at the script holding
 109 lovelace and the token, then a transaction carries the step: the guards refuse faulty successors, not
@@ -971,7 +1004,11 @@ private def carry (r t : Singular.TokenId)
     · have h' : ¬ (42 = a) := fun e => h e.symm
       simp [sflowOwed, Suspension.SFlow.receivedBy, Suspension.paymentTo,
             Suspension.Witnesses.refutedFlow, h']
-  successor := fun _ => ⟨deployed, rfl, held, by decide, resultOut r, ⟨rfl, rfl⟩, datum, ⟨rfl, rfl⟩, value⟩
+  spentDeployed := fun _ => deployed
+  spentUnstaked := fun _ => rfl
+  tokenNamed := fun _ => ⟨rfl, fun _ => held⟩
+  spentHolds := fun _ => by decide
+  successor := fun _ => ⟨resultOut r, ⟨rfl, rfl⟩, datum, ⟨rfl, rfl⟩, value⟩
 
 /-- Given the spent checkpoint holding the identifier's token of the deployment's registry and of another,
 when the deployment's token stays in the successor, then a transaction carries the step. -/

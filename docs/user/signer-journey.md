@@ -45,8 +45,8 @@ Which package to use for the step you are asked to sign:
 
 | step you are about to sign | package | rules in it |
 |---|---|---|
-| the burn of an attestation you chose | the package of that registry written for that attestation (`burn-step`) | the burn rule, the payment rule, the rule on carried scripts, the rule on what lies outside the outputs, the two warnings |
-| any other step | the package of the registry (`other-steps`) | the payment rule, the rule on carried scripts, the rule on what lies outside the outputs, the two warnings |
+| the burn of an attestation you chose | the package of that registry written for that attestation (`burn-step`) | the burn rule, the payment rule, the rule on carried scripts, the rule on the scripts that run, the rule on what lies outside the outputs, the two warnings |
+| any other step | the package of the registry (`other-steps`) | the payment rule, the rule on carried scripts, the rule on the scripts that run, the rule on what lies outside the outputs, the two warnings |
 
 The burn package is one per attestation burned, because the burn rule needs to know which attestation you chose; a bundle for any other step is always refused by it. A burn checked with the other package passes the burn although it burns more than you chose, because that package has no burn rule: use the burn package for a burn. The page [Check a transaction before you sign it](signer-rules.md#let-the-wallet-run-the-rules) says what is in each. **A package written by `ckeri` 0.14.1 or earlier does not have the last two**, and nothing says so when you use it: [how to see which package you have](signer-rules.md#an-older-package-keeps-the-older-checks).
 

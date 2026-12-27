@@ -7,7 +7,7 @@ Description : @ckeri registry rules-package@: the package it writes, and that th
 The package is judged by the checker the wallet's rule library comes with: @cq-rdf rules check@ loads it and runs every rule on every example, a violating one
 having to be reported and a satisfying one passed. Nothing here re-implements that judgement.
 
-Seven things are shown:
+Eight things are shown:
 
 * the two packages of the fixture deployment, the one for a burn and the one for every other step, are the committed ones (@rules-packages/@ at the root of
   the repository), byte for byte, so a committed package is the writer's output and not a second copy that can drift;
@@ -21,7 +21,9 @@ Seven things are shown:
 * each example exercises what its rule judges: the satisfying example of the rule on carried scripts carries a script of the deployment, and the output of the
   violating example of the payment rule is at an address other than the payer's of the examples;
 * everything a builder can add outside the outputs (a certificate, a proposal, a vote, a withdrawal, a collateral return at another address) is a violating example, and the one step that
-  withdraws is a satisfying one, bound to the two observers the overlay names.
+  withdraws is a satisfying one, bound to the two observers the overlay names;
+* every way a script outside the deployment can run without being carried is a violating example, and the sweep of a commitment is a satisfying one, bound to the commitment script the overlay
+  names.
 -}
 module Cardano.KERI.Deployment.RulesPackageSpec (spec, packageLine, runLine) where
 
@@ -75,7 +77,7 @@ policyHashBytes program = case hashScript @ConwayEra (scriptOfProgram program) o
 -- | The scripts of a deployment: three made of one byte each, the attestation policy (the hash of the program the examples carry), and another script the deployment published (the hash of a second program the examples carry).
 scriptsOf :: Int -> SBS.ShortByteString -> SBS.ShortByteString -> OverlayScripts
 scriptsOf byte program published =
-    OverlayScripts (BS.replicate 28 (fromIntegral byte)) (BS.replicate 28 (fromIntegral byte + 1)) (BS.replicate 28 (fromIntegral byte + 2)) (policyHashBytes program) [("ckeri.hash-proof-policy", policyHashBytes published)] (BS.replicate 32 (fromIntegral byte + 4)) (BS.replicate 32 (fromIntegral byte + 5)) (BS.replicate 28 (fromIntegral byte + 6)) (BS.replicate 28 (fromIntegral byte + 7))
+    OverlayScripts (BS.replicate 28 (fromIntegral byte)) (BS.replicate 28 (fromIntegral byte + 1)) (BS.replicate 28 (fromIntegral byte + 2)) (policyHashBytes program) [("ckeri.hash-proof-policy", policyHashBytes published)] (BS.replicate 32 (fromIntegral byte + 4)) (BS.replicate 32 (fromIntegral byte + 5)) (BS.replicate 28 (fromIntegral byte + 6)) (BS.replicate 28 (fromIntegral byte + 7)) (BS.replicate 28 (fromIntegral byte + 8))
 
 -- | The fixture deployment: an attestation of 32 bytes.
 fixtureInputs :: (SBS.ShortByteString, SBS.ShortByteString) -> [(FilePath, ByteString)] -> PackageInputs
@@ -221,6 +223,14 @@ foldControls = ["fold-of-a-registration-donating-one-lovelace-more", "fold-of-a-
 -- | The rule on what lies outside the outputs, its satisfying examples and its controls: what a builder can add to a transaction beside its inputs and outputs.
 outsideRule :: FilePath
 outsideRule = "nothing-outside-the-outputs"
+
+-- | The rule on the scripts that run, its satisfying examples and its controls: a script that runs without being carried.
+scriptsRule :: FilePath
+scriptsRule = "only-the-deployments-scripts"
+
+scriptsSteps, scriptsControls :: [FilePath]
+scriptsSteps = ["return-of-a-request", "sweep-of-a-commitment"]
+scriptsControls = ["burn-under-a-foreign-policy", "output-spent-at-a-foreign-script", "output-spent-at-a-policy-of-the-deployment"]
 
 -- | The two warnings: the directory of their examples, those that report nothing, and those that are reported.
 warningsRule :: FilePath
@@ -377,6 +387,28 @@ spec = describe "#897 the rule set package ckeri writes" $ do
             forM_ observers $ \observer -> do
                 get "conviction-with-its-two-empty-withdrawals" `shouldSatisfy` BS.isInfixOf observer
                 get "honest" `shouldNotSatisfy` BS.isInfixOf observer
+    it "has an example for each way a script outside the deployment runs without being carried (#754), and a sweep that spends at the commitment script of the overlay" $ do
+        rules <- shippedRules
+        pair <- programs
+        forM_ [fixtureInputs pair rules, withoutBurn (fixtureInputs pair rules)] $ \inputs -> do
+            mine <- filesOf inputs
+            let named = [takeWhile (/= '.') name | path <- map fst mine, Just name <- [stripPrefix ("examples/" <> scriptsRule <> "/") path]]
+                transactions = [exampleOf scriptsRule name mine | name <- scriptsSteps <> scriptsControls]
+            named `shouldMatchList` (scriptsSteps <> scriptsControls)
+            length (nub transactions) `shouldBe` length (scriptsSteps <> scriptsControls)
+            fromMaybe BS.empty (lookup "examples/producer-commitment.hex" mine) `shouldSatisfy` BS.isInfixOf (BC.pack (hex (osCommitment (piScripts inputs))))
+    it "is refused by the checker when the overlay does not name the commitment script, so that the sweep's input is bound to it" $ do
+        rules <- shippedRules
+        pair <- programs
+        withSystemTempDirectory "rules-package" $ \work -> do
+            mine <- filesOf (fixtureInputs pair rules)
+            let without = [(path, if path == overlayFile then BS.intercalate "\n\n" (filter (not . BS.isInfixOf "bounty_commitment") (paragraphs contents)) else contents) | (path, contents) <- mine]
+                package = work </> "package"
+            lookup overlayFile without `shouldNotBe` lookup overlayFile mine
+            written package without
+            (code, said) <- checkPackage package
+            code `shouldNotBe` ExitSuccess
+            said `shouldContain` scriptsRule
     it "has an example at each amount of the two warnings and one above it, and no rule changes its level unseen: the warnings are of severity Warning, and every other rule refuses" $ do
         rules <- shippedRules
         pair <- programs

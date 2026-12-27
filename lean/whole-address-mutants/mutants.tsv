@@ -1,3 +1,4 @@
+# rows: 18
 # id	find	replacement	theorems	probes
 chain-counts-by-payment-credential	fun x => x.address == i.addressOf address && i.repays x	fun x => x.credential == (i.addressOf address).paymentCredential && i.repays x	counted_payment_is_at_the_whole_address,return_paid_at_another_whole_address_refused,sums_count_the_whole_address	chainRefusesKeyAlone,chainRefusesOtherStake
 chain-counts-no-stake-part	fun x => x.address == i.addressOf address && i.repays x	fun x => x.address == i.addressOf address && x.stakingCredential == none && i.repays x	counted_payment_is_at_the_whole_address,honest_return_to_a_stake_part_accepted	honestStaked
@@ -10,3 +11,10 @@ payers-key-alone-not-counted	i.addressOf address == payer || i.addressOf address
 payers-whole-address-not-counted	i.addressOf address == payer || i.addressOf address == ⟨payer.paymentCredential, none⟩	i.addressOf address == ⟨payer.paymentCredential, none⟩	strangers_stake_part_gets_exactly_what_is_owed	payersWholeAddress
 checkpoint-payment-by-payment-credential	(i.ledgerBytes x.address).map	(i.ledgerBytes ⟨x.credential, none⟩).map	checkpoint_payment_is_at_the_whole_address,checkpoint_refund_reads_at_the_whole_address,one_payment_accounts_for_one_output	checkpointStaked,checkpointOtherStake
 checkpoint-payment-with-no-stake-part	if paymentNaming i ref x then (i.ledgerBytes	if x.stakingCredential == none && paymentNaming i ref x then (i.ledgerBytes	checkpoint_payment_is_at_the_whole_address,one_payment_accounts_for_one_output	checkpointStaked
+checkpoint-summed-by-payment-credential	i.ledgerBytes x.address == some address && i.repays x	i.ledgerBytes ⟨x.credential, none⟩ == some address && i.repays x	sums_count_the_whole_address	checkpointSumCountsTheWholeAddress
+total-by-payment-credential	fun x => x.address == i.addressOf address).map	fun x => x.credential == (i.addressOf address).paymentCredential).map	totals_count_the_whole_address	totalCountsTheWholeAddress
+composed-total-by-payment-credential	i.ledgerBytes x.address == some address).map	i.ledgerBytes ⟨x.credential, none⟩ == some address).map	totals_count_the_whole_address	composedTotalCountsTheWholeAddress
+real-address-read-with-another-stake-part	some (CheckpointDatum.raw stake)	some (CheckpointDatum.raw (stakePart 0 (List.replicate 28 99)))	written_address_is_read	realStakePartRead
+real-address-read-with-no-stake-part	some (CheckpointDatum.raw stake)	none	written_address_is_read	realStakePartRead
+ledger-bytes-with-the-kind-of-another-stake-part	((kind + 2 * stakeKind) * 16 + network)	(kind * 16 + network)	written_address_is_read	realStakePartWritten
+ledger-bytes-with-no-stake-part	(hash ++ stakeHash)	hash	written_address_is_read	realStakePartWritten

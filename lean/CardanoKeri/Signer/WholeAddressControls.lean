@@ -1,5 +1,7 @@
 import CardanoKeri.Signer.WholeAddress
 import CardanoKeri.Signer.Protection
+import CardanoKeri.ApplicationVectors
+import CardanoKeri.RefundComposition
 
 /-! # Returns and checkpoint payments at whole addresses, evaluated
 
@@ -24,6 +26,8 @@ set_option autoImplicit false
 namespace CardanoKeri.Signer.WholeAddressControls
 open Singular SingularApplicationHeld CardanoKeri.Application CardanoKeri.Checkpoint
 open CardanoKeri.Application.Custody CardanoKeri.Signer CardanoKeri.Signer.Run
+open CardanoKeri.Application.Vectors (addressOf ledgerBytes)
+open CardanoKeri.ConsumerIdentity.Bytes (pack)
 
 /-- The run's request, with the refund address 42 with stake part 77. -/
 def stakedData : RegistrationData := { data with refundAddress := 4277 }
@@ -128,6 +132,77 @@ theorem sums_count_the_whole_address :
     paidToAddressNaming i outputs 4277 request.reference = 16 ∧
     paidToAddressNaming i outputs 42 request.reference = 5 := by
   signer_decide
+
+/-- **The totals of a whole transaction, by hand.** The same three payments: whatever they name, the
+address with 77 is paid 16 and the credential alone 5, as the application totals them (`paidTo`) and as
+the composed guarantee does (`paidToAddress`). -/
+theorem totals_count_the_whole_address :
+    let outputs := [refundAt 0 (some 77) 16, refundAt 1 none 5, refundAt 2 (some 78) 3]
+    paidTo i outputs 4277 = 16 ∧ paidTo i outputs 42 = 5 ∧
+    paidToAddress i outputs 4277 = 16 ∧ paidToAddress i outputs 42 = 5 := by
+  signer_decide
+
+/-! ## The concrete reading of an address
+
+The transactions above run on a table of three addresses. The vectors read real ones: a Plutus `Address`,
+serialised (`Vectors.addressOf`), and its ledger bytes on the test network (`Vectors.ledgerBytes`). Here
+the serialised address, its two parts and its ledger bytes are all written out by hand. -/
+
+/-- The 28 bytes of a payment credential, and those of a stake credential. -/
+def paymentHash : List Nat := List.replicate 28 0x11
+def stakeHash : List Nat := List.replicate 28 0x77
+
+/-- A credential as Plutus serialises it: tag 121 for a key, 122 for a script, and the 28 bytes. -/
+def credentialBytes (script : Bool) (hash : List Nat) : List Nat :=
+  [0xd8, if script then 0x7a else 0x79, 0x9f, 0x58, 0x1c] ++ hash ++ [0xff]
+
+/-- `None`, the stake part of an address that has none. -/
+def noStakeBytes : List Nat := [0xd8, 0x7a, 0x80]
+
+/-- `Inline(credential)`. -/
+def inlineBytes (script : Bool) : List Nat :=
+  [0xd8, 0x79, 0x9f] ++ credentialBytes script stakeHash ++ [0xff]
+
+/-- `Pointer(1, 2, 3)`. -/
+def pointerBytes : List Nat := [0xd8, 0x7a, 0x9f, 0x01, 0x02, 0x03, 0xff]
+
+/-- An `Address` of a payment credential and the bytes of its stake part. -/
+def addressBytes (script : Bool) (stake : List Nat) : List Nat :=
+  [0xd8, 0x79, 0x9f] ++ credentialBytes script paymentHash ++ stake ++ [0xff]
+
+/-- `Some(stake)`. -/
+def someBytes (stake : List Nat) : List Nat := [0xd8, 0x79, 0x9f] ++ stake ++ [0xff]
+
+/-- What the vectors read of a serialised address: its payment credential, its stake part, and the bytes
+the ledger writes for it. -/
+def readBytes (bytes : List Nat) : Nat × Option Nat × Option Nat :=
+  let address := addressOf (pack bytes)
+  (address.paymentCredential, address.stakingCredential, ledgerBytes address)
+
+/-- **A real address is read as it is written.** Of a key or a script, with no stake part or with that of
+a key or a script: the payment credential is the one written, alone; the stake part is the one written;
+the ledger bytes are the header, the payment hash and the stake hash. A pointer is read as the stake
+part it is, and has no ledger bytes. -/
+theorem written_address_is_read :
+    readBytes (addressBytes false noStakeBytes) =
+      (pack (addressBytes false noStakeBytes), none, some (pack (0x60 :: paymentHash))) ∧
+    readBytes (addressBytes true noStakeBytes) =
+      (pack (addressBytes true noStakeBytes), none, some (pack (0x70 :: paymentHash))) ∧
+    readBytes (addressBytes false (someBytes (inlineBytes false))) =
+      (pack (addressBytes false noStakeBytes), some (pack (inlineBytes false)),
+        some (pack (0x00 :: paymentHash ++ stakeHash))) ∧
+    readBytes (addressBytes true (someBytes (inlineBytes false))) =
+      (pack (addressBytes true noStakeBytes), some (pack (inlineBytes false)),
+        some (pack (0x10 :: paymentHash ++ stakeHash))) ∧
+    readBytes (addressBytes false (someBytes (inlineBytes true))) =
+      (pack (addressBytes false noStakeBytes), some (pack (inlineBytes true)),
+        some (pack (0x20 :: paymentHash ++ stakeHash))) ∧
+    readBytes (addressBytes true (someBytes (inlineBytes true))) =
+      (pack (addressBytes true noStakeBytes), some (pack (inlineBytes true)),
+        some (pack (0x30 :: paymentHash ++ stakeHash))) ∧
+    readBytes (addressBytes false (someBytes pointerBytes)) =
+      (pack (addressBytes false noStakeBytes), some (pack pointerBytes), none) := by
+  decide +kernel
 
 /-- **No reading takes one number for a payment credential and for an address with a stake part.** The
 reading under which 17 was accepted for a debt of 16 does not exist. -/

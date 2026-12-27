@@ -7,7 +7,7 @@ Description : @ckeri registry rules-package@: the package it writes, and that th
 The package is judged by the checker the wallet's rule library comes with: @cq-rdf rules check@ loads it and runs every rule on every example, a violating one
 having to be reported and a satisfying one passed. Nothing here re-implements that judgement.
 
-Eight things are shown:
+Nine things are shown:
 
 * the two packages of the fixture deployment, the one for a burn and the one for every other step, are the committed ones (@rules-packages/@ at the root of
   the repository), byte for byte, so a committed package is the writer's output and not a second copy that can drift;
@@ -23,7 +23,9 @@ Eight things are shown:
 * everything a builder can add outside the outputs (a certificate, a proposal, a vote, a withdrawal, a collateral return at another address) is a violating example, and the one step that
   withdraws is a satisfying one, bound to the two observers the overlay names;
 * every way a script outside the deployment can run without being carried is a violating example, and the sweep of a commitment is a satisfying one, bound to the commitment script the overlay
-  names.
+  names;
+* an output at a script of the registry that holds no token of the registry, or holds another token, is a violating example, and the request and the checkpoint a step places are satisfying
+  ones, bound to the application and the state program the overlay names.
 -}
 module Cardano.KERI.Deployment.RulesPackageSpec (spec, packageLine, runLine) where
 
@@ -232,6 +234,14 @@ scriptsSteps, scriptsControls :: [FilePath]
 scriptsSteps = ["return-of-a-request", "sweep-of-a-commitment"]
 scriptsControls = ["burn-under-a-foreign-policy", "output-spent-at-a-foreign-script", "output-spent-at-a-policy-of-the-deployment"]
 
+-- | The rule on the registry's tokens, its satisfying examples and its controls: what an output at a script of the registry holds.
+tokensRule :: FilePath
+tokensRule = "only-registry-tokens-at-the-registry"
+
+tokensSteps, tokensControls :: [FilePath]
+tokensSteps = ["request-with-its-token", "conviction-keeping-the-checkpoint-with-its-token"]
+tokensControls = ["ada-alone-at-the-application", "ada-alone-at-the-checkpoint", "another-token-at-the-application", "another-token-beside-the-requests-own"]
+
 -- | The two warnings: the directory of their examples, those that report nothing, and those that are reported.
 warningsRule :: FilePath
 warningsRule = "fee-and-collateral-warnings"
@@ -409,6 +419,32 @@ spec = describe "#897 the rule set package ckeri writes" $ do
             (code, said) <- checkPackage package
             code `shouldNotBe` ExitSuccess
             said `shouldContain` scriptsRule
+    it "has an example for each thing an output at a script of the registry may not hold (#754), and the honest ones hold the tokens of the registry the overlay names" $ do
+        rules <- shippedRules
+        pair <- programs
+        forM_ [fixtureInputs pair rules, withoutBurn (fixtureInputs pair rules)] $ \inputs -> do
+            mine <- filesOf inputs
+            let get name = fromMaybe BS.empty (exampleOf tokensRule name mine)
+                named = [takeWhile (/= '.') name | path <- map fst mine, Just name <- [stripPrefix ("examples/" <> tokensRule <> "/") path]]
+                -- an asset map of one policy: the policy's 28 bytes, and one token under it
+                tokenUnder policy = "a1581c" <> BC.pack (hex policy) <> "a1"
+            named `shouldMatchList` (tokensSteps <> tokensControls)
+            length (nub (map get (tokensSteps <> tokensControls))) `shouldBe` length (tokensSteps <> tokensControls)
+            get "request-with-its-token" `shouldSatisfy` BS.isInfixOf (tokenUnder (osApplication (piScripts inputs)))
+            get "conviction-keeping-the-checkpoint-with-its-token" `shouldSatisfy` BS.isInfixOf (tokenUnder (osStateProgram (piScripts inputs)))
+    it "is refused by the checker, for the rule on the registry's tokens, when the honest examples hold no token of the registry" $ do
+        rules <- shippedRules
+        pair <- programs
+        withSystemTempDirectory "rules-package" $ \work -> do
+            mine <- filesOf (fixtureInputs pair rules)
+            let honest = "examples" </> tokensRule </> "request-with-its-token.hex"
+                package = work </> "package"
+            map fst mine `shouldContain` [honest]
+            bare <- maybe (fail "the package has no example of ada alone at the application") pure (exampleOf tokensRule "ada-alone-at-the-application" mine)
+            written package [(path, if path == honest then bare else contents) | (path, contents) <- mine]
+            (code, said) <- checkPackage package
+            code `shouldNotBe` ExitSuccess
+            said `shouldContain` tokensRule
     it "has an example at each amount of the two warnings and one above it, and no rule changes its level unseen: the warnings are of severity Warning, and every other rule refuses" $ do
         rules <- shippedRules
         pair <- programs

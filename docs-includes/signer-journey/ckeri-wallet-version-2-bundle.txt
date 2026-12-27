@@ -5,17 +5,20 @@ no rules applied
 names: none, no rule set package is applied; every address and key is unnamed
 bundle signers listed: 1
   1: addr_test1vr8pg57ykrvash37ewcd04svqrh7hwadtcjzvt6vfe63vhsmlgumq (unnamed)
-transaction 1 of 1: c450d139a82a2f4cc71652abfb1f8e9179aa7f95cc8fd83143cb794ad10a780d
+transaction 1 of 1: fcee1c1f9e54119ee947bcc32a41b72d9d7f3c746caf53ff08c78a363911e264
   net flow by owner:
     -48.000000 ADA  addr_test1vr8pg57ykrvash37ewcd04svqrh7hwadtcjzvt6vfe63vhsmlgumq (unnamed) [bundle signer 1]
       ADA: spends 50.000000, receives 2.000000
     +2.000000 ADA  addr_test1wqqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqg5c4z9t (unnamed)
+      token 01010101010101010101010101010101010101010101010101010101.6767676767676767676767676767676767676767676767676767676767676767 "gggggggggggggggggggggggggggggggg": +1 units
     does not balance: +45.800000 ADA unaccounted, the ledger would refuse it
+    does not balance: -1 units of token 01010101010101010101010101010101010101010101010101010101.6767676767676767676767676767676767676767676767676767676767676767 "gggggggggggggggggggggggggggggggg" unaccounted, the ledger would refuse it
+    token names are as the token writes them and units are raw: neither the name nor a decimal scale is verified
   valid from: any time
   valid until: no deadline
   fee 0.200000 ADA
   output 0: addr_test1vr8pg57ykrvash37ewcd04svqrh7hwadtcjzvt6vfe63vhsmlgumq (unnamed) [bundle signer 1] 2.000000 ADA, 0 assets
-  output 1: addr_test1wqqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqg5c4z9t (unnamed) 2.000000 ADA, 0 assets
+  output 1: addr_test1wqqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqg5c4z9t (unnamed) 2.000000 ADA, 1 asset
   metadata: none
   required signers: none
   inputs: 1
@@ -28,10 +31,11 @@ transaction 1 of 1: c450d139a82a2f4cc71652abfb1f8e9179aa7f95cc8fd83143cb794ad10a
   withdrawals: none
   witness scripts: none
   redeemers: none
-  fee	c450d139a82a2f4cc71652abfb1f8e9179aa7f95cc8fd83143cb794ad10a780d	-	ada	-	200000	-	body
-  input	c450d139a82a2f4cc71652abfb1f8e9179aa7f95cc8fd83143cb794ad10a780d	030ab33fa9201dc2f5ec9756ca8b500f5156459b705a38e89f6ffa6042e2fb3d#0	ada	-	50000000	addr_test1vr8pg57ykrvash37ewcd04svqrh7hwadtcjzvt6vfe63vhsmlgumq	resolved
-  output	c450d139a82a2f4cc71652abfb1f8e9179aa7f95cc8fd83143cb794ad10a780d	0	ada	-	2000000	addr_test1vr8pg57ykrvash37ewcd04svqrh7hwadtcjzvt6vfe63vhsmlgumq	body
-  output	c450d139a82a2f4cc71652abfb1f8e9179aa7f95cc8fd83143cb794ad10a780d	1	ada	-	2000000	addr_test1wqqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqg5c4z9t	body
+  fee	fcee1c1f9e54119ee947bcc32a41b72d9d7f3c746caf53ff08c78a363911e264	-	ada	-	200000	-	body
+  input	fcee1c1f9e54119ee947bcc32a41b72d9d7f3c746caf53ff08c78a363911e264	030ab33fa9201dc2f5ec9756ca8b500f5156459b705a38e89f6ffa6042e2fb3d#0	ada	-	50000000	addr_test1vr8pg57ykrvash37ewcd04svqrh7hwadtcjzvt6vfe63vhsmlgumq	resolved
+  output	fcee1c1f9e54119ee947bcc32a41b72d9d7f3c746caf53ff08c78a363911e264	0	ada	-	2000000	addr_test1vr8pg57ykrvash37ewcd04svqrh7hwadtcjzvt6vfe63vhsmlgumq	body
+  output	fcee1c1f9e54119ee947bcc32a41b72d9d7f3c746caf53ff08c78a363911e264	1	ada	-	2000000	addr_test1wqqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqg5c4z9t	body
+  output	fcee1c1f9e54119ee947bcc32a41b72d9d7f3c746caf53ff08c78a363911e264	1	01010101010101010101010101010101010101010101010101010101.6767676767676767676767676767676767676767676767676767676767676767	-	1	addr_test1wqqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqgpqyqszqg5c4z9t	body
 cwt: signing with key file signer.skey, bundle signer 1
-mounted-witnesses/c450d139a82a2f4cc71652abfb1f8e9179aa7f95cc8fd83143cb794ad10a780d.witness
+mounted-witnesses/fcee1c1f9e54119ee947bcc32a41b72d9d7f3c746caf53ff08c78a363911e264.witness
 exit status: 0

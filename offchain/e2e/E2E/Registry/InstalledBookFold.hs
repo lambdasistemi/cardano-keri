@@ -26,6 +26,7 @@ import Cardano.Crypto.DSIGN.Ed25519 (Ed25519DSIGN)
 import Cardano.Crypto.Hash (hashFromBytes, hashToBytes)
 import Cardano.KERI.AID.Application (Action (..), ApplicationParameters (..), OutputReference (..), RegistrationData (..), actionData, configurationRecord)
 import Cardano.KERI.AID.Checkpoint.Advance (AdvanceEvidence (..))
+import Cardano.KERI.AID.Checkpoint.BountyCommitment (CommitmentFamily (..))
 import Cardano.KERI.AID.Checkpoint.Datum (CheckpointDatum (..), KeyStateView (..), datumKeyState, rotatedLive)
 import Cardano.KERI.AID.Checkpoint.Deposit (BondOption (..))
 import Cardano.KERI.AID.Checkpoint.FreezeBond (Role (..))
@@ -2085,6 +2086,8 @@ attestationCommandsJourney _startMs socket lsq ltxs = do
     expected <-
         either fail pure $
             deriveFreshnessPolicy blueprint (AttestationContext (scriptHashBytes (envStateHash env0)) (scriptHashBytes (envApplicationHash env0)))
+    -- the commitment script both observers are applied to: the release's, held by no record of a registry
+    commitment <- either fail pure (DeploymentScript.deriveCommitmentFamily blueprint)
     let policyId = PolicyID (ScriptHash (fromMaybe (error "a 28-byte hash") (hashFromBytes policyRaw)))
         expectedPolicy = PolicyID (DeploymentScript.artifactScriptHash expected)
         carriesScript out = out ^. referenceScriptTxOutL /= SNothing
@@ -2214,6 +2217,7 @@ attestationCommandsJourney _startMs socket lsq ltxs = do
                         , ("ckeri.state-program", "PaymentScript", hashHex (envStateHash env0))
                         , ("ckeri.checkpoint", "PaymentScript", hashHex (envCheckpointHash env0))
                         , ("ckeri.freshness-attestation-policy", "PaymentScript", hashHex (DeploymentScript.artifactScriptHash expected))
+                        , ("ckeri.bounty-commitment", "PaymentScript", hexOf (cfPolicy commitment))
                         ]
                             <> publishedEntries (setupRecord setup) (deploymentOf env0)
                             <> observerEntries (deploymentOf env0)

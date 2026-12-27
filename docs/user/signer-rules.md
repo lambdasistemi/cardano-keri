@@ -5,7 +5,7 @@ Alice holds several freshness attestations of her identifier and wants to burn o
 `ckeri` ships rules for that check, and a command that writes the file the rules need:
 
 - as a holder of attestations, Alice names the attestation she chose to burn and refuses any transaction that burns another one, or more than that one;
-- as a payer, she names the address she pays from and refuses any transaction that places an output at a credential that is neither hers nor one of the registry's scripts, or that sends her change to a different address;
+- as a payer, she names the address she pays from and refuses any transaction that places an output at a credential that is neither hers nor one of the registry's scripts, or that sends her change to a different address, or that leaves her ada or her tokens at a script of the registry in an output no step places;
 - as a signer, she refuses a transaction that carries a script that is not one of the registry's, or that runs one without carrying it;
 - as a signer, she gets the hashes of a registry's scripts from the registry's state token alone, without working out any hash herself;
 - as a reader, you learn below which other checks are not covered yet, and why.
@@ -131,6 +131,21 @@ An overlay written by `ckeri` 0.15.0 or earlier does not name the commitment scr
 --8<-- "rules/only-the-deployments-scripts.shacl.ttl"
 ```
 
+## The rule on the registry's tokens
+
+Money at a script of the registry leaves it by the script's rules, not by your signature. Every output a step of `ckeri` places there holds a token of the registry, which says what the output is: a request, a state, a configuration record or a checkpoint. An output there without one is no part of a step, and what you put in it does not come back when you ask for it.
+
+The file `rules/only-registry-tokens-at-the-registry.shacl.ttl` reports a violation when an output at the application, the state program, the checkpoint validator or the attestation policy
+
+- holds no token of the registry;
+- holds a token that is not of the registry, beside the registry's own or alone.
+
+It enforces a part of the model's `NothingButPayments` and `CheckpointNothingButPayments` (`lean/CardanoKeri/Signer/Statements.lean`): what a step places holds exactly the tokens of the step. Which of the registry's tokens it holds, the ada and the datum are not read here.
+
+```turtle
+--8<-- "rules/only-registry-tokens-at-the-registry.shacl.ttl"
+```
+
 ## The rule on what lies outside the outputs
 
 When you sign a ckeri transaction, it may not contain staking certificates, governance proposals, votes or reward withdrawals, except those that the step itself needs. If part of the collateral comes back, it must come back to whoever paid it.
@@ -211,8 +226,8 @@ Sign only when the script ends with no error, and sign the very `burn.bundle` it
 
 | step you are about to sign | package | rules in it | who it is the same for |
 |---|---|---|---|
-| a burn of an attestation you chose | written with `--burn-attestation` | the burn rule, the payment rule, the rule on carried scripts, the rule on the scripts that run, the rule on what lies outside the outputs, the two warnings | everyone who burns that attestation of that registry (a package per attestation burned) |
-| any other step | written without `--burn-attestation` | the payment rule, the rule on carried scripts, the rule on the scripts that run, the rule on what lies outside the outputs, the two warnings | everyone who signs for that registry (one package per registry) |
+| a burn of an attestation you chose | written with `--burn-attestation` | the burn rule, the payment rule, the rule on carried scripts, the rule on the scripts that run, the rule on the registry's tokens, the rule on what lies outside the outputs, the two warnings | everyone who burns that attestation of that registry (a package per attestation burned) |
+| any other step | written without `--burn-attestation` | the payment rule, the rule on carried scripts, the rule on the scripts that run, the rule on the registry's tokens, the rule on what lies outside the outputs, the two warnings | everyone who signs for that registry (one package per registry) |
 
 The burn package carries the attestation you chose, because the burn rule needs it and `cwt local-overlay` writes your payer only. That makes it a package per attestation burned, not one per registry. The package for a burn reports every transaction that does not burn the chosen attestation, so a bundle for any other step is always refused by it.
 
@@ -266,7 +281,7 @@ The identity `cwt` prints (`rule set: ckeri-signer-rules 1 sha256:…`) is a dig
 
 ### An older package keeps the older checks
 
-A package holds the rules as they were on the day it was written. A newer `ckeri` or a newer wallet changes nothing in a package you already have, and neither tells you that it is old. A package written by `ckeri` 0.14.1 or earlier has no rule on what lies outside the outputs and gives neither warning: it passes a transaction with a staking certificate, or with a collateral return to somebody else. One written by `ckeri` 0.15.0 or earlier has no rule on the scripts that run.
+A package holds the rules as they were on the day it was written. A newer `ckeri` or a newer wallet changes nothing in a package you already have, and neither tells you that it is old. A package written by `ckeri` 0.14.1 or earlier has no rule on what lies outside the outputs and gives neither warning: it passes a transaction with a staking certificate, or with a collateral return to somebody else. One written by `ckeri` 0.15.0 or earlier has no rule on the scripts that run and none on the registry's tokens.
 
 **Write the package again with this `ckeri`, for every registry you sign for, or the new checks are not there.** For a burn, write the burn package again too.
 
@@ -278,10 +293,11 @@ fee-and-collateral-warnings.shacl.ttl
 no-foreign-script-carried.shacl.ttl
 nothing-but-payments.shacl.ttl
 nothing-outside-the-outputs.shacl.ttl
+only-registry-tokens-at-the-registry.shacl.ttl
 only-the-deployments-scripts.shacl.ttl
 ```
 
-A package without `only-the-deployments-scripts.shacl.ttl` is an older one. The name and the version on the first line of `cwt bundle check` (`rule set: ckeri-signer-rules 1 sha256:…`) are the same for both; the identity after them is not. If somebody gave you the identity you pin, a package written again has another one: get the new identity from them.
+A package without `only-registry-tokens-at-the-registry.shacl.ttl` is an older one. The name and the version on the first line of `cwt bundle check` (`rule set: ckeri-signer-rules 1 sha256:…`) are the same for both; the identity after them is not. If somebody gave you the identity you pin, a package written again has another one: get the new identity from them.
 
 ## What counts as a payment
 
@@ -373,7 +389,7 @@ The shipped rules read only some of the fields inside `ckeri`'s datums and redee
 | a payment owed to an address with a stake part | the signer's statements refuse it, because they read a payment only at an address without one, while the validators require the full address the booking named and the builders pay it; who meets it is said under "What counts as a payment"; a follow-up of issue 754 ([issue 769](https://github.com/lambdasistemi/cardano-keri/issues/769)) |
 | the stake reference of an output at a registry script | that output is judged by its payment credential, and the payment rule reads neither a stake credential nor a stake pointer of it |
 | the network of an output at a registry script | that output is judged by its payment credential, and the shipped rule does not compare its network, so an output at a script of the registry on the other network passes the payment rule |
-| an output at a registry script | that its amount, its index and its datum are the ones the step writes: no shipped rule checks them, and the overlay cannot name an output by index |
+| an output at a registry script | that its amount, its index, its datum and which of the registry's tokens it holds are the ones the step writes: the shipped rules check only that it holds a token of the registry and no other |
 | every transaction | that what it mints under a policy of the registry is what the step mints: the rule on the scripts that run checks whose policy it is, not the token or the amount. Of the inputs' amounts the payment rule reads only those of a spent request and a spent checkpoint |
 | a burn | that nothing is minted beside it under a policy of the registry |
 | every transaction | a fee above 10 ADA and more than 15 ADA of collateral at risk are warned of, not refused; below those amounts nothing is said |
@@ -404,6 +420,7 @@ The model says nothing about the following, so no rule can claim to enforce it. 
 | the payment rule and the rule on carried scripts report each altered transaction and report an overlay that lacks one of their inputs; both rules pass the transactions as built, except that the payment rule reports the conviction for its commitment deposit refund and the sweep for the change of the harness wallet, exactly the outputs a file beside each lists, and the two returns to the refund address pass; the payment rule reports a return whose only refund is at the payer's address, a second return left unpaid beside a first that is paid, a payee output with no datum, with a datum hash only, with another constructor, with an extra field, naming an input the transaction does not spend (a transaction id it does not spend, an index it does not spend, a reference input, a spent input the step does not repay), the payment to a convictor made to another key than the one the conviction names, carrying a token, or at a stake credential or a pointer, each by the message of its own kind; with no input resolved it reports the refund as built as an output of no repaid input and passes the return whose only refund is at the payer's address; a refund short or over, an unresolved or foreign configuration record, a checkpoint refund at another address or missing, and a claimant's stake in another total are each reported by their own message | the check `signer-rules` on the transactions of `rules/fixtures/signer`, with controls that remove each input of the overlay in turn, and one that removes a file of a fixture |
 | the change at the payer's key is refused on the other network, with a stake credential, and with a pointer stake reference the payer does not have, and passes at the payer's own base address and own pointer address | the check `signer-rules`, on the first fixture with its change address text replaced |
 | the rule on the scripts that run passes the transactions of `rules/fixtures/signer-with-producers`, and reports a mint or a burn under a foreign policy, an output spent at a foreign script, and what the graph does not give; it reports a booking that a local network accepted, which burns the payer's own tokens under a script it takes by reference and which the rule on carried scripts passes | the check `signer-rules`, which also takes each name out of the overlay and each part out of the rule, and `RulesPackageSpec` on the examples of the packages |
+| the rule on the registry's tokens passes the transactions of `rules/fixtures/signer-with-producers`, and reports, at each of the four scripts, an output with ada alone and one with another token; it reports a booking that a local network accepted, with a second output at the application, which the payment rule passes | the check `signer-rules`, which also takes names out of the overlay and each part out of the rule, and `RulesPackageSpec` on the examples of the packages |
 | the overlay names the commitment script both observers are applied to | `RegistryOverlayCommandSpec` |
 | the rule on what lies outside the outputs passes the transactions of `rules/fixtures/signer-with-producers`, which carry the outputs they spend (the deployment of a registry, the registration, its fold and its return, the advance, freeze, deposit, top-up and conviction of a checkpoint, the booking and the fold of a termination, the mint and the burn of an attestation), refuses each of them that has a collateral return once what its collateral spends is taken away, and reports a certificate, a proposal, a vote, a withdrawal the step does not need and a collateral return at another address | the check `signer-rules`, which also runs the rule with each of its parts removed, and `RulesPackageSpec` on the examples of the packages |
 | a fee and a collateral at the two amounts are not warned of, one lovelace more is, the finding is a warning, and no transaction of those that `ckeri` built is warned of | the check `signer-rules`, and `RulesPackageSpec` on the examples of the packages |

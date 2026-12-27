@@ -111,7 +111,7 @@ import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Data.Word (Word8)
 import GHC.IsList (fromList)
-import Lens.Micro ((&), (.~), (^.))
+import Lens.Micro ((%~), (&), (.~), (^.))
 import PlutusCore.Data qualified as PlutusCore
 import Singular.CLI.Live (receipt)
 import Singular.CLI.Receipt (OutcomeClass (..))
@@ -200,12 +200,13 @@ publishedPrograms overlay deployment =
             <> map artifactOf (maybe [] pure (observerChunkCertificate (scriptsObservers scripts)))
             <> concat [[artifactOf (attestationFact attested), artifactOf (attestationChange attested)] | Just attested <- [deploymentPolicies deployment]]
 
--- | The shipped rule files, by name: the payment rule, the rule on carried scripts, the rule on the scripts that run, the rule on what lies outside the outputs, the warnings on the fee and the collateral, and the burn rule.
+-- | The shipped rule files, by name: the payment rule, the rule on carried scripts, the rule on the scripts that run, the rule on the registry's tokens, the rule on what lies outside the outputs, the warnings on the fee and the collateral, and the burn rule.
 ruleFileNames :: [FilePath]
 ruleFileNames =
     [ "nothing-but-payments.shacl.ttl"
     , "no-foreign-script-carried.shacl.ttl"
     , "only-the-deployments-scripts.shacl.ttl"
+    , "only-registry-tokens-at-the-registry.shacl.ttl"
     , "nothing-outside-the-outputs.shacl.ttl"
     , "fee-and-collateral-warnings.shacl.ttl"
     , "attestation-burn-only-chosen.shacl.ttl"
@@ -253,9 +254,9 @@ packageFiles inputs = do
     entitlement <- scriptHashOf "ckeri.entitlement-observer" (osEntitlementObserver scripts)
     texts <- traverse (\name -> maybe (Left ("the rule " <> T.pack name <> " is missing")) Right (lookup name (piRules inputs))) ruleFileNames
     commitment <- scriptHashOf "ckeri.bounty-commitment" (osCommitment scripts)
-    (paymentsText, carriedText, scriptsText, outsideText, warningsText, burnText) <- case texts of
-        [a, b, c, d, e, f] -> Right (a, b, c, d, e, f)
-        _ -> Left "the rules are not the six the package carries"
+    (paymentsText, carriedText, scriptsText, tokensText, outsideText, warningsText, burnText) <- case texts of
+        [a, b, c, d, e, f, g] -> Right (a, b, c, d, e, f, g)
+        _ -> Left "the rules are not the seven the package carries"
     let policyScript = scriptOfProgram (piPolicyProgram inputs)
         publishedScripts = map scriptOfProgram (piPublishedPrograms inputs)
         named = [osApplication scripts, osStateProgram scripts, osCheckpoint scripts, osAttestationPolicy scripts] <> map snd (osPublished scripts)
@@ -268,6 +269,7 @@ packageFiles inputs = do
             [ Entry "nothing-but-payments.shacl.ttl" paymentsText (strangerExamples setting <> publishedPolicyExamples setting (piBurnAttestation inputs) <> repaymentControls setting <> foldControls setting) (honestPayments setting : repaymentSteps setting <> foldSteps setting)
             , Entry "no-foreign-script-carried.shacl.ttl" carriedText (foreignScriptExamples setting) [honestCarried setting]
             , Entry "only-the-deployments-scripts.shacl.ttl" scriptsText (scriptsControls setting) (scriptsSteps setting)
+            , Entry "only-registry-tokens-at-the-registry.shacl.ttl" tokensText (tokensControls setting) (tokensSteps setting)
             , Entry "nothing-outside-the-outputs.shacl.ttl" outsideText (outsideControls setting) (outsideSteps setting)
             , Entry "fee-and-collateral-warnings.shacl.ttl" warningsText (wastefulSteps setting) (thriftySteps setting)
             ]
@@ -413,7 +415,14 @@ honestPayments setting =
         "the change returns to the payer's own address and the other output is at the application script of the deployment"
 
 honestOutputs :: Setting -> [TxOut ConwayEra]
-honestOutputs setting = [output (settingPayer setting), output (scriptAddress setting (settingApplication setting))]
+honestOutputs setting = [output (settingPayer setting), requestOutput setting]
+
+-- | What a booking places at the application: lovelace and the one token of the request.
+requestOutput :: Setting -> TxOut ConwayEra
+requestOutput setting = mkBasicTxOut (scriptAddress setting (settingApplication setting)) (holding (Coin 2000000) (settingApplication setting) requestTokenName)
+
+requestTokenName :: ByteString
+requestTokenName = constantBytes 32 0x67
 
 -- | The payment rule's violating examples: the honest transaction with one output added.
 strangerExamples :: Setting -> [Example]
@@ -604,7 +613,7 @@ refundingProducer setting =
     mkBasicTx
         ( mkBasicTxBody
             & inputsTxBodyL .~ Set.singleton (TxIn (TxId (unsafeMakeSafeHash (fromMaybe (error "32 bytes form a transaction id") (hashFromBytes (constantBytes 32 0x14))))) (TxIx 0))
-            & outputsTxBodyL .~ StrictSeq.singleton (mkBasicTxOut (scriptAddress setting (settingCheckpoint setting)) (holding (Coin 58000000) (settingCheckpoint setting) checkpointTokenName) & datumTxOutL .~ mkInlineDatum (checkpointDatumToData (V2 committed)))
+            & outputsTxBodyL .~ StrictSeq.singleton (mkBasicTxOut (scriptAddress setting (settingCheckpoint setting)) (holding (Coin 58000000) (stateProgram setting) checkpointTokenName) & datumTxOutL .~ mkInlineDatum (checkpointDatumToData (V2 committed)))
             & feeTxBodyL .~ Coin 200000
         )
   where
@@ -612,6 +621,10 @@ refundingProducer setting =
     keyBytes = \case
         Addr _ (KeyHashObj (KeyHash hash)) _ -> hashToBytes hash
         _ -> error "the refund address is a key"
+
+-- | The policy of the registry's own tokens, the checkpoints' among them: the state program.
+stateProgram :: Setting -> ScriptHash
+stateProgram setting = ScriptHash (fromMaybe (error "the state policy is 28 bytes") (hashFromBytes (registryStatePolicy (settingRegistry setting))))
 
 checkpointTokenName :: ByteString
 checkpointTokenName = constantBytes 32 0x66
@@ -623,7 +636,7 @@ convicting setting refunds =
         setting
         spent
         (convictSpendRedeemerData (convictorKey setting) 2)
-        (honestOutputs setting <> [repaymentOutput (otherKeyAddress setting) 50000000 spent, mkBasicTxOut (scriptAddress setting (settingCheckpoint setting)) (holding (Coin 2000000) (settingCheckpoint setting) checkpointTokenName)] <> refunds)
+        (honestOutputs setting <> [repaymentOutput (otherKeyAddress setting) 50000000 spent, mkBasicTxOut (scriptAddress setting (settingCheckpoint setting)) (holding (Coin 2000000) (stateProgram setting) checkpointTokenName)] <> refunds)
   where
     spent = TxIn (txIdTx (refundingProducer setting)) (TxIx 0)
 
@@ -834,7 +847,7 @@ carrying :: Setting -> [(Script ConwayEra, Bool)] -> ConwayTx
 carrying setting added =
     transaction
         setting
-        ( [output (settingPayer setting), attachedTo (output (scriptAddress setting (settingApplication setting))) (take 1 carried)]
+        ( [output (settingPayer setting), attachedTo (requestOutput setting) (take 1 carried)]
             <> [attached script (output (settingPayer setting)) | script <- drop 1 carried]
             <> [attached script (output (settingPayer setting)) | (script, True) <- added]
         )
@@ -881,6 +894,27 @@ scriptsControls setting =
     ]
   where
     spendingAt name script alteration = Example name (repaying setting (producedAt setting script) (PlutusCore.I 0) (honestOutputs setting)) (Just alteration) "reported: the transaction spends an output guarded by a script that is not one of the deployment's"
+
+{- | The satisfying examples of the rule on the registry's tokens: the request a booking places at the application, with its token, and the checkpoint a conviction keeps at the checkpoint script, with
+the checkpoint's.
+-}
+tokensSteps :: Setting -> [Example]
+tokensSteps setting =
+    [ Example "request-with-its-token" (honestTransaction setting) Nothing "the output at the application holds a token of the application"
+    , Example "conviction-keeping-the-checkpoint-with-its-token" (convictionWithdrawing setting [(observer, Coin 0) | observer <- observerAccounts setting]) Nothing "synthetic: the output at the checkpoint script holds the checkpoint's token, of the state program"
+    ]
+
+-- | The violating examples of the rule on the registry's tokens: the honest transaction with one more output at a script of the registry, or with one more token in the request.
+tokensControls :: Setting -> [Example]
+tokensControls setting =
+    [ placing "ada-alone-at-the-application" [output (scriptAddress setting (settingApplication setting))] "an output at the application with ada and no token is added" noToken
+    , placing "ada-alone-at-the-checkpoint" [output (scriptAddress setting (settingCheckpoint setting))] "an output at the checkpoint script with ada and no token is added" noToken
+    , placing "another-token-at-the-application" [mkBasicTxOut (scriptAddress setting (settingApplication setting)) (holding (Coin 2000000) foreignScriptHash "token")] "an output at the application with a token that is not of the registry is added" "reported twice: the output holds no token of the registry, and it holds another one"
+    , Example "another-token-beside-the-requests-own" (transaction setting [output (settingPayer setting), requestOutput setting & valueTxOutL %~ (<> holding (Coin 0) foreignScriptHash "token")] (settingMint setting) []) (Just "the request holds a token that is not of the registry beside its own") "reported: the output holds a token that is not of the registry"
+    ]
+  where
+    placing name added alteration = Example name (transaction setting (honestOutputs setting <> added) (settingMint setting) []) (Just alteration)
+    noToken = "reported: the output holds no token of the registry"
 
 {- | The satisfying examples of the rule on what lies outside the outputs: a step with collateral that comes back to the payer, the same step with collateral and no return, and the conviction,
 the one step that withdraws: 0 lovelace from the account of each of its two observers.
@@ -1120,6 +1154,7 @@ producerOf example = case exampleName example of
     "output-spent-at-a-foreign-script" -> "examples/producer-foreign.hex"
     "output-spent-at-a-policy-of-the-deployment" -> "examples/producer-attestation-policy.hex"
     "donation-on-a-return" -> "examples/producer-application.hex"
+    "conviction-keeping-the-checkpoint-with-its-token" -> "examples/producer-checkpoint-refunding.hex"
     "conviction-with-its-two-empty-withdrawals" -> "examples/producer-checkpoint-refunding.hex"
     "conviction-withdrawing-one-lovelace" -> "examples/producer-checkpoint-refunding.hex"
     "conviction-with-a-third-withdrawal" -> "examples/producer-checkpoint-refunding.hex"

@@ -674,6 +674,14 @@ jobs:
       - name: Exact consumer model and simulator
         run: nix shell --no-write-lock-file path:./lean#lean nixpkgs#nodejs --command bash scripts/check-consumer-design.sh
 
+      # The consumer page in a real browser, with the browser and Playwright of the pinned
+      # nixpkgs; the check also turns itself red with an empty corpus and with a page that
+      # lacks one query of the corpus.
+      - name: Consumer page browser check
+        run: |
+          check=$(nix-build nix/consumer-browser.nix --no-out-link)
+          "$check/bin/consumer-browser-check" "$RUNNER_TEMP/consumer-browser"
+
       # The transition rows of the suspended machine equal a fresh run of the Lean driver.
       - name: Checkpoint suspension rows equal the Lean
         run: nix shell --no-write-lock-file path:./lean#lean github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#diffutils --command bash scripts/check-checkpoint-suspension-rows.sh

@@ -47,7 +47,7 @@ flowchart TD
 
 The `proof:` line is `proof: N folds from TXID to TXID#INDEX, root HEX`: the history that was replayed, from the transaction that created the registry to the output that holds its state now, and the root both give. A registration that is booked and not folded leaves the identifier `never-registered`, and the booking is listed after the answer.
 
-A proof is as of the state output it names, not of the moment the answer is printed. The holders of the token and the state are read one after the other, and a public provider may serve the two reads at different tips. A fold that lands between them can show an identifier the history records as active with no output holding its token: that is `unavailable`, and asking again clears it.
+A proof is as of the state output it names, not of the moment the answer is printed. The holders of the token and the state are read one after the other, and a public provider may serve the two reads at different tips. A fold that lands between them can show an identifier the history records as active with no output holding its token: that is `unavailable`. Asking again can clear a difference between two reads; a disagreement that stays is for the reader to take to another provider.
 
 A checkpoint under a claim, or suspended, prints its lines with no `status:` line: which status such a checkpoint has is not decided yet. `--qualified-export` refuses it, with `qualified-prefix: not verified: the checkpoint is under a claim or suspended`.
 

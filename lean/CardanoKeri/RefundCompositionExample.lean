@@ -313,9 +313,10 @@ private def fullTx : Transaction pledgeWorld fullWorld :=
 
 private def claimObs := observation [advanced, claimFunds] [claimedHeld] []
 private def claimWorld := advanceWorld pledgeWorld claimObs
-/-- The claim is opened by a ledger transaction of the world the pledge leaves: it spends the
-checkpoint (13) and the claimant's funds (18) and creates the claimed checkpoint (17) with the token;
-the rest, 14, is the fee. -/
+/-- A ledger step from the world the pledge leaves to one that holds a claimed checkpoint: it spends
+the checkpoint (13) and the claimant's funds (18) and creates the output (17) with the token; the
+rest, 14, is the fee. It is a ledger step only, not the opening of a claim: none of the premises of a
+suspension is stated of it. -/
 private def claimTx : Transaction pledgeWorld claimWorld :=
   ⟨106, claimObs, 14, by constructor <;> first | rfl | decide⟩
 
@@ -780,6 +781,7 @@ private def settlement : CarriedSuspension i settleTx where
   successor := fun _ => ⟨suspendedHeld, ⟨rfl, rfl⟩, ⟨rfl, _, rfl, rfl⟩, fun _ => ⟨rfl, rfl⟩,
     ⟨rfl, by decide⟩, (fun _ _ h => by cases h), (fun _ h => by cases h)⟩
   scriptInput := fun _ h => by cases h
+  donation := fun _ _ _ h => by simp [Suspension.SAction.advances] at h
   paid := by
     intro a
     by_cases h42 : a = 42
@@ -878,6 +880,7 @@ private def carries (c n : Nat) (ledger : ValidLedger initial (wall c n) (txnVie
     obtain ⟨out, created, carried, atScript, value⟩ := (successor rfl).2.2.2.2
     exact ⟨out, created, carried, fun _ => atScript, value, (fun _ _ h => by cases h), (fun _ h => by cases h)⟩
   scriptInput := fun _ h => by cases h
+  donation := fun _ _ _ _ => rfl
 
 /-- Given the claimed checkpoint refuted by the first rotation, when the successor is at the script holding
 109 lovelace and the token, then a transaction carries the step: the guards refuse faulty successors, not
@@ -1027,6 +1030,7 @@ private def carry (r t : Singular.TokenId)
   successor := fun _ => ⟨resultOut r, ⟨rfl, rfl⟩, datum, fun _ => ⟨rfl, rfl⟩, value,
     (fun _ _ h => by cases h), (fun _ h => by cases h)⟩
   scriptInput := fun _ h => by cases h
+  donation := fun _ _ _ _ => rfl
 
 /-- Given the spent checkpoint holding the identifier's token of the deployment's registry and of another,
 when the deployment's token stays in the successor, then a transaction carries the step. -/
@@ -1060,8 +1064,9 @@ theorem earlier_refutation_under_another_registry_is_not_carried :
 end EarlierRefutation
 
 /-- Given the funded initial world, when genesis, the two bookings, the fold, the advance, the
-pledge and the claim run, then the world the settlement runs in is reachable under the public
-registry model. -/
+pledge and the ledger step to the claimed checkpoint run, then the world the settlement runs in is
+reachable under the public registry model. That step is a ledger step only, not the opening of a
+claim. -/
 private theorem claim_world_reachable : Reach claimWorld :=
   neutral world_reachable claimTx (by decide) (by decide) (by decide) rfl rfl rfl
 

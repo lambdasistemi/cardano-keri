@@ -723,4 +723,31 @@ theorem suspended_topUp_with_two_script_outputs_refused (s : CarriedSuspension i
     exact List.mem_singleton.mp this
   exact differ ((one x xMember xScript xUnstaked).trans (one y yMember yScript yUnstaked).symm)
 
+/-! ## A refutation donates the treasury amount (issue 785) -/
+
+/-- Given an advance of a claimed checkpoint, by the claimed rotation or an earlier one, whose
+transaction donates to the treasury other than the treasury amount, then there is no such step
+(`checkpoint_register.ak:520`). -/
+theorem refutation_donating_another_amount_refused (s : CarriedSuspension i tx)
+    (live : Live) (claim : Suspension.Claim) (claimed : s.before = .claimed live claim)
+    (advance : IsAdvance s.action) (other : tx.observation.donation ≠ s.p.treasuryAmount) :
+    False := by
+  exact other (s.donation live claim claimed (by advancing advance))
+
+/-- Given the claimed checkpoint's own rotation, whose transaction donates to the treasury other than
+the treasury amount, then there is no such step (`checkpoint_register.ak:520`). -/
+theorem claimed_rotation_donating_another_amount_refused (s : CarriedSuspension i tx)
+    (live : Live) (claim : Suspension.Claim) (claimed : s.before = .claimed live claim)
+    (sn : Seq) (op : BondOp) (payee : Addr) (action : s.action = .base (.rotate sn op payee))
+    (other : tx.observation.donation ≠ s.p.treasuryAmount) : False := by
+  exact other (s.donation live claim claimed (by rw [action]; rfl))
+
+/-- Given the refutation of a claim by an earlier rotation, whose transaction donates to the treasury
+other than the treasury amount, then there is no such step (`checkpoint_register.ak:520`). -/
+theorem earlier_refutation_donating_another_amount_refused (s : CarriedSuspension i tx)
+    (live : Live) (claim : Suspension.Claim) (claimed : s.before = .claimed live claim)
+    (r : Suspension.Rotation) (payee : Addr) (action : s.action = .refuteEarlier r payee)
+    (other : tx.observation.donation ≠ s.p.treasuryAmount) : False := by
+  exact other (s.donation live claim claimed (by rw [action]; rfl))
+
 end CardanoKeri.Application.Custody.SpendRefusals

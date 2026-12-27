@@ -194,8 +194,8 @@ structure CarriedSuspension (i : Interpretation) {w w' : CandidateWorld}
   below), holding what `SuccessorValue` says. The successor of a conviction is the only output that holds
   the token, and the successor of a top-up is the only output at the script with no stake credential.
 
-  The claim minted by a suspension and the one a conviction and a top-up are asked for are not
-  modelled: what is stated of the two outputs is that both are at the script of the spent output. -/
+  A top-up is asked for no claim, and the two attestations of a conviction are modelled elsewhere. What
+  is not modelled is the request of a suspension. -/
   successor : action.realizedBySpend = true → ∃ out, tx.creates out ∧
     CarriesState i token aid out after ∧
     ((∀ amount, action ≠ .base (.topUp amount)) → SuccessorAtScript old out) ∧
@@ -205,6 +205,11 @@ structure CarriedSuspension (i : Interpretation) {w w' : CandidateWorld}
     (∀ amount, action = .base (.topUp amount) → scriptOutputs tx.observation old.credential = [out])
   scriptInput : ∀ amount, action = .base (.topUp amount) →
     scriptInputs tx.observation old.credential = [old]
+  /-- An advance of a claimed checkpoint, a refutation by its own rotation or by an earlier one, or the
+  claimed checkpoint's own rotation, donates exactly the treasury amount of a refuted stake
+  (`checkpoint_register.ak:520`). -/
+  donation : ∀ live claim, before = .claimed live claim → action.advances = true →
+    tx.observation.donation = p.treasuryAmount
 
 /-- The output reference a carried suspension spend consumes. -/
 def CarriedSuspension.spent {i : Interpretation} {w w' : CandidateWorld} {tx : Transaction w w'}

@@ -8,8 +8,9 @@ The signer's statements read a payment only at an address with no stake part, wh
 require the whole address the booking named, so an honest return to a refund address with a stake part
 was refused. The signer now reads a payment at exactly the address it is owed to, stake part included.
 
-Two things changed with it, and both are compared here with the model as it was, on the signer's whole
-acceptance of an application transaction (`ApplicationSignerAccepts`):
+Two things changed with it, and both are compared here with the model as it was, on the signer's
+acceptance of an application transaction without what a booking must name (`ApplicationPaymentsAccepted`;
+the rest of `ApplicationSignerAccepts` is compared in `Signer/BookingRefund.lean`):
 
 * **what is accepted now and was not** pays a refund at a whole address with a stake part
   (`return_accepted_only_now_pays_a_whole_address`);
@@ -111,7 +112,7 @@ theorem nothingButPaymentsBeforeB_iff (i : Interpretation) (release : PublishedR
   · simp only [List.all_eq_true, Bool.or_eq_true, beq_iff_eq]
     exact forall_congr' fun entry => forall_congr' fun _ => Decidable.or_iff_not_imp_left
 
-/-- `ApplicationSignerAccepts` as it was. -/
+/-- `ApplicationPaymentsAccepted` as it was. -/
 def ApplicationSignerAcceptsBefore (i : Interpretation) (env : Application.Env)
     (rp : CardanoKeri.Registry.Params) (cp : CardanoKeri.Checkpoint.Params)
     (release : PublishedRelease) (genesis : GenesisAmounts) (d : Scripts) (script : Nat → Bool)
@@ -341,7 +342,7 @@ theorem refund_is_exactly_what_is_owed (i : Interpretation) (env : Application.E
       (((requiredReturns i release o).filter fun other => other.1 == entry.1).map (·.2.2)).sum := by
   have stranger : owedToPayer i payer entry.2.1 = false := by
     simp [owedToPayer, notPayer, notPayersKey]
-  have exact_ := accepts.2.1.2.1 entry owes stranger
+  have exact_ := accepts.1.2.1.2.1 entry owes stranger
   unfold paidNaming paymentNaming owedNaming at exact_
   simpa only [Bool.and_assoc] using exact_
 
@@ -352,7 +353,7 @@ theorem return_accepted_only_now_pays_a_whole_address (i : Interpretation) (env 
     (rp : CardanoKeri.Registry.Params) (cp : CardanoKeri.Checkpoint.Params)
     (release : PublishedRelease) (genesis : GenesisAmounts) (d : Scripts) (script : Nat → Bool)
     (payer : Address) (o : Observation) (written : WrittenWithCredentials i payer o)
-    (now : ApplicationSignerAccepts i env rp cp release genesis d script payer o)
+    (now : ApplicationPaymentsAccepted i env rp cp release genesis d script payer o)
     (notBefore : ¬ ApplicationSignerAcceptsBefore i env rp cp release genesis d script payer o) :
     ∃ entry ∈ requiredReturns i release o,
       (i.addressOf entry.2.1).stakingCredential ≠ none ∧
@@ -457,7 +458,7 @@ theorem return_no_longer_accepted_is_paid_at_the_payers_stake_part (i : Interpre
     (payer : Address) (o : Observation) (written : WrittenWithCredentials i payer o)
     (booked : FoldedRequestsBooked i o)
     (before : ApplicationSignerAcceptsBefore i env rp cp release genesis d script payer o)
-    (notNow : ¬ ApplicationSignerAccepts i env rp cp release genesis d script payer o) :
+    (notNow : ¬ ApplicationPaymentsAccepted i env rp cp release genesis d script payer o) :
     ∃ entry ∈ requiredReturns i release o,
       i.addressOf entry.2.1 = ⟨payer.paymentCredential, none⟩ ∧ payer.stakingCredential ≠ none ∧
       (∃ x ∈ o.outputs, x.address = payer ∧ i.repays x = some entry.1) ∧
@@ -553,7 +554,7 @@ theorem plain_returns_are_judged_as_before (i : Interpretation) (env : Applicati
     (booked : FoldedRequestsBooked i o) (plainPayer : payer.stakingCredential = none)
     (plain : ∀ entry ∈ requiredReturns i release o,
       (i.addressOf entry.2.1).stakingCredential = none) :
-    ApplicationSignerAccepts i env rp cp release genesis d script payer o ↔
+    ApplicationPaymentsAccepted i env rp cp release genesis d script payer o ↔
       ApplicationSignerAcceptsBefore i env rp cp release genesis d script payer o := by
   constructor
   · intro now

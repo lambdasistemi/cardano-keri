@@ -1,8 +1,9 @@
-import CardanoKeri.Signer.WholeAddressControls
+import CardanoKeri.Signer.BookingRefundControls
 
 /-! The named observations of the whole-address mutants: the signer's whole acceptance of a return
-(`judged`, before and now), and what a checkpoint payment is read as. Every expected value is written by
-hand; the transactions are those of `Signer/WholeAddressControls.lean`. -/
+(`judged`, before and now), what a checkpoint payment is read as, and the signer's judgment of a booking.
+Every expected value is written by hand; the transactions are those of `Signer/WholeAddressControls.lean`
+and `Signer/BookingRefundControls.lean`. -/
 namespace CardanoKeri.Signer.WholeAddressControls
 open Singular SingularApplicationHeld CardanoKeri.Application
 open CardanoKeri.Signer CardanoKeri.Signer.Run
@@ -47,3 +48,34 @@ def probes : List (String × Bool) := [
 #eval probes.forM fun (name, value) => IO.println s!"PROBE {name} {value}"
 
 end CardanoKeri.Signer.WholeAddressControls
+
+namespace CardanoKeri.Signer.BookingRefundControls
+open Singular SingularApplicationHeld CardanoKeri.Application
+open CardanoKeri.Signer CardanoKeri.Signer.Run
+
+/-- The signer's judgment of a transaction, where the two requests refund `first` and `second`. -/
+def signs (first second : Nat) (payer : Address) (o : Observation) : Bool :=
+  applicationSignerAcceptsB (reading first second) aenv rp cp release runGenesis runScripts runScript payer o
+
+def bookingProbes : List (String × Bool) := [
+  ("bookingOwn", signs 42 0 (payerOf 42) (oneBooking (payerOf 42))),
+  ("bookingOwnStaked", signs 4277 0 ⟨42, some 77⟩ (oneBooking ⟨42, some 77⟩)),
+  ("bookingBenefactor", signs 6 0 (payerOf 6) (oneBooking (payerOf 6))),
+  ("bookingSomebodyElse", !signs 42 0 (payerOf 6) (oneBooking (payerOf 6))),
+  ("bookingStrangersStakePart", !signs 4278 0 ⟨42, some 77⟩ (oneBooking ⟨42, some 77⟩)),
+  ("bookingPayersKeyAlone", !signs 42 0 ⟨42, some 77⟩ (oneBooking ⟨42, some 77⟩)),
+  ("bookingOtherPaymentPart", !signs 677 0 ⟨42, some 77⟩ (oneBooking ⟨42, some 77⟩)),
+  ("twoBookingsOwn",
+    signs 42 42 (payerOf 42) (twoBookings (payerOf 42) [.bookRegistration 0, .bookRegistration 1])),
+  ("secondBookingRead",
+    !signs 42 6 (payerOf 42) (twoBookings (payerOf 42) [.bookRegistration 0, .bookRegistration 1])),
+  ("bookingAfterAFold",
+    !signs 42 6 (payerOf 6) (foldAndBooking (payerOf 6) [.foldRegistration ⟨95, 3⟩ 1, .bookRegistration 0])),
+  ("bookingBeforeAFold",
+    !signs 42 6 (payerOf 6) (foldAndBooking (payerOf 6) [.bookRegistration 0, .foldRegistration ⟨95, 3⟩ 1])),
+  ("returnNotRead", signs 42 0 (payerOf 6) returnObs),
+  ("foldNotRead", signs 42 0 (payerOf 6) foldedObs)]
+
+#eval bookingProbes.forM fun (name, value) => IO.println s!"PROBE {name} {value}"
+
+end CardanoKeri.Signer.BookingRefundControls

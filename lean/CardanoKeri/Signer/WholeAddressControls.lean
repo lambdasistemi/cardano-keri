@@ -68,13 +68,13 @@ def returnPaying (payer : Address) (outputs : List ObservedOutput) : Observation
 def refundAt (index : Nat) (stake : Option Nat) (amount : Nat) : ObservedOutput :=
   { cash 104 index 42 amount with datum := .application 802, stakingCredential := stake }
 
-/-- The signer's whole acceptance of a return: before, and now. -/
+/-- The signer's acceptance of a return, without what a booking must name: before, and now. -/
 def judged (reading : Interpretation) (payer : Address) (outputs : List ObservedOutput) : Bool × Bool :=
   let o := returnPaying payer outputs
   (acceptedBefore reading aenv rp cp release o &&
       nothingButPaymentsBeforeB reading release runGenesis payer o &&
       onlyDeploymentScriptsB runScripts runScript o,
-    applicationSignerAcceptsB reading aenv rp cp release runGenesis runScripts runScript payer o)
+    applicationPaymentsAcceptedB reading aenv rp cp release runGenesis runScripts runScript payer o)
 
 /-- **An honest return to an address with a stake part is accepted now**, in one payment or in two. -/
 theorem honest_return_to_a_stake_part_accepted :

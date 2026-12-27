@@ -17,6 +17,9 @@ around the declared shape of `Signer/Shapes.lean`.
 | commitment open, reveal, sweep | the declared shapes `commitmentOpenAccepts`, `commitmentRevealAccepts`, `commitmentSweepAccepts` |
 | attestation mint and burn | the declared shapes `attestationMintAccepts`, `attestationBurnAccepts` |
 
+The application steps carry one more statement of the signer's own, `BookingsRefundSigner`: a booking
+the signer accepts names the signer's own address as the refund address. The validators accept any.
+
 The burn of an attestation carries one more statement of the signer's own, `BurnsOnlyChosen`:
 the validator accepts any all-negative mint under its policy, and the signer's step is to burn
 the attestation it chose. -/
@@ -31,20 +34,89 @@ open CardanoKeri.Checkpoint CardanoKeri.Checkpoint.Examples
 
 /-! ## Application steps (and the checkpoint's register, which is the registry fold) -/
 
-/-- The signer accepts an application transaction. -/
-def ApplicationSignerAccepts (i : Interpretation) (env : Application.Env) (rp : CardanoKeri.Registry.Params)
+/-- The signer's acceptance of an application transaction without what a booking must name: the step
+accepts it, nothing but the step's payments leaves the payer, and only the deployment's scripts run. -/
+def ApplicationPaymentsAccepted (i : Interpretation) (env : Application.Env) (rp : CardanoKeri.Registry.Params)
     (cp : CardanoKeri.Checkpoint.Params) (release : PublishedRelease) (genesis : GenesisAmounts)
     (d : Scripts)
     (script : Nat → Bool) (payer : Address) (o : Observation) : Prop :=
   accepted i env rp cp release o = true ∧ NothingButPayments i release genesis payer o ∧
     OnlyDeploymentScripts d script o
 
-def applicationSignerAcceptsB (i : Interpretation) (env : Application.Env) (rp : CardanoKeri.Registry.Params)
+def applicationPaymentsAcceptedB (i : Interpretation) (env : Application.Env) (rp : CardanoKeri.Registry.Params)
     (cp : CardanoKeri.Checkpoint.Params) (release : PublishedRelease) (genesis : GenesisAmounts)
     (d : Scripts)
     (script : Nat → Bool) (payer : Address) (o : Observation) : Bool :=
   accepted i env rp cp release o && nothingButPaymentsB i release genesis payer o &&
     onlyDeploymentScriptsB d script o
+
+/-- The Bool mirror of `ApplicationPaymentsAccepted` agrees with it. -/
+theorem applicationPaymentsAcceptedB_iff (i : Interpretation) (env : Application.Env)
+    (rp : CardanoKeri.Registry.Params) (cp : CardanoKeri.Checkpoint.Params)
+    (release : PublishedRelease) (genesis : GenesisAmounts) (d : Scripts)
+    (script : Nat → Bool) (payer : Address) (o : Observation) :
+    applicationPaymentsAcceptedB i env rp cp release genesis d script payer o = true ↔
+      ApplicationPaymentsAccepted i env rp cp release genesis d script payer o := by
+  unfold applicationPaymentsAcceptedB ApplicationPaymentsAccepted
+  rw [Bool.and_eq_true, Bool.and_eq_true, nothingButPaymentsB_iff, onlyDeploymentScriptsB_iff, and_assoc]
+
+/-- **A booking the signer accepts names the signer's own address, the whole of it, as the refund
+address.** Money a booking gets back returns to the address the request names, so every request the
+transaction books names the payer's. A termination booking names no refund address. -/
+def BookingsRefundSigner (i : Interpretation) (payer : Address) (o : Observation) : Prop :=
+  ∀ index output data, Application.Action.bookRegistration index ∈ o.actions →
+    o.outputs[index]? = some output → decoded i.decode output = some (.registration data) →
+    i.addressOf data.refundAddress = payer
+
+/-- What `BookingsRefundSigner` asks of one action. -/
+def bookingRefundsSignerB (i : Interpretation) (payer : Address) (o : Observation) :
+    Application.Action → Bool
+  | .bookRegistration index => match o.outputs[index]? with
+    | some output => match decoded i.decode output with
+      | some (.registration data) => i.addressOf data.refundAddress == payer
+      | _ => true
+    | none => true
+  | _ => true
+
+def bookingsRefundSignerB (i : Interpretation) (payer : Address) (o : Observation) : Bool :=
+  o.actions.all (bookingRefundsSignerB i payer o)
+
+/-- The Bool mirror of `BookingsRefundSigner` agrees with it. -/
+theorem bookingsRefundSignerB_iff (i : Interpretation) (payer : Address) (o : Observation) :
+    bookingsRefundSignerB i payer o = true ↔ BookingsRefundSigner i payer o := by
+  unfold bookingsRefundSignerB BookingsRefundSigner
+  rw [List.all_eq_true]
+  constructor
+  · intro all index output data booked here reads
+    have one := all _ booked
+    simpa only [bookingRefundsSignerB, here, reads, beq_iff_eq] using one
+  · intro each a member
+    unfold bookingRefundsSignerB
+    split
+    · rename_i index
+      split
+      · rename_i output here
+        split
+        · rename_i data reads
+          exact beq_iff_eq.mpr (each index output data member here reads)
+        · rfl
+      · rfl
+    · rfl
+
+/-- The signer accepts an application transaction. -/
+def ApplicationSignerAccepts (i : Interpretation) (env : Application.Env) (rp : CardanoKeri.Registry.Params)
+    (cp : CardanoKeri.Checkpoint.Params) (release : PublishedRelease) (genesis : GenesisAmounts)
+    (d : Scripts)
+    (script : Nat → Bool) (payer : Address) (o : Observation) : Prop :=
+  ApplicationPaymentsAccepted i env rp cp release genesis d script payer o ∧
+    BookingsRefundSigner i payer o
+
+def applicationSignerAcceptsB (i : Interpretation) (env : Application.Env) (rp : CardanoKeri.Registry.Params)
+    (cp : CardanoKeri.Checkpoint.Params) (release : PublishedRelease) (genesis : GenesisAmounts)
+    (d : Scripts)
+    (script : Nat → Bool) (payer : Address) (o : Observation) : Bool :=
+  applicationPaymentsAcceptedB i env rp cp release genesis d script payer o &&
+    bookingsRefundSignerB i payer o
 
 /-- The Bool mirror of `ApplicationSignerAccepts` agrees with it. -/
 theorem applicationSignerAcceptsB_iff (i : Interpretation) (env : Application.Env)
@@ -54,7 +126,7 @@ theorem applicationSignerAcceptsB_iff (i : Interpretation) (env : Application.En
     applicationSignerAcceptsB i env rp cp release genesis d script payer o = true ↔
       ApplicationSignerAccepts i env rp cp release genesis d script payer o := by
   unfold applicationSignerAcceptsB ApplicationSignerAccepts
-  rw [Bool.and_eq_true, Bool.and_eq_true, nothingButPaymentsB_iff, onlyDeploymentScriptsB_iff, and_assoc]
+  rw [Bool.and_eq_true, applicationPaymentsAcceptedB_iff, bookingsRefundSignerB_iff]
 
 /-! ## Checkpoint steps
 
@@ -252,7 +324,8 @@ theorem attestationBurnSignerAcceptsB_iff (t : AttestationTerms) (d : Scripts)
 macro "signer_decide" : tactic =>
   `(tactic| first | decide | (simp only [← nothingButPaymentsB_iff, ← nothingButPaymentsOfB_iff,
       ← onlyDeploymentScriptsB_iff, ← checkpointNothingButPaymentsB_iff, ← burnsOnlyChosenB_iff,
-      ← applicationSignerAcceptsB_iff, ← commitmentOpenSignerAcceptsB_iff,
+      ← applicationSignerAcceptsB_iff, ← applicationPaymentsAcceptedB_iff,
+      ← bookingsRefundSignerB_iff, ← commitmentOpenSignerAcceptsB_iff,
       ← commitmentRevealSignerAcceptsB_iff, ← commitmentSweepSignerAcceptsB_iff,
       ← attestationMintSignerAcceptsB_iff, ← attestationBurnSignerAcceptsB_iff]; decide))
 

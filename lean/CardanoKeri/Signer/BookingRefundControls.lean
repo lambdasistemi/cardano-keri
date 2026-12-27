@@ -55,7 +55,8 @@ theorem requests_are_two (first second raw : Nat) (h : requests first second raw
   · contradiction
 
 /-- The run's interpretation, where the two requests refund `first` and `second`, their two approvals
-differ, and the datum each commits records its own refund address. -/
+differ, and the datum each commits records its own refund address. Datum 779 is the run's convicted
+checkpoint. -/
 def reading (first second : Nat) : Interpretation :=
   { i with
     code := fun p => match p with
@@ -63,7 +64,8 @@ def reading (first second : Nat) : Interpretation :=
       | other => i.code other
     decode := requests first second
     decodeCheckpoint := fun raw => if raw = 777 then some (committed 11 first)
-      else if raw = 776 then some (committed 12 second) else none
+      else if raw = 776 then some (committed 12 second)
+      else if raw = 779 then i.decodeCheckpoint 779 else none
     addressOf := written
     addressOf_plain := by intro raw; unfold written; grind
     addressOf_credential := by intro raw; unfold written; grind
@@ -80,7 +82,8 @@ def reading (first second : Nat) : Interpretation :=
       have two : raw ≠ 702 := fun same => h (by subst same; decide)
       have three : raw ≠ 777 := fun same => h (by subst same; decide)
       have four : raw ≠ 776 := fun same => h (by subst same; decide)
-      refine ⟨?_, old.2.1, by simp [three, four], old.2.2.2⟩
+      have five : raw ≠ 779 := fun same => h (by subst same; decide)
+      refine ⟨?_, old.2.1, by simp [three, four, five], old.2.2.2⟩
       exact Decidable.byContradiction fun c =>
         (requests_are_two first second raw c).elim one two
     requestNotCheckpoint := by
@@ -128,6 +131,14 @@ def terminationBooking (payer : Address) : Observation :=
     inputs := [convicted, owned payer terminationFunds]
     outputs := [bookedRequest, owned payer (cash 200 1 0 10)] }
 
+/-- Two bookings with a termination booking between them, paid by `payer`, with a fee of 1. -/
+def bookingAfterTwoActions (payer : Address) : Observation :=
+  let two := twoBookings payer []
+  observation (convicted :: two.inputs) (two.outputs ++ [{ bookedRequest with reference := ⟨100, 3⟩ }])
+    (two.assets.mint ++ [(terminationToken, 1)])
+    [.bookRegistration 0, .bookTermination convicted.reference 3 rid 11, .bookRegistration 1]
+    [record] [7, 51] ⟨0, 1⟩
+
 /-- The ledger's balance, the validator, the signer without what a booking must name, and the signer. -/
 def judge (terms : Interpretation) (payer : Address) (o : Observation) (fee : Nat := 0) :
     Bool × Bool × Bool × Bool :=
@@ -174,6 +185,12 @@ theorem every_booking_is_read :
       (twoBookings (payerOf 42) [.bookRegistration 0, .bookRegistration 1]) = refused ∧
     judge (reading 6 42) (payerOf 42)
       (twoBookings (payerOf 42) [.bookRegistration 1, .bookRegistration 0]) = refused := by
+  decide
+
+/-- **A booking after two other actions is read**: the third action books the request that refunds 6. -/
+theorem booking_after_two_actions_is_read :
+    judge (reading 42 42) (payerOf 42) (bookingAfterTwoActions (payerOf 42)) 1 = passes ∧
+    judge (reading 42 6) (payerOf 42) (bookingAfterTwoActions (payerOf 42)) 1 = refused := by
   decide
 
 /-- **A booking beside a fold is read, before it and after it, and the fold is not**: the request folded

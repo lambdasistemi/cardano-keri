@@ -1,0 +1,118 @@
+{-# LANGUAGE OverloadedStrings #-}
+
+{- |
+Module      : E2E.Registry.IdentifierStatus
+Description : What the built ckeri says of one identifier at each step of its story
+
+The termination journey of a convicted identity runs on the chain behind the provider the commands read, and at each of its
+steps the built @ckeri status@ and @ckeri checkpoint@ are asked about the identifier: before its booking, booked, folded,
+advanced, convicted, its termination booked, and folded. A second identifier that nothing was ever booked for is asked before
+and after. Every expectation is the status the model gives that step (lean\/CardanoKeri\/ReaderStatus.lean), and each output
+reference is the one the journey itself holds.
+-}
+module E2E.Registry.IdentifierStatus (
+    identifierStatusJourney,
+) where
+
+import Cardano.KERI.AID.Application (RegistryIdentity (..))
+import Cardano.KERI.AID.E2E.DevnetTerms (checkpointJourneyTerms)
+import Cardano.KERI.Deployment.KEL (InceptionExport (..), parseInceptionExport)
+import Cardano.KERI.Deployment.Registry (RegistryScripts (..))
+import Cardano.KERI.Deployment.Registry.Command.Common (renderTxIn)
+import Cardano.KERI.Deployment.Registry.Transaction.Types (scriptOfProgram)
+import Cardano.KERI.Deployment.Script (Observers (..), ScriptArtifact (..))
+import Cardano.Ledger.Mary.Value (AssetName (..))
+import Cardano.Node.Client.N2C.Types (LSQChannel, LTxSChannel)
+import Control.Monad (forM, forM_, unless, void)
+import Data.ByteString qualified as BS
+import Data.ByteString.Short qualified as SBS
+import Data.List (isInfixOf, isPrefixOf)
+import Data.Text qualified as Text
+import E2E.Checkpoint.Builders
+import E2E.Checkpoint.Devnet
+import E2E.Checkpoint.Scenarios
+import E2E.Registry.InstalledDeploy (freshScratch, providerArgsFor)
+import E2E.Registry.Termination (Between (..), terminationJourneyReading)
+import Paths_cardano_keri (getDataFileName)
+import Singular.Registry.StateToken (renderStateToken)
+import System.Directory qualified as Dir
+import System.Environment (getEnvironment)
+import System.Exit (ExitCode (..))
+import System.FilePath ((</>))
+import System.Process qualified as Proc
+
+identifierStatusJourney :: Integer -> FilePath -> LSQChannel -> LTxSChannel -> IO ()
+identifierStatusJourney _startMs socket lsq ltxs = do
+    blueprintPath <- resolveAttestedBlueprintPath
+    providerFlags <- providerArgsFor socket
+    env <- deployCheckpointEnv False checkpointJourneyTerms blueprintPath lsq ltxs
+    -- the commands derive the registry from the chain and ask for every script of the release, the claim policy and the chunk
+    -- certificate among them, which the library journeys publish only when they use them
+    let scripts = envRegistry env
+        publish label program = void (deployReferenceScript env label (scriptOfProgram program))
+    publish "claim policy reference deployment" (artifactProgram (scriptsClaim scripts))
+    forM_ (observerChunkCertificate (scriptsObservers scripts)) $
+        publish "chunk certificate reference deployment" . artifactProgram
+    fixture <- loadConvictStoryFixture
+    otherPath <- getDataFileName "deployment-test/fixtures/keripy-joint-handover.cesr"
+    other <- BS.readFile otherPath >>= either fail (pure . Text.unpack . inceptionAid) . parseInceptionExport
+    scratch <- freshScratch "identifier-status"
+    inherited <- getEnvironment
+    let workDir = scratch </> "work"
+        identifier = Text.unpack (inceptionAid (rsRegistration (fsFirstRotation fixture)))
+        token = Text.unpack (renderStateToken (statePolicyId env, AssetName (SBS.toShort (registryName (registryIdentity env)))))
+        run command aid = do
+            let arguments = [command, "--aid", aid, "--state-token", token, "--blueprint", blueprintPath] <> providerFlags
+                state = ("XDG_STATE_HOME", scratch </> "state") : filter ((/= "XDG_STATE_HOME") . fst) inherited
+            (code, out, err) <-
+                withinSecs 300 ("ckeri " <> command) $
+                    Proc.readCreateProcessWithExitCode (Proc.proc "ckeri" arguments){Proc.cwd = Just workDir, Proc.env = Just state} ""
+            dbg ("ckeri " <> command <> " exit " <> show code <> "\nstdout:\n" <> out <> "\nstderr:\n" <> err)
+            unless (code == ExitSuccess) $ fail ("ckeri " <> command <> " of " <> aid <> " ended " <> show code <> ": " <> err)
+            pure (lines out)
+        -- both commands, which say the same; a waiting booking's time left is not compared
+        says step aid wanted = do
+            answers <- forM ["status", "checkpoint"] $ \command -> run command aid
+            let steady = filter (not . ("pending-request: " `isPrefixOf`))
+            out <- case answers of
+                [status, checkpoint] | steady status == steady checkpoint -> pure status
+                _ -> fail (step <> ": status and checkpoint do not say the same: " <> show answers)
+            forM_ wanted $ \(what, holds) ->
+                unless (any holds out) $ fail (step <> ": no line " <> what <> " in " <> unlines out)
+            unless (any ("checkpoint" `isPrefixOf`) out) $ fail (step <> ": no line begins checkpoint in " <> unlines out)
+        line text = (show text, (== text))
+        begins text = ("beginning " <> show text, (text `isPrefixOf`))
+        neverRegistered folds = [line "status: never-registered", begins ("proof: " <> folds <> " from ")]
+        stage name checkpoint = case (name, checkpoint) of
+            (Standing, Just live) ->
+                says "advanced" identifier [line "status: active", line ("checkpoint-output: " <> renderTxIn (fst (checkpointUtxo live)))]
+            (Pending, Just convicted) ->
+                let holding = renderTxIn (fst (checkpointUtxo convicted))
+                 in says "convicted" identifier [line "status: pending-termination", line ("holder: convicted checkpoint " <> holding)]
+            (Terminated, Nothing) -> says "terminated" identifier [line "status: terminal", begins "proof: 2 folds from "]
+            _ -> fail "the termination journey handed a stage this journey does not read"
+        between =
+            Between
+                { betweenBooked =
+                    says
+                        "booked"
+                        identifier
+                        ( neverRegistered "0 folds"
+                            <> [("of the waiting booking", \l -> "pending-request: " `isPrefixOf` l && "booked, not folded yet" `isInfixOf` l)]
+                        )
+                , betweenFolded = says "folded" identifier [line "status: active"]
+                , betweenTerminationBooked = \request ->
+                    says
+                        "termination booked"
+                        identifier
+                        [ line "status: pending-termination"
+                        , line ("holder: termination request " <> renderTxIn request)
+                        , line "checkpoint: none (the booked termination holds its token)"
+                        ]
+                }
+    Dir.createDirectory workDir
+    says "before any booking" identifier (neverRegistered "0 folds")
+    says "another identifier, before any booking" other (neverRegistered "0 folds")
+    terminationJourneyReading between env stage
+    says "terminated, after the refused booking of the terminated key" identifier [line "status: terminal"]
+    says "another identifier, after the folds" other (neverRegistered "2 folds")

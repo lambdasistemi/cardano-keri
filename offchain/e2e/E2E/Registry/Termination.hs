@@ -8,6 +8,8 @@ Description : The termination of a convicted identity
 -}
 module E2E.Registry.Termination (
     terminationJourney,
+    Between (..),
+    terminationJourneyReading,
 ) where
 
 import Cardano.KERI.AID.Application (Action (..), ApplicationParameters (..), RegistrationData (..), RegistryIdentity (..), SpendAction (..), actionData, spendActionData)
@@ -552,7 +554,21 @@ after its deadline. The observer is handed the standing checkpoint before the
 conviction, the pending output the conviction left, and the terminal state.
 -}
 terminationJourney :: CheckpointEnv -> Observer -> IO ()
-terminationJourney env observe = do
+terminationJourney = terminationJourneyReading (Between (pure ()) (pure ()) (const (pure ())))
+
+-- | What a reader of the identity does at the steps of its story that hand an 'Observer' no checkpoint.
+data Between = Between
+    { betweenBooked :: IO ()
+    -- ^ its registration booked and not folded
+    , betweenFolded :: IO ()
+    -- ^ its registration folded
+    , betweenTerminationBooked :: TxIn -> IO ()
+    -- ^ its termination booked, the request holding its token, and not folded
+    }
+
+-- | 'terminationJourney', stopping for a reader of the identity at each step.
+terminationJourneyReading :: Between -> CheckpointEnv -> Observer -> IO ()
+terminationJourneyReading between env observe = do
     fixture <- loadConvictStoryFixture
     references <- deployRegisterReferences env
     checkpointRef <- requireJust "checkpoint reference is absent" (listToMaybe references)
@@ -566,7 +582,7 @@ terminationJourney env observe = do
         folder = terminationFolderParty
         regFixture = rsRegistration (fsFirstRotation fixture)
     active <-
-        prepareConvictActive env references checkpointRef advanceRef "TERMINATION" fixture
+        prepareConvictActiveReading (betweenBooked between) (betweenFolded between) env references checkpointRef advanceRef "TERMINATION" fixture
     observe Standing (Just active)
     convictPlan <-
         prepareLiveEntitlement
@@ -708,6 +724,7 @@ terminationJourney env observe = do
         burnTx
     unchangedSince env "the burn without the fold" afterBooking
 
+    betweenTerminationBooked between requestIn
     -- the terminating fold, by another party
     folderCoinBefore <- walletCoin env folder
     foldTxId <-

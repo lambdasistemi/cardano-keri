@@ -15,6 +15,7 @@ of the hosted run.
 -}
 module RegistryDeployE2ESpec (spec) where
 
+import E2E.Registry.IdentifierStatus (identifierStatusJourney)
 import System.Environment (lookupEnv)
 import Test.Hspec
 
@@ -50,6 +51,10 @@ spec = do
         it
             "deploys, books the same identity twice with one wallet, folds the first with another and delivers the checkpoint, refuses the fold of the second booking, a key the registry already holds, refuses a third registration, refuses a return before the deadline, refuses a booking below the floor at the node's evaluation and accepts it at the floor, and after the deadline a third wallet returns the second booking: the refund address receives all but the tip and the returner keeps it"
             (stagedFacadeDevnetStarted True 1_200 (registryBookingJourney FoldWithKeyFile))
+    describe "#239 ckeri status and ckeri checkpoint give one status for an identifier" $
+        it
+            "asked at each step of one identifier's story: never registered before its booking and while it waits, active once folded and advanced, pending termination once convicted and once its termination is booked, terminal once that is folded; an identifier nothing was booked for stays never registered"
+            (stagedFacadeDevnetStarted True 1_800 identifierStatusJourney)
     describe "#621 ckeri registry booking, fold and return through the external route: staged, inspected, signed offline, sent by Singular" $
         it
             "stages each command's bundle for the party's address with nothing sent, passes the pre-signing inspection and refuses its violated copies, signs from the party's vault offline, has Singular send it, and then finds the booking on the chain, the checkpoint delivered by the fold and the refund and tip of the return"

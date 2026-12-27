@@ -15,6 +15,7 @@ module E2E.Checkpoint.Scenarios (
     settledFreeze,
     productionRegisterConvictScenario,
     prepareConvictActive,
+    prepareConvictActiveReading,
     advanceRejection,
     hashProofMintOldCostRejection,
     rejectionIsOldCostPlominBoundary,
@@ -478,11 +479,26 @@ prepareConvictActive ::
     String ->
     ConvictStoryFixture ->
     IO CheckpointInput
-prepareConvictActive env references checkpointRef advanceRef row fixture = do
+prepareConvictActive = prepareConvictActiveReading (pure ()) (pure ())
+
+-- | 'prepareConvictActive', with what a reader of the identity does once its registration is booked, and once it is folded.
+prepareConvictActiveReading ::
+    IO () ->
+    IO () ->
+    CheckpointEnv ->
+    [(TxIn, TxOut ConwayEra)] ->
+    (TxIn, TxOut ConwayEra) ->
+    MoveReferences ->
+    String ->
+    ConvictStoryFixture ->
+    IO CheckpointInput
+prepareConvictActiveReading booked folded env references checkpointRef advanceRef row fixture = do
     let firstRotation = fsFirstRotation fixture
         recordedRotation = fsResponseRotation fixture
     (registered, _) <-
-        productionRegisterScenarioUsingReferences
+        productionRegisterScenarioReading
+            booked
+            folded
             env
             references
             (rsRegistration firstRotation)
@@ -1367,9 +1383,20 @@ productionRegisterScenarioUsingReferences ::
     [(TxIn, TxOut ConwayEra)] ->
     InceptionExport ->
     IO (CheckpointInput, (TxIn, TxOut ConwayEra))
-productionRegisterScenarioUsingReferences env references fixture = do
+productionRegisterScenarioUsingReferences = productionRegisterScenarioReading (pure ()) (pure ())
+
+-- | 'productionRegisterScenarioUsingReferences', stopping for a reader between the booking and the fold, and after the fold.
+productionRegisterScenarioReading ::
+    IO () ->
+    IO () ->
+    CheckpointEnv ->
+    [(TxIn, TxOut ConwayEra)] ->
+    InceptionExport ->
+    IO (CheckpointInput, (TxIn, TxOut ConwayEra))
+productionRegisterScenarioReading booked folded env references fixture = do
     checkpointRef <- requireJust "checkpoint_register reference is absent" (listToMaybe references)
     booking <- bookRegistration env fixture
+    booked
     (foldTxId, validity) <- foldRegistration env folderParty booking
     let facts = registeredFacts env fixture (bookingValidity booking)
     delivered <-
@@ -1381,6 +1408,7 @@ productionRegisterScenarioUsingReferences env references fixture = do
             >>= requireJust "the delivered checkpoint did not settle"
     dbg ("registration fold transaction " <> show foldTxId)
     dbg ("fold validity " <> show validity)
+    folded
     pure
         ( CheckpointInput
             { checkpointUtxo = delivered

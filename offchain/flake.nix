@@ -1488,6 +1488,7 @@
                 matches = [
                   "#351 ckeri registry register and fold"
                   "#706 ckeri registry register of an event over 1,024 bytes"
+                  "#239 ckeri status and ckeri checkpoint give one status"
                 ];
                 protocol11 = externalWindowGenesis;
               };

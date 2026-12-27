@@ -1121,6 +1121,7 @@ test-suite e2e-tests
     E2E.Checkpoint.Scenarios
     E2E.Checkpoint.TopUp
     E2E.Registry.Denominators
+    E2E.Registry.IdentifierStatus
     E2E.Registry.InstalledBookFold
     E2E.Registry.InstalledDeploy
     E2E.Registry.Library

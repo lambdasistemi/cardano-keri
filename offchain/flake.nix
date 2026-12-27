@@ -611,6 +611,9 @@
               bash ${../scripts/check-booking-refund-rule.sh} ${../rules} ${../scripts/rule-addresses.sh}
               bash ${../scripts/check-only-the-deployments-scripts-rule.sh} ${../rules}
               bash ${../scripts/check-only-registry-tokens-rule.sh} ${../rules}
+              bash ${
+                ../scripts/check-openings-refused.sh
+              } ${../rules} ${../rules-packages}
               bash ${../scripts/check-outside-the-outputs-rule.sh} ${../rules}
               bash ${../scripts/check-fee-and-collateral-warnings.sh} ${../rules}
             '';

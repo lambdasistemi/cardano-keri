@@ -154,11 +154,21 @@ below are generated from them (`gen-table.pl`) with no hand edit.
 Four rows later stopped applying, because the Lean they edit had moved: `T1`, `T2` and `A4-of` of
 the first campaign and `A-flowpaid-dropped` of the second. Their edits were rewritten to change the
 same guards as they are stated now, and each was run again on 27 December 2026. Each fails every
-declaration its recorded line names. `T1`, `T2` and `A-flowpaid-dropped` also fail
-`Controls.refutation_donates_its_treasury_amount`, which an edit that changes nothing fails too, and
-`A4-of` also fails `Controls.commitment_and_attestation_steps_donate_nothing`. `T1` is now the same
-edit as `D10-protection-dues-dropped` of the donation campaign. The tables and the recorded results
-are those of the earlier runs.
+declaration its recorded line names, and `A4-of` also fails
+`Controls.commitment_and_attestation_steps_donate_nothing`. `T1` is now the same edit as
+`D10-protection-dues-dropped` of the donation campaign. The tables and the recorded results are those
+of the earlier runs.
+
+**A fault of the harness in the recorded runs.** A pass that replaced proofs by `sorry` ran past a
+proof already replaced on its own line and into the declarations after it, among them the `Decidable`
+instance of `DonationIs`. `Controls.refutation_donates_its_treasury_amount` then stalled for every
+edit, the edit that changes nothing included, and the stall was written down as *evaluation false*.
+That diagnostic was never a kill: the theorem holds. The harness now keeps a replacement within its
+declaration, and where `signer_decide` stalls it asks `decide` alone instead of recording the stall.
+With that, the edit that changes nothing fails no declaration and the four rows above no longer
+report that theorem, while `D7-donation-at-least` and `D8-donation-at-most`, built again, still fail
+it by evaluation. No other row was run again, so where a recorded line counts another stalled proof
+as evaluation false, that is the word of the earlier harness.
 
 **What counts as a kill.** A failing declaration stops the modules that import its module, and a
 helper lemma whose proof breaks says nothing about the declarations that use it. So after a
@@ -170,6 +180,9 @@ builds again until the stage builds; each failure is recorded with
   proof no longer goes through, which alone says nothing of the statement), and
 * its **role**: *states* (the declaration is, or its statement mentions, a definition the edit
   lies in), else *helper* (its name occurs in another declaration of the library), else *leaf*.
+
+A stall of `signer_decide` (the message of its rewriting step, with nothing left to rewrite) is
+neither: the proof is asked again with `decide`.
 
 A mutant is **killed** when a leaf fails by evaluation (a named control or a refusal row judges a
 transaction the other way) or a `*_iff` mirror theorem fails (an edit to a Bool mirror alone
@@ -619,10 +632,10 @@ of the third column, and the others failed too.
 ### Reading the campaign
 
 * **`nothing-changed`** is the campaign's own control: an edit that changes a space. It is recorded
-  as not killed: the control it names holds. Its line lists the one failure it has,
-  `Controls.refutation_donates_its_treasury_amount`, which therefore fails in the harness whatever is
-  edited (the same theorem builds in the tree itself). It stands on every line of the results and is
-  evidence of nothing.
+  as not killed: the control it names holds. Its recorded line lists one failure,
+  `Controls.refutation_donates_its_treasury_amount`, which was the fault of the harness described
+  under *Campaign results* and stands on every line of these results as evidence of nothing. Built
+  again with the fault repaired, the edit fails no declaration.
 * **A first recording was wrong.** It printed any failed build as a kill, this no-op included. The
   harness now asks for the named control (`signer-mutants/one.sh`), and both campaigns were run again.
 * **What a fourth or a fifth campaign does not show.** Two of the six actions of the application have
@@ -655,5 +668,5 @@ the one the campaign names.
 | `return-not-counted` | what comes back counts as lost | `what_comes_back_is_not_at_risk` |
 | `weaker-taken-for-stricter` | a weaker choice of levels passes for a stricter one | `a_weaker_choice_is_not_stricter` |
 
-`nothing-changed` is the control of the campaign, as in the fourth: it is not killed, and its line
-shows what any edit reports.
+`nothing-changed` is the control of the campaign, as in the fourth: it is not killed, and the one
+failure on its recorded line is that same fault of the harness.

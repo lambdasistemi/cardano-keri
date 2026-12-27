@@ -1,9 +1,11 @@
 import CardanoKeri.Signer.BookingRefundControls
+import CardanoKeri.Signer.CommitmentPayeeControls
 
 /-! The named observations of the whole-address mutants: the signer's whole acceptance of a return
-(`judged`, before and now), what a checkpoint payment is read as, and the signer's judgment of a booking.
-Every expected value is written by hand; the transactions are those of `Signer/WholeAddressControls.lean`
-and `Signer/BookingRefundControls.lean`. -/
+(`judged`, before and now), what a checkpoint payment is read as, and the signer's judgment of a booking
+and of the opening of a commitment. Every expected value is written by hand; the transactions are those of
+`Signer/WholeAddressControls.lean`, `Signer/BookingRefundControls.lean` and
+`Signer/CommitmentPayeeControls.lean`. -/
 namespace CardanoKeri.Signer.WholeAddressControls
 open Singular SingularApplicationHeld CardanoKeri.Application
 open CardanoKeri.Signer CardanoKeri.Signer.Run
@@ -83,3 +85,29 @@ def bookingProbes : List (String × Bool) := [
 #eval bookingProbes.forM fun (name, value) => IO.println s!"PROBE {name} {value}"
 
 end CardanoKeri.Signer.BookingRefundControls
+
+namespace CardanoKeri.Signer.CommitmentPayeeControls
+open Singular SingularApplicationHeld CardanoKeri.Application
+open CardanoKeri.Signer CardanoKeri.Signer.Run CardanoKeri.Signer.Shapes
+
+/-- The signer's judgment of an opening whose commitment names `payee`. -/
+def signs (payee : Nat) (payer : Address) (o : Observation) : Bool :=
+  commitmentOpenSignerAcceptsB (naming payee) scripts isScript payer openSeed o
+
+def openingProbes : List (String × Bool) := [
+  ("openingOwn", signs 42 (payerOf 42) openingObs),
+  ("openingOwnStaked", signs 42 staked stakedOpening),
+  ("openingNamesAnother", !signs 9 (payerOf 42) openingObs),
+  ("openingAfterTheChange", !signs 9 staked changeFirst),
+  ("openingFromAnotherStakePart", !signs 9 staked paidFromAnotherStakePart),
+  ("openingNamesTheStakePart", !signs 77 staked paidFromAnotherStakePart),
+  ("openingSharedStakePartOnly", signs 9 staked (paidByOne 6 (some 77))),
+  ("openingNamedKeyPaysNothing", signs 9 (payerOf 9) (paidByOne 42 none)),
+  ("openingSignerPaysNothing", signs 9 (payerOf 6) (paidByOne 42 none)),
+  ("openingSecondInputPays", !signs 6 (payerOf 42) (opening paidByTwo [])),
+  ("openingFirstInputPays", !signs 6 (payerOf 42) (opening paidByTwo.reverse [])),
+  ("openingOwnBesideAnother", signs 42 (payerOf 42) (opening paidByTwo []))]
+
+#eval openingProbes.forM fun (name, value) => IO.println s!"PROBE {name} {value}"
+
+end CardanoKeri.Signer.CommitmentPayeeControls

@@ -8,8 +8,8 @@
 # address (`isRefund`, `paidNaming`, `owedToPayer`), and what it reads as a checkpoint's payment
 # (`paymentOf`), what the checkpoint's validator sums (`paidToAddressNaming`), the totals of a transaction
 # (`paidTo`, `paidToAddress`), how the vectors read and write a real address (`Vectors.addressOf`,
-# `Vectors.ledgerBytes`), and what the signer asks of the refund address of a booking
-# (`BookingsRefundSigner` and its Bool form). It is killed only if both hold: every probe its row names turns false, and every theorem
+# `Vectors.ledgerBytes`), what the signer asks of the refund address of a booking (`BookingsRefundSigner`
+# and its Bool form) and of the key a commitment names (`CommitmentNamesItsPayer` and its Bool form). It is killed only if both hold: every probe its row names turns false, and every theorem
 # its row names no longer elaborates. A proof that breaks for another reason, with a probe still true, is
 # not a kill (the rule of the other mutant ledgers). A row whose probe column is `-` names no probe: it
 # edits a proposition that no computation reads, and only its theorems judge it. The first line of the
@@ -27,9 +27,11 @@ declare -A source=(
   [Acceptance]=CardanoKeri/Signer/Acceptance.lean [Counted]=CardanoKeri/ApplicationWholeAddress.lean
   [Signer]=CardanoKeri/Signer/WholeAddress.lean [Controls]=CardanoKeri/Signer/WholeAddressControls.lean
   [Booking]=CardanoKeri/Signer/BookingRefund.lean
-  [BookingControls]=CardanoKeri/Signer/BookingRefundControls.lean)
+  [BookingControls]=CardanoKeri/Signer/BookingRefundControls.lean
+  [Opening]=CardanoKeri/Signer/Acceptance.lean [Payee]=CardanoKeri/Signer/CommitmentPayee.lean
+  [PayeeControls]=CardanoKeri/Signer/CommitmentPayeeControls.lean)
 sha256sum "${source[@]}" "$dir"/{Probes.lean,mutants.tsv} whole-address-mutants/run.sh
-for part in Counted Signer Controls Booking BookingControls; do cp "${source[$part]}" "$work/$part.lean"; done
+for part in Counted Signer Controls Booking BookingControls Payee PayeeControls; do cp "${source[$part]}" "$work/$part.lean"; done
 # Of the larger modules, only what is stated about payments and acceptance: the part of a file from the line
 # that starts with $2 up to the line that starts with $3, in the file's own namespace.
 excerpt() {
@@ -44,6 +46,7 @@ excerpt Composed 'def paidToAddress ' '/-- The addresses a flow'
 excerpt Vectors 'def network' 'theorem credentialIn_some'
 excerpt Statements "/-! ## Nothing but the step's payments: the application's steps" "/-! ## Only the deployment's scripts"
 excerpt Acceptance '/-! ## Application steps' '/-! ## Checkpoint steps'
+excerpt Opening '/-! ## Commitment steps' '/-- The signer accepts the reveal of a commitment'
 
 # Elaborate the parts in $1 and the probes as one disposable module, in a namespace whose names come before
 # those of the imported originals. Leaves rows (probes), names, and failed (the declarations with an error).
@@ -51,14 +54,15 @@ probe() {
   local at=$1
   {
     echo 'import CardanoKeri.Signer.BookingRefundControls'
-    for part in Totals Application Custody Composed Vectors Statements Acceptance Counted Signer Controls Booking BookingControls; do sed '/^import /d' "$at/$part.lean"; done
+    echo 'import CardanoKeri.Signer.CommitmentPayeeControls'
+    for part in Totals Application Custody Composed Vectors Statements Acceptance Counted Signer Controls Booking BookingControls Opening Payee PayeeControls; do sed '/^import /d' "$at/$part.lean"; done
     sed '/^import /d' "$dir/Probes.lean"
   } | sed -E 's/^(namespace|end) CardanoKeri\.Application\.(Vectors|Custody)$/\1 CardanoKeri.Application/' |
     sed -E 's/^namespace CardanoKeri\.Application$/namespace CardanoKeri.Signer.Probe\nopen CardanoKeri.Application/;
                s/^open Singular SingularApplicationHeld$/open Singular hiding Action\nopen SingularApplicationHeld/;
                s/^end CardanoKeri\.Application$/end CardanoKeri.Signer.Probe/;
                s/^(namespace|end) CardanoKeri\.Signer$/\1 CardanoKeri.Signer.Probe/;
-               s/^(namespace|end) CardanoKeri\.Signer\.(WholeAddressControls|BookingRefundControls)$/\1 CardanoKeri.Signer.Probe.\2/' \
+               s/^(namespace|end) CardanoKeri\.Signer\.(WholeAddressControls|BookingRefundControls|CommitmentPayeeControls)$/\1 CardanoKeri.Signer.Probe.\2/' \
     > "$at/Test.lean"
   status=0
   lean "$at/Test.lean" > "$at/out" 2>&1 || status=$?

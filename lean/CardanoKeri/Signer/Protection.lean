@@ -284,11 +284,12 @@ theorem placed_protection (placed : ObservedOutput → Bool) (payer : Address) (
   · exact h
 
 /-- **Protection, opening a commitment.** The only output that leaves the payer is the one
-commitment output, holding exactly the marker and the deposit. -/
+commitment output, holding exactly the marker and the deposit. Whom it names is not asked here
+(`Signer/CommitmentPayee.lean`): the signer's whole acceptance implies this one. -/
 theorem commitmentOpen_protection (t : CommitmentTerms) (d : Scripts) (script : Nat → Bool)
     (payer : Address) (seed : OutRef) (o : Observation) (fee : Nat)
     (balanced : balancedB o fee = true)
-    (accepts : CommitmentOpenSignerAccepts t d script payer seed o) :
+    (accepts : CommitmentOpenPaymentsAccepted t d script payer seed o) :
     (∀ x ∈ placedAway payer o, ∃ facts, t.decode x.datum = some facts ∧
       placedCommitment t facts x = true) ∧
     PayerKeepsTheRest payer o fee 0 ∧ PayerKeepsTheTokens payer o ∧

@@ -161,14 +161,17 @@ of the earlier runs.
 
 **A fault of the harness in the recorded runs.** A pass that replaced proofs by `sorry` ran past a
 proof already replaced on its own line and into the declarations after it, among them the `Decidable`
-instance of `DonationIs`. `Controls.refutation_donates_its_treasury_amount` then stalled for every
-edit, the edit that changes nothing included, and the stall was written down as *evaluation false*.
-That diagnostic was never a kill: the theorem holds. The harness now keeps a replacement within its
-declaration, and where `signer_decide` stalls it asks `decide` alone instead of recording the stall.
-With that, the edit that changes nothing fails no declaration and the four rows above no longer
-report that theorem, while `D7-donation-at-least` and `D8-donation-at-most`, built again, still fail
-it by evaluation. No other row was run again, so where a recorded line counts another stalled proof
-as evaluation false, that is the word of the earlier harness.
+instance of `DonationIs`. `Controls.refutation_donates_its_treasury_amount` then stalled even for an
+edit that changed nothing, and the stall was written down as *evaluation false*. The theorem holds,
+so on that edit the diagnostic was never a kill. It stands on the recorded lines of the fourth
+campaign (17 of 17) and of the fifth (11 of 11), and on those of `D7-donation-at-least` and
+`D8-donation-at-most` in the third; on no recorded line of the first two. The harness now keeps a
+replacement within its declaration, and where `signer_decide` stalls it asks `decide` alone instead
+of recording the stall. Apart from those recorded lines, the runs of 27 December showed this: the
+`nothing-changed` of the fourth campaign, built again, fails no declaration; the four rows above do
+not report the theorem; `D7-donation-at-least` and `D8-donation-at-most`, built again, still fail it
+by evaluation. No other row was run again, so where a recorded line counts that theorem or another
+stalled proof as evaluation false, that is the word of the earlier harness.
 
 **What counts as a kill.** A failing declaration stops the modules that import its module, and a
 helper lemma whose proof breaks says nothing about the declarations that use it. So after a
@@ -209,8 +212,9 @@ statement), on the tree of the commit `005c9dc1`; one control was added after
 (`payers_change_naming_the_request_is_not_counted_at_the_refund_address`, a new theorem that
 changes no existing declaration), and the one mutant it concerns (`N-paid-at-address`) was run
 again on the tree with it. Each result line is the last run of its
-mutant with the final harness; a mutant that had been run with an earlier version of the harness
-was run again.
+mutant recorded then, with the harness as it was when the campaigns ended; a mutant that had been
+run with an earlier version of it was run again. The runs of 27 December 2026 described under
+*Campaign results* are not among these lines.
 
 ### First campaign: one mutant per ledger row (89)
 
@@ -634,8 +638,8 @@ of the third column, and the others failed too.
 * **`nothing-changed`** is the campaign's own control: an edit that changes a space. It is recorded
   as not killed: the control it names holds. Its recorded line lists one failure,
   `Controls.refutation_donates_its_treasury_amount`, which was the fault of the harness described
-  under *Campaign results* and stands on every line of these results as evidence of nothing. Built
-  again with the fault repaired, the edit fails no declaration.
+  under *Campaign results* and stands on every line of these results as evidence of nothing. This
+  campaign's `nothing-changed`, built again with the fault repaired, fails no declaration.
 * **A first recording was wrong.** It printed any failed build as a kill, this no-op included. The
   harness now asks for the named control (`signer-mutants/one.sh`), and both campaigns were run again.
 * **What a fourth or a fifth campaign does not show.** Two of the six actions of the application have

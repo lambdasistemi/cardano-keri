@@ -27,7 +27,7 @@ The campaigns recorded in `../SIGNER-STATEMENTS-MUTANTS.md`: one edit to one gua
 * `mutants5.sh`: the fifth, the level of each row and the two amounts above which a signer is warned
   (10 mutants, and one edit that changes nothing). `ONLY` as above.
 * `results-first-campaign.txt`, `results-second-campaign.txt`: the lines the runs printed, the
-  last run of each mutant.
+  last run of each mutant recorded then, with the harness of that time.
   `results-third-campaign.txt`: the third campaign (D7 and D8 as rerun after the `Decidable`
   instance of `DonationIs` was written so that the mutant still builds).
   `results-fourth-campaign.txt`: the fourth. `results-fifth-campaign.txt`: the fifth.
@@ -39,7 +39,8 @@ on with the other rows, then names these and exits 1. It also exits 1, naming th
 name that is no row of the script, and when no row was run at all (`rows.sh`).
 
 A proof replaced by `sorry` stays within its declaration. A proof written on one line is not replaced,
-so a stage where one fails ends `STAGE-NOT-ISOLATED`.
+so a stage where one fails ends `STAGE-NOT-ISOLATED`. A stalled `signer_decide` is first asked again
+with `decide`, also when such a proof fails beside it and when `ROUNDS` is spent.
 
 To run, make a work directory `$MUT` holding: a copy of the whole `lean/` project as `$MUT/lean`;
 a copy of `lean/CardanoKeri/Signer` as `$MUT/pristine/Signer` (the tree to mutate); an empty

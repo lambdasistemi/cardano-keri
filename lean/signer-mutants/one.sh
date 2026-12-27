@@ -149,12 +149,13 @@ stage() {
       names="$names${names:+|}$d"
     done < <(failures $lg | sort -u)
     round=$((round + 1))
-    if [ -z "$names$asked" ] || [ $round -gt $ROUNDS ]; then echo "STAGE-NOT-ISOLATED $tag" >> $EV; return 1; fi
+    # A stalled proof just asked again is built once more, whatever ROUNDS and the other failures say.
+    if [ -z "$asked" ] && { [ -z "$names" ] || [ $round -gt $ROUNDS ]; }; then echo "STAGE-NOT-ISOLATED $tag" >> $EV; return 1; fi
     [ -n "$names" ] || continue
     rm -rf $src && cp -r $SIG $src || notrun "stage $tag: the sources could not be copied"
     for f in $SIG/*.lean; do TERM=1 perl $MUT/sorry_iff.pl $f "$names" || notrun "sorry_iff.pl failed"; done
     # a declaration that is not a theorem cannot be isolated
-    if ! diff -rq $src $SIG >/dev/null 2>&1; then :; else echo "STAGE-NOT-ISOLATED $tag (a failing declaration is not a theorem: $names)" >> $EV; return 1; fi
+    if diff -rq $src $SIG >/dev/null 2>&1 && [ -z "$asked" ]; then echo "STAGE-NOT-ISOLATED $tag (a failing declaration is not a theorem: $names)" >> $EV; return 1; fi
   done
 }
 

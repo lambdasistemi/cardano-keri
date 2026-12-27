@@ -437,7 +437,7 @@ provider_wait=20 provider_expect_hang=
 registry_verdict() {
   local output
   output="$("$ckeri" "$@" 2>&1 </dev/null || true)"
-  if grep -qE "not a command (ckeri|singular) supports" <<<"$output"; then
+  if grep -qF "not a command ckeri supports" <<<"$output"; then
     echo unrecognised
   else
     echo recognised

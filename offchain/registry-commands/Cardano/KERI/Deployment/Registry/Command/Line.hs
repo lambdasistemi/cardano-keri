@@ -62,7 +62,7 @@ import Data.Text qualified as T
 import Data.Version (Version)
 import Data.Word (Word32)
 import Paths_cardano_keri (version)
-import Singular.CLI.Command (CLIError (..), InvocationBinary (..), loadInvocationSourcesFor, readInvocationFrom, refusalHint, renderCLIError, retiredEnvironment)
+import Singular.CLI.Command (CLIError (..), InvocationBinary (..), loadInvocationSourcesFor, readInvocationFrom, refusalHint, renderCLIErrorFor, retiredEnvironment)
 import Singular.CLI.Declared (blueprint, nodeShape, registryShape, signerShape, traceFormat, traceLevel, traceTo)
 import Singular.CLI.FlagGroup (
     Signer (..),
@@ -402,7 +402,7 @@ retiredRefusal environment args =
 renderRefusal :: CLIError -> String
 renderRefusal = \case
     RemovedSetting name | Just sentence <- retiredSentence name -> sentence
-    err -> renderCLIError err
+    err -> renderCLIErrorFor "ckeri" err
 
 -- | A refusal as Singular's binary prints it: the text behind the program name, then the hints the command line earns.
 refusalLines :: [String] -> CLIError -> [String]

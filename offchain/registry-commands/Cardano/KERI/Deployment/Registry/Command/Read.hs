@@ -73,7 +73,7 @@ import Data.Text.Encoding qualified as TE
 import KERI.CESR (Primitive (..), parsePrimitive, qb64Aid)
 import Numeric.Natural (Natural)
 import OptEnvConf qualified as Opt
-import Singular.CLI.Command (CLIError (..), renderCLIError)
+import Singular.CLI.Command (CLIError (..), renderCLIErrorFor)
 import Singular.CLI.Receipt (OutcomeClass (..), exitCodeOf)
 import Singular.CLI.RegistryReading (completeRegistry)
 import Singular.Registry.Evidence (NoWitness)
@@ -153,7 +153,7 @@ is read, and nothing of the text as given.
 -}
 refuseAddress :: IO a
 refuseAddress = do
-    hPutStrLn stderr ("ckeri: " <> renderCLIError (BadValue "--koios-url" notAnAddress))
+    hPutStrLn stderr ("ckeri: " <> renderCLIErrorFor "ckeri" (BadValue "--koios-url" notAnAddress))
     hPutStrLn stderr zeroSpend
     exitWith (ExitFailure 2)
 

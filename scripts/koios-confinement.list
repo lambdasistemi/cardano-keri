@@ -21,7 +21,7 @@ allowed|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Command/Line
 >     [ "--koios-url"
 
 allowed|offchain/registry-commands/Cardano/KERI/Deployment/Registry/Command/Read.hs|the --koios-url and --koios-token-file settings of the read commands and their refusal texts
->     hPutStrLn stderr ("ckeri: " <> renderCLIError (BadValue "--koios-url" notAnAddress))
+>     hPutStrLn stderr ("ckeri: " <> renderCLIErrorFor "ckeri" (BadValue "--koios-url" notAnAddress))
 >                 , providerTokenFile = rrKoiosTokenFile flags
 >             Left "registry-flags-without-registry: --koios-token-file and --network-time are for the rebuilt registry, which is chosen with --state-token (or --registry) and --blueprint"
 >             flagSetting "koios-token-file" "File holding the Koios bearer token, read by the transport (rebuilt registry)"

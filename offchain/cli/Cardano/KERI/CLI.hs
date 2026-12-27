@@ -64,7 +64,7 @@ import OptEnvConf.EnvMap qualified as EnvMap
 import OptEnvConf.Error (ParseError (..), ParseErrorMessage (..), renderErrors)
 import OptEnvConf.Run (runParserOn)
 import OptEnvConf.Terminal (getTerminalCapabilitiesFromHandle)
-import Singular.CLI.Command (CLIError (..), refuseRetiredSettings, renderCLIError, renderCLIErrorFor)
+import Singular.CLI.Command (CLIError (..), refuseRetiredSettings, renderCLIErrorFor)
 import Singular.CLI.WalletMount (runWalletTree, walletIdentityLine)
 import Singular.Registry.ProviderAddress (shownWord)
 import System.Environment (getEnvironment, withArgs)
@@ -340,7 +340,7 @@ runWalletMount environment args = case retiredRefusal environment args of
     Just err -> refused (renderRefusal err)
     Nothing ->
         refuseRetiredSettings environment >>= \case
-            Left err -> refused (renderCLIError err)
+            Left err -> refused (renderRefusal err)
             Right () -> runWalletTree "ckeri" environment args
   where
     refused sentence = hPutStrLn stderr ("ckeri: " <> sentence) >> pure refusalExit

@@ -1,5 +1,6 @@
 import CardanoKeri.Application
 import CardanoKeri.CheckpointDatumVectors
+import CardanoKeri.ParsedBytes
 import CardanoKeri.RequestLifecycleVectors
 import Lean
 
@@ -130,6 +131,30 @@ theorem addressOf_plain (raw : Nat) (plain : (addressOf raw).stakingCredential =
   split at plain
   · simp at plain
   · rfl
+
+/-- The payment credential of a whole address, written alone, reads as that credential with no stake
+part: what is read from a number is written back byte for byte (`ofBytes?_written_again`). -/
+theorem addressOf_credential (raw : Nat) :
+    addressOf (addressOf raw).paymentCredential = ⟨(addressOf raw).paymentCredential, none⟩ := by
+  rcases read : CheckpointDatum.ofBytes? (unpack raw) with _ | d
+  · have plain : addressOf raw = ⟨raw, none⟩ := by simp [addressOf, read]
+    rw [plain]; exact plain
+  · by_cases staked : ∃ credential stake, d = .constr 0 [credential, .constr 0 [stake]]
+    · obtain ⟨credential, stake, rfl⟩ := staked
+      have whole := CheckpointDatum.ofBytes?_bytewise (CheckpointDatum.unpack_bytes raw) read
+      have alone : (CheckpointDatum.Data.constr 0 [credential, .constr 1 []]).Bytewise := by
+        simp only [CheckpointDatum.Data.Bytewise, CheckpointDatum.itemsBytewise] at whole ⊢
+        exact ⟨whole.1, trivial, trivial⟩
+      have again := CheckpointDatum.ofBytes?_written_again alone
+      simp [addressOf, read, again]
+    · have plain : addressOf raw = ⟨raw, none⟩ := by
+        unfold addressOf
+        rw [read]
+        split
+        · rename_i credential stake same
+          exact absurd ⟨credential, stake, Option.some.inj same⟩ staked
+        · rfl
+      rw [plain]; exact plain
 
 /-- The credential a number carries, when the number is exactly the serialisation `shape` writes of
 it: its kind and its 28 bytes. -/
@@ -427,7 +452,7 @@ def interpretation : Interpretation :=
   ⟨CardanoKeri.ConsumerIdentity.Bytes.hash, approvalCode,
    CardanoKeri.ConsumerIdentity.Bytes.keyOf, decode, decodeConfiguration,
    CheckpointDatum.decode release, decodeRecorded,
-   addressOf, addressOf_plain, ledgerBytes, ledgerBytes_injective, (fun _ => none), economicsOf, decoders_disjoint,
+   addressOf, addressOf_plain, addressOf_credential, ledgerBytes, ledgerBytes_injective, (fun _ => none), economicsOf, decoders_disjoint,
    decodeRepayment, repayment_disjoint, request_not_checkpoint, fun _ _ => rfl⟩
 
 def i : Interpretation := interpretation

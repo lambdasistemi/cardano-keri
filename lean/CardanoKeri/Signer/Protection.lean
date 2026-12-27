@@ -174,8 +174,8 @@ theorem payerKeepsTheRest_of_balanced (payer : Address) (o : Observation) (fee d
 
 /-- **Protection, application steps.** If the signer accepts an application transaction on a
 balanced ledger, then every output that leaves the payer is placed by an action of the step
-holding exactly the amount the action places, or is a refund; refunds to others are exactly what
-is owed; the payer keeps exactly the rest; and only the deployment's scripts run. -/
+holding exactly the amount the action places, or is a refund; refunds to an address that is
+not the payer's (`owedToPayer`) are exactly what is owed; the payer keeps exactly the rest; and only the deployment's scripts run. -/
 theorem application_protection (i : Interpretation) (env : Application.Env)
     (rp : CardanoKeri.Registry.Params) (cp : CardanoKeri.Checkpoint.Params)
     (release : PublishedRelease) (genesis : GenesisAmounts) (d : Scripts) (script : Nat → Bool)
@@ -184,7 +184,7 @@ theorem application_protection (i : Interpretation) (env : Application.Env)
     (∀ index x, o.outputs[index]? = some x → returnsTo payer x = false →
       (∃ a ∈ o.actions, ∃ amount, placement i release genesis o index x a = some amount ∧
         x.lovelace = amount) ∨ isRefund i release o x = true) ∧
-    (∀ entry ∈ requiredReturns i release o, entry.2.1 ≠ payer.paymentCredential →
+    (∀ entry ∈ requiredReturns i release o, owedToPayer i payer entry.2.1 = false →
       paidNaming i o.outputs entry.2.1 entry.1 = owedNaming (requiredReturns i release o) entry.1) ∧
     PayerKeepsTheRest payer o fee (requiredTreasury i release o) ∧ PayerKeepsTheTokens payer o ∧
     OnlyDeploymentScripts d script o := by

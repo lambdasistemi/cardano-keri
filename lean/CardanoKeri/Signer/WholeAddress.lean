@@ -4,25 +4,59 @@ import CardanoKeri.Signer.PaymentControls
 /-! # The signer reads a payment at the whole address it is owed to
 
 The signer's statements read a payment only at an address with no stake part, while the validators
-require the whole address the booking named. An honest return to a refund address with a stake part
-was refused. The signer now reads a payment at exactly the address it is owed to, stake part
-included: the payment credential alone, or with another stake part, is still refused.
+require the whole address the booking named, so an honest return to a refund address with a stake part
+was refused. The signer now reads a payment at exactly the address it is owed to, stake part included.
 
-What the signer accepts grows by that payment and by no other: `refund_is_as_before_or_the_owed_one`
-for a return, `payment_is_as_before_or_the_owed_one` for a checkpoint step. Where no owed address has
-a stake part the statement is the earlier one (`plain_returns_are_judged_as_before`). -/
+Two things changed with it, and both are compared here with the model as it was, on the signer's whole
+acceptance of an application transaction (`ApplicationSignerAccepts`):
+
+* **what is accepted now and was not** pays a refund at a whole address with a stake part
+  (`return_accepted_only_now_pays_a_whole_address`);
+* **what was accepted and is not now** is one case (`return_no_longer_accepted_is_paid_at_the_payers_stake_part`):
+  the refund is owed to the payer's payment credential alone and is paid, in whole or in part, to the
+  payer's own address with its stake part. The application's validator refuses it; the model counted it,
+  because it compared the payment credential alone.
+
+A number stands for a payment credential or for an address with a stake part, never for both
+(`Interpretation.addressOf_credential`). The comparisons are about transactions whose outputs, and
+whose payer, are written with payment credentials (`WrittenWithCredentials`), as every transaction of
+the ledger is.
+
+For a checkpoint step the comparison is of the signer's payment statement
+(`CheckpointNothingButPayments`). What the checkpoint's validator counts (`Custody.paidToAddressNaming`)
+is not compared here: its index, amount and exactness belong to issue 778. -/
 
 namespace CardanoKeri.Signer
 open Singular SingularApplicationHeld CardanoKeri.Application
 open CardanoKeri.Checkpoint (Flow)
 
-/-! ## The statement before -/
+/-! ## The model as it was -/
+
+/-- What the application counted for a refund before: at the payment credential, whatever the stake
+part. -/
+def paidToNamingBefore (i : Interpretation) (outputs : List ObservedOutput) (address : Nat)
+    (ref : OutRef) : Nat :=
+  ((outputs.filter fun x => x.credential == address && i.repays x == some ref).map (·.lovelace)).sum
+
+/-- `Application.moneyRouted` as it was. -/
+def moneyRoutedBefore (i : Interpretation) (release : PublishedRelease) (o : Observation) : Bool :=
+  let returns := requiredReturns i release o
+  returns.all (fun entry =>
+    ((returns.filter fun other => other.1 == entry.1).map (·.2.2)).sum ≤
+      paidToNamingBefore i o.outputs entry.2.1 entry.1) &&
+  requiredTreasury i release o ≤ o.donation
+
+/-- `Application.accepted` as it was. -/
+def acceptedBefore (i : Interpretation) (env : Application.Env) (rp : CardanoKeri.Registry.Params)
+    (cp : CardanoKeri.Checkpoint.Params) (release : PublishedRelease) (o : Observation) : Bool :=
+  recordsUnspent i release o && inputsCovered release o &&
+    o.actions.all (action i env rp cp release o) && moneyRoutedBefore i release o &&
+    mintClosed i release o && bookedOnce o
 
 /-- A payment as the signer read it before: at an address with no stake part. -/
 def paymentNamingBefore (i : Interpretation) (ref : OutRef) (x : ObservedOutput) : Bool :=
   x.assets == [] && x.stakingCredential == none && i.repays x == some ref
 
-/-- A return's payment as the signer read it before: at the payment credential alone. -/
 def isRefundBefore (i : Interpretation) (release : PublishedRelease) (o : Observation)
     (x : ObservedOutput) : Bool :=
   (requiredReturns i release o).any fun entry =>
@@ -33,7 +67,7 @@ def paidNamingBefore (i : Interpretation) (outputs : List ObservedOutput) (addre
   ((outputs.filter fun x => x.credential == address && paymentNamingBefore i ref x).map
     (·.lovelace)).sum
 
-/-- `NothingButPayments` as it was before. -/
+/-- `NothingButPayments` as it was. -/
 def NothingButPaymentsBefore (i : Interpretation) (release : PublishedRelease)
     (genesis : GenesisAmounts) (payer : Address) (o : Observation) : Prop :=
   (∀ index x, o.outputs[index]? = some x →
@@ -43,6 +77,43 @@ def NothingButPaymentsBefore (i : Interpretation) (release : PublishedRelease)
     paidNamingBefore i o.outputs entry.2.1 entry.1 =
       owedNaming (requiredReturns i release o) entry.1) ∧
   DonationIs (requiredTreasury i release o) o
+
+/-- The Bool form of `NothingButPaymentsBefore`, for evaluation. -/
+def nothingButPaymentsBeforeB (i : Interpretation) (release : PublishedRelease)
+    (genesis : GenesisAmounts) (payer : Address) (o : Observation) : Bool :=
+  (o.outputs.zipIdx.all fun (x, index) =>
+    returnsTo payer x || o.actions.any (places i release genesis o index x) ||
+      isRefundBefore i release o x) &&
+  ((requiredReturns i release o).all fun entry =>
+    entry.2.1 == payer.paymentCredential ||
+      paidNamingBefore i o.outputs entry.2.1 entry.1 ==
+        owedNaming (requiredReturns i release o) entry.1) &&
+  donationIsB (requiredTreasury i release o) o
+
+/-- `ApplicationSignerAccepts` as it was. -/
+def ApplicationSignerAcceptsBefore (i : Interpretation) (env : Application.Env)
+    (rp : CardanoKeri.Registry.Params) (cp : CardanoKeri.Checkpoint.Params)
+    (release : PublishedRelease) (genesis : GenesisAmounts) (d : Scripts) (script : Nat → Bool)
+    (payer : Address) (o : Observation) : Prop :=
+  acceptedBefore i env rp cp release o = true ∧
+    NothingButPaymentsBefore i release genesis payer o ∧ OnlyDeploymentScripts d script o
+
+/-- A checkpoint's payment as the signer read it before. -/
+def paymentOfBefore (i : Interpretation) (ref : OutRef) (x : ObservedOutput) : Option (Nat × Nat) :=
+  if paymentNamingBefore i ref x then (i.refundTo x.credential).map fun address =>
+    (address, x.lovelace) else none
+
+def unaccountedByBefore (i : Interpretation) (ref : OutRef) (payer : Address)
+    (isSuccessor : ObservedOutput → Bool) (payments : List (Nat × Nat)) (o : Observation) :
+    List (Option (Nat × Nat)) :=
+  payments.foldl (fun rest q => rest.erase (some q))
+    ((o.outputs.filter fun x => !returnsTo payer x && !isSuccessor x).map (paymentOfBefore i ref))
+
+/-- The outputs and the payer are written with payment credentials: none of their credentials is a
+number that stands for an address with a stake part. -/
+def WrittenWithCredentials (i : Interpretation) (payer : Address) (o : Observation) : Prop :=
+  i.addressOf payer.paymentCredential = ⟨payer.paymentCredential, none⟩ ∧
+    ∀ x ∈ o.outputs, i.addressOf x.credential = ⟨x.credential, none⟩
 
 /-! ## A return -/
 
@@ -56,61 +127,127 @@ theorem refund_is_at_the_whole_address (i : Interpretation) (release : Published
         x.assets = [] ∧ i.repays x = some entry.1 := by
   sorry
 
-/-- **What the signer lets leave the payer grows by exactly one payment**: the one at the whole
-address a return owes, when that address has a stake part. -/
-theorem refund_is_as_before_or_the_owed_one (i : Interpretation) (release : PublishedRelease)
-    (o : Observation) (x : ObservedOutput) (accepts : isRefund i release o x = true) :
-    isRefundBefore i release o x = true ∨
-      ∃ entry ∈ requiredReturns i release o,
-        (i.addressOf entry.2.1).stakingCredential ≠ none ∧ x.address = i.addressOf entry.2.1 ∧
-        x.assets = [] ∧ i.repays x = some entry.1 := by
+/-- **Every address but the payer's own gets exactly what it is owed.** Given a transaction the signer
+accepts and a refund owed to an address that is neither the payer's whole address nor the payer's
+payment credential with no stake part: the payer's payment credential with a stranger's stake part is
+such an address. Then the tagged outputs at that whole address hold exactly what the returns of the
+request owe. -/
+theorem refund_is_exactly_what_is_owed (i : Interpretation) (env : Application.Env)
+    (rp : CardanoKeri.Registry.Params) (cp : CardanoKeri.Checkpoint.Params)
+    (release : PublishedRelease) (genesis : GenesisAmounts) (d : Scripts) (script : Nat → Bool)
+    (payer : Address) (o : Observation)
+    (accepts : ApplicationSignerAccepts i env rp cp release genesis d script payer o)
+    (entry : OutRef × Nat × Nat) (owes : entry ∈ requiredReturns i release o)
+    (notPayer : i.addressOf entry.2.1 ≠ payer)
+    (notPayersKey : i.addressOf entry.2.1 ≠ ⟨payer.paymentCredential, none⟩) :
+    ((o.outputs.filter fun x => x.address == i.addressOf entry.2.1 && x.assets == [] &&
+        i.repays x == some entry.1).map (·.lovelace)).sum =
+      (((requiredReturns i release o).filter fun other => other.1 == entry.1).map (·.2.2)).sum := by
   sorry
 
-/-- **Returns owed to addresses with no stake part are judged as before**, the whole transaction. -/
-theorem plain_returns_are_judged_as_before (i : Interpretation) (release : PublishedRelease)
-    (genesis : GenesisAmounts) (payer : Address) (o : Observation)
+/-- **What the signer accepts now and did not accept before pays a refund at a whole address with a
+stake part.** The payment names the request, is at the address the request names, and is exactly what
+is owed when that address is not the payer's. -/
+theorem return_accepted_only_now_pays_a_whole_address (i : Interpretation) (env : Application.Env)
+    (rp : CardanoKeri.Registry.Params) (cp : CardanoKeri.Checkpoint.Params)
+    (release : PublishedRelease) (genesis : GenesisAmounts) (d : Scripts) (script : Nat → Bool)
+    (payer : Address) (o : Observation) (written : WrittenWithCredentials i payer o)
+    (now : ApplicationSignerAccepts i env rp cp release genesis d script payer o)
+    (notBefore : ¬ ApplicationSignerAcceptsBefore i env rp cp release genesis d script payer o) :
+    ∃ entry ∈ requiredReturns i release o,
+      (i.addressOf entry.2.1).stakingCredential ≠ none ∧
+      (∃ x ∈ o.outputs, x.address = i.addressOf entry.2.1 ∧ i.repays x = some entry.1) ∧
+      (owedToPayer i payer entry.2.1 = false →
+        paidNaming i o.outputs entry.2.1 entry.1 =
+          owedNaming (requiredReturns i release o) entry.1) := by
+  sorry
+
+/-- **One acceptance disappears, and no other.** What the signer accepted before and does not accept
+now owes a refund to the payer's payment credential alone, the payer's address has a stake part, and an
+output that names the request is at that address of the payer. -/
+theorem return_no_longer_accepted_is_paid_at_the_payers_stake_part (i : Interpretation)
+    (env : Application.Env) (rp : CardanoKeri.Registry.Params) (cp : CardanoKeri.Checkpoint.Params)
+    (release : PublishedRelease) (genesis : GenesisAmounts) (d : Scripts) (script : Nat → Bool)
+    (payer : Address) (o : Observation) (written : WrittenWithCredentials i payer o)
+    (before : ApplicationSignerAcceptsBefore i env rp cp release genesis d script payer o)
+    (notNow : ¬ ApplicationSignerAccepts i env rp cp release genesis d script payer o) :
+    ∃ entry ∈ requiredReturns i release o,
+      i.addressOf entry.2.1 = ⟨payer.paymentCredential, none⟩ ∧ payer.stakingCredential ≠ none ∧
+      ∃ x ∈ o.outputs, x.address = payer ∧ i.repays x = some entry.1 := by
+  sorry
+
+/-- **For a payer with no stake part, returns owed to addresses with no stake part are judged as
+before**, by the signer's whole acceptance. -/
+theorem plain_returns_are_judged_as_before (i : Interpretation) (env : Application.Env)
+    (rp : CardanoKeri.Registry.Params) (cp : CardanoKeri.Checkpoint.Params)
+    (release : PublishedRelease) (genesis : GenesisAmounts) (d : Scripts) (script : Nat → Bool)
+    (payer : Address) (o : Observation) (written : WrittenWithCredentials i payer o)
+    (plainPayer : payer.stakingCredential = none)
     (plain : ∀ entry ∈ requiredReturns i release o,
       (i.addressOf entry.2.1).stakingCredential = none) :
-    NothingButPayments i release genesis payer o ↔
-      NothingButPaymentsBefore i release genesis payer o := by
+    ApplicationSignerAccepts i env rp cp release genesis d script payer o ↔
+      ApplicationSignerAcceptsBefore i env rp cp release genesis d script payer o := by
   sorry
 
 /-- **A refund at the same payment credential with another stake part, or with none, is refused.**
-Given an output that is not the payer's and that no action places, naming a returned request. When
-its payment credential is the owed one and its stake part is not. Then the transaction is not nothing
-but the step's payments. -/
+Given an output that is not the payer's and that no action places, naming a returned request. When its
+payment credential is the one a return of that request owes, and its stake part is the owed one of no
+return of that request. Then the transaction is not nothing but the step's payments. -/
 theorem refund_with_another_stake_part_refused (i : Interpretation) (release : PublishedRelease)
     (genesis : GenesisAmounts) (payer : Address) (o : Observation) (index : Nat) (x : ObservedOutput)
     (at_ : o.outputs[index]? = some x) (notPayer : returnsTo payer x = false)
     (notPlaced : o.actions.any (places i release genesis o index x) = false)
-    (otherStake : ∀ entry ∈ requiredReturns i release o, i.repays x = some entry.1 →
-      x.stakingCredential ≠ (i.addressOf entry.2.1).stakingCredential) :
+    (entry : OutRef × Nat × Nat) (_owes : entry ∈ requiredReturns i release o)
+    (_names : i.repays x = some entry.1)
+    (_sameKey : x.credential = (i.addressOf entry.2.1).paymentCredential)
+    (otherStake : ∀ other ∈ requiredReturns i release o, i.repays x = some other.1 →
+      x.stakingCredential ≠ (i.addressOf other.2.1).stakingCredential) :
     ¬ NothingButPayments i release genesis payer o := by
   sorry
 
 /-! ## A checkpoint step -/
 
-/-- A checkpoint's payment as the signer read it before. -/
-def paymentOfBefore (i : Interpretation) (ref : OutRef) (x : ObservedOutput) : Option (Nat × Nat) :=
-  if paymentNamingBefore i ref x then (i.ledgerBytes ⟨x.credential, none⟩).map fun address =>
-    (address, x.lovelace) else none
-
-/-- **What the signer reads as a checkpoint step's payment is as before for an output with no stake
-part**, and an output with one reads as a payment only to the address with those ledger bytes. -/
-theorem payment_is_as_before_or_the_owed_one (i : Interpretation) (ref : OutRef) (x : ObservedOutput) :
-    (x.stakingCredential = none → paymentOf i ref x = paymentOfBefore i ref x) ∧
-    (∀ q, x.stakingCredential ≠ none → paymentOf i ref x = some q →
-      paymentOfBefore i ref x = none ∧ i.ledgerBytes x.address = some q.1 ∧ q.2 = x.lovelace ∧
-        x.assets = [] ∧ i.repays x = some ref) := by
+/-- **What the signer reads as a checkpoint's payment, in both directions.** An output reads as the
+payment of `amount` to the recorded address `owed` exactly when it is at the one whole address with
+those ledger bytes, holds that amount and no token, and names the checkpoint. -/
+theorem checkpoint_payment_is_at_the_whole_address (i : Interpretation) (ref : OutRef)
+    (x : ObservedOutput) (owed amount : Nat) :
+    paymentOf i ref x = some (owed, amount) ↔
+      (∃ payee, i.ledgerBytes payee = some owed ∧ x.credential = payee.paymentCredential ∧
+        x.stakingCredential = payee.stakingCredential) ∧
+      x.lovelace = amount ∧ x.assets = [] ∧ i.repays x = some ref := by
   sorry
 
-/-- **A checkpoint's payment is at exactly the address it is owed to.** Given the ledger bytes `owed`
-of an address `payee`. When an output reads as a payment to `owed`. Then the output is at `payee`,
-stake part included. -/
-theorem checkpoint_payment_is_at_the_whole_address (i : Interpretation) (ref : OutRef)
-    (x : ObservedOutput) (payee : Address) (owed amount : Nat)
-    (recorded : i.ledgerBytes payee = some owed) (read : paymentOf i ref x = some (owed, amount)) :
-    x.credential = payee.paymentCredential ∧ x.stakingCredential = payee.stakingCredential := by
+/-- **Each payment a flow owes accounts for one output, and every other output is refused.** The
+outputs beyond the payer and the successor are accounted for exactly when each reading occurs among
+them at most as often as the payments owe it: a payment made twice, with another amount, to another
+address or owed by nothing is left over. -/
+theorem accounted_iff_each_payment_is_owed (i : Interpretation) (ref : OutRef) (payer : Address)
+    (isSuccessor : ObservedOutput → Bool) (payments : List (Nat × Nat)) (o : Observation) :
+    unaccountedBy i ref payer isSuccessor payments o = [] ↔
+      ∀ read : Option (Nat × Nat),
+        ((o.outputs.filter fun x => !returnsTo payer x && !isSuccessor x).map
+          (paymentOf i ref)).count read ≤ (payments.map some).count read := by
+  sorry
+
+/-- **No checkpoint step the signer's payment statement passed is refused by it now.** -/
+theorem checkpoint_accounts_are_kept (i : Interpretation) (ref : OutRef) (payer : Address)
+    (isSuccessor : ObservedOutput → Bool) (payments : List (Nat × Nat)) (o : Observation)
+    (written : WrittenWithCredentials i payer o)
+    (before : unaccountedByBefore i ref payer isSuccessor payments o = []) :
+    unaccountedBy i ref payer isSuccessor payments o = [] := by
+  sorry
+
+/-- **A checkpoint step passes now and did not before only for a payment at a whole address with a
+stake part**, which the step owes: the address and the amount are those of one of its payments. -/
+theorem checkpoint_accounted_only_now_pays_a_whole_address (i : Interpretation) (ref : OutRef)
+    (payer : Address) (isSuccessor : ObservedOutput → Bool) (payments : List (Nat × Nat))
+    (o : Observation) (written : WrittenWithCredentials i payer o)
+    (now : unaccountedBy i ref payer isSuccessor payments o = [])
+    (notBefore : unaccountedByBefore i ref payer isSuccessor payments o ≠ []) :
+    ∃ x ∈ o.outputs, returnsTo payer x = false ∧ isSuccessor x = false ∧
+      x.stakingCredential ≠ none ∧ x.assets = [] ∧ i.repays x = some ref ∧
+      ∃ owed ∈ payments, i.ledgerBytes x.address = some owed.1 ∧ x.lovelace = owed.2 := by
   sorry
 
 end CardanoKeri.Signer

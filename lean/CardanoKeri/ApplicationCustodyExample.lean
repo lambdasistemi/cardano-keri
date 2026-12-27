@@ -49,6 +49,7 @@ private def i : Interpretation where
     | _ => none
   addressOf := fun raw => if raw = 4277 then ⟨42, some 77⟩ else ⟨raw, none⟩
   addressOf_plain := by intro raw; by_cases h : raw = 4277 <;> simp [h]
+  addressOf_credential := by intro raw; by_cases h : raw = 4277 <;> simp [h]
   ledgerBytes := fun a => match a with
     | ⟨c, none⟩ => if c = 4277 then none else some c
     | ⟨c, some s⟩ => if c = 42 ∧ s = 77 then some 4277 else none

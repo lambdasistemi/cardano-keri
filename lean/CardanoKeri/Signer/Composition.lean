@@ -5,7 +5,7 @@ import CardanoKeri.Signer.Protection
 A step pays an address only through outputs that name the input the step spends: the application
 counts a refund in `paidToNaming`, a checkpoint spend counts its flow in `paidToAddressNaming`
 (`FlowPaid`, `SFlowPaid`). The signer's statements read a payment the same way
-(`paymentNaming`): no token, no stake credential, exactly the repayment datum naming the spent
+(`paymentNaming`): no token, at the whole address it is owed to, exactly the repayment datum naming the spent
 input. This module states that the two readings agree.
 
 For each kind of payment the signer reads, the step's check that counts it:
@@ -159,13 +159,14 @@ theorem paymentOf_requires_the_tag (i : Interpretation) (ref : OutRef) (x : Obse
 /-! ## The application's refunds -/
 
 /-- **A refund the signer lets leave the payer is one the return's own check counts.** When the
-signer's payment statement holds, every return whose refund address is not the payer's has what it
+signer's payment statement holds, every return whose refund address is not the payer's
+(`owedToPayer`) has what it
 owes paid in payments naming its request, and those payments are among the outputs `moneyRouted`
 counts for that request (`paidToNaming`). -/
 theorem refund_payments_are_counted_by_the_return (i : Interpretation) (release : PublishedRelease)
     (genesis : GenesisAmounts) (payer : Address) (o : Observation)
     (holds : NothingButPayments i release genesis payer o) :
-    ∀ entry ∈ requiredReturns i release o, entry.2.1 ≠ payer.paymentCredential →
+    ∀ entry ∈ requiredReturns i release o, owedToPayer i payer entry.2.1 = false →
       owedNaming (requiredReturns i release o) entry.1 ≤
         paidToNaming i o.outputs entry.2.1 entry.1 := by
   intro entry member elsewhere

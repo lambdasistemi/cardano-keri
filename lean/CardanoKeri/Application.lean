@@ -135,6 +135,10 @@ structure Interpretation where
   /-- A refund address with no stake part is written as its payment credential is. -/
   addressOf_plain : ∀ raw, (addressOf raw).stakingCredential = none →
     (addressOf raw).paymentCredential = raw
+  /-- The payment credential a refund address names, written alone, is the address with that credential
+  and no stake part: no number is both a payment credential and an address with a stake part. -/
+  addressOf_credential : ∀ raw,
+    addressOf (addressOf raw).paymentCredential = ⟨(addressOf raw).paymentCredential, none⟩
   /-- The form a checkpoint datum records an address in: its ledger bytes on the network the
   checkpoint validator is applied to (`refund.ledger_bytes`); `none` for an address no payable
   refund can equal (a pointer stake part). -/

@@ -123,6 +123,7 @@ private def reading : Interpretation where
       if raw = ref.index then some ⟨aidFor ref, (State.present (liveFor ref)).datumFacts⟩ else none
   addressOf := fun raw => ⟨raw, none⟩
   addressOf_plain := fun _ _ => rfl
+  addressOf_credential := fun _ => rfl
   ledgerBytes := fun a => match a with | ⟨c, none⟩ => some c | ⟨_, some _⟩ => none
   ledgerBytes_injective := by
     rintro ⟨c, _ | s⟩ ⟨c', _ | s'⟩ bytes h h' <;> grind

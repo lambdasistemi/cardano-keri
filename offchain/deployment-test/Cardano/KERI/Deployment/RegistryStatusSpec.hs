@@ -22,7 +22,7 @@ import Cardano.KERI.AID.Checkpoint.Datum (CheckpointDatum (..), CheckpointDatumV
 import Cardano.KERI.AID.Checkpoint.Suspension (RecordedDatum (..), RecordedRotation (..), SuspensionClaim (..), recordedDatumToData)
 import Cardano.KERI.AID.Consumer (Release (..))
 import Cardano.KERI.AID.Release (ReleaseIdentity (..))
-import Cardano.KERI.Deployment.KEL (parseInceptionExport)
+import Cardano.KERI.Deployment.KEL (StreamEvent (..), parseInceptionExport, streamEvents)
 import Cardano.KERI.Deployment.RecordedHistory
 import Cardano.KERI.Deployment.Registry.Chain (deriveRecordedDeployment, txInOfReference)
 import Cardano.KERI.Deployment.Registry.Command.Common (renderTxIn)
@@ -65,8 +65,9 @@ import Data.Text.Encoding qualified as TE
 import Lens.Micro ((&), (.~), (^.))
 import Paths_cardano_keri (getDataFileName)
 import PlutusCore.Data qualified as PLC
-import Singular.Registry.Evidence (Evidenced (..), NoWitness)
+import Singular.Registry.Evidence (Evidenced (..), NoWitness, SessionId (..))
 import Singular.Registry.LedgerProvider (Asset, HistoricalTransaction (..), HistoryFailure (..), OutputQuery (..), ReadFailure (..), Session (..), WithheldText (..))
+import Singular.Registry.NetworkTime (NetworkTimeFailure (..))
 import Singular.Registry.ProviderAddress (providerAddress)
 import Singular.Registry.StateToken (renderStateToken)
 import Singular.Registry.TxBuilder.Internal (mkInlineDatum)
@@ -217,7 +218,51 @@ stopNamed name = "the registry's history is not had whole (" <> name <> ")"
 notAHolder, twoHolders, activeWithoutHolder :: String
 notAHolder = "the output that holds the identifier's token is neither its checkpoint nor the request of its termination"
 twoHolders = "more than one output holds the active token"
-activeWithoutHolder = "the registry's history holds this identifier active, and the provider shows no output with its token"
+activeWithoutHolder = "the registry's history holds this identifier active, and the provider shows no output with its token; a fold may have landed between the two reads; ask again"
+
+-- | The two recorded forms whose status is not decided yet, over the facts of a live checkpoint.
+undecided :: [(String, CheckpointDatumV2 -> RecordedDatum)]
+undecided =
+    [ ("under a claim", (`ClaimedDatum` SuspensionClaim (BS.replicate 28 0x11) 1 (BS.replicate 32 0x22) 0 5_000_000))
+    , ("suspended", \facts -> SuspendedDatum facts (RecordedRotation 1 (BS.replicate 32 0x22)))
+    ]
+
+-- | What a read that fails ends a command with.
+data Answered = NotReached | NotHad | Contradicts
+
+-- | Every way an output read can fail, and how a command ends on it.
+readFailures :: TxIn -> [(ReadFailure, Answered)]
+readFailures ref =
+    [ (ReleasedSession (SessionId "released"), NotReached)
+    , (ProviderUnavailable (WithheldText "s3cret"), NotReached)
+    , (BackendReadFailure "down", NotReached)
+    , (MissingOutput ref, NotHad)
+    , (NetworkTimeRefusal (UnknownTimeNetwork 42), NotHad)
+    , (ConflictingOutput ref, Contradicts)
+    ]
+
+-- | Every way the walk of the state token's history can fail, and how a command ends on it.
+historyFailures :: TxIn -> [(HistoryFailure, Answered)]
+historyFailures ref@(TxIn tx _) =
+    [(HistoryReadFailure failure, ending) | (failure, ending) <- readFailures ref]
+        <> [ (HistoryTransactionUnavailable tx, NotHad)
+           , (HistoryWalkRefused "no answer", NotHad)
+           , (HistoryMaterialMismatch tx "created outputs disagree with transaction CBOR", Contradicts)
+           ]
+
+{- | An answer over a read that failed: 12 with nothing printed where the provider was not read, 17 where what was asked is not had, 18 where what was
+read contradicts itself, the reason naming the failure.
+-}
+ends :: String -> Answered -> (ExitCode, [String], String) -> IO ()
+ends failure ending (code, printed, _) = case ending of
+    NotReached -> (failure, code, printed) `shouldBe` (failure, ExitFailure 12, [])
+    NotHad -> do
+        (failure, code) `shouldBe` (failure, ExitFailure 17)
+        printed `shouldSatisfy` elem "status: unavailable"
+    Contradicts -> do
+        (failure, code) `shouldBe` (failure, ExitFailure 18)
+        printed `shouldSatisfy` elem "status: unavailable"
+        printed `shouldSatisfy` any (\line -> "reason: " `isPrefixOf` line && failure `isInfixOf` line)
 
 -- * The outputs and transactions the cases build
 
@@ -296,18 +341,23 @@ joint = do
     _ <- foldedOrFail world request
     pure (Joint world bytes (keyOf opening) request)
 
--- | Both commands with the export offered as qualification, over a view: nothing but an active identifier is verified.
-unqualified :: Joint -> View -> ByteString -> String -> ExitCode -> IO ()
-unqualified Joint{jointWorld = world, jointExport = bytes} view key word expected =
-    withSystemTempDirectory "unqualified" $ \dir -> do
+-- | Both commands with the export offered as qualification, over a view.
+offered :: Joint -> View -> ByteString -> IO (ExitCode, [String], String)
+offered Joint{jointWorld = world, jointExport = bytes} view key =
+    withSystemTempDirectory "offered" $ \dir -> do
         let path = dir </> "offered.cesr"
         BS.writeFile path bytes
         session <- sessionFor world view
-        (code, printed, _) <- askedWith ["--qualified-export", path] world session key
-        code `shouldBe` expected
-        printed `shouldSatisfy` elem ("status: " <> word)
-        printed `shouldSatisfy` elem ("qualified-prefix: not verified: the status of this identifier is " <> word)
-        printed `shouldSatisfy` (not . any ("qualified-prefix: verified" `isInfixOf`))
+        askedWith ["--qualified-export", path] world session key
+
+-- | Nothing but an active identifier is verified.
+unqualified :: Joint -> View -> ByteString -> String -> ExitCode -> IO ()
+unqualified j view key word expected = do
+    (code, printed, _) <- offered j view key
+    code `shouldBe` expected
+    printed `shouldSatisfy` elem ("status: " <> word)
+    printed `shouldSatisfy` elem ("qualified-prefix: not verified: the status of this identifier is " <> word)
+    printed `shouldSatisfy` (not . any ("qualified-prefix: verified" `isInfixOf`))
 
 spec :: Spec
 spec = describe "#239 one status for an identifier" $ do
@@ -471,7 +521,7 @@ spec = describe "#239 one status for an identifier" $ do
             (unread, silent, _) <- asked world (failing (BackendReadFailure "down")) key
             (unread, silent) `shouldBe` (ExitFailure 12, [])
             -- refused: nothing is decided, and nothing says there is no checkpoint
-            let refusal = ConflictingOutput ref
+            let refusal = MissingOutput ref
                 said = "the provider refused the read of the identifier's token: " <> show refusal
             (code, printed, _) <- asked world (failing refusal) key
             code `shouldBe` ExitFailure 17
@@ -550,7 +600,59 @@ spec = describe "#239 one status for an identifier" $ do
             (code, printed) `shouldBe` (ExitFailure 12, [])
             err `shouldSatisfy` ("could not be read from the provider" `isInfixOf`)
 
+    describe "each way a read of the provider fails ends with its own exit status" $ do
+        it "when it is the read of the identifier's token" $ do
+            Scene{scWorld = world, scFolded = key} <- scene
+            session <- viewOf world >>= sessionFor world
+            (ref, _) <- holdingOf world key
+            forM_ (readFailures ref) $ \(failure, ending) -> do
+                let failing =
+                        session
+                            { outputs = \case
+                                HoldingAsset asset | asset == activeAsset world key -> pure (Left failure)
+                                query -> outputs session query
+                            }
+                asked world failing key >>= ends (show failure) ending
+        it "when it is the read of the registry's state" $ do
+            Scene{scWorld = world, scWaiting = waiting} <- scene
+            session <- viewOf world >>= sessionFor world
+            Just (ref, _) <- stateOutputOf world
+            forM_ (readFailures ref) $ \(failure, ending) -> do
+                let failing =
+                        session
+                            { outputs = \case
+                                HoldingAsset asset | asset == stateAsset world -> pure (Left failure)
+                                query -> outputs session query
+                            }
+                asked world failing waiting >>= ends (show failure) ending
+        it "when it is the walk of the state token's history" $ do
+            Scene{scWorld = world, scWaiting = waiting} <- scene
+            session <- viewOf world >>= sessionFor world
+            Just (ref, _) <- stateOutputOf world
+            forM_ (historyFailures ref) $ \(failure, ending) ->
+                asked world session{tokenPath = \_ _ -> pure (Left failure)} waiting >>= ends (show failure) ending
+
     describe "a qualified export" $ do
+        forM_ undecided $ \(what, recorded) ->
+            it ("does not verify an identifier whose checkpoint is " <> what) $ do
+                whole@Joint{jointWorld = world, jointKey = key, jointExport = bytes} <- joint
+                -- the checkpoint stands at the inception, so the export offered is the signed export through it
+                events <- either fail pure (streamEvents bytes)
+                later <- case events of
+                    _ : second' : _ -> pure second'
+                    _ -> fail "the export has no second event"
+                let j = whole{jointExport = fst (BS.breakSubstring (streamRaw later) bytes)}
+                view <- viewOf world
+                (ref, out) <- holdingOf world key
+                facts <- liveFactsOf out
+                -- without the record the same export and writer verify
+                (plain, unmarked, why) <- offered j view key
+                (plain, why, filter ("qualified-prefix" `isPrefixOf`) unmarked) `shouldBe` (ExitSuccess, "", ["qualified-prefix: verified through the installed checkpoint"])
+                (code, printed, err) <- offered j (replacing ref (out & datumTxOutL .~ mkInlineDatum (recordedDatumToData (recorded facts))) view) key
+                (code, err) `shouldBe` (ExitFailure 1, "nothing was submitted; nothing was spent\n")
+                filter ("qualified-prefix" `isPrefixOf`) printed `shouldBe` ["qualified-prefix: not verified: the checkpoint is under a claim or suspended"]
+                printed `shouldSatisfy` (not . any ("status:" `isPrefixOf`))
+                printed `shouldSatisfy` (not . any ("active" `isInfixOf`))
         it "does not verify an identifier whose termination is pending" $ do
             j@Joint{jointWorld = world, jointKey = key} <- joint
             view <- viewOf world
@@ -575,24 +677,19 @@ spec = describe "#239 one status for an identifier" $ do
             unqualified j (replacing (TxIn made (TxIx 7)) out view) key "unavailable" (ExitFailure 18)
 
     describe "a checkpoint whose status is not decided yet" $ do
-        let claim = SuspensionClaim (BS.replicate 28 0x11) 1 (BS.replicate 32 0x22) 0 5_000_000
-        forM_
-            [ ("under a claim", (`ClaimedDatum` claim))
-            , ("suspended", \facts -> SuspendedDatum facts (RecordedRotation 1 (BS.replicate 32 0x22)))
-            ]
-            $ \(what, recorded) ->
-                it ("prints the lines of a checkpoint " <> what <> " as before, with no status") $ do
-                    Scene{scWorld = world, scFolded = key} <- scene
-                    view <- viewOf world
-                    (ref, out) <- holdingOf world key
-                    facts <- liveFactsOf out
-                    session <- sessionFor world (replacing ref (out & datumTxOutL .~ mkInlineDatum (recordedDatumToData (recorded facts))) view)
-                    deployment <- deploymentOf world
-                    readback <- readCheckpoint deployment session key >>= either (fail . show) pure
-                    let address = fromJust (providerAddress "http://provider.invalid")
-                        today = renderReadback (riMaxEquivocators (deployedIdentity (worldDeployed world))) address (TE.decodeUtf8 key) readback
-                    (code, printed, err) <- asked world session key
-                    (code, err) `shouldBe` (ExitSuccess, "")
-                    fst (apart printed) `shouldBe` today
-                    printed `shouldSatisfy` (not . any ("status:" `isPrefixOf`))
-                    printed `shouldSatisfy` (not . any ("active" `isInfixOf`))
+        forM_ undecided $ \(what, recorded) ->
+            it ("prints the lines of a checkpoint " <> what <> " as before, with no status") $ do
+                Scene{scWorld = world, scFolded = key} <- scene
+                view <- viewOf world
+                (ref, out) <- holdingOf world key
+                facts <- liveFactsOf out
+                session <- sessionFor world (replacing ref (out & datumTxOutL .~ mkInlineDatum (recordedDatumToData (recorded facts))) view)
+                deployment <- deploymentOf world
+                readback <- readCheckpoint deployment session key >>= either (fail . show) pure
+                let address = fromJust (providerAddress "http://provider.invalid")
+                    today = renderReadback (riMaxEquivocators (deployedIdentity (worldDeployed world))) address (TE.decodeUtf8 key) readback
+                (code, printed, err) <- asked world session key
+                (code, err) `shouldBe` (ExitSuccess, "")
+                fst (apart printed) `shouldBe` today
+                printed `shouldSatisfy` (not . any ("status:" `isPrefixOf`))
+                printed `shouldSatisfy` (not . any ("active" `isInfixOf`))

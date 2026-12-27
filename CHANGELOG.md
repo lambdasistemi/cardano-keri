@@ -15,9 +15,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 - The third line of an answer is `status: …`. A checkpoint under a claim, or suspended, prints as before, with no status line.
 - An identifier that no output holds, when the history of the registry cannot be had whole: exit 0 before, 17 now. The same when the provider refuses to say which outputs hold the token.
-- Two outputs holding the identifier's token: exit 1 and no answer before, `status: unavailable` and exit 18 now.
+- Two outputs holding the identifier's token, or two different outputs given at one reference: exit 1 and no answer before, `status: unavailable` and exit 18 now.
 - An output that does not hold the identifier's token exactly once, given by the provider as its holder: `checkpoint-token: not linked` and exit 0 before, `status: unavailable` and exit 18 now.
-- `--qualified-export` verifies an active identifier only.
+- `--qualified-export` verifies an active identifier only. A checkpoint under a claim, or suspended, was verified before when the export matched what it records; it is refused now, with exit 1.
 
 ### Added
 

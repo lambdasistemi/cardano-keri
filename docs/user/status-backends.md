@@ -47,18 +47,20 @@ flowchart TD
 
 The `proof:` line is `proof: N folds from TXID to TXID#INDEX, root HEX`: the history that was replayed, from the transaction that created the registry to the output that holds its state now, and the root both give. A registration that is booked and not folded leaves the identifier `never-registered`, and the booking is listed after the answer.
 
-A checkpoint under a claim, or suspended, prints its lines with no `status:` line: which status such a checkpoint has is not decided yet.
+A proof is as of the state output it names, not of the moment the answer is printed. The holders of the token and the state are read one after the other, and a public provider may serve the two reads at different tips. A fold that lands between them can show an identifier the history records as active with no output holding its token: that is `unavailable`, and asking again clears it.
+
+A checkpoint under a claim, or suspended, prints its lines with no `status:` line: which status such a checkpoint has is not decided yet. `--qualified-export` refuses it, with `qualified-prefix: not verified: the checkpoint is under a claim or suspended`.
 
 ## Exit statuses of a read
 
 | exit | when |
 |---|---|
-| 0 | the status is `active`, `pending-termination`, `terminal` or `never-registered`, or the checkpoint is under a claim or suspended |
+| 0 | the status is `active`, `pending-termination`, `terminal` or `never-registered`, or the checkpoint is under a claim or suspended and no export is given |
 | 12 | the provider did not answer, as above |
-| 17 | `unavailable` because the history of the registry is not had whole, or the provider refused to say which outputs hold the token or the registry's state |
-| 18 | `unavailable` because what was read contradicts itself: two outputs hold the token, the output that holds it is neither the checkpoint nor the termination request, or the history and the outputs disagree |
+| 17 | `unavailable` because something asked for is not had: the history of the registry is not whole, or the provider does not give an output or refuses the read |
+| 18 | `unavailable` because what was read contradicts itself: two outputs hold the token, the provider gives two different outputs at one reference, the output that holds the token is neither the checkpoint nor the termination request, a transaction of the history disagrees with its own bytes, or the history and the outputs disagree |
 
-A link that does not verify is printed with `links: not linked`; the status is not changed by it. So a checkpoint that holds another token of the registry beside the identifier's is still `active`, with `checkpoint-token: not linked (…)` in place of the two token lines. With `--qualified-export` only an `active` identifier is verified: any other status, and a link that fails, is refused with `qualified-prefix: not verified: …` and a non-zero status.
+A link that does not verify is printed with `links: not linked`; the status is not changed by it. So a checkpoint that holds another token of the registry beside the identifier's is still `active`, with `checkpoint-token: not linked (…)` in place of the two token lines. With `--qualified-export` only an `active` identifier is verified: any other status, a checkpoint under a claim or suspended, and a link that fails, is refused with `qualified-prefix: not verified: …` and a non-zero status.
 
 ## A complete result
 

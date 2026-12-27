@@ -277,15 +277,18 @@ runRegistryReadbackOver resolver open flags token blueprintPath url aid = do
                     let session = stoppingUnread served
                     observed <- readStatus identity deployment session identifier
                     checked <- case (proof, observed) of
-                        (_, Left failure) -> pure (Left (show failure))
+                        -- a read the provider did not answer ends the command as any other such read does
+                        (_, Left _) -> throwIO Unread
                         (Nothing, Right found) -> pure (Right (found, Nothing))
-                        (Just (writer, tip), Right found@(Checkpointed result word))
-                            | maybe True (== Active) word -> case readbackLinks result of
+                        (Just (writer, tip), Right found@(Checkpointed result (Just Active))) ->
+                            case readbackLinks result of
                                 -- a qualified read says the prefix is verified only when every link of the readback holds, the token among them
                                 Left (link, failure) -> pure (Right (found, Just ("the link " <> renderLink link <> " failed: " <> renderLinkFailure failure)))
                                 Right _ -> do
                                     verified <- verifyInstalledWriter deployment session (txInOfReference (recordConfiguration record)) result writer tip
                                     pure ((\() -> (found, Nothing)) <$> verified)
+                        -- a fact of the output, not a status: the export may well match what is recorded under it
+                        (Just _, Right found@(Checkpointed _ Nothing)) -> pure (Right (found, Just "the checkpoint is under a claim or suspended"))
                         -- nothing but an active identifier qualifies a prefix
                         (Just _, Right found) -> pure (Right (found, Just ("the status of this identifier is " <> statusWord (fromMaybe Unavailable (statusOf found)))))
                     -- the requests that wait are listed beside the state: a read of them that fails is said and takes nothing else away

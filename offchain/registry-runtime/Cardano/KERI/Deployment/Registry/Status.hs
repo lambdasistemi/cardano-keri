@@ -51,8 +51,8 @@ import Data.ByteString (ByteString)
 import Data.ByteString.Short qualified as SBS
 import Data.Text qualified as T
 import Singular.Registry.Evidence (Evidenced (..), NoWitness)
-import Singular.Registry.LedgerProvider (OutputQuery (..), ReadFailure, Session (..))
-import Singular.Registry.TrieState (Incomplete (..), Mismatch (..), TrieFailure (..), trieFailureName)
+import Singular.Registry.LedgerProvider (HistoryFailure (..), OutputQuery (..), ReadFailure (..), Session (..))
+import Singular.Registry.TrieState (Incomplete (..), Mismatch (..), Missing (..), Parting (..), Staleness (..), TrieFailure (..), Undecodable (..), trieFailureName)
 import Singular.State.Assemble (inlineDatumOf)
 import Singular.State.Records (decodeStateDatum)
 
@@ -86,6 +86,15 @@ data Unanswered
     | -- | what was read contradicts itself
       Contradiction
     deriving stock (Eq, Show)
+
+-- | How a read that failed, or a stop of the replay, falls short of an answer.
+data Shortfall
+    = -- | the provider was not read
+      NotRead !ReadFailure
+    | -- | what was asked is not had
+      NotHad
+    | -- | what was read contradicts itself
+      Contradicts
 
 -- | A holder the reader recognises.
 data Holder
@@ -122,7 +131,9 @@ recognise context out = case decoded of
         ooCredential out == cxCheckpointCredential context
             && sum [quantity | (policy, name, quantity) <- ooAssets out, (policy, name) == representativeAsset context] == 1
 
--- | Read what the chain says of an identifier in the registry of the identity, all in the one session.
+{- | Read what the chain says of an identifier in the registry of the identity, all in the one session. 'Left' is a read the provider did not
+answer, which decides nothing and leaves nothing to print.
+-}
 readStatus ::
     ReleaseIdentity ->
     RegistryDeployment ->
@@ -132,8 +143,8 @@ readStatus ::
     IO (Either ReadFailure IdentifierStatus)
 readStatus identity deployment session identifier =
     outputs session (HoldingAsset (asset (activeTokenName registry identifier))) >>= \case
-        Left failure -> pure (Right (Unavailability HoldersNotRead ("the provider refused the read of the identifier's token: " <> show failure)))
-        Right Evidenced{value = []} -> Right <$> fromHistory
+        Left failure -> pure (unread HoldersNotRead "the read of the identifier's token" failure)
+        Right Evidenced{value = []} -> fromHistory
         Right Evidenced{value = [holder]} -> held holder
         Right _ -> pure (Right (contradicted "more than one output holds the active token"))
   where
@@ -151,6 +162,13 @@ readStatus identity deployment session identifier =
     environment = Environment (riNetwork identity) (Just (riRelease identity)) (Just credential)
     contradicted = Unavailability Contradiction
 
+    -- a read of outputs that failed: nothing to say of a provider that was not read, and otherwise why nothing is decided
+    unread :: Unanswered -> String -> ReadFailure -> Either ReadFailure IdentifierStatus
+    unread notHad what failure = case readShortfall failure of
+        NotRead unanswered -> Left unanswered
+        NotHad -> Right (Unavailability notHad ("the provider refused " <> what <> ": " <> show failure))
+        Contradicts -> Right (contradicted (what <> " contradicts itself: " <> show failure))
+
     held :: (TxIn, TxOut ConwayEra) -> IO (Either ReadFailure IdentifierStatus)
     held holder@(ref, out) = case recognise context (observedOutputOf out) of
         Nothing -> none
@@ -164,19 +182,20 @@ readStatus identity deployment session identifier =
         none = pure (Right (contradicted "the output that holds the identifier's token is neither its checkpoint nor the request of its termination"))
 
     -- no output holds the token: the history of the registry's state says what the key is
-    fromHistory :: IO IdentifierStatus
+    fromHistory :: IO (Either ReadFailure IdentifierStatus)
     fromHistory =
         outputs session (HoldingAsset (asset (snd (registryAsset context)))) >>= \case
-            Left failure -> pure (Unavailability HistoryNotWhole ("the provider refused the read of the registry's state: " <> show failure))
+            Left failure -> pure (unread HistoryNotWhole "the read of the registry's state" failure)
             Right Evidenced{value = [(ref, out)]}
                 | Just root <- inlineDatumOf out >>= decodeStateDatum ->
-                    either stopped decided <$> replayRegistryState session (singularIdentity registry) ref root
-            Right Evidenced{value = []} -> pure (Unavailability HistoryNotWhole "the provider shows no output with the registry's state token")
-            Right _ -> pure (contradicted "the registry's state is not one output that carries a root")
+                    either stopped (Right . decided) <$> replayRegistryState session (singularIdentity registry) ref root
+            Right Evidenced{value = []} -> pure (Right (Unavailability HistoryNotWhole "the provider shows no output with the registry's state token"))
+            Right _ -> pure (Right (contradicted "the registry's state is not one output that carries a root"))
 
     decided :: RegistryState -> IdentifierStatus
     decided state = case readerStatus environment context (Determined CustodyAbsent True (Just leaf)) of
-        Unavailable -> contradicted "the registry's history holds this identifier active, and the provider shows no output with its token"
+        -- the holders and the history are read one after the other, so a fold between the two shows the same
+        Unavailable -> contradicted "the registry's history holds this identifier active, and the provider shows no output with its token; a fold may have landed between the two reads; ask again"
         word -> Unheld word (Proof (replayGenesis state) (length (replayFolds state)) (replayOutput state) (replayRoot state))
       where
         leaf
@@ -184,28 +203,72 @@ readStatus identity deployment session identifier =
             | identifier `elem` replayActive state = LeafActive
             | otherwise = LeafUnknown
 
-    stopped :: ReplayStop -> IdentifierStatus
+    stopped :: ReplayStop -> Either ReadFailure IdentifierStatus
     stopped (ReplayStop failure) = case shortfall failure of
-        HistoryNotWhole -> Unavailability HistoryNotWhole ("the registry's history is not had whole (" <> named <> ")")
-        other -> Unavailability other ("the registry's history contradicts its state (" <> named <> ")")
+        NotRead unanswered -> Left unanswered
+        NotHad -> Right (Unavailability HistoryNotWhole ("the registry's history is not had whole (" <> name <> ")"))
+        Contradicts -> Right (contradicted ("the registry's history contradicts its state (" <> name <> material <> ")"))
       where
-        named = T.unpack (trieFailureName failure)
+        name = T.unpack (trieFailureName failure)
+        -- what the provider's material disagrees on, where the replay stopped on that
+        material = case failure of
+            HistoryIncomplete _ _ (ProviderHistoryFailure history) -> ": " <> show history
+            _ -> ""
 
-{- | Which stop of the replay leaves the history short of the registry's state,
-and which finds that what was read contradicts itself.
--}
-shortfall :: TrieFailure -> Unanswered
+-- | Every way an output read fails, and how it falls short: a new one does not compile until it is placed.
+readShortfall :: ReadFailure -> Shortfall
+readShortfall failure = case failure of
+    ReleasedSession _ -> NotRead failure
+    ProviderUnavailable _ -> NotRead failure
+    BackendReadFailure _ -> NotRead failure
+    MissingOutput _ -> NotHad
+    NetworkTimeRefusal _ -> NotHad
+    ConflictingOutput _ -> Contradicts
+
+-- | Every way the walk of the state token's history fails, and how it falls short.
+historyShortfall :: HistoryFailure -> Shortfall
+historyShortfall = \case
+    HistoryReadFailure failure -> readShortfall failure
+    HistoryTransactionUnavailable _ -> NotHad
+    HistoryWalkRefused _ -> NotHad
+    HistoryMaterialMismatch _ _ -> Contradicts
+
+-- | Every stop of the replay, and how it falls short of the registry's state.
+shortfall :: TrieFailure -> Shortfall
 shortfall = \case
     HistoryIncomplete _ _ incomplete -> case incomplete of
-        MissingTransaction -> HistoryNotWhole
-        ProviderHistoryFailure _ -> HistoryNotWhole
-        UnresolvedInput _ -> HistoryNotWhole
-        OutsideLineage -> HistoryNotWhole
-        ConflictingResolution _ -> Contradiction
-        ConflictingCopies -> Contradiction
-        NoStateInput -> Contradiction
-        ForkedStateOutput _ -> Contradiction
-    -- the walk ends before the output that holds the state now
-    WrongRegistry _ _ SelectionNotState -> HistoryNotWhole
-    MissingProof{} -> HistoryNotWhole
-    _ -> Contradiction
+        MissingTransaction -> NotHad
+        ProviderHistoryFailure history -> historyShortfall history
+        UnresolvedInput _ -> NotHad
+        OutsideLineage -> NotHad
+        ConflictingResolution _ -> Contradicts
+        ConflictingCopies -> Contradicts
+        NoStateInput -> Contradicts
+        ForkedStateOutput _ -> Contradicts
+    RootDoesNotChain _ _ parting -> case parting of
+        RootsPart _ _ -> Contradicts
+        UnreadableRoot _ -> Contradicts
+    UndecodableRequest _ _ undecodable -> case undecodable of
+        UndecodableStateOutput -> Contradicts
+        MissingRedeemer -> Contradicts
+        NotModify -> Contradicts
+        ActionCount _ _ -> Contradicts
+        EdgeOutOfRange _ -> Contradicts
+        UnreadableRecord _ -> Contradicts
+    WrongRegistry _ _ mismatch -> case mismatch of
+        -- the walk ends before the output that holds the state now
+        SelectionNotState -> NotHad
+        CreateMint -> Contradicts
+        SeedNotSpent -> Contradicts
+        SeedName -> Contradicts
+        CreateOutput -> Contradicts
+        OtherRegistry _ -> Contradicts
+        UnknownRegistry -> Contradicts
+    StaleState _ _ staleness -> case staleness of
+        StaleRoot _ _ -> Contradicts
+        StaleSelection _ _ -> Contradicts
+        StaleOutput _ _ -> Contradicts
+        NoSelection -> Contradicts
+    MissingProof _ missing -> case missing of
+        NoProofFor _ -> NotHad
+        NoLocalTrie -> NotHad

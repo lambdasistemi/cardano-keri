@@ -121,6 +121,30 @@ def CarriesState (i : Interpretation) (token : TokenId) (aid : AID) (out : Obser
   | state => quantity out token = 1 ∧ ∃ raw, out.datum = OutputDatum.application raw ∧
       i.decodeRecorded raw = some (aid, CheckpointSuspensionDatum.datumFacts state)
 
+/-- **The output holds exactly `lovelace` and the one token.** -/
+def HoldsExactly (lovelace : Nat) (token : TokenId) (out : ObservedOutput) : Prop :=
+  out.lovelace = lovelace ∧ exactAssets out [(token, 1)] = true
+
+instance (lovelace : Nat) (token : TokenId) (out : ObservedOutput) :
+    Decidable (HoldsExactly lovelace token out) := by
+  unfold HoldsExactly; infer_instance
+
+/-- **What the successor of a step of the suspended machine holds**, and nothing but the one token
+with it, by action. A rotation, a refutation and a lift: what the state reached holds. A suspension:
+what the spent output holds and the stake. A settlement: what the spent output holds less the freeze
+bond and the stake of the claim, written as a sum so that an under-funded spent output satisfies it
+for no successor. A freeze, a top-up and a conviction: the minimum ADA and what the state reached
+holds, a claim's stake included. -/
+def SuccessorValue (p : Suspension.SParams) (rp : CardanoKeri.Registry.Params) (token : TokenId)
+    (before after : Suspension.SState) (old : ObservedOutput) :
+    Suspension.SAction → ObservedOutput → Prop
+  | .base (.rotate ..), out | .refute .., out | .lift .., out | .refuteEarlier .., out =>
+      SuccessorHoldsItsState p.base rp token after.checkpoint out
+  | .suspend .., out => HoldsExactly (old.lovelace + p.stake) token out
+  | .settle, out => out.lovelace + p.base.B + before.stakeHeld = old.lovelace ∧
+      exactAssets out [(token, 1)] = true
+  | _, out => HoldsExactly (rp.Mc + after.held p) token out
+
 /-- One spend of the suspended machine a transaction carries (`Checkpoint.Suspension.stepFn`).
 The state it spends is reachable in the machine, the output it spends is an input of this
 transaction whose datum records the datum facts of that state
@@ -165,15 +189,15 @@ structure CarriedSuspension (i : Interpretation) {w w' : CandidateWorld}
   /-- The spent output of an advance holds its state (`SpentHoldsItsState`). -/
   spentHolds : action.advances = true → SpentHoldsItsState p rp before old
   /-- **The successor.** The transaction creates it, in the state the step reaches (`CarriesState`),
-  at the script of the spent output with no stake credential (a top-up excepted); the successor of an
-  advance holds exactly what the state it reaches holds.
+  at the script of the spent output with no stake credential (a top-up excepted), holding what
+  `SuccessorValue` says.
 
   The claim minted by a suspension and the one a conviction and a top-up are asked for are not
   modelled: what is stated of the two outputs is that both are at the script of the spent output. -/
   successor : action.realizedBySpend = true → ∃ out, tx.creates out ∧
     CarriesState i token aid out after ∧
     ((∀ amount, action ≠ .base (.topUp amount)) → SuccessorAtScript old out) ∧
-    (action.advances = true → SuccessorHoldsItsState p.base rp token after.checkpoint out)
+    SuccessorValue p rp token before after old action out
 
 /-- The output reference a carried suspension spend consumes. -/
 def CarriedSuspension.spent {i : Interpretation} {w w' : CandidateWorld} {tx : Transaction w w'}

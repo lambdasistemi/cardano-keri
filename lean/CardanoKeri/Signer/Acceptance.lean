@@ -91,7 +91,7 @@ def SpendAccepted (i : Interpretation) (rp : CardanoKeri.Registry.Params) (p : C
   (s.localWriter (env aid) aid action).isSome = true ∧
   FlowPaid i tx.observation.outputs old.reference flow ∧
   (action.realizedBySpend = true → (∀ amount, action ≠ .topUp amount) → SuccessorAtScript old out) ∧
-  (∀ target op payee, action = .rotate target op payee →
+  (action.realizedBySpend = true →
     ∃ origin, s.origins aid = some origin ∧
       SuccessorHoldsItsState p origin.parameters token state out) ∧
   (action.realizedBySpend = true → ∃ d, i.deployedAt old.credential = some d) ∧

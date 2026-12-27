@@ -388,4 +388,126 @@ theorem settlement_successor_off_the_script_refused (s : CarriedSuspension i tx)
   · exact elsewhere atScript.1
   · exact staked atScript.2
 
+/-! ## The successor holds exactly (issue 776) -/
+
+/-- Given a freeze whose successor holds other than the lovelace of the frozen state at the terms of
+the registration and the token alone, then there are no premises (`checkpoint_register.ak:604`). -/
+theorem freeze_successor_value_refused (sn : Seq) (hunter : Addr)
+    (wrong : ∀ origin, before.origins aid = some origin →
+      out.lovelace ≠ state.heldValue p origin.parameters ∨ exactAssets out [(token, 1)] = false) :
+    ¬ SpendEdge p env i token aid tx before after old out (.freeze sn hunter) now flow state := by
+  intro edge
+  obtain ⟨origin, read, holds⟩ := edge.holdsState rfl
+  rcases wrong origin read with lovelace | assets
+  · exact lovelace holds.1
+  · rw [holds.2] at assets
+    cases assets
+
+/-- Given a conviction whose pending output holds other than the minimum ADA and the token alone,
+then there are no premises (`checkpoint_register.ak:661`). -/
+theorem conviction_successor_value_refused (convictor : Addr) (commitment : Commitment)
+    (wrong : ∀ origin, before.origins aid = some origin →
+      out.lovelace ≠ origin.parameters.Mc ∨ exactAssets out [(token, 1)] = false) :
+    ¬ SpendEdge p env i token aid tx before after old out (.convict convictor commitment) now flow
+      state := by
+  intro edge
+  obtain ⟨origin, read, holds⟩ := edge.holdsState rfl
+  rcases wrong origin read with lovelace | assets
+  · apply lovelace
+    have executed := edge.executed
+    generalize before.states aid = source at executed
+    cases executed
+    exact holds.1.trans (by simp [State.heldValue, State.hasOutput, State.heldAmounts,
+      State.dregHeld, State.bHeld, State.poolHeld])
+  · rw [holds.2] at assets
+    cases assets
+
+/-- Given a top-up whose successor holds other than the lovelace of the topped-up state and the
+token alone, then there are no premises (`checkpoint_register.ak:919`). -/
+theorem topUp_successor_value_refused (amount : Value)
+    (wrong : ∀ origin, before.origins aid = some origin →
+      out.lovelace ≠ state.heldValue p origin.parameters ∨ exactAssets out [(token, 1)] = false) :
+    ¬ SpendEdge p env i token aid tx before after old out (.topUp amount) now flow state := by
+  intro edge
+  obtain ⟨origin, read, holds⟩ := edge.holdsState rfl
+  rcases wrong origin read with lovelace | assets
+  · exact lovelace holds.1
+  · rw [holds.2] at assets
+    cases assets
+
+/-- Given a freeze carried by the suspended machine every output of which that holds the token and
+records the state reached holds other than the minimum ADA and what that state holds, or holds another
+asset, then there is no such step (`checkpoint_register.ak:604`). -/
+theorem suspended_freeze_successor_value_refused (s : CarriedSuspension i tx) (sn : Seq)
+    (hunter : Addr)
+    (action : s.action = .base (.freeze sn hunter))
+    (wrong : ∀ x ∈ tx.observation.outputs, 0 < quantity x s.token → Records i s.aid x s.after →
+      x.lovelace ≠ s.rp.Mc + s.after.held s.p ∨ exactAssets x [(s.token, 1)] = false) : False := by
+  obtain ⟨out, created, carries, -, value⟩ := s.successor (by rw [action]; rfl)
+  have recorded := carried_state_is_recorded carries
+  rw [action] at value
+  rcases wrong out (created_is_an_output created) recorded.1 recorded.2 with lovelace | assets
+  · exact lovelace value.1
+  · rw [value.2] at assets
+    cases assets
+
+/-- Given such a conviction, then there is no such step (`checkpoint_register.ak:661`). -/
+theorem suspended_conviction_successor_value_refused (s : CarriedSuspension i tx)
+    (convictor : Addr) (commitment : Commitment)
+    (action : s.action = .base (.convict convictor commitment))
+    (wrong : ∀ x ∈ tx.observation.outputs, 0 < quantity x s.token → Records i s.aid x s.after →
+      x.lovelace ≠ s.rp.Mc + s.after.held s.p ∨ exactAssets x [(s.token, 1)] = false) : False := by
+  obtain ⟨out, created, carries, -, value⟩ := s.successor (by rw [action]; rfl)
+  have recorded := carried_state_is_recorded carries
+  rw [action] at value
+  rcases wrong out (created_is_an_output created) recorded.1 recorded.2 with lovelace | assets
+  · exact lovelace value.1
+  · rw [value.2] at assets
+    cases assets
+
+/-- Given such a top-up, then there is no such step (`checkpoint_register.ak:919`). -/
+theorem suspended_topUp_successor_value_refused (s : CarriedSuspension i tx) (amount : Value)
+    (action : s.action = .base (.topUp amount))
+    (wrong : ∀ x ∈ tx.observation.outputs, 0 < quantity x s.token → Records i s.aid x s.after →
+      x.lovelace ≠ s.rp.Mc + s.after.held s.p ∨ exactAssets x [(s.token, 1)] = false) : False := by
+  obtain ⟨out, created, carries, -, value⟩ := s.successor (by rw [action]; rfl)
+  have recorded := carried_state_is_recorded carries
+  rw [action] at value
+  rcases wrong out (created_is_an_output created) recorded.1 recorded.2 with lovelace | assets
+  · exact lovelace value.1
+  · rw [value.2] at assets
+    cases assets
+
+/-- Given a suspension every output of which that holds the token and records the claim holds other
+than the spent lovelace and the stake, or holds another asset, then there is no such step
+(`checkpoint_register.ak:787`). -/
+theorem suspension_successor_value_refused (s : CarriedSuspension i tx)
+    (r : Suspension.Rotation) (suspender : Addr)
+    (action : s.action = .suspend r suspender)
+    (wrong : ∀ x ∈ tx.observation.outputs, 0 < quantity x s.token → Records i s.aid x s.after →
+      x.lovelace ≠ s.old.lovelace + s.p.stake ∨ exactAssets x [(s.token, 1)] = false) : False := by
+  obtain ⟨out, created, carries, -, value⟩ := s.successor (by rw [action]; rfl)
+  have recorded := carried_state_is_recorded carries
+  rw [action] at value
+  rcases wrong out (created_is_an_output created) recorded.1 recorded.2 with lovelace | assets
+  · exact lovelace value.1
+  · rw [value.2] at assets
+    cases assets
+
+/-- Given a settlement every output of which that holds the token and records the suspended state holds
+other than the spent lovelace less the freeze bond and the claim's stake, or holds another asset, then
+there is no such step (`checkpoint_register.ak:828`). -/
+theorem settlement_successor_value_refused (s : CarriedSuspension i tx)
+    (action : s.action = .settle)
+    (wrong : ∀ x ∈ tx.observation.outputs, 0 < quantity x s.token → Records i s.aid x s.after →
+      x.lovelace + s.p.base.B + s.before.stakeHeld ≠ s.old.lovelace ∨
+        exactAssets x [(s.token, 1)] = false) : False := by
+  obtain ⟨out, created, carries, -, value⟩ := s.successor (by rw [action]; rfl)
+  have recorded := carried_state_is_recorded carries
+  rw [action] at value
+  rcases wrong out (created_is_an_output created) recorded.1 recorded.2 with lovelace | assets
+  · exact lovelace value.1
+  · rw [value.2] at assets
+    cases assets
+
 end CardanoKeri.Application.Custody.SpendRefusals

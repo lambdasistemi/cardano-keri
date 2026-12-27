@@ -100,7 +100,7 @@ theorem rotatesTo_aux {env : SystemEnv} {i : Interpretation} {token : TokenId} {
         | (exfalso; exact edge.ordinary _ _ rfl)
     obtain ⟨l, rfl⟩ : ∃ l, state = State.present l := by
       cases executed <;> exact ⟨_, rfl⟩
-    obtain ⟨origin, ho, hhold⟩ := edge.holdsState _ _ _ rfl
+    obtain ⟨origin, ho, hhold⟩ := edge.holdsState rfl
     exact ⟨edge.atScript rfl (by intro amount e; cases e), origin, l, ho, hhold⟩
 
 /-- The guards of the spend edge hold of the successor of every history that installs it. -/
@@ -121,6 +121,7 @@ theorem checkpoint_token_leaves_the_script_refused (i : Interpretation) (env : S
   have g := (rotatesTo_guards reads rfl h).1
   simp [SuccessorAtScript, offScript, honest, spent] at g
 
+
 /-- Given a rotation whose successor is at the script with a stake credential, when the history of
 the carrier is asked for, then there is none. -/
 theorem successor_with_a_stake_credential_refused (i : Interpretation) (env : SystemEnv)
@@ -128,6 +129,7 @@ theorem successor_with_a_stake_credential_refused (i : Interpretation) (env : Sy
   intro h
   have g := (rotatesTo_guards reads rfl h).1
   simp [SuccessorAtScript, staked, honest, spent] at g
+
 
 /-- Given a rotation whose successor holds one lovelace, when the history of the carrier is asked
 for, then there is none: the successor of an advance holds exactly what its state holds. -/
@@ -141,6 +143,7 @@ theorem checkpoint_value_leaves_the_successor_refused (i : Interpretation) (env 
   simp [hollow, honest, State.heldValue, State.hasOutput] at hv1
   have hMc : origin.parameters.Mc = 4 := rfl
   omega
+
 
 /-- Given a rotation whose successor holds another asset beside the token, when the history of the
 carrier is asked for, then there is none: the successor of an advance holds nothing else. -/
@@ -167,6 +170,20 @@ private theorem advance_is_realized (action : Suspension.SAction) (advances : ac
   cases action with
   | base a => cases a <;> simp_all [Suspension.SAction.advances, Suspension.SAction.realizedBySpend]
   | _ => simp_all [Suspension.SAction.advances, Suspension.SAction.realizedBySpend]
+
+/-- The successor of an advance holds what the state it reaches holds. -/
+private theorem advance_successor_value {p : Suspension.SParams} {rp : CardanoKeri.Registry.Params}
+    {token : TokenId} {before after : Suspension.SState} {old out : ObservedOutput}
+    {action : Suspension.SAction} (advances : action.advances = true)
+    (value : SuccessorValue p rp token before after old action out) :
+    SuccessorHoldsItsState p.base rp token after.checkpoint out := by
+  cases action with
+  | base a => cases a <;> first | exact value | simp [Suspension.SAction.advances] at advances
+  | suspend => simp [Suspension.SAction.advances] at advances
+  | settle => simp [Suspension.SAction.advances] at advances
+  | refute => exact value
+  | lift => exact value
+  | refuteEarlier => exact value
 
 /-- Given a carried step of the suspended machine the validator realizes through `validate_advance`, when
 its spent output is read, then it holds the minimum ADA and what its state holds. -/
@@ -196,7 +213,7 @@ theorem earlier_refutation_value_refused {i : Interpretation} {w w' : CandidateW
       ¬ (x.lovelace = State.heldValue s.p.base s.rp s.after.checkpoint ∧
         exactAssets x [(s.token, 1)] = true)) : False := by
   obtain ⟨out, created, _, _, value⟩ := s.successor (advance_is_realized s.action advances).1
-  have held := value advances
+  have held := advance_successor_value advances value
   exact hollow out (List.mem_of_getElem? created.1) held
 
 /-- Given a carried step of the suspended machine the validator realizes through `validate_advance`, when

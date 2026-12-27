@@ -131,9 +131,9 @@ repayment datum names the spent output (`paid`).
 
 For an action the validator realizes (`Action.realizedBySpend`): the spent output's script is deployed
 (`spentDeployed`, `Interpretation.deployedAt`) and the spent output has no stake credential
-(`spentUnstaked`). The successor of a rotation, a freeze and a conviction is at the checkpoint script
-(`atScript`). The successor of a rotation holds exactly the lovelace of the successor state and the one
-token (`holdsState`, at the registry terms of the registration origin). -/
+(`spentUnstaked`); the successor holds exactly the lovelace of the successor state and the one token
+(`holdsState`, at the registry terms of the registration origin). The successor of a rotation, a
+freeze and a conviction is at the checkpoint script (`atScript`). -/
 structure SpendEdge (p : Checkpoint.Params) (env : SystemEnv) (i : Interpretation) (token : TokenId)
     (aid : AID) {w w' : CandidateWorld} (tx : Transaction w w') (before after : Sys)
     (old out : ObservedOutput) (action : Checkpoint.Action) (now : Slot) (flow : Checkpoint.Flow)
@@ -154,7 +154,7 @@ structure SpendEdge (p : Checkpoint.Params) (env : SystemEnv) (i : Interpretatio
   spentDeployed : action.realizedBySpend = true → ∃ d, i.deployedAt old.credential = some d
   spentUnstaked : action.realizedBySpend = true → old.stakingCredential = none
   atScript : action.realizedBySpend = true → (∀ amount, action ≠ .topUp amount) → SuccessorAtScript old out
-  holdsState : ∀ target op payee, action = .rotate target op payee →
+  holdsState : action.realizedBySpend = true →
     ∃ origin, before.origins aid = some origin ∧
       SuccessorHoldsItsState p origin.parameters token state out
 

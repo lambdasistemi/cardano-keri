@@ -678,9 +678,7 @@ jobs:
       # nixpkgs; the check also turns itself red with an empty corpus and with a page that
       # lacks one query of the corpus.
       - name: Consumer page browser check
-        run: |
-          check=$(nix-build nix/consumer-browser.nix --no-out-link)
-          "$check/bin/consumer-browser-check" "$RUNNER_TEMP/consumer-browser"
+        run: bash simulator/check-browser.sh "$RUNNER_TEMP/consumer-browser"
 
       # The simulator gates, each with its self-test; a red gate fails this job. Every gate
       # compares what it ran with what it found.

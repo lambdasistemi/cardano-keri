@@ -142,17 +142,18 @@ Chromium, with the browser and Playwright of the pinned nixpkgs; it also turns
 itself red with an empty corpus and with a page that lacks one query. By hand:
 
 ```sh
-$(nix-build nix/consumer-browser.nix --no-out-link)/bin/consumer-browser-check <screenshot directory>
+bash simulator/check-browser.sh <screenshot directory>
 ```
 
 `node scripts/check-architecture-scenarios.mjs --selftest` runs in
-`.github/workflows/deploy-docs.yml`.
+`.github/workflows/deploy-docs.yml`, job "Docs build", step "Check architecture
+scenarios and negative controls".
 
 No hosted job runs these; run them by hand after a change that reaches them:
 
 ```sh
 node simulator/checkpoint-system-trace-gate.mjs --selftest     # with the system page actions
-node simulator/consumer-model-mutants.mjs
+node simulator/consumer-model-mutants.mjs <receipt directory>
 ```
 
 A verdict counts only what ran. A loop that counts itself

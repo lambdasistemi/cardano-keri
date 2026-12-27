@@ -1,5 +1,5 @@
 # The consumer page's browser check with its Playwright and Chromium, all from the nixpkgs revision the repository pins.
-#   $(nix-build nix/consumer-browser.nix --no-out-link)/bin/consumer-browser-check <screenshot directory>
+#   bash simulator/check-browser.sh <screenshot directory>
 let
   pkgs = (builtins.getFlake "github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46").legacyPackages.${builtins.currentSystem};
   browsers = pkgs.playwright-driver.browsers.override { withFirefox = false; withWebkit = false; };

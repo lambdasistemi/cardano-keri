@@ -3,12 +3,12 @@
  * The checkpoint scenario gate's self-test, cut into parts run side by side.
  * Each part runs its share of the roster and writes down what it ran; the whole
  * is green only when every part is green and together they ran the roster, each
- * entry once.
+ * entry once. A green run removes the receipts; a red one keeps them and says where.
  *
  *   node simulator/checkpoint-simulator-selftest-parts.mjs
  */
 import { spawn } from 'node:child_process';
-import { readFileSync, existsSync, mkdtempSync } from 'node:fs';
+import { readFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
@@ -40,5 +40,6 @@ problems.push(...wholeProblems(names, receipts, PARTS));
 // the control of the line above: without any one part the whole must be red
 if (!receipts.every((_, i) => wholeProblems(names, receipts.filter((_, j) => j !== i), PARTS).length))
   problems.push('control: a missing part was not noticed');
-if (problems.length) { console.error('SELFTEST RED: ' + problems.join('\n')); process.exit(1); }
+if (problems.length) { console.error(`SELFTEST RED: ${problems.join('\n')}\nReceipts: ${dir}`); process.exit(1); }
+rmSync(dir, { recursive: true, force: true });
 console.log(`selftest GREEN in ${PARTS} parts: ${names.length} controls of the roster, each run once`);

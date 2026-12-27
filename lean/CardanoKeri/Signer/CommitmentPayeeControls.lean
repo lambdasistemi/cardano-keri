@@ -39,9 +39,12 @@ def changeOf (index : Nat) (payer : Address) (lovelace : Nat) : ObservedOutput :
 
 /-- The payer 42 with stake part 77 pays from its own address and takes the change. -/
 def stakedOpening : Observation := opening [seedOf 42 (some 77) 20] [changeOf 1 staked 15]
-/-- The same with the change first and the commitment second. -/
+/-- The commitment as the second output of the transaction. -/
+def secondCommitment : ObservedOutput := { commitmentOutput with reference := ⟨31, 1⟩ }
+/-- The staked opening with the change first and the commitment second. -/
 def changeFirst : Observation :=
-  { stakedOpening with outputs := [changeOf 1 staked 15, commitmentOutput] }
+  observation [seedOf 42 (some 77) 20] [changeOf 0 staked 15, secondCommitment] [(markerToken, 1)]
+    (invoked := [61]) (interval := ⟨10, 11⟩)
 /-- One input of exactly the deposit, under 42 with another stake part than 77. -/
 def paidFromAnotherStakePart : Observation := opening [seedOf 42 (some 78) 5] []
 /-- One input of exactly the deposit, under 42, or under 6 with the stake part 77. -/
@@ -143,7 +146,7 @@ theorem another_payee_refused_by_the_definition :
   refine ⟨?_, ?_, ?_, ?_⟩ <;> intro names
   · exact absurd (names ⟨openFunds, by decide, rfl⟩ commitmentOutput (by decide)
       ⟨530, 9, 11, 11, 20, 52⟩ (by decide)) (by decide)
-  · exact absurd (names ⟨seedOf 42 (some 77) 20, by decide, rfl⟩ commitmentOutput (by decide)
+  · exact absurd (names ⟨seedOf 42 (some 77) 20, by decide, rfl⟩ secondCommitment (by decide)
       ⟨530, 9, 11, 11, 20, 52⟩ (by decide)) (by decide)
   · exact absurd (names ⟨seedOf 42 (some 78) 5, by decide, rfl⟩ commitmentOutput (by decide)
       ⟨530, 9, 11, 11, 20, 52⟩ (by decide)) (by decide)

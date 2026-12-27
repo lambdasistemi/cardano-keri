@@ -26,6 +26,7 @@ module Cardano.KERI.Deployment.Registry.Readback (
     TransitionKind (..),
     TransitionEvidence (..),
     readCheckpoint,
+    checkpointAt,
     writerOf,
     verifyInstalledWriter,
     signedDigest,
@@ -227,24 +228,43 @@ readCheckpoint deployment session identifier =
         Left failure -> pure (Left failure)
         Right Evidenced{value = held} -> case held of
             [] -> pure (Right Nothing)
-            [(out, txOut)] -> case recordedLive <$> (inlineDatumOf txOut >>= recordedDatumFromData) of
-                Just Live{lvAid, lvSn, lvKeys}
-                    | lvAid == identifier ->
-                        let stored = Readback lvAid (kmCurKeys lvKeys) lvSn (map qb64WitnessVerkey (kmWitnesses lvKeys)) (kmToad lvKeys) out
-                         in case checkedToken (statePolicyId deployment) (snd activeAsset) txOut of
-                                Left failure ->
-                                    pure (Right (Just (stored (Left (AtCheckpointToken, failure)) (Left "the output does not hold the identifier's registry-bound token") (Left "the checkpoint is not linked"))))
-                                Right token -> do
-                                    links <- follow deployment session identifier out activeAsset
-                                    point <- foldPoint session links
-                                    pure (Right (Just (stored links (Right token) point)))
-                _ -> pure (Left (BackendReadFailure "the holder of the active token does not carry the live datum of the identifier"))
+            [holder] -> fmap Just <$> checkpointAt deployment session identifier holder
             _ -> pure (Left (BackendReadFailure "more than one output holds the active token"))
   where
-    activeAsset =
-        ( statePolicyId deployment
-        , AssetName (SBS.toShort (activeTokenName (scriptsRegistry (deploymentScripts deployment)) identifier))
-        )
+    activeAsset = activeAssetOf deployment identifier
+
+{- | The checkpoint one output, which the provider shows holding the active
+token of the identifier, records, with the evidence chain.
+-}
+checkpointAt ::
+    RegistryDeployment ->
+    Session w IO ->
+    -- | the identifier exactly as signed and booked
+    ByteString ->
+    (TxIn, TxOut ConwayEra) ->
+    IO (Either ReadFailure Readback)
+checkpointAt deployment session identifier (out, txOut) =
+    case recordedLive <$> (inlineDatumOf txOut >>= recordedDatumFromData) of
+        Just Live{lvAid, lvSn, lvKeys}
+            | lvAid == identifier ->
+                let stored = Readback lvAid (kmCurKeys lvKeys) lvSn (map qb64WitnessVerkey (kmWitnesses lvKeys)) (kmToad lvKeys) out
+                 in case checkedToken (statePolicyId deployment) (snd activeAsset) txOut of
+                        Left failure ->
+                            pure (Right (stored (Left (AtCheckpointToken, failure)) (Left "the output does not hold the identifier's registry-bound token") (Left "the checkpoint is not linked")))
+                        Right token -> do
+                            links <- follow deployment session identifier out activeAsset
+                            point <- foldPoint session links
+                            pure (Right (stored links (Right token) point))
+        _ -> pure (Left (BackendReadFailure "the holder of the active token does not carry the live datum of the identifier"))
+  where
+    activeAsset = activeAssetOf deployment identifier
+
+-- | The asset an identifier's checkpoint holds: the registry's state policy and the name derived from the identifier.
+activeAssetOf :: RegistryDeployment -> ByteString -> (PolicyID, AssetName)
+activeAssetOf deployment identifier =
+    ( statePolicyId deployment
+    , AssetName (SBS.toShort (activeTokenName (scriptsRegistry (deploymentScripts deployment)) identifier))
+    )
 
 {- | The policy and the name of the token of the registry's state policy that the output's own value holds, as it holds it, when that is exactly the identifier's
 registry-bound asset (the derived name, once): what the output shows is what is printed, and it is checked against what the identifier's registry-bound asset is.

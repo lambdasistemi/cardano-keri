@@ -46,10 +46,11 @@ spec = describe "what ckeri prints of the provider's address" $ do
         forM_ ["checkpoint", "status"] $ \command -> do
             it (command <> ", of a checkpoint that is found") $ do
                 w <- worldOf "reference:I01"
-                sourceOf =<< withFiles w (\(resolver, arguments) -> runWith (stub (honest w)) resolver (readOf command arguments))
+                sourceOf ExitSuccess =<< withFiles w (\(resolver, arguments) -> runWith (stub (honest w)) resolver (readOf command arguments))
             it (command <> ", of an identifier that has none") $ do
                 w <- worldOf "reference:I01"
-                sourceOf =<< withFiles w (\(resolver, arguments) -> runWith (stub (providerOf [] (const (Right [])))) resolver (readOf command arguments))
+                -- the provider shows nothing, so the status is not decided: status 17, and the source line all the same
+                sourceOf (ExitFailure 17) =<< withFiles w (\(resolver, arguments) -> runWith (stub (providerOf [] (const (Right [])))) resolver (readOf command arguments))
         it "attestation read" $ do
             r <- registered
             blueprint <- getEnv "KERI_ATTESTED_BLUEPRINT"
@@ -66,7 +67,7 @@ spec = describe "what ckeri prints of the provider's address" $ do
                         { outputs = fmap (fmap (`Evidenced` Nothing)) . readerOver (rgWorld r)
                         , tipObservation = pure (Right (Evidenced (TipObservation 10_000 (BS.replicate 32 0xaa) 1 1_700_000_000) Nothing))
                         }
-            sourceOf =<< captured (runAttestationReadWith (worldResolver (rgWorld r)) (stub chain :: ProviderReadOpener) settings)
+            sourceOf ExitSuccess =<< captured (runAttestationReadWith (worldResolver (rgWorld r)) (stub chain :: ProviderReadOpener) settings)
 
     describe "keeps what is not secret of each form an address takes" $
         forM_ forms $ \(form, given, shown) ->
@@ -74,7 +75,7 @@ spec = describe "what ckeri prints of the provider's address" $ do
                 w <- worldOf "reference:I01"
                 (outcome, out, err) <- withFiles w $ \(resolver, arguments) ->
                     runWith (stub (providerOf [] (const (Right [])))) resolver (["status", "--aid", aid] <> replacing given arguments)
-                outcome `shouldBe` ExitSuccess
+                outcome `shouldBe` ExitFailure 17
                 take 1 (lines out) `shouldBe` ["source: " <> shown]
                 holdsNoSecret (out <> err)
 
@@ -106,8 +107,8 @@ spec = describe "what ckeri prints of the provider's address" $ do
         "--koios-url" : _ : rest -> "--koios-url" : address : rest
         argument : rest -> argument : replacing address rest
         [] -> []
-    sourceOf (outcome, out, err) = do
-        outcome `shouldBe` ExitSuccess
+    sourceOf expected (outcome, out, err) = do
+        outcome `shouldBe` expected
         take 1 (lines out) `shouldBe` ["source: http://provider.invalid:8443/api/v1"]
         holdsNoSecret (out <> err)
     holdsNoSecret said = forM_ secrets $ \secret -> (secret, secret `isInfixOf` said) `shouldBe` (secret, False)

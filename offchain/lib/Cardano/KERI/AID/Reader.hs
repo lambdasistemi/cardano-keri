@@ -41,6 +41,7 @@ module Cardano.KERI.AID.Reader (
     RegistryLeaf (..),
     Determined (..),
     readerStatus,
+    statusWord,
 ) where
 
 import Cardano.KERI.AID.Application (
@@ -130,6 +131,15 @@ data Custody
     | -- | Two or more holders, or one the reader does not recognise.
       CustodyInconsistent
     deriving stock (Eq, Show, Enum, Bounded)
+
+-- | The word of a status, as the commands print it: the Lean @Status.word@.
+statusWord :: Status -> String
+statusWord = \case
+    Active -> "active"
+    PendingTermination -> "pending-termination"
+    Terminal -> "terminal"
+    NeverRegistered -> "never-registered"
+    Unavailable -> "unavailable"
 
 {- | A leaf of the registry the history can establish for the identifier's
 key: the Lean @Singular.Leaf@. A leaf that is not established is 'Nothing'

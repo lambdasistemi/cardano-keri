@@ -303,6 +303,7 @@ library registry-runtime
     Cardano.KERI.Deployment.Registry.Readback
     Cardano.KERI.Deployment.Registry.Replay
     Cardano.KERI.Deployment.Registry.SessionReads
+    Cardano.KERI.Deployment.Registry.Status
     Cardano.KERI.Deployment.Registry.Window
     Cardano.KERI.Deployment.SingularFunding
 

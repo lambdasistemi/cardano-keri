@@ -23,8 +23,10 @@ module Cardano.KERI.Deployment.Registry.Command.Read (
     unacquired,
     runRegistryReadbackOver,
     renderReadback,
+    renderStatus,
 ) where
 
+import Cardano.KERI.AID.Reader (Status (..), statusWord)
 import Cardano.KERI.AID.Release (ReleaseIdentity (..))
 import Cardano.KERI.Deployment.KEL (replayJointExport)
 import Cardano.KERI.Deployment.Registry.Addresses (hidingAddresses)
@@ -53,21 +55,21 @@ import Cardano.KERI.Deployment.Registry.Readback (
     LinkFailure (..),
     Linked (..),
     Readback (..),
-    readCheckpoint,
     verifyInstalledWriter,
  )
 import Cardano.KERI.Deployment.Registry.SessionReads (providerOutage)
+import Cardano.KERI.Deployment.Registry.Status (IdentifierStatus (..), Proof (..), Unanswered (..), readStatus)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId)
 import Cardano.Node.Client.Provider (SlotNo (..))
 import Control.Applicative ((<|>))
 import Control.Exception (Exception (..), IOException, catch, throwIO, try)
-import Control.Monad (when, (>=>))
+import Control.Monad (unless, when, (>=>))
 import Control.Tracer (nullTracer)
 import Data.Bifunctor (first)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as B8
-import Data.Maybe (isJust)
+import Data.Maybe (fromMaybe, isJust)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
@@ -273,37 +275,91 @@ runRegistryReadbackOver resolver open flags token blueprintPath url aid = do
                 (providerMagic settings)
                 ( \served -> do
                     let session = stoppingUnread served
-                    observed <- readCheckpoint deployment session identifier
+                    observed <- readStatus identity deployment session identifier
                     checked <- case (proof, observed) of
                         (_, Left failure) -> pure (Left (show failure))
-                        (Nothing, Right result) -> pure (Right (result, Nothing))
-                        (Just _, Right Nothing) -> pure (Left "the registry has no installed checkpoint for this identifier")
-                        (Just (writer, tip), Right (Just result))
-                            -- a qualified read says the prefix is verified only when every link of the readback holds, the token among them
-                            | Left (link, failure) <- readbackLinks result -> pure (Right (Just result, Just ("the link " <> renderLink link <> " failed: " <> renderLinkFailure failure)))
-                            | otherwise -> do
-                                verified <- verifyInstalledWriter deployment session (txInOfReference (recordConfiguration record)) result writer tip
-                                pure ((\() -> (Just result, Nothing)) <$> verified)
+                        (Nothing, Right found) -> pure (Right (found, Nothing))
+                        (Just (writer, tip), Right found@(Checkpointed result word))
+                            | maybe True (== Active) word -> case readbackLinks result of
+                                -- a qualified read says the prefix is verified only when every link of the readback holds, the token among them
+                                Left (link, failure) -> pure (Right (found, Just ("the link " <> renderLink link <> " failed: " <> renderLinkFailure failure)))
+                                Right _ -> do
+                                    verified <- verifyInstalledWriter deployment session (txInOfReference (recordConfiguration record)) result writer tip
+                                    pure ((\() -> (found, Nothing)) <$> verified)
+                        -- nothing but an active identifier qualifies a prefix
+                        (Just _, Right found) -> pure (Right (found, Just ("the status of this identifier is " <> statusWord (fromMaybe Unavailable (statusOf found)))))
                     -- the requests that wait are listed beside the state: a read of them that fails is said and takes nothing else away
-                    traverse (\(result, unverified) -> (,,) result unverified <$> waitingRequests served) checked
+                    traverse (\(found, unverified) -> (,,) found unverified <$> waitingRequests served) checked
                 )
                 >>= \case
                     Left failure -> unacquired failure
                     Right (Left failure) -> dieZero ("provider-read-failed: " <> failure)
-                    Right (Right (readback, unverified, waiting)) -> do
-                        mapM_ putStrLn (renderReadback (riMaxEquivocators identity) address aid readback <> renderWaiting waiting)
+                    Right (Right (found, unverified, waiting)) -> do
+                        mapM_ putStrLn (renderStatus (riMaxEquivocators identity) address aid found <> renderWaiting waiting)
                         case (proof, unverified) of
-                            (Just _, Just why) -> do
-                                putStrLn ("qualified-prefix: not verified: " <> why)
-                                hFlush stdout
-                                hPutStrLn stderr zeroSpend
-                                exitFailure
+                            (Just _, Just why) -> putStrLn ("qualified-prefix: not verified: " <> why)
                             (Just _, Nothing) -> do
                                 putStrLn "qualified-prefix: verified through the installed checkpoint"
                                 putStrLn "off-chain freshness: unresolved"
                                 putStrLn "credential spending: separate authorization required"
                             (Nothing, _) -> pure ()
                         hFlush stdout
+                        case statusExit found of
+                            Just code -> hPutStrLn stderr zeroSpend >> exitWith code
+                            Nothing -> unless (null unverified) (hPutStrLn stderr zeroSpend >> exitFailure)
+
+-- | The status of an identifier, where it is decided or said to be unavailable.
+statusOf :: IdentifierStatus -> Maybe Status
+statusOf = \case
+    Checkpointed _ word -> word
+    Convicted word _ _ -> Just word
+    TerminationBooked word _ -> Just word
+    Unheld word _ -> Just word
+    Unavailability _ _ -> Just Unavailable
+
+{- | The status a command ends with where nothing is decided: Singular's proof
+that is missing for a history not had, its proof that is inconsistent for what
+contradicts itself.
+-}
+statusExit :: IdentifierStatus -> Maybe ExitCode
+statusExit = \case
+    Unavailability Contradiction _ -> Just (exitCodeOf ProofInconsistent)
+    Unavailability HistoryNotWhole _ -> Just (exitCodeOf ProofMissing)
+    Unavailability HoldersNotRead _ -> Just (exitCodeOf ProofMissing)
+    _ -> Nothing
+
+{- | What @status@ and @checkpoint@ print of an identifier: the status third,
+and in every answer a line that begins @checkpoint@. A checkpoint under a claim
+or suspended has no status line.
+-}
+renderStatus :: Maybe Natural -> ProviderAddress -> Text -> IdentifierStatus -> [String]
+renderStatus faultBound url aid = \case
+    Checkpointed readback word ->
+        let (heading', stored) = splitAt 2 (renderReadback faultBound url aid (Just readback))
+         in heading' <> [statusLine decided | Just decided <- [word]] <> stored
+    Convicted word ref sn ->
+        heading <> [statusLine word, "checkpoint-output: " <> renderTxIn ref, "holder: convicted checkpoint " <> renderTxIn ref, "sequence-number: " <> show sn]
+    TerminationBooked word ref ->
+        heading <> ["checkpoint: none (the booked termination holds its token)", statusLine word, "holder: termination request " <> renderTxIn ref]
+    Unheld word proof ->
+        absent <> [statusLine word, renderProof proof]
+    Unavailability HistoryNotWhole reason ->
+        absent <> [statusLine Unavailable, "reason: " <> reason]
+    Unavailability _ reason ->
+        heading <> [statusLine Unavailable, "checkpoint: not determined (" <> reason <> ")", "reason: " <> reason]
+  where
+    absent = renderReadback faultBound url aid Nothing
+    heading = take 2 absent
+    statusLine word = "status: " <> statusWord word
+    renderProof Proof{proofGenesis, proofFolds, proofOutput, proofRoot} =
+        "proof: "
+            <> show proofFolds
+            <> (if proofFolds == 1 then " fold from " else " folds from ")
+            <> T.unpack (renderTransactionId proofGenesis)
+            <> " to "
+            <> renderTxIn proofOutput
+            <> ", root "
+            <> hex proofRoot
 
 {- | The requests the provider shows pending for the identifier, one to a line with its output, deposit and deadline. A provider
 may leave one out, so with none it says only that it shows none; nothing is read when it says it was not.

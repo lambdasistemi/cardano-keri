@@ -19,16 +19,18 @@ module Cardano.KERI.Deployment.RegistryStatusSpec (spec) where
 import Cardano.Crypto.Hash (hashFromBytes)
 import Cardano.KERI.AID.Application (RegistryIdentity (..))
 import Cardano.KERI.AID.Checkpoint.Datum (CheckpointDatum (..), CheckpointDatumV2 (..), checkpointDatumFromData, checkpointDatumToData)
-import Cardano.KERI.AID.Checkpoint.Suspension (RecordedDatum (..), SuspensionClaim (..), recordedDatumToData)
+import Cardano.KERI.AID.Checkpoint.Suspension (RecordedDatum (..), RecordedRotation (..), SuspensionClaim (..), recordedDatumToData)
 import Cardano.KERI.AID.Consumer (Release (..))
 import Cardano.KERI.AID.Release (ReleaseIdentity (..))
+import Cardano.KERI.Deployment.KEL (parseInceptionExport)
 import Cardano.KERI.Deployment.RecordedHistory
 import Cardano.KERI.Deployment.Registry.Chain (deriveRecordedDeployment, txInOfReference)
 import Cardano.KERI.Deployment.Registry.Command.Common (renderTxIn)
 import Cardano.KERI.Deployment.Registry.Command.Read (renderReadback)
 import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..))
+import Cardano.KERI.Deployment.Registry.Pending (pendingBookings)
 import Cardano.KERI.Deployment.Registry.Readback (readCheckpoint)
-import Cardano.KERI.Deployment.Registry.Transaction.Types (activeTokenName, applicationAddress, applicationPolicyId, statePolicyId, terminationApprovalName)
+import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..), activeTokenName, applicationAddress, applicationPolicyId, statePolicyId, terminationApprovalName)
 import Cardano.KERI.Deployment.Registry.Write (registryToken)
 import Cardano.KERI.Deployment.RegistryBookingChain
 import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), noFaults, walletAddress, walletOutputs)
@@ -53,7 +55,7 @@ import Data.ByteString.Char8 qualified as B8
 import Data.ByteString.Lazy qualified as BSL
 import Data.ByteString.Short qualified as SBS
 import Data.Foldable (toList)
-import Data.IORef (readIORef)
+import Data.IORef (IORef, atomicModifyIORef', modifyIORef', newIORef, readIORef)
 import Data.List (isInfixOf, isPrefixOf)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
@@ -61,6 +63,7 @@ import Data.Maybe (fromJust)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
 import Lens.Micro ((&), (.~), (^.))
+import Paths_cardano_keri (getDataFileName)
 import PlutusCore.Data qualified as PLC
 import Singular.Registry.Evidence (Evidenced (..), NoWitness)
 import Singular.Registry.LedgerProvider (Asset, HistoricalTransaction (..), HistoryFailure (..), OutputQuery (..), ReadFailure (..), Session (..), WithheldText (..))
@@ -71,6 +74,8 @@ import Singular.State.Assemble (inlineDatumOf)
 import Singular.State.Records (Change (..))
 import System.Environment (getEnv)
 import System.Exit (ExitCode (..))
+import System.FilePath ((</>))
+import System.IO.Temp (withSystemTempDirectory)
 import Test.Hspec
 
 -- * The chain
@@ -151,7 +156,11 @@ replacing ref out view = view{viewOutputs = Map.insert ref out (viewOutputs view
 
 -- | What both commands say of an identifier over a session: they must say the same. Every answer they print has a line that begins @checkpoint@.
 asked :: World -> Session NoWitness IO -> ByteString -> IO (ExitCode, [String], String)
-asked world session key = do
+asked = askedWith []
+
+-- | 'asked' with further arguments of the two commands.
+askedWith :: [String] -> World -> Session NoWitness IO -> ByteString -> IO (ExitCode, [String], String)
+askedWith further world session key = do
     blueprint <- getEnv "KERI_ATTESTED_BLUEPRINT"
     let deployed = worldDeployed world
         identity = deployedIdentity deployed
@@ -159,7 +168,7 @@ asked world session key = do
         args =
             ["--aid", B8.unpack key, "--koios-url", "http://provider.invalid", "--network-magic", "1", "--blueprint", blueprint, "--state-token", T.unpack (renderStateToken token)]
     answers <- forM ["status", "checkpoint"] $ \command -> do
-        (code, out, err) <- runWith (stub session) (resolverOf token identity (deployedRecord deployed)) (command : args)
+        (code, out, err) <- runWith (stub session) (resolverOf token identity (deployedRecord deployed)) (command : args <> further)
         pure (code, lines out, err)
     case answers of
         [status@(_, printed, _), checkpoint] -> do
@@ -190,30 +199,115 @@ proofLine :: String -> String -> TxIn -> ByteString -> String
 proofLine folds genesis output root =
     "proof: " <> folds <> " from " <> genesis <> " to " <> renderTxIn output <> ", root " <> hexOf root
 
--- | An answer of @unavailable@ because what was read contradicts itself: status 18, no status word but @unavailable@, the checkpoint not determined and the reason said twice.
-contradiction :: ByteString -> (ExitCode, [String], String) -> IO ()
-contradiction key (code, printed, _) = do
+-- | An answer of @unavailable@ because what was read contradicts itself: status 18, no status word but @unavailable@, the checkpoint not determined and the case's own reason said twice.
+contradiction :: ByteString -> String -> (ExitCode, [String], String) -> IO ()
+contradiction key said (code, printed, _) = do
     code `shouldBe` ExitFailure 18
-    let (answer, _) = apart printed
-    take 3 answer `shouldBe` headerOf key <> ["status: unavailable"]
-    case drop 3 answer of
-        [checkpoint, reason] -> do
-            checkpoint `shouldSatisfy` ("checkpoint: not determined (" `isPrefixOf`)
-            reason `shouldSatisfy` ("reason: " `isPrefixOf`)
-            checkpoint `shouldBe` "checkpoint: not determined (" <> drop (length ("reason: " :: String)) reason <> ")"
-        other -> expectationFailure ("not a checkpoint line and a reason: " <> show other)
+    fst (apart printed) `shouldBe` headerOf key <> ["status: unavailable", "checkpoint: not determined (" <> said <> ")", "reason: " <> said]
 
 -- | An answer of @unavailable@ because the history was not had whole: status 17, the absent checkpoint said as before.
 notWhole :: ByteString -> String -> (ExitCode, [String], String) -> IO ()
-notWhole key stop (code, printed, _) = do
+notWhole key said (code, printed, _) = do
     code `shouldBe` ExitFailure 17
-    let (answer, _) = apart printed
-    take 4 answer `shouldBe` headerOf key <> [noneLine, "status: unavailable"]
-    case drop 4 answer of
-        [reason] -> do
-            reason `shouldSatisfy` ("reason: " `isPrefixOf`)
-            reason `shouldSatisfy` (stop `isInfixOf`)
-        other -> expectationFailure ("not one reason: " <> show other)
+    fst (apart printed) `shouldBe` headerOf key <> [noneLine, "status: unavailable", "reason: " <> said]
+
+stopNamed :: String -> String
+stopNamed name = "the registry's history is not had whole (" <> name <> ")"
+
+notAHolder, twoHolders, activeWithoutHolder :: String
+notAHolder = "the output that holds the identifier's token is neither its checkpoint nor the request of its termination"
+twoHolders = "more than one output holds the active token"
+activeWithoutHolder = "the registry's history holds this identifier active, and the provider shows no output with its token"
+
+-- * The outputs and transactions the cases build
+
+deploymentOf :: World -> IO RegistryDeployment
+deploymentOf world = do
+    let deployed = worldDeployed world
+    either (fail . show) pure (deriveRecordedDeployment (worldBlueprint world) (deployedIdentity deployed) (deployedRecord deployed))
+
+-- | The holding, convicted: its datum is the pending termination of the key.
+convictedOutput :: ByteString -> TxOut ConwayEra -> IO (TxOut ConwayEra, Integer)
+convictedOutput key out = do
+    facts <- liveFactsOf out
+    case facts of
+        Live{lvSn, lvEpoch} -> pure (out & datumTxOutL .~ mkInlineDatum (checkpointDatumToData (V2 (TerminationPending key lvSn lvEpoch))), lvSn)
+        other -> fail ("not a live checkpoint: " <> show other)
+
+-- | The holding as the booked termination holds it, with the approval the given registry names.
+terminationRequestOutput :: World -> RegistryIdentity -> ByteString -> TxOut ConwayEra -> IO (TxOut ConwayEra)
+terminationRequestOutput world approving key out = do
+    deployment <- deploymentOf world
+    let MaryValue coin _ = out ^. valueTxOutL
+        single policy name = Map.singleton policy (Map.singleton (AssetName (SBS.toShort name)) 1)
+        tokens =
+            MultiAsset $
+                single (statePolicyId deployment) (activeTokenName (registryOf world) key)
+                    <> single (applicationPolicyId deployment) (terminationApprovalName approving key)
+    pure (out & addrTxOutL .~ applicationAddress deployment & valueTxOutL .~ MaryValue coin tokens & datumTxOutL .~ NoDatum)
+
+-- | The view after the terminating fold of a key, built by the test: the holder is spent and the state carries the root with the key terminal.
+ended :: World -> ByteString -> TxIn -> View -> IO (View, TxIn, ByteString)
+ended world key request view = do
+    Just (stateIn, stateOut) <- stateOutputOf world
+    (held, _) <- holdingOf world key
+    let identity = deployedIdentity (worldDeployed world)
+        root = registryRootOf [] [key]
+        ending = terminatingFold (txInOfReference (riSeed identity)) (rlApplicationPolicy (riRelease identity)) (stateIn, stateOut) request key root
+        endingState = TxIn (txIdTx ending) (TxIx 0)
+    endedOutput <- case toList (ending ^. bodyTxL . outputsTxBodyL) of
+        [one] -> pure one
+        other -> fail ("not one output of the ending fold: " <> show (length other))
+    pure
+        ( View
+            (Map.insert endingState endedOutput (Map.delete stateIn (Map.delete held (viewOutputs view))))
+            (viewHistory view <> [ending])
+        , endingState
+        , root
+        )
+
+-- | The session, with every read of it written down.
+writingDown :: IORef [String] -> Session NoWitness IO -> Session NoWitness IO
+writingDown reads' session =
+    session
+        { outputs = \query -> note ("outputs " <> show query) >> outputs session query
+        , tokenPath = \asset from -> note ("tokenPath " <> show asset) >> tokenPath session asset from
+        , transactions = \ids -> note ("transactions " <> show ids) >> transactions session ids
+        , inclusion = \ids -> note ("inclusion " <> show ids) >> inclusion session ids
+        , tipObservation = note "tip" >> tipObservation session
+        }
+  where
+    note said = modifyIORef' reads' (said :)
+
+-- | A joint-witness registry in which the identifier of the handover export is booked and folded, with that export.
+data Joint = Joint
+    { jointWorld :: World
+    , jointExport :: ByteString
+    , jointKey :: ByteString
+    , jointRequest :: TxIn
+    }
+
+joint :: IO Joint
+joint = do
+    world <- newJointWorld 1 1_000
+    bytes <- getDataFileName "deployment-test/fixtures/keripy-joint-handover.cesr" >>= BS.readFile
+    opening <- either fail pure (parseInceptionExport bytes)
+    (request, _) <- bookDirectly world opening
+    _ <- foldedOrFail world request
+    pure (Joint world bytes (keyOf opening) request)
+
+-- | Both commands with the export offered as qualification, over a view: nothing but an active identifier is verified.
+unqualified :: Joint -> View -> ByteString -> String -> ExitCode -> IO ()
+unqualified Joint{jointWorld = world, jointExport = bytes} view key word expected =
+    withSystemTempDirectory "unqualified" $ \dir -> do
+        let path = dir </> "offered.cesr"
+        BS.writeFile path bytes
+        session <- sessionFor world view
+        (code, printed, _) <- askedWith ["--qualified-export", path] world session key
+        code `shouldBe` expected
+        printed `shouldSatisfy` elem ("status: " <> word)
+        printed `shouldSatisfy` elem ("qualified-prefix: not verified: the status of this identifier is " <> word)
+        printed `shouldSatisfy` (not . any ("qualified-prefix: verified" `isInfixOf`))
 
 spec :: Spec
 spec = describe "#239 one status for an identifier" $ do
@@ -222,28 +316,49 @@ spec = describe "#239 one status for an identifier" $ do
             Scene{scWorld = world, scFolded = key} <- scene
             view <- viewOf world
             session <- sessionFor world view
-            let deployed = worldDeployed world
-            deployment <- either (fail . show) pure (deriveRecordedDeployment (worldBlueprint world) (deployedIdentity deployed) (deployedRecord deployed))
+            deployment <- deploymentOf world
             readback <- readCheckpoint deployment session key >>= either (fail . show) pure
             let address = fromJust (providerAddress "http://provider.invalid")
-                today = renderReadback (riMaxEquivocators (deployedIdentity deployed)) address (TE.decodeUtf8 key) readback
+                today = renderReadback (riMaxEquivocators (deployedIdentity (worldDeployed world))) address (TE.decodeUtf8 key) readback
             (code, printed, _) <- asked world session key
             code `shouldBe` ExitSuccess
             fst (apart printed) `shouldBe` take 2 today <> ["status: active"] <> drop 2 today
-        it "reads no history of the registry for a live checkpoint" $ do
+        it "reads for a live checkpoint what the lookup of the checkpoint and of the waiting requests read, and nothing more" $ do
             Scene{scWorld = world, scFolded = key} <- scene
             session <- viewOf world >>= sessionFor world
-            let unasked = session{tokenPath = \asset from -> if asset == stateAsset world then fail "the history of the state token was read" else tokenPath session asset from}
-            (code, _, _) <- asked world unasked key
+            deployment <- deploymentOf world
+            written <- newIORef []
+            let watched = writingDown written session
+            _ <- readCheckpoint deployment watched key
+            _ <- pendingBookings watched deployment key
+            expected <- atomicModifyIORef' written (\said -> ([], reverse said))
+            (code, _, _) <- asked world watched key
             code `shouldBe` ExitSuccess
+            got <- reverse <$> readIORef written
+            expected `shouldSatisfy` (not . null)
+            -- once for each of the two commands
+            got `shouldBe` expected <> expected
+        it "is not moved by another registry's token of the same identifier" $ do
+            Scene{scWorld = world, scFolded = key, scWaiting = waiting} <- scene
+            view <- viewOf world
+            (TxIn made _, out) <- holdingOf world key
+            other <- case hashFromBytes (BS.replicate 28 0x33) of
+                Just hash -> pure (PolicyID (ScriptHash hash))
+                Nothing -> fail "not a policy"
+            let MaryValue coin _ = out ^. valueTxOutL
+                stranger identifier = out & valueTxOutL .~ MaryValue coin (MultiAsset (Map.singleton other (Map.singleton (snd (activeAsset world identifier)) 1)))
+                crowded = replacing (TxIn made (TxIx 8)) (stranger key) (replacing (TxIn made (TxIx 9)) (stranger waiting) view)
+            forM_ [key, waiting] $ \identifier -> do
+                alone <- sessionFor world view >>= \session -> asked world session identifier
+                beside <- sessionFor world crowded >>= \session -> asked world session identifier
+                beside `shouldBe` alone
 
     describe "pending termination" $ do
         it "names the convicted checkpoint and its sequence number" $ do
             Scene{scWorld = world, scFolded = key} <- scene
             view <- viewOf world
             (ref, out) <- holdingOf world key
-            facts <- liveFactsOf out
-            let convicted = out & datumTxOutL .~ mkInlineDatum (checkpointDatumToData (V2 (TerminationPending key (lvSn facts) (lvEpoch facts))))
+            (convicted, sn) <- convictedOutput key out
             session <- sessionFor world (replacing ref convicted view)
             (code, printed, _) <- asked world session key
             code `shouldBe` ExitSuccess
@@ -252,22 +367,14 @@ spec = describe "#239 one status for an identifier" $ do
                     <> [ "status: pending-termination"
                        , "checkpoint-output: " <> renderTxIn ref
                        , "holder: convicted checkpoint " <> renderTxIn ref
-                       , "sequence-number: " <> show (lvSn facts)
+                       , "sequence-number: " <> show sn
                        ]
         it "names the termination request once the termination is booked" $ do
             Scene{scWorld = world, scFolded = key} <- scene
             view <- viewOf world
             (ref@(TxIn made _), out) <- holdingOf world key
-            let deployed = worldDeployed world
-            deployment <- either (fail . show) pure (deriveRecordedDeployment (worldBlueprint world) (deployedIdentity deployed) (deployedRecord deployed))
-            let MaryValue coin _ = out ^. valueTxOutL
-                single policy name = Map.singleton policy (Map.singleton (AssetName (SBS.toShort name)) 1)
-                tokens =
-                    MultiAsset $
-                        single (statePolicyId deployment) (activeTokenName (registryOf world) key)
-                            <> single (applicationPolicyId deployment) (terminationApprovalName (registryOf world) key)
-                request = out & addrTxOutL .~ applicationAddress deployment & valueTxOutL .~ MaryValue coin tokens & datumTxOutL .~ NoDatum
-                requestRef = TxIn made (TxIx 7)
+            request <- terminationRequestOutput world (registryOf world) key out
+            let requestRef = TxIn made (TxIx 7)
             session <- sessionFor world view{viewOutputs = Map.insert requestRef request (Map.delete ref (viewOutputs view))}
             (code, printed, _) <- asked world session key
             code `shouldBe` ExitSuccess
@@ -281,21 +388,7 @@ spec = describe "#239 one status for an identifier" $ do
     describe "no holder: the registry's history answers" $ do
         it "says terminal, with the proof, for a key the history terminates" $ do
             Scene{scWorld = world, scFolded = key, scFoldedRequest = request} <- scene
-            earlier <- viewOf world
-            Just (stateIn, stateOut) <- stateOutputOf world
-            (held, _) <- holdingOf world key
-            let root = registryRootOf [] [key]
-                seed = txInOfReference (riSeed (deployedIdentity (worldDeployed world)))
-                application = rlApplicationPolicy (riRelease (deployedIdentity (worldDeployed world)))
-                ending = terminatingFold seed application (stateIn, stateOut) request key root
-                endingState = TxIn (txIdTx ending) (TxIx 0)
-            endedOutput <- case toList (ending ^. bodyTxL . outputsTxBodyL) of
-                [one] -> pure one
-                other -> fail ("not one output of the ending fold: " <> show (length other))
-            let view =
-                    View
-                        (Map.insert endingState endedOutput (Map.delete stateIn (Map.delete held (viewOutputs earlier))))
-                        (viewHistory earlier <> [ending])
+            (view, endingState, root) <- viewOf world >>= ended world key request
             session <- sessionFor world view
             (code, printed, _) <- asked world session key
             code `shouldBe` ExitSuccess
@@ -328,7 +421,7 @@ spec = describe "#239 one status for an identifier" $ do
             (held, _) <- holdingOf world key
             fold <- last <$> accepted world
             session <- sessionFor world view{viewOutputs = Map.delete held (viewOutputs view)} >>= hiding world (/= fold)
-            asked world session key >>= notWhole key "WrongRegistry"
+            asked world session key >>= notWhole key (stopNamed "WrongRegistry")
         it "does not answer from a history that misses a fold before the last" $ do
             Scene{scWorld = world, scWaiting = waiting} <- scene
             second' <- loadExport "kli-export-2-of-5.cesr"
@@ -338,7 +431,38 @@ spec = describe "#239 one status for an identifier" $ do
             absent <- loadExport "spelling-export-i21.cesr"
             session <- viewOf world >>= sessionFor world >>= hiding world (/= earlier)
             [waiting] `shouldNotContain` [keyOf absent]
-            asked world session (keyOf absent) >>= notWhole (keyOf absent) "HistoryIncomplete"
+            asked world session (keyOf absent) >>= notWhole (keyOf absent) (stopNamed "HistoryIncomplete")
+        it "does not decide from a provider that shows no output with the state token" $ do
+            Scene{scWorld = world, scWaiting = waiting} <- scene
+            session <- viewOf world >>= sessionFor world
+            let stateless =
+                    session
+                        { outputs = \case
+                            HoldingAsset asset | asset == stateAsset world -> pure (Right (Evidenced [] Nothing))
+                            query -> outputs session query
+                        }
+            asked world stateless waiting >>= notWhole waiting "the provider shows no output with the registry's state token"
+        it "does not say that no output holds the token when the read of its holders is not answered or is refused" $ do
+            Scene{scWorld = world, scFolded = key} <- scene
+            session <- viewOf world >>= sessionFor world
+            (ref, _) <- holdingOf world key
+            let failing failure =
+                    session
+                        { outputs = \case
+                            HoldingAsset asset
+                                | asset == activeAsset world key -> pure (Left failure)
+                                | asset == stateAsset world -> fail "the registry's state was read"
+                            query -> outputs session query
+                        }
+            -- not answered: the provider was not read, as before
+            (unread, silent, _) <- asked world (failing (BackendReadFailure "down")) key
+            (unread, silent) `shouldBe` (ExitFailure 12, [])
+            -- refused: nothing is decided, and nothing says there is no checkpoint
+            let refusal = ConflictingOutput ref
+                said = "the provider refused the read of the identifier's token: " <> show refusal
+            (code, printed, _) <- asked world (failing refusal) key
+            code `shouldBe` ExitFailure 17
+            fst (apart printed) `shouldBe` headerOf key <> ["status: unavailable", "checkpoint: not determined (" <> said <> ")", "reason: " <> said]
 
     describe "unavailable: what was read contradicts itself" $ do
         it "does not say never-registered of a key the whole history holds active, when the provider shows no holder" $ do
@@ -346,39 +470,46 @@ spec = describe "#239 one status for an identifier" $ do
             view <- viewOf world
             (held, _) <- holdingOf world key
             session <- sessionFor world view{viewOutputs = Map.delete held (viewOutputs view)}
-            (code, printed, _) <- asked world session key
-            code `shouldBe` ExitFailure 18
-            let said = "the registry's history holds this identifier active, and the provider shows no output with its token"
-            fst (apart printed) `shouldBe` headerOf key <> ["status: unavailable", "checkpoint: not determined (" <> said <> ")", "reason: " <> said]
+            asked world session key >>= contradiction key activeWithoutHolder
         it "refuses a history that does not chain to the recorded root" $ do
             Scene{scWorld = world, scWaiting = waiting} <- scene
             view <- viewOf world
             fold <- last <$> accepted world
             let altered = withFoldRedeemer (map (\change -> change{changeKey = BS.replicate 44 0x41})) fold
             session <- sessionFor world view{viewHistory = map (\tx -> if tx == fold then altered else tx) (viewHistory view)}
-            asked world session waiting >>= contradiction waiting
+            asked world session waiting >>= contradiction waiting "the registry's history contradicts its state (RootDoesNotChain)"
+        it "refuses two outputs with the state token" $ do
+            Scene{scWorld = world, scWaiting = waiting} <- scene
+            view <- viewOf world
+            Just (TxIn made _, stateOut) <- stateOutputOf world
+            session <- sessionFor world (replacing (TxIn made (TxIx 6)) stateOut view)
+            asked world session waiting >>= contradiction waiting "the registry's state is not one output that carries a root"
         it "refuses two holders of the identifier's token" $ do
             Scene{scWorld = world, scFolded = key} <- scene
             view <- viewOf world
             (TxIn made _, out) <- holdingOf world key
             session <- sessionFor world (replacing (TxIn made (TxIx 7)) out view)
-            asked world session key >>= contradiction key
+            asked world session key >>= contradiction key twoHolders
         let strange =
-                [ ("a datum of nothing this reader knows", \_ out -> pure (out & datumTxOutL .~ mkInlineDatum (PLC.I 5)))
-                , ("the pending termination of another identifier", \_ out -> pure (out & datumTxOutL .~ mkInlineDatum (checkpointDatumToData (V2 (TerminationPending "another" 0 0)))))
+                [ ("a datum of nothing this reader knows", \_ _ out -> pure (out & datumTxOutL .~ mkInlineDatum (PLC.I 5)))
+                , ("the pending termination of another identifier", \_ _ out -> pure (out & datumTxOutL .~ mkInlineDatum (checkpointDatumToData (V2 (TerminationPending "another" 0 0)))))
                 ,
                     ( "the live datum of another identifier"
-                    , \_ out -> do
+                    , \_ _ out ->
                         liveFactsOf out >>= \case
                             facts@Live{} -> pure (out & datumTxOutL .~ mkInlineDatum (checkpointDatumToData (V2 facts{lvAid = "another"})))
                             other -> fail ("not a live checkpoint: " <> show other)
                     )
-                , ("its datum at a wallet's address", \_ out -> pure (out & addrTxOutL .~ walletAddress))
+                , ("its datum at a wallet's address", \_ _ out -> pure (out & addrTxOutL .~ walletAddress))
                 ,
                     ( "no token of the registry's state policy"
-                    , \_ out -> do
+                    , \_ _ out -> do
                         let MaryValue coin _ = out ^. valueTxOutL
                         pure (out & valueTxOutL .~ MaryValue coin mempty)
+                    )
+                ,
+                    ( "the termination approval of another registry beside the token"
+                    , \world key -> terminationRequestOutput world (RegistryIdentity (registryStatePolicy (registryOf world)) "another registry") key
                     )
                 ]
         forM_ strange $ \(what, change) ->
@@ -386,7 +517,7 @@ spec = describe "#239 one status for an identifier" $ do
                 Scene{scWorld = world, scFolded = key} <- scene
                 view <- viewOf world
                 (ref, out) <- holdingOf world key
-                shown <- change world out
+                shown <- change world key out
                 session <- sessionFor world (replacing ref shown view)
                 -- the provider answers the read of the token with that output whatever it holds
                 let answering =
@@ -395,7 +526,7 @@ spec = describe "#239 one status for an identifier" $ do
                                 HoldingAsset asset | asset == activeAsset world key -> pure (Right (Evidenced [(ref, shown)] Nothing))
                                 query -> outputs session query
                             }
-                asked world answering key >>= contradiction key
+                asked world answering key >>= contradiction key notAHolder
 
     describe "unavailable: the provider was not reached" $
         it "prints nothing and ends with 12 when the history of a missing identifier cannot be reached" $ do
@@ -406,16 +537,49 @@ spec = describe "#239 one status for an identifier" $ do
             (code, printed) `shouldBe` (ExitFailure 12, [])
             err `shouldSatisfy` ("could not be read from the provider" `isInfixOf`)
 
-    describe "a checkpoint whose status is not decided yet" $
-        it "prints the lines of a checkpoint under a claim without a status line" $ do
-            Scene{scWorld = world, scFolded = key} <- scene
+    describe "a qualified export" $ do
+        it "does not verify an identifier whose termination is pending" $ do
+            j@Joint{jointWorld = world, jointKey = key} <- joint
             view <- viewOf world
-            (ref, out) <- holdingOf world key
-            facts <- liveFactsOf out
-            let claim = SuspensionClaim (BS.replicate 28 0x11) 1 (BS.replicate 32 0x22) 0 5_000_000
-                claimed = out & datumTxOutL .~ mkInlineDatum (recordedDatumToData (ClaimedDatum facts claim))
-            session <- sessionFor world (replacing ref claimed view)
-            (code, printed, _) <- asked world session key
-            code `shouldBe` ExitSuccess
-            printed `shouldSatisfy` any ("checkpoint-output: " `isPrefixOf`)
-            printed `shouldSatisfy` (not . any ("status:" `isPrefixOf`))
+            (ref@(TxIn made _), out) <- holdingOf world key
+            (convicted, _) <- convictedOutput key out
+            unqualified j (replacing ref convicted view) key "pending-termination" (ExitFailure 1)
+            request <- terminationRequestOutput world (registryOf world) key out
+            unqualified j view{viewOutputs = Map.insert (TxIn made (TxIx 7)) request (Map.delete ref (viewOutputs view))} key "pending-termination" (ExitFailure 1)
+        it "does not verify an identifier that was terminated" $ do
+            j@Joint{jointWorld = world, jointKey = key, jointRequest = request} <- joint
+            (view, _, _) <- viewOf world >>= ended world key request
+            unqualified j view key "terminal" (ExitFailure 1)
+        it "does not verify an identifier that was never registered" $ do
+            j@Joint{jointWorld = world} <- joint
+            other <- loadExport "kli-export-single.cesr"
+            view <- viewOf world
+            unqualified j view (keyOf other) "never-registered" (ExitFailure 1)
+        it "does not verify an identifier whose status is unavailable" $ do
+            j@Joint{jointWorld = world, jointKey = key} <- joint
+            view <- viewOf world
+            (TxIn made _, out) <- holdingOf world key
+            unqualified j (replacing (TxIn made (TxIx 7)) out view) key "unavailable" (ExitFailure 18)
+
+    describe "a checkpoint whose status is not decided yet" $ do
+        let claim = SuspensionClaim (BS.replicate 28 0x11) 1 (BS.replicate 32 0x22) 0 5_000_000
+        forM_
+            [ ("under a claim", (`ClaimedDatum` claim))
+            , ("suspended", \facts -> SuspendedDatum facts (RecordedRotation 1 (BS.replicate 32 0x22)))
+            ]
+            $ \(what, recorded) ->
+                it ("prints the lines of a checkpoint " <> what <> " as before, with no status") $ do
+                    Scene{scWorld = world, scFolded = key} <- scene
+                    view <- viewOf world
+                    (ref, out) <- holdingOf world key
+                    facts <- liveFactsOf out
+                    session <- sessionFor world (replacing ref (out & datumTxOutL .~ mkInlineDatum (recordedDatumToData (recorded facts))) view)
+                    deployment <- deploymentOf world
+                    readback <- readCheckpoint deployment session key >>= either (fail . show) pure
+                    let address = fromJust (providerAddress "http://provider.invalid")
+                        today = renderReadback (riMaxEquivocators (deployedIdentity (worldDeployed world))) address (TE.decodeUtf8 key) readback
+                    (code, printed, err) <- asked world session key
+                    (code, err) `shouldBe` (ExitSuccess, "")
+                    fst (apart printed) `shouldBe` today
+                    printed `shouldSatisfy` (not . any ("status:" `isPrefixOf`))
+                    printed `shouldSatisfy` (not . any ("active" `isInfixOf`))

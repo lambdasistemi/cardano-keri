@@ -11,8 +11,8 @@
     "lean/CardanoKeri/ApplicationCustodyHistory.lean": "59c22bb7e0b874b129c708de813defd3e41524f5f43ee8055e5415d31f437878",
     "lean/CardanoKeri/ApplicationGoals.lean": "98a261637437e7ff994f97087905b0086d55e49fda0ff60de57bbcde6377ae7d",
     "lean/CardanoKeri/ApplicationRotationRefusals.lean": "6378333b4951f9e7a571da7ecf6fc6d3e66e35e88bc33c9164cfcfd5e1d84d3a",
-    "lean/CardanoKeri/ApplicationSpendAcceptance.lean": "4d2dbe085662115a067a5ba391f21f0183a9a060be0f774478be3193a9441741",
-    "lean/CardanoKeri/ApplicationSpendRefusals.lean": "b696ba65601d5e579bc5934ce5a4376601077b6b016df56de423ca9aa7735bea",
+    "lean/CardanoKeri/ApplicationSpendAcceptance.lean": "e4c4ee4f6e56f55f9a71691607effa3edbded144b35720199b5c0dc20bf4cc0a",
+    "lean/CardanoKeri/ApplicationSpendRefusals.lean": "141bdcd18e07cc215fbf87c192ddfd4a022e6f6d22de5d1debbd56aa969a8e14",
     "lean/CardanoKeri/ApplicationVectors.lean": "d5cff280c2a7779b929e31c57d16021133ab6d827084bf99fa8a6eeeeedaa029",
     "lean/CardanoKeri/Attestation.lean": "15771b6b9c34ddd0daddb399233a0654b992215964a971c07a96893006feff85",
     "lean/CardanoKeri/AttestationFixtures.lean": "4984063fac0e6773442598f3898bafed46b4884f0bd3300fa9bb958109732a7e",
@@ -2432,7 +2432,7 @@
     {
       "declaration": "CardanoKeri.Application.Custody.SpendAcceptance.suspensionLedger",
       "path": "lean/CardanoKeri/ApplicationSpendAcceptance.lean",
-      "line": 240,
+      "line": 241,
       "statement": "private theorem suspensionLedger : LedgerObservationCorrespondence suspensionWorld\n    (Signer.Run.after suspensionWorld suspensionObserved) suspensionObserved.assets suspensionObserved.inputs\n    suspensionObserved.outputs 0 suspensionObserved.donation",
       "statementSha256": "828ab3582d03a17ff8249fc30e20d2f0fe919460f8c6c9b317a5f4498ab5652e",
       "sourceStory": "",
@@ -2446,7 +2446,7 @@
     {
       "declaration": "CardanoKeri.Application.Custody.SpendAcceptance.honest_suspension_is_carried",
       "path": "lean/CardanoKeri/ApplicationSpendAcceptance.lean",
-      "line": 249,
+      "line": 250,
       "statement": "theorem honest_suspension_is_carried :\n    ∃ (w w' : CandidateWorld) (tx : Transaction w w') (s : CarriedSuspension reader tx),\n      s.action = .suspend second 42 ∧ s.before = .ordinary (.present tip) ∧\n      s.old = ordinaryOut ∧ tx.observation =\n        observation (redeemers := 3) [ordinaryOut, cash 90 0 42 11] [checkpointAt 202 122 911]",
       "statementSha256": "10537426b92824462d295fb7a57d291bdbfc3fb518d11e2ce23e578dc19352bd",
       "sourceStory": "Given the registered checkpoint, when the claimant opens a claim on its second rotation, then a\ntransaction carries the suspension: the successor holds the spent lovelace and the stake. Its three\nredeemers are the spend, the claim's mint and the event attestation the claim asks for; neither mint is\nin the observation yet (issue 777).",
@@ -2460,7 +2460,7 @@
     {
       "declaration": "CardanoKeri.Application.Custody.SpendAcceptance.settlementLedger",
       "path": "lean/CardanoKeri/ApplicationSpendAcceptance.lean",
-      "line": 274,
+      "line": 275,
       "statement": "private theorem settlementLedger : LedgerObservationCorrespondence settlementWorld\n    (Signer.Run.after settlementWorld settlementObserved) settlementObserved.assets settlementObserved.inputs\n    settlementObserved.outputs 0 settlementObserved.donation",
       "statementSha256": "6d8fed53fd887d66e5879a4f0d0af05e007dfa03503fa8c5dedde071891fb5bb",
       "sourceStory": "",
@@ -2474,7 +2474,7 @@
     {
       "declaration": "CardanoKeri.Application.Custody.SpendAcceptance.honest_settlement_is_carried",
       "path": "lean/CardanoKeri/ApplicationSpendAcceptance.lean",
-      "line": 282,
+      "line": 283,
       "statement": "theorem honest_settlement_is_carried :\n    ∃ (w w' : CandidateWorld) (tx : Transaction w w') (s : CarriedSuspension reader tx),\n      s.action = .settle ∧ s.before = .claimed tip claim ∧ s.old = claimedOut ∧\n      tx.observation =\n        observation (redeemers := 1) [claimedOut] [checkpointAt 203 106 912, payment 203 1 42 16 920]",
       "statementSha256": "dff5e9bc25f6916410747f7625bb8f7ebc0fe6ea5b21560e253bc7f5ae874feb",
       "sourceStory": "Given the claimed checkpoint, when its claim is settled, then a transaction carries the\nsettlement, on its own and with the token: the successor holds the spent lovelace less the freeze\nbond and the stake, and both are paid to the claimant.",
@@ -2488,7 +2488,7 @@
     {
       "declaration": "CardanoKeri.Application.Custody.SpendAcceptance.topUpLedger",
       "path": "lean/CardanoKeri/ApplicationSpendAcceptance.lean",
-      "line": 313,
+      "line": 314,
       "statement": "private theorem topUpLedger : LedgerObservationCorrespondence topUpWorld\n    (Signer.Run.after topUpWorld topUpObserved) topUpObserved.assets topUpObserved.inputs\n    topUpObserved.outputs 0 topUpObserved.donation",
       "statementSha256": "d41c34afdeb0368e4f6adaf41e8c6f9c7e50b259409a3078440a2ca2e1fa0b51",
       "sourceStory": "",
@@ -2502,7 +2502,7 @@
     {
       "declaration": "CardanoKeri.Application.Custody.SpendAcceptance.honest_topUp_of_a_claimed_checkpoint_is_carried",
       "path": "lean/CardanoKeri/ApplicationSpendAcceptance.lean",
-      "line": 320,
+      "line": 321,
       "statement": "theorem honest_topUp_of_a_claimed_checkpoint_is_carried :\n    ∃ (w w' : CandidateWorld) (tx : Transaction w w') (s : CarriedSuspension reader tx),\n      s.action = .base (.topUp 2) ∧ s.before = .claimed tip claim ∧ s.old = claimedOut ∧\n      tx.observation = observation (redeemers := 1) [claimedOut, cash 90 0 42 2] [checkpointAt 204 124 913]",
       "statementSha256": "6c519855640fe035daacacc1d3035d94c8f681b50090fda4dae8a1d6eaa581c9",
       "sourceStory": "Given the claimed checkpoint, when its pool is topped up, then a transaction carries the\nspend: it donates nothing.",
@@ -2516,7 +2516,7 @@
     {
       "declaration": "CardanoKeri.Application.Custody.SpendAcceptance.convictionLedger",
       "path": "lean/CardanoKeri/ApplicationSpendAcceptance.lean",
-      "line": 349,
+      "line": 350,
       "statement": "private theorem convictionLedger : LedgerObservationCorrespondence convictionWorld\n    (Signer.Run.after convictionWorld convictionObserved) convictionObserved.assets convictionObserved.inputs\n    convictionObserved.outputs 0 convictionObserved.donation",
       "statementSha256": "06e5954ebc3a9114150b912e1ac7a26261a4609e7646770f05d4fec6e0b3a4b5",
       "sourceStory": "",
@@ -2530,7 +2530,7 @@
     {
       "declaration": "CardanoKeri.Application.Custody.SpendAcceptance.honest_conviction_of_a_claimed_checkpoint_is_carried",
       "path": "lean/CardanoKeri/ApplicationSpendAcceptance.lean",
-      "line": 358,
+      "line": 359,
       "statement": "theorem honest_conviction_of_a_claimed_checkpoint_is_carried :\n    ∃ (w w' : CandidateWorld) (tx : Transaction w w') (s : CarriedSuspension reader tx),\n      s.action = .base (.convict 7 conviction) ∧ s.before = .claimed moved movedClaim ∧\n      s.old = movedClaimedOut ∧ tx.observation =\n        observation (redeemers := 5) [movedClaimedOut]\n          [checkpointAt 206 4 915, payment 206 1 6 5 921, payment 206 2 7 100 921,\n            payment 206 3 4 11 921]",
       "statementSha256": "e52cc9c9d8fe831ec4013d6d3ea117f964a619ffe58a4a4ca023abbb2f2ae8a7",
       "sourceStory": "Given a claimed checkpoint and the scenario's conviction evidence, which the machine accepts at the\nkey state after the move, when it is convicted, then a transaction carries the spend: the pending\noutput holds the minimum ADA, the conviction pays its refund and its convictor, and the claimant has\nthe stake back.",
@@ -2544,7 +2544,7 @@
     {
       "declaration": "CardanoKeri.Application.Custody.SpendAcceptance.liftLedger",
       "path": "lean/CardanoKeri/ApplicationSpendAcceptance.lean",
-      "line": 435,
+      "line": 436,
       "statement": "private theorem liftLedger : LedgerObservationCorrespondence (besideWorld (spentAt 106 917) 6)\n    (Signer.Run.after (besideWorld (spentAt 106 917) 6) (besideObservation (spentAt 106 917) 6))\n    (besideObservation (spentAt 106 917) 6).assets (besideObservation (spentAt 106 917) 6).inputs\n    (besideObservation (spentAt 106 917) 6).outputs 0\n    (besideObservation (spentAt 106 917) 6).donation",
       "statementSha256": "8e79db708e1127eb59baa51702cf14d6d0a89a09582a02e98c0f2fd716c68bb8",
       "sourceStory": "",
@@ -2558,7 +2558,7 @@
     {
       "declaration": "CardanoKeri.Application.Custody.SpendAcceptance.rotationLedger",
       "path": "lean/CardanoKeri/ApplicationSpendAcceptance.lean",
-      "line": 442,
+      "line": 443,
       "statement": "private theorem rotationLedger : LedgerObservationCorrespondence (besideWorld (spentAt 111 910) 1)\n    (Signer.Run.after (besideWorld (spentAt 111 910) 1) (besideObservation (spentAt 111 910) 1))\n    (besideObservation (spentAt 111 910) 1).assets (besideObservation (spentAt 111 910) 1).inputs\n    (besideObservation (spentAt 111 910) 1).outputs 0\n    (besideObservation (spentAt 111 910) 1).donation",
       "statementSha256": "3c59f8bc17b03b05b41c0c8e7bc8d82071a026dc49628f4ba1ccaab4d4b612cc",
       "sourceStory": "",
@@ -2572,7 +2572,7 @@
     {
       "declaration": "CardanoKeri.Application.Custody.SpendAcceptance.honest_lift_beside_an_unrelated_mint_is_carried",
       "path": "lean/CardanoKeri/ApplicationSpendAcceptance.lean",
-      "line": 453,
+      "line": 454,
       "statement": "theorem honest_lift_beside_an_unrelated_mint_is_carried :\n    ∃ (i : Interpretation) (w w' : CandidateWorld) (tx : Transaction w w')\n      (s : CarriedSuspension i tx),\n      (∃ r who, s.action = .lift r who) ∧ (∃ l r, s.before = .suspended l r) ∧\n      tx.observation.redeemers = 4 ∧ (unrelatedAsset, 1) ∈ tx.observation.assets.mint ∧\n      unrelatedAsset.policy ∈ tx.observation.assets.invoked",
       "statementSha256": "3e42e7083d29e938eabc5b7a6040bcfcc7904e927166fac076682ecb9fcd5fdb",
       "sourceStory": "Given a suspended checkpoint, when the rotation it was settled on lifts it in a transaction that\nalso runs an unrelated mint, then a transaction of four redeemers carries the lift: the spend, the\nadvance attestation, the event attestation it asks for and the unrelated mint. A lift asks for no\nnumber.",
@@ -2586,7 +2586,7 @@
     {
       "declaration": "CardanoKeri.Application.Custody.SpendAcceptance.honest_ordinary_rotation_beside_an_unrelated_mint_is_carried",
       "path": "lean/CardanoKeri/ApplicationSpendAcceptance.lean",
-      "line": 489,
+      "line": 490,
       "statement": "theorem honest_ordinary_rotation_beside_an_unrelated_mint_is_carried :\n    ∃ (i : Interpretation) (w w' : CandidateWorld) (tx : Transaction w w')\n      (s : CarriedSuspension i tx),\n      (∃ target op who, s.action = .base (.rotate target op who)) ∧\n      (∃ l, s.before = .ordinary (.present l)) ∧\n      tx.observation.redeemers = 4 ∧ (unrelatedAsset, 1) ∈ tx.observation.assets.mint ∧\n      unrelatedAsset.policy ∈ tx.observation.assets.invoked",
       "statementSha256": "1ada599a31b6e5db409fa6e4f8203a96047c5a3e2beec51aaad0b5012ac8cf84",
       "sourceStory": "Given an ordinary checkpoint, when it is rotated in a transaction that also runs an unrelated mint,\nthen a transaction of four redeemers carries the rotation: the three of a claimed rotation are asked of\na claim only.",
@@ -3550,9 +3550,23 @@
       "storySha256": "c17c06d7d0dfdee56758e8ca2f15649b86fcba9b29b1df7ed059f19a2ac14788"
     },
     {
+      "declaration": "CardanoKeri.Application.Custody.SpendRefusals.attestations_naming_different_outputs_differ",
+      "path": "lean/CardanoKeri/ApplicationSpendRefusals.lean",
+      "line": 811,
+      "statement": "theorem attestations_naming_different_outputs_differ (kind : Attestation.Change)\n    (advances : kind ≠ .convict) (script : Nat) (input : Singular.OutRef) (first second : Nat)\n    (other : first ≠ second) :\n    Attestation.Fixtures.advancePolicy.asset (.spend (kind.naming first) script input) ≠\n      Attestation.Fixtures.advancePolicy.asset (.spend (kind.naming second) script input)",
+      "statementSha256": "155b0d9106ebae2645aca259e3b632d57086ab4883f1257e6f3adeb8f7d36a07",
+      "sourceStory": "Given two claims of one spent checkpoint that differ only in the successor output they name, when\nthe published policy names them, then their attestations are different tokens: the attestation minted\nfor one output is not the one a step reads for another.",
+      "story": {
+        "given": "(kind : Attestation.Change)\n    (advances : kind ≠ .convict) (script : Nat) (input : Singular.OutRef) (first second : Nat)\n    (other : first ≠ second)",
+        "when": "Evaluate the KERI application judgement on the application-held observation, booking, spend or approval named by this theorem.",
+        "then": "Attestation.Fixtures.advancePolicy.asset (.spend (kind.naming first) script input) ≠\n      Attestation.Fixtures.advancePolicy.asset (.spend (kind.naming second) script input)"
+      },
+      "storySha256": "2b82273460a66c84fbe6095bf926a0c26f083dc6b7d59439b5fb58b096aa6db4"
+    },
+    {
       "declaration": "CardanoKeri.Application.Custody.SpendRefusals.rotation_attesting_another_output_refused",
       "path": "lean/CardanoKeri/ApplicationSpendRefusals.lean",
-      "line": 810,
+      "line": 831,
       "statement": "theorem rotation_attesting_another_output_refused (sn : Seq) (op : BondOp) (payee : Addr)\n    (other : ∀ epoch tip read, (env aid).advanceReads.spend .advance epoch tip sn = some read →\n      read.successor ≠ out.reference.index) :\n    ¬ SpendEdge p env i token aid tx before after old out (.rotate sn op payee) now flow state",
       "statementSha256": "351e3f6c9696df3697a9b6320270e0ab853fe9dffa48894ac3a0cae22062945d",
       "sourceStory": "Given a rotation whose every advance attestation names another output than the successor, then\nthere are no premises.",
@@ -3566,7 +3580,7 @@
     {
       "declaration": "CardanoKeri.Application.Custody.SpendRefusals.freeze_attesting_another_output_refused",
       "path": "lean/CardanoKeri/ApplicationSpendRefusals.lean",
-      "line": 824,
+      "line": 845,
       "statement": "theorem freeze_attesting_another_output_refused (sn : Seq) (hunter : Addr)\n    (other : ∀ epoch tip read, (env aid).advanceReads.spend .freeze epoch tip sn = some read →\n      read.successor ≠ out.reference.index) :\n    ¬ SpendEdge p env i token aid tx before after old out (.freeze sn hunter) now flow state",
       "statementSha256": "e8178c1548f3b8a9e72f3e795d176340c45448705a385713823ab5cfcfeb6cea",
       "sourceStory": "Given a freeze whose every freeze attestation names another output than the successor, then there\nare no premises.",
@@ -3580,7 +3594,7 @@
     {
       "declaration": "CardanoKeri.Application.Custody.SpendRefusals.rotation_naming_no_output_refused",
       "path": "lean/CardanoKeri/ApplicationSpendRefusals.lean",
-      "line": 838,
+      "line": 859,
       "statement": "theorem rotation_naming_no_output_refused (sn : Seq) (op : BondOp) (payee : Addr)\n    (past : ∀ epoch tip read, (env aid).advanceReads.spend .advance epoch tip sn = some read →\n      tx.observation.outputs.length ≤ read.successor) :\n    ¬ SpendEdge p env i token aid tx before after old out (.rotate sn op payee) now flow state",
       "statementSha256": "01515042301a163ced0f3a5caed7cad02c37487baa04e4cbd692fbf5be9520ec",
       "sourceStory": "Given a rotation whose every advance attestation names an index past the outputs, then there are\nno premises.",
@@ -3594,7 +3608,7 @@
     {
       "declaration": "CardanoKeri.Application.Custody.SpendRefusals.freeze_naming_no_output_refused",
       "path": "lean/CardanoKeri/ApplicationSpendRefusals.lean",
-      "line": 854,
+      "line": 875,
       "statement": "theorem freeze_naming_no_output_refused (sn : Seq) (hunter : Addr)\n    (past : ∀ epoch tip read, (env aid).advanceReads.spend .freeze epoch tip sn = some read →\n      tx.observation.outputs.length ≤ read.successor) :\n    ¬ SpendEdge p env i token aid tx before after old out (.freeze sn hunter) now flow state",
       "statementSha256": "a590c9ffc8b0f94e497172175fee0603b71b8d268fc8de5fe43070b5a15006c7",
       "sourceStory": "Given a freeze whose every freeze attestation names an index past the outputs, then there are no\npremises.",
@@ -3608,7 +3622,7 @@
     {
       "declaration": "CardanoKeri.Application.Custody.SpendRefusals.suspended_advance_attesting_another_output_refused",
       "path": "lean/CardanoKeri/ApplicationSpendRefusals.lean",
-      "line": 870,
+      "line": 891,
       "statement": "theorem suspended_advance_attesting_another_output_refused (s : CarriedSuspension i tx)\n    (advance : IsAdvance s.action)\n    (other : ∀ epoch tip next read, s.e.env.advanceReads.spend .advance epoch tip next = some read →\n      read.successor ≠ s.successorIndex) : False",
       "statementSha256": "f274af7a24303c62962c066b1579a7de2e58bd4987d5571d9e431198494e8209",
       "sourceStory": "Given an advance of the suspended machine whose every advance attestation names another output\nthan the redeemer, then there is no such step.",
@@ -3622,7 +3636,7 @@
     {
       "declaration": "CardanoKeri.Application.Custody.SpendRefusals.suspended_freeze_attesting_another_output_refused",
       "path": "lean/CardanoKeri/ApplicationSpendRefusals.lean",
-      "line": 880,
+      "line": 901,
       "statement": "theorem suspended_freeze_attesting_another_output_refused (s : CarriedSuspension i tx) (sn : Seq)\n    (hunter : Addr) (action : s.action = .base (.freeze sn hunter))\n    (other : ∀ epoch tip next read, s.e.env.advanceReads.spend .freeze epoch tip next = some read →\n      read.successor ≠ s.successorIndex) : False",
       "statementSha256": "cb3abcdf60a38ff85f124698c2ec782c56513746ad4f19f543c1a819b429baa9",
       "sourceStory": "Given a freeze of the suspended machine whose every freeze attestation names another output than\nthe redeemer, then there is no such step.",
@@ -3636,7 +3650,7 @@
     {
       "declaration": "CardanoKeri.Application.Custody.SpendRefusals.suspended_advance_naming_no_output_refused",
       "path": "lean/CardanoKeri/ApplicationSpendRefusals.lean",
-      "line": 902,
+      "line": 923,
       "statement": "theorem suspended_advance_naming_no_output_refused (s : CarriedSuspension i tx)\n    (advance : IsAdvance s.action) (past : tx.observation.outputs.length ≤ s.successorIndex) :\n    False",
       "statementSha256": "2fd8f3a79935b922267fde0086c25ea734e965c30e476a73e49e939f3aa5d492",
       "sourceStory": "Given an advance of the suspended machine whose redeemer names an index past the outputs, then\nthere is no such step.",
@@ -3650,7 +3664,7 @@
     {
       "declaration": "CardanoKeri.Application.Custody.SpendRefusals.suspended_freeze_naming_no_output_refused",
       "path": "lean/CardanoKeri/ApplicationSpendRefusals.lean",
-      "line": 912,
+      "line": 933,
       "statement": "theorem suspended_freeze_naming_no_output_refused (s : CarriedSuspension i tx) (sn : Seq)\n    (hunter : Addr) (action : s.action = .base (.freeze sn hunter))\n    (past : tx.observation.outputs.length ≤ s.successorIndex) : False",
       "statementSha256": "004fcc25d9963bc130603fd5f781ea048e009681be5b4ea669f3d06414f0dc93",
       "sourceStory": "Given a freeze of the suspended machine whose redeemer names an index past the outputs, then there\nis no such step.",
@@ -3664,7 +3678,7 @@
     {
       "declaration": "CardanoKeri.Application.Custody.SpendRefusals.suspension_naming_no_output_refused",
       "path": "lean/CardanoKeri/ApplicationSpendRefusals.lean",
-      "line": 922,
+      "line": 943,
       "statement": "theorem suspension_naming_no_output_refused (s : CarriedSuspension i tx) (r : Suspension.Rotation)\n    (suspender : Addr) (action : s.action = .suspend r suspender)\n    (past : tx.observation.outputs.length ≤ s.successorIndex) : False",
       "statementSha256": "dfebd9b8fa5dc234cc4068cba03999270b317bea0bcbff9ae1341b0f469727f1",
       "sourceStory": "Given a suspension whose redeemer names an index past the outputs, then there is no such step\n(`checkpoint_register.ak:770`).",
@@ -3678,7 +3692,7 @@
     {
       "declaration": "CardanoKeri.Application.Custody.SpendRefusals.settlement_naming_no_output_refused",
       "path": "lean/CardanoKeri/ApplicationSpendRefusals.lean",
-      "line": 932,
+      "line": 953,
       "statement": "theorem settlement_naming_no_output_refused (s : CarriedSuspension i tx)\n    (action : s.action = .settle) (past : tx.observation.outputs.length ≤ s.successorIndex) :\n    False",
       "statementSha256": "bb4babbed6d30e9cafa84e5eea80151a875e9738cc8cda4f881ef6370fc33d4a",
       "sourceStory": "Given a settlement whose redeemer names an index past the outputs, then there is no such step\n(`checkpoint_register.ak:820`).",
@@ -3692,7 +3706,7 @@
     {
       "declaration": "CardanoKeri.Application.Custody.SpendRefusals.claimed_rotation_with_another_number_of_redeemers_refused",
       "path": "lean/CardanoKeri/ApplicationSpendRefusals.lean",
-      "line": 949,
+      "line": 970,
       "statement": "theorem claimed_rotation_with_another_number_of_redeemers_refused (s : CarriedSuspension i tx)\n    (target : Seq) (op : BondOp) (who : Addr) (action : s.action = .base (.rotate target op who))\n    (l : Live) (c : Suspension.Claim) (claimed : s.before = .claimed l c)\n    (other : tx.observation.redeemers ≠ 3) : False",
       "statementSha256": "c45684b99357e42900fd3c79f23693f42ecf14507bc8a00818f0e733e02679da",
       "sourceStory": "Given a rotation of a claimed checkpoint in a transaction that does not have three redeemers, then\nthere is no such step.",
@@ -3706,7 +3720,7 @@
     {
       "declaration": "CardanoKeri.Application.Custody.SpendRefusals.refutation_with_another_number_of_redeemers_refused",
       "path": "lean/CardanoKeri/ApplicationSpendRefusals.lean",
-      "line": 957,
+      "line": 978,
       "statement": "theorem refutation_with_another_number_of_redeemers_refused (s : CarriedSuspension i tx)\n    (r : Suspension.Rotation) (who : Addr) (action : s.action = .refute r who)\n    (other : tx.observation.redeemers ≠ 3) : False",
       "statementSha256": "791add118c715733fe5bcfbbf365c1c046ca0709fd3ebd061fe0d4e8640317ff",
       "sourceStory": "Given a refutation in a transaction that does not have three redeemers, then there is no such\nstep.",
@@ -3720,7 +3734,7 @@
     {
       "declaration": "CardanoKeri.Application.Custody.SpendRefusals.earlier_refutation_with_another_number_of_redeemers_refused",
       "path": "lean/CardanoKeri/ApplicationSpendRefusals.lean",
-      "line": 965,
+      "line": 986,
       "statement": "theorem earlier_refutation_with_another_number_of_redeemers_refused (s : CarriedSuspension i tx)\n    (r : Suspension.Rotation) (who : Addr) (action : s.action = .refuteEarlier r who)\n    (other : tx.observation.redeemers ≠ 3) : False",
       "statementSha256": "dac0c08949d9a4f595fa5e710054662e5dac7746d3826e096ea6703efe2edc9c",
       "sourceStory": "Given a refutation by an earlier rotation in a transaction that does not have three redeemers,\nthen there is no such step.",
@@ -3734,7 +3748,7 @@
     {
       "declaration": "CardanoKeri.Application.Custody.SpendRefusals.claimed_conviction_with_another_number_of_redeemers_refused",
       "path": "lean/CardanoKeri/ApplicationSpendRefusals.lean",
-      "line": 973,
+      "line": 994,
       "statement": "theorem claimed_conviction_with_another_number_of_redeemers_refused (s : CarriedSuspension i tx)\n    (who : Addr) (commitment : Checkpoint.Commitment) (action : s.action = .base (.convict who commitment))\n    (l : Live) (c : Suspension.Claim) (claimed : s.before = .claimed l c)\n    (other : tx.observation.redeemers ≠ 5) : False",
       "statementSha256": "4d75e3fb5991793b25b04fab5bee3ceae0587386fe34201da9884a193db47d01",
       "sourceStory": "Given a conviction of a claimed checkpoint in a transaction that does not have five redeemers,\nthen there is no such step.",
@@ -3748,7 +3762,7 @@
     {
       "declaration": "CardanoKeri.Application.Custody.SpendRefusals.settlement_with_another_number_of_redeemers_refused",
       "path": "lean/CardanoKeri/ApplicationSpendRefusals.lean",
-      "line": 981,
+      "line": 1002,
       "statement": "theorem settlement_with_another_number_of_redeemers_refused (s : CarriedSuspension i tx)\n    (action : s.action = .settle) (other : tx.observation.redeemers ≠ 1) : False",
       "statementSha256": "cb94b9245f5c997e59fbbced1aa01f1f5e39b28e6d7fff35e849db85bbe0dbc2",
       "sourceStory": "Given a settlement in a transaction that does not have exactly one redeemer, then there is no such\nstep.",

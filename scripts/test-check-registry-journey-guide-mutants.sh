@@ -28,19 +28,21 @@ mutant deploy-token-not-read 's/STATE_TOKEN="\$\(jq -r \x27\.stateToken \/\/ emp
 # the verifier's own false positives (NOTE-316): a shell failure before ckeri, and the closing comparisons that the replay must execute
 mutant pending-not-assigned 's/pending="\$\(jq -r [^\n]*\n//'
 mutant undefined-variable-in-fold 's/registry fold "\$\{chain\[@\]\}" "\$\{release\[@\]\}" --state-token "\$STATE_TOKEN"/registry fold "\${chain[@]}" "\${release[@]}" --state-token "\$NOPE_TOKEN"/'
-# Bob reading what is Alice's, in a console block, which no other part of the check runs: each guide must be refused by the rule about Bob, for the reason given, and by no other check
+# Bob reading what is Alice's, in a console block, which no other part of the check runs: the check must exit non-zero, refusing each guide by the rule about Bob, for the reason given, and by no other check
 rule_mutant() { # rule_mutant NAME PERL-SUBSTITUTION REASON
   local file=$work/$1.md
   perl -0pe "$2" "$guide" >"$file"
   cmp -s "$file" "$guide" && { echo "FAIL mutant $1: the substitution changed nothing"; bad=$((bad + 1)); return; }
   bash "$here/check-registry-journey-guide.sh" "$ckeri_bin" "$file" "$here/../offchain/deployment-test/fixtures/guide-receipts" ${old_guide:+"$old_guide"} >"$work/$1.out" 2>&1
-  if [[ $(grep -c '^FAIL ' "$work/$1.out") -eq 1 ]] && grep -q "^FAIL every command that writes or signs is one party's" "$work/$1.out" && grep -q "^bob-rule: $3: " "$work/$1.out"; then
+  local rc=$?
+  if [[ $rc -ne 0 && $(grep -c '^FAIL ' "$work/$1.out") -eq 1 ]] && grep -q "^FAIL every command that writes or signs is one party's" "$work/$1.out" && grep -q "^bob-rule: $3: " "$work/$1.out"; then
     echo "ok   mutant $1: only the rule about Bob fails ($3)"
   else
-    echo "FAIL mutant $1: not refused by the rule about Bob alone"; grep -e '^FAIL ' -e '^bob-rule: ' "$work/$1.out"; bad=$((bad + 1))
+    echo "FAIL mutant $1: not refused by the rule about Bob alone (exit $rc)"; grep -e '^FAIL ' -e '^bob-rule: ' "$work/$1.out"; bad=$((bad + 1))
   fi
 }
 rule_mutant bob-returns-alices-duplicate 's/duplicate="\$\(jq -r \x27\.skipped\[0\]\.output\x27 fold\.json\)"/duplicate="\$(jq -r \x27."booking-output"\x27 duplicate.json)"/' 'reads Alice'
+rule_mutant bob-returns-through-a-filter-over-two-lines 's/(\$ "\$ckeri" registry return [^\n]*\n    --request )"\$duplicate"( [^\n]*\n\$ echo \$\?\n0\n)/\$ request="\$(jq -r \x27."booking-output"\n    | select(. != null)\x27 duplicate.json)"\n$1"\$request"$2/' 'reads Alice'
 rule_mutant bob-folds-with-written-flags 's/^(\$ "\$ckeri" registry fold .*)"\$\{bob\[\@\]\}"( 3<"\$BOB_PASSPHRASE_FILE" > fold\.json)$/$1--signing-key-vault "\$BOB_VAULT" --passphrase-fd 3 --pending "\$pending"$2/m' 'no single party'
 rule_mutant bob-folds-a-copy-of-alices-reference 's/^(\$ "\$ckeri" registry fold .*"\$\{bob\[\@\]\}")( 3<"\$BOB_PASSPHRASE_FILE" > fold\.json)$/\$ first="\$pending"\n$1 --pending "\$first"$2/m' 'reads Alice'
 mutant closing-comparison-dropped 's/test "\$successor" = "\$\(text_field checkpoint-output after\.txt\)"\n//'

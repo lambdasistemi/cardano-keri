@@ -279,17 +279,35 @@ check "CONTROL: a successor reference in the closing read that differs from the 
 # What is Alice's stays Alice's: her vault, passphrase file, address and array, every file one of her commands writes, and every variable or file made from a command that names one of
 # these. A variable or file made from something else is cleared. The registry's state token is the one value both name, its public name.
 # The rule reads names, so a reference typed as a literal is not seen.
-commands() { # commands GUIDE: every command of the shell and console blocks, one a line, continuation lines joined
+# Kept, refusing too much and never too little: an array spelled out as flags is refused though correct; a path with the same file name in another folder counts as Alice's; overwriting one of her files counts as reading it.
+commands() { # commands GUIDE: every command of the shell and console blocks, one a line; a command goes on after a backslash and while a quote is open
   awk '
-    !inblock && /^[[:space:]]*```(bash|sh|shell|console)$/ { inblock = 1; console = ($0 ~ /console$/); indent = index($0, "`") - 1; stmt = ""; next }
-    inblock && /^[[:space:]]*```$/ { inblock = 0; next }
+    function scan(s,   i, c, top) { # stack of what is open: p a parenthesis, d a double quote, q a single quote
+      for (i = 1; i <= length(s); i++) {
+        c = substr(s, i, 1); top = substr(stack, length(stack), 1)
+        if (top == "q") { if (c == "\047") stack = substr(stack, 1, length(stack) - 1); continue }
+        if (c == "\\") { i++; continue }
+        if (c == "$" && substr(s, i + 1, 1) == "(") { stack = stack "p"; i++; continue }
+        if (top == "d") { if (c == "\"") stack = substr(stack, 1, length(stack) - 1); continue }
+        if (c == "\047") stack = stack "q"
+        else if (c == "\"") stack = stack "d"
+        else if (c == "(") stack = stack "p"
+        else if (c == ")" && top == "p") stack = substr(stack, 1, length(stack) - 1)
+        else if (c == "#" && (i == 1 || substr(s, i - 1, 1) ~ /[[:space:];]/)) return
+      }
+    }
+    function end_of_block() { if (stack != "") print "quote-left-open: " stmt; else if (stmt != "") print stmt; stmt = ""; stack = "" }
+    !inblock && /^[[:space:]]*```(bash|sh|shell|console)$/ { inblock = 1; console = ($0 ~ /console$/); indent = index($0, "`") - 1; stmt = ""; stack = ""; next }
+    inblock && /^[[:space:]]*```$/ { inblock = 0; end_of_block(); next }
     !inblock { next }
     { line = substr($0, indent + 1) }
     console && stmt == "" && line !~ /^\$ / { next }
     { if (console) sub(/^\$ /, "", line)
+      scan(line)
       more = (line ~ /\\$/); sub(/[[:space:]]*\\$/, "", line)
       stmt = stmt line " "
-      if (!more) { print stmt; stmt = "" } }
+      if (!more && stack == "") { print stmt; stmt = "" } }
+    END { end_of_block() }
   ' "$1"
 }
 bob_rule() { # bob_rule GUIDE: a "bob-rule:" line for each command that breaks the rule, then "seen ALICE_COMMANDS BOB_COMMANDS ALICE_VALUES"
@@ -301,6 +319,7 @@ bob_rule() { # bob_rule GUIDE: a "bob-rule:" line for each command that breaks t
   local target='(>>?|[[:space:]]tee([[:space:]]+-a)?|--bundle|--qualified-export)[[:space:]]*"?([A-Za-z0-9_./-]+)'
   names() { [[ $1 =~ \$\{?($2)([^A-Za-z0-9_]|$) ]]; } # names LINE VARIABLE_PATTERN
   while IFS= read -r line; do
+    if [[ $line == 'quote-left-open: '* ]]; then printf 'bob-rule: quote left open: %s\n' "${line#quote-left-open: }"; continue; fi
     alices='' receipt=''
     for name in $alice_vars; do names "$line" "$name" && alices=1; done
     for file in $alice_files; do [[ $line =~ (^|[^A-Za-z0-9_.-])"$file"([^A-Za-z0-9_.-]|$) ]] && alices=1 receipt=1; done

@@ -7,7 +7,11 @@ A fold neither validates the datum a request commits nor reads the inception evi
 both (`Application.spendRegistration`). What a fold delivers is therefore a checkpoint only because the
 request it spends was booked. This module states that as a property of a transaction
 (`FoldedRequestsBooked`) and derives it from the ledger's history: a request carries the approval of
-what it commits, only the application's policy mints approvals, and it mints one only for a booking. -/
+what it commits, only the application's policy mints approvals, and it mints one only for a booking.
+
+What the history gives back is a property of the payload the approval names: the datum it commits is a
+checkpoint. It says nothing of the output that was booked, of when, or of the refund address: the
+approval names none of these. -/
 
 namespace CardanoKeri.Application
 open Singular SingularApplicationHeld

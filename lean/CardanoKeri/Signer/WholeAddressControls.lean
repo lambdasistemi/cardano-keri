@@ -213,6 +213,53 @@ theorem run_is_an_application_history :
       fun _ => ⟨aenv, rp, cp, by decide⟩)
     ⟨100, regObs, 0, regLedger⟩ fun _ => ⟨aenv, rp, cp, by decide⟩, by decide⟩
 
+/-- The run's codes, with a code of its own for the payload of the run's registration approval. The run
+gives one code to every registration approval, so there the approval does not tell which payload it
+approves, and "was booked" cannot be concluded from it. -/
+def codeOfItsOwn (p : Preimage) : List Nat :=
+  if p = bookedPayload then [4] else match p with
+    | .registrationApproval .. => [44]
+    | other => i.code other
+where bookedPayload : Preimage :=
+  .registrationApproval data.registry data.key data.holdingAddress data.initialDatum data.deposit
+
+/-- The run's reading, with those codes. -/
+def approving : Interpretation := { i with code := codeOfItsOwn }
+
+private theorem approval_tells_its_payload (p : Preimage)
+    (same : approving.hash (approving.code p) = approving.hash (approving.code codeOfItsOwn.bookedPayload)) :
+    p = codeOfItsOwn.bookedPayload := by
+  apply Decidable.byContradiction
+  intro other
+  change i.hash (codeOfItsOwn p) = i.hash (codeOfItsOwn codeOfItsOwn.bookedPayload) at same
+  unfold codeOfItsOwn at same
+  rw [if_neg other, if_pos rfl] at same
+  cases p <;> simp [i, Run.code] at same
+
+/-- **Every premise of `folded_requests_were_booked` holds together**, on one history: the creation, the
+booking and the fold of the run, under the reading in which an approval tells its payload. The fold does
+spend a request, so the conclusion says something of it. -/
+theorem booked_history_is_not_empty :
+    FoldedRequestsBooked approving foldedObs ∧
+      (∃ index, Application.Action.foldRegistration request.reference index ∈ foldedObs.actions) ∧
+      namedInput foldedObs request.reference = some request ∧
+      decoded approving.decode request = some (.registration data) := by
+  refine ⟨?_, ⟨1, by decide⟩, by decide, by decide⟩
+  refine folded_requests_were_booked approving release (w := requestWorld) (w' := foldWorld)
+    (.step (.step (.initial initWorld (by decide)) ⟨99, openObs, 0, genesisLedger⟩
+      fun _ => ⟨aenv, rp, cp, by decide⟩)
+      ⟨100, regObs, 0, regLedger⟩ fun _ => ⟨aenv, rp, cp, by decide⟩)
+    ⟨102, foldedObs, 0, foldLedger⟩ aenv rp cp (by decide) ?_
+  intro x mem d reads
+  change x ∈ [request, genesisState, folderFunds] at mem
+  simp only [List.mem_cons, List.not_mem_nil, or_false] at mem
+  rcases mem with rfl | rfl | rfl
+  · change some (ApplicationDatum.registration data) = some (.registration d) at reads
+    cases reads
+    exact approval_tells_its_payload
+  · contradiction
+  · contradiction
+
 /-! ## A checkpoint step -/
 
 /-- An output that names the checkpoint 103#0: at payment credential 42, with a stake part or none. -/

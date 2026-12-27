@@ -116,7 +116,19 @@ theorem honest_rotation_with_the_successor_second_is_accepted :
       (s : CarriedSpend (releaseTerms i rp Checkpoint.Examples.p) tx),
       s.action = .rotate 1 .keep 6 ∧ s.old = carrier ∧ s.out = secondSuccessor ∧
       tx.observation.outputs[1]? = some secondSuccessor := by
-  sorry
+  have accepted : SpendAccepted i rp Checkpoint.Examples.p (naming 1 Examples.env) active 11
+      (⟨103, secondObs, 0, secondLedger⟩ : Transaction _ _) registered
+      carrier secondSuccessor (.rotate 1 .keep 6) 3 rotatedFlow (.present rotatedLive) :=
+    ⟨by signer_decide, ⟨⟨rfl, rfl⟩, ⟨rfl, _, rfl, rfl, rfl, rfl⟩, fun _ h => by cases h⟩, ⟨rfl, rfl⟩,
+      (by intro _ _ h; cases h),
+      Step.rotateKeepPaid 3 1 6 (by signer_decide) (by decide) (by decide), rfl, by signer_decide,
+      flowPaid_of_payments (by signer_decide), (fun _ _ => by decide),
+      (fun _ => ⟨origin, rfl, by decide⟩), (fun _ => ⟨_, rfl⟩), (fun _ => rfl),
+      (fun _ => by signer_decide), (fun _ _ h => by cases h), (fun _ h => by cases h),
+      (fun _ h => by cases h)⟩
+  obtain ⟨_, edge⟩ := edge_of accepted
+  exact ⟨_, _, ⟨_, _, _, _, _, _, _, _, _, _, _, _, _,
+    keepPath (naming 1 Examples.env) (by signer_decide), edge⟩, rfl, rfl, rfl, rfl⟩
 
 /-- Given the signer's rotation whose successor is the first output, when its attestation names the
 second, then there are no premises: the attestation is minted and the rotation would otherwise run. -/

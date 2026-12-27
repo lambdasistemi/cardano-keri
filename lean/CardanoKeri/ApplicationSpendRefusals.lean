@@ -757,13 +757,67 @@ and the attestation the step reads is the one minted for that index
 (`checkpoint_register.ak:286-301`). The settlement and the suspension name an index too and read no
 attestation here. -/
 
+/-- A read of the machine's snapshot at a slot is a read of its environment. -/
+private theorem snapshot_read {e : Suspension.SEnv} {t : Slot} {kind epoch sn next read}
+    (selected : (e.snapshot t).advanceReads.spend kind epoch sn next = some read) :
+    e.env.advanceReads.spend kind epoch sn next = some read := by
+  simp only [Suspension.SEnv.snapshot] at selected
+  split at selected
+  · exact selected
+  · cases selected
+
+/-- An advance the machine executes reads the attestation of a rotation. -/
+private theorem attested_advance (s : CarriedSuspension i tx) (advance : IsAdvance s.action) :
+    ∃ target op who l, s.action.attestedSpend s.before = some (.rotate target op who, l) := by
+  have executed := s.executed
+  rcases advance with ⟨_, _, _, a⟩ | ⟨_, _, a⟩ | ⟨_, _, a⟩ | ⟨_, _, a⟩ <;>
+    (rw [a] at executed ⊢
+     cases before : s.before with
+     | ordinary state =>
+       rw [before] at executed
+       cases state <;> first
+         | exact ⟨_, _, _, _, rfl⟩
+         | simp [Suspension.stepFn, Checkpoint.stepFn] at executed
+     | claimed live claim =>
+       rw [before] at executed
+       first
+         | exact ⟨_, _, _, _, rfl⟩
+         | simp [Suspension.stepFn] at executed
+     | suspended live rotation =>
+       rw [before] at executed
+       first
+         | exact ⟨_, _, _, _, rfl⟩
+         | simp [Suspension.stepFn] at executed)
+
+/-- A refutation and a settlement the machine executes start from a claimed checkpoint. -/
+private theorem claimed_before (s : CarriedSuspension i tx)
+    (action : (∃ r who, s.action = .refute r who) ∨ (∃ r who, s.action = .refuteEarlier r who) ∨
+      s.action = .settle) : ∃ live claim, s.before = .claimed live claim := by
+  have executed := s.executed
+  cases before : s.before with
+  | claimed live claim => exact ⟨live, claim, rfl⟩
+  | ordinary state =>
+    rw [before] at executed
+    rcases action with ⟨_, _, a⟩ | ⟨_, _, a⟩ | a <;>
+      (rw [a] at executed; simp [Suspension.stepFn] at executed)
+  | suspended live rotation =>
+    rw [before] at executed
+    rcases action with ⟨_, _, a⟩ | ⟨_, _, a⟩ | a <;>
+      (rw [a] at executed; simp [Suspension.stepFn] at executed)
+
 /-- Given a rotation whose every advance attestation names another output than the successor, then
 there are no premises. -/
 theorem rotation_attesting_another_output_refused (sn : Seq) (op : BondOp) (payee : Addr)
     (other : ∀ epoch tip read, (env aid).advanceReads.spend .advance epoch tip sn = some read →
       read.successor ≠ out.reference.index) :
     ¬ SpendEdge p env i token aid tx before after old out (.rotate sn op payee) now flow state := by
-  sorry
+  intro edge
+  have correspondence := edge.created.2.1
+  have executed := edge.executed
+  generalize before.states aid = source at correspondence executed
+  cases executed <;>
+    (obtain ⟨_, read, selected, _, _, same⟩ := correspondence
+     exact other _ _ read selected same)
 
 /-- Given a freeze whose every freeze attestation names another output than the successor, then there
 are no premises. -/
@@ -771,7 +825,13 @@ theorem freeze_attesting_another_output_refused (sn : Seq) (hunter : Addr)
     (other : ∀ epoch tip read, (env aid).advanceReads.spend .freeze epoch tip sn = some read →
       read.successor ≠ out.reference.index) :
     ¬ SpendEdge p env i token aid tx before after old out (.freeze sn hunter) now flow state := by
-  sorry
+  intro edge
+  have correspondence := edge.created.2.1
+  have executed := edge.executed
+  generalize before.states aid = source at correspondence executed
+  cases executed <;>
+    (obtain ⟨_, read, selected, _, _, same⟩ := correspondence
+     exact other _ _ read selected same)
 
 /-- Given a rotation whose every advance attestation names an index past the outputs, then there are
 no premises. -/
@@ -779,7 +839,15 @@ theorem rotation_naming_no_output_refused (sn : Seq) (op : BondOp) (payee : Addr
     (past : ∀ epoch tip read, (env aid).advanceReads.spend .advance epoch tip sn = some read →
       tx.observation.outputs.length ≤ read.successor) :
     ¬ SpendEdge p env i token aid tx before after old out (.rotate sn op payee) now flow state := by
-  sorry
+  intro edge
+  have correspondence := edge.created.2.1
+  have executed := edge.executed
+  generalize before.states aid = source at correspondence executed
+  cases executed <;>
+    (obtain ⟨_, read, selected, _, _, same⟩ := correspondence
+     have absent := past _ _ read selected
+     have present := (List.getElem?_eq_some_iff.mp edge.created.1.1).1
+     omega)
 
 /-- Given a freeze whose every freeze attestation names an index past the outputs, then there are no
 premises. -/
@@ -787,7 +855,15 @@ theorem freeze_naming_no_output_refused (sn : Seq) (hunter : Addr)
     (past : ∀ epoch tip read, (env aid).advanceReads.spend .freeze epoch tip sn = some read →
       tx.observation.outputs.length ≤ read.successor) :
     ¬ SpendEdge p env i token aid tx before after old out (.freeze sn hunter) now flow state := by
-  sorry
+  intro edge
+  have correspondence := edge.created.2.1
+  have executed := edge.executed
+  generalize before.states aid = source at correspondence executed
+  cases executed <;>
+    (obtain ⟨_, read, selected, _, _, same⟩ := correspondence
+     have absent := past _ _ read selected
+     have present := (List.getElem?_eq_some_iff.mp edge.created.1.1).1
+     omega)
 
 /-- Given an advance of the suspended machine whose every advance attestation names another output
 than the redeemer, then there is no such step. -/
@@ -795,7 +871,9 @@ theorem suspended_advance_attesting_another_output_refused (s : CarriedSuspensio
     (advance : IsAdvance s.action)
     (other : ∀ epoch tip next read, s.e.env.advanceReads.spend .advance epoch tip next = some read →
       read.successor ≠ s.successorIndex) : False := by
-  sorry
+  obtain ⟨target, op, who, l, attested⟩ := attested_advance s advance
+  obtain ⟨_, read, selected, _, _, same⟩ := s.attested _ _ attested
+  exact other _ _ _ read (snapshot_read selected) same
 
 /-- Given a freeze of the suspended machine whose every freeze attestation names another output than
 the redeemer, then there is no such step. -/
@@ -803,35 +881,61 @@ theorem suspended_freeze_attesting_another_output_refused (s : CarriedSuspension
     (hunter : Addr) (action : s.action = .base (.freeze sn hunter))
     (other : ∀ epoch tip next read, s.e.env.advanceReads.spend .freeze epoch tip next = some read →
       read.successor ≠ s.successorIndex) : False := by
-  sorry
+  have executed := s.executed
+  rw [action] at executed
+  have attested : ∃ l, s.action.attestedSpend s.before = some (.freeze sn hunter, l) := by
+    rw [action]
+    cases before : s.before with
+    | ordinary state =>
+      rw [before] at executed
+      cases state <;> first
+        | exact ⟨_, rfl⟩
+        | simp [Suspension.stepFn, Checkpoint.stepFn] at executed
+    | claimed live claim => rw [before] at executed; simp [Suspension.stepFn] at executed
+    | suspended live rotation => rw [before] at executed; simp [Suspension.stepFn] at executed
+  obtain ⟨l, attested⟩ := attested
+  obtain ⟨_, read, selected, _, _, same⟩ := s.attested _ _ attested
+  exact other _ _ _ read (snapshot_read selected) same
 
 /-- Given an advance of the suspended machine whose redeemer names an index past the outputs, then
 there is no such step. -/
 theorem suspended_advance_naming_no_output_refused (s : CarriedSuspension i tx)
     (advance : IsAdvance s.action) (past : tx.observation.outputs.length ≤ s.successorIndex) :
     False := by
-  sorry
+  obtain ⟨out, created, _, index, _⟩ := s.successor (by advancing advance)
+  have index := index (by advancing advance)
+  have present := (List.getElem?_eq_some_iff.mp created.1).1
+  omega
 
 /-- Given a freeze of the suspended machine whose redeemer names an index past the outputs, then there
 is no such step. -/
 theorem suspended_freeze_naming_no_output_refused (s : CarriedSuspension i tx) (sn : Seq)
     (hunter : Addr) (action : s.action = .base (.freeze sn hunter))
     (past : tx.observation.outputs.length ≤ s.successorIndex) : False := by
-  sorry
+  obtain ⟨out, created, _, index, _⟩ := s.successor (by rw [action]; rfl)
+  have index := index (by rw [action]; rfl)
+  have present := (List.getElem?_eq_some_iff.mp created.1).1
+  omega
 
 /-- Given a suspension whose redeemer names an index past the outputs, then there is no such step
 (`checkpoint_register.ak:770`). -/
 theorem suspension_naming_no_output_refused (s : CarriedSuspension i tx) (r : Suspension.Rotation)
     (suspender : Addr) (action : s.action = .suspend r suspender)
     (past : tx.observation.outputs.length ≤ s.successorIndex) : False := by
-  sorry
+  obtain ⟨out, created, _, index, _⟩ := s.successor (by rw [action]; rfl)
+  have index := index (by rw [action]; rfl)
+  have present := (List.getElem?_eq_some_iff.mp created.1).1
+  omega
 
 /-- Given a settlement whose redeemer names an index past the outputs, then there is no such step
 (`checkpoint_register.ak:820`). -/
 theorem settlement_naming_no_output_refused (s : CarriedSuspension i tx)
     (action : s.action = .settle) (past : tx.observation.outputs.length ≤ s.successorIndex) :
     False := by
-  sorry
+  obtain ⟨out, created, _, index, _⟩ := s.successor (by rw [action]; rfl)
+  have index := index (by rw [action]; rfl)
+  have present := (List.getElem?_eq_some_iff.mp created.1).1
+  omega
 
 /-! ## The number of redeemers (issue 783)
 
@@ -846,21 +950,23 @@ theorem claimed_rotation_with_another_number_of_redeemers_refused (s : CarriedSu
     (target : Seq) (op : BondOp) (who : Addr) (action : s.action = .base (.rotate target op who))
     (l : Live) (c : Suspension.Claim) (claimed : s.before = .claimed l c)
     (other : tx.observation.redeemers ≠ 3) : False := by
-  sorry
+  exact other (s.redeemers 3 (by rw [action, claimed]; rfl))
 
 /-- Given a refutation in a transaction that does not have three redeemers, then there is no such
 step. -/
 theorem refutation_with_another_number_of_redeemers_refused (s : CarriedSuspension i tx)
     (r : Suspension.Rotation) (who : Addr) (action : s.action = .refute r who)
     (other : tx.observation.redeemers ≠ 3) : False := by
-  sorry
+  obtain ⟨live, claim, claimed⟩ := claimed_before s (by rw [action]; simp)
+  exact other (s.redeemers 3 (by rw [action, claimed]; rfl))
 
 /-- Given a refutation by an earlier rotation in a transaction that does not have three redeemers,
 then there is no such step. -/
 theorem earlier_refutation_with_another_number_of_redeemers_refused (s : CarriedSuspension i tx)
     (r : Suspension.Rotation) (who : Addr) (action : s.action = .refuteEarlier r who)
     (other : tx.observation.redeemers ≠ 3) : False := by
-  sorry
+  obtain ⟨live, claim, claimed⟩ := claimed_before s (by rw [action]; simp)
+  exact other (s.redeemers 3 (by rw [action, claimed]; rfl))
 
 /-- Given a conviction of a claimed checkpoint in a transaction that does not have five redeemers,
 then there is no such step. -/
@@ -868,12 +974,13 @@ theorem claimed_conviction_with_another_number_of_redeemers_refused (s : Carried
     (who : Addr) (commitment : Checkpoint.Commitment) (action : s.action = .base (.convict who commitment))
     (l : Live) (c : Suspension.Claim) (claimed : s.before = .claimed l c)
     (other : tx.observation.redeemers ≠ 5) : False := by
-  sorry
+  exact other (s.redeemers 5 (by rw [action, claimed]; rfl))
 
 /-- Given a settlement in a transaction that does not have exactly one redeemer, then there is no such
 step. -/
 theorem settlement_with_another_number_of_redeemers_refused (s : CarriedSuspension i tx)
     (action : s.action = .settle) (other : tx.observation.redeemers ≠ 1) : False := by
-  sorry
+  obtain ⟨live, claim, claimed⟩ := claimed_before s (by rw [action]; simp)
+  exact other (s.redeemers 1 (by rw [action, claimed]; rfl))
 
 end CardanoKeri.Application.Custody.SpendRefusals

@@ -2205,6 +2205,12 @@ theorem single_fold_accepted {i : Interpretation} {env : Env} {rp : CardanoKeri.
     simp [mintClosed, justifiedQty, justifiedMint, actions, Action.justifies, named, hd, mint,
       List.filter, activePolicy, approvalPolicy, SingularApplicationHeld.Assets.mintQty, differ]
   · simp [bookedOnce, bookedOutputs, actions, Action.booking?]
+/-- Given any fold, configuration record and donation, when the adapter adds them to the fold and states
+a number of redeemers, then the observation carries that number. -/
+theorem adapted_states_the_number_of_redeemers (fold : FoldObservation) (record : ObservedOutput)
+    (donation redeemers : Nat) : (adapted fold record donation redeemers).redeemers = redeemers :=
+  rfl
+
 /-- **KERI's application accepts the fold the Singular client builds.**
 Given a request booked by an accepted booking; the public registry and an
 ordinary funding input under the upstream client's own premises for a fold of

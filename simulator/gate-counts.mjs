@@ -39,18 +39,28 @@ export function* each(what, items) {
     if (short.length) throw new Error(short.join('; '));
   }
 }
+// The same count for a check that reports its findings and goes on: a list may be empty under a wrong program, and the
+// checks after it still have to run. The shortfall is one more entry of the check's own problems.
+each.noting = function* (what, items, problems) {
+  const found = [...items];
+  let ran = 0;
+  try { for (const item of found) { ran++; yield item; } }
+  finally { problems.push(...executedAll(what, found.length, ran)); }
+};
 // the control's form of a loop: the same loop handed nothing
+each.noting.none = (what, _items, problems) => each.noting(what, [], problems);
 each.none = what => each(what, []);
 
 /** One control for every `each` loop of `file`, run through `script` (the gate that imports the file, or the file itself).
  * A loop that only one mode of the script reaches names that mode's arguments in `modes`. */
 export function loopControls(file, { script = file, args = [], modes = {} } = {}) {
-  const names = [...readFileSync(join(HERE, file), 'utf8').matchAll(/\beach\('([^'\n]+)',/g)].map(match => match[1]);
+  const names = [...readFileSync(join(HERE, file), 'utf8').matchAll(/\beach(?:\.noting)?\('([^'\n]+)',/g)].map(match => match[1]);
   const problems = executedAll(`${file}: loops that count themselves`, names.length, new Set(names).size);
   problems.push(...Object.keys(modes).filter(name => !names.includes(name)).map(name => `${file}: a mode for «${name}», which is no loop of the file`));
   if (problems.length) throw new Error(problems.join('; '));
   return names.map(name => {
-    const edits = [[`each('${name}',`, `each.none('${name}',`]];
+    const form = readFileSync(join(HERE, file), 'utf8').includes(`each.noting('${name}',`) ? 'each.noting' : 'each';
+    const edits = [[`${form}('${name}',`, `${form}.none('${name}',`]];
     return { name: `${file}: loop «${name}» handed nothing`, script, args: modes[name] ?? args, reason: new RegExp(`${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}: nothing discovered`),
       ...(file === script ? { edits } : { modules: { [file]: edits } }) };
   });

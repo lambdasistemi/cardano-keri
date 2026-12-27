@@ -203,7 +203,10 @@ the sixteen mutants whose text it changed were written again and run on that tre
 `C6`, `C7`, `C8`, `N-refunds-payer-test`, `A4-nbp-refunds`, `P-repays-any`, `P-repays-or-none`,
 `P-reject-tagged`, `P-token`, `N7-another-request`, `C-payment-another-checkpoint`,
 `N-paid-per-request` and `N-paid-at-address`. All are killed, each by a control named in its row. Their
-lines are `signer-mutants/results-whole-address.txt`. `P-stake` is retired with its guard. The files of
+lines are `signer-mutants/results-whole-address.txt`. `P-stake` is retired with its guard: the
+row that says so is written by hand, the generator prints none for it. The totals of the second campaign
+on this page are those of its first run, with `P-stake` in them (108, 91 killed); the generator now
+counts 107, 90 killed, 14 by the theorem that states the edited guard only and 3 survived. The files of
 the first two campaigns are the runs of their own tree and are not edited.
 
 Two acceptances then gained a requirement each: a booking refunds the signer (`BookingsRefundSigner`)

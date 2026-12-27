@@ -137,6 +137,13 @@ node simulator/registry-simulator-trace-gate.mjs --selftest
 The step "Exact consumer model and simulator" of the same job runs
 `bash scripts/check-consumer-design.sh`: the consumer gate and its mutants, the
 checkpoint page's `--check` and the checkpoint system checks.
+That step also runs `simulator/consumer-model-mutants.mjs`: each condition of the model's consumer
+predicate is changed in a copy of its definition, and every change must be noticed. By hand:
+
+```sh
+node simulator/consumer-model-mutants.mjs <receipt directory>
+```
+
 The step "Consumer page browser check" of the same job runs the consumer page in
 Chromium, with the browser and Playwright of the pinned nixpkgs; it also turns
 itself red with an empty corpus and with a page that lacks one query. By hand:
@@ -154,9 +161,6 @@ No hosted job runs this one; run it by hand after a change that reaches it:
 ```sh
 node simulator/checkpoint-system-trace-gate.mjs --selftest     # with the system page actions
 ```
-
-`simulator/consumer-model-mutants.mjs` has no hosted job either, and does not run today: its probe calls
-`Wire.execute` without the release economics that the model has taken since 2 December 2026.
 
 A verdict counts only what ran. A loop that counts itself
 (`for (const x of each('name', list))`, `gate-counts.mjs`) is red on an empty

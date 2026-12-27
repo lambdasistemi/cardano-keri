@@ -119,7 +119,7 @@ private def bookingFeeFunds := cash 93 0 7 1
 private def openObs := observation (redeemers := 2) [seedOut] [genesisState, record, locatorOut]
   [(rid, 1), (locatorToken, 1), (configurationAsset i release rid, 1)]
   [.createConfiguration seed 1] [] [8]
-private def regObs := observation (redeemers := 2) [funds]
+private def regObs := observation (redeemers := 3) [funds]
   [request, {cash 100 1 42 1 with assets := [(bookingAttestation, 1)]}]
   [(approval, 1), (bookingAttestation, 1)] [.bookRegistration 0]
   [record] [approval.policy, aenv.bookingPolicy.id] ⟨0, 1⟩
@@ -277,7 +277,7 @@ private def advanceAsset := Attestation.Fixtures.advancePolicy.asset (.spend (.a
 private def advanceObs := observation (redeemers := 3) [carrier] [advanced, {cash 103 1 6 1 with datum := .application 800, assets := [(advanceAsset, 1)]}]
   [(advanceAsset, 1)] (invoked := [advanceAsset.policy])
 private def pledgeOut := cash 104 0 7 1
-private def pledgeObs := observation (redeemers := 0) [pledgeFunds] [pledgeOut] [] (interval := ⟨3, 4⟩)
+private def pledgeObs := observation (redeemers := 1) [pledgeFunds] [pledgeOut] [] (interval := ⟨3, 4⟩)
 private def convictionMint := Attestation.Fixtures.convictionMint advanced.reference
 private def convictionObs := observation (redeemers := 5) [advanced, pledgeOut]
   [convicted, {cash 105 1 42 6 with datum := .application 801},

@@ -178,7 +178,7 @@ def openObs := observation (redeemers := 2) [seedOut] [genesisState, record, loc
   [(rid, 1), (locatorToken, 1), (configurationAsset i release rid, 1)]
   [.createConfiguration seed 1] [] [8, 7]
 
-def regObs := observation (redeemers := 2) [bookerFunds]
+def regObs := observation (redeemers := 3) [bookerFunds]
   [request, {cash 100 1 42 13 with assets := [(bookingAttestation, 1)]}]
   [(approval, 1), (bookingAttestation, 1)] [.bookRegistration 0]
   [record] [7, 51] ⟨0, 1⟩
@@ -200,7 +200,7 @@ def advanceObs := observation (redeemers := 3) [carrier, relayerFunds]
     {cash 103 2 6 10 with assets := [(advanceAsset, 1)]}]
   [(advanceAsset, 1)] (invoked := [54])
 
-def pledgeObs := observation (redeemers := 0) [pledgeFunds] [cash 110 0 7 5] [] (interval := ⟨3, 4⟩)
+def pledgeObs := observation (redeemers := 1) [pledgeFunds] [cash 110 0 7 5] [] (interval := ⟨3, 4⟩)
 
 def convictionObs := observation (redeemers := 5) [advanced, cash 110 0 7 5]
   [convicted, {cash 105 1 42 6 with datum := .application 801},

@@ -38,15 +38,15 @@ def policies : ConvictionPolicies := ⟨111, ⟨52, name⟩, ⟨53, name⟩, by 
 
 def advancePolicy : Policy := ⟨54, name⟩
 
-def advanceSpend (kind : Change) (input : OutRef) (script := 111) (successor := 0) : AdvanceRead :=
+def advanceSpend (kind : Change) (input : OutRef) (successor : Nat) (script := 111) : AdvanceRead :=
   let asset := advancePolicy.asset (.spend (kind.naming successor) script input)
   ⟨⟨input, ⟨[input], [], [(asset, 1)], [advancePolicy.id]⟩⟩, successor⟩
 
-def advances (positions : Nat → Nat → Nat → Bool)
+def advances (successor : Nat) (positions : Nat → Nat → Nat → Bool)
     (spent : Nat → OutRef := fun e => if e == 0 then ⟨102, 1⟩ else ⟨102 + e, 0⟩) (script := 111) :
     AdvanceReads :=
   ⟨script, advancePolicy, fun kind epoch sn next =>
-    if positions epoch sn next then some (advanceSpend kind (spent epoch) script) else none⟩
+    if positions epoch sn next then some (advanceSpend kind (spent epoch) successor script) else none⟩
 
 def convictionMint (input : OutRef) : List (TokenId × Int) :=
   let claim := Claim.spend .convict policies.script input

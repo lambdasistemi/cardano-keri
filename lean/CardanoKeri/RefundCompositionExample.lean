@@ -207,13 +207,13 @@ private def suspensionFunds := cash 95 0 42 94
 private def openObs := observation (redeemers := 2) [seedOut] [genesisState, record, locatorOut]
   [(rid, 1), (locatorToken, 1), (configurationAsset i release rid, 1)]
   [.createConfiguration seed 1] [] [8]
-private def regObs := observation (redeemers := 2) [funds]
+private def regObs := observation (redeemers := 3) [funds]
   [request, {cash 100 1 42 1 with assets := [(bookingAttestation, 1)]}]
   [(approval, 1), (bookingAttestation, 1)] [.bookRegistration 0]
   [record] [approval.policy, aenv.bookingPolicy.id] ⟨0, 1⟩
 /-- The booking of the second request: the same shape as the first, its own
 approval and booking attestation. -/
-private def regObs2 := observation (redeemers := 2) [funds2]
+private def regObs2 := observation (redeemers := 3) [funds2]
   [request2, {cash 101 1 42 1 with assets := [(bookingAttestation2, 1)]}]
   [(approval2, 1), (bookingAttestation2, 1)] [.bookRegistration 0]
   [record] [approval2.policy, aenv.bookingPolicy.id] ⟨0, 1⟩
@@ -232,7 +232,7 @@ private def advanceAsset :=
 private def advanceObs := observation (redeemers := 3) [carrier] [advanced, {cash 103 1 6 1 with datum := .application 800, assets := [(advanceAsset, 1)]}]
   [(advanceAsset, 1)] (invoked := [advanceAsset.policy])
 private def pledgeOut := cash 104 0 7 1
-private def pledgeObs := observation (redeemers := 0) [pledgeFunds] [pledgeOut] [] (interval := ⟨3, 4⟩)
+private def pledgeObs := observation (redeemers := 1) [pledgeFunds] [pledgeOut] [] (interval := ⟨3, 4⟩)
 private def convictionMint := Attestation.Fixtures.convictionMint advanced.reference
 
 /-- **The reproduced transaction.** It spends the rotated checkpoint (13) with
@@ -874,7 +874,7 @@ private def initial : CandidateWorld := ⟨[], [prior], [], [], []⟩
 by the first rotation, the successor at output 0. -/
 private def attesting : Suspension.SEnv :=
   { Suspension.Witnesses.reuse with env := { Suspension.Witnesses.reuse.env with
-      advanceReads := Attestation.Fixtures.advances (fun e sn next => (e, sn, next) == (0, 0, 2))
+      advanceReads := Attestation.Fixtures.advances 0 (fun e sn next => (e, sn, next) == (0, 0, 2))
         (fun _ => prior.reference) } }
 
 /-- That attestation, minted by the refutation's transaction. -/

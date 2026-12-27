@@ -210,19 +210,21 @@ private def payment (tx index to amount datum : Nat) : ObservedOutput :=
   { cash tx index to amount with datum := .application datum }
 
 private def suspensionWorld : CandidateWorld := ⟨[], [ordinaryOut, cash 90 0 42 11], [], [], []⟩
-private def suspensionObserved : Observation := observation (redeemers := 2) [ordinaryOut, cash 90 0 42 11] [checkpointAt 202 122 911]
+private def suspensionObserved : Observation := observation (redeemers := 3) [ordinaryOut, cash 90 0 42 11] [checkpointAt 202 122 911]
 private theorem suspensionLedger : LedgerObservationCorrespondence suspensionWorld
     (Signer.Run.after suspensionWorld suspensionObserved) suspensionObserved.assets suspensionObserved.inputs
     suspensionObserved.outputs 0 suspensionObserved.donation := by
   constructor <;> first | rfl | decide
 
 /-- Given the registered checkpoint, when the claimant opens a claim on its second rotation, then a
-transaction carries the suspension: the successor holds the spent lovelace and the stake. -/
+transaction carries the suspension: the successor holds the spent lovelace and the stake. Its three
+redeemers are the spend, the claim's mint and the event attestation the claim asks for; neither mint is
+in the observation yet (issue 777). -/
 theorem honest_suspension_is_carried :
     ∃ (w w' : CandidateWorld) (tx : Transaction w w') (s : CarriedSuspension reader tx),
       s.action = .suspend second 42 ∧ s.before = .ordinary (.present tip) ∧
       s.old = ordinaryOut ∧ tx.observation =
-        observation (redeemers := 2) [ordinaryOut, cash 90 0 42 11] [checkpointAt 202 122 911] := by
+        observation (redeemers := 3) [ordinaryOut, cash 90 0 42 11] [checkpointAt 202 122 911] := by
   refine ⟨_, _, ⟨202, suspensionObserved, 0, suspensionLedger⟩,
     { p := Suspension.Scenarios.p, e := Suspension.Witnesses.reuse, aid := 11,
       before := .ordinary (.present tip), old := ordinaryOut, action := .suspend second 42, now := 2,
@@ -366,22 +368,31 @@ theorem honest_conviction_of_a_claimed_checkpoint_is_carried :
       scriptInput := (fun _ h => by cases h),
       donation := fun _ _ _ h => by simp [Suspension.SAction.advances] at h }, rfl, rfl, rfl, rfl⟩
 
-/-- Given a suspended checkpoint, when the rotation it was settled on lifts it, then a transaction of
-two redeemers carries the lift: a lift asks for no number. -/
-theorem honest_lift_with_two_redeemers_is_carried :
+/-- A token of a script that has nothing to do with the checkpoint. -/
+def unrelatedAsset : Singular.TokenId := ⟨99, 1⟩
+
+/-- Given a suspended checkpoint, when the rotation it was settled on lifts it in a transaction that
+also runs an unrelated mint, then a transaction of four redeemers carries the lift: the spend, the
+advance attestation, the event attestation it asks for and the unrelated mint. A lift asks for no
+number. -/
+theorem honest_lift_beside_an_unrelated_mint_is_carried :
     ∃ (i : Interpretation) (w w' : CandidateWorld) (tx : Transaction w w')
       (s : CarriedSuspension i tx),
       (∃ r who, s.action = .lift r who) ∧ (∃ l r, s.before = .suspended l r) ∧
-      tx.observation.redeemers = 2 := by
+      tx.observation.redeemers = 4 ∧ (unrelatedAsset, 1) ∈ tx.observation.assets.mint ∧
+      unrelatedAsset.policy ∈ tx.observation.assets.invoked := by
   sorry
 
-/-- Given an ordinary checkpoint, when it is rotated, then a transaction of two redeemers carries the
-rotation: the three of a claimed rotation are asked of a claim only. -/
-theorem honest_ordinary_rotation_with_two_redeemers_is_carried :
+/-- Given an ordinary checkpoint, when it is rotated in a transaction that also runs an unrelated mint,
+then a transaction of four redeemers carries the rotation: the three of a claimed rotation are asked of
+a claim only. -/
+theorem honest_ordinary_rotation_beside_an_unrelated_mint_is_carried :
     ∃ (i : Interpretation) (w w' : CandidateWorld) (tx : Transaction w w')
       (s : CarriedSuspension i tx),
       (∃ target op who, s.action = .base (.rotate target op who)) ∧
-      (∃ l, s.before = .ordinary (.present l)) ∧ tx.observation.redeemers = 2 := by
+      (∃ l, s.before = .ordinary (.present l)) ∧
+      tx.observation.redeemers = 4 ∧ (unrelatedAsset, 1) ∈ tx.observation.assets.mint ∧
+      unrelatedAsset.policy ∈ tx.observation.assets.invoked := by
   sorry
 
 end CardanoKeri.Application.Custody.SpendAcceptance

@@ -129,7 +129,7 @@ private def actualInput (ref : OutRef) : ObservedOutput :=
   ⟨ref, observed.checkpointPolicy, (State.present (liveFor ref)).heldValue params Registry.Examples.p,
     .application ref.index, [(activeAsset reading.hash reading.code registryId (aidFor ref), 1)]⟩
 private def pairObservation : Observation :=
-  ⟨batch, [actualInput observed.spentRef, actualInput otherRef], [], [], [], ⟨0, 1⟩, 0, []⟩
+  ⟨batch, [actualInput observed.spentRef, actualInput otherRef], [], [], [], ⟨0, 1⟩, 0, 4, []⟩
 
 private def useInput (ref : OutRef)
     (input : namedInput pairObservation ref = some (actualInput ref))

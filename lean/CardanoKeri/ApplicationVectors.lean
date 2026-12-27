@@ -345,7 +345,7 @@ def booking (raw lovelace : Nat) (mint : Int := 1) (references : Bool := true)
     inputs := [], outputs := [request raw lovelace published],
     referenceInputs := if references then [config.reference] else [],
     referenceOutputs := [config, configuration foreignRegistry],
-    interval, donation := 0, redeemers := if attest then 2 else 1, actions := [.bookRegistration 0] }
+    interval, donation := 0, redeemers := if attest then 3 else 1, actions := [.bookRegistration 0] }
 
 def fold (holdingLovelace : Nat) (interval : Interval := ⟨12, 15⟩) (donation : Nat := 2)
     (datum : Nat := initialRaw aidE) (burn : Int := -1) (raw : Nat := 9001)
@@ -354,7 +354,7 @@ def fold (holdingLovelace : Nat) (interval : Interval := ⟨12, 15⟩) (donation
     inputs := [request raw (requestLovelace parameters (dataOf raw))],
     outputs := [holding holdingLovelace datum address],
     referenceInputs := [⟨50, 0⟩], referenceOutputs := [configuration registry],
-    interval, donation, redeemers := 3, actions := [.foldRegistration ⟨60, 0⟩ 0] }
+    interval, donation, redeemers := 4, actions := [.foldRegistration ⟨60, 0⟩ 0] }
 
 /-! ## The fold the Singular client builds -/
 
@@ -427,7 +427,7 @@ def terminationFold (donation : Nat := 2) (references : Bool := true) : Observat
   { assets := view [⟨80, 0⟩] [(terminationApprovalAsset, -1), (active, -1)] [release.statePolicy],
     inputs := [pending], outputs := [], referenceInputs := if references then [⟨50, 0⟩] else [],
     referenceOutputs := [configuration registry],
-    interval := ⟨12, 15⟩, donation, redeemers := 3,
+    interval := ⟨12, 15⟩, donation, redeemers := 4,
     actions := [.foldTermination ⟨80, 0⟩ registry (aidOfCesr aidE)] }
 
 def terminationReturn : Observation :=
@@ -488,7 +488,8 @@ def terminationApprovalMinted : Observation :=
     actions := [] }
 
 def terminationActiveKept : Observation :=
-  { terminationFold with assets := (view [⟨80, 0⟩] [(terminationApprovalAsset, -1)] [release.statePolicy]) }
+  { terminationFold with
+    assets := (view [⟨80, 0⟩] [(terminationApprovalAsset, -1)] [release.statePolicy]), redeemers := 3 }
 
 /-- A fold that also spends a second booked request no action names. -/
 def foldWithUnnamed : Observation :=
@@ -497,7 +498,7 @@ def foldWithUnnamed : Observation :=
       [(approvalOf 9001, 1)], none⟩],
     outputs := [holding 15 (initialRaw aidE)],
     referenceInputs := [⟨50, 0⟩], referenceOutputs := [configuration registry],
-    interval := ⟨12, 15⟩, donation := 2, redeemers := 4, actions := [.foldRegistration ⟨60, 0⟩ 0] }
+    interval := ⟨12, 15⟩, donation := 2, redeemers := 5, actions := [.foldRegistration ⟨60, 0⟩ 0] }
 
 /-- An approval minted onto a request output with no booking. -/
 def approvalWithoutBooking : Observation :=
@@ -521,7 +522,8 @@ def foldOnePayloadTwice : Observation :=
     assets := view [⟨60, 0⟩, ⟨61, 0⟩] [(approvalOf 9001, -2), (active, 1)] [release.statePolicy],
     inputs := [request 9001 18, ⟨⟨61, 0⟩, release.applicationCredential, 18, .application 9001,
       [(approvalOf 9001, 1)], none⟩],
-    donation := 4, actions := [.foldRegistration ⟨60, 0⟩ 0, .foldRegistration ⟨61, 0⟩ 0] }
+    donation := 4, redeemers := 5,
+    actions := [.foldRegistration ⟨60, 0⟩ 0, .foldRegistration ⟨61, 0⟩ 0] }
 
 /-- The registry a creation names is the state token of the seed and the release's own
 application; the transaction mints it and the configuration token once, and places the

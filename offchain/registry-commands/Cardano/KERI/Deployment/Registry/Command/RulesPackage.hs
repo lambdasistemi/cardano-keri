@@ -62,6 +62,7 @@ import Cardano.KERI.Deployment.Script (Observers (..), ScriptArtifact (..), deri
 import Cardano.Ledger.Address (AccountAddress (..), AccountId (..), Addr (..), Withdrawals (..))
 import Cardano.Ledger.Allegra.Scripts (mkRequireAllOfTimelock)
 import Cardano.Ledger.Alonzo.Scripts (AlonzoScript (NativeScript), AsIx (..))
+import Cardano.Ledger.Api.Scripts.Data (Datum (DatumHash))
 import Cardano.Ledger.Api.Tx (bodyTxL, mkBasicTx, txIdTx, witsTxL)
 import Cardano.Ledger.Api.Tx.Body (
     certsTxBodyL,
@@ -200,7 +201,7 @@ publishedPrograms overlay deployment =
             <> map artifactOf (maybe [] pure (observerChunkCertificate (scriptsObservers scripts)))
             <> concat [[artifactOf (attestationFact attested), artifactOf (attestationChange attested)] | Just attested <- [deploymentPolicies deployment]]
 
--- | The shipped rule files, by name: the payment rule, the rule on carried scripts, the rule on the scripts that run, the rule on the registry's tokens, the rule on what lies outside the outputs, the warnings on the fee and the collateral, and the burn rule.
+-- | The shipped rule files, by name: the payment rule, the rule on carried scripts, the rule on the scripts that run, the rule on the registry's tokens, the rule on what lies outside the outputs, the rule on the refund address of a booking, the warnings on the fee and the collateral, and the burn rule.
 ruleFileNames :: [FilePath]
 ruleFileNames =
     [ "nothing-but-payments.shacl.ttl"
@@ -208,6 +209,7 @@ ruleFileNames =
     , "only-the-deployments-scripts.shacl.ttl"
     , "only-registry-tokens-at-the-registry.shacl.ttl"
     , "nothing-outside-the-outputs.shacl.ttl"
+    , "a-booking-refunds-the-signer.shacl.ttl"
     , "fee-and-collateral-warnings.shacl.ttl"
     , "attestation-burn-only-chosen.shacl.ttl"
     ]
@@ -254,9 +256,9 @@ packageFiles inputs = do
     entitlement <- scriptHashOf "ckeri.entitlement-observer" (osEntitlementObserver scripts)
     texts <- traverse (\name -> maybe (Left ("the rule " <> T.pack name <> " is missing")) Right (lookup name (piRules inputs))) ruleFileNames
     commitment <- scriptHashOf "ckeri.bounty-commitment" (osCommitment scripts)
-    (paymentsText, carriedText, scriptsText, tokensText, outsideText, warningsText, burnText) <- case texts of
-        [a, b, c, d, e, f, g] -> Right (a, b, c, d, e, f, g)
-        _ -> Left "the rules are not the seven the package carries"
+    (paymentsText, carriedText, scriptsText, tokensText, outsideText, bookingsText, warningsText, burnText) <- case texts of
+        [a, b, c, d, e, f, g, h] -> Right (a, b, c, d, e, f, g, h)
+        _ -> Left "the rules are not the eight the package carries"
     let policyScript = scriptOfProgram (piPolicyProgram inputs)
         publishedScripts = map scriptOfProgram (piPublishedPrograms inputs)
         named = [osApplication scripts, osStateProgram scripts, osCheckpoint scripts, osAttestationPolicy scripts] <> map snd (osPublished scripts)
@@ -271,6 +273,7 @@ packageFiles inputs = do
             , Entry "only-the-deployments-scripts.shacl.ttl" scriptsText (scriptsControls setting) (scriptsSteps setting)
             , Entry "only-registry-tokens-at-the-registry.shacl.ttl" tokensText (tokensControls setting) (tokensSteps setting)
             , Entry "nothing-outside-the-outputs.shacl.ttl" outsideText (outsideControls setting) (outsideSteps setting)
+            , Entry "a-booking-refunds-the-signer.shacl.ttl" bookingsText (bookingControls setting) (bookingSteps setting)
             , Entry "fee-and-collateral-warnings.shacl.ttl" warningsText (wastefulSteps setting) (thriftySteps setting)
             ]
                 <> [ Entry "attestation-burn-only-chosen.shacl.ttl" burnText [burnOfAnother setting name] [burnOfChosen setting name]
@@ -419,9 +422,17 @@ honestPayments setting =
 honestOutputs :: Setting -> [TxOut ConwayEra]
 honestOutputs setting = [output (settingPayer setting), requestOutput setting]
 
--- | What a booking places at the application: lovelace and the one token of the request.
+-- | What a booking places at the application: lovelace, the one token of the request, and the request, which refunds the payer's own address.
 requestOutput :: Setting -> TxOut ConwayEra
-requestOutput setting = mkBasicTxOut (scriptAddress setting (settingApplication setting)) (holding (Coin 2000000) (settingApplication setting) requestTokenName)
+requestOutput setting = requestRefunding setting (unstakedAddress (KeyCredential (payerKeyBytes setting)))
+
+-- | The output of a booking whose request names the refund address given.
+requestRefunding :: Setting -> PlutusAddress -> TxOut ConwayEra
+requestRefunding setting refund = requestHolding setting & datumTxOutL .~ mkInlineDatum (heldDatumData (Registration (requestOf setting){requestRefundAddress = refund}))
+
+-- | The output of a booking with no datum: lovelace and the one token of the request.
+requestHolding :: Setting -> TxOut ConwayEra
+requestHolding setting = mkBasicTxOut (scriptAddress setting (settingApplication setting)) (holding (Coin 2000000) (settingApplication setting) requestTokenName)
 
 requestTokenName :: ByteString
 requestTokenName = constantBytes 32 0x67
@@ -963,6 +974,34 @@ tokensControls setting =
     placing name added alteration = Example name (transaction setting (honestOutputs setting <> added) (settingMint setting) []) (Just alteration)
     noToken = "reported: the output holds no token of the registry"
     changed = "reported: the registry's state does not hold the ada it held before"
+
+-- | The satisfying examples of the rule on the refund address of a booking: one request, two in one transaction, each refunding the payer's own address, and the output of a termination, which has no datum.
+bookingSteps :: Setting -> [Example]
+bookingSteps setting =
+    [ Example "booking-that-refunds-the-payer" (honestTransaction setting) Nothing "the refund address in the datum of the request is the payer's own address"
+    , Example "two-bookings-that-refund-the-payer" (booking setting [requestOutput setting, requestOutput setting]) Nothing "each of the two requests names the payer's own address"
+    , Example "booking-of-a-termination" (booking setting [requestHolding setting]) Nothing "the output a termination's booking places at the application has no datum and names no refund address"
+    ]
+
+{- | The violating examples of the rule on the refund address of a booking: the honest booking with another refund address in the datum of its request, at another key, at a script of the payer's bytes,
+with a stranger's staking key; the same in the second of two requests; and a request that carries only the hash of its datum.
+-}
+bookingControls :: Setting -> [Example]
+bookingControls setting =
+    [ refunding "booking-that-refunds-another-key" (unstakedAddress (KeyCredential (convictorKey setting))) "the request names a payment key that is not the payer's" notYours
+    , refunding "booking-that-refunds-a-script" (unstakedAddress (ScriptCredential (payerKeyBytes setting))) "the request names a script with the bytes of the payer's key" notYours
+    , refunding "booking-that-refunds-the-payers-key-with-another-staking-key" (PlutusAddress (KeyCredential (payerKeyBytes setting)) (Just (KeyCredential refundStakeKey))) "the request names the payer's payment key with a staking key that the payer's address does not have" notYours
+    , Example "two-bookings-the-second-refunds-another-key" (booking setting [requestOutput setting, requestRefunding setting (unstakedAddress (KeyCredential (convictorKey setting)))]) (Just "the second of two requests names a payment key that is not the payer's") "reported once, for the second request: it refunds an address that is not the payer's"
+    , Example "booking-whose-request-is-only-a-hash" (booking setting [requestHolding setting & datumTxOutL .~ DatumHash hashed]) (Just "the output of the request carries the hash of its datum and not the datum") "reported: the datum of an output at the application is not given, so its refund address cannot be checked"
+    ]
+  where
+    refunding name refund alteration = Example name (booking setting [requestRefunding setting refund]) (Just alteration)
+    hashed = unsafeMakeSafeHash (fromMaybe (error "32 bytes form a datum hash") (hashFromBytes (constantBytes 32 0x44)))
+    notYours = "reported: the booking refunds an address that is not the payer's"
+
+-- | The honest transaction with the given outputs in place of its request.
+booking :: Setting -> [TxOut ConwayEra] -> ConwayTx
+booking setting requests = transaction setting (output (settingPayer setting) : requests) (settingMint setting) []
 
 {- | The satisfying examples of the rule on what lies outside the outputs: a step with collateral that comes back to the payer, the same step with collateral and no return, and the conviction,
 the one step that withdraws: 0 lovelace from the account of each of its two observers.

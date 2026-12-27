@@ -242,6 +242,14 @@ tokensSteps, tokensControls :: [FilePath]
 tokensSteps = ["request-with-its-token", "conviction-keeping-the-checkpoint-with-its-token", "state-keeping-its-ada"]
 tokensControls = ["ada-alone-at-the-application", "ada-alone-at-the-checkpoint", "another-token-at-the-application", "another-token-beside-the-requests-own", "state-with-one-lovelace-more", "state-with-one-lovelace-less"]
 
+-- | The rule on the refund address of a booking, its satisfying examples and its controls.
+bookingsRule :: FilePath
+bookingsRule = "a-booking-refunds-the-signer"
+
+bookingSteps, bookingControls :: [FilePath]
+bookingSteps = ["booking-that-refunds-the-payer", "two-bookings-that-refund-the-payer", "booking-of-a-termination"]
+bookingControls = ["booking-that-refunds-another-key", "booking-that-refunds-a-script", "booking-that-refunds-the-payers-key-with-another-staking-key", "two-bookings-the-second-refunds-another-key", "booking-whose-request-is-only-a-hash"]
+
 -- | The two warnings: the directory of their examples, those that report nothing, and those that are reported.
 warningsRule :: FilePath
 warningsRule = "fee-and-collateral-warnings"
@@ -432,6 +440,27 @@ spec = describe "#897 the rule set package ckeri writes" $ do
             length (nub (map get (tokensSteps <> tokensControls))) `shouldBe` length (tokensSteps <> tokensControls)
             get "request-with-its-token" `shouldSatisfy` BS.isInfixOf (tokenUnder (osApplication (piScripts inputs)))
             get "conviction-keeping-the-checkpoint-with-its-token" `shouldSatisfy` BS.isInfixOf (tokenUnder (osStateProgram (piScripts inputs)))
+    it "has an example for each refund address a booking may not name (#754)" $ do
+        rules <- shippedRules
+        pair <- programs
+        forM_ [fixtureInputs pair rules, withoutBurn (fixtureInputs pair rules)] $ \inputs -> do
+            mine <- filesOf inputs
+            let named = [takeWhile (/= '.') name | path <- map fst mine, Just name <- [stripPrefix ("examples/" <> bookingsRule <> "/") path]]
+            named `shouldMatchList` (bookingSteps <> bookingControls)
+            length (nub [exampleOf bookingsRule name mine | name <- bookingSteps <> bookingControls]) `shouldBe` length (bookingSteps <> bookingControls)
+    it "is refused by the checker, for the rule on the refund address of a booking, when the honest booking refunds another key" $ do
+        rules <- shippedRules
+        pair <- programs
+        withSystemTempDirectory "rules-package" $ \work -> do
+            mine <- filesOf (fixtureInputs pair rules)
+            let honest = "examples" </> bookingsRule </> "booking-that-refunds-the-payer.hex"
+                package = work </> "package"
+            map fst mine `shouldContain` [honest]
+            another <- maybe (fail "the package has no example of a booking that refunds another key") pure (exampleOf bookingsRule "booking-that-refunds-another-key" mine)
+            written package [(path, if path == honest then another else contents) | (path, contents) <- mine]
+            (code, said) <- checkPackage package
+            code `shouldNotBe` ExitSuccess
+            said `shouldContain` bookingsRule
     it "is refused by the checker, for the rule on the registry's tokens, when the honest examples hold no token of the registry" $ do
         rules <- shippedRules
         pair <- programs

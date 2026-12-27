@@ -45,6 +45,13 @@
       }
     },
     {
+      "file": "rules/a-booking-refunds-the-signer.shacl.ttl",
+      "examples": {
+        "violating": [{"transaction": "examples/a-booking-refunds-the-signer/booking-that-refunds-another-key.hex", "producers": ["examples/producer.hex"]}, {"transaction": "examples/a-booking-refunds-the-signer/booking-that-refunds-a-script.hex", "producers": ["examples/producer.hex"]}, {"transaction": "examples/a-booking-refunds-the-signer/booking-that-refunds-the-payers-key-with-another-staking-key.hex", "producers": ["examples/producer.hex"]}, {"transaction": "examples/a-booking-refunds-the-signer/two-bookings-the-second-refunds-another-key.hex", "producers": ["examples/producer.hex"]}, {"transaction": "examples/a-booking-refunds-the-signer/booking-whose-request-is-only-a-hash.hex", "producers": ["examples/producer.hex"]}],
+        "satisfying": [{"transaction": "examples/a-booking-refunds-the-signer/booking-that-refunds-the-payer.hex", "producers": ["examples/producer.hex"]}, {"transaction": "examples/a-booking-refunds-the-signer/two-bookings-that-refund-the-payer.hex", "producers": ["examples/producer.hex"]}, {"transaction": "examples/a-booking-refunds-the-signer/booking-of-a-termination.hex", "producers": ["examples/producer.hex"]}]
+      }
+    },
+    {
       "file": "rules/fee-and-collateral-warnings.shacl.ttl",
       "examples": {
         "violating": [{"transaction": "examples/fee-and-collateral-warnings/fee-above-ten-ada.hex", "producers": ["examples/producer.hex"]}, {"transaction": "examples/fee-and-collateral-warnings/collateral-at-risk-above-fifteen-ada.hex", "producers": ["examples/producer.hex"]}, {"transaction": "examples/fee-and-collateral-warnings/collateral-with-no-return.hex", "producers": ["examples/producer.hex"]}, {"transaction": "examples/fee-and-collateral-warnings/collateral-with-a-return-and-no-total.hex", "producers": ["examples/producer.hex"]}],

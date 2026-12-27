@@ -4,16 +4,17 @@
 # The model accepts an opening the signer pays for only when the commitment names the signer's own key (`CommitmentNamesItsPayer`, lean/CardanoKeri/Signer/CommitmentPayee.lean). No rule reads that
 # key. The packages keep the statement another way: they refuse every opening. An opening places an output at the commitment script that holds a commitment, and the payment rule
 # (nothing-but-payments.shacl.ttl) reports an output at a credential that is neither the payer's nor one of the four scripts it lets an output go to unless its datum is a repayment, which a commitment
-# is not; it reports it a second time for the token a commitment holds. So no opening a package accepts breaks the statement, because a package accepts none.
+# is not; it reports it a second time for the token a commitment holds. That argument is about every opening: a commitment is written with constructor 0, a repayment with constructor 3, and the validator asks for the
+# commitment inline. So no opening a package accepts breaks the statement, because a package accepts none. The cases below are four openings and not every one.
 #
-# The packages are read from PACKAGES_DIR, and each is run whole, all its rules together, as a wallet runs them. The opening is one a local network accepted (rules/fixtures/commitment-for-another). It is judged
+# The packages are read from PACKAGES_DIR, which must hold burn-step and other-steps, and each is run whole, all its rules together, as a wallet runs them. The opening is one a local network accepted (rules/fixtures/commitment-for-another). It is judged
 # as it was built, naming another key, and with one thing changed at a time: it names the signer's own key; the commitment is at the script with a staking key; its datum is not given. Each must be
-# reported for the commitment and for no other output, by those two sentences of the payment rule.
+# reported for the commitment and for no other output, by those two sentences of the payment rule, as a violation: a warning does not stop a signature, and is not counted.
 #
 # Controls, for each package: with the commitment script among the credentials the payment rule lets an output go to, no case is reported for an output, so the reports come from that rule and
 # from no other; and the opening without its commitment is reported for no output, so a package that reports every output cannot pass.
 #
-# The day a package lets an opening through, this check is red, and the rule must then read the key the commitment names.
+# When a package no longer refuses one of these openings the check is red. The rule must then read the key the commitment names.
 #
 # Usage: check-openings-refused.sh RULES_DIR PACKAGES_DIR
 set -euo pipefail
@@ -80,6 +81,7 @@ judge() {
     perl -0ne '
         for my $result (split /sh:result \[/) {
             my ($message) = $result =~ /sh:resultMessage "((?:[^"\\]|\\.)*)"/ or next;
+            next unless $result =~ /sh:resultSeverity +sh:Violation/;
             my ($index) = $result =~ /sh:value <urn:cardano:utxo:'"$tx"':(\d+)>/ or next;
             $message = "refused" if $message =~ /^an output at a credential that is neither the payer.s nor a script of the deployment (?:repays no input: it carries no datum|carries a datum that is not the repayment datum)/;
             $message = "holds a token" if $message =~ /^a payment carries a token or a stake reference/;
@@ -118,7 +120,9 @@ for package in "$packages"/*/; do
     expect "control $name, the opening without its commitment" "" "$package/rules" "$work/without/no-commitment.ttl"
     rm -rf "$work/opened"
 done
-[ "$count" -gt 0 ] || stop "no package in $packages"
+for name in burn-step other-steps; do
+    [ -d "$packages/$name/rules" ] || stop "the package $name is not in $packages"
+done
 
 if [ "$failures" -ne 0 ]; then
     echo "$failures case(s) failed" >&2

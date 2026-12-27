@@ -65,6 +65,7 @@ import Cardano.KERI.Deployment.RegistrySessionReadsSpec qualified as RegistrySes
 import Cardano.KERI.Deployment.RegistryShortDepositSpec qualified as RegistryShortDepositSpec
 import Cardano.KERI.Deployment.RegistryShownAddressSpec qualified as RegistryShownAddressSpec
 import Cardano.KERI.Deployment.RegistrySingularSignerSpec qualified as RegistrySingularSignerSpec
+import Cardano.KERI.Deployment.RegistryStatusSpec qualified as RegistryStatusSpec
 import Cardano.KERI.Deployment.RegistrySuspensionEvaluationSpec qualified as RegistrySuspensionEvaluationSpec
 import Cardano.KERI.Deployment.RegistryTransactionDumpSpec qualified as RegistryTransactionDumpSpec
 import Cardano.KERI.Deployment.RegistryTransactionsSpec qualified as RegistryTransactionsSpec
@@ -144,6 +145,7 @@ suite = hspec $ do
     WalletHoldingSpec.spec
     RegistryFoldSpec.spec
     RegistryReplaySpec.spec
+    RegistryStatusSpec.spec
     RegistryApplicationSpec.spec
     RegistryAttestationCommandSpec.spec
     RegistryOverlayCommandSpec.spec

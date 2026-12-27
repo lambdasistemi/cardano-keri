@@ -288,7 +288,7 @@ theorem return_not_spend {i : Interpretation} {release : PublishedRelease} {w w'
   intro same
   obtain ⟨input, data, p, found⟩ := mem_requiredReturns member
   obtain ⟨named, decodes⟩ := spentRequest_inv found
-  have named' := s.input
+  have named' := s.edge.input
   have spentEq : s.old.reference = e.1 := same.symm
   rw [spentEq, named] at named'
   have equal : input = s.old := Option.some.inj named'
@@ -361,7 +361,7 @@ theorem composed_refunds_paid {i : Interpretation} {aenv : Application.Env} {rp 
     rw [List.map_map, List.map_map]
     apply sum_map_le
     intro s _
-    exact Nat.le_trans (Nat.le_of_eq (sflowOwed_step s.flow address)) (s.paid address)
+    exact Nat.le_trans (Nat.le_of_eq (sflowOwed_step s.flow address)) (s.edge.paid address)
   have suspensionsLe : ((suspensions.map CarriedSuspension.flow).map (sflowOwed · address)).sum ≤
       ((suspensions.map CarriedSuspension.spent).map
         (paidToAddressNaming i tx.observation.outputs address)).sum := by

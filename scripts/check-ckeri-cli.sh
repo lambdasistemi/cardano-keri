@@ -99,6 +99,9 @@ says 2 "ckeri: not a command ckeri supports: registry register $shown" registry 
 for verb in deploy fold return advance; do
   says 2 "ckeri: --yes is not accepted by registry $verb" registry "$verb" "${read_line[@]:2}" --yes
 done
+# a switch takes no value: given one it is refused, and the value is not repeated
+says 2 "ckeri: --yes takes no value" registry register "${read_line[@]:2}" --state-token "$some_token" "--yes=$secret"
+says 2 "ckeri: --replace takes no value" registry use --state-token "$some_token" "--replace=$secret"
 
 # refusals that repeat a file path, when the path given is an address
 says 2 "ckeri: --config names an address, not a settings file" status "${read_line[@]}" --config "$secret"

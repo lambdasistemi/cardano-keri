@@ -768,6 +768,26 @@ spec = describe "#351 ckeri registry deploy" $ do
                     deployed <- runSaying DeployRecords line
                     deployed `shouldSatisfy` fst
                     map fst <$> settingsKeys name `shouldReturn` ["state-token"]
+        it "refuses a switch given a value, whatever the value, and says no part of it: nothing is read, written, asked or signed" $ do
+            exe <- builtCommand
+            blueprint <- getEnv "KERI_ATTESTED_BLUEPRINT"
+            key <- makeAbsolute testKeyFile
+            (token, _) <- theRegistry
+            let use = ["registry", "use", "--state-token", textOfValue token]
+                register = ["registry", "register", "--koios-url", "http://koios.invalid", "--network-magic", "42", "--blueprint", blueprint, "--state-token", T.unpack (renderStateToken otherAsset), "--signing-key", key, "--kli-export", "absent.cesr"]
+                cells = [(line, switch, value) | line <- [use, register], switch <- ["--replace", "--yes", "--help", "--version", "--preview"], value <- ["no", "false", "yes", "", fullAddress]]
+            wrong <- fmap concat . forM cells $ \(line, switch, value) ->
+                withSystemTempDirectory "registry-switch" $ \directory -> do
+                    writeFile (directory </> "singular.json") ("{\"state-token\": \"" <> T.unpack (renderStateToken otherAsset) <> "\"}")
+                    before <- snapshotOf directory
+                    (ended, out, said) <- readCreateProcessWithExitCode (proc exe (line <> [switch <> "=" <> value])){cwd = Just directory, env = Just [("HOME", directory)]} ""
+                    after <- snapshotOf directory
+                    pure . map ((unwords (take 2 line) <> " " <> switch <> "=" <> value <> ": ") <>) $
+                        ["says a part of the address" | any (`isInfixOf` (out <> said)) addressMarkers]
+                            <> ["ends " <> show ended | ended /= ExitFailure 2]
+                            <> ["does not say the switch takes no value" | not ((switch <> " takes no value") `isInfixOf` said)]
+                            <> ["changed the folder" | before /= after]
+            (length wrong, take 8 wrong) `shouldBe` (0, [])
         it "registry use --replace: writes the state token and removes the other registry's name" $
             inScratch $ \_ file asset token -> do
                 address <- addressOf otherAsset

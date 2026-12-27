@@ -326,9 +326,10 @@ data RegistryRequest
 variable is consulted, and nothing of the line but the request matters, as in Singular's own binary. Every other line is read by 'readRegistryLineIn'.
 -}
 readRegistryRequestIn :: [(String, String)] -> [String] -> IO (Either CLIError RegistryRequest)
-readRegistryRequestIn environment args = case askedFor args of
-    Just page -> pure (Right (AskedHelp page))
-    Nothing -> case retiredRefusal environment args of
+readRegistryRequestIn environment args = case (switchValueRefusal args, askedFor args) of
+    (Just refused, _) -> pure (Left refused)
+    (Nothing, Just page) -> pure (Right (AskedHelp page))
+    (Nothing, Nothing) -> case retiredRefusal environment args of
         Just refused -> pure (Left refused)
         Nothing ->
             settingsNameRefusal environment args >>= \case
@@ -336,6 +337,18 @@ readRegistryRequestIn environment args = case askedFor args of
                 Nothing -> case readUse environment args of
                     Just used -> pure (RunUse <$> used)
                     Nothing -> fmap RunLine <$> readRegistryLineIn environment args
+
+{- | The refusal of a switch given a value. The reader drops the value, so @--replace=no@ would be read as @--replace@; the
+value, which may be an address, is not repeated.
+-}
+switchValueRefusal :: [String] -> Maybe CLIError
+switchValueRefusal args =
+    listToMaybe
+        [ BadValue name "takes no value"
+        | word <- args
+        , (name, '=' : _) <- [break (== '=') word]
+        , name `elem` ["--replace", "--yes", "--help", "--version", "--preview"]
+        ]
 
 {- | The refusal of a settings file named by an address, or by a link that leads to one, for every command that reads a
 settings file. The name is the one @--config@ gives among these words, else the one @SINGULAR_CONFIG@ holds, else

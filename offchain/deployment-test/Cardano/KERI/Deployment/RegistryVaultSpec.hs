@@ -265,6 +265,7 @@ runners =
                     , rdProcessTime = 90_000
                     , rdBookingWidth = 5_000
                     , rdMaxEquivocators = 1
+                    , rdSettingsFile = unreadable directory "settings"
                     }
     register directory given =
         runIn directory $ \opener ->

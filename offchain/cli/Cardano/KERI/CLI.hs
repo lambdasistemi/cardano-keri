@@ -51,6 +51,7 @@ import Cardano.KERI.Deployment.Registry.Command.Read (ProviderReadOpener, Regist
 import Cardano.KERI.Deployment.Registry.Command.Register (RegistryRegisterSettings, runRegistryRegister)
 import Cardano.KERI.Deployment.Registry.Command.Return (RegistryReturnSettings, runRegistryReturn)
 import Cardano.KERI.Deployment.Registry.Command.RulesPackage (RegistryRulesPackageSettings, runRegistryRulesPackageWith)
+import Cardano.KERI.Deployment.Registry.Command.Use (RegistryUseSettings, runRegistryUse)
 import Data.List (dropWhileEnd, intercalate, isPrefixOf, stripPrefix)
 import Data.List.NonEmpty (NonEmpty (..))
 import Data.List.NonEmpty qualified as NE
@@ -85,6 +86,7 @@ data Instructions
     | AttestationBurn !AttestationBurnSettings
     | RegistryOverlay !RegistryOverlaySettings
     | RegistryRulesPackage !RegistryRulesPackageSettings
+    | RegistryUse !RegistryUseSettings
     | -- | the page a registry request for help or for the version asks for, printed as it stands
       RegistryHelp !String
 
@@ -114,7 +116,7 @@ instance Opt.HasParser Instructions where
                     (Opt.checkMapIO (\() -> pure (Left "ckeri wallet is run by the wallet library before opt-env-conf; this entry only lists it")) (pure ()))
                 , Opt.command
                     "registry"
-                    "Operate a registry: deploy, register, advance, fold, return, overlay, rules-package; each is read by Singular's reader, see ckeri registry <command>"
+                    "Operate a registry: deploy, register, advance, fold, return, overlay, rules-package, use; each is read by Singular's reader, see ckeri registry <command>"
                     (Opt.checkMapIO (\() -> pure (Left "ckeri registry <command> is read by Singular's reader before opt-env-conf; this entry only lists it")) (pure ()))
                 , Opt.command
                     "attestation"
@@ -141,6 +143,7 @@ runInstructionsWith opener resolver = \case
     AttestationBurn settings -> runAttestationBurn settings
     RegistryOverlay settings -> runRegistryOverlayWith resolver settings
     RegistryRulesPackage settings -> runRegistryRulesPackageWith resolver settings
+    RegistryUse settings -> runRegistryUse settings
     RegistryHelp page -> putStr page
 
 {- | The registry is read through the ledger provider, by the identifier as
@@ -301,6 +304,7 @@ registryInstructions :: [String] -> Either CLIError RegistryRequest -> Either (N
 registryInstructions args request = case request of
     Left err -> refused err
     Right (AskedHelp page) -> Right (RegistryHelp page)
+    Right (RunUse s) -> Right (RegistryUse s)
     Right (RunLine line) -> either refused (Right . instructionOf) (registrySettingsOf line)
   where
     refused err = Left (ParseError Nothing (ParseErrorCheckFailed False (intercalate "\n" (refusalLines args err))) :| [])

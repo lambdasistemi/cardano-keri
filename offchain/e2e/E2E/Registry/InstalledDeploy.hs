@@ -628,8 +628,8 @@ registryDeployJourney timing startedAt socket lsq ltxs = do
     decoysAfter <- directoryTree (workDir </> "deploy")
     unless (decoysAfter == decoysBefore) $
         fail "the command touched where the first deployment keeps its manifests"
-    unless (listing == ["deploy", "reference-outputs.json", "release-identity.json"]) $
-        fail ("the command left more or less than its two files: " <> show listing)
+    unless (listing == ["deploy", "reference-outputs.json", "release-identity.json", "singular.json"]) $
+        fail ("the command left more or less than its two files and the settings file: " <> show listing)
     (identity, record) <-
         Files.readDeploymentFiles identityFile recordFile >>= either (fail . show) pure
     deployerAfter <- walletLovelace provider genesisAddr

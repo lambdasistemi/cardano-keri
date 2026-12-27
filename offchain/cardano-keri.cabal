@@ -388,6 +388,7 @@ library registry-commands
   hs-source-dirs:   registry-commands
   build-depends:
     , aeson
+    , aeson-pretty
     , base                            >=4.18 && <5
     , bech32
     , bytestring                      >=0.11 && <0.13
@@ -438,6 +439,7 @@ library registry-commands
     Cardano.KERI.Deployment.Registry.Command.Retired
     Cardano.KERI.Deployment.Registry.Command.Return
     Cardano.KERI.Deployment.Registry.Command.RulesPackage
+    Cardano.KERI.Deployment.Registry.Command.Use
     Cardano.KERI.Deployment.Registry.LedgerRefusal
     Cardano.KERI.Deployment.Registry.Provider
     Cardano.KERI.Deployment.Registry.Write

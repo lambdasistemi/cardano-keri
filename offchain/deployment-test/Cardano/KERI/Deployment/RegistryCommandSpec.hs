@@ -21,6 +21,7 @@ import Cardano.KERI.Deployment.Registry.Attestation (deployedFreshnessPolicy)
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..))
 import Cardano.KERI.Deployment.Registry.Command.Deploy
 import Cardano.KERI.Deployment.Registry.Command.Line (RegistrySettings (..), readRegistryLine, registrySettingsOf)
+import Cardano.KERI.Deployment.Registry.Command.Use (RegistryUseSettings (..), runRegistryUse)
 import Cardano.KERI.Deployment.Registry.Deploy
 import Cardano.KERI.Deployment.Registry.Files (decodeReferenceRecord, readDeploymentFiles)
 import Cardano.KERI.Deployment.Registry.Transaction.Attestation (AttestationContext (..), deriveFreshnessPolicy)
@@ -47,16 +48,16 @@ import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId, transact
 import Cardano.KERI.TestSupport.Capture (capturing)
 import Cardano.Ledger.Hashes (unsafeMakeSafeHash)
 import Cardano.Ledger.TxIn (TxId (..))
-import Control.Exception (IOException, finally, throwIO, try)
+import Control.Exception (IOException, bracket_, finally, throwIO, try)
 import Control.Monad (forM_, void)
-import Data.Aeson (Value (..), decode, encode, object, toJSON, (.=))
+import Data.Aeson (Value (..), decode, eitherDecodeStrict, encode, object, toJSON, (.=))
 import Data.Aeson.Key qualified as Key
 import Data.Aeson.KeyMap qualified as KeyMap
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as B8
 import Data.ByteString.Lazy qualified as BL
 import Data.IORef (IORef, modifyIORef', newIORef, readIORef)
-import Data.List (isInfixOf, sort)
+import Data.List (isInfixOf, sort, sortOn)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromJust)
 import Data.Set qualified as Set
@@ -66,9 +67,13 @@ import Singular.CLI.Failure (CommandFailure (..))
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Receipt (OutcomeClass (..), exitCodeOf)
 import Singular.CLI.Trace (noTraceRequest)
+import Singular.Registry.Address (renderRegistryAddress)
+import Singular.Registry.LedgerProvider (Asset)
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
+import Singular.Registry.StateToken (parseStateToken, renderStateToken)
 import Singular.Registry.WaitTypes (WaitFailure (..), WaitStage (..))
-import System.Directory (createDirectory, createDirectoryIfMissing, doesDirectoryExist, listDirectory, withCurrentDirectory)
+import Singular.Registry.Wallet (bech32Address)
+import System.Directory (Permissions (writable), createDirectory, createDirectoryIfMissing, doesDirectoryExist, doesFileExist, getPermissions, listDirectory, setPermissions, withCurrentDirectory)
 import System.Environment (getEnv)
 import System.Exit (ExitCode (..))
 import System.FilePath ((</>))
@@ -97,6 +102,7 @@ settingsIn blueprint directory =
         , rdProcessTime = 90_000
         , rdBookingWidth = 5_000
         , rdMaxEquivocators = 1
+        , rdSettingsFile = directory </> "singular.json"
         }
 
 spec :: Spec
@@ -169,9 +175,9 @@ spec = describe "#351 ckeri registry deploy" $ do
                 receiptList "transactions" out `shouldBe` Just landedIds
                 out `shouldSatisfy` (not . ("credential" `isInfixOf`))
                 err `shouldSatisfy` ("not for mainnet" `isInfixOf`)
-                -- nothing but the two files appears, and nothing it could have read was touched: no store, no manifest
+                -- nothing but the two files and the settings file appears, and nothing it could have read was touched: no store, no manifest
                 filesWritten <- sort <$> listDirectory directory
-                filesWritten `shouldBe` ["reference-outputs.json", "release-identity.json"]
+                filesWritten `shouldBe` ["reference-outputs.json", "release-identity.json", "singular.json"]
                 treeOf workDirectory >>= (`shouldBe` before)
                 identityBytes <- BS.readFile (directory </> "release-identity.json")
                 recordBytes <- BS.readFile (directory </> "reference-outputs.json")
@@ -181,14 +187,14 @@ spec = describe "#351 ckeri registry deploy" $ do
                     >>= either (fail . show) (const (pure ()))
 
     describe "#916 the deployment writes its files only when asked" $ do
-        it "writes no file when neither option is given, and a second deployment in the same folder is not refused for them" $ do
+        it "writes neither file when neither option is given, only the settings file, and a second deployment in the same folder is not refused for them" $ do
             blueprintPath <- getEnv "KERI_ATTESTED_BLUEPRINT"
             settings <- settingsFromLine blueprintPath []
             withSystemTempDirectory "registry-command" $ \work -> do
                 first <- deployIn work settings
                 second <- deployIn work settings
                 map fst [first, second] `shouldBe` [Left ExitSuccess, Left ExitSuccess]
-                listDirectory work `shouldReturn` []
+                listDirectory work `shouldReturn` ["singular.json"]
         it "is not refused for files an earlier deployment left in the folder, and leaves them as they were" $ do
             blueprintPath <- getEnv "KERI_ATTESTED_BLUEPRINT"
             settings <- settingsFromLine blueprintPath []
@@ -217,7 +223,7 @@ spec = describe "#351 ckeri registry deploy" $ do
                 (fileIdentity, fileRecord) <- readDeploymentFiles (named </> "identity.json") (named </> "record.json") >>= either (fail . show) pure
                 (inlineIdentity, inlineRecord) `shouldBe` (fileIdentity, fileRecord)
                 receiptValue "referenceRecord" inlineOut `shouldBe` Nothing
-                listDirectory work `shouldReturn` []
+                listDirectory work `shouldReturn` ["singular.json"]
         it "names the path of a file that is asked for under the same key, and writes it" $ do
             blueprintPath <- getEnv "KERI_ATTESTED_BLUEPRINT"
             withSystemTempDirectory "registry-command" $ \scratch -> do
@@ -233,7 +239,7 @@ spec = describe "#351 ckeri registry deploy" $ do
                 receiptValue "referenceOutputs" out `shouldBe` Just (String (T.pack recordPath))
                 receiptValue "referenceRecord" out `shouldBe` Nothing
                 sort <$> listDirectory named `shouldReturn` ["identity.json", "record.json"]
-                listDirectory work `shouldReturn` []
+                listDirectory work `shouldReturn` ["singular.json"]
         it "writes only the file that is asked for, and carries the content of the other in the receipt" $ do
             blueprintPath <- getEnv "KERI_ATTESTED_BLUEPRINT"
             withSystemTempDirectory "registry-command" $ \scratch -> do
@@ -264,7 +270,7 @@ spec = describe "#351 ckeri registry deploy" $ do
                 fileRecord <- BS.readFile (named </> "record.json") >>= either (fail . show) pure . decodeReferenceRecord
                 fileRecord `shouldBe` bothRecord
                 inlineIdentity `shouldBe` bothIdentity
-                listDirectory work `shouldReturn` []
+                listDirectory work `shouldReturn` ["singular.json"]
         it "refuses a file that is asked for and already there, naming it, before it asks the node anything" $ do
             blueprintPath <- getEnv "KERI_ATTESTED_BLUEPRINT"
             withSystemTempDirectory "registry-command" $ \scratch -> do
@@ -555,6 +561,140 @@ spec = describe "#351 ckeri registry deploy" $ do
             saidNotCreated stopped
             stoppedSaid stopped `shouldSatisfy` (not . ("on the chain" `isInfixOf`))
 
+    describe "#912 the registry's state token is recorded in the settings file" $ do
+        it "registry use: creates the file when there is none, holding the state token" $
+            inScratch $ \_ file asset token -> do
+                ran <- using False file asset
+                usedOutcome ran `shouldBe` Right ()
+                settingsKeys file `shouldReturn` [("state-token", token)]
+                receiptValue "stateToken" (usedReceipt ran) `shouldBe` Just token
+        it "registry use: keeps the file's other keys" $
+            inScratch $ \_ file asset token -> do
+                BS.writeFile file "{\"blueprint\":\"plutus.json\",\"trace\":\"off\"}\n"
+                ran <- using False file asset
+                usedOutcome ran `shouldBe` Right ()
+                settingsKeys file `shouldReturn` [("blueprint", String "plutus.json"), ("state-token", token), ("trace", String "off")]
+        it "registry use: the same token already there, under either name, writes nothing and says so" $
+            inScratch $ \_ file asset token -> do
+                address <- addressOf asset
+                forM_ [("state-token", textOfValue token), ("registry", address)] $ \(key, value) -> do
+                    let kept = B8.pack ("{  \"" <> key <> "\": \"" <> value <> "\"  }")
+                    BS.writeFile file kept
+                    ran <- using False file asset
+                    usedOutcome ran `shouldBe` Right ()
+                    BS.readFile file `shouldReturn` kept
+                    usedSaid ran `shouldContain` "already names this registry; nothing written"
+        it "registry use: another registry is never replaced without --replace, and both are named" $
+            inScratch $ \_ file asset token -> do
+                address <- addressOf otherAsset
+                forM_ [("state-token", T.unpack (renderStateToken otherAsset)), ("registry", address)] $ \(key, value) -> do
+                    let kept = B8.pack ("{\"" <> key <> "\": \"" <> value <> "\", \"trace\": \"off\"}")
+                    BS.writeFile file kept
+                    ran <- using False file asset
+                    usedOutcome ran `shouldBe` Left (exitCodeOf ClientRefusal)
+                    BS.readFile file `shouldReturn` kept
+                    let said = usedReceipt ran <> usedSaid ran
+                    said `shouldContain` value
+                    said `shouldContain` textOfValue token
+                    said `shouldContain` "--replace"
+        it "registry use --replace: writes the state token and removes the other registry's name" $
+            inScratch $ \_ file asset token -> do
+                address <- addressOf otherAsset
+                BS.writeFile file (B8.pack ("{\"registry\": \"" <> address <> "\", \"trace\": \"off\"}"))
+                ran <- using True file asset
+                usedOutcome ran `shouldBe` Right ()
+                settingsKeys file `shouldReturn` [("state-token", token), ("trace", String "off")]
+        it "registry use: a file that is not one JSON object is left untouched" $
+            inScratch $ \_ file asset _ ->
+                forM_ ["[1, 2]", "state-token: nothing", "{} {}"] $ \kept -> do
+                    BS.writeFile file kept
+                    ran <- using True file asset
+                    usedOutcome ran `shouldBe` Left (exitCodeOf ClientRefusal)
+                    BS.readFile file `shouldReturn` kept
+                    (usedReceipt ran <> usedSaid ran) `shouldContain` "does not hold one JSON object"
+        it "registry use: a file that cannot be written is said, and nothing is left beside it" $
+            inScratch $ \directory _ asset _ -> do
+                let shut = directory </> "shut"
+                createDirectory shut
+                ran <- readOnlyWhile shut (using False (shut </> "singular.json") asset)
+                usedOutcome ran `shouldBe` Left (exitCodeOf ClientRefusal)
+                listDirectory shut `shouldReturn` []
+                (usedReceipt ran <> usedSaid ran) `shouldContain` "cannot be written"
+        it "a successful deploy records its state token and says so" $
+            withDeploySettings $ \directory settings -> do
+                (ran, out, said) <- deploySaying directory settings
+                ran `shouldBe` Left ExitSuccess
+                token <- maybe (fail "no state token in the receipt") pure (receiptValue "stateToken" out)
+                settingsKeys (rdSettingsFile settings) `shouldReturn` [("state-token", token)]
+                said `shouldContain` ("state token recorded in " <> rdSettingsFile settings)
+                receiptValue "recordCommand" out `shouldBe` Nothing
+        it "a deploy that stops after its creation was seen records the state token too" $ do
+            (token, _) <- theRegistry
+            stopped <- stopping noFaults (\_ -> pure ()) $ \_ runtime body -> do
+                _ <- body (runOver runtime)
+                throwIO (CommandFailure Partial "the run stopped after its last step" [])
+            saidNotRecorded stopped `shouldBe` Nothing
+            stoppedSaid stopped `shouldContain` "state token recorded in "
+            stoppedSettings stopped `shouldBe` Just [("state-token", token)]
+        it "a deploy whose creation is unknown writes nothing and gives the line that records it" $ do
+            (token, _) <- theRegistry
+            stopped <- stopping noFaults (\_ -> pure ()) $ \_ runtime body -> body (runOver (losingTheCreationsAnswer runtime))
+            stoppedSettings stopped `shouldBe` Nothing
+            let command = "ckeri registry use --state-token " <> textOfValue token
+            stoppedSaid stopped `shouldContain` ("once ckeri status shows it, record it: " <> command)
+            saidNotRecorded stopped `shouldSatisfy` maybe False (command `isInfixOf`)
+        it "a deploy that made no registry writes nothing and gives no such line" $ do
+            stopped <- stopping noFaults{rejectSubmissionAt = Just 3} (\_ -> pure ()) $ \_ runtime body -> listing runtime >>= body . runOver
+            stoppedSettings stopped `shouldBe` Nothing
+            stoppedSaid stopped `shouldSatisfy` (not . ("registry use" `isInfixOf`))
+            saidNotRecorded stopped `shouldBe` Nothing
+        it "a deploy leaves a file that names another registry, ends as it would have, and prints the line that replaces it" $
+            withDeploySettings $ \directory settings -> do
+                let file = rdSettingsFile settings
+                    kept = B8.pack ("{\"state-token\": \"" <> T.unpack (renderStateToken otherAsset) <> "\"}")
+                BS.writeFile file kept
+                (ran, out, said) <- deploySaying directory settings
+                ran `shouldBe` Left ExitSuccess
+                BS.readFile file `shouldReturn` kept
+                token <- maybe (fail "no state token in the receipt") (pure . textOfValue) (receiptValue "stateToken" out)
+                let command = "ckeri registry use --state-token " <> token <> " --config " <> file <> " --replace"
+                said `shouldContain` command
+                said `shouldContain` T.unpack (renderStateToken otherAsset)
+                receiptValue "recordCommand" out `shouldBe` Just (String (T.pack command))
+        it "a deploy leaves a file that is not one JSON object, ends as it would have, and prints the line that records it" $
+            withDeploySettings $ \directory settings -> do
+                let file = rdSettingsFile settings
+                BS.writeFile file "not json"
+                (ran, out, said) <- deploySaying directory settings
+                ran `shouldBe` Left ExitSuccess
+                BS.readFile file `shouldReturn` "not json"
+                said `shouldContain` "does not hold one JSON object"
+                token <- maybe (fail "no state token in the receipt") (pure . textOfValue) (receiptValue "stateToken" out)
+                let command = "ckeri registry use --state-token " <> token <> " --config " <> file
+                said `shouldContain` command
+                said `shouldSatisfy` (not . ("--replace" `isInfixOf`))
+                receiptValue "recordCommand" out `shouldBe` Just (String (T.pack command))
+        it "a settings file that cannot be written changes neither the deploy's status nor its outcome" $
+            withDeploySettings $ \directory settings -> do
+                let shut = directory </> "shut"
+                createDirectory shut
+                (ran, out, said) <- readOnlyWhile shut (deploySaying directory settings{rdSettingsFile = shut </> "singular.json"})
+                ran `shouldBe` Left ExitSuccess
+                receiptValue "outcome" out `shouldBe` Just "success"
+                said `shouldContain` "cannot be written"
+                listDirectory shut `shouldReturn` []
+        it "a deploy that writes a bundle for another signer writes nothing and gives the line that records its token" $
+            withDeploySettings $ \directory settings -> do
+                chainRef <- newIORef (newChain walletOutputs)
+                let watched = scripted noFaults chainRef
+                    writer _ _ _ _ _ body = body (runOver watched{watchedRuntime = (watchedRuntime watched){rtStaged = True}})
+                    external = settings{rdSigner = SignerExternal (T.pack (bech32Address walletAddress)) (directory </> "bundle")}
+                ((ran, out), said) <- atATerminal (capturing stdout (try @ExitCode (runRegistryDeployWith writer external)))
+                ran `shouldBe` Left ExitSuccess
+                doesFileExist (rdSettingsFile settings) `shouldReturn` False
+                said `shouldContain` "once ckeri status shows it, record it: ckeri registry use --state-token "
+                receiptValue "recordCommand" out `shouldSatisfy` (/= Nothing)
+
     describe "a deployment that cannot begin" $ do
         it "stops before it asks the node anything when a file it would write is already there" $ do
             blueprintPath <- getEnv "KERI_ATTESTED_BLUEPRINT"
@@ -735,6 +875,8 @@ data Stopped = Stopped
     , stoppedSaid :: String
     , stoppedAccepted :: [T.Text]
     , stoppedBlueprint :: FilePath
+    , stoppedSettings :: Maybe [(String, Value)]
+    -- ^ the keys of the settings file after the run, when there is one
     }
 
 -- | The runtime a write is given, with the chain behind it, so that an example can read which transaction was the creation.
@@ -779,7 +921,8 @@ stoppedOver blueprintPath chainRef watched write settings = do
         writer _ _ _ _ _ = write watched
     ((outcome, out), said) <- atATerminal (capturing stdout (try @ExitCode (runRegistryDeployWith writer settings)))
     accepted <- map (renderTransactionId . transactionId) . reverse . chainAccepted <$> readIORef chainRef
-    pure (Stopped outcome out said accepted blueprintPath)
+    recorded <- doesFileExist (rdSettingsFile settings) >>= \there -> if there then Just <$> settingsKeys (rdSettingsFile settings) else pure Nothing
+    pure (Stopped outcome out said accepted blueprintPath recorded)
 
 -- | The creation's transaction: the last one the chain accepted.
 lastOf :: Chain -> T.Text
@@ -842,6 +985,62 @@ theRegistry = do
         (ran, out) <- deployIn directory (settingsIn blueprintPath directory)
         ran `shouldBe` Left ExitSuccess
         maybe (fail "a successful deploy names no registry") pure ((,) <$> receiptValue "stateToken" out <*> receiptValue "registry" out)
+
+-- | The receipt's line that records the registry of a stopped run, when it gives one.
+saidNotRecorded :: Stopped -> Maybe String
+saidNotRecorded stopped = textOfValue <$> receiptValue "recordCommand" (stoppedReceipt stopped)
+
+-- | The keys a settings file holds, in order, each with its value.
+settingsKeys :: FilePath -> IO [(String, Value)]
+settingsKeys file =
+    BS.readFile file >>= \bytes -> case eitherDecodeStrict bytes of
+        Right (Object keys) -> pure (sortOn fst [(Key.toString key, value) | (key, value) <- KeyMap.toList keys])
+        other -> fail ("not one JSON object: " <> show (other :: Either String Value))
+
+otherAsset :: Asset
+otherAsset = either (error . T.unpack) id (parseStateToken (T.pack (replicate 56 'b' <> "." <> replicate 64 'c')))
+
+addressOf :: Asset -> IO String
+addressOf asset = maybe (fail "the test network has no registry address") (pure . T.unpack) (renderRegistryAddress 42 asset)
+
+-- | A scratch folder, the settings file's path in it, and the registry a successful deploy names, as the asset and as printed.
+inScratch :: (FilePath -> FilePath -> Asset -> Value -> IO a) -> IO a
+inScratch use = do
+    (token, _) <- theRegistry
+    asset <- either (fail . T.unpack) pure (parseStateToken (T.pack (textOfValue token)))
+    withSystemTempDirectory "registry-use" $ \directory -> use directory (directory </> "singular.json") asset token
+
+-- | How @ckeri registry use@ ended, the receipt it printed and what it said on standard error, at a terminal.
+data Used = Used
+    { usedOutcome :: Either ExitCode ()
+    , usedReceipt :: String
+    , usedSaid :: String
+    }
+
+using :: Bool -> FilePath -> Asset -> IO Used
+using replace file asset = do
+    ((ran, out), said) <- atATerminal (capturing stdout (try @ExitCode (runRegistryUse (RegistryUseSettings asset file replace))))
+    -- a command that ends in success exits as one that answers
+    pure (Used (if ran == Left ExitSuccess then Right () else ran) out said)
+
+withDeploySettings :: (FilePath -> RegistryDeploySettings -> IO a) -> IO a
+withDeploySettings use = do
+    blueprintPath <- getEnv "KERI_ATTESTED_BLUEPRINT"
+    withSystemTempDirectory "registry-command" $ \directory -> use directory (settingsIn blueprintPath directory)
+
+-- | A deploy that runs whole over a chain of its own, at a terminal: how it ended, its receipt and what it said on standard error.
+deploySaying :: FilePath -> RegistryDeploySettings -> IO (Either ExitCode (), String, String)
+deploySaying _ settings = do
+    chainRef <- newIORef (newChain walletOutputs)
+    let writer _ _ _ _ _ body = body (runOver (scripted noFaults chainRef))
+    ((ran, out), said) <- atATerminal (capturing stdout (try @ExitCode (runRegistryDeployWith writer settings)))
+    pure (ran, out, said)
+
+-- | The action while the folder cannot be written to.
+readOnlyWhile :: FilePath -> IO a -> IO a
+readOnlyWhile directory action = do
+    before <- getPermissions directory
+    bracket_ (setPermissions directory before{writable = False}) (setPermissions directory before) action
 
 statusLine :: FilePath -> Value -> String
 statusLine blueprintPath token =

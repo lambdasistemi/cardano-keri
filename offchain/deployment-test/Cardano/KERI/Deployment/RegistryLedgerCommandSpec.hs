@@ -251,6 +251,7 @@ withDeploy use = do
                     , rdProcessTime = 90_000
                     , rdBookingWidth = 5_000
                     , rdMaxEquivocators = 1
+                    , rdSettingsFile = scratch </> "singular.json"
                     }
         use
             Case

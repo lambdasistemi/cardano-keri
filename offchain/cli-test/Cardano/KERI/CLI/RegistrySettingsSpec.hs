@@ -15,8 +15,10 @@ import Cardano.KERI.CLI (Instructions (..), parseInstructionsFor, registryRefusa
 import Cardano.KERI.Deployment.Registry.Command.Advance (RegistryAdvanceSettings (..))
 import Cardano.KERI.Deployment.Registry.Command.Deploy (RegistryDeploySettings (..))
 import Cardano.KERI.Deployment.Registry.Command.Fold (RegistryFoldSettings (..))
+import Cardano.KERI.Deployment.Registry.Command.Line (RegistryRequest (..), RegistrySettings (..), readRegistryLineIn, readRegistryRequestIn, registrySettingsOf)
 import Cardano.KERI.Deployment.Registry.Command.Register (RegistryRegisterSettings (..))
 import Cardano.KERI.Deployment.Registry.Command.Return (RegistryReturnSettings (..))
+import Cardano.KERI.Deployment.Registry.Command.Use (RegistryUseSettings (..))
 import Control.Monad (forM_)
 import Data.Either (fromLeft)
 import Data.List (isInfixOf, isPrefixOf, tails)
@@ -25,6 +27,8 @@ import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Trace (noTraceRequest)
 import Singular.Registry.ProviderAddress (providerAddress)
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
+import System.FilePath ((</>))
+import System.IO.Temp (withSystemTempDirectory)
 import Test.Hspec
 
 provider :: ProviderSettings
@@ -67,6 +71,7 @@ spec = describe "#621 the settings of each registry command, from the line the s
                             , rdProcessTime = 90_000
                             , rdBookingWidth = 5_000
                             , rdMaxEquivocators = 1
+                            , rdSettingsFile = "singular.json"
                             }
                 other -> expectationFailure ("not a deploy: " <> fromLeft "another command" other)
         it "reads the output paths and the reference lovelace it is given" $
@@ -128,6 +133,50 @@ spec = describe "#621 the settings of each registry command, from the line the s
                 Right (RegistryReturn s) -> rnRequest s `shouldBe` "cc#3"
                 _ -> expectationFailure "not a return"
             refused (line []) >>= (`shouldSatisfy` startingWith "ckeri: missing --request")
+    describe "#912 registry use, which records a registry's state token" $ do
+        let token = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa.bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+            line extra = ["registry", "use", "--state-token", token] <> extra
+            use environment args =
+                readRegistryRequestIn environment args >>= \case
+                    Right (RunUse s) -> pure (ruSettingsFile s, ruReplace s)
+                    other -> fail ("not registry use: " <> show (either (const "refused") (const "another command") other :: String))
+        it "takes the state token and nothing of a chain or a signer, and reads no settings file to get there" $ do
+            use [] (line []) `shouldReturn` ("singular.json", False)
+            use [] (line ["--replace"]) `shouldReturn` ("singular.json", True)
+            use [] (line ["--config", "absent/settings.json"]) `shouldReturn` ("absent/settings.json", False)
+        it "writes the file SINGULAR_CONFIG names, and --config over it" $ do
+            use [("SINGULAR_CONFIG", "named.json")] (line []) `shouldReturn` ("named.json", False)
+            use [("SINGULAR_CONFIG", "named.json")] (line ["--config", "typed.json"]) `shouldReturn` ("typed.json", False)
+        it "needs the state token on the line, and refuses what it does not read" $ do
+            missing <- refused ["registry", "use"]
+            missing `shouldSatisfy` startingWith "ckeri: missing --state-token"
+            -- this command reads its line alone, so the refusal offers no variable and no settings file in its place
+            missing `shouldSatisfy` maybe False (\said -> not (any (`isInfixOf` said) ["SINGULAR_STATE_TOKEN", "config file"]))
+            refused ["registry", "use", "--state-token", "nothing"] >>= (`shouldSatisfy` startingWith "ckeri: --state-token")
+            forM_ [("--koios-url", "http://koios.invalid"), ("--signing-key", "k"), ("--trace", "how")] $ \(flag, value) ->
+                refused (line [flag, value]) >>= (`shouldSatisfy` startingWith ("ckeri: " <> flag))
+        it "no other command takes --replace" $
+            refused (["registry", "deploy"] <> signedBy <> deployFlags <> ["--replace"]) >>= (`shouldSatisfy` startingWith "ckeri: --replace")
+        it "has its help page, with one example" $
+            parsed ["registry", "use", "--help"] >>= \case
+                Right (RegistryHelp page) -> do
+                    page `shouldSatisfy` isInfixOf "Usage: ckeri registry use"
+                    page `shouldSatisfy` isInfixOf "ckeri registry use --state-token POLICY.NAME"
+                    page `shouldSatisfy` (not . isInfixOf "--koios-url")
+                _ -> expectationFailure "not a help page"
+        it "the deploy records into the settings file a command would read" $ do
+            let deploy environment extra =
+                    readRegistryLineIn environment (["registry", "deploy"] <> signedBy <> deployFlags <> extra) >>= \case
+                        Right read' | Right (DeploySettingsOf s) <- registrySettingsOf read' -> pure (rdSettingsFile s)
+                        _ -> fail "not a deploy"
+            deploy [] [] `shouldReturn` "singular.json"
+            withSystemTempDirectory "registry-use-settings" $ \directory -> do
+                let named = directory </> "named.json"
+                    typed = directory </> "typed.json"
+                writeFile named "{}"
+                writeFile typed "{}"
+                deploy [("SINGULAR_CONFIG", named)] [] `shouldReturn` named
+                deploy [("SINGULAR_CONFIG", named)] ["--config", typed] `shouldReturn` typed
     describe "the production entry" $
         it "reads a registry line through the reader and any other line through opt-env-conf, and refuses an unknown registry word" $ do
             refused ["registry", "bogus"] >>= (`shouldSatisfy` isJust)

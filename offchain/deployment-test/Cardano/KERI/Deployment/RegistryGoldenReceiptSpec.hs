@@ -141,7 +141,7 @@ spec = describe "the receipt and the exit status of each registry command, succe
                 let opener _ use = use (chainRuntime noFaults chainRef, walletAddress)
                 outcome <- withCurrentDirectory directory (ended (runRegistryDeployWith (scriptedDeployWriter opener) (settingsIn blueprintPath directory)))
                 golden "deploy-success" (actualOf [(directory, "<directory>")] outcome)
-        it "a deployment asked for no file: the content of both in the receipt and no file written, exit 0" $
+        it "a deployment asked for no file: the content of both in the receipt and only the settings file written, exit 0" $
             withSystemTempDirectory "golden-deploy-no-files" $ \directory -> do
                 blueprintPath <- getEnv "KERI_ATTESTED_BLUEPRINT"
                 chainRef <- newIORef ((newChain walletOutputs){chainParameters = pricedParameters})
@@ -149,7 +149,7 @@ spec = describe "the receipt and the exit status of each registry command, succe
                 let opener _ use = use (chainRuntime noFaults chainRef, walletAddress)
                 outcome <- withCurrentDirectory directory (ended (runRegistryDeployWith (scriptedDeployWriter opener) settings))
                 golden "deploy-success-no-files" (actualOf [(directory, "<directory>")] outcome)
-                listDirectory directory `shouldReturn` []
+                listDirectory directory `shouldReturn` ["singular.json"]
         it "a blueprint that is not there: the receipt of a client refusal, exit 10" $
             withSystemTempDirectory "golden-deploy-refused" $ \directory -> do
                 chainRef <- newIORef ((newChain walletOutputs){chainParameters = pricedParameters})

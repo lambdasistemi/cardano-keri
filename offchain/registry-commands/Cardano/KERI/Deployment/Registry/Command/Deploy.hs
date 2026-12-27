@@ -32,7 +32,8 @@ import Cardano.KERI.AID.Application (ApplicationParameters (..), OutputReference
 import Cardano.KERI.ChainQuery.ReleaseIdentity (releaseIdentityValue)
 import Cardano.KERI.Deployment.Registry (RegistryTerms (..), registryCreationPolicy)
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..), renderUnderDeclared)
-import Cardano.KERI.Deployment.Registry.Command.Common (Creation (..), Handled (..), carryingRebuilds, loadPrimaryBlueprint, noteRebuild, openSignerFor, orRefuse, sayingClosedWindow, sayingWhatLanded)
+import Cardano.KERI.Deployment.Registry.Command.Common (Creation (..), CreationState (..), Handled (..), carryingRebuilds, loadPrimaryBlueprint, noteRebuild, openSignerFor, orRefuse, sayingClosedWindow, sayingWhatLanded)
+import Cardano.KERI.Deployment.Registry.Command.Use (recordCommand, recordStateToken, recordingSaid, shellWord)
 import Cardano.KERI.Deployment.Registry.Deploy (
     DeployError (..),
     DeployFailure (..),
@@ -49,7 +50,7 @@ import Cardano.KERI.Deployment.Registry.Files (FilesError (..), checkRequestedFi
 import Cardano.KERI.Deployment.Registry.KeySource (OpenedSigner (..), refuseTakenBundleOf)
 import Cardano.KERI.Deployment.Registry.Provider (evidence, inProviderWords)
 import Cardano.KERI.Deployment.Registry.Rebuild (rebuildsField)
-import Cardano.KERI.Deployment.Registry.Write (DeployRun (..), DeployWriter, finishCommand, preflight, productionDeployWriter, registryToken, stopClass, zeroSpend)
+import Cardano.KERI.Deployment.Registry.Write (DeployRun (..), DeployWriter, errorsAreATerminal, finishCommand, preflight, productionDeployWriter, registryToken, say, stopClass, zeroSpend)
 import Cardano.KERI.Deployment.ReleaseTerms (releaseCheckpointTerms, releaseMinimumAda, releaseTerminationCarrier)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId, transactionId)
 import Cardano.Ledger.Api.Tx (bodyTxL)
@@ -62,10 +63,11 @@ import Cardano.Ledger.TxIn (TxIn (..))
 import Cardano.Node.Client.Ledger (ConwayTx)
 import Control.Monad (unless, when)
 import Control.Tracer (Tracer)
-import Data.Aeson (Value, toJSON)
+import Data.Aeson (Value (..), toJSON)
+import Data.Aeson.Key qualified as Key
+import Data.Aeson.KeyMap qualified as KeyMap
 import Data.ByteArray.Encoding (Base (Base16), convertToBase)
 import Data.ByteString.Char8 qualified as B8
-import Data.Char (isAsciiLower, isAsciiUpper, isDigit)
 import Data.Foldable (toList)
 import Data.IORef (modifyIORef', newIORef, readIORef, writeIORef)
 import Data.List (intercalate)
@@ -103,6 +105,8 @@ data RegistryDeploySettings = RegistryDeploySettings
     , rdProcessTime :: !Integer
     , rdBookingWidth :: !Integer
     , rdMaxEquivocators :: !Natural
+    , rdSettingsFile :: !FilePath
+    -- ^ the settings file the registry's state token is recorded in once its creation is on the chain
     }
     deriving stock (Show, Eq)
 
@@ -167,6 +171,7 @@ writeDeployment writer tracer opened settings = do
                     Creation
                         { creationBodies = maybe [] creationBodies known <> [sent]
                         , creationStateToken = renderStateToken token
+                        , creationAsset = token
                         , creationRegistry = renderRegistryAddress (fromIntegral (providerMagic (rdProvider settings))) token
                         , creationStatus = statusLine settings (renderStateToken token)
                         }
@@ -239,7 +244,18 @@ writeDeployment writer tracer opened settings = do
                             , ("referenceOutputs", maybe (referenceRecordValue (deployedRecord deployed)) toJSON (rdReferenceRecordOut settings))
                             ]
                         else []
-    sayingWhatLanded (length (stepsFor blueprint)) handledSoFar $ do
+    -- what becomes of the state token once there is a registry, or may be one: it is kept in the settings file when the registry is
+    -- on the chain, and the line that keeps it is given when the chain has not shown it yet
+    let file = rdSettingsFile settings
+        recording token = recordingSaid file token <$> recordStateToken False file token
+        toRecord token =
+            let line = recordCommand file False token
+             in (["once ckeri status shows it, record it: " <> line], [("recordCommand", toJSON line)])
+        stoppedRecord state creation = case state of
+            Created -> recording (creationAsset creation)
+            NotCreated -> pure ([], [])
+            _ -> pure (toRecord (creationAsset creation))
+    sayingWhatLanded (length (stepsFor blueprint)) handledSoFar stoppedRecord $ do
         receiptValue <- write
         staged <- readIORef stagedRef
         -- the write of a staged run answers once its batch was sent and found on the chain
@@ -247,8 +263,18 @@ writeDeployment writer tracer opened settings = do
             made <- maybe [] creationBodies <$> readIORef creationRef
             modifyIORef' seen (<> made)
             readIORef outcomeRef >>= mapM_ writeFiles
-        pure receiptValue
+        deployed <- readIORef outcomeRef
+        case deployed >>= either (const Nothing) Just . registryToken . deployedIdentity of
+            Nothing -> pure receiptValue
+            Just token -> do
+                (said, fields) <- if sends then recording token else pure (toRecord token)
+                terminal <- errorsAreATerminal
+                when terminal $ mapM_ (say stderr) said
+                pure (withFields fields receiptValue)
   where
+    withFields fields = \case
+        Object known -> Object (foldr (\(label, value) -> KeyMap.insert (Key.fromText label) value) known fields)
+        other -> other
     -- a run that writes a bundle for another signer hands nothing over to be sent; every other run sends what it builds, one by one or
     -- in a batch, and writes the files asked for once that is on the chain
     sends = case openedSigner opened of
@@ -291,16 +317,6 @@ statusLine settings token =
             <> ["--blueprint", rdBlueprint settings, "--state-token", T.unpack token, "--aid", "AID"]
   where
     provider = rdProvider settings
-
--- | A word as a shell reads it back: as it is when nothing in it is special, quoted otherwise.
-shellWord :: String -> String
-shellWord word
-    | not (null word), all plain word = word
-    | otherwise = "'" <> concatMap quoted word <> "'"
-  where
-    plain c = isAsciiLower c || isAsciiUpper c || isDigit c || c `elem` ("-_./:=@%+," :: String)
-    quoted '\'' = "'\\''"
-    quoted c = [c]
 
 -- | The name of a step in what the command prints.
 renderStep :: Step -> String

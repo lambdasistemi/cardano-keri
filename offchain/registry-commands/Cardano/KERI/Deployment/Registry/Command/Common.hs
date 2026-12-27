@@ -24,6 +24,7 @@ module Cardano.KERI.Deployment.Registry.Command.Common (
     sayingWhatLanded,
     Handled (..),
     Creation (..),
+    CreationState (..),
     phrase,
     zeroSpend,
     orRefuse,
@@ -642,6 +643,8 @@ data Creation = Creation
     { creationBodies :: ![T.Text]
     -- ^ the creation's transaction, and each one built again after a window closed
     , creationStateToken :: !T.Text
+    , creationAsset :: !Asset
+    -- ^ the same state token, as what a settings file records
     , creationRegistry :: !(Maybe T.Text)
     -- ^ the registry's address
     , creationStatus :: !String
@@ -660,17 +663,19 @@ data CreationState = Created | SentUnsettled | SendingUnknown | NotCreated
 and what to do; a terminal that cannot be written to does not change how the run ends. The class and the reason are Singular's, and
 so are its receipt's other fields.
 -}
-sayingWhatLanded :: Int -> IO Handled -> IO a -> IO a
-sayingWhatLanded transactions handled action =
+sayingWhatLanded :: Int -> IO Handled -> (CreationState -> Creation -> IO ([String], [(T.Text, Value)])) -> IO a -> IO a
+sayingWhatLanded transactions handled record action =
     action `catch` \failure -> do
         when (isJust (fromException failure :: Maybe SomeAsyncException)) $ throwIO failure
         known <- handled
         let (reported, inner) = reportedOf failure
             ended@(CommandFailure class' why fields) = endingOf inner
             state = creationState known ended
+        -- what is kept of the registry, when there is one or may be one, whether or not anybody watches
+        (recordLines, recordFields) <- maybe (pure ([], [])) (record state) (handledCreation known)
         terminal <- errorsAreATerminal
-        when terminal $ mapM_ (say stderr) (stoppedLines transactions known state (namingRefusal ended))
-        let unsaid = [field | field@(label, _) <- creationFields known state, label `notElem` map fst fields]
+        when terminal $ mapM_ (say stderr) (stoppedLines transactions known state (namingRefusal ended) <> recordLines)
+        let unsaid = [field | field@(label, _) <- creationFields known state <> recordFields, label `notElem` map fst fields]
         throwIO (markedLike reported (toException (CommandFailure class' why (fields <> unsaid))))
 
 -- | The fields a stopped deploy's receipt says of its registry.

@@ -7,7 +7,7 @@ The values that stay the same from one command to the next are typed **once**, i
 
 The demo shell keeps the folder it was entered from, so `singular.json` sits beside the vaults and the identifier's export. No other file of the skill holds a setting.
 
-**Who writes them, and when.** The person, once for each chain, with the demo shell's own command `demo-settings`, which prints what it wrote: on preprod before the wallets; on a local test chain after the chain is up, since the provider's address and the network-time folder are what the chain prints when it starts. With no chain flag it is preprod (its Koios address and network magic 1 are built in); for any other test chain it takes `--koios-url`, `--network-magic` and `--network-time` together. `--state-token` alone writes the registry's token and changes nothing else. It writes `singular.json` only when the file is absent or holds nothing but `{}` or one state token: a file with anything else (a `blueprint`, say) is left as it is, and the key `state-token` is added with an editor. `--force` replaces files that exist and says first what it does not keep. `demo-settings --show` prints what both files hold and names what is missing, unreadable or unknown, a mainnet magic and a network-time folder that lacks one of its three files; it writes nothing and exits 0 only when the files are complete. It does not ask the provider, so it does not check that the address answers, that the magic is the chain's, or that the state token names a registry. In advisor mode you give them the command; the files hold no secret, so you may read them afterwards, and you never write them yourself. They are the person's own files: they never go into the repository.
+**Who writes them, and when.** The person, once for each chain, with the demo shell's own command `demo-settings`, which prints what it wrote: on preprod before the wallets; on a local test chain after the chain is up, since the provider's address and the network-time folder are what the chain prints when it starts. With no chain flag it is preprod (its Koios address and network magic 1 are built in); for any other test chain it takes `--koios-url`, `--network-magic` and `--network-time` together. `--state-token` alone writes the registry's token and changes nothing else. It writes `singular.json` only when the file is absent or holds nothing but `{}` or one state token: a file with anything else (a `blueprint`, say) is left as it is, and `ckeri registry use` adds the key there. `--force` replaces files that exist and says first what it does not keep. `demo-settings --show` prints what both files hold and names what is missing, unreadable or unknown, a mainnet magic and a network-time folder that lacks one of its three files; it writes nothing and exits 0 only when the files are complete. It does not ask the provider, so it does not check that the address answers, that the magic is the chain's, or that the state token names a registry. In advisor mode you give them the command; the files hold no secret, so you may read them afterwards, and you never write them yourself. They are the person's own files: they never go into the repository.
 
 ## The wallet configuration file
 
@@ -35,16 +35,24 @@ One flat JSON object. A key is the flag's name without its dashes.
 
 | key | flag | for | notes |
 |---|---|---|---|
-| `state-token` | `--state-token` | every registry command after the deploy | `POLICY.NAME`, hex, printed as `stateToken` by `registry deploy`; the file does not have it until the deploy has run, so it is **added** then (the deploy step says so) |
+| `state-token` | `--state-token` | every registry command after the deploy | `POLICY.NAME`, hex, printed as `stateToken` by `registry deploy`, which writes it here once the registry is on the chain; `ckeri registry use` records one you have from elsewhere |
 | `blueprint` | `--blueprint` | only when it is not the shell's default | the demo shell gives every `ckeri` the blueprint of its own build (the variable `CKERI_BLUEPRINT`), so the key stays out of the file |
 
-Before the deploy the file is empty: `{}`. After it:
+Before the deploy the file is empty: `{}`, or not there. After it:
 
 ```json
 {
   "state-token": "POLICY.NAME"
 }
 ```
+
+**Who writes it.** `ckeri registry deploy`, once it sees the registry on the chain, also when the run then stops. For a registry deployed elsewhere, or one the deploy did not write, on any chain:
+
+```sh
+ckeri registry use --state-token POLICY.NAME
+```
+
+It reads no chain, signs nothing and needs no network. The file it writes is the one `--config` names, else `SINGULAR_CONFIG`, else `singular.json` in the folder it is run from; it is created when there is none, its other keys stay, and it is written whole or not at all. A file that already names this registry is not touched. A file that names another registry (`state-token` or `registry`) is left as it is and the command exits 10 naming both; `--replace` puts the new one in its place. A file that does not hold one JSON object is never touched.
 
 ## What stays on the command line
 

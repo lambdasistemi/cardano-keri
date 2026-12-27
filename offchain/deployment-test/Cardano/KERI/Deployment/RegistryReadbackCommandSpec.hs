@@ -107,7 +107,7 @@ import Singular.Registry.LedgerProvider (Asset, ChainPoint (..), HistoricalTrans
 import Singular.Registry.StateToken (parseStateToken, renderStateToken)
 import Singular.Registry.TxBuilder.Internal (scriptHashBytes)
 import Singular.State.Assemble (inlineDatumOf)
-import System.Environment (getEnv)
+import System.Environment (getEnv, withArgs)
 import System.Exit (ExitCode (..))
 import System.FilePath ((</>))
 import System.IO (stderr, stdout)
@@ -154,6 +154,15 @@ spec = describe "ckeri checkpoint and ckeri status over the rebuilt registry" $ 
                         out `shouldSatisfy` (not . ("qualified-prefix: verified" `isInfixOf`))
                     foldedRef = fst delivered
                 verifies foldedRef (beforeEvent handover)
+                -- an address given for the export: what stops the read says no user, password, query or fragment of it
+                forM_ ["checkpoint", "status"] $ \command -> do
+                    session <- sessionAt foldedRef
+                    let pasted = "https://user-secret:password-secret@host.invalid/export?key=query-secret#fragment-secret"
+                        line = [command, "--aid", T.unpack (inceptionAid opening), "--koios-url", "http://provider.invalid", "--network-magic", "1", "--blueprint", blueprintFile, "--state-token", T.unpack (renderStateToken token), "--qualified-export", pasted]
+                    (code, out, err) <- withArgs line (runWith (stub session) resolver line)
+                    code `shouldBe` ExitFailure 1
+                    err `shouldSatisfy` ("does not exist" `isInfixOf`)
+                    (out <> err) `shouldSatisfy` (\said -> not (any (`isInfixOf` said) ["user-secret", "password-secret", "query-secret", "fragment-secret"]))
                 refuses foldedRef bytes
                 advanced <- advanceRegistration runtime (const (pure ())) (AdvanceRequest blueprint identity record (inceptionAid opening) bytes (const (pure (Right [streamRaw initial]))) walletAddress Nothing) >>= either (fail . show) pure
                 verifies (advancedSuccessor advanced) (beforeEvent second)

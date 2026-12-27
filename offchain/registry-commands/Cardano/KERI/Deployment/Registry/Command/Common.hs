@@ -43,8 +43,6 @@ module Cardano.KERI.Deployment.Registry.Command.Common (
     resolverOverAccess,
     readExport,
     parseRequestReference,
-    shownArgument,
-    withoutSecrets,
     renderAddress,
     openSignerFor,
     renderTransition,
@@ -59,6 +57,7 @@ import Cardano.Crypto.Hash (hashFromBytes)
 import Cardano.KERI.AID.Release (ReleaseIdentity (..))
 import Cardano.KERI.Deployment.KEL (InceptionExport (..), parseInceptionExport, replayJointExport)
 import Cardano.KERI.Deployment.Registry (DepositFloor (..), depositFloorTotal)
+import Cardano.KERI.Deployment.Registry.Addresses (hidingAddresses, withoutSecrets)
 import Cardano.KERI.Deployment.Registry.Chain (
     Attempt (..),
     AttemptStatus (..),
@@ -116,12 +115,11 @@ import Data.ByteArray.Encoding (Base (Base16), convertFromBase)
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as B8
-import Data.Char (isAlphaNum, isHexDigit)
+import Data.Char (isHexDigit)
 import Data.Foldable (toList)
 import Data.IORef (IORef, modifyIORef', newIORef, readIORef)
-import Data.List (intercalate, isInfixOf, nub, sortOn, (\\))
+import Data.List (intercalate, isInfixOf, nub, (\\))
 import Data.Maybe (isJust, isNothing, listToMaybe, mapMaybe)
-import Data.Ord (Down (..))
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding qualified as TE
@@ -141,7 +139,7 @@ import Singular.Registry.ProviderAddress (shownWord)
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
 import Singular.Registry.WaitTypes (WaitFailure (..))
 import System.Directory (doesDirectoryExist)
-import System.Environment (getArgs)
+import System.Environment (getArgs, getEnvironment)
 import System.IO (hPutStrLn, stderr)
 import System.IO.Error (ioeGetErrorString, isDoesNotExistError, isPermissionError)
 
@@ -427,31 +425,6 @@ readExport identity path = do
                 Nothing -> parseInceptionExport stream
                 Just bound -> (\(opening, _, _) -> opening) <$> replayJointExport bound stream
 
-{- | An argument as the option it opens with and the word it holds. An option's name holds letters, digits and dashes only: of @--name=value@ the word
-is the value, and of any other argument behind dashes it is all that follows them.
--}
-optionAndWord :: String -> (String, String)
-optionAndWord argument = case span (== '-') argument of
-    ("", _) -> ("", argument)
-    (dashes, rest) -> case break (== '=') rest of
-        (name, '=' : value) | all (\letter -> isAlphaNum letter || letter == '-') name -> (dashes <> name <> "=", value)
-        _ -> (dashes, rest)
-
--- | An argument as it may be repeated: its word as 'shownWord' shows it, behind its option.
-shownArgument :: String -> String
-shownArgument argument = let (option, word) = optionAndWord argument in option <> shownWord word
-
-{- | A refusal's text with every word of the command line that 'shownWord' does not show as typed replaced by what it shows, so that no user, password,
-query or fragment of an address is repeated. A reader of the line takes what stands before @=@ behind dashes for a name and repeats it alone, so that
-part of such a word is replaced too.
--}
-withoutSecrets :: [String] -> String -> String
-withoutSecrets args said = foldl shown said (sortOn (Down . length . fst) (concatMap (secretsOf . optionAndWord) args))
-  where
-    shown text (part, as) = T.unpack (T.replace (T.pack part) (T.pack as) (T.pack text))
-    secretsOf (option, word) =
-        [(part, shownWord word) | shownWord word /= word, part <- word : [takeWhile (/= '=') word | option `elem` ["-", "--"]]]
-
 -- | A booking output as @<transaction id>#<index>@.
 parseRequestReference :: String -> Either String TxIn
 parseRequestReference text = case break (== '#') text of
@@ -483,8 +456,17 @@ the command, and nothing was submitted.
 openSignerFor :: String -> ProviderSettings -> Signer -> IO OpenedSigner
 openSignerFor verb provider signer = do
     args <- getArgs
+    -- a path of the signer can come from the wallet settings file: it is shown as the same path given by its option is
+    environment <- getEnvironment
+    let given = args <> pathsOf signer
     openSigner (providerMagic provider) signer
-        >>= either (\refusal -> refuse (withoutSecrets args ("registry " <> verb <> " " <> phrase Command <> ": " <> refusal))) pure
+        >>= either (\refusal -> refuse (hidingAddresses environment given (withoutSecrets given ("registry " <> verb <> " " <> phrase Command <> ": " <> refusal)))) pure
+  where
+    pathsOf = \case
+        SignerKeyFile path -> [path]
+        SignerVault path _ _ _ -> [path]
+        SignerExternal address bundle -> [T.unpack address, bundle]
+        SignerVaultOpened _ -> []
 
 -- | What a transaction that moved the checkpoint after its fold printed as, by what its own evidence showed.
 renderTransition :: Transition -> [String]
@@ -535,7 +517,7 @@ renderRegistryRefusal = \case
 renderFilesError :: FilesError -> String
 renderFilesError = \case
     FileExists path -> "file-exists: " <> path <> " is already there; it is not overwritten"
-    DirectoryMissing path -> "directory-missing: " <> path
+    DirectoryMissing _ -> "directory-missing: the folder it is in is not there"
     DirectoryNotWritable path -> "directory-not-writable: " <> path
     NotAFile path -> "not-a-file: " <> path
     FileIo path message -> "file-error: " <> path <> ": " <> evidence message

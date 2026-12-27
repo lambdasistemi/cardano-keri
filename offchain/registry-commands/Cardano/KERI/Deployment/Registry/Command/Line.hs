@@ -1,4 +1,5 @@
 {-# LANGUAGE LambdaCase #-}
+{-# LANGUAGE MultiWayIf #-}
 
 {- |
 Module      : Cardano.KERI.Deployment.Registry.Command.Line
@@ -24,6 +25,7 @@ module Cardano.KERI.Deployment.Registry.Command.Line (
     readRegistryLine,
     readRegistryLineFrom,
     readRegistryLineIn,
+    settingsNameRefusal,
     readRegistryRequestIn,
     ckeriBinary,
     retiredSources,
@@ -40,9 +42,10 @@ module Cardano.KERI.Deployment.Registry.Command.Line (
     traceDefaultStated,
 ) where
 
+import Cardano.KERI.Deployment.Registry.Addresses (refusedAsAddress, withoutSecrets)
 import Cardano.KERI.Deployment.Registry.Command.Advance (RegistryAdvanceSettings (..))
 import Cardano.KERI.Deployment.Registry.Command.Attestation (AttestationBurnSettings (..), AttestationMintSettings (..), AttestationPublishSettings (..), AttestationReadSettings (..))
-import Cardano.KERI.Deployment.Registry.Command.Common (attestationNameOf, notAnAttestationName, withoutSecrets)
+import Cardano.KERI.Deployment.Registry.Command.Common (attestationNameOf, notAnAttestationName)
 import Cardano.KERI.Deployment.Registry.Command.Deploy (RegistryDeploySettings (..))
 import Cardano.KERI.Deployment.Registry.Command.Fold (RegistryFoldSettings (..))
 import Cardano.KERI.Deployment.Registry.Command.Overlay (RegistryOverlaySettings (..))
@@ -50,7 +53,7 @@ import Cardano.KERI.Deployment.Registry.Command.Register (RegistryRegisterSettin
 import Cardano.KERI.Deployment.Registry.Command.Retired (retiredName, retiredSentence, retiredVariableNames)
 import Cardano.KERI.Deployment.Registry.Command.Return (RegistryReturnSettings (..))
 import Cardano.KERI.Deployment.Registry.Command.RulesPackage (RegistryRulesPackageSettings (..))
-import Cardano.KERI.Deployment.Registry.Command.Use (RegistryUseSettings (..))
+import Cardano.KERI.Deployment.Registry.Command.Use (RegistryUseSettings (..), leadsToAddress)
 import Cardano.KERI.Deployment.Registry.Provider (networkTimeNeedsValue, nonEmptyDirectory)
 import Control.Applicative ((<|>))
 import Control.Monad (forM_, join, unless, when)
@@ -327,9 +330,39 @@ readRegistryRequestIn environment args = case askedFor args of
     Just page -> pure (Right (AskedHelp page))
     Nothing -> case retiredRefusal environment args of
         Just refused -> pure (Left refused)
-        Nothing -> case readUse environment args of
-            Just used -> pure (RunUse <$> used)
-            Nothing -> fmap RunLine <$> readRegistryLineIn environment args
+        Nothing ->
+            settingsNameRefusal environment args >>= \case
+                Just refused -> pure (Left refused)
+                Nothing -> case readUse environment args of
+                    Just used -> pure (RunUse <$> used)
+                    Nothing -> fmap RunLine <$> readRegistryLineIn environment args
+
+{- | The refusal of a settings file named by an address, or by a link that leads to one, for every command that reads a
+settings file. The name is the one @--config@ gives among these words, else the one @SINGULAR_CONFIG@ holds, else
+@singular.json@; a command with no @--config@ is given no words. It opens no file and says nothing of the address.
+-}
+settingsNameRefusal :: [(String, String)] -> [String] -> IO (Maybe CLIError)
+settingsNameRefusal environment args = do
+    byFlag <- or <$> mapM (refusedAsAddress "") typed
+    byVariable <- if null typed then maybe (pure False) (refusedAsAddress "") variable else pure False
+    if
+        | byFlag -> refused "--config"
+        | byVariable -> refused "SINGULAR_CONFIG"
+        | otherwise -> firstLeading (if null typed then [fromMaybe defaultConfigFile variable] else typed)
+  where
+    refused name = pure (Just (BadValue name "names an address, not a settings file"))
+    typed = configsOf args
+    variable = configPath environment (Raw [] [])
+    -- read from the words themselves, so that a line refused for anything else is judged too
+    configsOf = \case
+        "--config" : path : rest -> path : configsOf rest
+        word : rest -> maybe id (:) (stripPrefix "--config=" word) (configsOf rest)
+        [] -> []
+    firstLeading = \case
+        [] -> pure Nothing
+        path : rest ->
+            leadsToAddress path >>= \leads ->
+                if leads then pure (Just (BadValue path "is a link that leads to an address")) else firstLeading rest
 
 {- | The settings of @ckeri registry use@, when the line is one. It takes no chain and no signer, and no file or variable fills it: of its
 surroundings it reads only the name of the settings file, so a file that does not exist yet is no refusal.

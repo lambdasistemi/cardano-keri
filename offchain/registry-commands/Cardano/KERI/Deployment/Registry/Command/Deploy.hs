@@ -404,7 +404,7 @@ renderRefusal = \case
 renderFilesError :: FilesError -> String
 renderFilesError = \case
     FileExists path -> "file-exists: " <> path <> " is already there; it is not overwritten"
-    DirectoryMissing path -> "directory-missing: " <> path
+    DirectoryMissing _ -> "directory-missing: the folder it is in is not there"
     DirectoryNotWritable path -> "directory-not-writable: " <> path
     FileIo path message -> "file-error: " <> path <> ": " <> message
     other -> "files: " <> show other

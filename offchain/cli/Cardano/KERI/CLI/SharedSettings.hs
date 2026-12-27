@@ -21,11 +21,12 @@ module Cardano.KERI.CLI.SharedSettings (
     retiredKeyOfFile,
 ) where
 
-import Cardano.KERI.Deployment.Registry.Command.Line (ckeriBinary, ckeriProgram)
+import Cardano.KERI.Deployment.Registry.Command.Line (ckeriBinary, ckeriProgram, settingsNameRefusal)
 import Control.Exception (IOException, try)
 import Data.Aeson (Value (..))
 import Data.Aeson.Key qualified as Key
 import Data.Aeson.KeyMap qualified as KeyMap
+import Data.Either (isRight)
 import Data.List (isInfixOf, isPrefixOf, stripPrefix)
 import Data.Maybe (listToMaybe)
 import Data.Yaml qualified as Yaml
@@ -85,26 +86,34 @@ sharedSettingsArgs :: [(String, String)] -> [String] -> IO (Either CLIError [Str
 sharedSettingsArgs environment args
     | any (`elem` ["--help", "--version", "-h"]) args = pure (Right args)
     | otherwise = do
-        retired <- maybe (pure Nothing) retiredKeyOfFile (configFileOf environment args)
-        maybe (readShared environment args) (pure . Left) retired
+        -- a settings file named by an address is refused before any file is read, the older configuration file among them
+        named <- if isReadLine environment args then settingsNameRefusal environment args else pure Nothing
+        refused <- maybe (maybe (pure Nothing) retiredKeyOfFile (configFileOf environment args)) (pure . Just) named
+        maybe (readShared environment args) (pure . Left) refused
+
+{- | Whether a line is one of @checkpoint@ or @status@. The command is found first, over no sources: a line of another command is none of this module's
+business, whatever the file and the variables hold.
+-}
+isReadLine :: [(String, String)] -> [String] -> Bool
+isReadLine environment = isRight . readInvocationFrom readBinary{binaryRetiredEnvironment = []} decideRead (const False) (noSources environment)
+
+decideRead :: Raw -> Either CLIError ([String], [(String, Maybe String)])
+decideRead (Raw ws flags)
+    | ws `elem` map pure readCommands = Right (ws, flags)
+    | otherwise = Left (UnknownCommand ws)
 
 readShared :: [(String, String)] -> [String] -> IO (Either CLIError [String])
-readShared environment args =
-    case readInvocationFrom readBinary{binaryRetiredEnvironment = []} decide (const False) (noSources environment) args of
-        -- the command is found first, over no sources: a line of another command is none of this module's business, whatever the file and the variables hold
-        Left _ -> pure (Right args)
-        Right _ -> do
-            sources <- loadInvocationSourcesFor readBinary environment args
-            pure $ case readInvocationFrom readBinary decide (const False) sources args of
-                Right ((_, filled), _) -> Right (rebuilt filled)
-                Left (UnknownCommand _) -> Right args
-                Left (BadValue _ why) | notOurs why -> Right args
-                Left err -> Left err
+readShared environment args
+    | not (isReadLine environment args) = pure (Right args)
+    | otherwise = do
+        sources <- loadInvocationSourcesFor readBinary environment args
+        pure $ case readInvocationFrom readBinary decideRead (const False) sources args of
+            Right ((_, filled), _) -> Right (rebuilt filled)
+            Left (UnknownCommand _) -> Right args
+            Left (BadValue _ why) | notOurs why -> Right args
+            Left err -> Left err
   where
     notOurs why = "is not a flag" `isInfixOf` why || why == "needs a value"
-    decide (Raw ws flags)
-        | ws `elem` map pure readCommands = Right (ws, flags)
-        | otherwise = Left (UnknownCommand ws)
     typed = [takeWhile (/= '=') arg | arg <- args, "--" `isPrefixOf` arg]
     namesRegistry filled = any (`elem` (typed <> map fst filled)) ["--state-token", "--registry"]
     rebuilt filled =

@@ -27,6 +27,7 @@ module Cardano.KERI.Deployment.Registry.Command.Read (
 
 import Cardano.KERI.AID.Release (ReleaseIdentity (..))
 import Cardano.KERI.Deployment.KEL (replayJointExport)
+import Cardano.KERI.Deployment.Registry.Addresses (hidingAddresses)
 import Cardano.KERI.Deployment.Registry.Chain (deriveRecordedDeployment, tryNode, txInOfReference)
 import Cardano.KERI.Deployment.Registry.Command.Common (
     RegistryResolver,
@@ -81,6 +82,7 @@ import Singular.Registry.LedgerProvider (AcquireFailure, Asset, HistoryFailure (
 import Singular.Registry.ProviderAddress (ProviderAddress, notAnAddress, providerAddress, shownAddress)
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
 import Singular.Registry.StateToken (parseStateToken)
+import System.Environment (getArgs, getEnvironment)
 import System.Exit (ExitCode (..), exitFailure, exitWith)
 import System.IO (hFlush, hPutStrLn, stderr, stdout)
 
@@ -146,7 +148,9 @@ registryReadMode flags = case (named, rrBlueprint flags) of
 
 -- | Stop with a named reason before anything was submitted: nothing was spent. The read commands print their refusal as a line on standard error and end with status 1.
 dieZero :: String -> IO a
-dieZero message = hPutStrLn stderr ("ckeri: " <> message) >> hPutStrLn stderr zeroSpend >> exitFailure
+dieZero message = do
+    hidden <- hidingAddresses <$> getEnvironment <*> getArgs
+    hPutStrLn stderr ("ckeri: " <> hidden message) >> hPutStrLn stderr zeroSpend >> exitFailure
 
 {- | A provider's address that is no http or https address is a wrong setting, refused as the registry commands refuse it: status 2, before anything
 is read, and nothing of the text as given.

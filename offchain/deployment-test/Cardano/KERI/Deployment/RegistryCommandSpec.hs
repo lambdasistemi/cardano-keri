@@ -15,6 +15,7 @@ module Cardano.KERI.Deployment.RegistryCommandSpec (spec, settingsIn, settingsFr
 
 import Cardano.Crypto.Hash (hashFromBytes)
 import Cardano.KERI.AID.Application (ApplicationParameters (..), OutputReference (..))
+import Cardano.KERI.CLI (Instructions (..), parseInstructionsFor)
 import Cardano.KERI.ChainQuery.ReleaseIdentity (decodeReleaseIdentity)
 import Cardano.KERI.Deployment.Registry (AttestedRegistry (..), RegistryScripts (..), RegistryTerms (..), deriveAttestedRegistryScripts)
 import Cardano.KERI.Deployment.Registry.Attestation (deployedFreshnessPolicy)
@@ -25,7 +26,7 @@ import Cardano.KERI.Deployment.Registry.Command.Use (RegistryUseSettings (..), r
 import Cardano.KERI.Deployment.Registry.Deploy
 import Cardano.KERI.Deployment.Registry.Files (decodeReferenceRecord, readDeploymentFiles)
 import Cardano.KERI.Deployment.Registry.Transaction.Attestation (AttestationContext (..), deriveFreshnessPolicy)
-import Cardano.KERI.Deployment.Registry.Write (DeployRun (..), DeployWriter)
+import Cardano.KERI.Deployment.Registry.Write (DeployRun (..), DeployWriter, finishCommand)
 import Cardano.KERI.Deployment.RegistryDeploySpec (
     Chain (..),
     Faults (..),
@@ -51,7 +52,7 @@ import Cardano.Ledger.TxIn (TxId (..))
 import Control.Concurrent (threadDelay)
 import Control.Concurrent.Async (concurrently, mapConcurrently)
 import Control.Exception (IOException, bracket_, finally, throwIO, try)
-import Control.Monad (forM, forM_, void)
+import Control.Monad (forM, forM_, unless, void, when)
 import Data.Aeson (Value (..), decode, eitherDecodeStrict, encode, object, toJSON, (.=))
 import Data.Aeson.Key qualified as Key
 import Data.Aeson.KeyMap qualified as KeyMap
@@ -59,14 +60,14 @@ import Data.ByteString qualified as BS
 import Data.ByteString.Char8 qualified as B8
 import Data.ByteString.Lazy qualified as BL
 import Data.Either (rights)
-import Data.IORef (IORef, modifyIORef', newIORef, readIORef)
+import Data.IORef (IORef, modifyIORef', newIORef, readIORef, writeIORef)
 import Data.List (isInfixOf, nub, sort, sortOn)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromJust)
+import Data.Maybe (fromJust, listToMaybe)
 import Data.Set qualified as Set
 import Data.Text qualified as T
 import Data.Text.Encoding (encodeUtf8)
-import Singular.CLI.Failure (CommandFailure (..))
+import Singular.CLI.Failure (CommandFailure (..), failWithFields)
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Receipt (OutcomeClass (..), exitCodeOf)
 import Singular.CLI.Trace (noTraceRequest)
@@ -76,10 +77,10 @@ import Singular.Registry.ProviderSettings (ProviderSettings (..))
 import Singular.Registry.StateToken (parseStateToken, renderStateToken)
 import Singular.Registry.WaitTypes (WaitFailure (..), WaitStage (..))
 import Singular.Registry.Wallet (bech32Address)
-import System.Directory (Permissions (writable), createDirectory, createDirectoryIfMissing, doesDirectoryExist, doesFileExist, getPermissions, listDirectory, pathIsSymbolicLink, removeFile, setPermissions, withCurrentDirectory)
-import System.Environment (getEnv, lookupEnv)
+import System.Directory (Permissions (writable), createDirectory, createDirectoryIfMissing, doesDirectoryExist, doesFileExist, getPermissions, listDirectory, makeAbsolute, pathIsSymbolicLink, removeFile, setPermissions, withCurrentDirectory)
+import System.Environment (getEnv, lookupEnv, setEnv, unsetEnv, withArgs)
 import System.Exit (ExitCode (..))
-import System.FilePath ((</>))
+import System.FilePath (takeDirectory, (</>))
 import System.IO (hClose, hFlush, stderr, stdout)
 import System.IO.Temp (withSystemTempDirectory)
 import System.Posix.Files (createSymbolicLink, fileMode, getFileStatus, intersectFileModes, setFileMode)
@@ -601,6 +602,172 @@ spec = describe "#351 ckeri registry deploy" $ do
                     said `shouldContain` value
                     said `shouldContain` textOfValue token
                     said `shouldContain` "--replace"
+        it "takes no address for a settings file's name, from the line, the variable or a link, whatever the run would have come to: nothing is done and no part of it is said" $ do
+            (token, _) <- theRegistry
+            wrong <- fmap concat . forM [(form, place, outcome) | form <- addressForms, place <- [minBound ..], outcome <- [minBound ..]] $ \(form, place, outcome) ->
+                refusedName token form place outcome
+            (length wrong, take 12 wrong) `shouldBe` (0, [])
+        it "the built command refuses such a name as it refuses any line, before it reads or asks anything" $
+            inScratch $ \directory _ _ token -> do
+                exe <- builtCommand
+                deploy <- deployLineWith ["--config", fullAddress]
+                forM_ [["registry", "use", "--state-token", textOfValue token, "--config", fullAddress], deploy] $ \line -> do
+                    (ended, out, said) <- readCreateProcessWithExitCode (proc exe line){cwd = Just directory, env = Just [("HOME", directory)]} ""
+                    (ended, out) `shouldBe` (ExitFailure 2, "")
+                    said `shouldContain` "--config names an address, not a settings file"
+                    said `shouldSatisfy` (\text -> not (any (`isInfixOf` text) addressMarkers))
+                    listDirectory directory `shouldReturn` []
+        it "refuses such a name for every command that reads a settings file, by the option, the variable and a link: nothing is done and no part of it is said" $ do
+            exe <- builtCommand
+            let cells = [(command, place, form) | command@(_, byFlag) <- commandsReadingSettings, place <- [ByFlag, ByVariable, ByLinkFromVariable, ByDefaultLink], byFlag || place /= ByFlag, form <- addressForms]
+            wrong <- fmap concat . forM cells $ \((line, _), place, (form, name)) ->
+                withSystemTempDirectory "registry-commands" $ \directory -> do
+                    (flags, variable, sentence) <- case place of
+                        ByFlag -> pure (["--config", name], [], "--config names an address, not a settings file")
+                        ByVariable -> pure ([], [("SINGULAR_CONFIG", name)], "SINGULAR_CONFIG names an address, not a settings file")
+                        ByDefaultLink -> ([], [], "singular.json is a link that leads to an address") <$ createSymbolicLink name (directory </> "singular.json")
+                        _ -> ([], [("SINGULAR_CONFIG", "link.json")], "link.json is a link that leads to an address") <$ createSymbolicLink name (directory </> "link.json")
+                    before <- snapshotOf directory
+                    (ended, out, said) <- readCreateProcessWithExitCode (proc exe (line <> flags)){cwd = Just directory, env = Just (("HOME", directory) : variable)} ""
+                    after <- snapshotOf directory
+                    let cell = unwords line <> ", " <> show place <> ", " <> form <> ": "
+                    pure . map (cell <>) $
+                        ["says a part of the address" | any (`isInfixOf` (out <> said)) addressMarkers]
+                            <> ["ends " <> show ended | ended /= ExitFailure 2]
+                            <> ["does not refuse in its sentence" | not (sentence `isInfixOf` said)]
+                            <> ["changed the folder" | before /= after]
+            (length wrong, take 12 wrong) `shouldBe` (0, [])
+        it "says the name is an address before it looks for a retired key in an older file" $ do
+            exe <- builtCommand
+            withSystemTempDirectory "registry-older" $ \directory -> do
+                writeFile (directory </> "old.yaml") "koios-url: http://old.invalid\n"
+                let ran line variable = readCreateProcessWithExitCode (proc exe line){cwd = Just directory, env = Just ([("HOME", directory), ("CKERI_CONFIG_FILE", "old.yaml")] <> variable)} ""
+                forM_ ["status", "checkpoint"] $ \command -> do
+                    forM_ [(["--config", fullAddress], [], "--config names an address"), ([], [("SINGULAR_CONFIG", fullAddress)], "SINGULAR_CONFIG names an address")] $ \(flags, variable, sentence) -> do
+                        (ended, _, said) <- ran ([command, "--aid", "x"] <> flags) variable
+                        ended `shouldBe` ExitFailure 2
+                        said `shouldContain` sentence
+                    (_, _, older) <- ran [command, "--aid", "x"] []
+                    older `shouldContain` "the configuration file old.yaml names koios-url"
+        it "reads a name that only looks like a user and a password when a file has it, and one that begins http: with no slash" $ do
+            exe <- builtCommand
+            (token, _) <- theRegistry
+            wrong <- fmap concat . forM ["work: test @office.json", "2026-12-27T05:10@host.json", "http: local.json"] $ \name ->
+                withSystemTempDirectory "registry-name" $ \directory -> withCurrentDirectory directory $ do
+                    BS.writeFile name "{}"
+                    (_, used) <- runSaying UseRecords ["registry", "use", "--state-token", textOfValue token, "--config", name]
+                    createSymbolicLink name "link.json"
+                    let lines' = [["status", "--aid", "x"], ["registry", "fold"], ["wallet", "address"]]
+                        places = [(["--config", name], []), ([], [("SINGULAR_CONFIG", name)]), (["--config", "link.json"], [])]
+                    refused <- fmap concat . forM [(line, place) | line <- lines', place@(flags, _) <- places, take 1 line /= ["wallet"] || null flags] $ \(line, (flags, variable)) -> do
+                        (_, out, said) <- readCreateProcessWithExitCode (proc exe (line <> flags)){cwd = Just directory, env = Just (("HOME", directory) : variable)} ""
+                        pure [name <> ": " <> unwords line <> " " <> show (flags, variable) | any (`isInfixOf` (out <> said)) ["names an address", "leads to an address"]]
+                    pure ([name <> ": registry use: " <> used | not ("state token recorded in" `isInfixOf` used)] <> refused)
+            wrong `shouldBe` []
+        it "answers a request for help or for the version whatever the variable or the link names" $ do
+            exe <- builtCommand
+            let asked = ["--help"] : ["--version"] : [line <> ["--help"] | (line, _) <- commandsReadingSettings, line /= ["wallet", "balance"]] <> [["registry", "--help"], ["attestation", "--help"]]
+            wrong <- fmap concat . forM [(line, linked) | line <- asked, linked <- [False, True]] $ \(line, linked) ->
+                withSystemTempDirectory "registry-help" $ \directory -> do
+                    when linked $ createSymbolicLink fullAddress (directory </> "singular.json")
+                    let variable = [("SINGULAR_CONFIG", fullAddress) | not linked]
+                    (ended, out, said) <- readCreateProcessWithExitCode (proc exe line){cwd = Just directory, env = Just (("HOME", directory) : variable)} ""
+                    pure . map ((unwords line <> (if linked then ", a link" else ", the variable") <> ": ") <>) $
+                        ["says a part of the address" | any (`isInfixOf` (out <> said)) addressMarkers]
+                            <> ["ends " <> show ended <> ": " <> take 200 said | ended /= ExitSuccess]
+            (length wrong, take 12 wrong) `shouldBe` (0, [])
+        it "repeats no address given for another file or name, by an option or a variable, where ckeri says it" $ do
+            exe <- builtCommand
+            blueprint <- getEnv "KERI_ATTESTED_BLUEPRINT"
+            key <- makeAbsolute testKeyFile
+            let chain = ["--koios-url", "http://koios.invalid", "--network-magic", "42", "--blueprint", blueprint]
+                named = chain <> ["--state-token", T.unpack (renderStateToken otherAsset)]
+                signed = named <> ["--signing-key", key]
+                costs = ["--registration-cost", "1000000", "--minimum-tip", "500000", "--process-time", "90000", "--booking-width", "5000", "--max-equivocators", "1"]
+                reference = T.unpack (T.replicate 64 "1") <> "#0"
+                signing =
+                    [ ["registry", "deploy"] <> chain <> costs
+                    , ["registry", "register"] <> named <> ["--kli-export", "absent.json"]
+                    , ["registry", "advance"] <> named <> ["--aid", "x", "--rotation-export", "absent.json"]
+                    , ["registry", "fold"] <> named
+                    , ["registry", "return"] <> named <> ["--request", reference]
+                    , ["attestation", "publish"] <> named <> ["--attestation-reference-out", "reference.json"]
+                    , ["attestation", "burn"] <> named <> ["--token-name", "00", "--attestation-reference", "absent.json"]
+                    ]
+                byOption name =
+                    [ (["registry", "deploy"] <> chain <> ["--signing-key", key] <> costs <> ["--release-identity-out", name], [])
+                    , (["registry", "deploy"] <> chain <> ["--signing-key", key] <> costs <> ["--reference-record-out", name], [])
+                    , (["registry", "overlay"] <> named <> ["--overlay-out", name], [])
+                    , (["attestation", "publish"] <> signed <> ["--attestation-reference-out", name], [])
+                    , (["attestation", "mint"] <> signed <> ["--aid", "x", "--replies", "absent.json", "--attestation-reference", name], [])
+                    , (["attestation", "burn"] <> signed <> ["--token-name", name, "--attestation-reference", "absent.json"], [])
+                    ]
+                byVariable name =
+                    [(line, [(variable, name)]) | line <- signing, variable <- ["CWT_SIGNING_KEY", "CWT_SIGNING_KEY_VAULT"]]
+                        <> [(line, [("CWT_CONFIG_FILE", name)]) | line <- map (<> ["--signing-key", key]) signing <> [["registry", "overlay"] <> named <> ["--overlay-out", "o.ttl"], ["attestation", "read"] <> named <> ["--aid", "x"], ["status", "--aid", "x"] <> named, ["checkpoint", "--aid", "x"] <> named]]
+                fromWalletFile name =
+                    [(line, [("CWT_CONFIG_FILE", "wallet.yaml")], Just (setting, name)) | line <- signing, setting <- ["signing-key", "signing-key-vault"]]
+                cells =
+                    [ (line, variable, held, form)
+                    | (form, name) <- addressForms
+                    , (line, variable, held) <- [(line, variable, Nothing) | (line, variable) <- byOption name <> byVariable name] <> fromWalletFile name
+                    ]
+            wrong <- fmap concat . forM cells $ \(line, variable, held, form) ->
+                withSystemTempDirectory "registry-names" $ \directory -> do
+                    forM_ held $ \(setting, name) -> BL.writeFile (directory </> "wallet.yaml") (encode (object [Key.fromString setting .= name]))
+                    (ended, out, said) <- readCreateProcessWithExitCode (proc exe line){cwd = Just directory, env = Just (("HOME", directory) : variable)} ""
+                    let cell = unwords (take 2 line) <> ", " <> maybe (maybe (last (init line)) fst (listToMaybe variable)) (("wallet file " <>) . fst) held <> ", " <> form <> ": "
+                    pure . map (cell <>) $
+                        ["says a part of the address: " <> take 300 (out <> said) | any (`isInfixOf` (out <> said)) addressMarkers]
+                            <> ["ends in success" | ended == ExitSuccess]
+            (length wrong, take 8 wrong) `shouldBe` (0, [])
+        it "says no address a command was given in the reason or the fields of a failure it ends with" $
+            forM_ addressForms $ \(_, name) ->
+                withArgs ["registry", "advance", "--rotation-export", name] $ do
+                    let failing = finishCommand noTraceRequest "registry advance" $ \_ ->
+                            failWithFields ClientRefusal ("rotation-export-invalid: " <> name <> ": " <> name <> ": does not exist") [("file", toJSON name), ("rows", toJSON [object ["path" .= name]])]
+                    ((ran, out), said) <- atATerminal (capturing stdout (try @ExitCode failing))
+                    ran `shouldBe` Left (exitCodeOf ClientRefusal)
+                    (out <> said) `shouldContain` "rotation-export-invalid: "
+                    (out <> said) `shouldSatisfy` (\text -> not (any (`isInfixOf` text) addressMarkers))
+        it "names no folder and no link target that the line did not give" $
+            inScratch $ \directory _ asset _ -> withCurrentDirectory directory $ do
+                absent <- using False ("absent-folder" </> "settings.json") asset
+                (usedReceipt absent <> usedSaid absent) `shouldContain` "the folder it is in is not there"
+                (usedReceipt absent <> usedSaid absent) `shouldSatisfy` (not . ("there is no folder" `isInfixOf`))
+                createSymbolicLink ("kept-elsewhere" </> "settings.json") "plain.json"
+                through <- using False "plain.json" asset
+                usedOutcome through `shouldBe` Left (exitCodeOf ClientRefusal)
+                (usedReceipt through <> usedSaid through) `shouldContain` "the folder it is in is not there"
+                (usedReceipt through <> usedSaid through) `shouldSatisfy` (not . ("kept-elsewhere" `isInfixOf`))
+                exe <- builtCommand
+                blueprint <- getEnv "KERI_ATTESTED_BLUEPRINT"
+                let overlay = ["registry", "overlay", "--koios-url", "http://koios.invalid", "--network-magic", "42", "--blueprint", blueprint, "--state-token", T.unpack (renderStateToken otherAsset), "--overlay-out", "absent-output" </> "overlay.ttl"]
+                (_, out, said) <- readCreateProcessWithExitCode (proc exe overlay){cwd = Just directory, env = Just [("HOME", directory)]} ""
+                (out <> said) `shouldContain` "directory-missing: the folder it is in is not there"
+                (out <> said) `shouldSatisfy` (not . ("absent-output" `isInfixOf`))
+        it "shows a value found in the file only when it reads as a state token or a registry address" $
+            inScratch $ \_ file asset _ ->
+                forM_ [(key, value) | key <- ["state-token", "registry"], value <- ["\"https://user-secret:password-secret@host.invalid/p?key=query-secret#fragment-secret\"", "\"user-secret\"", "12", "{\"password-secret\": [\"query-secret\"]}"]] $ \(key, value) -> do
+                    BS.writeFile file (B8.pack ("{\"" <> key <> "\": " <> value <> "}"))
+                    held <- using False file asset
+                    usedOutcome held `shouldBe` Left (exitCodeOf ClientRefusal)
+                    (usedReceipt held <> usedSaid held) `shouldContain` (key <> " another value")
+                    (usedReceipt held <> usedSaid held) `shouldSatisfy` (\text -> not (any (`isInfixOf` text) addressMarkers))
+        it "still records at an ordinary path with an at sign, a colon or a space" $
+            forM_ ["me@corp.json", "http: local.json", "with space" </> "settings.json", "notes: 2026" </> "settings.json", "dir:1" </> "x@y.json", "http notes.json"] $ \name ->
+                withSystemTempDirectory "registry-path" $ \directory -> withCurrentDirectory directory $ do
+                    (token, _) <- theRegistry
+                    createDirectoryIfMissing True (takeDirectory name)
+                    (_, used) <- runSaying UseRecords ["registry", "use", "--state-token", textOfValue token, "--config", name]
+                    used `shouldContain` "state token recorded in"
+                    settingsKeys name `shouldReturn` [("state-token", token)]
+                    -- a deploy reads the file it is given, so there is one
+                    BS.writeFile name "{}"
+                    line <- deployLineWith ["--config", name]
+                    deployed <- runSaying DeployRecords line
+                    deployed `shouldSatisfy` fst
+                    map fst <$> settingsKeys name `shouldReturn` ["state-token"]
         it "registry use --replace: writes the state token and removes the other registry's name" $
             inScratch $ \_ file asset token -> do
                 address <- addressOf otherAsset
@@ -1104,6 +1271,150 @@ otherAsset = either (error . T.unpack) id (parseStateToken (T.pack (replicate 56
 
 addressOf :: Asset -> IO String
 addressOf asset = maybe (fail "the test network has no registry address") (pure . T.unpack) (renderRegistryAddress 42 asset)
+
+-- | A word each for the user, the password, the query and the fragment of an invented address.
+addressMarkers :: [String]
+addressMarkers = ["user-secret", "password-secret", "query-secret", "fragment-secret"]
+
+{- | Invented addresses given where a settings file is asked for: with a scheme and without, with white space in a part a path reads as a folder, and with the
+scheme spelled as a person might paste it.
+-}
+addressForms :: [(String, String)]
+addressForms =
+    [ ("a full address", "https://" <> user <> "@host.invalid/settings?" <> rest)
+    , ("an address with no scheme", user <> "@host.invalid/settings?" <> rest)
+    , ("a space in a folder", "https://" <> user <> "@host.invalid/a folder ?" <> rest <> "/settings.json")
+    , ("a new line in a folder", "https://" <> user <> "@host.invalid/a folder\n?" <> rest <> "/settings.json")
+    , ("a space before an upper-case scheme", " HTTPS://" <> user <> "@host.invalid/settings?" <> rest)
+    , ("a slash in the password", "https://" <> user <> "/word@host.invalid?" <> rest)
+    ]
+  where
+    user = "user-secret:password-secret"
+    rest = "key=query-secret#fragment-secret"
+
+-- | The first of those forms: an address as it is pasted.
+fullAddress :: String
+fullAddress = "https://user-secret:password-secret@host.invalid/settings?key=query-secret#fragment-secret"
+
+-- | Every command line of ckeri that reads a settings file, and whether it takes the file by @--config@.
+commandsReadingSettings :: [([String], Bool)]
+commandsReadingSettings =
+    [(line, True) | line <- [["status"], ["checkpoint"]] <> [["registry", verb] | verb <- registryVerbs] <> [["attestation", verb] | verb <- ["publish", "mint", "read", "burn"]]]
+        <> [(line, False) | line <- ["wallet"] : [["wallet", verb] | verb <- ["seal", "sign-tx", "bundle", "create", "address", "local-overlay", "sign", "submit", "send", "balance"]]]
+  where
+    registryVerbs = ["deploy", "register", "advance", "fold", "return", "overlay", "rules-package", "use"]
+
+-- | Where a settings file's name comes from: the line, the variable, or a link that leads to it.
+data NamePlace = ByFlag | ByVariable | ByLink | ByLinkFromVariable | ByDefaultLink | ByTwoLinks
+    deriving stock (Show, Eq, Enum, Bounded)
+
+-- | What the run would have come to, had the name been taken.
+data NameOutcome = UseRecords | UseAlreadyThere | UseAnother | UseCannotWrite | UseHeld | DeployRecords | DeployStops | DeployUnknown | DeploySignsElsewhere
+    deriving stock (Show, Eq, Ord, Enum, Bounded)
+
+-- | A folder and everything in it: each file with its bytes and each link with where it leads.
+snapshotOf :: FilePath -> IO [(FilePath, String)]
+snapshotOf root = concat <$> (listDirectory root >>= mapM entry . sort)
+  where
+    entry name = do
+        let path = root </> name
+        linked <- pathIsSymbolicLink path
+        folder <- doesDirectoryExist path
+        if linked
+            then pure [(path, "a link")]
+            else
+                if folder
+                    then ((path, "a folder") :) <$> snapshotOf path
+                    else (\bytes -> [(path, B8.unpack bytes)]) <$> BS.readFile path
+
+-- | An action with @SINGULAR_CONFIG@ as given, and as it was before again after.
+withSettingsVariable :: Maybe String -> IO a -> IO a
+withSettingsVariable value action = do
+    before <- lookupEnv "SINGULAR_CONFIG"
+    let set = maybe (unsetEnv "SINGULAR_CONFIG") (setEnv "SINGULAR_CONFIG")
+    bracket_ (set value) (set before) action
+
+-- | The line of a deploy over test doubles, its signer the test key, with what the example adds.
+deployLineWith :: [String] -> IO [String]
+deployLineWith more = do
+    blueprint <- getEnv "KERI_ATTESTED_BLUEPRINT"
+    key <- makeAbsolute testKeyFile
+    pure $
+        ["registry", "deploy", "--blueprint", blueprint, "--koios-url", "http://koios.invalid", "--network-magic", "42", "--signing-key", key]
+            <> ["--registration-cost", "1000000", "--minimum-tip", "500000", "--process-time", "90000", "--booking-width", "5000", "--max-equivocators", "1"]
+            <> more
+
+{- | Run a line as the command reads and runs it, over test doubles for the chain, at a terminal: whether the writer of a deploy was entered, and
+everything that was said, the refusal of a line that was not read among it.
+-}
+runSaying :: NameOutcome -> [String] -> IO (Bool, String)
+runSaying outcome line =
+    parseInstructionsFor line >>= \case
+        Left refused -> pure (False, show refused)
+        Right instructions -> do
+            entered <- newIORef False
+            chainRef <- newIORef (newChain walletOutputs)
+            let writer :: DeployWriter
+                writer _ _ _ _ _ body = do
+                    writeIORef entered True
+                    let faults = case outcome of
+                            DeployUnknown -> noFaults{failObservationAt = Just 10}
+                            _ -> noFaults
+                    answered <- body (runOver (scripted faults chainRef))
+                    case outcome of
+                        DeployStops -> throwIO (CommandFailure Partial "the run stopped after its last step" [])
+                        _ -> pure answered
+            command <- case instructions of
+                RegistryUse settings -> pure (runRegistryUse settings)
+                RegistryDeploy settings -> pure (runRegistryDeployWith writer settings)
+                _ -> fail "the line was taken for another command"
+            ((_, out), said) <- atATerminal (capturing stdout (try @ExitCode command))
+            (,out <> said) <$> readIORef entered
+
+{- | One cell of the table: the address as the settings file's name, from one place, before one outcome. What is wrong with what the command did, if
+anything is.
+-}
+refusedName :: Value -> (String, String) -> NamePlace -> NameOutcome -> IO [String]
+refusedName token (form, name) place outcome =
+    withSystemTempDirectory "registry-name" $ \directory -> withCurrentDirectory directory $ do
+        -- what the run would find at the name, were it taken
+        let schemeless = form == "an address with no scheme"
+        unless (outcome == UseCannotWrite || schemeless) $ createDirectoryIfMissing True (takeDirectory (directory </> name))
+        let holds value = BS.writeFile (directory </> name) (B8.pack ("{\"state-token\": \"" <> value <> "\"}"))
+        unless schemeless $ case outcome of
+            UseAlreadyThere -> holds (textOfValue token)
+            UseAnother -> holds (T.unpack (renderStateToken otherAsset))
+            UseHeld -> BS.writeFile (directory </> name <> ".ckeri-writing") ""
+            -- a deploy reads the settings file it is given, so the run has one to read
+            _ | outcome >= DeployRecords -> BS.writeFile (directory </> name) "{}"
+            _ -> pure ()
+        (flags, variable, sentence) <- case place of
+            ByFlag -> pure (["--config", name], Nothing, "--config names an address, not a settings file")
+            ByVariable -> pure ([], Just name, "SINGULAR_CONFIG names an address, not a settings file")
+            ByLink -> linked "link.json" name (["--config", "link.json"], Nothing)
+            ByLinkFromVariable -> linked "link.json" name ([], Just "link.json")
+            ByDefaultLink -> linked "singular.json" name ([], Nothing)
+            ByTwoLinks -> createSymbolicLink name "second.json" >> linked "link.json" "second.json" (["--config", "link.json"], Nothing)
+        signer <- case outcome of
+            DeploySignsElsewhere -> pure ["--wallet-address", bech32Address walletAddress, "--bundle", directory </> "bundle"]
+            _ -> pure []
+        line <-
+            if outcome >= DeployRecords
+                then deployLineWith (signer <> flags)
+                else pure (["registry", "use", "--state-token", textOfValue token] <> flags)
+        before <- snapshotOf directory
+        (entered, said) <- withSettingsVariable variable (runSaying outcome line)
+        after <- snapshotOf directory
+        let cell = form <> ", " <> show place <> ", " <> show outcome <> ": "
+        pure . map (cell <>) $
+            ["says a part of the address" | any (`isInfixOf` said) addressMarkers]
+                <> ["does not refuse in its sentence" | not (sentence `isInfixOf` said)]
+                <> ["entered the deployment" | entered]
+                <> ["changed the folder" | before /= after]
+  where
+    linked link target (flags, variable) = do
+        createSymbolicLink target link
+        pure (flags, variable, link <> " is a link that leads to an address")
 
 -- | A scratch folder, the settings file's path in it, and the registry a successful deploy names, as the asset and as printed.
 inScratch :: (FilePath -> FilePath -> Asset -> Value -> IO a) -> IO a

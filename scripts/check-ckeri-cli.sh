@@ -41,9 +41,10 @@ hidden='(an address, not shown)'
 read_line=(--aid x --koios-url https://one.invalid --network-magic 42)
 some_token="$(printf '1%.0s' {1..56}).$(printf '1%.0s' {1..64})"
 
+stray_variable=() # NAME=VALUE pairs the rows that follow run with
 stray_run() { # stray_run ARGUMENT...: sets stray_output and stray_status
   stray_status=0
-  stray_output="$(cd "$stray_home" && env -i HOME="$stray_home" "$ckeri" "$@" 2>&1 </dev/null)" || stray_status=$?
+  stray_output="$(cd "$stray_home" && env -i HOME="$stray_home" "${stray_variable[@]}" "$ckeri" "$@" 2>&1 </dev/null)" || stray_status=$?
 }
 stray_wrong() { # stray_wrong WHY ARGUMENT...
   local why="$1"
@@ -100,7 +101,7 @@ for verb in deploy fold return advance; do
 done
 
 # refusals that repeat a file path, when the path given is an address
-says 2 "ckeri: the config file $shown does not exist" status "${read_line[@]}" --config "$secret"
+says 2 "ckeri: --config names an address, not a settings file" status "${read_line[@]}" --config "$secret"
 says 2 "ckeri: the wallet configuration file does not exist: $shown" status "${read_line[@]}" --wallet-config "$secret"
 says 1 "ckeri: blueprint-unreadable: $shown: no such file" status --aid ED9EB3sEfZ0Uu8wCzH2iXhRgyNUTqXzJ4bBRT8T1Hfu1 "${read_line[@]:2}" --state-token "$some_token" --blueprint "$secret"
 for flag in --signing-key --signing-key-vault; do
@@ -108,6 +109,48 @@ for flag in --signing-key --signing-key-vault; do
 done
 silent 10 registry fold "${read_line[@]:2}" --state-token "$some_token" --blueprint none.json --signing-key no-key --pending "$secret"
 silent 10 registry return "${read_line[@]:2}" --state-token "$some_token" --blueprint none.json --signing-key no-key --request "$secret"
+
+# An address is no settings file's name: every command that reads a settings file refuses it, named by the variable or
+# reached through a link, and a request for help or for the version is answered all the same.
+settings_readers=(status checkpoint 'registry deploy' 'registry register' 'registry advance' 'registry fold'
+  'registry return' 'registry overlay' 'registry rules-package' 'registry use' 'attestation publish' 'attestation mint'
+  'attestation read' 'attestation burn' wallet 'wallet seal' 'wallet sign-tx' 'wallet bundle' 'wallet create'
+  'wallet address' 'wallet local-overlay' 'wallet sign' 'wallet submit' 'wallet send')
+refused_by_every_reader() { # refused_by_every_reader SENTENCE
+  local command words
+  for command in "${settings_readers[@]}"; do
+    read -ra words <<<"$command"
+    says 2 "ckeri: $1" "${words[@]}"
+  done
+}
+answered_all_the_same() {
+  local command words
+  silent 0 --help
+  silent 0 --version
+  for command in "${settings_readers[@]}"; do
+    read -ra words <<<"$command"
+    silent 0 "${words[@]}" --help
+  done
+}
+stray_variable=("SINGULAR_CONFIG=$secret")
+refused_by_every_reader 'SINGULAR_CONFIG names an address, not a settings file'
+answered_all_the_same
+stray_variable=()
+ln -s "$secret" "$stray_home/singular.json"
+refused_by_every_reader 'singular.json is a link that leads to an address'
+answered_all_the_same
+rm "$stray_home/singular.json"
+
+# an address given for another file, by a variable or an option, where ckeri says what went wrong
+stray_variable=("CWT_CONFIG_FILE=$secret")
+says 2 "ckeri: the wallet configuration file does not exist: $shown" status "${read_line[@]}"
+says 2 "ckeri: the wallet configuration file does not exist: $shown" registry fold "${read_line[@]:2}"
+for variable in CWT_SIGNING_KEY CWT_SIGNING_KEY_VAULT; do
+  stray_variable=("$variable=$secret")
+  silent 10 registry fold "${read_line[@]:2}" --state-token "$some_token"
+done
+stray_variable=()
+silent 10 registry overlay "${read_line[@]:2}" --state-token "$some_token" --overlay-out "$secret"
 
 # what stays as it was: a known option with no value, and two signers, which is no option given twice
 says 1 "Unrecognised args: --qualified-export" status "${read_line[@]}" --qualified-export

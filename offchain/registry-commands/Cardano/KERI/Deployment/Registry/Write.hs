@@ -39,6 +39,7 @@ import Cardano.KERI.AID.Consumer (Release (..))
 import Cardano.KERI.AID.Release (ReleaseIdentity (..))
 import Cardano.KERI.Deployment.LiveRuntime (decodePaymentAddress)
 import Cardano.KERI.Deployment.Registry (stateTokenName)
+import Cardano.KERI.Deployment.Registry.Addresses (sayingNoAddress)
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..))
 import Cardano.KERI.Deployment.Registry.KeySource (OpenedSigner (..))
 import Cardano.KERI.Deployment.Registry.LedgerRefusal (namingLedgerRefusals)
@@ -214,7 +215,7 @@ finishCommand request command body = do
     made <- newIORef Nothing
     code <- withCommandTracing request $ \tracer ->
         finishNaming (filter (`notElem` map fst listedValues) (resultKeysOf command)) tracer command Nothing $ do
-            answered <- namingLedgerRefusals (body tracer)
+            answered <- sayingNoAddress (namingLedgerRefusals (body tracer))
             writeIORef made (Just answered)
             pure answered
     terminal <- fromRight False <$> try @IOException (hIsTerminalDevice stdout)

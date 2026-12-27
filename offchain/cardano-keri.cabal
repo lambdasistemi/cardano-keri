@@ -429,6 +429,7 @@ library registry-commands
     , unix
 
   exposed-modules:
+    Cardano.KERI.Deployment.Registry.Addresses
     Cardano.KERI.Deployment.Registry.Command.Advance
     Cardano.KERI.Deployment.Registry.Command.Attestation
     Cardano.KERI.Deployment.Registry.Command.Common

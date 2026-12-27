@@ -6,7 +6,8 @@ Description : Record a registry's state token in the settings file (#912)
 that Singular's reader reads (@--config@, @SINGULAR_CONFIG@, else @singular.json@ in the working directory), so that the
 commands after them need no @--state-token@. The file's other keys stay, and it is written whole or not at all. A file that
 names another registry, under @state-token@ or @registry@, is not changed without @--replace@. One ckeri at a time writes it,
-as git writes its index: through a new file of one fixed name beside it.
+as git writes its index: through a new file of one fixed name beside it. A name that is an address, or a link that leads to
+one, is no settings file's: the line is refused before anything is read, so that nothing said later of the file can hold one.
 -}
 module Cardano.KERI.Deployment.Registry.Command.Use (
     RegistryUseSettings (..),
@@ -16,8 +17,10 @@ module Cardano.KERI.Deployment.Registry.Command.Use (
     recordingSaid,
     recordCommand,
     shellWord,
+    leadsToAddress,
 ) where
 
+import Cardano.KERI.Deployment.Registry.Addresses (refusedAsAddress)
 import Cardano.KERI.Deployment.Registry.Write (errorsAreATerminal, finishCommand, say)
 import Control.Concurrent (threadDelay)
 import Control.Exception (IOException, bracket, mask_, throwIO, try)
@@ -30,7 +33,7 @@ import Data.Bits (complement)
 import Data.ByteString qualified as BS
 import Data.ByteString.Lazy qualified as BL
 import Data.Char (isAsciiLower, isAsciiUpper, isDigit)
-import Data.Either (fromLeft)
+import Data.Either (fromLeft, isRight)
 import Data.IORef (IORef, newIORef, readIORef, writeIORef)
 import Data.Text qualified as T
 import Singular.CLI.Failure (failWithFields)
@@ -115,9 +118,11 @@ recordStateToken replace file token =
             | key == "state-token" -> either (const Nothing) Just (parseStateToken text)
             | otherwise -> either (const Nothing) (Just . snd) (parseRegistryAddress text)
         _ -> Nothing
+    -- the file may hold anything: only a value that names a registry is repeated
     shown = \case
-        String text -> text
-        other -> T.pack (show other)
+        String text
+            | isRight (parseStateToken text) || isRight (parseRegistryAddress text) -> text
+        _ -> "another value"
 
 {- | The file a path names: itself, or the file at the end of its links, which need not be there yet. The links are kept, and the
 file they name is the one written.
@@ -132,6 +137,20 @@ linkedFile hops path =
         Right True
             | hops == 0 -> ioError (userError "its links lead back to one another")
             | otherwise -> getSymbolicLinkTarget path >>= linkedFile (hops - 1) . (takeDirectory path </>)
+
+-- | Whether a path is a link that leads, by itself or through further links, to a name that is an address.
+leadsToAddress :: FilePath -> IO Bool
+leadsToAddress = follow (40 :: Int)
+  where
+    follow hops path =
+        try @IOException (getSymbolicLinkTarget path) >>= \case
+            Left _ -> pure False
+            Right target ->
+                -- the target is judged as a name given in the link's folder
+                refusedAsAddress (takeDirectory path) target >>= \address ->
+                    if address || hops == 0
+                        then pure address
+                        else follow (hops - 1) (takeDirectory path </> target)
 
 -- | The keys of the settings file: none when there is no file.
 readSettings :: FilePath -> IO (Either String Object)
@@ -165,7 +184,7 @@ claiming new = bracket (claim (40 :: Int)) release
             Left failure
                 | isAlreadyExistsError failure, left > 0 -> threadDelay 50_000 >> claim (left - 1)
                 | isAlreadyExistsError failure -> pure HeldByAnother
-                | isDoesNotExistError failure -> pure (NotMade ("cannot be written: there is no folder " <> takeDirectory new))
+                | isDoesNotExistError failure -> pure (NotMade "cannot be written: the folder it is in is not there")
                 | otherwise -> pure (NotMade ("cannot be written: " <> ioeGetErrorString failure))
     release = \case
         Claimed handle ours -> do

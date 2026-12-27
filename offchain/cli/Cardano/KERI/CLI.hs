@@ -27,9 +27,10 @@ import Cardano.KERI.CLI.Backend (
     readSettingsParser,
  )
 import Cardano.KERI.CLI.SharedSettings (readCommands, readFlagNames, sharedSettingsArgs)
+import Cardano.KERI.Deployment.Registry.Addresses (hidingAddresses, shownArgument, withoutSecrets)
 import Cardano.KERI.Deployment.Registry.Command.Advance (RegistryAdvanceSettings, runRegistryAdvance)
 import Cardano.KERI.Deployment.Registry.Command.Attestation (AttestationBurnSettings, AttestationMintSettings, AttestationPublishSettings, AttestationReadSettings, runAttestationBurn, runAttestationMint, runAttestationPublish, runAttestationRead)
-import Cardano.KERI.Deployment.Registry.Command.Common (RegistryResolver, productionResolver, shownArgument, withoutSecrets)
+import Cardano.KERI.Deployment.Registry.Command.Common (RegistryResolver, productionResolver)
 import Cardano.KERI.Deployment.Registry.Command.Deploy (
     RegistryDeploySettings,
     runRegistryDeploy,
@@ -45,6 +46,7 @@ import Cardano.KERI.Deployment.Registry.Command.Line (
     registrySettingsOf,
     renderRefusal,
     retiredRefusal,
+    settingsNameRefusal,
  )
 import Cardano.KERI.Deployment.Registry.Command.Overlay (RegistryOverlaySettings, runRegistryOverlayWith)
 import Cardano.KERI.Deployment.Registry.Command.Read (ProviderReadOpener, RegistryReadFlags (..), RegistryReadMode (..), openRegistryProviderRead, registryReadFlagsParser, registryReadMode, runRegistryReadbackOver)
@@ -172,7 +174,7 @@ parseInstructionsFor args = case args of
     group : _ | group `elem` ["registry", "attestation"] -> do
         environment <- getEnvironment
         request <- readRegistryRequestIn environment args
-        pure (registryInstructions args request)
+        pure (registryInstructions environment args request)
     _ -> do
         shared <- sharedReadArgs args
         case shared of
@@ -296,18 +298,20 @@ sharedReadArgs args = do
     environment <- getEnvironment
     shared <- maybe (sharedSettingsArgs environment args) (pure . Left) (retiredRefusal environment args)
     pure $ case shared of
-        Left err -> Left (ParseError Nothing (ParseErrorCheckFailed False (intercalate "\n" (refusalLines args err))) :| [])
+        Left err -> Left (ParseError Nothing (ParseErrorCheckFailed False (hidingAddresses environment args (intercalate "\n" (refusalLines args err)))) :| [])
         Right readArgs -> Right readArgs
 
 -- | A registry command line, read by the shared reader: the command's settings, or the refusal as the reader prints it.
-registryInstructions :: [String] -> Either CLIError RegistryRequest -> Either (NonEmpty ParseError) Instructions
-registryInstructions args request = case request of
+registryInstructions :: [(String, String)] -> [String] -> Either CLIError RegistryRequest -> Either (NonEmpty ParseError) Instructions
+registryInstructions environment args request = case request of
     Left err -> refused err
     Right (AskedHelp page) -> Right (RegistryHelp page)
     Right (RunUse s) -> Right (RegistryUse s)
     Right (RunLine line) -> either refused (Right . instructionOf) (registrySettingsOf line)
   where
-    refused err = Left (ParseError Nothing (ParseErrorCheckFailed False (intercalate "\n" (refusalLines args err))) :| [])
+    refused err = Left (ParseError Nothing (ParseErrorCheckFailed False (said err)) :| [])
+    -- a line refusal hides the addresses of its words; those a variable holds are hidden here
+    said = hidingAddresses environment args . intercalate "\n" . refusalLines args
     instructionOf = \case
         DeploySettingsOf s -> RegistryDeploy s
         RegisterSettingsOf s -> RegistryRegister s
@@ -332,16 +336,23 @@ registryRefusalLines = snd . registryRefusalOutcome
 
 {- | @ckeri wallet …@: the wallet command tree of cardano-wallet-tools, mounted unchanged under @wallet@ and run by Singular's mount over this program's name. The
 line is handed to the library as it stands; the one thing read first is the names the shared settings replaced, which are refused by name, with the setting
-that replaces each, before the library reads anything (the variables and the flags of ckeri and Singular, and the keys of @singular.json@). The status of the run
-is the library's.
+that replaces each, before the library reads anything (the variables and the flags of ckeri and Singular, and the keys of @singular.json@). A settings file named
+by an address is refused before that reading; a request for help or for the version is then answered with the file left unread. The status of the run is the
+library's.
 -}
 runWalletMount :: [(String, String)] -> [String] -> IO ExitCode
 runWalletMount environment args = case retiredRefusal environment args of
     Just err -> refused (renderRefusal err)
     Nothing ->
-        refuseRetiredSettings environment >>= \case
-            Left err -> refused (renderRefusal err)
-            Right () -> runWalletTree "ckeri" environment args
+        -- no wallet command takes --config: the file is the variable's, or singular.json
+        settingsNameRefusal environment [] >>= \case
+            Just err
+                | any (`elem` ["--help", "-h", "--version"]) args -> runWalletTree "ckeri" environment args
+                | otherwise -> refused (renderRefusal err)
+            Nothing ->
+                refuseRetiredSettings environment >>= \case
+                    Left err -> refused (renderRefusal err)
+                    Right () -> runWalletTree "ckeri" environment args
   where
     refused sentence = hPutStrLn stderr ("ckeri: " <> sentence) >> pure refusalExit
 

@@ -40,6 +40,7 @@ module Cardano.KERI.Deployment.Registry.Command.Common (
     resolverOverAccess,
     readExport,
     parseRequestReference,
+    shownArgument,
     withoutSecrets,
     renderAddress,
     openSignerFor,
@@ -422,17 +423,24 @@ readExport identity path = do
                 Nothing -> parseInceptionExport stream
                 Just bound -> (\(opening, _, _) -> opening) <$> replayJointExport bound stream
 
+-- | An argument as the option it opens with and the word it holds: of @--name=value@ the word is the value, of any other argument the whole of it.
+optionAndWord :: String -> (String, String)
+optionAndWord argument = case break (== '=') argument of
+    (option@('-' : '-' : _), '=' : value) -> (option <> "=", value)
+    _ -> ("", argument)
+
+-- | An argument as it may be repeated: its word as 'shownWord' shows it, behind its option.
+shownArgument :: String -> String
+shownArgument argument = let (option, word) = optionAndWord argument in option <> shownWord word
+
 {- | A refusal's text with every word of the command line that 'shownWord' does not show as typed replaced by what it shows, so that no user, password,
-query or fragment of an address is repeated. Of @--name=value@ the word is the value.
+query or fragment of an address is repeated.
 -}
 withoutSecrets :: [String] -> String -> String
 withoutSecrets args said =
-    foldl shown said (sortOn (Down . length) [word | word <- map valueOf args, shownWord word /= word])
+    foldl shown said (sortOn (Down . length) [word | word <- map (snd . optionAndWord) args, shownWord word /= word])
   where
     shown text word = T.unpack (T.replace (T.pack word) (T.pack (shownWord word)) (T.pack text))
-    valueOf argument = case break (== '=') argument of
-        ('-' : '-' : _, '=' : value) -> value
-        _ -> argument
 
 -- | A booking output as @<transaction id>#<index>@.
 parseRequestReference :: String -> Either String TxIn

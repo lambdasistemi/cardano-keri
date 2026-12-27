@@ -105,6 +105,92 @@ silent 10 registry return "${read_line[@]:2}" --state-token "$some_token" --blue
 says 1 "Unrecognised args: --qualified-export" status "${read_line[@]}" --qualified-export
 says 2 "ckeri: Unrecognised args: --signing-key-vault b" registry fold "${read_line[@]:2}" --signing-key a --signing-key-vault b
 
+# The switches the command-line library takes of its own: it reads such a line itself and prints what it finds there.
+# The lines are the product of the command, the switch, where the switch stands, where the address stands and whether
+# the line is complete, and none of them may print a part of the address. Four run at a time.
+keyed='https://SECRET-USER:SECRET-PW@example.invalid/path?probe=SECRET-QUERY#SECRET-FRAGMENT'
+switch_lines() { # one line of words a case; no word holds a space
+  local command switch position place line words rest
+  for command in none status checkpoint; do
+    for switch in --version --render-man-page --render-reference-documentation --render-nix-options \
+      --bash-completion-script --zsh-completion-script --fish-completion-script --query-opt-env-conf-completion \
+      --run-settings-check --debug-optparse --help none; do
+      for position in before after end; do
+        for place in bare misspelled-joined misspelled provider second; do
+          for line in complete incomplete; do
+            rest=()
+            if [[ $line == complete ]]; then
+              rest=(--aid x --network-magic 42)
+              [[ $place == provider ]] || rest+=(--koios-url https://one.invalid)
+            elif [[ $place == second ]]; then
+              rest=(--koios-url https://one.invalid)
+            fi
+            case $place in
+              bare) rest+=("$keyed") ;;
+              misspelled-joined) rest+=("--koios-ur=$keyed") ;;
+              misspelled) rest+=(--koios-ur "$keyed") ;;
+              provider | second) rest+=(--koios-url "$keyed") ;;
+            esac
+            words=()
+            [[ $switch == none || $position != before ]] || words+=("$switch")
+            [[ $command == none ]] || words+=("$command")
+            [[ $switch == none || $position != after ]] || words+=("$switch")
+            words+=("${rest[@]}")
+            [[ $switch == none || $position != end ]] || words+=("$switch")
+            printf '%s\n' "${words[*]}"
+          done
+        done
+      done
+    done
+  done
+}
+switch_part() { # switch_part PART: every fourth line from the PART-th, naming each that prints a part of the address
+  local number=0 line words said
+  while read -r line; do
+    ((number++ % 4 == $1)) || continue
+    read -ra words <<<"$line"
+    said="$(cd "$stray_home" && env -i HOME="$stray_home" timeout 60 "$ckeri" "${words[@]}" 2>&1 </dev/null)" || true
+    [[ "$said" != *SECRET-* ]] || printf 'ckeri %s\n' "$line"
+  done <"$stray_home/lines"
+}
+switch_lines | sort -u >"$stray_home/lines"
+switch_count="$(wc -l <"$stray_home/lines")"
+[[ "$switch_count" -ge 900 ]] || { printf 'only %s switch lines were made\n' "$switch_count" >&2; exit 1; }
+switch_parts=()
+for part in 0 1 2 3; do
+  switch_part "$part" >"$stray_home/printed.$part" &
+  switch_parts+=("$!")
+done
+for part in "${switch_parts[@]}"; do wait "$part"; done
+switch_printed="$(cat "$stray_home"/printed.[0-3])"
+if [[ -n "$switch_printed" ]]; then
+  printf '%s of %s lines with a library switch printed a part of the address, among them:\n%s\n' \
+    "$(wc -l <<<"$switch_printed")" "$switch_count" "$(sort <<<"$switch_printed" | head -20)" >&2
+  stray_failed=1
+fi
+
+# A good line with a keyed provider address runs, to the refusal a run gives where no registry is chosen; so does a
+# line with a capability switch of the library. A diagnostic switch that would run the command on the address cut down
+# is refused instead, and the command does not run.
+reaches_the_run() { # reaches_the_run ARGUMENT...
+  stray_run "$@"
+  if grep -q SECRET <<<"$stray_output"; then stray_wrong 'printed a secret part of an address' "$@"
+  elif [[ "$stray_status" -ne 1 ]] || ! grep -q '^ckeri: registry-not-selected: ' <<<"$stray_output"; then
+    stray_wrong 'should run as far as the choice of a registry' "$@"
+  fi
+}
+for address in https://one.invalid "$keyed"; do
+  reaches_the_run status --aid x --koios-url "$address" --network-magic 42
+done
+reaches_the_run status "${read_line[@]}" --settings-capabilities-disable-x
+reaches_the_run status "${read_line[@]}" --settings-capabilities-enable-x
+reaches_the_run status "${read_line[@]}" --debug-optparse
+stray_run status --aid x --koios-url "$keyed" --network-magic 42 --debug-optparse
+if grep -q SECRET <<<"$stray_output" || grep -q 'registry-not-selected' <<<"$stray_output" ||
+  ! grep -q '^ckeri: not run: ' <<<"$stray_output" || [[ "$stray_status" -ne 1 ]]; then
+  stray_wrong 'should be refused without running' status --aid x --koios-url "$keyed" --network-magic 42 --debug-optparse
+fi
+
 [[ "$stray_failed" -eq 0 ]] || exit 1
 echo "ckeri refusals repeat no user, password, query or fragment of an address: OK"
 

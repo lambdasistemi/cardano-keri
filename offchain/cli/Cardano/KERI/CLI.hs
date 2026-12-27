@@ -14,7 +14,7 @@ module Cardano.KERI.CLI (
     runInstructions,
     runInstructionsWith,
     parseInstructionsFor,
-    readByOptEnvConf,
+    runReadLine,
     sharedReadArgs,
     runWalletMount,
     versionRows,
@@ -29,7 +29,7 @@ import Cardano.KERI.CLI.Backend (
 import Cardano.KERI.CLI.SharedSettings (readCommands, readFlagNames, sharedSettingsArgs)
 import Cardano.KERI.Deployment.Registry.Command.Advance (RegistryAdvanceSettings, runRegistryAdvance)
 import Cardano.KERI.Deployment.Registry.Command.Attestation (AttestationBurnSettings, AttestationMintSettings, AttestationPublishSettings, AttestationReadSettings, runAttestationBurn, runAttestationMint, runAttestationPublish, runAttestationRead)
-import Cardano.KERI.Deployment.Registry.Command.Common (RegistryResolver, productionResolver, withoutSecrets)
+import Cardano.KERI.Deployment.Registry.Command.Common (RegistryResolver, productionResolver, shownArgument, withoutSecrets)
 import Cardano.KERI.Deployment.Registry.Command.Deploy (
     RegistryDeploySettings,
     runRegistryDeploy,
@@ -66,7 +66,7 @@ import OptEnvConf.Terminal (getTerminalCapabilitiesFromHandle)
 import Singular.CLI.Command (CLIError (..), refuseRetiredSettings, renderCLIError, renderCLIErrorFor)
 import Singular.CLI.WalletMount (runWalletTree, walletIdentityLine)
 import Singular.Registry.ProviderAddress (shownWord)
-import System.Environment (getEnvironment)
+import System.Environment (getEnvironment, withArgs)
 import System.Exit (ExitCode, exitFailure)
 import System.IO (hPutStrLn, stderr)
 import Text.Colour (renderChunksText)
@@ -180,7 +180,7 @@ parseInstructionsFor args = case args of
 
 {- | The line of @checkpoint@, @status@ or of no command, as opt-env-conf reads it, given the arguments 'sharedReadArgs' made of it. A refused line
 comes with the library's errors and, where ckeri says the refusal in place of the library, the text it says; the status stays the library's, 1.
-The shipped command and 'parseInstructionsFor' both read through this.
+'runReadLine' and 'parseInstructionsFor' both read through this.
 -}
 readByOptEnvConf :: [String] -> IO (Either (NonEmpty ParseError, Maybe String) Instructions)
 readByOptEnvConf readArgs = do
@@ -196,6 +196,25 @@ readByOptEnvConf readArgs = do
     case parsed of
         Right instructions -> pure (Right instructions)
         Left errors -> Left . (,) errors <$> saidByCkeri readArgs errors
+
+{- | Run the line of @checkpoint@, @status@ or of no command, given the arguments 'sharedReadArgs' made of it. A refusal ckeri says itself is printed and
+ends with the library's status, 1. Of any other line the library prints its pages and its refusals, reading the line a second time with its own switches:
+it is given each argument as 'shownArgument' shows it, so that nothing it prints holds a secret part of an address. Where that differs from the line as
+typed, the command runs from the reading of the typed line, and what the library read is never run.
+-}
+runReadLine :: Version -> String -> [String] -> IO ()
+runReadLine version description readArgs =
+    readByOptEnvConf readArgs >>= \case
+        Left (_, Just refusal) -> refused refusal
+        Right instructions | shown /= readArgs, not (any takenByLibrary readArgs) -> runInstructions instructions
+        _ -> do
+            instructions <- withArgs shown (Opt.runSettingsParser version description)
+            if shown == readArgs
+                then runInstructions instructions
+                else refused "ckeri: not run: an address on this line holds parts that are not repeated; run it without the diagnostic switch"
+  where
+    shown = map shownArgument readArgs
+    refused sentence = hPutStrLn stderr sentence >> exitFailure
 
 {- | What ckeri says of a refused line where the library would repeat its words. Words it did not take, and a word in the command's place, are said in
 the registry commands' sentences; any other refusal that would repeat a part of an address is the library's own without it. 'Nothing' leaves the line to
@@ -227,15 +246,21 @@ strayWords :: [String] -> [String] -> Maybe CLIError
 strayWords readArgs leftovers = case filter ("-" `isPrefixOf`) leftovers of
     [] -> Just (UnknownCommand (map shownWord (take 1 (filter (`elem` readCommands) readArgs) <> leftovers)))
     flag : _
-        | name `notElem` (readFlagNames <> librarySwitches) -> Just (BadValue (shownWord name) "is not a flag ckeri reads")
+        | name `notElem` (readFlagNames <> pageSwitches), not (takenByLibrary name) -> Just (BadValue (shownWord name) "is not a flag ckeri reads")
         | length [() | argument <- readArgs, takeWhile (/= '=') argument == name] > 1 -> Just (BadValue name "is given twice: give it once")
         | otherwise -> Nothing
       where
         name = takeWhile (/= '=') flag
 
--- | The switches opt-env-conf takes of its own, ahead of the commands' settings.
-librarySwitches :: [String]
-librarySwitches =
+-- | Whether opt-env-conf takes a word out of a line, wherever it stands, before it reads the rest.
+takenByLibrary :: String -> Bool
+takenByLibrary word =
+    word `elem` ["--help", "-h", "--debug-optparse", "--run-settings-check"]
+        || any (`isPrefixOf` word) ["--settings-capabilities-disable-", "--settings-capabilities-enable-"]
+
+-- | The switches opt-env-conf reads beside the commands' settings, for its pages and its completion.
+pageSwitches :: [String]
+pageSwitches =
     [ "--version"
     , "--render-man-page"
     , "--render-reference-documentation"
@@ -244,8 +269,6 @@ librarySwitches =
     , "--zsh-completion-script"
     , "--fish-completion-script"
     , "--query-opt-env-conf-completion"
-    , "--run-settings-check"
-    , "--debug-optparse"
     ]
 
 {- | The arguments opt-env-conf reads for a line: for @checkpoint@ and @status@ the line with the settings Singular's reader gives (the variables

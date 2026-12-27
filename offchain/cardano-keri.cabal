@@ -520,7 +520,6 @@ executable ckeri
   build-depends:
     , base
     , cardano-keri:cli
-    , opt-env-conf      >=0.13 && <0.16
 
   ghc-options:      -threaded
 

@@ -1201,7 +1201,7 @@ async function vacuityPass(coreText, work, leanRoot) {
     const r = checkFabricated(core, leanRoot);
     const hit = r.problems.find(x => x.startsWith(`fabricated violation ${name}:`) && /holds on a record built to violate it/.test(x));
     if (!hit) problems.push(`vacuity: ${name} made unconditionally true was not caught by its fabricated violation (${r.problems.length ? r.problems.slice(0, 2).join(' | ') : 'no problem reported'})`);
-    const others = r.problems.filter(x => !x.startsWith(`fabricated violation ${name}:`));
+    const others = [...each('problems of the vacuous core sorted', r.problems)].filter(x => !x.startsWith(`fabricated violation ${name}:`));
     if (others.length) problems.push(`vacuity: making ${name} true reddened other rows: ${others.slice(0, 2).join(' | ')}`);
   }
   problems.push(...executedAll('vacuity rows', names.length, ran));
@@ -1343,7 +1343,7 @@ async function selftest(work) {
   const htmlText = readFileSync(HTML, 'utf8');
   const controlCore = await import(pathToFileURL(CORE).href);
   const controlCorpus = JSON.parse(readFileSync(CORPUS, 'utf8'));
-  const counts = [...controlsOf.checkpointScenario, ...loopControls('checkpoint-simulator-scenario-gate.mjs'), ...loopControls('checkpoint-system-checks.mjs')];
+  const counts = [...controlsOf.checkpointScenario, ...loopControls('checkpoint-simulator-scenario-gate.mjs', { modes: { 'problems of the vacuous core sorted': ['--vacuity'] } }), ...loopControls('checkpoint-system-checks.mjs')];
   const unlisted = listProblems('count controls', names.count, counts.map(c => c.name));
   if (unlisted.length) { console.error('SELFTEST RED: ' + unlisted.join('; ')); return 1; }
   const countsHere = counts.filter(c => mine.has(c.name));

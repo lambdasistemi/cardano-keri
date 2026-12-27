@@ -42,14 +42,16 @@ export function* each(what, items) {
 // the control's form of a loop: the same loop handed nothing
 each.none = what => each(what, []);
 
-/** One control for every `each` loop of `file`, run through `script` (the gate that imports the file, or the file itself). */
-export function loopControls(file, { script = file, args = [] } = {}) {
+/** One control for every `each` loop of `file`, run through `script` (the gate that imports the file, or the file itself).
+ * A loop that only one mode of the script reaches names that mode's arguments in `modes`. */
+export function loopControls(file, { script = file, args = [], modes = {} } = {}) {
   const names = [...readFileSync(join(HERE, file), 'utf8').matchAll(/\beach\('([^'\n]+)',/g)].map(match => match[1]);
   const problems = executedAll(`${file}: loops that count themselves`, names.length, new Set(names).size);
+  problems.push(...Object.keys(modes).filter(name => !names.includes(name)).map(name => `${file}: a mode for «${name}», which is no loop of the file`));
   if (problems.length) throw new Error(problems.join('; '));
   return names.map(name => {
     const edits = [[`each('${name}',`, `each.none('${name}',`]];
-    return { name: `${file}: loop «${name}» handed nothing`, script, args, reason: new RegExp(`${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}: nothing discovered`),
+    return { name: `${file}: loop «${name}» handed nothing`, script, args: modes[name] ?? args, reason: new RegExp(`${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}: nothing discovered`),
       ...(file === script ? { edits } : { modules: { [file]: edits } }) };
   });
 }

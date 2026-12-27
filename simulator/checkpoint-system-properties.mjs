@@ -72,9 +72,10 @@ export function systemProperties(cell,result=cell.result) {
   // commitment entitles its payee at the new output exactly when it did at the old.
   const live=s=>stateKind(s)==='present'?s.present.l:null,was=live(old.state),now=live(next.state);
   const kept=accepted&&kind==='local'&&!!was&&!!now&&!equal(was,now)&&was.epoch===now.epoch&&was.sn===now.sn&&before.commitments.length>0;
+  // Three times per commitment; the row holds only when that many comparisons were made and all agreed.
   row('sys_commitment_survives_key_state_step',kept,()=>equal(after.commitments,before.commitments)&&
-    before.commitments.every(o=>[o.eligibleAfter,o.expiresAt,command.now].every(t=>
-      entitles(evidenceFor(cell.env,command.aid),o,now,o.payee,t,command.aid)===entitles(evidenceFor(cell.env,command.aid),o,was,o.payee,t,command.aid))));
+    before.commitments.flatMap(o=>[o.eligibleAfter,o.expiresAt,command.now].filter(t=>
+      entitles(evidenceFor(cell.env,command.aid),o,now,o.payee,t,command.aid)===entitles(evidenceFor(cell.env,command.aid),o,was,o.payee,t,command.aid))).length===before.commitments.length*3);
   // A conviction revealing a commitment that names another deployment is refused.
   const revealed=kind==='local'&&actionKind(command.action)==='convict'?command.action.convict.commitment:null;
   row('sys_conviction_refused_for_other_deployment',!!revealed&&revealed.deployment!==before.deployment,()=>!accepted);

@@ -46,7 +46,7 @@ EDITED=""
 edit_decl() { local ln; ln=$(OLD="$2" perl -0ne 'BEGIN{$o=$ENV{OLD}; $o=~s/¶/\n/g} if(($i=index($_,$o))>=0){ print((substr($_,0,$i)=~tr/\n//)+1) }' "$SIG/$1"); [ -n "$ln" ] && awk -v L=$ln 'NR<=L && /^(theorem|private theorem|def|abbrev|lemma) /{n=($1=="private")?$3:$2} NR==L{print n; exit}' "$SIG/$1"; }
 while IFS= read -r file && IFS= read -r old && IFS= read -r new; do
   EDITED="$EDITED $(edit_decl "$file" "$old")"
-  OLD="$old" NEW="$new" perl -0pi -e 'BEGIN{$o=$ENV{OLD};$n=$ENV{NEW}; $o=~s/¶/\n/g; $n=~s/¶/\n/g} $c=s/\Q$o\E/$n/; if($c!=1){print STDERR "APPLY-FAIL count=$c\n"; exit 3}' $SIG/$file || { echo "$ID NOT-APPLIED $file"; restore; exit 3; }
+  OLD="$old" NEW="$new" perl -0pi -e 'BEGIN{$o=$ENV{OLD};$n=$ENV{NEW}; $o=~s/¶/\n/g; $n=~s/¶/\n/g} $c = () = /\Q$o\E/g; if($c!=1){print STDERR "APPLY-FAIL count=$c\n"; exit 3} s/\Q$o\E/$n/' $SIG/$file || { echo "$ID NOT-APPLIED $file"; restore; exit 3; }
   applied=$((applied+1))
 done
 MODE=${MODE:-semantic}

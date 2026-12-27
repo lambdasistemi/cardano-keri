@@ -118,14 +118,21 @@ private def reading : Interpretation where
   keyOf := id
   decode := fun _ => none
   decodeConfiguration := fun _ => none
+  decodersDisjoint := fun _ request => absurd rfl request
   decodeCheckpoint := fun raw =>
     [observed.spentRef, otherRef].findSome? fun ref =>
       if raw = ref.index then some ⟨aidFor ref, (State.present (liveFor ref)).datumFacts⟩ else none
   refundTo := some
+  deployedAt := fun _ => none
+  decodeRecorded := fun _ => none
+  decodeRepayment := fun _ => none
+  repaymentDisjoint := fun _ repayment => absurd rfl repayment
+  requestNotCheckpoint := fun _ request => absurd rfl request
+  requestNotRecorded := fun _ _ => rfl
 
 private def actualInput (ref : OutRef) : ObservedOutput :=
   ⟨ref, observed.checkpointPolicy, (State.present (liveFor ref)).heldValue params Registry.Examples.p,
-    .application ref.index, [(activeAsset reading.hash reading.code registryId (aidFor ref), 1)]⟩
+    .application ref.index, [(activeAsset reading.hash reading.code registryId (aidFor ref), 1)], none⟩
 private def pairObservation : Observation :=
   ⟨batch, [actualInput observed.spentRef, actualInput otherRef], [], [], [], ⟨0, 1⟩, 0, []⟩
 

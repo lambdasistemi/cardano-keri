@@ -141,6 +141,14 @@ lake build CardanoKeriFreshness   # zero sorry; CI audits its axioms
 `freshness-mutants/run.sh` reruns the mutation campaign. The playable
 simulation is `simulator/freshness/`.
 
+## Files outside the libraries
+
+`lake build` elaborates only what a library root imports. The drivers, checks and mutation subjects beside
+the libraries are listed in `standalone-files.tsv`, each with what a hosted job does with it: elaborate it,
+run it, or leave it out, with the reason. `check-standalone-files.sh` carries the list out and fails on a
+Lean file that is in no library and has no row, and on a row whose file is gone. Locally:
+`just check-lean-standalone-files`.
+
 ## Pinned Singular dependency (#381; successor to #478)
 
 KERI pins public Singular main commit

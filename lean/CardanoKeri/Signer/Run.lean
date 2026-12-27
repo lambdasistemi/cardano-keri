@@ -1,4 +1,5 @@
 import CardanoKeri.Signer.Acceptance
+import CardanoKeri.CheckpointSuspensionScenarios
 
 /-! # The run the witnesses live in
 
@@ -68,7 +69,7 @@ def i : Interpretation where
     · simp [h700] at h
   decodeCheckpoint := checkpointDatums
   refundTo := some
-  deployedAt := fun _ => none
+  deployedAt := fun c => if c = 111 then some ⟨rid, Registry.Examples.p, Suspension.Scenarios.p⟩ else none
   decodeRepayment := fun raw =>
     if raw == 800 then some origin.carrierRef else if raw == 801 then some ⟨103, 0⟩
     else if raw == 802 then some registration.request.reference

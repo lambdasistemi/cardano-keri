@@ -79,29 +79,29 @@ theorem rotatesTo_aux {env : SystemEnv} {i : Interpretation} {token : TokenId} {
   induction path generalizing s' with
   | register => simp at h
   | retain _ _ _ _ _ ih => exact ih h
-  | @spend edges' before after w w' old out action now flow state past tx input created datum
-      ordinary executed openMarker writer updated paid atScript holdsState ih =>
+  | @spend edges' before after w w' old out action now flow state past tx edge ih =>
     simp only [List.cons.injEq, Prod.mk.injEq] at h
     obtain ⟨⟨hb, ha, ho⟩, he⟩ := h
     subst hb ho
     have hold : old = spent token := head_output past he
     subst hold
     have hdatum : state.datumFacts = (State.present rotatedLive).datumFacts := by
-      have h1 := datum.2
+      have h1 := edge.datum.2
       simp only [checkpointDatum, d] at h1
       rw [show i.decodeCheckpoint 778 = _ from reads] at h1
       exact congrArg CardanoKeri.ConsumerIdentity.DecodedDatum.state (Option.some.inj h1).symm
+    have executed := edge.executed
     have hs : registered.states 11 = State.present live := rfl
     rw [hs] at executed
     obtain ⟨t, op, payee, rfl⟩ : ∃ t op payee, action = Action.rotate t op payee := by
       cases executed <;> first
         | exact ⟨_, _, _, rfl⟩
         | (exfalso; simp [State.datumFacts, rotatedLive, live] at hdatum)
-        | (exfalso; exact ordinary _ _ rfl)
+        | (exfalso; exact edge.ordinary _ _ rfl)
     obtain ⟨l, rfl⟩ : ∃ l, state = State.present l := by
       cases executed <;> exact ⟨_, rfl⟩
-    obtain ⟨origin, ho, hhold⟩ := holdsState _ _ _ rfl
-    exact ⟨atScript _ _ _ rfl, origin, l, ho, hhold⟩
+    obtain ⟨origin, ho, hhold⟩ := edge.holdsState rfl
+    exact ⟨edge.atScript rfl (by intro amount e; cases e), origin, l, ho, hhold⟩
 
 /-- The guards of the spend edge hold of the successor of every history that installs it. -/
 theorem rotatesTo_guards {env : SystemEnv} {i : Interpretation} {token : TokenId}
@@ -164,12 +164,46 @@ claimed checkpoint and the lift of a suspension are the steps of the suspended m
 realizes through `validate_advance`. A transaction that carries one (`CarriedSuspension`) creates a successor at
 the script of the spent output holding exactly what the state it reaches holds. -/
 
+/-- An advance is realized by a spend, and it is not a top-up. -/
+private theorem advance_is_realized (action : Suspension.SAction) (advances : action.advances = true) :
+    action.realizedBySpend = true ∧ ∀ amount, action ≠ .base (.topUp amount) := by
+  cases action with
+  | base a => cases a <;> simp_all [Suspension.SAction.advances, Suspension.SAction.realizedBySpend]
+  | _ => simp_all [Suspension.SAction.advances, Suspension.SAction.realizedBySpend]
+
+/-- The successor of an advance holds what the state it reaches holds. -/
+private theorem advance_successor_value {p : Suspension.SParams} {rp : CardanoKeri.Registry.Params}
+    {token : TokenId} {before after : Suspension.SState} {old out : ObservedOutput}
+    {action : Suspension.SAction} (advances : action.advances = true)
+    (value : SuccessorValue p rp token before after old action out) :
+    SuccessorHoldsItsState p.base rp token after.checkpoint out := by
+  cases action with
+  | base a => cases a <;> first | exact value | simp [Suspension.SAction.advances] at advances
+  | suspend => simp [Suspension.SAction.advances] at advances
+  | settle => simp [Suspension.SAction.advances] at advances
+  | refute => exact value
+  | lift => exact value
+  | refuteEarlier => exact value
+
+/-- Closes the guard of a premise for an advance. The guard is computed for each action, so a premise
+whose guard leaves one of the advances out fails here, and one that leaves another action out does not. -/
+local macro "advance_guard " action:term:max advances:ident : tactic =>
+  `(tactic| (revert $advances:ident; cases $action:term with
+    | base a => cases a <;> intro h <;> first | rfl | cases h
+    | _ => intro h; first | rfl | cases h))
+
+/-- Reads a fact whose statement a premise may compute from the action, for each advance. -/
+local macro "advance_fact " action:term:max advances:ident fact:ident : tactic =>
+  `(tactic| (revert $advances:ident $fact:ident; cases $action:term with
+    | base a => cases a <;> intro h k <;> first | exact k | cases h
+    | _ => intro h k; first | exact k | cases h))
+
 /-- Given a carried step of the suspended machine the validator realizes through `validate_advance`, when
 its spent output is read, then it holds the minimum ADA and what its state holds. -/
 theorem advance_spent_output_holds_its_state {i : Interpretation} {w w' : CandidateWorld}
     {tx : Transaction w w'} (s : CarriedSuspension i tx) (advances : s.action.advances = true) :
     s.old.lovelace = s.rp.Mc + s.before.held s.p := by
-  exact (s.successor advances).2.2.2.1
+  exact s.spentHolds advances
 
 /-- Given a carried step of the suspended machine the validator realizes through `validate_advance`,
 when every output of its transaction is off the script of the spent output or has a stake credential, then
@@ -178,8 +212,10 @@ theorem earlier_refutation_off_the_script_refused {i : Interpretation} {w w' : C
     {tx : Transaction w w'} (s : CarriedSuspension i tx) (advances : s.action.advances = true)
     (off : ∀ x ∈ tx.observation.outputs,
       ¬ (x.credential = s.old.credential ∧ x.stakingCredential = none)) : False := by
-  obtain ⟨_, _, _, _, out, created, _, atScript, _⟩ := s.successor advances
-  exact off out (List.mem_of_getElem? created.1) atScript
+  obtain ⟨out, created, _, atScript, _⟩ := s.successor (by advance_guard s.action advances)
+  replace atScript := atScript (advance_is_realized s.action advances).2
+  have placed : SuccessorAtScript s.old out := by advance_fact s.action advances atScript
+  exact off out (List.mem_of_getElem? created.1) placed
 
 /-- Given a carried step of the suspended machine the validator realizes through `validate_advance`,
 when no output of its transaction holds exactly the lovelace of the state it reaches and the token alone,
@@ -189,7 +225,8 @@ theorem earlier_refutation_value_refused {i : Interpretation} {w w' : CandidateW
     (hollow : ∀ x ∈ tx.observation.outputs,
       ¬ (x.lovelace = State.heldValue s.p.base s.rp s.after.checkpoint ∧
         exactAssets x [(s.token, 1)] = true)) : False := by
-  obtain ⟨_, _, _, _, out, created, _, _, held⟩ := s.successor advances
+  obtain ⟨out, created, _, _, value, _⟩ := s.successor (by advance_guard s.action advances)
+  have held := advance_successor_value advances value
   exact hollow out (List.mem_of_getElem? created.1) held
 
 /-- Given a carried step of the suspended machine the validator realizes through `validate_advance`, when
@@ -198,7 +235,8 @@ identifier's name give, and the spent output holds one of it. -/
 theorem advance_token_is_the_identifiers {i : Interpretation} {w w' : CandidateWorld}
     {tx : Transaction w w'} (s : CarriedSuspension i tx) (advances : s.action.advances = true) :
     s.token = activeAsset i.hash i.code s.registry (i.keyOf s.aid) ∧ quantity s.old s.token = 1 := by
-  exact ⟨(s.successor advances).2.1, (s.successor advances).2.2.1⟩
+  obtain ⟨named, one⟩ := s.tokenNamed (by advance_guard s.action advances)
+  exact ⟨named, one advances⟩
 
 /-- Given the actions of the suspended machine, when each is asked whether the validator realizes it through
 `validate_advance`, then the ordinary or claimed rotation (either bond option), the refutation by the claimed
@@ -229,7 +267,7 @@ theorem advance_runs_under_its_deployment {i : Interpretation} {w w' : Candidate
     {tx : Transaction w w'} (s : CarriedSuspension i tx) (advances : s.action.advances = true) :
     ∃ d, i.deployedAt s.old.credential = some d ∧
       d.registry = s.registry ∧ d.rp = s.rp ∧ d.p = s.p := by
-  exact ⟨_, (s.successor advances).1, rfl, rfl, rfl⟩
+  exact ⟨_, s.spentDeployed (by advance_guard s.action advances), rfl, rfl, rfl⟩
 
 /-- Given the honest successor of the example rotation, when it is held against the two guards of
 the spend edge, then it meets both: it is at the script of the spent output, and it holds the

@@ -794,6 +794,20 @@ conviction_overlay=$(joined checkpoint-convict)
 printf '0\n' >"$work/conviction.expected"
 printf '0\n1\n' >"$work/conviction.moved.expected"
 expect_outputs "checkpoint-convict, the payment to the convictor as built" exactly "$work/nothing-but-payments" "$conviction_overlay" "$conviction" "$work/conviction.expected"
+# The opening of a commitment that names another key than the one that pays (a transaction a local network accepted): reported for the commitment (output 0) and nothing else. The rule lets no output
+# reach the commitment script, so it reports every opening; the day it lets one through it must read the key the commitment names, and this case must still be reported.
+opening=$rules/fixtures/commitment-for-another/opening.ttl
+printf '0\n' >"$work/opening.expected"
+# the conviction's overlay, and the commitment script of this opening named as an overlay written today names it
+commitment_script=$(perl -0ne '/<urn:cardano:utxo:[0-9a-f]+:0> a cardano:Output .*?cardano:atAddress _:70([0-9a-f]{56})Addr/s && print $1' "$opening")
+[ "${#commitment_script}" -eq 56 ] || { echo "FAIL the commitment of $opening is at no script" >&2; exit 2; }
+{
+    cat "$conviction_overlay"
+    printf '\n:ckeri_bounty_commitment a cardano:Entity ;\n  rdfs:label "ckeri.bounty-commitment" ;\n  cardano:hasIdentifier _:ckeri_bounty_commitment .\n\n'
+    printf '_:ckeri_bounty_commitment a cardano:Identifier ;\n  cardano:leafType "PaymentScript" ;\n  cardano:bytesHex "%s" .\n' "$commitment_script"
+} >"$work/opening.overlay.ttl"
+expect_outputs "the opening of a commitment that names another key" exactly "$work/nothing-but-payments" "$work/opening.overlay.ttl" "$opening" "$work/opening.expected"
+expect "the opening of a commitment that names another key, under a rule that never fires (control)" passes "$work/no-rules" "$work/opening.overlay.ttl" "$opening"
 conviction_datum=$(grep -E '^_:[0-9a-f]+_plutusData_outputDatum2 a cardano:PlutusConstr' "$conviction" | cut -d' ' -f1)
 if [ -z "$conviction_datum" ]; then
     echo "FAIL the payment to the convictor of checkpoint-convict has no datum tree" >&2

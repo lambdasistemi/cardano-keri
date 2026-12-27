@@ -353,6 +353,19 @@ spec = describe "#239 one status for an identifier" $ do
                 beside <- sessionFor world crowded >>= \session -> asked world session identifier
                 beside `shouldBe` alone
 
+        it "is still active when its checkpoint holds another token of the registry beside its own, with the token line not linked" $ do
+            Scene{scWorld = world, scFolded = key, scWaiting = waiting} <- scene
+            view <- viewOf world
+            (ref, out) <- holdingOf world key
+            let MaryValue coin (MultiAsset held) = out ^. valueTxOutL
+                (policy, _) = activeAsset world key
+                second = Map.singleton (snd (activeAsset world waiting)) 1
+                both = out & valueTxOutL .~ MaryValue coin (MultiAsset (Map.insertWith Map.union policy second held))
+            (code, printed, _) <- sessionFor world (replacing ref both view) >>= \session -> asked world session key
+            code `shouldBe` ExitSuccess
+            printed `shouldSatisfy` elem "status: active"
+            printed `shouldSatisfy` any ("checkpoint-token: not linked (" `isPrefixOf`)
+
     describe "pending termination" $ do
         it "names the convicted checkpoint and its sequence number" $ do
             Scene{scWorld = world, scFolded = key} <- scene

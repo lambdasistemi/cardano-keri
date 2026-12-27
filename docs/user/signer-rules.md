@@ -244,8 +244,8 @@ Sign only when the script ends with no error, and sign the very `burn.bundle` it
 
 | step you are about to sign | package | rules in it | who it is the same for |
 |---|---|---|---|
-| a burn of an attestation you chose | written with `--burn-attestation` | the burn rule, the payment rule, the rule on carried scripts, the rule on the scripts that run, the rule on the registry's tokens, the rule on what lies outside the outputs, the two warnings | everyone who burns that attestation of that registry (a package per attestation burned) |
-| any other step | written without `--burn-attestation` | the payment rule, the rule on carried scripts, the rule on the scripts that run, the rule on the registry's tokens, the rule on what lies outside the outputs, the two warnings | everyone who signs for that registry (one package per registry) |
+| a burn of an attestation you chose | written with `--burn-attestation` | the burn rule, the payment rule, the rule on carried scripts, the rule on the scripts that run, the rule on the registry's tokens, the rule on the refund address of a booking, the rule on what lies outside the outputs, the two warnings | everyone who burns that attestation of that registry (a package per attestation burned) |
+| any other step | written without `--burn-attestation` | the payment rule, the rule on carried scripts, the rule on the scripts that run, the rule on the registry's tokens, the rule on the refund address of a booking, the rule on what lies outside the outputs, the two warnings | everyone who signs for that registry (one package per registry) |
 
 The burn package carries the attestation you chose, because the burn rule needs it and `cwt local-overlay` writes your payer only. That makes it a package per attestation burned, not one per registry. The package for a burn reports every transaction that does not burn the chosen attestation, so a bundle for any other step is always refused by it.
 

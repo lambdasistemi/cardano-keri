@@ -28,7 +28,8 @@ function relocated(file, source, replaced) {
   const original = JSON.stringify(pathToFileURL(join(HERE, file)).href);
   const resolve = name => replaced[name] || pathToFileURL(join(HERE, name)).href;
   return source
-    .replace(/(\bfrom\s+|\bimport\s*\(\s*|\bimport\s+)(['"])\.\/([^'"]+)\2/g, (_, head, quote, name) => head + quote + resolve(name) + quote)
+    // the import statements of the file only: a gate may write an import line into a scratch file of its own, which must stay as written
+    .replace(/^(import\s+(?:[^'";]*?\bfrom\s+)?)(['"])\.\/([^'"]+)\2/gm, (_, head, quote, name) => head + quote + resolve(name) + quote)
     .replaceAll('dirname(fileURLToPath(import.meta.url))', JSON.stringify(HERE))
     .replace(/,\s*import\.meta\.url\s*\)/g, () => `, ${original})`);
 }

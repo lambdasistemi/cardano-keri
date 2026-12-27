@@ -299,7 +299,7 @@ The identity `cwt` prints (`rule set: ckeri-signer-rules 1 sha256:…`) is a dig
 
 ### An older package keeps the older checks
 
-A package holds the rules as they were on the day it was written. A newer `ckeri` or a newer wallet changes nothing in a package you already have, and neither tells you that it is old. A package written by `ckeri` 0.14.1 or earlier has no rule on what lies outside the outputs and gives neither warning: it passes a transaction with a staking certificate, or with a collateral return to somebody else. One written by `ckeri` 0.15.0 or earlier has no rule on the scripts that run, none on the registry's tokens and none on the refund address of a booking.
+A package holds the rules as they were on the day it was written. A newer `ckeri` or a newer wallet changes nothing in a package you already have, and neither tells you that it is old. A package written by `ckeri` 0.14.1 or earlier has no rule on what lies outside the outputs and gives neither warning: it passes a transaction with a staking certificate, or with a collateral return to somebody else. One written by `ckeri` 0.15.0 or earlier has fewer rules than this one.
 
 **Write the package again with this `ckeri`, for every registry you sign for, or the new checks are not there.** For a burn, write the burn package again too.
 

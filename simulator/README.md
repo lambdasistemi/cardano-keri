@@ -149,12 +149,14 @@ bash simulator/check-browser.sh <screenshot directory>
 `.github/workflows/deploy-docs.yml`, job "Docs build", step "Check architecture
 scenarios and negative controls".
 
-No hosted job runs these; run them by hand after a change that reaches them:
+No hosted job runs this one; run it by hand after a change that reaches it:
 
 ```sh
 node simulator/checkpoint-system-trace-gate.mjs --selftest     # with the system page actions
-node simulator/consumer-model-mutants.mjs <receipt directory>
 ```
+
+`simulator/consumer-model-mutants.mjs` has no hosted job either, and does not run today: its probe calls
+`Wire.execute` without the release economics that the model has taken since 2 December 2026.
 
 A verdict counts only what ran. A loop that counts itself
 (`for (const x of each('name', list))`, `gate-counts.mjs`) is red on an empty

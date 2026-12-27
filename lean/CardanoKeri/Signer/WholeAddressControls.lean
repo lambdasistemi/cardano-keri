@@ -1,4 +1,5 @@
 import CardanoKeri.Signer.WholeAddress
+import CardanoKeri.Signer.Protection
 
 /-! # Returns and checkpoint payments at whole addresses, evaluated
 
@@ -49,12 +50,14 @@ def staked : Interpretation :=
     requestNotCheckpoint := fun raw h => i.requestNotCheckpoint raw (reads_as_the_run raw h)
     requestNotRecorded := fun raw h => i.requestNotRecorded raw (reads_as_the_run raw h) }
 
-/-- The run's return with the payer's change at `payer`, paying the outputs given. -/
+/-- The run's return with the payer's change at `payer`, paying the outputs given. The request holds 17 and
+the payer adds 10; the change is the rest, so the lovelace balances. -/
 def returnPaying (payer : Address) (outputs : List ObservedOutput) : Observation :=
   { returnObs with
     inputs := [request, { returnFunds with
       credential := payer.paymentCredential, stakingCredential := payer.stakingCredential }]
-    outputs := outputs ++ [{ cash 104 9 payer.paymentCredential 11 with
+    outputs := outputs ++ [{ cash 104 9 payer.paymentCredential
+      (27 - (outputs.map (·.lovelace)).sum) with
       stakingCredential := payer.stakingCredential }] }
 
 /-- An output that names the request 802: at payment credential 42, with a stake part or none. -/
@@ -134,6 +137,81 @@ theorem no_number_stands_for_both (reading : Interpretation) (credential stake :
   have alone := reading.addressOf_credential credential
   rw [both] at alone
   simp [both] at alone
+
+/-- **The transactions of these controls balance**, in lovelace and in tokens. -/
+theorem controls_balance :
+    ([[refundAt 0 (some 77) 16], [refundAt 0 (some 77) 7, refundAt 1 (some 77) 9],
+      [refundAt 0 (some 77) 15], [refundAt 0 (some 77) 17], [refundAt 0 none 16], [refundAt 0 none 17],
+      [refundAt 0 (some 78) 16]].all fun outputs =>
+        balancedB (returnPaying (payerOf 6) outputs) 0) = true := by
+  signer_decide
+
+/-! ## A fold of a request nobody booked
+
+The request 95#3 commits as its initial datum 802, the repayment of the run's request, and as its holding
+address 42 with stake part 78. No booking accepts it. A fold still delivers what it commits, and the old
+sum counted that holding as the refund the run's return owes to 42. -/
+
+def neverBookedData : RegistrationData :=
+  { data with holdingAddress := ⟨42, some 78⟩, initialDatum := 802, deposit := 16,
+              bookedAt := 5, processDeadline := 10, reclaimEnd := 10 }
+
+/-- The run's interpretation, reading that request at 702. -/
+def withNeverBooked : Interpretation :=
+  { i with
+    code := fun p => match p with
+      | .registrationApproval _ _ _ 802 _ => [44]
+      | other => i.code other
+    decode := fun raw => if raw = 702 then some (.registration neverBookedData) else i.decode raw
+    decodersDisjoint := by
+      intro raw h
+      by_cases hr : raw = 702
+      · subst raw; decide
+      · rw [if_neg hr] at h; exact i.decodersDisjoint raw h
+    repaymentDisjoint := by
+      intro raw h
+      by_cases hr : raw = 702
+      · subst raw; exact absurd (by decide : i.decodeRepayment 702 = none) h
+      · rw [if_neg hr]; exact i.repaymentDisjoint raw h
+    requestNotCheckpoint := by
+      intro raw h
+      by_cases hr : raw = 702
+      · subst raw; decide
+      · rw [if_neg hr] at h; exact i.requestNotCheckpoint raw h
+    requestNotRecorded := fun _ _ => rfl }
+
+def neverBookedApproval := registrationAsset withNeverBooked.hash withNeverBooked.code release neverBookedData
+
+def returnBesideNeverBooked : Observation :=
+  observation
+    [request, { request with
+      reference := ⟨95, 3⟩, datum := .application 702, lovelace := 19, assets := [(neverBookedApproval, 1)] }]
+    [{ refundAt 0 (some 78) 16 with assets := [(active, 1)] }, cash 104 1 42 18]
+    [(approval, -1), (neverBookedApproval, -1), (active, 1)]
+    [.returnRegistration request.reference, .foldRegistration ⟨95, 3⟩ 0] [record] [7, 8] ⟨6, 8⟩ 2
+
+/-- **It was accepted and is refused now, and its folded request was never booked.** The payer is 42 with
+no stake part, and the transaction balances. -/
+theorem never_booked_request_no_longer_accepted :
+    acceptedBefore withNeverBooked aenv rp cp release returnBesideNeverBooked = true ∧
+    nothingButPaymentsBeforeB withNeverBooked release runGenesis (payerOf 42) returnBesideNeverBooked = true ∧
+    accepted withNeverBooked aenv rp cp release returnBesideNeverBooked = false ∧
+    foldedRequestsBookedB withNeverBooked returnBesideNeverBooked = false ∧
+    initialStateDatum withNeverBooked rp cp neverBookedData neverBookedData.initialDatum = false ∧
+    balancedB returnBesideNeverBooked 0 = true := by
+  signer_decide
+
+/-- **The run's own fold spends a booked request.** -/
+theorem run_folds_a_booked_request : foldedRequestsBookedB i foldedObs = true := by
+  signer_decide
+
+/-- **The run is such a history**: the creation of the registry and the booking are accepted by the
+application, and the world they leave holds the booked request the fold spends. -/
+theorem run_is_an_application_history :
+    ApplicationHistory i release requestWorld ∧ request ∈ requestWorld.unspent :=
+  ⟨.step (.step (.initial initWorld (by decide)) ⟨99, openObs, 0, genesisLedger⟩
+      fun _ => ⟨aenv, rp, cp, by decide⟩)
+    ⟨100, regObs, 0, regLedger⟩ fun _ => ⟨aenv, rp, cp, by decide⟩, by decide⟩
 
 /-! ## A checkpoint step -/
 

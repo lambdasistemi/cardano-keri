@@ -1,4 +1,5 @@
 import CardanoKeri.ApplicationWholeAddress
+import CardanoKeri.ApplicationBookedHistory
 import CardanoKeri.Signer.PaymentControls
 
 /-! # The signer reads a payment at the whole address it is owed to
@@ -16,6 +17,12 @@ acceptance of an application transaction (`ApplicationSignerAccepts`):
   the refund is owed to the payer's payment credential alone and is paid, in whole or in part, to the
   payer's own address with its stake part. The application's validator refuses it; the model counted it,
   because it compared the payment credential alone.
+
+Both that one case and `plain_returns_are_judged_as_before` ask that every request the transaction folds
+was booked (`Application.FoldedRequestsBooked`), as every folded request of a ledger history was
+(`Application.folded_requests_were_booked`). A request nobody could book commits any datum, a repayment
+datum included, and the old sum counted the holding delivered for it as a refund at its payment
+credential (`WholeAddressControls.never_booked_request_no_longer_accepted`). The new sum refuses that too.
 
 A number stands for a payment credential or for an address with a stake part, never for both
 (`Interpretation.addressOf_credential`). The comparisons are about transactions whose outputs, and
@@ -90,6 +97,20 @@ def nothingButPaymentsBeforeB (i : Interpretation) (release : PublishedRelease)
         owedNaming (requiredReturns i release o) entry.1) &&
   donationIsB (requiredTreasury i release o) o
 
+/-- The Bool form of `NothingButPaymentsBefore` agrees with it. -/
+theorem nothingButPaymentsBeforeB_iff (i : Interpretation) (release : PublishedRelease)
+    (genesis : GenesisAmounts) (payer : Address) (o : Observation) :
+    nothingButPaymentsBeforeB i release genesis payer o = true ↔
+      NothingButPaymentsBefore i release genesis payer o := by
+  unfold nothingButPaymentsBeforeB NothingButPaymentsBefore
+  rw [Bool.and_eq_true, Bool.and_eq_true, and_assoc]
+  refine and_congr ?_ (and_congr ?_ (donationIsB_iff _ o))
+  · rw [zipIdx_all_iff o.outputs (fun x index => returnsTo payer x ||
+      o.actions.any (places i release genesis o index x) || isRefundBefore i release o x)]
+    simp only [Bool.or_eq_true, or_assoc]
+  · simp only [List.all_eq_true, Bool.or_eq_true, beq_iff_eq]
+    exact forall_congr' fun entry => forall_congr' fun _ => Decidable.or_iff_not_imp_left
+
 /-- `ApplicationSignerAccepts` as it was. -/
 def ApplicationSignerAcceptsBefore (i : Interpretation) (env : Application.Env)
     (rp : CardanoKeri.Registry.Params) (cp : CardanoKeri.Checkpoint.Params)
@@ -162,27 +183,31 @@ theorem return_accepted_only_now_pays_a_whole_address (i : Interpretation) (env 
           owedNaming (requiredReturns i release o) entry.1) := by
   sorry
 
-/-- **One acceptance disappears, and no other.** What the signer accepted before and does not accept
-now owes a refund to the payer's payment credential alone, the payer's address has a stake part, and an
-output that names the request is at that address of the payer. -/
+/-- **One acceptance disappears, and no other.** Given a transaction whose folded requests were booked.
+What the signer accepted before and does not accept now owes a refund to the payer's payment credential
+alone, the payer's address has a stake part, an output that names the request is at that address of the
+payer, and the outputs at the payment credential alone hold less than what is owed. -/
 theorem return_no_longer_accepted_is_paid_at_the_payers_stake_part (i : Interpretation)
     (env : Application.Env) (rp : CardanoKeri.Registry.Params) (cp : CardanoKeri.Checkpoint.Params)
     (release : PublishedRelease) (genesis : GenesisAmounts) (d : Scripts) (script : Nat → Bool)
     (payer : Address) (o : Observation) (written : WrittenWithCredentials i payer o)
+    (booked : FoldedRequestsBooked i o)
     (before : ApplicationSignerAcceptsBefore i env rp cp release genesis d script payer o)
     (notNow : ¬ ApplicationSignerAccepts i env rp cp release genesis d script payer o) :
     ∃ entry ∈ requiredReturns i release o,
       i.addressOf entry.2.1 = ⟨payer.paymentCredential, none⟩ ∧ payer.stakingCredential ≠ none ∧
-      ∃ x ∈ o.outputs, x.address = payer ∧ i.repays x = some entry.1 := by
+      (∃ x ∈ o.outputs, x.address = payer ∧ i.repays x = some entry.1) ∧
+      paidToNaming i o.outputs entry.2.1 entry.1 <
+        owedNaming (requiredReturns i release o) entry.1 := by
   sorry
 
 /-- **For a payer with no stake part, returns owed to addresses with no stake part are judged as
-before**, by the signer's whole acceptance. -/
+before**, by the signer's whole acceptance, when the folded requests were booked. -/
 theorem plain_returns_are_judged_as_before (i : Interpretation) (env : Application.Env)
     (rp : CardanoKeri.Registry.Params) (cp : CardanoKeri.Checkpoint.Params)
     (release : PublishedRelease) (genesis : GenesisAmounts) (d : Scripts) (script : Nat → Bool)
     (payer : Address) (o : Observation) (written : WrittenWithCredentials i payer o)
-    (plainPayer : payer.stakingCredential = none)
+    (booked : FoldedRequestsBooked i o) (plainPayer : payer.stakingCredential = none)
     (plain : ∀ entry ∈ requiredReturns i release o,
       (i.addressOf entry.2.1).stakingCredential = none) :
     ApplicationSignerAccepts i env rp cp release genesis d script payer o ↔

@@ -17,7 +17,7 @@ Sources: `docs/user/registry-journey.md` "Read the checkpoint", "Verify the inst
 
 Compare with the earlier steps: `fold-transaction` and `pending-output` equal the fold's and the booking's receipts (`registry-journey.md`).
 
-After the state, both commands list the bookings of this identifier that nobody has folded yet: one `pending-request: TXID#INDEX (booked, not folded yet), deposit N lovelace, deadline …` line for each (past its deadline the line says that it can no longer be folded, that its deposit is still locked until it is returned with `ckeri registry return --request TXID#INDEX`), or `pending-requests: the provider shows none for this identifier`, or `pending-requests: not read (…)` when the provider did not answer that read. A provider may leave a booking out, so never report "none pending" as a fact: say that the provider shows none.
+After the state, both commands list the bookings of this identifier that nobody has folded yet: one `pending-request: TXID#INDEX (booked, not folded yet), deposit N lovelace, deadline …` line for each (when the chain's time was read and the deadline is past, the line says that it can no longer be folded, that its deposit is still locked until it is returned with `ckeri registry return --request TXID#INDEX`), or `pending-requests: the provider shows none for this identifier`, or `pending-requests: not read (…)` when the provider did not answer that read. A provider may leave a booking out, so never report "none pending" as a fact: say that the provider shows none.
 
 ## When it is not complete
 

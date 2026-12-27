@@ -185,6 +185,19 @@ private theorem advance_successor_value {p : Suspension.SParams} {rp : CardanoKe
   | lift => exact value
   | refuteEarlier => exact value
 
+/-- Closes the guard of a premise for an advance. The guard is computed for each action, so a premise
+whose guard leaves one of the advances out fails here, and one that leaves another action out does not. -/
+local macro "advance_guard " action:term:max advances:ident : tactic =>
+  `(tactic| (revert $advances:ident; cases $action:term with
+    | base a => cases a <;> intro h <;> first | rfl | cases h
+    | _ => intro h; first | rfl | cases h))
+
+/-- Reads a fact whose statement a premise may compute from the action, for each advance. -/
+local macro "advance_fact " action:term:max advances:ident fact:ident : tactic =>
+  `(tactic| (revert $advances:ident $fact:ident; cases $action:term with
+    | base a => cases a <;> intro h k <;> first | exact k | cases h
+    | _ => intro h k; first | exact k | cases h))
+
 /-- Given a carried step of the suspended machine the validator realizes through `validate_advance`, when
 its spent output is read, then it holds the minimum ADA and what its state holds. -/
 theorem advance_spent_output_holds_its_state {i : Interpretation} {w w' : CandidateWorld}
@@ -199,10 +212,10 @@ theorem earlier_refutation_off_the_script_refused {i : Interpretation} {w w' : C
     {tx : Transaction w w'} (s : CarriedSuspension i tx) (advances : s.action.advances = true)
     (off : ∀ x ∈ tx.observation.outputs,
       ¬ (x.credential = s.old.credential ∧ x.stakingCredential = none)) : False := by
-  obtain ⟨realized, notTopUp⟩ := advance_is_realized s.action advances
-  obtain ⟨out, created, _, atScript, _⟩ := s.successor realized
-  replace atScript := atScript notTopUp
-  exact off out (List.mem_of_getElem? created.1) atScript
+  obtain ⟨out, created, _, atScript, _⟩ := s.successor (by advance_guard s.action advances)
+  replace atScript := atScript (advance_is_realized s.action advances).2
+  have placed : SuccessorAtScript s.old out := by advance_fact s.action advances atScript
+  exact off out (List.mem_of_getElem? created.1) placed
 
 /-- Given a carried step of the suspended machine the validator realizes through `validate_advance`,
 when no output of its transaction holds exactly the lovelace of the state it reaches and the token alone,
@@ -212,7 +225,7 @@ theorem earlier_refutation_value_refused {i : Interpretation} {w w' : CandidateW
     (hollow : ∀ x ∈ tx.observation.outputs,
       ¬ (x.lovelace = State.heldValue s.p.base s.rp s.after.checkpoint ∧
         exactAssets x [(s.token, 1)] = true)) : False := by
-  obtain ⟨out, created, _, _, value, _⟩ := s.successor (advance_is_realized s.action advances).1
+  obtain ⟨out, created, _, _, value, _⟩ := s.successor (by advance_guard s.action advances)
   have held := advance_successor_value advances value
   exact hollow out (List.mem_of_getElem? created.1) held
 
@@ -222,7 +235,7 @@ identifier's name give, and the spent output holds one of it. -/
 theorem advance_token_is_the_identifiers {i : Interpretation} {w w' : CandidateWorld}
     {tx : Transaction w w'} (s : CarriedSuspension i tx) (advances : s.action.advances = true) :
     s.token = activeAsset i.hash i.code s.registry (i.keyOf s.aid) ∧ quantity s.old s.token = 1 := by
-  obtain ⟨named, one⟩ := s.tokenNamed (advance_is_realized s.action advances).1
+  obtain ⟨named, one⟩ := s.tokenNamed (by advance_guard s.action advances)
   exact ⟨named, one advances⟩
 
 /-- Given the actions of the suspended machine, when each is asked whether the validator realizes it through
@@ -254,7 +267,7 @@ theorem advance_runs_under_its_deployment {i : Interpretation} {w w' : Candidate
     {tx : Transaction w w'} (s : CarriedSuspension i tx) (advances : s.action.advances = true) :
     ∃ d, i.deployedAt s.old.credential = some d ∧
       d.registry = s.registry ∧ d.rp = s.rp ∧ d.p = s.p := by
-  exact ⟨_, s.spentDeployed (advance_is_realized s.action advances).1, rfl, rfl, rfl⟩
+  exact ⟨_, s.spentDeployed (by advance_guard s.action advances), rfl, rfl, rfl⟩
 
 /-- Given the honest successor of the example rotation, when it is held against the two guards of
 the spend edge, then it meets both: it is at the script of the spent output, and it holds the

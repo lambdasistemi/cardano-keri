@@ -657,6 +657,11 @@ jobs:
       - name: Rotation-successor mutants are killed by their named theorems
         working-directory: lean
         run: nix shell --no-write-lock-file .#lean github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#diffutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gawk github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnugrep github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnused github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#perl --command lake env bash rotation-successor-mutants/run.sh
+      # The premises of the checkpoint spend checks, removed one at a time: each must break its named
+      # theorem. The rows run in eight parts side by side.
+      - name: Spend mutants are killed by their named theorems
+        working-directory: lean
+        run: nix shell --no-write-lock-file .#lean github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#diffutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gawk github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnugrep github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnused github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#perl --command lake env bash rotation-successor-mutants/run.sh spend-mutants 8
       # The old-model theorems the registry layer imports are vendored from Singular at the
       # revision that still carried them; each file must equal upstream's under the module-prefix
       # rename, and the check refuses a one-byte mutant and a missing file.

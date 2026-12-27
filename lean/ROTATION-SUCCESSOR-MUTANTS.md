@@ -28,9 +28,10 @@ lake env bash rotation-successor-mutants/run.sh
 | `value-off-by-one` | the guard asks one lovelace more than the state holds | `honest` | `honest_successor_meets_both_guards` |
 | `script-credential-shifted` | the guard asks another credential than the spent output's | `honest` | `honest_successor_meets_both_guards` |
 | `spent-value-dropped` | the spent output of a carried advance need not hold its state | `spentOverfunded` | `advance_spent_output_holds_its_state` |
-| `suspension-script-dropped` | the carried advance no longer states the successor at the script | none | `earlier_refutation_off_the_script_refused` |
-| `suspension-value-dropped` | the carried advance no longer states the successor's value | none | `earlier_refutation_value_refused` |
-| `suspension-premise-vacuous` | the carried advance's premise applies to no action | none | the theorems above about carried advances |
+| `suspension-script-dropped` | the carried step no longer states the successor at the script | none | `earlier_refutation_off_the_script_refused` |
+| `suspension-value-dropped` | the carried step no longer states the successor's value | none | `earlier_refutation_value_refused` |
+| `suspension-premise-vacuous` | the carried step's successor premise applies to no action | none | `earlier_refutation_off_the_script_refused`, `earlier_refutation_value_refused` |
+| `spent-holds-vacuous` | the premise on the spent output applies to no action | none | `advance_spent_output_holds_its_state` |
 | `token-binding-dropped` | the carried advance names any token and need not find it in the spent output | none | `advance_token_is_the_identifiers` |
 | `token-identity-dropped` | the carried advance's token is no longer the identifier's (registry policy and name) | none | `advance_token_is_the_identifiers` |
 | `token-quantity-dropped` | the spent output of a carried advance need not hold one of the token | none | `advance_token_is_the_identifiers` |
@@ -52,5 +53,4 @@ the carrier history and by the refusal of the carried step. The remaining rows e
 A row may name only a theorem the runner loads (`CardanoKeri/ApplicationRotationRefusals.lean` and the two modules it elaborates beside): the runner refuses a row naming a theorem none of them declares. The concrete refusals of
 `CardanoKeri/RefundCompositionExample.lean` (the witnesses of the faulty refutations) are not run by the ledger; the general theorems above are.
 
-**What the ledger does not establish.** The scope of the premises on the spend edge
-(`action = .rotate target op payee`, so both bond options) is not mutated: the refusal theorems quantify over every environment, so a premise restricted to one bond option makes them unprovable, but no probe turns false. The refusals of the carried step state their hypotheses on the raw fields of the output (credential, stake credential, lovelace, assets), not through the guard predicates, so a mutant that changes a predicate does not change the hypothesis with it. The freeze, top-up, poison, conviction, suspend and settle edges are unchanged.
+**What the ledger does not establish.** No row restricts a premise of the spend edge to one bond option of the rotation: the refusal theorems quantify over every environment, so such a restriction makes them unprovable, but no probe turns false. The refusals of the carried step state their hypotheses on the raw fields of the output (credential, stake credential, lovelace, assets), not through the guard predicates, so a mutant that changes a predicate does not change the hypothesis with it. The premises of the freeze, top-up, conviction, suspension and settlement are mutated in the [spend ledger](SPEND-MUTANTS.md), not here.

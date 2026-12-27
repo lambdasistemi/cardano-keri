@@ -958,7 +958,7 @@ jobs:
           CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
 
   # #641: every example of the suite's own listing is in exactly one shard or in the named exclusion list. The check runs the shard programs with --dry-run (no devnet), and
-  # its controls make it red for a shard that lost a match, a shard that gained one, and a shard that selects an excluded example. Before that it asks that each shard has its row in the job above.
+  # its controls make it red for a shard that lost a match, a shard that gained one, and a shard that selects an excluded example. Before that it asks that each shard has its row in the job above, and that the job is the one that builds the check of each row, on no condition.
   e2e-shard-coverage:
     name: E2E shard coverage
     needs: build-gate

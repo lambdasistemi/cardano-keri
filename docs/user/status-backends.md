@@ -63,7 +63,7 @@ A checkpoint under a claim, or suspended, prints its lines with no `status:` lin
 |---|---|
 | 0 | the status is `active`, `pending-termination`, `terminal` or `never-registered`, or the checkpoint is under a claim or suspended and no export is given |
 | 12 | the provider did not answer, as above |
-| 17 | `unavailable` because something asked for is not had: the history of the registry is not whole, or the provider does not give an output or refuses the read |
+| 17 | `unavailable` because the provider did not give all that is needed: the history of the registry is not whole, or an output is not given, or its read is refused |
 | 18 | `unavailable` because what was read contradicts itself: two outputs hold the token, the provider gives two different outputs at one reference, the output that holds the token is neither the checkpoint nor the termination request, a transaction of the history disagrees with its own bytes, or the history and the outputs disagree |
 
 Exit 0 does not mean `active`: read the line that begins `status:`. A checkpoint under a claim, or suspended, has none.

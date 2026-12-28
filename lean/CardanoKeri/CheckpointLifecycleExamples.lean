@@ -14,7 +14,7 @@ set_option maxHeartbeats 2000000
 
 def p : Params := { D := 3, B := 2, P := 1, W := 5, hD := by decide, hB := by decide }
 def env (aid : AID) : Env := {
-  advanceReads := CardanoKeri.Attestation.Fixtures.advances (fun epoch sn next => aid == 11 && ((epoch == 0 && sn == 0 && next == 1) ||
+  advanceReads := CardanoKeri.Attestation.Fixtures.advances 0 (fun epoch sn next => aid == 11 && ((epoch == 0 && sn == 0 && next == 1) ||
     (epoch == 1 && sn == 1 && next == 2))),
   depositAuthorized := fun _ => false,
   quorum := fun _ => false,

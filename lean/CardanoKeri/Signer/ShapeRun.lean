@@ -55,7 +55,7 @@ def commitmentOutput : ObservedOutput :=
 /-- The opening: the seed is spent, one marker is minted into the one commitment output, and the
 change returns to the payer. The interval upper endpoint 11 is the stored one. -/
 def openingObs : Observation :=
-  observation [openFunds] [commitmentOutput, cash 31 1 42 15] [(markerToken, 1)]
+  observation (redeemers := 1) [openFunds] [commitmentOutput, cash 31 1 42 15] [(markerToken, 1)]
     (invoked := [61]) (interval := ⟨10, 11⟩)
 
 /-! ## Reveal and sweep, paid to the payee 9 who signs -/
@@ -66,12 +66,12 @@ def payeeFunds : ObservedOutput := cash 40 0 9 3
 /-- The reveal: matured (eligible from 11) and unexpired (to 20), the marker burnt, the exact
 payout at index 0, the change returning to the payee. -/
 def revealObs : Observation :=
-  observation [commitmentInput, payeeFunds] [cash 50 0 9 5, cash 50 1 9 3] [(markerToken, -1)]
+  observation (redeemers := 2) [commitmentInput, payeeFunds] [cash 50 0 9 5, cash 50 1 9 3] [(markerToken, -1)]
     (invoked := [61]) (interval := ⟨12, 14⟩)
 
 /-- The sweep: strictly after the expiry 20, the payout at index 0 to the recipient 9. -/
 def sweepObs : Observation :=
-  observation [commitmentInput, payeeFunds] [cash 51 0 9 5, cash 51 1 9 3] [(markerToken, -1)]
+  observation (redeemers := 2) [commitmentInput, payeeFunds] [cash 51 0 9 5, cash 51 1 9 3] [(markerToken, -1)]
     (invoked := [61]) (interval := ⟨21, 22⟩)
 
 /-! ## Attestations, with the payer 42 -/
@@ -82,7 +82,7 @@ def mintFunds : ObservedOutput := cash 60 0 42 10
 
 /-- The mint of attestation 700: one unit, the token to the payer, the change to the payer. -/
 def mintObs : Observation :=
-  observation [mintFunds]
+  observation (redeemers := 1) [mintFunds]
     [{cash 61 0 42 2 with assets := [(attestationToken 700, 1)]}, cash 61 1 42 8]
     [(attestationToken 700, 1)] (invoked := [62])
 
@@ -94,7 +94,7 @@ def holding (names : List Nat) : List ObservedOutput :=
 /-- A burn of the attestations `names` out of the two the holder has: the attestations not burnt
 return to the holder with the change, so that every token is conserved. -/
 def burnOf (names : List Nat) : Observation :=
-  observation (holding [700, 701])
+  observation (redeemers := 1) (holding [700, 701])
     [{cash 71 0 42 12 with assets :=
       ([700, 701].filter fun name => !names.contains name).map fun name =>
         (attestationToken name, 1)}]

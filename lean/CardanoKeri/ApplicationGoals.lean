@@ -2205,6 +2205,12 @@ theorem single_fold_accepted {i : Interpretation} {env : Env} {rp : CardanoKeri.
     simp [mintClosed, justifiedQty, justifiedMint, actions, Action.justifies, named, hd, mint,
       List.filter, activePolicy, approvalPolicy, SingularApplicationHeld.Assets.mintQty, differ]
   · simp [bookedOnce, bookedOutputs, actions, Action.booking?]
+/-- Given any fold, configuration record and donation, when the adapter adds them to the fold and states
+a number of redeemers, then the observation carries that number. -/
+theorem adapted_states_the_number_of_redeemers (fold : FoldObservation) (record : ObservedOutput)
+    (donation redeemers : Nat) : (adapted fold record donation redeemers).redeemers = redeemers :=
+  rfl
+
 /-- **KERI's application accepts the fold the Singular client builds.**
 Given a request booked by an accepted booking; the public registry and an
 ordinary funding input under the upstream client's own premises for a fold of
@@ -2231,7 +2237,7 @@ the holding is the request's data. -/
 theorem public_fold_accepted (i : Interpretation) (env : Env) (rp : CardanoKeri.Registry.Params)
     (cp : CardanoKeri.Checkpoint.Params) (release : PublishedRelease) (commit : TrieCommit)
     {booking : Observation} {request record : ObservedOutput} {data : RegistrationData}
-    {c : Configuration} (registry : PublicRegistry) (funding : FoldFunding) (donation : Nat)
+    {c : Configuration} (registry : PublicRegistry) (funding : FoldFunding) (donation redeemers : Nat)
     (booked : bookRegistration i env rp cp release booking request = true)
     (hb : decoded i.decode request = some (.registration data))
     (premises : PublicFoldPremises i.hash i.code commit i.decode release registry
@@ -2245,10 +2251,10 @@ theorem public_fold_accepted (i : Interpretation) (env : Env) (rp : CardanoKeri.
     (donated : c.parameters.registrationCost ≤ donation) :
     accepted i env rp cp release (adapted
       (buildFold i.hash i.code commit release registry [.registration request data] funding)
-      record donation) = true ∧
+      record donation redeemers) = true ∧
     ∃ holding, (adapted
         (buildFold i.hash i.code commit release registry [.registration request data] funding)
-        record donation).outputs[1]? = some holding ∧
+        record donation redeemers).outputs[1]? = some holding ∧
       holding.address = data.holdingAddress ∧
       holding.datum = .application data.initialDatum ∧
       holding.lovelace = data.deposit ∧
@@ -2267,7 +2273,7 @@ theorem public_fold_accepted (i : Interpretation) (env : Env) (rp : CardanoKeri.
   have accepted_and_delivered := single_fold_accepted (i := i) (env := env) (rp := rp) (cp := cp)
     (release := release) (c := c) (record := record) (data := data)
     (o := adapted (buildFold i.hash i.code commit release registry [.registration request data]
-      funding) record donation)
+      funding) record donation redeemers)
     (state := registry.state) (request := request) (ordinary := funding.ordinaryInput)
     (holding := ⟨⟨funding.transactionId, 1⟩, data.holdingAddress.paymentCredential, data.deposit,
       .application data.initialDatum, [(activeAsset i.hash i.code data.registry data.key, 1)],

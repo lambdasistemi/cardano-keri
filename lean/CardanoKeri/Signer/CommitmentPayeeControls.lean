@@ -26,7 +26,7 @@ def naming (payee : Nat) : CommitmentTerms :=
 
 /-- An opening of the run's commitment that spends `inputs` and leaves `change`. -/
 def opening (inputs change : List ObservedOutput) : Observation :=
-  observation inputs (commitmentOutput :: change) [(markerToken, 1)]
+  observation (redeemers := 1) inputs (commitmentOutput :: change) [(markerToken, 1)]
     (invoked := [61]) (interval := ⟨10, 11⟩)
 
 /-- The seed, under a payment credential and a stake part, with an amount. -/
@@ -43,7 +43,7 @@ def stakedOpening : Observation := opening [seedOf 42 (some 77) 20] [changeOf 1 
 def secondCommitment : ObservedOutput := { commitmentOutput with reference := ⟨31, 1⟩ }
 /-- The staked opening with the change first and the commitment second. -/
 def changeFirst : Observation :=
-  observation [seedOf 42 (some 77) 20] [changeOf 0 staked 15, secondCommitment] [(markerToken, 1)]
+  observation (redeemers := 1) [seedOf 42 (some 77) 20] [changeOf 0 staked 15, secondCommitment] [(markerToken, 1)]
     (invoked := [61]) (interval := ⟨10, 11⟩)
 /-- One input of exactly the deposit, under 42 with another stake part than 77. -/
 def paidFromAnotherStakePart : Observation := opening [seedOf 42 (some 78) 5] []
@@ -118,7 +118,7 @@ theorem who_pays_a_part_is_named :
 
 /-- A reveal of the commitment of an opening, whose payout is at index 1. -/
 def revealPaying (payout : ObservedOutput) : Observation :=
-  observation [commitmentOutput, cash 40 0 42 3] [cash 50 0 42 3, payout] [(markerToken, -1)]
+  observation (redeemers := 2) [commitmentOutput, cash 40 0 42 3] [cash 50 0 42 3, payout] [(markerToken, -1)]
     (invoked := [61]) (interval := ⟨12, 14⟩)
 
 /-- **The reveal of the commitment 42 opened pays the deposit at the key 42**, also when 42 opened it from

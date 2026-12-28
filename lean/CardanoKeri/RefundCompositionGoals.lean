@@ -34,11 +34,15 @@ checkpoint, not both. `RefundExample.reproduced_transaction_refused` states that
 the transaction is refused for each datum the shared output may carry;
 `RefundExample.reproduced_shape_paid_exactly_is_accepted` states that the same shape, one
 conviction and one return sharing a refund address and each paid exactly what it owes in an output
-naming its own input, is accepted and composed. The same holds of a settlement and a return
+naming its own input, is accepted and composed. The payments of a settlement and of a return are
+refused when the settlement's is untagged or the two share an output
 (`RefundExample.settlement_untagged_refused`,
-`RefundExample.settlement_and_return_sharing_one_output_refused`,
-`RefundExample.stake_return_untagged_refused`,
-`RefundExample.suspension_shape_paid_exactly_is_accepted`). -/
+`RefundExample.settlement_and_return_sharing_one_output_refused`), and so is the untagged stake a
+conviction returns (`RefundExample.stake_return_untagged_refused`). A settlement itself shares no
+transaction: the validator asks for one redeemer
+(`SpendRefusals.settlement_with_another_number_of_redeemers_refused`). A conviction of a suspended
+checkpoint composes with a return
+(`RefundExample.suspended_conviction_and_return_paid_exactly_is_accepted`). -/
 namespace CardanoKeri.Application.Custody
 
 open SingularApplicationHeld
@@ -224,7 +228,7 @@ theorem reproduced_steps_each_paid_alone :
 #print axioms RefundExample.settlement_untagged_refused
 #print axioms RefundExample.settlement_and_return_sharing_one_output_refused
 #print axioms RefundExample.stake_return_untagged_refused
-#print axioms RefundExample.suspension_shape_paid_exactly_is_accepted
+#print axioms RefundExample.suspended_conviction_and_return_paid_exactly_is_accepted
 #print axioms reproduced_steps_each_paid_alone
 
 end CardanoKeri.Application.Custody

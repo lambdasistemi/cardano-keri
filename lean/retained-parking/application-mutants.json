@@ -145,8 +145,8 @@
   },
   {
     "id": "return-refund-any-address",
-    "before": "((outputs.filter fun x => x.credential == address).map (·.lovelace)).sum",
-    "after": "(outputs.map (·.lovelace)).sum",
+    "before": "((outputs.filter fun x => x.address == i.addressOf address && i.repays x == some ref).map (·.lovelace)).sum",
+    "after": "((outputs.filter fun x => i.repays x == some ref).map (·.lovelace)).sum",
     "failure": "verdict-changed return-refund-redirected",
     "owner": "CardanoKeri.Application.return_pays_refund_address",
     "test": "ApplicationChecks"

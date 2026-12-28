@@ -12,9 +12,7 @@
 # through the shared `cardano:bytesHex` literal. A rule that lacks an input reports it: each of the four labels of the release that is missing is reported, not
 # passed; a published script that the record does not name is simply not among the scripts the rule lets through.
 #
-# Not checked (docs/user/signer-rules.md, "Checks that wait for the graph"): every row of the statement. The graph of a transaction with its producers
-# (cardano-ledger-rdf 0.7.2.0) carries what the rows read: the policy of a mint entry (`cardano:hasPolicy` of its asset class), what a redeemer is for
-# (`cardano:redeemerFor`) and the address of a spent output (`cardano:resolvedTo`). No constraint here reads them.
+# The rows of that statement are checked by only-the-deployments-scripts.shacl.ttl, which every package carries beside this rule.
 #
 # Necessity witnesses: the altered transactions run on a devnet by the end-to-end tests of branch explore/rdf-nothing-but-payments (commit 2659e018,
 # offchain/e2e/E2E/Smuggle.hs, lean/CardanoKeri/Necessity/Scripts.lean): a foreign mint, a foreign spend and a foreign script run, each of which also carries

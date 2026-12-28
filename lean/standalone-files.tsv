@@ -48,3 +48,4 @@ retained-parking/PreservedContracts.lean	check		Run by scripts/check-lean-tracea
 retained-parking/ReviewedContracts.lean	check		Run by scripts/check-lean-traceability.sh too.
 rotation-successor-mutants/Probes.lean	check		The unchanged baseline of the campaign beside it.
 spend-mutants/Probes.lean	check		The unchanged baseline of the campaign beside it.
+whole-address-mutants/Probes.lean	check		The unchanged baseline of the campaign beside it.

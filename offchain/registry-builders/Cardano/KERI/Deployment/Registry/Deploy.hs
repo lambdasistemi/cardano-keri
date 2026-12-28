@@ -21,6 +21,10 @@ observe a transaction. The deployment reads chain state only through it.
 Every transaction that settles is reported at once. A deployment that stops
 names what landed and what did not; it never resubmits a transaction, and a
 transaction it cannot see settle is reported as uncertain.
+
+A deployment whose transactions are sent one by one uses the scripts its wallet already carries at its own address,
+found by the hash of the script an output carries, and publishes only the others: a deployment that stopped and is
+run again does not publish what it finds there. A deployment that stages its transactions publishes every script.
 -}
 module Cardano.KERI.Deployment.Registry.Deploy (
     -- * What a deployment is given
@@ -38,6 +42,8 @@ module Cardano.KERI.Deployment.Registry.Deploy (
     DeployFailure (..),
     Deployed (..),
     deployRegistry,
+    deployRegistryTelling,
+    DeployPlan (..),
 
     -- * The terms a registry is deployed with
     TermRefusal (..),
@@ -83,7 +89,7 @@ import Cardano.KERI.Deployment.Registry.Files (
 import Cardano.KERI.Deployment.Registry.Rebuild (rebuildingExpired)
 import Cardano.KERI.Deployment.Registry.Transaction.Balance (isFundable, isPlainFunding)
 import Cardano.KERI.Deployment.Registry.Transaction.Checkpoint (premiumOutputMinimum)
-import Cardano.KERI.Deployment.Registry.Transaction.Deploy (createConfiguration, publishReferenceScript, publishReferenceScriptAndSeed)
+import Cardano.KERI.Deployment.Registry.Transaction.Deploy (createConfiguration, publishReferenceScript, publishReferenceScriptAndSeed, publishSeed)
 import Cardano.KERI.Deployment.Registry.Transaction.Types (FundingRules, Payer (..), RegistryDeployment (..), RegistryTransactionError (..), applicationPolicyId, configurationTokenName, outputReferenceOf, scriptOfProgram)
 import Cardano.KERI.Deployment.Script (Blueprint, CheckpointTerms (..), Observers (..), ScriptArtifact (..), extractCompiledCodeExact)
 import Cardano.KERI.Deployment.TransactionRuntime (
@@ -94,6 +100,7 @@ import Cardano.Ledger.Address (Addr)
 import Cardano.Ledger.Allegra.Scripts (ValidityInterval (..))
 import Cardano.Ledger.Alonzo.PParams (ppMaxTxExUnitsL)
 import Cardano.Ledger.Alonzo.Scripts (AsIx (..))
+import Cardano.Ledger.Api.Scripts.Data (Datum (NoDatum))
 import Cardano.Ledger.Api.Tx (bodyTxL)
 import Cardano.Ledger.Api.Tx.Body (
     collateralInputsTxBodyL,
@@ -104,6 +111,7 @@ import Cardano.Ledger.Api.Tx.Body (
 import Cardano.Ledger.Api.Tx.Out (
     TxOut,
     coinTxOutL,
+    datumTxOutL,
     getMinCoinTxOut,
     mkBasicTxOut,
     referenceScriptTxOutL,
@@ -118,7 +126,7 @@ import Cardano.Ledger.BaseTypes (
 import Cardano.Ledger.Coin (Coin (..))
 import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.Conway.Scripts (ConwayPlutusPurpose (..))
-import Cardano.Ledger.Core (PParams, Script)
+import Cardano.Ledger.Core (PParams, Script, hashScript)
 import Cardano.Ledger.Hashes (ScriptHash, extractHash)
 import Cardano.Ledger.Mary.Value (
     AssetName (..),
@@ -134,12 +142,12 @@ import Control.Monad (forM_, unless, when)
 import Data.ByteString (ByteString)
 import Data.ByteString.Short qualified as SBS
 import Data.Foldable (toList)
-import Data.IORef (modifyIORef', newIORef, readIORef)
-import Data.List (find, sortOn)
+import Data.IORef (IORef, modifyIORef', newIORef, readIORef, writeIORef)
+import Data.List (find, sort, sortOn)
 import Data.List.NonEmpty (NonEmpty, nonEmpty)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
-import Data.Maybe (fromMaybe, isJust, listToMaybe)
+import Data.Maybe (fromMaybe, isJust, isNothing, listToMaybe)
 import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Text (Text)
@@ -159,6 +167,7 @@ stepName = \case
     PublishClaimPolicy -> "publish-claim-policy"
     PublishCheckpoint -> "publish-checkpoint-validator"
     CreateRegistry -> "create-registry"
+    CreateSeed -> "create-seed-output"
 
 -- | What a deployment is asked to create.
 data DeployRequest = DeployRequest
@@ -168,6 +177,21 @@ data DeployRequest = DeployRequest
     -- ^ the wallet's address: change returns to it
     , requestReferenceLovelace :: !(Maybe Integer)
     -- ^ what each published output holds; the ledger's minimum for it when absent
+    }
+
+-- | What a run is going to do, once it has looked at the wallet.
+data DeployPlan = DeployPlan
+    { planUsed :: ![(Step, TxIn)]
+    -- ^ the publications already on the chain and used as they are, in the order of the steps
+    , planSends :: !Int
+    -- ^ how many transactions are left to send
+    }
+    deriving stock (Eq, Show)
+
+-- | What a run keeps as it goes: what landed, and what it uses without publishing it.
+data Notes = Notes
+    { notedLanded :: !(IORef [Landed])
+    , notedUsed :: !(IORef [(Step, TxIn)])
     }
 
 -- | The transactions of a deployment, in the order they are submitted.
@@ -186,6 +210,10 @@ data Step
       PublishClaimPolicy
     | PublishCheckpoint
     | CreateRegistry
+    | {- | the output the registry is created from, made alone: every script that names no seed is already on the
+      chain, so no publication is left to make it
+      -}
+      CreateSeed
     deriving stock (Eq, Show, Enum, Bounded)
 
 {- | Every step of a deployment, in order: the two policies whose change attestation the
@@ -446,10 +474,15 @@ built before the seed is read unspent. The wallet is read again before each
 transaction, and the seed is never among the outputs a publication may spend.
 -}
 deployRegistry :: RegistryRuntime -> (Landed -> IO ()) -> DeployRequest -> IO (Either DeployFailure Deployed)
-deployRegistry runtime onLanded request = do
-    landedRef <- newIORef []
-    outcome <- try (run landedRef)
-    landed <- reverse <$> readIORef landedRef
+deployRegistry = deployRegistryTelling (\_ -> pure ())
+
+-- | 'deployRegistry', telling what it has found on the chain and how much is left to send before it sends anything.
+deployRegistryTelling :: (DeployPlan -> IO ()) -> RegistryRuntime -> (Landed -> IO ()) -> DeployRequest -> IO (Either DeployFailure Deployed)
+deployRegistryTelling onPlan runtime onLanded request = do
+    notes <- Notes <$> newIORef [] <*> newIORef []
+    outcome <- try (run notes)
+    landed <- reverse <$> readIORef (notedLanded notes)
+    used <- readIORef (notedUsed notes)
     pure $ case outcome of
         Right deployed -> Right deployed{deployedLanded = landed}
         Left (Stop (step, cause)) ->
@@ -458,7 +491,7 @@ deployRegistry runtime onLanded request = do
                     { failureLanded = landed
                     , failureStoppedAt = step
                     , failureNotLanded =
-                        [s | s <- stepsFor (requestBlueprint request), s `notElem` map landedStep landed]
+                        [s | s <- stepsFor (requestBlueprint request), s `notElem` map landedStep landed, s `notElem` map fst used]
                     , failureCause = cause
                     }
   where
@@ -487,18 +520,27 @@ deployRegistry runtime onLanded request = do
         wallet <- onNode step (rtUtxosAt runtime' payerAddress')
         pure [output | output@(ref, out) <- wallet, ref `notElem` withheld, isFundable out]
 
+    -- what the run means to use is read again before it sends anything more: an output spent since the look ends the run
+    stillThere notes step = do
+        used <- readIORef (notedUsed notes)
+        unless (null used) $ do
+            found <- onNode (Just step) (rtOutputs runtime (Set.fromList (map snd used)))
+            forM_ used $ \(_, ref) ->
+                unless (Map.member ref found) $ stop (Just step) (ReferenceVanished ref)
+
     -- leave one transaction through the write path of the command, then report it
-    settle runtime' landedRef step known tx = do
+    settle runtime' notes step known tx = do
+        stillThere notes step
         -- a failure the write path names is its own and ends the run as it names it
         signed <- rtSettle runtime' (stepName step) tx
         let landed = Landed step (transactionId signed) (feeOf signed) (lockedBy signed) (collateralOf known signed) (validUntilOf signed)
-        modifyIORef' landedRef (landed :)
+        modifyIORef' (notedLanded notes) (landed :)
         onLanded landed
         pure signed
 
     -- a transaction without scripts: built once, from the wallet as it stands
     -- (a body whose validity window closed is built again from the tip, with a window of its own)
-    publication landedRef withheld step build = rebuildingExpired runtime (stepName step) $ \runtime' -> do
+    publication notes withheld step build = rebuildingExpired runtime (stepName step) $ \runtime' -> do
         end <- endOf step
         params <- onNode (Just step) (trQueryProtocolParams transactions)
         wallet <- spendable runtime' (Just step) withheld
@@ -507,11 +549,11 @@ deployRegistry runtime onLanded request = do
                 (stop (Just step) . BuildRefused)
                 pure
                 (build params (Payer payerAddress' wallet (rtFunding runtime)) end)
-        signed <- settle runtime' landedRef step Map.empty tx
+        signed <- settle runtime' notes step Map.empty tx
         pure (TxIn (transactionId signed) (TxIx 0))
 
-    publishScript landedRef withheld lovelace step script =
-        publication landedRef withheld step $ \params payer end ->
+    publishScript notes withheld lovelace step script =
+        publication notes withheld step $ \params payer end ->
             publishReferenceScript
                 end
                 params
@@ -525,7 +567,7 @@ deployRegistry runtime onLanded request = do
                 script
 
     -- a transaction with script purposes: measured, then built under the measured budgets
-    budgeted landedRef withheld step build = rebuildingExpired runtime (stepName step) $ \runtime' -> do
+    budgeted notes withheld step build = rebuildingExpired runtime (stepName step) $ \runtime' -> do
         end <- endOf step
         params <- onNode (Just step) (trQueryProtocolParams transactions)
         wallet <- spendable runtime' (Just step) withheld
@@ -551,9 +593,9 @@ deployRegistry runtime onLanded request = do
                 >>= either (stop (Just step) . SigningRefused . show) pure
         needed <- onNode (Just step) (trEvaluate transactions signedFinal) >>= measure True signedFinal step finalExpected
         forM_ (nonEmpty (underDeclaredIn final needed)) (stop (Just step) . UnitsUnderDeclared)
-        settle runtime' landedRef step (Map.fromList wallet) final
+        settle runtime' notes step (Map.fromList wallet) final
 
-    run landedRef = do
+    run notes = do
         let refusals = refuseTerms terms
         unless (null refusals) $ stop Nothing (TermsRefused refusals)
         let discriminator = termsNetwork (registryCheckpointTerms terms)
@@ -575,30 +617,29 @@ deployRegistry runtime onLanded request = do
                     (\attested -> pure (attestedScripts attested, Just (attestedPolicies attested)))
                     (deriveAttestedRegistryScripts terms (outputReferenceOf seed) (requestBlueprint request))
         (scripts0, policies0) <- derivedFor candidate
-        let observers0 = scriptsObservers scripts0
-            lovelace = requestReferenceLovelace request
-        -- the publications are paid from outputs that carry nothing but lovelace and assets: if those hold
-        -- less than the published outputs must hold, nothing is submitted
-        checkParams <- onNode Nothing (trQueryProtocolParams transactions)
-        let holders =
-                [ scriptHolder payerAddress' script
-                | script <-
-                    [ scriptOfProgram (artifactProgram (scriptsAttestation scripts0))
-                    , scriptOfProgram (artifactProgram (scriptsApplication scripts0))
-                    , scriptOfProgram (scriptsStateProgram scripts0)
-                    , scriptOfProgram (artifactProgram (observerHashProof observers0))
-                    , scriptOfProgram (artifactProgram (scriptsCheckpoint scripts0))
-                    , scriptOfProgram (artifactProgram (scriptsClaim scripts0))
+        let lovelace = requestReferenceLovelace request
+            publications0 = publicationsOf scripts0 policies0
+            -- what changes with the seed: unknown in a chained deployment until the seed is made
+            seedBound = PublishCheckpoint : [PublishChangePolicy | isJust (registryMaxEquivocators terms)]
+            -- what the wallet already carries at its own address is used, not published again, by a run that sends each
+            -- transaction as it is built; a run that stages them publishes everything
+            used
+                | rtStaged runtime = []
+                | otherwise =
+                    [ (step, ref)
+                    | (step, script) <- publications0
+                    , not (chained && step `elem` seedBound)
+                    , Just ref <- [publishedAt script wallet0]
                     ]
-                        <> [ scriptOfProgram (artifactProgram certificate)
-                           | Just certificate <- [observerChunkCertificate observers0]
-                           ]
-                        <> [ scriptOfProgram (artifactProgram artifact)
-                           | Just attested <- [policies0]
-                           , artifact <- [attestationFact attested, attestationChange attested]
-                           ]
-                ]
-            needed = sum [fromMaybe (minimumHolding checkParams holder) lovelace | holder <- holders]
+            toPublish = [entry | entry@(step, _) <- publications0, step `notElem` map fst used]
+            -- in a chained deployment the seed is made by the first publication sent that names no seed, or alone
+            seedMaker = find ((`notElem` seedBound) . fst) toPublish
+        writeIORef (notedUsed notes) used
+        onPlan (DeployPlan used (length toPublish + (if chained && isNothing seedMaker then 2 else 1)))
+        -- the publications are paid from outputs that carry nothing but lovelace and assets: if those hold
+        -- less than the outputs still to be published must hold, nothing is submitted
+        checkParams <- onNode Nothing (trQueryProtocolParams transactions)
+        let needed = sum [fromMaybe (minimumHolding checkParams (scriptHolder payerAddress' script)) lovelace | (_, script) <- toPublish]
             held
                 | chained = sum [coinOf out | (_, out) <- wallet0, isFundable out] - seedMinimumLovelace
                 | otherwise = sum [coinOf out | (ref, out) <- wallet0, ref /= candidate, isFundable out]
@@ -608,23 +649,26 @@ deployRegistry runtime onLanded request = do
         life <- onNode (listToMaybe (stepsFor (requestBlueprint request))) (rtBodyLife runtime)
         let need = deployNeedMs (rtStaged runtime) (length (stepsFor (requestBlueprint request)))
         forM_ life $ \left -> when (left < need) $ stop Nothing (WindowEndsTooSoon left need)
-        let attestationScript = scriptOfProgram (artifactProgram (scriptsAttestation scripts0))
-        (attestationIn, seedIn) <-
+        (made, seedIn) <-
             if chained
-                then do
-                    published <-
-                        publication landedRef [] PublishAttestation $ \params payer end ->
-                            publishReferenceScriptAndSeed
-                                end
-                                params
-                                payer
-                                (Coin (fromMaybe (minimumHolding params (scriptHolder payerAddress' attestationScript)) lovelace))
-                                (Coin seedMinimumLovelace)
-                                attestationScript
-                    pure (published, case published of TxIn created _ -> TxIn created (TxIx 1))
-                else do
-                    published <- publishScript landedRef [candidate] lovelace PublishAttestation attestationScript
-                    pure (published, candidate)
+                then case seedMaker of
+                    Just (step, script) -> do
+                        published <-
+                            publication notes [] step $ \params payer end ->
+                                publishReferenceScriptAndSeed
+                                    end
+                                    params
+                                    payer
+                                    (Coin (fromMaybe (minimumHolding params (scriptHolder payerAddress' script)) lovelace))
+                                    (Coin seedMinimumLovelace)
+                                    script
+                        pure ([(step, published)], case published of TxIn created _ -> TxIn created (TxIx 1))
+                    Nothing -> do
+                        seed <-
+                            publication notes [] CreateSeed $ \params payer end ->
+                                publishSeed end params payer (Coin seedMinimumLovelace)
+                        pure ([], seed)
+                else pure ([], candidate)
         -- The protected change policy is applied to the registry identity,
         -- which becomes known when the first publication creates its seed.
         -- Its provisional hash was used only to size the funding requirement.
@@ -635,11 +679,17 @@ deployRegistry runtime onLanded request = do
                     Just _ -> Nothing
                 )
         (scripts, policies) <- if chained then derivedFor seedIn else pure (scripts0, policies0)
-        unless (seedFreeHashes scripts == seedFreeHashes scripts0 && seedIndependentPolicies policies == seedIndependentPolicies policies0) $
-            stop (Just PublishAttestation) (ScriptsRefused "the scripts the first publications carry depend on the seed")
+        let already = used <> made
+            unchanged step = lookup step (publicationsOf scripts policies) == lookup step publications0
+        unless (seedFreeHashes scripts == seedFreeHashes scripts0 && seedIndependentPolicies policies == seedIndependentPolicies policies0 && all (unchanged . fst) already) $
+            stop (Just (maybe PublishAttestation fst (listToMaybe made))) (ScriptsRefused "the scripts the first publications carry depend on the seed")
         let deployment = RegistryDeployment network terms scripts policies
             observers = scriptsObservers scripts
-            publishedScript = publishScript landedRef [seedIn] lovelace
+            publishedScript step script =
+                maybe (publishScript notes [seedIn] lovelace step script) pure (lookup step already)
+        attestationIn <-
+            publishedScript PublishAttestation $
+                scriptOfProgram (artifactProgram (scriptsAttestation scripts))
         applicationIn <-
             publishedScript PublishApplication $
                 scriptOfProgram (artifactProgram (scriptsApplication scripts))
@@ -685,7 +735,7 @@ deployRegistry runtime onLanded request = do
                 )
                 [applicationIn, stateIn]
         genesisTx <-
-            budgeted landedRef [seedIn] CreateRegistry $ \params funds budgets end ->
+            budgeted notes [seedIn] CreateRegistry $ \params funds budgets end ->
                 createConfiguration
                     end
                     params
@@ -779,6 +829,40 @@ networkDiscriminator = \case
 
 coinOf :: TxOut ConwayEra -> Integer
 coinOf out = let Coin c = out ^. coinTxOutL in c
+
+-- | The script each publication carries, in the order they are sent.
+publicationsOf :: RegistryScripts -> Maybe AdvanceAttestation -> [(Step, Script ConwayEra)]
+publicationsOf scripts policies =
+    [ (PublishAttestation, program (scriptsAttestation scripts))
+    , (PublishApplication, program (scriptsApplication scripts))
+    , (PublishState, scriptOfProgram (scriptsStateProgram scripts))
+    , (PublishHashProof, program (observerHashProof observers))
+    ]
+        <> [(PublishChunkCertificate, program certificate) | Just certificate <- [observerChunkCertificate observers]]
+        <> concat
+            [ [(PublishFactPolicy, program (attestationFact attested)), (PublishChangePolicy, program (attestationChange attested))]
+            | Just attested <- [policies]
+            ]
+        <> [ (PublishClaimPolicy, program (scriptsClaim scripts))
+           , (PublishCheckpoint, program (scriptsCheckpoint scripts))
+           ]
+  where
+    observers = scriptsObservers scripts
+    program = scriptOfProgram . artifactProgram
+
+{- | The output of the paying address that publishing this script again would only repeat: it carries the script, and besides
+that lovelace alone, with no datum. The lowest reference when there are several. The script is judged by the hash of the one
+the output carries, as the chain holds it.
+-}
+publishedAt :: Script ConwayEra -> [(TxIn, TxOut ConwayEra)] -> Maybe TxIn
+publishedAt script wallet =
+    listToMaybe (sort [ref | (ref, out) <- wallet, carries out, holdsLovelaceAlone out, out ^. datumTxOutL == NoDatum])
+  where
+    carries out = case out ^. referenceScriptTxOutL of
+        SJust carried -> hashScript carried == hashScript script
+        SNothing -> False
+    holdsLovelaceAlone out = case out ^. valueTxOutL of
+        MaryValue _ (MultiAsset assets) -> Map.null assets
 
 -- | The output that holds a published script, before it is given its lovelace.
 scriptHolder :: Addr -> Script ConwayEra -> TxOut ConwayEra

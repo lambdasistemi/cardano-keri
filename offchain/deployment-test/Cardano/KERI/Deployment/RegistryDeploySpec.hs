@@ -786,7 +786,7 @@ spec = describe "#351 deploying a registry" $ do
             chainSubmissions chain `shouldBe` 0
 
     describe "a deployment after another on the same network" $ do
-        it "registers no stake credential, before or after another deployment, and lands the same ten steps" $ do
+        it "registers no stake credential, before or after another deployment, and publishes only the script the second seed changes" $ do
             blueprint <- loadTestBlueprint
             chainRef <- newIORef (newChain (walletOutputs <> moreFunds))
             firstOutcome <- deployOn noFaults chainRef (requestFor blueprint testTerms)
@@ -794,12 +794,135 @@ spec = describe "#351 deploying a registry" $ do
             first <- expectDeployed firstOutcome
             second <- expectDeployed secondOutcome
             map landedStep (deployedLanded first) `shouldBe` stepsFor blueprint
-            map landedStep (deployedLanded second) `shouldBe` stepsFor blueprint
+            map landedStep (deployedLanded second) `shouldBe` [PublishCheckpoint, CreateRegistry]
             riSeed (deployedIdentity first) `shouldSatisfy` (/= riSeed (deployedIdentity second))
             chain <- readIORef chainRef
-            length (chainAccepted chain) `shouldBe` 20
+            length (chainAccepted chain) `shouldBe` 12
             forM_ (chainAccepted chain) $ \tx ->
                 registrationsOf tx `shouldBe` Set.empty
+
+    describe "a deployment run again with scripts the wallet already carries" $ do
+        it "sends, after a stop at any transaction, only what the wallet does not carry, and records the outputs the first run made" $ do
+            blueprint <- loadAttestedBlueprint
+            forM_ [1 .. 9] $ \landedBefore -> do
+                chainRef <- newIORef (newChain (walletOutputs <> moreFunds))
+                stopped <- try @SomeException (deployOn noFaults{rejectSubmissionAt = Just landedBefore} chainRef (requestFor blueprint protectedTerms))
+                (landedBefore, either (const False) isRight stopped) `shouldBe` (landedBefore, False)
+                earlier <- reverse . chainAccepted <$> readIORef chainRef
+                again <- deployOn noFaults chainRef (requestFor blueprint protectedTerms) >>= expectDeployed
+                chain <- readIORef chainRef
+                (landedBefore, map landedStep (deployedLanded again)) `shouldBe` (landedBefore, drop landedBefore (stepsFor blueprint))
+                length (chainAccepted chain) `shouldBe` length (stepsFor blueprint)
+                riSeed (deployedIdentity again) `shouldBe` outputReferenceOf expectedSeedIn
+                take landedBefore (map snd (recordedScripts (deployedRecord again)))
+                    `shouldBe` [TxIn (transactionId tx) (TxIx 0) | tx <- earlier]
+                recordCarriesItsScripts blueprint protectedTerms chain again
+        it "takes the lowest reference of two own outputs that carry one script, whatever they hold" $ do
+            blueprint <- loadAttestedBlueprint
+            state <- scriptFor blueprint protectedTerms PublishState
+            let lower = txInOf 0x0b 0
+                copies = [(txInOf 0x0c 0, copyAt walletAddress (ada 60) state), (lower, copyAt walletAddress (ada 90) state)]
+            (outcome, chain) <- runOn noFaults blueprint protectedTerms (walletOutputs <> moreFunds <> copies)
+            result <- expectDeployed outcome
+            map landedStep (deployedLanded result) `shouldBe` filter (/= PublishState) (stepsFor blueprint)
+            lookup PublishState (recordedScripts (deployedRecord result)) `shouldBe` Just lower
+            recordCarriesItsScripts blueprint protectedTerms chain result
+        it "uses only an own output that carries the script and nothing else: not another address's, one with a datum, or one with a token" $ do
+            blueprint <- loadAttestedBlueprint
+            attestation <- scriptFor blueprint protectedTerms PublishAttestation
+            application <- scriptFor blueprint protectedTerms PublishApplication
+            state <- scriptFor blueprint protectedTerms PublishState
+            hashProof <- scriptFor blueprint protectedTerms PublishHashProof
+            let plain = txInOf 0xf0 0
+                odd' =
+                    [ (txInOf 0x01 0, copyAt strangerAddress (ada 80) hashProof)
+                    , (txInOf 0x02 0, copyAt walletAddress (ada 80) application & datumTxOutL .~ mkInlineDatum (PLC.B "mine"))
+                    , (txInOf 0x03 0, copyAt walletAddress (ada 80) state & valueTxOutL .~ MaryValue (ada 80) oneToken)
+                    , (txInOf 0x04 0, copyAt walletAddress (ada 80) attestation & datumTxOutL .~ mkInlineDatum (PLC.B "mine"))
+                    ]
+                oneToken = MultiAsset (Map.singleton (PolicyID (scriptHashOf 0x77)) (Map.singleton (AssetName (SBS.toShort "token")) 1))
+            (outcome, chain) <- runOn noFaults blueprint protectedTerms (walletOutputs <> moreFunds <> odd' <> [(plain, copyAt walletAddress (ada 80) attestation)])
+            result <- expectDeployed outcome
+            map landedStep (deployedLanded result) `shouldBe` filter (/= PublishAttestation) (stepsFor blueprint)
+            lookup PublishAttestation (recordedScripts (deployedRecord result)) `shouldBe` Just plain
+            Set.intersection (Set.fromList (map snd (recordedScripts (deployedRecord result)))) (Set.fromList (map fst odd'))
+                `shouldBe` Set.empty
+            recordCarriesItsScripts blueprint protectedTerms chain result
+        it "makes the seed of a wallet of one output in the first transaction it sends, carrying none of the scripts that name no seed, one of them, all but one, or all" $ do
+            blueprint <- loadAttestedBlueprint
+            let namesNoSeed = filter (`notElem` [PublishChangePolicy, PublishCheckpoint, CreateRegistry]) (stepsFor blueprint)
+            scripts <- forM namesNoSeed $ \step -> (,) step <$> scriptFor blueprint protectedTerms step
+            let numbered = zip [0x10 ..] scripts
+            -- not all 128 subsets: the first transaction depends only on which scripts are still to be sent
+            forM_ ([] : [[one] | one <- numbered] <> [filter (/= one) numbered | one <- numbered] <> [numbered]) $ \carried -> do
+                let held = [step | (_, (step, _)) <- carried]
+                    copies = [(txInOf n 0, copyAt walletAddress (ada 80) script) | (n, (_, script)) <- carried]
+                    toSend = filter (`notElem` held) (stepsFor blueprint)
+                (outcome, chain) <- runOn noFaults blueprint protectedTerms ((txInOf 0xa5 2, mkBasicTxOut walletAddress (inject (ada 5_000))) : copies)
+                result <- expectDeployed outcome
+                let sent = map (stepName . landedStep) (deployedLanded result)
+                    (expected, seedOutput) = case filter (`notElem` held) namesNoSeed of
+                        maker : _ -> (map stepName (maker : filter (/= maker) toSend), 1)
+                        [] -> ("create-seed-output" : map stepName toSend, 0)
+                (held, sent) `shouldBe` (held, expected)
+                let transactions = reverse (chainAccepted chain)
+                first <- maybe (fail "nothing was sent") pure (listToMaybe transactions)
+                let seed = TxIn (transactionId first) (TxIx seedOutput)
+                riSeed (deployedIdentity result) `shouldBe` outputReferenceOf seed
+                map (Set.member seed . (^. bodyTxL . inputsTxBodyL)) transactions
+                    `shouldBe` (replicate (length transactions - 1) False <> [True])
+                recordCarriesItsScripts blueprint protectedTerms chain result
+        it "asks only for what is still to be published" $ do
+            blueprint <- loadAttestedBlueprint
+            let carried = filter (`notElem` [PublishChangePolicy, CreateRegistry]) (stepsFor blueprint)
+            scripts <- forM carried (scriptFor blueprint protectedTerms)
+            let copies = [(txInOf n 0, copyAt walletAddress (ada 80) script) | (n, script) <- zip [0x10 ..] scripts]
+                wallet amount =
+                    (expectedSeedIn, mkBasicTxOut walletAddress (inject (ada 22)))
+                        : (txInOf 0xe1 0, mkBasicTxOut walletAddress (inject (ada amount)))
+                        : copies
+            (outcome, _) <- runOn noFaults blueprint protectedTerms (wallet 150)
+            result <- expectDeployed outcome
+            map landedStep (deployedLanded result) `shouldBe` [PublishChangePolicy, CreateRegistry]
+            (short, chain) <- runOn noFaults blueprint protectedTerms (wallet 30)
+            let published = sum [landedLocked landed | landed <- deployedLanded result, landedStep landed /= CreateRegistry]
+            either (Just . failureCause) (const Nothing) short `shouldBe` Just (FundsBelowRequirement published 30_000_000)
+            chainSubmissions chain `shouldBe` 0
+        it "stops, sending nothing more, when an output it was going to use is spent after it looked" $ do
+            blueprint <- loadAttestedBlueprint
+            forM_ [PublishState, PublishHashProof] $ \step -> do
+                script <- scriptFor blueprint protectedTerms step
+                let held = txInOf 0x0b 0
+                    spendIt accepted chain
+                        | accepted == 0 = chain{chainOutputs = Map.delete held (chainOutputs chain)}
+                        | otherwise = chain
+                (outcome, chain) <- runOn noFaults{afterAccepted = spendIt} blueprint protectedTerms (walletOutputs <> moreFunds <> [(held, copyAt walletAddress (ada 80) script)])
+                case outcome of
+                    Left failure -> (step, failureCause failure) `shouldBe` (step, ReferenceVanished held)
+                    Right _ -> fail ("a deployment went on over a spent output of " <> show step)
+                chainSubmissions chain `shouldBe` 1
+        it "publishes, for other terms, only the scripts those terms change" $ do
+            blueprint <- loadAttestedBlueprint
+            let other = protectedTerms{registryCheckpointTerms = (registryCheckpointTerms protectedTerms){termsDeposit = 2_000_000_000}}
+            chainRef <- newIORef (newChain (walletOutputs <> moreFunds))
+            first <- deployOn noFaults chainRef (requestFor blueprint protectedTerms) >>= expectDeployed
+            second <- deployOn noFaults chainRef (requestFor blueprint other) >>= expectDeployed
+            chain <- readIORef chainRef
+            held <- map snd <$> publicationsOf blueprint protectedTerms (riSeed (deployedIdentity first))
+            wanted <- publicationsOf blueprint other (riSeed (deployedIdentity second))
+            let new = [step | (step, script) <- wanted, script `notElem` held]
+            new `shouldSatisfy` (\steps -> not (null steps) && length steps < length wanted)
+            map landedStep (deployedLanded second) `shouldBe` (new <> [CreateRegistry])
+            recordCarriesItsScripts blueprint other chain second
+        it "publishes everything in a run that stages its transactions, whatever the wallet carries" $ do
+            blueprint <- loadAttestedBlueprint
+            let carried = filter (/= CreateRegistry) (stepsFor blueprint)
+            scripts <- forM carried (scriptFor blueprint protectedTerms)
+            let copies = [(txInOf n 0, copyAt walletAddress (ada 80) script) | (n, script) <- zip [0x10 ..] scripts]
+            chainRef <- newIORef (newChain (walletOutputs <> moreFunds <> copies))
+            outcome <- deployRegistry (chainRuntime noFaults chainRef){rtStaged = True} (\_ -> pure ()) (requestFor blueprint protectedTerms)
+            result <- expectDeployed outcome
+            map landedStep (deployedLanded result) `shouldBe` stepsFor blueprint
 
     describe "a deployment that does not begin" $ do
         it "refuses the terms before it asks the chain anything" $ do
@@ -1300,6 +1423,72 @@ spec = describe "#351 deploying a registry" $ do
     deployed = do
         blueprint <- loadTestBlueprint
         runOn noFaults blueprint testTerms walletOutputs
+
+-- | The terms of a protected registry, as the command's are.
+protectedTerms :: RegistryTerms
+protectedTerms = testTerms{registryMaxEquivocators = Just 1}
+
+-- | The script each publication of a deployment carries, in the order of the steps, for the registry of a seed.
+publicationsOf :: Blueprint -> RegistryTerms -> OutputReference -> IO [(Step, Script ConwayEra)]
+publicationsOf blueprint terms seed = do
+    registry <- either fail pure (deriveAttestedRegistryScripts terms seed blueprint)
+    let scripts = attestedScripts registry
+        policies = attestedPolicies registry
+        observers = scriptsObservers scripts
+        of' = scriptOfProgram . artifactProgram
+    certificate <- maybe (fail "the blueprint has no chunk-certificate policy") pure (observerChunkCertificate observers)
+    pure
+        [ (PublishAttestation, of' (scriptsAttestation scripts))
+        , (PublishApplication, of' (scriptsApplication scripts))
+        , (PublishState, scriptOfProgram (scriptsStateProgram scripts))
+        , (PublishHashProof, of' (observerHashProof observers))
+        , (PublishChunkCertificate, of' certificate)
+        , (PublishFactPolicy, of' (attestationFact policies))
+        , (PublishChangePolicy, of' (attestationChange policies))
+        , (PublishClaimPolicy, of' (scriptsClaim scripts))
+        , (PublishCheckpoint, of' (scriptsCheckpoint scripts))
+        ]
+
+-- | The script one step publishes for the registry created from the fixture's seed.
+scriptFor :: Blueprint -> RegistryTerms -> Step -> IO (Script ConwayEra)
+scriptFor blueprint terms step =
+    publicationsOf blueprint terms (outputReferenceOf expectedSeedIn)
+        >>= maybe (fail ("no script is published by " <> show step)) pure . lookup step
+
+-- | An output of an address that carries a script and holds the given lovelace.
+copyAt :: Addr -> Coin -> Script ConwayEra -> TxOut ConwayEra
+copyAt address coin script = mkBasicTxOut address (inject coin) & referenceScriptTxOutL .~ SJust script
+
+-- | An address of another payment key.
+strangerAddress :: Addr
+strangerAddress =
+    Addr Testnet (KeyHashObj (KeyHash (fromJust (hashFromBytes (BS.replicate 28 0x22))))) StakeRefNull
+
+-- | The output a record names for each publication, in the order of the steps.
+recordedScripts :: ReferenceRecord -> [(Step, TxIn)]
+recordedScripts record =
+    [ (step, txInOfOutputReference (scriptOutput reference))
+    | (step, Just reference) <-
+        [ (PublishAttestation, Just (recordAttestation record))
+        , (PublishApplication, Just (recordApplication record))
+        , (PublishState, Just (recordState record))
+        , (PublishHashProof, Just (recordHashProof record))
+        , (PublishChunkCertificate, recordChunkCertificate record)
+        , (PublishFactPolicy, recordFactPolicy record)
+        , (PublishChangePolicy, recordChangePolicy record)
+        , (PublishClaimPolicy, recordClaimPolicy record)
+        , (PublishCheckpoint, Just (recordCheckpoint record))
+        ]
+    ]
+
+-- | Every output the record names is one the chain holds, at the wallet, carrying the script of its step for the registry's own seed.
+recordCarriesItsScripts :: Blueprint -> RegistryTerms -> Chain -> Deployed -> IO ()
+recordCarriesItsScripts blueprint terms chain result = do
+    scripts <- publicationsOf blueprint terms (riSeed (deployedIdentity result))
+    [ (step, fmap (\out -> (out ^. addrTxOutL, out ^. referenceScriptTxOutL)) (Map.lookup reference (chainOutputs chain)))
+      | (step, reference) <- recordedScripts (deployedRecord result)
+      ]
+        `shouldBe` [(step, Just (walletAddress, SJust script)) | (step, script) <- scripts]
 
 moreFunds :: [(TxIn, TxOut ConwayEra)]
 moreFunds =

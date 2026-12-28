@@ -32,17 +32,18 @@ import Cardano.KERI.AID.Application (ApplicationParameters (..), OutputReference
 import Cardano.KERI.ChainQuery.ReleaseIdentity (releaseIdentityValue)
 import Cardano.KERI.Deployment.Registry (RegistryTerms (..), registryCreationPolicy)
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..), renderUnderDeclared)
-import Cardano.KERI.Deployment.Registry.Command.Common (Creation (..), CreationState (..), Handled (..), carryingRebuilds, loadPrimaryBlueprint, noteRebuild, openSignerFor, orRefuse, sayingClosedWindow, sayingWhatLanded)
+import Cardano.KERI.Deployment.Registry.Command.Common (Creation (..), CreationState (..), Handled (..), carryingRebuilds, loadPrimaryBlueprint, noteRebuild, openSignerFor, orRefuse, renderTxIn, sayingClosedWindow, sayingWhatLanded)
 import Cardano.KERI.Deployment.Registry.Command.Use (recordCommand, recordStateToken, recordingSaid, shellWord)
 import Cardano.KERI.Deployment.Registry.Deploy (
     DeployError (..),
     DeployFailure (..),
+    DeployPlan (..),
     DeployRequest (..),
     Deployed (..),
     Landed (..),
     Step (..),
     TermRefusal (..),
-    deployRegistry,
+    deployRegistryTelling,
     stepName,
     stepsFor,
  )
@@ -63,7 +64,7 @@ import Cardano.Ledger.TxIn (TxIn (..))
 import Cardano.Node.Client.Ledger (ConwayTx)
 import Control.Monad (unless, when)
 import Control.Tracer (Tracer)
-import Data.Aeson (Value (..), toJSON)
+import Data.Aeson (Value (..), object, toJSON, (.=))
 import Data.Aeson.Key qualified as Key
 import Data.Aeson.KeyMap qualified as KeyMap
 import Data.ByteArray.Encoding (Base (Base16), convertToBase)
@@ -161,6 +162,12 @@ writeDeployment writer tracer opened settings = do
     handed <- newIORef []
     seen <- newIORef []
     creationRef <- newIORef Nothing
+    -- what the run found on the chain and uses, and how many transactions it had left to send
+    planRef <- newIORef (DeployPlan [] (length (stepsFor blueprint)))
+    let looked plan = do
+            writeIORef planRef plan
+            -- said before anything is submitted, whether or not the screen is a terminal: the person is about to pay
+            mapM_ (say stderr) (usedLines (planUsed plan))
     stagedRef <- newIORef False
     -- the registry's names are those of the output of its creation that holds the state token
     let noteCreation tx = do
@@ -199,7 +206,8 @@ writeDeployment writer tracer opened settings = do
             writeIORef stagedRef (rtStaged base)
             outcome <-
                 sayingClosedWindow rebuilt $
-                    deployRegistry
+                    deployRegistryTelling
+                        looked
                         runtime
                         (\_ -> pure ())
                         DeployRequest
@@ -223,6 +231,7 @@ writeDeployment writer tracer opened settings = do
             writeIORef outcomeRef (Just deployed)
             unless (rtStaged runtime) (writeFiles deployed)
             rebuilds <- readIORef rebuilt
+            used <- planUsed <$> readIORef planRef
             pure . receipt "registry deploy" Success $
                 [ ("reconciled", reconciled)
                 , ("steps", toJSON [stepName (landedStep landed) | landed <- deployedLanded deployed])
@@ -236,6 +245,7 @@ writeDeployment writer tracer opened settings = do
                        | Right token <- [registryToken (deployedIdentity deployed)]
                        , Just address <- [renderRegistryAddress (fromIntegral (providerMagic (rdProvider settings))) token]
                        ]
+                    <> usedField used
                     <> rebuildsField rebuilds
                     -- each file, by the path it was written to when asked for, and by what it holds when not
                     <> if sends
@@ -255,7 +265,10 @@ writeDeployment writer tracer opened settings = do
             Created -> recording (creationAsset creation)
             NotCreated -> pure ([], [])
             _ -> pure (toRecord (creationAsset creation))
-    sayingWhatLanded (length (stepsFor blueprint)) handledSoFar stoppedRecord $ do
+    let ofRun = do
+            plan <- readIORef planRef
+            pure (planSends plan, usedField (planUsed plan))
+    sayingWhatLanded ofRun handledSoFar stoppedRecord $ do
         receiptValue <- write
         staged <- readIORef stagedRef
         -- the write of a staged run answers once its batch was sent and found on the chain
@@ -272,6 +285,16 @@ writeDeployment writer tracer opened settings = do
                 when terminal $ mapM_ (say stderr) said
                 pure (withFields fields receiptValue)
   where
+    -- what a run does not publish because it is already on the chain: said on the screen, and held by the receipt
+    usedLines used =
+        ["already on the chain, used: " <> T.unpack (stepName step) <> " " <> renderTxIn ref | (step, ref) <- used]
+            <> [ "keep these outputs unspent: every registry that uses one shares it, and spending it to take its ada back stops them all until the same script is published again"
+               | not (null used)
+               ]
+    usedField used =
+        [ ("alreadyPublished", toJSON [object ["step" .= stepName step, "output" .= renderTxIn ref] | (step, ref) <- used])
+        | not (null used)
+        ]
     withFields fields = \case
         Object known -> Object (foldr (\(label, value) -> KeyMap.insert (Key.fromText label) value) known fields)
         other -> other

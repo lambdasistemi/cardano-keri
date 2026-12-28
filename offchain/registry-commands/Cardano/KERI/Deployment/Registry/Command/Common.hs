@@ -647,13 +647,14 @@ data CreationState = Created | SentUnsettled | SendingUnknown | NotCreated
 @not-created@); a registry that exists or may exist is named by @stateToken@ and @registry@, and one that may exist comes with the
 @statusCommand@ that settles it. A person at a terminal is also told why it stopped, how many of its transactions are on the chain,
 and what to do; a terminal that cannot be written to does not change how the run ends. The class and the reason are Singular's, and
-so are its receipt's other fields.
+so are its receipt's other fields. The run says how many transactions it had to send, and what else its receipt is to carry.
 -}
-sayingWhatLanded :: Int -> IO Handled -> (CreationState -> Creation -> IO ([String], [(T.Text, Value)])) -> IO a -> IO a
-sayingWhatLanded transactions handled record action =
+sayingWhatLanded :: IO (Int, [(T.Text, Value)]) -> IO Handled -> (CreationState -> Creation -> IO ([String], [(T.Text, Value)])) -> IO a -> IO a
+sayingWhatLanded ofRun handled record action =
     action `catch` \failure -> do
         when (isJust (fromException failure :: Maybe SomeAsyncException)) $ throwIO failure
         known <- handled
+        (transactions, ofItsOwn) <- ofRun
         let (reported, inner) = reportedOf failure
             ended@(CommandFailure class' why fields) = endingOf inner
             state = creationState known ended
@@ -661,7 +662,7 @@ sayingWhatLanded transactions handled record action =
         (recordLines, recordFields) <- maybe (pure ([], [])) (record state) (handledCreation known)
         terminal <- errorsAreATerminal
         when terminal $ mapM_ (say stderr) (stoppedLines transactions known state (namingRefusal ended) <> recordLines)
-        let unsaid = [field | field@(label, _) <- creationFields known state <> recordFields, label `notElem` map fst fields]
+        let unsaid = [field | field@(label, _) <- creationFields known state <> recordFields <> ofItsOwn, label `notElem` map fst fields]
         throwIO (markedLike reported (toException (CommandFailure class' why (fields <> unsaid))))
 
 -- | The fields a stopped deploy's receipt says of its registry.
@@ -806,7 +807,9 @@ stoppedLines transactions handled state (CommandFailure _ why fields)
             | Just creation <- [handledCreation handled]
             ]
     stopped = "this deploy stopped: " <> reason
-    again = "it publishes everything anew, so the wallet needs the whole amount again"
+    again
+        | handledStaged handled = "it publishes everything anew, so the wallet needs the whole amount again"
+        | otherwise = "it uses the scripts this wallet already published and publishes only the others"
     lookFirst what = "look on the chain for " <> what <> " first; only then run the command again: " <> again
     listed = listedSubmissions fields
     rows = concat listed
@@ -828,7 +831,8 @@ stoppedLines transactions handled state (CommandFailure _ why fields)
         show landed
             <> " of its "
             <> show transactions
-            <> (if landed == 1 then " transactions is on the chain" else " transactions are on the chain")
+            <> (if transactions == 1 then " transaction" else " transactions")
+            <> (if landed == 1 || transactions == 1 then " is on the chain" else " are on the chain")
             <> case unknown of
                 0 -> ""
                 1 -> ", one unknown"

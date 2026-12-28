@@ -858,8 +858,10 @@ registry.
 `ReaderStatusDriver.lean --check` recomputes every row from its own committed
 evidence and requires every changed field to fail;
 `--run` answers one scenario read from standard input. Seventy
-single-site changes of the classifier and of the replay are each detected by
-the row bound to them (`lean/retained-parking/reader-status-mutants.json`).
+mutant executions, of sixty-six distinct single-site changes of the classifier
+and of the replay, are each detected by the row bound to them, and each breaks
+the proof of the theorems named for it
+(`lean/retained-parking/reader-status-mutants.json`).
 These are model checks. A reader implementation needs its own two layers of
 tests against these vectors and against a chain.
 

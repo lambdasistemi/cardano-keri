@@ -40,7 +40,7 @@
   "before": "        admitsActive h.complete (i.keyOf c.aid) h.folds",
   "after": "        (!h.complete || admitsActive h.complete (i.keyOf c.aid) h.folds)",
   "failure": "answer-changed live-holder-incomplete-history-terminating-the-key",
-  "owner": "CardanoKeri.ReaderStatus.incomplete_history_refusing_unavailable, CardanoKeri.ReaderStatus.incomplete_admits_active_iff",
+  "owner": "CardanoKeri.ReaderStatus.incomplete_history_refusing_unavailable, CardanoKeri.ReaderStatus.historyAdmitsHolder_iff",
   "test": "ReaderStatusChecks",
   "detail": "a holder decides beside an incomplete history that terminates its key"
  },
@@ -49,7 +49,7 @@
   "before": "    !refutesItself h &&",
   "after": "    true &&",
   "failure": "answer-changed live-holder-broken-history-of-another-registry",
-  "owner": "CardanoKeri.ReaderStatus.broken_history_unavailable, CardanoKeri.ReaderStatus.refutesItself_iff",
+  "owner": "CardanoKeri.ReaderStatus.broken_history_unavailable, CardanoKeri.ReaderStatus.historyAdmitsHolder_iff",
   "test": "ReaderStatusChecks",
   "detail": "a holder decides beside a history no registry could have, named for another registry"
  },
@@ -58,7 +58,7 @@
   "before": "  (replayFrom (if h.complete then [] else presupposed h.folds.flatten) h.folds).isNone",
   "after": "  h.complete && (replayFrom (if h.complete then [] else presupposed h.folds.flatten) h.folds).isNone",
   "failure": "answer-changed live-holder-broken-history-observed-elsewhere",
-  "owner": "CardanoKeri.ReaderStatus.broken_history_unavailable, CardanoKeri.ReaderStatus.refutesItself_iff, CardanoKeri.ReaderStatus.unreplayable_iff",
+  "owner": "CardanoKeri.ReaderStatus.broken_history_unavailable, CardanoKeri.ReaderStatus.refutesItself_iff",
   "test": "ReaderStatusChecks",
   "detail": "an incomplete history is never read as refuting itself"
  },
@@ -121,7 +121,7 @@
   "before": "  | some members => decide (Singular.trieGet members key = .known .active)",
   "after": "  | some _ => true",
   "failure": "answer-changed live-holder-incomplete-history-terminating-the-key",
-  "owner": "CardanoKeri.ReaderStatus.incomplete_history_refusing_unavailable, CardanoKeri.ReaderStatus.incomplete_admits_active_iff",
+  "owner": "CardanoKeri.ReaderStatus.incomplete_history_refusing_unavailable, CardanoKeri.ReaderStatus.admitsActive_iff",
   "test": "ReaderStatusChecks",
   "detail": "a holder decides beside a history that terminates its key"
  },
@@ -220,7 +220,7 @@
   "before": "  if o.credential = c.checkpointCredential ∧ AH.quantity o (representativeAsset i c) = 1 then",
   "after": "  if AH.quantity o (representativeAsset i c) = 1 then",
   "failure": "answer-changed holder-at-another-credential",
-  "owner": "CardanoKeri.ReaderStatus.not_a_checkpoint, CardanoKeri.ReaderStatus.unrecognised_holder_unavailable",
+  "owner": "CardanoKeri.ReaderStatus.checkpointCustody_eq_some_iff, CardanoKeri.ReaderStatus.unrecognised_holder_unavailable",
   "test": "ReaderStatusChecks",
   "detail": "a checkpoint at any credential"
  },
@@ -229,7 +229,7 @@
   "before": "  if o.credential = c.checkpointCredential ∧ AH.quantity o (representativeAsset i c) = 1 then",
   "after": "  if o.credential = c.checkpointCredential then",
   "failure": "answer-changed holder-of-another-asset",
-  "owner": "CardanoKeri.ReaderStatus.not_a_checkpoint, CardanoKeri.ReaderStatus.active_iff",
+  "owner": "CardanoKeri.ReaderStatus.checkpointCustody_eq_some_iff, CardanoKeri.ReaderStatus.active_iff",
   "test": "ReaderStatusChecks",
   "detail": "a checkpoint without the asset"
  },
@@ -238,7 +238,7 @@
   "before": "  if o.credential = c.checkpointCredential ∧ AH.quantity o (representativeAsset i c) = 1 then",
   "after": "  if o.credential = c.checkpointCredential ∧ 0 < AH.quantity o (representativeAsset i c) then",
   "failure": "answer-changed holder-quantity-two",
-  "owner": "CardanoKeri.ReaderStatus.not_a_checkpoint, CardanoKeri.ReaderStatus.active_iff",
+  "owner": "CardanoKeri.ReaderStatus.checkpointCustody_eq_some_iff, CardanoKeri.ReaderStatus.active_iff",
   "test": "ReaderStatusChecks",
   "detail": "a checkpoint holding the asset twice"
  },
@@ -247,7 +247,7 @@
   "before": "    | some ⟨aid, .present l⟩ => if aid = c.aid then some (.live l) else none",
   "after": "    | some ⟨_, .present l⟩ => some (.live l)",
   "failure": "answer-changed holder-of-another-identifier",
-  "owner": "CardanoKeri.ReaderStatus.not_a_checkpoint, CardanoKeri.ReaderStatus.active_iff",
+  "owner": "CardanoKeri.ReaderStatus.checkpointCustody_eq_some_iff, CardanoKeri.ReaderStatus.active_iff",
   "test": "ReaderStatusChecks",
   "detail": "a live datum of another identifier"
  },
@@ -256,7 +256,7 @@
   "before": "    | some ⟨aid, .terminationPending h⟩ => if aid = c.aid then some (.convicted h) else none",
   "after": "    | some ⟨_, .terminationPending h⟩ => some (.convicted h)",
   "failure": "answer-changed convicted-holder-of-another-identifier",
-  "owner": "CardanoKeri.ReaderStatus.not_a_checkpoint, CardanoKeri.ReaderStatus.pendingTermination_iff",
+  "owner": "CardanoKeri.ReaderStatus.checkpointCustody_eq_some_iff, CardanoKeri.ReaderStatus.pendingTermination_iff",
   "test": "ReaderStatusChecks",
   "detail": "a pending datum of another identifier"
  },

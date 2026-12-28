@@ -118,8 +118,9 @@ downloads after a strict documentation build.
 ## Where each gate runs
 
 Hosted, on every pull request and every push to main (`.github/workflows/ci.yml`,
-job `lean`). The step "Simulator gates and their self-tests" runs
-`simulator/check-gates.sh`; by hand, with the project's Lean toolchain:
+job `simulator-gates`, "Simulator gates"). The step "Simulator gates and their
+self-tests" runs `simulator/check-gates.sh`; by hand, with the project's Lean
+toolchain:
 
 ```sh
 bash simulator/check-gates.sh                                  # all of the rows below
@@ -134,16 +135,20 @@ node simulator/registry-simulator-trace-gate.mjs
 node simulator/registry-simulator-trace-gate.mjs --selftest
 ```
 
-The step "Exact consumer model and simulator" of the same job runs
+The step "Exact consumer model and simulator" of the job `lean-proofs` runs
 `bash scripts/check-consumer-design.sh`: the consumer gate and its mutants, the
 checkpoint page's `--check` and the checkpoint system checks.
-The step "Consumer page browser check" of the same job runs the consumer page in
-Chromium, with the browser and Playwright of the pinned nixpkgs; it also turns
-itself red with an empty corpus and with a page that lacks one query. By hand:
+The step "Consumer page browser check" of the job `simulator-gates` runs the
+consumer page in Chromium, with the browser and Playwright of the pinned
+nixpkgs; it also turns itself red with an empty corpus and with a page that
+lacks one query. By hand:
 
 ```sh
 bash simulator/check-browser.sh <screenshot directory>
 ```
+
+The required status of main is the job `lean`, which is green only when
+`simulator-gates`, `lean-proofs` and `lean-singular-dependency` all succeed.
 
 `node scripts/check-architecture-scenarios.mjs --selftest` runs in
 `.github/workflows/deploy-docs.yml`, job "Docs build", step "Check architecture

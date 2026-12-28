@@ -340,7 +340,7 @@ spec = describe "a provider that refuses a read before anything is submitted end
                 it (operation <> ", " <> name) $ do
                     ran <- overProvider refusing operation
                     endsNodeUnavailable ran
-                    ranSaid ran `shouldSatisfy` ("the provider could not be read: the reason is <not published>" `isInfixOf`)
+                    ranSaid ran `shouldSatisfy` ("the provider could not be read: the provider did not answer, failed, or refused the request (a wrong or expired key, or a request limit), and ckeri is not told which: check the address, the key and the service; anything it said is <not published>" `isInfixOf`)
                     (ranSaid ran <> ranOut ran <> ranErr ran) `shouldSatisfy` (not . ("ProviderUnavailable" `isInfixOf`))
     describe "M2: an acquisition that fails because the network differs or the point is not supported" $
         forM_ [("the network differs", wrongNetwork), ("the point is not supported", unsupportedPoint)] $ \(label, failure) -> do

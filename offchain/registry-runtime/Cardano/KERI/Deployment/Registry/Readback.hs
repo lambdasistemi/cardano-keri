@@ -58,7 +58,7 @@ import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..
 import Cardano.KERI.Deployment.Registry (RegistryScripts (..), RegistryTerms (registryMaxEquivocators))
 import Cardano.KERI.Deployment.Registry.Advance (WriterMissing (..), renderWriterMissing)
 import Cardano.KERI.Deployment.Registry.Request (registrationOfOutput)
-import Cardano.KERI.Deployment.Registry.SessionReads (providerOutage, readWords)
+import Cardano.KERI.Deployment.Registry.SessionReads (providerOutage, readWords, spelledOutput)
 import Cardano.KERI.Deployment.Registry.Transaction.Deploy (matchesJointConfiguration)
 import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..), activeTokenName, attestationPolicyId, checkpointAddress, deploymentScripts, outputReferenceOf, statePolicyId)
 import Cardano.KERI.Deployment.Script (Observers (..), ScriptArtifact (..))
@@ -802,7 +802,7 @@ writerOf deployment session identifier checkpoint@(TxIn creating _) =
                         _ -> ProofAbsent why
             Right history -> pure (first ProofAbsent (lineage history name [] proofIn))
     -- every refusal of the lineage names the live checkpoint the walk serves and the last output reference it reached
-    lineageRefusal reached why = "the proof lineage of checkpoint " <> show checkpoint <> " stops at the output " <> show reached <> ": " <> why
+    lineageRefusal reached why = "the proof lineage of checkpoint " <> spelledOutput checkpoint <> " stops at the output " <> spelledOutput reached <> ": " <> why
     lineage history name visited proofIn@(TxIn proofTx _)
         | proofIn `elem` visited = Left (lineageRefusal proofIn "the lineage meets this output reference a second time, a cycle.")
         | otherwise = case find ((== proofTx) . historicalId) history of

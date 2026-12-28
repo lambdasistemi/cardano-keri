@@ -99,7 +99,7 @@ A staged bundle is unchanged: an expired body is staged again.
 
 ## The provider's request limit (`RateLimited`)
 
-From Singular 3.0.0 the provider withholds the text of a service answer (it reads `<not published>`), so the request limit is no longer named in the reason, and the class of the stop depends on where the command was when the limit came:
+From Singular 3.0.0 the provider withholds the text of a service answer (it reads `<not published>`), so nothing says that the limit was what stopped the command: the reason reads that the provider did not answer, failed, or refused the request (a wrong or expired key, or a request limit), that `ckeri` is not told which, and to check the address, the key and the service. The class of the stop depends on where the command was when the limit came:
 
 | where the command was | what the person sees | exit |
 |---|---|---|

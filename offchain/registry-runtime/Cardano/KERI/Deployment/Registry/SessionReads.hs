@@ -17,6 +17,7 @@ module Cardano.KERI.Deployment.Registry.SessionReads (
     providerDown,
     providerOutage,
     readWords,
+    spelledOutput,
     sessionReads,
     overlayReads,
     Acquire,
@@ -127,17 +128,24 @@ providerOutage failure
         WrongNetwork{} -> said
         PointNotSupported{} -> said
 
--- | What a failed read says. The words a service sent are kept out where the failure keeps them out.
+{- | What a failed read says. The words a service sent are kept out where the failure keeps them out. A read the provider gives as unavailable may be one it did not answer, one
+it failed or one it refused, a key or a limit among the causes: which of these it was is not given, so all are said and none as what happened.
+-}
 readWords :: ReadFailure -> String
 readWords = \case
     BackendReadFailure why -> T.unpack why
-    ProviderUnavailable kept -> "the reason is " <> show kept
+    ProviderUnavailable kept ->
+        "the provider did not answer, failed, or refused the request (a wrong or expired key, or a request limit), and ckeri is not told which: \
+        \check the address, the key and the service; anything it said is "
+            <> show kept
     ReleasedSession _ -> "the session of the provider ended"
-    MissingOutput ref -> "the provider shows no output " <> spelled ref
-    ConflictingOutput ref -> "the provider shows conflicting outputs for " <> spelled ref
+    MissingOutput ref -> "the provider shows no output " <> spelledOutput ref
+    ConflictingOutput ref -> "the provider shows conflicting outputs for " <> spelledOutput ref
     NetworkTimeRefusal why -> "the network time was refused: " <> show why
-  where
-    spelled (TxIn txId (TxIx index)) = T.unpack (renderTransactionId txId) <> "#" <> show index
+
+-- | An output as a person reads it: the transaction id, @#@ and the output's index.
+spelledOutput :: TxIn -> String
+spelledOutput (TxIn txId (TxIx index)) = T.unpack (renderTransactionId txId) <> "#" <> show index
 
 -- | Whether the failure of a call is the provider being down: 'providerOutage' says it.
 providerDown :: SomeException -> Bool

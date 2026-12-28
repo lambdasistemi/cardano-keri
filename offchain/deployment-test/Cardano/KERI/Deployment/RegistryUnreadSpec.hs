@@ -19,7 +19,7 @@ import Cardano.KERI.Deployment.Registry.Command.Common (loadPrimaryBlueprint, pr
 import Cardano.KERI.Deployment.Registry.Command.Read (ProviderReadOpener, resolvingUnread, sayingUnread)
 import Cardano.KERI.Deployment.RegistryReadbackCommandSpec (runWith, stub, withFiles)
 import Cardano.KERI.Deployment.RegistryReadbackSpec (World (..), honest, providerOf, worldOf)
-import Cardano.KERI.Deployment.RegistryTestSupport (addressOf, unreadableProvider)
+import Cardano.KERI.Deployment.RegistryTestSupport (addressOf, receiptField, testKeyFile, unreadableProvider)
 import Cardano.KERI.TestSupport.Capture (capturing)
 import Control.Concurrent.Async (withAsync)
 import Control.Exception (bracket, try)
@@ -49,6 +49,7 @@ import Network.Socket (
     tupleToHostAddress,
  )
 import Network.Socket.ByteString (recv, sendAll)
+import Paths_cardano_keri (getDataFileName)
 import Singular.Registry.Evidence (SessionId (..))
 import Singular.Registry.LedgerProvider (
     AcquireFailure (..),
@@ -129,6 +130,10 @@ spec = describe "a read that cannot reach the provider" $ do
         ran <- captured (sayingUnread "the checkpoint" (shownAddress (providerUrl settings)) (void (resolvingUnread productionResolver settings ledger blueprint token)))
         unreadFrom "the checkpoint" ran
 
+    describe "registry advance, where the provider library keeps the reason to itself" $
+        forM_ [("a provider that refuses the key with 403", answeringForbidden), ("a provider that answers nothing", refusing)] $ \(name, at) ->
+            it ("says it did not answer, failed or refused, and not which: " <> name) $ at advanceAt
+
     describe "what the provider answers keeps its words" $ do
         it "keeps a read the provider refuses, inside the links, as the reason of the link" $ do
             w <- worldOf "reference:I01"
@@ -188,6 +193,21 @@ unreadAt port command what = do
     ran <- captured (runInstructions instructions)
     ran `shouldBe` (ExitFailure 12, "", line what "127.0.0.1")
 
+{- | The advance as the program runs it, over the real provider at a port of this machine: it stops as one whose provider could not be read,
+says what that may be, and holds nothing of the address or of what was answered.
+-}
+advanceAt :: PortNumber -> IO ()
+advanceAt port = do
+    blueprint <- getEnv "KERI_ATTESTED_BLUEPRINT"
+    rotation <- getDataFileName "deployment-test/fixtures/kli-export-2-of-5-rotation.cesr"
+    let url = "http://alice:s3cretpass@127.0.0.1:" <> show port <> "/p4thsegment?token=t0kenvalue"
+        args = ["registry", "advance", "--aid", aid, "--rotation-export", rotation, "--signing-key", testKeyFile, "--koios-url", url, "--network-magic", "1", "--state-token", stateToken, "--blueprint", blueprint]
+    instructions <- parseInstructionsFor args >>= either (fail . show) pure
+    (code, out, err) <- captured (runInstructions instructions)
+    code `shouldBe` ExitFailure 12
+    receiptField "reason" out `shouldBe` Just "the provider could not be read: the provider did not answer, failed, or refused the request (a wrong or expired key, or a request limit), and ckeri is not told which: check the address, the key and the service; anything it said is <not published>"
+    filter (`isInfixOf` (out <> err)) ["alice", "s3cretpass", "p4thsegment", "t0kenvalue", "s3cretbody"] `shouldBe` []
+
 -- | A state token no registry has: a 28-byte policy and a 32-byte name, in hex.
 stateToken :: String
 stateToken = replicate 56 'a' <> "." <> replicate 64 'b'
@@ -220,6 +240,10 @@ silent use = listening (const use)
 answeringRubbish :: (PortNumber -> IO a) -> IO a
 answeringRubbish = answeringAfter (pure ())
 
+-- | A port that refuses every request as one whose key it does not accept.
+answeringForbidden :: (PortNumber -> IO a) -> IO a
+answeringForbidden = answeringWith "HTTP/1.1 403 Forbidden\r\nContent-Type: text/plain\r\nContent-Length: 10\r\nConnection: close\r\n\r\ns3cretbody" (pure ())
+
 -- | 'answeringRubbish', with the number of requests answered so far.
 counting :: (PortNumber -> IO Int -> IO a) -> IO a
 counting use = do
@@ -228,14 +252,18 @@ counting use = do
 
 -- | A port that answers as 'answeringRubbish' does, running an action on each request it reads.
 answeringAfter :: IO () -> (PortNumber -> IO a) -> IO a
-answeringAfter heard use = listening $ \server port ->
+answeringAfter = answeringWith "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 7\r\nConnection: close\r\n\r\nrubbish"
+
+-- | A port that gives every request it reads the same answer, running an action on each.
+answeringWith :: String -> IO () -> (PortNumber -> IO a) -> IO a
+answeringWith response heard use = listening $ \server port ->
     withAsync (forever (answer server)) $ \_ -> use port
   where
     answer server =
         bracket (fst <$> accept server) close $ \client -> do
             _ <- recv client 65536
             heard
-            sendAll client (B8.pack "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 7\r\nConnection: close\r\n\r\nrubbish")
+            sendAll client (B8.pack response)
             shutdown client ShutdownSend
             drain client
     drain client = do

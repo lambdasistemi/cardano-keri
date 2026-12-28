@@ -127,7 +127,24 @@ structure Interpretation where
   the state (`CheckpointSuspensionDatum.datumFacts`): the pool is held in the value, not recorded. -/
   decodeRecorded : Nat →
     Option (CardanoKeri.Checkpoint.AID × CardanoKeri.Checkpoint.Suspension.SState)
-  refundTo : Nat → Option CardanoKeri.Checkpoint.Addr
+  /-- The whole address a request's refund address names: its payment credential and its stake part.
+  The request datum holds a whole Plutus address (`Registration.refund_address`), and the validators
+  compare a whole address with it. The reading is a function, so one refund address names one
+  payment credential with one stake part. A Plutus address carries no network. -/
+  addressOf : Nat → Address
+  /-- A refund address with no stake part is written as its payment credential is. -/
+  addressOf_plain : ∀ raw, (addressOf raw).stakingCredential = none →
+    (addressOf raw).paymentCredential = raw
+  /-- The payment credential a refund address names, written alone, is the address with that credential
+  and no stake part: no number is both a payment credential and an address with a stake part. -/
+  addressOf_credential : ∀ raw,
+    addressOf (addressOf raw).paymentCredential = ⟨(addressOf raw).paymentCredential, none⟩
+  /-- The form a checkpoint datum records an address in: its ledger bytes on the network the
+  checkpoint validator is applied to (`refund.ledger_bytes`); `none` for an address no payable
+  refund can equal (a pointer stake part). -/
+  ledgerBytes : Address → Option CardanoKeri.Checkpoint.Addr
+  /-- Two addresses with the same ledger bytes are one address, stake part included. -/
+  ledgerBytes_injective : ∀ a b bytes, ledgerBytes a = some bytes → ledgerBytes b = some bytes → a = b
   /-- The deployment of the checkpoint validator whose script credential this is: the parameters the
   validator was applied to. A credential is the hash of the script with its parameters, so it names them;
   a transaction that spends a checkpoint at this credential is read under them and chooses none of them.
@@ -230,6 +247,11 @@ structure Observation where
   referenceOutputs : List ObservedOutput
   interval : Interval
   donation : Nat
+  /-- How many redeemers the whole transaction carries, the fold's own included: `tx.redeemers` of
+  the script context, exactly one for each purpose a Plutus script validates (the ledger refuses a
+  missing one and an extra one). A fact of the transaction that the observation reports; the model
+  does not derive it from the inputs and the mint. -/
+  redeemers : Nat
   actions : List Action
 
 /-! ## The configuration record -/
@@ -296,6 +318,12 @@ def createConfiguration (i : Interpretation) (release : PublishedRelease)
   creationsOf seed o == 1
 
 /-! ## The initial checkpoint state -/
+
+/-- The address a checkpoint datum records for a request's refund address: the ledger bytes of the
+whole address it names. -/
+def Interpretation.refundTo (i : Interpretation) (refundAddress : Nat) :
+    Option CardanoKeri.Checkpoint.Addr :=
+  i.ledgerBytes (i.addressOf refundAddress)
 
 /-- The pool a request's deposit leaves above the registry's minimum ADA, the
 checkpoint deposit and the freeze bond; `none` when the deposit does not
@@ -597,20 +625,23 @@ termination donations of the termination requests it folds. -/
 def requiredTreasury (i : Interpretation) (release : PublishedRelease) (o : Observation) : Nat :=
   (o.actions.filterMap (Action.treasuryDue i release o)).sum
 
-/-- The lovelace the transaction's outputs pay to `address`. -/
-def paidTo (outputs : List ObservedOutput) (address : Nat) : Nat :=
-  ((outputs.filter fun x => x.credential == address).map (·.lovelace)).sum
+/-- The lovelace the transaction's outputs pay to the refund address `address`: the whole address it
+names, its stake part included. -/
+def paidTo (i : Interpretation) (outputs : List ObservedOutput) (address : Nat) : Nat :=
+  ((outputs.filter fun x => x.address == i.addressOf address).map (·.lovelace)).sum
 
 /-- The output reference an output's repayment datum names; `none` for an output whose datum is
 not a repayment datum. -/
 def Interpretation.repays (i : Interpretation) (output : ObservedOutput) : Option OutRef :=
   match output.datum with | .application raw => i.decodeRepayment raw | _ => none
 
-/-- The lovelace the transaction's outputs pay to `address` in outputs whose repayment datum names
-`ref`: the payments one input's check may count. -/
+/-- The lovelace the transaction's outputs pay to the refund address `address` in outputs whose
+repayment datum names `ref`: the payments one input's check may count. An output is at the refund
+address only when its whole address is the one named, stake part included: the validator compares
+`output.address == address` (`paid_to_naming`, `application/spend.ak`). -/
 def paidToNaming (i : Interpretation) (outputs : List ObservedOutput) (address : Nat)
     (ref : OutRef) : Nat :=
-  ((outputs.filter fun x => x.credential == address && i.repays x == some ref).map (·.lovelace)).sum
+  ((outputs.filter fun x => x.address == i.addressOf address && i.repays x == some ref).map (·.lovelace)).sum
 
 /-- Refunds are paid in full: the returns of one request are paid, to the refund address that
 request names, at least what they owe together, and only outputs whose repayment datum names that
@@ -706,11 +737,14 @@ def accepted (i : Interpretation) (env : Env) (rp : CardanoKeri.Registry.Params)
 it: the registry's configuration record read by reference, the treasury
 donation, and the application's redeemers, one per change of the registry's
 own redeemer and naming the same input and holding. Nothing else is added:
-the inputs, the outputs, the mint and the validity interval are the client's. -/
-def adapted (fold : FoldObservation) (record : ObservedOutput) (donation : Nat) : Observation :=
+the inputs, the outputs, the mint and the validity interval are the client's.
+The number of redeemers is that of the finished transaction, which whoever
+builds the observation states. -/
+def adapted (fold : FoldObservation) (record : ObservedOutput) (donation redeemers : Nat) :
+    Observation :=
   { assets := fold.assets, inputs := fold.spentOutputs, outputs := fold.outputs,
     referenceInputs := [record.reference], referenceOutputs := [record],
-    interval := fold.interval, donation,
+    interval := fold.interval, donation, redeemers,
     actions := fold.changes.map fun change => match change with
       | .register reference _ holding _ => .foldRegistration reference holding
       | .terminate reference key => .foldTermination reference fold.before.identity key }

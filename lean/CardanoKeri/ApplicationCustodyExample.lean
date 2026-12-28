@@ -48,7 +48,14 @@ private def i : Interpretation where
     | 778 => some ⟨11, (State.present rotatedLive).datumFacts⟩
     | 779 => some ⟨11, .terminationPending rotatedLive.hash⟩
     | _ => none
-  refundTo := some
+  addressOf := fun raw => if raw = 4277 then ⟨42, some 77⟩ else ⟨raw, none⟩
+  addressOf_plain := by intro raw; by_cases h : raw = 4277 <;> simp [h]
+  addressOf_credential := by intro raw; by_cases h : raw = 4277 <;> simp [h]
+  ledgerBytes := fun a => match a with
+    | ⟨c, none⟩ => if c = 4277 then none else some c
+    | ⟨c, some s⟩ => if c = 42 ∧ s = 77 then some 4277 else none
+  ledgerBytes_injective := by
+    rintro ⟨c, _ | s⟩ ⟨c', _ | s'⟩ bytes h h' <;> grind
   deployedAt := fun c => if c = 111 then some ⟨rid, Registry.Examples.p, Suspension.Scenarios.p⟩ else none
   decodeRepayment := fun raw =>
     if raw == 800 then some origin.carrierRef else if raw == 801 then some ⟨103, 0⟩ else none
@@ -104,21 +111,22 @@ private def bookedRequest : ObservedOutput :=
   ⟨termination.request.reference, 71, 3, .empty, [(active, 1), (terminationToken, 1)], none⟩
 
 private def observation (ins outs : List ObservedOutput) (mint : List (Singular.TokenId × Int))
+    (redeemers : Nat)
     (actions : List Application.Action := []) (references : List ObservedOutput := [])
     (invoked : List Nat := []) (interval : Singular.Interval := ⟨2, 3⟩) (donation := 0) :
     Observation :=
   { assets := ⟨ins.map (·.reference), outs.map (fun o => ⟨o.assets⟩), mint, invoked⟩,
     inputs := ins, outputs := outs, referenceInputs := references.map (·.reference),
-    referenceOutputs := references, interval, donation, actions }
+    referenceOutputs := references, interval, donation, redeemers, actions }
 
 private def seedOut := cash 90 0 42 4
 private def funds := cash 91 0 42 18
 private def pledgeFunds := cash 92 0 7 1
 private def bookingFeeFunds := cash 93 0 7 1
-private def openObs := observation [seedOut] [genesisState, record, locatorOut]
+private def openObs := observation (redeemers := 2) [seedOut] [genesisState, record, locatorOut]
   [(rid, 1), (locatorToken, 1), (configurationAsset i release rid, 1)]
   [.createConfiguration seed 1] [] [8]
-private def regObs := observation [funds]
+private def regObs := observation (redeemers := 3) [funds]
   [request, {cash 100 1 42 1 with assets := [(bookingAttestation, 1)]}]
   [(approval, 1), (bookingAttestation, 1)] [.bookRegistration 0]
   [record] [approval.policy, aenv.bookingPolicy.id] ⟨0, 1⟩
@@ -270,19 +278,19 @@ private def changeOnly := {regObs with outputs := [
 private def foldObs : FoldObservation :=
   let ins := [request, genesisState]
   let outs := [registry1.state, carrier, cash 102 2 6 1]
-  let view := (observation ins outs [(approval, -1), (active, 1)]).assets
+  let view := (observation ins outs [(approval, -1), (active, 1)] (redeemers := 4)).assets
   ⟨registry0, registry1, view, ins, outs, [.register request.reference 11 1 14], [], ⟨2, 3⟩, 0, 2⟩
-private def advanceAsset := Attestation.Fixtures.advancePolicy.asset (.spend .advance carrier.credential carrier.reference)
-private def advanceObs := observation [carrier] [advanced, {cash 103 1 6 1 with datum := .application 800, assets := [(advanceAsset, 1)]}]
+private def advanceAsset := Attestation.Fixtures.advancePolicy.asset (.spend (.advance 0) carrier.credential carrier.reference)
+private def advanceObs := observation (redeemers := 3) [carrier] [advanced, {cash 103 1 6 1 with datum := .application 800, assets := [(advanceAsset, 1)]}]
   [(advanceAsset, 1)] (invoked := [advanceAsset.policy])
 private def pledgeOut := cash 104 0 7 1
-private def pledgeObs := observation [pledgeFunds] [pledgeOut] [] (interval := ⟨3, 4⟩)
+private def pledgeObs := observation (redeemers := 1) [pledgeFunds] [pledgeOut] [] (interval := ⟨3, 4⟩)
 private def convictionMint := Attestation.Fixtures.convictionMint advanced.reference
-private def convictionObs := observation [advanced, pledgeOut]
+private def convictionObs := observation (redeemers := 5) [advanced, pledgeOut]
   [convicted, {cash 105 1 42 6 with datum := .application 801},
    {cash 105 2 7 4 with datum := .application 801, assets := convictionMint.map fun entry => (entry.1, 1)}]
   convictionMint (invoked := [52, 53]) (interval := ⟨5, 6⟩)
-private def bookObs := observation [convicted, bookingFeeFunds] [bookedRequest, cash 200 1 7 1]
+private def bookObs := observation (redeemers := 2) [convicted, bookingFeeFunds] [bookedRequest, cash 200 1 7 1]
   [(terminationToken, 1)] [.bookTermination convicted.reference 0 rid 11] [record] [] ⟨6, 7⟩
 
 private def advanceWorld (w : CandidateWorld) (o : Observation) : CandidateWorld :=
@@ -295,7 +303,7 @@ private def genesisWorld := {advanceWorld initWorld openObs with
   domain := [.state seed release.applicationPolicy, .locator rid]
   genesisLog := [⟨seed, release.applicationPolicy, openObs.assets, openObs.outputs⟩]}
 private def requestWorld := advanceWorld genesisWorld regObs
-private def foldedObs := adapted foldObs record 2
+private def foldedObs := adapted foldObs record 2 4
 #guard delivered i data carrier foldedObs
 #guard InceptionPrefix.holdingKind i (readsFor "B" basic).prefixCode carrier == some (.basic false)
 #guard InceptionPrefix.holdingKind i (readsFor "D" basic).prefixCode carrier == some (.basic true)
@@ -409,7 +417,7 @@ private theorem rotatedPath : CarrierHistory p env i active 11 rotationEdges rot
   exact .spend registeredPath advanceTx (action := .rotate 1 .keep 6) (now := 3)
     (state := .present rotatedLive)
     { input := rfl
-      created := ⟨⟨rfl,rfl⟩, ⟨rfl, _, rfl, rfl, rfl⟩, by intro key h; cases h⟩
+      created := ⟨⟨rfl,rfl⟩, ⟨rfl, _, rfl, rfl, rfl, rfl⟩, by intro key h; cases h⟩
       datum := ⟨rfl,rfl⟩
       ordinary := by intro refund pool equal; cases equal
       executed := Step.rotateKeepPaid 3 1 6 (by decide) (by decide) (by decide)

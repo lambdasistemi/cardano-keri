@@ -17,6 +17,9 @@ around the declared shape of `Signer/Shapes.lean`.
 | commitment open, reveal, sweep | the declared shapes `commitmentOpenAccepts`, `commitmentRevealAccepts`, `commitmentSweepAccepts` |
 | attestation mint and burn | the declared shapes `attestationMintAccepts`, `attestationBurnAccepts` |
 
+The application steps carry one more statement of the signer's own, `BookingsRefundSigner`: a booking
+the signer accepts names the signer's own address as the refund address. The validators accept any.
+
 The burn of an attestation carries one more statement of the signer's own, `BurnsOnlyChosen`:
 the validator accepts any all-negative mint under its policy, and the signer's step is to burn
 the attestation it chose. -/
@@ -31,20 +34,89 @@ open CardanoKeri.Checkpoint CardanoKeri.Checkpoint.Examples
 
 /-! ## Application steps (and the checkpoint's register, which is the registry fold) -/
 
-/-- The signer accepts an application transaction. -/
-def ApplicationSignerAccepts (i : Interpretation) (env : Application.Env) (rp : CardanoKeri.Registry.Params)
+/-- The signer's acceptance of an application transaction without what a booking must name: the step
+accepts it, nothing but the step's payments leaves the payer, and only the deployment's scripts run. -/
+def ApplicationPaymentsAccepted (i : Interpretation) (env : Application.Env) (rp : CardanoKeri.Registry.Params)
     (cp : CardanoKeri.Checkpoint.Params) (release : PublishedRelease) (genesis : GenesisAmounts)
     (d : Scripts)
     (script : Nat → Bool) (payer : Address) (o : Observation) : Prop :=
   accepted i env rp cp release o = true ∧ NothingButPayments i release genesis payer o ∧
     OnlyDeploymentScripts d script o
 
-def applicationSignerAcceptsB (i : Interpretation) (env : Application.Env) (rp : CardanoKeri.Registry.Params)
+def applicationPaymentsAcceptedB (i : Interpretation) (env : Application.Env) (rp : CardanoKeri.Registry.Params)
     (cp : CardanoKeri.Checkpoint.Params) (release : PublishedRelease) (genesis : GenesisAmounts)
     (d : Scripts)
     (script : Nat → Bool) (payer : Address) (o : Observation) : Bool :=
   accepted i env rp cp release o && nothingButPaymentsB i release genesis payer o &&
     onlyDeploymentScriptsB d script o
+
+/-- The Bool mirror of `ApplicationPaymentsAccepted` agrees with it. -/
+theorem applicationPaymentsAcceptedB_iff (i : Interpretation) (env : Application.Env)
+    (rp : CardanoKeri.Registry.Params) (cp : CardanoKeri.Checkpoint.Params)
+    (release : PublishedRelease) (genesis : GenesisAmounts) (d : Scripts)
+    (script : Nat → Bool) (payer : Address) (o : Observation) :
+    applicationPaymentsAcceptedB i env rp cp release genesis d script payer o = true ↔
+      ApplicationPaymentsAccepted i env rp cp release genesis d script payer o := by
+  unfold applicationPaymentsAcceptedB ApplicationPaymentsAccepted
+  rw [Bool.and_eq_true, Bool.and_eq_true, nothingButPaymentsB_iff, onlyDeploymentScriptsB_iff, and_assoc]
+
+/-- **A booking the signer accepts names the signer's own address, the whole of it, as the refund
+address.** Money a booking gets back returns to the address the request names, so every request the
+transaction books names the payer's. A termination booking names no refund address. -/
+def BookingsRefundSigner (i : Interpretation) (payer : Address) (o : Observation) : Prop :=
+  ∀ index output data, Application.Action.bookRegistration index ∈ o.actions →
+    o.outputs[index]? = some output → decoded i.decode output = some (.registration data) →
+    i.addressOf data.refundAddress = payer
+
+/-- What `BookingsRefundSigner` asks of one action. -/
+def bookingRefundsSignerB (i : Interpretation) (payer : Address) (o : Observation) :
+    Application.Action → Bool
+  | .bookRegistration index => match o.outputs[index]? with
+    | some output => match decoded i.decode output with
+      | some (.registration data) => i.addressOf data.refundAddress == payer
+      | _ => true
+    | none => true
+  | _ => true
+
+def bookingsRefundSignerB (i : Interpretation) (payer : Address) (o : Observation) : Bool :=
+  o.actions.all (bookingRefundsSignerB i payer o)
+
+/-- The Bool mirror of `BookingsRefundSigner` agrees with it. -/
+theorem bookingsRefundSignerB_iff (i : Interpretation) (payer : Address) (o : Observation) :
+    bookingsRefundSignerB i payer o = true ↔ BookingsRefundSigner i payer o := by
+  unfold bookingsRefundSignerB BookingsRefundSigner
+  rw [List.all_eq_true]
+  constructor
+  · intro all index output data booked here reads
+    have one := all _ booked
+    simpa only [bookingRefundsSignerB, here, reads, beq_iff_eq] using one
+  · intro each a member
+    unfold bookingRefundsSignerB
+    split
+    · rename_i index
+      split
+      · rename_i output here
+        split
+        · rename_i data reads
+          exact beq_iff_eq.mpr (each index output data member here reads)
+        · rfl
+      · rfl
+    · rfl
+
+/-- The signer accepts an application transaction. -/
+def ApplicationSignerAccepts (i : Interpretation) (env : Application.Env) (rp : CardanoKeri.Registry.Params)
+    (cp : CardanoKeri.Checkpoint.Params) (release : PublishedRelease) (genesis : GenesisAmounts)
+    (d : Scripts)
+    (script : Nat → Bool) (payer : Address) (o : Observation) : Prop :=
+  ApplicationPaymentsAccepted i env rp cp release genesis d script payer o ∧
+    BookingsRefundSigner i payer o
+
+def applicationSignerAcceptsB (i : Interpretation) (env : Application.Env) (rp : CardanoKeri.Registry.Params)
+    (cp : CardanoKeri.Checkpoint.Params) (release : PublishedRelease) (genesis : GenesisAmounts)
+    (d : Scripts)
+    (script : Nat → Bool) (payer : Address) (o : Observation) : Bool :=
+  applicationPaymentsAcceptedB i env rp cp release genesis d script payer o &&
+    bookingsRefundSignerB i payer o
 
 /-- The Bool mirror of `ApplicationSignerAccepts` agrees with it. -/
 theorem applicationSignerAcceptsB_iff (i : Interpretation) (env : Application.Env)
@@ -54,7 +126,7 @@ theorem applicationSignerAcceptsB_iff (i : Interpretation) (env : Application.En
     applicationSignerAcceptsB i env rp cp release genesis d script payer o = true ↔
       ApplicationSignerAccepts i env rp cp release genesis d script payer o := by
   unfold applicationSignerAcceptsB ApplicationSignerAccepts
-  rw [Bool.and_eq_true, Bool.and_eq_true, nothingButPaymentsB_iff, onlyDeploymentScriptsB_iff, and_assoc]
+  rw [Bool.and_eq_true, applicationPaymentsAcceptedB_iff, bookingsRefundSignerB_iff]
 
 /-! ## Checkpoint steps
 
@@ -78,7 +150,8 @@ def SpendAccepted (i : Interpretation) (rp : CardanoKeri.Registry.Params) (p : C
     (old out : ObservedOutput) (action : Checkpoint.Action) (now : Slot) (flow : Flow)
     (state : Checkpoint.State) : Prop :=
   namedInput tx.observation old.reference = some old ∧
-  (tx.creates out ∧ AdvanceCorrespondence (env aid) action (s.states aid) old tx.observation ∧
+  (tx.creates out ∧
+    AdvanceCorrespondence (env aid) action (s.states aid) old tx.observation out.reference.index ∧
     ∀ key, state = .terminationPending key →
       ((env aid).convictionSpend key.epoch key.sn).map Registry.Conviction.output =
         some out.reference ∧
@@ -143,8 +216,9 @@ def CheckpointSignerAccepts (i : Interpretation) (rp : CardanoKeri.Registry.Para
 
 /-! ## Commitment steps -/
 
-/-- The signer accepts the opening of a commitment. The step places the one commitment output. -/
-def CommitmentOpenSignerAccepts (t : CommitmentTerms) (d : Scripts) (script : Nat → Bool)
+/-- The signer's acceptance of the opening of a commitment without what the commitment must name: the step
+accepts it, only the one commitment output leaves the payer, and only the deployment's scripts run. -/
+def CommitmentOpenPaymentsAccepted (t : CommitmentTerms) (d : Scripts) (script : Nat → Bool)
     (payer : Address) (seed : OutRef) (o : Observation) : Prop :=
   commitmentOpenAccepts t seed o = true ∧
   NothingButPaymentsOf (fun x => match t.decode x.datum with
@@ -152,7 +226,7 @@ def CommitmentOpenSignerAccepts (t : CommitmentTerms) (d : Scripts) (script : Na
     | none => false) payer o ∧
   OnlyDeploymentScripts d script o
 
-def commitmentOpenSignerAcceptsB (t : CommitmentTerms) (d : Scripts) (script : Nat → Bool)
+def commitmentOpenPaymentsAcceptedB (t : CommitmentTerms) (d : Scripts) (script : Nat → Bool)
     (payer : Address) (seed : OutRef) (o : Observation) : Bool :=
   commitmentOpenAccepts t seed o &&
   nothingButPaymentsOfB (fun x => match t.decode x.datum with
@@ -160,13 +234,68 @@ def commitmentOpenSignerAcceptsB (t : CommitmentTerms) (d : Scripts) (script : N
     | none => false) payer o &&
   onlyDeploymentScriptsB d script o
 
+/-- The Bool mirror of `CommitmentOpenPaymentsAccepted` agrees with it. -/
+theorem commitmentOpenPaymentsAcceptedB_iff (t : CommitmentTerms) (d : Scripts)
+    (script : Nat → Bool) (payer : Address) (seed : OutRef) (o : Observation) :
+    commitmentOpenPaymentsAcceptedB t d script payer seed o = true ↔
+      CommitmentOpenPaymentsAccepted t d script payer seed o := by
+  unfold commitmentOpenPaymentsAcceptedB CommitmentOpenPaymentsAccepted
+  rw [Bool.and_eq_true, Bool.and_eq_true, nothingButPaymentsOfB_iff, onlyDeploymentScriptsB_iff, and_assoc]
+
+/-- **A commitment the signer pays for names the signer's own key.** The payout of a reveal and the reward
+of a conviction go to the key a commitment names, so when an input of the transaction is under the signer's
+payment credential, whatever its stake part, the commitment names that credential. A signer none of whose
+inputs is spent is asked nothing. The payee is a key and has no stake part to compare. -/
+def CommitmentNamesItsPayer (t : CommitmentTerms) (payer : Address) (o : Observation) : Prop :=
+  (∃ x ∈ o.inputs, x.credential = payer.paymentCredential) →
+    ∀ out ∈ scriptOutputs o t.policy, ∀ facts, t.decode out.datum = some facts →
+      facts.payee = payer.paymentCredential
+
+def commitmentNamesItsPayerB (t : CommitmentTerms) (payer : Address) (o : Observation) : Bool :=
+  !(o.inputs.any fun x => x.credential == payer.paymentCredential) ||
+    (scriptOutputs o t.policy).all fun out => match t.decode out.datum with
+      | some facts => facts.payee == payer.paymentCredential
+      | none => true
+
+/-- The Bool mirror of `CommitmentNamesItsPayer` agrees with it. -/
+theorem commitmentNamesItsPayerB_iff (t : CommitmentTerms) (payer : Address) (o : Observation) :
+    commitmentNamesItsPayerB t payer o = true ↔ CommitmentNamesItsPayer t payer o := by
+  unfold commitmentNamesItsPayerB CommitmentNamesItsPayer
+  constructor
+  · rintro holds ⟨x, spent, own⟩ out placed facts reads
+    have pays : (o.inputs.any fun x => x.credential == payer.paymentCredential) = true :=
+      List.any_eq_true.mpr ⟨x, spent, beq_iff_eq.mpr own⟩
+    rw [pays, Bool.not_true, Bool.false_or, List.all_eq_true] at holds
+    have one := holds out placed
+    simpa only [reads, beq_iff_eq] using one
+  · intro names
+    cases pays : (o.inputs.any fun x => x.credential == payer.paymentCredential) with
+    | false => rfl
+    | true =>
+      obtain ⟨x, spent, own⟩ := List.any_eq_true.mp pays
+      rw [Bool.not_true, Bool.false_or, List.all_eq_true]
+      intro out placed
+      split
+      · rename_i facts reads
+        exact beq_iff_eq.mpr (names ⟨x, spent, beq_iff_eq.mp own⟩ out placed facts reads)
+      · rfl
+
+/-- The signer accepts the opening of a commitment. -/
+def CommitmentOpenSignerAccepts (t : CommitmentTerms) (d : Scripts) (script : Nat → Bool)
+    (payer : Address) (seed : OutRef) (o : Observation) : Prop :=
+  CommitmentOpenPaymentsAccepted t d script payer seed o ∧ CommitmentNamesItsPayer t payer o
+
+def commitmentOpenSignerAcceptsB (t : CommitmentTerms) (d : Scripts) (script : Nat → Bool)
+    (payer : Address) (seed : OutRef) (o : Observation) : Bool :=
+  commitmentOpenPaymentsAcceptedB t d script payer seed o && commitmentNamesItsPayerB t payer o
+
 /-- The Bool mirror of `CommitmentOpenSignerAccepts` agrees with it. -/
 theorem commitmentOpenSignerAcceptsB_iff (t : CommitmentTerms) (d : Scripts)
     (script : Nat → Bool) (payer : Address) (seed : OutRef) (o : Observation) :
     commitmentOpenSignerAcceptsB t d script payer seed o = true ↔
       CommitmentOpenSignerAccepts t d script payer seed o := by
   unfold commitmentOpenSignerAcceptsB CommitmentOpenSignerAccepts
-  rw [Bool.and_eq_true, Bool.and_eq_true, nothingButPaymentsOfB_iff, onlyDeploymentScriptsB_iff, and_assoc]
+  rw [Bool.and_eq_true, commitmentOpenPaymentsAcceptedB_iff, commitmentNamesItsPayerB_iff]
 
 /-- The signer accepts the reveal of a commitment. The payee signs and is the payer; the step
 places the payout. -/
@@ -258,7 +387,9 @@ theorem attestationBurnSignerAcceptsB_iff (t : AttestationTerms) (d : Scripts)
 macro "signer_decide" : tactic =>
   `(tactic| first | decide | (simp only [← nothingButPaymentsB_iff, ← nothingButPaymentsOfB_iff,
       ← onlyDeploymentScriptsB_iff, ← checkpointNothingButPaymentsB_iff, ← burnsOnlyChosenB_iff,
-      ← applicationSignerAcceptsB_iff, ← commitmentOpenSignerAcceptsB_iff,
+      ← applicationSignerAcceptsB_iff, ← applicationPaymentsAcceptedB_iff,
+      ← bookingsRefundSignerB_iff, ← commitmentOpenSignerAcceptsB_iff,
+      ← commitmentOpenPaymentsAcceptedB_iff, ← commitmentNamesItsPayerB_iff,
       ← commitmentRevealSignerAcceptsB_iff, ← commitmentSweepSignerAcceptsB_iff,
       ← attestationMintSignerAcceptsB_iff, ← attestationBurnSignerAcceptsB_iff]; decide))
 

@@ -80,6 +80,7 @@ registerOver world work = do
                     , rgRegistry = worldToken world
                     , rgKliExport = export
                     , rgDeposit = Nothing
+                    , rgYes = False
                     }
         )
         work

@@ -265,6 +265,7 @@ runners =
                     , rdProcessTime = 90_000
                     , rdBookingWidth = 5_000
                     , rdMaxEquivocators = 1
+                    , rdSettingsFile = unreadable directory "settings"
                     }
     register directory given =
         runIn directory $ \opener ->
@@ -280,6 +281,7 @@ runners =
                     , rgRegistry = trapToken
                     , rgKliExport = unreadable directory "export"
                     , rgDeposit = Nothing
+                    , rgYes = False
                     }
     fold directory given =
         runIn directory $ \opener ->
@@ -377,6 +379,7 @@ withBooking world action = withSystemTempDirectory "registry-vault" $ \scratch -
             , rgRegistry = worldToken world
             , rgKliExport = export
             , rgDeposit = Nothing
+            , rgYes = False
             }
 
 {- | What a signer made of the key the command was given produced for one transaction, next to

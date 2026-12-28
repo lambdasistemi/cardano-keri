@@ -657,6 +657,11 @@ jobs:
       - name: Rotation-successor mutants are killed by their named theorems
         working-directory: lean
         run: nix shell --no-write-lock-file .#lean github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#diffutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gawk github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnugrep github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnused github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#perl --command lake env bash rotation-successor-mutants/run.sh
+      # The places that read the address of a payment, in the application's check and in the signer's, on
+      # the same kill rule.
+      - name: Whole-address mutants are killed by their named theorems
+        working-directory: lean
+        run: nix shell --no-write-lock-file .#lean github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#diffutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gawk github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnugrep github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnused github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#perl --command lake env bash whole-address-mutants/run.sh
       # The premises of the checkpoint spend checks, removed one at a time: each must break its named
       # theorem. The rows run in eight parts side by side.
       - name: Spend mutants are killed by their named theorems
@@ -939,6 +944,8 @@ jobs:
           - { check: e2e-registry-attestation, title: "attestation commands (#731)" }
           - { check: e2e-registry-vault-fold, title: "registry vault fold (#553)" }
           - { check: e2e-registry-signed-exports, title: "signed exports of the spellings keripy admits (#607)" }
+          - { check: e2e-registry-stake-refund, title: "return to an address with a stake part (#769)" }
+          - { check: e2e-registry-plain-refund, title: "return to an address without a stake part, the control (#769)" }
           - { check: e2e-suspension, title: "checkpoint suspension (#734)" }
           - { check: e2e-double-satisfaction-return, title: "refund double satisfaction, request return (#757)" }
           - { check: e2e-double-satisfaction-pair, title: "refund double satisfaction, two deployments (#757)" }

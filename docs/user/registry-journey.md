@@ -74,9 +74,15 @@ STATE_TOKEN="$(jq -r '.stateToken // empty' deploy.json)"
 [[ $STATE_TOKEN =~ ^[0-9a-f]{56}\.[0-9a-f]{64}$ ]]
 ```
 
+Once the registry is on the chain the deploy writes `state-token` to `singular.json` in the folder it runs from (or to the file `--config` or `SINGULAR_CONFIG` names), so the commands after it may leave `--state-token` out. On another computer or in another folder, `ckeri registry use --state-token "$STATE_TOKEN"` records it there; a file that names another registry is changed only with `--replace`.
+
+A deploy that stops says in the receipt's `registryCreation` whether its registry exists. `created`: the registry is complete and `stateToken` names it, so go on and do not deploy again. `unknown`: nothing shows whether the creation is on the chain, because it was sent and not seen, or the run ended without saying whether it was sent; before anything else run the `ckeri status` line in `statusCommand`, with any KERI identifier in place of `AID` and, when the line has `FILE`, the path of the file that holds your provider token. A `checkpoint` line in its answer means the registry exists; on `registry-unresolved`, wait a few minutes, run it again and look on the chain for the transactions the run named before any new deploy. `not-created`: the run made no registry and names none; what it had published stays paid for, and a new deploy publishes it again.
+
 ## Book the registration and fold the public request
 
 Alice's booking verifies the inception and commits the initial checkpoint. By default the booking supplies the registry's floor deposit; `--deposit` names a larger amount in lovelace. A deposit under the registry's floor (its minimum ADA, the checkpoint deposit, the freeze bond and one premium) is refused by the command before anything is staged, with the amount asked, the floor and its parts. A settled booking prints Singular's JSON receipt, whose `booking-transaction` and `booking-output` fields name the transaction and the output reference. At this point Alice has a pending request.
+
+Before it signs anything, `register` asks the provider for the bookings of the identifier that are not folded yet. When there is one it prints its output, deposit and deadline. Unless every one is known to be past its deadline, which the printed deadline lets a person compare, it says that a second booking locks another deposit until its deadline while at most one of them can be folded, and at a terminal it then asks `Book it a second time? [y/N]` (`y`, `Y` or `yes` books), which `--yes` answers beforehand; without a terminal it says so on standard error and books. A booking past its deadline can no longer be folded: its deposit stays locked until `ckeri registry return --request TXID#INDEX` returns it. `checkpoint` and `status` list the same pending bookings. A provider may leave one out, so these show what the provider shows.
 
 ```bash
 "$ckeri" registry register "${chain[@]}" "${release[@]}" --state-token "$STATE_TOKEN" "${alice[@]}" \

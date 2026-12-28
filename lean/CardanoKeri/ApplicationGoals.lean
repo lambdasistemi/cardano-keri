@@ -55,19 +55,19 @@ theorem le_request_sum {l : List (OutRef × Nat × Nat)} {x : OutRef × Nat × N
 
 /-- Outputs naming a reference are some of the outputs paying the address. -/
 theorem paidToNaming_le_paidTo (i : Interpretation) (outputs : List ObservedOutput)
-    (address : Nat) (ref : OutRef) : paidToNaming i outputs address ref ≤ paidTo outputs address := by
+    (address : Nat) (ref : OutRef) : paidToNaming i outputs address ref ≤ paidTo i outputs address := by
   induction outputs with
   | nil => simp [paidToNaming, paidTo]
   | cons x rest ih =>
     unfold paidToNaming paidTo at *
-    by_cases credential : x.credential = address
-    · by_cases names : i.repays x = some ref
-      · simp [List.filter_cons, credential, names]
+    by_cases whole : (x.address == i.addressOf address) = true
+    · by_cases names : (i.repays x == some ref) = true
+      · simp only [List.filter_cons, whole, names, Bool.and_true, if_true, List.map_cons, List.sum_cons]
         omega
-      · simp [List.filter_cons, credential, names]
-        omega
-    · simp [List.filter_cons, credential]
-      omega
+      · simp only [List.filter_cons, whole, names, Bool.true_and, if_true, List.map_cons, List.sum_cons]
+        exact Nat.le_trans ih (Nat.le_add_left _ _)
+    · simp only [List.filter_cons, whole, Bool.false_and]
+      exact ih
 
 theorem application_beq_empty (raw : Nat) :
     (OutputDatum.application raw == OutputDatum.empty) = false := rfl
@@ -120,7 +120,7 @@ theorem registration_spend_is_fold_or_return (i : Interpretation) (env : Env)
           delivered i data holding o = true) ∨
        (Action.returnRegistration input.reference ∈ o.actions ∧
           returnWindow data o.interval = true ∧
-          input.lovelace - c.parameters.minimumTip ≤ paidTo o.outputs data.refundAddress)) := by
+          input.lovelace - c.parameters.minimumTip ≤ paidTo i o.outputs data.refundAddress)) := by
   simp only [accepted, Bool.and_eq_true] at ok
   obtain ⟨⟨⟨⟨⟨_, covered⟩, actions⟩, money⟩, _⟩, _⟩ := ok
   have cover := List.all_eq_true.mp covered input mem
@@ -231,7 +231,7 @@ theorem return_pays_refund_address (i : Interpretation) (env : Env)
     (hc : configurationOf i release data.registry o = some c)
     (returned : Action.returnRegistration input.reference ∈ o.actions) :
     data.processDeadline ≤ o.interval.lower ∧
-      input.lovelace - c.parameters.minimumTip ≤ paidTo o.outputs data.refundAddress := by
+      input.lovelace - c.parameters.minimumTip ≤ paidTo i o.outputs data.refundAddress := by
   simp only [accepted, Bool.and_eq_true] at ok
   obtain ⟨⟨⟨⟨_, actions⟩, money⟩, _⟩, _⟩ := ok
   have aok := List.all_eq_true.mp actions _ returned
@@ -2205,6 +2205,12 @@ theorem single_fold_accepted {i : Interpretation} {env : Env} {rp : CardanoKeri.
     simp [mintClosed, justifiedQty, justifiedMint, actions, Action.justifies, named, hd, mint,
       List.filter, activePolicy, approvalPolicy, SingularApplicationHeld.Assets.mintQty, differ]
   · simp [bookedOnce, bookedOutputs, actions, Action.booking?]
+/-- Given any fold, configuration record and donation, when the adapter adds them to the fold and states
+a number of redeemers, then the observation carries that number. -/
+theorem adapted_states_the_number_of_redeemers (fold : FoldObservation) (record : ObservedOutput)
+    (donation redeemers : Nat) : (adapted fold record donation redeemers).redeemers = redeemers :=
+  rfl
+
 /-- **KERI's application accepts the fold the Singular client builds.**
 Given a request booked by an accepted booking; the public registry and an
 ordinary funding input under the upstream client's own premises for a fold of
@@ -2231,7 +2237,7 @@ the holding is the request's data. -/
 theorem public_fold_accepted (i : Interpretation) (env : Env) (rp : CardanoKeri.Registry.Params)
     (cp : CardanoKeri.Checkpoint.Params) (release : PublishedRelease) (commit : TrieCommit)
     {booking : Observation} {request record : ObservedOutput} {data : RegistrationData}
-    {c : Configuration} (registry : PublicRegistry) (funding : FoldFunding) (donation : Nat)
+    {c : Configuration} (registry : PublicRegistry) (funding : FoldFunding) (donation redeemers : Nat)
     (booked : bookRegistration i env rp cp release booking request = true)
     (hb : decoded i.decode request = some (.registration data))
     (premises : PublicFoldPremises i.hash i.code commit i.decode release registry
@@ -2245,10 +2251,10 @@ theorem public_fold_accepted (i : Interpretation) (env : Env) (rp : CardanoKeri.
     (donated : c.parameters.registrationCost ≤ donation) :
     accepted i env rp cp release (adapted
       (buildFold i.hash i.code commit release registry [.registration request data] funding)
-      record donation) = true ∧
+      record donation redeemers) = true ∧
     ∃ holding, (adapted
         (buildFold i.hash i.code commit release registry [.registration request data] funding)
-        record donation).outputs[1]? = some holding ∧
+        record donation redeemers).outputs[1]? = some holding ∧
       holding.address = data.holdingAddress ∧
       holding.datum = .application data.initialDatum ∧
       holding.lovelace = data.deposit ∧
@@ -2267,7 +2273,7 @@ theorem public_fold_accepted (i : Interpretation) (env : Env) (rp : CardanoKeri.
   have accepted_and_delivered := single_fold_accepted (i := i) (env := env) (rp := rp) (cp := cp)
     (release := release) (c := c) (record := record) (data := data)
     (o := adapted (buildFold i.hash i.code commit release registry [.registration request data]
-      funding) record donation)
+      funding) record donation redeemers)
     (state := registry.state) (request := request) (ordinary := funding.ordinaryInput)
     (holding := ⟨⟨funding.transactionId, 1⟩, data.holdingAddress.paymentCredential, data.deposit,
       .application data.initialDatum, [(activeAsset i.hash i.code data.registry data.key, 1)],

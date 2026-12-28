@@ -30,7 +30,10 @@ The campaigns recorded in `../SIGNER-STATEMENTS-MUTANTS.md`: one edit to one gua
   last run of each mutant recorded then, with the harness of that time.
   `results-third-campaign.txt`: the third campaign (D7 and D8 as rerun after the `Decidable`
   instance of `DonationIs` was written so that the mutant still builds).
-  `results-fourth-campaign.txt`: the fourth. `results-fifth-campaign.txt`: the fifth.
+  `results-fourth-campaign.txt`: the fourth. `results-fifth-campaign.txt`: the fifth. `results-whole-address.txt`:
+  the sixteen mutants of the first two written again for the whole address of a payment.
+  `results-two-requirements.txt`: the twelve mutants of the first two that edit the acceptance of an
+  application step or of an opening, run again once each had a requirement more.
 
 A campaign passes only when every row asked for was done. `one.sh` prints `ID NOT-APPLIED` (exit 3)
 for an edit that was not made and `ID NOT-RUN` (exit 4) for a build that gave no result: nix or lake

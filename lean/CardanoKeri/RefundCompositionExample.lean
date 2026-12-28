@@ -335,8 +335,10 @@ private def settlementObs (datum : OutputDatum) :=
      {cash 107 2 42 16 with datum := .application 802}]
     [(approval2, -1)] [.returnRegistration request2.reference] [record] [approval2.policy] ⟨6, 7⟩
 
-/-- **The transaction that pays both steps exactly.** The settlement's 16 is paid by an output
-naming the claimed checkpoint (803) and the return's 16 by an output naming the request (802). -/
+/-- **Both steps paid exactly.** The settlement's 16 is paid by an output naming the claimed
+checkpoint (803) and the return's 16 by an output naming the request (802). Only the payments are
+exact: with three redeemers this is not a carried settlement, which asks for one
+(`settlement_with_another_number_of_redeemers_refused`). -/
 private def paidSettlementObs := settlementObs (.application 803)
 
 #guard !accepted i aenv rp Checkpoint.Examples.p release (sharedSettlementObs .empty)
@@ -664,12 +666,13 @@ private theorem stake_return_is_the_machines_step :
     ⟨Suspension.Scenarios.emptyClaim, by decide⟩,
     .ordinary (.terminationPending Suspension.Scenarios.moved.hash), by decide⟩
 
-/-- **A settlement paid by an untagged output is refused, on its own.** The return is paid exactly,
-in an output naming the request, so the application accepts the transaction; the settlement's 16 is
-paid by an output that carries no repayment datum, or one naming another output (801), or one naming
-the request (802): none names the claimed checkpoint, so the settlement is not paid by outputs
-naming the checkpoint (`SFlowPaid`) and no carried suspension spend exists. Only the settlement's
-payment is at fault. -/
+/-- **A settlement paid by an untagged output is refused.** The return is paid exactly, in an output
+naming the request, so the application accepts the transaction; the settlement's 16 is paid by an
+output that carries no repayment datum, or one naming another output (801), or one naming the
+request (802): none names the claimed checkpoint, so the settlement is not paid by outputs naming
+the checkpoint (`SFlowPaid`). Of the two payments only the settlement's is short. The number of
+redeemers is another check, stated by `settlement_with_another_number_of_redeemers_refused`; this
+theorem says nothing about it. -/
 theorem settlement_untagged_refused :
     ∀ datum ∈ [OutputDatum.empty, .application 801, .application 802],
       accepted i aenv rp Checkpoint.Examples.p release (settlementObs datum) = true ∧

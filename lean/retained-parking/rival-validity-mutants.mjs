@@ -17,10 +17,10 @@ def staleReceipts := signed changed.event [1] [10]
 def shortReceipts := signed changed.event [1] []
 def uncommitted := signed {first.event with keys := [3]} [3] [10]
 def otherAid := signed {first.event with aid := 12} [1] [10]
-def wrongSn := signed {first.event with sn := 2} [1] [10]
+def wrongSn := signed {first.event with eventDigest := "wrong-sn", sn := 2} [1] [10]
 def badKind := signed {first.event with kind := .interaction} [1] [10]
 def forged := {seals with signatures := first.signatures}
-def augmented := signed {first.event with keys := [1,3], threshold := .count 2} [1,3] [10]
+def augmented := signed {first.event with eventDigest := "augmented", keys := [1,3], threshold := .count 2} [1,3] [10]
 def weighted := signed {first.event with keys := [1,3], threshold := .weighted [[.key ⟨1,2⟩, .key ⟨1,2⟩]]} [1] [10]
 def badStructure := {seals with structureVerified := false}
 def nestedTip := hg.datum.tip KeyEncoding.symbolic 1
@@ -45,7 +45,15 @@ function check(id, file, name, old, replacement, expression, expected) {
   const changed=expression.replaceAll('SUBJECT','mutated');
   source += `\nnamespace ${id}\n${body.replace(old,replacement)}\ndef honest := ${original}\ndef fault := ${changed}\n#guard honest == ${expected} && fault == ${!expected}\n#eval IO.println s!"${id} baseline={honest} mutant={fault}"\nend ${id}\n`;
 }
-const predicate=(id,old,next,expr,expected)=>check(id,'CheckpointConviction','accepts',old,next,expr,expected);
+// The rule refuses a rival with the digest of the accepted event before anything else counts. A rival
+// made by copying that event must therefore get a digest of its own, or its row tests nothing.
+// `Identical` is the one row where the two are the same event on purpose.
+function predicate(id, old, next, expr, expected) {
+  check(id,'CheckpointConviction','accepts',old,next,expr,expected);
+  const judged = expr.match(/SUBJECT (\{[^}]*\}|\S+) (\S+)$/);
+  assert(judged, id+' must end with the tip and the rival it judges');
+  source += `#guard (${judged[1]} : Tip).writer.eventDigest ${id==='Identical' ? '==' : '!='} ${judged[2]}.event.eventDigest\n`;
+}
 predicate('NoPredecessor','none => false','none => true','SUBJECT incClaim.comparison.tip incRival',false);
 predicate('WrongEpoch','tip.epoch != 0','true','SUBJECT {tip with epoch := 0} alternative',false);
 predicate('WrongTipAid','tip.aid == rival.event.aid','true','SUBJECT {tip with aid := 12} alternative',false);

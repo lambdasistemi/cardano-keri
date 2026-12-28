@@ -28,7 +28,7 @@ Before anything is signed or spent, `register` asks the provider for the booking
 
 ## Running it again after a stop
 
-What a second run sends depends on how the first one signed.
+What a second run sends depends on how that second run signs, not on how the first one did: given a key file it looks for what the paying wallet holds, whichever run made it.
 
 **With a key file** (`--signing-key FILE`), the same command with the same export looks at the outputs of the paying wallet and sends only what is missing:
 

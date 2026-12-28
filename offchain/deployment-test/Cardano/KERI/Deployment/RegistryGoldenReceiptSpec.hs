@@ -34,7 +34,7 @@ import Cardano.KERI.Deployment.RegistryBookingCommandSpec (Setup (..), keyAddres
 import Cardano.KERI.Deployment.RegistryCommandSpec (settingsFromLine, settingsIn)
 import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), chainRuntime, newChain, noFaults, pricedParameters, walletAddress, walletOutputs)
 import Cardano.KERI.Deployment.RegistrySingularFold (sessionOf)
-import Cardano.KERI.Deployment.RegistryTestSupport (Provided (..), noSessionProvider, providerOver, receiptField, scriptedDeployWriter, scriptedFoldWriter, scriptedWriter, settleByScript, testKeyFile, unreadableProvider)
+import Cardano.KERI.Deployment.RegistryTestSupport (Provided (..), noSessionProvider, providerOver, receiptField, scriptedDeployWriter, scriptedFoldWriter, scriptedWriter, settleByScript, testKeyFile, unreadableProvider, withheldSentence)
 import Cardano.KERI.Deployment.RegistryTokenFixture (worldResolver)
 import Cardano.Ledger.Address (Addr)
 import Cardano.Ledger.Hashes (unsafeMakeSafeHash)
@@ -475,8 +475,8 @@ spec = describe "the receipt and the exit status of each registry command, succe
         forM_ [("of the checkpoint token", history unanswered, "fold-transaction"), ("of the booking", archive unanswered, "booking-transaction")] $ \(name, tweak, link) ->
             it ("a provider that does not answer the history " <> name <> ": it could not be read, and no refusal is stated as a fact") $ do
                 why <- saidTo tweak NodeUnavailable
-                why `shouldSatisfy` (("the provider could not be read: the read of the " <> link <> " failed: the provider did not answer, failed, or refused the request (a wrong or expired key, or a request limit), and ckeri is not told which: check the address, the key and the service; anything it said is <not published>") `isInfixOf`)
-                why `shouldSatisfy` (not . ("the provider refused" `isInfixOf`))
+                why
+                    `shouldBe` ("ckeri: registry advance stopped, the provider could not be read: the read of the " <> link <> " failed: " <> withheldSentence <> "\nnothing was submitted; nothing was spent\nthe live checkpoint output is where it was\n")
         it "a history the provider's backend fails to give: it could not be read, with the backend's own words" $ do
             why <- saidTo (history (HistoryReadFailure (BackendReadFailure "the provider is down"))) NodeUnavailable
             why `shouldSatisfy` ("the provider could not be read: the read of the fold-transaction failed: the provider is down" `isInfixOf`)

@@ -19,7 +19,7 @@ import Cardano.KERI.Deployment.Registry.Command.Common (loadPrimaryBlueprint, pr
 import Cardano.KERI.Deployment.Registry.Command.Read (ProviderReadOpener, resolvingUnread, sayingUnread)
 import Cardano.KERI.Deployment.RegistryReadbackCommandSpec (runWith, stub, withFiles)
 import Cardano.KERI.Deployment.RegistryReadbackSpec (World (..), honest, providerOf, worldOf)
-import Cardano.KERI.Deployment.RegistryTestSupport (addressOf, receiptField, testKeyFile, unreadableProvider)
+import Cardano.KERI.Deployment.RegistryTestSupport (addressOf, receiptField, testKeyFile, unreadableProvider, withheldSentence)
 import Cardano.KERI.TestSupport.Capture (capturing)
 import Control.Concurrent.Async (withAsync)
 import Control.Exception (bracket, try)
@@ -205,7 +205,7 @@ advanceAt port = do
     instructions <- parseInstructionsFor args >>= either (fail . show) pure
     (code, out, err) <- captured (runInstructions instructions)
     code `shouldBe` ExitFailure 12
-    receiptField "reason" out `shouldBe` Just "the provider could not be read: the provider did not answer, failed, or refused the request (a wrong or expired key, or a request limit), and ckeri is not told which: check the address, the key and the service; anything it said is <not published>"
+    receiptField "reason" out `shouldBe` Just ("the provider could not be read: " <> withheldSentence)
     filter (`isInfixOf` (out <> err)) ["alice", "s3cretpass", "p4thsegment", "t0kenvalue", "s3cretbody"] `shouldBe` []
 
 -- | A state token no registry has: a 28-byte policy and a 32-byte name, in hex.

@@ -212,7 +212,7 @@ theorem earlier_refutation_off_the_script_refused {i : Interpretation} {w w' : C
     {tx : Transaction w w'} (s : CarriedSuspension i tx) (advances : s.action.advances = true)
     (off : ∀ x ∈ tx.observation.outputs,
       ¬ (x.credential = s.old.credential ∧ x.stakingCredential = none)) : False := by
-  obtain ⟨out, created, _, atScript, _⟩ := s.successor (by advance_guard s.action advances)
+  obtain ⟨out, created, _, _, atScript, _⟩ := s.successor (by advance_guard s.action advances)
   replace atScript := atScript (advance_is_realized s.action advances).2
   have placed : SuccessorAtScript s.old out := by advance_fact s.action advances atScript
   exact off out (List.mem_of_getElem? created.1) placed
@@ -225,7 +225,7 @@ theorem earlier_refutation_value_refused {i : Interpretation} {w w' : CandidateW
     (hollow : ∀ x ∈ tx.observation.outputs,
       ¬ (x.lovelace = State.heldValue s.p.base s.rp s.after.checkpoint ∧
         exactAssets x [(s.token, 1)] = true)) : False := by
-  obtain ⟨out, created, _, _, value, _⟩ := s.successor (by advance_guard s.action advances)
+  obtain ⟨out, created, _, _, _, value, _⟩ := s.successor (by advance_guard s.action advances)
   have held := advance_successor_value advances value
   exact hollow out (List.mem_of_getElem? created.1) held
 

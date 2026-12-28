@@ -508,7 +508,7 @@ def booking (raw lovelace : Nat) (mint : Int := 1) (references : Bool := true)
     inputs := [], outputs := [request raw lovelace published],
     referenceInputs := if references then [config.reference] else [],
     referenceOutputs := [config, configuration foreignRegistry],
-    interval, donation := 0, actions := [.bookRegistration 0] }
+    interval, donation := 0, redeemers := if attest then 3 else 1, actions := [.bookRegistration 0] }
 
 def fold (holdingLovelace : Nat) (interval : Interval := ⟨12, 15⟩) (donation : Nat := 2)
     (datum : Nat := initialRaw aidE) (burn : Int := -1) (raw : Nat := 9001)
@@ -517,7 +517,7 @@ def fold (holdingLovelace : Nat) (interval : Interval := ⟨12, 15⟩) (donation
     inputs := [request raw (requestLovelace parameters (dataOf raw))],
     outputs := [holding holdingLovelace datum address],
     referenceInputs := [⟨50, 0⟩], referenceOutputs := [configuration registry],
-    interval, donation, actions := [.foldRegistration ⟨60, 0⟩ 0] }
+    interval, donation, redeemers := 4, actions := [.foldRegistration ⟨60, 0⟩ 0] }
 
 /-! ## The fold the Singular client builds -/
 
@@ -556,7 +556,7 @@ the configuration record read by reference and the treasury donation. With a
 donation it is the balanced transaction (`donatingFold`); with none it is the
 fold exactly as the client builds it. -/
 def clientFoldAdapted (donation : Nat := 2) : Observation :=
-  adapted (donatingFold donation) (configuration registry) donation
+  adapted (donatingFold donation) (configuration registry) donation 4
 
 /-- A transaction of the checkpoint's own lifecycle (an advance, say) spending
 the delivered checkpoint at `address`, with no application action. The
@@ -565,7 +565,7 @@ checkpoint model's. -/
 def checkpointSpend (address : Nat) : Observation :=
   { assets := view [⟨70, 0⟩] [] [], inputs := [holding 15 (initialRaw aidE) address],
     outputs := [holding 15 (initialRaw aidE) address], referenceInputs := [], referenceOutputs := [],
-    interval := ⟨16, 17⟩, donation := 0, actions := [] }
+    interval := ⟨16, 17⟩, donation := 0, redeemers := 3, actions := [] }
 
 def return_ (refund : Nat) (interval : Interval := ⟨15, 20⟩) (address : Nat := refundAddress)
     (repayment : Nat := 9501) : Observation :=
@@ -573,7 +573,7 @@ def return_ (refund : Nat) (interval : Interval := ⟨15, 20⟩) (address : Nat 
     inputs := [request 9001 18],
     outputs := [payNaming repayment address refund, pay spenderAddress (18 - refund)],
     referenceInputs := [⟨50, 0⟩], referenceOutputs := [configuration registry],
-    interval, donation := 0, actions := [.returnRegistration ⟨60, 0⟩] }
+    interval, donation := 0, redeemers := 2, actions := [.returnRegistration ⟨60, 0⟩] }
 
 def terminationApprovalAsset : TokenId :=
   terminationApproval i.hash i.code release registry (aidOfCesr aidE)
@@ -590,14 +590,14 @@ def terminationFold (donation : Nat := 2) (references : Bool := true) : Observat
   { assets := view [⟨80, 0⟩] [(terminationApprovalAsset, -1), (active, -1)] [release.statePolicy],
     inputs := [pending], outputs := [], referenceInputs := if references then [⟨50, 0⟩] else [],
     referenceOutputs := [configuration registry],
-    interval := ⟨12, 15⟩, donation,
+    interval := ⟨12, 15⟩, donation, redeemers := 4,
     actions := [.foldTermination ⟨80, 0⟩ registry (aidOfCesr aidE)] }
 
 def terminationReturn : Observation :=
   { assets := view [⟨80, 0⟩] [(terminationApprovalAsset, -1)] [],
     inputs := [pending], outputs := [], referenceInputs := [⟨50, 0⟩],
     referenceOutputs := [configuration registry],
-    interval := ⟨12, 15⟩, donation := 0, actions := [.returnRegistration ⟨80, 0⟩] }
+    interval := ⟨12, 15⟩, donation := 0, redeemers := 2, actions := [.returnRegistration ⟨80, 0⟩] }
 
 /-- The pending-termination datum of an AID at sequence number and epoch 0. -/
 def pendingDatumOf (aid : String) : Nat :=
@@ -620,7 +620,7 @@ def terminationBooking (input : ObservedOutput := convicted) (request : Observed
     inputs := [input], outputs := [request, pay spenderAddress 1],
     referenceInputs := if references then [⟨50, 0⟩] else [],
     referenceOutputs := [configuration registry, configuration foreignRegistry],
-    interval := ⟨12, 15⟩, donation := 0, actions := [.bookTermination input.reference 0 r key] }
+    interval := ⟨12, 15⟩, donation := 0, redeemers := 2, actions := [.bookTermination input.reference 0 r key] }
 
 /-- A booking under a registry whose state policy is not `state(A_keri)`,
 consistent in every other respect: the pending output holds that registry's
@@ -647,10 +647,12 @@ def otherTerminationApproval : TokenId :=
 /-- A termination approval minted onto a pending termination with no action. -/
 def terminationApprovalMinted : Observation :=
   { assets := view [] [(terminationApprovalAsset, 1)] [], inputs := [], outputs := [pending],
-    referenceInputs := [], referenceOutputs := [], interval := ⟨12, 15⟩, donation := 0, actions := [] }
+    referenceInputs := [], referenceOutputs := [], interval := ⟨12, 15⟩, donation := 0, redeemers := 1,
+    actions := [] }
 
 def terminationActiveKept : Observation :=
-  { terminationFold with assets := (view [⟨80, 0⟩] [(terminationApprovalAsset, -1)] [release.statePolicy]) }
+  { terminationFold with
+    assets := (view [⟨80, 0⟩] [(terminationApprovalAsset, -1)] [release.statePolicy]), redeemers := 3 }
 
 /-- A fold that also spends a second booked request no action names. -/
 def foldWithUnnamed : Observation :=
@@ -659,7 +661,7 @@ def foldWithUnnamed : Observation :=
       [(approvalOf 9001, 1)], none⟩],
     outputs := [holding 15 (initialRaw aidE)],
     referenceInputs := [⟨50, 0⟩], referenceOutputs := [configuration registry],
-    interval := ⟨12, 15⟩, donation := 2, actions := [.foldRegistration ⟨60, 0⟩ 0] }
+    interval := ⟨12, 15⟩, donation := 2, redeemers := 5, actions := [.foldRegistration ⟨60, 0⟩ 0] }
 
 /-- An approval minted onto a request output with no booking. -/
 def approvalWithoutBooking : Observation :=
@@ -683,7 +685,8 @@ def foldOnePayloadTwice : Observation :=
     assets := view [⟨60, 0⟩, ⟨61, 0⟩] [(approvalOf 9001, -2), (active, 1)] [release.statePolicy],
     inputs := [request 9001 18, ⟨⟨61, 0⟩, release.applicationCredential, 18, .application 9001,
       [(approvalOf 9001, 1)], none⟩],
-    donation := 4, actions := [.foldRegistration ⟨60, 0⟩ 0, .foldRegistration ⟨61, 0⟩ 0] }
+    donation := 4, redeemers := 5,
+    actions := [.foldRegistration ⟨60, 0⟩ 0, .foldRegistration ⟨61, 0⟩ 0] }
 
 /-- The registry a creation names is the state token of the seed and the release's own
 application; the transaction mints it and the configuration token once, and places the
@@ -694,7 +697,7 @@ def genesis (raw : Nat) (minted : TokenId := registry)
   { assets := view [seed] [(minted, 1), (configurationAsset i release registry, quantity)]
       [release.statePolicy, release.applicationPolicy],
     inputs := [], outputs := [output], referenceInputs := [], referenceOutputs := [],
-    interval := ⟨0, 1⟩, donation := 0, actions }
+    interval := ⟨0, 1⟩, donation := 0, redeemers := 2, actions }
 
 /-- The state token named from the seed and another application's policy. -/
 def otherApplicationRegistry : TokenId :=
@@ -761,7 +764,7 @@ def cases : List Case := [
   ⟨"fold-other-datum", "the holding carries the initial state of the AID with other key material than the committed datum: refused",
     "fold", fold 15 (datum := otherKeysRaw)⟩,
   ⟨"fold-approval-kept", "the approval is not burned: refused",
-    "fold", fold 15 (burn := 0)⟩,
+    "fold", { fold 15 (burn := 0) with redeemers := 3 }⟩,
   ⟨"fold-one-payload-twice", "two requests of one payload folded into one holding, both approvals burned: refused",
     "fold", foldOnePayloadTwice⟩,
   ⟨"fold-at-application-address", "the holding is delivered to the application address instead of the checkpoint validator: refused",
@@ -979,7 +982,7 @@ def releaseCases : List ReleaseCase := [
   ⟨"release-into-booking", "the transaction mints one termination approval of the registry and of the key of the pending datum's AID: released",
     convicted, terminationBooking⟩,
   ⟨"release-without-approval", "no termination approval minted: kept",
-    convicted, { terminationBooking with assets := view [⟨90, 0⟩] [] [] }⟩,
+    convicted, { terminationBooking with assets := view [⟨90, 0⟩] [] [], redeemers := 1 }⟩,
   ⟨"release-two-approvals", "two termination approvals of the key minted: kept",
     convicted, terminationBooking (mint := 2)⟩,
   ⟨"release-other-key-approval", "the termination approval of another key minted: kept",

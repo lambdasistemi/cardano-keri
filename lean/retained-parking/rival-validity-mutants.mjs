@@ -50,8 +50,8 @@ predicate('NoPredecessor','none => false','none => true','SUBJECT incClaim.compa
 predicate('WrongEpoch','tip.epoch != 0','true','SUBJECT {tip with epoch := 0} alternative',false);
 predicate('WrongTipAid','tip.aid == rival.event.aid','true','SUBJECT {tip with aid := 12} alternative',false);
 predicate('WrongPosition','tip.sn == rival.event.sn','true','SUBJECT tip wrongSn',false);
-predicate('Identical','decide (tip.writer ≠ rival.event)','true','SUBJECT tip first',false);
-predicate('Seals','decide (tip.writer ≠ rival.event)','decide (tip.writer.nextKeys ≠ rival.event.nextKeys)','SUBJECT tip seals',true);
+predicate('Identical','decide (tip.writer.eventDigest ≠ rival.event.eventDigest)','true','SUBJECT tip first',false);
+predicate('Seals','decide (tip.writer.eventDigest ≠ rival.event.eventDigest)','decide (tip.writer.nextKeys ≠ rival.event.nextKeys)','SUBJECT tip seals',true);
 predicate('PartialKeys','Duplicity.rotationValid previous rival','decide (tip.writer.keys = rival.event.keys) && Duplicity.rotationValid previous rival','spendReady alternative && SUBJECT tip alternative',true);
 predicate('OwnValidity','Duplicity.rotationValid previous rival','true','spendReady underSigned && SUBJECT tip underSigned',false);
 const prior='bookingOrigin.inception.predecessor';

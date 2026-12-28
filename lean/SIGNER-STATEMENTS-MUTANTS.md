@@ -150,7 +150,8 @@ scratch copy of `lean/CardanoKeri/Signer/`, with the rest of the tree unchanged.
 `signer-mutants/` (see its `README.md`); the lines it printed are
 `signer-mutants/results-first-campaign.txt` and `results-second-campaign.txt`, and, for the mutants
 run again since, `results-whole-address.txt` and `results-two-requirements.txt`. The tables of the
-first two campaigns below are generated from these files with no hand edit, in `signer-mutants/`:
+first two campaigns below are generated from these files, in `signer-mutants/`, with no hand edit but
+the row of the retired `P-stake`, which is written by hand:
 
     for script in mutants.sh mutants2.sh; do
       perl gen-table.pl $script results-fourth-campaign.txt results-first-campaign.txt \
@@ -183,8 +184,11 @@ replacement within its declaration, and where `signer_decide` stalls it asks `de
 of recording the stall. Apart from those recorded lines, the runs of 27 December showed this: the
 `nothing-changed` of the fourth campaign, built again, fails no declaration; the four rows above do
 not report the theorem; `D7-donation-at-least` and `D8-donation-at-most`, built again, still fail it
-by evaluation. No other row was run again with the repaired harness, so where a recorded line counts that theorem or another
-stalled proof as evaluation false, that is the word of the earlier harness.
+by evaluation. On 27 December no other row was run again with the repaired harness. On 28 December, on
+the merge with the main branch, the 38 rows whose edit or edited declaration had changed ran with it,
+with the same classification. The recorded lines stay those of the earlier runs, so where a recorded
+line counts that theorem or another stalled proof as evaluation false, that is the word of the earlier
+harness.
 
 **What counts as a kill.** A failing declaration stops the modules that import its module, and a
 helper lemma whose proof breaks says nothing about the declarations that use it. So after a
@@ -203,9 +207,9 @@ neither: the proof is asked again with `decide`.
 A mutant is **killed** when a leaf fails by evaluation (a named control or a refusal row judges a
 transaction the other way) or a `*_iff` mirror theorem fails (an edit to a Bool mirror alone
 makes its mirror theorem false). A mutant is **killed by the theorem that states the edited
-guard only** when the only declarations that fail are ones that state the edited guard (the
-protection theorem of a step, the theorem proving a payer's accounting) and their proofs no
-longer go through: that is a weaker kill (the proof reads the guard; no transaction is shown to
+guard only** when the only failures that are counted are those of declarations that state the edited
+guard (the protection theorem of a step, the theorem proving a payer's accounting) and their proofs
+no longer go through: that is a weaker kill (the proof reads the guard; no transaction is shown to
 be judged the other way), and the table says so. A failure of a helper or of a leaf by proof
 break is listed in the last column and is not counted. A mutant none of whose recorded failures
 is a kill would be "not independently killed"; none is. An edit argued equivalent is listed as such, whatever its build did. A mutant is **survived** when the whole

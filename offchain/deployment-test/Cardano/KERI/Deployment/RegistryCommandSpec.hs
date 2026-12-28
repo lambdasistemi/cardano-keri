@@ -383,9 +383,19 @@ spec = describe "#351 ckeri registry deploy" $ do
         it "does not call a body unknown that a fresh view showed off the chain" $
             stoppedSays (CommandFailure Timeout "no block took it in time" [("submissions", toJSON (ofKeyFileOf [("aa", "included"), ("bb", "included"), ("cc", "timeout")])), ("transaction", toJSON ("cc" :: T.Text)), ("shown-off-chain", toJSON True)]) $ \said -> do
                 said `shouldContain` "2 of its 10 transactions are on the chain: "
-        it "does not call an expired body unknown that was rebuilt" $
+        it "does not call an expired body unknown when the one built in its place is on the chain" $
+            stoppedSays (CommandFailure LedgerRefusal "publish-claim refused by the node: BadInputsUTxO" [("submissions", toJSON (ofKeyFileOf [("aa", "included"), ("bb", "timeout"), ("cc", "included"), ("dd", "rejected")])), ("rebuilds", toJSON [object ["expired" .= ("bb" :: T.Text), "sent" .= ("cc" :: T.Text)]])]) $ \said -> do
+                said `shouldContain` "2 of its 10 transactions are on the chain: "
+                said `shouldSatisfy` (not . ("unknown" `isInfixOf`))
+        it "calls an expired body unknown when the one built in its place did not land" $
             stoppedSays (CommandFailure LedgerRefusal "publish-hash-proof refused by the node: BadInputsUTxO" [("submissions", toJSON (ofKeyFileOf [("aa", "included"), ("bb", "timeout"), ("cc", "rejected")])), ("rebuilds", toJSON [object ["expired" .= ("bb" :: T.Text), "sent" .= ("cc" :: T.Text)]])]) $ \said -> do
-                said `shouldContain` "1 of its 10 transactions is on the chain: "
+                said `shouldContain` "1 of its 10 transactions is on the chain, one unknown: "
+                said `shouldContain` ("look on the chain for transaction bb first; only then run the command again: " <> costOfRunningAgainWithKeyFile)
+                said `shouldSatisfy` (not . ("can be typed again" `isInfixOf`))
+        it "calls every body of a step built again unknown when the last window closes, whatever the provider shows" $
+            stoppedSays (CommandFailure Timeout "no block took it in time" [("submissions", toJSON (ofKeyFileOf [("aa", "included"), ("bb", "timeout"), ("cc", "timeout")])), ("rebuilds", toJSON [object ["expired" .= ("bb" :: T.Text), "sent" .= ("cc" :: T.Text)]]), ("transaction", toJSON ("cc" :: T.Text)), ("shown-off-chain", toJSON True)]) $ \said -> do
+                said `shouldContain` ("look on the chain for transactions bb, cc first; only then run the command again: " <> costOfRunningAgainWithKeyFile)
+                said `shouldSatisfy` (not . ("can be typed again" `isInfixOf`))
         it "says the count is not known when a vault's batch ends with nothing said of its transactions" $ do
             blueprintPath <- getEnv "KERI_ATTESTED_BLUEPRINT"
             withSystemTempDirectory "registry-command" $ \directory -> do
@@ -564,6 +574,17 @@ spec = describe "#351 ckeri registry deploy" $ do
         it "says no registry was created when a fresh view showed the creation off the chain" $ do
             stopped <- stopping noFaults (\_ -> pure ()) $ \_ runtime body -> body (runOver (closingOnTheCreation runtime))
             saidNotCreated stopped
+        it "does not ask to keep the seed unspent when the run stopped because it was spent" $ do
+            let spendSeed accepted chain
+                    | accepted == 2 = chain{chainOutputs = Map.delete expectedSeedIn (chainOutputs chain)}
+                    | otherwise = chain
+            stopped <- stopping noFaults{afterAccepted = spendSeed} (\_ -> pure ()) $ \_ runtime body -> listing runtime >>= body . runOver
+            stoppedReceipt stopped `shouldSatisfy` ("seed-spent: " `isInfixOf`)
+            stoppedSaid stopped `shouldSatisfy` (not . ("unspent: the registry is created from it" `isInfixOf`))
+        it "does not ask to keep the seed unspent where the registry may exist" $ do
+            stopped <- stopping noFaults (\_ -> pure ()) $ \_ runtime body -> body (runOver (losingTheCreationsAnswer runtime))
+            stoppedSaid stopped `shouldSatisfy` ("the registry may exist" `isInfixOf`)
+            stoppedSaid stopped `shouldSatisfy` (not . ("unspent: the registry is created from it" `isInfixOf`))
         it "says no registry was created when the run stops before it sends anything" $ do
             stopped <- stopping noFaults (\_ -> pure ()) $ \_ _ _ -> throwIO (CommandFailure NodeUnavailable "the provider could not be read" [])
             saidNotCreated stopped

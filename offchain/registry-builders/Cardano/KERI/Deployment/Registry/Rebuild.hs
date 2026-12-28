@@ -25,6 +25,7 @@ module Cardano.KERI.Deployment.Registry.Rebuild (
     decide,
     closedWindowOf,
     rebuildingExpired,
+    rebuildingStep,
     renderRebuilt,
     rebuiltValue,
     rebuildsField,
@@ -93,6 +94,8 @@ data ClosedWindowEnd = ClosedWindowEnd
     {- ^ whether a fresh view shows the body is not on the chain: an input it spends is still unspent and its first output is not live. False when
     an input is spent, when the view could not be read, and when a body built again failed in a way that leaves the expired one's fate open
     -}
+    , closedAgain :: !(Maybe String)
+    -- ^ what a body built again stopped on before the run ended on the expired one, when that is how it ended
     }
     deriving stock (Show)
 
@@ -144,44 +147,55 @@ or whose body fails while the expired one shows on the chain, ends on the expire
 may be what the expired body did when it landed, and says nothing of nothing having been spent.
 -}
 rebuildingExpired :: RegistryRuntime -> Text -> (RegistryRuntime -> IO a) -> IO a
-rebuildingExpired rt step run
+rebuildingExpired = rebuilding (const Nothing)
+
+-- | 'rebuildingExpired' for a step that answers its own failure as a value, which is kept when the run ends on the expired body instead.
+rebuildingStep :: (Show failure) => RegistryRuntime -> Text -> (RegistryRuntime -> IO (Either failure a)) -> IO (Either failure a)
+rebuildingStep = rebuilding (either (Just . show) (const Nothing))
+
+-- | 'rebuildingExpired', told how to read the failure a step answers as a value.
+rebuilding :: (a -> Maybe String) -> RegistryRuntime -> Text -> (RegistryRuntime -> IO a) -> IO a
+rebuilding answered rt step run
     | rtStaged rt = run rt
     | otherwise = attempt rt 0 Nothing
   where
     attempt base done gone = do
         lastHanded <- newIORef Nothing
         said <- newIORef (isNothing gone)
-        let handing name tx = do
+        let replacing expired waited tx =
+                Rebuilt
+                    { rebuiltStep = step
+                    , rebuiltCount = done
+                    , rebuiltExpired = waitTxId waited
+                    , rebuiltSent = transactionId tx
+                    , rebuiltClosedAtMs = waitClosedAt waited
+                    , rebuiltExpiredBefore = upperOf expired
+                    , rebuiltSentBefore = upperOf tx
+                    , rebuiltFailed = False
+                    }
+            handing name tx = do
                 -- a body built again spends what the expired one spent, or it is not handed: one that shared no input with it could land beside it
                 forM_ gone $ \(expired, waited) ->
-                    unless (tx'inputs tx == tx'inputs expired) $ throwIO (ClosedWindowEnd waited True)
+                    unless (tx'inputs tx == tx'inputs expired) $ throwIO (ClosedWindowEnd waited True Nothing)
                 writeIORef lastHanded (Just tx)
                 alreadySaid <- readIORef said
                 unless alreadySaid $
                     forM_ gone $ \(expired, waited) -> do
                         writeIORef said True
-                        rtRebuilt rt $
-                            Rebuilt
-                                { rebuiltStep = step
-                                , rebuiltCount = done
-                                , rebuiltExpired = waitTxId waited
-                                , rebuiltSent = transactionId tx
-                                , rebuiltClosedAtMs = waitClosedAt waited
-                                , rebuiltExpiredBefore = upperOf expired
-                                , rebuiltSentBefore = upperOf tx
-                                }
+                        rtRebuilt rt (replacing expired waited tx)
                 rtSettle rt name tx `catch` \(failure :: SomeException) -> do
                     forM_ gone $ \(expired, waited) ->
                         unless (cancels failure || isJust (closedWindowOf failure)) $ do
                             view <- standing rt expired
-                            when (fmap fst view == Just OnChain) $ throwIO (ClosedWindowEnd waited False)
+                            when (fmap fst view == Just OnChain) $ throwIO (ClosedWindowEnd waited False (Just (show failure)))
+                            rtRebuilt rt (replacing expired waited tx){rebuiltFailed = True}
                     throwIO failure
         outcome <- try (run base{rtSettle = handing})
         handed <- readIORef lastHanded
         forM_ gone $ \(_, waited) ->
             when (isNothing handed && leavesOpen outcome) $
                 -- carried as a stop of the write path, so that the handlers of the step do not take it for a failed call of the node
-                throwIO (WriteStopped (toException (ClosedWindowEnd waited False)))
+                throwIO (WriteStopped (toException (ClosedWindowEnd waited False (either (Just . show) answered outcome))))
         case outcome of
             Right result -> pure result
             Left (failure :: SomeException) -> case closedWindowOf failure of
@@ -195,7 +209,7 @@ rebuildingExpired rt step run
                                 spent = tx'inputs expired
                             if decide done failure == Rebuild && maybe False (keepsInputs spent) inclusion
                                 then attempt (pinned expired (maybe Map.empty snd view) base) (done + 1) (Just (expired, waited))
-                                else throwIO (asStoppedBy failure (ClosedWindowEnd waited (maybe False shownOffChain inclusion)))
+                                else throwIO (asStoppedBy failure (ClosedWindowEnd waited (maybe False shownOffChain inclusion) Nothing))
 
 -- | Whether a step that handed nothing over leaves the expired body's fate unsaid: not when it was cancelled, and not when it already ended on a closed window.
 leavesOpen :: Either SomeException a -> Bool

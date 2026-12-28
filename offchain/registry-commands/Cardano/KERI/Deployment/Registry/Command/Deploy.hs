@@ -408,8 +408,8 @@ renderCause transactions = \case
             <> "#"
             <> show index
             <> " was spent before the genesis"
-    FundsBelowRequirement needed held ->
-        "funds-below-requirement: the publications need at least " <> show needed <> " lovelace in outputs this command may spend (not a published script, nor a datum that is not a repayment of this application), the wallet holds " <> show held
+    FundsBelowRequirement needed held kept ->
+        "funds-below-requirement: the publications need at least " <> show needed <> " lovelace in outputs this command may spend (not a published script, nor a datum that is not a repayment of this application), the wallet holds " <> show held <> maybe "" (\seed -> " beside its seed " <> renderTxIn seed <> ", which is set aside because the registry is created from it") kept
     CreationUnfunded held seed ->
         "funds-below-requirement: only the creation of the registry is left to send, and what the wallet holds beside its seed "
             <> renderTxIn seed

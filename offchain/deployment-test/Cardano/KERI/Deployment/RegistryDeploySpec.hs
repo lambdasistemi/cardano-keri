@@ -761,7 +761,7 @@ spec = describe "#351 deploying a registry" $ do
             (outcome, chain) <- runOn noFaults blueprint testTerms wallet
             case outcome of
                 Left failure -> case failureCause failure of
-                    FundsBelowRequirement needed held -> do
+                    FundsBelowRequirement needed held _ -> do
                         held `shouldBe` 100_000_000
                         needed `shouldSatisfy` (> held)
                     other -> fail ("expected the funds named as too low, got " <> show other)
@@ -777,7 +777,7 @@ spec = describe "#351 deploying a registry" $ do
             (outcome, chain) <- runOn noFaults blueprint testTerms wallet
             case outcome of
                 Left failure -> case failureCause failure of
-                    FundsBelowRequirement needed held -> do
+                    FundsBelowRequirement needed held _ -> do
                         -- the one output of lovelace alone makes the seed: what is left of it pays
                         held `shouldBe` 12_000_000
                         needed `shouldSatisfy` (> held)
@@ -886,7 +886,7 @@ spec = describe "#351 deploying a registry" $ do
             map landedStep (deployedLanded result) `shouldBe` [PublishChangePolicy, CreateRegistry]
             (short, chain) <- runOn noFaults blueprint protectedTerms (wallet 30)
             let published = sum [landedLocked landed | landed <- deployedLanded result, landedStep landed /= CreateRegistry]
-            either (Just . failureCause) (const Nothing) short `shouldBe` Just (FundsBelowRequirement published 30_000_000)
+            either (Just . failureCause) (const Nothing) short `shouldBe` Just (FundsBelowRequirement published 30_000_000 (Just expectedSeedIn))
             chainSubmissions chain `shouldBe` 0
         it "stops, sending nothing more, when an output it was going to use is spent after it looked" $ do
             blueprint <- loadAttestedBlueprint
@@ -984,9 +984,11 @@ spec = describe "#351 deploying a registry" $ do
                 after <- chainSubmissions <$> readIORef chainRef
                 case outcome of
                     Left failure -> case failureCause failure of
-                        FundsBelowRequirement needed held -> do
+                        FundsBelowRequirement needed held _ -> do
                             (landedBefore, held, after - sent) `shouldBe` (landedBefore, 0, 0)
                             needed `shouldSatisfy` (> 0)
+                            -- the person sees the ada in the wallet: it is the seed, and the words say why it does not count
+                            unlines (renderFailure False failure) `shouldSatisfy` (("beside its seed " <> concat (replicate 32 "a5") <> "#0, which is set aside") `isInfixOf`)
                         other -> fail ("expected the publications named, got " <> show other)
                     Right _ -> fail "a deployment went on with nothing to pay with"
         it "takes no seed of another deployment's scripts when its own terms give other ones" $ do

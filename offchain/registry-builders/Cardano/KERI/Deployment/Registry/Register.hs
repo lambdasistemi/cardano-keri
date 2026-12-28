@@ -51,7 +51,7 @@ import Cardano.KERI.Deployment.Registry.Chain (
  )
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord)
 import Cardano.KERI.Deployment.Registry.Paid (Paid (..), nothingPaid, paidAmong, paidOutputs)
-import Cardano.KERI.Deployment.Registry.Rebuild (rebuildingExpired)
+import Cardano.KERI.Deployment.Registry.Rebuild (rebuildingStep)
 import Cardano.KERI.Deployment.Registry.Rehearsal (RehearsalStop (..), Unsendable, rehearsal)
 import Cardano.KERI.Deployment.Registry.Transaction.Balance (isFundable)
 import Cardano.KERI.Deployment.Registry.Transaction.Certificate (ChunkCertificate (..), chunkCertificatesOf, mintChunkCertificate)
@@ -620,7 +620,7 @@ booking attemptRef premintRef certificatesRef paid rt report request = runExcept
         Nothing -> preminted deployment width
     -- the booking's own interval, from the tip as it is after the premint; a booking whose window closed is built again with a new interval and a deadline of its own
     (plan, record, booked, bookingUnits) <-
-        ExceptT . rebuildingExpired rt "booking" $ \rt' -> runExceptT $ do
+        ExceptT . rebuildingStep rt "booking" $ \rt' -> runExceptT $ do
             stillUnspent (maybe [] (pure . fst) (paidProof paid))
             plan <- windowFrom width
             let record = registrationRecord deployment refund deposit export plan
@@ -662,7 +662,7 @@ booking attemptRef premintRef certificatesRef paid rt report request = runExcept
                 Just held -> pure (certificate, held)
                 Nothing -> do
                     (certificateTx, certificateUnits) <-
-                        ExceptT . rebuildingExpired rt ("certificate " <> T.pack (show (certificateIndex certificate))) $ \rt' -> runExceptT $ do
+                        ExceptT . rebuildingStep rt ("certificate " <> T.pack (show (certificateIndex certificate))) $ \rt' -> runExceptT $ do
                             stillUnspent found
                             window <- windowFrom width
                             withExceptT (stepFailure (CertificateStep (certificateIndex certificate))) . ExceptT $
@@ -688,7 +688,7 @@ booking attemptRef premintRef certificatesRef paid rt report request = runExcept
                     pure (certificate, held')
         -- the premint of the hash proof the booking spends and burns: its own interval, from the tip
         (premintTx, premintUnits) <-
-            ExceptT . rebuildingExpired rt "premint" $ \rt' -> runExceptT $ do
+            ExceptT . rebuildingStep rt "premint" $ \rt' -> runExceptT $ do
                 stillUnspent found
                 window <- windowFrom width
                 withExceptT (stepFailure PremintStep) . ExceptT $

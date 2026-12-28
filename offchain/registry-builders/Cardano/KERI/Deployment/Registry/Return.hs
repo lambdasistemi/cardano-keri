@@ -35,7 +35,7 @@ import Cardano.KERI.Deployment.Registry.Chain (
     tryNode,
  )
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord)
-import Cardano.KERI.Deployment.Registry.Rebuild (rebuildingExpired)
+import Cardano.KERI.Deployment.Registry.Rebuild (rebuildingStep)
 import Cardano.KERI.Deployment.Registry.Request (registrationOfOutput)
 import Cardano.KERI.Deployment.Registry.Transaction.Registration (Booking (..), holdsExactlyApproval)
 import Cardano.KERI.Deployment.Registry.Transaction.Return (returnRequests)
@@ -175,7 +175,7 @@ returnBookedRequest rt report input = do
             refund = unCoin (requestOut ^. coinTxOutL) - tip
         -- one observation decides the interval; a return whose window closed is built again from the tip, with an interval of its own
         returned <-
-            ExceptT . rebuildingExpired rt "return" $ \rt' -> runExceptT $ do
+            ExceptT . rebuildingStep rt "return" $ \rt' -> runExceptT $ do
                 observed <- liftIO (rtObserve rt')
                 plan <- either refuse pure (returnWindow observed width deadline)
                 liftIO . reporting $

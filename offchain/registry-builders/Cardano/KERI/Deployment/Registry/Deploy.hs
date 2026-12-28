@@ -295,8 +295,10 @@ data DeployError
       NoSeedOutput
     | -- | the seed the scripts are derived from is spent before the genesis
       SeedSpent !OutputReference
-    | -- | the outputs the publications may spend hold less than they cost: what they cost at the least, what is held
-      FundsBelowRequirement !Integer !Integer
+    | {- | the outputs the publications may spend hold less than they cost: what they cost at the least, what is held, and the seed
+      kept from an earlier run, which is not counted
+      -}
+      FundsBelowRequirement !Integer !Integer !(Maybe TxIn)
     | {- | only the creation is left to send and what the wallet holds besides its seed cannot pay for it: what is held,
       and the seed
       -}
@@ -683,7 +685,7 @@ deployRegistryTelling onPlan onSeed runtime onLanded request = do
                 | chained = sum [coinOf out | (_, out) <- wallet0, isFundable out] - seedMinimumLovelace
                 | otherwise = sum [coinOf out | (ref, out) <- wallet0, ref /= candidate, isFundable out]
         when (held < needed) $
-            stop Nothing (FundsBelowRequirement needed held)
+            stop Nothing (FundsBelowRequirement needed held (if carried > 0 then Just candidate else Nothing))
         -- nothing is built yet: a body built now has to live until this run has sent what it builds
         life <- onNode (listToMaybe (stepsFor (requestBlueprint request))) (rtBodyLife runtime)
         let need = deployNeedMs (rtStaged runtime) (length (stepsFor (requestBlueprint request)))

@@ -63,7 +63,7 @@ import Cardano.KERI.Deployment.Registry.Chain (
     AttemptStatus (..),
     Boundary (..),
     DenominatorNote (..),
-    Rebuilt,
+    Rebuilt (..),
     Refusal (..),
     RegistryRuntime (..),
     SubmitError (..),
@@ -547,18 +547,21 @@ reportingRebuilds writer tracer command opened provider timeout token body = do
 
 -- | Keep a rebuild for the receipt and say it at the terminal, on one line.
 noteRebuild :: IORef [Rebuilt] -> Rebuilt -> IO ()
-noteRebuild kept rebuilt = do
-    modifyIORef' kept (<> [rebuilt])
-    hPutStrLn stderr (renderRebuilt rebuilt)
+noteRebuild kept rebuilt
+    -- the runtime is told of a rebuild again when the body handed for it failed
+    | rebuiltFailed rebuilt = modifyIORef' kept (map (\known -> if rebuiltSent known == rebuiltSent rebuilt then rebuilt else known))
+    | otherwise = do
+        modifyIORef' kept (<> [rebuilt])
+        hPutStrLn stderr (renderRebuilt rebuilt)
 
 {- | A run that ends on a body whose validity window closed and that was not rebuilt ends as a timeout, as Singular's wait ends it, and says what a fresh view of the chain showed. A body
-shown off the chain (an input it spends is unspent) was taken by no block and spent nothing. Of one that could not be shown off the chain only this is known: the wait ended without seeing it and its
+the provider shows off the chain (an input it spends is unspent) is said as that, what the provider shows: a provider can be behind, so it is looked for before the command is run again. Of one that could not be shown off the chain only this is known: the wait ended without seeing it and its
 window has closed; it may be on the chain, so the chain is read for it before the command is run again. The receipt holds the transaction, the stage and the bounds of that wait. Any other failure passes.
 -}
 sayingClosedWindow :: IORef [Rebuilt] -> IO a -> IO a
 sayingClosedWindow kept action =
     action `catch` \failure -> case endOf failure of
-        Just (ClosedWindowEnd waited shown) -> do
+        Just (ClosedWindowEnd waited shown again) -> do
             made <- length <$> readIORef kept
             let transaction = renderTransactionId (waitTxId waited)
                 before
@@ -568,9 +571,9 @@ sayingClosedWindow kept action =
                     | shown =
                         "transaction "
                             <> T.unpack transaction
-                            <> " was accepted by the node and no block took it before its validity window closed"
+                            <> " was accepted by the node and the wait saw no block take it before its validity window closed"
                             <> before
-                            <> "; an input it spends is still unspent, so it is not on the chain and nothing was spent by it: run the command again"
+                            <> "; the provider shows an input it spends as still unspent, so it shows it as not on the chain, and a provider can be behind: look for the transaction on the chain before running the command again"
                     | otherwise =
                         "the wait for transaction "
                             <> T.unpack transaction
@@ -580,19 +583,45 @@ sayingClosedWindow kept action =
             failWithFields
                 Timeout
                 said
-                [ ("transaction", toJSON transaction)
-                , ("stage", toJSON ("session-confirmation" :: T.Text))
-                , ("waited-seconds", toJSON (waitElapsed waited))
-                , ("bound-seconds", toJSON (waitBound waited))
-                , ("shown-off-chain", toJSON shown)
-                ]
+                ( [ ("transaction", toJSON transaction)
+                  , ("stage", toJSON ("session-confirmation" :: T.Text))
+                  , ("waited-seconds", toJSON (waitElapsed waited))
+                  , ("bound-seconds", toJSON (waitBound waited))
+                  , ("shown-off-chain", toJSON shown)
+                  ]
+                    <> [("rebuild-stopped-by", toJSON cause) | Just cause <- [again]]
+                )
         Nothing -> throwIO failure
 
 {- | A run that ends after it rebuilt bodies says the rebuilds in its receipt, however it ends: the class, the reason and the fields of the failure stay what they would have been and the rebuilds are
 added to them. A run that rebuilt nothing ends as it did. The failure is read where the write of the command lets it out, after Singular has said what it sent.
 -}
 carryingRebuilds :: IORef [Rebuilt] -> IO a -> IO a
-carryingRebuilds kept = carryingFields (rebuildsField <$> readIORef kept)
+carryingRebuilds kept = carryingFields (rebuildsField <$> readIORef kept) . sayingWhatItReplaced kept
+
+{- | A run that the ledger's refusal of a body built again ends says which body it replaced. The inputs the node found spent may have been spent by that one, seen late: it is looked for
+before the command is run again. The node's answer stays as it was.
+-}
+sayingWhatItReplaced :: IORef [Rebuilt] -> IO a -> IO a
+sayingWhatItReplaced kept action =
+    action `catch` \failure -> do
+        refused <- reverse . filter rebuiltFailed <$> readIORef kept
+        let (reported, inner) = reportedOf failure
+            CommandFailure class' why fields = endingOf inner
+        case refused of
+            rebuild : _ | class' == LedgerRefusal -> do
+                let expired = T.unpack (renderTransactionId (rebuiltExpired rebuild))
+                    said =
+                        why
+                            <> "; transaction "
+                            <> T.unpack (renderTransactionId (rebuiltSent rebuild))
+                            <> " was built to replace transaction "
+                            <> expired
+                            <> ", whose window closed and which may be the one that spent the inputs: look for "
+                            <> expired
+                            <> " on the chain before running the command again"
+                throwIO (markedLike reported (toException (CommandFailure class' said fields)))
+            _ -> throwIO failure
 
 {- | A run that fails says in its receipt what it held outside the call that threw: the class, the reason and the fields of the failure stay what they would have been, and the held fields
 it does not name yet are added to them. A field is named already at the top of the failure or under @expected@, where a run signed through a bundle puts what the command answered. A run
@@ -699,19 +728,24 @@ creationState handled (CommandFailure class' _ fields) = case handledCreation ha
     Nothing -> NotCreated
     Just creation
         | any (`elem` handledSeen handled) (creationBodies creation) -> Created
+        -- a creation that was built again is on the chain or may be: the view that let it be built again may have been behind
+        | builtAgain creation -> if any (any (landed creation)) (listedSubmissions fields) then Created else SentUnsettled
         | handledStaged handled && (not (handledBatch handled) || stoppedBeforeSending fields) -> NotCreated
         | Just rows <- listedSubmissions fields ->
             fromRows
                 [ row
                 | row <- rows
                 , textOf "step" row == Just "create-registry" || maybe False (`elem` creationBodies creation) (submissionName row)
-                , maybe True (`notElem` shownOffChain fields) (submissionName row)
+                , maybe True (`notElem` offChain) (submissionName row)
                 ]
         | handledStaged handled -> SendingUnknown
-        | all (`elem` shownOffChain fields) (creationBodies creation) -> NotCreated
+        | all (`elem` offChain) (creationBodies creation) -> NotCreated
         | class' == LedgerRefusal -> NotCreated
         | otherwise -> SendingUnknown
   where
+    offChain = shownOffChain (handledSeen handled) fields
+    builtAgain creation = length (creationBodies creation) > 1 || any ((`elem` creationBodies creation) . fst) (replacements fields)
+    landed creation row = fateOf row == OnChain && maybe False (`elem` creationBodies creation) (submissionName row)
     fromRows rows
         | any ((== OnChain) . fateOf) rows = Created
         | any undecided rows = SentUnsettled
@@ -754,11 +788,38 @@ fateOf row
     | textOf "how" row == Just "sent-unknown" || textOf "case" row `elem` [Just "acknowledged", Just "timeout", Just "unknown"] = FateUnknown
     | otherwise = NotOnChain
 
--- | The bodies shown off the chain by a fresh view, or expired there and built again.
-shownOffChain :: [(T.Text, Value)] -> [T.Text]
-shownOffChain fields =
-    [body | Just (Bool True) <- [lookup "shown-off-chain" fields], Just (String body) <- [lookup "transaction" fields]]
-        <> [body | Just (Array rebuilds) <- [lookup "rebuilds" fields], Object rebuild <- toList rebuilds, Just body <- [textOf "expired" rebuild]]
+-- | The rebuilds a failure lists, in order: each body whose window closed and the one built in its place.
+replacements :: [(T.Text, Value)] -> [(T.Text, T.Text)]
+replacements fields =
+    [ (expired, sent)
+    | Just (Array rebuilds) <- [lookup "rebuilds" fields]
+    , Object rebuild <- toList rebuilds
+    , Just expired <- [textOf "expired" rebuild]
+    , Just sent <- [textOf "sent" rebuild]
+    ]
+
+{- | The bodies known to be off the chain, given those seen on it. A body that was built again spends what the one in its place spends, so it is off the chain once that one, or a later
+one, is seen on it, and not before: the view that let it be built again may have been behind. A body that was never built again is off the chain when a fresh view shows it so.
+-}
+shownOffChain :: [T.Text] -> [(T.Text, Value)] -> [T.Text]
+shownOffChain seen fields =
+    [ body
+    | Just (Bool True) <- [lookup "shown-off-chain" fields]
+    , Just (String body) <- [lookup "transaction" fields]
+    , body `notElem` concatMap (\(expired, sent) -> [expired, sent]) (replacements fields)
+    ]
+        <> foldr replaced [] (replacements fields)
+  where
+    replaced (expired, sent) proven
+        | sent `elem` seen || sent `elem` proven = expired : proven
+        | otherwise = proven
+
+-- | The bodies of a step built again of which nothing shows whether they landed.
+inDoubt :: [T.Text] -> [(T.Text, Value)] -> [T.Text]
+inDoubt seen fields =
+    filter (`notElem` (seen <> shownOffChain seen fields)) (map fst made <> [body | Just (String body) <- [lookup "transaction" fields], body `elem` map snd made, lookup "shown-off-chain" fields == Just (Bool True)])
+  where
+    made = replacements fields
 
 {- | What is said of a deploy of this many transactions that ended in this failure. A registry that was created is named and called
 complete, and the deploy is not to be run again. Otherwise: how many of its transactions are on the chain (nothing when none can be),
@@ -815,10 +876,13 @@ stoppedLines transactions handled state (CommandFailure _ why fields)
             | Just creation <- [handledCreation handled]
             ]
     stopped = "this deploy stopped: " <> reason
-    -- a new run finds the scripts of a seed only while that seed is unspent
+    -- a new run finds the scripts of a seed only while that seed is unspent; nothing is asked of one that the run found spent, or that the
+    -- creation of a registry that may exist may have spent
     keepSeed =
         [ "leave " <> T.unpack seed <> " unspent: the registry is created from it, and once it is spent a new run cannot use the scripts published for it"
         | not (handledStaged handled)
+        , state == NotCreated
+        , not ("seed-spent: " `isInfixOf` why)
         , handledSeedCarried handled || any (`elem` onChain) (handledSeedBodies handled)
         , Just seed <- [handledSeed handled]
         ]
@@ -829,13 +893,13 @@ stoppedLines transactions handled state (CommandFailure _ why fields)
     listed = listedSubmissions fields
     rows = concat listed
     -- a creation that made no registry is not one whose fate is unknown
-    offChain = shownOffChain fields <> [body | state == NotCreated, Just creation <- [handledCreation handled], body <- creationBodies creation]
+    offChain = shownOffChain onChain fields <> [body | state == NotCreated, Just creation <- [handledCreation handled], body <- creationBodies creation]
     namedAs fate = [body | row <- rows, fateOf row == fate, Just body <- [submissionName row]]
     unnamed fate = length [() | row <- rows, fateOf row == fate, isNothing (submissionName row)]
     onChain = nub (handledSeen handled <> namedAs OnChain)
     unlisted = handledOver handled \\ mapMaybe submissionName rows
     landed = length onChain + unnamed OnChain
-    unknownNamed = map T.unpack (nub (namedAs FateUnknown <> unlisted) \\ (onChain <> offChain))
+    unknownNamed = map T.unpack (nub (namedAs FateUnknown <> unlisted <> inDoubt onChain fields) \\ (onChain <> offChain))
     unknown = length unknownNamed + unnamed FateUnknown
     -- by their identifiers when each of them has one
     unknownOnes

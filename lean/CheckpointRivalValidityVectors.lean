@@ -55,7 +55,7 @@ private def spellingPair : Row :=
   let rival := { writer with eventDigest := "ENiwhkiNeSIlsqNAI20c30qnsXJL6khCBtKAY5iL68-z" }
   let previous : Predecessor := ⟨1, 0, false, [1,2], .count 2, []⟩
   let spent : CheckpointConviction.Tip :=
-    ⟨1, 1, 1, ⟨[[1],[2]], rule, [[1],[2]], .count 2, [], 0⟩, some previous, writer⟩
+    ⟨1, 1, 1, ⟨[[1],[2]], rule, [[1],[2]], .count 2, [], 0⟩, some previous, writer, .abandoned⟩
   ⟨"signed-weight-1-versus-1/1", ⟨spent, signed rival [1,2] []⟩, some true, true⟩
 
 def rows : List Row :=

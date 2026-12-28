@@ -334,6 +334,14 @@ spec = describe "a provider that refuses a read before anything is submitted end
                 ran <- atWrite operation (refusingAny fired limited)
                 readIORef fired `shouldReturn` True
                 endsNodeUnavailable ran >> withholdsService ran
+    describe "M1b: a provider that does not answer while the registry is derived is said in words" $
+        forM_ operations $ \operation ->
+            forM_ [("at the acquisition", AcquiringFails (AcquisitionReadFailure unavailable)), ("at a read", SessionRefuses unavailable)] $ \(name, refusing) ->
+                it (operation <> ", " <> name) $ do
+                    ran <- overProvider refusing operation
+                    endsNodeUnavailable ran
+                    ranSaid ran `shouldSatisfy` ("the provider could not be read: the reason is <not published>" `isInfixOf`)
+                    (ranSaid ran <> ranOut ran <> ranErr ran) `shouldSatisfy` (not . ("ProviderUnavailable" `isInfixOf`))
     describe "M2: an acquisition that fails because the network differs or the point is not supported" $
         forM_ [("the network differs", wrongNetwork), ("the point is not supported", unsupportedPoint)] $ \(label, failure) -> do
             forM_ operations $ \operation ->
@@ -367,6 +375,22 @@ spec = describe "a provider that refuses a read before anything is submitted end
             advanceAcquiring wrongNetwork >>= endsNodeUnavailable
         it "the point is not supported" $
             advanceAcquiring unsupportedPoint >>= endsNodeUnavailable
+    describe "M3b: advance, what is said of a session for the writer's history that was not given" $ do
+        let names = ["AcquisitionReadFailure", "ProviderNotAcquired", "BackendReadFailure", "ProviderUnavailable", "MissingOutput"]
+        it "a provider whose backend fails could not be read, said once and in words" $ do
+            ran <- advanceAcquiring (AcquisitionReadFailure unreachable)
+            endsNodeUnavailable ran
+            let said = ranSaid ran <> ranOut ran <> ranErr ran
+            said `shouldSatisfy` ("the provider could not be read: connection refused" `isInfixOf`)
+            said `shouldSatisfy` (not . ("could not be read: the provider could not be read" `isInfixOf`))
+            filter (`isInfixOf` said) names `shouldBe` []
+        it "a provider that refuses the session refused it" $ do
+            ran <- advanceAcquiring (AcquisitionReadFailure (MissingOutput anOutput))
+            endsClientRefusal ran
+            let said = ranSaid ran <> ranOut ran <> ranErr ran
+            said `shouldSatisfy` ("the provider refused a session for the history" `isInfixOf`)
+            said `shouldSatisfy` (not . ("could not be read" `isInfixOf`))
+            filter (`isInfixOf` said) names `shouldBe` []
     describe "M3c: register, the read of the wallet and of the checkpoint address" $ do
         it "the wallet read is refused as unavailable, the checkpoint address being readable" $ do
             fired <- newIORef False

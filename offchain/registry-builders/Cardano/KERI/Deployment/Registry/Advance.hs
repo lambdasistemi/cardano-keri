@@ -23,6 +23,7 @@ module Cardano.KERI.Deployment.Registry.Advance (
     planAdvance,
     planAdvanceFor,
     renderAdvanceRefusal,
+    renderWriterMissing,
 ) where
 
 import Cardano.KERI.AID.Checkpoint.Advance (AdvanceEvidence (..))

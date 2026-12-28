@@ -16,6 +16,7 @@ module Cardano.KERI.Deployment.Registry.SessionReads (
     ProviderUnreadable (..),
     providerDown,
     providerOutage,
+    readWords,
     sessionReads,
     overlayReads,
     Acquire,
@@ -25,6 +26,7 @@ module Cardano.KERI.Deployment.Registry.SessionReads (
 ) where
 
 import Cardano.KERI.Deployment.Registry.Chain (Observation (..))
+import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId)
 import Cardano.Ledger.Address (Addr)
 import Cardano.Ledger.Api.Tx (bodyTxL, txIdTx)
 import Cardano.Ledger.Api.Tx.Body (inputsTxBodyL, outputsTxBodyL)
@@ -43,6 +45,7 @@ import Data.Map.Strict qualified as Map
 import Data.Maybe (isJust)
 import Data.Set (Set)
 import Data.Set qualified as Set
+import Data.Text qualified as T
 import Lens.Micro ((^.))
 import Singular.Registry.ChainedView (StagedTransaction (..), chainedSession)
 import Singular.Registry.Evidence (Evidenced (..), NoWitness)
@@ -123,6 +126,18 @@ providerOutage failure
         AcquisitionReadFailure read' -> backendRead read'
         WrongNetwork{} -> said
         PointNotSupported{} -> said
+
+-- | What a failed read says. The words a service sent are kept out where the failure keeps them out.
+readWords :: ReadFailure -> String
+readWords = \case
+    BackendReadFailure why -> T.unpack why
+    ProviderUnavailable kept -> "the reason is " <> show kept
+    ReleasedSession _ -> "the session of the provider ended"
+    MissingOutput ref -> "the provider shows no output " <> spelled ref
+    ConflictingOutput ref -> "the provider shows conflicting outputs for " <> spelled ref
+    NetworkTimeRefusal why -> "the network time was refused: " <> show why
+  where
+    spelled (TxIn txId (TxIx index)) = T.unpack (renderTransactionId txId) <> "#" <> show index
 
 -- | Whether the failure of a call is the provider being down: 'providerOutage' says it.
 providerDown :: SomeException -> Bool

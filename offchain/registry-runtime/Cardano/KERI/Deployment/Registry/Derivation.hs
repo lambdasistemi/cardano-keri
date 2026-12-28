@@ -38,7 +38,7 @@ import Cardano.KERI.Deployment.Registry (
 import Cardano.KERI.Deployment.Registry.Deploy (releaseIdentityOf)
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (..), ScriptReference (..))
 import Cardano.KERI.Deployment.Registry.ProviderRuntime (latestSessionOf)
-import Cardano.KERI.Deployment.Registry.SessionReads (ProviderUnreadable (..), providerOutage)
+import Cardano.KERI.Deployment.Registry.SessionReads (ProviderUnreadable (..), providerOutage, readWords)
 import Cardano.KERI.Deployment.Registry.Transaction.Types (configurationTokenName, locatorTokenName, outputReferenceOf, stateTokenNameOfInput)
 import Cardano.KERI.Deployment.ReleaseTerms (releaseCheckpointTerms, releaseMinimumAda, releaseTerminationCarrier)
 import Cardano.KERI.Deployment.Script (Blueprint, CheckpointTerms (..), Observers (..), ScriptArtifact (..))
@@ -51,7 +51,7 @@ import Cardano.Ledger.Credential (Credential (..), StakeReference (..))
 import Cardano.Ledger.Hashes (ScriptHash (..), extractHash)
 import Cardano.Ledger.Mary.Value (AssetName (..), MaryValue (..), MultiAsset (..), PolicyID (..))
 import Cardano.Ledger.TxIn (TxId (..), TxIn (..))
-import Control.Exception (Exception, throwIO, toException)
+import Control.Exception (Exception (..), throwIO)
 import Control.Monad (guard)
 import Data.ByteString (ByteString)
 import Data.ByteString.Short qualified as SBS
@@ -67,7 +67,7 @@ import Singular.CLI.Inspect qualified as Inspect
 import Singular.Reader qualified as Reader
 import Singular.Registry.ContractTable qualified as Table
 import Singular.Registry.Evidence (Evidenced (..), NoWitness)
-import Singular.Registry.LedgerProvider (Asset, LedgerProvider, OutputQuery (..), ReadFailure, Session (..))
+import Singular.Registry.LedgerProvider (AcquireFailure (..), Asset, LedgerProvider, OutputQuery (..), ReadFailure (..), Session (..))
 import Singular.Registry.TrieState qualified as Trie
 import Singular.Registry.TxBuilder.Internal (scriptHashBytes)
 import Singular.State.Assemble (inlineDatumOf)
@@ -297,9 +297,15 @@ hex :: ByteString -> String
 hex = T.unpack . Inspect.hex
 
 {- | The provider could not be read, said as it always was: as a user error, and as the derivation's statement of an outage ('ProviderUnreadable', the same words) when the cause is the
-provider's backend, so that the command that ran the derivation can say that the provider is unavailable.
+provider's backend, so that the command that ran the derivation can say that the provider is unavailable. A read the provider refused as unavailable is said in words.
 -}
 unreadable :: (Exception e) => e -> IO a
 unreadable failure = case providerOutage (toException failure) of
-    Just said -> throwIO (ProviderUnreadable ("the provider could not be read: " <> said))
+    Just said -> throwIO (ProviderUnreadable ("the provider could not be read: " <> spoken said))
     Nothing -> ioError (userError ("the provider could not be read: " <> show failure))
+  where
+    -- an unavailable read, as it comes raw or inside the failure of an acquisition
+    spoken said = case (fromException (toException failure), fromException (toException failure)) of
+        (Just unanswered@ProviderUnavailable{}, _) -> readWords unanswered
+        (_, Just (AcquisitionReadFailure unanswered@ProviderUnavailable{})) -> readWords unanswered
+        _ -> said

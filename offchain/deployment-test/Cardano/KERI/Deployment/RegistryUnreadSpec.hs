@@ -137,6 +137,11 @@ spec = describe "a read that cannot reach the provider" $ do
             (outcome, err) `shouldBe` (ExitSuccess, "")
             lines out `shouldSatisfy` ("links: not linked" `elem`)
             out `shouldSatisfy` ("operation not covered" `isInfixOf`)
+        it "says that reason in words, without the names of the program" $ do
+            w <- worldOf "reference:I01"
+            let refused = BackendReadFailure "operation not covered"
+            (_, out, _) <- readOver w (stub (honest w){transactions = \_ -> pure (Left (HistoryReadFailure refused))}) "checkpoint"
+            lines out `shouldSatisfy` ("reason: the provider refused the read of the booking-transaction: operation not covered" `elem`)
         it "keeps what the chain shows when two outputs hold the identifier's token" $ do
             w <- worldOf "reference:I01"
             (outcome, out, err) <- readOver w (stub (providerOf [wHolding w, wHolding w] (const (Right [])))) "checkpoint"

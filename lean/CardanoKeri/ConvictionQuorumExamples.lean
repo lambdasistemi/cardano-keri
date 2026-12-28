@@ -58,7 +58,7 @@ theorem bounded_registry_refuses_the_witness_cutting_rival :
     (spent (.joint ⟨1⟩)).previous = some prior ∧ context.prior = prior ∧ context.accepted = writer ∧
     prior.nextKeys = [11] ∧ verifiedSigners writer.event writer.signatures = [11] ∧
     verifiedSigners attack.event attack.signatures = [11] := by
-  sorry
+  decide
 
 #guard rotationValid prior writer && rotationValid prior rival && rotationValid prior attack
 #guard duplicityAt 1 1 context attack
@@ -212,24 +212,32 @@ private theorem delivered_origin :
       CardanoKeri.Registry.Examples.registrationRequest, Singular.foldWitnessInput]
   · exact ⟨1, CardanoKeri.Registry.Examples.carrierOutput, rfl, rfl, rfl, rfl, rfl, rfl⟩
 
-theorem registered_step :
-    SysStep p (env rival) (Sys.init deployment (.joint policy)) registered := by
+theorem registered_step (presented : SignedEvent) :
+    SysStep p (env presented) (Sys.init deployment (.joint policy)) registered := by
+  have opened : (Sys.init deployment (.joint policy)).initialHistory (env rival 11) 11
+      registration.request.datum = some origin.inception := by decide
   apply SysStep.register
   exact ⟨11, 1, 42, 5, { dregIn := 3, bIn := 2, poolIn := 5 }, .checkpointLive live,
     CardanoKeri.Registry.Examples.p, registryEnv, cfg, registrationReceipt, registration, origin,
-    rfl, rfl, Step.register 1 42 5 (by decide), delivered_origin, ⟨by decide, by decide⟩, rfl⟩
+    rfl, rfl, Step.register 1 42 5 (by decide), delivered_origin, ⟨by decide, opened⟩, rfl⟩
 
-theorem rotated_step : SysStep p (env rival) registered rotated := by
+theorem rotated_step (presented : SignedEvent) : SysStep p (env presented) registered rotated := by
+  have admitted : (registered.localWriter (env rival 11) 11 (.rotate 1 .keep 6)).isSome = true := by
+    decide
   apply SysStep.local
   refine ⟨11, .rotate 1 .keep 6, 3, { hunter := some { addr := 6, pool := 1 } },
     .checkpointLive rotatedLive, ?_, ?_, ?_, rfl⟩
   · intro refund pool equal; cases equal
-  · exact Step.rotateKeepPaid 3 1 6 (by decide) (by decide) (by decide)
-  · exact ⟨rfl, by decide⟩
+  · exact Step.rotateKeepPaid (env := env presented 11) (l := live) 3 1 6
+      (show (env rival 11).rotationTo live.epoch live.sn 1 = true from by decide) (by decide) (by decide)
+  · exact ⟨rfl, admitted⟩
 
-theorem committed_step : SysStep p (env rival) rotated (committed rival) := by
+theorem committed_step (environment : SystemEnv) (evidence : SignedEvent) :
+    SysStep p environment rotated (committed evidence) := by
   apply SysStep.openCommitment
-  exact ⟨commitment rival, rfl, by decide, rfl⟩
+  refine ⟨commitment evidence, rfl, ⟨rfl, ?_⟩, rfl⟩
+  show (5 : Nat) ≤ 20
+  omega
 
 theorem conviction_at_five :
     (ClosingEvent.convict 11 7 5).Occurs p (env rival) (committed rival) checkpointConvicted (commitment rival) := by
@@ -274,12 +282,26 @@ theorem bounded_registry_conviction_reaches_the_terminal_key :
         (outgoing previous.predecessor observed.rival).length = 3 ∧
         (commonWitnesses previous.predecessor version observed.rival).length = 2 ∧
         final.leaves 11 = .keyTerminal := by
-  sorry
+  have journey : SystemHistory p (env rival) deployment
+      [(booked, completed), (checkpointConvicted, booked), (committed rival, checkpointConvicted), (rotated, committed rival),
+        (registered, rotated), (Sys.init deployment (.joint policy), registered)] completed :=
+    .step (.step (.step (.step (.step (.step (.init (.joint policy)) (registered_step rival))
+      (rotated_step rival)) (committed_step _ rival)) checkpoint_convicted_step) booked_step) completed_step
+  have edge : ConvictionEdge p (env rival) 11 rotatedLive.hash (committed rival) checkpointConvicted :=
+    ⟨rotatedLive, 5, 7, commitment rival,
+      { refund := some { addr := 42, b := 2, pool := 4 }, convictor := some { addr := 7, dreg := 3 } },
+      rfl, rfl, Step.convict 5 7 (commitment rival) (by decide) (by decide),
+      ⟨by unfold Sys.revealOpen; decide, by decide⟩, rfl⟩
+  exact ⟨_, completed, journey, rfl, committed rival, checkpointConvicted, rotatedLive.hash, history0, writer,
+    comparison, .tail _ (.tail _ (.head _)), edge, rfl, by decide, by decide, by decide, by decide, rfl⟩
 
 /-! ## The owner advances while the short rival is presented -/
 
 /-- The thief's commitment to the attack. -/
 def pledge : Commitment := commitment attack
+
+/-- The checkpoint after the owner's next rotation. -/
+def nextLive : Live := ⟨2, 2, false, false, 1, 42, 3, false⟩
 
 /-- Given the state after the writer's rotation with the thief's commitment open and everything a
 conviction asks presented for the attack, then no conviction edge leaves that state, and the owner's
@@ -298,7 +320,26 @@ theorem owner_advances_while_the_short_rival_is_presented :
     (∀ after, ¬ ConvictionEdge p (env attack) 11 rotatedLive.hash (committed attack) after) ∧
     ∃ next, LocalEventAt p (env attack) (committed attack) next 11 (.rotate 2 .keep 6) 5 ∧
       next.writers 11 = some (.rotation history owners) := by
-  sorry
+  have reach : SysReach p (env attack) (committed attack) :=
+    .step (.step (.step (.init deployment (.joint policy)) (registered_step attack))
+      (rotated_step attack)) (committed_step _ attack)
+  refine ⟨reach, rfl, rfl, rfl, rfl, by decide, by decide, by unfold Sys.revealOpen; decide,
+    by decide, by decide, ?_, ?_⟩
+  · intro after edge
+    obtain ⟨live, now, payee, c, flow, present, _, step, _, _⟩ := edge
+    change State.checkpointLive rotatedLive = State.checkpointLive live at present
+    cases present
+    have accepted := (T12_convict_exact p (env attack 11) step).2.2
+    have refused : (env attack 11).acceptsRival rotatedLive.epoch rotatedLive.sn = false := by decide
+    rw [refused] at accepted
+    cases accepted
+  · refine ⟨(committed attack).set 11 (.checkpointLive nextLive)
+        ((committed attack).localWriter (env attack 11) 11 (.rotate 2 .keep 6)).join
+        ((State.checkpointLive nextLive).producingSpend (env attack 11)), ?_, by decide⟩
+    refine ⟨{ hunter := some { addr := 6, pool := 1 } }, .checkpointLive nextLive, ?_, ?_, ?_, rfl⟩
+    · intro refund pool equal; cases equal
+    · exact Step.rotateKeepPaid (l := rotatedLive) 5 2 6 (by rfl) (by decide) (by decide)
+    · exact ⟨rfl, by decide⟩
 
 #guard (env attack 11).presentedSpend rotatedLive.epoch rotatedLive.sn == some theAttack
 #guard (env attack 11).attestationMinted theAttack
@@ -352,7 +393,17 @@ theorem unbounded_registry_reaches_conviction_without_a_common_witness :
       Checkpoint.Examples.committed.writers 11 = some (.rotation previous version) ∧
       (Checkpoint.Examples.env 11).comparison rotatedLive.hash.epoch rotatedLive.hash.sn = some observed ∧
       commonWitnesses previous.predecessor version observed.rival = [] := by
-  sorry
+  have reach : SysReach p Checkpoint.Examples.env Checkpoint.Examples.committed :=
+    .step (.step (.step (.init deployment) Checkpoint.Examples.registered_step)
+      Checkpoint.Examples.rotated_step) Checkpoint.Examples.committed_step
+  have edge : ConvictionEdge p Checkpoint.Examples.env 11 rotatedLive.hash Checkpoint.Examples.committed
+      Checkpoint.Examples.checkpointConvicted :=
+    ⟨rotatedLive, 5, 7, Checkpoint.Examples.commitment,
+      { refund := some { addr := 42, b := 2, pool := 4 }, convictor := some { addr := 7, dreg := 3 } },
+      rfl, rfl, Step.convict 5 7 Checkpoint.Examples.commitment (by decide) (by decide),
+      ⟨by unfold Sys.revealOpen; decide, by decide⟩, rfl⟩
+  exact ⟨Checkpoint.Examples.origin.inception, writerFixture 11 1 .rotation,
+    CheckpointConviction.Fixtures.comparison 11 1 1, reach, rfl, edge, rfl, by decide, by decide⟩
 
 #guard Checkpoint.Examples.committed.witnessProfile == .abandoned
 #guard (Checkpoint.Examples.env 11).acceptsRival 1 1

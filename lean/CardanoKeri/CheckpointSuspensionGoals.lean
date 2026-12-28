@@ -882,7 +882,21 @@ theorem conviction_is_judged_alike_in_every_form {commitment : Commitment} :
       (stepFn p e (.base (.convict who commitment)) t (.base (.checkpointLive l))).isSome ∧
     (stepFn p e (.base (.convict who commitment)) t (.checkpointSuspended l r)).isSome =
       (stepFn p e (.base (.convict who commitment)) t (.base (.checkpointLive l))).isSome := by
-  sorry
+  have frozenAlike : (Checkpoint.stepFn p.base (e.snapshot t) (.convict who commitment) t
+        (.checkpointLive { l with frozen := true })).isSome =
+      (Checkpoint.stepFn p.base (e.snapshot t) (.convict who commitment) t (.checkpointLive l)).isSome := by
+    by_cases h : (e.snapshot t).acceptsRival l.epoch l.sn = true ∧
+        commitment.entitles (e.snapshot t) l who t
+    · have h' : (e.snapshot t).acceptsRival l.epoch l.sn = true ∧
+          commitment.entitles (e.snapshot t) { l with frozen := true } who t := h
+      simp only [Checkpoint.stepFn, if_pos h, if_pos h', Option.isSome_some]
+    · have h' : ¬ ((e.snapshot t).acceptsRival l.epoch l.sn = true ∧
+          commitment.entitles (e.snapshot t) { l with frozen := true } who t) := h
+      simp only [Checkpoint.stepFn, if_neg h, if_neg h']
+  constructor
+  · simp only [stepFn, Option.isSome_map]
+  · simp only [stepFn, Option.isSome_map]
+    exact frozenAlike
 
 /-- Given a live checkpoint of a registry with a fault bound, as its tips say,
 and every rival its environment offers carrying fewer receipts of the previous
@@ -898,7 +912,21 @@ theorem bounded_registry_refuses_short_rival_in_every_form {commitment : Commitm
     stepFn p e (.base (.convict who commitment)) t (.base (.checkpointLive l)) = none ∧
     stepFn p e (.base (.convict who commitment)) t (.checkpointClaimed l c) = none ∧
     stepFn p e (.base (.convict who commitment)) t (.checkpointSuspended l r) = none := by
-  sorry
+  have no : e.env.acceptsRival l.epoch l.sn = false := by
+    cases found : e.env.comparison l.epoch l.sn with
+    | none => simp [Env.acceptsRival, found]
+    | some comparison =>
+      obtain ⟨previous, carried, bounded, few⟩ := short comparison found
+      have refused := CheckpointConviction.bounded_registry_refuses_rival_short_of_quorum
+        carried bounded few
+      simp [Env.acceptsRival, found, CheckpointConviction.Comparison.acceptsAt, refused]
+  have refused : ∀ live : Live, live.epoch = l.epoch → live.sn = l.sn →
+      Checkpoint.stepFn p.base (e.snapshot t) (.convict who commitment) t (.checkpointLive live) = none := by
+    intro live epoch sn
+    have same : (e.snapshot t).acceptsRival live.epoch live.sn = false := by
+      rw [epoch, sn]; exact no
+    simp [Checkpoint.stepFn, same]
+  simp [stepFn, refused l rfl rfl, refused { l with frozen := true } rfl rfl]
 
 /-! ## The bounds and limits of the refutation -/
 

@@ -378,7 +378,27 @@ theorem rotated_tip_accepts_iff_duplicity_and_admissible {p env s aid previous w
     CheckpointConviction.accepts tip rival = true ↔
       Duplicity.duplicityAt tip.epoch tip.sn ⟨previous.epoch + 1, previous.predecessor, writer⟩ rival = true ∧
       s.witnessProfile.rotation previous.predecessor rival = true := by
-  sorry
+  obtain ⟨prior, content, _, named, epoch, sn⟩ := reads.matches_history bound
+  have valid := (stored_rotation_valid (reachable_writer_authenticated reachable stored)).2
+  rw [rotation_replaces_previous] at prior
+  change tip.writer = writer.event at content
+  change tip.epoch = previous.epoch + 1 at epoch
+  change tip.sn = writer.event.sn at sn
+  change tip.aid = writer.event.aid at named
+  rw [CheckpointConviction.accepts_iff, Duplicity.duplicityAt_iff, ofRegistry]
+  simp only [prior, Option.some.injEq, exists_eq_left', content, epoch, sn, named, valid,
+    true_and]
+  have sameAid (x : Duplicity.SignedEvent) (h : Duplicity.rotationValid previous.predecessor x = true) :
+      x.event.aid = previous.predecessor.aid := by
+    simp only [Duplicity.rotationValid, Bool.and_eq_true, beq_iff_eq] at h
+    exact h.1.1.1.2
+  constructor
+  · rintro ⟨_, _, same, admitted, conflict⟩
+    exact ⟨⟨WitnessProfile.rotation_valid admitted, same, conflict⟩, admitted⟩
+  · rintro ⟨⟨_, same, conflict⟩, admitted⟩
+    exact ⟨Nat.succ_ne_zero _,
+      (sameAid writer valid).trans (sameAid rival (WitnessProfile.rotation_valid admitted)).symm,
+      same, admitted, conflict⟩
 
 /-- Given the same in a registry with a fault bound, then accepted exactly when
 the rival is a duplicity and carries the outgoing minimum of receipts. -/
@@ -392,7 +412,13 @@ theorem bounded_registry_accepts_iff_duplicity_and_quorum {p env s aid previous 
       Duplicity.duplicityAt tip.epoch tip.sn ⟨previous.epoch + 1, previous.predecessor, writer⟩ rival = true ∧
       policy.required previous.predecessor.witnesses.length ≤
         (JointWitnessRotation.outgoing previous.predecessor rival).length := by
-  sorry
+  rw [rotated_tip_accepts_iff_duplicity_and_admissible reachable stored bound ofRegistry rival, bounded]
+  simp only [WitnessProfile.rotation, JointWitnessRotation.accepts, Bool.and_eq_true, decide_eq_true_eq]
+  constructor
+  · rintro ⟨duplicity, _, quorum⟩
+    exact ⟨duplicity, quorum⟩
+  · rintro ⟨duplicity, quorum⟩
+    exact ⟨duplicity, ((Duplicity.duplicityAt_iff _ _ _ _).mp duplicity).2.2.2.1, quorum⟩
 
 /-- Given the same in a registry without a bound, then accepted exactly when
 the rival is a KERI duplicity at the spent position. -/
@@ -404,7 +430,9 @@ theorem unbounded_registry_accepts_iff_duplicity {p env s aid previous writer}
     (rival : Duplicity.SignedEvent) :
     CheckpointConviction.accepts tip rival = true ↔
       Duplicity.duplicityAt tip.epoch tip.sn ⟨previous.epoch + 1, previous.predecessor, writer⟩ rival = true := by
-  sorry
+  rw [rotated_tip_accepts_iff_duplicity_and_admissible reachable stored bound ofRegistry rival, unbounded]
+  exact ⟨And.left, fun duplicity =>
+    ⟨duplicity, ((Duplicity.duplicityAt_iff _ _ _ _).mp duplicity).2.2.2.1⟩⟩
 
 private def WriterAt (writer : Option EventHistory) (position : KeyState) : Prop :=
   ∃ history, writer = some history ∧ history.epoch = position.epoch ∧
@@ -597,7 +625,24 @@ theorem rotated_writer_accepts_with_encoding {p env s aid live previous writer r
     let tip := (EventHistory.rotation previous writer).datum.tip encoding live.epoch s.witnessProfile
     (s.writerData aid).any (fun d => reads.matchesDatum aid live.epoch d tip) = true ∧
       (CheckpointConviction.Comparison.mk tip rival).acceptsAt live.epoch live.sn = true := by
-  sorry
+  obtain ⟨history, existsWriter, auth, epoch, sn⟩ := live_has_authenticated_writer reach present
+  rw [stored] at existsWriter
+  cases existsWriter
+  let h := EventHistory.rotation previous writer
+  have idEq : h.datum.writer.aid = aid := by
+    rw [EventHistory.datum_writer]
+    exact EventHistory.authenticated_aid auth
+  have matched := h.datum.matches_tip encoding live.epoch s.witnessProfile
+  rw [idEq] at matched
+  constructor
+  · simpa [reachable_writer_datum reach aid, stored, h] using matched
+  · have bound : reads.matches aid h (h.datum.tip encoding live.epoch s.witnessProfile) = true := by
+      simpa only [KeyReads.matches, h, epoch] using matched
+    have dup := (rotated_duplicity_iff_rival_valid auth same conflict).mpr
+      (WitnessProfile.rotation_valid admitted)
+    have selected := (rotated_tip_accepts_iff_duplicity_and_admissible reach stored bound rfl rival).mpr
+      ⟨by simpa only [WriterDatum.tip, ← epoch] using dup, admitted⟩
+    exact (Bool.and_eq_true_iff.mpr ⟨by simp [WriterDatum.tip, ← sn, EventHistory.datum_writer], selected⟩)
 
 /-- For every reachable live rotated writer, a conflict at its position that
 this registry would have admitted has a matching input of this registry's rule
@@ -611,7 +656,8 @@ theorem reachable_conflict_has_accepted_comparison {p env s aid live previous wr
     ∃ tip, tip.profile = s.witnessProfile ∧
       (s.writerData aid).any (fun d => KeyReads.symbolic.matchesDatum aid live.epoch d tip) = true ∧
       (CheckpointConviction.Comparison.mk tip rival).acceptsAt live.epoch live.sn = true := by
-  sorry
+  exact ⟨(EventHistory.rotation previous writer).datum.tip KeyEncoding.symbolic live.epoch s.witnessProfile,
+    rfl, rotated_writer_accepts_with_encoding reach present stored admitted same conflict KeyEncoding.symbolic⟩
 
 /-- When the convictor presents the constructed comparison at the actual
 output and the environment attests that claim, both system evidence checks
@@ -628,7 +674,21 @@ theorem presented_conflict_passes_system_comparison {p env s aid live previous w
     (env aid).attestationMinted observed = true →
     s.comparisonMatchesWriter (env aid) aid = true ∧
       (env aid).acceptsRival live.epoch live.sn = true := by
-  sorry
+  intro tip observed supplied minted
+  have selected : (env aid).comparison live.epoch live.sn = some observed.comparison := by
+    have read : (env aid).convictionSpend live.epoch live.sn = some observed :=
+      Option.filter_eq_some_iff.mpr ⟨supplied, minted⟩
+    simp only [Env.comparison, read, Option.map_some]
+  obtain ⟨bound, accepted⟩ :=
+    rotated_writer_accepts_with_encoding reach present stored admitted same conflict encoding
+  have actual := reachable_writer_datum reach aid
+  rw [stored] at actual
+  constructor
+  · simp only [Sys.comparisonMatchesWriter, actual, present, Option.map_some, selected, Option.getD_some]
+    refine Bool.and_eq_true_iff.mpr ⟨decide_eq_true rfl, ?_⟩
+    simpa only [actual, Option.map_some, Option.any_some] using bound
+  · simp only [Env.acceptsRival, selected, Option.map_some, Option.getD_some]
+    exact accepted
 
 /-- Given a reachable system and the conviction edge for one key state,
 when its live input is spent, then its stored writer authenticates under
@@ -651,7 +711,14 @@ theorem conviction_compares_authenticated_writer {p env before after aid key}
       comparison.tip.epoch = key.epoch ∧ comparison.tip.sn = key.sn ∧
       CheckpointConviction.accepts comparison.tip comparison.rival = true ∧
       comparison.tip.profile = before.witnessProfile := by
-  sorry
+  obtain ⟨writer, stored, authenticated, pos, _⟩ := conviction_spends_authenticated_writer reach edge
+  obtain ⟨live, now, payee, c, flow, present, rfl, step, ⟨_, matched⟩, _⟩ := edge
+  obtain ⟨comparison, selected, epoch, sn, accepted⟩ := conviction_has_spent_tip_comparison _ _ step
+  have both : comparison.tip.profile = before.witnessProfile ∧
+      (env aid).keyReads.matches aid writer comparison.tip = true := by
+    simpa [Sys.comparisonMatchesWriter, reachable_writer_datum reach, stored, present, selected,
+      KeyReads.matches, pos] using matched
+  exact ⟨writer, comparison, stored, authenticated, selected, both.2, epoch, sn, accepted, both.1⟩
 
 /-- Given an executed conviction of a rotated identifier in a reachable history,
 then the single rival selected by that spend establishes KERI duplicity at that
@@ -662,13 +729,15 @@ theorem rotated_conviction_is_duplicity {p env before after aid key previous wri
     (selected : (env aid).comparison key.epoch key.sn = some comparison) :
     Duplicity.duplicityAt key.epoch key.sn
       ⟨previous.epoch + 1, previous.predecessor, writer⟩ comparison.rival = true := by
-  obtain ⟨w, obs, hw, _, hs, bound, epoch, sn, accepted⟩ :=
+  obtain ⟨w, obs, hw, _, hs, bound, epoch, sn, accepted, profile⟩ :=
     conviction_compares_authenticated_writer reach edge
   rw [stored] at hw
   cases hw
   rw [selected] at hs
   cases hs
-  sorry
+  rw [← epoch, ← sn]
+  exact ((rotated_tip_accepts_iff_duplicity_and_admissible reach stored bound profile
+    comparison.rival).mp accepted).1
 
 /-- Given a registry with a fault bound and an executed conviction in it, then
 the stored writer and the accepted rival share the receipts of more members of
@@ -684,7 +753,35 @@ theorem bounded_conviction_has_more_than_F_common_witnesses {p env before after 
       Duplicity.distinct previous.predecessor.witnesses = true ∧
       policy.maxEquivocators <
         (JointWitnessRotation.commonWitnesses previous.predecessor writer comparison.rival).length := by
-  sorry
+  obtain ⟨history, comparison, stored, _, selected, bound, _, _, accepted, profile⟩ :=
+    conviction_compares_authenticated_writer reach edge
+  obtain ⟨matchedPrevious, matchedWriter, _⟩ := (env aid).keyReads.matches_history bound
+  obtain ⟨prior, carried, _, _, _, ordinaryRival, differ⟩ :=
+    (CheckpointConviction.accepts_iff _ _).mp accepted
+  cases history with
+  | inception event witnesses =>
+    rw [inception_carries_no_previous] at matchedPrevious
+    rw [matchedPrevious] at carried
+    cases carried
+  | rotation previous writer =>
+    rw [rotation_replaces_previous] at matchedPrevious
+    rw [matchedPrevious, Option.some.injEq] at carried
+    subst carried
+    rw [profile, bounded] at ordinaryRival
+    have qualified := reachable_writer_qualified reach stored
+    rw [bounded] at qualified
+    have writerQuorum : JointWitnessRotation.accepts policy previous.predecessor writer = true :=
+      (Bool.and_eq_true_iff.mp qualified).2
+    have ordinary : Duplicity.rotationValid previous.predecessor writer = true :=
+      (Bool.and_eq_true_iff.mp writerQuorum).1
+    have distinctRoster : Duplicity.distinct previous.predecessor.witnesses = true := by
+      simp only [Duplicity.rotationValid, Duplicity.receiptsValid, Bool.and_eq_true] at ordinary
+      exact ordinary.2.1.1.1.1.1.1.1
+    refine ⟨previous, writer, comparison, stored, selected, ?_, distinctRoster,
+      JointWitnessRotation.quorums_share_more_than_F policy previous.predecessor writer comparison.rival
+        writerQuorum ordinaryRival⟩
+    rw [matchedWriter] at differ
+    exact differ
 
 /-- Given a registry with a fault bound and a stored rotated writer, when every
 comparison offered for a position shares the receipts of at most F members of
@@ -699,7 +796,12 @@ theorem bounded_registry_has_no_conviction_when_at_most_F_signed_both
       (JointWitnessRotation.commonWitnesses previous.predecessor writer comparison.rival).length ≤
         policy.maxEquivocators) :
     ∀ after, ¬ ConvictionEdge p env aid key before after := by
-  sorry
+  intro after edge
+  obtain ⟨previous', writer', comparison, stored', selected, _, _, more⟩ :=
+    bounded_conviction_has_more_than_F_common_witnesses reach bounded edge
+  rw [stored] at stored'
+  cases stored'
+  exact Nat.not_lt.mpr (few comparison selected) more
 
 /-- Given an executed reachable conviction, when its input writer is inspected,
 it cannot be the inception. That datum has no preceding commitments. -/

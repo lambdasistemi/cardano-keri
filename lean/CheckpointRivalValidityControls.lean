@@ -97,7 +97,8 @@ theorem secondReach : SysReach p setup atSecond := by
   intro _ _ h
   cases h
 
-def tip := h1.datum.tip KeyEncoding.symbolic 1
+/-- The tip of a registry without a bound. -/
+def tip := h1.datum.tip KeyEncoding.symbolic 1 .abandoned
 def alternative := signed {first.event with eventDigest := "alternative", keys := [2], extension := [99]} [2] [10]
 def seals := signed {first.event with eventDigest := "seals", extension := [99]} [1] [10]
 def obs : Registry.Conviction := ⟨⟨105,0⟩, ⟨tip, alternative⟩⟩
@@ -110,11 +111,11 @@ example := h1.datum_writer
 example := reachable_writer_datum secondReach 11
 example := stored_rotation_valid (aid := 11) (previous := bookingOrigin.inception) (event := first) (by decide)
 example := EventHistory.authenticated_aid (aid := 11) (history := h2) (by decide)
-example := h1.datum.matches_tip KeyEncoding.symbolic 1
+example := h1.datum.matches_tip KeyEncoding.symbolic 1 .abandoned
 example := KeyReads.symbolic.matches_history (aid := 11) (history := h1) (tip := tip) (by decide)
 example := accepts_iff tip alternative
-example := rotated_tip_accepts_iff_duplicity (aid := 11) (previous := bookingOrigin.inception)
-  (writer := first) firstReach rfl (reads := KeyReads.symbolic) (tip := tip) (by decide) alternative
+example := unbounded_registry_accepts_iff_duplicity (aid := 11) (previous := bookingOrigin.inception)
+  (writer := first) firstReach rfl (reads := KeyReads.symbolic) (tip := tip) (by decide) rfl rfl alternative
 example := reachable_conflict_has_accepted_comparison (aid := 11) (live := rotatedLive)
   (previous := bookingOrigin.inception) (writer := first) (rival := alternative)
   firstReach rfl rfl (by decide) rfl (by decide)
@@ -203,7 +204,7 @@ example := presented_conflict_passes_system_comparison (aid := 11) (live := rota
 -- commitment, signatures and receipt all name the presented event at sequence 0.
 def incRival := signed {first.event with eventDigest := "inc-rival", sn := 0, extension := [99]} [1] [10]
 def incClaim : Registry.Conviction :=
-  ⟨⟨105, 0⟩, ⟨bookingOrigin.inception.datum.tip KeyEncoding.symbolic 0, incRival⟩⟩
+  ⟨⟨105, 0⟩, ⟨bookingOrigin.inception.datum.tip KeyEncoding.symbolic 0 .abandoned, incRival⟩⟩
 def incEnv (aid : Nat) : Env := {setup aid with
   presentedSpend := fun _ _ => some incClaim
   convictionReads := CardanoKeri.Attestation.Fixtures.convictionReads incClaim.output ⟨102, 1⟩}

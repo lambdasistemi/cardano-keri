@@ -32,6 +32,30 @@ def accepts (policy : Policy) (prior : Predecessor) (candidate : SignedEvent) : 
   rotationValid prior candidate &&
     policy.required prior.witnesses.length ≤ (outgoing prior candidate).length
 
+/-- Given a roster and two signer sets, counting both sides counts at most
+one per member plus a second count for each member in their intersection. -/
+private theorem count_overlap (roster : List Nat) (a b : Nat → Bool) :
+    (roster.filter a).length + (roster.filter b).length ≤
+      roster.length + (roster.filter (fun w => a w && b w)).length := by
+  induction roster with
+  | nil => simp
+  | cons w ws ih =>
+    cases ha : a w <;> cases hb : b w <;> simp [ha, hb, List.filter] at * <;> omega
+
+/-- Given two events that both meet the minimum over one roster, then more members than the fault
+bound have receipts on both. -/
+theorem quorums_share_more_than_F (policy : Policy) (prior : Predecessor) (a b : SignedEvent)
+    (first : accepts policy prior a = true) (second : accepts policy prior b = true) :
+    policy.maxEquivocators < (commonWitnesses prior a b).length := by
+  simp only [accepts, Bool.and_eq_true, decide_eq_true_eq] at first second
+  have overlap := count_overlap prior.witnesses
+    (verifiedSigners a.event a.receipts).contains (verifiedSigners b.event b.receipts).contains
+  have lower := (required_minimum policy prior.witnesses.length
+    (policy.required prior.witnesses.length)).mp (Nat.le_refl _)
+  unfold outgoing at first second
+  unfold commonWitnesses
+  omega
+
 end CardanoKeri.JointWitnessRotation
 
 namespace CardanoKeri.Checkpoint

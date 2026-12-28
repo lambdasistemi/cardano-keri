@@ -82,7 +82,12 @@ theorem bounded_registry_refuses_rival_short_of_quorum {tip : Tip} {rival : Riva
     (carried : tip.previous = some previous) (bounded : tip.profile = .joint policy)
     (short : (JointWitnessRotation.outgoing previous rival).length < policy.required previous.witnesses.length) :
     accepts tip rival = false := by
-  sorry
+  have refused : tip.profile.rotation previous rival = false := by
+    rw [bounded]
+    show JointWitnessRotation.accepts policy previous rival = false
+    unfold JointWitnessRotation.accepts
+    rw [decide_eq_false (Nat.not_le.mpr short), Bool.and_false]
+  simp [accepts, carried, refused]
 
 structure Comparison where
   tip : Tip

@@ -566,8 +566,11 @@ theorem rotated_booking_compares_its_writer :
       (env 11).keyReads.matches 11 writer comparison.tip = true ∧
       comparison.tip.epoch = 1 ∧ comparison.tip.sn = 1 ∧
       CheckpointConviction.accepts comparison.tip comparison.rival = true := by
-  -- Open: the comparison theorem it quotes now also concludes the tip's rule.
-  sorry
+  have reach : SysReach p env committed :=
+    .step (.step (.step (.init deployment) registered_step) rotated_step) committed_step
+  obtain ⟨writer, comparison, stored, authenticated, selected, matched, epoch, sn, accepted, _⟩ :=
+    conviction_compares_authenticated_writer reach witnessed_termination_booking.2.2.2
+  exact ⟨writer, comparison, stored, authenticated, selected, matched, epoch, sn, accepted⟩
 
 /-- Given the public carrier after rotation, when the termination request is
 booked, the economic and checkpoint histories identify the same comparison

@@ -41,16 +41,6 @@ theorem replay_rotation (registry : Registry) (aid : Nat) (previous : EventHisto
     replay registry aid (.rotation previous event) =
       (replay registry aid previous).bind (advance · event) := rfl
 
-/-- Given a roster and two signer sets, counting both sides counts at most
-one per member plus a second count for each member in their intersection. -/
-private theorem count_overlap (roster : List Nat) (a b : Nat → Bool) :
-    (roster.filter a).length + (roster.filter b).length ≤
-      roster.length + (roster.filter (fun w => a w && b w)).length := by
-  induction roster with
-  | nil => simp
-  | cons w ws ih =>
-    cases ha : a w <;> cases hb : b w <;> simp [ha, hb, List.filter] at * <;> omega
-
 /-- Given conflicting rotations at the same predecessor, when at most F old
 witnesses sign both, then the registry cannot accept both. For different
 event digests at the disputed position the common-signature bound is the
@@ -58,8 +48,9 @@ historical non-equivocation assumption, including later witness-key exposure. -/
 theorem incompatible_quorums (policy : Policy) (prior : Predecessor) (a b : SignedEvent)
     (bounded : (commonWitnesses prior a b).length ≤ policy.maxEquivocators)
     (first : accepts policy prior a = true) : accepts policy prior b = false := by
-  -- Open: the count now has the name `commonWitnesses`, which the arithmetic does not see through.
-  sorry
+  cases hb : accepts policy prior b with
+  | false => rfl
+  | true => exact absurd (quorums_share_more_than_F policy prior a b first hb) (Nat.not_lt.mpr bounded)
 
 /-- Given a purported history, replay returns exactly that history precisely
 when all its writer installations pass the fixed profile. -/

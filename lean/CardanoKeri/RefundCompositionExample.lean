@@ -666,8 +666,9 @@ private theorem stake_return_is_the_machines_step :
     ⟨Suspension.Scenarios.emptyClaim, by decide⟩,
     .ordinary (.terminationPending Suspension.Scenarios.moved.hash), by decide⟩
 
-/-- **A settlement paid by an untagged output is refused.** The return is paid exactly, in an output
-naming the request, so the application accepts the transaction; the settlement's 16 is paid by an
+/-- **A settlement paid by an untagged output is refused.** One output naming the request pays the
+return its full 16, so the application accepts the transaction; in the third case the settlement's
+output names the request too, and the application counts 32. The settlement's 16 is paid by an
 output that carries no repayment datum, or one naming another output (801), or one naming the
 request (802): none names the claimed checkpoint, so the settlement is not paid by outputs naming
 the checkpoint (`SFlowPaid`). Of the two payments only the settlement's is short. The number of

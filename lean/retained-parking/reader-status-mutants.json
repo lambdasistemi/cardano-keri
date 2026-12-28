@@ -502,5 +502,131 @@
   "owner": "CardanoKeri.ReaderStatus.holder_eq_some_iff",
   "test": "ReaderStatusChecks",
   "detail": "the holder of an active identity not named"
+ },
+ {
+  "id": "claimed-credential-unchecked",
+  "before": "  if o.credential = c.checkpointCredential ∧ AH.quantity o (representativeAsset i c) = 1 then",
+  "after": "  if AH.quantity o (representativeAsset i c) = 1 then",
+  "failure": "answer-changed claimed-holder-at-another-credential",
+  "owner": "CardanoKeri.ReaderStatus.checkpointCustody_eq_some_iff",
+  "test": "ReaderStatusChecks",
+  "detail": "a claimed checkpoint at any credential"
+ },
+ {
+  "id": "suspended-credential-unchecked",
+  "before": "  if o.credential = c.checkpointCredential ∧ AH.quantity o (representativeAsset i c) = 1 then",
+  "after": "  if AH.quantity o (representativeAsset i c) = 1 then",
+  "failure": "answer-changed suspended-holder-at-another-credential",
+  "owner": "CardanoKeri.ReaderStatus.checkpointCustody_eq_some_iff",
+  "test": "ReaderStatusChecks",
+  "detail": "a suspended checkpoint at any credential"
+ },
+ {
+  "id": "claimed-quantity-positive",
+  "before": "  if o.credential = c.checkpointCredential ∧ AH.quantity o (representativeAsset i c) = 1 then",
+  "after": "  if o.credential = c.checkpointCredential ∧ 0 < AH.quantity o (representativeAsset i c) then",
+  "failure": "answer-changed claimed-holder-quantity-two",
+  "owner": "CardanoKeri.ReaderStatus.checkpointCustody_eq_some_iff",
+  "test": "ReaderStatusChecks",
+  "detail": "a claimed checkpoint holding the asset twice"
+ },
+ {
+  "id": "suspended-quantity-positive",
+  "before": "  if o.credential = c.checkpointCredential ∧ AH.quantity o (representativeAsset i c) = 1 then",
+  "after": "  if o.credential = c.checkpointCredential ∧ 0 < AH.quantity o (representativeAsset i c) then",
+  "failure": "answer-changed suspended-holder-quantity-two",
+  "owner": "CardanoKeri.ReaderStatus.checkpointCustody_eq_some_iff",
+  "test": "ReaderStatusChecks",
+  "detail": "a suspended checkpoint holding the asset twice"
+ },
+ {
+  "id": "claimed-of-any-identifier",
+  "before": "  | some (aid, .claimed l k) => if aid = c.aid then some (.claimed l k) else none",
+  "after": "  | some (_, .claimed l k) => some (.claimed l k)",
+  "failure": "answer-changed claimed-holder-of-another-identifier",
+  "owner": "CardanoKeri.ReaderStatus.checkpointCustody_eq_some_iff",
+  "test": "ReaderStatusChecks",
+  "detail": "a claimed checkpoint of another identifier"
+ },
+ {
+  "id": "suspended-of-any-identifier",
+  "before": "  | some (aid, .suspended l r) => if aid = c.aid then some (.suspended l r) else none",
+  "after": "  | some (_, .suspended l r) => some (.suspended l r)",
+  "failure": "answer-changed suspended-holder-of-another-identifier",
+  "owner": "CardanoKeri.ReaderStatus.checkpointCustody_eq_some_iff",
+  "test": "ReaderStatusChecks",
+  "detail": "a suspended checkpoint of another identifier"
+ },
+ {
+  "id": "claimed-datum-read-as-live",
+  "before": "  | some (aid, .claimed l k) => if aid = c.aid then some (.claimed l k) else none",
+  "after": "  | some (aid, .claimed l _) => if aid = c.aid then some (.live l) else none",
+  "failure": "answer-changed claimed-holding-only",
+  "owner": "CardanoKeri.ReaderStatus.claimed_or_suspended_holder_never_active",
+  "test": "ReaderStatusChecks",
+  "detail": "a claimed checkpoint read as the live one"
+ },
+ {
+  "id": "claimed-answered-suspended",
+  "before": "  | .claimed _ _, true, _ => .claimed",
+  "after": "  | .claimed _ _, true, _ => .suspended",
+  "failure": "answer-changed claimed-holding-only",
+  "owner": "CardanoKeri.ReaderStatus.claimed_iff",
+  "test": "ReaderStatusChecks",
+  "detail": "an open claim answered as settled"
+ },
+ {
+  "id": "suspended-answered-claimed",
+  "before": "  | .suspended _ _, true, _ => .suspended",
+  "after": "  | .suspended _ _, true, _ => .claimed",
+  "failure": "answer-changed suspended-holding-only",
+  "owner": "CardanoKeri.ReaderStatus.suspended_iff",
+  "test": "ReaderStatusChecks",
+  "detail": "a settled claim answered as open"
+ },
+ {
+  "id": "claimed-answered-active",
+  "before": "  | .claimed _ _, true, _ => .claimed",
+  "after": "  | .claimed _ _, true, _ => .active",
+  "failure": "answer-changed claimed-holding-only",
+  "owner": "CardanoKeri.ReaderStatus.claimed_or_suspended_holder_never_active",
+  "test": "ReaderStatusChecks",
+  "detail": "a claimed checkpoint answered active"
+ },
+ {
+  "id": "claimed-beside-a-refusing-history",
+  "before": "  | .claimed _ _, true, _ => .claimed",
+  "after": "  | .claimed _ _, _, _ => .claimed",
+  "failure": "answer-changed claimed-holder-terminal-history",
+  "owner": "CardanoKeri.ReaderStatus.claimed_iff",
+  "test": "ReaderStatusChecks",
+  "detail": "a claimed holder decides beside a history that ends its key"
+ },
+ {
+  "id": "suspended-beside-a-refusing-history",
+  "before": "  | .suspended _ _, true, _ => .suspended",
+  "after": "  | .suspended _ _, _, _ => .suspended",
+  "failure": "answer-changed suspended-holder-terminal-history",
+  "owner": "CardanoKeri.ReaderStatus.suspended_iff",
+  "test": "ReaderStatusChecks",
+  "detail": "a suspended holder decides beside a history that ends its key"
+ },
+ {
+  "id": "claimed-holder-unnamed",
+  "before": "  | .claimed, some h => h.holders.head?\n",
+  "after": "",
+  "failure": "answer-changed claimed-holding-only",
+  "owner": "CardanoKeri.ReaderStatus.holder_eq_some_iff",
+  "test": "ReaderStatusChecks",
+  "detail": "a claimed answer names no holder"
+ },
+ {
+  "id": "suspended-holder-unnamed",
+  "before": "  | .suspended, some h => h.holders.head?\n",
+  "after": "",
+  "failure": "answer-changed suspended-holding-only",
+  "owner": "CardanoKeri.ReaderStatus.holder_eq_some_iff",
+  "test": "ReaderStatusChecks",
+  "detail": "a suspended answer names no holder"
  }
 ]

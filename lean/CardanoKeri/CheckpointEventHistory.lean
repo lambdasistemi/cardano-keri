@@ -151,7 +151,7 @@ theorem accepts_iff_old_conflict_or_collapsed_bodies
     (tip : CheckpointConviction.Tip) (rival : SignedEvent) (prior : Predecessor)
     (previous : tip.previous = some prior) (rotated : tip.epoch ≠ 0)
     (named : tip.aid = rival.event.aid) (position : tip.sn = rival.event.sn)
-    (valid : rotationValid prior rival = true)
+    (valid : tip.profile.rotation prior rival = true)
     (decode : ByteArray → Option Content) (digestOf : ByteArray → String)
     (wb rb : ByteArray)
     (decodedWriter : decode wb = some (priorComparisonContent tip.writer))
@@ -314,12 +314,12 @@ def KeyEncoding.symbolic : KeyEncoding KeyReads.symbolic :=
   ⟨List.singleton, List.singleton, fun _ => rfl, fun _ => rfl⟩
 
 def WriterDatum.tip {reads : KeyReads} (datum : WriterDatum) (encoding : KeyEncoding reads)
-    (epoch : Nat) : CheckpointConviction.Tip :=
+    (epoch : Nat) (profile : Checkpoint.WitnessProfile) : CheckpointConviction.Tip :=
   let e := datum.writer
   ⟨e.aid, epoch, e.sn,
     ⟨e.keys.map encoding.key, e.threshold, e.nextKeys.map encoding.commitment,
       e.nextThreshold, datum.witnesses.map encoding.key, e.witnessThreshold⟩,
-    datum.previous, e⟩
+    datum.previous, e, profile⟩
 
 private theorem read_encoded (read : List Nat → Option Nat) (encode : Nat → List Nat)
     (roundTrip : ∀ k, read (encode k) = some k) (keys : List Nat) :
@@ -331,8 +331,8 @@ private theorem read_encoded (read : List Nat → Option Nat) (encode : Nat → 
 /-- Given faithfully interpreted keys, presenting the stored writer preserves
 every field checked by the conviction input, for all threshold constructors. -/
 theorem WriterDatum.matches_tip {reads : KeyReads} (datum : WriterDatum)
-    (encoding : KeyEncoding reads) (epoch : Nat) :
-    reads.matchesDatum datum.writer.aid epoch datum (datum.tip encoding epoch) = true := by
+    (encoding : KeyEncoding reads) (epoch : Nat) (profile : Checkpoint.WitnessProfile) :
+    reads.matchesDatum datum.writer.aid epoch datum (datum.tip encoding epoch profile) = true := by
   simp [KeyReads.matchesDatum, WriterDatum.tip, read_encoded _ _ encoding.readKey,
     read_encoded _ _ encoding.readCommitment]
 

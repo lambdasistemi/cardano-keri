@@ -751,12 +751,14 @@ def Sys.rotationHistory (s : Sys) (env : Env) (aid : AID) (sn : Seq) : Option Ev
   | _, _ => none
 
 /-- The conviction mint reads the carried commitments from the actual live
-input. It never consults the historical writer log to grade the rival. -/
+input, and the registry's own rule. It never consults the historical writer log
+to grade the rival. -/
 def Sys.comparisonMatchesWriter (s : Sys) (env : Env) (aid : AID) : Bool :=
   match s.writerData aid, s.states aid with
   | some datum, .checkpointLive live =>
     ((env.comparison live.epoch live.sn).map (fun comparison =>
-      env.keyReads.matchesDatum aid live.epoch datum comparison.tip)).getD false
+      decide (comparison.tip.profile = s.witnessProfile) &&
+        env.keyReads.matchesDatum aid live.epoch datum comparison.tip)).getD false
   | _, _ => false
 
 def Sys.localWriter (s : Sys) (env : Env) (aid : AID) : Action → Option (Option EventHistory)

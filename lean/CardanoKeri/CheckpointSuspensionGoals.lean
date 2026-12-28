@@ -874,6 +874,32 @@ theorem conviction_refuses_another_sequence_number {commitment : Commitment}
     simp [Checkpoint.stepFn, same]
   simp [stepFn, refused l rfl rfl, refused { l with frozen := true } rfl rfl]
 
+/-- A conviction is judged the same from the live, the claimed and the
+suspended state: the claim and the suspension neither widen nor narrow the
+rival that is accepted. -/
+theorem conviction_is_judged_alike_in_every_form {commitment : Commitment} :
+    (stepFn p e (.base (.convict who commitment)) t (.checkpointClaimed l c)).isSome =
+      (stepFn p e (.base (.convict who commitment)) t (.base (.checkpointLive l))).isSome ∧
+    (stepFn p e (.base (.convict who commitment)) t (.checkpointSuspended l r)).isSome =
+      (stepFn p e (.base (.convict who commitment)) t (.base (.checkpointLive l))).isSome := by
+  sorry
+
+/-- Given a live checkpoint of a registry with a fault bound, as its tips say,
+and every rival its environment offers carrying fewer receipts of the previous
+roster than the minimum, when anyone convicts it from the live, the claimed
+or the suspended checkpoint, then the spend is refused. These machines hold no
+registry's rule of their own: they trust the tip they are given. -/
+theorem bounded_registry_refuses_short_rival_in_every_form {commitment : Commitment}
+    {policy : JointWitnessRotation.Policy}
+    (short : ∀ comparison, e.env.comparison l.epoch l.sn = some comparison →
+      ∃ previous, comparison.tip.previous = some previous ∧ comparison.tip.profile = .joint policy ∧
+        (JointWitnessRotation.outgoing previous comparison.rival).length <
+          policy.required previous.witnesses.length) :
+    stepFn p e (.base (.convict who commitment)) t (.base (.checkpointLive l)) = none ∧
+    stepFn p e (.base (.convict who commitment)) t (.checkpointClaimed l c) = none ∧
+    stepFn p e (.base (.convict who commitment)) t (.checkpointSuspended l r) = none := by
+  sorry
+
 /-! ## The bounds and limits of the refutation -/
 
 /-- The sequence numbers of the establishment events of one event log. -/

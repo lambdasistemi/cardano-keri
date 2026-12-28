@@ -1,4 +1,5 @@
 import CardanoKeri.Duplicity
+import CardanoKeri.WitnessQuorum
 
 namespace CardanoKeri.CheckpointDatum
 
@@ -37,7 +38,10 @@ structure TipKeys where
   deriving Repr, DecidableEq, Lean.ToJson, Lean.FromJson
 
 /-- The decoded input of a conviction. The current writer's content is bound
-to its event opening. Only one previous establishment is carried forward. -/
+to its event opening. Only one previous establishment is carried forward.
+`profile` is the rule of the registry that holds the checkpoint; it has no
+default. The system machine ties it to the registry. The local, claimed,
+suspended and registry machines take the tip they are given. -/
 structure Tip where
   aid : Nat
   epoch : Nat
@@ -45,27 +49,40 @@ structure Tip where
   keys : TipKeys
   previous : Option Duplicity.Predecessor
   writer : Duplicity.Content
+  profile : Checkpoint.WitnessProfile
   deriving Repr, DecidableEq, Lean.ToJson, Lean.FromJson
 
 /-- One decoded event with its own event-bound signature and receipt reads. -/
 abbrev Rival := Duplicity.SignedEvent
 
-/-- At a rotated checkpoint the mint judges one rival using the previous
-commitments and the rival's own rules. The authenticated writer and rival must have distinct event digests. -/
+/-- At a rotated checkpoint the mint judges one rival as the registry's advance
+from the previous commitments would: the rival's own rules, and in a registry
+with a fault bound the outgoing witness minimum. The authenticated writer and
+rival must have distinct event digests. -/
 def accepts (tip : Tip) (rival : Rival) : Bool :=
   match tip.previous with
   | none => false
   | some previous =>
     tip.epoch != 0 && tip.aid == rival.event.aid && tip.sn == rival.event.sn &&
-      Duplicity.rotationValid previous rival && decide (tip.writer.eventDigest ≠ rival.event.eventDigest)
+      tip.profile.rotation previous rival && decide (tip.writer.eventDigest ≠ rival.event.eventDigest)
 
-/-- Given one decoded spend, it accepts exactly a conflicting, valid rotation
-at this identifier and sequence with a carried predecessor. -/
+/-- Given one decoded spend, it accepts exactly a conflicting rotation this
+tip's registry would admit, at this identifier and sequence, with a carried
+predecessor. -/
 theorem accepts_iff (tip : Tip) (rival : Rival) :
     accepts tip rival = true ↔ ∃ previous, tip.previous = some previous ∧
       tip.epoch ≠ 0 ∧ tip.aid = rival.event.aid ∧ tip.sn = rival.event.sn ∧
-      Duplicity.rotationValid previous rival = true ∧ tip.writer.eventDigest ≠ rival.event.eventDigest := by
+      tip.profile.rotation previous rival = true ∧ tip.writer.eventDigest ≠ rival.event.eventDigest := by
   cases h : tip.previous <;> simp [accepts, h, and_assoc]
+
+/-- Given a tip of a registry with a fault bound, when a rival carries fewer
+receipts of the previous roster than the minimum, then it is not accepted. -/
+theorem bounded_registry_refuses_rival_short_of_quorum {tip : Tip} {rival : Rival}
+    {previous : Duplicity.Predecessor} {policy : JointWitnessRotation.Policy}
+    (carried : tip.previous = some previous) (bounded : tip.profile = .joint policy)
+    (short : (JointWitnessRotation.outgoing previous rival).length < policy.required previous.witnesses.length) :
+    accepts tip rival = false := by
+  sorry
 
 structure Comparison where
   tip : Tip

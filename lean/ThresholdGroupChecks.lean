@@ -136,6 +136,12 @@ private def verdicts (name : String) : List Bool :=
 #guard verdicts "unearnable_group_refused_in_the_next_rule" == [false, true]
 #guard (examples.filter fun r => r.theorem_ == "admission_is_separate_from_authorization").map (·.conjunct) == [1,2,3,4,5,6,7]
 
+/-- The pinned rows are read by the contract's generated tests, and the contract reads no registry's
+rule before #573, so the tip is printed without it. Every tip here is of a registry without a bound. -/
+local instance : Lean.ToJson CheckpointConviction.Tip := ⟨fun t =>
+  Lean.Json.mkObj [("aid", Lean.toJson t.aid), ("epoch", Lean.toJson t.epoch), ("sn", Lean.toJson t.sn),
+    ("keys", Lean.toJson t.keys), ("previous", Lean.toJson t.previous), ("writer", Lean.toJson t.writer)]⟩
+
 /-- A rotation judged against the commitments of its predecessor, with the checkpoint's writer a different
 event at the same sequence. -/
 structure RotationRow where
@@ -157,7 +163,7 @@ private def rotationRow (name : String) (aid : Nat)
   let body : Content := ⟨aid, 1, .rotation, aid + 1, keys, current, nextKeys, next, [], [], 0, [], name⟩
   let rival := signed body signers []
   let tip : CheckpointConviction.Tip :=
-    ⟨aid, 1, 1, ⟨[], .count 1, [], .count 1, [], 0⟩, some prior, writerOf aid⟩
+    ⟨aid, 1, 1, ⟨[], .count 1, [], .count 1, [], 0⟩, some prior, writerOf aid, .abandoned⟩
   ⟨name, prior, rival, rotationValid prior rival, CheckpointConviction.accepts tip rival, tip⟩
 
 private def one := Threshold.count 1

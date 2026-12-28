@@ -8,7 +8,7 @@ open Duplicity
 
 structure Policy where
   maxEquivocators : Nat
-  deriving Repr, DecidableEq
+  deriving Repr, DecidableEq, Lean.ToJson, Lean.FromJson
 
 def Policy.required (policy : Policy) (poolSize : Nat) : Nat :=
   (poolSize + policy.maxEquivocators) / 2 + 1
@@ -23,6 +23,11 @@ theorem required_minimum (policy : Policy) (n m : Nat) :
 def outgoing (prior : Predecessor) (candidate : SignedEvent) : List Nat :=
   prior.witnesses.filter (verifiedSigners candidate.event candidate.receipts).contains
 
+/-- The members of one roster whose receipts stand on both events. -/
+def commonWitnesses (prior : Predecessor) (a b : SignedEvent) : List Nat :=
+  prior.witnesses.filter fun w =>
+    (verifiedSigners a.event a.receipts).contains w && (verifiedSigners b.event b.receipts).contains w
+
 def accepts (policy : Policy) (prior : Predecessor) (candidate : SignedEvent) : Bool :=
   rotationValid prior candidate &&
     policy.required prior.witnesses.length ≤ (outgoing prior candidate).length
@@ -35,7 +40,7 @@ open Duplicity JointWitnessRotation
 inductive WitnessProfile where
   | abandoned
   | joint (policy : Policy)
-  deriving Repr, DecidableEq
+  deriving Repr, DecidableEq, Lean.ToJson, Lean.FromJson
 
 def WitnessProfile.rotation : WitnessProfile → Predecessor → SignedEvent → Bool
   | .abandoned => rotationValid

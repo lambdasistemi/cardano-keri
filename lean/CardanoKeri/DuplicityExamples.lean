@@ -233,12 +233,13 @@ end CardanoKeri.Duplicity
 namespace CardanoKeri.CheckpointConviction.Fixtures
 
 /-- One reachable ordinary writer and a signed sibling for that position.
-The selected predecessor is the previous event in the connected fixture. -/
+The selected predecessor is the previous event in the connected fixture. The tip is of a registry
+without a bound. -/
 def comparison (aid epoch sn : Nat) (agrees : Bool := false) : Comparison :=
   let writer := (Duplicity.writerFixture aid sn (if epoch == 0 then .inception else .rotation)).event
   let previous : Duplicity.Predecessor := ⟨aid, sn - 1, false, [aid], .count 1, []⟩
   let tip := Tip.mk aid epoch sn ⟨[[aid]], .count 1, [[aid]], .count 1, [], 0⟩
-    (if epoch == 0 then none else some previous) writer
+    (if epoch == 0 then none else some previous) writer .abandoned
   let rival := if agrees then writer else { writer with nextKeys := [aid + 1], eventDigest := s!"sibling/{aid}/{sn}" }
   ⟨tip, Duplicity.signed rival [aid] []⟩
 

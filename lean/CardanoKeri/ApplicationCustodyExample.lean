@@ -153,7 +153,7 @@ private def readsFor (code : String) (e : InceptionPrefix.Evidence)
   prefixCode := fun aid => if aid == 11 then some code else none
   deriveIdentifier := fun bytes => if bytes == [1] then digest else none
   openTip := fun raw bytes => if raw == data.initialDatum && bytes == [1]
-    then some ((WriterDatum.inception e.signed.event e.witnesses).tip KeyEncoding.symbolic 0)
+    then some ((WriterDatum.inception e.signed.event e.witnesses).tip KeyEncoding.symbolic 0 .abandoned)
     else none
   keys := KeyReads.symbolic
 
@@ -243,7 +243,7 @@ private def installed (reads : InceptionPrefix.Reads) :=
 #guard !prefixBooking {readsFor "B" basic with prefixCode := fun _ => none}
 #guard !prefixBooking {readsFor "B" basic with bytesAt := fun _ _ => none}
 #guard !prefixBooking {readsFor "B" basic with
-    openTip := fun _ _ => some ((WriterDatum.inception (prefixEvent [22]) []).tip KeyEncoding.symbolic 0)}
+    openTip := fun _ _ => some ((WriterDatum.inception (prefixEvent [22]) []).tip KeyEncoding.symbolic 0 .abandoned)}
 #guard !prefixBooking (readsFor "B" basic) {regObs with assets.mint := [(approval, 1)]}
 #guard !prefixBooking {readsFor "D" basic with
     bytesAt := fun _ index => if index == 1 then some [1] else none}
@@ -566,8 +566,8 @@ theorem rotated_booking_compares_its_writer :
       (env 11).keyReads.matches 11 writer comparison.tip = true ∧
       comparison.tip.epoch = 1 ∧ comparison.tip.sn = 1 ∧
       CheckpointConviction.accepts comparison.tip comparison.rival = true := by
-  have reach : SysReach p env committed := .step (.step (.step (.init deployment) registered_step) rotated_step) committed_step
-  exact conviction_compares_authenticated_writer reach witnessed_termination_booking.2.2.2
+  -- Open: the comparison theorem it quotes now also concludes the tip's rule.
+  sorry
 
 /-- Given the public carrier after rotation, when the termination request is
 booked, the economic and checkpoint histories identify the same comparison

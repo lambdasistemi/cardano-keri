@@ -99,23 +99,32 @@ A staged bundle is unchanged: an expired body is staged again.
 
 ## The provider's request limit (`RateLimited`)
 
-From Singular 3.0.0 the provider withholds the text of a service answer (it reads `<not published>`), so nothing says that the limit was what stopped the command. A command that writes gives as its reason that the provider did not answer, failed, or refused the request (a wrong or expired key, or a request limit), that `ckeri` is not told which, and to check the address, the key and the service; `status`, `checkpoint` and `attestation read` print their one line, in the last row. The class of the stop depends on where the command was when the limit came:
+From Singular 3.0.0 the provider withholds the text of a service answer (it reads `<not published>`), so a command that the limit stops at a read does not say that it was the limit. A `registry` or `attestation` command that writes, stopped by a read of the chain that `ckeri` makes, gives as its reason that the provider did not answer, failed, or refused the request (a wrong or expired key, or a request limit), that `ckeri` is not told which, and to check the address, the key and the service; `status`, `checkpoint` and `attestation read` print one line, in the last row. This section is about the reads a command cannot go on without. The wait for a sent transaction is not one of them: it goes on after a failed read, and what it says is under exit 13 above. The class of the stop depends on where the command was when the limit came:
 
 | where the command was | what the person sees | exit |
 |---|---|---|
 | before it sent any transaction | `node-unavailable`, then `nothing was submitted; nothing was spent` | 12 |
 | after a transaction of the run was sent (a later read is refused) | `partial`, the reason says `this command sent <transaction ids> before it stopped, and nothing is resubmitted`, and the receipt lists them under `submitted` | 15 |
-| `ckeri status`, `ckeri checkpoint` and `ckeri attestation read`, the provider not answering at any of their reads | nothing on standard output and one line: `ckeri: the checkpoint could not be read from the provider at HOST; this command sent nothing and can be run again` (`the attestations` for `attestation read`) | 12 |
+| `ckeri status`, `ckeri checkpoint` and `ckeri attestation read`, the provider not answering at a read the report needs | nothing on standard output and one line: `ckeri: the checkpoint could not be read from the provider at HOST; this command sent nothing and can be run again` (`the attestations` for `attestation read`) | 12 |
 
-For `status`, `checkpoint` and `attestation read` the line says nothing about the identifier: no state is printed, not even the part read before the provider stopped answering. They sign and send nothing, so running one again once the provider answers costs nothing; a used-up daily request limit gives the same line every time, and then step 3 below applies. A token file that cannot be read is still `provider-not-built: …` (exit 1); an address that is no `http` or `https` one is refused with status 2 before anything is read.
+For `status`, `checkpoint` and `attestation read` the line says nothing about the identifier: no state is printed, not even the part read before the provider stopped answering. They sign and send nothing, so running one again once the provider answers costs nothing; while a used-up daily allowance refuses the reads, running one again gives the same line, and then step 3 below applies. A token file that cannot be read is still `provider-not-built: …` (exit 1); an address that is no `http` or `https` one is refused with status 2 before anything is read.
 
-The advice is the same in every row, and an exit 15 is the row where it matters most: something was sent, so the recovery is the one for a partial run (read the chain for the listed transactions), never the same command again. The three forms below were observed before that change.
+`status` and `checkpoint` also make two reads the report does not need. When only one of those fails, the report is printed and the command ends with 0:
+
+- the requests waiting for the identifier: `pending-requests: not read (the provider did not answer the read of them)`;
+- the tip of the chain: each request is listed as `pending-request: <output> (booked, not folded yet), deposit <lovelace> lovelace, deadline <instant> (<milliseconds> ms)`, the line a request still inside its deadline gets, with no word on whether that deadline has passed: compare it with the clock.
+
+So exit 0 is no proof that the requests were read: look at that line.
+
+`registry register` also reads the requests waiting for the identifier and goes on without them: when that read fails it says `ckeri: the requests pending for this identifier could not be read from the provider; a booking may already be waiting` (`… from the provider within N s; …` when it takes too long).
+
+The advice is the same in every row, and an exit 15 is the row where it matters most: something was sent, so the recovery is the one for a partial run (read the chain for the listed transactions), never the same command again. Forms 1 and 2 below were observed before that change; form 3 is what a later build does.
 
 Source: a preprod run of 8 December, where from the evening on the reads of the public Koios stopped this way (its answers were HTTP 429 with the text `Exceeded Tier Limit`, a used-up daily allowance), and the code of `deployment-koios` that raises it.
 
 **What the person sees.** The chain service refused the command's reads because of its request limit (the command asked five times before it gave up: `failureAttempts = 5`). Three forms of the same stop:
 
-1. **On the tag, today, for the reads a command makes through the checkpoint derivation** (observed on `registry fold` without `--pending` and on `registry return`): no summary line, no class, no receipt and no sentence about what was submitted, only
+1. **On the tag, for the reads a command makes through the checkpoint derivation** (observed on `registry fold` without `--pending` and on `registry return`): no summary line, no class, no receipt and no sentence about what was submitted, only
 
    ```
    ckeri: Uncaught exception ghc-internal:GHC.Internal.IO.Exception.IOException:
@@ -126,16 +135,16 @@ Source: a preprod run of 8 December, where from the evening on the reads of the 
 
    This output does **not** say whether anything was submitted, and prints no `receipt:` line: read it as "unknown", never as "nothing was sent".
 2. **On the tag, for a read that comes earlier** (observed on `registry fold` without `--pending`, once): the summary exists, with the class `client-refusal` (exit 10), `reason: ckeri: registry fold stopped, the provider could not be read: BackendReadFailure "ClientFailure {failureCall = CallCliProtocolParams, failureAttempts = 5, failureReason = RateLimited Nothing}"`, then `nothing was submitted; nothing was spent` and a `receipt:` line. This one states that nothing was sent, and the receipt is the proof.
-3. **If a later build ends this failure as an outcome of its own** it reads `registry <command> node-unavailable (… s)`, exit 12, with the same `BackendReadFailure` reason. When that line appears, name it first: it is the form the program is meant to print, and its class (`node-unavailable`: the provider could not be reached or answered with an error) is the meaning. What is described in 1 is what the tag prints today.
+3. **A later build ends this failure as an outcome of its own** when nothing has been sent yet: it reads `registry <command> node-unavailable (… s)`, exit 12, with the reason given at the top of this section instead of `BackendReadFailure`. When that line appears, name it first: it is the form the program is meant to print, and its class (`node-unavailable`: the provider could not be used for a read the command needs) is the meaning. What is described in 1 is what that tag printed.
 
-**What it is not.** Not a refusal of the person's command, not a wrong flag, not a lack of funds, and nothing in the person's files is wrong. The provider is the one that stopped.
+**What a request limit is not.** Not a refusal of the person's command, not a wrong flag, not a lack of funds, and nothing in the person's files is wrong. The provider is the one that stopped. The reason of a later build does not say that it was the limit: before calling it one, check the address, the key and the service, as it says.
 
 **The rule: never a blind retry.** Do not give the same command again, and do not give a wait-and-retry of your own (a wait-and-retry is nobody's documented fix: a daily allowance does not come back in minutes, and every retry spends more of it).
 
 1. **Find out whether anything was submitted before anything is run again.**
    - A **write that prints a summary** (form 2 and 3): its `receipt:` file says what it did; read the outcome line and the `reason:` and trust the sentence `nothing was submitted; nothing was spent` where it is there.
-   - A **command with no summary** (form 1, observed on `registry fold` and `registry return`): there is no receipt of this run. For a failure of a submission the rule of `koios-recovery.md` applies and nothing is built, staged or signed anew. For the booking, fold and return steps of the demo the answer is on the chain: the **checkpoint read** (`ckeri checkpoint --aid <AID>`, step 11) for a booking or a fold, and the **fold's own listing** (`ckeri registry fold --signing-key-vault folder.vault`, step 7) for a request still waiting; for a return, the refund appears in the returner's and the refund address's balances (the explorer page of step 1). Each of these reads needs the provider too: while it answers `RateLimited` the question is not answered.
-2. **Run the same command again only when the check shows that nothing was sent, and only once the provider answers again.** The test that the provider answers is one read that signs nothing (`ckeri checkpoint --aid <AID>`): it prints its report, or the provider's refusal again.
+   - A **command with no summary** (form 1, observed on `registry fold` and `registry return`): there is no receipt of this run. For a failure of a submission the rule of `koios-recovery.md` applies and nothing is built, staged or signed anew. For the booking, fold and return steps of the demo the answer is on the chain: the **checkpoint read** (`ckeri checkpoint --aid <AID>`, step 11): for a fold, the checkpoint it prints; for a booking, and for a request still waiting, its `pending-request` lines (`not read` leaves the question open, whatever the exit status; `the provider shows none` is what the provider shows, not proof). Do not use `registry fold` to look: it folds what it finds and spends the folder's fee. For a return, the refund appears in the returner's and the refund address's balances (the explorer page of step 1). Each of these reads needs the provider too: while the provider refuses them the question is not answered.
+2. **Run the same command again only when the check shows that nothing was sent, and only once the provider answers again.** The test that the provider answers is one read that signs nothing (`ckeri checkpoint --aid <AID>`): it prints its report (read its `pending-requests` line, above), or the one line of the last row of the table.
 3. **If the provider stays refused, stop** and tell the organisers: say which step stopped, paste the output as it is, and say that nothing further was run. The record of that step is "not observed". Do not try another provider or another address, and do not change anything else.
 
 ## Where a refusal is observed

@@ -3,10 +3,10 @@
 : "${MUT:?the work directory: lean/ (a copy of the project), pristine/Signer (a copy of lean/CardanoKeri/Signer), log/}"
 export MUT
 ONE=$MUT/one.sh
+. "$MUT/rows.sh" || exit 1
 # m ID CONTROL FILE OLD NEW...: CONTROL is the declaration of this file whose failure is the kill (one.sh)
-m() { local id=$1 control=RuleLevels.$2; shift 2; printf '%s\n' "$@" | CONTROL=$control $ONE $id; }
+m() { local id=$1 control=RuleLevels.$2; shift 2; ran+="$id "; printf '%s\n' "$@" | CONTROL=$control $ONE $id || failed+=("$id"); }
 L=RuleLevels.lean
-only() { [ -z "${ONLY:-}" ] || [[ " $ONLY " == *" $1 "* ]]; }
 mu() { only "$1" && m "$@"; }
 
 REFUSES='  | .certificates | .proposals | .votes | .withdrawals | .collateralReturn => .refuses'
@@ -27,3 +27,4 @@ mu return-not-counted what_comes_back_is_not_at_risk $L 'collateralWarnedAbove <
 mu weaker-taken-for-stricter a_weaker_choice_is_not_stricter $L '  ∀ r, levels r = .refuses → stricter r = .refuses' '  ∀ r, stricter r = .refuses → levels r = .refuses'
 # --- the control of the campaign itself: an edit that changes nothing must not be a kill
 mu nothing-changed the_rows_that_refuse $L "$WARNS" '  | .highFee  | .collateralAtRisk => .warns'
+finish

@@ -36,6 +36,7 @@ while (my $line = <$s>) {
   my $r = $res{$id};
   unless (defined $r) { print "| $id | $edit | NO RESULT | | |\n"; $count{'no result'}++; next }
   my ($state) = $r =~ /^\S+ (\S+)/;
+  if ($state eq 'NOT-RUN' || $state eq 'NOT-APPLIED') { print "| $id | $edit | NO RESULT | | |\n"; $count{'no result'}++; next }
   if ($state eq 'SURVIVED') { print "| $id | $edit | survived | | |\n"; $count{survived}++; next }
   if ($state eq 'NOT-KILLED') { print "| $id | $edit | not killed: the named control holds | | |\n"; $count{'not killed'}++; next }
   if ($equivalent{$id}) { my ($ev0) = $r =~ /evidence:\s*(.*)$/; $ev0 //= ''; $ev0 =~ s/ \[[\w,.-]+\]//g; print "| $id | $edit | equivalent edit; only the build broke | | $ev0 |\n"; $count{'equivalent edit (build broke only)'}++; next }

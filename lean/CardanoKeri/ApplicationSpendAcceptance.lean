@@ -116,7 +116,12 @@ def reader : Interpretation where
         (.claimed { tip with toppedUp := true } claim))
     | 914 => some (11, CheckpointSuspensionDatum.datumFacts (.claimed moved movedClaim))
     | _ => none
-  refundTo := some
+  addressOf := fun raw => ⟨raw, none⟩
+  addressOf_plain := fun _ _ => rfl
+  addressOf_credential := fun _ => rfl
+  ledgerBytes := fun a => match a with | ⟨c, none⟩ => some c | ⟨_, some _⟩ => none
+  ledgerBytes_injective := by
+    rintro ⟨c, _ | s⟩ ⟨c', _ | s'⟩ bytes h h' <;> grind
   deployedAt := fun c =>
     if c = 111 then some ⟨rid, Registry.Examples.p, Suspension.Scenarios.p⟩ else none
   decodeRepayment := fun raw =>

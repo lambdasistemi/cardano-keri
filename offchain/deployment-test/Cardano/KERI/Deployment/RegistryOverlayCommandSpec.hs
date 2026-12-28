@@ -15,6 +15,7 @@ module Cardano.KERI.Deployment.RegistryOverlayCommandSpec (spec) where
 
 import Cardano.Crypto.Hash (hashToBytes)
 import Cardano.Crypto.Hash.Class (hashFromBytes)
+import Cardano.KERI.AID.Checkpoint.BountyCommitment (CommitmentFamily (..))
 import Cardano.KERI.AID.Consumer (Release (..))
 import Cardano.KERI.AID.Release (ReleaseIdentity (..))
 import Cardano.KERI.CLI (parseInstructionsFor, registryRefusalOutcome, runInstructionsWith)
@@ -34,7 +35,7 @@ import Cardano.KERI.Deployment.RegistryBookingChain
 import Cardano.KERI.Deployment.RegistryDeploySpec (walletAddress)
 import Cardano.KERI.Deployment.RegistryTestSupport (receiptField, scriptedWriter, testKeyFile)
 import Cardano.KERI.Deployment.RegistryTokenFixture (trapResolver, trapToken, worldResolver, worldToken)
-import Cardano.KERI.Deployment.Script (Observers (..), ScriptArtifact (..), scriptHashBytes)
+import Cardano.KERI.Deployment.Script (Observers (..), ScriptArtifact (..), deriveCommitmentFamily, scriptHashBytes)
 import Cardano.KERI.TestSupport.Capture (runCaptured)
 import Cardano.KERI.TestSupport.Overlay (identifierIri, overlayIdentifiers)
 import Cardano.Ledger.Address (Addr (..))
@@ -83,7 +84,7 @@ payerStakeKey = "9493315cd92eb5d8c4304e67b7e16ae36d61d34502694657811a2c8e"
 
 -- | The scripts and tokens the rendering examples name, and the entities the two tokens of the registry are written as.
 renderedScripts :: OverlayScripts
-renderedScripts = OverlayScripts (BS.replicate 28 1) (BS.replicate 28 2) (BS.replicate 28 3) (BS.replicate 28 4) [] (BS.replicate 32 5) (BS.replicate 32 6) (BS.replicate 28 7) (BS.replicate 28 8)
+renderedScripts = OverlayScripts (BS.replicate 28 1) (BS.replicate 28 2) (BS.replicate 28 3) (BS.replicate 28 4) [] (BS.replicate 32 5) (BS.replicate 32 6) (BS.replicate 28 7) (BS.replicate 28 8) (BS.replicate 28 9)
 
 renderedRegistry :: [(String, String)]
 renderedRegistry = [("ckeri.registry", stateToken), (hex (BS.replicate 32 5), stateToken), ("ckeri.registry-configuration", asset 1 6)]
@@ -132,6 +133,7 @@ deploymentIdentifiers world work = do
     (code, err) `shouldSatisfy` ((== ExitSuccess) . fst)
     record <- readAttestationPolicyRecord recordPath >>= either (fail . show) pure
     deployment <- either (const (fail "the deployment of the world is not derived from its record")) pure (deriveRecordedDeployment (worldBlueprint world) identity (deployedRecord (worldDeployed world)))
+    commitment <- either fail pure (deriveCommitmentFamily (worldBlueprint world))
     let policy = hex (attestationPolicy record)
     -- the registry's own two tokens, read where the chain holds them: the state token the command is given, and the token on the configuration record
     references <- worldReferences world
@@ -153,6 +155,7 @@ deploymentIdentifiers world work = do
           ]
             <> publishedOf deployment
             <> observersOf deployment
+            <> [script "ckeri.bounty-commitment" (hex (cfPolicy commitment))]
             <> [("ckeri.registry", stateToken), (hex (SBS.fromShort stateName), stateToken), ("ckeri.registry-configuration", configurationToken)]
         , policy
         )
@@ -256,6 +259,7 @@ spec = describe "#749 ckeri registry overlay, run whole" $ around_ withinOneMinu
                     , ("ckeri.freshness-attestation-policy", identifierIri "PaymentScript" (hex (BS.replicate 28 4)))
                     , ("ckeri.enforcement-observer", identifierIri "StakeScript" (hex (BS.replicate 28 7)))
                     , ("ckeri.entitlement-observer", identifierIri "StakeScript" (hex (BS.replicate 28 8)))
+                    , ("ckeri.bounty-commitment", identifierIri "PaymentScript" (hex (BS.replicate 28 9)))
                     ]
                         <> renderedRegistry
                 payer = ("signer.payer", identifierIri "PaymentKey" payerKey)
@@ -269,7 +273,7 @@ spec = describe "#749 ckeri registry overlay, run whole" $ around_ withinOneMinu
             let out = work </> "rendered.ttl"
             TIO.writeFile out (renderOverlay renderedScripts Nothing Nothing)
             named <- overlayIdentifiers out
-            map fst named `shouldMatchList` (["ckeri.application", "ckeri.state-program", "ckeri.checkpoint", "ckeri.freshness-attestation-policy", "ckeri.enforcement-observer", "ckeri.entitlement-observer"] <> map fst renderedRegistry)
+            map fst named `shouldMatchList` (["ckeri.application", "ckeri.state-program", "ckeri.checkpoint", "ckeri.freshness-attestation-policy", "ckeri.enforcement-observer", "ckeri.entitlement-observer", "ckeri.bounty-commitment"] <> map fst renderedRegistry)
     it "names as observers two scripts the deployed checkpoint validator is applied to: their hashes are in its program, and the same bytes in reverse are not" $ do
         world <- newAttestedWorld 1_000
         deployment <- either (const (fail "the deployment of the world is not derived from its record")) pure (deriveRecordedDeployment (worldBlueprint world) (deployedIdentity (worldDeployed world)) (deployedRecord (worldDeployed world)))
@@ -280,6 +284,14 @@ spec = describe "#749 ckeri registry overlay, run whole" $ around_ withinOneMinu
         forM_ hashes $ \hash -> do
             hash `shouldSatisfy` (`BS.isInfixOf` program)
             BS.reverse hash `shouldNotSatisfy` (`BS.isInfixOf` program)
+    it "names as commitment script the one both observers of the deployment are applied to: its hash is in their programs, and the same bytes in reverse are not" $ do
+        world <- newAttestedWorld 1_000
+        deployment <- either (const (fail "the deployment of the world is not derived from its record")) pure (deriveRecordedDeployment (worldBlueprint world) (deployedIdentity (worldDeployed world)) (deployedRecord (worldDeployed world)))
+        commitment <- cfPolicy <$> either fail pure (deriveCommitmentFamily (worldBlueprint world))
+        forM_ [observerEnforcement, observerEntitlement] $ \observer -> do
+            let program = SBS.fromShort (artifactProgram (observer (scriptsObservers (deploymentScripts deployment))))
+            commitment `shouldSatisfy` (`BS.isInfixOf` program)
+            BS.reverse commitment `shouldNotSatisfy` (`BS.isInfixOf` program)
     it "refuses a state token the chain does not resolve, with nothing spent and nothing written" $ do
         world <- newAttestedWorld 1_000
         blueprint <- getEnv "KERI_ATTESTED_BLUEPRINT"

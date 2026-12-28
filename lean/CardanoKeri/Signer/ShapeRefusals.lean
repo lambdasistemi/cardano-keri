@@ -28,8 +28,10 @@ def ShapeRefused (accepts : Acceptor) (stepAccepts : Observation → Prop)
 def p42 : Address := payerOf 42
 def p9 : Address := payerOf 9
 
+/-- The opening of these rows is paid by 42 and names the payee 9, so the rows are about the acceptance
+without what a commitment must name; the signer refuses that opening (`Signer/CommitmentPayeeControls.lean`). -/
 abbrev openAccepts : Acceptor := fun payer d script o =>
-  CommitmentOpenSignerAccepts commitmentTerms d script payer openSeed o
+  CommitmentOpenPaymentsAccepted commitmentTerms d script payer openSeed o
 abbrev revealAccepts : Acceptor := fun payer d script o =>
   CommitmentRevealSignerAccepts commitmentTerms d script payer commitmentInput.reference 0 o
 abbrev sweepAccepts : Acceptor := fun payer d script o =>

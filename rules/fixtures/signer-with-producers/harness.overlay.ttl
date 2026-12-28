@@ -1,5 +1,5 @@
 # The scripts of the registries the end-to-end harness deploys, in the layout `ckeri registry overlay` writes. The hashes are those of the scripts the harness published, in the order it publishes them, and the
-# same in every registry of the run; they are not read from the transactions judged. Only the names the rule on what lies outside the outputs reads, and the two beside them, are here.
+# same in every registry of the run; they are not read from the transactions judged. Only the names the rules judged over these transactions read are here.
 
 @prefix cardano: <https://lambdasistemi.github.io/cardano-ledger-rdf/vocab/cardano#> .
 @prefix rdfs: <http://www.w3.org/2000/01/rdf-schema#> .
@@ -44,3 +44,27 @@ _:ckeri_enforcement_observer a cardano:Identifier ;
 _:ckeri_entitlement_observer a cardano:Identifier ;
   cardano:leafType "StakeScript" ;
   cardano:bytesHex "c25d7425ffc8a711ac002bec0100699bedb1eafb4b620cf061f18b31" .
+
+:ckeri_fact_policy a cardano:Entity ;
+  rdfs:label "ckeri.fact-policy" ;
+  cardano:hasIdentifier _:ckeri_fact_policy .
+
+_:ckeri_fact_policy a cardano:Identifier ;
+  cardano:leafType "PaymentScript" ;
+  cardano:bytesHex "af4e57a8c1e04310655ecb3129aab7e1b4dd099da5a2793bd312f248" .
+
+:ckeri_change_policy a cardano:Entity ;
+  rdfs:label "ckeri.change-policy" ;
+  cardano:hasIdentifier _:ckeri_change_policy .
+
+_:ckeri_change_policy a cardano:Identifier ;
+  cardano:leafType "PaymentScript" ;
+  cardano:bytesHex "d68e7877bcd55715258be8f2eb65fc9ca1e6f2ceb98d530e928055a8" .
+
+:ckeri_bounty_commitment a cardano:Entity ;
+  rdfs:label "ckeri.bounty-commitment" ;
+  cardano:hasIdentifier _:ckeri_bounty_commitment .
+
+_:ckeri_bounty_commitment a cardano:Identifier ;
+  cardano:leafType "PaymentScript" ;
+  cardano:bytesHex "d03eac14e2d8b838a90ac6528a809264bf90f49b915d4dd7a818b9e9" .

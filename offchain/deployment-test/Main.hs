@@ -53,6 +53,7 @@ import Cardano.KERI.Deployment.RegistryReadbackSpec qualified as RegistryReadbac
 import Cardano.KERI.Deployment.RegistryRebuildSpec qualified as RegistryRebuildSpec
 import Cardano.KERI.Deployment.RegistryRecordedWalletSpec qualified as RegistryRecordedWalletSpec
 import Cardano.KERI.Deployment.RegistryRegisterRehearsalSpec qualified as RegistryRegisterRehearsalSpec
+import Cardano.KERI.Deployment.RegistryRegisterReuseSpec qualified as RegistryRegisterReuseSpec
 import Cardano.KERI.Deployment.RegistryRegisterSpec qualified as RegistryRegisterSpec
 import Cardano.KERI.Deployment.RegistryRegisterStagesSpec qualified as RegistryRegisterStagesSpec
 import Cardano.KERI.Deployment.RegistryRepaymentFundingSpec qualified as RegistryRepaymentFundingSpec
@@ -139,6 +140,7 @@ suite = hspec $ do
     RegistryProtectedRefutationSpec.spec
     RegistryRegisterSpec.spec
     RegistryRegisterRehearsalSpec.spec
+    RegistryRegisterReuseSpec.spec
     RegistryRegisterStagesSpec.spec
     RegistryRebuildSpec.spec
     WalletHoldingSpec.spec

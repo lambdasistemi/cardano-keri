@@ -228,14 +228,18 @@ spec = describe "#351 booking a registration" $ around_ withinOneMinute $ do
                 Left (RegisterAfterPremint _ _ (NodeFailed failure)) -> failure `shouldSatisfy` ("ConnectionLost" `isInfixOf`)
                 other -> expectationFailure ("not a node failure after the premint: " <> show other)
             submissionsMade world >>= (`shouldBe` (sent0 + 1))
-            linked <- withClient (failingObservationBy 4 . connectionEnds) (runtimeOf noFaults world)
-            linkedOutcome <- registerRegistration linked (\_ -> pure ()) (registerRequestOf world export)
+            -- a run again over that chain would book with the proof it holds, and never make the fourth observation: the two cases below start where nothing is paid for yet
+            fresh <- newWorld 1_000
+            sent1 <- submissionsMade fresh
+            linked <- withClient (failingObservationBy 4 . connectionEnds) (runtimeOf noFaults fresh)
+            linkedOutcome <- registerRegistration linked (\_ -> pure ()) (registerRequestOf fresh export)
             case linkedOutcome of
                 Left (RegisterAfterPremint _ _ (NodeFailed failure)) -> failure `shouldSatisfy` ("ConnectionLost" `isInfixOf`)
                 other -> expectationFailure ("not a node failure: " <> show other)
-            submissionsMade world >>= (`shouldBe` (sent0 + 2))
-            interrupted <- failingObservation 4 (toException UserInterrupt) (runtimeOf noFaults world)
-            result <- try @AsyncException (registerRegistration interrupted (\_ -> pure ()) (registerRequestOf world export))
+            submissionsMade fresh >>= (`shouldBe` (sent1 + 1))
+            third <- newWorld 1_000
+            interrupted <- failingObservation 4 (toException UserInterrupt) (runtimeOf noFaults third)
+            result <- try @AsyncException (registerRegistration interrupted (\_ -> pure ()) (registerRequestOf third export))
             either show (const "an outcome") result `shouldBe` show UserInterrupt
 
     describe "what it refuses before it pays, by name" $ do

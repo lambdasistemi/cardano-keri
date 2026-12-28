@@ -93,7 +93,7 @@ def openingStranger : Observation :=
 
 theorem opening_commitment_credential_is_binding :
     commitmentOpenAccepts commitmentTerms openSeed openingStranger = true ∧
-    ¬ CommitmentOpenSignerAccepts commitmentTerms scripts isScript p42 openSeed openingStranger := by
+    ¬ CommitmentOpenPaymentsAccepted commitmentTerms scripts isScript p42 openSeed openingStranger := by
   signer_decide
 
 /-- An opening the validator accepts places at the program's credential one output, and that

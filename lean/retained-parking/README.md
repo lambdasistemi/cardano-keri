@@ -2,7 +2,8 @@
 
 The current campaigns execute the actual model definitions and complete finite
 fixtures. Each subject must compile against an unchanged baseline and its
-mutant before execution. Only its bound runtime assertion counts as a kill.
+mutant before execution. Only its bound runtime assertion, a whole line of the
+subject's output, counts as a kill.
 A proof failure, missing import, timeout or unrelated error is not a kill.
 
 | Campaign | Cases | Evidence |

@@ -156,7 +156,11 @@ function run(c, baseline) {
     results.push({ id, verdict: 'PASS', subject: c.test });
   } else {
     if (r.status === 0) throw Error(`${id}: SURVIVED`);
-    if (!(r.stdout + r.stderr).includes(c.failure)) throw Error(`${id}: failed for an unbound reason`);
+    // A whole line, printed or thrown: a row whose name begins another row's
+    // name is not credited with that row's failure.
+    const lines = (r.stdout + r.stderr).split('\n');
+    if (![c.failure, `uncaught exception: ${c.failure}`].some(line => lines.includes(line)))
+      throw Error(`${id}: failed for an unbound reason`);
     results.push({ id, verdict: 'KILLED', owner: c.owner, failure: c.failure, subject: c.test });
     if (theoremModule) {
       const t = theorems(owners(c));

@@ -295,6 +295,18 @@ finding = describe "finds what it paid for by its bytes" $ do
         length (sent run) `shouldBe` 1
         forM_ (sent run) $ \booking -> spentBy booking `shouldSatisfy` elem (planted 0xb8)
 
+    it "counts two copies of a certificate that sit in one output, as the premint reads them" $ do
+        world <- newWorld 1_000
+        export <- groupInception
+        certificates <- map firstOutput <$> stoppedAt 2 world export
+        forM_ (take 1 certificates) $ \ref -> do
+            out <- outputOf world ref
+            replaced world [ref] [(ref, withValue (lovelaceOfOutput out) (assetsOfOutput out <> assetsOfOutput out) out)]
+        run <- again world export
+        _ <- succeeded run
+        (length (sent run), heldCertificates run, mintedCertificates run) `shouldBe` (2, zip [0 ..] certificates, [])
+        forM_ (take 1 (sent run)) $ \premint -> readBy premint `shouldMatchList` certificates
+
     it "takes the lower reference of two copies of a certificate" $ do
         world <- newWorld 1_000
         export <- groupInception
@@ -321,18 +333,6 @@ finding = describe "finds what it paid for by its bytes" $ do
 
 ignoring :: Spec
 ignoring = describe "uses nothing that is not this run's" $ do
-    it "counts no output that holds two of a certificate" $ do
-        world <- newWorld 1_000
-        export <- groupInception
-        certificates <- map firstOutput <$> stoppedAt 2 world export
-        forM_ (take 1 certificates) $ \ref -> do
-            out <- outputOf world ref
-            replaced world [ref] [(ref, withValue (lovelaceOfOutput out) (assetsOfOutput out <> assetsOfOutput out) out)]
-        run <- again world export
-        _ <- succeeded run
-        length (sent run) `shouldBe` 3
-        mintedCertificates run `shouldBe` [0]
-
     forM_ [("two of this event's proof", \name -> [(name, 2)]), ("this event's proof beside another", \name -> [(name, 1), (BS.replicate 32 0x05, 1)])] $ \(label, held) ->
         it ("uses no output that holds " <> label <> " under the proof policy") $ do
             world <- newWorld 1_000

@@ -3,8 +3,9 @@ Module      : Cardano.KERI.Deployment.Registry.Paid
 Description : What an earlier run of a registration paid for and the paying address still holds
 
 A registration that stopped part way leaves chunk certificates, and perhaps the hash proof of its event, at the paying
-address. They are judged from the values of the outputs alone: the policy and the name computed from the event, with
-quantity one. Neither a position, nor an amount, nor anything noted on disk says what an output holds.
+address. They are judged from the values of the outputs alone: the policy and the name computed from the event. A
+certificate counts at quantity one or more, as the premint reads it; a hash proof at exactly one, alone under its policy,
+as a booking burns it. Neither a position, nor an amount of lovelace, nor anything noted on disk says what an output holds.
 -}
 module Cardano.KERI.Deployment.Registry.Paid (
     Paid (..),
@@ -65,8 +66,9 @@ paidAmong deployment export outputs = case lowest proves of
         under (PolicyID (artifactScriptHash (hashProofArtifact deployment))) out == Just (Map.singleton (assetName (inceptionProofName export)) 1)
             && out ^. referenceScriptTxOutL == SNothing
             && out ^. datumTxOutL == Ledger.NoDatum
+    -- at quantity one or more: an output may hold two copies of a certificate that a retried run minted again
     certifies certificate out =
-        (certificatePolicyId deployment >>= \policy -> under policy out >>= Map.lookup (assetName (certificateName certificate))) == Just 1
+        maybe False (>= 1) (certificatePolicyId deployment >>= \policy -> under policy out >>= Map.lookup (assetName (certificateName certificate)))
     under policy out = case out ^. valueTxOutL of
         MaryValue _ (MultiAsset assets) -> Map.lookup policy assets
     assetName = AssetName . SBS.toShort

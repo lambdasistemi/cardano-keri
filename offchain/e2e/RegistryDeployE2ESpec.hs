@@ -48,7 +48,7 @@ spec = do
             (stagedFacadeDevnetStarted True 600 attestedDeployJourney)
     describe "#351 ckeri registry register and fold, then return a request after its deadline, through the installed command" $
         it
-            "deploys, books the same identity twice with one wallet, folds the first with another and delivers the checkpoint, refuses the fold of the second booking, a key the registry already holds, refuses a third registration, refuses a return before the deadline, refuses a booking below the floor at the node's evaluation and accepts it at the floor, and after the deadline a third wallet returns the second booking: the refund address receives all but the tip and the returner keeps it"
+            "deploys, books the same identity twice with one wallet, folds the first with another and delivers the checkpoint, refuses the fold of the second booking, a key the registry already holds, refuses a third registration, refuses a return before the deadline, refuses a booking below the floor at the node's evaluation and accepts it at the floor, and after the deadline a third wallet returns the second booking: the refund address receives all but the tip and the returner keeps it; and two registrations that stopped part way, run again, send only what the chain lacks"
             (stagedFacadeDevnetStarted True 1_200 (registryBookingJourney FoldWithKeyFile))
     describe "#621 ckeri registry booking, fold and return through the external route: staged, inspected, signed offline, sent by Singular" $
         it

@@ -15,7 +15,7 @@ module Cardano.KERI.Deployment.RegistryCommandSpec (spec, settingsIn, settingsFr
 
 import Cardano.Crypto.Hash (hashFromBytes)
 import Cardano.KERI.AID.Application (ApplicationParameters (..), OutputReference (..))
-import Cardano.KERI.CLI (Instructions (..), parseInstructionsFor)
+import Cardano.KERI.CLI (Instructions (..), declaredSwitches, parseInstructionsFor)
 import Cardano.KERI.ChainQuery.ReleaseIdentity (decodeReleaseIdentity)
 import Cardano.KERI.Deployment.Registry (AttestedRegistry (..), RegistryScripts (..), RegistryTerms (..), deriveAttestedRegistryScripts)
 import Cardano.KERI.Deployment.Registry.Attestation (deployedFreshnessPolicy)
@@ -768,26 +768,59 @@ spec = describe "#351 ckeri registry deploy" $ do
                     deployed <- runSaying DeployRecords line
                     deployed `shouldSatisfy` fst
                     map fst <$> settingsKeys name `shouldReturn` ["state-token"]
-        it "refuses a switch given a value, whatever the value, and says no part of it: nothing is read, written, asked or signed" $ do
+        it "refuses a value given to any switch ckeri declares, on every command, and says no part of it: nothing is read, written, asked or signed" $ do
             exe <- builtCommand
             blueprint <- getEnv "KERI_ATTESTED_BLUEPRINT"
             key <- makeAbsolute testKeyFile
             (token, _) <- theRegistry
-            let use = ["registry", "use", "--state-token", textOfValue token]
-                register = ["registry", "register", "--koios-url", "http://koios.invalid", "--network-magic", "42", "--blueprint", blueprint, "--state-token", T.unpack (renderStateToken otherAsset), "--signing-key", key, "--kli-export", "absent.cesr"]
-                cells = [(line, switch, value) | line <- [use, register], switch <- ["--replace", "--yes", "--help", "--version", "--preview"], value <- ["no", "false", "yes", "", fullAddress]]
-            wrong <- fmap concat . forM cells $ \(line, switch, value) ->
+            -- the switches come from the declarations; all of them are named here, so that a reading which loses one cannot pass
+            sort declaredSwitches
+                `shouldBe` sort
+                    [ "--help"
+                    , "-h"
+                    , "--version"
+                    , "--preview"
+                    , "--replace"
+                    , "--yes"
+                    , "--debug-optparse"
+                    , "--run-settings-check"
+                    , "--render-man-page"
+                    , "--render-reference-documentation"
+                    , "--render-nix-options"
+                    , "--query-opt-env-conf-completion"
+                    , "--completion-enriched"
+                    ]
+            let named = ["--koios-url", "http://koios.invalid", "--network-magic", "42", "--blueprint", blueprint, "--state-token", T.unpack (renderStateToken otherAsset)]
+                use = ["registry", "use", "--state-token", textOfValue token]
+                register = ["registry", "register"] <> named <> ["--signing-key", key, "--kli-export", "absent.cesr"]
+                commandLines = [use, register, ["attestation", "read"] <> named, ["status"] <> named, ["checkpoint"] <> named, []]
+                values = ["no", "false", "yes", "", fullAddress]
+                spellings =
+                    [(switch <> "=" <> value, switch) | switch <- declaredSwitches, value <- values]
+                        <> [(switch <> glued, switch) | switch <- declaredSwitches, length switch == 2, glued <- ["no", fullAddress]]
+                        <> [("--settings-capabilities-" <> turn <> "-load-files=no", "--settings-capabilities-" <> turn <> "-NAME") | turn <- ["disable", "enable"]]
+                ran directory args = readCreateProcessWithExitCode (proc exe args){cwd = Just directory, env = Just [("HOME", directory)]} ""
+            wrong <- fmap concat . forM [(line, spelling) | line <- commandLines, spelling <- spellings] $ \(line, (word, switch)) ->
                 withSystemTempDirectory "registry-switch" $ \directory -> do
                     writeFile (directory </> "singular.json") ("{\"state-token\": \"" <> T.unpack (renderStateToken otherAsset) <> "\"}")
                     before <- snapshotOf directory
-                    (ended, out, said) <- readCreateProcessWithExitCode (proc exe (line <> [switch <> "=" <> value])){cwd = Just directory, env = Just [("HOME", directory)]} ""
+                    (ended, out, said) <- ran directory (line <> [word])
                     after <- snapshotOf directory
-                    pure . map ((unwords (take 2 line) <> " " <> switch <> "=" <> value <> ": ") <>) $
+                    pure . map ((unwords (take 2 line) <> " " <> word <> ": ") <>) $
                         ["says a part of the address" | any (`isInfixOf` (out <> said)) addressMarkers]
                             <> ["ends " <> show ended | ended /= ExitFailure 2]
                             <> ["does not say the switch takes no value" | not ((switch <> " takes no value") `isInfixOf` said)]
                             <> ["changed the folder" | before /= after]
             (length wrong, take 8 wrong) `shouldBe` (0, [])
+            -- the word after a flag is its value, whatever it begins with, and a shell completing a half-typed line is answered
+            withSystemTempDirectory "registry-switch" $ \directory -> do
+                (kept, _, _) <- ran directory (use <> ["--config", "-h.json"])
+                written <- doesFileExist (directory </> "-h.json")
+                (asNamed, _, _) <- ran directory (use <> ["--config", "--yes=no"])
+                writtenAsNamed <- doesFileExist (directory </> "--yes=no")
+                (asNamed, writtenAsNamed) `shouldBe` (ExitSuccess, True)
+                (completed, _, _) <- ran directory ["--query-opt-env-conf-completion", "--completion-index", "2", "--completion-word", "ckeri", "--completion-word", "status", "--completion-word", "--help=no"]
+                (kept, written, completed) `shouldBe` (ExitSuccess, True, ExitSuccess)
         it "registry use --replace: writes the state token and removes the other registry's name" $
             inScratch $ \_ file asset token -> do
                 address <- addressOf otherAsset

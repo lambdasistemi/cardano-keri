@@ -616,6 +616,8 @@ data Handled = Handled
     -- ^ the bodies handed over to be sent, by their transaction's identifier
     , handledSeen :: ![T.Text]
     -- ^ the bodies seen on the chain
+    , handledSeedOnly :: ![T.Text]
+    -- ^ the bodies that only make the seed: they publish no script
     , handledBatch :: !Bool
     -- ^ whether every body was built and handed to one batch sent after the run, so that only the batch can say how each went
     , handledStaged :: !Bool
@@ -839,10 +841,14 @@ stoppedLines transactions handled state (CommandFailure _ why fields)
                 _ -> ", " <> show unknown <> " unknown"
     spent
         | landed == 0 = "what was spent is not known until the chain shows it"
+        -- what only made the seed published nothing: its output is an ordinary output of the wallet
+        | published == 0 = "its fee is spent, and the output it made stays in the wallet"
         | passed, landed == 1 = "its fee is spent, and the ada in a script it published is tied up"
-        | passed = "their fees are spent, and the ada in the scripts they published is tied up"
+        | passed = "their fees are spent, and the ada in " <> theirScripts <> " is tied up"
         | landed == 1 = "if its scripts passed, its fee is spent and the ada in a script it published is tied up; if they failed, its collateral is spent instead"
-        | otherwise = "if their scripts passed, their fees are spent and the ada in the scripts they published is tied up; where they failed, collateral is spent instead"
+        | otherwise = "if their scripts passed, their fees are spent and the ada in " <> theirScripts <> " is tied up; where they failed, collateral is spent instead"
+    published = landed - length (filter (`elem` handledSeedOnly handled) onChain)
+    theirScripts = if published == 1 then "a script they published" else "the scripts they published"
     -- the receipt does not say whether a transaction's scripts passed; an output the run itself read on the chain shows they did
     passed = unnamed OnChain == 0 && all (`elem` handledSeen handled) onChain
     answer = listToMaybe [T.unpack said | row <- rows, Just said <- [textOf "ledgerAnswer" row]]

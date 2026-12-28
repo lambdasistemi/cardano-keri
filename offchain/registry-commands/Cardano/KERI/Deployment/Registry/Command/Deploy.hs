@@ -161,6 +161,7 @@ writeDeployment writer tracer opened settings = do
     -- what this run hands over and sees on the chain, for what is said when it stops
     handed <- newIORef []
     seen <- newIORef []
+    seedOnly <- newIORef []
     creationRef <- newIORef Nothing
     -- what the run found on the chain and uses, and how many transactions it had left to send
     planRef <- newIORef (DeployPlan [] (length (stepsFor blueprint)))
@@ -188,13 +189,15 @@ writeDeployment writer tracer opened settings = do
             settled <- readIORef seen
             staged <- readIORef stagedRef
             creation <- readIORef creationRef
+            seeds <- readIORef seedOnly
             let batch = staged && sends && isJust built
-            pure Handled{handledOver = over, handledSeen = settled, handledBatch = batch, handledStaged = staged, handledCreation = creation}
+            pure Handled{handledOver = over, handledSeen = settled, handledSeedOnly = seeds, handledBatch = batch, handledStaged = staged, handledCreation = creation}
     let write = carryingRebuilds rebuilt $ writer tracer opened (rdProvider settings) (rdConfirmTimeout settings) (creationToken hash) $ \run -> do
             let base = deployRuntime run
                 runtime = base{rtRebuilt = noteRebuild rebuilt, rtSettle = noted (if rtStaged base then rtSettle base else counted (rtSettle base))}
                 noted settle name tx = do
                     when (name == stepName CreateRegistry) (noteCreation tx)
+                    when (name == stepName CreateSeed) (modifyIORef' seedOnly (<> [renderTransactionId (transactionId tx)]))
                     settle name tx
                 counted settle name tx = do
                     modifyIORef' handed (<> [renderTransactionId (transactionId tx)])
@@ -288,7 +291,7 @@ writeDeployment writer tracer opened settings = do
     -- what a run does not publish because it is already on the chain: said on the screen, and held by the receipt
     usedLines used =
         ["already on the chain, used: " <> T.unpack (stepName step) <> " " <> renderTxIn ref | (step, ref) <- used]
-            <> [ "keep these outputs unspent: every registry that uses one shares it, and spending it to take its ada back stops them all until the same script is published again"
+            <> [ "keep these outputs unspent: every registry that uses one shares it, and if no other output on the chain carries that script, spending it to take its ada back stops them all"
                | not (null used)
                ]
     usedField used =

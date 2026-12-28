@@ -47,6 +47,8 @@ import Cardano.KERI.Deployment.ReleaseTerms (releaseDeposit, releaseFreezeBond, 
 import Cardano.KERI.Deployment.Script (CheckpointTerms (..), artifactScriptHash, loadBlueprint, scriptHashBytes)
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId, transactionId)
 import Cardano.KERI.TestSupport.Capture (capturing)
+import Cardano.Ledger.Api.Tx.Out (addrTxOutL, coinTxOutL, referenceScriptTxOutL)
+import Cardano.Ledger.BaseTypes (StrictMaybe (SNothing))
 import Cardano.Ledger.Hashes (unsafeMakeSafeHash)
 import Cardano.Ledger.TxIn (TxId (..))
 import Control.Concurrent (threadDelay)
@@ -67,6 +69,7 @@ import Data.Maybe (fromJust, listToMaybe)
 import Data.Set qualified as Set
 import Data.Text qualified as T
 import Data.Text.Encoding (encodeUtf8)
+import Lens.Micro ((^.))
 import Singular.CLI.Failure (CommandFailure (..), failWithFields)
 import Singular.CLI.FlagGroup (Signer (..))
 import Singular.CLI.Receipt (OutcomeClass (..), exitCodeOf)
@@ -1106,7 +1109,7 @@ spec = describe "#351 ckeri registry deploy" $ do
                 receiptList "transactions" (stoppedReceipt again) `shouldBe` Just (map T.unpack (drop 3 (stoppedAccepted again)))
                 fieldOf "alreadyPublished" again `shouldBe` Just (usedEntries (heldOf first))
                 mapM_ (\held -> stoppedSaid again `shouldContain` usedLine held) (heldOf first)
-                stoppedSaid again `shouldContain` "keep these outputs unspent: every registry that uses one shares it, and spending it to take its ada back stops them all until the same script is published again"
+                stoppedSaid again `shouldContain` keepUnspent
                 fieldOf "alreadyPublished" first `shouldBe` Nothing
                 stoppedSaid first `shouldSatisfy` (not . ("already on the chain" `isInfixOf`))
                 stoppedSaid first `shouldSatisfy` (not . ("keep these outputs" `isInfixOf`))
@@ -1124,7 +1127,7 @@ spec = describe "#351 ckeri registry deploy" $ do
                 let (before, after) = T.breakOn "submitting now" (T.pack (stoppedSaid run))
                 after `shouldSatisfy` (not . T.null)
                 T.unpack before `shouldContain` "already on the chain, used: publish-booking-attestation "
-                T.unpack before `shouldContain` "keep these outputs unspent: every registry that uses one shares it, and spending it to take its ada back stops them all until the same script is published again"
+                T.unpack before `shouldContain` keepUnspent
         it "says the same of a run that stops after using them, and counts only the transactions of its own" $ do
             blueprintPath <- getEnv "KERI_ATTESTED_BLUEPRINT"
             withSystemTempDirectory "registry-command" $ \directory -> do
@@ -1135,10 +1138,32 @@ spec = describe "#351 ckeri registry deploy" $ do
                 stoppedOutcome again `shouldBe` Left (exitCodeOf LedgerRefusal)
                 fieldOf "alreadyPublished" again `shouldBe` Just (usedEntries (heldOf first))
                 mapM_ (\held -> stoppedSaid again `shouldContain` usedLine held) (heldOf first)
-                stoppedSaid again `shouldContain` "keep these outputs unspent: every registry that uses one shares it, and spending it to take its ada back stops them all until the same script is published again"
+                stoppedSaid again `shouldContain` keepUnspent
                 stoppedSaid again `shouldContain` "2 of its 7 transactions are on the chain"
                 stoppedSaid again `shouldContain` "the same command can be typed again: it uses the scripts this wallet already published and publishes only the others"
                 stoppedSaid again `shouldSatisfy` (not . ("publishes everything anew" `isInfixOf`))
+        it "says a seed made alone spent its fee, and counts as tied up only what was published" $ do
+            blueprintPath <- getEnv "KERI_ATTESTED_BLUEPRINT"
+            forM_
+                [ (0 :: Int, "1 of its 4 transactions is on the chain: its fee is spent, and the output it made stays in the wallet")
+                , (1, "2 of its 4 transactions are on the chain: their fees are spent, and the ada in a script they published is tied up")
+                , (2, "3 of its 4 transactions are on the chain: their fees are spent, and the ada in the scripts they published is tied up")
+                ]
+                $ \(published, said) -> withSystemTempDirectory "registry-command" $ \directory -> withSystemTempDirectory "registry-command" $ \next -> do
+                    chainRef <- newIORef (newChain walletOutputs)
+                    _ <- keyRun blueprintPath chainRef directory noFaults
+                    -- the wallet as a run can leave it: what it published, and one other output
+                    let carriesScript out = out ^. referenceScriptTxOutL /= SNothing
+                        keepOne chain =
+                            let (scripts, rest) = Map.partition carriesScript (chainOutputs chain)
+                                largest = last (sortOn ((^. coinTxOutL) . snd) [held | held@(_, out) <- Map.toList rest, out ^. addrTxOutL == walletAddress])
+                             in chain{chainOutputs = uncurry Map.insert largest scripts}
+                    modifyIORef' chainRef keepOne
+                    submitted <- chainSubmissions <$> readIORef chainRef
+                    stopped <- stoppedOver blueprintPath chainRef (scripted noFaults{rejectSubmissionAt = Just (submitted + 1 + published)} chainRef) (\over body -> listing over >>= body . runOver) (settingsIn blueprintPath next)
+                    (stoppedReceipt stopped, stoppedSaid stopped) `shouldSatisfy` ((said `isInfixOf`) . snd)
+                    stoppedOutcome stopped `shouldBe` Left (exitCodeOf LedgerRefusal)
+                    when (published == 0) $ stoppedSaid stopped `shouldNotContain` "tied up"
         it "is not what a run signed from a vault does: it publishes everything, over the same chain, and names nothing as used" $ do
             blueprintPath <- getEnv "KERI_ATTESTED_BLUEPRINT"
             withSystemTempDirectory "registry-command" $ \directory -> do
@@ -1665,6 +1690,10 @@ costOfRunningAgain = "it publishes everything anew, so the wallet needs the whol
 -- | The same for a deploy signed with a key file, which looks for what it published before.
 costOfRunningAgainWithKeyFile :: String
 costOfRunningAgainWithKeyFile = "it uses the scripts this wallet already published and publishes only the others"
+
+-- | What is said of the outputs a deploy uses and does not publish.
+keepUnspent :: String
+keepUnspent = "keep these outputs unspent: every registry that uses one shares it, and if no other output on the chain carries that script, spending it to take its ada back stops them all"
 
 {- | What is said of what was spent for transactions on the chain whose outputs the run did not read itself: the receipt does not say
 whether their scripts passed.

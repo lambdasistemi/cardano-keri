@@ -1,4 +1,5 @@
 {-# LANGUAGE LambdaCase #-}
+{-# LANGUAGE MultiWayIf #-}
 
 {- |
 Module      : Cardano.KERI.Deployment.Registry.Command.Line
@@ -24,6 +25,7 @@ module Cardano.KERI.Deployment.Registry.Command.Line (
     readRegistryLine,
     readRegistryLineFrom,
     readRegistryLineIn,
+    settingsNameRefusal,
     readRegistryRequestIn,
     ckeriBinary,
     retiredSources,
@@ -40,6 +42,7 @@ module Cardano.KERI.Deployment.Registry.Command.Line (
     traceDefaultStated,
 ) where
 
+import Cardano.KERI.Deployment.Registry.Addresses (refusedAsAddress, withoutSecrets)
 import Cardano.KERI.Deployment.Registry.Command.Advance (RegistryAdvanceSettings (..))
 import Cardano.KERI.Deployment.Registry.Command.Attestation (AttestationBurnSettings (..), AttestationMintSettings (..), AttestationPublishSettings (..), AttestationReadSettings (..))
 import Cardano.KERI.Deployment.Registry.Command.Common (attestationNameOf, notAnAttestationName)
@@ -50,18 +53,19 @@ import Cardano.KERI.Deployment.Registry.Command.Register (RegistryRegisterSettin
 import Cardano.KERI.Deployment.Registry.Command.Retired (retiredName, retiredSentence, retiredVariableNames)
 import Cardano.KERI.Deployment.Registry.Command.Return (RegistryReturnSettings (..))
 import Cardano.KERI.Deployment.Registry.Command.RulesPackage (RegistryRulesPackageSettings (..))
+import Cardano.KERI.Deployment.Registry.Command.Use (RegistryUseSettings (..), leadsToAddress)
 import Cardano.KERI.Deployment.Registry.Provider (networkTimeNeedsValue, nonEmptyDirectory)
 import Control.Applicative ((<|>))
 import Control.Monad (forM_, join, unless, when)
 import Data.Bifunctor (first)
 import Data.Either (isRight)
-import Data.List ((\\))
-import Data.Maybe (isJust, listToMaybe, mapMaybe)
+import Data.List (find, isInfixOf, stripPrefix, (\\))
+import Data.Maybe (fromMaybe, isJust, isNothing, listToMaybe, mapMaybe)
 import Data.Text qualified as T
 import Data.Version (Version)
 import Data.Word (Word32)
 import Paths_cardano_keri (version)
-import Singular.CLI.Command (CLIError (..), InvocationBinary (..), loadInvocationSourcesFor, readInvocationFrom, refusalHint, renderCLIError, retiredEnvironment)
+import Singular.CLI.Command (CLIError (..), InvocationBinary (..), loadInvocationSourcesFor, readInvocationFrom, refusalHint, renderCLIErrorFor, retiredEnvironment)
 import Singular.CLI.Declared (blueprint, nodeShape, registryShape, signerShape, traceFormat, traceLevel, traceTo)
 import Singular.CLI.FlagGroup (
     Signer (..),
@@ -79,14 +83,16 @@ import Singular.CLI.Options (
     Program (..),
     Raw (..),
     Shape (..),
+    defaultConfigFile,
     helpText,
     hintLines,
     identityLine,
     resolvePath,
+    switch',
     valued,
  )
 import Singular.CLI.RegistryReading (RegistryRefusal (..), completeRegistry)
-import Singular.CLI.Sources (Sources (..), noSources)
+import Singular.CLI.Sources (Sources (..), configPath, noSources)
 import Singular.CLI.Trace (TraceRequest, noTraceRequest)
 import Singular.CLI.Version (builtCommit, stampedEnvironment)
 import Singular.CLI.WalletMount (walletIdentityLine)
@@ -221,7 +227,7 @@ ckeriBinary =
     InvocationBinary
         { binaryProgram = ckeriProgram
         , binaryValued = commonFlagGroup <> allOwn <> traceFlags <> ["--config", "--wallet-config"]
-        , binarySwitches = commonSwitches <> ["--version"]
+        , binarySwitches = commonSwitches <> ["--version", "--replace", "--yes"]
         , binaryRetiredEnvironment = retiredSources
         }
 
@@ -254,7 +260,7 @@ readRegistryLineFrom sources args = do
             ["registry", "rules-package"] -> Right RulesPackage
             -- a word may be an address pasted out of its flag: it is repeated as Singular repeats one
             _ -> Left (UnknownCommand (map shownWord ws))
-        let accepted = commonTaken verb <> ownFlags verb <> commonSwitches <> ["--config", "--wallet-config"]
+        let accepted = commonTaken verb <> ownFlags verb <> ["--yes" | verb == Register] <> commonSwitches <> ["--config", "--wallet-config"]
         forM_ flags $ \(flag, _) ->
             unless (flag `elem` accepted) $
                 Left (BadValue flag ("is not accepted by " <> verbGroup verb <> " " <> verbName verb))
@@ -304,7 +310,7 @@ is given by the environment, then by the file, and a retired variable is refused
 readRegistryLineIn :: [(String, String)] -> [String] -> IO (Either CLIError RegistryLine)
 readRegistryLineIn environment args = do
     sources <- loadInvocationSourcesFor ckeriBinary environment args
-    pure (withEnvironmentRules environment . withEnvironmentBlueprint environment <$> readRegistryLineFrom sources args)
+    pure (withEnvironmentConfig environment . withEnvironmentRules environment . withEnvironmentBlueprint environment <$> readRegistryLineFrom sources args)
 
 -- | What a registry command line asks for: a page to print, or a line to run.
 data RegistryRequest
@@ -312,6 +318,8 @@ data RegistryRequest
       AskedHelp String
     | -- | a line the command is read from
       RunLine RegistryLine
+    | -- | @ckeri registry use@, which reads no chain and takes no signer
+      RunUse RegistryUseSettings
     deriving stock (Show)
 
 {- | The shipped command's reading of a registry command line. A request for help (@--help@, @-h@) or for the version (@--version@) is answered before any source is read: no configuration file is opened, no
@@ -322,7 +330,60 @@ readRegistryRequestIn environment args = case askedFor args of
     Just page -> pure (Right (AskedHelp page))
     Nothing -> case retiredRefusal environment args of
         Just refused -> pure (Left refused)
-        Nothing -> fmap RunLine <$> readRegistryLineIn environment args
+        Nothing ->
+            settingsNameRefusal environment args >>= \case
+                Just refused -> pure (Left refused)
+                Nothing -> case readUse environment args of
+                    Just used -> pure (RunUse <$> used)
+                    Nothing -> fmap RunLine <$> readRegistryLineIn environment args
+
+{- | The refusal of a settings file named by an address, or by a link that leads to one, for every command that reads a
+settings file. The name is the one @--config@ gives among these words, else the one @SINGULAR_CONFIG@ holds, else
+@singular.json@; a command with no @--config@ is given no words. It opens no file and says nothing of the address.
+-}
+settingsNameRefusal :: [(String, String)] -> [String] -> IO (Maybe CLIError)
+settingsNameRefusal environment args = do
+    byFlag <- or <$> mapM (refusedAsAddress "") typed
+    byVariable <- if null typed then maybe (pure False) (refusedAsAddress "") variable else pure False
+    if
+        | byFlag -> refused "--config"
+        | byVariable -> refused "SINGULAR_CONFIG"
+        | otherwise -> firstLeading (if null typed then [fromMaybe defaultConfigFile variable] else typed)
+  where
+    refused name = pure (Just (BadValue name "names an address, not a settings file"))
+    typed = configsOf args
+    variable = configPath environment (Raw [] [])
+    -- read from the words themselves, so that a line refused for anything else is judged too
+    configsOf = \case
+        "--config" : path : rest -> path : configsOf rest
+        word : rest -> maybe id (:) (stripPrefix "--config=" word) (configsOf rest)
+        [] -> []
+    firstLeading = \case
+        [] -> pure Nothing
+        path : rest ->
+            leadsToAddress path >>= \leads ->
+                if leads then pure (Just (BadValue path "is a link that leads to an address")) else firstLeading rest
+
+{- | The settings of @ckeri registry use@, when the line is one. It takes no chain and no signer, and no file or variable fills it: of its
+surroundings it reads only the name of the settings file, so a file that does not exist yet is no refusal.
+-}
+readUse :: [(String, String)] -> [String] -> Maybe (Either CLIError RegistryUseSettings)
+readUse environment args = case readInvocationFrom ckeriBinary Right (const False) (noSources stampedOnly) args of
+    Right (raw@(Raw ["registry", "use"] _), tracing) -> Just (traceRefused tracing >> settings raw)
+    _ -> Nothing
+  where
+    refuse flag = Left (BadValue flag "is not accepted by registry use")
+    traceRefused tracing = unless (tracing == noTraceRequest) $ refuse (fromMaybe "--trace" (find (`elem` traceFlags) args))
+    settings raw@(Raw _ flags) = do
+        forM_ flags $ \(flag, _) -> unless (flag `elem` ["--state-token", "--replace", "--config"]) $ refuse flag
+        spelling <- maybe (Left (MissingFlag "--state-token")) Right (join (lookup "--state-token" flags))
+        token <- first (BadValue "--state-token" . T.unpack) (parseStateToken (T.pack spelling))
+        pure
+            RegistryUseSettings
+                { ruStateToken = token
+                , ruSettingsFile = fromMaybe defaultConfigFile (configPath environment raw)
+                , ruReplace = isJust (lookup "--replace" flags)
+                }
 
 {- | The page a line asks for, if it asks for one: the help page of the command or group it names (the nearest group when it names none that exists) for @--help@ or @-h@, the identity line for
 @--version@. The line is read over no source; a line that cannot be read, or that asks for neither, is left to the full reading.
@@ -351,6 +412,12 @@ withEnvironmentRules environment line = case (join (lookup "--rules" (lineFlags 
     (Nothing, Just path) | not (null path), lineVerb line == RulesPackage -> line{lineFlags = lineFlags line <> [("--rules", Just path)]}
     _ -> line
 
+-- | The settings file of a deploy that names none by flag is the one SINGULAR_CONFIG names, where it records the registry it makes.
+withEnvironmentConfig :: [(String, String)] -> RegistryLine -> RegistryLine
+withEnvironmentConfig environment line = case configPath environment (Raw [] (lineFlags line)) of
+    Just path | lineVerb line == Deploy, isNothing (lookup "--config" (lineFlags line)) -> line{lineFlags = lineFlags line <> [("--config", Just path)]}
+    _ -> line
+
 -- | What a refused line ends with: the exit status of the class Singular gives a refused command line, and the lines printed.
 refusalOutcome :: [String] -> CLIError -> (ExitCode, [String])
 refusalOutcome args err = (refusalExit, refusalLines args err)
@@ -368,12 +435,29 @@ retiredRefusal environment args =
 renderRefusal :: CLIError -> String
 renderRefusal = \case
     RemovedSetting name | Just sentence <- retiredSentence name -> sentence
-    err -> renderCLIError err
+    err -> renderCLIErrorFor "ckeri" err
 
 -- | A refusal as Singular's binary prints it: the text behind the program name, then the hints the command line earns.
 refusalLines :: [String] -> CLIError -> [String]
 refusalLines args err =
-    ("ckeri: " <> renderRefusal err) : refusalHint err <> blueprintVariableHint err <> hintLines ckeriProgram args
+    map (withoutSecrets args) $
+        ("ckeri: " <> renderRefusal (givenTwice args err)) : elsewhere <> blueprintVariableHint err <> hintLines ckeriProgram args
+  where
+    -- where else a missing setting may be given; registry use reads its line alone, so it is offered nowhere else
+    elsewhere
+        | ["registry", "use"] `isInfixOf` args = []
+        | otherwise = refusalHint err
+
+{- | The shared wallet reading takes a setting once and names a second one as words it did not read, with its value. An option the line holds twice is said
+as that, with no value; any other such refusal, two signers among them, stands.
+-}
+givenTwice :: [String] -> CLIError -> CLIError
+givenTwice args = \case
+    ConfigRefused why
+        | Just (name : _) <- words <$> stripPrefix "Unrecognised args: " why
+        , length [() | argument <- args, takeWhile (/= '=') argument == name] > 1 ->
+            BadValue name "is given twice: give it once"
+    err -> err
 
 {- | The line every help page of ckeri opens with and the first row of @ckeri --version@: the version given and the commit stamped into
 the executable, or @unknown@ in a build nobody stamped.
@@ -403,7 +487,7 @@ ckeriProgram =
         , programSummary = "Register and rotate KERI identities on Cardano."
         , programVersion = version
         , programNodes =
-            [ Group "registry" "Create and use a registry of KERI identities" [] (map leaf registryVerbs)
+            [ Group "registry" "Create and use a registry of KERI identities" [] (map leaf registryVerbs <> [useLeaf])
             , Group "attestation" "Attest the freshness of a checkpoint, and read, and burn, the attestations" [] (map leaf attestationVerbs)
             ]
         , programFooter = []
@@ -415,15 +499,36 @@ ckeriProgram =
                 { leafName = verbName verb
                 , leafSummary = summary verb
                 , leafDescription = []
-                , leafShape = Each (([signerShape | spends verb]) <> [nodeShape, Takes blueprint] <> [registryShape | verb /= Deploy] <> map own (ownShapes verb) <> [tracingShape])
+                , leafShape = Each (([signerShape | spends verb]) <> [nodeShape, Takes blueprint] <> [registryShape | verb /= Deploy] <> map own (ownShapes verb) <> [Takes (switch' "--yes" "Book although a booking is already pending for the identifier, without being asked") | verb == Register] <> [tracingShape])
                 , leafWord = Nothing
                 , leafEnvironment = []
                 , leafExamples = []
                 , leafNotes = notes verb
                 }
+    useLeaf =
+        Runs
+            Leaf
+                { leafName = "use"
+                , leafSummary = "Record a registry's state token in the settings file"
+                , leafDescription =
+                    [ "Writes state-token to the settings file, so that the commands after it need no --state-token."
+                    , "The file is the one --config names, else SINGULAR_CONFIG, else singular.json in the current folder."
+                    , "It is created when there is none, and its other keys stay. No chain is read and nothing is signed."
+                    ]
+                , leafShape =
+                    Each
+                        [ Needs (valued "--state-token" "POLICY.NAME" "The registry, by the state token its deploy printed")
+                        , Takes (switch' "--replace" "Replace the other registry the file names; without it such a file is not changed")
+                        ]
+                , leafWord = Nothing
+                , leafEnvironment = []
+                , leafExamples = ["ckeri registry use --state-token POLICY.NAME"]
+                , leafNotes = ["Exit status 0: the file names the registry. Exit status 10: the file was not written, and the message says why."]
+                }
     notes verb =
         ["With --signing-key-vault the passphrase is asked for at the terminal, once, with the echo off; --passphrase-fd N reads it from a descriptor, for scripts." | spends verb]
             <> ["--blueprint is the compiled validators (plutus.json) of the release; when it is not given the variable CKERI_BLUEPRINT names it."]
+            <> ["Once the registry is on the chain its state token is written to the settings file (--config, else SINGULAR_CONFIG, else singular.json here), where the next commands read it; a file that names another registry is not changed." | verb == Deploy]
     summary = \case
         Deploy -> "Create a fresh registry"
         Register -> "Book a registration"
@@ -541,6 +646,7 @@ registrySettingsOf line = case lineVerb line of
                 <*> requiredInteger "--process-time"
                 <*> requiredInteger "--booking-width"
                 <*> (fromInteger <$> requiredInteger "--max-equivocators")
+                <*> pure (fromMaybe defaultConfigFile (value "--config"))
     Register ->
         fmap RegisterSettingsOf $
             RegistryRegisterSettings
@@ -552,6 +658,7 @@ registrySettingsOf line = case lineVerb line of
                 <*> lineRegistry line
                 <*> required "--kli-export"
                 <*> optionalInteger "--deposit"
+                <*> pure (isJust (lookup "--yes" (lineFlags line)))
     Advance ->
         fmap AdvanceSettingsOf $
             RegistryAdvanceSettings

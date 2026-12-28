@@ -588,8 +588,8 @@
 
           # The two statements of the signer (nothing but payments, only the deployment's scripts) as rules, over the devnet transactions of the necessity study as
           # they were built and as altered. The script fails when an altered transaction is not reported by each rule, when a transaction as built is (except the two that pay a payee, whose altered body must report outputs the report as built lacks), and
-          # carries its own controls (a folder with no rule, the altered transaction with its additions named, a malformed overlay). A second script does the same for the rule on what a
-          # transaction carries outside its inputs and outputs.
+          # carries its own controls (a folder with no rule, the altered transaction with its additions named, a malformed overlay). Five more scripts do the same for how the payment rule reads a refund address, for the rule on the refund address of a booking, for the rule on the scripts
+          # that run, for the rule on the tokens of the registry and for the rule on what a transaction carries outside its inputs and outputs.
           signer-rules-runner = pkgs.writeShellApplication {
             name = "signer-rules";
             runtimeInputs = [
@@ -597,6 +597,7 @@
               pkgs.bash
               pkgs.coreutils
               pkgs.diffutils
+              pkgs.findutils
               pkgs.gawk
               pkgs.gnugrep
               pkgs.gnused
@@ -606,6 +607,13 @@
             ];
             text = ''
               bash ${../scripts/check-signer-rules.sh} ${../rules}
+              bash ${../scripts/check-refund-address-rule.sh} ${../rules} ${../scripts/rule-addresses.sh}
+              bash ${../scripts/check-booking-refund-rule.sh} ${../rules} ${../scripts/rule-addresses.sh}
+              bash ${../scripts/check-only-the-deployments-scripts-rule.sh} ${../rules}
+              bash ${../scripts/check-only-registry-tokens-rule.sh} ${../rules}
+              bash ${
+                ../scripts/check-openings-refused.sh
+              } ${../rules} ${../rules-packages}
               bash ${../scripts/check-outside-the-outputs-rule.sh} ${../rules}
               bash ${../scripts/check-fee-and-collateral-warnings.sh} ${../rules}
             '';
@@ -1520,6 +1528,25 @@
                   [ "#553 ckeri registry fold signed with a wallet vault" ];
                 protocol11 = wideWindowGenesis;
               };
+              registry-signed-exports = {
+                # The signed exports of the spellings keripy admits: six inceptions booked and folded with the installed commands, four rotations submitted, two bookings refused.
+                matches = [
+                  "#607 the signed exports of the spellings keripy admits"
+                ];
+                protocol11 = wideWindowGenesis;
+              };
+              registry-stake-refund = {
+                # A return to a refund address with a stake part, accepted by the chain, judged with the shipped rules by the wallet of who returns it.
+                matches = [ "#769 a return to a refund address with a stake part" ];
+                protocol11 = externalWindowGenesis;
+              };
+              registry-plain-refund = {
+                # The control of registry-stake-refund, on a registry of its own: most of each journey is waiting for a request's deadline on the chain, and the two one after the other took 1,469 s of the 1,800
+                # an example may take.
+                matches =
+                  [ "#769 a return to a refund address without a stake part" ];
+                protocol11 = externalWindowGenesis;
+              };
               suspension = {
                 # The suspension of a checkpoint on a bonded claim, on one registry deployed with a claim window of forty seconds: refutation, settlement, top-up and lift.
                 matches =
@@ -1603,6 +1630,9 @@
               "registry-external-advance"
               "registry-attestation"
               "registry-vault-fold"
+              "registry-stake-refund"
+              "registry-plain-refund"
+              "registry-signed-exports"
               "suspension"
               "double-satisfaction-return"
               "double-satisfaction-pair"
@@ -1640,12 +1670,6 @@
                   reason =
                     "a measurement of the margins of a rotation and a freeze with one more reference input, run by nix run .#e2e-reference-input-margins";
                 }
-                {
-                  fragment =
-                    "#607 the signed exports of the spellings keripy admits";
-                  reason =
-                    "run by no job and no app: https://github.com/lambdasistemi/cardano-keri/issues/642";
-                }
               ]);
             # Changed copies of real shards, for the controls of the coverage check: a shard that lost its first match, a shard that gained a match another shard has, and a
             # shard that gained the match of an excluded example. Each is the same program as a shard, built by the same function.
@@ -1666,9 +1690,8 @@
               excluded = {
                 name = "cage-smokes";
                 shard = e2eShards.cage-smokes // {
-                  matches = e2eShards.cage-smokes.matches ++ [
-                    "#607 the signed exports of the spellings keripy admits"
-                  ];
+                  matches = e2eShards.cage-smokes.matches
+                    ++ [ "#351 measurement: " ];
                 };
               };
             };

@@ -48,8 +48,8 @@ def long_denominator(digits):
     """An inception of two keys whose current threshold is the weight 1 beside a zero weight over a denominator of `digits` nines.
 
     The event is the longest shape the 1,024-byte event cap admits for a denominator (no next keys, no witnesses), signed by the first
-    key, which alone satisfies the threshold. It is not part of the admission corpus: it is the input of the booking journey that
-    refuses a booking whose threshold spells more denominator digits than the stated limit of a booking.
+    key, which alone satisfies the threshold. It is not part of the admission corpus: the booking journey books it, and refuses
+    one of 800 digits, which it makes itself, because that booking needs more memory than a transaction may use.
     """
     cur = ka.signers("long-denominator-cur", 2)
     raw = ka.icp([s.verfer.qb64 for s in cur], kt=["1", "0/" + "9" * digits], ndigs=[], nt="0", wits=[], toad=0)

@@ -11,6 +11,10 @@ The Koios submit service can answer a submission with a provider error (for exam
 
 For a bundle signed outside the run, running `ckeri wallet submit` again with the same bundle and witnesses sends only what the chain does not hold (the help of `ckeri wallet submit`).
 
+## A deploy whose answer was lost
+
+A `ckeri registry deploy` that stopped names what it knows of its registry in the receipt's `registryCreation`. With `unknown`, run the line in `statusCommand` before resending, signing or deploying anything: a `checkpoint` line in its answer means the registry exists (`journey-deploy.md`, "When the deploy stops").
+
 ## A write signed in the run from a vault
 
 A `ckeri registry` or `ckeri attestation` command that signs from a vault (`--signing-key-vault`) builds the whole write, saves it as a bundle, signs it and sends it in one run. A direct `ckeri wallet send` from a vault saves no bundle: see the last section. **The signatures are never written to disk**, so after a provider failure there are no signed bytes to resend: sign the saved bundle again and submit that.

@@ -1,5 +1,6 @@
 import CardanoKeri.Application
 import CardanoKeri.CheckpointDatumVectors
+import CardanoKeri.ParsedBytes
 import CardanoKeri.RequestLifecycleVectors
 import Lean
 
@@ -107,15 +108,176 @@ def economicsOf (published : PublishedRelease) : CardanoKeri.ReleaseEconomics :=
 /-- The network the vectors run on: the test network. -/
 def network : Nat := 0
 
-/-- The ledger bytes a checkpoint datum records for a request's refund
-address: a Plutus `Address` with a key or script payment credential and no
-stake credential, as the enterprise address on the test network. Any other
-address has none here. -/
-def refundTo (address : Nat) : Option Nat :=
-  match CheckpointDatum.ofBytes? (unpack address) with
-  | some (.constr 0 [.constr kind [.bytes hash], .constr 1 []]) =>
-    if kind ≤ 1 ∧ hash.length = 28 then some (pack (((6 + kind) * 16 + network) :: hash)) else none
-  | _ => none
+/-- A Plutus `Address` with no stake credential, of a payment credential of a kind (0 a key, 1 a script). -/
+def plainAddress (kind : Nat) (hash : List Nat) : CheckpointDatum.Data :=
+  .constr 0 [.constr kind [.bytes hash], .constr 1 []]
+
+/-- A stake part `Inline(credential)`, of a credential of a kind (0 a key, 1 a script). -/
+def stakePart (kind : Nat) (hash : List Nat) : CheckpointDatum.Data :=
+  .constr 0 [.constr kind [.bytes hash]]
+
+/-- The whole address a request's refund address names, a Plutus `Address`: with a stake part, the
+payment credential in the form an output's credential is written in (the address with no stake part)
+and the stake part; otherwise the number itself with no stake part. -/
+def addressOf (raw : Nat) : Address :=
+  match CheckpointDatum.ofBytes? (unpack raw) with
+  | some (.constr 0 [credential, .constr 0 [stake]]) =>
+    ⟨CheckpointDatum.raw (.constr 0 [credential, .constr 1 []]), some (CheckpointDatum.raw stake)⟩
+  | _ => ⟨raw, none⟩
+
+theorem addressOf_plain (raw : Nat) (plain : (addressOf raw).stakingCredential = none) :
+    (addressOf raw).paymentCredential = raw := by
+  unfold addressOf at *
+  split at plain
+  · simp at plain
+  · rfl
+
+/-- The payment credential of a whole address, written alone, reads as that credential with no stake
+part: what is read from a number is written back byte for byte (`ofBytes?_written_again`). -/
+theorem addressOf_credential (raw : Nat) :
+    addressOf (addressOf raw).paymentCredential = ⟨(addressOf raw).paymentCredential, none⟩ := by
+  rcases read : CheckpointDatum.ofBytes? (unpack raw) with _ | d
+  · have plain : addressOf raw = ⟨raw, none⟩ := by simp [addressOf, read]
+    rw [plain]; exact plain
+  · by_cases staked : ∃ credential stake, d = .constr 0 [credential, .constr 0 [stake]]
+    · obtain ⟨credential, stake, rfl⟩ := staked
+      have whole := CheckpointDatum.ofBytes?_bytewise (CheckpointDatum.unpack_bytes raw) read
+      have alone : (CheckpointDatum.Data.constr 0 [credential, .constr 1 []]).Bytewise := by
+        simp only [CheckpointDatum.Data.Bytewise, CheckpointDatum.itemsBytewise] at whole ⊢
+        exact ⟨whole.1, trivial, trivial⟩
+      have again := CheckpointDatum.ofBytes?_written_again alone
+      simp [addressOf, read, again]
+    · have plain : addressOf raw = ⟨raw, none⟩ := by
+        unfold addressOf
+        rw [read]
+        split
+        · rename_i credential stake same
+          exact absurd ⟨credential, stake, Option.some.inj same⟩ staked
+        · rfl
+      rw [plain]; exact plain
+
+/-- The credential a number carries, when the number is exactly the serialisation `shape` writes of
+it: its kind and its 28 bytes. -/
+def credentialIn (shape : Nat → List Nat → CheckpointDatum.Data)
+    (read : CheckpointDatum.Data → Option (Nat × List Nat)) (raw : Nat) : Option (Nat × List Nat) :=
+  match (CheckpointDatum.ofBytes? (unpack raw)).bind read with
+  | some (kind, hash) =>
+    if kind ≤ 1 ∧ hash.length = 28 ∧ hash.all (· < 256) = true ∧ CheckpointDatum.raw (shape kind hash) = raw
+    then some (kind, hash) else none
+  | none => none
+
+def paymentCredentialOf : Nat → Option (Nat × List Nat) :=
+  credentialIn plainAddress fun
+    | .constr 0 [.constr kind [.bytes hash], .constr 1 []] => some (kind, hash)
+    | _ => none
+
+def stakeCredentialOf : Nat → Option (Nat × List Nat) :=
+  credentialIn stakePart fun
+    | .constr 0 [.constr kind [.bytes hash]] => some (kind, hash)
+    | _ => none
+
+/-- The ledger bytes of an address on the test network (`refund.ledger_bytes`): the header (the
+address type in the high half, the network in the low one), the payment credential's 28 bytes and,
+for an address with a stake part, the stake credential's 28 bytes. A pointer has none. -/
+def ledgerBytes (a : Address) : Option Nat :=
+  match paymentCredentialOf a.paymentCredential, a.stakingCredential with
+  | some (kind, hash), none => some (pack (((6 + kind) * 16 + network) :: hash))
+  | some (kind, hash), some stake => (stakeCredentialOf stake).map fun (stakeKind, stakeHash) =>
+      pack (((kind + 2 * stakeKind) * 16 + network) :: (hash ++ stakeHash))
+  | none, _ => none
+
+theorem credentialIn_some {shape read} {raw kind : Nat} {hash : List Nat}
+    (h : credentialIn shape read raw = some (kind, hash)) :
+    kind ≤ 1 ∧ hash.length = 28 ∧ CardanoKeri.ConsumerIdentity.Bytes.Bytes hash ∧
+      CheckpointDatum.raw (shape kind hash) = raw := by
+  unfold credentialIn at h
+  split at h
+  · split at h
+    · rename_i guards
+      obtain ⟨kindLe, long, bytes, canonical⟩ := guards
+      simp only [Option.some.injEq, Prod.mk.injEq] at h
+      obtain ⟨rfl, rfl⟩ := h
+      exact ⟨kindLe, long, fun b member => by simpa using List.all_eq_true.mp bytes b member, canonical⟩
+    · simp at h
+  · simp at h
+
+/-- An address with ledger bytes is written from its credentials, and its ledger bytes are bytes. -/
+theorem ledgerBytes_some {a : Address} {bytes : Nat} (h : ledgerBytes a = some bytes) :
+    ∃ kind hash, kind ≤ 1 ∧ hash.length = 28 ∧ CardanoKeri.ConsumerIdentity.Bytes.Bytes hash ∧
+      a.paymentCredential = CheckpointDatum.raw (plainAddress kind hash) ∧
+      ((a.stakingCredential = none ∧ bytes = pack (((6 + kind) * 16 + network) :: hash)) ∨
+       ∃ stakeKind stakeHash, stakeKind ≤ 1 ∧ stakeHash.length = 28 ∧
+         CardanoKeri.ConsumerIdentity.Bytes.Bytes stakeHash ∧
+         a.stakingCredential = some (CheckpointDatum.raw (stakePart stakeKind stakeHash)) ∧
+         bytes = pack (((kind + 2 * stakeKind) * 16 + network) :: (hash ++ stakeHash))) := by
+  unfold ledgerBytes at h
+  split at h
+  · rename_i kind hash payment none_
+    obtain ⟨kindLe, long, isBytes, written⟩ := credentialIn_some payment
+    simp only [Option.some.injEq] at h
+    exact ⟨kind, hash, kindLe, long, isBytes, written.symm, Or.inl ⟨none_, h.symm⟩⟩
+  · rename_i kind hash stake payment some_
+    obtain ⟨kindLe, long, isBytes, written⟩ := credentialIn_some payment
+    obtain ⟨⟨stakeKind, stakeHash⟩, read, same⟩ := Option.map_eq_some_iff.mp h
+    obtain ⟨stakeKindLe, stakeLong, stakeIsBytes, stakeWritten⟩ := credentialIn_some read
+    exact ⟨kind, hash, kindLe, long, isBytes, written.symm, Or.inr ⟨stakeKind, stakeHash, stakeKindLe,
+      stakeLong, stakeIsBytes, by rw [some_, stakeWritten], same.symm⟩⟩
+  · simp at h
+
+/-- **Two addresses with the same ledger bytes are one address**: the header fixes the kind of each
+credential and whether there is a stake part, and the hashes follow it. -/
+theorem ledgerBytes_injective (a b : Address) (bytes : Nat) (ha : ledgerBytes a = some bytes)
+    (hb : ledgerBytes b = some bytes) : a = b := by
+  have header : ∀ (n : Nat) (rest : List Nat), n < 256 →
+      CardanoKeri.ConsumerIdentity.Bytes.Bytes rest →
+      CardanoKeri.ConsumerIdentity.Bytes.Bytes (n :: rest) := by
+    intro n rest small isBytes x member
+    rcases List.mem_cons.mp member with rfl | inRest
+    · exact small
+    · exact isBytes x inRest
+  have joined : ∀ (l r : List Nat), CardanoKeri.ConsumerIdentity.Bytes.Bytes l →
+      CardanoKeri.ConsumerIdentity.Bytes.Bytes r → CardanoKeri.ConsumerIdentity.Bytes.Bytes (l ++ r) := by
+    intro l r hl hr x member
+    rcases List.mem_append.mp member with inL | inR
+    · exact hl x inL
+    · exact hr x inR
+  obtain ⟨k, h, kLe, hLong, hBytes, hPay, stakeA⟩ := ledgerBytes_some ha
+  obtain ⟨k', h', kLe', hLong', hBytes', hPay', stakeB⟩ := ledgerBytes_some hb
+  have same : a.paymentCredential = b.paymentCredential ∧ a.stakingCredential = b.stakingCredential := by
+    rcases stakeA with ⟨noneA, eA⟩ | ⟨s, t, sLe, tLong, tBytes, someA, eA⟩ <;>
+    rcases stakeB with ⟨noneB, eB⟩ | ⟨s', t', sLe', tLong', tBytes', someB, eB⟩
+    · have := CardanoKeri.ConsumerIdentity.Bytes.pack_injective
+        (header _ _ (by simp only [network]; omega) hBytes)
+        (header _ _ (by simp only [network]; omega) hBytes') (eA.symm.trans eB)
+      simp only [List.cons.injEq, network] at this
+      obtain ⟨kinds, rfl⟩ := this
+      obtain rfl : k = k' := by omega
+      exact ⟨hPay.trans hPay'.symm, noneA.trans noneB.symm⟩
+    · have := congrArg List.length (CardanoKeri.ConsumerIdentity.Bytes.pack_injective
+        (header _ _ (by simp only [network]; omega) hBytes)
+        (header _ _ (by simp only [network]; omega) (joined _ _ hBytes' tBytes')) (eA.symm.trans eB))
+      simp only [List.length_cons, List.length_append] at this
+      omega
+    · have := congrArg List.length (CardanoKeri.ConsumerIdentity.Bytes.pack_injective
+        (header _ _ (by simp only [network]; omega) (joined _ _ hBytes tBytes))
+        (header _ _ (by simp only [network]; omega) hBytes') (eA.symm.trans eB))
+      simp only [List.length_cons, List.length_append] at this
+      omega
+    · have := CardanoKeri.ConsumerIdentity.Bytes.pack_injective
+        (header _ _ (by simp only [network]; omega) (joined _ _ hBytes tBytes))
+        (header _ _ (by simp only [network]; omega) (joined _ _ hBytes' tBytes')) (eA.symm.trans eB)
+      simp only [List.cons.injEq, network] at this
+      obtain ⟨kinds, hashes⟩ := this
+      obtain ⟨rfl, rfl⟩ := List.append_inj hashes (hLong.trans hLong'.symm)
+      obtain rfl : k = k' := by omega
+      obtain rfl : s = s' := by omega
+      exact ⟨hPay.trans hPay'.symm, someA.trans someB.symm⟩
+  cases a; cases b
+  simp only [Address.mk.injEq]
+  exact same
+
+/-- The address the initial checkpoint datum records for a request's refund address. -/
+def refundTo (address : Nat) : Option Nat := ledgerBytes (addressOf address)
 
 /-- The refund address the initial datum records for the request's refund address. -/
 def refundLedger : Nat := (refundTo refundAddress).getD 0
@@ -289,7 +451,8 @@ theorem request_not_checkpoint : ∀ raw, decode raw ≠ none → CheckpointDatu
 def interpretation : Interpretation :=
   ⟨CardanoKeri.ConsumerIdentity.Bytes.hash, approvalCode,
    CardanoKeri.ConsumerIdentity.Bytes.keyOf, decode, decodeConfiguration,
-   CheckpointDatum.decode release, decodeRecorded, refundTo, (fun _ => none), economicsOf, decoders_disjoint,
+   CheckpointDatum.decode release, decodeRecorded,
+   addressOf, addressOf_plain, addressOf_credential, ledgerBytes, ledgerBytes_injective, (fun _ => none), economicsOf, decoders_disjoint,
    decodeRepayment, repayment_disjoint, request_not_checkpoint, fun _ _ => rfl⟩
 
 def i : Interpretation := interpretation
@@ -345,7 +508,7 @@ def booking (raw lovelace : Nat) (mint : Int := 1) (references : Bool := true)
     inputs := [], outputs := [request raw lovelace published],
     referenceInputs := if references then [config.reference] else [],
     referenceOutputs := [config, configuration foreignRegistry],
-    interval, donation := 0, actions := [.bookRegistration 0] }
+    interval, donation := 0, redeemers := if attest then 3 else 1, actions := [.bookRegistration 0] }
 
 def fold (holdingLovelace : Nat) (interval : Interval := ⟨12, 15⟩) (donation : Nat := 2)
     (datum : Nat := initialRaw aidE) (burn : Int := -1) (raw : Nat := 9001)
@@ -354,7 +517,7 @@ def fold (holdingLovelace : Nat) (interval : Interval := ⟨12, 15⟩) (donation
     inputs := [request raw (requestLovelace parameters (dataOf raw))],
     outputs := [holding holdingLovelace datum address],
     referenceInputs := [⟨50, 0⟩], referenceOutputs := [configuration registry],
-    interval, donation, actions := [.foldRegistration ⟨60, 0⟩ 0] }
+    interval, donation, redeemers := 4, actions := [.foldRegistration ⟨60, 0⟩ 0] }
 
 /-! ## The fold the Singular client builds -/
 
@@ -393,7 +556,7 @@ the configuration record read by reference and the treasury donation. With a
 donation it is the balanced transaction (`donatingFold`); with none it is the
 fold exactly as the client builds it. -/
 def clientFoldAdapted (donation : Nat := 2) : Observation :=
-  adapted (donatingFold donation) (configuration registry) donation
+  adapted (donatingFold donation) (configuration registry) donation 4
 
 /-- A transaction of the checkpoint's own lifecycle (an advance, say) spending
 the delivered checkpoint at `address`, with no application action. The
@@ -402,7 +565,7 @@ checkpoint model's. -/
 def checkpointSpend (address : Nat) : Observation :=
   { assets := view [⟨70, 0⟩] [] [], inputs := [holding 15 (initialRaw aidE) address],
     outputs := [holding 15 (initialRaw aidE) address], referenceInputs := [], referenceOutputs := [],
-    interval := ⟨16, 17⟩, donation := 0, actions := [] }
+    interval := ⟨16, 17⟩, donation := 0, redeemers := 3, actions := [] }
 
 def return_ (refund : Nat) (interval : Interval := ⟨15, 20⟩) (address : Nat := refundAddress)
     (repayment : Nat := 9501) : Observation :=
@@ -410,7 +573,7 @@ def return_ (refund : Nat) (interval : Interval := ⟨15, 20⟩) (address : Nat 
     inputs := [request 9001 18],
     outputs := [payNaming repayment address refund, pay spenderAddress (18 - refund)],
     referenceInputs := [⟨50, 0⟩], referenceOutputs := [configuration registry],
-    interval, donation := 0, actions := [.returnRegistration ⟨60, 0⟩] }
+    interval, donation := 0, redeemers := 2, actions := [.returnRegistration ⟨60, 0⟩] }
 
 def terminationApprovalAsset : TokenId :=
   terminationApproval i.hash i.code release registry (aidOfCesr aidE)
@@ -427,14 +590,14 @@ def terminationFold (donation : Nat := 2) (references : Bool := true) : Observat
   { assets := view [⟨80, 0⟩] [(terminationApprovalAsset, -1), (active, -1)] [release.statePolicy],
     inputs := [pending], outputs := [], referenceInputs := if references then [⟨50, 0⟩] else [],
     referenceOutputs := [configuration registry],
-    interval := ⟨12, 15⟩, donation,
+    interval := ⟨12, 15⟩, donation, redeemers := 4,
     actions := [.foldTermination ⟨80, 0⟩ registry (aidOfCesr aidE)] }
 
 def terminationReturn : Observation :=
   { assets := view [⟨80, 0⟩] [(terminationApprovalAsset, -1)] [],
     inputs := [pending], outputs := [], referenceInputs := [⟨50, 0⟩],
     referenceOutputs := [configuration registry],
-    interval := ⟨12, 15⟩, donation := 0, actions := [.returnRegistration ⟨80, 0⟩] }
+    interval := ⟨12, 15⟩, donation := 0, redeemers := 2, actions := [.returnRegistration ⟨80, 0⟩] }
 
 /-- The pending-termination datum of an AID at sequence number and epoch 0. -/
 def pendingDatumOf (aid : String) : Nat :=
@@ -457,7 +620,7 @@ def terminationBooking (input : ObservedOutput := convicted) (request : Observed
     inputs := [input], outputs := [request, pay spenderAddress 1],
     referenceInputs := if references then [⟨50, 0⟩] else [],
     referenceOutputs := [configuration registry, configuration foreignRegistry],
-    interval := ⟨12, 15⟩, donation := 0, actions := [.bookTermination input.reference 0 r key] }
+    interval := ⟨12, 15⟩, donation := 0, redeemers := 2, actions := [.bookTermination input.reference 0 r key] }
 
 /-- A booking under a registry whose state policy is not `state(A_keri)`,
 consistent in every other respect: the pending output holds that registry's
@@ -484,10 +647,12 @@ def otherTerminationApproval : TokenId :=
 /-- A termination approval minted onto a pending termination with no action. -/
 def terminationApprovalMinted : Observation :=
   { assets := view [] [(terminationApprovalAsset, 1)] [], inputs := [], outputs := [pending],
-    referenceInputs := [], referenceOutputs := [], interval := ⟨12, 15⟩, donation := 0, actions := [] }
+    referenceInputs := [], referenceOutputs := [], interval := ⟨12, 15⟩, donation := 0, redeemers := 1,
+    actions := [] }
 
 def terminationActiveKept : Observation :=
-  { terminationFold with assets := (view [⟨80, 0⟩] [(terminationApprovalAsset, -1)] [release.statePolicy]) }
+  { terminationFold with
+    assets := (view [⟨80, 0⟩] [(terminationApprovalAsset, -1)] [release.statePolicy]), redeemers := 3 }
 
 /-- A fold that also spends a second booked request no action names. -/
 def foldWithUnnamed : Observation :=
@@ -496,7 +661,7 @@ def foldWithUnnamed : Observation :=
       [(approvalOf 9001, 1)], none⟩],
     outputs := [holding 15 (initialRaw aidE)],
     referenceInputs := [⟨50, 0⟩], referenceOutputs := [configuration registry],
-    interval := ⟨12, 15⟩, donation := 2, actions := [.foldRegistration ⟨60, 0⟩ 0] }
+    interval := ⟨12, 15⟩, donation := 2, redeemers := 5, actions := [.foldRegistration ⟨60, 0⟩ 0] }
 
 /-- An approval minted onto a request output with no booking. -/
 def approvalWithoutBooking : Observation :=
@@ -520,7 +685,8 @@ def foldOnePayloadTwice : Observation :=
     assets := view [⟨60, 0⟩, ⟨61, 0⟩] [(approvalOf 9001, -2), (active, 1)] [release.statePolicy],
     inputs := [request 9001 18, ⟨⟨61, 0⟩, release.applicationCredential, 18, .application 9001,
       [(approvalOf 9001, 1)], none⟩],
-    donation := 4, actions := [.foldRegistration ⟨60, 0⟩ 0, .foldRegistration ⟨61, 0⟩ 0] }
+    donation := 4, redeemers := 5,
+    actions := [.foldRegistration ⟨60, 0⟩ 0, .foldRegistration ⟨61, 0⟩ 0] }
 
 /-- The registry a creation names is the state token of the seed and the release's own
 application; the transaction mints it and the configuration token once, and places the
@@ -531,7 +697,7 @@ def genesis (raw : Nat) (minted : TokenId := registry)
   { assets := view [seed] [(minted, 1), (configurationAsset i release registry, quantity)]
       [release.statePolicy, release.applicationPolicy],
     inputs := [], outputs := [output], referenceInputs := [], referenceOutputs := [],
-    interval := ⟨0, 1⟩, donation := 0, actions }
+    interval := ⟨0, 1⟩, donation := 0, redeemers := 2, actions }
 
 /-- The state token named from the seed and another application's policy. -/
 def otherApplicationRegistry : TokenId :=
@@ -598,7 +764,7 @@ def cases : List Case := [
   ⟨"fold-other-datum", "the holding carries the initial state of the AID with other key material than the committed datum: refused",
     "fold", fold 15 (datum := otherKeysRaw)⟩,
   ⟨"fold-approval-kept", "the approval is not burned: refused",
-    "fold", fold 15 (burn := 0)⟩,
+    "fold", { fold 15 (burn := 0) with redeemers := 3 }⟩,
   ⟨"fold-one-payload-twice", "two requests of one payload folded into one holding, both approvals burned: refused",
     "fold", foldOnePayloadTwice⟩,
   ⟨"fold-at-application-address", "the holding is delivered to the application address instead of the checkpoint validator: refused",
@@ -816,7 +982,7 @@ def releaseCases : List ReleaseCase := [
   ⟨"release-into-booking", "the transaction mints one termination approval of the registry and of the key of the pending datum's AID: released",
     convicted, terminationBooking⟩,
   ⟨"release-without-approval", "no termination approval minted: kept",
-    convicted, { terminationBooking with assets := view [⟨90, 0⟩] [] [] }⟩,
+    convicted, { terminationBooking with assets := view [⟨90, 0⟩] [] [], redeemers := 1 }⟩,
   ⟨"release-two-approvals", "two termination approvals of the key minted: kept",
     convicted, terminationBooking (mint := 2)⟩,
   ⟨"release-other-key-approval", "the termination approval of another key minted: kept",

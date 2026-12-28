@@ -64,7 +64,7 @@ def snapshot (name : String) (initial : AH.ObservedOutput) (machine : Machine)
 
 /-- What a reader answers from the holders alone at one frame. -/
 def readerAnswer (holders : List AH.ObservedOutput) : ReaderStatus.Status :=
-  ReaderStatus.classify interpretation context
+  ReaderStatus.classify (ReaderStatus.RecordedInterpretation.ordinaryOnly interpretation) context
     { point := 0,
       environment := ⟨context.network, some context.release, some context.checkpointCredential⟩,
       holding := some { point := 0, asset := representativeAsset interpretation context, holders },
@@ -158,7 +158,8 @@ def journey : Except String Journey := do
   let some shownBooked := observe r.holding (booked.certified.state.states context.aid)
     (some association) (serial + 2) | throw "booked-holding-missing"
   unless shownBooked.reference == association.reference do throw "booked-holding-is-not-the-booked-request"
-  unless decide (ReaderStatus.custodyOf interpretation context shownBooked = .request) do
+  unless decide (ReaderStatus.custodyOf (ReaderStatus.RecordedInterpretation.ordinaryOnly interpretation)
+      context shownBooked = .request) do
     throw "booked-holding-is-not-a-termination-request"
   unless decide (readerAnswer [shownBooked] = .pendingTermination) do
     throw "booked-holding-is-not-answered-pending-termination"

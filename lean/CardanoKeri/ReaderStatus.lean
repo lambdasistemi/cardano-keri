@@ -6,7 +6,7 @@ import SingularApplicationHeld.History
 /-! What a reader answers about one identifier at one chain point (#353).
 
 The consumer predicate (`ConsumerIdentity.consumableHolding`) judges one
-output. This module states the answer about an identifier: one of five
+output. This module states the answer about an identifier: one of seven
 outcomes, decided from the evidence the reader holds at the chain point it
 answers for.
 
@@ -45,6 +45,18 @@ The statuses and what decides them:
 
 * **active**: exactly one holder, a live checkpoint of the identifier. The
   history, when the reader holds one, must not refuse the holder.
+* **claimed**: exactly one holder, the checkpoint of the identifier with an
+  open claim. A claim presents a rotation later than the checkpoint, signed by
+  the keys the checkpoint commits as next, and funds a stake; the chain does
+  not establish that the rotation lacks its receipts, which is what the
+  claimant believes. Its keys are refused while the claim is open. The content
+  it anchors is judged as for the ordinary checkpoint with the same live
+  record, so refused when that record is poisoned, frozen or young.
+* **suspended**: exactly one holder, the checkpoint of the identifier whose
+  claim has settled. Its keys and its anchors are refused. A suspension is not
+  a conviction.
+  Both are read from the recorded datum, and the history, when the reader
+  holds one, must not refuse the holder.
 * **pending termination**: exactly one holder, the convicted checkpoint of the
   identifier or, once the termination is booked, its termination request. The
   custody the reader reads says which of the two holds the asset. The history,
@@ -56,9 +68,10 @@ The statuses and what decides them:
 * **unavailable**: everything else: an unauthenticated context, no deciding
   observation, or observations that contradict each other or themselves.
 
-One observation suffices. A recognised holder decides active or pending
-termination when the history is missing, or is incomplete and does not refuse
-it, and a complete history decides terminal or never registered when the
+One observation suffices. A recognised holder decides active, claimed,
+suspended or pending termination when the history is missing, or is incomplete
+and does not refuse it, and a complete history decides terminal or never
+registered when the
 holders are not established. A gap in the observation an answer does not need
 does not make it unavailable; a history that refuses the holder does.
 
@@ -73,10 +86,45 @@ through the point, with no gap, on the canonical chain. The model states what
 follows from such evidence. -/
 namespace CardanoKeri.ReaderStatus
 open CardanoKeri.Checkpoint CardanoKeri.ConsumerIdentity
+open CardanoKeri.Checkpoint.Suspension (SState Claim Rotation)
 
-/-- The five outcomes of a read. -/
+/-- The reader's interpretation: the consumer's, and the decoder of the
+recorded datum, which also reads the claimed and suspended forms. The one law
+keeps the two decoders in agreement on ordinary checkpoints, so no datum is
+both live for the consumer and claimed or suspended for the reader. -/
+structure RecordedInterpretation extends IdentityInterpretation where
+  decodeRecorded : AH.PublishedRelease → Nat → Option (AID × SState)
+  ordinary : ∀ (release : AH.PublishedRelease) (raw : Nat) (aid : AID) (s : State),
+    decodeRecorded release raw = some (aid, .ordinary s) ↔ decode release raw = some ⟨aid, s⟩
+
+instance : Coe RecordedInterpretation IdentityInterpretation :=
+  ⟨RecordedInterpretation.toIdentityInterpretation⟩
+
+/-- The interpretation that reads no claimed and no suspended form: its
+recorded decoder is the consumer's. For subjects built on the base machine. -/
+def RecordedInterpretation.ordinaryOnly (i : IdentityInterpretation) : RecordedInterpretation where
+  toIdentityInterpretation := i
+  decodeRecorded release raw := (i.decode release raw).map fun d => (d.aid, .ordinary d.state)
+  ordinary := by
+    intro release raw aid s
+    cases found : i.decode release raw with
+    | none => simp
+    | some d =>
+      rcases d with ⟨other, state⟩
+      simp
+
+/-- The recorded state an output's datum carries. -/
+def recorded (i : RecordedInterpretation) (c : Context) (o : AH.ObservedOutput) :
+    Option (AID × SState) :=
+  match o.datum with
+  | .application raw => i.decodeRecorded c.release raw
+  | _ => none
+
+/-- The seven outcomes of a read. -/
 inductive Status where
   | active
+  | claimed
+  | suspended
   | pendingTermination
   | terminal
   | neverRegistered
@@ -86,6 +134,8 @@ inductive Status where
 /-- The name of an outcome, as vectors and simulators write it. -/
 def Status.word : Status → String
   | .active => "active"
+  | .claimed => "claimed"
+  | .suspended => "suspended"
   | .pendingTermination => "pending-termination"
   | .terminal => "terminal"
   | .neverRegistered => "never-registered"
@@ -188,6 +238,22 @@ def LiveCheckpoint (i : IdentityInterpretation) (c : Context) (o : AH.ObservedOu
   o.credential = c.checkpointCredential ∧ AH.quantity o (representativeAsset i c) = 1 ∧
     decoded i c o = some ⟨c.aid, .present l⟩
 
+/-- The claimed checkpoint of the identifier: at the checkpoint credential,
+holding the representative asset exactly once, with a recorded datum of the
+identifier carrying the live record `l` and the open claim `k`. -/
+def ClaimedCheckpoint (i : RecordedInterpretation) (c : Context) (o : AH.ObservedOutput) (l : Live)
+    (k : Claim) : Prop :=
+  o.credential = c.checkpointCredential ∧ AH.quantity o (representativeAsset i c) = 1 ∧
+    recorded i c o = some (c.aid, .claimed l k)
+
+/-- The suspended checkpoint of the identifier: at the checkpoint credential,
+holding the representative asset exactly once, with a recorded datum of the
+identifier carrying the live record `l` and the settled rotation `r`. -/
+def SuspendedCheckpoint (i : RecordedInterpretation) (c : Context) (o : AH.ObservedOutput) (l : Live)
+    (r : Rotation) : Prop :=
+  o.credential = c.checkpointCredential ∧ AH.quantity o (representativeAsset i c) = 1 ∧
+    recorded i c o = some (c.aid, .suspended l r)
+
 /-- The convicted checkpoint of the identifier: at the checkpoint credential,
 holding the representative asset exactly once, with a pending-termination
 datum of the identifier. -/
@@ -236,10 +302,16 @@ def NoHolderSeen (i : IdentityInterpretation) (c : Context) (ev : Evidence) : Pr
   ∀ holders, HoldersAt i c ev holders → holders = []
 
 /-- The evidence decides a status. No rule decides `unavailable`. -/
-inductive Decides (i : IdentityInterpretation) (c : Context) (ev : Evidence) : Status → Prop where
+inductive Decides (i : RecordedInterpretation) (c : Context) (ev : Evidence) : Status → Prop where
   | active {o : AH.ObservedOutput} {l : Live} :
       authenticatedContext c ev.environment → HoldersAt i c ev [o] → LiveCheckpoint i c o l →
       HistoryAllowsHolder i c ev → Decides i c ev .active
+  | claimed {o : AH.ObservedOutput} {l : Live} {k : Claim} :
+      authenticatedContext c ev.environment → HoldersAt i c ev [o] → ClaimedCheckpoint i c o l k →
+      HistoryAllowsHolder i c ev → Decides i c ev .claimed
+  | suspended {o : AH.ObservedOutput} {l : Live} {r : Rotation} :
+      authenticatedContext c ev.environment → HoldersAt i c ev [o] →
+      SuspendedCheckpoint i c o l r → HistoryAllowsHolder i c ev → Decides i c ev .suspended
   | convicted {o : AH.ObservedOutput} {h : Hash} :
       authenticatedContext c ev.environment → HoldersAt i c ev [o] →
       ConvictedCheckpoint i c o h → HistoryAllowsHolder i c ev → Decides i c ev .pendingTermination
@@ -255,7 +327,7 @@ inductive Decides (i : IdentityInterpretation) (c : Context) (ev : Evidence) : S
 
 /-- The reader's answer: the status the evidence decides, or `unavailable`
 when it decides none. -/
-def Answers (i : IdentityInterpretation) (c : Context) (ev : Evidence) (status : Status) : Prop :=
+def Answers (i : RecordedInterpretation) (c : Context) (ev : Evidence) (status : Status) : Prop :=
   Decides i c ev status ∨ (status = .unavailable ∧ ∀ s, ¬ Decides i c ev s)
 
 /-! ## The classifier -/
@@ -265,18 +337,28 @@ inductive Custody where
   | notEstablished
   | absent
   | live (l : Live)
+  | claimed (l : Live) (k : Claim)
+  | suspended (l : Live) (r : Rotation)
   | convicted (h : Hash)
   | request
   | inconsistent
   deriving Repr, DecidableEq
 
+/-- The claimed or suspended form of an output's recorded datum, of the
+identifier. -/
+def claimCustody (i : RecordedInterpretation) (c : Context) (o : AH.ObservedOutput) : Option Custody :=
+  match recorded i c o with
+  | some (aid, .claimed l k) => if aid = c.aid then some (.claimed l k) else none
+  | some (aid, .suspended l r) => if aid = c.aid then some (.suspended l r) else none
+  | _ => none
+
 /-- The checkpoint form of an output, if it has one. -/
-def checkpointCustody (i : IdentityInterpretation) (c : Context) (o : AH.ObservedOutput) : Option Custody :=
+def checkpointCustody (i : RecordedInterpretation) (c : Context) (o : AH.ObservedOutput) : Option Custody :=
   if o.credential = c.checkpointCredential ∧ AH.quantity o (representativeAsset i c) = 1 then
     match decoded i c o with
     | some ⟨aid, .present l⟩ => if aid = c.aid then some (.live l) else none
     | some ⟨aid, .terminationPending h⟩ => if aid = c.aid then some (.convicted h) else none
-    | _ => none
+    | _ => claimCustody i c o
   else none
 
 /-- The output is the termination request of the identifier's key. -/
@@ -284,22 +366,23 @@ def requestShape (i : IdentityInterpretation) (c : Context) (o : AH.ObservedOutp
   SingularApplicationHeld.terminationShape .none i.hash i.code c.release o
     (registryAsset i c) (i.keyOf c.aid)
 
-/-- The custody one holder shows: a live checkpoint, the convicted checkpoint,
-the termination request, or nothing the reader recognises. -/
-def custodyOf (i : IdentityInterpretation) (c : Context) (o : AH.ObservedOutput) : Custody :=
+/-- The custody one holder shows: a live, claimed or suspended checkpoint, the
+convicted checkpoint, the termination request, or nothing the reader
+recognises. -/
+def custodyOf (i : RecordedInterpretation) (c : Context) (o : AH.ObservedOutput) : Custody :=
   match checkpointCustody i c o with
   | some custody => custody
   | none => if requestShape i c o then .request else .inconsistent
 
 /-- The custody a complete set of holders shows: none, the form of the one
 holder, or inconsistent when two or more outputs hold the asset. -/
-def holdersCustody (i : IdentityInterpretation) (c : Context) : List AH.ObservedOutput → Custody
+def holdersCustody (i : RecordedInterpretation) (c : Context) : List AH.ObservedOutput → Custody
   | [] => .absent
   | [o] => custodyOf i c o
   | _ :: _ :: _ => .inconsistent
 
 /-- The custody the evidence establishes at the asked point. -/
-def holdingCustody (i : IdentityInterpretation) (c : Context) (ev : Evidence) : Custody :=
+def holdingCustody (i : RecordedInterpretation) (c : Context) (ev : Evidence) : Custody :=
   match ev.holding with
   | none => .notEstablished
   | some h =>
@@ -358,6 +441,8 @@ def historyAdmitsHolder (i : IdentityInterpretation) (c : Context) (ev : Evidenc
 holder the replayed leaf decides. -/
 def verdict : Custody → Bool → Option Singular.Leaf → Status
   | .live _, true, _ => .active
+  | .claimed _ _, true, _ => .claimed
+  | .suspended _ _, true, _ => .suspended
   | .convicted _, true, _ => .pendingTermination
   | .request, true, _ => .pendingTermination
   | .notEstablished, _, some (.known .terminal) => .terminal
@@ -367,16 +452,18 @@ def verdict : Custody → Bool → Option Singular.Leaf → Status
   | _, _, _ => .unavailable
 
 /-- The reader's answer, executable. -/
-def classify (i : IdentityInterpretation) (c : Context) (ev : Evidence) : Status :=
+def classify (i : RecordedInterpretation) (c : Context) (ev : Evidence) : Status :=
   if authenticatedContextB c ev.environment then
     verdict (holdingCustody i c ev) (historyAdmitsHolder i c ev) (establishedLeaf i c ev)
   else .unavailable
 
-/-- The output an answer of active or pending termination rests on: the one
-holder. Every other answer names none. -/
-def holder (i : IdentityInterpretation) (c : Context) (ev : Evidence) : Option AH.ObservedOutput :=
+/-- The output an answer of active, claimed, suspended or pending termination
+rests on: the one holder. Every other answer names none. -/
+def holder (i : RecordedInterpretation) (c : Context) (ev : Evidence) : Option AH.ObservedOutput :=
   match classify i c ev, ev.holding with
   | .active, some h => h.holders.head?
+  | .claimed, some h => h.holders.head?
+  | .suspended, some h => h.holders.head?
   | .pendingTermination, some h => h.holders.head?
   | _, _ => none
 
@@ -496,19 +583,23 @@ structure Faithful (i : IdentityInterpretation) (c : Context)
   history : FaithfulHistory i c commit world ev
 
 /-- What a world warrants about the identifier, each status by the one fact
-that decides it: an unspent live checkpoint, an unspent convicted checkpoint or
-termination request, the terminal leaf, the unknown leaf. A world warrants no
-`unavailable`: that outcome is about the evidence. -/
-def Warrants (i : IdentityInterpretation) (c : Context) (world : SingularApplicationHeld.CandidateWorld)
+that decides it: an unspent live, claimed or suspended checkpoint, an unspent
+convicted checkpoint or termination request, the terminal leaf, the unknown
+leaf. A world warrants no `unavailable`: that outcome is about the
+evidence. -/
+def Warrants (i : RecordedInterpretation) (c : Context) (world : SingularApplicationHeld.CandidateWorld)
     (registry : SingularApplicationHeld.PublicRegistry) : Status → Prop
   | .active => ∃ o l, o ∈ world.unspent ∧ LiveCheckpoint i c o l
+  | .claimed => ∃ o l k, o ∈ world.unspent ∧ ClaimedCheckpoint i c o l k
+  | .suspended => ∃ o l r, o ∈ world.unspent ∧ SuspendedCheckpoint i c o l r
   | .pendingTermination => ∃ o, o ∈ world.unspent ∧
       ((∃ h, ConvictedCheckpoint i c o h) ∨ TerminationRequest i c o)
   | .terminal => Singular.trieGet registry.trie (i.keyOf c.aid) = .known .terminal
   | .neverRegistered => Singular.trieGet registry.trie (i.keyOf c.aid) = .unknown
   | .unavailable => False
 
-/-- The status the lifecycle state of an identifier warrants. -/
+/-- The status the lifecycle state of an identifier warrants. The base machine
+has no claim, so no state of it warrants claimed or suspended. -/
 def lifecycleStatus : State → Status
   | .absent => .neverRegistered
   | .present _ => .active

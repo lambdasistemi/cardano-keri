@@ -59,4 +59,12 @@ def WrittenBytewise : Prop :=
   ∀ (aid : AID) (k : KeyMaterial) (s : SState) (d : Data),
     suspensionDatum aid k s = some d → k.Bytewise → d.Bytewise
 
+/-- Given any datum, AID and ordinary state; when the recorded decoder and the
+version 2 decoder read the datum; then the first reads that ordinary state of
+the AID exactly when the second reads the AID in that state. No datum is both
+claimed or suspended for one and live for the other. -/
+def OrdinaryAgrees : Prop :=
+  ∀ (d : Data) (aid : AID) (s : State),
+    decodeRecorded d = some (aid, .ordinary s) ↔ decodeData d = some ⟨aid, s⟩
+
 end CardanoKeri.CheckpointSuspensionDatum

@@ -1176,9 +1176,10 @@ When the reader answers active.
 Then the context is authenticated, the evidence establishes exactly one holder
 of the representative asset at the asked point, that holder is at the
 checkpoint credential, holds the asset exactly once and carries a live datum
-of the identifier, and the history, when the reader holds one of the
-identifier's registry through the asked point, admits the identifier's key
-active; and conversely such evidence is answered active. -/
+of the identifier, and the history, when the reader holds one, does not refute
+itself, whatever registry and point it names, and, when it is of the
+identifier's registry through the asked point, also admits the identifier's
+key active; and conversely such evidence is answered active. -/
 theorem active_iff (i : RecordedInterpretation) (c : Context) (ev : Evidence) :
     classify i c ev = .active ↔
       authenticatedContext c ev.environment ∧
@@ -1197,9 +1198,10 @@ When the reader answers claimed.
 Then the context is authenticated, the evidence establishes exactly one holder
 of the representative asset at the asked point, that holder is at the
 checkpoint credential, holds the asset exactly once and records a claimed
-checkpoint of the identifier, and the history, when the reader holds one of
-the identifier's registry through the asked point, admits the identifier's key
-active; and conversely such evidence is answered claimed. -/
+checkpoint of the identifier, and the history, when the reader holds one,
+does not refute itself, whatever registry and point it names, and, when it is
+of the identifier's registry through the asked point, also admits the
+identifier's key active; and conversely such evidence is answered claimed. -/
 theorem claimed_iff (i : RecordedInterpretation) (c : Context) (ev : Evidence) :
     classify i c ev = .claimed ↔
       authenticatedContext c ev.environment ∧
@@ -1219,9 +1221,10 @@ When the reader answers suspended.
 Then the context is authenticated, the evidence establishes exactly one holder
 of the representative asset at the asked point, that holder is at the
 checkpoint credential, holds the asset exactly once and records a suspended
-checkpoint of the identifier, and the history, when the reader holds one of
-the identifier's registry through the asked point, admits the identifier's key
-active; and conversely such evidence is answered suspended. -/
+checkpoint of the identifier, and the history, when the reader holds one,
+does not refute itself, whatever registry and point it names, and, when it is
+of the identifier's registry through the asked point, also admits the
+identifier's key active; and conversely such evidence is answered suspended. -/
 theorem suspended_iff (i : RecordedInterpretation) (c : Context) (ev : Evidence) :
     classify i c ev = .suspended ↔
       authenticatedContext c ev.environment ∧
@@ -1243,9 +1246,11 @@ Then the context is authenticated, the evidence establishes exactly one holder
 of the representative asset at the asked point, that holder is the convicted
 checkpoint of the identifier (at the checkpoint credential, the asset exactly
 once, a pending-termination datum of the identifier) or the termination
-request of the identifier's key, and the history, when the reader holds one
-of the identifier's registry through the asked point, admits the identifier's
-key active; and conversely such evidence is answered pending termination. -/
+request of the identifier's key, and the history, when the reader holds one,
+does not refute itself, whatever registry and point it names, and, when it is
+of the identifier's registry through the asked point, also admits the
+identifier's key active; and conversely such evidence is answered pending
+termination. -/
 theorem pendingTermination_iff (i : RecordedInterpretation) (c : Context) (ev : Evidence) :
     classify i c ev = .pendingTermination ↔
       authenticatedContext c ev.environment ∧
@@ -1843,13 +1848,18 @@ theorem claimed_or_suspended_holder_never_active (i : RecordedInterpretation) (c
 /-- **A claimed identity's keys are refused.**
 Given evidence answered claimed.
 When the holder's recorded state is read for keys and for anchored content, and
-the consumer predicate judges the holder under any environment and parameters
-at any time.
+`consumableHolding` judges the holder under any environment and parameters at
+any time.
 Then the answer names a holder that records an open claim of the identifier,
 whose keys are refused at every time, whose anchored content is judged as for
 the ordinary checkpoint with the same live record, so refused when that record
-is poisoned, frozen or young, and which the consumer refuses, as a proposition
-and as a Boolean. -/
+is poisoned, frozen or young, and which `consumableHolding` refuses, as a
+proposition and as a Boolean.
+
+`consumableHolding` reads the version 2 datum and is the test for relying on
+the identifier's keys, not the test for anchored content. Anchored content is
+read with `decodeAnchorData`, and the verdict on the state it reads is
+`consumableAnchors` (`anchorsRead_holds`). -/
 theorem claimed_holder_refused (i : RecordedInterpretation) (c : Context) (ev : Evidence)
     (answer : classify i c ev = .claimed) :
     ∃ o l k, holder i c ev = some o ∧ recorded i c o = some (c.aid, .claimed l k) ∧
@@ -1872,11 +1882,16 @@ theorem claimed_holder_refused (i : RecordedInterpretation) (c : Context) (ev : 
 /-- **A suspended identity's keys and anchors are refused.**
 Given evidence answered suspended.
 When the holder's recorded state is read for keys and for anchored content, and
-the consumer predicate judges the holder under any environment and parameters
-at any time.
+`consumableHolding` judges the holder under any environment and parameters at
+any time.
 Then the answer names a holder that records a suspended checkpoint of the
-identifier, whose keys and anchors are refused at every time, and which the
-consumer refuses, as a proposition and as a Boolean. -/
+identifier, whose keys and anchors are refused at every time, and which
+`consumableHolding` refuses, as a proposition and as a Boolean.
+
+`consumableHolding` reads the version 2 datum and is the test for relying on
+the identifier's keys. Anchored content is read with `decodeAnchorData`, which
+reads nothing from a suspended checkpoint (`anchorsRead_holds`): both tests
+refuse it. -/
 theorem suspended_holder_refused (i : RecordedInterpretation) (c : Context) (ev : Evidence)
     (answer : classify i c ev = .suspended) :
     ∃ o l r, holder i c ev = some o ∧ recorded i c o = some (c.aid, .suspended l r) ∧

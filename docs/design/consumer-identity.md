@@ -580,11 +580,12 @@ not for mainnet.
 ## What a reader answers about an identifier
 
 A relying party asks a reader about Alice's identifier at a stated chain point.
-It wants one of five answers: active, pending termination, terminal, never
-registered or unavailable. A convicted identity must never look like an unknown
-one, and a failed read must never look like an absence. The consumer predicate
-above judges one output; `CardanoKeri.ReaderStatus` states the answer about the
-identifier.
+It wants one of seven answers: active, claimed, suspended, pending termination,
+terminal, never registered or unavailable. A convicted identity must never look
+like an unknown one, a failed read must never look like an absence, and an
+identity whose keys the model refuses under a claim must never look active. The
+consumer predicate above judges one output; `CardanoKeri.ReaderStatus` states
+the answer about the identifier.
 
 The reader fixes the same context as the consumer: network, release, registry
 seed, identifier and checkpoint credential. For the chain point it answers at
@@ -653,14 +654,14 @@ another point or another registry that does not refute itself establishes
 nothing for this question (`history_not_established`).
 
 One observation suffices. In an authenticated context a recognised holder
-decides active or pending termination when the history is missing, or is
-incomplete and does not refuse it, and a complete history decides terminal or
-never registered when the holders are not established. Each rests on a
-statement about a reachable history of the
+decides active, claimed, suspended or pending termination when the history is
+missing, or is incomplete and does not refuse it, and a complete history decides
+terminal or never registered when the holders are not established. Each rests on
+a statement about a reachable history of the
 registry, under the two identity assumptions of this page. If the holders the
-reader lists are every holder, an answer of active or pending termination means
-the key's leaf is active and the holder named is the only one, whatever the
-history observation holds (`holder_decides_alone`). If a complete history the
+reader lists are every holder, an answer of active, claimed, suspended or
+pending termination means the key's leaf is active and the holder named is the
+only one, whatever the history observation holds (`holder_decides_alone`). If a complete history the
 reader holds is the registry's own folds, an answer of terminal or never
 registered means the leaf is as answered and no output holds the asset,
 whatever the holding observation holds (`history_decides_alone`). A gap in the
@@ -675,6 +676,8 @@ unavailable.
 flowchart LR
   H{"Who holds the<br/>representative asset,<br/>and what does the<br/>history say?"}
   H -->|"one live checkpoint;<br/>the history does not refuse it"| A["active"]
+  H -->|"one checkpoint with an open claim;<br/>the history does not refuse it"| C["claimed"]
+  H -->|"one suspended checkpoint;<br/>the history does not refuse it"| S["suspended"]
   H -->|"one convicted checkpoint<br/>or termination request;<br/>the history does not refuse it"| P["pending termination"]
   H -->|"nobody, or not established;<br/>leaf terminal"| T["terminal"]
   H -->|"nobody, or not established;<br/>leaf unknown"| N["never registered"]
@@ -687,16 +690,47 @@ contradict it.
 | Answer | What decides it | What must not contradict it |
 |---|---|---|
 | active | exactly one holder: at the checkpoint credential, the asset exactly once, a live datum of the identifier | the history, when the reader holds one, does not refuse the holder |
+| claimed | exactly one holder: at the checkpoint credential, the asset exactly once, a claimed datum of the identifier | the history, when the reader holds one, does not refuse the holder |
+| suspended | exactly one holder: at the checkpoint credential, the asset exactly once, a suspended datum of the identifier | the history, when the reader holds one, does not refuse the holder |
 | pending termination | exactly one holder: the convicted checkpoint, with a pending-termination datum of the identifier, or the termination request of the identifier's key | the history, when the reader holds one, does not refuse the holder |
 | terminal | a complete history whose replay reads the key terminal | the holders, when established, are none |
 | never registered | a complete history whose replay reads the key unknown | the holders, when established, are none |
 | unavailable | everything else: an unauthenticated context, no deciding observation, observations that contradict each other, or a history that refutes itself | |
 
-Every evidence value gets exactly one of the five answers
+Every evidence value gets exactly one of the seven answers
 (`exactly_one_answer`), and the executable classifier is the relation
-(`classify_iff_answers`). The four statuses are each characterised in both
-directions (`active_iff`, `pendingTermination_iff`, `terminal_iff`,
-`neverRegistered_iff`).
+(`classify_iff_answers`). The six statuses other than unavailable are each
+characterised in both directions (`active_iff`, `claimed_iff`, `suspended_iff`,
+`pendingTermination_iff`, `terminal_iff`, `neverRegistered_iff`).
+
+Claimed and suspended are the two states a claim puts a checkpoint in.
+[A claim](checkpoint-freshness.md#the-claim-as-the-checkpoint-enforces-it)
+presents a rotation later than the checkpoint, signed by the keys the
+checkpoint commits as next, and funds a stake. Both states take the model's own
+names. The reader reads them from the recorded datum at the holder, which
+carries a later version than the ordinary one. The consumer's decoder refuses
+that version, and the reader's second decoder is bound to it by one law: it
+reads an ordinary state exactly when the consumer's decoder reads that state, so
+no datum is live for one and claimed or suspended for the other.
+
+| Answer | Keys | Content the checkpoint anchors |
+|---|---|---|
+| claimed | refused | judged as for the ordinary checkpoint with the same live record, so refused when that record is poisoned, frozen or young |
+| suspended | refused | refused |
+
+The keys column is what the consumer predicate, `consumableHolding`, decides:
+it reads the ordinary version of the datum, so it refuses both states, and it
+is the test for relying on an identifier's keys. It is not the test for
+anchored content. That has a read of its own, `decodeAnchorData`, which reads
+an ordinary and a claimed checkpoint and nothing from a suspended one; the
+verdict on what it reads is the last column (`anchorsRead_holds`).
+
+A claimed or suspended identifier is never answered active, whatever history is
+beside it (`claimed_or_suspended_holder_never_active`). The holder a claimed or
+suspended answer names is one `consumableHolding` refuses, and the keys and
+anchors are as in the table (`claimed_holder_refused`,
+`suspended_holder_refused`). A suspension is not a conviction: the identifier
+stays in the registry.
 
 Pending termination covers both stages after a conviction. Before the
 termination is booked the holder is the convicted checkpoint; after it, the
@@ -714,7 +748,10 @@ Eligibility is not a status. The consumer predicate decides it for one output.
 In an authenticated context a live checkpoint of the identifier is accepted
 exactly when it is not frozen, not poisoned and old enough
 (`active_holder_eligibility`), so a young, a frozen and a poisoned checkpoint
-are each an active identity the consumer refuses. An output the consumer
+are each an active identity the consumer refuses. Claimed and suspended are
+statuses of their own and not a kind of ineligibility: they are other states of
+the checkpoint, read from another version of its datum, and a claimed or
+suspended checkpoint can itself be poisoned, young or frozen. An output the consumer
 accepts is answered active when the evidence establishes it as the one holder
 and the history does not refuse it (`eligible_holder_is_active`); beside a
 history that refuses it the same output is answered unavailable
@@ -764,8 +801,8 @@ faithful evidence a status the reader gives is one the state of the
 identifier's registry in that history warrants (`status_is_warranted`). In the
 other direction, on a reachable history with an authenticated context, faithful
 evidence that establishes both the holders and a leaf gets the status the state
-warrants (`warranted_status_is_answered`), and the four statuses exclude one
-another (`warrants_exclusive`). These two statements rest on the two identity
+warrants (`warranted_status_is_answered`), and the six statuses a chain state
+warrants exclude one another (`warrants_exclusive`). These two statements rest on the two identity
 assumptions of this page, a faithful finite encoding and collision freedom,
 taken over the preimages the history holds and the identifier's active
 preimage. Without them two keys could share an asset name, and a holder would
@@ -775,7 +812,9 @@ The second model is the checkpoint system, with the lifecycle state of every
 identifier. On evidence that realizes a reachable system (`Realizes`), an
 answer other than unavailable is the status of the identifier's state: never
 registered for absent, active for live, pending termination for pending
-termination, terminal for convicted (`status_follows_lifecycle`). When the
+termination, terminal for convicted (`status_follows_lifecycle`). That system
+has no claim, so evidence that realizes it is never answered claimed or
+suspended. When the
 context is also authenticated and the evidence establishes both the holders
 and a leaf, the answer is that status (`lifecycle_status_is_answered`).
 Evidence that establishes neither observation realizes every system and is
@@ -783,7 +822,9 @@ answered unavailable.
 
 | Choice | Alternative excluded | Reason |
 |---|---|---|
-| The holder decides active and pending termination; the leaf is optional and must not contradict | Require the leaf for every status | On a reachable history, under the identity assumptions, the asset has a holder only while the leaf is active (`holders_follow_leaf`), so one recognised holder already implies it; a reader that has not followed the registry can still answer these two |
+| Claimed and suspended are statuses of their own, in the model's two words | Answer active and leave the refusal to the consumer predicate, as for a frozen or poisoned checkpoint; or one word for both | Keys are refused in both, so an answer of active would invite a caller to rely on them; anchored content is refused in one and judged on the live record in the other. Neither is a failed read: everything was read |
+| The recorded datum is read by a second decoder bound to the consumer's by one law | Add the two forms to the consumer's decoder | The consumer predicate, its tables and its vectors stay as they are |
+| The holder decides active, claimed, suspended and pending termination; the leaf is optional and must not contradict | Require the leaf for every status | On a reachable history, under the identity assumptions, the asset has a holder only while the leaf is active (`holders_follow_leaf`), so one recognised holder already implies it; a reader that has not followed the registry can still answer these four |
 | The replayed leaf decides terminal and never registered; the holders are optional and must not contradict | Infer either from a missing token, or from an observed burn | A missing token fits both; the registry's history is where the difference is recorded |
 | The leaf is replayed from the registry's complete history, and the model states the replay | Take the established leaf as an input of the trusted integration | The replay says what never registered means: no fold names the key; and it is checked against the registry's own fold |
 | An incomplete history establishes no leaf | Use the folds the reader happens to hold | A missed registration would read as never registered |
@@ -791,8 +832,8 @@ answered unavailable.
 | One observation suffices when it decides | Unavailable on any known gap in the other observation | Under the premises of `holder_decides_alone` and `history_decides_alone` the deciding observation alone warrants the answer; a live identity would read as a failed read whenever the registry had not been followed |
 | Contradicting observations give unavailable, and so does a history that refutes itself, complete or not, whatever the holder shows and whatever point or registry it names | Prefer one observation over the other, or ignore a history that is not about this question | On a reachable history, under the identity assumptions, a list of every holder and a complete history that is the registry's own folds never contradict (`warranted_status_is_answered`); some of a real registry's folds, in order, neither refute themselves nor refuse the holder of an active key (`honest_history_does_not_refute_itself`, `honest_partial_history_allows_holder`). A contradiction therefore means the reader's data is not what it claims |
 | A chain point is an identity compared for equality | A freshness bound in slots inside the model | The tolerated lag is a setting of each deployment; the answer at a point does not depend on it |
-| Unavailable is an answer about the evidence | A sixth status, or a default status on failure | A failed read must never be collapsed into absence |
-| The booked termination is pending termination, with the request named | Unavailable until the fold, or a sixth status | The identity is on its way out and completely observed; a termination request has no deadline, so the wait for its fold has no bound |
+| Unavailable is an answer about the evidence | A further status for a failed read, or a default status on failure | A failed read must never be collapsed into absence |
+| The booked termination is pending termination, with the request named | Unavailable until the fold, or a further status of its own | The identity is on its way out and completely observed; a termination request has no deadline, so the wait for its fold has no bound |
 
 | Boundary still owed | Effect on a real reader |
 |---|---|
@@ -802,20 +843,21 @@ answered unavailable.
 | The registry's history premises | The eight statements above, and the statement that the replay gives the registry's members, take a reachable history of the registry as a hypothesis, as the application theorems do; this repository exhibits no such history |
 | The output's value | The status does not read the lovelace; reading the amounts stays the [value obligation](#the-checkpoint-outputs-value) |
 
-`lean/reader-status-vectors.json` carries 72 rows on the concrete identity
-bytes and the version 2 datum: for each, the evidence, the status, the custody
-read, the leaf replayed, whether the history admits a holder, the holder named
-and the consumer's verdict on it. Twenty-three rows end in a status and
-forty-nine in unavailable. Six of the twenty-three answer from the holder
-beside a history that is not complete. Nineteen of the forty-nine hold a
-history that refuses a holder and establishes no leaf: seven complete ones
-that fail their replay, two of them beside a holder; nine incomplete ones,
-eight of them beside a holder, of which two hold the termination of the
-identifier's key and the others are histories no registry could have; and
-three that refute themselves and name another point or another registry.
+`lean/reader-status-vectors.json` carries 90 rows on the concrete identity
+bytes, the version 2 datum and the claimed and suspended datums: for each, the
+evidence, the status, the custody read, the leaf replayed, whether the history
+admits a holder, the holder named and the consumer's verdict on it. Thirty-one
+rows end in a status and fifty-nine in unavailable. Eight of the thirty-one
+answer from the holder beside a history that is not complete. Nineteen of the
+fifty-nine hold a history that refuses a holder and establishes no leaf: seven
+complete ones that fail their replay, two of them beside a holder; nine
+incomplete ones, eight of them beside a holder, of which two hold the
+termination of the identifier's key and the others are histories no registry
+could have; and three that refute themselves and name another point or another
+registry.
 `ReaderStatusDriver.lean --check` recomputes every row from its own committed
 evidence and requires every changed field to fail;
-`--run` answers one scenario read from standard input. Fifty-six
+`--run` answers one scenario read from standard input. Seventy
 single-site changes of the classifier and of the replay are each detected by
 the row bound to them (`lean/retained-parking/reader-status-mutants.json`).
 These are model checks. A reader implementation needs its own two layers of

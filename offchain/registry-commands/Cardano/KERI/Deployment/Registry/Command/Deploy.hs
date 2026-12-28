@@ -162,6 +162,8 @@ writeDeployment writer tracer opened settings = do
     handed <- newIORef []
     seen <- newIORef []
     seedOnly <- newIORef []
+    seedRef <- newIORef Nothing
+    seedBodies <- newIORef []
     creationRef <- newIORef Nothing
     -- what the run found on the chain and uses, and how many transactions it had left to send
     planRef <- newIORef (DeployPlan [] (length (stepsFor blueprint)))
@@ -190,14 +192,19 @@ writeDeployment writer tracer opened settings = do
             staged <- readIORef stagedRef
             creation <- readIORef creationRef
             seeds <- readIORef seedOnly
+            chosen <- readIORef seedRef
+            ofSeed <- readIORef seedBodies
+            used <- planUsed <$> readIORef planRef
             let batch = staged && sends && isJust built
-            pure Handled{handledOver = over, handledSeen = settled, handledSeedOnly = seeds, handledBatch = batch, handledStaged = staged, handledCreation = creation}
+            pure Handled{handledOver = over, handledSeen = settled, handledSeedOnly = seeds, handledSeed = T.pack . renderTxIn . fst <$> chosen, handledSeedCarried = any ((`elem` maybe [] snd chosen) . fst) used, handledSeedBodies = ofSeed, handledBatch = batch, handledStaged = staged, handledCreation = creation}
     let write = carryingRebuilds rebuilt $ writer tracer opened (rdProvider settings) (rdConfirmTimeout settings) (creationToken hash) $ \run -> do
             let base = deployRuntime run
                 runtime = base{rtRebuilt = noteRebuild rebuilt, rtSettle = noted (if rtStaged base then rtSettle base else counted (rtSettle base))}
                 noted settle name tx = do
                     when (name == stepName CreateRegistry) (noteCreation tx)
                     when (name == stepName CreateSeed) (modifyIORef' seedOnly (<> [renderTransactionId (transactionId tx)]))
+                    bound <- maybe [] snd <$> readIORef seedRef
+                    when (name `elem` map stepName bound) (modifyIORef' seedBodies (<> [renderTransactionId (transactionId tx)]))
                     settle name tx
                 counted settle name tx = do
                     modifyIORef' handed (<> [renderTransactionId (transactionId tx)])
@@ -211,6 +218,7 @@ writeDeployment writer tracer opened settings = do
                 sayingClosedWindow rebuilt $
                     deployRegistryTelling
                         looked
+                        (\seed bound -> writeIORef seedRef (Just (seed, bound)))
                         runtime
                         (\_ -> pure ())
                         DeployRequest
@@ -402,6 +410,12 @@ renderCause transactions = \case
             <> " was spent before the genesis"
     FundsBelowRequirement needed held ->
         "funds-below-requirement: the publications need at least " <> show needed <> " lovelace in outputs this command may spend (not a published script, nor a datum that is not a repayment of this application), the wallet holds " <> show held
+    CreationUnfunded held seed ->
+        "funds-below-requirement: only the creation of the registry is left to send, and what the wallet holds beside its seed "
+            <> renderTxIn seed
+            <> ", "
+            <> show held
+            <> " lovelace, cannot pay its fee and collateral; send the wallet an output of lovelace alone and run the command again, leaving the seed unspent"
     ReferenceVanished (TxIn txId (TxIx index)) ->
         "reference-vanished: " <> T.unpack (renderTransactionId txId) <> "#" <> show index
     BuildRefused refusal -> "build-refused: " <> evidence (show refusal)

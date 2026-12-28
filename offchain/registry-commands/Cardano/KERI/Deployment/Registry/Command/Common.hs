@@ -618,6 +618,12 @@ data Handled = Handled
     -- ^ the bodies seen on the chain
     , handledSeedOnly :: ![T.Text]
     -- ^ the bodies that only make the seed: they publish no script
+    , handledSeed :: !(Maybe T.Text)
+    -- ^ the output the registry is created from, once it is known
+    , handledSeedCarried :: !Bool
+    -- ^ whether a script derived from the seed was on the chain before the run
+    , handledSeedBodies :: ![T.Text]
+    -- ^ the bodies of this run that publish a script derived from the seed
     , handledBatch :: !Bool
     -- ^ whether every body was built and handed to one batch sent after the run, so that only the batch can say how each went
     , handledStaged :: !Bool
@@ -783,7 +789,7 @@ stoppedLines transactions handled state (CommandFailure _ why fields)
         | landed == 0 && unknown == 0 = ([], [])
         | otherwise =
             ( [counted <> ": " <> spent]
-            , [if unknown == 0 then "the same command can be typed again: " <> again else lookFirst unknownOnes]
+            , (if unknown == 0 then "the same command can be typed again: " <> again else lookFirst unknownOnes) : keepSeed
             )
     heading = [stopped | not (null counts) || state `elem` [SentUnsettled, SendingUnknown]]
     registry = case state of
@@ -809,6 +815,13 @@ stoppedLines transactions handled state (CommandFailure _ why fields)
             | Just creation <- [handledCreation handled]
             ]
     stopped = "this deploy stopped: " <> reason
+    -- a new run finds the scripts of a seed only while that seed is unspent
+    keepSeed =
+        [ "leave " <> T.unpack seed <> " unspent: the registry is created from it, and once it is spent a new run cannot use the scripts published for it"
+        | not (handledStaged handled)
+        , handledSeedCarried handled || any (`elem` onChain) (handledSeedBodies handled)
+        , Just seed <- [handledSeed handled]
+        ]
     again
         | handledStaged handled = "it publishes everything anew, so the wallet needs the whole amount again"
         | otherwise = "it uses the scripts this wallet already published and publishes only the others"

@@ -48,9 +48,9 @@ import Cardano.KERI.Deployment.Script (CheckpointTerms (..), artifactScriptHash,
 import Cardano.KERI.Deployment.TransactionRuntime (renderTransactionId, transactionId)
 import Cardano.KERI.TestSupport.Capture (capturing)
 import Cardano.Ledger.Api.Tx.Out (addrTxOutL, coinTxOutL, referenceScriptTxOutL)
-import Cardano.Ledger.BaseTypes (StrictMaybe (SNothing))
+import Cardano.Ledger.BaseTypes (StrictMaybe (SNothing), TxIx (..))
 import Cardano.Ledger.Hashes (unsafeMakeSafeHash)
-import Cardano.Ledger.TxIn (TxId (..))
+import Cardano.Ledger.TxIn (TxId (..), TxIn (..))
 import Control.Concurrent (threadDelay)
 import Control.Concurrent.Async (concurrently, mapConcurrently)
 import Control.Exception (IOException, bracket_, finally, throwIO, try)
@@ -1164,6 +1164,39 @@ spec = describe "#351 ckeri registry deploy" $ do
                     (stoppedReceipt stopped, stoppedSaid stopped) `shouldSatisfy` ((said `isInfixOf`) . snd)
                     stoppedOutcome stopped `shouldBe` Left (exitCodeOf LedgerRefusal)
                     when (published == 0) $ stoppedSaid stopped `shouldNotContain` "tied up"
+        it "says to leave the seed unspent where a script of it is on the chain and the command can be typed again" $ do
+            blueprintPath <- getEnv "KERI_ATTESTED_BLUEPRINT"
+            -- the change policy, derived from the seed, is the seventh publication
+            forM_ [(6, False), (7, True), (9, True)] $ \(published, said) ->
+                withSystemTempDirectory "registry-command" $ \directory -> do
+                    chainRef <- newIORef (newChain walletOutputs)
+                    stopped <- stoppedOver blueprintPath chainRef (scripted noFaults{rejectSubmissionAt = Just published} chainRef) (\over body -> listing over >>= body . runOver) (settingsIn blueprintPath directory)
+                    stoppedSaid stopped `shouldContain` "the same command can be typed again"
+                    (published, leaveSeed `isInfixOf` stoppedSaid stopped) `shouldBe` (published, said)
+        it "says it of a run that used a script of the seed and stopped" $ do
+            blueprintPath <- getEnv "KERI_ATTESTED_BLUEPRINT"
+            withSystemTempDirectory "registry-command" $ \directory -> do
+                chainRef <- newIORef (newChain walletOutputs)
+                _ <- keyRun blueprintPath chainRef directory noFaults{rejectSubmissionAt = Just 7}
+                -- the first run made eight submissions, the last refused; this one lands one and is refused on the next
+                again <- keyRun blueprintPath chainRef directory noFaults{rejectSubmissionAt = Just 9}
+                stoppedSaid again `shouldContain` leaveSeed
+        it "does not say it of a run signed from a vault, which publishes everything anew" $ do
+            vault <- stoppingVault noFaults{rejectSubmissionAt = Just 8} (\_ over body -> listing over >>= body . runOver)
+            stoppedSaid vault `shouldContain` "8 of its 10 transactions are on the chain"
+            stoppedSaid vault `shouldSatisfy` (not . (leaveSeed `isInfixOf`))
+        it "says what the creation lacks where only the seed is left, names the seed and sends nothing" $ do
+            blueprintPath <- getEnv "KERI_ATTESTED_BLUEPRINT"
+            withSystemTempDirectory "registry-command" $ \directory -> do
+                chainRef <- newIORef (newChain walletOutputs)
+                first <- keyRun blueprintPath chainRef directory noFaults{rejectSubmissionAt = Just 9}
+                let kept ref out = ref == expectedSeedIn || out ^. referenceScriptTxOutL /= SNothing
+                modifyIORef' chainRef (\chain -> chain{chainOutputs = Map.filterWithKey kept (chainOutputs chain)})
+                again <- keyRun blueprintPath chainRef directory noFaults
+                stoppedOutcome again `shouldBe` Left (exitCodeOf ClientRefusal)
+                stoppedAccepted again `shouldBe` stoppedAccepted first
+                stoppedReceipt again
+                    `shouldContain` ("funds-below-requirement: only the creation of the registry is left to send, and what the wallet holds beside its seed " <> seedName <> ", 0 lovelace, cannot pay its fee and collateral; send the wallet an output of lovelace alone and run the command again, leaving the seed unspent")
         it "is not what a run signed from a vault does: it publishes everything, over the same chain, and names nothing as used" $ do
             blueprintPath <- getEnv "KERI_ATTESTED_BLUEPRINT"
             withSystemTempDirectory "registry-command" $ \directory -> do
@@ -1690,6 +1723,14 @@ costOfRunningAgain = "it publishes everything anew, so the wallet needs the whol
 -- | The same for a deploy signed with a key file, which looks for what it published before.
 costOfRunningAgainWithKeyFile :: String
 costOfRunningAgainWithKeyFile = "it uses the scripts this wallet already published and publishes only the others"
+
+-- | The seed of a deployment from 'walletOutputs', as the command names it.
+seedName :: String
+seedName = let TxIn txid (TxIx index) = expectedSeedIn in T.unpack (renderTransactionId txid) <> "#" <> show index
+
+-- | What a stop says of the seed, once a script derived from it is on the chain.
+leaveSeed :: String
+leaveSeed = "leave " <> seedName <> " unspent: the registry is created from it, and once it is spent a new run cannot use the scripts published for it"
 
 -- | What is said of the outputs a deploy uses and does not publish.
 keepUnspent :: String

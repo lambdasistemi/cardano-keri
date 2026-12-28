@@ -72,6 +72,7 @@ import Cardano.KERI.Deployment.Registry (
     RegistryScripts (..),
     RegistryTerms (..),
     deriveAttestedRegistryScripts,
+    stateTokenName,
  )
 import Cardano.KERI.Deployment.Registry.Chain (
     RegistryRuntime (..),
@@ -127,7 +128,7 @@ import Cardano.Ledger.Coin (Coin (..))
 import Cardano.Ledger.Conway (ConwayEra)
 import Cardano.Ledger.Conway.Scripts (ConwayPlutusPurpose (..))
 import Cardano.Ledger.Core (PParams, Script, hashScript)
-import Cardano.Ledger.Hashes (ScriptHash, extractHash)
+import Cardano.Ledger.Hashes (SafeToHash (originalBytes), ScriptHash, extractHash)
 import Cardano.Ledger.Mary.Value (
     AssetName (..),
     MaryValue (..),
@@ -138,16 +139,19 @@ import Cardano.Ledger.TxIn (TxId, TxIn (..), unTxId)
 import Cardano.Node.Client.Ledger (ConwayTx)
 import Cardano.Node.Client.Provider (EvaluateTxResult, SlotNo (..))
 import Control.Exception (Exception, SomeException, throwIO, try)
-import Control.Monad (forM_, unless, when)
+import Control.Monad (forM, forM_, unless, when)
 import Data.ByteString (ByteString)
+import Data.ByteString qualified as BS
 import Data.ByteString.Short qualified as SBS
 import Data.Foldable (toList)
 import Data.IORef (IORef, modifyIORef', newIORef, readIORef, writeIORef)
 import Data.List (find, sort, sortOn)
-import Data.List.NonEmpty (NonEmpty, nonEmpty)
+import Data.List.NonEmpty (NonEmpty (..), nonEmpty)
+import Data.List.NonEmpty qualified as NonEmpty
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (fromMaybe, isJust, isNothing, listToMaybe)
+import Data.Ord (Down (..))
 import Data.Set (Set)
 import Data.Set qualified as Set
 import Data.Text (Text)
@@ -293,6 +297,10 @@ data DeployError
       SeedSpent !OutputReference
     | -- | the outputs the publications may spend hold less than they cost: what they cost at the least, what is held
       FundsBelowRequirement !Integer !Integer
+    | {- | only the creation is left to send and what the wallet holds besides its seed cannot pay for it: what is held,
+      and the seed
+      -}
+      CreationUnfunded !Integer !TxIn
     | -- | a published output vanished before the genesis read it
       ReferenceVanished !TxIn
     | -- | a builder refused
@@ -440,17 +448,18 @@ fee out of it and the outputs that fund it.
 seedMinimumLovelace :: Integer
 seedMinimumLovelace = 10_000_000
 
-{- | The output the registry is created from: of the wallet's outputs that hold
-nothing but lovelace and at least 'seedMinimumLovelace', the one with the
-least, so the larger ones remain to pay for the publications.
+{- | The output the registry is created from when no run that stopped left the wallet scripts of another: of the
+wallet's outputs that hold nothing but lovelace and at least 'seedMinimumLovelace', the one with the least, so the
+larger ones remain to pay for the publications.
 -}
 chooseSeed :: FundingRules -> [(TxIn, TxOut ConwayEra)] -> Maybe (TxIn, TxOut ConwayEra)
-chooseSeed rules wallet =
-    case sortOn (\(ref, out) -> (coinOf out, ref)) candidates of
-        first : _ -> Just first
-        [] -> Nothing
-  where
-    candidates =
+chooseSeed rules = listToMaybe . seedCandidates rules
+
+-- | The outputs that can be a seed, the one with the least lovelace first.
+seedCandidates :: FundingRules -> [(TxIn, TxOut ConwayEra)] -> [(TxIn, TxOut ConwayEra)]
+seedCandidates rules wallet =
+    sortOn
+        (\(ref, out) -> (coinOf out, ref))
         [ output
         | output@(_, out) <- wallet
         , isPlainFunding rules out
@@ -474,11 +483,13 @@ built before the seed is read unspent. The wallet is read again before each
 transaction, and the seed is never among the outputs a publication may spend.
 -}
 deployRegistry :: RegistryRuntime -> (Landed -> IO ()) -> DeployRequest -> IO (Either DeployFailure Deployed)
-deployRegistry = deployRegistryTelling (\_ -> pure ())
+deployRegistry = deployRegistryTelling (\_ -> pure ()) (\_ _ -> pure ())
 
--- | 'deployRegistry', telling what it has found on the chain and how much is left to send before it sends anything.
-deployRegistryTelling :: (DeployPlan -> IO ()) -> RegistryRuntime -> (Landed -> IO ()) -> DeployRequest -> IO (Either DeployFailure Deployed)
-deployRegistryTelling onPlan runtime onLanded request = do
+{- | 'deployRegistry', telling what it has found on the chain and how much is left to send before it sends anything, and,
+once it is known, the seed with the steps whose scripts are derived from it.
+-}
+deployRegistryTelling :: (DeployPlan -> IO ()) -> (TxIn -> [Step] -> IO ()) -> RegistryRuntime -> (Landed -> IO ()) -> DeployRequest -> IO (Either DeployFailure Deployed)
+deployRegistryTelling onPlan onSeed runtime onLanded request = do
     notes <- Notes <$> newIORef [] <*> newIORef []
     outcome <- try (run notes)
     landed <- reverse <$> readIORef (notedLanded notes)
@@ -567,12 +578,12 @@ deployRegistryTelling onPlan runtime onLanded request = do
                 script
 
     -- a transaction with script purposes: measured, then built under the measured budgets
-    budgeted notes withheld step build = rebuildingExpired runtime (stepName step) $ \runtime' -> do
+    budgeted notes withheld step refused build = rebuildingExpired runtime (stepName step) $ \runtime' -> do
         end <- endOf step
         params <- onNode (Just step) (trQueryProtocolParams transactions)
         wallet <- spendable runtime' (Just step) withheld
         let built budgets =
-                either (stop (Just step) . BuildRefused) pure (build params wallet budgets end)
+                either (stop (Just step) . refused wallet) pure (build params wallet budgets end)
         (discovery, expected) <- built Map.empty
         signedDiscovery <-
             onNode (Just step) (trSign transactions discovery)
@@ -606,21 +617,49 @@ deployRegistryTelling onPlan runtime onLanded request = do
         let underParameters = refuseTermsUnder premiumParameters terms
         unless (null underParameters) $ stop Nothing (TermsRefused underParameters)
         wallet0 <- onNode Nothing (rtUtxosAt runtime payerAddress')
-        (candidate, _) <- maybe (stop Nothing NoSeedOutput) pure (chooseSeed (rtFunding runtime) wallet0)
-        -- a wallet whose only output of lovelace alone is the seed candidate has nothing to pay the publications
-        -- with once the seed is set aside: the first publication then makes the seed, as public
-        -- Singular's chained seed does, and the registry is created from it
-        let chained = null [ref | (ref, out) <- wallet0, ref /= candidate, isFundable out]
+        smallest <- maybe (stop Nothing NoSeedOutput) (pure . fst) (chooseSeed (rtFunding runtime) wallet0)
         let derivedFor seed =
                 either
                     (stop Nothing . ScriptsRefused)
                     (\attested -> pure (attestedScripts attested, Just (attestedPolicies attested)))
                     (deriveAttestedRegistryScripts terms (outputReferenceOf seed) (requestBlueprint request))
-        (scripts0, policies0) <- derivedFor candidate
-        let lovelace = requestReferenceLovelace request
-            publications0 = publicationsOf scripts0 policies0
             -- what changes with the seed: unknown in a chained deployment until the seed is made
             seedBound = PublishCheckpoint : [PublishChangePolicy | isJust (registryMaxEquivocators terms)]
+            carriedOf (scripts, policies)
+                | rtStaged runtime = 0
+                | otherwise =
+                    length
+                        [ step
+                        | (step, script) <- publicationsOf scripts policies
+                        , step `elem` seedBound
+                        , isJust (publishedAt script wallet0)
+                        ]
+        ofSmallest <- derivedFor smallest
+        -- an earlier run that stopped left the scripts of its seed in the wallet, and its change may since hold less
+        -- than that seed does: a run takes the output whose own scripts the wallet carries the most of. A script
+        -- derived from a seed holds the name the registry of that seed takes, so scripts are derived only for the
+        -- outputs whose name a carried script holds: of the others the wallet carries none
+        let carriedBytes = [originalBytes script | (_, out) <- wallet0, SJust script <- [out ^. referenceScriptTxOutL]]
+            application = scriptHashBytes (artifactScriptHash (scriptsApplication (fst ofSmallest)))
+            named ref = case stateTokenName (outputReferenceOf ref) application of
+                Right name -> any (name `BS.isInfixOf`) carriedBytes
+                Left _ -> False
+        others <-
+            if rtStaged runtime
+                then pure []
+                else forM [ref | (ref, _) <- seedCandidates (rtFunding runtime) wallet0, ref /= smallest, named ref] $ \ref ->
+                    (ref,) <$> derivedFor ref
+        -- of equals the first, and the first is the one with the least lovelace
+        let ranked = (smallest, ofSmallest) :| others
+            (carried, (candidate, (scripts0, policies0))) =
+                NonEmpty.head (NonEmpty.sortWith (Down . fst) (fmap (\at@(_, derived) -> (carriedOf derived, at)) ranked))
+            -- a wallet whose only output of lovelace alone is the seed candidate has nothing to pay the publications
+            -- with once the seed is set aside: the first publication then makes the seed, as public
+            -- Singular's chained seed does, and the registry is created from it. Not when the wallet already carries
+            -- scripts of that candidate: a new seed would pay for them again
+            chained = carried == 0 && null [ref | (ref, out) <- wallet0, ref /= candidate, isFundable out]
+        let lovelace = requestReferenceLovelace request
+            publications0 = publicationsOf scripts0 policies0
             -- what the wallet already carries at its own address is used, not published again, by a run that sends each
             -- transaction as it is built; a run that stages them publishes everything
             used
@@ -669,6 +708,7 @@ deployRegistryTelling onPlan runtime onLanded request = do
                                 publishSeed end params payer (Coin seedMinimumLovelace)
                         pure ([], seed)
                 else pure ([], candidate)
+        onSeed seedIn seedBound
         -- The protected change policy is applied to the registry identity,
         -- which becomes known when the first publication creates its seed.
         -- Its provisional hash was used only to size the funding requirement.
@@ -734,8 +774,16 @@ deployRegistryTelling onPlan runtime onLanded request = do
                         (Map.lookup ref found)
                 )
                 [applicationIn, stateIn]
+        -- with everything else already on the chain, a creation the wallet cannot pay for is told by what it lacks
+        let creationRefused wallet = \case
+                NotEnoughFunds _ | onlyTheCreation -> unfunded
+                FeeRefused _ | onlyTheCreation -> unfunded
+                refusal -> BuildRefused refusal
+              where
+                onlyTheCreation = null toPublish && not chained
+                unfunded = CreationUnfunded (sum (map (coinOf . snd) wallet)) seedIn
         genesisTx <-
-            budgeted notes [seedIn] CreateRegistry $ \params funds budgets end ->
+            budgeted notes [seedIn] CreateRegistry creationRefused $ \params funds budgets end ->
                 createConfiguration
                     end
                     params

@@ -111,7 +111,7 @@ import Cardano.Ledger.Api.Tx.Wits (rdmrsTxWitsL)
 import Cardano.Ledger.BaseTypes (
     Inject (..),
     Network (..),
-    StrictMaybe (SJust),
+    StrictMaybe (SJust, SNothing),
     TxIx (..),
     boundRational,
  )
@@ -133,7 +133,7 @@ import Cardano.Node.Client.Ledger (ConwayTx)
 import Cardano.Node.Client.Provider (EvaluateTxResult)
 import Cardano.Node.Client.Submitter (SubmitResult (..))
 import Control.Exception (SomeException, throwIO, try)
-import Control.Monad (forM, forM_, when)
+import Control.Monad (forM, forM_, void, when)
 import Data.Aeson (Value, object, (.=))
 import Data.ByteString (ByteString)
 import Data.ByteString qualified as BS
@@ -924,6 +924,86 @@ spec = describe "#351 deploying a registry" $ do
             result <- expectDeployed outcome
             map landedStep (deployedLanded result) `shouldBe` stepsFor blueprint
 
+    describe "a deployment run again when the wallet's smallest output is no longer its seed" $ do
+        let wallets =
+                [ ("two outputs of 1000 ada", [1_000, 1_000])
+                , ("400 and 500 ada", [400, 500])
+                , ("20 and 485 ada", [20, 485])
+                , ("one output", [5_000])
+                ]
+        forM_ wallets $ \(label, amounts) ->
+            it ("sends, after a stop at any transaction, exactly what is missing, and pays for no script twice: " <> label) $ do
+                blueprint <- loadAttestedBlueprint
+                forM_ [1 .. 9] $ \landedBefore ->
+                    void (stoppedAndRunAgain blueprint (walletOf amounts) [] [landedBefore])
+        it "does so where the checkpoint validator is the only script derived from the seed" $ do
+            blueprint <- loadAttestedBlueprint
+            forM_ [1 .. 9] $ \landedBefore -> do
+                chainRef <- newIORef (newChain (walletOf [1_000, 1_000]))
+                _ <- try @SomeException (deployOn noFaults{rejectSubmissionAt = Just landedBefore} chainRef (requestFor blueprint testTerms))
+                again <- deployOn noFaults chainRef (requestFor blueprint testTerms) >>= expectDeployed
+                chain <- readIORef chainRef
+                (landedBefore, map landedStep (deployedLanded again)) `shouldBe` (landedBefore, drop landedBefore (stepsFor blueprint))
+                (landedBefore, length (chainAccepted chain)) `shouldBe` (landedBefore, length (stepsFor blueprint))
+        forM_ wallets $ \(label, amounts) ->
+            it ("does so after two stops in a row: " <> label) $ do
+                blueprint <- loadAttestedBlueprint
+                forM_ [[1, 5], [3, 3], [6, 1], [6, 2], [7, 1], [8, 1]] $ \stops ->
+                    void (stoppedAndRunAgain blueprint (walletOf amounts) [] stops)
+        it "keeps to what its seed already has when a smaller output of ten ada arrives between the runs" $ do
+            blueprint <- loadAttestedBlueprint
+            forM_ [1 .. 9] $ \landedBefore -> do
+                let arrived = (txInOf 0x01 0, mkBasicTxOut walletAddress (inject (ada 10)))
+                void (stoppedAndRunAgain blueprint (walletOf [20, 485]) [arrived] [landedBefore])
+        it "keeps its seed when it is the only output of lovelace alone left, says the creation cannot be funded, and sends nothing" $ do
+            blueprint <- loadAttestedBlueprint
+            forM_ [("nothing beside it" :: String, []), ("too little beside it", [ada 1])] $ \(beside, amounts) -> do
+                chainRef <- newIORef (newChain (walletOf [20, 485]))
+                _ <- try @SomeException (deployOn noFaults{rejectSubmissionAt = Just 9} chainRef (requestFor blueprint protectedTerms))
+                let seed = txInOf 0xa5 0
+                    dust = [(txInOf 0x01 n, mkBasicTxOut walletAddress (inject amount)) | (n, amount) <- zip [0 ..] amounts]
+                    emptied chain = chain{chainOutputs = Map.union (Map.fromList dust) (Map.filterWithKey (\ref out -> ref == seed || out ^. referenceScriptTxOutL /= SNothing) (chainOutputs chain))}
+                modifyIORef' chainRef emptied
+                sent <- chainSubmissions <$> readIORef chainRef
+                outcome <- deployOn noFaults chainRef (requestFor blueprint protectedTerms)
+                after <- chainSubmissions <$> readIORef chainRef
+                case outcome of
+                    Left failure -> do
+                        (beside, failureCause failure) `shouldBe` (beside, CreationUnfunded (sum [c | Coin c <- amounts]) seed)
+                        (beside, after - sent) `shouldBe` (beside, 0)
+                    Right _ -> fail ("a deployment was created with " <> beside)
+        it "keeps its seed when it is the only output left and a script of it is still to publish: it names what the publications need" $ do
+            blueprint <- loadAttestedBlueprint
+            forM_ [7, 8] $ \landedBefore -> do
+                chainRef <- newIORef (newChain (walletOf [20, 485]))
+                _ <- try @SomeException (deployOn noFaults{rejectSubmissionAt = Just landedBefore} chainRef (requestFor blueprint protectedTerms))
+                let kept ref out = ref == txInOf 0xa5 0 || out ^. referenceScriptTxOutL /= SNothing
+                modifyIORef' chainRef (\chain -> chain{chainOutputs = Map.filterWithKey kept (chainOutputs chain)})
+                sent <- chainSubmissions <$> readIORef chainRef
+                outcome <- deployOn noFaults chainRef (requestFor blueprint protectedTerms)
+                after <- chainSubmissions <$> readIORef chainRef
+                case outcome of
+                    Left failure -> case failureCause failure of
+                        FundsBelowRequirement needed held -> do
+                            (landedBefore, held, after - sent) `shouldBe` (landedBefore, 0, 0)
+                            needed `shouldSatisfy` (> 0)
+                        other -> fail ("expected the publications named, got " <> show other)
+                    Right _ -> fail "a deployment went on with nothing to pay with"
+        it "takes no seed of another deployment's scripts when its own terms give other ones" $ do
+            blueprint <- loadAttestedBlueprint
+            let other = protectedTerms{registryCheckpointTerms = (registryCheckpointTerms protectedTerms){termsDeposit = 2_000_000_000}}
+                wallet = walletOf [20, 1_500]
+                arrived = (txInOf 0x01 0, mkBasicTxOut walletAddress (inject (ada 15)))
+            chainRef <- newIORef (newChain wallet)
+            _ <- try @SomeException (deployOn noFaults{rejectSubmissionAt = Just 9} chainRef (requestFor blueprint protectedTerms))
+            modifyIORef' chainRef (\chain -> chain{chainOutputs = uncurry Map.insert arrived (chainOutputs chain)})
+            theirs <- deployOn noFaults chainRef (requestFor blueprint other) >>= expectDeployed
+            riSeed (deployedIdentity theirs) `shouldBe` outputReferenceOf (fst arrived)
+            -- the first deployment still finds its seed, and has only its creation left to send
+            again <- deployOn noFaults chainRef (requestFor blueprint protectedTerms) >>= expectDeployed
+            riSeed (deployedIdentity again) `shouldBe` outputReferenceOf (txInOf 0xa5 0)
+            map landedStep (deployedLanded again) `shouldBe` [CreateRegistry]
+
     describe "a deployment that does not begin" $ do
         it "refuses the terms before it asks the chain anything" $ do
             blueprint <- loadTestBlueprint
@@ -1424,7 +1504,33 @@ spec = describe "#351 deploying a registry" $ do
         blueprint <- loadTestBlueprint
         runOn noFaults blueprint testTerms walletOutputs
 
--- | The terms of a protected registry, as the command's are.
+{- | The terms of a protected registry, as the command's are.
+| A wallet of outputs of lovelace alone that hold so many ada each.
+-}
+walletOf :: [Integer] -> [(TxIn, TxOut ConwayEra)]
+walletOf amounts = [(txInOf n 0, mkBasicTxOut walletAddress (inject (ada amount))) | (n, amount) <- zip [0xa5 ..] amounts]
+
+{- | Run a protected deployment that is stopped after each of the given numbers of further transactions in turn, let the
+outputs arrive after the first stop, and run it to the end. Every transaction of a deployment is then on the chain once,
+so no script was paid for twice.
+-}
+stoppedAndRunAgain :: Blueprint -> [(TxIn, TxOut ConwayEra)] -> [(TxIn, TxOut ConwayEra)] -> [Int] -> IO Deployed
+stoppedAndRunAgain blueprint wallet arrivals stops = do
+    chainRef <- newIORef (newChain wallet)
+    forM_ (zip [0 :: Int ..] stops) $ \(run, more) -> do
+        sent <- chainSubmissions <$> readIORef chainRef
+        stopped <- try @SomeException (deployOn noFaults{rejectSubmissionAt = Just (sent + more)} chainRef (requestFor blueprint protectedTerms))
+        (stops, run, either (const False) isRight stopped) `shouldBe` (stops, run, False)
+        when (run == 0) $
+            modifyIORef' chainRef (\chain -> chain{chainOutputs = Map.union (Map.fromList arrivals) (chainOutputs chain)})
+    outcome <- deployOn noFaults chainRef (requestFor blueprint protectedTerms)
+    deployed <- either (\failure -> fail (show (stops, map fst wallet, failureCause failure))) pure outcome
+    chain <- readIORef chainRef
+    (stops, map landedStep (deployedLanded deployed)) `shouldBe` (stops, drop (sum stops) (stepsFor blueprint))
+    (stops, length (chainAccepted chain)) `shouldBe` (stops, length (stepsFor blueprint))
+    recordCarriesItsScripts blueprint protectedTerms chain deployed
+    pure deployed
+
 protectedTerms :: RegistryTerms
 protectedTerms = testTerms{registryMaxEquivocators = Just 1}
 

@@ -123,3 +123,11 @@ _:ckeri_registry_name a cardano:Identifier ;
 _:ckeri_registry_configuration a cardano:Identifier ;
   cardano:leafType "AssetClass" ;
   cardano:bytesHex "d1c46b670ee06d56e4256d2bc505dae3dd268147f8d3737d281c0324c9f6cb0c3649542dbd82120912a586704a55578fc93d0574a05b11d75e553a38" .
+
+:ckeri_bounty_commitment a cardano:Entity ;
+  rdfs:label "ckeri.bounty-commitment" ;
+  cardano:hasIdentifier _:ckeri_bounty_commitment .
+
+_:ckeri_bounty_commitment a cardano:Identifier ;
+  cardano:leafType "PaymentScript" ;
+  cardano:bytesHex "d03eac14e2d8b838a90ac6528a809264bf90f49b915d4dd7a818b9e9" .

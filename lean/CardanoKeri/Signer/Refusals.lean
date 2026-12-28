@@ -99,12 +99,12 @@ theorem stray_refused {o : Observation} {tx index : Nat}
     (noRefund : isRefund i release o (strayOutput tx index) = false) :
     PaymentsRefused appAccepts o :=
   fun other elsewhere _ _ accepted =>
-    stray_needs_an_application_payer at_ unplaced noRefund other elsewhere accepted.2.1
+    stray_needs_an_application_payer at_ unplaced noRefund other elsewhere accepted.1.2.1
 
 theorem scripts_refused_of {o : Observation}
     (violates : ∀ (d : Scripts) (script : Nat → Bool), Excludes d → script 901 = true →
       ¬ OnlyDeploymentScripts d script o) : ScriptsRefused appAccepts o :=
-  fun d script excluded isScript _ accepted => violates d script excluded isScript accepted.2.2
+  fun d script excluded isScript _ accepted => violates d script excluded isScript accepted.1.2.2
 
 theorem foreignMint_violates (o : Observation) (d : Scripts) (script : Nat → Bool)
     (excluded : Excludes d) : ¬ OnlyDeploymentScripts d script (foreignMint.apply o) := by

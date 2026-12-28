@@ -25,6 +25,7 @@ module Cardano.KERI.Deployment.Registry.Command.Overlay (
 
 import Cardano.Crypto.Hash.Class (hashToBytes)
 import Cardano.KERI.AID.Application (RegistryIdentity (..))
+import Cardano.KERI.AID.Checkpoint.BountyCommitment (CommitmentFamily (..))
 import Cardano.KERI.AID.Consumer (Release (..))
 import Cardano.KERI.AID.Release (ReleaseIdentity (..))
 import Cardano.KERI.Deployment.Registry (RegistryScripts (..))
@@ -43,7 +44,7 @@ import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (..), ScriptRefer
 import Cardano.KERI.Deployment.Registry.Transaction.Attestation (contextOfDeployment, deriveFreshnessPolicy)
 import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..), configurationTokenName)
 import Cardano.KERI.Deployment.Registry.Write (finishCommand, preflight, refuse, textFields)
-import Cardano.KERI.Deployment.Script (Observers (..), ScriptArtifact (..), scriptHashBytes)
+import Cardano.KERI.Deployment.Script (Observers (..), ScriptArtifact (..), deriveCommitmentFamily, scriptHashBytes)
 import Cardano.Ledger.Address (Addr (..))
 import Cardano.Ledger.BaseTypes (Network)
 import Cardano.Ledger.Credential (Credential (..), StakeReference (StakeRefNull))
@@ -89,12 +90,13 @@ runRegistryOverlayWith resolver settings = finishCommand (roTrace settings) "reg
             >>= either refuse pure
     deployment <- either (refuse . ("deployment-refused: " <>) . renderRefusal) pure (deriveRecordedDeployment primary identity record)
     policy <- either (refuse . ("policy-not-derived: " <>)) pure (deriveFreshnessPolicy primary (contextOfDeployment deployment))
-    let scripts = overlayScriptsOf identity record (scriptHashBytes (artifactScriptHash policy)) (deploymentScripts deployment)
+    commitment <- either (refuse . ("commitment-not-derived: " <>)) pure (deriveCommitmentFamily primary)
+    let scripts = overlayScriptsOf identity record (scriptHashBytes (artifactScriptHash policy)) commitment (deploymentScripts deployment)
         overlay = renderOverlay scripts (roBurnAttestation settings) (roPayer settings)
     writeFileNew out (TE.encodeUtf8 overlay) >>= either (refuse . renderFilesError) pure
     pure (receipt "registry overlay" Success (textFields [("overlay", T.pack out)]))
 
--- | The scripts an overlay names, by their hashes: the four of a release and its freshness attestation policy, every other script the deployment published, and the two observers a conviction runs.
+-- | The scripts an overlay names, by their hashes: the four of a release and its freshness attestation policy, every other script the deployment published, the two observers a conviction runs and the commitment script.
 data OverlayScripts = OverlayScripts
     { osApplication :: !ByteString
     , osStateProgram :: !ByteString
@@ -110,14 +112,16 @@ data OverlayScripts = OverlayScripts
     -- ^ the observer that checks the enforcement of a conviction: one of the two scripts whose reward accounts a conviction withdraws 0 lovelace from, so that they run
     , osEntitlementObserver :: !ByteString
     -- ^ the observer that checks the convictor's entitlement: the other of the two
+    , osCommitment :: !ByteString
+    -- ^ the commitment script of the release, which guards the commitments a convictor opens and whose tokens a conviction and a sweep burn (the model's `policies` and `addresses` both name it)
     }
     deriving stock (Show, Eq)
 
 {- | The scripts of a registry: those of its release identity, the attestation policy derived for it, the other scripts its record says the deployment published and the two observers its
 checkpoint validator is applied to; and the names of its two tokens.
 -}
-overlayScriptsOf :: ReleaseIdentity -> ReferenceRecord -> ByteString -> RegistryScripts -> OverlayScripts
-overlayScriptsOf identity record freshness scripts =
+overlayScriptsOf :: ReleaseIdentity -> ReferenceRecord -> ByteString -> CommitmentFamily -> RegistryScripts -> OverlayScripts
+overlayScriptsOf identity record freshness commitment scripts =
     OverlayScripts
         { osApplication = rlApplicationPolicy release
         , osStateProgram = rlStateProgram release
@@ -128,6 +132,7 @@ overlayScriptsOf identity record freshness scripts =
         , osConfigurationName = configurationTokenName registry
         , osEnforcementObserver = hashOf observerEnforcement
         , osEntitlementObserver = hashOf observerEntitlement
+        , osCommitment = cfPolicy commitment
         }
   where
     release = riRelease identity
@@ -152,6 +157,9 @@ The registry's state token and the token of its configuration record are named t
 The two observers a conviction runs are written as identifiers of a stake script, the kind a withdrawal's account has in the graph of a transaction. No output and no carried script is accepted
 for being one of them: the rules that judge those read other names.
 
+The commitment script is the one of the release ('deriveCommitmentFamily'), which both observers are applied to; no record of a registry holds it. The rule on the scripts that run reads it, and an
+output at it is not accepted by the payment rule.
+
 The payer is written as two entities of one payment key: @signer.payer@, and an entity whose label is the whole address text the payer pays from, as the graph
 of a transaction writes the address of an output (network, payment and stake part together). The reader of an overlay keeps a label and its identifiers and
 drops any other property of an entity, so the address travels as a label: a rule compares it with the text of an output's address, which is how it tells the
@@ -171,6 +179,7 @@ renderOverlay scripts burnTokenName payer =
             <> [ (nodeOf label, label, "StakeScript", hash)
                | (label, hash) <- [("ckeri.enforcement-observer", osEnforcementObserver scripts), ("ckeri.entitlement-observer", osEntitlementObserver scripts)]
                ]
+            <> [(nodeOf "ckeri.bounty-commitment", "ckeri.bounty-commitment", "PaymentScript", osCommitment scripts)]
     burn = [(nodeOf "signer.burn-attestation", "signer.burn-attestation", "AssetClass", osAttestationPolicy scripts <> name) | Just name <- [burnTokenName]]
     payerEntities = maybe [] payerEntitiesOf payer
 

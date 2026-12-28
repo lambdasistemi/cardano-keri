@@ -58,11 +58,11 @@ def flowOwed (flow : Checkpoint.Flow) (address : Checkpoint.Addr) : Nat :=
   (((flowPayments flow).filter fun q => q.addr == address).map paymentTotal).sum
 
 /-- What the outputs pay an address in outputs whose repayment datum names `ref`: the lovelace of
-every such output whose credential the interpretation reads as that address
-(`Interpretation.refundTo`). Only these outputs can satisfy the check of the input `ref`. -/
+every such output whose whole address has those ledger bytes (`Interpretation.ledgerBytes`), as the
+checkpoint validator compares them (`paid_naming`, `refund.ledger_bytes`). Only these outputs can satisfy the check of the input `ref`. -/
 def paidToAddressNaming (i : Interpretation) (outputs : List ObservedOutput)
     (address : Checkpoint.Addr) (ref : Singular.OutRef) : Nat :=
-  ((outputs.filter fun x => i.refundTo x.credential == some address && i.repays x == some ref).map
+  ((outputs.filter fun x => i.ledgerBytes x.address == some address && i.repays x == some ref).map
     (·.lovelace)).sum
 
 /-- **The payments of a checkpoint spend are made by outputs that name the checkpoint.** The

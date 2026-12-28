@@ -27,7 +27,8 @@ module Cardano.KERI.Deployment.Registry.Command.Read (
 
 import Cardano.KERI.AID.Release (ReleaseIdentity (..))
 import Cardano.KERI.Deployment.KEL (replayJointExport)
-import Cardano.KERI.Deployment.Registry.Chain (deriveRecordedDeployment, txInOfReference)
+import Cardano.KERI.Deployment.Registry.Addresses (hidingAddresses)
+import Cardano.KERI.Deployment.Registry.Chain (deriveRecordedDeployment, tryNode, txInOfReference)
 import Cardano.KERI.Deployment.Registry.Command.Common (
     RegistryResolver,
     flagSetting,
@@ -35,6 +36,7 @@ import Cardano.KERI.Deployment.Registry.Command.Common (
     intSetting,
     loadPrimaryBlueprint,
     nonEmptyDirectorySetting,
+    renderInstantUtc,
     renderRefusal,
     renderRegistryRefusal,
     renderTransition,
@@ -43,6 +45,7 @@ import Cardano.KERI.Deployment.Registry.Command.Common (
     zeroSpend,
  )
 import Cardano.KERI.Deployment.Registry.Files (ReferenceRecord (recordConfiguration))
+import Cardano.KERI.Deployment.Registry.Pending (PendingBooking (..), bookingIsPast, pastDeadlineAdvice, pendingBookings)
 import Cardano.KERI.Deployment.Registry.Provider (renderProviderNotBuilt, shownHost, withRegistryProvider)
 import Cardano.KERI.Deployment.Registry.ProviderRuntime (latestSessionOf)
 import Cardano.KERI.Deployment.Registry.Readback (
@@ -71,7 +74,7 @@ import Data.Text.Encoding qualified as TE
 import KERI.CESR (Primitive (..), parsePrimitive, qb64Aid)
 import Numeric.Natural (Natural)
 import OptEnvConf qualified as Opt
-import Singular.CLI.Command (CLIError (..), renderCLIError)
+import Singular.CLI.Command (CLIError (..), renderCLIErrorFor)
 import Singular.CLI.Receipt (OutcomeClass (..), exitCodeOf)
 import Singular.CLI.RegistryReading (completeRegistry)
 import Singular.Registry.Evidence (NoWitness)
@@ -79,6 +82,7 @@ import Singular.Registry.LedgerProvider (AcquireFailure, Asset, HistoryFailure (
 import Singular.Registry.ProviderAddress (ProviderAddress, notAnAddress, providerAddress, shownAddress)
 import Singular.Registry.ProviderSettings (ProviderSettings (..))
 import Singular.Registry.StateToken (parseStateToken)
+import System.Environment (getArgs, getEnvironment)
 import System.Exit (ExitCode (..), exitFailure, exitWith)
 import System.IO (hFlush, hPutStrLn, stderr, stdout)
 
@@ -144,14 +148,16 @@ registryReadMode flags = case (named, rrBlueprint flags) of
 
 -- | Stop with a named reason before anything was submitted: nothing was spent. The read commands print their refusal as a line on standard error and end with status 1.
 dieZero :: String -> IO a
-dieZero message = hPutStrLn stderr ("ckeri: " <> message) >> hPutStrLn stderr zeroSpend >> exitFailure
+dieZero message = do
+    hidden <- hidingAddresses <$> getEnvironment <*> getArgs
+    hPutStrLn stderr ("ckeri: " <> hidden message) >> hPutStrLn stderr zeroSpend >> exitFailure
 
 {- | A provider's address that is no http or https address is a wrong setting, refused as the registry commands refuse it: status 2, before anything
 is read, and nothing of the text as given.
 -}
 refuseAddress :: IO a
 refuseAddress = do
-    hPutStrLn stderr ("ckeri: " <> renderCLIError (BadValue "--koios-url" notAnAddress))
+    hPutStrLn stderr ("ckeri: " <> renderCLIErrorFor "ckeri" (BadValue "--koios-url" notAnAddress))
     hPutStrLn stderr zeroSpend
     exitWith (ExitFailure 2)
 
@@ -260,6 +266,7 @@ runRegistryReadbackOver resolver open flags token blueprintPath url aid = do
                     pure (writer, tip)
                 )
                 (rrQualifiedExport flags)
+        let waitingRequests served = either (const Nothing) Just <$> tryNode (pendingBookings served deployment identifier)
         open settings $ \ledger ->
             latestSessionOf
                 ledger
@@ -267,7 +274,7 @@ runRegistryReadbackOver resolver open flags token blueprintPath url aid = do
                 ( \served -> do
                     let session = stoppingUnread served
                     observed <- readCheckpoint deployment session identifier
-                    case (proof, observed) of
+                    checked <- case (proof, observed) of
                         (_, Left failure) -> pure (Left (show failure))
                         (Nothing, Right result) -> pure (Right (result, Nothing))
                         (Just _, Right Nothing) -> pure (Left "the registry has no installed checkpoint for this identifier")
@@ -277,12 +284,14 @@ runRegistryReadbackOver resolver open flags token blueprintPath url aid = do
                             | otherwise -> do
                                 verified <- verifyInstalledWriter deployment session (txInOfReference (recordConfiguration record)) result writer tip
                                 pure ((\() -> (Just result, Nothing)) <$> verified)
+                    -- the requests that wait are listed beside the state: a read of them that fails is said and takes nothing else away
+                    traverse (\(result, unverified) -> (,,) result unverified <$> waitingRequests served) checked
                 )
                 >>= \case
                     Left failure -> unacquired failure
                     Right (Left failure) -> dieZero ("provider-read-failed: " <> failure)
-                    Right (Right (readback, unverified)) -> do
-                        mapM_ putStrLn (renderReadback (riMaxEquivocators identity) address aid readback)
+                    Right (Right (readback, unverified, waiting)) -> do
+                        mapM_ putStrLn (renderReadback (riMaxEquivocators identity) address aid readback <> renderWaiting waiting)
                         case (proof, unverified) of
                             (Just _, Just why) -> do
                                 putStrLn ("qualified-prefix: not verified: " <> why)
@@ -295,6 +304,26 @@ runRegistryReadbackOver resolver open flags token blueprintPath url aid = do
                                 putStrLn "credential spending: separate authorization required"
                             (Nothing, _) -> pure ()
                         hFlush stdout
+
+{- | The requests the provider shows pending for the identifier, one to a line with its output, deposit and deadline. A provider
+may leave one out, so with none it says only that it shows none; nothing is read when it says it was not.
+-}
+renderWaiting :: Maybe [PendingBooking] -> [String]
+renderWaiting = \case
+    Nothing -> ["pending-requests: not read (the provider did not answer the read of them)"]
+    Just [] -> ["pending-requests: the provider shows none for this identifier"]
+    Just bookings ->
+        [ "pending-request: "
+            <> renderTxIn (bookingRef booking)
+            <> (if bookingIsPast booking then " (booked, past its deadline: " <> pastDeadlineAdvice (renderTxIn (bookingRef booking)) <> "), deposit " else " (booked, not folded yet), deposit ")
+            <> show (bookingDeposit booking)
+            <> " lovelace, deadline "
+            <> renderInstantUtc (bookingDeadline booking)
+            <> " ("
+            <> show (bookingDeadline booking)
+            <> " ms)"
+        | booking <- bookings
+        ]
 
 -- | What the readback prints: the stored state, with the fault bound of the registry that holds it (none when the registry was deployed without one), then the links, or the link that could not be followed.
 renderReadback :: Maybe Natural -> ProviderAddress -> Text -> Maybe Readback -> [String]

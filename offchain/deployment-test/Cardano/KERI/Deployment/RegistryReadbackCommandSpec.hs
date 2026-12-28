@@ -15,7 +15,7 @@ that tie them to the booking, or names the link that could not be followed.
 module Cardano.KERI.Deployment.RegistryReadbackCommandSpec (spec, runWith, stub, withFiles) where
 
 import Cardano.Crypto.Hash.Class (hashToBytes)
-import Cardano.KERI.AID.Application (OutputReference (..))
+import Cardano.KERI.AID.Application (OutputReference (..), RegistrationData (..))
 import Cardano.KERI.AID.Checkpoint.Datum (CheckpointDatum (..), CheckpointDatumV2 (..), KeyMaterial (..), checkpointDatumFromData)
 import Cardano.KERI.AID.Checkpoint.Registration (qb64WitnessVerkey)
 import Cardano.KERI.AID.Consumer (Release (..))
@@ -23,10 +23,11 @@ import Cardano.KERI.AID.Release (ReleaseIdentity (..))
 import Cardano.KERI.CLI (Instructions (..), runInstructionsWith)
 import Cardano.KERI.Deployment.AdvanceAttestationScripts (AdvanceAttestation (..))
 import Cardano.KERI.Deployment.KEL (InceptionExport (..), StreamEvent (..), parseInceptionExport, replayJointExport, streamEvents)
+import Cardano.KERI.Deployment.RecordedHistory (outputsSession)
 import Cardano.KERI.Deployment.Registry (RegistryScripts (..))
 import Cardano.KERI.Deployment.Registry.Advance (AdvanceRequest (..), Advanced (..), WriterMissing (..), advanceRegistration)
 import Cardano.KERI.Deployment.Registry.Chain (RegistryRuntime (..), deriveRecordedDeployment, txInOfReference)
-import Cardano.KERI.Deployment.Registry.Command.Common (RegistryResolver)
+import Cardano.KERI.Deployment.Registry.Command.Common (RegistryResolver, renderInstantUtc, renderTxIn)
 import Cardano.KERI.Deployment.Registry.Command.Read (ProviderReadOpener, RegistryReadMode (..), registryReadMode)
 import Cardano.KERI.Deployment.Registry.Deploy (Deployed (..), releaseIdentityOf)
 import Cardano.KERI.Deployment.Registry.Files (
@@ -35,11 +36,12 @@ import Cardano.KERI.Deployment.Registry.Files (
  )
 import Cardano.KERI.Deployment.Registry.Readback (Link (..), LinkFailure (..), readCheckpoint, verifyInstalledWriter, writerOf)
 import Cardano.KERI.Deployment.Registry.Register (Registered (..), registerRegistration)
+import Cardano.KERI.Deployment.Registry.Request (registrationOfOutput)
 import Cardano.KERI.Deployment.Registry.Transaction.Types (RegistryDeployment (..))
 import Cardano.KERI.Deployment.Registry.Write (registryToken)
 import Cardano.KERI.Deployment.RegistryBookingChain qualified as Chain
 import Cardano.KERI.Deployment.RegistryBookingShapeSpec (Scenario (..))
-import Cardano.KERI.Deployment.RegistryDeploySpec (noFaults, walletAddress)
+import Cardano.KERI.Deployment.RegistryDeploySpec (Chain (..), noFaults, walletAddress)
 import Cardano.KERI.Deployment.RegistryReadbackSpec (
     Form (..),
     Leaves (..),
@@ -59,7 +61,7 @@ import Cardano.KERI.Deployment.RegistryReadbackSpec (
     topsUp,
     worldOf,
  )
-import Cardano.KERI.Deployment.RegistrySingularFold (foldedOrFail)
+import Cardano.KERI.Deployment.RegistrySingularFold (foldedOrFail, sessionOf)
 import Cardano.KERI.Deployment.RegistryTestSupport (providerOver)
 import Cardano.KERI.Deployment.RegistryTokenFixture (trapResolver)
 import Cardano.KERI.Deployment.RegistryTransactionsSpec (producedBy)
@@ -78,7 +80,7 @@ import Cardano.Ledger.Mary.Value (AssetName (..), MaryValue (..), MultiAsset (..
 import Cardano.Ledger.TxIn (TxIn)
 import Cardano.Node.Client.Provider (SlotNo (..))
 import Control.Exception (try)
-import Control.Monad (forM_, (>=>))
+import Control.Monad (forM, forM_, replicateM, (>=>))
 import Data.ByteString qualified as BS
 import Data.ByteString.Builder (byteStringHex, toLazyByteString)
 import Data.ByteString.Char8 qualified as B8
@@ -105,7 +107,7 @@ import Singular.Registry.LedgerProvider (Asset, ChainPoint (..), HistoricalTrans
 import Singular.Registry.StateToken (parseStateToken, renderStateToken)
 import Singular.Registry.TxBuilder.Internal (scriptHashBytes)
 import Singular.State.Assemble (inlineDatumOf)
-import System.Environment (getEnv)
+import System.Environment (getEnv, withArgs)
 import System.Exit (ExitCode (..))
 import System.FilePath ((</>))
 import System.IO (stderr, stdout)
@@ -152,6 +154,15 @@ spec = describe "ckeri checkpoint and ckeri status over the rebuilt registry" $ 
                         out `shouldSatisfy` (not . ("qualified-prefix: verified" `isInfixOf`))
                     foldedRef = fst delivered
                 verifies foldedRef (beforeEvent handover)
+                -- an address given for the export: what stops the read says no user, password, query or fragment of it
+                forM_ ["checkpoint", "status"] $ \command -> do
+                    session <- sessionAt foldedRef
+                    let pasted = "https://user-secret:password-secret@host.invalid/export?key=query-secret#fragment-secret"
+                        line = [command, "--aid", T.unpack (inceptionAid opening), "--koios-url", "http://provider.invalid", "--network-magic", "1", "--blueprint", blueprintFile, "--state-token", T.unpack (renderStateToken token), "--qualified-export", pasted]
+                    (code, out, err) <- withArgs line (runWith (stub session) resolver line)
+                    code `shouldBe` ExitFailure 1
+                    err `shouldSatisfy` ("does not exist" `isInfixOf`)
+                    (out <> err) `shouldSatisfy` (\said -> not (any (`isInfixOf` said) ["user-secret", "password-secret", "query-secret", "fragment-secret"]))
                 refuses foldedRef bytes
                 advanced <- advanceRegistration runtime (const (pure ())) (AdvanceRequest blueprint identity record (inceptionAid opening) bytes (const (pure (Right [streamRaw initial]))) walletAddress Nothing) >>= either (fail . show) pure
                 verifies (advancedSuccessor advanced) (beforeEvent second)
@@ -251,6 +262,70 @@ spec = describe "ckeri checkpoint and ckeri status over the rebuilt registry" $ 
                     ["checkpoint", "status"]
             )
             rows
+    describe "#713 the requests pending for the identifier" $ do
+        it "checkpoint and status list a booking that waits, beside there being no checkpoint" $
+            withBookings 1 $ \listed world bookings -> do
+                served <- live world
+                (outcome, printed) <- listed served "kli-export-single.cesr"
+                outcome `shouldBe` ExitSuccess
+                printed `shouldSatisfy` any ("checkpoint: none" `isPrefixOf`)
+                pendingLines printed `shouldBe` map pendingLine bookings
+        it "checkpoint and status list the booking that still waits beside the checkpoint the other one made" $
+            withBookings 2 $ \listed world bookings -> case bookings of
+                [first', second'] -> do
+                    _ <- foldedOrFail world (bookedAt first')
+                    served <- live world
+                    (outcome, printed) <- listed served "kli-export-single.cesr"
+                    outcome `shouldBe` ExitSuccess
+                    printed `shouldSatisfy` any ("checkpoint-output: " `isPrefixOf`)
+                    pendingLines printed `shouldBe` [pendingLine second']
+                _ -> expectationFailure "two bookings were expected"
+        it "checkpoint and status say that a booking past its deadline can only be returned" $
+            withBookings 1 $ \listed world bookings -> do
+                Chain.setTip world 10_095
+                served <- live world
+                (outcome, printed) <- listed served "kli-export-single.cesr"
+                outcome `shouldBe` ExitSuccess
+                pendingLines printed `shouldBe` map pastLine bookings
+        it "checkpoint and status say that an expired booking can only be returned beside the checkpoint the other one made" $
+            withBookings 2 $ \listed world bookings -> case bookings of
+                [first', second'] -> do
+                    _ <- foldedOrFail world (bookedAt first')
+                    Chain.setTip world 10_200
+                    served <- live world
+                    (outcome, printed) <- listed served "kli-export-single.cesr"
+                    outcome `shouldBe` ExitSuccess
+                    printed `shouldSatisfy` any ("checkpoint-output: " `isPrefixOf`)
+                    pendingLines printed `shouldBe` [pastLine second']
+                    unlines printed `shouldSatisfy` (not . ("a new booking" `isInfixOf`))
+                _ -> expectationFailure "two bookings were expected"
+        it "checkpoint and status list what they found, without a word on whether the deadlines passed, when only the tip cannot be read"
+            $ forM_
+                [ pure (Left (BackendReadFailure "secret-in-the-reason"))
+                , fail "secret-in-the-reason"
+                ]
+            $ \tip -> withBookings 1 $ \listed world bookings -> do
+                Chain.setTip world 10_095
+                served <- live world
+                (outcome, printed) <- listed served{tipObservation = tip} "kli-export-single.cesr"
+                outcome `shouldBe` ExitSuccess
+                pendingLines printed `shouldBe` map pendingLine bookings
+                unlines printed `shouldSatisfy` (not . ("secret-in-the-reason" `isInfixOf`))
+        it "checkpoint and status say the provider shows none when only another identifier has a booking" $
+            withBookings 1 $ \listed world _ -> do
+                served <- live world
+                (outcome, printed) <- listed served "kli-export-2-of-5.cesr"
+                outcome `shouldBe` ExitSuccess
+                pendingLines printed `shouldBe` ["pending-requests: the provider shows none for this identifier"]
+        it "checkpoint and status say the pending requests were not read, and still print the checkpoint's state" $
+            withBookings 1 $ \listed world _ -> do
+                holding <- live world
+                let withoutPolicy = holding{outputs = \case HoldingPolicy _ -> pure (Left (BackendReadFailure "secret-in-the-reason")); query -> outputs holding query}
+                (outcome, printed) <- listed withoutPolicy "kli-export-single.cesr"
+                outcome `shouldBe` ExitSuccess
+                printed `shouldSatisfy` any ("checkpoint: none" `isPrefixOf`)
+                pendingLines printed `shouldBe` ["pending-requests: not read (the provider did not answer the read of them)"]
+                unlines printed `shouldSatisfy` (not . ("secret-in-the-reason" `isInfixOf`))
     describe "both entry points reach the same reader" $
         it "prints the same lines for status and checkpoint" $ do
             w <- worldOf "reference:I01"
@@ -481,12 +556,15 @@ spec = describe "ckeri checkpoint and ckeri status over the rebuilt registry" $ 
                 linesOf `shouldSatisfy` (not . ("sequence-number: 1" `elem`))
             it (command <> " prints nothing of the state when no output holds the checkpoint") $ do
                 w <- worldOf "case:B empty"
-                (outcome, out, _) <- withFiles w $ \(resolver, arguments) -> runWith (stub (providerOf [] (const (Right [])))) resolver ([command, "--aid", aid] <> arguments)
+                let holdingNone = providerOf [] (const (Right []))
+                    noneBooked = holdingNone{outputs = \case HoldingPolicy _ -> pure (Right (Evidenced [] Nothing)); query -> outputs holdingNone query}
+                (outcome, out, _) <- withFiles w $ \(resolver, arguments) -> runWith (stub noneBooked) resolver ([command, "--aid", aid] <> arguments)
                 outcome `shouldBe` ExitSuccess
                 lines out
                     `shouldBe` [ "source: http://provider.invalid/api/v1"
                                , "identifier: " <> aid
                                , "checkpoint: none (no output holds the active token of this identifier)"
+                               , "pending-requests: the provider shows none for this identifier"
                                ]
     describe "a link the provider cannot show" $
         it "returns the stored state marked not linked, names the link, and prints no digest" $ do
@@ -755,3 +833,73 @@ resolverOf token identity record _settings _ledger _blueprint asked
 -- | A token no registry has, in the spelling the commands read: a 28-byte policy and a 32-byte name, in hex.
 unknownToken :: String
 unknownToken = replicate 56 'a' <> "." <> replicate 64 'b'
+
+-- | A booking that waits, as the run that made it left it on the chain.
+data Booking = Booking
+    { bookedAt :: TxIn
+    , bookedDeposit :: Integer
+    , bookedDeadline :: Integer
+    }
+
+pendingLines :: [String] -> [String]
+pendingLines = filter (\l -> any (`isPrefixOf` l) ["pending-request: ", "pending-requests: "])
+
+-- | The line a booking is listed with, without the instant in words: the output, the deposit and the deadline in milliseconds.
+pendingLine :: Booking -> String
+pendingLine booking =
+    "pending-request: "
+        <> renderTxIn (bookedAt booking)
+        <> " (booked, not folded yet), deposit "
+        <> show (bookedDeposit booking)
+        <> " lovelace, deadline "
+        <> renderInstantUtc (bookedDeadline booking)
+        <> " ("
+        <> show (bookedDeadline booking)
+        <> " ms)"
+
+-- | The line of a booking past its deadline: what it can no longer do, what is still locked, and the command that returns it.
+pastLine :: Booking -> String
+pastLine booking =
+    "pending-request: "
+        <> renderTxIn (bookedAt booking)
+        <> " (booked, past its deadline: it can no longer be folded; its deposit is still locked until it is returned: ckeri registry return --request "
+        <> renderTxIn (bookedAt booking)
+        <> "), deposit "
+        <> show (bookedDeposit booking)
+        <> " lovelace, deadline "
+        <> renderInstantUtc (bookedDeadline booking)
+        <> " ("
+        <> show (bookedDeadline booking)
+        <> " ms)"
+
+-- | A session that answers from what the world's chain holds when it is asked, with its tip and the tip's time.
+live :: Chain.World -> IO (Session NoWitness IO)
+live world = do
+    chain <- readIORef (Chain.worldChain world)
+    served <- sessionOf (Chain.runtimeOf noFaults world) chain []
+    pure served{outputs = \query -> readIORef (Chain.worldChain world) >>= \now -> outputs (outputsSession (chainOutputs now)) query}
+
+{- | A world in which the identifier of the single-key export was booked so many times and nothing folded, with a way to run both
+read commands, which must print the same, on a session and for the identifier of an export.
+-}
+withBookings :: Int -> ((Session NoWitness IO -> FilePath -> IO (ExitCode, [String])) -> Chain.World -> [Booking] -> IO a) -> IO a
+withBookings times use = do
+    world <- Chain.newAttestedWorld 1_000
+    opening <- Chain.loadExport "kli-export-single.cesr"
+    blueprintFile <- getEnv "KERI_ATTESTED_BLUEPRINT"
+    let deployed = Chain.worldDeployed world
+        identity = deployedIdentity deployed
+        token = either error id (registryToken identity)
+        resolver = resolverOf token identity (deployedRecord deployed)
+    bookings <- replicateM times $ do
+        booked <- registerRegistration (Chain.runtimeOf noFaults world) (const (pure ())) (Chain.registerRequestOf world opening) >>= either (fail . show) pure
+        chain <- readIORef (Chain.worldChain world)
+        datum <- maybe (fail "the booking holds no registration") pure (Map.lookup (registeredOutput booked) (chainOutputs chain) >>= registrationOfOutput)
+        pure (Booking (registeredOutput booked) (requestDeposit datum) (requestProcessDeadline datum))
+    let listed session export = do
+            aid <- inceptionAid <$> Chain.loadExport export
+            let args = ["--aid", T.unpack aid, "--koios-url", "http://provider.invalid", "--network-magic", "1", "--blueprint", blueprintFile, "--state-token", T.unpack (renderStateToken token)]
+            [(code, out, _), (codeS, outS, _)] <- forM ["checkpoint", "status"] $ \command -> runWith (stub session) resolver (command : args)
+            (codeS, outS) `shouldBe` (code, out)
+            pure (code, lines out)
+    use listed world bookings

@@ -55,19 +55,19 @@ theorem le_request_sum {l : List (OutRef × Nat × Nat)} {x : OutRef × Nat × N
 
 /-- Outputs naming a reference are some of the outputs paying the address. -/
 theorem paidToNaming_le_paidTo (i : Interpretation) (outputs : List ObservedOutput)
-    (address : Nat) (ref : OutRef) : paidToNaming i outputs address ref ≤ paidTo outputs address := by
+    (address : Nat) (ref : OutRef) : paidToNaming i outputs address ref ≤ paidTo i outputs address := by
   induction outputs with
   | nil => simp [paidToNaming, paidTo]
   | cons x rest ih =>
     unfold paidToNaming paidTo at *
-    by_cases credential : x.credential = address
-    · by_cases names : i.repays x = some ref
-      · simp [List.filter_cons, credential, names]
+    by_cases whole : (x.address == i.addressOf address) = true
+    · by_cases names : (i.repays x == some ref) = true
+      · simp only [List.filter_cons, whole, names, Bool.and_true, if_true, List.map_cons, List.sum_cons]
         omega
-      · simp [List.filter_cons, credential, names]
-        omega
-    · simp [List.filter_cons, credential]
-      omega
+      · simp only [List.filter_cons, whole, names, Bool.true_and, if_true, List.map_cons, List.sum_cons]
+        exact Nat.le_trans ih (Nat.le_add_left _ _)
+    · simp only [List.filter_cons, whole, Bool.false_and]
+      exact ih
 
 theorem application_beq_empty (raw : Nat) :
     (OutputDatum.application raw == OutputDatum.empty) = false := rfl
@@ -120,7 +120,7 @@ theorem registration_spend_is_fold_or_return (i : Interpretation) (env : Env)
           delivered i data holding o = true) ∨
        (Action.returnRegistration input.reference ∈ o.actions ∧
           returnWindow data o.interval = true ∧
-          input.lovelace - c.parameters.minimumTip ≤ paidTo o.outputs data.refundAddress)) := by
+          input.lovelace - c.parameters.minimumTip ≤ paidTo i o.outputs data.refundAddress)) := by
   simp only [accepted, Bool.and_eq_true] at ok
   obtain ⟨⟨⟨⟨⟨_, covered⟩, actions⟩, money⟩, _⟩, _⟩ := ok
   have cover := List.all_eq_true.mp covered input mem
@@ -231,7 +231,7 @@ theorem return_pays_refund_address (i : Interpretation) (env : Env)
     (hc : configurationOf i release data.registry o = some c)
     (returned : Action.returnRegistration input.reference ∈ o.actions) :
     data.processDeadline ≤ o.interval.lower ∧
-      input.lovelace - c.parameters.minimumTip ≤ paidTo o.outputs data.refundAddress := by
+      input.lovelace - c.parameters.minimumTip ≤ paidTo i o.outputs data.refundAddress := by
   simp only [accepted, Bool.and_eq_true] at ok
   obtain ⟨⟨⟨⟨_, actions⟩, money⟩, _⟩, _⟩ := ok
   have aok := List.all_eq_true.mp actions _ returned

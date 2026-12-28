@@ -294,12 +294,11 @@ def owedInTransaction (i : Interpretation) (release : PublishedRelease) (o : Obs
   returnsOwed i release o address + (flows.map (sflowOwed · address)).sum
 
 /-- What the transaction's outputs pay an address: the lovelace of every output
-whose credential reads, through the interpretation, as that address. For a
-credential the interpretation reads as the address, this is at least
-`Application.paidTo` of that credential. -/
+whose whole address has those ledger bytes. For a refund address with those
+ledger bytes, this is at least what `Application.paidTo` counts for it. -/
 def paidToAddress (i : Interpretation) (outputs : List ObservedOutput)
     (address : Checkpoint.Addr) : Nat :=
-  ((outputs.filter fun x => i.refundTo x.credential == some address).map (·.lovelace)).sum
+  ((outputs.filter fun x => i.ledgerBytes x.address == some address).map (·.lovelace)).sum
 
 /-- The addresses a flow of the suspended machine pays: its three payments and the stake it
 returns. -/

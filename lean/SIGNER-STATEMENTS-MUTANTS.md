@@ -127,7 +127,7 @@ application address), `foreignMint`, `foreignSpend`, `foreignRun`.
 
 | id | guard | mutant | killed by |
 |---|---|---|---|
-| T1 | `PayerKeepsTheRest` splits the inputs into the payer's, the placed and the fee and donation; every placed output holds exactly the step's amount, so what the payer receives is exactly what the step does not place | the donation is dropped from the sum | `payerKeepsTheRest_of_balanced` on any transaction with a donation (the run's fold) |
+| T1 | `PayerKeepsTheRest` splits the inputs into the payer's, the placed, the fee and the step's dues; every placed output holds exactly the step's amount, so what the payer receives is exactly what the step does not place | the dues are dropped from the sum | `payerKeepsTheRest_of_balanced` |
 | T3 | `PayerKeepsTheTokens`: the payer keeps every token the step does not place (a burn returns the attestations it does not burn) | the token balance is dropped | `payerKeepsTheRest_of_balanced`, `honest_shape_transactions_balance` (the burn of one of two attestations balances) |
 | T2 | each protection theorem needs the ledger's balance | the balance premise is dropped | `payerKeepsTheRest_of_balanced` |
 
@@ -150,7 +150,8 @@ scratch copy of `lean/CardanoKeri/Signer/`, with the rest of the tree unchanged.
 `signer-mutants/` (see its `README.md`); the lines it printed are
 `signer-mutants/results-first-campaign.txt` and `results-second-campaign.txt`, and, for the mutants
 run again since, `results-whole-address.txt` and `results-two-requirements.txt`. The tables of the
-first two campaigns below are generated from these files with no hand edit, in `signer-mutants/`:
+first two campaigns below are generated from these files, in `signer-mutants/`, with no hand edit but
+the row of the retired `P-stake`, which is written by hand:
 
     for script in mutants.sh mutants2.sh; do
       perl gen-table.pl $script results-fourth-campaign.txt results-first-campaign.txt \
@@ -160,6 +161,34 @@ first two campaigns below are generated from these files with no hand edit, in `
 The last line of a mutant wins, so a later run stands in place of the first. The fourth campaign is
 given for one line, the run of an edit that changes nothing: a failure it reports too is evidence of
 nothing and is left out.
+
+Four rows later stopped applying, because the Lean they edit had moved: `T1`, `T2` and `A4-of` of
+the first campaign and `A-flowpaid-dropped` of the second. Their edits were rewritten to change the
+same guards as they are stated now, and each was run again on 27 December 2026. Each fails every
+declaration its recorded line names, and `A4-of` also fails
+`Controls.commitment_and_attestation_steps_donate_nothing`. `T1` is now the same edit as
+`D10-protection-dues-dropped` of the donation campaign. The tables and the recorded results are those
+of the earlier runs; the tables print each of these four rows with its edit as the script makes it
+now.
+
+**A fault of the harness in the recorded runs.** A pass that replaced proofs by `sorry` ran past a
+proof already replaced on its own line and into the declarations after it, among them the `Decidable`
+instance of `DonationIs`. `Controls.refutation_donates_its_treasury_amount` then stalled even for an
+edit that changed nothing, and the stall was written down as *evaluation false*. The theorem holds,
+so on that edit the diagnostic was never a kill. It stands on the recorded lines of the fourth
+campaign (17 of 17) and of the fifth (11 of 11), on those of `D7-donation-at-least` and
+`D8-donation-at-most` in the third, and on the lines of the runs made for the whole address and for
+the two requirements (15 of the 16 and 6 of the 12); on no line of the result files of the first two.
+The tables leave it out, as they leave out whatever the unchanged edit of the fourth campaign reports. The harness now keeps a
+replacement within its declaration, and where `signer_decide` stalls it asks `decide` alone instead
+of recording the stall. Apart from those recorded lines, the runs of 27 December showed this: the
+`nothing-changed` of the fourth campaign, built again, fails no declaration; the four rows above do
+not report the theorem; `D7-donation-at-least` and `D8-donation-at-most`, built again, still fail it
+by evaluation. On 27 December no other row was run again with the repaired harness. On 28 December, on
+the merge with the main branch, the 38 rows whose edit or edited declaration had changed ran with it,
+with the same classification. The recorded lines stay those of the earlier runs, so where a recorded
+line counts that theorem or another stalled proof as evaluation false, that is the word of the earlier
+harness.
 
 **What counts as a kill.** A failing declaration stops the modules that import its module, and a
 helper lemma whose proof breaks says nothing about the declarations that use it. So after a
@@ -172,12 +201,15 @@ builds again until the stage builds; each failure is recorded with
 * its **role**: *states* (the declaration is, or its statement mentions, a definition the edit
   lies in), else *helper* (its name occurs in another declaration of the library), else *leaf*.
 
+A stall of `signer_decide` (the message of its rewriting step, with nothing left to rewrite) is
+neither: the proof is asked again with `decide`.
+
 A mutant is **killed** when a leaf fails by evaluation (a named control or a refusal row judges a
 transaction the other way) or a `*_iff` mirror theorem fails (an edit to a Bool mirror alone
 makes its mirror theorem false). A mutant is **killed by the theorem that states the edited
-guard only** when the only declarations that fail are ones that state the edited guard (the
-protection theorem of a step, the theorem proving a payer's accounting) and their proofs no
-longer go through: that is a weaker kill (the proof reads the guard; no transaction is shown to
+guard only** when the only failures that are counted are those of declarations that state the edited
+guard (the protection theorem of a step, the theorem proving a payer's accounting) and their proofs
+no longer go through: that is a weaker kill (the proof reads the guard; no transaction is shown to
 be judged the other way), and the table says so. A failure of a helper or of a leaf by proof
 break is listed in the last column and is not counted. A mutant none of whose recorded failures
 is a kill would be "not independently killed"; none is. An edit argued equivalent is listed as such, whatever its build did. A mutant is **survived** when the whole
@@ -219,9 +251,9 @@ outcomes are those of their rows, with the mirror theorem under its new name. Th
 `CommitmentPayeeControls.lean` took the ledger's order of outputs. The mutants of the two
 requirements are in `whole-address-mutants/`, with those of the addresses.
 
-Each result line is the last run of its
-mutant with the final harness; a mutant that had been run with an earlier version of the harness
-was run again.
+Each result line is the last run of its mutant recorded in these files, with the harness as it was
+then; a mutant that had been run with an earlier version of it was run again. The runs of
+27 December 2026 described under *Campaign results* are not among these lines.
 
 ### First campaign: one mutant per ledger row (89)
 
@@ -308,7 +340,7 @@ build broke without the statement changing (`A4-burn`).
 | B3 | `BurnsOnlyChosen t chosen o` → `True` (and its mirror) | killed by the theorem that states the edited guard only | `Protection.attestationBurn_protection` (states the edited guard; its proof no longer goes through) | `ShapeRefusals.attestationBurn_another_refused` (proof-break, leaf), `ShapeRefusals.attestationBurn_both_refused` (proof-break, leaf) |
 | P1 | `false` → `true` | killed by the theorem that states the edited guard only | `Protection.attestationMint_protection` (states the edited guard; its proof no longer goes through), `Protection.attestationBurn_protection` (states the edited guard; its proof no longer goes through) | `ShapeRefusals.attestationMint_diverted_refused` (proof-break, leaf), `ShapeRefusals.attestationBurn_diverted_refused` (proof-break, leaf) |
 | P2 | `x.credential == pkh && x.stakingCredential == none && x.assets == [] &…` → `x.assets == []` | killed | `Controls.reveal_guards_each_refuse` (control), `Controls.sweep_guards_each_refuse` (control), `Controls.reveal_and_sweep_guards_each_refuse_alone` (control) |  |
-| T1 | `+ o.donation` → (nothing) | killed by the theorem that states the edited guard only | `Protection.payerKeepsTheRest_of_balanced` (states the edited guard; its proof no longer goes through) |  |
+| T1 | `+ dues` → (nothing) | killed by the theorem that states the edited guard only | `Protection.payerKeepsTheRest_of_balanced` (states the edited guard; its proof no longer goes through) |  |
 | T3 | `+ SingularApplicationHeld.Assets.mintQty o.assets asset` → (nothing) | killed by the theorem that states the edited guard only | `Protection.payerKeepsTheRest_of_balanced` (states the edited guard; its proof no longer goes through) |  |
 | T2 | `balancedB o fee = true` → `True` | killed by the theorem that states the edited guard only | `Protection.payerKeepsTheRest_of_balanced` (states the edited guard; its proof no longer goes through) | `Protection.application_protection` (proof-break, leaf), `Protection.checkpoint_protection` (proof-break, leaf), … |
 | A4-nothingButPaymentsB | `isRefund i release o x` → `false` | killed | `Statements.nothingButPaymentsB_iff` (mirror theorem), `Refusals.returnRegistration_diverted_refused` (refusal row), `Refusals.returnRegistration_foreignMint_refused` (refusal row), … |  |
@@ -508,7 +540,7 @@ survived.
 | N-paid-at-address | `x.address == i.addressOf address &&` → (nothing) | killed | `PaymentControls.payers_change_naming_the_request_is_not_counted_at_the_refund_address` (control) |  |
 | S-stake-dropped | `++ (flow.stakeOut.map fun entry => (entry.1, entry.2)).toList` → (nothing) | killed by the theorem that states the edited guard only | `Composition.sflowPayments_owe_what_the_flow_owes` (states the edited guard; its proof no longer goes through) |  |
 | S-base-dropped | `Signer.flowPayments flow.base ++` → (nothing) | killed by the theorem that states the edited guard only | `Composition.sflowPayments_owe_what_the_flow_owes` (states the edited guard; its proof no longer goes through) |  |
-| A-flowpaid-dropped | `∧ FlowPaid i tx.observation.outputs old.reference flow` → (nothing) | killed by the theorem that states the edited guard only | `CheckpointRefusals.keepSpend` (states the edited guard; its proof no longer goes through), `CheckpointRefusals.depositSpend` (states the edited guard; its proof no longer goes through), `CheckpointRefusals.topUpSpend` (states the edited guard; its proof no longer goes through), … |  |
+| A-flowpaid-dropped | `FlowPaid i tx.observation.outputs old.reference flow ∧` → (nothing) | killed by the theorem that states the edited guard only | `CheckpointRefusals.keepSpend` (states the edited guard; its proof no longer goes through), `CheckpointRefusals.depositSpend` (states the edited guard; its proof no longer goes through), `CheckpointRefusals.topUpSpend` (states the edited guard; its proof no longer goes through), … |  |
 
 ### Reading the second campaign
 
@@ -643,10 +675,10 @@ of the third column, and the others failed too.
 ### Reading the campaign
 
 * **`nothing-changed`** is the campaign's own control: an edit that changes a space. It is recorded
-  as not killed: the control it names holds. Its line lists the one failure it has,
-  `Controls.refutation_donates_its_treasury_amount`, which therefore fails in the harness whatever is
-  edited (the same theorem builds in the tree itself). It stands on every line of the results and is
-  evidence of nothing.
+  as not killed: the control it names holds. Its recorded line lists one failure,
+  `Controls.refutation_donates_its_treasury_amount`, which was the fault of the harness described
+  under *Campaign results* and stands on every line of these results as evidence of nothing. This
+  campaign's `nothing-changed`, built again with the fault repaired, fails no declaration.
 * **A first recording was wrong.** It printed any failed build as a kill, this no-op included. The
   harness now asks for the named control (`signer-mutants/one.sh`), and both campaigns were run again.
 * **What a fourth or a fifth campaign does not show.** Two of the six actions of the application have
@@ -679,5 +711,5 @@ the one the campaign names.
 | `return-not-counted` | what comes back counts as lost | `what_comes_back_is_not_at_risk` |
 | `weaker-taken-for-stricter` | a weaker choice of levels passes for a stricter one | `a_weaker_choice_is_not_stricter` |
 
-`nothing-changed` is the control of the campaign, as in the fourth: it is not killed, and its line
-shows what any edit reports.
+`nothing-changed` is the control of the campaign, as in the fourth: it is not killed, and the one
+failure on its recorded line is that same fault of the harness.

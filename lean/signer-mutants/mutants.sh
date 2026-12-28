@@ -3,9 +3,9 @@
 : "${MUT:?the work directory: lean/ (a copy of the project), pristine/Signer (a copy of lean/CardanoKeri/Signer), log/}"
 export MUT
 ONE=$MUT/one.sh
-only() { [ -z "${ONLY:-}" ] || [[ " $ONLY " == *" $1 "* ]]; }
-m() { only "$1" || return 0; local id=$1; shift; printf '%s\n' "$@" | $ONE $id; }
-mm() { only "$1" || return 0; local id=$1; shift; printf '%s\n' "$@" | MODE=mirror $ONE $id; }
+. "$MUT/rows.sh" || exit 1
+m() { only "$1" || return 0; local id=$1; shift; ran+="$id "; printf '%s\n' "$@" | $ONE $id || failed+=("$id"); }
+mm() { only "$1" || return 0; local id=$1; shift; ran+="$id "; printf '%s\n' "$@" | MODE=mirror $ONE $id || failed+=("$id"); }
 S=Statements.lean; H=Shapes.lean; A=Acceptance.lean
 
 # --- application, Statements.lean
@@ -91,16 +91,17 @@ m B3 $A '  attestationBurnAccepts t o = true ∧ BurnsOnlyChosen t chosen o ∧'
 m P1 $H 'def placesNothing : ObservedOutput → Bool := fun _ => false' 'def placesNothing : ObservedOutput → Bool := fun _ => true'
 m P2 $H '  x.credential == pkh && x.stakingCredential == none && x.assets == [] &&¶    x.datum == .empty && x.lovelace == t.deposit' '  x.assets == []'
 # --- protection
-m T1 Protection.lean '    fee + o.donation' '    fee'
+m T1 Protection.lean '    fee + dues' '    fee'
 m T3 Protection.lean '      Int.ofNat (quantityOf o.inputs asset) + SingularApplicationHeld.Assets.mintQty o.assets asset -' '      Int.ofNat (quantityOf o.inputs asset) -'
-m T2 Protection.lean '    (balanced : balancedB o fee = true) :¶    PayerKeepsTheRest payer o fee ∧ PayerKeepsTheTokens payer o := by' '    (balanced : True) :¶    PayerKeepsTheRest payer o fee ∧ PayerKeepsTheTokens payer o := by'
+m T2 Protection.lean '(balanced : balancedB o fee = true) :¶    PayerKeepsTheRest payer o fee dues ∧ PayerKeepsTheTokens payer o := by' '(balanced : True) :¶    PayerKeepsTheRest payer o fee dues ∧ PayerKeepsTheTokens payer o := by'
 # --- mirrors (a Bool-only edit)
 mm A4-nothingButPaymentsB $S '      isRefund i release o x) &&' '      false) &&'
 mm A4-checkpoint $S '  (unaccounted i release token aid payer old flow state o).isEmpty' '  true'
 mm A4-scripts $S '  (o.assets.invoked.all fun run => d.policies.contains run) &&' '  true &&'
-mm A4-of $H '  o.outputs.all fun x => returnsTo payer x || placed x' '  o.outputs.all fun x => returnsTo payer x'
+mm A4-of $H '  (o.outputs.all fun x => returnsTo payer x || placed x) && donationIsB 0 o' '  (o.outputs.all fun x => returnsTo payer x) && donationIsB 0 o'
 mm A4-burns $H '  o.assets.mint == [(⟨t.policy, chosen⟩, -1)]' '  o.assets.mint.length == 1'
 mm A4-application $A '  accepted i env rp cp release o && nothingButPaymentsB i release genesis payer o &&' '  true && nothingButPaymentsB i release genesis payer o &&'
 mm A4-open $A '  commitmentOpenAccepts t seed o &&' '  true &&'
 mm A4-burn $A '  attestationBurnAccepts t o && burnsOnlyChosenB t chosen o &&' '  true && burnsOnlyChosenB t chosen o &&'
 mm A4-balance Protection.lean '  (namedTokens o).all fun asset =>' '  (namedTokens o).any fun asset =>'
+finish

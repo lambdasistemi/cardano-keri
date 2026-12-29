@@ -10,6 +10,8 @@ namespace CardanoKeri.Signer.WholeAddressControls
 open Singular SingularApplicationHeld CardanoKeri.Application
 open CardanoKeri.Signer CardanoKeri.Signer.Run
 open CardanoKeri.ConsumerIdentity.Bytes (pack)
+open CardanoKeri.Application.Custody (paidToAddress paidToAddressNaming)
+open CardanoKeri.Application.Vectors (ledgerBytes)
 
 def accepts (reading : Interpretation) (payer : Address) (outputs : List ObservedOutput) : Bool :=
   (judged reading payer outputs).2

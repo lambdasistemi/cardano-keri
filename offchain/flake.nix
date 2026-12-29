@@ -1695,7 +1695,8 @@
                 };
               };
             };
-            # A check, run by its own hosted job, that every example of the suite's own listing is in exactly one shard or in the exclusion list, with the controls that make it red.
+            # A check, run by its own hosted job, that every shard has a hosted job of its own, and that every example of the suite's own listing is in exactly one shard or in the exclusion list, with the
+            # controls that make it red.
             shardCoverage = pkgs.runCommand "e2e-shard-coverage" {
               nativeBuildInputs = [
                 pkgs.bash
@@ -1705,8 +1706,15 @@
                 pkgs.gawk
                 pkgs.diffutils
                 pkgs.findutils
+                pkgs.perl
+                pkgs.jq
+                pkgs.yq-go
               ];
             } ''
+              bash ${
+                ../scripts/check-e2e-shards-hosted.sh
+              } ${../.github/workflows/ci.yml} \
+                ${builtins.concatStringsSep " " (builtins.attrNames shardChecks)}
               bash ${../scripts/check-e2e-shard-coverage.sh} \
                 --suite ${e2eExe}/bin/e2e-tests \
                 --exclusions ${shardExclusions} \

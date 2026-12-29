@@ -615,11 +615,9 @@ jobs:
           echo "CONVICTION: $CONVICTION (wanted success)"
           test "$CONVICTION" = success
 
-  lean:
-    name: Lean (Checkpoint sole spec + retirement ledger)
+  lean-proofs:
+    name: Lean proofs and ledgers
     needs: lean-singular-dependency
-    # This existing status is required by main's branch protection. A failed
-    # dependency must fail it explicitly, rather than becoming a skipped job.
     if: always()
     runs-on: nixos
     steps:
@@ -681,6 +679,18 @@ jobs:
       - name: Retirement ledger gate
         run: nix shell nixpkgs#ripgrep nixpkgs#gawk nixpkgs#gnused nixpkgs#gnugrep nixpkgs#coreutils nixpkgs#diffutils nixpkgs#nodejs --command bash scripts/check-lean-traceability.sh
 
+      # A Lean file no library imports is not elaborated by `lake build`. Each one is compiled or run
+      # here, or has a row that says why not; a file with neither fails, and so does a stale row.
+      - name: Every Lean file is checked or named with its reason
+        working-directory: lean
+        run: nix shell --no-write-lock-file .#lean github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#findutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gawk github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#git github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnugrep github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnused --command bash check-standalone-files.sh
+
+      # The rule on a rival of a rotated checkpoint, changed one condition at a time: each change must
+      # turn its named observation over, from the outcome the row states to the other.
+      - name: Rival validity mutants change their named observations
+        working-directory: lean
+        run: nix shell --no-write-lock-file .#lean github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs --command node retained-parking/rival-validity-mutants.mjs
+
       - name: Exact consumer model and simulator
         run: nix shell --no-write-lock-file path:./lean#lean nixpkgs#nodejs --command bash scripts/check-consumer-design.sh
 
@@ -741,6 +751,49 @@ jobs:
       - name: A renaming leaves the model and the contracts as they were
         working-directory: lean
         run: nix shell --no-write-lock-file .#lean github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#findutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#git github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnugrep github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#gnused github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#jq github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#perl --command bash names/since-base.sh HEAD^1
+
+  simulator-gates:
+    name: Simulator gates
+    needs: lean-singular-dependency
+    runs-on: nixos
+    steps:
+      - uses: actions/checkout@v6
+      - uses: cachix/cachix-action@v15
+        with:
+          name: paolino
+          authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
+      - name: Build the Lean project
+        working-directory: lean
+        run: nix shell --no-write-lock-file .#lean github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#git --command lake build
+      # The consumer page in a real browser, with the browser and Playwright of the pinned
+      # nixpkgs; the check also turns itself red with an empty corpus and with a page that
+      # lacks one query of the corpus.
+      - name: Consumer page browser check
+        run: nix shell --no-write-lock-file github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils --command bash simulator/check-browser.sh "$RUNNER_TEMP/consumer-browser"
+
+      # The simulator gates, each with its self-test; a red gate fails this job. Every gate
+      # compares what it ran with what it found.
+      - name: Simulator gates and their self-tests
+        run: nix shell --no-write-lock-file path:./lean#lean github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#git github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs --command bash simulator/check-gates.sh
+
+  lean:
+    name: Lean (Checkpoint sole spec + retirement ledger)
+    needs: [lean-singular-dependency, lean-proofs, simulator-gates]
+    # This existing status is required by main's branch protection. A failed
+    # dependency must fail it explicitly, rather than becoming a skipped job.
+    if: always()
+    runs-on: nixos
+    steps:
+      - name: Every Lean job succeeded
+        env:
+          DEPENDENCY: ${{ needs.lean-singular-dependency.result }}
+          PROOFS: ${{ needs.lean-proofs.result }}
+          SIMULATOR: ${{ needs.simulator-gates.result }}
+        run: |
+          for job in DEPENDENCY PROOFS SIMULATOR; do
+            echo "$job: ${!job} (wanted success)"
+            test "${!job}" = success
+          done
 
   blake3-spike:
     name: BLAKE3 spike (Aiken 1.1.23)
@@ -990,7 +1043,7 @@ jobs:
           CACHIX_AUTH_TOKEN: ${{ secrets.CACHIX_AUTH_TOKEN }}
 
   # #641: every example of the suite's own listing is in exactly one shard or in the named exclusion list. The check runs the shard programs with --dry-run (no devnet), and
-  # its controls make it red for a shard that lost a match, a shard that gained one, and a shard that selects an excluded example.
+  # its controls make it red for a shard that lost a match, a shard that gained one, and a shard that selects an excluded example. Before that it parses this file and asks that each shard has its row in the job above, and that the job is the one that builds the check of each row, on no condition.
   e2e-shard-coverage:
     name: E2E shard coverage
     needs: build-gate
@@ -1001,7 +1054,7 @@ jobs:
         with:
           name: paolino
           authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
-      - name: Every example of the suite is in one shard, or named in the exclusion list
+      - name: Every shard has a hosted job, and every example of the suite is in one shard or named in the exclusion list
         working-directory: offchain
         run: bash "$GITHUB_WORKSPACE/scripts/build-and-upload.sh" --quiet --no-write-lock-file -L .#checks.x86_64-linux.e2e-shard-coverage
         env:

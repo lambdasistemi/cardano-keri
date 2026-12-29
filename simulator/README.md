@@ -112,7 +112,8 @@ check that those property checkers can fail. Story clauses and source digests
 must be refreshed only after checking their actual meaning.
 
 `checkpoint-page-state-checks.mjs` holds the words the checkpoint page's own script compares with a
-state to the model's words, and what the page shows to the state of each story step. The hosted step
+state to the model's words, and what the page shows to the state of each story step: the state's
+name wherever it is written, the rooms of the states and the edges between them. The hosted step
 "Exact consumer model and simulator" runs it.
 
 After source changes, regenerate both pages and rerun the affected trace,

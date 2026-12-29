@@ -1,0 +1,26 @@
+# Map of names of the newest renaming of the model: old full name → new full name (#975).
+# The job "Names" holds the change that edits this file to it.
+
+# the checkpoint's state
+CardanoKeri.Checkpoint.State.absent → CardanoKeri.Checkpoint.State.keyUnknown
+CardanoKeri.Checkpoint.State.convicted → CardanoKeri.Checkpoint.State.keyTerminal
+
+# the registry's record of the key
+CardanoKeri.Checkpoint.Leaf.absent → CardanoKeri.Checkpoint.Leaf.keyUnknown
+CardanoKeri.Checkpoint.Leaf.active → CardanoKeri.Checkpoint.Leaf.keyActive
+CardanoKeri.Checkpoint.Leaf.retired → CardanoKeri.Checkpoint.Leaf.keyTerminal
+
+# theorems named after these states
+CardanoKeri.Checkpoint.T12_convicted_terminal → CardanoKeri.Checkpoint.T12_key_terminal_is_permanent
+CardanoKeri.Checkpoint.trace_from_convicted → CardanoKeri.Checkpoint.trace_from_key_terminal
+CardanoKeri.Checkpoint.T8_absent_only_registers → CardanoKeri.Checkpoint.T8_key_unknown_only_registers
+CardanoKeri.Checkpoint.local_progress_unless_pending_or_retired → CardanoKeri.Checkpoint.local_progress_unless_pending_or_key_terminal
+CardanoKeri.Checkpoint.T8_leaf_never_absent_again → CardanoKeri.Checkpoint.T8_leaf_never_key_unknown_again
+CardanoKeri.Checkpoint.convicted_holds_no_bonds_or_pool → CardanoKeri.Checkpoint.key_terminal_holds_no_bonds_or_pool
+CardanoKeri.Checkpoint.newly_retired_leaf_has_recorded_fold → CardanoKeri.Checkpoint.newly_terminal_key_has_recorded_fold
+CardanoKeri.Registry.retired_preserved → CardanoKeri.Registry.key_terminal_preserved
+CardanoKeri.Registry.Examples.retired_reachable → CardanoKeri.Registry.Examples.key_terminal_reachable
+CardanoKeri.Application.termination_fold_retires_key → CardanoKeri.Application.termination_fold_makes_key_terminal
+
+# definitions named after them
+CardanoKeri.Registry.Examples.retired → CardanoKeri.Registry.Examples.keyTerminal

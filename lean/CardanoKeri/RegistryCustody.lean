@@ -144,20 +144,20 @@ theorem pending_preserved_unless_consumed
   have hw := wellFormed_step p env (reachable_wellFormed p env cfg hr) hs
   exact ⟨kept, pending_record_facts p hw ref e kept⟩
 
-/-- Given an actual transition and changed leaf, or a reachable already-retired
+/-- Given an actual transition and changed leaf, or a reachable already-terminal
 key, or the exact lookup/state premises of the refusals; when taking/attempting
-the action; then only an actual fold can change a leaf, retirement cannot be
+the action; then only an actual fold can change a leaf, a terminal key cannot be
 re-registered, and unconvicted live booking is not admitted. An absent carrier after booking is separately refused
 by carrier-missing. No far-slot convention protects termination; its actual
 state and the generic request kind do. Positive registered/convicted/booked/folded
 traces must accompany these refusals. -/
-theorem retired_preserved (p : Params) (env : Env) (cfg : Singular.Config)
+theorem key_terminal_preserved (p : Params) (env : Env) (cfg : Singular.Config)
     {s s' : Sys} (hr : Reach p env cfg s) {action : Action} {f : Flow}
     (hs : stepFn p env action s = .ok (f, s')) (aid : Nat)
-    (retired : Singular.trieGet s.trie aid = .known .terminal) :
+    (wasTerminal : Singular.trieGet s.trie aid = .known .terminal) :
     Singular.trieGet s'.trie aid = .known .terminal ∧ carrierAt s' aid = none ∧
     (s'.terminations.filter (fun e => e.payload.aid == aid)) = [] := by
-  have terminal := terminal_leaf_permanent p env hs aid retired
+  have terminal := terminal_leaf_permanent p env hs aid wasTerminal
   have hw := wellFormed_step p env (reachable_wellFormed p env cfg hr) hs
   exact ⟨terminal, terminal_no_custody p hw aid terminal⟩
 

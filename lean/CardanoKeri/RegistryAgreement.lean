@@ -5,7 +5,7 @@ import CardanoKeri.RegistryCompleteness
 
 The relation retains every action's actual execution result. Local
 conviction retains the carrier; only an accepted imported termination fold
-retires the registry key. Whole pending custody and refusal laws live in
+makes the registry key terminal. Whole pending custody and refusal laws live in
 RegistryCustody and RegistryReach.
 -/
 

@@ -23,7 +23,7 @@ def execute (s : State) (a : Action) (t : Nat) : Except String (Flow × State) :
   | none => .error "positive-step-refused"
 
 def journey : Except String Unit := do
-  let (registeredFlow, live) ← execute .absent (.register 42 5) 2
+  let (registeredFlow, live) ← execute .keyUnknown (.register 42 5) 2
   check "registration-bonds" (decide (registeredFlow = { dregIn := 3, bIn := 2, poolIn := 5 }))
   let (rotateFlow, rotated) ← execute live (.rotate 1 .keep 7) 3
   check "rotation-premium" (decide (rotateFlow = { hunter := some { addr := 7, pool := 1 } }))
@@ -36,7 +36,7 @@ def journey : Except String Unit := do
     openedAt := 4, eligibleAfter := 5, expiresAt := 20, marker := 1 }
   let (convictFlow, pending) ← execute rotated (.convict 8 commitment) 5
   check "live-conviction-pending-key" (decide
-    (pending = .terminationPending ⟨1, 1⟩ ∧ pending.hasOutput = true ∧ pending.leaf = .active))
+    (pending = .terminationPending ⟨1, 1⟩ ∧ pending.hasOutput = true ∧ pending.leaf = .keyActive))
   check "conviction-addressed-components" (decide (convictFlow = {
     refund := some { addr := 42, b := 2, pool := 4 }
     convictor := some { addr := 8, dreg := 3 } }))

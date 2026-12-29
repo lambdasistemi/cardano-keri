@@ -522,14 +522,14 @@ When the request's initial state is computed.
 Then it is the state `s` exactly when the deposit leaves a pool above the
 minimum ADA, the deposit and the freeze bond, and the checkpoint model's
 registration step with that refund address and that pool, at the request's
-booking bound, writes `s` from the absent checkpoint. -/
+booking bound, writes `s` from the state in which the key is unknown. -/
 theorem initialState_is_registration (rp : CardanoKeri.Registry.Params)
     (cp : CardanoKeri.Checkpoint.Params) (cenv : CardanoKeri.Checkpoint.Env)
     (refund : CardanoKeri.Checkpoint.Addr) (data : RegistrationData)
     (s : CardanoKeri.Checkpoint.State) :
     initialState rp cp refund data = some s ↔
       ∃ pool f, initialPool rp cp data = some pool ∧
-        CardanoKeri.Checkpoint.Step cp cenv (.register refund pool) data.bookedAt .absent f s := by
+        CardanoKeri.Checkpoint.Step cp cenv (.register refund pool) data.bookedAt .keyUnknown f s := by
   unfold initialState
   constructor
   · intro h
@@ -624,8 +624,8 @@ Then it is a checkpoint datum of the AID whose key the request names; the
 request's refund address has a checkpoint refund address `refund`; and the
 checkpoint model's registration step with `refund` and the pool the deposit
 leaves above the minimum ADA, the deposit and the freeze bond, at the request's
-booking bound, writes from the absent checkpoint a state whose facts are the
-datum's and whose held value is the deposit: live at sequence number and epoch
+booking bound, writes from the state in which the key is unknown a state whose
+facts are the datum's and whose held value is the deposit: live at sequence number and epoch
 0, neither poisoned, frozen nor topped up, born at the booking bound, with a
 pool of at least one premium. -/
 theorem initialStateDatum_is_registration {i : Interpretation} {rp : CardanoKeri.Registry.Params}
@@ -633,7 +633,7 @@ theorem initialStateDatum_is_registration {i : Interpretation} {rp : CardanoKeri
     {data : RegistrationData} {raw : Nat} (h : initialStateDatum i rp cp data raw = true) :
     ∃ d refund pool f s, i.decodeCheckpoint raw = some d ∧ i.keyOf d.aid = data.key ∧
       i.refundTo data.refundAddress = some refund ∧
-      CardanoKeri.Checkpoint.Step cp cenv (.register refund pool) data.bookedAt .absent f s ∧
+      CardanoKeri.Checkpoint.Step cp cenv (.register refund pool) data.bookedAt .keyUnknown f s ∧
       d.state = s.datumFacts ∧ data.deposit = s.heldValue cp rp ∧
       d.state = .present ⟨0, 0, false, false, data.bookedAt, refund, 0, false⟩ ∧
       pool = data.deposit - (rp.Mc + cp.D + cp.B) ∧ cp.P ≤ pool := by
@@ -931,8 +931,8 @@ Then it is a checkpoint datum of the AID whose key the request names, for the
 checkpoint refund address `refund` of the request's refund address; and the
 checkpoint model's registration step with `refund` and the pool the deposit
 leaves above the minimum ADA, the deposit and the freeze bond, at the request's
-booking bound, writes from the absent checkpoint a state whose facts are the
-datum's and whose held value is the committed deposit: live at sequence number
+booking bound, writes from the state in which the key is unknown a state whose
+facts are the datum's and whose held value is the committed deposit: live at sequence number
 and epoch 0, neither poisoned, frozen nor topped up, born at the booking
 bound, with a pool of at least one premium. -/
 theorem booked_initial_state {i : Interpretation} {env : Env}
@@ -944,7 +944,7 @@ theorem booked_initial_state {i : Interpretation} {env : Env}
     ∃ d refund pool f s, i.decodeCheckpoint data.initialDatum = some d ∧
       i.keyOf d.aid = data.key ∧
       i.refundTo data.refundAddress = some refund ∧
-      CardanoKeri.Checkpoint.Step cp cenv (.register refund pool) data.bookedAt .absent f s ∧
+      CardanoKeri.Checkpoint.Step cp cenv (.register refund pool) data.bookedAt .keyUnknown f s ∧
       d.state = s.datumFacts ∧ data.deposit = s.heldValue cp rp ∧
       d.state = .present ⟨0, 0, false, false, data.bookedAt, refund, 0, false⟩ ∧
       pool = data.deposit - (rp.Mc + cp.D + cp.B) ∧ cp.P ≤ pool :=
@@ -1229,8 +1229,8 @@ Then its datum is the request's initial datum, a checkpoint datum of the AID
 whose key the request names; the request's refund address has a checkpoint
 refund address `refund`; and the checkpoint model's registration step with
 `refund` and the pool the deposit leaves above the minimum ADA, the deposit
-and the freeze bond, at the request's booking bound, writes from the absent
-checkpoint a state whose facts are the datum's and whose held value is the
+and the freeze bond, at the request's booking bound, writes from the state in
+which the key is unknown a state whose facts are the datum's and whose held value is the
 holding's lovelace: live at sequence number and epoch 0, neither poisoned,
 frozen nor topped up, born at the booking bound, with a pool of at least one
 premium. On main the fold checked the datum itself; the booking now does, and
@@ -1245,7 +1245,7 @@ theorem delivered_initial_state {i : Interpretation} {env : Env}
     ∃ d refund pool f s, holding.datum = .application data.initialDatum ∧
       i.decodeCheckpoint data.initialDatum = some d ∧ i.keyOf d.aid = data.key ∧
       i.refundTo data.refundAddress = some refund ∧
-      CardanoKeri.Checkpoint.Step cp cenv (.register refund pool) data.bookedAt .absent f s ∧
+      CardanoKeri.Checkpoint.Step cp cenv (.register refund pool) data.bookedAt .keyUnknown f s ∧
       d.state = s.datumFacts ∧ holding.lovelace = s.heldValue cp rp ∧
       d.state = .present ⟨0, 0, false, false, data.bookedAt, refund, 0, false⟩ ∧
       pool = data.deposit - (rp.Mc + cp.D + cp.B) ∧ cp.P ≤ pool := by
@@ -1298,7 +1298,7 @@ theorem fold_delivers_initial_state (i : Interpretation) (env : Env)
       holding.datum = .application data.initialDatum ∧
       i.decodeCheckpoint data.initialDatum = some d ∧ i.keyOf d.aid = data.key ∧
       i.refundTo data.refundAddress = some refund ∧
-      CardanoKeri.Checkpoint.Step cp cenv (.register refund pool) data.bookedAt .absent f s ∧
+      CardanoKeri.Checkpoint.Step cp cenv (.register refund pool) data.bookedAt .keyUnknown f s ∧
       d.state = s.datumFacts ∧ holding.lovelace = s.heldValue cp rp ∧
       d.state = .present ⟨0, 0, false, false, data.bookedAt, refund, 0, false⟩ ∧
       pool = data.deposit - (rp.Mc + cp.D + cp.B) ∧ cp.P ≤ pool := by
@@ -1650,7 +1650,7 @@ Given a transaction the KERI application accepts that mints a positive
 quantity of the termination approval of `key` under `registry`, that no other
 preimage hashes to that approval's name, and that every checkpoint output at
 the checkpoint validator's credential carries a state the checkpoint model
-reaches from an absent checkpoint (the checkpoint validator realizes the
+reaches from the state in which the key is unknown (the checkpoint validator realizes the
 checkpoint model).
 When the application's mint is read.
 Then the transaction spends the pending output of an AID whose key is `key`,
@@ -1673,7 +1673,7 @@ theorem termination_approval_requires_conviction (i : Interpretation) (env : Env
       ∃ (t : CardanoKeri.Checkpoint.Slot) (es : List (CardanoKeri.Checkpoint.Slot × CardanoKeri.Checkpoint.Action))
         (t' : CardanoKeri.Checkpoint.Slot) (payee : CardanoKeri.Checkpoint.Addr)
         (c : CardanoKeri.Checkpoint.Commitment) (l : CardanoKeri.Checkpoint.Live),
-        CardanoKeri.Checkpoint.Trace cp cenv t .absent es (.terminationPending k) ∧
+        CardanoKeri.Checkpoint.Trace cp cenv t .keyUnknown es (.terminationPending k) ∧
         (t', CardanoKeri.Checkpoint.Action.convict payee c) ∈ es ∧
         cenv.acceptsRival l.epoch l.sn = true ∧ c.entitles cenv l payee t' ∧ l.hash = k := by
   obtain ⟨_, c, input, _, d, k, hc, mem, credential, _, _, hd, sameKey, state, _⟩ :=
@@ -1761,7 +1761,7 @@ the history's encoding and collision-freedom premises for the key's active role.
 When the registry's leaf of the key is read after the fold.
 Then the registry's fold has a termination change of the key and leaves the
 key's leaf terminal. -/
-theorem termination_fold_retires_key (i : Interpretation) (env : Env)
+theorem termination_fold_makes_key_terminal (i : Interpretation) (env : Env)
     (rp : CardanoKeri.Registry.Params) (cp : CardanoKeri.Checkpoint.Params)
     (release : PublishedRelease) (o : Observation)
     (ok : accepted i env rp cp release o = true) (commit : TrieCommit)

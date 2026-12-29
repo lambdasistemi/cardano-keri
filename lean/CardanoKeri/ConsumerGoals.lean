@@ -142,7 +142,7 @@ theorem wrong_datum_aid_refused (i : IdentityInterpretation) (c : Context) (e : 
 
 /-- CI11. Given any decoded state refused by old consumableState; when the
 stronger holding predicate is checked; then refuse for every identity and
-quantity. Covers absent/pending/convicted/frozen/poisoned/juvenile. -/
+quantity. Covers keyUnknown/pending/keyTerminal/frozen/poisoned/juvenile. -/
 theorem ineligible_state_refused (i : IdentityInterpretation) (c : Context) (e : Environment)
     (p : Params) (now : Slot) (o : AH.ObservedOutput) (d : DecodedDatum)
     (datum : decoded i c o = some d) (bad : ¬ consumableState p now d.state) :
@@ -259,14 +259,14 @@ theorem local_step_retains_exact_asset (i : IdentityInterpretation) (c : Context
 
 /-- CI18. Given actual system completion using its stored origin/request/receipt;
 when observing the target key; then some previously pending AID becomes
-convicted, its pending association clears, its logical representative is
+keyTerminal, its pending association clears, its logical representative is
 absent, its new consumer predicate refuses any output decoding to that state,
-and all origins remain unchanged. The imported receipt owns burn/retirement. -/
+and all origins remain unchanged. The imported receipt owns the burn and the terminal key. -/
 theorem completion_refuses_consumer (i : IdentityInterpretation) (c : Context) (e : Environment)
     (p : Params) (now : Slot) (s s' : Sys) (event : CompletionEvent s s') :
     ∃ aid association, s.pending aid = some association ∧
       s.states aid = .terminationPending association.keyState ∧
-      s'.states aid = .convicted ∧ s'.pending aid = none ∧
+      s'.states aid = .keyTerminal ∧ s'.pending aid = none ∧
       heldRepresentative i { c with aid := aid } (s'.states aid) = none ∧
       (∀ o, decoded i { c with aid := aid } o = some ⟨aid, s'.states aid⟩ →
         ¬ consumableHolding i { c with aid := aid } e p now o) ∧
@@ -377,7 +377,7 @@ theorem registerJoint_sound (i : Interpretation) (c : Context)
     CardanoKeri.Registry.fold q.registryParams r.booked r.booked.gen
       r.booked.config.applicationPolicy q.unspent q.economicTx = .ok (r.foldFlow, r.after) ∧
     SingularApplicationHeld.fold .none i.hash i.code commit c.release q.fullFold = true ∧
-    stepFn q.checkpointParams q.checkpointEnv (.register q.refund q.pool) q.now .absent =
+    stepFn q.checkpointParams q.checkpointEnv (.register q.refund q.pool) q.now .keyUnknown =
       some (r.checkpointFlow, r.checkpoint) ∧
     registrationAgreementB i c q r.created r.booked r.after r.checkpoint r.holding r.economicHolding = true ∧
     ∃ receipt : CardanoKeri.Registry.FoldReceipt q.registryParams q.registryEnv q.configuration,
@@ -479,7 +479,7 @@ theorem registerJoint_complete (i : Interpretation) (c : Context)
     (fold : CardanoKeri.Registry.fold q.registryParams booked booked.gen
       booked.config.applicationPolicy q.unspent q.economicTx = .ok (foldFlow, after))
     (fullFold : SingularApplicationHeld.fold .none i.hash i.code commit c.release q.fullFold = true)
-    (registration : stepFn q.checkpointParams q.checkpointEnv (.register q.refund q.pool) q.now .absent = some (cpFlow, st))
+    (registration : stepFn q.checkpointParams q.checkpointEnv (.register q.refund q.pool) q.now .keyUnknown = some (cpFlow, st))
     (fullOutput : q.fullFold.outputs[q.holdingIndex]? = some o)
     (economicOutput : q.economicTx.outputs[q.holdingIndex]? = some eo)
     (agreement : registrationAgreementB i c q created booked after st o eo = true)

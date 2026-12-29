@@ -1,4 +1,4 @@
-# Verify retained custody and associated retirement
+# Verify retained custody and the key made terminal
 
 The current campaigns execute the actual model definitions and complete finite
 fixtures. Each subject must compile against an unchanged baseline and its

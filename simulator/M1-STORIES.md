@@ -4,7 +4,7 @@ This is the canonical M1 reader story register. The executable authority is
 [Checkpoint](../lean/CardanoKeri/Checkpoint.lean), its goals and the associated
 Registry model. A checkpoint is alive until it is convicted: there is no owner
 exit, no parked state and no revival. Conviction enters pending custody; an
-associated consuming Registry fold alone completes retirement. The local player
+associated consuming Registry fold alone makes the key terminal. The local player
 and connected system traces implement these model observations; production
 validators, builders, deployment and consumer identity extension #439 are separate.
 
@@ -63,8 +63,8 @@ The words below are ours:
   not poisoned, older than the juvenility window `W`.
 - **Juvenility window** `W`: the age a checkpoint must reach, counted from its
   registration, before a consumer trusts it.
-- **Convicted**: the terminal Checkpoint state after its associated consuming
-  fold burns the representative and permanently retires the registry key.
+- **Key terminal**: the Checkpoint state after its associated consuming
+  fold burns the representative; the registry key is terminal from then on.
 - **Epoch**: the life of one set of current keys, from one rotation to the
   next.
 
@@ -213,7 +213,7 @@ on chain and take its conviction bond.*
 - **After**: `terminationPending`, retaining the representative and key state.
   `D_reg` goes to Cora and `B` plus pool to the refund
   address. The whole booked request remains pending until its associated
-  consuming Registry fold burns the representative and marks the key retired.
+  consuming Registry fold burns the representative and makes the key terminal.
 - **Conformance**: the accepted conviction in a reachable execution establishes KERI duplicity. Lean refuses a never-rotated tip because it has no predecessor. Validator evidence for inception refusal remains outstanding.
 - **Local limit**: no local action leaves pending custody. The connected
   system player shows booking and actual fold completion.
@@ -233,8 +233,8 @@ keys really are current, so I read her checkpoint as a reference input.*
 - **The predicate**: present; the freeze bond held; not poisoned; born at
   least `W` slots ago; the signature on the payment satisfies the current
   threshold. Later, when validity ships: within `valid_until`.
-- **Fails closed** on: absent, frozen, poisoned, juvenile,
-  pending custody, convicted.
+- **Fails closed** on: key unknown, frozen, poisoned, juvenile,
+  pending custody, key terminal.
 - **What it cannot know**: whether Alice rotated on KERI an hour ago and no
   hunter has landed it yet. That is why the pool exists.
 
@@ -287,12 +287,12 @@ myself and stop advancing at my epoch.*
 
 | State | Bonds | Poisoned | Who can act | Consumable |
 |---|---|---|---|---|
-| Absent | — | — | anyone: register | no |
+| Key unknown | — | — | anyone: register | no |
 | Live (active) | `D_reg`, `B` held | no | next keys: rotate (keep / deposit); current quorum: poison; anyone: top-up, once per key state; proof: freeze if pool < `P`, convict | after `W` slots |
 | Poisoned (active) | held | yes | next keys: rotate; anyone: top-up, once per key state; proof: convict | no |
 | Frozen (active) | `B` missing | no | next keys: rotate with deposit (unfreeze); current quorum: poison; anyone: top-up, once per key state; proof: convict | no |
 | Pending custody | no bonds or pool; representative retained | — | associated booking and consuming fold only | no |
-| Convicted | representative burned at fold; key retired | — | nobody | never |
+| Key terminal | representative burned at fold | — | nobody | never |
 
 ## What is deliberately not here
 

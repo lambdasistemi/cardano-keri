@@ -35,20 +35,20 @@ macro "omega'" : tactic =>
 
 /-! ## Terminal and non-terminal states -/
 
-/-- Given Every action, slot, flow and successor and an alleged local Step out of completed convicted state.
+/-- Given Every action, slot, flow and successor and an alleged local Step out of the completed `keyTerminal` state.
 When Invert that alleged Step.
-Then False: no local action leaves completed retirement. A connected actual system fold must exhibit this source state; a newly unreachable local Trace endpoint cannot be used as a nonvacuous lifecycle witness. -/
-theorem T12_convicted_terminal (p : Params) (env : Env) {a : Action} {t : Slot}
-    {f : Flow} {s' : State} (h : Step p env a t .convicted f s') : False := by
+Then False: no local action leaves `keyTerminal`. A connected actual system fold must exhibit this source state; a newly unreachable local Trace endpoint cannot be used as a nonvacuous lifecycle witness. -/
+theorem T12_key_terminal_is_permanent (p : Params) (env : Env) {a : Action} {t : Slot}
+    {f : Flow} {s' : State} (h : Step p env a t .keyTerminal f s') : False := by
   cases h
 
-/-- A trace from `convicted` goes nowhere. -/
-theorem trace_from_convicted (p : Params) (env : Env) {t : Slot}
+/-- A trace from `keyTerminal` goes nowhere. -/
+theorem trace_from_key_terminal (p : Params) (env : Env) {t : Slot}
     {es : List (Slot × Action)} {s' : State}
-    (h : Trace p env t .convicted es s') : s' = .convicted := by
+    (h : Trace p env t .keyTerminal es s') : s' = .keyTerminal := by
   cases h with
   | nil => rfl
-  | cons _ hs _ => exact (T12_convicted_terminal p env hs).elim
+  | cons _ hs _ => exact (T12_key_terminal_is_permanent p env hs).elim
 
 /-- Given pending custody, no local action completes it. -/
 theorem pending_step_impossible (p : Params) (env : Env) (h : Hash)
@@ -105,14 +105,14 @@ theorem trace_pending_convicted (p : Params) (env : Env) {t : Slot} {s : State}
     · exact Or.inr ⟨t', payee, c, l, List.mem_cons_of_mem _ mem, dup, ent, hash⟩
 
 /-- **A reachable pending termination was convicted.**
-Given a pending termination at key state `h` reachable from an absent checkpoint.
+Given a pending termination at key state `h` reachable from the state in which the key is unknown.
 When its trace is read.
 Then one of its steps is a conviction of the live checkpoint at key state `h`,
 with duplicity evidence at that key state and a commitment entitling its payee. -/
 theorem reachable_pending_convicted (p : Params) (env : Env) {h : Hash}
     (reach : Reachable p env (.terminationPending h)) :
     ∃ (t : Slot) (es : List (Slot × Action)) (t' : Slot) (payee : Addr) (c : Commitment) (l : Live),
-      Trace p env t .absent es (.terminationPending h) ∧
+      Trace p env t .keyUnknown es (.terminationPending h) ∧
       (t', Action.convict payee c) ∈ es ∧ env.acceptsRival l.epoch l.sn = true ∧
       c.entitles env l payee t' ∧ l.hash = h := by
   obtain ⟨t, es, tr⟩ := reach
@@ -166,30 +166,30 @@ Then the complete conclusion is:
 theorem pending_custody_observations (p : Params) (h : Hash) :
     (State.terminationPending h).hasOutput = true ∧
     (State.terminationPending h).representativeHeld = 1 ∧
-    (State.terminationPending h).leaf = .active ∧
+    (State.terminationPending h).leaf = .keyActive ∧
     (State.terminationPending h).sn? = some h.sn ∧
     (State.terminationPending h).dregHeld p = 0 ∧
     (State.terminationPending h).bHeld p = 0 ∧
     (State.terminationPending h).poolHeld = 0 := by exact ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩
 
-/-- **T8d.** Registration is the only step from `absent`. -/
-theorem T8_absent_only_registers (p : Params) (env : Env) {a : Action} {t : Slot} {f : Flow} {s' : State}
-    (h : Step p env a t .absent f s') : ∃ refund pool0, a = .register refund pool0 := by
+/-- **T8d.** Registration is the only step from `keyUnknown`. -/
+theorem T8_key_unknown_only_registers (p : Params) (env : Env) {a : Action} {t : Slot} {f : Flow} {s' : State}
+    (h : Step p env a t .keyUnknown f s') : ∃ refund pool0, a = .register refund pool0 := by
   cases h with
   | register => exact ⟨_, _, rfl⟩
 
-/-- Given Arbitrary parameters, environment, slot and state; state is neither convicted nor any terminationPending, and a present state has not been topped up since its last rotation.
+/-- Given Arbitrary parameters, environment, slot and state; state is neither keyTerminal nor any terminationPending, and a present state has not been topped up since its last rotation.
 When Ask for a local Checkpoint Step.
-Then There exists an action, flow and successor: registration from absent, a top-up from present. Pending has no local exit. A present state already topped up moves only on KERI evidence (`topped_up_moves_only_on_evidence`). Completion is a separate actual imported-fold system event with reachable origin, exact pending membership and an accepted supplied transaction. -/
-theorem local_progress_unless_pending_or_retired (p : Params) (env : Env) (t : Slot) (s : State)
-    (hnot : s ≠ .convicted)
+Then There exists an action, flow and successor: registration from keyUnknown, a top-up from present. Pending has no local exit. A present state already topped up moves only on KERI evidence (`topped_up_moves_only_on_evidence`). Completion is a separate actual imported-fold system event with reachable origin, exact pending membership and an accepted supplied transaction. -/
+theorem local_progress_unless_pending_or_key_terminal (p : Params) (env : Env) (t : Slot) (s : State)
+    (hnot : s ≠ .keyTerminal)
     (hnotPending : ∀ h, s ≠ .terminationPending h)
     (hfresh : ∀ l, s = .present l → l.toppedUp = false) :
     ∃ a f s', Step p env a t s f s' := by
   cases s with
-  | absent => exact ⟨.register 0 p.P, _, _, Step.register t 0 p.P (Nat.le_refl _)⟩
+  | keyUnknown => exact ⟨.register 0 p.P, _, _, Step.register t 0 p.P (Nat.le_refl _)⟩
   | present l => exact ⟨.topUp p.P, _, _, Step.topUp t p.P (hfresh l rfl) (Nat.le_refl _)⟩
-  | convicted => exact absurd rfl hnot
+  | keyTerminal => exact absurd rfl hnot
   | terminationPending h => exact absurd rfl (hnotPending h)
 
 /-! ## T1 — the checkpoint cannot roll back -/
@@ -207,7 +207,7 @@ theorem T1_rotate_strict (p : Params) (env : Env) {t : Slot} {l l' : Live} {f : 
 
 /-- **T1d.** No step decreases the sequence a state records, across every
 state that records one: pending termination records the convicted
-checkpoint's own sequence. Completed retirement records no sequence. -/
+checkpoint's own sequence. `keyTerminal` records no sequence. -/
 theorem T1_sn_monotone_all (p : Params) (env : Env) {a : Action} {t : Slot} {s s' : State} {f : Flow}
     (h : Step p env a t s f s') (n n' : Seq) (hn : s.sn? = some n) (hn' : s'.sn? = some n') : n ≤ n' := by
   cases h <;> simp_all [State.sn?, Live.hash] <;> omega'
@@ -224,9 +224,9 @@ theorem trace_sn_monotone_all (p : Params) (env : Env) {t : Slot} {s s' : State}
     cases hm : s₂.sn? with
     | some m => exact Nat.le_trans (T1_sn_monotone_all p env hs n m h1 hm) (ih m n' hm h2)
     | none =>
-      have hconv : s₂ = .convicted := by cases hs <;> simp_all [State.sn?]
+      have hconv : s₂ = .keyTerminal := by cases hs <;> simp_all [State.sn?]
       subst hconv
-      have := trace_from_convicted p env htail
+      have := trace_from_key_terminal p env htail
       subst this
       simp [State.sn?] at h2
 
@@ -293,10 +293,10 @@ theorem trace_poison_fold (p : Params) (env : Env) {t : Slot} {s s' : State}
   intro l0 l h1 h2
   exact gen l0.poisoned (fun l0' h' => by subst h1; cases h'; rfl) l h2
 
-/-- **T3d.** Along any trace from `absent`, the checkpoint is poisoned
+/-- **T3d.** Along any trace from `keyUnknown`, the checkpoint is poisoned
 exactly when the last epoch-relevant action was a poison. -/
 theorem T3_epoch_local (p : Params) (env : Env) {t : Slot} {es : List (Slot × Action)} {l : Live}
-    (h : Trace p env t .absent es (.present l)) :
+    (h : Trace p env t .keyUnknown es (.present l)) :
     l.poisoned = poisonSinceLastRotation es := by
   cases h with
   | cons hle hs htail =>
@@ -474,7 +474,7 @@ theorem T6_dreg_never_moves_between_present_states (p : Params) (env : Env) {a :
 and then in full, together with the freeze bond. -/
 theorem T6_dreg_enters_only_at_birth (p : Params) (env : Env) {a : Action} {t : Slot} {s s' : State} {f : Flow}
     (h : Step p env a t s f s') (hin : f.dregIn ≠ 0) :
-    (∃ refund pool0, a = .register refund pool0 ∧ s = .absent) ∧
+    (∃ refund pool0, a = .register refund pool0 ∧ s = .keyUnknown) ∧
     f.dregIn = p.D ∧ f.bIn = p.B ∧ ∃ l', s' = .present l' ∧ l'.frozen = false ∧ l'.bornAt = t := by
   cases h <;> first
     | exact ⟨⟨_, _, rfl, rfl⟩, rfl, rfl, _, rfl, rfl, rfl⟩
@@ -514,10 +514,10 @@ theorem T6_refund_fixed_along_trace (p : Params) (env : Env) {t : Slot} {l l' : 
   exact gen h l l' rfl rfl
 
 /-- **T6j.** Every live checkpoint holds the refund address its registration
-named: a trace from `absent` to a present state starts with the registration,
+named: a trace from `keyUnknown` to a present state starts with the registration,
 and that registration's address is the one held. -/
 theorem T6_refund_is_registration_address (p : Params) (env : Env) {t : Slot} {l : Live}
-    {es : List (Slot × Action)} (h : Trace p env t .absent es (.present l)) :
+    {es : List (Slot × Action)} (h : Trace p env t .keyUnknown es (.present l)) :
     ∃ t0 pool0 rest, es = (t0, .register l.refundTo pool0) :: rest := by
   cases h with
   | cons hle hs htail =>
@@ -533,7 +533,7 @@ whole pool to exactly `r`. -/
 theorem T6_conviction_refunds_registration_address (p : Params) (env : Env) {t t0 now : Slot}
     {r : Addr} {pool0 : Value} {rest : List (Slot × Action)} {l : Live} {payee : Addr}
     {c : Commitment} {f : Flow} {s' : State}
-    (h : Trace p env t .absent ((t0, .register r pool0) :: rest) (.present l))
+    (h : Trace p env t .keyUnknown ((t0, .register r pool0) :: rest) (.present l))
     (hc : Step p env (.convict payee c) now (.present l) f s') :
     f.refund = some { addr := r, b := l.bHeld p, pool := l.pool } := by
   cases h with
@@ -596,7 +596,7 @@ theorem T7_step_iff_stepFn (p : Params) (env : Env) {a : Action} {t : Slot} {s s
     cases a with
     | register refund pool0 =>
       cases s with
-      | absent =>
+      | keyUnknown =>
         simp only [stepFn] at h
         split at h
         · rename_i hpool
@@ -605,7 +605,7 @@ theorem T7_step_iff_stepFn (p : Params) (env : Env) {a : Action} {t : Slot} {s s
           exact Step.register _ _ _ hpool
         · simp at h
       | present l => simp [stepFn] at h
-      | convicted => simp [stepFn] at h
+      | keyTerminal => simp [stepFn] at h
       | terminationPending hs => simp [stepFn] at h
     | rotate sn' op payee =>
       cases s with
@@ -641,8 +641,8 @@ theorem T7_step_iff_stepFn (p : Params) (env : Env) {a : Action} {t : Slot} {s s
               obtain ⟨rfl, rfl⟩ := h
               exact Step.rotateDepositUnpaid _ _ _ hev hsn hauth (Nat.lt_of_not_le hnopay)
           · simp at h
-      | absent => simp [stepFn] at h
-      | convicted => simp [stepFn] at h
+      | keyUnknown => simp [stepFn] at h
+      | keyTerminal => simp [stepFn] at h
       | terminationPending hs => simp [stepFn] at h
     | poison =>
       cases s with
@@ -655,8 +655,8 @@ theorem T7_step_iff_stepFn (p : Params) (env : Env) {a : Action} {t : Slot} {s s
           obtain ⟨rfl, rfl⟩ := h
           exact Step.poison _ hq hclean
         · simp at h
-      | absent => simp [stepFn] at h
-      | convicted => simp [stepFn] at h
+      | keyUnknown => simp [stepFn] at h
+      | keyTerminal => simp [stepFn] at h
       | terminationPending hs => simp [stepFn] at h
     | freeze sn' payee =>
       cases s with
@@ -669,8 +669,8 @@ theorem T7_step_iff_stepFn (p : Params) (env : Env) {a : Action} {t : Slot} {s s
           obtain ⟨rfl, rfl⟩ := h
           exact Step.freeze _ _ _ hev hsn hpool hb hclean
         · simp at h
-      | absent => simp [stepFn] at h
-      | convicted => simp [stepFn] at h
+      | keyUnknown => simp [stepFn] at h
+      | keyTerminal => simp [stepFn] at h
       | terminationPending hs => simp [stepFn] at h
     | topUp x =>
       cases s with
@@ -683,8 +683,8 @@ theorem T7_step_iff_stepFn (p : Params) (env : Env) {a : Action} {t : Slot} {s s
           obtain ⟨rfl, rfl⟩ := h
           exact Step.topUp _ _ hfresh hx
         · simp at h
-      | absent => simp [stepFn] at h
-      | convicted => simp [stepFn] at h
+      | keyUnknown => simp [stepFn] at h
+      | keyTerminal => simp [stepFn] at h
       | terminationPending hs => simp [stepFn] at h
     | convict payee c =>
       cases s with
@@ -697,8 +697,8 @@ theorem T7_step_iff_stepFn (p : Params) (env : Env) {a : Action} {t : Slot} {s s
           obtain ⟨rfl, rfl⟩ := h
           exact Step.convict _ _ _ hdup hent
         · simp at h
-      | absent => simp [stepFn] at h
-      | convicted => simp [stepFn] at h
+      | keyUnknown => simp [stepFn] at h
+      | keyTerminal => simp [stepFn] at h
       | terminationPending hs => simp [stepFn] at h
 
 /-- Given All p/env/start-time/states and timestamped action lists.
@@ -769,7 +769,7 @@ theorem T8_leaf_agrees_with_state (p : Params) (env : SystemEnv) {s : Sys} (h : 
 
 /-- Given Arbitrary reachable Checkpoint Sys and a successful local Step on the chosen AID with every typed parameter.
 When Apply Sys.set to that local result.
-Then The entire leaf function is unchanged iff Action.touchesLeaf is false. Only local registration has touchesLeaf=true; conviction-to-pending is false. Completed retirement is a separate associated system event, not a local Action. -/
+Then The entire leaf function is unchanged iff Action.touchesLeaf is false. Only local registration has touchesLeaf=true; conviction-to-pending is false. Making the key terminal is a separate associated system event, not a local Action. -/
 theorem T8_edges_leave_the_leaf (p : Params) (env : SystemEnv) {s : Sys} {aid : AID} {a : Action} {now : Slot}
     {f : Flow} {st' : State} (hs : SysReach p env s) (hstep : Step p (env aid) a now (s.states aid) f st') :
     (s.set aid st').leaves = s.leaves ↔ a.touchesLeaf = false := by
@@ -789,11 +789,11 @@ theorem T8_edges_leave_the_leaf (p : Params) (env : SystemEnv) {s : Sys} {aid : 
     · rfl
 
 /-- **T8c.** In every reachable system, an AID with a state other than
-`absent` has a leaf: active or retired — the token was minted once
+`keyUnknown` has a leaf: keyActive or keyTerminal — the token was minted once
 by a registration under an absence proof and the leaf never returns to
-absent. -/
+keyUnknown. -/
 theorem T8_present_implies_registered (p : Params) (env : SystemEnv) {s : Sys} (h : SysReach p env s)
-    (aid : AID) (hne : s.states aid ≠ .absent) : s.leaves aid ≠ .absent := by
+    (aid : AID) (hne : s.states aid ≠ .keyUnknown) : s.leaves aid ≠ .keyUnknown := by
   have hag := T8_leaf_agrees_with_state p env h aid
   rw [hag]
   generalize hst : s.states aid = st at hne
@@ -801,12 +801,12 @@ theorem T8_present_implies_registered (p : Params) (env : SystemEnv) {s : Sys} (
 
 /-- Given All p/env/reachable system s and AID; no assumption of live eligibility.
 When Observe the key and application state.
-Then Active iff present or terminationPending, in both directions; retired implies completed conviction. The pending payload retains the recorded key state; its system association retains the whole booked request. -/
+Then keyActive iff present or terminationPending, in both directions; keyTerminal implies completed conviction. The pending payload retains the recorded key state; its system association retains the whole booked request. -/
 theorem T8_leaf_states (p : Params) (env : SystemEnv) {s : Sys} (h : SysReach p env s) (aid : AID) :
-    (s.leaves aid = .active ↔
+    (s.leaves aid = .keyActive ↔
       (∃ l, s.states aid = .present l) ∨
       (∃ pending, s.states aid = .terminationPending pending)) ∧
-    (s.leaves aid = .retired → s.states aid = .convicted) := by
+    (s.leaves aid = .keyTerminal → s.states aid = .keyTerminal) := by
   have hag := T8_leaf_agrees_with_state p env h aid
   rw [hag]
   cases hst : s.states aid <;> simp [State.leaf]
@@ -815,23 +815,23 @@ theorem T8_leaf_states (p : Params) (env : SystemEnv) {s : Sys} (h : SysReach p 
 When Observe State.hasOutput and the leaf.
 Then Output existence iff active key, including present and terminationPending. The pending output retains the representative; completed conviction has neither output nor active key. -/
 theorem T8_utxo_iff_active (p : Params) (env : SystemEnv) {s : Sys} (h : SysReach p env s) (aid : AID) :
-    (s.states aid).hasOutput = true ↔ s.leaves aid = .active := by
+    (s.states aid).hasOutput = true ↔ s.leaves aid = .keyActive := by
   have hag := T8_leaf_agrees_with_state p env h aid
   rw [hag]
   cases hst : s.states aid <;> simp [State.leaf, State.hasOutput]
 
 /-- Given Arbitrary reachable Checkpoint Sys, actual system step and AID.
 When Observe that AID after the step.
-Then A nonabsent leaf never becomes absent, and a retired leaf remains retired. Registration-origin and booking-association events preserve the same lifecycle clauses. -/
-theorem T8_leaf_never_absent_again (p : Params) (env : SystemEnv) {s s' : Sys} (hs : SysReach p env s)
+Then A leaf that is not keyUnknown never becomes keyUnknown, and a keyTerminal leaf remains keyTerminal. Registration-origin and booking-association events preserve the same lifecycle clauses. -/
+theorem T8_leaf_never_key_unknown_again (p : Params) (env : SystemEnv) {s s' : Sys} (hs : SysReach p env s)
     (h : SysStep p env s s') (aid : AID) :
-    (s.leaves aid ≠ .absent → s'.leaves aid ≠ .absent) ∧
-    (s.leaves aid = .retired → s'.leaves aid = .retired) := by
+    (s.leaves aid ≠ .keyUnknown → s'.leaves aid ≠ .keyUnknown) ∧
+    (s.leaves aid = .keyTerminal → s'.leaves aid = .keyTerminal) := by
   have hag := T8_leaf_agrees_with_state p env hs aid
   have key : ∀ (aid₀ : AID) (a : Action) (now : Slot) (f : Flow) (st' : State),
       Step p (env aid₀) a now (s.states aid₀) f st' →
-      (s.leaves aid ≠ .absent → (s.set aid₀ st').leaves aid ≠ .absent) ∧
-      (s.leaves aid = .retired → (s.set aid₀ st').leaves aid = .retired) := by
+      (s.leaves aid ≠ .keyUnknown → (s.set aid₀ st').leaves aid ≠ .keyUnknown) ∧
+      (s.leaves aid = .keyTerminal → (s.set aid₀ st').leaves aid = .keyTerminal) := by
     intro aid₀ a now f st' hstep
     by_cases heq : aid = aid₀
     · subst heq
@@ -866,10 +866,10 @@ theorem T8_leaf_never_absent_again (p : Params) (env : SystemEnv) {s s' : Sys} (
 
 /-- Given All p/env/reachable s/aid, and all action data, times, flows and successors in each quantified clause.
 When A registration succeeds.
-Then Registration requires the previously absent key. There is no other minting step. Same-token identity is separately checked in Registry. -/
+Then Registration requires the previously unknown key. There is no other minting step. Same-token identity is separately checked in Registry. -/
 theorem T8_mint_once (p : Params) (env : SystemEnv) {s : Sys} (h : SysReach p env s) (aid : AID) :
     (∀ refund pool0 now f st', Step p (env aid) (.register refund pool0) now (s.states aid) f st' →
-      s.leaves aid = .absent) := by
+      s.leaves aid = .keyUnknown) := by
   have hag := T8_leaf_agrees_with_state p env h aid
   intro refund pool0 now f st' hstep
   generalize hst : s.states aid = st at hstep hag
@@ -954,12 +954,12 @@ theorem T10_current_quorum_never_restores (p : Params) (env : Env) {a : Action} 
   cases h <;> simp_all [Action.actor, consumableState]
 
 /-- **T10e.** Both bonds are positive, so the bond states are observable in
-value: a present checkpoint holds the conviction bond and a pending or
-convicted identity holds none of it, so the two differ in value; a frozen
+value: a present checkpoint holds the conviction bond and neither a pending
+state nor that of a terminal key holds any of it, so the two differ in value; a frozen
 checkpoint holds less than the full freeze bond. -/
 theorem T10_bonds_are_observable (p : Params) (l : Live) (h : Hash) :
     (State.present l).dregHeld p ≠ (State.terminationPending h).dregHeld p ∧
-    (State.present l).dregHeld p ≠ State.convicted.dregHeld p ∧
+    (State.present l).dregHeld p ≠ State.keyTerminal.dregHeld p ∧
     (l.frozen = true → (State.present l).bHeld p ≠ p.B) := by
   have hD := p.hD
   have hB := p.hB
@@ -969,10 +969,10 @@ theorem T10_bonds_are_observable (p : Params) (l : Live) (h : Hash) :
   · simp [State.bHeld, Live.bHeld, hf]; omega'
 
 /-- Given Every Params p; no transition or reachability hypothesis.
-When Compute dregHeld, bHeld and poolHeld for convicted.
+When Compute dregHeld, bHeld and poolHeld for keyTerminal.
 Then All three quantities are zero. The pending-custody equivalents are in pending_custody_observations. -/
-theorem convicted_holds_no_bonds_or_pool (p : Params) :
-    State.convicted.dregHeld p = 0 ∧ State.convicted.bHeld p = 0 ∧ State.convicted.poolHeld = 0 := by
+theorem key_terminal_holds_no_bonds_or_pool (p : Params) :
+    State.keyTerminal.dregHeld p = 0 ∧ State.keyTerminal.bHeld p = 0 ∧ State.keyTerminal.poolHeld = 0 := by
   exact ⟨rfl, rfl, rfl⟩
 
 /-! ## T12 — conviction needs a proof and is exact -/
@@ -1096,10 +1096,10 @@ theorem at_most_one_topUp_between_rotations (p : Params) (env : Env) {t : Slot} 
       | cons _ hs' _ => exact (pending_step_impossible p env _ hs').elim
 
 /-- Every live checkpoint's pool started from at least the premium: a trace
-from `absent` to a present state starts with a registration whose initial pool
+from `keyUnknown` to a present state starts with a registration whose initial pool
 is at least `P`. -/
 theorem registration_pool_at_least_premium (p : Params) (env : Env) {t : Slot} {l : Live}
-    {es : List (Slot × Action)} (h : Trace p env t .absent es (.present l)) :
+    {es : List (Slot × Action)} (h : Trace p env t .keyUnknown es (.present l)) :
     ∃ t0 refund pool0 rest, es = (t0, .register refund pool0) :: rest ∧ p.P ≤ pool0 := by
   cases h with
   | cons hle hs htail =>
@@ -1154,7 +1154,7 @@ namespace CardanoKeri.Checkpoint
 
 /-- Inversion for `register`: the initial pool is at least the premium. -/
 theorem Step.register_iff {p : Params} {env : Env} (now : Slot) (refund : Addr) (pool0 : Value) :
-    Step p env (.register refund pool0) now .absent
+    Step p env (.register refund pool0) now .keyUnknown
       { dregIn := p.D, bIn := p.B, poolIn := pool0 }
       (.present ⟨0, 0, false, false, now, refund, pool0, false⟩) ↔ p.P ≤ pool0 := by
   constructor
@@ -1312,7 +1312,7 @@ section CheckpointInversionExactTypes
 variable (p : Params) (env : Env)
 
 #check (Step.register_iff : ∀ (now : Slot) (refund : Addr) (pool0 : Value),
-  Step p env (.register refund pool0) now .absent
+  Step p env (.register refund pool0) now .keyUnknown
     { dregIn := p.D, bIn := p.B, poolIn := pool0 }
     (.present ⟨0, 0, false, false, now, refund, pool0, false⟩) ↔ p.P ≤ pool0)
 

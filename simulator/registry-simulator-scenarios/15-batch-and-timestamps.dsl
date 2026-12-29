@@ -15,7 +15,7 @@ config:
 id: 15
 slug: batch-and-timestamps
 story: "Batch inputs, timestamps and independent custody"
-narrative: "Process a registration, try duplicate inputs and a backdated booking, or follow the mixed-custody branch: one identity retires while another remains pending through a new registration and refund."
+narrative: "Process a registration, try duplicate inputs and a backdated booking, or follow the mixed-custody branch: one identity's key becomes terminal while the other key is still active and its termination request stays pending through a new registration and refund."
 params:
   D: 10
   Mc: 4

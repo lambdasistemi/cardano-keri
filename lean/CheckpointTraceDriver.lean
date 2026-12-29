@@ -129,8 +129,8 @@ def seeds : List Seed := [
 ]
 
 def traceJson (p : Params) (sd : Seed) : Json :=
-  Json.mkObj [("name", toJson sd.name), ("env", toJson sd.env), ("initial", toJson State.absent),
-    ("steps", Json.arr (runTrace p sd.env.toEnv .absent sd.steps).toArray)]
+  Json.mkObj [("name", toJson sd.name), ("env", toJson sd.env), ("initial", toJson State.keyUnknown),
+    ("steps", Json.arr (runTrace p sd.env.toEnv .keyUnknown sd.steps).toArray)]
 
 /-- Index a list from 0. -/
 def enumL (l : List α) : List (Nat × α) := (List.range l.length).zip l
@@ -149,7 +149,7 @@ def gridPresent (p : Params) (toppedUp : Bool) : List State :=
 
 /-- The states not yet topped up first, then the same states topped up. -/
 def gridStates (p : Params) : List State :=
-  [.absent, .terminationPending ⟨1, 1⟩, .convicted] ++ gridPresent p false ++ gridPresent p true
+  [.keyUnknown, .terminationPending ⟨1, 1⟩, .keyTerminal] ++ gridPresent p false ++ gridPresent p true
 
 /-- Actions with their sequence at −1 / = / +1 of the datum's (1), both bond
 options; registrations and top-ups above the premium (`P` = 2), then at one
@@ -257,7 +257,7 @@ def storyJson (sc : Json) : Except String Json := do
   let story ← sc.getObjValAs? Nat "story"
   let p ← paramsOfJson (← sc.getObjVal? "params")
   let steps ← (← sc.getObjVal? "steps").getArr?
-  let init : StoryFold := ⟨p, ⟨[], [], [], [], {}⟩, .absent, 0, []⟩
+  let init : StoryFold := ⟨p, ⟨[], [], [], [], {}⟩, .keyUnknown, 0, []⟩
   let trunk ← foldSteps init steps.toList (fun i => toJson i)
   let forks := match sc.getObjVal? "forks" with
     | .ok (Json.arr fs) => fs.toList

@@ -2,24 +2,24 @@
   "version": 1,
   "singular": "9607477bd9f70a24d04d847bb428f80e3c19f13b",
   "sources": {
-    "lean/CardanoKeri/Checkpoint.lean": "08ae9c1936511c99865e64582923d3284ef7bf7c2b0eb3c40cdf1ebc4f669f7c",
+    "lean/CardanoKeri/Checkpoint.lean": "896d35c073bfcd3467d3432d4f0b1cbc17953045ab82c763194bd37b0904815d",
     "lean/CardanoKeri/CheckpointSystemEvidence.lean": "39cab6290ba3e89d08466128108aaa1ba5806dcb1aefe519f64478cce63e7118",
     "lean/CardanoKeri/ConsumerBytes.lean": "2d60c53ac1829f67f603ff2d0af65234a7950fe0dcdec37b76e73a008cd4f9e4",
     "lean/CardanoKeri/ConsumerBytesGoals.lean": "1bca0a6a29fd73d7608e50af903fcef60f2f4993efedee197678419bb8b363c5",
     "lean/CardanoKeri/ConsumerBytesVectors.lean": "b471496e0a6dbfb36801c1ac1bad8a59d5448337ed4bf45fd9bb4c9d7b319799",
-    "lean/CardanoKeri/ConsumerControls.lean": "75be3e38f4c5f0a857978b399234e9d8a09da2cf002b87296ff84362187b03be",
+    "lean/CardanoKeri/ConsumerControls.lean": "4c3b1d4c1be52f87e1db35b8b72c19271b98264a958d54751aa730035755a1b1",
     "lean/CardanoKeri/ConsumerFixtures.lean": "bf0ec53bc3088ceea2b759b5ffdff7412947c20cfa380efdaae47226599e172f",
-    "lean/CardanoKeri/ConsumerGoals.lean": "d4705e6381ce270e1dee43c9700c0d2a2c640caeb6bc797690368760094930ff",
-    "lean/CardanoKeri/ConsumerIdentity.lean": "70d337192616dda6db065e2292dbc4fc72f79984d0e622d613fa7adffaf64189",
-    "lean/CardanoKeri/ConsumerJourney.lean": "757543c8a65ee7a498d22d572168f7f5ef851e5d3ca9382bc938ce981dff7bc6",
+    "lean/CardanoKeri/ConsumerGoals.lean": "47d0215b0d410e50508bd41e334c1116adf13eefc4f1966ccacfaf19739a629d",
+    "lean/CardanoKeri/ConsumerIdentity.lean": "adcd0d9007a8041a778c79f91409c43771ce07545ec6b8ebe1e3cc6b8309b03d",
+    "lean/CardanoKeri/ConsumerJourney.lean": "8d7269b161e27fe5045db761c9a21d942fc5069b071a631ac7c7369390acb228",
     "lean/CardanoKeri/ConsumerWire.lean": "96efe71d02bfbafb035c5407113aae8d6330f21b7ebcaee7bc6e5b663d960e23",
-    "lean/ConsumerTraceDriver.lean": "63ee6ed8c353a28f6f5c59ca28b7bc97fd85f7171fd075bfecb898f8e385f4bf",
+    "lean/ConsumerTraceDriver.lean": "23a24e0a1b71dbc0e0fc1e15dd7f5625861d8d5dbf748acb042e43461c526ac1",
     "lean/lake-manifest.json": "9e905250f9ef6679ac0588b759617035420cfe787ddb57af3b7bebcf0e62eaa0",
     "lean/lakefile.lean": "9c7dad195dde80bb92d5f83f534e0953d4255f41cb7b58a09d82fa4dd99a0439",
     "simulator/consumer-cli.mjs": "d679c03ad4cdba6eb7ba798831c65a0b7874e35a95d578eafbf895e1fe25fb36",
     "simulator/consumer-core.mjs": "83c623e203ff8cc6a7b695731904c5abc10ede4d0553ae55d87d0bba8004b4f1",
-    "simulator/consumer-corpus.json": "24c9356950d2a219a6252f61f967fa933a7afcc08a47af8b1c17bcf814cfb23b",
-    "simulator/consumer-properties.mjs": "abf7507b889b2090af08cf418246bf389f16aa53dec0ad2d21bba69dac895ae3"
+    "simulator/consumer-corpus.json": "0247824d2b97ca86463b585cb601d637f408243e50008145cb93d9bdf43f9ea7",
+    "simulator/consumer-properties.mjs": "ce346794f3d6ac5afa6fe875548ffa221f4c03a4e36e2eb7df0fc63945d36fe7"
   },
   "properties": [
     {
@@ -115,7 +115,7 @@
     {
       "id": "CI18",
       "declaration": "CardanoKeri.ConsumerIdentity.completion_refuses_consumer",
-      "statementSha256": "c728a200371c97c945ebf5db4fd125a8f15a95a81f374ece735bde37df643942"
+      "statementSha256": "1ab2b0955f56a56f6edaebb35c9d3d57234eb8cb95b0b5a6fd32fc22c0fc807f"
     },
     {
       "id": "CI19",
@@ -140,7 +140,7 @@
     {
       "id": "CI23",
       "declaration": "CardanoKeri.ConsumerIdentity.registerJoint_sound",
-      "statementSha256": "d9b9230165d5db571557b6d86163047b42421423918f78b8aed29608f46cc01b"
+      "statementSha256": "0552f1de5e033ff5c36c9cf34109c85b5aa65f5c87d8c67afe9456dab7d67874"
     },
     {
       "id": "CI24",
@@ -155,7 +155,7 @@
     {
       "id": "CI26",
       "declaration": "CardanoKeri.ConsumerIdentity.registerJoint_complete",
-      "statementSha256": "a0cb327a8a1501748377e2d51244440445fe8044c04be9fd301a0ab258af42bc"
+      "statementSha256": "ca83efa1ef0449da5e598d8f771f29f6c49aa97d2cbd6681493eaa4d493cdeb4"
     }
   ],
   "roster": {
@@ -194,8 +194,8 @@
       "table-missing-code",
       "table-missing-hash",
       "table-ambiguous-key",
-      "absent-datum",
-      "terminal-datum",
+      "key-unknown-datum",
+      "key-terminal-datum",
       "genuine-rival-registry"
     ],
     "journey": [
@@ -215,7 +215,7 @@
       "mature",
       "termination-pending",
       "termination-booked",
-      "retired-after-matching-fold"
+      "key-terminal-after-matching-fold"
     ],
     "controls": [
       "genesis-positive",
@@ -288,8 +288,8 @@
       "book",
       "pending-rotation-refused",
       "complete",
-      "retired-registration-refused",
-      "retired-rotation-refused"
+      "key-terminal-registration-refused",
+      "key-terminal-rotation-refused"
     ],
     "association": [
       "valid-foreign-fold-refused",

@@ -269,11 +269,11 @@ When observe the local Checkpoint or associated system relation named by this th
 Then the complete conclusion is:
 
 CardanoKeri.Registry.fold CardanoKeri.Registry.Examples.p registryBooked 1 CardanoKeri.Registry.Examples.cfg.applicationPolicy
-      CardanoKeri.Registry.Examples.terminationUnspent CardanoKeri.Registry.Examples.terminationTransaction = .ok ({}, CardanoKeri.Registry.Examples.retired)
+      CardanoKeri.Registry.Examples.terminationUnspent CardanoKeri.Registry.Examples.terminationTransaction = .ok ({}, CardanoKeri.Registry.Examples.keyTerminal)
 -/
 theorem registry_folded :
     CardanoKeri.Registry.fold CardanoKeri.Registry.Examples.p registryBooked 1 CardanoKeri.Registry.Examples.cfg.applicationPolicy
-      CardanoKeri.Registry.Examples.terminationUnspent CardanoKeri.Registry.Examples.terminationTransaction = .ok ({}, CardanoKeri.Registry.Examples.retired) :=
+      CardanoKeri.Registry.Examples.terminationUnspent CardanoKeri.Registry.Examples.terminationTransaction = .ok ({}, CardanoKeri.Registry.Examples.keyTerminal) :=
   CardanoKeri.Registry.Examples.termination_folded
 
 /-- Given the complete parameters and hypotheses:
@@ -316,7 +316,7 @@ theorem registry_booked_reachable : CardanoKeri.Registry.Reach CardanoKeri.Regis
     (action := .bookTermination 11 7 1 CardanoKeri.Registry.Examples.termination) registry_booked
 
 def completionReceipt : CardanoKeri.Registry.FoldReceipt CardanoKeri.Registry.Examples.p CardanoKeri.Registry.Examples.env CardanoKeri.Registry.Examples.cfg := {
-  before := registryBooked, after := CardanoKeri.Registry.Examples.retired,
+  before := registryBooked, after := CardanoKeri.Registry.Examples.keyTerminal,
   unspent := CardanoKeri.Registry.Examples.terminationUnspent, transaction := CardanoKeri.Registry.Examples.terminationTransaction,
   flow := {}, reachable := registry_booked_reachable, executed := registry_folded }
 
@@ -369,13 +369,13 @@ No additional local parameters; use the definitions in this module.
 When observe the local Checkpoint or associated system relation named by this theorem.
 Then the complete conclusion is:
 
-SysReach p env completed ∧ completed.states 11 = .convicted ∧
-      completed.leaves 11 = .retired ∧ completed.pending 11 = none ∧
+SysReach p env completed ∧ completed.states 11 = .keyTerminal ∧
+      completed.leaves 11 = .keyTerminal ∧ completed.pending 11 = none ∧
       completed.origins 11 = some origin
 -/
 theorem connected_completion :
-    SysReach p env completed ∧ completed.states 11 = .convicted ∧
-      completed.leaves 11 = .retired ∧ completed.pending 11 = none ∧
+    SysReach p env completed ∧ completed.states 11 = .keyTerminal ∧
+      completed.leaves 11 = .keyTerminal ∧ completed.pending 11 = none ∧
       completed.origins 11 = some origin := by
   refine ⟨?_, rfl, rfl, rfl, rfl⟩
   exact SysReach.step
@@ -427,11 +427,11 @@ When observe the local Checkpoint or associated system relation named by this th
 Then the complete conclusion is:
 
 CardanoKeri.Registry.fold CardanoKeri.Registry.Examples.p otherBooked 1 CardanoKeri.Registry.Examples.cfg.applicationPolicy otherUnspent otherTransaction =
-      .ok ({}, CardanoKeri.Registry.Examples.retired)
+      .ok ({}, CardanoKeri.Registry.Examples.keyTerminal)
 -/
 theorem other_folded :
     CardanoKeri.Registry.fold CardanoKeri.Registry.Examples.p otherBooked 1 CardanoKeri.Registry.Examples.cfg.applicationPolicy otherUnspent otherTransaction =
-      .ok ({}, CardanoKeri.Registry.Examples.retired) := by
+      .ok ({}, CardanoKeri.Registry.Examples.keyTerminal) := by
   simp +decide [otherTermination, otherEntry, otherBooked, otherUnspent, otherTransaction, registryPending, registryEntry,
     Singular.foldMemberRefusal,
     Singular.foldPrerequisite,
@@ -472,7 +472,7 @@ theorem other_folded :
     CardanoKeri.Registry.Examples.terminationEntry,
     CardanoKeri.Registry.Examples.termination,
     CardanoKeri.Registry.Examples.terminationRequest,
-    CardanoKeri.Registry.Examples.retired,
+    CardanoKeri.Registry.Examples.keyTerminal,
     CardanoKeri.Registry.Examples.pending,
     CardanoKeri.Registry.pendingAt,
     Singular.terminationWitnessTransaction,
@@ -506,7 +506,7 @@ theorem other_folded :
     Except.pure]
 
 def otherReceipt : CardanoKeri.Registry.FoldReceipt CardanoKeri.Registry.Examples.p CardanoKeri.Registry.Examples.env CardanoKeri.Registry.Examples.cfg := {
-  before := otherBooked, after := CardanoKeri.Registry.Examples.retired, unspent := otherUnspent,
+  before := otherBooked, after := CardanoKeri.Registry.Examples.keyTerminal, unspent := otherUnspent,
   transaction := otherTransaction, flow := {},
   reachable := CardanoKeri.Registry.Reach.next registry_pending_reachable
     (action := .bookTermination 11 7 1 otherTermination) other_booked,

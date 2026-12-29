@@ -209,7 +209,7 @@ def RecordedConviction (p : Params) (env : SystemEnv) (edges : List (Sys × Sys)
       association.entry.payload.spend = ⟨observed.output, aid, association.keyState⟩ ∧
       CheckpointConviction.accepts observed.comparison.tip observed.comparison.rival = true
 
-/-- Given a system history and its matching executed retirement fold, when the
+/-- Given a system history and its matching executed terminating fold, when the
 registry consumes this identifier's request, the exact entry at the spent
 reference names the output, position and rival of a conviction in the same
 history. The fold removes the request and records the terminal leaf. -/
@@ -237,9 +237,9 @@ theorem terminal_fold_traces_to_conviction {p env d edges s aid} {association : 
 /-- Given a system path and any next step that newly records conviction for
 an identifier, that very step completed an executed fold for the identifier.
 The consumed registry entry identifies its earlier accepted checkpoint spend. -/
-theorem newly_retired_leaf_has_recorded_fold {p env d edges s next aid}
+theorem newly_terminal_key_has_recorded_fold {p env d edges s next aid}
     (history : SystemHistory p env d edges s) (step : SysStep p env s next)
-    (wasLive : s.leaves aid ≠ .retired) (retired : next.leaves aid = .retired) :
+    (wasLive : s.leaves aid ≠ .keyTerminal) (retired : next.leaves aid = .keyTerminal) :
     ∃ (association : PendingAssociation)
       (receipt : Registry.FoldReceipt association.origin.parameters association.origin.environment
         association.origin.configuration),
@@ -250,15 +250,15 @@ theorem newly_retired_leaf_has_recorded_fold {p env d edges s next aid}
     induction history with
     | init profile => exact .init _ profile
     | step _ event ih => exact .step ih event
-  have prior : s.states aid ≠ .convicted := by
+  have prior : s.states aid ≠ .keyTerminal := by
     intro convicted
     exact wasLive ((T8_leaf_agrees_with_state p env reach aid).trans (by rw [convicted]; rfl))
   have terminal := (T8_leaf_states p env (.step reach step) aid).2 retired
   have localTarget {action time start flow state subject}
-      (executed : Step p (env subject) action time start flow state) : state ≠ .convicted := by
+      (executed : Step p (env subject) action time start flow state) : state ≠ .keyTerminal := by
     cases executed <;> simp
   have outside {subject st} :
-      (if aid = subject then st else s.states aid) = .convicted → st ≠ .convicted → False := by
+      (if aid = subject then st else s.states aid) = .keyTerminal → st ≠ .keyTerminal → False := by
     by_cases same : aid = subject <;> simp [same, prior]
   cases step with
   | register event =>
@@ -354,7 +354,7 @@ theorem reachable_writer_qualified {p : Params} {env : SystemEnv} {s : Sys}
       exact prior
     | complete completion =>
       obtain ⟨_, _, _, _, rfl⟩ := completion
-      exact set_writers_qualified (st := .convicted) prior (by simp)
+      exact set_writers_qualified (st := .keyTerminal) prior (by simp)
     | openCommitment event => obtain ⟨_, _, _, rfl⟩ := event; exact prior
     | reveal event => obtain ⟨_, _, _, _, _, rfl⟩ := event; exact prior
     | sweep event => obtain ⟨_, _, _, _, rfl⟩ := event; exact prior
@@ -568,7 +568,7 @@ theorem reachable_writer_datum {p env s} (reach : SysReach p env s) (aid : AID) 
       exact prior
     | complete event =>
       obtain ⟨_, _, _, _, rfl⟩ := event
-      exact set_data_matches (st := .convicted) (w := none) (spend := none) prior (by intro _ _ h; contradiction)
+      exact set_data_matches (st := .keyTerminal) (w := none) (spend := none) prior (by intro _ _ h; contradiction)
     | openCommitment event => obtain ⟨_, _, _, rfl⟩ := event; exact prior
     | reveal event => obtain ⟨_, _, _, _, _, rfl⟩ := event; exact prior
     | sweep event => obtain ⟨_, _, _, _, rfl⟩ := event; exact prior

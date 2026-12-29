@@ -4,10 +4,10 @@ As an identity owner, keep a checkpoint alive — bonds, rotations, freeze and
 unfreeze — until it is convicted; there is no owner exit, no parking and no
 revival. As a relying party, see a checkpoint that is either alive or
 convicted, and refuse pending outputs. Conviction starts pending termination;
-an associated consuming fold completes retirement. Registration can lock the
+an associated consuming fold makes the key terminal. Registration can lock the
 deposit and checkpoint bonds indefinitely. A basic non-transferable identifier
 cannot rotate. An abandoning rotation leaves no commitments for another
-rotation. Neither condition gives the owner a withdrawal or retires the holding.
+rotation. Neither condition gives the owner a withdrawal or ends the holding.
 Conviction still requires qualifying rival evidence.
 
 The project uses Lean 4.27.0 and the public Singular pin below. Checkpoint owns
@@ -41,7 +41,7 @@ The traceability gate performs a clean build and checks exact contract types.
 | `CheckpointCertificate.lean`, `CheckpointSystemEvidence.lean` | Executable certificates and their actual SysStep proofs |
 | `Registry.lean`, `RegistryAgreement.lean` | Complete generic booking/fold execution, the request return and projection correspondence |
 | `RegistryInvariant.lean`, `RegistryReach.lean`, `RegistryCompleteness.lean` | Well-formedness, reachable preservation and complete reconstruction |
-| `RegistryCustody.lean`, `RegistryBurns.lean`, `RegistryAuthorization.lean` | Whole pending custody, fold-only retirement and application authorization |
+| `RegistryCustody.lean`, `RegistryBurns.lean`, `RegistryAuthorization.lean` | Whole pending custody, a key made terminal by a fold only, and application authorization |
 | `RegistryGoals.lean` | Numbered consequences and inversions |
 | `RegistryRequestLifecycle.lean` | Request lifecycle: only a fold until the deadline, then a return to the refund address less the tip; duplicates wait; termination custody only through its fold |
 | `RequestLifecycleVectors.lean` | Fold and return vectors at each time boundary, emitted by `RequestLifecycleDriver.lean` into `request-lifecycle-vectors.json` and checked against the Lean |

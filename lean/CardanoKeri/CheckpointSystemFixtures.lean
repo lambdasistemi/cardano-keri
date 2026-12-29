@@ -177,7 +177,7 @@ def traces : Except String (List Json) := do
   pure [
     trace "retained-associated-completion" (journey ++ [
       ("pending-refuses-local-rotation", .local 11 6 (.rotate 3 .keep 7)), ("complete", f.completion),
-      ("repeat-completion-refused", f.completion), ("retired-registration-refused", f.registration)]),
+      ("repeat-completion-refused", f.completion), ("key-terminal-registration-refused", f.registration)]),
     trace "booking-compares-the-earlier-rival" ([("register", rivalOrigin)] ++ sharedPrefix ++
       [("different-economic-rival-refused", f.booking)]),
     trace "booking-compares-the-producing-outpoint" ([("register", outputOrigin)] ++ sharedPrefix ++

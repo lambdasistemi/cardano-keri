@@ -60,12 +60,12 @@ against the repository's own theorem census
 | RegistryReach | `refused_revival_keeps_carrier` | removed | revival no longer exists |
 | CheckpointGoals | `T4_current_key_thief_cannot_park` | replaced by `T4_current_key_thief_cannot_rotate_or_freeze` | the conjunct "the successor is never parked" is dropped with the parked state; the other two conjuncts and all hypotheses are unchanged |
 | CheckpointGoals | `T8_reopen_actor_is_proof` | replaced by `T8_freeze_and_convict_actors_are_proof` | the reopen conjunct is dropped with the action; the freeze and conviction conjuncts are unchanged |
-| CheckpointGoals | `parked_and_convicted_hold_no_bonds_or_pool` | replaced by `convicted_holds_no_bonds_or_pool` | the three parked conjuncts go with the state; the three convicted conjuncts are unchanged; the pending equivalents are in pending_custody_observations |
+| CheckpointGoals | `parked_and_convicted_hold_no_bonds_or_pool` | replaced by `key_terminal_holds_no_bonds_or_pool` | the three parked conjuncts go with the state; the three convicted conjuncts are unchanged; the pending equivalents are in pending_custody_observations |
 | RegistryGoals | `parked_cannot_book` | replaced by `live_cannot_book` | the same refusal (keri-conviction-required) for the only unconvicted carrier state, live; new statement with its own story and reachable witness |
 | RegistryLifecycleExamples | `Examples.parking_journey` | replaced by `Examples.registration_journey` | the same booked-and-folded registration journey without the park leg |
 | Checkpoint | `poisonAfter (definition)` | changed | the reopen arm is removed |
 | Checkpoint | `LocalEvent (definition)` | changed | the clause requiring an active leaf for a revival is removed with revival |
-| CheckpointGoals | `local_progress_unless_pending_or_retired` | changed | the revival-premise hypothesis about parked states is dropped; conclusion unchanged |
+| CheckpointGoals | `local_progress_unless_pending_or_key_terminal` | changed | the revival-premise hypothesis about parked states is dropped; conclusion unchanged |
 | CheckpointGoals | `T6_dreg_enters_only_at_birth` | changed | the revival disjunct (reopen from parked) is dropped; registration from absent is the only birth; other conjuncts unchanged |
 | CheckpointGoals | `T6_intent_requires_new_keys` | changed | the close-intent conjunct is dropped; deposit and keep-with-address conjuncts unchanged |
 | CheckpointGoals | `T8_leaf_states` | changed | the parked disjunct of the active-leaf equivalence is dropped; active iff present or pending; retired clause unchanged |

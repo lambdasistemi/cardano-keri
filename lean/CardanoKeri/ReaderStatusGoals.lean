@@ -2443,8 +2443,8 @@ theorem burn_is_the_terminating_fold (i : IdentityInterpretation) (c : Context)
 
 /-! ## Soundness against the checkpoint system
 
-The checkpoint system has the lifecycle state of every identifier: absent,
-live, pending termination, convicted. Evidence realizes a system when its
+The checkpoint system has the lifecycle state of every identifier: key unknown,
+live, pending termination, key terminal. Evidence realizes a system when its
 holders realize the identifier's state and its leaf is the identifier's leaf
 (`Realizes`). In a reachable system the leaf agrees with the state
 (`T8_leaf_agrees_with_state`), so realized evidence never contradicts itself. -/
@@ -2465,7 +2465,7 @@ theorem realized_present_is_live (i : IdentityInterpretation) (c : Context) (p :
     simp only [State.datumFacts, State.present.injEq] at state
     exact ⟨l', ⟨credential, by simpa [State.representativeHeld, State.hasOutput] using quantity,
       found⟩, state⟩
-  | absent | terminationPending _ | convicted => simp [State.datumFacts] at state
+  | keyUnknown | terminationPending _ | keyTerminal => simp [State.datumFacts] at state
 
 /-- Given a checkpoint output that realizes a pending-termination state; when
 its form is read; then it is the convicted checkpoint of the identifier with
@@ -2483,15 +2483,15 @@ theorem realized_pending_is_convicted (i : IdentityInterpretation) (c : Context)
     simp only [State.datumFacts, State.terminationPending.injEq] at state
     subst state
     exact ⟨credential, by simpa [State.representativeHeld, State.hasOutput] using quantity, found⟩
-  | absent | present _ | convicted => simp [State.datumFacts] at state
+  | keyUnknown | present _ | keyTerminal => simp [State.datumFacts] at state
 
 /-- **A status never contradicts the lifecycle.**
 Given a reachable checkpoint system and evidence that realizes it at the
 context's identifier.
 When the reader answers a status other than unavailable.
 Then it is the status of the identifier's lifecycle state: never registered
-for absent, active for live, pending termination for pending termination,
-terminal for convicted. -/
+for keyUnknown, active for live, pending termination for pending termination,
+terminal for keyTerminal. -/
 theorem status_follows_lifecycle (i : IdentityInterpretation) (c : Context) (p : Params) (env : SystemEnv)
     (rp : CardanoKeri.Registry.Params) (s : Sys) (ev : Evidence) (status : Status)
     (reach : SysReach p env s) (realizes : Realizes i c p rp s ev)
@@ -2516,8 +2516,8 @@ theorem status_follows_lifecycle (i : IdentityInterpretation) (c : Context) (p :
     have realized := realizes.holders _ holders
     unfold holdersRealize at realized
     cases state : s.states c.aid with
-    | absent => simp [state] at realized
-    | convicted => simp [state] at realized
+    | keyUnknown => simp [state] at realized
+    | keyTerminal => simp [state] at realized
     | present l =>
       simp only [state] at realized
       obtain ⟨o', same, form⟩ := realized
@@ -2570,7 +2570,7 @@ theorem lifecycle_status_is_answered (i : IdentityInterpretation) (c : Context) 
   have leafEq : leaf = registryLeaf (s.states c.aid).leaf := agrees ▸ realizes.leaf leaf leafAt
   have realized := realizes.holders _ at_
   unfold holdersRealize at realized
-  have allows : (s.states c.aid).leaf = .active → HistoryAllowsHolder i c ev := by
+  have allows : (s.states c.aid).leaf = .keyActive → HistoryAllowsHolder i c ev := by
     intro active
     refine (leaf_allows_holder_iff i c ev _ leafAt).mpr ?_
     rw [leafEq, active]
@@ -2579,11 +2579,11 @@ theorem lifecycle_status_is_answered (i : IdentityInterpretation) (c : Context) 
     fun empty other otherAt => (holdersAt_unique i c ev _ _ otherAt at_).trans empty
   apply decides_classify
   cases state : s.states c.aid with
-  | absent =>
+  | keyUnknown =>
     simp only [state] at realized
     simp only [state, State.leaf, registryLeaf] at leafEq
     exact .neverRegistered context (leafEq ▸ leafAt) (unseen realized)
-  | convicted =>
+  | keyTerminal =>
     simp only [state] at realized
     simp only [state, State.leaf, registryLeaf] at leafEq
     exact .terminal context (leafEq ▸ leafAt) (unseen realized)

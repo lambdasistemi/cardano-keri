@@ -64,8 +64,8 @@ def observations (target : Option String) : Except String Unit := do
   let noRotation := { env with advanceReads := CardanoKeri.Attestation.Fixtures.advances 0 (fun _ _ _ => false) }
   check "CP-30" (decide ((l.rotated p 2).bornAt = 3))
   check "CP-31" ((p.premium short 7).isNone)
-  check "CP-32" (decide ((State.terminationPending ⟨1, 1⟩).leaf = .active))
-  check "CP-33" (decide (State.convicted.leaf = .retired))
+  check "CP-32" (decide ((State.terminationPending ⟨1, 1⟩).leaf = .keyActive))
+  check "CP-33" (decide (State.keyTerminal.leaf = .keyTerminal))
   -- CP-34's former dormant-leaf guard is retired. Stored-origin system
   -- controls are exercised by CheckpointSystemFixtures and its interpreter.
   check "CP-35" (!(Action.convict 8 k).touchesLeaf)
@@ -91,8 +91,8 @@ def observations (target : Option String) : Except String Unit := do
     some ({ hunter := some { addr := 7, pool := 1 } }, .present { l with sn := 2, epoch := 2, pool := 3 })))
   check "deposit-unpaid-rotation-keeps-mark" (decide (run env (.present toppedShort) (.rotate 2 .deposit 7) =
     some ({}, .present { short with sn := 2, epoch := 2 })))
-  check "registration-below-premium" ((run env .absent (.register 42 0)).isNone)
-  check "registration-starts-topped-up" (decide (run env .absent (.register 42 4) =
+  check "registration-below-premium" ((run env .keyUnknown (.register 42 0)).isNone)
+  check "registration-starts-topped-up" (decide (run env .keyUnknown (.register 42 4) =
     some ({ dregIn := 3, bIn := 2, poolIn := 4 }, .present ⟨0, 0, false, false, 9, 42, 4, false⟩)))
   check "poison-clears-mark" (decide (run env (.present topped) .poison =
     some ({}, .present { topped with poisoned := true })))

@@ -165,8 +165,8 @@ def stateJson : State → Json
       ("refundTo", hexJson (unpack l.refundTo)), ("pool", natJson l.pool), ("toppedUp", toJson l.toppedUp)]
   | .terminationPending h => Json.mkObj [("form", "terminationPending"), ("sn", natJson h.sn),
       ("epoch", natJson h.epoch)]
-  | .absent => Json.mkObj [("form", "absent")]
-  | .convicted => Json.mkObj [("form", "convicted")]
+  | .keyUnknown => Json.mkObj [("form", "keyUnknown")]
+  | .keyTerminal => Json.mkObj [("form", "keyTerminal")]
 
 def thresholdJson : Threshold → Json
   | .unweighted m => Json.mkObj [("unweighted", intJson m)]

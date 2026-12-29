@@ -2611,12 +2611,12 @@
     {
       "module": "CardanoKeri.Attestation",
       "path": "lean/CardanoKeri/Attestation.lean",
-      "sha256": "1433e93bd2f2cdf7517b2fb72379bc4d30004e5a5173da34384642ceb46485db"
+      "sha256": "15771b6b9c34ddd0daddb399233a0654b992215964a971c07a96893006feff85"
     },
     {
       "module": "CardanoKeri.Registry",
       "path": "lean/CardanoKeri/Registry.lean",
-      "sha256": "03247ad0fa62dbe7da3fa5191a039943e7adb5197ab675809ba6d1f35fc0d9e4"
+      "sha256": "10b86ac8f1fe64e89394b8dd67a8d22a3e789a416ebfb2de08f6a49a963854ea"
     },
     {
       "module": "Singular.Economics.Booking",
@@ -2723,28 +2723,28 @@
     {
       "declaration": "CardanoKeri.Attestation.Policy.asset",
       "module": "CardanoKeri.Attestation",
-      "line": 26,
+      "line": 40,
       "sha256": "29bf560aeabad9aacc86e43c17f8770f98c5d90796c3cfe38971527affe14dfd",
       "source": "def Policy.asset (policy : Policy) (claim : Claim) : TokenId :=\n  ⟨policy.id, policy.digest claim⟩"
     },
     {
       "declaration": "CardanoKeri.Attestation.Policy.minted",
       "module": "CardanoKeri.Attestation",
-      "line": 29,
+      "line": 43,
       "sha256": "940379fa17d1ccd1cf4bdf36fa9a72c48cff455f156941e57efd5f84b70e5a32",
       "source": "def Policy.minted (policy : Policy) (tx : TxView) (claim : Claim) : Bool :=\n  mintQty tx (policy.asset claim) == 1"
     },
     {
       "declaration": "CardanoKeri.Attestation.ConvictionPolicies.requiresBoth",
       "module": "CardanoKeri.Attestation",
-      "line": 74,
+      "line": 94,
       "sha256": "c0329eb23446d9c33c3e3db823d29a3e9948b76ae4b40358f259363c2092891e",
       "source": "def ConvictionPolicies.requiresBoth (p : ConvictionPolicies) (tx : TxView) (input : OutRef) : Bool :=\n  let claim := Claim.spend .convict p.script input\n  tx.spent.contains input && p.enforcement.minted tx claim && p.entitlement.minted tx claim"
     },
     {
       "declaration": "CardanoKeri.Attestation.ConvictionReads.attested",
       "module": "CardanoKeri.Attestation",
-      "line": 78,
+      "line": 98,
       "sha256": "e24b40a9a24d87c1a60d84e13ab963f65ff17f51deb8625c8d97d435ac077ac4",
       "source": "def ConvictionReads.attested (r : ConvictionReads) (output : OutRef) : Bool :=\n  (r.producingSpend output).any fun s => r.policies.requiresBoth s.transaction s.input"
     },
@@ -2836,8 +2836,8 @@
       "declaration": "CardanoKeri.Registry.bookRegistration",
       "module": "CardanoKeri.Registry",
       "line": 181,
-      "sha256": "d44c255ef314af99d473c125a62567d0ce81ca1a8d6b83016fed2c46d04fa5bd",
-      "source": "def bookRegistration (p : Params) (env : Env) (s : Sys)\n    (b : Singular.RegistrationBooking) : Except String Result := do\n  if ¬ registrationShape p s.config b then throw \"keri-registration-value-mismatch\"\n  if !env.inception s.config.applicationPolicy b then throw \"keri-inception-refused\"\n  let world ← Singular.book s.toWorld b\n  let after := { s with registrations := b :: s.registrations }\n  if after.toWorld ≠ world then throw \"keri-registration-reconstruction-mismatch\"\n  pure ({ deposited := b.request.contents.lovelace }, after)\n\n-- Rename the old tomb stage to explicit pending: it is an extant convicted\n-- carrier awaiting booking, not a retired registry key. This retains the\n-- two-stage transport boundary and does not invent atomic CP equivalence."
+      "sha256": "ce1a5cd5747ca28353eec9f37b613ed26a58a096388e83c0cfc28d9d7ccb8ffd",
+      "source": "def bookRegistration (p : Params) (env : Env) (s : Sys)\n    (b : Singular.RegistrationBooking) : Except String Result := do\n  if ¬ registrationShape p s.config b then throw \"keri-registration-value-mismatch\"\n  if !env.inception s.config.applicationPolicy b then throw \"keri-inception-refused\"\n  let world ← Singular.book s.toWorld b\n  let after := { s with registrations := b :: s.registrations }\n  if after.toWorld ≠ world then throw \"keri-registration-reconstruction-mismatch\"\n  pure ({ deposited := b.request.contents.lovelace }, after)\n\n-- Rename the old tomb stage to explicit pending: it is an extant convicted\n-- carrier awaiting booking, not a terminal registry key. This retains the\n-- two-stage transport boundary and does not invent atomic CP equivalence."
     },
     {
       "declaration": "CardanoKeri.Registry.convictCkpt",

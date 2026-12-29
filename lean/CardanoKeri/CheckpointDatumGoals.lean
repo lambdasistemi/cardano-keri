@@ -629,8 +629,8 @@ theorem decodeData_datum (aid : AID) (k : KeyMaterial) (s : State) (d : Data)
     simp only [datum, Option.some.injEq] at h
     subst h
     simp [decodeData, byteString?_unpack, nat?, pack_unpack, State.datumFacts]
-  | absent => simp [datum] at h
-  | convicted => simp [datum] at h
+  | keyUnknown => simp [datum] at h
+  | keyTerminal => simp [datum] at h
 
 /-! ## The decoder accepts nothing else -/
 
@@ -789,8 +789,8 @@ theorem live_fields_typed (gs : List Data) (r : DecodedDatum)
     simp [datum] at hk
     exact ⟨_, _, _, _, _, _, _, _, _, hk.symm⟩
   | terminationPending h' => rw [hs] at hk; simp [datum] at hk
-  | absent => rw [hs] at hk; simp [datum] at hk
-  | convicted => rw [hs] at hk; simp [datum] at hk
+  | keyUnknown => rw [hs] at hk; simp [datum] at hk
+  | keyTerminal => rw [hs] at hk; simp [datum] at hk
 
 /-- Given a pending-termination datum the decoder accepts; when its fields are inspected; then
 each has its kind: AID bytes and two non-negative integers, and there is no key material. -/
@@ -804,8 +804,8 @@ theorem pending_fields_typed (gs : List Data) (r : DecodedDatum)
     simp [datum] at hk
     exact ⟨_, _, _, hk.symm⟩
   | present l => rw [hs] at hk; simp [datum] at hk
-  | absent => rw [hs] at hk; simp [datum] at hk
-  | convicted => rw [hs] at hk; simp [datum] at hk
+  | keyUnknown => rw [hs] at hk; simp [datum] at hk
+  | keyTerminal => rw [hs] at hk; simp [datum] at hk
 
 /-! ## The raw datum -/
 
@@ -872,8 +872,8 @@ theorem datum_bytewise (aid : AID) (k : KeyMaterial) (s : State) (d : Data)
     simp only [datum, Option.some.injEq] at h
     subst h
     simp [Data.Bytewise, itemsBytewise, unpack_bytes]
-  | absent => simp [datum] at h
-  | convicted => simp [datum] at h
+  | keyUnknown => simp [datum] at h
+  | keyTerminal => simp [datum] at h
 
 /-! ## The size of a pending termination -/
 
@@ -1039,7 +1039,7 @@ funded registration for its pool. -/
 theorem funded_registration_agrees (c : Context) (p : Params) (env : Env) (now : Slot)
     (refund : Addr) (pool0 : Value) (flow : Flow) (st : State) (k : KeyMaterial) (d : Data)
     (o : AH.ObservedOutput)
-    (registration : stepFn p env (.register refund pool0) now .absent = some (flow, st))
+    (registration : stepFn p env (.register refund pool0) now .keyUnknown = some (flow, st))
     (hd : datum c.aid k st = some d) (hk : k.Bytewise) (held : o.datum = .application (raw d)) :
     st = .present ⟨0, 0, false, false, now, refund, pool0, false⟩ ∧
       decide ((decoded interpretation c o).map DecodedDatum.facts =

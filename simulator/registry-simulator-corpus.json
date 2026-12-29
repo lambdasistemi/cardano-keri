@@ -12792,7 +12792,7 @@
               ]
             ]
           },
-          "name": "retired-registration-booking",
+          "name": "key-terminal-registration-booking",
           "params": {
             "D": 10,
             "Mc": 4,
@@ -14129,7 +14129,7 @@
               ]
             ]
           },
-          "name": "retired-fold-refused",
+          "name": "key-terminal-fold-refused",
           "params": {
             "D": 10,
             "Mc": 4,
@@ -327567,7 +327567,7 @@
           ]
         ]
       },
-      "name": "termination-key-retired",
+      "name": "termination-key-terminal",
       "params": {
         "D": 10,
         "Mc": 4,

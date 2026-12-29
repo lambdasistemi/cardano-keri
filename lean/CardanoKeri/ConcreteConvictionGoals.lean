@@ -41,7 +41,7 @@ theorem conviction_has_spent_tip_comparison (p : Params) (env : Env)
 
 /-- Given A concrete context/rival pair satisfies Duplicity.duplicityAt epoch sn; next is strictly larger than sn.
 When Evaluate that same pair at epoch,next.
-Then The target-bound predicate is false. The old declaration contains no Step or convicted successor, so its exact type survives; separately bind this false guard to refusal of actual live booking into pending. -/
+Then The target-bound predicate is false. The old declaration contains no Step or keyTerminal successor, so its exact type survives; separately bind this false guard to refusal of actual live booking into pending. -/
 theorem old_pair_cannot_convict_new_target (epoch sn next : Nat)
     (context : Duplicity.Context) (rival : Duplicity.SignedEvent)
     (old : Duplicity.duplicityAt epoch sn context rival = true) (later : sn < next) :

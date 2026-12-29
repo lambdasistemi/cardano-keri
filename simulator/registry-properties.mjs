@@ -9,8 +9,8 @@ export const THEOREMS = [
   { id: 'local-frame', title: 'Local moves keep the registry and other identities', lean: 'Registry.local_actions_world, Registry.nonfold_frame' },
   { id: 'configuration', title: 'Configuration stays fixed; only folds advance generation', lean: 'Registry.config_and_generation_frame' },
   { id: 'binding-domain', title: 'Every registered key has its permanent token binding', lean: 'Registry.fold_binding_domain, Registry.fold_old_binding' },
-  { id: 'terminal', title: 'Retired keys never return or keep custody', lean: 'Registry.retired_preserved, Registry.terminal_no_custody' },
-  { id: 'fold-burn', title: 'Selected termination burns its exact token and retires its key', lean: 'Registry.fold_consumes_exact, Registry.booked_fold_token_effects' },
+  { id: 'terminal', title: 'Terminal keys never return or keep custody', lean: 'Registry.key_terminal_preserved, Registry.terminal_no_custody' },
+  { id: 'fold-burn', title: 'Selected termination burns its exact token and makes its key terminal', lean: 'Registry.fold_consumes_exact, Registry.booked_fold_token_effects' },
 ];
 const getLeaf = (s, aid) => s.trie.find(([key]) => key === aid)?.[1]?.known?.s ?? 'unknown';
 const carrier = (s, aid) => s.carriers.find(c => c.aid === aid);
@@ -46,8 +46,8 @@ export function properties(record) {
     equal(s.registrations, n.registrations) && equal(s.terminations, n.terminations) && equal(s.carriers.filter(c => c.aid !== a.aid), n.carriers.filter(c => c.aid !== a.aid)));
   check('configuration', true, () => equal(noRoot(s.config), noRoot(n.config)) && n.gen === s.gen + (kind === 'fold' ? 1n : 0n));
   check('binding-domain', true, () => n.trie.every(([key]) => n.bindings.filter(([aid]) => aid === key).length === 1) && n.bindings.every(([aid]) => n.trie.some(([key]) => aid === key)) && s.bindings.every(b => member(n.bindings, b)));
-  const retired = s.trie.filter(([, l]) => l.known?.s === 'terminal').map(([key]) => key);
-  check('terminal', retired.length > 0, () => retired.every(aid => getLeaf(n, aid) === 'terminal' && !carrier(n, aid) && !n.terminations.some(e => e.payload.aid === aid)));
+  const terminal = s.trie.filter(([, l]) => l.known?.s === 'terminal').map(([key]) => key);
+  check('terminal', terminal.length > 0, () => terminal.every(aid => getLeaf(n, aid) === 'terminal' && !carrier(n, aid) && !n.terminations.some(e => e.payload.aid === aid)));
   const selected = s.terminations.filter(e => member(consumed, e.booking.request.reference));
   check('fold-burn', kind === 'fold' && selected.length > 0, () => selected.every(e => {
     const aid = e.payload.aid, tag = singularTag(s.config, aid);

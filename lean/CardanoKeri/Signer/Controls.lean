@@ -183,10 +183,10 @@ def converting : Interpretation :=
 the same refund paid to the unconverted number is not. -/
 theorem refund_is_read_in_the_flow_form :
     CheckpointNothingButPayments converting release active 11 ⟨7, none⟩ advanced
-      { refund := some { addr := 1042, pool := 4 } } .absent
+      { refund := some { addr := 1042, pool := 4 } } .keyUnknown
       (observation (redeemers := 1) [advanced] [{cash 1 0 42 4 with datum := .application 801}] []) ∧
     ¬ CheckpointNothingButPayments converting release active 11 ⟨7, none⟩ advanced
-      { refund := some { addr := 1042, pool := 4 } } .absent
+      { refund := some { addr := 1042, pool := 4 } } .keyUnknown
       (observation (redeemers := 1) [advanced] [{cash 1 0 1042 4 with datum := .application 801}] []) := by
   signer_decide
 

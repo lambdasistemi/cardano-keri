@@ -583,7 +583,7 @@ theorem witnessed_shared_conviction :
         (some association.entry.payload.spend) association.entry.payload.original :=
   booked_carrier_shares_observation pendingPath booked_event rfl rfl
 
-/-- Given the registered, rotated and convicted AID 11, when the fold consumes
+/-- Given the registered and rotated AID 11 with a convicted checkpoint, when the fold consumes
 request 200#0, it records the terminal leaf and the consumed entry traces
 to the accepted comparison which produced pending output 105#0. -/
 theorem witnessed_terminal_fold :
@@ -606,7 +606,7 @@ theorem witnessed_terminal_fold :
 example : ∃ a r, ReceiptMatches booked 11 a r ∧ completed = booked.finish 11 ∧
     RecordedConviction p env [(pending, booked), (committed, pending), (rotated, committed),
       (registered, rotated), (Sys.init deployment, registered)] 11 a r := by
-  exact newly_retired_leaf_has_recorded_fold
+  exact newly_terminal_key_has_recorded_fold
     (.step (.step (.step (.step (.step .init registered_step) rotated_step)
       committed_step) pending_step) booked_step) completed_step (by decide) rfl
 

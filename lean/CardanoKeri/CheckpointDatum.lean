@@ -222,7 +222,7 @@ def datum (aid : AID) (k : KeyMaterial) : State → Option Data
       boolData l.toppedUp, keyMaterialData k]])
   | .terminationPending h => some (.constr 1 [.constr 1 [.bytes (unpack aid), .int h.sn,
       .int h.epoch]])
-  | .absent | .convicted => none
+  | .keyUnknown | .keyTerminal => none
 
 /-- The largest serialised pending-termination datum, in bytes, for an AID of
 at most 44 bytes of qualified CESR text (the width of the one-character codes)

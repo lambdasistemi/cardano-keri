@@ -1,4 +1,4 @@
-# Register an identity in a registry, and terminate it when convicted
+# Register an identity in a registry, and close its key when its checkpoint is convicted
 
 For the commands and receipts, follow [Register, read and rotate one identity](registry-journey.md). This page explains the KERI-specific checks exercised by the local tests.
 
@@ -40,7 +40,7 @@ folds. That the registry holds each key once is the rule of the public
 [Singular registry](https://github.com/lambdasistemi/singular/issues/742), at
 commit `d69ab005c3b710aeebf033d3c5cd08c56feb5643`.
 
-**A convicted identity is terminated.** A conviction leaves the identity's
+**The key of a convicted checkpoint is terminated.** A conviction leaves the identity's
 pending output at the checkpoint validator's address, holding the registry's
 minimum ADA and the identity's active token. Carol, who is neither the identity's
 owner nor the convictor, books its termination with her own fee and no signature

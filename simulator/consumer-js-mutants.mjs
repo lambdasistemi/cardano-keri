@@ -23,7 +23,7 @@ const mutations=[
  ['poisoned','consumable(toWire(params),toWire(q.now),toWire(decoded.state))',"consumable(toWire(params),toWire(q.now),toWire(decoded.state?.present?{present:{l:{...decoded.state.present.l,poisoned:false}}}:decoded.state))",'poisoned'],
  ['age','consumable(toWire(params),toWire(q.now),toWire(decoded.state))',"consumable({...toWire(params),W:0},toWire(q.now),toWire(decoded.state))",'maturity-minus-one'],
  ['pending','const ok=!failure&&lifecycle.ok','const ok=!failure','termination-pending'],
- ['terminal','const ok=!failure&&lifecycle.ok','const ok=!failure','terminal-datum'],
+ ['terminal','const ok=!failure&&lifecycle.ok','const ok=!failure','key-terminal-datum'],
  ['seed-transaction','statePreimage={state:{seed:c.seed,application:c.release.applicationPolicy}}','statePreimage={state:{seed:{...c.seed,tx:0n},application:c.release.applicationPolicy}}','positive-anchor'],
  ['seed-index','statePreimage={state:{seed:c.seed,application:c.release.applicationPolicy}}','statePreimage={state:{seed:{...c.seed,index:1n},application:c.release.applicationPolicy}}','positive-anchor'],
  ['application','statePreimage={state:{seed:c.seed,application:c.release.applicationPolicy}}','statePreimage={state:{seed:c.seed,application:c.release.applicationPolicy+1n}}','positive-anchor'],

@@ -99,12 +99,12 @@ theorem stray_refused {o : Observation} {tx index : Nat}
     (noRefund : isRefund i release o (strayOutput tx index) = false) :
     PaymentsRefused appAccepts o :=
   fun other elsewhere _ _ accepted =>
-    stray_needs_an_application_payer at_ unplaced noRefund other elsewhere accepted.2.1
+    stray_needs_an_application_payer at_ unplaced noRefund other elsewhere accepted.1.2.1
 
 theorem scripts_refused_of {o : Observation}
     (violates : ∀ (d : Scripts) (script : Nat → Bool), Excludes d → script 901 = true →
       ¬ OnlyDeploymentScripts d script o) : ScriptsRefused appAccepts o :=
-  fun d script excluded isScript _ accepted => violates d script excluded isScript accepted.2.2
+  fun d script excluded isScript _ accepted => violates d script excluded isScript accepted.1.2.2
 
 theorem foreignMint_violates (o : Observation) (d : Scripts) (script : Nat → Bool)
     (excluded : Excludes d) : ¬ OnlyDeploymentScripts d script (foreignMint.apply o) := by
@@ -186,25 +186,25 @@ theorem fold_diverted_refused :
     ApplicationRefused PaymentsRefused (payerOf 6) requestWorld foldWorld
       (foldAfter requestWorld (diverted.applyFold foldObs)) foldedObs
       (diverted.apply foldedObs) 0 := by
-  refine ⟨requestReach, foldReach, reachFold requestReach _ (by ledger) List.mem_cons_self (by decide) rfl, foldLedger, by ledger, by simp only [appAccepts]; signer_decide, by decide, ?_⟩
+  refine ⟨requestReach, foldReach, reachFold requestReach _ 4 (by ledger) List.mem_cons_self (by decide) rfl, foldLedger, by ledger, by simp only [appAccepts]; signer_decide, by decide, ?_⟩
   exact stray_refused (tx := 102) (index := 3) rfl (by decide) (by decide)
 theorem fold_foreignMint_refused :
     ApplicationRefused ScriptsRefused (payerOf 6) requestWorld foldWorld
       (foldAfter requestWorld (foreignMint.applyFold foldObs)) foldedObs
       (foreignMint.apply foldedObs) 0 := by
-  refine ⟨requestReach, foldReach, reachFold requestReach _ (by ledger) List.mem_cons_self (by decide) rfl, foldLedger, by ledger, by simp only [appAccepts]; signer_decide, by decide, ?_⟩
+  refine ⟨requestReach, foldReach, reachFold requestReach _ 4 (by ledger) List.mem_cons_self (by decide) rfl, foldLedger, by ledger, by simp only [appAccepts]; signer_decide, by decide, ?_⟩
   exact scripts_refused_of fun d script ex _ => foreignMint_violates _ d script ex
 theorem fold_foreignSpend_refused :
     ApplicationRefused ScriptsRefused (payerOf 6) requestWorld foldWorld
       (foldAfter requestWorld (foreignSpend.applyFold foldObs)) foldedObs
       (foreignSpend.apply foldedObs) 0 := by
-  refine ⟨requestReach, foldReach, reachFold requestReach _ (by ledger) List.mem_cons_self (by decide) rfl, foldLedger, by ledger, by simp only [appAccepts]; signer_decide, by decide, ?_⟩
+  refine ⟨requestReach, foldReach, reachFold requestReach _ 4 (by ledger) List.mem_cons_self (by decide) rfl, foldLedger, by ledger, by simp only [appAccepts]; signer_decide, by decide, ?_⟩
   exact scripts_refused_of fun d script ex is => foreignSpend_violates _ d script ex is
 theorem fold_foreignRun_refused :
     ApplicationRefused ScriptsRefused (payerOf 6) requestWorld foldWorld
       (foldAfter requestWorld (foreignRun.applyFold foldObs)) foldedObs
       (foreignRun.apply foldedObs) 0 := by
-  refine ⟨requestReach, foldReach, reachFold requestReach _ (by ledger) List.mem_cons_self (by decide) rfl, foldLedger, by ledger, by simp only [appAccepts]; signer_decide, by decide, ?_⟩
+  refine ⟨requestReach, foldReach, reachFold requestReach _ 4 (by ledger) List.mem_cons_self (by decide) rfl, foldLedger, by ledger, by simp only [appAccepts]; signer_decide, by decide, ?_⟩
   exact scripts_refused_of fun d script ex _ => foreignRun_violates _ d script ex
 
 /-- Returning an expired request. The payer is the returner. -/
@@ -263,28 +263,28 @@ theorem terminatingFold_diverted_refused :
       (foldAfter bookingWorld terminatingObs)
       (foldAfter bookingWorld (diverted.applyFold terminatingObs)) terminatedObs
       (diverted.apply terminatedObs) 0 := by
-  refine ⟨bookingReach, reachFold bookingReach _ (by ledger) List.mem_cons_self (by decide) rfl, reachFold bookingReach _ (by ledger) List.mem_cons_self (by decide) rfl, terminatingLedger, by ledger, by simp only [appAccepts]; signer_decide, by decide, ?_⟩
+  refine ⟨bookingReach, reachFold bookingReach _ 4 (by ledger) List.mem_cons_self (by decide) rfl, reachFold bookingReach _ 4 (by ledger) List.mem_cons_self (by decide) rfl, terminatingLedger, by ledger, by simp only [appAccepts]; signer_decide, by decide, ?_⟩
   exact stray_refused (tx := 201) (index := 2) rfl (by decide) (by decide)
 theorem terminatingFold_foreignMint_refused :
     ApplicationRefused ScriptsRefused (payerOf 6) bookingWorld
       (foldAfter bookingWorld terminatingObs)
       (foldAfter bookingWorld (foreignMint.applyFold terminatingObs)) terminatedObs
       (foreignMint.apply terminatedObs) 0 := by
-  refine ⟨bookingReach, reachFold bookingReach _ (by ledger) List.mem_cons_self (by decide) rfl, reachFold bookingReach _ (by ledger) List.mem_cons_self (by decide) rfl, terminatingLedger, by ledger, by simp only [appAccepts]; signer_decide, by decide, ?_⟩
+  refine ⟨bookingReach, reachFold bookingReach _ 4 (by ledger) List.mem_cons_self (by decide) rfl, reachFold bookingReach _ 4 (by ledger) List.mem_cons_self (by decide) rfl, terminatingLedger, by ledger, by simp only [appAccepts]; signer_decide, by decide, ?_⟩
   exact scripts_refused_of fun d script ex _ => foreignMint_violates _ d script ex
 theorem terminatingFold_foreignSpend_refused :
     ApplicationRefused ScriptsRefused (payerOf 6) bookingWorld
       (foldAfter bookingWorld terminatingObs)
       (foldAfter bookingWorld (foreignSpend.applyFold terminatingObs)) terminatedObs
       (foreignSpend.apply terminatedObs) 0 := by
-  refine ⟨bookingReach, reachFold bookingReach _ (by ledger) List.mem_cons_self (by decide) rfl, reachFold bookingReach _ (by ledger) List.mem_cons_self (by decide) rfl, terminatingLedger, by ledger, by simp only [appAccepts]; signer_decide, by decide, ?_⟩
+  refine ⟨bookingReach, reachFold bookingReach _ 4 (by ledger) List.mem_cons_self (by decide) rfl, reachFold bookingReach _ 4 (by ledger) List.mem_cons_self (by decide) rfl, terminatingLedger, by ledger, by simp only [appAccepts]; signer_decide, by decide, ?_⟩
   exact scripts_refused_of fun d script ex is => foreignSpend_violates _ d script ex is
 theorem terminatingFold_foreignRun_refused :
     ApplicationRefused ScriptsRefused (payerOf 6) bookingWorld
       (foldAfter bookingWorld terminatingObs)
       (foldAfter bookingWorld (foreignRun.applyFold terminatingObs)) terminatedObs
       (foreignRun.apply terminatedObs) 0 := by
-  refine ⟨bookingReach, reachFold bookingReach _ (by ledger) List.mem_cons_self (by decide) rfl, reachFold bookingReach _ (by ledger) List.mem_cons_self (by decide) rfl, terminatingLedger, by ledger, by simp only [appAccepts]; signer_decide, by decide, ?_⟩
+  refine ⟨bookingReach, reachFold bookingReach _ 4 (by ledger) List.mem_cons_self (by decide) rfl, reachFold bookingReach _ 4 (by ledger) List.mem_cons_self (by decide) rfl, terminatingLedger, by ledger, by simp only [appAccepts]; signer_decide, by decide, ?_⟩
   exact scripts_refused_of fun d script ex _ => foreignRun_violates _ d script ex
 
 /-! ## The checkpoint's steps

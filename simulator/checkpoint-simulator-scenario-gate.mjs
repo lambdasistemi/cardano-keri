@@ -148,7 +148,7 @@ function checkExactNat(core, corpus) {
     for (const a of each('actions a bad value is put in', actions)) {
       const n = core.normalizeAction(a);
       if (n.ok || n.reason !== 'invalid-nat') problems.push(`action ${JSON.stringify(a)} not refused invalid-nat (got ${n.ok ? 'ok' : n.reason})`);
-      const r = core.step(P, core.emptyEnv(), a, 1, a.register ? 'absent' : live());
+      const r = core.step(P, core.emptyEnv(), a, 1, a.register ? 'keyUnknown' : live());
       if (r.ok || r.reason !== 'invalid-nat') problems.push(`step ${JSON.stringify(a)} not refused invalid-nat`);
     }
     let threw = false; try { core.envAdd(core.emptyEnv(), { rotationTo: [1, 1, v] }); } catch (e) { threw = true; }
@@ -179,7 +179,7 @@ function checkExactNat(core, corpus) {
       refusal(`step topUp on a pending state with ${f}=${tag} (before termination-pending)`, () => core.step(P, okEnv, NOP, 1, pk), 'invalid-nat', f);
       refusal(`replay with no steps from a pending state with ${f}=${tag}`, () => core.replay(P, okEnv, 0, pk, []), 'invalid-nat', f);
       verdict(`consumable on a pending state with ${f}=${tag}`, () => core.consumable(P, 5, pk), 'invalid-nat', f);
-      refusal(`attempt topUp on a pending AID with ${f}=${tag}`, () => core.attempt({ ...core.newSession(P), state: pk, leaves: { 1: 'active' } }, NOP, 0).record, 'invalid-nat', f);
+      refusal(`attempt topUp on a pending AID with ${f}=${tag}`, () => core.attempt({ ...core.newSession(P), state: pk, leaves: { 1: 'keyActive' } }, NOP, 0).record, 'invalid-nat', f);
     }
     // ---- every entry point that takes an evidence table refuses a corrupted
     // entry of any predicate, whether or not the action consults it
@@ -189,7 +189,7 @@ function checkExactNat(core, corpus) {
       const field = `${k}[0][${j}]`;
       refusal(`step topUp 2 (consults nothing) with evidence ${field}=${tag}`, () => core.step(P, env, NOP, 1, live()), 'invalid-nat', field);
       refusal(`step ${core.canon(CONSULTING[k])} (consults ${k}) with evidence ${field}=${tag}`, () => core.step(P, env, CONSULTING[k], 1, live()), 'invalid-nat', field);
-      refusal(`register from absent with evidence ${field}=${tag}`, () => core.step(P, env, { register: { refund: 1, pool0: 2 } }, 1, 'absent'), 'invalid-nat', field);
+      refusal(`register from keyUnknown with evidence ${field}=${tag}`, () => core.step(P, env, { register: { refund: 1, pool0: 2 } }, 1, 'keyUnknown'), 'invalid-nat', field);
       refusal(`replay with evidence ${field}=${tag}`, () => core.replay(P, env, 0, live(), [[1, NOP]]), 'invalid-nat', field);
       refusal(`replay with no steps with evidence ${field}=${tag}`, () => core.replay(P, env, 0, live(), []), 'invalid-nat', field);
       refusal(`attempt topUp 2 with session evidence ${field}=${tag}`, () => core.attempt({ ...core.newSession(P), state: live(), registry: [1], env }, NOP, 0).record, 'invalid-nat', field);
@@ -226,18 +226,18 @@ function checkExactNat(core, corpus) {
   const shapes = [[{ bogus: 1 }, 'bogus'], [null, 'state'], ['absentt', 'state'], ['convictedd', 'state'], [{}, 'state'], [{ present: { l: null } }, 'l'], [{ present: { l: { ...live().present.l, poisoned: 'no' } } }, 'poisoned'], [{ present: { l: { ...live().present.l, frozen: 0 } } }, 'frozen'],
     [{ ...live(), extra: true }, 'extra'], [{ ...live(), terminationPending: { h: { epoch: 1, sn: 1 } } }, 'terminationPending'], [{ present: { l: live().present.l, extra: true } }, 'present.extra'],
     [{ terminationPending: { h: { epoch: 1, sn: 1 } }, present: { l: live().present.l } }, 'present'], [{ present: 'l' }, 'present'], [{ terminationPending: [1, 1] }, 'terminationPending'], [{ terminationPending: { h: null } }, 'h'], [{ terminationPending: { h: { epoch: 1, sn: 1 }, extra: true } }, 'terminationPending.extra'],
-    [{ present: { l: { ...live().present.l, extra: 1 } } }, 'extra'], [{ terminationPending: { h: { epoch: 1, sn: 1, extra: 0 } } }, 'extra'], [{ parked: { h: { epoch: 1, sn: 1 } } }, 'parked'], [{ convicted: {} }, 'convicted']];
+    [{ present: { l: { ...live().present.l, extra: 1 } } }, 'extra'], [{ terminationPending: { h: { epoch: 1, sn: 1, extra: 0 } } }, 'extra'], [{ parked: { h: { epoch: 1, sn: 1 } } }, 'parked'], [{ keyTerminal: {} }, 'keyTerminal']];
   for (const [st, field] of each('values that are not a state', shapes)) {
     refusal(`step on non-state ${core.canon(st)}`, () => core.step(P, okEnv, NOP, 1, st), 'invalid-state', field);
     refusal(`replay from non-state ${core.canon(st)}`, () => core.replay(P, okEnv, 0, st, []), 'invalid-state', field);
     verdict(`consumable on non-state ${core.canon(st)}`, () => core.consumable(P, 5, st), 'invalid-state', field);
-    refusal(`attempt on non-state ${core.canon(st)}`, () => core.attempt({ ...core.newSession(P), state: st, leaves: { 1: 'active' } }, NOP, 0).record, 'invalid-state', field);
+    refusal(`attempt on non-state ${core.canon(st)}`, () => core.attempt({ ...core.newSession(P), state: st, leaves: { 1: 'keyActive' } }, NOP, 0).record, 'invalid-state', field);
   }
   const tables = [[null, 'env'], [[], 'env'], [{ ...core.emptyEnv(), bogus: [] }, 'bogus'], [{ ...core.emptyEnv(), quorum: 'x' }, 'quorum'], [{ ...core.emptyEnv(), intentAuthorized: [] }, 'intentAuthorized'], [{ ...core.emptyEnv(), depositAuthorized: [[1, 2]] }, 'depositAuthorized[0]'],
     [{ ...core.emptyEnv(), quorum: [[1, 2]] }, 'quorum[0]'], [{ ...core.emptyEnv(), rotationTo: [[1, 1]] }, 'rotationTo[0]'], [{ ...core.emptyEnv(), duplicityAt: [1] }, 'duplicityAt[0]']];
   for (const [env, field] of each('values that are not an evidence table', tables)) {
     refusal(`step under non-table ${core.canon(env)}`, () => core.step(P, env, NOP, 1, live()), 'invalid-evidence', field);
-    refusal(`register under non-table ${core.canon(env)}`, () => core.step(P, env, { register: { refund: 1, pool0: 2 } }, 1, 'absent'), 'invalid-evidence', field);
+    refusal(`register under non-table ${core.canon(env)}`, () => core.step(P, env, { register: { refund: 1, pool0: 2 } }, 1, 'keyUnknown'), 'invalid-evidence', field);
     refusal(`replay under non-table ${core.canon(env)}`, () => core.replay(P, env, 0, live(), []), 'invalid-evidence', field);
     refusal(`attempt under non-table ${core.canon(env)}`, () => core.attempt({ ...core.newSession(P), state: live(), registry: [1], env }, NOP, 0).record, 'invalid-evidence', field);
   }
@@ -329,7 +329,7 @@ function checkLocalSessions(core, corpus) {
       if (rnd() < 0.5) s = core.addEvidence(s, pick([{ rotationTo: [e, sn, sn + 1] }, { quorum: [e] }, { duplicityAt: [e, sn] }, { depositAuthorized: [e + 1] }, { rotationTo: [e, sn, sn + 2] }]), aid);
       if (rnd() < 0.1) for (const k of core.EV_KINDS) for (const row of s.env[k].slice()) if (rnd() < 0.3) s = core.removeEvidence(s, { [k]: row });
       let action;
-      if (core.stateKind(st) === 'absent' && rnd() < 0.7) action = { register: { refund: pick([1, 4, 6]), pool0: Math.floor(rnd() * 12) } };
+      if (core.stateKind(st) === 'keyUnknown' && rnd() < 0.7) action = { register: { refund: pick([1, 4, 6]), pool0: Math.floor(rnd() * 12) } };
       else action = pick([
         { rotate: { "sn'": pick([sn + 1, sn, sn + 2]), op: pick(core.BOND_OPS), payee: pick([1, 2, 4]) } },
         'poison', { freeze: { "sn'": sn + 1, payee: 2 } }, { topUp: { x: Math.floor(rnd() * 5) } },
@@ -356,7 +356,7 @@ function checkLocalSessions(core, corpus) {
     }
     // the registry equals the set of AIDs ever registered in this run, no duplicates
     const everRegistered = new Set(s.records.filter(r => r.ok && r.kind === 'register').map(r => r.aid));
-    const leafed = Object.keys(s.leaves).map(Number).filter(a => s.leaves[a] !== 'absent');
+    const leafed = Object.keys(s.leaves).map(Number).filter(a => s.leaves[a] !== 'keyUnknown');
     if (leafed.length !== everRegistered.size || ![...each.noting('registered AIDs looked for among the leaves', [...everRegistered], problems)].every(a => leafed.includes(a))) problems.push(`system run ${run}: leaves ${JSON.stringify(leafed)} ≠ AIDs registered ${JSON.stringify([...everRegistered])}`);
     for (const a of each('leaves compared with their states', leafed)) if (core.canon(s.leaves[a]) !== core.canon(core.leafOf(core.stateOfAid(s, a)))) problems.push(`system run ${run}: leaf of AID ${a} disagrees with its state`);
     distinctRegistered += everRegistered.size;
@@ -521,7 +521,7 @@ function inversionClaim(core, name, p, env, now, pre, action) {
   const l = core.liveOf(pre), bits = core.evidenceBits(env, pre, action);
   const pay = (addr, dreg = 0, b = 0, pool = 0) => core.payment(addr, dreg, b, pool);
   const claim = (rhs, f, state) => ({ rhs, result: { flow: core.flow(f), state } });
-  if (ctor === 'register') return kind === 'register' && pre === 'absent' ?
+  if (ctor === 'register') return kind === 'register' && pre === 'keyUnknown' ?
     claim(p.P <= d.pool0, { dregIn: p.D, bIn: p.B, poolIn: d.pool0 }, core.present({ sn: 0, epoch: 0,
       poisoned: false, frozen: false, bornAt: now, refundTo: d.refund, pool: d.pool0, toppedUp: false })) : null;
   if (!l) return null;
@@ -929,7 +929,7 @@ function pageSmoke(core, html) {
     if (!/frozen/i.test(back1)) problems.push(`one step back the ladder shows «${back1}», expected Frozen`);
     first.dispatchEvent(win.makeEvent('click'));
     const start = ($('#state-name') || {}).textContent || '';
-    if (!/absent/i.test(start)) problems.push(`at the start the ladder shows «${start}», expected Absent`);
+    if (!/key unknown/i.test(start)) problems.push(`at the start the ladder shows «${start}», expected Key unknown`);
   }
   // free play: reset, register, evidence rows, slot control
   const reset = $('#btn-reset');
@@ -938,7 +938,7 @@ function pageSmoke(core, html) {
   if (!actorBtn) problems.push('no anyone actor chip'); else actorBtn.dispatchEvent(win.makeEvent('click'));
   const regBtn = doc.querySelector('.act[data-kind="register"]');
   if (!regBtn) problems.push('no register action for anyone');
-  else if (regBtn.disabled) problems.push('register is disabled on an absent checkpoint');
+  else if (regBtn.disabled) problems.push('register is disabled on a key-unknown checkpoint');
   else regBtn.dispatchEvent(win.makeEvent('click'));
   const goBtn = $('#act-submit');
   if (goBtn) goBtn.dispatchEvent(win.makeEvent('click'));
@@ -1055,7 +1055,7 @@ const STRUCTURAL_ROWS = {
   consumableStateB_iff: 'the consumer’s Bool mirror drops the freeze bit (m-consumableB)',
   T9_juvenility_is_consumer_only: 'transition that reads W (m-t9)',
   T10_bonds_are_observable: 'held() returns no conviction bond for a present checkpoint (m-held-dreg)',
-  convicted_holds_no_bonds_or_pool: 'held() returns a pool for a convicted identity (m-held-convicted)',
+  key_terminal_holds_no_bonds_or_pool: 'held() returns a pool for a key-terminal state (m-held-key-terminal)',
 };
 // fabricatedViolations(core) → [{name, make: () => {before, after, rec}}]: one record per
 // non-structural declaration on which that exact row must report a violation
@@ -1074,7 +1074,7 @@ function fabricatedViolations(core) {
   const mk = o => {
     const slot = o.slot === undefined ? 12 : o.slot, pre = o.pre, post = o.post === undefined ? pre : o.post, action = o.action;
     const kind = o.kind === undefined ? core.actionKind(action) : o.kind, env = o.env || env0, ok = o.ok === undefined ? true : o.ok;
-    const before = { params: P, env, envAll: env, now: slot, state: pre, aid: 1, others: {}, leaves: o.leavesBefore || { 1: core.leafOf(pre) }, history: o.historyBefore || [], origin: o.origin === undefined ? 'absent' : o.origin, originSlot: 0, records: o.records || [], corpus: o.corpus || null };
+    const before = { params: P, env, envAll: env, now: slot, state: pre, aid: 1, others: {}, leaves: o.leavesBefore || { 1: core.leafOf(pre) }, history: o.historyBefore || [], origin: o.origin === undefined ? 'keyUnknown' : o.origin, originSlot: 0, records: o.records || [], corpus: o.corpus || null };
     const st = ok ? post : pre;
     const after = { ...before, state: st, leaves: o.leavesAfter || { 1: core.leafOf(st) }, history: o.history || (ok ? [[slot, action]] : []) };
     const rec = { slot, action, kind, actor: o.actor === undefined ? core.actorOf(action) : o.actor, pre, now: slot, aid: 1, ok, stepped: true, state: st };
@@ -1126,21 +1126,21 @@ function fabricatedViolations(core) {
     T6_relayer_cannot_park_age_or_close: () => mk({ pre: live, post: rotated(), action: ROT(2, 'deposit'), env: rotEnv, flow: { hunter: pay(2, 0, 0, 2) } }),
     T7_step_iff_stepFn: () => mk({ pre: live, post: pr(L({ pool: 11 })), action: TOP, flow: { poolIn: 1 }, corpus: { params: P, traces: [{ name: 'fab', env: env0, steps: [{ now: 12, input: live, action: TOP, result: null }] }] } }),
     T7_trace_iff_replay: () => mk({ pre: live, post: pr(L({ pool: 11 })), action: TOP, flow: { poolIn: 1 }, corpus: { params: P, traces: [{ name: 'fab', env: env0, steps: [{ now: 12, input: live, action: TOP, result: { flow: core.flow({ poolIn: 1 }), state: pr(L({ pool: 11 })) } }] }] } }),
-    T8_absent_only_registers: () => mk({ pre: 'absent', post: live, action: TOP, flow: { poolIn: 1 } }),
-    local_progress_unless_pending_or_retired: () => mk({ pre: live, post: pr(L({ pool: 2 ** 53 })), action: TOP, flow: { poolIn: 1 } }),
+    T8_key_unknown_only_registers: () => mk({ pre: 'keyUnknown', post: live, action: TOP, flow: { poolIn: 1 } }),
+    local_progress_unless_pending_or_key_terminal: () => mk({ pre: live, post: pr(L({ pool: 2 ** 53 })), action: TOP, flow: { poolIn: 1 } }),
     T8_freeze_and_convict_actors_are_proof: () => mk({ pre: live, action: 'poison', kind: 'freeze', ok: false, reason: 'no-quorum' }),
     T10_inert_without_next_keys: () => mk({ pre: frozen, post: pr(L({ pool: 11 })), action: TOP, flow: { poolIn: 1 } }),
     T10_only_deposit_restores: () => mk({ pre: frozen, post: pr(L({ pool: 11 })), action: TOP, flow: { poolIn: 1 } }),
     T10_current_quorum_never_restores: () => mk({ pre: live, post: pr(L({ pool: 11 })), action: TOP, actor: 'currentQuorum', flow: { poolIn: 1 } }),
     pending_only_by_conviction: () => mk({ pre: live, action: TOP, post: {terminationPending:{h:{epoch:1,sn:1}}} }),
     trace_pending_convicted: () => mk({ pre: live, origin: live, action: TOP, post: {terminationPending:{h:{epoch:1,sn:1}}} }),
-    reachable_pending_convicted: () => mk({ pre: 'absent', origin: 'absent', action: {register:{refund:1,pool0:10}}, post: {terminationPending:{h:{epoch:1,sn:1}}} }),
+    reachable_pending_convicted: () => mk({ pre: 'keyUnknown', origin: 'keyUnknown', action: {register:{refund:1,pool0:10}}, post: {terminationPending:{h:{epoch:1,sn:1}}} }),
     pending_step_impossible: () => mk({ pre: { terminationPending: { h: { epoch: 1, sn: 1 } } }, post: live, action: TOP }),
     pending_has_no_local_exit: () => mk({ pre: { terminationPending: { h: { epoch: 1, sn: 1 } } }, post: live, action: TOP }),
     trace_from_pending: () => mk({ pre: { terminationPending: { h: { epoch: 1, sn: 1 } } }, post: live, action: TOP }),
-    T12_convicted_terminal: () => mk({ pre: 'convicted', post: live, action: TOP, flow: { poolIn: 1 } }),
-    trace_from_convicted: () => mk({ pre: live, post: pr(L({ pool: 11 })), action: TOP, flow: { poolIn: 1 }, origin: 'convicted' }),
-    T12_convict_exact: () => mk({ pre: live, post: 'convicted', action: { convict: { payee: 3, commitment: core.commitmentFor(L(), 3, 11, 1) } }, env: dupEnv, flow: {} }),
+    T12_key_terminal_is_permanent: () => mk({ pre: 'keyTerminal', post: live, action: TOP, flow: { poolIn: 1 } }),
+    trace_from_key_terminal: () => mk({ pre: live, post: pr(L({ pool: 11 })), action: TOP, flow: { poolIn: 1 }, origin: 'keyTerminal' }),
+    T12_convict_exact: () => mk({ pre: live, post: 'keyTerminal', action: { convict: { payee: 3, commitment: core.commitmentFor(L(), 3, 11, 1) } }, env: dupEnv, flow: {} }),
     T14_pool_decreases_only_by_premium: () => mk({ pre: live, post: pr(L({ pool: 9 })), action: TOP, flow: { poolIn: 1 } }),
     T14_pool_increases_only_by_topup: () => mk({ pre: live, post: rotated({ pool: 20 }), action: ROT(2, 'keep'), env: rotEnv, flow: { hunter: pay(2, 0, 0, 2) } }),
     T15_b_leaves_only_by_freeze: () => mk({ pre: live, post: pr(L({ pool: 11, frozen: true })), action: TOP, flow: { poolIn: 1 } }),
@@ -1155,7 +1155,7 @@ function fabricatedViolations(core) {
     topped_up_kept_by_poison_and_freeze: () => mk({ pre: pr(L({ pool: 1, toppedUp: true })), post: pr(L({ pool: 1, frozen: true })), action: { freeze: { "sn'": 2, payee: 2 } }, env: rotEnv, flow: { hunter: pay(2, 0, 5, 0) } }),
     topped_up_moves_only_on_evidence: () => mk({ pre: toppedUp, post: pr(L({ pool: 12, toppedUp: true })), action: TOP2, flow: { poolIn: 2 } }),
     at_most_one_topUp_between_rotations: () => mk({ pre: toppedUp, post: pr(L({ pool: 12, toppedUp: true })), action: TOP2, flow: { poolIn: 2 }, origin: live, history: [[3, TOP2], [12, TOP2]] }),
-    registration_pool_at_least_premium: () => mk({ pre: 'absent', post: pr(L({ sn: 0, epoch: 0, pool: 1 })), action: { register: { refund: 1, pool0: 1 } }, flow: { dregIn: 1000, bIn: 5, poolIn: 1 } }),
+    registration_pool_at_least_premium: () => mk({ pre: 'keyUnknown', post: pr(L({ sn: 0, epoch: 0, pool: 1 })), action: { register: { refund: 1, pool0: 1 } }, flow: { dregIn: 1000, bIn: 5, poolIn: 1 } }),
   };
   return Object.keys(cases).map(name => ({ name, make: cases[name] }));
 }
@@ -1252,31 +1252,31 @@ async function runSuite(opts) {
   // The actual system has proof-carrying registration and associated receipts.
   try { execFileSync(process.execPath, [join(HERE, 'checkpoint-system-checks.mjs')], {stdio:'pipe'}); rows.push({item:'associated SysStep replay: 33 cells; all eight system rows and their checker controls',ok:true}); } catch(e) { problems.push('associated system checks RED: '+String(e.stderr)); }
   // Local terminal refusal is checked on the exact model grid; the actual
-  // system journey independently reaches retirement through its receipt.
-  const terminal=core.step(corpus.params,core.emptyEnv(),{topUp:{x:0}},0,'convicted');
-  if(terminal.ok||terminal.reason!=='convicted-terminal')problems.push('terminal local state admitted an action');else asserted.add(terminal.reason);
-  // Convicted is reached only through the associated system fold, so no local
+  // system journey independently reaches the terminal key through its receipt.
+  const terminal=core.step(corpus.params,core.emptyEnv(),{topUp:{x:0}},0,'keyTerminal');
+  if(terminal.ok||terminal.reason!=='key-terminal')problems.push('terminal local state admitted an action');else asserted.add(terminal.reason);
+  // Key terminal is reached only through the associated system fold, so no local
   // story step starts there. Every Lean grid action is attempted from the grid's
-  // convicted state (a seeded component fixture, not a connected journey) and
-  // every checker row must hold; the convicted value row must be exhibited.
-  let convictedShown = 0, convictedAttempts = 0;
-  for (const st of corpus.grid.states.filter(s => core.stateKind(s) === 'convicted')) for (const a of corpus.grid.actions) {
+  // key-terminal state (a seeded component fixture, not a connected journey) and
+  // every checker row must hold; the value row of a terminal key must be exhibited.
+  let terminalShown = 0, terminalAttempts = 0;
+  for (const st of corpus.grid.states.filter(s => core.stateKind(s) === 'keyTerminal')) for (const a of corpus.grid.actions) {
     const rec = core.attempt(core.seed(core.newSession(corpus.params, { corpus }), st), a, 0).record;
-    convictedAttempts++;
-    const failing = [...each.noting('theorems of an attempt from Convicted', Object.keys(rec.theorems), problems)].filter(id => !rec.theorems[id].holds);
-    if (failing.length) problems.push(`convicted state, action ${core.canon(a)}: theorem VIOLATED: ` + failing.map(id => id + ' (' + rec.theorems[id].notes.join('; ') + ')').join(' · '));
-    if (rec.theorems.convicted_holds_no_bonds_or_pool && rec.theorems.convicted_holds_no_bonds_or_pool.exhibited) convictedShown++;
+    terminalAttempts++;
+    const failing = [...each.noting('theorems of an attempt from Key terminal', Object.keys(rec.theorems), problems)].filter(id => !rec.theorems[id].holds);
+    if (failing.length) problems.push(`key-terminal state, action ${core.canon(a)}: theorem VIOLATED: ` + failing.map(id => id + ' (' + rec.theorems[id].notes.join('; ') + ')').join(' · '));
+    if (rec.theorems.key_terminal_holds_no_bonds_or_pool && rec.theorems.key_terminal_holds_no_bonds_or_pool.exhibited) terminalShown++;
   }
-  problems.push(...executedAll('convicted grid attempts', corpus.grid.states.filter(s => core.stateKind(s) === 'convicted').length * corpus.grid.actions.length, convictedAttempts));
-  rows.push({ item: `convicted state observations: ${convictedAttempts} grid actions attempted from Convicted, every row holding`, ok: convictedAttempts > 0 && convictedShown === convictedAttempts });
-  if (!convictedAttempts || convictedShown !== convictedAttempts) problems.push(`convicted_holds_no_bonds_or_pool exhibited on ${convictedShown} of ${convictedAttempts} attempts from Convicted`);
+  problems.push(...executedAll('key-terminal grid attempts', corpus.grid.states.filter(s => core.stateKind(s) === 'keyTerminal').length * corpus.grid.actions.length, terminalAttempts));
+  rows.push({ item: `key-terminal state observations: ${terminalAttempts} grid actions attempted from Key terminal, every row holding`, ok: terminalAttempts > 0 && terminalShown === terminalAttempts });
+  if (!terminalAttempts || terminalShown !== terminalAttempts) problems.push(`key_terminal_holds_no_bonds_or_pool exhibited on ${terminalShown} of ${terminalAttempts} attempts from Key terminal`);
   // reason coverage
   const missing = [...each.noting('refusal reasons looked for among the asserted', core.REASONS, problems)].filter(r => !asserted.has(r));
   rows.push({ item: `refusal reasons asserted ${asserted.size}/${core.REASONS.length}`, ok: !missing.length });
   if (missing.length) problems.push('refusal reasons never asserted: ' + missing.join(', '));
   const unknown = [...each.noting('asserted reasons looked for in the core', [...asserted], problems)].filter(r => !core.REASONS.includes(r));
   if (unknown.length) problems.push('scenarios assert reasons the core cannot produce: ' + unknown.join(', '));
-  const dumb = [...each.noting('refusal reasons explained', core.REASONS, problems)].filter(r => typeof core.explain({ ok: false, reason: r, action: 'poison', pre: 'absent', field: 'x', slot: 0, now: 0 }, core.newSession({ D: 1, B: 1, P: 1, W: 1 })) !== 'string');
+  const dumb = [...each.noting('refusal reasons explained', core.REASONS, problems)].filter(r => typeof core.explain({ ok: false, reason: r, action: 'poison', pre: 'keyUnknown', field: 'x', slot: 0, now: 0 }, core.newSession({ D: 1, B: 1, P: 1, W: 1 })) !== 'string');
   if (dumb.length) problems.push('reasons without explanation: ' + dumb.join(', '));
   const bare = [...each.noting('theorem groups read for a statement and Lean names', core.THEOREMS, problems)].filter(t => !t.plain || !t.lean || !t.lean.length);
   if (bare.length) problems.push('theorems without plain statement or Lean names: ' + bare.map(t => t.id).join(', '));
@@ -1452,7 +1452,7 @@ async function selftest(work) {
     { name: 'core guard flipped: a checkpoint is convicted without a proof against its key state', expect: /expected ok=false, got ok=true|theorem VIOLATED: .*T(12|5|7)/,
       make: () => ({ core: mutant('m-convict', [["      if (!envAcceptsRival(env, l.epoch, l.sn, aid)) return refuse('no-duplicity-proof');\n", ""]]), skipBuild: true }) },
     { name: 'core guard flipped: pending custody takes a local step', expect: /expected reason «termination-pending»|expected ok=false, got ok=true|theorem VIOLATED: .*pending/,
-      make: () => ({ core: mutant('m-pending-local', [["  if (sk === 'terminationPending') return refuse('termination-pending');\n", "  if (sk === 'terminationPending') return refuse('absent-needs-register');\n"]]), skipBuild: true }) },
+      make: () => ({ core: mutant('m-pending-local', [["  if (sk === 'terminationPending') return refuse('termination-pending');\n", "  if (sk === 'terminationPending') return refuse('key-unknown-needs-register');\n"]]), skipBuild: true }) },
     { name: 'core effect changed: a deposit restarts juvenility (D-040 says it does not)', expect: /live datum mismatch|theorem VIOLATED: .*T(5|10|7)/,
       make: () => ({ core: mutant('m-deposit-ages', [["      if (op === 'deposit') next.frozen = false;", "      if (op === 'deposit') { next.frozen = false; next.bornAt = now; }"]]), skipBuild: true }) },
     { name: 'core effect changed: a rotation moves the refund address to its payee (T6_refund_fixed)', expect: /theorem VIOLATED: .*T6|live datum mismatch|state mismatch/,
@@ -1485,8 +1485,8 @@ async function selftest(work) {
       make: () => ({ core: mutant('m-pending-token', [["const representativeHeld = s => hasOutput(s) ? 1 : 0;", "const representativeHeld = s => stateKind(s) === 'terminationPending' ? 0 : hasOutput(s) ? 1 : 0;"]]), skipBuild: true, skipTemplate: true }) },
     { name: 'structural row m-held-dreg: held() returns no conviction bond for a present checkpoint (T10_bonds_are_observable must red)', expect: /theorem VIOLATED: .*T10_bonds_are_observable/,
       make: () => ({ core: mutant('m-held-dreg', [["return l ? { dreg: p.D, b: bHeldOf(p, l), pool: l.pool }", "return l ? { dreg: 0, b: bHeldOf(p, l), pool: l.pool }"]]), skipBuild: true, skipTemplate: true }) },
-    { name: 'structural row m-held-convicted: held() returns a pool for a convicted identity (convicted_holds_no_bonds_or_pool must red)', expect: /theorem VIOLATED: .*convicted_holds_no_bonds_or_pool/,
-      make: () => ({ core: mutant('m-held-convicted', [["pool: l.pool } : { dreg: 0, b: 0, pool: 0 }; };", "pool: l.pool } : s === 'convicted' ? { dreg: 0, b: 0, pool: 1 } : { dreg: 0, b: 0, pool: 0 }; };"]]), skipBuild: true, skipTemplate: true }) },
+    { name: 'structural row m-held-key-terminal: held() returns a pool for a key-terminal state (key_terminal_holds_no_bonds_or_pool must red)', expect: /theorem VIOLATED: .*key_terminal_holds_no_bonds_or_pool/,
+      make: () => ({ core: mutant('m-held-key-terminal', [["pool: l.pool } : { dreg: 0, b: 0, pool: 0 }; };", "pool: l.pool } : s === 'keyTerminal' ? { dreg: 0, b: 0, pool: 1 } : { dreg: 0, b: 0, pool: 0 }; };"]]), skipBuild: true, skipTemplate: true }) },
     { name: 'the stored template drifts from the page (page.css with one rule changed)', expect: /page template check RED: .*DRIFT/,
       make: () => { const d = join(work, 'tpl-' + Math.random().toString(36).slice(2)); cpSync(TEMPLATE_DIR, d, { recursive: true }); const css = join(d, 'page.css'); writeFileSync(css, readFileSync(css, 'utf8').replace('#scene .utxo.absent', '#scene .utxo.gone')); return { templateDir: d, skipBuild: true }; } },
     { name: 'page with its tree removed', expect: /page raised on load|the tree draws/,

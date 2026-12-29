@@ -19,7 +19,7 @@ or convicted. A conviction needs a
 proof against the checkpoint's key state. It moves the conviction bond to the
 convictor and the freeze bond and pool to the refund address, and places the
 retained output in pending custody. Only the associated Registry fold consumes
-that request, burns the token and permanently retires the registry key.
+that request, burns the token and makes the registry key terminal for good.
 Registering the same AID again is refused forever: the token is minted once.
 
 What happens to the bonds and pool of an owner who simply stops maintaining a

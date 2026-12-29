@@ -8,7 +8,7 @@ const ORACLE = oracleIndex(REGISTRY_LEAN_TRACES_V3);
 const pendingOf = sess => [...sess.state.registrations.map(b => ({ kind: 'registration', booking: b })), ...sess.state.terminations.map(e => ({ kind: 'termination', booking: e.booking }))];
 const leafKey = (sess, aid) => sess.state.trie.find(([k]) => equal(k, aid))?.[1]?.known?.s ?? 'unknown';
 const ckptOf = (sess, aid) => sess.state.carriers.find(c => equal(c.aid, aid));
-const leafWord = leaf => leaf?.known?.s === 'terminal' ? 'retired' : leaf?.known?.s ?? 'absent';
+const leafWord = leaf => leaf?.known?.s === 'terminal' ? 'terminal' : leaf?.known?.s ?? 'unknown';
 const SVGNS = 'http://www.w3.org/2000/svg';
 
 // tiny DOM helpers: h(tag, attrs, ...children) and its SVG twin
@@ -374,23 +374,23 @@ function renderPlaybar() {
 }
 function renderWhere() {
   const st=cur().state,w=clear($('where'));
-  w.append(h('span',{class:'state'},st.trie.length?st.trie.length+' registered keys':'Empty registry'),h('span',{class:'sum gen'},'generation '+st.gen),h('span',{class:'tiny'},st.trie.filter(([,l])=>l.known?.s==='active').length+' active · '+st.trie.filter(([,l])=>l.known?.s==='terminal').length+' retired'),h('span',{class:'sum dreg'},st.carriers.length+' retained carriers'),h('span',{class:'sum b'},st.registrations.length+' registration requests · '+st.terminations.length+' booked terminations'),h('span',{class:'step'},'step '+(pathTo(app.cursor).length-1)));
+  w.append(h('span',{class:'state'},st.trie.length?st.trie.length+' registered keys':'Empty registry'),h('span',{class:'sum gen'},'generation '+st.gen),h('span',{class:'tiny'},st.trie.filter(([,l])=>l.known?.s==='active').length+' active · '+st.trie.filter(([,l])=>l.known?.s==='terminal').length+' terminal'),h('span',{class:'sum dreg'},st.carriers.length+' retained carriers'),h('span',{class:'sum b'},st.registrations.length+' registration requests · '+st.terminations.length+' booked terminations'),h('span',{class:'step'},'step '+(pathTo(app.cursor).length-1)));
   renderHud();renderChallenge();
 }
 function renderPots() {
   const st=cur().state,svg=clear($('hub'));
   svg.setAttribute('viewBox','0 0 540 100');
-  const rooms=[['absent',75],['active',265],['retired',455]];
-  for(const [label,x] of rooms)svg.append(s('g',{class:'room'+((label==='absent'&&!st.trie.length)||st.trie.some(([,l])=>leafWord(l)===label)?' on':'')},s('rect',{x:x-70,y:10,width:140,height:60,rx:12}),s('text',{x,y:45,'text-anchor':'middle'},label)));
+  const rooms=[['unknown','key unknown',75],['active','key active',265],['terminal','key terminal',455]];
+  for(const [word,label,x] of rooms)svg.append(s('g',{class:'room'+((word==='unknown'&&!st.trie.length)||st.trie.some(([,l])=>leafWord(l)===word)?' on':'')},s('rect',{x:x-70,y:10,width:140,height:60,rx:12}),s('text',{x,y:45,'text-anchor':'middle'},label)));
   svg.append(s('text',{x:170,y:45},'→'),s('text',{x:360,y:45},'→'));
   const dl=clear($('pots-dl')),p=cur().params,c=st.config;
   for(const [term,body] of [
     ['Bond D ('+p.D+')','Locks on registration. There is no owner exit: a carrier is live until it is convicted.'],
     ['Retained min-ADA ('+p.Mc+')','Stays with the carrier until a termination booking moves it into the request.'],
     ['Request min-ADA ('+p.Mr+') and tip ('+c.maxFee+')','Termination booking retains both in its request; the premium is carrier min-ADA minus these two values. Booking fees use external funding.'],
-    ['Active registry key','Covers live and termination-pending custody. Only a consuming termination fold retires it.'],
+    ['Registry key active','Covers live and termination-pending custody. Only a consuming termination fold makes it terminal.'],
     ['Pending termination','Conviction retains the token and key. Booking moves whole custody to a request; another request cannot complete it.'],
-    ['Retired registry key','Permanent. Its representative token was burned by the consuming fold.'],
+    ['Registry key terminal','Permanent. Its representative token was burned by the consuming fold.'],
     ['Time windows','Registration processing: '+c.processTime+' slots after the booking. Until then only a fold spends the request; from then anyone returns it, less its tip, to its refund address. Complete transaction bounds are checked.'],
     ['Evidence table','The conviction observation names an indexed output and supplies the writer, its predecessor and the signed rival. The simulator checks event-bound signature and receipt reads. A separate transaction observation must mint one enforcement token and one entitlement token for the spent checkpoint.']])dl.append(h('dt',{},term),h('dd',{},body));
 }

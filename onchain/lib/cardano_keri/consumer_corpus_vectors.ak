@@ -31,8 +31,8 @@ use cardano/address.{Address, Script}
 use cardano/assets
 use cardano/transaction.{InlineDatum, NoDatum, Output, OutputReference}
 use cardano_keri/consumer.{
-  Absent, ActivePreimage, Context, Convicted, DecodedDatum, Environment, Live,
-  Params, Present, PublishedRelease, StatePreimage, Token,
+  ActivePreimage, Context, DecodedDatum, Environment, KeyTerminal, KeyUnknown,
+  Live, Params, Present, PublishedRelease, StatePreimage, Token,
 }
 use cardano_keri/consumer_table_interpretation.{Query, Tables, verdict}
 
@@ -4283,8 +4283,8 @@ test table_ambiguous_key() fail {
   True
 }
 
-/// Corpus row `absent-datum`.
-pub fn row_absent_datum() -> Query {
+/// Corpus row `key-unknown-datum`.
+pub fn row_key_unknown_datum() -> Query {
   Query {
     tables: Tables {
       keys: [(11, #"000000000000000b")],
@@ -4331,7 +4331,7 @@ pub fn row_absent_datum() -> Query {
             state_policy: #"00000000000000000000000000000000000000000000000000000008",
           },
           builtin.i_data(711),
-          DecodedDatum { aid: 11, state: Absent },
+          DecodedDatum { aid: 11, state: KeyUnknown },
         ),
       ],
     },
@@ -4391,12 +4391,12 @@ pub fn row_absent_datum() -> Query {
   }
 }
 
-test absent_datum() {
-  !verdict(row_absent_datum())
+test key_unknown_datum() {
+  !verdict(row_key_unknown_datum())
 }
 
-/// Corpus row `terminal-datum`.
-pub fn row_terminal_datum() -> Query {
+/// Corpus row `key-terminal-datum`.
+pub fn row_key_terminal_datum() -> Query {
   Query {
     tables: Tables {
       keys: [(11, #"000000000000000b")],
@@ -4443,7 +4443,7 @@ pub fn row_terminal_datum() -> Query {
             state_policy: #"00000000000000000000000000000000000000000000000000000008",
           },
           builtin.i_data(711),
-          DecodedDatum { aid: 11, state: Convicted },
+          DecodedDatum { aid: 11, state: KeyTerminal },
         ),
       ],
     },
@@ -4503,8 +4503,8 @@ pub fn row_terminal_datum() -> Query {
   }
 }
 
-test terminal_datum() {
-  !verdict(row_terminal_datum())
+test key_terminal_datum() {
+  !verdict(row_key_terminal_datum())
 }
 
 /// Corpus row `genuine-rival-registry`.

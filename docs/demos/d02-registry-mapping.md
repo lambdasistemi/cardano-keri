@@ -7,7 +7,7 @@
 Compare the [upstream conformance inventory](https://lambdasistemi.github.io/singular/docs/consumer-conformance/) with the [KERI integration and dependency revision](../design/registry-as-mpfs.md).
 
 As a KERI integrator, I need to see which layer admits an identity, keeps its
-live carrier until conviction and completes permanent retirement. As a relying party, I must
+live carrier until conviction and reaches the permanent terminal key. As a relying party, I must
 not mistake an active registry key for a consumable checkpoint.
 
 This page maps the current Lean model and its simulators. It does not establish
@@ -41,7 +41,7 @@ flowchart LR
   Fold --> Carrier[Active carrier]
   Carrier --> Conviction[Duplicity and pending custody]
   Conviction --> Request[Exact termination request]
-  Request --> Completion[Consuming fold: burn and retire]
+  Request --> Completion[Consuming fold: burn, key terminal]
 ```
 
 The Registry adapter uses actual imported transactions, including their inputs,
@@ -54,7 +54,7 @@ an accepted fold consumes the associated pending request.
 | --- | --- | --- |
 | Register once | Actual booking/fold plus KERI inception; unique permanent binding | Concrete inception/receipt verification and transaction mapping |
 | Convict | Concrete Checkpoint duplicity; pending state; exact booking association | Evidence codec and actual on-chain custody |
-| Complete retirement | Stored-context replay and exact consumed request; burn only at fold | Transaction construction and chain confirmation |
+| Making the key terminal | Stored-context replay and exact consumed request; burn only at fold | Transaction construction and chain confirmation |
 | Read eligibility | Present, mature, unpoisoned, unfrozen checkpoint | Exact token/canonical registry and consuming transaction checks |
 | Recover a registration request | Imported generic recovery transaction | Broader KERI recovery obligations |
 

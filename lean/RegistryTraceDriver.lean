@@ -51,12 +51,12 @@ def localJourney : Driver Unit := do
   act "repeat-conviction-refused" (.convictCkpt 11) false
   terminate 11 200
   process [200] 20
-  act "retired-registration-booking" (.bookRegistration (registration (← get).state 11 300))
+  act "key-terminal-registration-booking" (.bookRegistration (registration (← get).state 11 300))
   let s := (← get).state
   -- Assemble a proposed new registration while retaining the real retired
   -- prestate for execution. The actual fold must refuse the existing key.
   let (u, tx) ← liftM (foldTransaction { s with trie := [] } [⟨300, 0⟩] 2 1 1)
-  act "retired-fold-refused" (.fold s.gen s.config.applicationPolicy u tx) false
+  act "key-terminal-fold-refused" (.fold s.gen s.config.applicationPolicy u tx) false
 
 def mixedJourney : Driver Unit := do
   book 11 100

@@ -7,7 +7,7 @@ open Checkpoint Checkpoint.Suspension
 open Checkpoint.Suspension.Scenarios (p first second tip moved)
 
 def checks : List (String × Bool) := [
-  ("chainCheck", replay p reuse 0 (.ordinary .absent) attack == some (.claimed tip bet)),
+  ("chainCheck", replay p reuse 0 (.ordinary .keyUnknown) attack == some (.claimed tip bet)),
   ("reusedRefuted", stepFn p reuse (.refuteEarlier first 2) 3 (.claimed tip bet) ==
     some (refutedFlow 2, .ordinary (.present moved))),
   ("upperBound",

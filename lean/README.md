@@ -4,10 +4,10 @@ As an identity owner, keep a checkpoint alive — bonds, rotations, freeze and
 unfreeze — until it is convicted; there is no owner exit, no parking and no
 revival. As a relying party, see a checkpoint that is either alive or
 convicted, and refuse pending outputs. Conviction starts pending termination;
-an associated consuming fold completes retirement. Registration can lock the
+an associated consuming fold makes the key terminal. Registration can lock the
 deposit and checkpoint bonds indefinitely. A basic non-transferable identifier
 cannot rotate. An abandoning rotation leaves no commitments for another
-rotation. Neither condition gives the owner a withdrawal or retires the holding.
+rotation. Neither condition gives the owner a withdrawal or ends the holding.
 Conviction still requires qualifying rival evidence.
 
 The project uses Lean 4.27.0 and the public Singular pin below. Checkpoint owns
@@ -41,7 +41,7 @@ The traceability gate performs a clean build and checks exact contract types.
 | `CheckpointCertificate.lean`, `CheckpointSystemEvidence.lean` | Executable certificates and their actual SysStep proofs |
 | `Registry.lean`, `RegistryAgreement.lean` | Complete generic booking/fold execution, the request return and projection correspondence |
 | `RegistryInvariant.lean`, `RegistryReach.lean`, `RegistryCompleteness.lean` | Well-formedness, reachable preservation and complete reconstruction |
-| `RegistryCustody.lean`, `RegistryBurns.lean`, `RegistryAuthorization.lean` | Whole pending custody, fold-only retirement and application authorization |
+| `RegistryCustody.lean`, `RegistryBurns.lean`, `RegistryAuthorization.lean` | Whole pending custody, a key made terminal by a fold only, and application authorization |
 | `RegistryGoals.lean` | Numbered consequences and inversions |
 | `RegistryRequestLifecycle.lean` | Request lifecycle: only a fold until the deadline, then a return to the refund address less the tip; duplicates wait; termination custody only through its fold |
 | `RequestLifecycleVectors.lean` | Fold and return vectors at each time boundary, emitted by `RequestLifecycleDriver.lean` into `request-lifecycle-vectors.json` and checked against the Lean |
@@ -140,6 +140,56 @@ lake build CardanoKeriFreshness   # zero sorry; CI audits its axioms
 `FRESHNESS-MUTANTS.md` is the theorem, witness and mutant ledger;
 `freshness-mutants/run.sh` reruns the mutation campaign. The playable
 simulation is `simulator/freshness/`.
+
+## Files outside the libraries
+
+`lake build` elaborates only what a library root imports. The drivers, checks and mutation subjects beside
+the libraries are listed in `standalone-files.tsv`, each with what a hosted job does with it: elaborate it,
+run it, or leave it out, with the reason. `check-standalone-files.sh` carries the list out and fails on a
+Lean file that is in no library and has no row, and on a row whose file is gone. Locally:
+`just check-lean-standalone-files`.
+
+## The same model under other names
+
+`names/run.sh OLD-LEAN-DIR NEW-LEAN-DIR MAP [ALLOWANCE]` says whether a new build of the model is
+the old one under other names, and names every difference. Both directories are built first
+(`lake build CardanoKeri CardanoKeriStatements CardanoKeriFreshness`). It compares the compiled
+declarations of the modules under `CardanoKeri`: the kind (abbreviation, unsafe, partial and
+registration as an instance included), the type with its texts, the value of a definition, the
+constructors and fields in their order.
+
+`MAP` has one line for each renamed declaration, `old full name → new full name`. What the compiler
+derives from a renamed declaration follows it. A declaration written by hand under a renamed name
+(`T.lemma` when `T` is renamed) needs a line of its own, and so does a derived instance whose own
+name changes. A map that gives a declaration the name another old declaration had is refused. Only
+the project's own declarations are renamed: a constant of Singular or of Lean is never moved.
+
+A value of a definition that differs only in a text it holds, as a derived instance does, is listed
+in `ALLOWANCE`, one line for each occurrence: the old declaration, the number of the occurrence
+among the texts of that value, the old text and the new one, separated by tabs. A line is used once;
+a second occurrence that it matches is refused. A text in a type is never allowed.
+
+The two builds must rest on the same foundations: `lakefile.lean`, `lake-manifest.json`,
+`lean-toolchain` and the files under `retired-singular/` are equal, none of them nor any module of
+the model is a link or a special file, the checkout of Singular is at the pinned revision with no
+changed file, every source module is built from its present source, and both builds load the same
+modules beside the project's own.
+
+The run lists every declaration that moved, old and new full name, as given by the map or derived
+from it. The list is for the reader of a renaming; it checks nothing.
+
+The comparison does not see proofs (the build checks them), attributes other than the registration
+of an instance (a `simp` set among them), notations, or a source file that no library contains.
+A definition's equation lemmas are generated where a proof asks for them, so a change of a proof
+can add or remove some; they are reported as new or missing, like any other declaration.
+`names/selftest.sh` shows each difference it must refuse, planted in a copy of the model.
+
+The hosted job "Names" runs that self-test on every change. A change of `names/renaming.map` claims a
+renaming, and `names/since-base.sh BASE-REVISION` then holds it to the claim: the model is compared
+under the map, with `names/renaming.allowance` when there is one, and `names/contracts.sh` requires
+the title, hash and compiled code of every script of the blueprint to be the base's.
+`names/contracts-selftest.sh` shows that a changed constant is refused. The map stays in the tree; the
+next renaming replaces its content.
 
 ## Pinned Singular dependency (#381; successor to #478)
 

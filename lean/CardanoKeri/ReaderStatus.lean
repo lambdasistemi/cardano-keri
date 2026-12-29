@@ -510,16 +510,16 @@ def Warrants (i : IdentityInterpretation) (c : Context) (world : SingularApplica
 
 /-- The status the lifecycle state of an identifier warrants. -/
 def lifecycleStatus : State → Status
-  | .absent => .neverRegistered
+  | .keyUnknown => .neverRegistered
   | .present _ => .active
   | .terminationPending _ => .pendingTermination
-  | .convicted => .terminal
+  | .keyTerminal => .terminal
 
 /-- The registry leaf of a lifecycle leaf. -/
 def registryLeaf : Leaf → Singular.Leaf
-  | .absent => .unknown
-  | .active => .known .active
-  | .retired => .known .terminal
+  | .keyUnknown => .unknown
+  | .keyActive => .known .active
+  | .keyTerminal => .known .terminal
 
 /-- The holders that realize the lifecycle state of the identifier: none for a
 state without an output; once the termination is booked, the termination
@@ -529,7 +529,7 @@ records; otherwise the one checkpoint output that realizes the state
 def holdersRealize (i : IdentityInterpretation) (c : Context) (p : Params)
     (rp : CardanoKeri.Registry.Params) (s : Sys) (holders : List AH.ObservedOutput) : Prop :=
   match s.states c.aid with
-  | .absent | .convicted => holders = []
+  | .keyUnknown | .keyTerminal => holders = []
   | .present l => ∃ o, holders = [o] ∧ realizesState i c p rp (.present l) o
   | .terminationPending h => ∃ o, holders = [o] ∧
       match s.pending c.aid with

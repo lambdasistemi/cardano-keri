@@ -4,10 +4,10 @@ import CardanoKeri
 no-owner-exit and fixed-refund revisions. Unused proof binder names have an
 underscore prefix; premises and conclusions are unchanged. -/
 namespace CardanoKeri.Checkpoint
-#check (@CardanoKeri.Checkpoint.trace_from_convicted : ∀ (p : Params) (env : Env) {t : Slot} {es : List (Slot × Action)} {s' : State} (_h : Trace p env t .convicted es s'), s' = .convicted)
+#check (@CardanoKeri.Checkpoint.trace_from_key_terminal : ∀ (p : Params) (env : Env) {t : Slot} {es : List (Slot × Action)} {s' : State} (_h : Trace p env t .keyTerminal es s'), s' = .keyTerminal)
 end CardanoKeri.Checkpoint
 namespace CardanoKeri.Checkpoint
-#check (@CardanoKeri.Checkpoint.T8_absent_only_registers : ∀ (p : Params) (env : Env) {a : Action} {t : Slot} {f : Flow} {s' : State} (_h : Step p env a t .absent f s'), ∃ refund pool0, a = .register refund pool0)
+#check (@CardanoKeri.Checkpoint.T8_key_unknown_only_registers : ∀ (p : Params) (env : Env) {a : Action} {t : Slot} {f : Flow} {s' : State} (_h : Step p env a t .keyUnknown f s'), ∃ refund pool0, a = .register refund pool0)
 end CardanoKeri.Checkpoint
 namespace CardanoKeri.Checkpoint
 #check (@CardanoKeri.Checkpoint.T1_sn_monotone : ∀ (p : Params) (env : Env) {a : Action} {t : Slot} {l l' : Live} {f : Flow} (_h : Step p env a t (.present l) f (.present l')), l.sn ≤ l'.sn)
@@ -34,7 +34,7 @@ namespace CardanoKeri.Checkpoint
 #check (@CardanoKeri.Checkpoint.trace_poison_fold : ∀ (p : Params) (env : Env) {t : Slot} {s s' : State} {es : List (Slot × Action)} (_h : Trace p env t s es s'), ∀ l0 l, s = .present l0 → s' = .present l → l.poisoned = poisonAfter l0.poisoned es)
 end CardanoKeri.Checkpoint
 namespace CardanoKeri.Checkpoint
-#check (@CardanoKeri.Checkpoint.T3_epoch_local : ∀ (p : Params) (env : Env) {t : Slot} {es : List (Slot × Action)} {l : Live} (_h : Trace p env t .absent es (.present l)), l.poisoned = poisonSinceLastRotation es)
+#check (@CardanoKeri.Checkpoint.T3_epoch_local : ∀ (p : Params) (env : Env) {t : Slot} {es : List (Slot × Action)} {l : Live} (_h : Trace p env t .keyUnknown es (.present l)), l.poisoned = poisonSinceLastRotation es)
 end CardanoKeri.Checkpoint
 namespace CardanoKeri.Checkpoint
 #check (@CardanoKeri.Checkpoint.T4_poisoned_blocks_quorum_and_freeze : ∀ (p : Params) (env : Env) {a : Action} {t : Slot} {l : Live} {f : Flow} {s' : State} (_h : Step p env a t (.present l) f s') (_hp : l.poisoned = true), a.actor ≠ .currentQuorum ∧ (∀ sn' payee, a ≠ .freeze sn' payee))
@@ -61,7 +61,7 @@ namespace CardanoKeri.Checkpoint
 #check (@CardanoKeri.Checkpoint.T8_leaf_agrees_with_state : ∀ (p : Params) (env : SystemEnv) {s : Sys} (_h : SysReach p env s) (aid : AID), s.leaves aid = (s.states aid).leaf)
 end CardanoKeri.Checkpoint
 namespace CardanoKeri.Checkpoint
-#check (@CardanoKeri.Checkpoint.T8_present_implies_registered : ∀ (p : Params) (env : SystemEnv) {s : Sys} (_h : SysReach p env s) (aid : AID) (_hne : s.states aid ≠ .absent), s.leaves aid ≠ .absent)
+#check (@CardanoKeri.Checkpoint.T8_present_implies_registered : ∀ (p : Params) (env : SystemEnv) {s : Sys} (_h : SysReach p env s) (aid : AID) (_hne : s.states aid ≠ .keyUnknown), s.leaves aid ≠ .keyUnknown)
 end CardanoKeri.Checkpoint
 namespace CardanoKeri.Checkpoint
 #check (@CardanoKeri.Checkpoint.T9_juvenility_is_consumer_only : ∀ (p : Params) (env : Env) (W' : Nat) {a : Action} {t : Slot} {s s' : State} {f : Flow}, Step p env a t s f s' ↔ Step { p with W := W' } env a t s f s')
@@ -88,7 +88,7 @@ namespace CardanoKeri.Checkpoint
 #check (@CardanoKeri.Checkpoint.T16_payments_are_named : ∀ (p : Params) (env : Env) {a : Action} {t : Slot} {s s' : State} {f : Flow} (_h : Step p env a t s f s'), (∀ q, f.hunter = some q → (q.dreg = 0 ∧ q.b = 0 ∧ q.pool = p.P) ∨ (q.dreg = 0 ∧ q.b = p.B ∧ q.pool = 0)) ∧ (∀ q, f.convictor = some q → q.b = 0 ∧ q.pool = 0 ∧ q.dreg = s.dregHeld p))
 end CardanoKeri.Checkpoint
 namespace CardanoKeri.Checkpoint
-#check (@CardanoKeri.Checkpoint.Step.register_iff : ∀ {p : Params} {env : Env} (now : Slot) (refund : Addr) (pool0 : Value), Step p env (.register refund pool0) now .absent { dregIn := p.D, bIn := p.B, poolIn := pool0 } (.present ⟨0, 0, false, false, now, refund, pool0, false⟩) ↔ p.P ≤ pool0)
+#check (@CardanoKeri.Checkpoint.Step.register_iff : ∀ {p : Params} {env : Env} (now : Slot) (refund : Addr) (pool0 : Value), Step p env (.register refund pool0) now .keyUnknown { dregIn := p.D, bIn := p.B, poolIn := pool0 } (.present ⟨0, 0, false, false, now, refund, pool0, false⟩) ↔ p.P ≤ pool0)
 end CardanoKeri.Checkpoint
 namespace CardanoKeri.Checkpoint
 #check (@CardanoKeri.Checkpoint.Step.poison_iff : ∀ {p : Params} {env : Env} (l : Live) (now : Slot), Step p env .poison now (.present l) {} (.present { l with poisoned := true }) ↔ env.quorum l.epoch = true ∧ l.poisoned = false)

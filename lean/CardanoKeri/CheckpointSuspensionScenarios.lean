@@ -90,7 +90,7 @@ def conviction : Commitment :=
     openedAt := 4, eligibleAfter := 5, expiresAt := 12, marker := 1 }
 
 def run (table : EvidenceTable) (h : History) : Option SState :=
-  replay p table.read 0 (.ordinary .absent) h
+  replay p table.read 0 (.ordinary .keyUnknown) h
 
 /-- A refused prefix is a failed example, never a successful refusal. -/
 def checkStep (table : EvidenceTable) (h : History) (t : Slot) (a : SAction)

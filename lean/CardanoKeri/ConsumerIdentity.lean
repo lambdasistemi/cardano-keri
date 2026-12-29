@@ -283,7 +283,7 @@ def registerJoint (i : Interpretation) (c : Context)
   if !SingularApplicationHeld.fold .none i.hash i.code commit c.release q.fullFold then
     throw "full-identity-fold-refused"
   let some (checkpointFlow, st) := stepFn q.checkpointParams q.checkpointEnv
-    (.register q.refund q.pool) q.now .absent | throw "checkpoint-registration-refused"
+    (.register q.refund q.pool) q.now .keyUnknown | throw "checkpoint-registration-refused"
   let some o := q.fullFold.outputs[q.holdingIndex]? | throw "full-holding-missing"
   let some eo := q.economicTx.outputs[q.holdingIndex]? | throw "economic-holding-missing"
   if !registrationAgreementB i c q created booked after st o eo then

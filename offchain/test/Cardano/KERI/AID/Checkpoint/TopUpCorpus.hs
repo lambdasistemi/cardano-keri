@@ -37,7 +37,7 @@ data CorpusTopUp = CorpusTopUp
     }
     deriving stock (Show, Eq)
 
--- | One registration cell, from the absent state.
+-- | One registration cell, from the keyUnknown state.
 data CorpusRegister = CorpusRegister
     { rgName :: String
     , rgPool0 :: Integer

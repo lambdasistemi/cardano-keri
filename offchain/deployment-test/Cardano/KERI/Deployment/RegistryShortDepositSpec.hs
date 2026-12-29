@@ -135,6 +135,7 @@ spec = describe "#452 a booking whose deposit is below the registry's floor is r
                                 , rgRegistry = worldToken world
                                 , rgKliExport = export
                                 , rgDeposit = Just deposit
+                                , rgYes = False
                                 }
                         script :: Scripted
                         script _ use = use (runtimeOf faults world, walletAddress)
@@ -197,6 +198,7 @@ spec = describe "#452 a booking whose deposit is below the registry's floor is r
                                 , rgRegistry = worldToken world
                                 , rgKliExport = export
                                 , rgDeposit = Just deposit
+                                , rgYes = False
                                 }
                     sent0 <- submissionsMade world
                     ((outcome, out), err) <-
@@ -293,6 +295,7 @@ groupSpec = describe "#706 a booking refused for its units after the certificate
                             , rgKliExport = exportFile
                             , rgTrace = noTraceRequest
                             , rgDeposit = Just initialFloor
+                            , rgYes = False
                             }
                     runtime = (runtimeOf refuseBooking world){rtStaged = staging}
                 ((outcome, out), err) <-

@@ -21,7 +21,7 @@ itself. It verifies the event evidence supplied in a transaction.
 One rule sits above everything else on this page: **the chain projects the
 KEL and never originates identity state.** Every arrow points one way. The
 design is built only against what a controller and its witnesses already
-publish. A terminal conviction requires agreement with KERI duplicity. In the Lean model, an accepted conviction at a rotated checkpoint establishes
+publish. A conviction, after which the consuming fold makes the key terminal, requires agreement with KERI duplicity. In the Lean model, an accepted conviction at a rotated checkpoint establishes
 KERI duplicity. Lean refuses conviction at a never-rotated checkpoint because
 it has no preceding commitments. Evidence that the on-chain validator refuses
 that spend is still outstanding. See the [witness assumptions](#keri-witnesses). KERI describes where a verdict is formed in
@@ -37,7 +37,7 @@ Two consequences that shape the whole trust boundary:
   event that un-duplicates an identifier. What KERI leaves to each validator is
   the trust decision, which it may take either way (the
   [review's reading of the specification's own text](watcher-conformance.md#the-specification-has-a-trust-text-tension)).
-  **This project's selected policy is that conviction is terminal.** In the
+  **This project's selected policy is that a conviction is final: the consuming fold that follows makes the key terminal.** In the
   model, the conviction checks the rival under its own rules against the
   previous commitments carried by the live checkpoint, and every conviction in
   a reachable modeled execution establishes a KERI duplicity. The checkpoint
@@ -49,7 +49,7 @@ Two consequences that shape the whole trust boundary:
   the model's rows, and no validator calls it yet
   ([issue #573](https://github.com/lambdasistemi/cardano-keri/issues/573)). A valid conflict at that
   position has an accepted comparison. Spending also requires Cora’s open
-  commitment and its reveal window. Once the fold retires the leaf, it never
+  commitment and its reveal window. Once the fold makes the key terminal, it never
   reopens. These decisions
   are ours, not KERI's: a bond that could be recovered would not deter, and
   inventing a recovery event KERI lacks would be the chain originating identity
@@ -202,8 +202,8 @@ Each item below is a theorem of the Lean machine defined in `lean/CardanoKeri/Ch
 | The poison is epoch-local | any witnessed rotation clears it, and only a poison sets it |
 | Poisoned checkpoints cannot authorize a consumer | the consumer rejects poison; a rotation clears it |
 | A present state whose top-up mark is clear has a step | a top-up of at least `P` is enabled while the mark is clear; a later rotation needs an advance attestation for the spent checkpoint, and a deposit also needs the new keys' signature on its intent |
-| One incarnation per AID in the chosen registry | registration requires an unknown key; a retired key cannot register again |
-| Only conviction is terminal | there is no owner exit: no close, no parking, no revival |
+| One incarnation per AID in the chosen registry | registration requires an unknown key; a terminal key cannot register again |
+| Only a conviction leads to a terminal key | there is no owner exit: no close, no parking, no revival; the consuming fold after the conviction makes the key terminal |
 | `D_reg` is never a fee source | it leaves only at a conviction |
 | The pool never gates a rotation | an unpaid rotation is still a valid rotation; a pool below `P` is what allows a freeze, together with a later witnessed rotation and a freeze attestation for the spent checkpoint and a checkpoint that is neither frozen nor poisoned; a rotation pays `P` to the payee the submitter names only when the pool covers it; a top-up must add at least `P` whatever the pool holds; and the application's initial state needs a pool of at least `P` while the registry's own floor is `Mc + D` |
 | A deposit needs the successor keys' authorization | the successor keys authorize the deposit by signing its bound intent; the submitter, who may be anyone, selects keep or the authorized deposit when the rotation premises hold. The successor threshold must accept the verified signer positions, and a positive signature count follows only when that threshold refuses the empty signer set |
@@ -237,7 +237,7 @@ bridge and model evidence. The [consumer checklist](../user/consumer-checklist.m
 explains the complete integration rule.
 
 Pending conviction retains custody but refuses consumption; there is no
-parking and no revival. Permanent retirement requires
+parking and no revival. A terminal key requires
 the matching actual terminal fold. Another registry may register the same AID;
 its holding still fails the original treasury's context.
 
@@ -311,7 +311,7 @@ valid signatures, receipts, preimages, or conflicts, and they cannot install a k
 Permissionless submission gives other parties the ability to relay the same
 public truth. It does not guarantee inclusion against block-level censorship.
 
-A retired AID cannot register again in the same registry. A live checkpoint
+An AID whose key is terminal cannot register again in the same registry. A live checkpoint
 can still show an older key state if a later KERI rotation has yet to land.
 The juvenility check opens at the birth slot plus `W`, which the release fixes
 at 5 minutes for every consumer. Eligibility has no upper age limit, so age alone

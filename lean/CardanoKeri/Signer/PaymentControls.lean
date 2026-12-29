@@ -2,11 +2,12 @@ import CardanoKeri.Signer.Controls
 
 /-! # Controls for the fields of a payment
 
-A payment of a step repays one input: it carries no token, no stake credential and exactly the
-repayment datum that names that input (`paymentNaming`, `Statements.lean`). Each field has its
+A payment of a step repays one input: it carries no token, is at the whole address it is owed to, stake
+part included, and carries exactly the repayment datum that names that input (`paymentNaming`,
+`isRefund` and `paymentOf`, `Statements.lean`). Each field has its
 own control on the same transactions, so that a signer that relaxed one test still refuses
 by another's: the payment is made without a datum, with the repayment datum of another input,
-with a token, or with a stake credential. The payment is then not the one the step owes, and the
+with a token, or with a stake credential the owed address does not have. The payment is then not the one the step owes, and the
 transaction is not nothing but the step's payments.
 
 Three kinds of payment, each on the transaction of the run that pays it:
@@ -249,7 +250,7 @@ def secondRequest : ObservedOutput := {request with reference := ⟨95, 3⟩}
 /-- Two returns, to the same refund address (42), each paid 16 in an output of its own, naming its
 own request (802 and 803). -/
 def twoReturnsPaidEach : Observation :=
-  observation [request, secondRequest, returnFunds]
+  observation (redeemers := 3) [request, secondRequest, returnFunds]
     [{cash 104 0 42 16 with datum := .application 802},
       {cash 104 1 42 16 with datum := .application 803}, cash 104 2 6 10]
     [(approval, -2)] [.returnRegistration request.reference, .returnRegistration secondRequest.reference]

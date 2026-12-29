@@ -5,7 +5,7 @@ import CardanoKeri.RegistryGoals
 namespace CardanoKeri.Checkpoint
 
 /-- Given exact local/booking/completion events or a valid origin-indexed receipt;
-when observing frame/association/retirement; then every indicated map equality,
+when observing frame/association/terminal key; then every indicated map equality,
 fixed initial-config field, stored-key equality and clearing holds. A valid
 same-context receipt whose before state lacks this stored request cannot
 complete it. Foreign-context receipts cannot instantiate the indexed type;
@@ -18,7 +18,7 @@ theorem local_event_preserves_associations (p : Params) (env : SystemEnv) {s s' 
   exact ⟨rfl, rfl⟩
 
 /-- Given exact local/booking/completion events or a valid origin-indexed receipt;
-when observing frame/association/retirement; then every indicated map equality,
+when observing frame/association/terminal key; then every indicated map equality,
 fixed initial-config field, stored-key equality and clearing holds. A valid
 same-context receipt whose before state lacks this stored request cannot
 complete it. Foreign-context receipts cannot instantiate the indexed type;
@@ -30,7 +30,7 @@ theorem booking_event_preserves_checkpoint (s s' : Sys) (h : BookingEvent s s') 
   exact ⟨rfl, rfl, rfl⟩
 
 /-- Given exact local/booking/completion events or a valid origin-indexed receipt;
-when observing frame/association/retirement; then every indicated map equality,
+when observing frame/association/terminal key; then every indicated map equality,
 fixed initial-config field, stored-key equality and clearing holds. A valid
 same-context receipt whose before state lacks this stored request cannot
 complete it. Foreign-context receipts cannot instantiate the indexed type;
@@ -44,7 +44,7 @@ theorem indexed_receipt_preserves_origin_config
   exact CardanoKeri.Registry.reachable_config _ _ _ receipt.reachable
 
 /-- Given exact local/booking/completion events or a valid origin-indexed receipt;
-when observing frame/association/retirement; then every indicated map equality,
+when observing frame/association/terminal key; then every indicated map equality,
 fixed initial-config field, stored-key equality and clearing holds. A valid
 same-context receipt whose before state lacks this stored request cannot
 complete it. Foreign-context receipts cannot instantiate the indexed type;
@@ -61,7 +61,7 @@ theorem receipt_missing_own_request_refused
   contradiction
 
 /-- Given exact local/booking/completion events or a valid origin-indexed receipt;
-when observing frame/association/retirement; then every indicated map equality,
+when observing frame/association/terminal key; then every indicated map equality,
 fixed initial-config field, stored-key equality and clearing holds. A valid
 same-context receipt whose before state lacks this stored request cannot
 complete it. Foreign-context receipts cannot instantiate the indexed type;
@@ -70,7 +70,7 @@ theorem completion_uses_recorded_pending_key (s s' : Sys) (h : CompletionEvent s
     ∃ aid association, s.pending aid = some association ∧
       s.origins aid = some association.origin ∧
       s.states aid = .terminationPending association.keyState ∧
-      s'.states aid = .convicted ∧ s'.pending aid = none ∧
+      s'.states aid = .keyTerminal ∧ s'.pending aid = none ∧
       s'.origins = s.origins := by
   obtain ⟨aid, association, receipt, matching, rfl⟩ := h
   exact ⟨aid, association, matching.1, matching.2.1, matching.2.2.1,
@@ -79,7 +79,7 @@ theorem completion_uses_recorded_pending_key (s s' : Sys) (h : CompletionEvent s
 /-- Given any actual system step and an already stored origin, when observing that
 AID afterward, the entire origin is unchanged, including fixed Registry
 Params/Env/Config, exact registration snapshot, alias and output references.
-Registration can install an origin only into an absent/unbound AID. Local,
+Registration can install an origin only into an AID whose key is unknown and that is unbound. Local,
 booking and completion events preserve existing origins; completion clears
 only the pending association. This binds all later history extensions to the
 origin context rather than reselecting one at each event. -/

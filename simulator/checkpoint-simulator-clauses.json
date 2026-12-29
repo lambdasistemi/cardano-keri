@@ -15,14 +15,14 @@
       "class": "guard",
       "kind": "guard",
       "decl": "RegistrationEvent",
-      "text": "s.leaves aid = .absent ∧ s.origins aid = none",
+      "text": "s.leaves aid = .keyUnknown ∧ s.origins aid = none",
       "scope": "system",
       "system": {
         "trace": "retained-associated-completion",
         "cell": "register",
         "property": "T8_mint_once"
       },
-      "note": "Actual registration consumes an imported fold receipt and installs its fixed origin. The system-premises trace refuses a duplicate; the completed journey refuses registration after retirement."
+      "note": "Actual registration consumes an imported fold receipt and installs its fixed origin. The system-premises trace refuses a duplicate; the completed journey refuses registration once the key is terminal."
     },
     {
       "id": "1.and-is-inserted",
@@ -32,7 +32,7 @@
       "kind": "post-state",
       "decl": "RegistrationEvent",
       "text": "s' = s.installOrigin aid st origin",
-      "note": "Actual registration consumes an imported fold receipt and installs its fixed origin. The system-premises trace refuses a duplicate; the completed journey refuses registration after retirement.",
+      "note": "Actual registration consumes an imported fold receipt and installs its fixed origin. The system-premises trace refuses a duplicate; the completed journey refuses registration once the key is terminal.",
       "scope": "system",
       "system": {
         "trace": "retained-associated-completion",
@@ -47,8 +47,8 @@
       "class": "guard",
       "kind": "guard",
       "decl": "RegistrationEvent",
-      "text": "s.leaves aid = .absent ∧ s.origins aid = none",
-      "note": "Actual registration consumes an imported fold receipt and installs its fixed origin. The system-premises trace refuses a duplicate; the completed journey refuses registration after retirement.",
+      "text": "s.leaves aid = .keyUnknown ∧ s.origins aid = none",
+      "note": "Actual registration consumes an imported fold receipt and installs its fixed origin. The system-premises trace refuses a duplicate; the completed journey refuses registration once the key is terminal.",
       "scope": "system",
       "system": {
         "trace": "retained-associated-completion",
@@ -538,13 +538,13 @@
       "note": "Validity is outside the present consumer predicate and not claimed by this simulator."
     },
     {
-      "id": "11.on-absent",
+      "id": "11.on-key-unknown",
       "story": 11,
-      "clause": "on: absent",
+      "clause": "on: key unknown",
       "class": "guard",
       "kind": "verdict",
       "decl": "consumableState",
-      "text": "| .absent | .convicted => False",
+      "text": "| .keyUnknown | .keyTerminal => False",
       "verdict": "not-present",
       "note": "every non-present state is False; each present failure names its conjunct (story 11's scenario walks all six)."
     },
@@ -579,13 +579,13 @@
       "verdict": "juvenile"
     },
     {
-      "id": "11.convicted",
+      "id": "11.key-terminal",
       "story": 11,
-      "clause": "convicted",
+      "clause": "key terminal",
       "class": "guard",
       "kind": "verdict",
       "decl": "consumableState",
-      "text": "| .absent | .convicted => False",
+      "text": "| .keyUnknown | .keyTerminal => False",
       "verdict": "not-present"
     },
     {
@@ -612,8 +612,8 @@
       "class": "guard",
       "kind": "guard",
       "decl": "RegistrationEvent",
-      "text": "s.leaves aid = .absent ∧ s.origins aid = none",
-      "note": "Actual registration consumes an imported fold receipt and installs its fixed origin. The system-premises trace refuses a duplicate; the completed journey refuses registration after retirement.",
+      "text": "s.leaves aid = .keyUnknown ∧ s.origins aid = none",
+      "note": "Actual registration consumes an imported fold receipt and installs its fixed origin. The system-premises trace refuses a duplicate; the completed journey refuses registration once the key is terminal.",
       "scope": "system",
       "system": {
         "trace": "retained-associated-completion",
@@ -1009,12 +1009,12 @@
       }
     },
     {
-      "id": "absent-needs-register",
+      "id": "key-unknown-needs-register",
       "story": 1,
-      "clause": "nothing but a registration from Absent",
+      "clause": "nothing but a registration from Key unknown",
       "match": {
         "ok": false,
-        "reason": "absent-needs-register"
+        "reason": "key-unknown-needs-register"
       }
     },
     {

@@ -60,7 +60,7 @@ and the raw log are the same run, so tables can only say what the run did.
 | CP-31 | M31-premium-always | KILLED |  T16_close_destination T5_keep_is_rotated| | `T16_close_destination`, `T5_keep_is_rotated` |
 | CP-32 | M32-leaf-parked-reads-active | KILLED |  T8_leaf_states T8_utxo_iff_active| | `T8_leaf_states`, `T8_utxo_iff_active` |
 | CP-33 | M33-leaf-convicted-reads-parked | KILLED |  T8_leaf_states| | `T8_leaf_states` |
-| CP-34 | M34-sysstep-reopen-without-parked-leaf | KILLED |  T8_leaf_never_absent_again T8_sysstep_partition| | `T8_leaf_never_absent_again`, `T8_sysstep_partition` |
+| CP-34 | M34-sysstep-reopen-without-parked-leaf | KILLED |  T8_leaf_never_key_unknown_again T8_sysstep_partition| | `T8_leaf_never_key_unknown_again`, `T8_sysstep_partition` |
 | CP-35 | M35-close-does-not-touch-leaf | KILLED |  T8_edges_leave_the_leaf| | `T8_edges_leave_the_leaf` |
 | CP-36 | M36-bHeld-inverted | KILLED |  T10_bonds_are_observable T15_b_returns_only_by_deposit| | `T10_bonds_are_observable`, `T15_b_returns_only_by_deposit` |
 | CP-37 | M37-consumableB-drops-frozen | KILLED |  consumableStateB_iff| | `consumableStateB_iff` |

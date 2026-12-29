@@ -359,7 +359,8 @@ signingKeyEnvelope key =
 testAddressText :: Addr -> Either String String
 testAddressText address = do
     hrp <- either (Left . show) Right (Bech32.humanReadablePartFromText "addr_test")
-    encoded <- either (Left . show) Right (Bech32.encode hrp (Bech32.dataPartFromBytes (serialiseAddr address)))
+    -- an address with a stake part is longer than the 90 characters the strict encoder allows
+    let encoded = Bech32.encodeLenient hrp (Bech32.dataPartFromBytes (serialiseAddr address))
     pure (Text.unpack encoded)
 
 -- | A directory of its own under the temporary directory.
@@ -628,8 +629,8 @@ registryDeployJourney timing startedAt socket lsq ltxs = do
     decoysAfter <- directoryTree (workDir </> "deploy")
     unless (decoysAfter == decoysBefore) $
         fail "the command touched where the first deployment keeps its manifests"
-    unless (listing == ["deploy", "reference-outputs.json", "release-identity.json"]) $
-        fail ("the command left more or less than its two files: " <> show listing)
+    unless (listing == ["deploy", "reference-outputs.json", "release-identity.json", "singular.json"]) $
+        fail ("the command left more or less than its two files and the settings file: " <> show listing)
     (identity, record) <-
         Files.readDeploymentFiles identityFile recordFile >>= either (fail . show) pure
     deployerAfter <- walletLovelace provider genesisAddr

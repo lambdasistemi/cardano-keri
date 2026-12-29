@@ -1,4 +1,4 @@
-# Verify retained custody and associated retirement
+# Verify retained custody and the key made terminal
 
 The current campaigns execute the actual model definitions and complete finite
 fixtures. Each subject must compile against an unchanged baseline and its
@@ -41,6 +41,15 @@ node lean/retained-parking/run-registry-mutants.mjs RECEIPTS ReaderStatus
 Set `LEAN_BIN` to the project's pinned compiler if it is not on PATH. Each run
 records exact sources, commands, model/subject compilation, exits and bound
 failures. Finite mutation coverage does not prove that no other fault survives.
+
+`rival-validity-mutants.mjs` changes the rule on a rival of a rotated checkpoint,
+one condition at a time, and evaluates the original and the changed definition on
+the same tip and rival. Each row states both outcomes. A hosted job runs it; by
+hand, from `lean/`, after `lake build`:
+
+```sh
+nix shell .#lean nixpkgs#nodejs --command node retained-parking/rival-validity-mutants.mjs
+```
 
 The `run-system-implementation-mutants.mjs` cases alter the JavaScript
 certificate adapter. They cover the consumed request, stored context, booked

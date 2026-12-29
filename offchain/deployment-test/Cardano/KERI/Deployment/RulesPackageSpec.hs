@@ -7,7 +7,7 @@ Description : @ckeri registry rules-package@: the package it writes, and that th
 The package is judged by the checker the wallet's rule library comes with: @cq-rdf rules check@ loads it and runs every rule on every example, a violating one
 having to be reported and a satisfying one passed. Nothing here re-implements that judgement.
 
-Seven things are shown:
+Nine things are shown:
 
 * the two packages of the fixture deployment, the one for a burn and the one for every other step, are the committed ones (@rules-packages/@ at the root of
   the repository), byte for byte, so a committed package is the writer's output and not a second copy that can drift;
@@ -21,7 +21,11 @@ Seven things are shown:
 * each example exercises what its rule judges: the satisfying example of the rule on carried scripts carries a script of the deployment, and the output of the
   violating example of the payment rule is at an address other than the payer's of the examples;
 * everything a builder can add outside the outputs (a certificate, a proposal, a vote, a withdrawal, a collateral return at another address) is a violating example, and the one step that
-  withdraws is a satisfying one, bound to the two observers the overlay names.
+  withdraws is a satisfying one, bound to the two observers the overlay names;
+* every way a script outside the deployment can run without being carried is a violating example, and the sweep of a commitment is a satisfying one, bound to the commitment script the overlay
+  names;
+* an output at a script of the registry that holds no token of the registry, or holds another token, is a violating example, and the request and the checkpoint a step places are satisfying
+  ones, bound to the application and the state program the overlay names; a registry's state with one lovelace more or less than the one it follows is a violating example too.
 -}
 module Cardano.KERI.Deployment.RulesPackageSpec (spec, packageLine, runLine) where
 
@@ -75,7 +79,7 @@ policyHashBytes program = case hashScript @ConwayEra (scriptOfProgram program) o
 -- | The scripts of a deployment: three made of one byte each, the attestation policy (the hash of the program the examples carry), and another script the deployment published (the hash of a second program the examples carry).
 scriptsOf :: Int -> SBS.ShortByteString -> SBS.ShortByteString -> OverlayScripts
 scriptsOf byte program published =
-    OverlayScripts (BS.replicate 28 (fromIntegral byte)) (BS.replicate 28 (fromIntegral byte + 1)) (BS.replicate 28 (fromIntegral byte + 2)) (policyHashBytes program) [("ckeri.hash-proof-policy", policyHashBytes published)] (BS.replicate 32 (fromIntegral byte + 4)) (BS.replicate 32 (fromIntegral byte + 5)) (BS.replicate 28 (fromIntegral byte + 6)) (BS.replicate 28 (fromIntegral byte + 7))
+    OverlayScripts (BS.replicate 28 (fromIntegral byte)) (BS.replicate 28 (fromIntegral byte + 1)) (BS.replicate 28 (fromIntegral byte + 2)) (policyHashBytes program) [("ckeri.hash-proof-policy", policyHashBytes published)] (BS.replicate 32 (fromIntegral byte + 4)) (BS.replicate 32 (fromIntegral byte + 5)) (BS.replicate 28 (fromIntegral byte + 6)) (BS.replicate 28 (fromIntegral byte + 7)) (BS.replicate 28 (fromIntegral byte + 8))
 
 -- | The fixture deployment: an attestation of 32 bytes.
 fixtureInputs :: (SBS.ShortByteString, SBS.ShortByteString) -> [(FilePath, ByteString)] -> PackageInputs
@@ -203,11 +207,11 @@ repaymentSteps = ["repayment-conviction", "repayment-return"]
 
 -- | The controls of the repayment datum, as violating examples of the payment rule: the datum names an input the transaction does not spend, another datum, no datum, a token, a stake credential, a return paid to another address than the request names, a payment of the conviction that is not the repayment it owes, and a payout index or a key that names no output.
 repaymentControls :: [FilePath]
-repaymentControls = ["repayment-names-an-input-that-is-not-repaid", "repayment-names-an-input-it-does-not-spend", "repayment-other-datum", "repayment-no-datum", "repayment-with-a-token", "repayment-with-a-stake-credential", "repayment-action-at-another-script", "repayment-to-another-key", "repayment-to-the-payer", "repayment-to-the-application", "repayment-to-a-script-of-the-key", "repayment-return-to-another-address", "repayment-conviction-payer-extra-field", "repayment-conviction-payer-with-a-token", "repayment-conviction-index-past-the-outputs", "repayment-conviction-key-of-27-bytes", "repayment-return-only-refund-to-the-payer", "repayment-two-returns-the-second-unpaid"]
+repaymentControls = ["repayment-names-an-input-that-is-not-repaid", "repayment-names-an-input-it-does-not-spend", "repayment-other-datum", "repayment-no-datum", "repayment-with-a-token", "repayment-with-a-stake-credential", "repayment-action-at-another-script", "repayment-to-another-key", "repayment-to-the-payer", "repayment-to-the-application", "repayment-to-a-script-of-the-key", "repayment-return-to-another-address", "repayment-conviction-payer-extra-field", "repayment-conviction-payer-with-a-token", "repayment-conviction-index-past-the-outputs", "repayment-conviction-key-of-27-bytes", "repayment-return-only-refund-to-the-payer", "repayment-return-without-the-stake-credential-it-owes", "repayment-return-with-another-stake-credential", "repayment-two-returns-the-second-unpaid"]
 
--- | The returns whose refund is judged beside the payment of the request: the payer's change that carries the datum of the return and pays nothing toward its refund, and the request whose refund address is the payer's own, which a return owes nothing in this check. Each is a satisfying example of the payment rule.
+-- | The returns whose refund is judged beside the payment of the request: the payer's change that carries the datum of the return and pays nothing toward its refund, and the request whose refund address is the payer's own, which a return owes nothing in this check, and the request whose refund address has a stake credential, paid at that whole address. Each is a satisfying example of the payment rule.
 refundSteps :: [FilePath]
-refundSteps = ["repayment-return-with-the-payers-change-tagged", "repayment-return-refund-address-is-the-payer", "repayment-two-returns-both-paid"]
+refundSteps = ["repayment-return-with-the-payers-change-tagged", "repayment-return-refund-address-is-the-payer", "repayment-return-to-an-address-with-a-stake-credential", "repayment-two-returns-both-paid"]
 
 -- | The sweep of an expired commitment, built for the package: the payer is the recipient and is paid by a bare output (satisfying), and a stranger is paid by a bare output (violating). Neither holds a repayment datum.
 sweepSteps :: [FilePath]
@@ -221,6 +225,30 @@ foldControls = ["fold-of-a-registration-donating-one-lovelace-more", "fold-of-a-
 -- | The rule on what lies outside the outputs, its satisfying examples and its controls: what a builder can add to a transaction beside its inputs and outputs.
 outsideRule :: FilePath
 outsideRule = "nothing-outside-the-outputs"
+
+-- | The rule on the scripts that run, its satisfying examples and its controls: a script that runs without being carried.
+scriptsRule :: FilePath
+scriptsRule = "only-the-deployments-scripts"
+
+scriptsSteps, scriptsControls :: [FilePath]
+scriptsSteps = ["return-of-a-request", "sweep-of-a-commitment"]
+scriptsControls = ["burn-under-a-foreign-policy", "output-spent-at-a-foreign-script", "output-spent-at-a-policy-of-the-deployment"]
+
+-- | The rule on the registry's tokens, its satisfying examples and its controls: what an output at a script of the registry holds.
+tokensRule :: FilePath
+tokensRule = "only-registry-tokens-at-the-registry"
+
+tokensSteps, tokensControls :: [FilePath]
+tokensSteps = ["request-with-its-token", "conviction-keeping-the-checkpoint-with-its-token", "state-keeping-its-ada"]
+tokensControls = ["ada-alone-at-the-application", "ada-alone-at-the-checkpoint", "another-token-at-the-application", "another-token-beside-the-requests-own", "state-with-one-lovelace-more", "state-with-one-lovelace-less"]
+
+-- | The rule on the refund address of a booking, its satisfying examples and its controls.
+bookingsRule :: FilePath
+bookingsRule = "a-booking-refunds-the-signer"
+
+bookingSteps, bookingControls :: [FilePath]
+bookingSteps = ["booking-that-refunds-the-payer", "two-bookings-that-refund-the-payer", "booking-of-a-termination"]
+bookingControls = ["booking-that-refunds-another-key", "booking-that-refunds-a-script", "booking-that-refunds-the-payers-key-with-another-staking-key", "two-bookings-the-second-refunds-another-key", "booking-whose-request-is-only-a-hash"]
 
 -- | The two warnings: the directory of their examples, those that report nothing, and those that are reported.
 warningsRule :: FilePath
@@ -347,7 +375,7 @@ spec = describe "#897 the rule set package ckeri writes" $ do
         -- the repayment datums each example holds: a step holds its own, a control the valid one beside the altered output, which holds none of the repayment datum when its alteration is the datum
         let datums name = length (filter (BS.isPrefixOf datumOpening) (BS.tails (get name)))
         forM_ repaymentSteps $ \step -> datums step `shouldBe` 1
-        forM_ [("repayment-no-datum", 1), ("repayment-other-datum", 1), ("repayment-to-another-key", 1), ("repayment-with-a-token", 2), ("repayment-with-a-stake-credential", 2), ("repayment-names-an-input-it-does-not-spend", 2), ("repayment-names-an-input-that-is-not-repaid", 2), ("repayment-action-at-another-script", 1), ("repayment-to-the-payer", 1), ("repayment-to-the-application", 1), ("repayment-to-a-script-of-the-key", 1), ("repayment-return-to-another-address", 1), ("repayment-conviction-payer-extra-field", 1), ("repayment-conviction-payer-with-a-token", 1), ("repayment-conviction-index-past-the-outputs", 1), ("repayment-conviction-key-of-27-bytes", 1), ("repayment-return-only-refund-to-the-payer", 1), ("repayment-two-returns-the-second-unpaid", 1), ("repayment-two-returns-both-paid", 2), ("repayment-return-with-the-payers-change-tagged", 2), ("repayment-return-refund-address-is-the-payer", 0)] $ \(name, count) -> datums name `shouldBe` count
+        forM_ [("repayment-no-datum", 1), ("repayment-other-datum", 1), ("repayment-to-another-key", 1), ("repayment-with-a-token", 2), ("repayment-with-a-stake-credential", 2), ("repayment-names-an-input-it-does-not-spend", 2), ("repayment-names-an-input-that-is-not-repaid", 2), ("repayment-action-at-another-script", 1), ("repayment-to-the-payer", 1), ("repayment-to-the-application", 1), ("repayment-to-a-script-of-the-key", 1), ("repayment-return-to-another-address", 1), ("repayment-return-without-the-stake-credential-it-owes", 1), ("repayment-return-with-another-stake-credential", 1), ("repayment-conviction-payer-extra-field", 1), ("repayment-conviction-payer-with-a-token", 1), ("repayment-conviction-index-past-the-outputs", 1), ("repayment-conviction-key-of-27-bytes", 1), ("repayment-return-only-refund-to-the-payer", 1), ("repayment-two-returns-the-second-unpaid", 1), ("repayment-two-returns-both-paid", 2), ("repayment-return-with-the-payers-change-tagged", 2), ("repayment-return-refund-address-is-the-payer", 0)] $ \(name, count) -> datums name `shouldBe` count
         -- the returns judged beside the payer's change and the payer's own refund address are satisfying examples of the payment rule and differ from the honest one
         forM_ refundSteps $ \name -> do
             exampleOf "nothing-but-payments" name mine `shouldSatisfy` (/= Nothing)
@@ -377,6 +405,75 @@ spec = describe "#897 the rule set package ckeri writes" $ do
             forM_ observers $ \observer -> do
                 get "conviction-with-its-two-empty-withdrawals" `shouldSatisfy` BS.isInfixOf observer
                 get "honest" `shouldNotSatisfy` BS.isInfixOf observer
+    it "has an example for each way a script outside the deployment runs without being carried (#754), and a sweep that spends at the commitment script of the overlay" $ do
+        rules <- shippedRules
+        pair <- programs
+        forM_ [fixtureInputs pair rules, withoutBurn (fixtureInputs pair rules)] $ \inputs -> do
+            mine <- filesOf inputs
+            let named = [takeWhile (/= '.') name | path <- map fst mine, Just name <- [stripPrefix ("examples/" <> scriptsRule <> "/") path]]
+                transactions = [exampleOf scriptsRule name mine | name <- scriptsSteps <> scriptsControls]
+            named `shouldMatchList` (scriptsSteps <> scriptsControls)
+            length (nub transactions) `shouldBe` length (scriptsSteps <> scriptsControls)
+            fromMaybe BS.empty (lookup "examples/producer-commitment.hex" mine) `shouldSatisfy` BS.isInfixOf (BC.pack (hex (osCommitment (piScripts inputs))))
+    it "is refused by the checker when the overlay does not name the commitment script, so that the sweep's input is bound to it" $ do
+        rules <- shippedRules
+        pair <- programs
+        withSystemTempDirectory "rules-package" $ \work -> do
+            mine <- filesOf (fixtureInputs pair rules)
+            let without = [(path, if path == overlayFile then BS.intercalate "\n\n" (filter (not . BS.isInfixOf "bounty_commitment") (paragraphs contents)) else contents) | (path, contents) <- mine]
+                package = work </> "package"
+            lookup overlayFile without `shouldNotBe` lookup overlayFile mine
+            written package without
+            (code, said) <- checkPackage package
+            code `shouldNotBe` ExitSuccess
+            said `shouldContain` scriptsRule
+    it "has an example for each thing an output at a script of the registry may not hold (#754), and the honest ones hold the tokens of the registry the overlay names" $ do
+        rules <- shippedRules
+        pair <- programs
+        forM_ [fixtureInputs pair rules, withoutBurn (fixtureInputs pair rules)] $ \inputs -> do
+            mine <- filesOf inputs
+            let get name = fromMaybe BS.empty (exampleOf tokensRule name mine)
+                named = [takeWhile (/= '.') name | path <- map fst mine, Just name <- [stripPrefix ("examples/" <> tokensRule <> "/") path]]
+                -- an asset map of one policy: the policy's 28 bytes, and one token under it
+                tokenUnder policy = "a1581c" <> BC.pack (hex policy) <> "a1"
+            named `shouldMatchList` (tokensSteps <> tokensControls)
+            length (nub (map get (tokensSteps <> tokensControls))) `shouldBe` length (tokensSteps <> tokensControls)
+            get "request-with-its-token" `shouldSatisfy` BS.isInfixOf (tokenUnder (osApplication (piScripts inputs)))
+            get "conviction-keeping-the-checkpoint-with-its-token" `shouldSatisfy` BS.isInfixOf (tokenUnder (osStateProgram (piScripts inputs)))
+    it "has an example for each refund address a booking may not name (#754)" $ do
+        rules <- shippedRules
+        pair <- programs
+        forM_ [fixtureInputs pair rules, withoutBurn (fixtureInputs pair rules)] $ \inputs -> do
+            mine <- filesOf inputs
+            let named = [takeWhile (/= '.') name | path <- map fst mine, Just name <- [stripPrefix ("examples/" <> bookingsRule <> "/") path]]
+            named `shouldMatchList` (bookingSteps <> bookingControls)
+            length (nub [exampleOf bookingsRule name mine | name <- bookingSteps <> bookingControls]) `shouldBe` length (bookingSteps <> bookingControls)
+    it "is refused by the checker, for the rule on the refund address of a booking, when the honest booking refunds another key" $ do
+        rules <- shippedRules
+        pair <- programs
+        withSystemTempDirectory "rules-package" $ \work -> do
+            mine <- filesOf (fixtureInputs pair rules)
+            let honest = "examples" </> bookingsRule </> "booking-that-refunds-the-payer.hex"
+                package = work </> "package"
+            map fst mine `shouldContain` [honest]
+            another <- maybe (fail "the package has no example of a booking that refunds another key") pure (exampleOf bookingsRule "booking-that-refunds-another-key" mine)
+            written package [(path, if path == honest then another else contents) | (path, contents) <- mine]
+            (code, said) <- checkPackage package
+            code `shouldNotBe` ExitSuccess
+            said `shouldContain` bookingsRule
+    it "is refused by the checker, for the rule on the registry's tokens, when the honest examples hold no token of the registry" $ do
+        rules <- shippedRules
+        pair <- programs
+        withSystemTempDirectory "rules-package" $ \work -> do
+            mine <- filesOf (fixtureInputs pair rules)
+            let honest = "examples" </> tokensRule </> "request-with-its-token.hex"
+                package = work </> "package"
+            map fst mine `shouldContain` [honest]
+            bare <- maybe (fail "the package has no example of ada alone at the application") pure (exampleOf tokensRule "ada-alone-at-the-application" mine)
+            written package [(path, if path == honest then bare else contents) | (path, contents) <- mine]
+            (code, said) <- checkPackage package
+            code `shouldNotBe` ExitSuccess
+            said `shouldContain` tokensRule
     it "has an example at each amount of the two warnings and one above it, and no rule changes its level unseen: the warnings are of severity Warning, and every other rule refuses" $ do
         rules <- shippedRules
         pair <- programs

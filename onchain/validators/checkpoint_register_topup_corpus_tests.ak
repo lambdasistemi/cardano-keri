@@ -22,7 +22,7 @@
 ////   topUp x                 the redeemer's amount: x x 1,000,000 lovelace, and the
 ////                           successor holds exactly that much more
 ////   termination pending     a termination-pending datum
-////   absent, convicted       no checkpoint output to spend: 12 top-up cells, not realizable
+////   keyUnknown, keyTerminal no checkpoint output to spend: 12 top-up cells, not realizable
 ////                           as a transaction
 
 use cardano/transaction.{Transaction}

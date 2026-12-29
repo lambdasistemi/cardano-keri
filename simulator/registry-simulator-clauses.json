@@ -1,8 +1,8 @@
 {
   "version": 3,
   "model": "CardanoKeri.Registry.stepFn",
-  "surfaceSha256": "977c4d803fe35c1870a6e6aeea0d4d27b779474b3b961a9b13a7db004c0e58f2",
-  "storiesMarkdownSha256": "097255d009ad0ea0f585c9644b9d9440231066b34ba8609c14c057b31689b3dd",
+  "surfaceSha256": "84e65ee2c7f3816afc800d4cc565c3d2cb53b4fe83d6b6042cc708776eec1c14",
+  "storiesMarkdownSha256": "439b0724aaef7f790880bfe89ba8aa8c2916c9481f8db529da33713cb00296e0",
   "clauses": [
     {
       "story": 1,
@@ -13,7 +13,7 @@
       "anchors": [
         {
           "declaration": "CardanoKeri.Registry.bookRegistration",
-          "sha256": "d44c255ef314af99d473c125a62567d0ce81ca1a8d6b83016fed2c46d04fa5bd"
+          "sha256": "ce1a5cd5747ca28353eec9f37b613ed26a58a096388e83c0cfc28d9d7ccb8ffd"
         }
       ],
       "cells": [
@@ -46,7 +46,7 @@
       "anchors": [
         {
           "declaration": "CardanoKeri.Registry.bookRegistration",
-          "sha256": "d44c255ef314af99d473c125a62567d0ce81ca1a8d6b83016fed2c46d04fa5bd"
+          "sha256": "ce1a5cd5747ca28353eec9f37b613ed26a58a096388e83c0cfc28d9d7ccb8ffd"
         },
         {
           "declaration": "CardanoKeri.Registry.fold",
@@ -83,7 +83,7 @@
       "anchors": [
         {
           "declaration": "CardanoKeri.Registry.bookRegistration",
-          "sha256": "d44c255ef314af99d473c125a62567d0ce81ca1a8d6b83016fed2c46d04fa5bd"
+          "sha256": "ce1a5cd5747ca28353eec9f37b613ed26a58a096388e83c0cfc28d9d7ccb8ffd"
         },
         {
           "declaration": "CardanoKeri.Registry.fold",
@@ -126,7 +126,7 @@
       "anchors": [
         {
           "declaration": "CardanoKeri.Registry.bookRegistration",
-          "sha256": "d44c255ef314af99d473c125a62567d0ce81ca1a8d6b83016fed2c46d04fa5bd"
+          "sha256": "ce1a5cd5747ca28353eec9f37b613ed26a58a096388e83c0cfc28d9d7ccb8ffd"
         },
         {
           "declaration": "CardanoKeri.Registry.fold",
@@ -185,7 +185,7 @@
       "anchors": [
         {
           "declaration": "CardanoKeri.Registry.bookRegistration",
-          "sha256": "d44c255ef314af99d473c125a62567d0ce81ca1a8d6b83016fed2c46d04fa5bd"
+          "sha256": "ce1a5cd5747ca28353eec9f37b613ed26a58a096388e83c0cfc28d9d7ccb8ffd"
         },
         {
           "declaration": "CardanoKeri.Registry.returnRequests",
@@ -228,7 +228,7 @@
       "anchors": [
         {
           "declaration": "CardanoKeri.Registry.bookRegistration",
-          "sha256": "d44c255ef314af99d473c125a62567d0ce81ca1a8d6b83016fed2c46d04fa5bd"
+          "sha256": "ce1a5cd5747ca28353eec9f37b613ed26a58a096388e83c0cfc28d9d7ccb8ffd"
         },
         {
           "declaration": "CardanoKeri.Registry.returnRequests",
@@ -271,7 +271,7 @@
       "anchors": [
         {
           "declaration": "CardanoKeri.Registry.bookRegistration",
-          "sha256": "d44c255ef314af99d473c125a62567d0ce81ca1a8d6b83016fed2c46d04fa5bd"
+          "sha256": "ce1a5cd5747ca28353eec9f37b613ed26a58a096388e83c0cfc28d9d7ccb8ffd"
         },
         {
           "declaration": "CardanoKeri.Registry.fold",
@@ -314,7 +314,7 @@
       "anchors": [
         {
           "declaration": "CardanoKeri.Registry.bookRegistration",
-          "sha256": "d44c255ef314af99d473c125a62567d0ce81ca1a8d6b83016fed2c46d04fa5bd"
+          "sha256": "ce1a5cd5747ca28353eec9f37b613ed26a58a096388e83c0cfc28d9d7ccb8ffd"
         },
         {
           "declaration": "CardanoKeri.Registry.fold",
@@ -357,7 +357,7 @@
       "anchors": [
         {
           "declaration": "CardanoKeri.Registry.bookRegistration",
-          "sha256": "d44c255ef314af99d473c125a62567d0ce81ca1a8d6b83016fed2c46d04fa5bd"
+          "sha256": "ce1a5cd5747ca28353eec9f37b613ed26a58a096388e83c0cfc28d9d7ccb8ffd"
         },
         {
           "declaration": "CardanoKeri.Registry.fold",
@@ -393,12 +393,12 @@
       "story": 12,
       "given": "A live carrier has duplicity evidence at its current key.",
       "when": "Cora convicts it, Sam books its termination, and Hal processes that exact pending request.",
-      "then": "Conviction preserves pending custody; booking moves the whole entry into the request and pays the defined premium. Only the consuming fold burns the token and permanently retires the key.",
-      "scenarioSha256": "7b28f27c333d7a9e7f7691ab491171e06e0ace9d4c028fa72d8d9e8f3ec4ee9f",
+      "then": "Conviction preserves pending custody; booking moves the whole entry into the request and pays the defined premium. Only the consuming fold burns the token and makes the key terminal for good.",
+      "scenarioSha256": "c68f4b99867d1aa5a4dae1bf9ce76982652b84fa33f58f20fc4d51ce7de61f46",
       "anchors": [
         {
           "declaration": "CardanoKeri.Registry.bookRegistration",
-          "sha256": "d44c255ef314af99d473c125a62567d0ce81ca1a8d6b83016fed2c46d04fa5bd"
+          "sha256": "ce1a5cd5747ca28353eec9f37b613ed26a58a096388e83c0cfc28d9d7ccb8ffd"
         },
         {
           "declaration": "CardanoKeri.Registry.fold",
@@ -485,7 +485,7 @@
       "anchors": [
         {
           "declaration": "CardanoKeri.Registry.bookRegistration",
-          "sha256": "d44c255ef314af99d473c125a62567d0ce81ca1a8d6b83016fed2c46d04fa5bd"
+          "sha256": "ce1a5cd5747ca28353eec9f37b613ed26a58a096388e83c0cfc28d9d7ccb8ffd"
         },
         {
           "declaration": "CardanoKeri.Registry.fold",
@@ -548,11 +548,11 @@
       "given": "Complete pending requests retain their own references and custody.",
       "when": "A folder processes selected requests, or tries duplicated inputs and inconsistent timestamps; the mixed-custody branch also interleaves another registration and its return after the deadline.",
       "then": "Duplicate inputs and backdated booking refuse. Completing one identity preserves the other pending entry through the mixed fold and the registration return; its own later consuming fold completes it.",
-      "scenarioSha256": "a51f4c02f33d484acf6dbea23dec84f2232d233675cd6a73edc612c9c5272ae3",
+      "scenarioSha256": "bea6262c1fc6c1cf8ad49b7e3f74ec7f43ce2cbe5d9ccee8e5f4ce473b0e8502",
       "anchors": [
         {
           "declaration": "CardanoKeri.Registry.bookRegistration",
-          "sha256": "d44c255ef314af99d473c125a62567d0ce81ca1a8d6b83016fed2c46d04fa5bd"
+          "sha256": "ce1a5cd5747ca28353eec9f37b613ed26a58a096388e83c0cfc28d9d7ccb8ffd"
         },
         {
           "declaration": "CardanoKeri.Registry.fold",

@@ -1,0 +1,24 @@
+# The printed words that change with lean/names/renaming.map, one line for each occurrence:
+# old declaration, number of the occurrence among the texts of its value, old text, new text.
+CardanoKeri.Checkpoint.CommitmentVectors.runCells	10	absent	key-unknown
+CardanoKeri.Checkpoint.CommitmentVectors.runCells	11	convicted	key-terminal
+CardanoKeri.Checkpoint.SystemFixtures.traces	15	retired-registration-refused	key-terminal-registration-refused
+CardanoKeri.Checkpoint.SystemWire.instToJsonLeaf.toJson	1	absent	keyUnknown
+CardanoKeri.Checkpoint.SystemWire.instToJsonLeaf.toJson	2	active	keyActive
+CardanoKeri.Checkpoint.SystemWire.instToJsonLeaf.toJson	3	retired	keyTerminal
+CardanoKeri.Checkpoint.TraceWire.instFromJsonState.fromJson	1	convicted	keyTerminal
+CardanoKeri.Checkpoint.TraceWire.instFromJsonState.fromJson	2	absent	keyUnknown
+CardanoKeri.Checkpoint.TraceWire.instToJsonState.toJson	1	absent	keyUnknown
+CardanoKeri.Checkpoint.TraceWire.instToJsonState.toJson	6	convicted	keyTerminal
+CardanoKeri.Checkpoint.instReprLeaf.repr	1	CardanoKeri.Checkpoint.Leaf.absent	CardanoKeri.Checkpoint.Leaf.keyUnknown
+CardanoKeri.Checkpoint.instReprLeaf.repr	2	CardanoKeri.Checkpoint.Leaf.active	CardanoKeri.Checkpoint.Leaf.keyActive
+CardanoKeri.Checkpoint.instReprLeaf.repr	3	CardanoKeri.Checkpoint.Leaf.retired	CardanoKeri.Checkpoint.Leaf.keyTerminal
+CardanoKeri.Checkpoint.instReprState.repr	1	CardanoKeri.Checkpoint.State.absent	CardanoKeri.Checkpoint.State.keyUnknown
+CardanoKeri.Checkpoint.instReprState.repr	4	CardanoKeri.Checkpoint.State.convicted	CardanoKeri.Checkpoint.State.keyTerminal
+CardanoKeri.CheckpointDatum.Vectors.stateJson	16	absent	keyUnknown
+CardanoKeri.CheckpointDatum.Vectors.stateJson	18	convicted	keyTerminal
+CardanoKeri.ConsumerIdentity.Witness.fieldQueries	35	absent-datum	key-unknown-datum
+CardanoKeri.ConsumerIdentity.Witness.journey	8	retired-after-matching-fold	key-terminal-after-matching-fold
+CardanoKeri.ConsumerIdentity.Witness.journey	14	retired-registration-refused	key-terminal-registration-refused
+CardanoKeri.ConsumerIdentity.Witness.journey	15	retired-rotation-refused	key-terminal-rotation-refused
+CardanoKeri.ConsumerIdentity.Witness.fieldQueries	36	terminal-datum	key-terminal-datum

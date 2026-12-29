@@ -48,7 +48,7 @@ flowchart LR
 | Juvenile | `born_at + W` is later than the current slot, `W` being the juvenility window; `born_at` is the booking's validity upper bound, which can precede the fold; too fresh to trust | designed |
 | Frozen | A freeze set the frozen bit and paid the freeze bond `B` to the payee it named because the pool of advance funds was below the premium | designed |
 | Pending termination | A conviction was accepted; custody is retained until the matching Registry fold consumes the termination request | designed |
-| Convicted | Proven duplicity; terminal, and it will never come back | designed |
+| Key terminal | Proven duplicity; it will never come back | designed |
 | No candidate | The reader holds no output for this AID. Alone it does not say whether the identity was never registered, is terminal, or whether the evidence is incomplete; the reader answers *never registered* or *terminal* only from a complete history | designed |
 | Multiple candidates | Ambiguous holders; fail closed | the registry admits one active key per AID; version 1 had no such rule |
 | Stale outref | The checkpoint changed; refresh and rebuild | holds in both designs |
@@ -114,7 +114,7 @@ There is no owner exit: no close, no parking, no revival, no pause and no
 withdraw. As an identity owner, Alice keeps her checkpoint alive — bonds,
 rotations, unfreezing — until it is convicted. As a relying party, the
 treasury sees a checkpoint that is either alive or convicted (pending
-conviction custody first, then convicted after the associated Registry fold).
+conviction custody first, then its key terminal after the associated Registry fold).
 
 - **Deposit** is the unfreeze: a rotation that refills `B` after a freeze paid it to the payee the freeze named. When the bond is full it adds nothing to the bond (an authorized deposit on an unfrozen holding moves zero) and the rotation still happens; it is still signed by the new keys.
 - **Refund address** is set by whoever pays the registration and never

@@ -83,10 +83,10 @@ pub type Live {
 
 /// Lean `Checkpoint.State`.
 pub type State {
-  Absent
+  KeyUnknown
   Present(Live)
   TerminationPending(Hash)
-  Convicted
+  KeyTerminal
 }
 
 /// Lean `DecodedDatum`.
@@ -166,8 +166,8 @@ pub fn consumable_state(p: Params, now: Int, s: State) -> Bool {
   when s is {
     Present(l) -> !l.frozen && !l.poisoned && l.born_at + p.w <= now
     TerminationPending(_) -> False
-    Absent -> False
-    Convicted -> False
+    KeyUnknown -> False
+    KeyTerminal -> False
   }
 }
 

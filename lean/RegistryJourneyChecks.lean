@@ -105,7 +105,7 @@ def journey : Except String (List String) := do
   check "return-redirected-refused" (refuses (returnRequests recoverable.state ru redirected))
   let (tu, tt) ← foldTransaction recovered.state [tb.request.reference] 20 1 1
   let (_, final) ← execute recovered (.fold recovered.state.gen cfg.applicationPolicy tu tt)
-  check "both-retired-fresh-identity-live" (decide
+  check "both-keys-terminal-fresh-identity-live" (decide
     (final.state.terminations = [] ∧
       Singular.trieGet final.state.trie 11 = .known .terminal ∧
       Singular.trieGet final.state.trie 12 = .known .terminal ∧

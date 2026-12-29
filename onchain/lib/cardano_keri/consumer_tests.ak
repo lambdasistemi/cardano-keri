@@ -17,8 +17,8 @@ use cardano/transaction.{
   DatumHash, InlineDatum, NoDatum, Output, OutputReference,
 }
 use cardano_keri/consumer.{
-  Absent, Context, Convicted, DecodedDatum, Environment, Hash, Live, Params,
-  Present, PublishedRelease, State, TerminationPending, Token,
+  Context, DecodedDatum, Environment, Hash, KeyTerminal, KeyUnknown, Live,
+  Params, Present, PublishedRelease, State, TerminationPending, Token,
   authenticated_context, consumable_holding, consumable_state, registry_asset,
   representative_asset,
 }
@@ -225,8 +225,8 @@ test ci01_ci02_acceptance_is_exactly_the_conjunction() {
 /// stated by hand: present, unfrozen, unpoisoned and bornAt + 5 <= 6.
 fn lifecycle_states() -> List<(State, Bool)> {
   [
-    (Absent, False),
-    (Convicted, False),
+    (KeyUnknown, False),
+    (KeyTerminal, False),
     (TerminationPending(Hash { epoch: 1, sn: 3 }), False),
     (live_with(False, False, 1), True),
     (live_with(False, False, 0), True),
@@ -246,8 +246,8 @@ test ci03_realized_holding_agrees_with_the_lifecycle_predicate() {
     fn(entry) {
       let (s, eligible) = entry
       let held = when s is {
-        Absent -> False
-        Convicted -> False
+        KeyUnknown -> False
+        KeyTerminal -> False
         _ -> True
       }
       // the realizing output holds the token exactly when the state has one
@@ -500,8 +500,8 @@ test ci11_ineligible_state_refused() {
   let q = base()
   verdict(q) && refuses_all(
     [
-      with_state(q, Absent),
-      with_state(q, Convicted),
+      with_state(q, KeyUnknown),
+      with_state(q, KeyTerminal),
       with_state(q, live_with(False, True, 1)),
       with_state(q, live_with(True, False, 1)),
       with_state(q, live_with(True, True, 1)),

@@ -22,6 +22,9 @@ node simulator/consumer-model-mutants.mjs "$consumer_mutation_receipts/model"
     }'
 )
 node simulator/checkpoint-system-checks.mjs
+# The checkpoint page's own script shows the model's states under the model's words; the old words,
+# planted back, turn it red.
+node simulator/checkpoint-page-state-checks.mjs
 # Concrete consumer identity bytes (#489): the committed vectors are the Lean's
 # output, every committed row and field is checked against the consumer
 # predicate, and Singular's independent preimage table at the pinned revision

@@ -10,6 +10,7 @@ import Cardano.KERI.CLI.RegistryRulesPackageLineSpec qualified as RegistryRulesP
 import Cardano.KERI.CLI.RegistrySelectorSpec qualified as RegistrySelectorSpec
 import Cardano.KERI.CLI.RegistrySettingsSpec qualified as RegistrySettingsSpec
 import Cardano.KERI.CLI.RegistryTerminalSpec qualified as RegistryTerminalSpec
+import Cardano.KERI.CLI.StrayWordsSpec qualified as StrayWordsSpec
 import Cardano.KERI.CLI.WalletMountSpec qualified as WalletMountSpec
 import Test.Hspec (hspec)
 
@@ -25,4 +26,5 @@ main = hspec $ do
     RegistrySelectorSpec.spec
     RegistrySettingsSpec.spec
     RegistryTerminalSpec.spec
+    StrayWordsSpec.spec
     WalletMountSpec.spec

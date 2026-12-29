@@ -23,7 +23,7 @@
 ////   depositAuthorized       the new keys sign the intent the validator requires;
 ////                           when it is not, they sign another sequence number's
 ////   termination pending     a termination-pending datum
-////   absent, convicted       no checkpoint output to spend: 12 cells, not realizable
+////   keyUnknown, keyTerminal no checkpoint output to spend: 12 cells, not realizable
 ////                           as a transaction
 
 use advance_attestation

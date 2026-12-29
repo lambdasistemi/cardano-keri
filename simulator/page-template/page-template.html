@@ -91,7 +91,7 @@
   #scene .utxo.absent { stroke-dasharray: 6 4; fill: none; }
   #scene .token { fill: var(--accent-bg); stroke: var(--accent); stroke-width: 2; }
   #scene .token.absent { fill: none; stroke: var(--line); stroke-dasharray: 5 3; }
-  #scene .token.convicted { fill: var(--bad-bg); stroke: var(--bad); }
+  #scene .token.key-terminal { fill: var(--bad-bg); stroke: var(--bad); }
   #scene .tk { font-family: var(--mono); font-size: 11px; text-anchor: middle; }
   #scene .datum-k { font-size: 10px; fill: var(--muted); }
   #scene .datum-v { font-family: var(--mono); font-size: 12px; }
@@ -426,7 +426,7 @@
     <div id="where"></div>
     <div id="challenge" hidden></div>
     <details id="pots"><summary>What the words mean: the three pots, W, and the states a checkpoint moves through</summary>
-      <svg id="hub" role="img" aria-label="the states as rooms: Live in the middle, Poisoned and Frozen beside it and back, Pending custody after a conviction, Convicted sealed"></svg>
+      <svg id="hub" role="img" aria-label="the states as rooms: Live in the middle, Poisoned and Frozen beside it and back, Pending custody after a conviction, Key terminal sealed"></svg>
       <dl id="pots-dl"></dl>
     </details>
     <div id="narration"></div>
@@ -479,7 +479,7 @@
 
     <details class="card" id="numbers-drawer">
       <summary>The checkpoint in numbers <small>the datum, the three sums, the treasury's verdict and its conjuncts</small></summary>
-      <div id="state-name">Absent</div>
+      <div id="state-name">Key unknown</div>
       <div class="datum" id="datum"></div>
       <div class="bars" id="bars"></div>
       <div id="verdict"></div>
@@ -819,7 +819,7 @@ function projectJson(tree) {
 const NAMES = { 1: 'Alice', 2: 'Hal', 3: 'Cora', 4: 'Mallory', 5: 'the treasury', 6: 'the sponsor', 7: 'the rival' };
 const nameOf = addr => NAMES[addr] || ('address ' + addr);
 const ACTOR_ORDER = ['alice', 'hal', 'treasury', 'cora', 'mallory', 'anyone'];
-const RUNGS = [['absent', 'Absent'], ['live', 'Live'], ['poisoned', 'Poisoned'], ['frozen', 'Frozen'], ['terminationPending', 'Pending custody'], ['convicted', 'Convicted']];
+const RUNGS = [['keyUnknown', 'Key unknown'], ['live', 'Live'], ['poisoned', 'Poisoned'], ['frozen', 'Frozen'], ['terminationPending', 'Pending custody'], ['keyTerminal', 'Key terminal']];
 const SVGNS = 'http://www.w3.org/2000/svg';
 
 // tiny DOM helpers: h(tag, attrs, ...children) and its SVG twin
@@ -997,12 +997,12 @@ function drawScene() {
   parts.push(actor('actor:mallory', 'mallory', 'Mallory', 'a thief', stole && l ? `has the epoch-${e} keys` : ''));
   parts.push(actor('actor:anyone', 'anyone', 'Sponsor', 'pays for her presence', ''));
   // the checkpoint UTxO
-  parts.push(s('rect', { class: 'utxo ' + (k === 'absent' ? 'absent' : (l && l.poisoned ? 'poisoned' : '')), x: 320, y: 70, width: 360, height: 280, rx: 12 }));
+  parts.push(s('rect', { class: 'utxo ' + (k === 'keyUnknown' ? 'absent' : (l && l.poisoned ? 'poisoned' : '')), x: 320, y: 70, width: 360, height: 280, rx: 12 }));
   const t = layout.token;
   const tg = s('g', { dataset: { obj: 'token', key: 'token' } });
-  if (k === 'convicted') tg.append(s('rect', { class: 'token convicted', x: t.x - 26, y: t.y - 34, width: 52, height: 62, rx: 20 }), s('text', { class: 'tk', x: t.x, y: t.y - 4 }, '✝'), s('text', { class: 'tk', x: t.x, y: t.y + 14 }, 'AID ' + sess.aid));
-  else tg.append(s('polygon', { class: 'token ' + (k === 'absent' ? 'absent' : ''), points: hexagon(t.x, t.y, 34) }), s('text', { class: 'tk', x: t.x, y: t.y + 4 }, k === 'absent' ? 'no token' : k === 'terminationPending' ? 'retained' : 'AID ' + sess.aid));
-  tg.append(s('text', { class: 'hint', x: t.x, y: t.y + 52, 'text-anchor': 'middle' }, k === 'absent' ? 'minted once' : k === 'terminationPending' ? 'awaits consuming fold' : k === 'convicted' ? 'terminal: the mark' : 'the token'));
+  if (k === 'keyTerminal') tg.append(s('rect', { class: 'token key-terminal', x: t.x - 26, y: t.y - 34, width: 52, height: 62, rx: 20 }), s('text', { class: 'tk', x: t.x, y: t.y - 4 }, '✝'), s('text', { class: 'tk', x: t.x, y: t.y + 14 }, 'AID ' + sess.aid));
+  else tg.append(s('polygon', { class: 'token ' + (k === 'keyUnknown' ? 'absent' : ''), points: hexagon(t.x, t.y, 34) }), s('text', { class: 'tk', x: t.x, y: t.y + 4 }, k === 'keyUnknown' ? 'no token' : k === 'terminationPending' ? 'retained' : 'AID ' + sess.aid));
+  tg.append(s('text', { class: 'hint', x: t.x, y: t.y + 52, 'text-anchor': 'middle' }, k === 'keyUnknown' ? 'minted once' : k === 'terminationPending' ? 'awaits consuming fold' : k === 'keyTerminal' ? 'terminal: the mark' : 'the token'));
   parts.push(tg);
   // datum card
   const dg = s('g', { dataset: { obj: 'datum', key: 'datum' } });
@@ -1017,8 +1017,8 @@ function drawScene() {
     const frac = Math.max(0, Math.min(1, (sess.now - l.bornAt) / Math.max(1, p.W)));
     dg.append(s('rect', { class: 'track', x: 430, y: 200, width: 230, height: 8, rx: 4 }), s('rect', { class: 'fill' + (mature ? ' done' : ''), x: 430, y: 200, width: 230 * frac, height: 8, rx: 4 }),
       s('text', { class: 'hint', x: 430, y: 222 }, mature ? `past juvenility (born ${l.bornAt}, W = ${p.W})` : `juvenile until slot ${l.bornAt + p.W} (born ${l.bornAt}, W = ${p.W})`));
-  } else if (k === 'convicted') {
-    dg.append(s('text', { class: 'hint', x: 430, y: 140 }, 'the leaf holds nothing but the mark: convicted'));
+  } else if (k === 'keyTerminal') {
+    dg.append(s('text', { class: 'hint', x: 430, y: 140 }, 'the leaf holds nothing but the mark: key terminal'));
     dg.append(s('text', { class: 'hint', x: 430, y: 156 }, 'no rotation, no poison, no freeze, no top-up, ever'));
   } else if (k === 'terminationPending') {
     const c = st[k].h;
@@ -1370,7 +1370,7 @@ function renderPots() {
   row('pool', 'the premium fund: whoever lands a rotation is paid P (' + p.P + ') from it. Anyone can top it up; it never mixes with D or B.');
   row('W · juvenility (' + p.W + ' slots)', 'a freshly registered checkpoint is not consumable for W slots, so a stolen registration cannot be spent at once. A deposit (the unfreeze) does not restart it. The treasury alone reads W; no transition does. The registry’s grace window, if any, is not this W.');
   row('who set the numbers', 'the deployment’s parameters, not the machine; the stories play D ' + p.D + ', B ' + p.B + ', P ' + p.P + ', W ' + p.W + '.');
-  row('the states', 'Present checkpoints can be live, poisoned or frozen; there is no owner exit, so a checkpoint is alive until it is convicted. Pending custody retains an output, representative and key state under an active registry key and needs an associated consuming Registry fold; Convicted is the terminal state after that completion.');
+  row('the states', 'Present checkpoints can be live, poisoned or frozen; there is no owner exit, so a checkpoint is alive until it is convicted. Pending custody retains an output, representative and key state under an active registry key and needs an associated consuming Registry fold; Key terminal is the state after that completion.');
 }
 function renderNarration() {
   const n = clear($('narration'));
@@ -1408,7 +1408,7 @@ function renderNext() {
   if (!here.children.length) br.append(h('div', { class: 'tiny' }, app.story ? 'The story ends here on this branch. Any move below opens a new one.' : 'Nothing has happened after this step yet.'));
   const moves = clear($('next-moves')), refused = clear($('refused-list'));
   let nRefused = 0, nEnabled = 0;
-  const terminal = stateKind(sess.state) === 'convicted';
+  const terminal = stateKind(sess.state) === 'keyTerminal';
   // story mode: one actor and one move glow — the story's next step; the other cards fold
   const nn = app.story && nextId !== null ? node(nextId) : null;
   const spotActor = nn && (nn.record || nn.evRow) ? actorOfNode(nn) : null;
@@ -1465,9 +1465,9 @@ function renderNext() {
 }
 
 // the states as rooms, not a path: Live in the middle, two side-rooms with a door back, a waiting room after a conviction, a sealed grave
-const HUB = { absent: [56, 116], live: [236, 116], poisoned: [236, 30], frozen: [236, 200], terminationPending: [420, 116], convicted: [600, 116] };
-const HUB_EDGES = [['absent', 'live', 'register'], ['live', 'poisoned', 'poison'], ['poisoned', 'live', 'rotate'], ['live', 'frozen', 'freeze'], ['frozen', 'live', 'deposit'],
-  ['live', 'terminationPending', 'convict'], ['terminationPending', 'convicted', 'consuming fold']];
+const HUB = { keyUnknown: [56, 116], live: [236, 116], poisoned: [236, 30], frozen: [236, 200], terminationPending: [420, 116], keyTerminal: [600, 116] };
+const HUB_EDGES = [['keyUnknown', 'live', 'register'], ['live', 'poisoned', 'poison'], ['poisoned', 'live', 'rotate'], ['live', 'frozen', 'freeze'], ['frozen', 'live', 'deposit'],
+  ['live', 'terminationPending', 'convict'], ['terminationPending', 'keyTerminal', 'consuming fold']];
 function renderHub(word) {
   const svg = $('hub'); if (!svg) return;
   clear(svg); svg.setAttribute('viewBox', '0 0 640 236');
@@ -1487,10 +1487,10 @@ function renderHub(word) {
   m.append(s('path', { d: 'M 0 0 L 10 5 L 0 10 z', fill: 'var(--muted)' })); defs.append(m); svg.append(defs);
   for (const k of Object.keys(HUB)) {
     const { x, y } = pt(k), on = k === word;
-    svg.append(s('rect', { class: 'room' + (on ? ' on' : '') + (k === 'convicted' ? ' sealed' : ''), x: x - W / 2, y: y - Hh / 2, width: W, height: Hh, rx: 9, dataset: { state: k } }));
-    svg.append(s('text', { class: on ? 'on' : '', x, y: y + 4 }, STATE_WORDS[k] + (k === 'convicted' ? ' · sealed' : '')));
+    svg.append(s('rect', { class: 'room' + (on ? ' on' : '') + (k === 'keyTerminal' ? ' sealed' : ''), x: x - W / 2, y: y - Hh / 2, width: W, height: Hh, rx: 9, dataset: { state: k } }));
+    svg.append(s('text', { class: on ? 'on' : '', x, y: y + 4 }, STATE_WORDS[k] + (k === 'keyTerminal' ? ' · sealed' : '')));
   }
-  svg.append(s('text', { class: 'hub-hint', x: 10, y: 228 }, 'Live, Poisoned, Frozen: the active room (one UTxO), each with a door back; there is no exit but conviction · Pending: awaiting its consuming Registry fold · Convicted: sealed.'));
+  svg.append(s('text', { class: 'hub-hint', x: 10, y: 228 }, 'Live, Poisoned, Frozen: the active room (one UTxO), each with a door back; there is no exit but conviction · Pending: awaiting its consuming Registry fold · Key terminal: sealed.'));
 }
 function renderCheckpoint() {
   const sess = cur(), p = sess.params, l = liveOf(sess.state);
@@ -1500,7 +1500,7 @@ function renderCheckpoint() {
   const dat = clear($('datum'));
   const cell = (k, v) => h('div', {}, h('div', { class: 'lbl' }, k), h('div', { class: 'v' }, v));
   if (l) dat.append(cell('sequence', l.sn), cell('epoch', l.epoch), cell('poisoned', l.poisoned ? 'yes' : 'no'), cell('born at', l.bornAt), cell('refund to', nameOf(l.refundTo) + ' (' + l.refundTo + ')'));
-  else if (stateKind(sess.state) === 'convicted') dat.append(cell('the mark', 'convicted, forever'), cell('held', 'nothing'));
+  else if (stateKind(sess.state) === 'keyTerminal') dat.append(cell('the mark', 'key terminal, forever'), cell('held', 'nothing'));
   else if (stateKind(sess.state) === 'terminationPending') { const c = sess.state.terminationPending.h; dat.append(cell('output', 'representative + min-ADA retained'), cell('registry key', 'active'), cell('key state epoch', c.epoch), cell('sn', c.sn), cell('next', 'associated consuming Registry fold')); }
   else dat.append(cell('datum', 'none'));
   const bars = clear($('bars'));
@@ -1530,7 +1530,7 @@ function renderCast() {
   $('keri-lbl').hidden = !off.keri.length;
   for (const k of off.keri) {
     const have = envHas(sess.env, Object.keys(k.row)[0], k.row[Object.keys(k.row)[0]]);
-    ka.append(h('button', { type: 'button', class: 'ev-quick', title: k.hint, disabled: have || stateKind(sess.state) === 'convicted',
+    ka.append(h('button', { type: 'button', class: 'ev-quick', title: k.hint, disabled: have || stateKind(sess.state) === 'keyTerminal',
       onclick: () => { adoptTree(treeAddEvidence(currentTree(), k.row).tree, true); render(); } }, (have ? '✓ ' : '+ ') + k.label));
   }
 }
@@ -1660,7 +1660,7 @@ function arrow(ctx, x, yFrom, yTo, color) {
 }
 
 /* ---- the theorem lamps ----------------------------------------------------- */
-const MUTANTS = {"T15":["CP-01 freeze without short pool","CP-36 preserved helper fault, current observation"],"T5":["CP-01 freeze without short pool","CP-02 freeze twice","CP-03 poison twice","CP-05 live conviction without proof","CP-09 deposit fails to refill","CP-10 unpaid deposit changes age","CP-11 deposit brings full bond","CP-12 deposit uses keep intent","CP-13 rotation ignores signed address","CP-30 preserved helper fault, current observation","CP-31 preserved helper fault, current observation"],"T6":["CP-02 freeze twice","CP-08 live conviction drops freeze bond","CP-09 deposit fails to refill","CP-11 deposit brings full bond","CP-12 deposit uses keep intent","CP-13 rotation ignores signed address","CP-14 preserved helper fault, current observation","CP-38 preserved helper fault, current observation"],"T4":["CP-03 poison twice","CP-39 current quorum rotates without next keys"],"T14":["CP-04 topup changes age"],"T12":["CP-05 live conviction without proof","CP-08 live conviction drops freeze bond"],"T16":["CP-14 preserved helper fault, current observation","CP-31 preserved helper fault, current observation","CP-39 current quorum rotates without next keys"],"T10":["CP-10 unpaid deposit changes age","CP-36 preserved helper fault, current observation"],"T8":["CP-32 replacement fault: pending key prematurely retired; the parked-key fault is retired with the parked state","CP-33 replacement fault: completed conviction active instead of permanently retired","CP-35 replacement fault: conviction touches the leaf; the close fault is retired with the close"]};
+const MUTANTS = {"T15":["CP-01 freeze without short pool","CP-36 preserved helper fault, current observation"],"T5":["CP-01 freeze without short pool","CP-02 freeze twice","CP-03 poison twice","CP-05 live conviction without proof","CP-09 deposit fails to refill","CP-10 unpaid deposit changes age","CP-11 deposit brings full bond","CP-12 deposit uses keep intent","CP-13 rotation ignores signed address","CP-30 preserved helper fault, current observation","CP-31 preserved helper fault, current observation"],"T6":["CP-02 freeze twice","CP-08 live conviction drops freeze bond","CP-09 deposit fails to refill","CP-11 deposit brings full bond","CP-12 deposit uses keep intent","CP-13 rotation ignores signed address","CP-14 preserved helper fault, current observation","CP-38 preserved helper fault, current observation"],"T4":["CP-03 poison twice","CP-39 current quorum rotates without next keys"],"T14":["CP-04 topup changes age"],"T12":["CP-05 live conviction without proof","CP-08 live conviction drops freeze bond"],"T16":["CP-14 preserved helper fault, current observation","CP-31 preserved helper fault, current observation","CP-39 current quorum rotates without next keys"],"T10":["CP-10 unpaid deposit changes age","CP-36 preserved helper fault, current observation"],"T8":["CP-32 replacement fault: pending key made terminal too early; the parked-key fault is retired with the parked state","CP-33 replacement fault: completed conviction leaves the key active instead of terminal","CP-35 replacement fault: conviction touches the leaf; the close fault is retired with the close"]};
 function renderLedger() {
   const sess = cur();
   // the latest transition at or before the cursor: its theorems stay lit while the slot moves

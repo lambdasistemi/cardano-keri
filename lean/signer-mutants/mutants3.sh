@@ -4,9 +4,9 @@
 : "${MUT:?the work directory: lean/ (a copy of the project), pristine/Signer (a copy of lean/CardanoKeri/Signer), log/}"
 export MUT
 ONE=$MUT/one.sh
-m() { local id=$1; shift; printf '%s\n' "$@" | $ONE $id; }
+. "$MUT/rows.sh" || exit 1
+m() { local id=$1; shift; ran+="$id "; printf '%s\n' "$@" | $ONE $id || failed+=("$id"); }
 S=Statements.lean; H=Shapes.lean; P=Protection.lean
-only() { [ -z "${ONLY:-}" ] || [[ " $ONLY " == *" $1 "* ]]; }
 mu() { only "$1" && m "$@"; }
 
 APP_P='  DonationIs (requiredTreasury i release o) o'
@@ -29,3 +29,4 @@ mu D8-donation-at-most $S 'def DonationIs (dues : Nat) (o : Observation) : Prop 
 mu D9-flow-donation-one $S 'def flowDonation (flow : Flow) : Nat := ({ base := flow } : Suspension.SFlow).donation' 'def flowDonation (flow : Flow) : Nat := ({ base := flow } : Suspension.SFlow).donation + 1'
 # --- the protection statement
 mu D10-protection-dues-dropped $P '    fee + dues' '    fee'
+finish

@@ -18,6 +18,9 @@ namespace CardanoKeri.Signer
 open Singular SingularApplicationHeld
 open CardanoKeri.Application CardanoKeri.Signer.Run
 
+/-- An alteration of a transaction. It leaves the number of redeemers as it is: the number is that of
+the transaction before the edit. An added foreign script that is native has no redeemer, and no
+signer rule reads the number. -/
 structure Edit where
   inputs : List ObservedOutput → List ObservedOutput := id
   outputs : List ObservedOutput → List ObservedOutput := id
@@ -39,8 +42,9 @@ def Edit.applyFold (e : Edit) (f : FoldObservation) : FoldObservation :=
 
 /-- Editing the fold and then adapting it is adapting it and then editing. -/
 theorem Edit.adapted_apply (e : Edit) (f : FoldObservation) (rec_ : ObservedOutput)
-    (donation : Nat) :
-    adapted (e.applyFold f) rec_ donation = e.apply (adapted f rec_ donation) := rfl
+    (donation redeemers : Nat) :
+    adapted (e.applyFold f) rec_ donation redeemers =
+      e.apply (adapted f rec_ donation redeemers) := rfl
 
 /-- Change the last output: every transaction of the run returns the payer's change there. -/
 def changeLast (g : ObservedOutput → ObservedOutput) (outputs : List ObservedOutput) :

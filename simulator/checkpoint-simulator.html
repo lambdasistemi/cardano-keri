@@ -4264,7 +4264,7 @@ wire();
 render();
 if (/[?&]selftest=1/.test(location.search)) runSelftest();
 /* @@SYSTEM@@ */
-/* System source bindings: {"checkpoint-simulator-core.mjs":"235717dd8d38f9c42608eeb2cc637790790299b15ee5d4136ebcc534de3fbe80","registry-simulator-core.mjs":"22bfb5eab5652531bc0c0b0bcc7cfce2d8fc37d8d53ff0ff41fff87e35503f65","checkpoint-system-core.mjs":"9ac138b18ba8d8bfc068d273f155f00469708c8d0bd8816a4b3916a89e74a243","checkpoint-system-properties.mjs":"cc9ac05bcdd9677a4f3a6782a20add18af49fae3697f9eeaf1030d6889c7b131","consumer-core.mjs":"83c623e203ff8cc6a7b695731904c5abc10ede4d0553ae55d87d0bba8004b4f1","consumer-properties.mjs":"abf7507b889b2090af08cf418246bf389f16aa53dec0ad2d21bba69dac895ae3","checkpoint-system-corpus.json":"c5c5ac464a75a52c2f7947f3492b93942394dbbca1cde33e5cf51cfdc8e891fa","joint-witness-traces.mjs":"9bb75b04dd2bec91bd6a6a58a4421907f6b846f1289144ea7b6de1527bacd703","../lean/joint-witness-vectors.json":"02c741c50987856a630b4555b1c389f8e4a0ba66c86673eadeb3ffc773a778b2","checkpoint-system-page.mjs":"bfe2eef24b3a2ba715618deeb0823210858fc965d78f9ef5712a9845b90d4380","consumer-corpus.json":"24c9356950d2a219a6252f61f967fa933a7afcc08a47af8b1c17bcf814cfb23b","consumer-page.mjs":"3046edbb705dc58c5c0dc32875b520259afec38c5bb914ef44a86e8b567a46b4"} */
+/* System source bindings: {"checkpoint-simulator-core.mjs":"235717dd8d38f9c42608eeb2cc637790790299b15ee5d4136ebcc534de3fbe80","registry-simulator-core.mjs":"22bfb5eab5652531bc0c0b0bcc7cfce2d8fc37d8d53ff0ff41fff87e35503f65","checkpoint-system-core.mjs":"9ac138b18ba8d8bfc068d273f155f00469708c8d0bd8816a4b3916a89e74a243","checkpoint-system-properties.mjs":"3c74a0e43d8d590319cfc34efbe356bb7fae4c46ed07a4c15e97e5cc61aacaff","consumer-core.mjs":"83c623e203ff8cc6a7b695731904c5abc10ede4d0553ae55d87d0bba8004b4f1","consumer-properties.mjs":"abf7507b889b2090af08cf418246bf389f16aa53dec0ad2d21bba69dac895ae3","checkpoint-system-corpus.json":"c5c5ac464a75a52c2f7947f3492b93942394dbbca1cde33e5cf51cfdc8e891fa","joint-witness-traces.mjs":"9bb75b04dd2bec91bd6a6a58a4421907f6b846f1289144ea7b6de1527bacd703","../lean/joint-witness-vectors.json":"02c741c50987856a630b4555b1c389f8e4a0ba66c86673eadeb3ffc773a778b2","checkpoint-system-page.mjs":"bfe2eef24b3a2ba715618deeb0823210858fc965d78f9ef5712a9845b90d4380","consumer-corpus.json":"24c9356950d2a219a6252f61f967fa933a7afcc08a47af8b1c17bcf814cfb23b","consumer-page.mjs":"3046edbb705dc58c5c0dc32875b520259afec38c5bb914ef44a86e8b567a46b4"} */
 (()=>{
 const C={
   hasOutput, representativeHeld,
@@ -4947,9 +4947,10 @@ function systemProperties(cell,result=cell.result) {
   // commitment entitles its payee at the new output exactly when it did at the old.
   const live=s=>stateKind(s)==='present'?s.present.l:null,was=live(old.state),now=live(next.state);
   const kept=accepted&&kind==='local'&&!!was&&!!now&&!equal(was,now)&&was.epoch===now.epoch&&was.sn===now.sn&&before.commitments.length>0;
+  // Three times per commitment; the row holds only when that many comparisons were made and all agreed.
   row('sys_commitment_survives_key_state_step',kept,()=>equal(after.commitments,before.commitments)&&
-    before.commitments.every(o=>[o.eligibleAfter,o.expiresAt,command.now].every(t=>
-      entitles(evidenceFor(cell.env,command.aid),o,now,o.payee,t,command.aid)===entitles(evidenceFor(cell.env,command.aid),o,was,o.payee,t,command.aid))));
+    before.commitments.flatMap(o=>[o.eligibleAfter,o.expiresAt,command.now].filter(t=>
+      entitles(evidenceFor(cell.env,command.aid),o,now,o.payee,t,command.aid)===entitles(evidenceFor(cell.env,command.aid),o,was,o.payee,t,command.aid))).length===before.commitments.length*3);
   // A conviction revealing a commitment that names another deployment is refused.
   const revealed=kind==='local'&&actionKind(command.action)==='convict'?command.action.convict.commitment:null;
   row('sys_conviction_refused_for_other_deployment',!!revealed&&revealed.deployment!==before.deployment,()=>!accepted);

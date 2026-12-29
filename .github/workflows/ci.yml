@@ -615,11 +615,9 @@ jobs:
           echo "CONVICTION: $CONVICTION (wanted success)"
           test "$CONVICTION" = success
 
-  lean:
-    name: Lean (Checkpoint sole spec + retirement ledger)
+  lean-proofs:
+    name: Lean proofs and ledgers
     needs: lean-singular-dependency
-    # This existing status is required by main's branch protection. A failed
-    # dependency must fail it explicitly, rather than becoming a skipped job.
     if: always()
     runs-on: nixos
     steps:
@@ -727,6 +725,49 @@ jobs:
             singular-dependency-build.log
             singular-dependency-receipts/
           retention-days: 14
+
+  simulator-gates:
+    name: Simulator gates
+    needs: lean-singular-dependency
+    runs-on: nixos
+    steps:
+      - uses: actions/checkout@v6
+      - uses: cachix/cachix-action@v15
+        with:
+          name: paolino
+          authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
+      - name: Build the Lean project
+        working-directory: lean
+        run: nix shell --no-write-lock-file .#lean github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#git --command lake build
+      # The consumer page in a real browser, with the browser and Playwright of the pinned
+      # nixpkgs; the check also turns itself red with an empty corpus and with a page that
+      # lacks one query of the corpus.
+      - name: Consumer page browser check
+        run: nix shell --no-write-lock-file github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils --command bash simulator/check-browser.sh "$RUNNER_TEMP/consumer-browser"
+
+      # The simulator gates, each with its self-test; a red gate fails this job. Every gate
+      # compares what it ran with what it found.
+      - name: Simulator gates and their self-tests
+        run: nix shell --no-write-lock-file path:./lean#lean github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#bash github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#coreutils github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#git github:NixOS/nixpkgs/753cc8a3a87467296ddd1fa93f0cc3e81120ee46#nodejs --command bash simulator/check-gates.sh
+
+  lean:
+    name: Lean (Checkpoint sole spec + retirement ledger)
+    needs: [lean-singular-dependency, lean-proofs, simulator-gates]
+    # This existing status is required by main's branch protection. A failed
+    # dependency must fail it explicitly, rather than becoming a skipped job.
+    if: always()
+    runs-on: nixos
+    steps:
+      - name: Every Lean job succeeded
+        env:
+          DEPENDENCY: ${{ needs.lean-singular-dependency.result }}
+          PROOFS: ${{ needs.lean-proofs.result }}
+          SIMULATOR: ${{ needs.simulator-gates.result }}
+        run: |
+          for job in DEPENDENCY PROOFS SIMULATOR; do
+            echo "$job: ${!job} (wanted success)"
+            test "${!job}" = success
+          done
 
   blake3-spike:
     name: BLAKE3 spike (Aiken 1.1.23)

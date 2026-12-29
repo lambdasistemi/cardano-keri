@@ -1,8 +1,8 @@
 {
   "version": 3,
   "model": "CardanoKeri.Registry.stepFn",
-  "surfaceSha256": "1f9260598360c27d50ba0ca6e6968c62f39b3e8d5b80f05df98c876574f419eb",
-  "storiesMarkdownSha256": "c90a9cdb692a56792e27b54703f2d9b978e1d43497e52daf7139ee7948ea8888",
+  "surfaceSha256": "9e98155bfd4de47ced6b2e91681614ef9705af1dd1bd4d3564a9f603ffef153e",
+  "storiesMarkdownSha256": "097255d009ad0ea0f585c9644b9d9440231066b34ba8609c14c057b31689b3dd",
   "clauses": [
     {
       "story": 1,

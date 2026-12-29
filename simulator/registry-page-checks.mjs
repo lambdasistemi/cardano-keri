@@ -19,6 +19,15 @@ export function checkPage(html, exhaustive=true) {
   pick(1);assert.equal(RS.app.story.id,1);assert(d.querySelector('#tree .node.punch .star'),'punchline');
   assert(d.querySelector('#next-moves .mover.spot .act.glow'),'story spotlight');
   assert(d.querySelector('#next-moves .mover.folded'),'folded cast');$('unfold').click();assert(!d.querySelector('#next-moves .mover.folded'));
+  // the box of the drawing says what is presented: one line an entry, three at most, and how many there are
+  const evidenceBox=where=>{
+    const entries=Object.values(RS.cur().env).reduce((n,xs)=>n+xs.length,0);
+    const [title,...lines]=[...d.querySelectorAll('#scene [data-obj="tray"] text')].map(t=>t.textContent);
+    assert.equal(lines.length,Math.max(1,Math.min(3,entries)),`${where} evidence box: lines shown for ${entries} entries`);
+    assert(!entries||title.includes(`${entries} entr`),`${where} evidence box: title «${title}» does not say it holds ${entries}`);
+    assert(lines.every(line=>line.length<=52),`${where} evidence box: a line too long for the box: ${lines}`);
+    return lines;
+  };
   const played=RS.SCENARIOS.map(s=>s.id);
   let walked=0;
   if(exhaustive)for(const id of played) {
@@ -26,7 +35,9 @@ export function checkPage(html, exhaustive=true) {
     assert.equal($('tree').querySelectorAll('.node').length,expected.nodes.length,'node census');
     let exact=0;
     for(const node of each('story tree nodes clicked',expected.nodes)){d.querySelector(`#tree .node[data-node="${node.id}"]`).dispatchEvent(new w.Event('click'));
-      assert.equal(RS.app.cursor,node.id,'tree click');assert(equal(RS.cur().state,node.session.state),`story ${id}/${node.id} complete state`);
+      assert.equal(RS.app.cursor,node.id,'tree click');
+      evidenceBox(`story ${id}/${node.id}`);
+      assert(equal(RS.cur().state,node.session.state),`story ${id}/${node.id} complete state`);
       assert(!d.querySelector('#ledger .broken'),`story ${id}/${node.id} broken property`);
       if(node.record){assert(d.querySelector('#ledger [data-id="T7"].lit'),`story ${id}/${node.id} no exact oracle match`);exact++;}
     }
@@ -36,6 +47,14 @@ export function checkPage(html, exhaustive=true) {
   assert.equal(RS.cur().state.terminations.length,0);assert.equal(RS.cur().state.trie.filter(([,l])=>l.known?.s==='terminal').length,2);
   const exported=RS.exportCurrentBranchDsl(),sc=parseScenarioDsl(exported).scenario;assert(checkScenario(sc).ok,'export full-result replay');
   RS.loadScenarioDsl(exported,'exported');assert(!/invalid|mismatch/.test($('dsl-diag').textContent),'export reload');
+  $('btn-reset').click();assert.equal(RS.app.nodes.length,1);
+  // free play, one entry of each kind of evidence: no story step holds this
+  for(const kind of each('kinds of evidence ticked',['convictions','convictionTransactions','bookings'])){
+    const box=d.querySelector(`input[data-ev="${kind}"][data-aid="11"]`);
+    if(!box.checked){box.checked=true;box.dispatchEvent(new w.Event('change'));}
+  }
+  assert.deepEqual(Object.values(RS.cur().env).map(xs=>xs.length),[1,1,1],'free play: one entry of each kind');
+  assert.deepEqual(evidenceBox('free play').map(line=>line.split(' · ')[0]),['signed rival','conviction mint','booking mint'],'free play: the box names each kind');
   $('btn-reset').click();assert.equal(RS.app.nodes.length,1);
   const ev=(actor,kind)=>{const btn=d.querySelector(`#next-moves .ev-quick[data-actor="${actor}"][data-ev="${kind}"]`);assert(btn,`evidence ${actor}/${kind}`);btn.click();};
   const move=(actor,kind)=>{const btn=d.querySelector(`#next-moves .act[data-actor="${actor}"][data-kind="${kind}"]`);assert(btn,`move ${actor}/${kind}`);btn.click();assert(!$('act-submit').disabled,'disabled submit');$('act-submit').click();assert(RS.node(RS.app.cursor).record?.result.ok,`refused ${kind}`);};

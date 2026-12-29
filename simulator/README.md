@@ -139,6 +139,7 @@ node simulator/checkpoint-simulator-trace-gate.mjs
 node simulator/checkpoint-simulator-trace-gate.mjs --selftest
 node simulator/registry-simulator-trace-gate.mjs
 node simulator/registry-simulator-trace-gate.mjs --selftest
+node simulator/page-text-gate.mjs --selftest                   # what the built pages show, at every step of every story
 ```
 
 The step "Exact consumer model and simulator" of the job `lean-proofs` runs

@@ -91,13 +91,15 @@ class ClassList {
 }
 
 class CanvasContext {
-  constructor() { this.calls = 0; }
+  constructor() { this.calls = 0; this.texts = []; }   // texts: what was written since the last clearRect
 }
 function makeContext() {
   const ctx = new CanvasContext();
   return new Proxy(ctx, {
     get(t, p) {
       if (p in t) return t[p];
+      if (p === 'fillText' || p === 'strokeText') return s => { t.calls++; t.texts.push(String(s)); };
+      if (p === 'clearRect') return () => { t.calls++; t.texts.length = 0; };
       if (p === 'measureText') return s => ({ width: String(s).length * 6 });
       if (p === 'createLinearGradient' || p === 'createRadialGradient') return () => ({ addColorStop() {} });
       if (p === 'getImageData') return () => ({ data: new Uint8ClampedArray(4) });

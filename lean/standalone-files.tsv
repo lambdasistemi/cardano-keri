@@ -49,3 +49,4 @@ retained-parking/ReviewedContracts.lean	check		Run by scripts/check-lean-traceab
 rotation-successor-mutants/Probes.lean	check		The unchanged baseline of the campaign beside it.
 spend-mutants/Probes.lean	check		The unchanged baseline of the campaign beside it.
 whole-address-mutants/Probes.lean	check		The unchanged baseline of the campaign beside it.
+names/Compare.lean	check		The comparison of two builds of the model under a map of names; names/run.sh runs it in the Names job.

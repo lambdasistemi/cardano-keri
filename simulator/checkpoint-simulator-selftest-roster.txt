@@ -38,7 +38,7 @@ structural row m-consumableB: the consumer’s Bool mirror drops the freeze bit 
 pending consumer observation admits custody
 pending custody observation drops its representative
 structural row m-held-dreg: held() returns no conviction bond for a present checkpoint (T10_bonds_are_observable must red)
-structural row m-held-convicted: held() returns a pool for a convicted identity (convicted_holds_no_bonds_or_pool must red)
+structural row m-held-key-terminal: held() returns a pool for a key-terminal state (key_terminal_holds_no_bonds_or_pool must red)
 the stored template drifts from the page (page.css with one rule changed)
 page with its tree removed
 page with its scene removed
@@ -76,7 +76,7 @@ checkpoint vacuity: row loop suppressed
 checkpoint scenarios: no other leaf compared
 checkpoint scenarios: the core steps no scenario
 checkpoint scenarios: no guard hypothesis examined
-checkpoint scenarios: no convicted state attempted
+checkpoint scenarios: no key-terminal state attempted
 checkpoint self-test: wrong inversion mappings skipped
 checkpoint self-test: control list emptied
 checkpoint self-test: control loop suppressed
@@ -150,7 +150,7 @@ checkpoint-simulator-scenario-gate.mjs: loop «registered AIDs looked for among 
 checkpoint-simulator-scenario-gate.mjs: loop «live fields compared across a claimed step» handed nothing
 checkpoint-simulator-scenario-gate.mjs: loop «moves offered in pending custody» handed nothing
 checkpoint-simulator-scenario-gate.mjs: loop «story numbers held in order» handed nothing
-checkpoint-simulator-scenario-gate.mjs: loop «theorems of an attempt from Convicted» handed nothing
+checkpoint-simulator-scenario-gate.mjs: loop «theorems of an attempt from Key terminal» handed nothing
 checkpoint-simulator-scenario-gate.mjs: loop «refusal reasons looked for among the asserted» handed nothing
 checkpoint-simulator-scenario-gate.mjs: loop «asserted reasons looked for in the core» handed nothing
 checkpoint-simulator-scenario-gate.mjs: loop «refusal reasons explained» handed nothing

@@ -6,7 +6,7 @@ import {createWindow} from './checkpoint-simulator-minidom.mjs';
 import {playStory} from './registry-simulator-backend.mjs';
 import {equal,canonical} from './registry-economic-core.mjs';
 import {checkScenario} from './registry-simulator-core.mjs';
-import {parseScenarioDsl} from './scenario-dsl.mjs';
+import {parseScenarioDsl,scenarioToDsl} from './scenario-dsl.mjs';
 import {each,executedAll} from './gate-counts.mjs';
 const read=name=>readFileSync(new URL(name,import.meta.url),'utf8');
 export function checkPage(html, exhaustive=true) {
@@ -47,6 +47,22 @@ export function checkPage(html, exhaustive=true) {
   assert.equal(RS.cur().state.terminations.length,0);assert.equal(RS.cur().state.trie.filter(([,l])=>l.known?.s==='terminal').length,2);
   const exported=RS.exportCurrentBranchDsl(),sc=parseScenarioDsl(exported).scenario;assert(checkScenario(sc).ok,'export full-result replay');
   RS.loadScenarioDsl(exported,'exported');assert(!/invalid|mismatch/.test($('dsl-diag').textContent),'export reload');
+  // a pasted story may hold evidence that shows nothing: the first story with no signature and no mint where it
+  // opens, and its own evidence kept for its step and forks, which replay as before
+  const pasted=parseScenarioDsl(read('./registry-simulator-scenarios/01-alice-requests.dsl')).scenario,full=pasted.env;
+  const emptied=structuredClone(Object.fromEntries(Object.entries(full).map(([kind,entries])=>[kind,entries.slice(0,1)])));
+  emptied.convictions[0].comparison.rival.signatures=[];
+  emptied.convictionTransactions[0].observation.transaction.mint=[];
+  emptied.bookings[0].assets.mint=[];
+  pasted.env=emptied;
+  for(const part of [pasted.steps[0],...pasted.forks])part.env??=full;
+  assert(checkScenario(pasted).ok,'the story with emptied evidence replays');
+  RS.loadScenarioDsl(scenarioToDsl('registry',pasted),'emptied');
+  assert(!/invalid|mismatch/.test($('dsl-diag').textContent),'emptied evidence loads: '+$('dsl-diag').textContent);
+  assert(equal(RS.cur().env,emptied),'the page opens on the emptied evidence');
+  const claimed=evidenceBox('emptied evidence').filter(line=>/signed|mint/.test(line));
+  assert.deepEqual(claimed,[],'evidence box: a line says of an entry what it does not hold: '+claimed.join('; '));
+  assert(!/signed/.test($('evbody').textContent),'evidence drawer: a rival with no signature is called signed');
   $('btn-reset').click();assert.equal(RS.app.nodes.length,1);
   // free play, one entry of each kind of evidence: no story step holds this
   for(const kind of each('kinds of evidence ticked',['convictions','convictionTransactions','bookings'])){
@@ -54,7 +70,7 @@ export function checkPage(html, exhaustive=true) {
     if(!box.checked){box.checked=true;box.dispatchEvent(new w.Event('change'));}
   }
   assert.deepEqual(Object.values(RS.cur().env).map(xs=>xs.length),[1,1,1],'free play: one entry of each kind');
-  assert.deepEqual(evidenceBox('free play').map(line=>line.split(' · ')[0]),['signed rival','conviction mint','booking mint'],'free play: the box names each kind');
+  assert.deepEqual(evidenceBox('free play').map(line=>line.split(' · ')[0]),['rival for AID 11','conviction transaction','booking transaction 100'],'free play: the box names each kind');
   $('btn-reset').click();assert.equal(RS.app.nodes.length,1);
   const ev=(actor,kind)=>{const btn=d.querySelector(`#next-moves .ev-quick[data-actor="${actor}"][data-ev="${kind}"]`);assert(btn,`evidence ${actor}/${kind}`);btn.click();};
   const move=(actor,kind)=>{const btn=d.querySelector(`#next-moves .act[data-actor="${actor}"][data-kind="${kind}"]`);assert(btn,`move ${actor}/${kind}`);btn.click();assert(!$('act-submit').disabled,'disabled submit');$('act-submit').click();assert(RS.node(RS.app.cursor).record?.result.ok,`refused ${kind}`);};

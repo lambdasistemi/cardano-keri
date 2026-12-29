@@ -199,11 +199,12 @@ function drawScene() {
   holders.slice(0,3).forEach((c,i)=>{const x=288+i*143;layout['ckpt:'+c.aid]={x:x+65,y:290};parts.push(box('ckpt:'+c.aid,x,240,138,'AID '+c.aid,[c.state,'token '+c.token+(c.k?' · '+c.k.epoch+'/'+c.k.sn:''),'retained '+c.min],'ck'));});
   if(!holders.length)parts.push(s('text',{class:'hint',x:305,y:290},'No retained carrier or booked termination'));
   parts.push(box('validator',300,395,400,'Transaction judgment',['admit or refuse these complete observations'],'tray'));
-  // one line an entry of the evidence, in the words of the evidence drawer; one of each kind first, so three lines show what is presented
+  // one line an entry of the evidence, named for what it is in the table and saying nothing of what it holds; one of
+  // each kind first, so three lines show what is presented
   const at=ref=>'output '+ref.tx+'#'+ref.index;
-  const kinds=[sess.env.convictions.map(r=>'signed rival · AID '+r.comparison.tip.aid+' · '+at(r.output)),
-    sess.env.convictionTransactions.map(r=>'conviction mint · '+at(r.output)),
-    sess.env.bookings.map(b=>'booking mint · transaction '+b.identity)];
+  const kinds=[sess.env.convictions.map(r=>'rival for AID '+r.comparison.tip.aid+' · '+at(r.output)),
+    sess.env.convictionTransactions.map(r=>'conviction transaction · '+at(r.output)),
+    sess.env.bookings.map(b=>'booking transaction '+b.identity)];
   const rows=[];
   for(let i=0;kinds.some(lines=>i<lines.length);i++)for(const lines of kinds)if(i<lines.length)rows.push(lines[i]);
   const held=rows.length ? ' · '+(rows.length>3?'3 of ':'')+rows.length+(rows.length===1?' entry':' entries') : '';
@@ -504,7 +505,7 @@ function renderEvidence() {
     const booking=actor && offersFor(actor,currentTree()).keri.find(k=>k.row.bookings)?.row.bookings[0];
     const production=A.sampleConviction(read.output,aid);
     tb.append(h('tr',{},h('td',{},aid),h('td',{},booking?cb('bookings',booking,'transaction '+booking.identity,aid):''),
-      h('td',{},cb('convictions',read,'signed rival',aid)),h('td',{},cb('convictionTransactions',production,read.output.tx+'#'+read.output.index,aid))));
+      h('td',{},cb('convictions',read,'rival',aid)),h('td',{},cb('convictionTransactions',production,read.output.tx+'#'+read.output.index,aid))));
   }
   tbl.append(tb);clear($('evbody')).append(tbl);
 }

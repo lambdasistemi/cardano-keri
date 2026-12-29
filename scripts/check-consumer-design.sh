@@ -8,6 +8,8 @@ node simulator/checkpoint-simulator-build.mjs --check
 consumer_mutation_receipts=$(mktemp -d)
 trap 'rm -rf -- "$consumer_mutation_receipts"' EXIT
 node simulator/consumer-js-mutants.mjs "$consumer_mutation_receipts"
+# The same conditions changed in the model's own definitions, each refused.
+node simulator/consumer-model-mutants.mjs "$consumer_mutation_receipts/model"
 # The protected replay and advance rows come directly from the accepted Lean predicates.
 (
   cd lean

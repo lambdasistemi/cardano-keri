@@ -21,3 +21,4 @@ run simulator/checkpoint-simulator-trace-gate.mjs
 run simulator/checkpoint-simulator-trace-gate.mjs --selftest
 run simulator/registry-simulator-trace-gate.mjs
 run simulator/registry-simulator-trace-gate.mjs --selftest
+run simulator/page-text-gate.mjs --selftest

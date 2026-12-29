@@ -25,6 +25,12 @@ async function selftest(bindings,page){
   const handler="$('act-submit').addEventListener('click', submitPending);";
   assert(page.includes(handler),'submit mutation target');
   assert.throws(()=>checkPage(page.replace(handler,"$('act-submit').addEventListener('click', () => {});"),false),/refused bookRegistration/,'disabled submit control');
+  const counted="(rows.length>3?'3 of ':'')+rows.length";
+  assert(page.includes(counted),'evidence count mutation target');
+  assert.throws(()=>checkPage(page.replace(counted,"(rows.length>3?'3 of ':'')+3")),/evidence box: title .* does not say it holds/,'wrong evidence count control');
+  const neutral="'rival for AID '";
+  assert(page.includes(neutral),'evidence words mutation target');
+  assert.throws(()=>checkPage(page.replace(neutral,"'signed rival · AID '"),false),/evidence box: a line says of an entry/,'a signature claimed of an entry control');
   const temp=mkdtempSync(join(process.env.TMPDIR||tmpdir(),'registry-scenario-v3-'));
   console.log('Checker control folder, kept only if the control fails: '+temp);
   for(const file of ['registry-properties.mjs','registry-property-checks.mjs','gate-counts.mjs','registry-economic-core.mjs','registry-wire.mjs','attestation.mjs','checkpoint-conviction.mjs','registry-simulator-core.mjs','registry-simulator-backend.mjs','registry-simulator-corpus.json'])cpSync(join(HERE,file),join(temp,file));
@@ -36,7 +42,7 @@ async function selftest(bindings,page){
   writeFileSync(join(temp,'checker.log'),control.stdout+control.stderr);writeFileSync(join(temp,'checker.exit'),String(control.status)+'\n');
   assert.equal(control.status,1,'lying property survived');assert(/fabricated conclusion not detected/.test(control.stderr),'checker failed for unrelated reason');
   rmSync(temp,{recursive:true,force:true});
-  console.log(`${count} source/story controls, two page-control failures and one compiled lying-property control detected.`);
+  console.log(`${count} source/story controls, four page-control failures and one compiled lying-property control detected.`);
 }
 try{
   const bindings=loadBindings(),surface=freshSurface();

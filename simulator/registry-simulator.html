@@ -504,7 +504,7 @@
 </main>
 <pre id="selftest-out" hidden></pre>
 <script>
-/* Source bindings: {"registry-economic-core.mjs":"1c7a0ef57ab060795b5862dc429082d3312d07b197972d84f910b962dca6c5c9","attestation.mjs":"6d1103d2deee6600f439fd32cb97c9df3672d431d816022b8bf25baff7a57876","checkpoint-conviction.mjs":"ccfd761b0bb64abd1af75db717c727ef9b3ac2832f5fbf1c8f60bfb22ef77aaa","registry-wire.mjs":"a7b15a9db1d83f41bc2dcdb068dc94dfe456274cada6b5994b11317f8ba6f736","registry-simulator-core.mjs":"22bfb5eab5652531bc0c0b0bcc7cfce2d8fc37d8d53ff0ff41fff87e35503f65","registry-fixtures.mjs":"056f3c2b8cbd162786816ffde95164bb89aa34af8a96a5d854f8fa7a4f87b5ac","registry-offers.mjs":"2fbce583fc56f4d79d60b848c3f90a228806c9b23bcfd6c3ede9b7aebacf502a","registry-properties.mjs":"cfb9c3c35befc3e181bf066c09c36fe01142ed472db3e9406eee61e9a6a71fa5","registry-simulator-backend.mjs":"efc7fba348331392a0f5bb62d60fdaa4e61cd3e00c614cd08c07941c4046bf10","scenario-dsl.mjs":"f99480d4eb074ac42c308d8c2d61fbaac782ceac1037971689ae45ac5a607922","registry-page.mjs":"ce99a4d56c9c85fa5450b826344c16c4421503848cd19c9653f13342df8f2146","registry-page-template.html":"d5ca60ba2aa54ccba503cd9d2592e4be6eae453b8f754b4001678451a8ce2864"} */
+/* Source bindings: {"registry-economic-core.mjs":"1c7a0ef57ab060795b5862dc429082d3312d07b197972d84f910b962dca6c5c9","attestation.mjs":"6d1103d2deee6600f439fd32cb97c9df3672d431d816022b8bf25baff7a57876","checkpoint-conviction.mjs":"ccfd761b0bb64abd1af75db717c727ef9b3ac2832f5fbf1c8f60bfb22ef77aaa","registry-wire.mjs":"a7b15a9db1d83f41bc2dcdb068dc94dfe456274cada6b5994b11317f8ba6f736","registry-simulator-core.mjs":"22bfb5eab5652531bc0c0b0bcc7cfce2d8fc37d8d53ff0ff41fff87e35503f65","registry-fixtures.mjs":"056f3c2b8cbd162786816ffde95164bb89aa34af8a96a5d854f8fa7a4f87b5ac","registry-offers.mjs":"2fbce583fc56f4d79d60b848c3f90a228806c9b23bcfd6c3ede9b7aebacf502a","registry-properties.mjs":"cfb9c3c35befc3e181bf066c09c36fe01142ed472db3e9406eee61e9a6a71fa5","registry-simulator-backend.mjs":"efc7fba348331392a0f5bb62d60fdaa4e61cd3e00c614cd08c07941c4046bf10","scenario-dsl.mjs":"f99480d4eb074ac42c308d8c2d61fbaac782ceac1037971689ae45ac5a607922","registry-page.mjs":"b22e8e4ac503bb4dd10d3d5775c4e1ae93e881773c45c1c8671029844cbd2895","registry-page-template.html":"d5ca60ba2aa54ccba503cd9d2592e4be6eae453b8f754b4001678451a8ce2864"} */
 'use strict';
 /* @@MODULE:E@@ sha256=1c7a0ef57ab060795b5862dc429082d3312d07b197972d84f910b962dca6c5c9 */
 const E = (() => {
@@ -401292,8 +401292,8 @@ const actorOfNode = n => n.actorId || null;
    (the folder, the reaper, the wallets). */
 const layout = {
   'actor:alice': { x: 80, y: 110 }, 'actor:bob': { x: 190, y: 110 }, witnesses: { x: 135, y: 200 }, 'actor:cora': { x: 80, y: 330 }, 'actor:mallory': { x: 190, y: 330 }, keri: { x: 135, y: 470 },
-  registry: { x: 400, y: 150 }, inbox: { x: 610, y: 150 }, 'ckpt:11': { x: 360, y: 330 }, 'ckpt:12': { x: 480, y: 330 }, 'ckpt:13': { x: 600, y: 330 }, ckpts: { x: 480, y: 330 },
-  validator: { x: 500, y: 460 }, tray: { x: 500, y: 545 }, clock: { x: 500, y: 40 },
+  registry: { x: 400, y: 150 }, inbox: { x: 610, y: 150 }, 'ckpt:11': { x: 360, y: 290 }, 'ckpt:12': { x: 480, y: 290 }, 'ckpt:13': { x: 600, y: 290 }, ckpts: { x: 480, y: 290 },
+  validator: { x: 500, y: 432 }, tray: { x: 500, y: 530 }, clock: { x: 500, y: 40 },
   'actor:hal': { x: 860, y: 110 }, 'actor:sam': { x: 860, y: 230 }, wallets: { x: 860, y: 360 },
 };
 const walletPos = i => ({ x: 862, y: 330 + i * 40 });
@@ -401323,11 +401323,19 @@ function drawScene() {
   const requests=pendingOf(sess);
   parts.push(box('inbox',510,65,203,'requests · '+requests.length,requests.slice(0,5).map(m=>m.kind+' · '+m.booking.request.key),'tray'));
   const holders=[...st.carriers.map(c=>({aid:c.aid,token:c.token,k:c.pendingSpend?.position,state:c.pendingSpend?'pending':'live',min:c.minAda})),...st.terminations.map(e=>({aid:e.payload.aid,token:e.payload.token,k:e.payload.spend.position,state:'booked termination',min:e.booking.request.contents.lovelace}))];
-  holders.slice(0,3).forEach((c,i)=>{const x=288+i*143;layout['ckpt:'+c.aid]={x:x+65,y:330};parts.push(box('ckpt:'+c.aid,x,280,138,'AID '+c.aid,[c.state,'token '+c.token+(c.k?' · '+c.k.epoch+'/'+c.k.sn:''),'retained '+c.min],'ck'));});
-  if(!holders.length)parts.push(s('text',{class:'hint',x:305,y:330},'No retained carrier or booked termination'));
-  parts.push(box('validator',300,423,400,'Transaction judgment',['admit or refuse these complete observations'],'tray'));
-  const rows=Object.entries(sess.env).flatMap(([key,xs])=>xs.map(x=>key+' '+(Array.isArray(x)?x.join('/') : x)));
-  parts.push(box('tray',300,505,400,'Evidence table',[rows.slice(0,3).join(' · ')||'none presented'],'tray'));
+  holders.slice(0,3).forEach((c,i)=>{const x=288+i*143;layout['ckpt:'+c.aid]={x:x+65,y:290};parts.push(box('ckpt:'+c.aid,x,240,138,'AID '+c.aid,[c.state,'token '+c.token+(c.k?' · '+c.k.epoch+'/'+c.k.sn:''),'retained '+c.min],'ck'));});
+  if(!holders.length)parts.push(s('text',{class:'hint',x:305,y:290},'No retained carrier or booked termination'));
+  parts.push(box('validator',300,395,400,'Transaction judgment',['admit or refuse these complete observations'],'tray'));
+  // one line an entry of the evidence, named for what it is in the table and saying nothing of what it holds; one of
+  // each kind first, so three lines show what is presented
+  const at=ref=>'output '+ref.tx+'#'+ref.index;
+  const kinds=[sess.env.convictions.map(r=>'rival for AID '+r.comparison.tip.aid+' · '+at(r.output)),
+    sess.env.convictionTransactions.map(r=>'conviction transaction · '+at(r.output)),
+    sess.env.bookings.map(b=>'booking transaction '+b.identity)];
+  const rows=[];
+  for(let i=0;kinds.some(lines=>i<lines.length);i++)for(const lines of kinds)if(i<lines.length)rows.push(lines[i]);
+  const held=rows.length ? ' · '+(rows.length>3?'3 of ':'')+rows.length+(rows.length===1?' entry':' entries') : '';
+  parts.push(box('tray',300,478,400,'Evidence table'+held,rows.length?rows.slice(0,3):['none presented'],'tray'));
   const bal=balancesAlong(pathTo(app.cursor).map(node));
   parts.push(box('wallets',750,340,230,'Application payments',Object.entries(bal).flatMap(([a,b])=>[nameOf(a),b.refunds+' returned · '+b.premium+' premium']),'wallet'));
   parts.push(s('g',{dataset:{obj:'clock',key:'clock'}},s('text',{class:'clock-t',x:500,y:45},'proposal slot '+(sess.now??0))));
@@ -401624,7 +401632,7 @@ function renderEvidence() {
     const booking=actor && offersFor(actor,currentTree()).keri.find(k=>k.row.bookings)?.row.bookings[0];
     const production=A.sampleConviction(read.output,aid);
     tb.append(h('tr',{},h('td',{},aid),h('td',{},booking?cb('bookings',booking,'transaction '+booking.identity,aid):''),
-      h('td',{},cb('convictions',read,'signed rival',aid)),h('td',{},cb('convictionTransactions',production,read.output.tx+'#'+read.output.index,aid))));
+      h('td',{},cb('convictions',read,'rival',aid)),h('td',{},cb('convictionTransactions',production,read.output.tx+'#'+read.output.index,aid))));
   }
   tbl.append(tb);clear($('evbody')).append(tbl);
 }

@@ -21,6 +21,11 @@ const inSelftest = ['await countControls(', 'await (async () => [])('];
 const suppressed = (header, emptied) => [header, emptied];
 
 export const controlsOf = {
+  consumerModelMutants: [
+    { name: 'consumer model: a mutant that changes nothing', script: 'consumer-model-mutants.mjs',
+      edits: [['const mutations=[\n', "const mutations=[['changes-nothing','authenticatedContextB','e.network == c.network','e.network == c.network','wrong-network']];\nconst unused=[\n"]],
+      reason: /SURVIVED changes-nothing/ },
+  ],
   scenarioDsl: [
     { name: 'dsl: no sources found', script: dsl,
       edits: [["return readdirSync(dir).filter(f => f.endsWith('.dsl')).sort().map(f => join(dir, f));", 'return [];']],

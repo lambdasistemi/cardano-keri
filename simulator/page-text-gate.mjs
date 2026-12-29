@@ -2,7 +2,8 @@
 /* What the shipped simulator pages show, read at every step of every story: no object is printed as "[object …]".
  * The pages are the ones under docs/simulator. Each has its players here: a page with none is red, and so is a player
  * whose page is gone. Read at each step: the text of everything not hidden, the drawing included, what a canvas was asked
- * to write, the tooltips and the contents of the fields.
+ * to write, the tooltips and the contents of the fields. Besides that settled text, every text given to the page since
+ * the step before is searched too: an animation puts a card or a mark on screen and takes it away again.
  *
  *   node page-text-gate.mjs              read the pages
  *   node page-text-gate.mjs --selftest   and require a red for a step left unread and for an object planted in a page
@@ -76,7 +77,7 @@ const PLAYERS={'index.html':[stories,consumerObservations,systemTraces],'registr
 
 /** Read one page at every step; the problems found, none when the page is clean. */
 function readPage(page,html){
-  const w=createWindow(html,{search:'?selftest=1'}),d=w.document;
+  const w=createWindow(html,{search:'?selftest=1',keepTexts:true}),d=w.document;
   const $=selector=>d.querySelector(selector),all=selector=>[...d.querySelectorAll(selector)];
   const choose=(selector,value)=>{$(selector).value=String(value);$(selector).dispatchEvent(new w.Event('change'));};
   let steps=0;
@@ -84,7 +85,7 @@ function readPage(page,html){
   const read=where=>{
     const text=shownText(d.body),label=$('#scene text')?.textContent;
     if(!label||!text.includes(label))undrawn.push(where);
-    const object=text.find(piece=>piece.includes('[object'));
+    const object=[...text,...d.given.splice(0)].find(piece=>piece.includes('[object'));
     if(object)objects.push({where,piece:object.trim().slice(0,160)});
     steps++;
   };
@@ -109,6 +110,7 @@ async function selftest(){
   const faults=[
     ['the drawing','registry/index.html',"s('text',{class:'rlbl',x:x+14,y:34},title)","s('text',{class:'rlbl',x:x+14,y:34},title+{})"],
     ['a tooltip','index.html','title="the start"','title="[object Object]"'],
+    ['a card on screen only during its animation','registry/index.html',"fly(card(label,dir<0),actor,'validator'","fly(card(''+r.action,dir<0),actor,'validator'"],
     ['a canvas','index.html',"ctx.fillText('step →', left, H - 6)","ctx.fillText('step →'+{}, left, H - 6)"],
   ];
   for(const [kind,page,needle,replacement] of each('planted objects',faults)){planted(page,needle,replacement);console.log(`planted control: an object in ${kind} of ${page}: RED as expected`);}

@@ -75,9 +75,9 @@ Registration does not grant immediate consumption: juvenility still applies.
 Authorized rotations retain the same representative asset. There is no owner
 exit: no parking and no revival. Conviction retains
 ineligible pending custody until the matching recorded request is consumed
-by the actual terminal fold. Only that completion establishes retirement.
+by the actual terminal fold. Only that completion establishes that the key is terminal.
 
-After retirement, the same key cannot register again in that registry.
+Once the key is terminal, the same key cannot register again in that registry.
 Another registry can legitimately register the same AID; its token still
 fails this treasury's original context. This is not global AID uniqueness.
 
@@ -95,7 +95,7 @@ threshold. Neither immutable registration metadata nor the model's
 
 Reject zero or several eligible candidates. Missing tokens alone do not prove
 that an identity was never registered or is terminal. Unknown releases,
-network errors and provider failures must not become “identity absent”.
+network errors and provider failures must not become “key unknown”.
 The model has no checkpoint expiry field; booking intervals do not define
 consumer expiry or renewal.
 

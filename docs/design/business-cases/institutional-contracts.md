@@ -183,7 +183,7 @@ On top of L1–L4:
       per-AID checkpoint** as a CIP-31 reference input at every spend — a
       witness set meeting its current weighted keys/threshold, with exactly one
       current eligible checkpoint (in version 1, at the **ACTIVE** role address) — plus OOR
-      non-revocation (L2 TEL) linking it to the fixed LE. Frozen, poisoned, juvenile, pending-termination, convicted, missing, duplicated, and stale candidates reject (in version 1, ARMED and FROZEN). The honest
+      non-revocation (L2 TEL) linking it to the fixed LE. Frozen, poisoned, juvenile, pending-termination, missing, duplicated, and stale candidates reject (in version 1, ARMED and FROZEN), and so does an identity whose key is terminal. The honest
       default for institutional risk:
       each transition is a fresh attestation; a `delta = 0` rotation of the
       acting AID stales any authorization bound to a prior sequence (⇒ re-sign),

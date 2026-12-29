@@ -59,8 +59,8 @@ A folder reads everything it needs from the chain: the holding address, the
 initial datum and the deposit are the request's own data. The model states
 this for Singular's fold of one request. The controller, who holds the inception event, shows it once, when
 booking. **A booking is repeatable; checkpoint uniqueness is enforced by
-registry admission.** There is no revival: an identity is alive until it is
-convicted.
+registry admission.** There is no revival: an identity is alive until its
+checkpoint is convicted.
 The [registration guarantees](follow-one-identity.md#what-registration-guarantees)
 explain the model boundaries and link the playable duplicate-registration case.
 
@@ -160,7 +160,7 @@ checkpoint a consumer already resolves:
 | frozen | the frozen bit in the datum, set by a freeze that paid `B` to the payee it named, cleared by a depositing rotation | reject |
 | juvenile | `now − born_at < W` | reject |
 | pending termination | retained custody awaiting the matching Registry fold | reject |
-| convicted | retired by the matching fold; no output remains | no candidate alone does not tell it from never registered (the reader answers from a complete history) |
+| key terminal | made terminal by the matching fold; no output remains | no candidate alone does not tell it from never registered (the reader answers from a complete history) |
 
 Nothing there is a flag a caller can set: the poison and frozen bits change only by the validated steps, and the rest are facts about the output and when the checkpoint was born. The holding predicate is: authenticated context, output at the checkpoint credential, exactly one representative asset, a datum that names the expected AID, state present, unfrozen and unpoisoned, and `born_at + W ≤ now`. The payment's own signature is checked separately.
 
@@ -171,11 +171,11 @@ candidate checkpoint can exist for an AID and a consumer cannot prove
 otherwise.
 
 The registry is the one shared structure, and confines it to the
-narrowest possible job: a **registry** mapping each AID to absent, active
-or permanently retired. A registration must prove absence before inserting,
-preventing a second first-registration of that AID. A live checkpoint keeps
-the token and the active key until it is convicted. Conviction first enters pending custody; only its
-associated consuming Registry fold burns the token and retires the key. See
+narrowest possible job: a **registry** mapping each AID to
+key unknown, key active or key terminal. A registration must prove absence before inserting,
+preventing a second first-registration of that AID. A checkpoint keeps
+the token and the active key while it is live. Conviction first enters pending custody, where both stay; only its
+associated consuming Registry fold burns the token and makes the key terminal. See
 [the registration guarantee](follow-one-identity.md#what-registration-guarantees).
 Rotate, poison, freeze and top-up leave the key active, and consumers do not
 use an active key alone as authority.

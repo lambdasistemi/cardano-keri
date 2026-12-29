@@ -309,7 +309,7 @@ consumes.
 | Live, not frozen | `Mc + D + B + pool` | `Mc + D + B` |
 | Live, frozen | `Mc + D + pool` | `Mc + D` |
 | Pending termination | `Mc` | `Mc` |
-| Absent or convicted | no output | none |
+| Key unknown or key terminal | no output | none |
 
 Here `Mc` is the registry's minimum ADA, `D` the deposit and `B` the freeze bond
 of the checkpoint's parameters, and `pool` the premium pool. The datum's facts
@@ -443,8 +443,8 @@ evaluated over the output the chain holds name the same failing clauses, and
 that the node settles the spend exactly when none fails. The datums are the
 ones the validators wrote, version 2, the AID as its qualified CESR text.
 
-The Lean writes no datum for an absent or a convicted state
-(`CheckpointDatum.datum` is `none` for both), so a retired holding with a
+The Lean writes no datum for a state in which the key is unknown or terminal
+(`CheckpointDatum.datum` is `none` for both), so the holding of a terminal key with a
 version 2 datum does not exist; those two arms of `consumable_state` stay
 covered by the Aiken predicate tests.
 
@@ -581,7 +581,7 @@ not for mainnet.
 
 A relying party asks a reader about Alice's identifier at a stated chain point.
 It wants one of five answers: active, pending termination, terminal, never
-registered or unavailable. A convicted identity must never look like an unknown
+registered or unavailable. A terminal key must never look like an unknown
 one, and a failed read must never look like an absence. The consumer predicate
 above judges one output; `CardanoKeri.ReaderStatus` states the answer about the
 identifier.
@@ -774,8 +774,8 @@ say nothing about a leaf.
 The second model is the checkpoint system, with the lifecycle state of every
 identifier. On evidence that realizes a reachable system (`Realizes`), an
 answer other than unavailable is the status of the identifier's state: never
-registered for absent, active for live, pending termination for pending
-termination, terminal for convicted (`status_follows_lifecycle`). When the
+registered for key unknown, active for live, pending termination for pending
+termination, terminal for key terminal (`status_follows_lifecycle`). When the
 context is also authenticated and the evidence establishes both the holders
 and a leaf, the answer is that status (`lifecycle_status_is_answered`).
 Evidence that establishes neither observation realizes every system and is

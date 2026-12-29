@@ -53,7 +53,7 @@ to the other.
 **In the registry model, a successful first registration creates one registry
 entry and its matching checkpoint together. A second registration of the same
 AID is refused.** This guarantee depends on valid inception evidence, shown when the
-request is booked, an absent registry key and a successful fold. A booked
+request is booked, an unknown registry key and a successful fold. A booked
 request has shown its evidence and establishes neither of the other two.
 
 | Moment | What is established | What is still absent |
@@ -137,16 +137,16 @@ demonstrates that registration boundary using an assumed inception fact.
 
 ### What does `active token` promise?
 
-The registry records an AID as absent, active or permanently retired. An active
+The registry records an AID's key as unknown, active or terminal; terminal is permanent. An active
 key identifies an existing incarnation; it does not certify that its checkpoint
 is consumable. Live, poisoned, frozen and pending termination are
 application conditions.
 
-There is no owner exit: no parking and no revival. A live checkpoint keeps
-its representative token and active registry key until it is convicted.
-Conviction first leaves a pending carrier. Booking
+There is no owner exit: no parking and no revival. A checkpoint keeps its
+representative token and active registry key while it is live.
+Conviction first leaves a pending carrier, where both stay. Booking
 transfers its custody into a complete pending termination entry; only the
-accepted fold consuming that exact request burns the token and retires the key.
+accepted fold consuming that exact request burns the token and makes the key terminal.
 
 The Registry simulator's token and key counters are abstract integers. Its
 permanent AID/token bindings are distinct from concrete Cardano asset names.
@@ -179,7 +179,7 @@ small integers are simulator values, not real addresses or deployment settings.
 
 ## 1. Alice registers: existence comes before trust
 
-The treasury cannot use an absent identity. Registration creates its checkpoint
+The treasury cannot use an identity whose key is unknown. Registration creates its checkpoint
 with both bonds and a pool for relayer payments. A new checkpoint then waits out
 the juvenility window before a consumer can accept it.
 
@@ -282,7 +282,7 @@ abstract identifier. A contributed request is pending work; only a successful
 fold updates the registry. Mallory can pay to submit a duplicate request, but
 cannot turn it into a second registered identity.
 
-**Guarantee and conditions:** processing a registration requires an absent AID
+**Guarantee and conditions:** processing a registration requires an AID whose key is unknown
 leaf. With Alice already registered, a duplicate request cannot create another
 checkpoint. A return whose validity interval starts before the request's deadline is refused, so until then a fold is the only way to spend the request, and the fold of this duplicate is refused because the key is already active (`key-exists`); a fold's whole validity interval must end at or before the deadline and a return's whole validity interval must start at or after it, so from the deadline anyone may return the request to its refund address.
 

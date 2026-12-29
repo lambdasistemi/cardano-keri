@@ -17,7 +17,7 @@ policy preference.
     the registry's representative asset for the AID (in version 1, asset id `(checkpoint_policy_id, aid_asset_name)`), current weighted keys/threshold in the
     inline `CheckpointDatum`, read as a **CIP-31 reference input** and discovered by a
     **generic exact-asset `(policy_id, asset_name)` lookup** (candidate outref for liveness
-    only, re-validated against the ledger). "Active" means exactly one current eligible checkpoint (in version 1, at the **ACTIVE** role address). Frozen, poisoned, juvenile, pending-termination, convicted, missing, duplicated, and stale candidates fail closed (in version 1, ARMED and FROZEN); there is no
+    only, re-validated against the ledger). "Active" means exactly one current eligible checkpoint (in version 1, at the **ACTIVE** role address). Frozen, poisoned, juvenile, pending-termination, missing, duplicated, and stale candidates fail closed (in version 1, ARMED and FROZEN), as does an identity whose key is terminal; there is no
     separate shared freeze registry. A `delta = 0` rotation (a later sequence number)
     **consumes** the checkpoint UTxO, so any
     authorization pre-signed under the prior sequence is **stale** and MUST be **re-signed** by

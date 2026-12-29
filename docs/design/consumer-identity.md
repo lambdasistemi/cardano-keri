@@ -46,7 +46,7 @@ force. The new holding predicate adds identity and observation requirements.
 | Imported complete State and Active identities | Treat the reduced model's raw key or registry label as the asset name | The two representations have different purposes |
 | Explicit finite codec and collision premises | Assume a finite cryptographic hash is globally injective | Separation claims need stated, bounded assumptions |
 | Actual economic fold plus identity fold | Replace economic routing with the identity-only fold | The identity fold does not route request money |
-| Preserved state eligibility inside the holding check | Treat any retained token or active leaf as consumable | Pending holdings must refuse |
+| Preserved state eligibility inside the holding check | Treat any retained token or active leaf as consumable | Convicted holdings must refuse |
 
 ## The bounded registration bridge
 
@@ -172,9 +172,9 @@ not have that shape is refused. The model declares this datum, version 2, in
 ```mermaid
 flowchart LR
   D["CheckpointDatum<br/>V2 = constructor 1"] -->|form 0| L["Live: aid, sn, epoch,<br/>poisoned, frozen, born_at,<br/>refund_to, topped_up, keys"]
-  D -->|form 1| P["TerminationPending:<br/>aid, sn, epoch"]
-  L -->|decoder| S["present state,<br/>pool set to zero"]
-  P -->|decoder| T["terminationPending state"]
+  D -->|form 1| P["CheckpointConvicted:<br/>aid, sn, epoch"]
+  L -->|decoder| S["checkpointLive state,<br/>pool set to zero"]
+  P -->|decoder| T["checkpointConvicted state"]
   O["version 1 or any<br/>other shape"] -->|decoder| R["refused"]
   S -->|consumer| V{"unpoisoned, unfrozen,<br/>born_at + W ≤ now?"}
   V -->|yes| A["accepted"]
@@ -184,21 +184,21 @@ flowchart LR
 
 Version 1, constructor 0, is the layout the earlier deployed checkpoint validator wrote.
 It carries keys, thresholds, witnesses and counters, but no poison, no freeze,
-no birth slot and no pending-termination form, so a poisoned checkpoint and a
+no birth slot and no convicted form, so a poisoned checkpoint and a
 clean one would be byte-identical. The decoder refuses it. Version 2 is
 written by the model first; the validator in the source tree writes it.
 
 | Position | Field | Kind | Lean state | What the consumer does with it |
 |---|---|---|---|---|
-| Live 0, Pending 0 | `aid` | byte string: the qualified CESR text | `DecodedDatum.aid` | Requires it to equal the AID the relying contract fixed |
-| Live 1, Pending 1 | `sn` | non-negative integer | `Live.sn`, `Hash.sn` | Nothing |
-| Live 2, Pending 2 | `epoch` | non-negative integer | `Live.epoch`, `Hash.epoch` | Nothing |
+| Live 0, Convicted 0 | `aid` | byte string: the qualified CESR text | `DecodedDatum.aid` | Requires it to equal the AID the relying contract fixed |
+| Live 1, Convicted 1 | `sn` | non-negative integer | `Live.sn`, `Hash.sn` | Nothing |
+| Live 2, Convicted 2 | `epoch` | non-negative integer | `Live.epoch`, `Hash.epoch` | Nothing |
 | Live 3 | `poisoned` | Boolean | `Live.poisoned` | Refuses when true |
 | Live 4 | `frozen` | Boolean | `Live.frozen` | Refuses when true: the bond is not held |
 | Live 5 | `born_at` | non-negative integer | `Live.bornAt` | Refuses until `born_at + W ≤ now` |
 | Live 6 | `refund_to` | byte string | `Live.refundTo` | Nothing |
 | Live 7 | `topped_up` | Boolean: this key state was already topped up; every rotation clears it | `Live.toppedUp` | Nothing; a second top-up of the key state is refused by the checkpoint |
-| Live 8 | `keys` | key material; not in the pending form | none | Checks its shape only |
+| Live 8 | `keys` | key material; not in the convicted form | none | Checks its shape only |
 | none | the premium pool | not in the datum | `Live.pool`, decoded as zero | Nothing; the amount is held in the value |
 
 The key material is constructor 0 with six fields, in the version 1 types:
@@ -215,7 +215,7 @@ true is constructor 1, both without fields.
 | How the AID is carried | Its qualified CESR text, the registry key of [the concrete bytes](#the-concrete-bytes) | The 32 raw digest bytes | The key is the text; rebuilding it from a digest needs a derivation code the datum does not carry |
 | Where the pool and the bonds live | In the output's value | In the datum | The datum carries facts, the value carries amounts |
 | What the decoder validates | Every shape in the whole datum; the values of the fields it reads | The full well-formedness of the key material | Key widths, threshold ranges, witness duplicates and `toad` are the checkpoint validator's obligation when it writes the datum |
-| What the pending-termination form carries | `aid`, `sn` and `epoch`: at most 72 bytes serialised for a 44-byte AID with `sn` and `epoch` below 2^64 (`pendingSizeBound`, `pending_size_le_bound`) | The key material as well | The output holds the fixed minimum ADA `Mc`, and the ledger minimum grows with the datum while the key material is unbounded; no step reads the keys in that state, and the key state at conviction stays readable in the spent live output |
+| What the convicted form carries | `aid`, `sn` and `epoch`: at most 72 bytes serialised for a 44-byte AID with `sn` and `epoch` below 2^64 (`checkpointConvictedSizeBound`, `checkpoint_convicted_size_le_bound`) | The key material as well | The output holds the fixed minimum ADA `Mc`, and the ledger minimum grows with the datum while the key material is unbounded; no step reads the keys in that state, and the key state at conviction stays readable in the spent live output |
 
 The serialisation is Plutus Data's: constructors 0 to 6 as tags 121 to 127,
 7 to 127 as tags 1280 to 1400, any other index as tag 102 over the index and
@@ -238,8 +238,8 @@ What the Lean proves about it:
   (`decodeData_complete`). A wrong version, version 1 included, a wrong number
   of fields, an unknown form and a field of the wrong kind are each refused
   (`wrong_version_refused`, `version_one_refused`, `version_arity_refused`,
-  `unknown_form_refused`, `live_arity_refused`, `pending_arity_refused`,
-  `live_fields_typed`, `pending_fields_typed`).
+  `unknown_form_refused`, `live_arity_refused`, `checkpoint_convicted_arity_refused`,
+  `live_fields_typed`, `checkpoint_convicted_fields_typed`).
 - The decoder is a function of the raw datum alone: one datum, one result,
   under every release (`decode_deterministic`, `decode_release_independent`).
 - The consumer: with this decoder in the concrete interpretation, a holding
@@ -258,7 +258,7 @@ they apply to funded registrations too.
 The vector table `lean/checkpoint-datum-vectors.json` lists eight written
 datums with the decoder's result and the consumer's verdict on a genuine
 holding (registered and funded, juvenile, rotated with weighted thresholds and
-witnesses, topped up, poisoned, frozen, pending termination, numbers beyond 2^64), and
+witnesses, topped up, poisoned, frozen, convicted, numbers beyond 2^64), and
 thirty-two datums the decoder refuses, each a named change: version 1, an
 unknown version, every wrong arity, every field of the wrong kind, a trailing
 byte, a truncated datum. The Lean emits the table and checks the committed
@@ -293,22 +293,22 @@ stateDiagram-v2
   Live --> Frozen: freeze<br/>B to the payee it names
   Frozen --> Live: deposit<br/>rotation, B in
   Frozen --> Frozen: rotate,<br/>poison,<br/>top-up
-  Live --> Pending: convict<br/>D, B, pool out
-  Frozen --> Pending: convict<br/>D, pool out
-  Pending --> [*]: booking<br/>takes Mc
+  Live --> Convicted: convict<br/>D, B, pool out
+  Frozen --> Convicted: convict<br/>D, pool out
+  Convicted --> [*]: booking<br/>takes Mc
 ```
 
 The diagram reads in words: a registration delivers the minimum ADA, the
 deposit, the freeze bond and the initial pool the registrant chooses. Every
 later step moves exactly the amounts its flow names. A freeze pays the freeze bond to the payee it names, a rotation with a deposit brings it back, and a conviction pays the deposit to the payee of its commitment and the freeze bond still held and the pool to the refund address. Each payee is paid by one output holding only ada and a small inline datum that names the spent checkpoint; this is the code after issue 757, not release 0.12.0 or an earlier one ([how a payment arrives](../what-it-does.md#how-a-payment-arrives)).
-The pending output keeps only the minimum ADA, which the termination booking
+The convicted output keeps only the minimum ADA, which the termination booking
 consumes.
 
 | State | Lovelace the output holds | Floor: below it the holding is refused |
 |---|---|---|
 | Live, not frozen | `Mc + D + B + pool` | `Mc + D + B` |
 | Live, frozen | `Mc + D + pool` | `Mc + D` |
-| Pending termination | `Mc` | `Mc` |
+| Checkpoint convicted | `Mc` | `Mc` |
 | Key unknown or key terminal | no output | none |
 
 Here `Mc` is the registry's minimum ADA, `D` the deposit and `B` the freeze bond
@@ -321,9 +321,9 @@ above the floor (`withValue_iff`, `realizes_determines_state`).
   (`held_amounts_conserved`, `held_value_conserved`); a registration holds the
   minimum ADA plus everything it takes in (`registration_holds_carrier`).
 - A conviction pays out everything the live checkpoint held except the minimum
-  ADA, and the pending output holds exactly the minimum ADA the termination
+  ADA, and the convicted output holds exactly the minimum ADA the termination
   booking requires (`conviction_pays_out_every_amount`,
-  `pending_holds_minimum_ada`).
+  `checkpoint_convicted_holds_minimum_ada`).
 - A holding below the floor realizes no state with those facts, whatever its
   pool (`short_holding_refused`, `missing_bond_lovelace_refused`).
 - The registry books a carrier of at least `Mc + D_registry`, where the
@@ -333,7 +333,7 @@ above the floor (`withValue_iff`, `realizes_determines_state`).
 
 | Decision | Chosen | Rejected | Why |
 |---|---|---|---|
-| The minimum ADA | Separate from the deposit, and the registry's `Mc` | Part of the deposit; a checkpoint parameter of its own | A conviction pays the whole deposit out, yet the pending output exists until the termination booking, which requires `Mc` of it |
+| The minimum ADA | Separate from the deposit, and the registry's `Mc` | Part of the deposit; a checkpoint parameter of its own | A conviction pays the whole deposit out, yet the convicted output exists until the termination booking, which requires `Mc` of it |
 | What registration delivers | A carrier of `Mc + D + B + pool0`, the pool chosen per registration | A fixed carrier; a pool or bond paid outside the carrier | The registry's fold delivers exactly the declared carrier to the output |
 | Where the amounts live | In the output's value | In the datum | The datum carries facts; the value carries amounts |
 
@@ -433,7 +433,7 @@ The following spends exercise the example on the local chain.
 | the same checkpoint, read by a consumer that fixes another registry seed | refused: that registry's token is not held |
 | the checkpoint a controller's honest freeze rotation left | refused: frozen |
 | the checkpoint the controller's deposit rotation then restored | settles |
-| the identity standing, then the pending output its conviction left | settles, then refused: termination pending |
+| the identity standing, then the convicted output its conviction left | settles, then refused: checkpoint convicted |
 
 After the terminating fold no output at the checkpoint validator holds the
 token, so the consumer has nothing to reference. Each refusal carries no other
@@ -511,7 +511,7 @@ Three executable layers check it.
   checks them against the vectors, and on the local test chain settles a spend
   that references the genuine holding so named and refuses, in the consumer
   script, a spend that references it with another credential or another seed
-  fixed, and the frozen and the pending-termination checkpoints.
+  fixed, and the frozen and the convicted checkpoints.
 
 What stays a declared test choice: the environment (the contract's own context
 stands for the trusted integration's observation) and the three seeded fixture
@@ -580,8 +580,8 @@ not for mainnet.
 ## What a reader answers about an identifier
 
 A relying party asks a reader about Alice's identifier at a stated chain point.
-It wants one of five answers: active, pending termination, terminal, never
-registered or unavailable. A terminal key must never look like an unknown
+It wants one of five answers: `checkpoint-live`, `checkpoint-convicted`,
+`key-terminal`, `never-registered` or `read-unavailable`. A terminal key must never look like an unknown
 one, and a failed read must never look like an absence. The consumer predicate
 above judges one output; `CardanoKeri.ReaderStatus` states the answer about the
 identifier.
@@ -618,9 +618,9 @@ or a key registered twice, terminated twice or registered after its
 termination, fails its replay from every registry, so no missing fold explains
 it (`unreplayable_iff`). A history that says it is complete and starts with a
 termination fails from the empty registry. Such a history is the history of no
-registry. Beside it the answer is unavailable whatever the holders show,
+registry. Beside it the answer is `read-unavailable` whatever the holders show,
 complete or not, and whatever chain point and registry it names
-(`broken_history_unavailable`).
+(`broken_history_read_unavailable`).
 
 A history of the identifier's registry through the asked point can also
 contradict a holder. It does when no registry before its folds makes them
@@ -630,9 +630,9 @@ itself, that is a complete history whose replayed leaf is not active
 termination of the identifier's key (`incomplete_admits_active_iff`). On a
 reachable history of the registry, under the two identity assumptions of this
 page, a key that is not active has no holder (`holders_follow_leaf`), so the
-two observations cannot both be true of one chain. The answer is unavailable
-(`holder_against_history_unavailable`,
-`incomplete_history_refusing_unavailable`).
+two observations cannot both be true of one chain. The answer is `read-unavailable`
+(`holder_against_history_read_unavailable`,
+`incomplete_history_refusing_read_unavailable`).
 
 An honest history does neither. Take a history that replays from the
 registry's creation, and an observation that holds some of its folds, in order,
@@ -653,32 +653,32 @@ another point or another registry that does not refute itself establishes
 nothing for this question (`history_not_established`).
 
 One observation suffices. In an authenticated context a recognised holder
-decides active or pending termination when the history is missing, or is
-incomplete and does not refuse it, and a complete history decides terminal or
-never registered when the holders are not established. Each rests on a
+decides `checkpoint-live` or `checkpoint-convicted` when the history is missing, or is
+incomplete and does not refuse it, and a complete history decides `key-terminal` or
+`never-registered` when the holders are not established. Each rests on a
 statement about a reachable history of the
 registry, under the two identity assumptions of this page. If the holders the
-reader lists are every holder, an answer of active or pending termination means
+reader lists are every holder, an answer of `checkpoint-live` or `checkpoint-convicted` means
 the key's leaf is active and the holder named is the only one, whatever the
 history observation holds (`holder_decides_alone`). If a complete history the
-reader holds is the registry's own folds, an answer of terminal or never
-registered means the leaf is as answered and no output holds the asset,
+reader holds is the registry's own folds, an answer of `key-terminal` or
+`never-registered` means the leaf is as answered and no output holds the asset,
 whatever the holding observation holds (`history_decides_alone`). A gap in the
-observation an answer does not need does not make the answer unavailable.
+observation an answer does not need does not make the read unavailable.
 
 The diagram shows the whole decision for an authenticated context. The reader
 reads who holds the asset and what the history says. Each status has one
 path, and every other combination, an unauthenticated context included, ends in
-unavailable.
+`read-unavailable`.
 
 ```mermaid
 flowchart LR
   H{"Who holds the<br/>representative asset,<br/>and what does the<br/>history say?"}
-  H -->|"one live checkpoint;<br/>the history does not refuse it"| A["active"]
-  H -->|"one convicted checkpoint<br/>or termination request;<br/>the history does not refuse it"| P["pending termination"]
-  H -->|"nobody, or not established;<br/>leaf terminal"| T["terminal"]
-  H -->|"nobody, or not established;<br/>leaf unknown"| N["never registered"]
-  H -->|"anything else"| U["unavailable"]
+  H -->|"one live checkpoint;<br/>the history does not refuse it"| A["checkpoint-live"]
+  H -->|"one convicted checkpoint<br/>or termination request;<br/>the history does not refuse it"| P["checkpoint-convicted"]
+  H -->|"nobody, or not established;<br/>leaf terminal"| T["key-terminal"]
+  H -->|"nobody, or not established;<br/>leaf unknown"| N["never-registered"]
+  H -->|"anything else"| U["read-unavailable"]
 ```
 
 Each status has one observation that decides it and one that must not
@@ -686,48 +686,48 @@ contradict it.
 
 | Answer | What decides it | What must not contradict it |
 |---|---|---|
-| active | exactly one holder: at the checkpoint credential, the asset exactly once, a live datum of the identifier | the history, when the reader holds one, does not refuse the holder |
-| pending termination | exactly one holder: the convicted checkpoint, with a pending-termination datum of the identifier, or the termination request of the identifier's key | the history, when the reader holds one, does not refuse the holder |
-| terminal | a complete history whose replay reads the key terminal | the holders, when established, are none |
-| never registered | a complete history whose replay reads the key unknown | the holders, when established, are none |
-| unavailable | everything else: an unauthenticated context, no deciding observation, observations that contradict each other, or a history that refutes itself | |
+| `checkpoint-live` | exactly one holder: at the checkpoint credential, the asset exactly once, a live datum of the identifier | the history, when the reader holds one, does not refuse the holder |
+| `checkpoint-convicted` | exactly one holder: the convicted checkpoint, with a convicted datum of the identifier, or the termination request of the identifier's key | the history, when the reader holds one, does not refuse the holder |
+| `key-terminal` | a complete history whose replay reads the key terminal | the holders, when established, are none |
+| `never-registered` | a complete history whose replay reads the key unknown | the holders, when established, are none |
+| `read-unavailable` | everything else: an unauthenticated context, no deciding observation, observations that contradict each other, or a history that refutes itself | |
 
 Every evidence value gets exactly one of the five answers
 (`exactly_one_answer`), and the executable classifier is the relation
 (`classify_iff_answers`). The four statuses are each characterised in both
-directions (`active_iff`, `pendingTermination_iff`, `terminal_iff`,
+directions (`checkpointLive_iff`, `checkpointConvicted_iff`, `keyTerminal_iff`,
 `neverRegistered_iff`).
 
-Pending termination covers both stages after a conviction. Before the
+`checkpoint-convicted` covers both stages after a conviction. Before the
 termination is booked the holder is the convicted checkpoint; after it, the
 termination request at the application's credential, which carries no datum.
 The answer names the holder, and the custody it read says which of the two it
-is (`pending_termination_custody`). In the checkpoint system the identifier's
-state is pending termination on both sides of the booking. On evidence that
+is (`checkpoint_convicted_custody`). In the checkpoint system the identifier's
+state is checkpoint convicted on both sides of the booking. On evidence that
 realizes a reachable system, with an authenticated context and both
-observations established, the reader answers pending termination on both
+observations established, the reader answers `checkpoint-convicted` on both
 sides, and after the booking the holder it names is the request the booking
-placed: its reference is the one the system records for the pending
-termination (`booked_termination_is_pending`).
+placed: its reference is the one the system records for the
+termination (`booked_termination_is_checkpoint_convicted`).
 
 Eligibility is not a status. The consumer predicate decides it for one output.
 In an authenticated context a live checkpoint of the identifier is accepted
 exactly when it is not frozen, not poisoned and old enough
-(`active_holder_eligibility`), so a young, a frozen and a poisoned checkpoint
-are each an active identity the consumer refuses. An output the consumer
-accepts is answered active when the evidence establishes it as the one holder
-and the history does not refuse it (`eligible_holder_is_active`); beside a
-history that refuses it the same output is answered unavailable
-(`holder_against_history_unavailable`). When the
-answer is pending termination or terminal, the consumer refuses every holder
-the evidence establishes (`pending_or_terminal_holder_refused`). On a
+(`checkpoint_live_holder_eligibility`), so a young, a frozen and a poisoned checkpoint
+are each answered `checkpoint-live` and refused by the consumer. An output the consumer
+accepts is answered `checkpoint-live` when the evidence establishes it as the one holder
+and the history does not refuse it (`eligible_holder_is_checkpoint_live`); beside a
+history that refuses it the same output is answered `read-unavailable`
+(`holder_against_history_read_unavailable`). When the
+answer is `checkpoint-convicted` or `key-terminal`, the consumer refuses every holder
+the evidence establishes (`checkpoint_convicted_or_key_terminal_holder_refused`). On a
 reachable history of the registry, under the two identity assumptions, a chain
-state that warrants pending termination or terminal has no unspent output the
+state that warrants `checkpoint-convicted` or `key-terminal` has no unspent output the
 consumer accepts, in any environment and at any time
-(`pending_or_terminal_never_consumable`).
+(`checkpoint_convicted_or_key_terminal_never_consumable`).
 
 A missing token decides nothing. When no output holds the asset and no leaf is
-established, the answer is unavailable (`missing_token_alone_unavailable`). The
+established, the answer is `read-unavailable` (`missing_token_alone_read_unavailable`). The
 registry's history shows why: on a reachable history, under the two identity
 assumptions, the asset has exactly one holder while the leaf is active and none
 under every other leaf (`holders_follow_leaf`), so an
@@ -738,7 +738,7 @@ booking and terminating fold its history registers and terminates its key;
 neither has a holder, and only the history tells them apart
 (`missing_token_fits_two_lifecycles`).
 
-Terminal comes from the history alone. The evidence has no place for an
+`key-terminal` comes from the history alone. The evidence has no place for an
 observed burn, so a burn cannot be read as a termination. The registry's
 history gives the reason the replay is enough: on a reachable history, under
 the two identity assumptions, a transaction that burns the identifier's asset
@@ -773,32 +773,32 @@ say nothing about a leaf.
 
 The second model is the checkpoint system, with the lifecycle state of every
 identifier. On evidence that realizes a reachable system (`Realizes`), an
-answer other than unavailable is the status of the identifier's state: never
-registered for key unknown, active for live, pending termination for pending
-termination, terminal for key terminal (`status_follows_lifecycle`). When the
+answer other than `read-unavailable` is the status of the identifier's state:
+`never-registered` for key unknown, `checkpoint-live` for checkpoint live,
+`checkpoint-convicted` for checkpoint convicted, `key-terminal` for key terminal (`status_follows_lifecycle`). When the
 context is also authenticated and the evidence establishes both the holders
 and a leaf, the answer is that status (`lifecycle_status_is_answered`).
 Evidence that establishes neither observation realizes every system and is
-answered unavailable.
+answered `read-unavailable`.
 
 | Choice | Alternative excluded | Reason |
 |---|---|---|
-| The holder decides active and pending termination; the leaf is optional and must not contradict | Require the leaf for every status | On a reachable history, under the identity assumptions, the asset has a holder only while the leaf is active (`holders_follow_leaf`), so one recognised holder already implies it; a reader that has not followed the registry can still answer these two |
-| The replayed leaf decides terminal and never registered; the holders are optional and must not contradict | Infer either from a missing token, or from an observed burn | A missing token fits both; the registry's history is where the difference is recorded |
+| The holder decides `checkpoint-live` and `checkpoint-convicted`; the leaf is optional and must not contradict | Require the leaf for every status | On a reachable history, under the identity assumptions, the asset has a holder only while the leaf is active (`holders_follow_leaf`), so one recognised holder already implies it; a reader that has not followed the registry can still answer these two |
+| The replayed leaf decides `key-terminal` and `never-registered`; the holders are optional and must not contradict | Infer either from a missing token, or from an observed burn | A missing token fits both; the registry's history is where the difference is recorded |
 | The leaf is replayed from the registry's complete history, and the model states the replay | Take the established leaf as an input of the trusted integration | The replay says what never registered means: no fold names the key; and it is checked against the registry's own fold |
 | An incomplete history establishes no leaf | Use the folds the reader happens to hold | A missed registration would read as never registered |
 | An incomplete history that no registry could have, or that terminates the identifier's key, refuses a holder | Read every incomplete history as a gap | A fold with no change, or a key registered twice, fails its replay from every registry, so no missing fold explains it; some of the folds of a real history that leaves the key active, in order, never refuse (`honest_partial_history_allows_holder`) |
-| One observation suffices when it decides | Unavailable on any known gap in the other observation | Under the premises of `holder_decides_alone` and `history_decides_alone` the deciding observation alone warrants the answer; a live identity would read as a failed read whenever the registry had not been followed |
-| Contradicting observations give unavailable, and so does a history that refutes itself, complete or not, whatever the holder shows and whatever point or registry it names | Prefer one observation over the other, or ignore a history that is not about this question | On a reachable history, under the identity assumptions, a list of every holder and a complete history that is the registry's own folds never contradict (`warranted_status_is_answered`); some of a real registry's folds, in order, neither refute themselves nor refuse the holder of an active key (`honest_history_does_not_refute_itself`, `honest_partial_history_allows_holder`). A contradiction therefore means the reader's data is not what it claims |
+| One observation suffices when it decides | `read-unavailable` on any known gap in the other observation | Under the premises of `holder_decides_alone` and `history_decides_alone` the deciding observation alone warrants the answer; a live identity would read as a failed read whenever the registry had not been followed |
+| Contradicting observations give `read-unavailable`, and so does a history that refutes itself, complete or not, whatever the holder shows and whatever point or registry it names | Prefer one observation over the other, or ignore a history that is not about this question | On a reachable history, under the identity assumptions, a list of every holder and a complete history that is the registry's own folds never contradict (`warranted_status_is_answered`); some of a real registry's folds, in order, neither refute themselves nor refuse the holder of an active key (`honest_history_does_not_refute_itself`, `honest_partial_history_allows_holder`). A contradiction therefore means the reader's data is not what it claims |
 | A chain point is an identity compared for equality | A freshness bound in slots inside the model | The tolerated lag is a setting of each deployment; the answer at a point does not depend on it |
-| Unavailable is an answer about the evidence | A sixth status, or a default status on failure | A failed read must never be collapsed into absence |
-| The booked termination is pending termination, with the request named | Unavailable until the fold, or a sixth status | The identity is on its way out and completely observed; a termination request has no deadline, so the wait for its fold has no bound |
+| `read-unavailable` is an answer about the evidence | A sixth status, or a default status on failure | A failed read must never be collapsed into absence |
+| The booked termination is answered `checkpoint-convicted`, with the request named | `read-unavailable` until the fold, or a sixth status | The identity is on its way out and completely observed; a termination request has no deadline, so the wait for its fold has no bound |
 
 | Boundary still owed | Effect on a real reader |
 |---|---|
 | Observation fidelity | Establish outside the model that the holders listed are every unspent output holding the asset, that the history holds every fold of the registry from its creation through the point with no gap, and that both are of the canonical chain at the point they name. The model takes this as premises and states what follows. `Faithful` asks that the holders listed are the world's holders and that a complete history of the registry through the point is the registry's folds; it asks nothing of an incomplete history. The statements about an honest incomplete history take their own premise: its folds are some of the folds of a history that replays from the creation, in order |
 | Where the asset sits | The registry's history proves how many outputs hold the asset, not their form; that it is a checkpoint or a termination request is stated per transaction by the application and the checkpoint models, and by `Realizes` as a refinement premise. For a booked termination the holder named is bound to the request the booking placed; for a live or convicted checkpoint the checkpoint system records no current output reference, so the model says what kind of output holds the asset, not which one |
-| Identity assumptions | A faithful finite encoding and collision freedom over the history's preimages are assumed, as for the consumer predicate, not proved. Eight statements take them, and each names them: how many outputs hold the asset under each leaf, that a holder found is the only one, the two statements that one observation suffices, the exclusion of the statuses, that a warranted status is answered, that pending termination and terminal are never consumable, and the burn. That the replay gives the registry's members, and that a status given on faithful evidence is warranted, do not take them |
+| Identity assumptions | A faithful finite encoding and collision freedom over the history's preimages are assumed, as for the consumer predicate, not proved. Eight statements take them, and each names them: how many outputs hold the asset under each leaf, that a holder found is the only one, the two statements that one observation suffices, the exclusion of the statuses, that a warranted status is answered, that checkpoint convicted and key terminal are never consumable, and the burn. That the replay gives the registry's members, and that a status given on faithful evidence is warranted, do not take them |
 | The registry's history premises | The eight statements above, and the statement that the replay gives the registry's members, take a reachable history of the registry as a hypothesis, as the application theorems do; this repository exhibits no such history |
 | The output's value | The status does not read the lovelace; reading the amounts stays the [value obligation](#the-checkpoint-outputs-value) |
 
@@ -806,7 +806,7 @@ answered unavailable.
 bytes and the version 2 datum: for each, the evidence, the status, the custody
 read, the leaf replayed, whether the history admits a holder, the holder named
 and the consumer's verdict on it. Twenty-three rows end in a status and
-forty-nine in unavailable. Six of the twenty-three answer from the holder
+forty-nine in `read-unavailable`. Six of the twenty-three answer from the holder
 beside a history that is not complete. Nineteen of the forty-nine hold a
 history that refuses a holder and establishes no leaf: seven complete ones
 that fail their replay, two of them beside a holder; nine incomplete ones,

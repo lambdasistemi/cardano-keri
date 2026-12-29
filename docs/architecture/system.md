@@ -153,9 +153,9 @@ flowchart LR
     P -->|"freeze attestation, pool < P, clean and unfrozen"| FRZ
 ```
 
-Two of the six checkpoint actions cross the boundary of the present state.
-Registration creates a present checkpoint and conviction moves it to pending
-termination. The associated registry fold makes the key terminal. A freeze
+Two of the six checkpoint actions cross the boundary of the live checkpoint.
+Registration creates a live checkpoint and conviction leaves it
+convicted. The associated registry fold makes the key terminal. A freeze
 starts no response clock. A booked registration has a processing deadline,
 and a conviction commitment can be revealed only within its slot window.
 
